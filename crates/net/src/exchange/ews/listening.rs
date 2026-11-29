@@ -202,8 +202,19 @@ impl Client {
         if let Some(agent) = &self.user_agent {
             req = req.header("User-Agent", agent);
         }
-        let mut conn = Conn::open(&self.url)?;
         let scheme = *self.scheme.borrow();
+        // Its NTLM sign-in goes through the server's gate as a request's does
+        // ([`super::requests::Gate`]), held until its answer to the challenge is sent: the
+        // notifications' answer may wait for something to tell (grommunio sends nothing until it
+        // ends), and holds nothing up meanwhile.
+        let gate = super::requests::Gate::of(&self.url);
+        let signing = if matches!(scheme, Scheme::Ntlm(_)) {
+            Some(gate.sign_in())
+        } else {
+            gate.request();
+            None
+        };
+        let mut conn = Conn::open(&self.url)?;
         let req = match scheme {
             Scheme::Basic => req.header("Authorization", &self.basic()),
             Scheme::Ntlm(name) => {
@@ -220,7 +231,13 @@ impl Client {
             }
             Scheme::Unknown => req,
         };
-        conn.stream(&req)
+        let opening = conn.stream(&req);
+        // Its verdict comes with the notifications' first answer, which may wait for something
+        // to tell: not awaited.
+        if let Some(s) = signing {
+            drop(s.sent());
+        }
+        opening
     }
 }
 

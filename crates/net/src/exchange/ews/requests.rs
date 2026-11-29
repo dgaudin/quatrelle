@@ -5,8 +5,10 @@
 
 use super::*;
 
+mod gate;
 mod learnt;
 mod refusals;
+pub(super) use gate::{Gate, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
 pub(crate) use refusals::operation;
@@ -32,6 +34,11 @@ impl Client {
     /// the server had already closed, before reading it — it can be sent again (never one that
     /// carried a message whole: that fails as an answer lost on the way does).
     pub(super) fn send_on_conn(&self, req: &Request, fresh: bool) -> std::result::Result<Response, (NetError, bool)> {
+        self.send_on_conn_then(req, fresh, || {})
+    }
+
+    /// [`Client::send_on_conn`], doing `sent` once the request is written whole.
+    fn send_on_conn_then(&self, req: &Request, fresh: bool, sent: impl FnOnce()) -> std::result::Result<Response, (NetError, bool)> {
         self.lost.set(false);
         let message = self.once.get() && !req.body.is_empty();
         let mut slot = self.conn.borrow_mut();
@@ -43,7 +50,7 @@ impl Client {
             *slot = Some(Kept { conn: Conn::open(&self.url).map_err(|e| (e, false))?, signed_in: false });
         }
         let Some(kept) = slot.as_mut() else { return Err((NetError::Closed("no connection".into()), false)) };
-        match kept.conn.send(req) {
+        match kept.conn.send_then(req, sent) {
             Ok(r) => {
                 self.lost.set(message && crate::http::gateway_lost(r.status));
                 Ok(r)
@@ -74,26 +81,52 @@ impl Client {
         resp.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate")).map(|(_, v)| v.trim().to_string()).collect()
     }
 
-    /// Sign the connection in with NTLM, sending `req` as its last step: answers the server's
-    /// answer to `req`. The first step goes without the body (the server only answers it with
-    /// its challenge): a message being sent went up three times.
-    pub(super) fn ntlm(&self, req: &Request, name: &'static str) -> std::result::Result<Response, (NetError, bool)> {
+    /// Sign the connection in with NTLM, sending `req` as its last step: the server's answer to
+    /// `req`, and whether it took the sign-in's answer to its challenge (`None`: none was sent,
+    /// the server had the connection signed in already). The first step goes
+    /// without the body (the server only answers it with its challenge): a message being sent
+    /// went up three times. A challenge that came on a connection closing with it (a proxy that
+    /// closes them after so many requests) isn't answered on another, where the server would
+    /// refuse it as a wrong password: the sign-in starts again on a new connection, once.
+    /// `signing`, the sign-in's hold on `gate`'s other requests, is let go once its answer to the
+    /// challenge is sent (or there's none to send); the server's taking it is told to `gate`.
+    pub(super) fn ntlm(
+        &self,
+        req: &Request,
+        name: &'static str,
+        gate: &Gate,
+        signing: &mut Option<SigningIn>,
+    ) -> std::result::Result<(Response, Option<bool>), (NetError, bool)> {
         let negotiate = Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
-        let first = self.send_on_conn(&negotiate, true)?;
+        let mut first = self.send_on_conn(&negotiate, true)?;
+        let open = || self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable());
+        if first.status == 401 && !open() {
+            log::info!("ews: the connection closed with its sign-in challenge; signing in again on a new one");
+            *self.conn.borrow_mut() = None;
+            first = self.send_on_conn(&negotiate, true)?;
+        }
         if first.status != 401 {
             // Taken without a challenge (the server has the connection signed in already): the
             // request itself, on the same connection.
+            *signing = None;
             self.set_signed_in();
-            return self.send_on_conn(req, false);
+            return self.send_on_conn(req, false).map(|r| (r, None));
         }
         // The channel the challenge came on, which the answer goes on too.
         let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding()).map(|b| crate::stream::binding::ntlm_hash(&b));
         let answer = self.ntlm_answer(&first, name, binding.as_ref()).map_err(|e| (e, false))?;
-        let resp = self.send_on_conn(&req.clone().header("Authorization", &answer), false)?;
-        if resp.status != 401 {
+        // On the challenge's connection only: closed again, the sign-in fails without its answer.
+        let mut answering = None;
+        let resp = self.send_on_conn_then(&req.clone().header("Authorization", &answer), false, || {
+            answering = signing.take().map(SigningIn::sent);
+        })?;
+        let took = resp.status != 401;
+        if took {
             self.set_signed_in();
+            gate.took(&self.user, &self.password);
         }
-        Ok(resp)
+        drop(answering);
+        Ok((resp, Some(took)))
     }
 
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
@@ -138,18 +171,41 @@ impl Client {
         } else if let Some(mailbox) = self.anchor.borrow().as_ref() {
             base = base.header("X-AnchorMailbox", mailbox);
         }
+        // An NTLM sign-in begins with no other request of this program's to the server begun
+        // meanwhile, from any of its connections ([`Gate`]), until its answer to the challenge is
+        // sent; the first request of a connection that doesn't know how to sign in yet (the
+        // server's 401 says) too: its answer would free one of the proxy's connections during
+        // another's sign-in.
+        let gate = Gate::of(&self.url);
+        let mut signing = None;
         // A connection kept open that the server had closed (idle too long) fails the request
         // before it's read: it goes again on a new connection, once.
         let mut resent = false;
         // A signed-in connection told 401 is signed in again, once, before it's a refusal.
         let mut signed_again = false;
+        // A sign-in refused with the password the server took before in this run is done again,
+        // once ([`Gate::retry`]); held until this returns, when its verdict is known to the
+        // others refused meanwhile, who wait for it.
+        let mut again: Option<gate::Retry> = None;
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
             let was_signed_in = matches!(scheme, Scheme::Ntlm(_)) && self.signed_in();
+            let signing_in = matches!(scheme, Scheme::Ntlm(_)) && !was_signed_in;
+            if !signing_in && scheme != Scheme::Unknown {
+                signing = None;
+                gate.request();
+            } else if signing.is_none() {
+                signing = Some(gate.sign_in());
+            }
+            // Whether the server took this sign-in's answer to its challenge, when one was sent.
+            let mut answered = None;
             let sent = match scheme {
                 Scheme::Basic => self.send_on_conn(&base.clone().header("Authorization", &self.basic()), true),
-                Scheme::Ntlm(name) if !was_signed_in => self.ntlm(&base, name),
+                Scheme::Ntlm(name) if signing_in => self.ntlm(&base, name, &gate, &mut signing).map(|(resp, took)| {
+                    answered = took;
+                    resp
+                }),
                 Scheme::Ntlm(_) | Scheme::Unknown => self.send_on_conn(&base, true),
             };
             let resp = match sent {
@@ -182,6 +238,22 @@ impl Client {
             // before telling the account to ask for it.
             if was_signed_in && next == scheme && !signed_again {
                 signed_again = true;
+                *self.conn.borrow_mut() = None;
+                continue;
+            }
+            // A sign-in refused with the password the server took before, in this run: its answer
+            // may have reached another of the server's connections than its challenge's (a proxy
+            // that closed its connection to the server between them, or let another request come
+            // between them). Signed in again once, on a new connection. A wrong password was never
+            // taken, and is sent once; a password changed on the server since costs this one more
+            // refusal in the whole run ([`Gate::retry`]).
+            if answered == Some(false)
+                && again.is_none()
+                && next == scheme
+                && let Some(retry) = gate.retry(&self.user, &self.password)
+            {
+                again = Some(retry);
+                log::info!("ews: a sign-in with the password the server took earlier was refused; signing in again once, on a new connection");
                 *self.conn.borrow_mut() = None;
                 continue;
             }

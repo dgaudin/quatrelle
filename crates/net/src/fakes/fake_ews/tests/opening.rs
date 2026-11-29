@@ -136,9 +136,11 @@ fn busy(server: &super::super::server::Server, pool: &mut Pool, store: &Store, h
 
 /// A password changed in Active Directory while the account is open: the main connection stays
 /// signed in, a copy of it is refused. That is paid once for the session: the messages come
-/// whole on the main connection once its work is done, and no copy is tried again.
+/// whole on the main connection once its work is done, and no copy is tried again. Paid once is
+/// the copy's refusal and the one sign-in done again for a password the server took (a proxy may
+/// have lost its challenge), which is done once in the run.
 #[test]
-fn a_copy_refused_during_a_sync_costs_one_refused_sign_in() {
+fn a_copy_refused_during_a_sync_is_paid_once() {
     let server = serve(mailbox());
     let store = crate::fake::tests_store("ews-busy-refused");
     let mut pool = start(&server, &store);
@@ -153,13 +155,13 @@ fn a_copy_refused_during_a_sync_costs_one_refused_sign_in() {
     let took =
         shown_in(&mut pool, vec![(Job::FetchBody { key: small.clone() }, small.clone()), (Job::FetchTextFirst { key: big.clone() }, big.clone())]);
     eprintln!("a copy refused: shown in {took:?}, {} refused sign-ins", refused());
-    assert_eq!(refused(), 1, "{:?}", server.data.lock().unwrap().refused_sign_ins);
+    assert_eq!(refused(), 2, "{:?}", server.data.lock().unwrap().refused_sign_ins);
     eventually("both kept", || store.has_body(&big) && store.has_body(&small));
     // Another sync, another message: the main connection brings it, no copy is tried.
     let other = store.load_folder("a1", &archive(&store)).unwrap().messages[0].key.clone();
     busy(&server, &mut pool, &store, Duration::from_secs(2));
     shown_in(&mut pool, vec![(Job::FetchBody { key: other.clone() }, other)]);
-    assert_eq!(refused(), 1, "{:?}", server.data.lock().unwrap().refused_sign_ins);
+    assert_eq!(refused(), 2, "{:?}", server.data.lock().unwrap().refused_sign_ins);
     server.data.lock().unwrap().slow_counts = None;
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());

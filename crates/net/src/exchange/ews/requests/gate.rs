@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! What the requests to one Exchange server go through ([`Gate`]): one NTLM sign-in at a time, and
+//! no request begun while one is under way, for a proxy that pools its connections to the server.
+
+use std::collections::hash_map::RandomState;
+use std::collections::{BTreeMap, VecDeque};
+use std::hash::BuildHasher;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+/// The gates of the servers EWS is reached at, by origin.
+static GATES: Mutex<BTreeMap<String, Arc<Gate>>> = Mutex::new(BTreeMap::new());
+
+/// Most servers whose gates are kept: past it, those no request is going through are let go.
+const GATES_MAX: usize = 64;
+
+/// Most sign-ins a gate remembers the server took.
+const TOOK_MAX: usize = 16;
+
+/// How long a sign-in holds the server's other requests back at most. From its first message
+/// until its answer to the challenge is sent is what needs holding; a sign-in stuck on a server
+/// that doesn't answer lets the others go on after it.
+pub(super) const HOLD: Duration = Duration::from_secs(10);
+
+/// How long a sign-in's answer to its challenge, once sent, still holds the others back: the
+/// proxy has it before a request sent after it, and passes it on first.
+pub(super) const GRACE: Duration = Duration::from_millis(50);
+
+/// What the requests to one server go through: one sign-in at a time, and no request begun while
+/// one is under way. NTLM signs in a connection in two requests, the second on the connection the
+/// first was answered on; a proxy that passes each request on over whichever of its own
+/// connections to the server is free (Envoy, by default) sent one connection's answer down
+/// another's when a request of another connection came between them, and the server refused it
+/// (issue #342): taken for a wrong password. With nothing begun between them, the
+/// proxy's connection freed last, the one the challenge came on, takes the answer too. Requests
+/// already out go on: a long download holds no sign-in up; and the others go on once the answer
+/// to the challenge is sent ([`SigningIn::sent`]), so a sign-in carrying a long download (its
+/// answer is the request itself) holds nothing up either.
+#[derive(Default)]
+pub(crate) struct Gate {
+    state: Mutex<State>,
+    /// Told when a sign-in ends.
+    ended: Condvar,
+    /// Told when a sign-in's verdict is known ([`Answering`]), and when a sign-in done again ends
+    /// ([`Retry`]).
+    verdict: Condvar,
+    /// The fingerprints' keys, this run's own.
+    keys: RandomState,
+}
+
+#[derive(Default)]
+struct State {
+    /// The sign-in holding the others back: its number, and when it began.
+    holding: Option<(u64, Instant)>,
+    /// The number the next sign-in takes.
+    next: u64,
+    /// The sign-ins the server took in this run, the latest last.
+    took: VecDeque<Took>,
+    /// How many sign-ins the server took in this run.
+    taken: u64,
+    /// The sign-ins whose answer to their challenge is sent, their verdict not known yet.
+    answering: usize,
+}
+
+/// A sign-in the server took.
+#[derive(Clone, Copy)]
+struct Took {
+    /// A fingerprint of the user name and password (never the password itself).
+    fingerprint: u64,
+    /// Which of the run's sign-ins it was ([`State::taken`]).
+    taken: u64,
+    /// A sign-in refused with it is being done again ([`Retry`]): another refused meanwhile waits
+    /// for its verdict.
+    retrying: bool,
+}
+
+/// A sign-in under way at a [`Gate`]: the server's other requests wait until it's dropped (or
+/// [`HOLD`] has passed).
+pub(crate) struct SigningIn {
+    gate: Arc<Gate>,
+    number: u64,
+}
+
+impl SigningIn {
+    /// Its answer to the challenge is sent: the others go on, [`GRACE`] later; its verdict is
+    /// awaited until the [`Answering`] is dropped (the server's taking it told first,
+    /// [`Gate::took`]).
+    pub(crate) fn sent(self) -> Answering {
+        std::thread::sleep(GRACE);
+        let gate = self.gate.clone();
+        gate.lock().answering += 1;
+        drop(self);
+        Answering { gate }
+    }
+}
+
+/// A sign-in whose answer to its challenge is sent, its verdict not known yet: a sign-in refused
+/// meanwhile waits for it ([`Gate::retry`]), as the refusal may be the proxy's doing (that
+/// answer's connection freed on its way).
+pub(crate) struct Answering {
+    gate: Arc<Gate>,
+}
+
+impl Drop for Answering {
+    fn drop(&mut self) {
+        let mut st = self.gate.lock();
+        st.answering = st.answering.saturating_sub(1);
+        drop(st);
+        self.gate.verdict.notify_all();
+    }
+}
+
+impl Drop for SigningIn {
+    fn drop(&mut self) {
+        let mut st = self.gate.lock();
+        if st.holding.is_some_and(|(n, _)| n == self.number) {
+            st.holding = None;
+        }
+        drop(st);
+        self.gate.ended.notify_all();
+    }
+}
+
+/// A refused sign-in being done again, for a password the server took ([`Gate::retry`]). Once
+/// it's over, the password is taken only if the server took it again meanwhile ([`Gate::took`]):
+/// refused again (changed on the server since) or failed some other way, no sign-in refused
+/// with it is done again in this run until the server takes it again.
+pub(crate) struct Retry {
+    gate: Arc<Gate>,
+    fingerprint: u64,
+    taken: u64,
+}
+
+impl Drop for Retry {
+    fn drop(&mut self) {
+        let mut st = self.gate.lock();
+        let (f, taken) = (self.fingerprint, self.taken);
+        st.took.retain(|t| t.fingerprint != f || t.taken != taken);
+        drop(st);
+        self.gate.verdict.notify_all();
+    }
+}
+
+impl Gate {
+    /// The gate of the server at `url` (by its origin).
+    pub(crate) fn of(url: &str) -> Arc<Gate> {
+        let origin = crate::http::Url::parse(url).map(|u| u.origin()).unwrap_or_else(|_| url.to_ascii_lowercase());
+        let mut gates = GATES.lock().unwrap_or_else(PoisonError::into_inner);
+        if gates.len() >= GATES_MAX && !gates.contains_key(&origin) {
+            gates.retain(|_, g| Arc::strong_count(g) > 1);
+        }
+        gates.entry(origin).or_default().clone()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Once no sign-in holds the others back: its state, locked.
+    fn quiet(&self) -> MutexGuard<'_, State> {
+        let mut st = self.lock();
+        while let Some((_, since)) = st.holding {
+            let held = since.elapsed();
+            if held >= HOLD {
+                log::info!("ews: a sign-in held the server's other requests back for {} s; they go on", HOLD.as_secs());
+                st.holding = None;
+                break;
+            }
+            st = match self.ended.wait_timeout(st, HOLD.saturating_sub(held)) {
+                Ok((st, _)) => st,
+                Err(e) => e.into_inner().0,
+            };
+        }
+        st
+    }
+
+    /// A request may begin: no sign-in holds the others back.
+    pub(crate) fn request(&self) {
+        drop(self.quiet());
+    }
+
+    /// A sign-in begins, once no other holds the server's requests back.
+    pub(crate) fn sign_in(self: &Arc<Gate>) -> SigningIn {
+        let mut st = self.quiet();
+        let number = st.next;
+        st.next = st.next.wrapping_add(1);
+        st.holding = Some((number, Instant::now()));
+        SigningIn { gate: self.clone(), number }
+    }
+
+    fn fingerprint(&self, user: &str, password: &str) -> u64 {
+        self.keys.hash_one((user, password))
+    }
+
+    /// The server took `user`'s sign-in with `password`.
+    pub(crate) fn took(&self, user: &str, password: &str) {
+        let fingerprint = self.fingerprint(user, password);
+        let mut st = self.lock();
+        st.taken = st.taken.wrapping_add(1);
+        let taken = st.taken;
+        st.took.retain(|t| t.fingerprint != fingerprint);
+        while st.took.len() >= TOOK_MAX {
+            st.took.pop_front();
+        }
+        st.took.push_back(Took { fingerprint, taken, retrying: false });
+        drop(st);
+        self.verdict.notify_all();
+    }
+
+    /// Whether a sign-in of `user`'s refused with `password` is done once more: the server took
+    /// that password before, in this run (a proxy lost the challenge, or freed another of its
+    /// connections between it and its answer). First the verdicts awaited are known ([`HOLD`] at
+    /// most): another sign-in's whose answer is out (the server may be taking that password just
+    /// now), and one done again's (one at a time). A sign-in done again and refused forgets the
+    /// password: a wrong one is never done again, and one changed on the server costs this one
+    /// more refusal in the whole run, never one at each request or connection.
+    pub(crate) fn retry(self: &Arc<Gate>, user: &str, password: &str) -> Option<Retry> {
+        let fingerprint = self.fingerprint(user, password);
+        let until = Instant::now() + HOLD;
+        let mut st = self.lock();
+        loop {
+            let awaited = st.answering > 0 || st.took.iter().any(|t| t.fingerprint == fingerprint && t.retrying);
+            let left = until.saturating_duration_since(Instant::now());
+            if !awaited || left.is_zero() {
+                break;
+            }
+            st = match self.verdict.wait_timeout(st, left) {
+                Ok((st, _)) => st,
+                Err(e) => e.into_inner().0,
+            };
+        }
+        let t = st.took.iter_mut().find(|t| t.fingerprint == fingerprint && !t.retrying)?;
+        t.retrying = true;
+        let taken = t.taken;
+        Some(Retry { gate: self.clone(), fingerprint, taken })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate() -> Arc<Gate> {
+        Arc::new(Gate::default())
+    }
+
+    /// A sign-in done again is given for a password the server took, never for one it didn't,
+    /// nor another user's; taken, the password stays taken; refused (or failed), it's forgotten
+    /// until the server takes it again.
+    #[test]
+    fn a_retry_is_given_for_a_password_taken_and_forgotten_when_refused() {
+        let gate = gate();
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_none(), "never taken");
+        gate.took("CONTOSO\\riley", "pw");
+        assert!(gate.retry("CONTOSO\\zoe", "pw").is_none(), "another user's");
+        assert!(gate.retry("CONTOSO\\riley", "other").is_none(), "another password");
+        let taken = gate.retry("CONTOSO\\riley", "pw").unwrap();
+        gate.took("CONTOSO\\riley", "pw");
+        drop(taken);
+        drop(gate.retry("CONTOSO\\riley", "pw").unwrap());
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_none(), "refused again: forgotten");
+        gate.took("CONTOSO\\riley", "pw");
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_some(), "taken again");
+    }
+
+    /// A sign-in refused while another is being done again waits for its verdict: done again
+    /// too when it was taken, not when it was refused.
+    #[test]
+    fn a_refusal_meanwhile_waits_for_the_verdict() {
+        for taken in [true, false] {
+            let gate = gate();
+            gate.took("CONTOSO\\riley", "pw");
+            let first = gate.retry("CONTOSO\\riley", "pw").unwrap();
+            let waiting = {
+                let gate = gate.clone();
+                std::thread::spawn(move || gate.retry("CONTOSO\\riley", "pw").map(drop).is_some())
+            };
+            std::thread::sleep(Duration::from_millis(100));
+            if taken {
+                gate.took("CONTOSO\\riley", "pw");
+            }
+            drop(first);
+            assert_eq!(waiting.join().unwrap(), taken);
+        }
+    }
+
+    /// A sign-in refused while another's answer is out waits for its verdict: done again when
+    /// the server took that one, not when it refused it too.
+    #[test]
+    fn a_refusal_waits_for_the_answers_out() {
+        for taken in [true, false] {
+            let gate = gate();
+            let answering = gate.sign_in().sent();
+            let waiting = {
+                let gate = gate.clone();
+                std::thread::spawn(move || gate.retry("CONTOSO\\riley", "pw").map(drop).is_some())
+            };
+            std::thread::sleep(Duration::from_millis(100));
+            if taken {
+                gate.took("CONTOSO\\riley", "pw");
+            }
+            drop(answering);
+            assert_eq!(waiting.join().unwrap(), taken);
+        }
+    }
+
+    /// A sign-in done again and refused doesn't forget a password another connection's sign-in
+    /// was taken with meanwhile.
+    #[test]
+    fn a_refusal_doesnt_forget_a_password_taken_meanwhile() {
+        let gate = gate();
+        gate.took("CONTOSO\\riley", "pw");
+        let first = gate.retry("CONTOSO\\riley", "pw").unwrap();
+        gate.took("CONTOSO\\riley", "pw");
+        drop(first);
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_some());
+    }
+
+    /// The gate keeps a bounded number of sign-ins.
+    #[test]
+    fn a_gate_remembers_a_bounded_number_of_sign_ins() {
+        let gate = gate();
+        for i in 0..(TOOK_MAX * 3) {
+            gate.took("CONTOSO\\riley", &format!("pw{i}"));
+        }
+        assert_eq!(gate.lock().took.len(), TOOK_MAX);
+        assert!(gate.retry("CONTOSO\\riley", &format!("pw{}", TOOK_MAX * 3 - 1)).is_some(), "the latest kept");
+        assert!(gate.retry("CONTOSO\\riley", "pw0").is_none(), "the oldest let go");
+    }
+
+    /// A request waits for a sign-in under way, and goes on once it ends; one stuck past
+    /// [`HOLD`] holds nothing up any more.
+    #[test]
+    fn a_request_waits_for_a_sign_in_but_never_for_long() {
+        let gate = gate();
+        let signing = gate.sign_in();
+        let waiting = {
+            let gate = gate.clone();
+            std::thread::spawn(move || {
+                let began = Instant::now();
+                gate.request();
+                began.elapsed()
+            })
+        };
+        std::thread::sleep(Duration::from_millis(200));
+        drop(signing);
+        let waited = waiting.join().unwrap();
+        assert!(waited >= Duration::from_millis(150) && waited < HOLD, "{waited:?}");
+        // A sign-in that began longer ago than the hold: the next request doesn't wait for it.
+        let stuck = gate.sign_in();
+        gate.lock().holding = Some((stuck.number, Instant::now().checked_sub(HOLD).unwrap()));
+        let began = Instant::now();
+        gate.request();
+        assert!(began.elapsed() < Duration::from_secs(1), "{:?}", began.elapsed());
+        // Another sign-in begins meanwhile: the stuck one ending doesn't end its hold.
+        let next = gate.sign_in();
+        drop(stuck);
+        assert!(gate.lock().holding.is_some_and(|(n, _)| n == next.number));
+        drop(next);
+        assert!(gate.lock().holding.is_none());
+    }
+}

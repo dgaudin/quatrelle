@@ -385,6 +385,12 @@ impl Conn {
 
     /// Send a request to this server and read its answer.
     pub fn send(&mut self, req: &Request) -> Result<Response> {
+        self.send_then(req, || {})
+    }
+
+    /// [`Conn::send`], doing `sent` once the request is written whole, before its answer is read
+    /// (an NTLM sign-in lets the server's other requests go then: [`crate::ews`]'s gate).
+    pub fn send_then(&mut self, req: &Request, sent: impl FnOnce()) -> Result<Response> {
         if self.closing {
             return Err(NetError::Closed("the server closed the connection".into()));
         }
@@ -400,12 +406,13 @@ impl Conn {
         self.lost = false;
         let mut s = Counted { s: &mut self.s, read: 0 };
         let mut whole = false;
-        let sent = write_request(&mut s, req, &url, true).and_then(|()| {
+        let answered = write_request(&mut s, req, &url, true).and_then(|()| {
             whole = true;
+            sent();
             read_response(&mut s, req.max, req.method == "HEAD")
         });
         let nothing_read = s.read == 0;
-        let resp = match sent {
+        let resp = match answered {
             Ok(resp) => resp,
             Err(e) => {
                 self.unanswered = self.answered > 0 && nothing_read && closed_unread(&e);

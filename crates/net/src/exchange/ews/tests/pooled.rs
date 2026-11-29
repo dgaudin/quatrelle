@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Tests of the NTLM sign-in behind a proxy that pools its connections to the server (issue #342),
+//! over the fake server: a right password never taken for a wrong one, and a wrong one sent once.
+//! Each NTLM answer to a challenge carries the password: refused, a domain controller counts it
+//! toward locking the account, so the tests count them.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use quatrelle_model::job::Secret;
+use quatrelle_model::{AccountConfig, Event, Job, SyncStatus};
+
+use super::*;
+use crate::fakes::fake_ews::{self, DOMAIN, Data, PASSWORD, USER};
+use crate::fakes::pooling::{Pooling, Started};
+
+fn user() -> String {
+    format!("{DOMAIN}\\{USER}")
+}
+
+/// The fake server with an Inbox, and the proxy `how` in front of it.
+fn behind(how: Pooling) -> (fake_ews::Server, Started) {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = how.to(port);
+    (server, proxy)
+}
+
+fn refused(server: &fake_ews::Server) -> usize {
+    server.data.lock().unwrap().refused_sign_ins.len()
+}
+
+/// Behind a proxy that passes each request on over whichever of its connections to the server is
+/// free (Envoy's way), an account's connections signing in at once had one's NTLM answer land on
+/// the connection another's challenge was given on: refused, and taken for a wrong password.
+/// Signed in one at a time, every request goes through.
+#[test]
+fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
+    let (server, proxy) = behind(Pooling { slow: Duration::from_millis(20), ..Default::default() });
+    let url = proxy.url();
+    let workers: Vec<_> = (0..6)
+        .map(|_| {
+            let url = url.clone();
+            std::thread::spawn(move || {
+                let mut failed = Vec::new();
+                // A connection made again each round, as one after the server closed the last.
+                for _ in 0..5 {
+                    match Client::connect(&url, &user(), PASSWORD, "riley@contoso.example") {
+                        Ok(c) => failed.extend((0..2).filter_map(|_| c.mailboxes().err()).map(|e| e.to_string())),
+                        Err(e) => failed.push(e.to_string()),
+                    }
+                }
+                failed
+            })
+        })
+        .collect();
+    let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+    assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
+    // Some connections land on one of the proxy's the server has signed in already: fewer
+    // handshakes than connections, none refused.
+    assert_eq!(refused(&server), 0);
+}
+
+/// Behind a proxy that closed its connection to the server between a challenge and its answer
+/// (one that closes them after so many requests), the answer went to the server on another and
+/// was refused: with the password the server took minutes before, that was taken for a wrong
+/// one. Signed in again, once, it goes through.
+#[test]
+fn ntlm_signs_in_again_once_when_a_proxy_lost_the_challenge() {
+    // The second sign-in's challenge: the one the server asks for again after its first.
+    let (server, proxy) = behind(Pooling { close_after_challenges: 2..3, ..Default::default() });
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    server.data.lock().unwrap().forget_sign_in = true;
+    assert_eq!(c.mailboxes().unwrap().0.len(), 1, "signed in again after the lost challenge");
+    assert_eq!(server.data.lock().unwrap().handshakes, 2, "the first sign-in and the one done again");
+    assert_eq!(proxy.answers(), 3, "the first, the lost one and the one done again");
+}
+
+/// A proxy that closed the client's connection with the challenge (each client connection with
+/// its own to the server): the answer went on a new connection, to a server connection that gave
+/// no challenge, and was refused as a wrong password at the first sign-in. The sign-in starts
+/// again on the new connection, and the password goes once.
+#[test]
+fn ntlm_starts_again_when_the_connection_closed_with_the_challenge() {
+    let (server, proxy) = behind(Pooling { close_client_after_challenges: 1..2, per_client: true, ..Default::default() });
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "signed in on the new connection");
+    assert_eq!(proxy.answers(), 1, "the password went once");
+    assert_eq!(c.mailboxes().unwrap().0.len(), 1);
+}
+
+/// A proxy that closes every client connection with its challenge: NTLM can't be done through it.
+/// That's said as the connection's failure, never as a wrong password, and the password never
+/// goes (the challenge isn't answered on another connection).
+#[test]
+fn a_proxy_closing_every_connection_with_its_challenge_never_gets_the_password() {
+    let (server, proxy) = behind(Pooling { close_client_after_challenges: 1..usize::MAX, per_client: true, ..Default::default() });
+    let e = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").err().unwrap();
+    assert!(!matches!(e, NetError::Auth(_)), "not a wrong password: {e}");
+    assert_eq!(proxy.answers(), 0, "no answer sent");
+    assert_eq!(refused(&server), 0);
+}
+
+/// A wrong password, behind the proxy as straight to the server: sent once, and said so. The
+/// server never took it, so it's never tried again.
+#[test]
+fn a_wrong_password_is_sent_once() {
+    let (server, proxy) = behind(Pooling::default());
+    let e = Client::connect(&proxy.url(), &user(), "not the password", "riley@contoso.example").err().unwrap();
+    assert!(matches!(e, NetError::Auth(_)), "{e}");
+    assert_eq!((proxy.answers(), refused(&server)), (1, 1), "sent once");
+    // Straight to the server, after the right password was taken there: the wrong one still
+    // goes once.
+    let c = Client::connect(&server.url, &user(), PASSWORD, "riley@contoso.example").unwrap();
+    assert!(c.mailboxes().is_ok());
+    let before = refused(&server);
+    let e = Client::connect(&server.url, &user(), "not the password either", "riley@contoso.example").err().unwrap();
+    assert!(matches!(e, NetError::Auth(_)), "{e}");
+    assert_eq!(refused(&server), before + 1, "sent once");
+}
+
+/// The account started with a wrong password, through the worker behind the proxy: asked for its
+/// password once, the password sent once, and nothing tried after.
+#[test]
+fn a_wrong_password_is_sent_once_through_the_worker() {
+    let (server, proxy) = behind(Pooling::default());
+    let store = crate::fake::tests_store("ews-pooled-wrong");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account =
+        AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), username: user(), ews: Some(proxy.url()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret("not the password".into())) });
+    let mut asked = Vec::new();
+    // Long enough for anything that would try again.
+    let end = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < end {
+        if let Some(Event::Status { status: SyncStatus::NeedsPassword { error }, .. }) = pool.wait(Duration::from_millis(100)) {
+            asked.push(error);
+        }
+    }
+    assert_eq!(asked.len(), 1, "asked once: {asked:?}");
+    assert_eq!((proxy.answers(), refused(&server)), (1, 1), "the password sent once");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// A proxy that loses every challenge after the first (or a server that refuses everything from
+/// then on): the sign-in done again for a password the server took is done once in the whole run,
+/// never once at each request, and nothing loops.
+#[test]
+fn signing_in_again_is_bounded_when_every_challenge_is_lost() {
+    let (server, proxy) = behind(Pooling { close_after_challenges: 2..usize::MAX, ..Default::default() });
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(proxy.answers(), 1);
+    server.data.lock().unwrap().forget_sign_in = true;
+    let e = c.mailboxes().err().unwrap();
+    assert!(matches!(e, NetError::Auth(_)), "{e}");
+    assert_eq!(proxy.answers(), 3, "the refused answer and the one done again");
+    // The next request, and another connection of the account's: once each, not again.
+    assert!(c.mailboxes().is_err());
+    assert_eq!(proxy.answers(), 4, "the sign-in done again is spent");
+    assert!(Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").is_err());
+    assert_eq!(proxy.answers(), 5);
+}
+
+/// A password changed on the server while the account is open (Active Directory keeps the
+/// connections signed in, refuses new sign-ins): the sign-in done again costs one more refusal in
+/// the whole run, not one at each connection or request.
+#[test]
+fn a_password_changed_on_the_server_costs_one_more_refusal_in_the_run() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let c = Client::connect(&server.url, &user(), PASSWORD, "riley@contoso.example").unwrap();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.password_changed = true;
+        d.forget_sign_in = true;
+    }
+    assert!(matches!(c.mailboxes().err(), Some(NetError::Auth(_))));
+    assert_eq!(refused(&server), 2, "refused, and refused again once");
+    assert!(matches!(Client::connect(&server.url, &user(), PASSWORD, "riley@contoso.example").err(), Some(NetError::Auth(_))));
+    assert_eq!(refused(&server), 3, "another connection: once");
+    assert!(c.mailboxes().is_err());
+    assert_eq!(refused(&server), 4, "another request: once");
+}
+
+/// The grommunio dialect through the proxy: signed in one at a time, every request goes through,
+/// as with Exchange.
+#[test]
+fn grommunio_through_a_pooling_proxy_signs_in() {
+    let mut d = Data::default();
+    d.grommunio = fake_ews::Grommunio::all();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let proxy = Pooling { slow: Duration::from_millis(10), ..Default::default() }.to(port);
+    let workers: Vec<_> = (0..3)
+        .map(|_| {
+            let url = proxy.url();
+            std::thread::spawn(move || {
+                (0..3)
+                    .filter_map(|_| Client::connect(&url, &user(), PASSWORD, "riley@contoso.example").and_then(|c| c.mailboxes().map(|_| ())).err())
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(refused(&server), 0);
+}

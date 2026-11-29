@@ -70,7 +70,13 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
 
 /// Requests on one kept-open connection: NTLM signs it in once.
 fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
-    shared.lock().unwrap().connections += 1;
+    // The connection's number, which its NTLM challenge is made of: each connection's its own, as
+    // a real server's are (an answer to one is refused on another).
+    let number = {
+        let mut d = shared.lock().unwrap();
+        d.connections += 1;
+        d.connections
+    };
     let mut reader = BufReader::new(s.try_clone().unwrap());
     let mut signed_in = false;
     let mut challenge: Option<crate::ntlm::Challenge> = None;
@@ -147,7 +153,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             if !signed_in {
                 match auth.strip_prefix("NTLM ").and_then(unb64) {
                     Some(m) if m.get(8) == Some(&1) => {
-                        let c = crate::ntlm::make_challenge([9; 8], &[]);
+                        let c = crate::ntlm::make_challenge((0x0909_0909_0909_0909u64 ^ number as u64).to_le_bytes(), &[]);
                         challenge = crate::ntlm::challenge(&c).ok();
                         respond(&mut s, chunked, 401, &[("WWW-Authenticate", format!("NTLM {}", crate::imap::base64(&c)))], b"Sign in with NTLM");
                         continue;
