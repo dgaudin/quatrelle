@@ -16,6 +16,10 @@ pub(super) mod zones;
 impl Worker {
     /// How often the Inbox is looked at, on a server that can't say when mail comes.
     pub(super) fn poll_every(&self) -> Duration {
+        #[cfg(test)]
+        if let Some(d) = super::POLL_FOR.lock().unwrap().iter().find(|(id, _)| *id == self.acc.id).map(|(_, d)| *d) {
+            return d;
+        }
         if self.listen.on() {
             listening::LISTEN_POLL_EVERY
         } else if self.acc.ews.is_some() {
@@ -66,6 +70,8 @@ impl Worker {
         let Some(inbox) = inbox else { return };
         let synced = self.inbox_synced;
         let waiting_since = Instant::now();
+        let poll = self.poll_every();
+        let mut notifying = false;
         let result = (|| -> Result<bool> {
             let Some(Conn::Imap(c)) = self.conn.as_mut() else { return Err(NetError::Closed("not connected".into())) };
             // Mail that came after the Inbox was synced and before IDLE starts is never pushed
@@ -88,10 +94,10 @@ impl Worker {
             }
             // Told of every folder where the server can (NOTIFY, issue #232): mail its own rules
             // filed elsewhere is read as it comes, not at the next look.
-            c.notify()?;
+            notifying = c.notify()?;
             let queue = &mut self.queue;
             let closed = &mut self.closed;
-            c.idle(IDLE_FOR, || {
+            c.idle(if notifying { IDLE_FOR } else { poll.min(IDLE_FOR) }, || {
                 loop {
                     match rx.try_recv() {
                         Ok(j) => push_job(queue, j),
@@ -128,10 +134,21 @@ impl Worker {
                     );
                 }
                 // Another folder the server told of (NOTIFY) is read now too.
-                let others = match self.conn.as_mut() {
+                let mut others = match self.conn.as_mut() {
                     Some(Conn::Imap(c)) => c.take_notified(),
                     _ => Vec::new(),
                 };
+                // No NOTIFY (Zimbra, issue #232): the other folders looked at with STATUS at each
+                // look's time, as a server's rules file mail there that IDLE on the Inbox never
+                // tells of; they were read only at the next full sync, twenty minutes or more
+                // apart. The account is said to be up to date as of that look.
+                if !notifying && self.looked.is_none_or(|t| t.elapsed() >= poll) {
+                    others.extend(self.grown_elsewhere(&inbox));
+                    self.looked = Some(Instant::now());
+                    if self.last_full.is_some() {
+                        self.status(SyncStatus::Online { at: super::now() });
+                    }
+                }
                 let known: Vec<String> =
                     others.into_iter().filter(|f| *f != inbox && self.folders.iter().any(|k| k.path == *f && k.selectable)).collect();
                 for f in known {
@@ -533,5 +550,26 @@ pub(super) fn tell_noted(sink: &Sink, account: &str, folder: &str, noted: Noted)
         Noted::Nothing => {}
         Noted::Changed(change) => sink.emit(Event::FolderSynced { account: account.to_string(), folder: folder.to_string(), change }),
         Noted::Unknown => sink.emit(Event::FolderChanged { account: account.to_string(), folder: folder.to_string() }),
+    }
+}
+
+impl Worker {
+    /// The folders but the Inbox whose STATUS differs from what their last SELECT said.
+    fn grown_elsewhere(&mut self, inbox: &str) -> Vec<String> {
+        let paths: Vec<String> = self.folders.iter().filter(|f| f.selectable && f.path != inbox).map(|f| f.path.clone()).collect();
+        let Some(Conn::Imap(c)) = self.conn.as_mut() else { return Vec::new() };
+        let mut grown = Vec::new();
+        for f in paths {
+            match c.status_next(&f) {
+                Ok((v, next, n)) => {
+                    if c.seen(&f).is_none_or(|s| (s.validity, s.uid_next, s.exists) != (v, next, n)) {
+                        grown.push(f);
+                    }
+                }
+                Err(NetError::No(_) | NetError::Bad(_)) => {}
+                Err(_) => break,
+            }
+        }
+        grown
     }
 }

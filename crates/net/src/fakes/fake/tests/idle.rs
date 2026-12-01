@@ -300,3 +300,43 @@ fn mail_filed_into_another_folder_shows_at_once() {
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Issue #232 without NOTIFY (Zimbra and the like): the account waits on IDLE, and each look's
+/// time the other folders are asked with STATUS, so mail a server's rule files into one of them
+/// shows at the next look, not at the next full sync. The look is made often in this test.
+#[test]
+fn mail_filed_elsewhere_without_notify_shows_at_the_next_look() {
+    use std::time::Duration;
+    const ID: &str = "no-notify-filed";
+    crate::worker::POLL_FOR.lock().unwrap().push((ID.into(), Duration::from_millis(300)));
+    let st = State::new();
+    {
+        let mut s = st.lock().unwrap();
+        s.caps = "IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE QUOTA IDLE";
+        s.add("INBOX", "First", &[]);
+    }
+    let port = serve_tcp(&st);
+    let store = store(ID);
+    let pim = quatrelle_model::pim::Pim { dav_checked: Some(crate::worker::now()), ..Default::default() };
+    store.save_account_doc(ID, quatrelle_model::pim::PIM_DOC, &pim).unwrap();
+    let account = AccountConfig {
+        id: ID.into(),
+        email: "me@studio.example".into(),
+        username: "me@studio.example".into(),
+        imap: ServerConfig { port, security: Security::None, host: "127.0.0.1".into() },
+        smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
+        ..Default::default()
+    };
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    eventually("IDLE without NOTIFY", || st.lock().unwrap().log.last().is_some_and(|l| l == "IDLE"));
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.starts_with("NOTIFY")), "NOTIFY not in the server's caps");
+    st.lock().unwrap().add("Archive", "Filed by a rule", &[]);
+    eventually("the filed mail at the next look", || {
+        store.load_folder(ID, "Archive").map(|f| f.messages.iter().any(|m| m.subject == "Filed by a rule")).unwrap_or(false)
+    });
+    pool.submit(Job::Remove { account: ID.into() });
+    crate::worker::POLL_FOR.lock().unwrap().retain(|(id, _)| id != ID);
+    let _ = std::fs::remove_dir_all(store.root());
+}

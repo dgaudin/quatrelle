@@ -152,7 +152,8 @@ impl Fake {
                 Some(b) => {
                     let (n, unseen) = (b.msgs.len(), b.msgs.iter().filter(|m| !m.flags.iter().any(|f| f == "\\Seen")).count());
                     if upper.contains("UIDNEXT") {
-                        self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UIDNEXT {})", b.uid_next));
+                        let validity = if upper.contains("UIDVALIDITY") { format!(" UIDVALIDITY {}", b.validity) } else { String::new() };
+                        self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UIDNEXT {}{validity})", b.uid_next));
                     } else {
                         self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UNSEEN {unseen})"));
                     }
