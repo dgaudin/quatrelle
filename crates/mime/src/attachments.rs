@@ -25,7 +25,7 @@ pub use index_text::{IndexStats, index_doc_stats};
 pub(crate) use kind::from_header;
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 #[cfg(test)]
-pub(crate) use parts::padded_base64;
+pub(crate) use parts::base64_before_footer;
 use parts::sent_bytes;
 pub(crate) use parts::{body_html, body_text, contents, dmarc_failed, files_of, header_raw, part_text};
 pub(crate) use server_html::html_is_real;
