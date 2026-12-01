@@ -6,10 +6,11 @@
 //! background selects the day.
 
 use quatrelle_engine::AgendaItem;
+use quatrelle_engine::model::dates::civil_from_days;
 
 use super::calendar_menu::{SIZE, day_view, right_click, shown};
 use super::*;
-use crate::calendar::{HOUR, Pick, chip_id, month_day_id};
+use crate::calendar::{HOUR, Pick, all_day_id, chip_id, month_day_id};
 
 pub(super) fn chip_rect(ctx: &egui::Context, item: &AgendaItem) -> egui::Rect {
     ctx.read_response(chip_id(item)).map(|r| r.rect).expect("the chip is drawn")
@@ -201,4 +202,32 @@ fn a_click_selects_a_month_day() {
     assert!(f.summary.is_empty(), "a new appointment: {}", f.summary);
     assert_eq!(f.start, "09:00");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A double click on the all-day strip opens a new all-day event on that day, in a week with
+/// no all-day event (the strip is drawn all the same) as in one with some.
+#[test]
+fn a_double_click_on_the_all_day_strip_adds_an_all_day_event() {
+    for (name, step) in [("all-day-strip", 0), ("all-day-strip-busy", 2)] {
+        let (mut a, dir, ctx) = day_view(name, step);
+        let day = a.session.cal_days().0;
+        let strip = ctx.read_response(all_day_id(day, 0)).map(|r| r.rect).expect("the all-day strip is drawn");
+        let (d0, d1) = a.session.cal_days();
+        let items = a.session.agenda(a.session.local_midnight(d0), a.session.local_midnight(d1));
+        // Below the chips when there are some: the strip's last lane (left empty or not, the
+        // first empty point found under the chips).
+        let at = (0..strip.height() as i32)
+            .rev()
+            .map(|dy| egui::pos2(strip.max.x - 4.0, strip.min.y + dy as f32))
+            .find(|p| !items.iter().any(|i| ctx.read_response(chip_id(i)).is_some_and(|r| r.rect.contains(*p))))
+            .expect("an empty point in the strip");
+        click_at(&ctx, &mut a, at, 2, SIZE);
+        let f = form(&a).expect("a new event opened");
+        assert!(f.summary.is_empty(), "a new event: {}", f.summary);
+        assert!(f.all_day, "all day");
+        let (y, m, d) = civil_from_days(day);
+        let date = format!("{y:04}-{m:02}-{d:02}");
+        assert_eq!((f.date.as_str(), f.end_date.as_str()), (date.as_str(), date.as_str()), "on the day clicked");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

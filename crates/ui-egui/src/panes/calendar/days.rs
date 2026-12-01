@@ -3,10 +3,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The Day, Work week, Week and Next 7 days views: the days in columns over the hours (each
 //! calendar in a pane of its own when side by side), a line for each step of the time scale and
-//! the whole day or only the working hours ([`Hours`]), the all-day events in a strip above, the
-//! tasks due in one below ([`super::daily_tasks`]), a click on an empty line selecting it, a drag
-//! selecting a stretch of them and a double click adding an event over it ([`super::pick`]), and
-//! appointments dragged to another time ([`super::drag`]).
+//! the whole day or only the working hours ([`Hours`]), the all-day events in a strip above (a
+//! double click on a day's empty part of it adding an all-day event), the tasks due in one below
+//! ([`super::daily_tasks`]), a click on an empty line selecting it, a drag selecting a stretch of
+//! them and a double click adding an event over it ([`super::pick`]), and appointments dragged to
+//! another time ([`super::drag`]).
 
 use super::*;
 use drag::Area;
@@ -41,6 +42,11 @@ pub(super) fn new_all_day_in(s: &Session, first: i64, last: i64, inviting: bool,
         }
     }
     Action::Dialog(d)
+}
+
+/// The id of `day`'s part of the all-day strip in pane `pane` (the tests find it by this).
+pub(crate) fn all_day_id(day: i64, pane: usize) -> egui::Id {
+    egui::Id::unique(("calendar-all-day", day, pane))
 }
 
 /// The space between calendars shown side by side.
@@ -113,9 +119,12 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             clip.text(pos2(x + 8.0, head.min.y + 32.0), Align2::LEFT_CENTER, dd.to_string(), font, if today_col { t.accent } else { t.text });
         }
     }
-    // All-day events, across their days (in their calendar's pane).
+    // The calendar of pane `j`, when calendars are side by side.
+    let pane_cal = |j: usize| cals.get(j).filter(|_| k > 1);
+    // All-day events, across their days (in their calendar's pane), in a strip always shown: a
+    // double click on a day's empty part of it adds an all-day event on that day, as Outlook's.
     let all_day: Vec<&AgendaItem> = items.iter().filter(|i| i.all_day || i.end - i.start >= 86_400).collect();
-    if !all_day.is_empty() {
+    {
         let mut lanes: Vec<Vec<(usize, i64, i64)>> = Vec::new();
         let mut placed: Vec<(usize, &AgendaItem)> = Vec::new();
         for it in &all_day {
@@ -130,8 +139,24 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             }
             placed.push((lane, it));
         }
-        let (strip, _) = ui.allocate_exact_size(vec2(full.width(), 20.0 * lanes.len().min(4) as f32 + 6.0), Sense::hover());
+        let (strip, _) = ui.allocate_exact_size(vec2(full.width(), 20.0 * lanes.len().clamp(1, 4) as f32 + 6.0), Sense::hover());
         ui.painter().text(pos2(strip.min.x + gutter - 6.0, strip.min.y + 10.0), Align2::RIGHT_CENTER, tl!("All day"), theme::regular(11.0), t.faint);
+        // Each day's part of the strip, under the chips (made first, so a chip over it takes the
+        // pointer): lit under the pointer, a double click adding an all-day event that day in
+        // that pane's calendar.
+        for j in 0..k {
+            for i in 0..n {
+                let day = d0 + i;
+                let r = Rect::from_min_size(pos2(strip.min.x + day_x(i, j), strip.min.y), vec2(cw, strip.height()));
+                let resp = ui.interact(r, all_day_id(day, j), Sense::click());
+                if resp.hovered() && st.cal_drag.is_none() {
+                    ui.painter().rect_filled(r.shrink(1.0), 2.0, t.hover_row);
+                }
+                if resp.double_clicked() {
+                    acts.push(new_all_day_in(s, day, day, false, pane_cal(j)));
+                }
+            }
+        }
         for (lane, it) in placed.into_iter().filter(|(l, _)| *l < 4) {
             let (a, b) = (day_of(it.start, s).max(d0), day_of(it.end.max(it.start + 1) - 1, s).min(d1 - 1));
             let r = Rect::from_min_size(
@@ -201,8 +226,6 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             // hour at first, as long as the time scale says.
             let half_at = |y: f32| hours.line_at(grid.min.y, y);
             let step = hours.line_secs();
-            // The calendar of pane `j`, when calendars are side by side.
-            let pane_cal = |j: usize| cals.get(j).filter(|_| k > 1);
             // Whether the stretch selected covers half hour `half` of `day` in pane `j`.
             let inside = |st: &UiState, day: i64, j: usize, half: i64| {
                 matches!(&st.cal_pick, Some(Pick::Slot { day: d, half: f, last: l, pane: p })

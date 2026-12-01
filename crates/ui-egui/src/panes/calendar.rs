@@ -25,6 +25,8 @@ mod menu;
 mod pick;
 mod schedule;
 mod side;
+#[cfg(test)]
+pub(crate) use days::all_day_id;
 use days::days;
 pub use drag::Drag;
 #[cfg(test)]
