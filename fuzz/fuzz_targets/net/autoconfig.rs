@@ -78,7 +78,9 @@ fuzz_target!(|data: &[u8]| {
             .any(|s| site(&s.host) != own_site);
         let direct = (selector & 1 != 0 && found.source == "studio.example") || (selector & 2 != 0 && found.source == "the ISP database");
         if found.source.contains("Microsoft 365") {
-            if selector & 1 == 0 && site(&found.config.imap.host) != own_site {
+            // The IMAP settings kept beside it came from the domain itself or from the ISP
+            // database about the domain (unmarked, as above), or else through DNS (marked).
+            if selector & 3 == 0 && site(&found.config.imap.host) != own_site {
                 assert!(found.unverified, "{found:?}");
             }
         } else if !direct && off_site {
