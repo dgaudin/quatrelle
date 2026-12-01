@@ -30,7 +30,7 @@ const MOST_COMMANDS: usize = 64;
 /// (permissions, sharing) can be asked for then.
 pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result<(), String> {
     let commands = commands_of(args)?;
-    let within = Duration::from_secs(args.opt("--timeout").and_then(|t| t.parse().ok()).unwrap_or(180));
+    let within = args.timeout(180);
     // Session::open queued a start for each account with a server (and Teams'): not this
     // command's work. What the commands queue themselves is all that runs.
     let _ = s.take_jobs();

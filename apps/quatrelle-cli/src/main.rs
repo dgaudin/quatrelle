@@ -105,6 +105,12 @@ impl Args {
     fn opt(&self, name: &str) -> Option<String> {
         self.rest.iter().position(|a| a == name).and_then(|i| self.rest.get(i + 1)).cloned()
     }
+    /// `--timeout SECS`, `default_secs` without it: a week at most, so that the clock can always
+    /// count to it (a larger one overflowed `Instant` and ended the CLI).
+    fn timeout(&self, default_secs: u64) -> Duration {
+        let secs = self.opt("--timeout").and_then(|t| t.parse().ok()).unwrap_or(default_secs);
+        Duration::from_secs(secs.min(MAX_TIMEOUT_SECS))
+    }
     /// A switch given (`--headers`); it goes after the positional arguments.
     fn flag(&self, name: &str) -> bool {
         self.rest.iter().any(|a| a == name)
@@ -179,19 +185,44 @@ fn drive(s: &mut Session, pool: &mut Pool, timeout: Duration, mut done: impl FnM
     let end = Instant::now() + timeout;
     while Instant::now() < end {
         let Some(e) = pool.wait(Duration::from_millis(250)) else { continue };
-        if let Some(line) = progress(&e) {
-            errln!("{line}");
-        }
         let verdict = done(&e);
-        s.apply(e);
-        for j in s.take_jobs() {
-            pool.submit(j);
-        }
+        take(s, pool, e);
         if let Some(v) = verdict {
             return v;
         }
     }
     Err("timed out".into())
+}
+
+/// One event taken in: its progress line, the session's answer, the jobs that answer queues.
+fn take(s: &mut Session, pool: &mut Pool, e: Event) {
+    if let Some(line) = progress(&e) {
+        errln!("{line}");
+    }
+    s.apply(e);
+    for j in s.take_jobs() {
+        pool.submit(j);
+    }
+}
+
+/// The longest `--timeout` taken: a week.
+const MAX_TIMEOUT_SECS: u64 = 7 * 24 * 3600;
+/// Once `sync` is online, it goes on taking in what the account sends until this long passes
+/// without an event: the messages downloaded ahead just after, and what the fraud watch finds
+/// in them, are in the cache when it ends.
+const SETTLE_QUIET: Duration = Duration::from_secs(5);
+/// At most this long, though: an account downloading a large mailbox ahead never goes quiet
+/// (the app goes on with it; the CLI ends).
+const SETTLE_MAX: Duration = Duration::from_secs(60);
+
+/// What comes after online, until [`SETTLE_QUIET`] passes without an event or `until` comes.
+fn settle(s: &mut Session, pool: &mut Pool, until: Instant) {
+    let mut last = Instant::now();
+    while Instant::now() < until && last.elapsed() < SETTLE_QUIET {
+        let Some(e) = pool.wait(Duration::from_millis(250)) else { continue };
+        last = Instant::now();
+        take(s, pool, e);
+    }
 }
 
 fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> {
@@ -379,7 +410,8 @@ fn run() -> Result<(), String> {
             let account = pick_account(&s, &args)?;
             let mut pool = start(&mut s, &store, &account)?;
             let test = cmd == "test";
-            let timeout = Duration::from_secs(args.opt("--timeout").and_then(|t| t.parse().ok()).unwrap_or(if test { 60 } else { 900 }));
+            let timeout = args.timeout(if test { 60 } else { 900 });
+            let end = Instant::now() + timeout;
             let mut folders_seen = false;
             let r = drive(&mut s, &mut pool, timeout, |e| match e {
                 Event::Folders { folders, .. } if test && !folders_seen => {
@@ -396,6 +428,9 @@ fn run() -> Result<(), String> {
                 Event::Status { status: SyncStatus::NeedsTrust { site }, .. } => Some(Err(format!("{site} isn't allowed for this account"))),
                 _ => None,
             });
+            if r.is_ok() && !test {
+                settle(&mut s, &mut pool, end.min(Instant::now() + SETTLE_MAX));
+            }
             finish(pool);
             r?;
             if !test {
@@ -407,7 +442,7 @@ fn run() -> Result<(), String> {
             let mut pool = start(&mut s, &store, &account)?;
             // Queues the read; the answer here is the last audit's.
             s.run("security.rules.audit", &json!({"account": account})).map_err(|e| e.to_string())?;
-            let timeout = Duration::from_secs(args.opt("--timeout").and_then(|t| t.parse().ok()).unwrap_or(120));
+            let timeout = args.timeout(120);
             let acc = account.clone();
             // Both reads answer: the rules' and the other signals' (whichever comes first).
             let (mut rules_read, mut signals_read) = (false, false);
@@ -699,5 +734,18 @@ mod tests {
         assert_eq!(printable("Riley\rSpoofed"), "Riley\\rSpoofed");
         assert_eq!(printable("a\u{9b}2Jb\u{7f}c\0d"), "a\\u{9b}2Jb\\u{7f}c\\u{0}d");
         assert_eq!(printable("ends with\r"), "ends with\\r");
+    }
+
+    /// A `--timeout` too large for the clock (u64::MAX seconds overflowed `Instant` and ended the
+    /// CLI) is taken as a week; a usual one, or none, as asked.
+    #[test]
+    fn a_huge_timeout_is_kept_within_what_the_clock_counts() {
+        let args = |rest: &[&str]| Args { rest: rest.iter().map(|a| (*a).to_string()).collect() };
+        let huge = args(&["--timeout", "18446744073709551615"]).timeout(60);
+        assert_eq!(huge, Duration::from_secs(MAX_TIMEOUT_SECS));
+        assert!(Instant::now().checked_add(huge).is_some());
+        assert_eq!(args(&["--timeout", "30"]).timeout(60), Duration::from_secs(30));
+        assert_eq!(args(&["--timeout", "soon"]).timeout(60), Duration::from_secs(60));
+        assert_eq!(args(&[]).timeout(900), Duration::from_secs(900));
     }
 }
