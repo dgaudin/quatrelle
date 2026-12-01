@@ -55,7 +55,7 @@ pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 use attachments::{attached, body_html, body_text, dmarc_failed, files_of, has_real_attachments, header_raw, html_is_real};
 use files::attachment_name;
-pub use files::{OpenRisk, alt_code_char, alt_code_pages, alt_code_system_pages, mime_from_name, open_risk, runs_code, sanitize_filename};
+pub use files::{OpenRisk, mime_from_name, open_risk, runs_code, sanitize_filename};
 pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
 pub use html::*;

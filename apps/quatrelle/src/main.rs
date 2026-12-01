@@ -85,13 +85,11 @@ impl Backend for PoolBackend {
 /// Quatrelle's own handling of each window's input, before egui reads it, for every window: the
 /// main one and each message's, meeting's and reminders' (eframe's `viewport_hooks` runs for all
 /// of them, where `App::raw_input_hook` misses the windows drawn with `show_viewport_immediate`).
-/// For now Windows' Alt+numpad character codes ([`quatrelle_ui_egui::alt_codes`], in the code
-/// pages of the system); other keys taken from the window's input belong here too.
+/// For now Windows' Alt+numpad character codes ([`quatrelle_ui_egui::alt_codes`]: their digits
+/// kept out of the text, the character Windows' own); other keys taken from the window's input
+/// belong here too.
 #[cfg(windows)]
-struct WindowInput {
-    /// The (ANSI, OEM) code pages Alt codes are read in ([`quatrelle_ui_egui::alt_code_pages`]).
-    alt_pages: (u16, u16),
-}
+struct WindowInput;
 
 #[cfg(windows)]
 impl eframe::ViewportHooks for WindowInput {
@@ -103,7 +101,7 @@ impl eframe::ViewportHooks for WindowInput {
     }
 
     fn raw_input(&self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        quatrelle_ui_egui::alt_codes(ctx, raw_input, self.alt_pages);
+        quatrelle_ui_egui::alt_codes(ctx, raw_input);
     }
 }
 
@@ -453,7 +451,7 @@ fn main() -> eframe::Result {
     // upstream). Elsewhere the window's input is egui's, unchanged.
     #[cfg(windows)]
     {
-        options.viewport_hooks = Some(Arc::new(WindowInput { alt_pages: quatrelle_ui_egui::alt_code_pages() }));
+        options.viewport_hooks = Some(Arc::new(WindowInput));
     }
     // Linux and the BSDs: through XWayland on a Wayland desktop, so attachments drag in and out.
     #[cfg(all(unix, not(target_os = "macos")))]
