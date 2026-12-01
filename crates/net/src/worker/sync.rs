@@ -236,7 +236,7 @@ impl Worker {
         // list isn't shown before then, or it would show the server's old state a moment.
         let early = matches!(self.conn, Some(Conn::Ews(_))) && !self.waiting_in(path);
         let result = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => sync_folder(c, &store, &id, path, &opts),
+            Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts),
             Some(Conn::Jmap(c)) => {
                 let r = jmap::sync_folder(c, &mut self.jstate, &store, &id, path, &opts);
                 self.save_jstate();
@@ -275,6 +275,26 @@ impl Worker {
         let newest = result.as_ref().ok().and_then(|r| r.newest);
         self.apply_report(path, result, noting);
         newest
+    }
+
+    /// An IMAP folder synced, its list shown as soon as it's saved, with the changes waiting here
+    /// put back over it (issue #357): then its newest messages are downloaded and its mail
+    /// counted, which took seconds more, or minutes for a first sync's newest of each folder.
+    fn sync_imap_folder(&mut self, path: &str, store: &Store, opts: &SyncOptions) -> Result<SyncReport> {
+        let id = self.id();
+        let listed = match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => crate::sync::list_folder(c, store, &id, path, opts)?,
+            _ => return Err(NetError::Closed("not connected".into())),
+        };
+        let r = &listed.report;
+        if r.new + r.changed + r.removed > 0 || r.reset {
+            self.reapply_waiting(path);
+            self.sink.emit(Event::FolderChanged { account: id.clone(), folder: path.to_string() });
+        }
+        match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => crate::sync::finish_folder(c, store, &id, path, listed, opts),
+            _ => Err(NetError::Closed("not connected".into())),
+        }
     }
 
     /// What a folder's sync changed: its counts, its list if any, and the account's state.
