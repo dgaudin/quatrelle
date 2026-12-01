@@ -30,6 +30,9 @@ impl Session {
         let written = match &e {
             Event::FolderChanged { account, folder } | Event::FolderSynced { account, folder, .. } => {
                 self.disk_folder_changed(account, folder);
+                if matches!(&e, Event::FolderChanged { .. }) {
+                    self.drafts_listed(account, folder);
+                }
                 Some((account.clone(), folder.clone()))
             }
             _ => None,
@@ -549,6 +552,15 @@ impl Session {
                     Some(who) => self.notice_with("{who}: {error}", &[("who", &who), ("error", &message)], true),
                     None if account.is_empty() => self.notice(message, true),
                     None => self.notice_with("{who}: {error}", &[("who", &account), ("error", &message)], true),
+                }
+            }
+            Event::DraftNotice { account, message } => {
+                // After a draft saved on its own (#327): the message says it was saved.
+                if self.quiet_saves.contains(&account) {
+                    log::info!("{account}: {message}");
+                } else {
+                    let who = self.account(&account).map(|a| a.config.email.clone()).filter(|w| !w.is_empty()).unwrap_or_else(|| account.clone());
+                    self.notice(format!("{who}: {message}"), true);
                 }
             }
         }

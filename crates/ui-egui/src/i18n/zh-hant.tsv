@@ -8,6 +8,7 @@
 	1 attachment	1 個附件
 	1. List	1. 清單
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	正在撰寫的郵件在有變更時依此頻率儲存到草稿
 	Accounts	帳戶
 	Accounts and settings	帳戶和設定
 	Add a subject	新增主旨
@@ -222,6 +223,9 @@
 	Run on the folder on screen	在目前顯示的資料夾上執行
 	S	S
 	Same as the system	與系統相同
+	Save drafts as you write	撰寫時儲存草稿
+	Saved {time}	已於 {time} 儲存
+	The message being written couldn't be saved in Drafts: {e}	無法將正在撰寫的郵件儲存到草稿: {e}
 	Use the system's accent colour	使用系統的強調色
 	Sample mailbox (offline)	範例信箱 (離線)
 	Sample mailbox, kept on this computer only	範例信箱，只保存在這台電腦上
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	無法開啟 {name}: {error}
 	{n} attachments	{n} 個附件
 	{n} messages in this conversation	此交談中有 {n} 封郵件
+	{n} min	{n} 分鐘
 	{n} new messages	{n} 封新郵件
 	• List	• 清單
 	Select a message to read it	選擇一封郵件來閱讀

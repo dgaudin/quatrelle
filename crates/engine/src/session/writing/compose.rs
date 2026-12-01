@@ -54,6 +54,16 @@ pub struct Compose {
     /// next save and removed once the message is sent or discarded.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub saved_id: String,
+    /// Its saving on its own every few minutes while it changes (issue #327).
+    #[serde(skip)]
+    pub autosave: AutoSave,
+    /// When it was last saved as a draft, by the session's clock: said beside Save draft (#327).
+    #[serde(skip)]
+    pub saved_at: Option<i64>,
+    /// Saved to a server, and Drafts not listed since: the copy the list shows may be one its
+    /// save replaced, so copies are found by their `Message-ID` until the list is read again.
+    #[serde(skip)]
+    pub unlisted: bool,
     /// What it held as it was started ([`Compose::fingerprint`]): a reply left as it came isn't
     /// kept when another message is read.
     #[serde(skip)]

@@ -208,7 +208,7 @@ impl Worker {
                     Err(e) => {
                         // Not lost: kept on this computer and saved when the account connects.
                         match keep_draft(&self.store, &self.acc.id, &folder, replaces_kept, raw_kept.clone()) {
-                            Ok(()) => self.notice(
+                            Ok(()) => self.draft_notice(
                                 "the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects",
                             ),
                             // Neither the server nor the disk: back to the screen, not lost.

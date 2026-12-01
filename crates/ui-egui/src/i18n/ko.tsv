@@ -8,6 +8,7 @@
 	1 attachment	첨부 파일 1개
 	1. List	1. 목록
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	작성 중인 메시지는 바뀌는 동안 이 간격으로 임시 보관함에 저장됩니다
 	Accounts	계정
 	Accounts and settings	계정 및 설정
 	Add a subject	제목을 추가하세요
@@ -222,6 +223,9 @@
 	Run on the folder on screen	표시된 폴더에서 실행
 	S	S
 	Same as the system	시스템과 같게
+	Save drafts as you write	작성하는 동안 임시 보관함에 저장
+	Saved {time}	{time}에 저장됨
+	The message being written couldn't be saved in Drafts: {e}	작성 중인 메시지를 임시 보관함에 저장하지 못았습니다: {e}
 	Use the system's accent colour	시스템 강조 색 사용
 	Sample mailbox (offline)	예제 사서함 (오프라인)
 	Sample mailbox, kept on this computer only	이 컴퓨터에만 보관되는 예제 사서함
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	{name}을(를) 열 수 없습니다: {error}
 	{n} attachments	첨부 파일 {n}개
 	{n} messages in this conversation	이 대화의 메시지 {n}개
+	{n} min	{n}분
 	{n} new messages	새 메시지 {n}개
 	• List	• 목록
 	Select a message to read it	메시지를 선택해 읽으세요

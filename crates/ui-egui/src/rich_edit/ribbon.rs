@@ -214,6 +214,12 @@ fn tabs(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, input: &RibbonInpu
             if !c.sending && widgets::tiny_icon_button(ui, Icon::Drafts, "Save draft (Ctrl+S)", &t).clicked() {
                 acts.push(Action::Run("compose.saveDraft", json!({})));
             }
+            // When it was last saved, on its own every few minutes or with Save draft (#327):
+            // quietly, beside the button, as the list writes a time.
+            if let Some(at) = c.saved_at {
+                let when = crate::i18n::date(&quatrelle_engine::model::dates::list_time(at, input.clock));
+                ui.add(egui::Label::new(RichText::new(tf!("Saved {time}", time = when)).color(t.dim).small()).truncate());
+            }
         });
     });
 }

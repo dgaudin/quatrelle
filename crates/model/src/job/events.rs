@@ -394,6 +394,13 @@ pub enum Event {
         account: String,
         message: String,
     },
+    /// Where a draft whose save just ended went when not to Drafts (kept on this computer, and
+    /// why): said as a notice, unless the session saved that draft on its own while it was being
+    /// written, when the message says it was saved.
+    DraftNotice {
+        account: String,
+        message: String,
+    },
     /// The categories the account's server keeps, as Outlook made them (Exchange's master
     /// category list): each name, and its colour in Quatrelle's palette when it has one.
     Categories {

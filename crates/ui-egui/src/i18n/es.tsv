@@ -8,6 +8,7 @@
 	1 attachment	1 archivo adjunto
 	1. List	1. Lista
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	Un mensaje que se está escribiendo se guarda en Borradores con esta frecuencia mientras cambia
 	Accounts	Cuentas
 	Accounts and settings	Cuentas y configuración
 	Add a subject	Añade un asunto
@@ -222,6 +223,9 @@
 	Run on the folder on screen	Ejecutar en la carpeta en pantalla
 	S	T
 	Same as the system	Igual que el sistema
+	Save drafts as you write	Guardar borradores mientras escribe
+	Saved {time}	Guardado {time}
+	The message being written couldn't be saved in Drafts: {e}	No se pudo guardar el mensaje que está escribiendo en Borradores: {e}
 	Use the system's accent colour	Usar el color de énfasis del sistema
 	Sample mailbox (offline)	Buzón de ejemplo (sin conexión)
 	Sample mailbox, kept on this computer only	Buzón de ejemplo, guardado solo en este equipo
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	No se pudo abrir {name}: {error}
 	{n} attachments	{n} archivos adjuntos
 	{n} messages in this conversation	{n} mensajes en esta conversación
+	{n} min	{n} min
 	{n} new messages	{n} mensajes nuevos
 	• List	• Lista
 	Select a message to read it	Selecciona un mensaje para leerlo

@@ -8,6 +8,7 @@
 	1 attachment	مرفق واحد
 	1. List	1. قائمة
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	تُحفظ الرسالة قيد الكتابة في المسودات بهذا التواتر ما دامت تتغير
 	Accounts	الحسابات
 	Accounts and settings	الحسابات والإعدادات
 	Add a subject	أضف موضوعًا
@@ -222,6 +223,9 @@
 	Run on the folder on screen	تشغيل على المجلد المعروض
 	S	S
 	Same as the system	مثل النظام
+	Save drafts as you write	حفظ المسودات أثناء الكتابة
+	Saved {time}	حُفظت {time}
+	The message being written couldn't be saved in Drafts: {e}	تعذّر حفظ الرسالة قيد الكتابة في المسودات: {e}
 	Use the system's accent colour	استخدام لون التمييز الخاص بالنظام
 	Sample mailbox (offline)	صندوق بريد تجريبي (غير متصل)
 	Sample mailbox, kept on this computer only	صندوق بريد تجريبي، محفوظ على هذا الكمبيوتر فقط
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	تعذّر فتح {name}: {error}
 	{n} attachments	{n} مرفقات
 	{n} messages in this conversation	{n} رسائل في هذه المحادثة
+	{n} min	{n} د
 	{n} new messages	{n} رسائل جديدة
 	• List	• قائمة
 	Select a message to read it	اختر رسالة لقراءتها

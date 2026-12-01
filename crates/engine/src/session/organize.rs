@@ -257,6 +257,8 @@ impl Session {
     pub fn tick(&mut self) {
         self.flush_due_outbox();
         self.read_when_due();
+        // Messages being written saved in Drafts every few minutes while they change (#327).
+        self.save_drafts_due();
         self.web_calendars_due();
         self.refresh_rooms_due();
         self.scam_tick();

@@ -616,6 +616,12 @@ impl Worker {
         self.sink.emit(Event::Notice { account: self.id(), message: message.into() });
     }
 
+    /// Where a draft whose save just ended went, kept on this computer: said after the save's
+    /// end, as its own event (the session says it, unless it saved that draft on its own).
+    fn draft_notice(&self, message: impl Into<String>) {
+        self.sink.emit(Event::DraftNotice { account: self.id(), message: message.into() });
+    }
+
     fn drain(&mut self, rx: &Receiver<Job>) {
         loop {
             match rx.try_recv() {

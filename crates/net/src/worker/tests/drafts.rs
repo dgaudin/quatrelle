@@ -158,3 +158,39 @@ fn drafts_waiting_that_cant_be_read_arent_written_over() {
     run_queue(&mut w);
     assert_eq!(on_server(&st), 2);
 }
+
+/// Saved twice offline after its copy was on the server (found with #327): the newer version
+/// kept here knows no copy to replace, so it takes over the one the older kept was to replace —
+/// the copy on the server doesn't stay beside the new one once the account connects.
+#[test]
+fn a_draft_saved_again_offline_after_its_copy_was_on_the_server_replaces_it() {
+    let (st, port) = server();
+    // The copy already on the server, as an earlier save put there.
+    {
+        let mut s = st.lock().unwrap();
+        let b = s.mailbox("Drafts").unwrap();
+        b.msgs.push(crate::fake::Msg {
+            uid: 7,
+            flags: vec!["\\Draft".into()],
+            raw: draft("one", "on the server"),
+            modseq: 1,
+            received: crate::fake::RECEIVED,
+        });
+        b.uid_next = 8;
+    }
+    let store = crate::fake::store("t3-offline-twice-server-copy");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut w = worker_on(port, &store, &pool.sink);
+    let old = quatrelle_model::MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid: 7 };
+    // First save offline: it replaces the copy the server has.
+    w.handle(Job::KeepDraft { account: "a1".into(), raw: draft("one", "first"), folder: "Drafts".into(), replaces: Some(old.clone()) });
+    // Saved again offline before Drafts was listed: no copy known to replace, the same draft.
+    w.handle(Job::KeepDraft { account: "a1".into(), raw: draft("one", "second, longer"), folder: "Drafts".into(), replaces: None });
+    let kept_list = kept(&store);
+    assert_eq!(kept_list.len(), 1, "the newer version replaces the one kept");
+    assert_eq!(kept_list[0].replaces, Some(old), "it takes over the copy the older was to replace");
+    w.connect_and_sync();
+    run_queue(&mut w);
+    assert_eq!(on_server(&st), 1, "the old copy replaced, not left beside the new one");
+    let _ = std::fs::remove_dir_all(store.root());
+}

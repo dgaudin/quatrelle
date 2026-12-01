@@ -8,6 +8,7 @@
 	1 attachment	添付ファイル 1 個
 	1. List	1. リスト
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	作成中のメッセージは、変更がある間この間隔で下書きに保存されます
 	Accounts	アカウント
 	Accounts and settings	アカウントと設定
 	Add a subject	件名を追加
@@ -222,6 +223,9 @@
 	Run on the folder on screen	表示中のフォルダーで実行
 	S	S
 	Same as the system	システムと同じ
+	Save drafts as you write	作成中に下書きを保存する
+	Saved {time}	{time} に保存
+	The message being written couldn't be saved in Drafts: {e}	作成中のメッセージを下書きに保存できませんでした: {e}
 	Use the system's accent colour	システムのアクセント カラーを使う
 	Sample mailbox (offline)	サンプル メールボックス (オフライン)
 	Sample mailbox, kept on this computer only	このコンピューターだけに保存されるサンプル メールボックス
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	{name} を開けませんでした: {error}
 	{n} attachments	添付ファイル {n} 個
 	{n} messages in this conversation	このスレッドのメッセージ {n} 件
+	{n} min	{n} 分
 	{n} new messages	{n} 件の新着メッセージ
 	• List	• リスト
 	Select a message to read it	メッセージを選択すると、ここに表示されます

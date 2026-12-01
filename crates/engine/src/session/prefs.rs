@@ -124,6 +124,9 @@ pub struct Prefs {
     pub keep_days: u32,
     /// With `ReadInPane::Shown`: after it's been shown this many seconds (0: at once).
     pub read_after_secs: u32,
+    /// Minutes between saves of a message being written while it changes (issue #327), as
+    /// Outlook's 3 by default; 0: never.
+    pub save_drafts_minutes: u32,
     /// Show the first line of text under each message.
     pub show_preview: bool,
     /// Tighter rows.
@@ -421,6 +424,7 @@ impl Default for Prefs {
             views: SavedViews::default(),
             keep_days: KEEP_DAYS,
             read_after_secs: 0,
+            save_drafts_minutes: 3,
             show_preview: true,
             compact: false,
             list_layout: ListLayout::Auto,

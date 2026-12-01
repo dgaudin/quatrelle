@@ -62,6 +62,7 @@ impl Session {
             prefs: Prefs::default(),
             clock,
             notices: Vec::new(),
+            quiet_saves: HashSet::new(),
             filed: Vec::new(),
             opened_file: None,
             undo: Vec::new(),

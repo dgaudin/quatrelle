@@ -42,6 +42,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "size": s.prefs.compose_size }))
         })
         .params(r#"{"size"?: number (points: 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28 or 36; new messages, replies and forwards are written in it) | null (Quatrelle's own, 11)}"#),
+        // Issue #327: a message being written saved in Drafts every so often while it changes.
+        CommandSpec::new("options.saveDrafts", "Save drafts as you write", "File › Options › Mail", |s, v| {
+            if let Some(n) = v.get("minutes") {
+                let n = n.as_u64().filter(|n| *n <= u64::from(crate::SAVE_DRAFTS_MAX));
+                let n = n.ok_or_else(|| CmdError::Params(format!("`minutes`: 0 to {}", crate::SAVE_DRAFTS_MAX)))?;
+                s.prefs.save_drafts_minutes = u32::try_from(n).unwrap_or(0);
+            }
+            Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
+        })
+        .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
         CommandSpec::new("view.textSize", "Text size", "File › Options › General", |s, v| {
             s.prefs.text_size = match v.get("percent") {
                 Some(serde_json::Value::Null) | None => crate::NORMAL_TEXT,

@@ -8,6 +8,7 @@ use quatrelle_model::lookalike;
 use super::*;
 
 mod assistant;
+mod autosave;
 mod compose;
 mod drafts;
 mod finding;
@@ -23,6 +24,7 @@ mod signature_web;
 mod tables;
 mod vote;
 pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewriteProblem};
+pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 use compose::with_html_signature;
 pub use compose::{Compose, add_pictures, signature_block, style_signature};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
@@ -202,6 +204,16 @@ impl Session {
     /// Every message being written: the current one, then those set aside.
     pub fn all_composes(&self) -> impl Iterator<Item = &Compose> {
         self.compose.iter().chain(self.composes.iter())
+    }
+
+    /// Every message being written, to change: the current one, then those set aside.
+    pub fn all_composes_mut(&mut self) -> impl Iterator<Item = &mut Compose> {
+        self.compose.iter_mut().chain(self.composes.iter_mut())
+    }
+
+    /// The message being written with `id`, changed in place, if it's on screen or set aside.
+    pub(crate) fn compose_mut(&mut self, id: u64) -> Option<&mut Compose> {
+        self.all_composes_mut().find(|c| c.id == id)
     }
 
     /// Message `id`: the one on screen, one set aside, or one closed as it went

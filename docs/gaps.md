@@ -815,7 +815,10 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   (from the replies set aside and each account's Drafts, by `In-Reply-To`: read from a draft's
   source, which a server's Drafts downloads with its list). A server account's copies go by one
   `Message-ID`, found in Drafts by it once listed: replaced at each save, and gone once the
-  message is sent (they stayed).
+  message is sent (they stayed). A message being written is also saved on its own every few
+  minutes while it changes (File › Options › Mail › Save drafts as you write), as Outlook saves
+  items not sent yet; on an IMAP server without UIDPLUS each save leaves the copy it replaced
+  marked deleted until Drafts is expunged, so save less often there.
 - **The original quoted under a reply** has its header in the interface's language (`De :`,
   `Envoyé : lundi 26 octobre 2026 10:07`…); the subject keeps `Re:` and `Fwd:`, which every mail
   program reads.

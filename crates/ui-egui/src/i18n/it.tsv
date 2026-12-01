@@ -8,6 +8,7 @@
 	1 attachment	1 allegato
 	1. List	1. Elenco
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	Un messaggio in scrittura viene salvato in Bozze con questa frequenza finché cambia
 	Accounts	Account
 	Accounts and settings	Account e impostazioni
 	Add a subject	Aggiungi un oggetto
@@ -222,6 +223,9 @@
 	Run on the folder on screen	Esegui sulla cartella visualizzata
 	S	B
 	Same as the system	Come il sistema
+	Save drafts as you write	Salva le bozze mentre scrivi
+	Saved {time}	Salvata {time}
+	The message being written couldn't be saved in Drafts: {e}	Impossibile salvare in Bozze il messaggio che si sta scrivendo: {e}
 	Use the system's accent colour	Usa il colore d'accento del sistema
 	Sample mailbox (offline)	Casella di esempio (offline)
 	Sample mailbox, kept on this computer only	Casella di esempio, conservata solo su questo computer
@@ -350,6 +354,7 @@
 	{name} could not be opened: {error}	Impossibile aprire {name}: {error}
 	{n} attachments	{n} allegati
 	{n} messages in this conversation	{n} messaggi in questa conversazione
+	{n} min	{n} min
 	{n} new messages	{n} nuovi messaggi
 	• List	• Elenco
 	Select a message to read it	Seleziona un messaggio per leggerlo
