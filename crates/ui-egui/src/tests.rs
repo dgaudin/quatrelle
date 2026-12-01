@@ -513,11 +513,26 @@ impl crate::Services for PageServices {
     }
 }
 
-/// The File page: every page, in the tour's languages and themes.
+/// The File page at one of the sections of Info or Options (`backstage/sections.rs`).
+pub(crate) fn open_at(a: &mut MailApp, page: crate::backstage::Page, section: &str) {
+    a.ui.backstage = Some(crate::backstage::Backstage::at(page, section));
+}
+
+/// The File page: every page, in the tour's languages and themes, and every section of Info
+/// and Options.
 pub(crate) fn backstage_tour(a: &mut MailApp, ctx: &egui::Context) {
     for page in [crate::backstage::Page::Info, crate::backstage::Page::Open, crate::backstage::Page::Options, crate::backstage::Page::About] {
         a.act(crate::Action::Backstage(page));
         frame(ctx, a, vec![]);
+    }
+    for (page, sections) in [
+        (crate::backstage::Page::Info, ["account", "replies", "mailbox", "rules", "security"].as_slice()),
+        (crate::backstage::Page::Options, ["general", "mail", "calendar", "teams", "assistant", "junk", "security", "data"].as_slice()),
+    ] {
+        for section in sections {
+            open_at(a, page, section);
+            frame(ctx, a, vec![]);
+        }
     }
     // Compact Now: the page while attachments are made smaller, the window while it's compacted
     // in place, and the page with its sizes after.

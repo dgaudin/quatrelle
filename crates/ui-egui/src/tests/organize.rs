@@ -383,7 +383,7 @@ fn the_assistants_options_list_the_servers_models() {
     let url = "http://localhost:11434/v1";
     a.run("assistant.settings", json!({"url": url, "model": "llama3.1"}));
     a.session.llm_models = None;
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "assistant");
     let tall = egui::vec2(1280.0, 5000.0);
     let texts = |shapes: &[egui::Shape]| -> Vec<String> {
         shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect()

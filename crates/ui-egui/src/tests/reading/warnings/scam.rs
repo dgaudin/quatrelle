@@ -82,7 +82,7 @@ fn keep(a: &MailApp, kept: &[(&MessageKey, Verdict)], trusted: &[&str]) {
 }
 
 fn open_options(a: &mut MailApp) {
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(a, crate::backstage::Page::Options, "assistant");
 }
 
 const TALL: egui::Vec2 = egui::vec2(1280.0, 5000.0);

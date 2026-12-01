@@ -149,7 +149,7 @@ fn the_line_says_who_cant_receive_it_encrypted() {
     let t = drawn(&ctx, &mut a, &mut tex, "line-everyone");
     assert!(has(&t, "Every recipient can receive it encrypted (OpenPGP)") && !has(&t, "It can't be encrypted"), "{t:?}");
     // The option, off as it starts.
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "security");
     let mut texts = Vec::new();
     for _ in 0..6 {
         texts = super::super::list::follow_up::frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1280, 4000))

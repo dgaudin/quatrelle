@@ -4,12 +4,34 @@
 //! The File page: Info — the account's settings, its automatic replies, the space it uses and
 //! its rules.
 
+use super::sections::Section;
 use super::*;
 
-pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<Action>) {
+/// The sections of Info: those of the account shown (a data file has no S/MIME or OpenPGP to set).
+pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
+    let Some(a) = shown(s, b) else { return Vec::new() };
+    let mut out = vec![
+        Section { id: "account", title: tl!("Account") },
+        Section { id: "replies", title: tl!("Automatic replies") },
+        Section { id: "mailbox", title: tl!("Mailbox") },
+        Section { id: "rules", title: tl!("Rules") },
+    ];
+    if !a.is_data_file() {
+        out.push(Section { id: "security", title: tl!("Security") });
+    }
+    out
+}
+
+/// The account Info shows: the one picked, else the first.
+fn shown<'a>(s: &'a Session, b: &Backstage) -> Option<&'a AccountState> {
+    b.account.as_deref().and_then(|id| s.account(id)).or_else(|| s.accounts.first())
+}
+
+/// The page: the account picker, which holds for every section, and the cards of the section `at`.
+pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mut Backstage, at: &str, acts: &mut Vec<Action>) {
     heading(ui, t, "Account information");
     ui.set_max_width(760.0);
-    let Some(a) = b.account.as_deref().and_then(|id| s.account(id)).or_else(|| s.accounts.first()) else {
+    let Some(a) = shown(s, b) else {
         ui.label(RichText::new(tl!("Add an email account")).color(t.dim));
         if ui.button(tl!("Add account…")).clicked() {
             acts.push(Action::Dialog(Dialog::add_account()));
@@ -36,7 +58,22 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
         acts.push(Action::Run("account.vacation", json!({"account": id})));
     }
 
-    // Account settings: where it connects, and every change to it, each with its own button.
+    match at {
+        "replies" => replies(t, ui, a, acts),
+        "mailbox" => mailbox(s, t, has_files, ui, b, a, acts),
+        "rules" => rules(s, t, ui, acts),
+        // S/MIME and OpenPGP, for accounts that send mail.
+        "security" if !a.is_data_file() => {
+            super::security::security(s, t, ui, a, acts);
+            super::pgp::pgp(s, t, ui, a, acts);
+        }
+        _ => account(s, t, ui, a, acts),
+    }
+}
+
+/// Account settings: where it connects, and every change to it, each with its own button.
+fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+    let id = a.config.id.clone();
     let archives = a.config.role == Some(quatrelle_engine::model::AccountRole::Archives);
     let servers = if archives {
         tl!("Archived mail, kept on this computer only").to_string()
@@ -128,13 +165,12 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
             }
         });
     });
-    // S/MIME and OpenPGP, for accounts that send mail.
-    if !a.is_data_file() {
-        super::security::security(s, t, ui, a, acts);
-        super::pgp::pgp(s, t, ui, a, acts);
-    }
+}
 
-    // Automatic replies: on or off, and a button to change them where the server has them.
+/// Automatic replies: on or off, and a button to change them where the server has them.
+fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+    let id = a.config.id.clone();
+    let archives = a.config.role == Some(quatrelle_engine::model::AccountRole::Archives);
     let (color, status) = match &a.vacation {
         _ if archives => (t.faint, tl!("Not available: archived mail has no server.").to_string()),
         _ if a.is_data_file() => (t.faint, tl!("Not available: a data file has no server.").to_string()),
@@ -175,9 +211,12 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
             });
         },
     );
+}
 
-    // Mailbox: space used on the server and here, where the data file is, compacting it,
-    // emptying. Its size is looked at again once it's been compacted.
+/// Mailbox: space used on the server and here, where the data file is, compacting it, emptying.
+fn mailbox(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mut Backstage, a: &AccountState, acts: &mut Vec<Action>) {
+    let id = a.config.id.clone();
+    // Its size is looked at again once it's been compacted.
     if s.compacting.as_deref() == Some(id.as_str()) {
         b.cached.remove(&id);
     }
@@ -290,8 +329,10 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
             }
         });
     });
+}
 
-    // Rules.
+/// Rules.
+fn rules(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let n = s.rules.len();
     card(ui, t, tl!("Rules"), Some(tl!("Sort new mail as it arrives: move it, flag it, categorize it.")), |ui| {
         let count = if n == 0 { tl!("No rules yet.").to_string() } else { tf!("Rules: {n}", n = n) };

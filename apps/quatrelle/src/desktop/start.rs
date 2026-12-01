@@ -26,8 +26,14 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                 }
                 app.ui.dialog = Some(d);
             }
-            "ui.file" | "ui.settings" => app.ui.backstage = Some(Backstage::new(Page::Info)),
-            "ui.options" => app.ui.backstage = Some(Backstage::new(Page::Options)),
+            // Optionally `={"section":"mail"}`: Info's sections are account, replies, mailbox, rules and
+            // security; Options' are general, mail, calendar, teams, assistant, junk, security and
+            // data. Another value shows the first.
+            "ui.file" | "ui.settings" | "ui.options" => {
+                let page = if id == "ui.options" { Page::Options } else { Page::Info };
+                let p: serde_json::Value = serde_json::from_str(params).unwrap_or_default();
+                app.ui.backstage = Some(Backstage::at(page, p.get("section").and_then(|v| v.as_str()).unwrap_or_default()));
+            }
             "ui.openExport" => app.ui.backstage = Some(Backstage::new(Page::Open)),
             "ui.about" => app.ui.backstage = Some(Backstage::new(Page::About)),
             // Optionally `={"at":"YYYY-MM-DDTHH:MM","summary":…,"guests":"a@x, …","rooms":"Room <r@x>, …","scheduling":true,"finder":true,"room":"r@x" (its day shown in the Room Finder),"repeat":RRULE,"recurrence":true,"attendees":true (Select Attendees and Resources open)}`.

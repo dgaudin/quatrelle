@@ -230,6 +230,8 @@ pub struct UiState {
     pub(crate) webex_scroll: std::cell::Cell<bool>,
     /// The Teams card is to be scrolled to as File › Options draws it (read once by the card).
     pub(crate) teams_scroll: std::cell::Cell<bool>,
+    /// The sections of File › Info and File › Options last seen, for the next time the page opens.
+    pub(crate) kept_sections: (Option<String>, Option<String>),
     /// Video attachments written out for the platform to take a frame from, and the frames.
     pub(crate) video_files: HashMap<(MessageKey, usize), PathBuf>,
     pub(crate) video_frames: HashMap<PathBuf, VideoFrame>,

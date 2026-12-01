@@ -65,7 +65,7 @@ fn the_waiting_panel_offers_reopen_and_copy() {
         let ctx = egui::Context::default();
         let mut tex = Textures::default();
         let (texts, size) = if card {
-            a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+            crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
             (drawn(&ctx, &mut a, &mut tex, &format!("waiting-{case}")), egui::vec2(PAGE.0 as f32, PAGE.1 as f32))
         } else {
             let pictures = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from);
@@ -126,7 +126,7 @@ fn a_failed_sign_in_again_can_be_tried_again() {
         // The card.
         let (mut a, dir, jobs, _) = teams_app("teams-retry-card", true);
         a.session.teams_apply(teams::Event::Status { status: status.clone() });
-        a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+        crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
         let ctx = egui::Context::default();
         let size = egui::vec2(PAGE.0 as f32, PAGE.1 as f32);
         let Some(at) = settled_text_at(&ctx, &mut a, "Sign in", size) else { panic!("{status:?}: no Sign in on the card") };
@@ -137,7 +137,7 @@ fn a_failed_sign_in_again_can_be_tried_again() {
     // Waiting for the browser: said, and no Sign in to click twice.
     let (mut a, dir, _, _) = teams_app("teams-retry-waiting", true);
     a.session.teams_apply(teams::Event::Status { status: Status::SigningIn });
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
     let t = drawn(&ctx, &mut a, &mut tex, "waiting");
@@ -170,7 +170,7 @@ fn why_teams_stopped_is_said_in_the_interfaces_language() {
             a.session.teams_apply(teams::Event::Status { status: Status::Failed { why: why.clone() } });
             let ctx = egui::Context::default();
             let texts: Vec<String> = if card {
-                a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+                crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
                 let mut tex = Textures::default();
                 drawn(&ctx, &mut a, &mut tex, "why")
             } else {
@@ -197,7 +197,7 @@ fn escape_on_the_sign_out_question_leaves_the_page_open() {
     let (mut a, dir, jobs, _) = teams_app("teams-sign-out-escape", true);
     let ctx = egui::Context::default();
     let size = egui::vec2(PAGE.0 as f32, PAGE.1 as f32);
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     let at = settled_text_at(&ctx, &mut a, "Sign out", size).expect("Sign out");
     click_at(&ctx, &mut a, at, 1, size);
     assert!(settled_text_at(&ctx, &mut a, "Keep the copy", size).is_some(), "the question is asked");
@@ -206,7 +206,7 @@ fn escape_on_the_sign_out_question_leaves_the_page_open() {
     assert!(settled_text_at(&ctx, &mut a, "Keep the copy", size).is_none(), "the question went");
     frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], size);
     assert!(a.ui.backstage.is_none(), "a second Escape leaves the page");
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     assert!(settled_text_at(&ctx, &mut a, "Keep the copy", size).is_none(), "not asked again");
     assert!(a.session.prefs.teams.signed_in);
     assert!(!jobs.borrow().iter().any(|j| matches!(j, Job::Teams { job: teams::Job::SignOut { .. } })));

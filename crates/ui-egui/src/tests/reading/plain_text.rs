@@ -94,7 +94,7 @@ fn plain_text_is_in_more_actions_the_view_ribbon_and_options() {
     assert!(a.session.prefs.show_html, "View › Plain text, again");
 
     // File › Options: read all mail as plain text.
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "mail");
     for _ in 0..2 {
         tall(&ctx, &mut a, vec![]);
     }

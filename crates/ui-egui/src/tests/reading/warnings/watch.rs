@@ -318,7 +318,7 @@ fn the_audit_page_says_whole_sentences_and_the_journals_times() {
     a.session.apply(MailEvent::SignalsFetched { account: "sample".into(), signals: delegates(&["assistant@contoso.example"]) });
     a.run("security.rules.accept", json!({"account": "sample"}));
     a.session.apply(MailEvent::SignalsFetched { account: "sample".into(), signals: delegates(&["assistant@contoso.example", "evil@outside.test"]) });
-    a.act(crate::Action::Backstage(crate::backstage::Page::Info));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Info, "security");
     for _ in 0..6 {
         frame_sized(&ctx, &mut a, vec![], size);
     }

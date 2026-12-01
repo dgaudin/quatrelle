@@ -9,6 +9,7 @@ mod archiving;
 mod importing;
 mod pgp;
 mod recovering;
+mod sections;
 mod settings;
 mod trust;
 
@@ -368,7 +369,7 @@ fn the_file_pages_buttons_never_cover_their_words() {
     let (mut a, dir) = app("file-page-fr");
     let ctx = egui::Context::default();
     a.ui.language = "fr".into();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Info));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Info, "mailbox");
     let size = egui::vec2(1100.0, 2400.0);
     for _ in 0..10 {
         frame_sized(&ctx, &mut a, vec![], size);
@@ -404,7 +405,7 @@ fn the_file_pages_buttons_never_cover_their_words() {
 fn the_options_choose_when_pictures_load() {
     let (mut a, dir) = app("options-pictures");
     let ctx = egui::Context::default();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "security");
     let size = egui::vec2(1100.0, 4600.0);
     let now = settled_text_at(&ctx, &mut a, "From my contacts and the senders I trust", size).expect("the setting, as at first");
     click_at(&ctx, &mut a, now, 1, size);

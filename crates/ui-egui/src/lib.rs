@@ -281,6 +281,7 @@ impl MailApp {
                 focus_main: false,
                 webex_scroll: std::cell::Cell::new(false),
                 teams_scroll: std::cell::Cell::new(false),
+                kept_sections: (None, None),
                 video_files: HashMap::new(),
                 video_frames: HashMap::new(),
                 videos: reading::Videos::default(),

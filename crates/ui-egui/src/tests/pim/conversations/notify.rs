@@ -400,7 +400,7 @@ fn the_options_card_no_longer_says_announcements_come_later() {
     let (mut a, dir, _, _) = teams_app("teams-card-announce", true);
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     let t = drawn(&ctx, &mut a, &mut tex, "announce");
     assert!(has(&t, "Announce new messages"), "{t:?}");
     assert!(!t.iter().any(|x| x.contains("later version")), "{t:?}");

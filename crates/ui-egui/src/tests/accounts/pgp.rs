@@ -49,7 +49,7 @@ fn the_openpgp_card_offers_a_key_then_its_backup() {
     let (mut a, dir) = app("pgp-card");
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Info));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Info, "security");
     // No key: one is offered, nothing else.
     let t = drawn(&ctx, &mut a, &mut tex, "none");
     assert!(has(&t, "No OpenPGP key") && has(&t, "Create an OpenPGP key") && has(&t, "Import a key…"), "{t:?}");

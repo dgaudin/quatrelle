@@ -263,7 +263,7 @@ fn the_options_card_shows_its_fields_in_light_and_dark() {
     let (mut a, dir, jobs, _) = teams_app("teams-card", false);
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     let t = drawn(&ctx, &mut a, &mut tex, "signed-out");
     for wanted in [
         "Teams",
@@ -324,7 +324,7 @@ fn signing_out_asks_whether_to_delete_the_copy() {
         let (mut a, dir, jobs, _) = teams_app("teams-sign-out", true);
         let ctx = egui::Context::default();
         let size = egui::vec2(PAGE.0 as f32, PAGE.1 as f32);
-        a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+        crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
         let at = settled_text_at(&ctx, &mut a, "Sign out", size).expect("Sign out");
         // Webex's card has none while it's signed out: this is Teams'.
         click_at(&ctx, &mut a, at, 1, size);

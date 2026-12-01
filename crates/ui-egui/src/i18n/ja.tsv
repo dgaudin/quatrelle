@@ -3078,3 +3078,5 @@ presence	Offline	オフライン
 	{n} replacements made; more are left: Replace All again	{n} 件置換しました。まだ残っています。もう一度［すべて置換］を押してください
 	Find text in the message (F4, Ctrl+F)	メッセージ内のテキストを検索 (F4、Ctrl+F)
 	Replace text in the message (Ctrl+H)	メッセージ内のテキストを置換 (Ctrl+H)
+	Data	データ
+	Security and privacy	セキュリティとプライバシー

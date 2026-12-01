@@ -3082,3 +3082,5 @@ presence	Offline	Не в сети
 	{n} replacements made; more are left: Replace All again	Выполнено замен: {n}; осталось ещё — снова нажмите «Заменить все»
 	Find text in the message (F4, Ctrl+F)	Найти текст в сообщении (F4, Ctrl+F)
 	Replace text in the message (Ctrl+H)	Заменить текст в сообщении (Ctrl+H)
+	Data	Данные
+	Security and privacy	Безопасность и конфиденциальность

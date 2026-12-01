@@ -32,7 +32,7 @@ fn options_with(name: &str, rooms: Vec<WebexRoom>) -> (MailApp, std::path::PathB
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     a.session.prefs.webex_rooms = rooms;
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "calendar");
     frame_sized(&ctx, &mut a, vec![], SIZE);
     (a, dir, ctx)
 }

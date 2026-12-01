@@ -736,7 +736,7 @@ fn the_teams_card_offers_to_authorize_meetings() {
     let ctx = egui::Context::default();
     let size = egui::vec2(1280.0, 5000.0);
     let (jobs, _) = backend(&mut a, None);
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     settled_text_at(&ctx, &mut a, "Use Teams in Quatrelle", size).expect("the card");
     assert!(settled_text_at(&ctx, &mut a, "Teams meetings", size).is_none(), "signed out: nothing");
     signed_in(&mut a, false);

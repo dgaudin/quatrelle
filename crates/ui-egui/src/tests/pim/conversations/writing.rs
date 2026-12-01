@@ -387,7 +387,7 @@ fn the_sign_out_question_counts_the_unsent() {
         a.session.teams_apply(teams::Event::Unsent { count });
         let ctx = egui::Context::default();
         let size = egui::vec2(PAGE.0 as f32, PAGE.1 as f32);
-        a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+        crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
         let at = settled_text_at(&ctx, &mut a, "Sign out", size).expect("Sign out");
         click_at(&ctx, &mut a, at, 1, size);
         settled_text_at(&ctx, &mut a, "Keep the copy", size).expect("the question");

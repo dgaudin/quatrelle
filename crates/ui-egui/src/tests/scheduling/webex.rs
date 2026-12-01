@@ -19,7 +19,7 @@ fn options_page(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, egui
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     let size = egui::vec2(1280.0, 5000.0);
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "calendar");
     frame_sized(&ctx, &mut a, vec![], size);
     (a, dir, ctx, size)
 }

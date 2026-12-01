@@ -22,6 +22,7 @@ mod info;
 mod open;
 mod options;
 mod pgp;
+mod sections;
 mod security;
 mod watch;
 
@@ -52,11 +53,43 @@ pub struct Backstage {
     asked: HashSet<String>,
     /// Bytes cached per account, measured once per visit.
     cached: HashMap<String, u64>,
+    /// The section of Info and of Options last seen (`sections.rs`): kept while the app runs.
+    info_section: Option<String>,
+    options_section: Option<String>,
+    /// The section changed: the page starts at its top again.
+    to_top: bool,
 }
 
 impl Backstage {
     pub fn new(page: Page) -> Backstage {
-        Backstage { page, account: None, asked: HashSet::new(), cached: HashMap::new() }
+        Backstage { page, account: None, asked: HashSet::new(), cached: HashMap::new(), info_section: None, options_section: None, to_top: false }
+    }
+
+    /// The page at one of its sections (an identifier `sections()` knows: any other leaves the
+    /// first shown).
+    pub fn at(page: Page, section: &str) -> Backstage {
+        let mut b = Backstage::new(page);
+        b.choose(section);
+        b
+    }
+
+    /// Show a section of the page, when it has them.
+    fn choose(&mut self, section: &str) {
+        let kept = match self.page {
+            Page::Info => &mut self.info_section,
+            Page::Options => &mut self.options_section,
+            _ => return,
+        };
+        *kept = Some(section.to_string());
+    }
+
+    /// The section kept for the page.
+    fn kept(&self) -> Option<&str> {
+        match self.page {
+            Page::Info => self.info_section.as_deref(),
+            Page::Options => self.options_section.as_deref(),
+            _ => None,
+        }
     }
 }
 
@@ -88,6 +121,9 @@ fn kind(a: &AccountState) -> &'static str {
 pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let Some(mut b) = st.backstage.take() else { return };
+    // The sections seen the last time the page was open, unless this opening asked for one.
+    b.info_section = b.info_section.take().or_else(|| st.kept_sections.0.clone());
+    b.options_section = b.options_section.take().or_else(|| st.kept_sections.1.clone());
     let mut close = false;
     egui::Panel::left("backstage-rail").exact_size(200.0).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
         ui,
@@ -133,19 +169,43 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             }
         },
     );
+    // Info and Options: the names of their sections beside the rail, one page's cards at a time.
+    let list = match b.page {
+        Page::Info => info::sections(s, &b),
+        Page::Options => options::sections(),
+        _ => Vec::new(),
+    };
+    if !list.is_empty() {
+        let at = sections::resolve(&list, b.kept());
+        let mut clicked = None;
+        egui::Panel::left("backstage-sections")
+            .exact_size(190.0)
+            .frame(egui::Frame::new().fill(t.bg).inner_margin(Margin::symmetric(0, 24)))
+            .show(ui, |ui| clicked = sections::column(ui, &t, &list, at));
+        if let Some(id) = clicked {
+            b.choose(id);
+            b.to_top = true;
+        }
+    }
+    let at = sections::resolve(&list, b.kept()).unwrap_or_default();
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.bg)).show(ui, |ui| {
-        egui::ScrollArea::vertical().auto_shrink(false).id_salt("backstage").show(ui, |ui| {
+        let mut scroll = egui::ScrollArea::vertical().auto_shrink(false).id_salt("backstage");
+        if std::mem::take(&mut b.to_top) {
+            scroll = scroll.vertical_scroll_offset(0.0);
+        }
+        scroll.show(ui, |ui| {
             egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 24, bottom: 32 }).show(ui, |ui| {
                 ui.set_max_width(820.0);
                 match b.page {
-                    Page::Info => info(s, &t, st.has_files, ui, &mut b, acts),
+                    Page::Info => info(s, &t, st.has_files, ui, &mut b, at, acts),
                     Page::Open => open(s, &t, ui, &mut b, acts),
-                    Page::Options => options(s, st, ui, acts),
+                    Page::Options => options(s, st, ui, at, acts),
                     Page::About => about(s, &t, &st.update, ui, acts),
                 }
             });
         });
     });
+    st.kept_sections = (b.info_section.clone(), b.options_section.clone());
     if !close {
         st.backstage = Some(b);
     }

@@ -282,7 +282,7 @@ fn the_safety_rows() {
     let (mut a, dir) = app("safety-rows");
     let ctx = egui::Context::default();
     a.ui.language = "fr".into();
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "security");
     // Tall enough for the whole Options page, its last rows (the organization's domains) included.
     let size = egui::vec2(1100.0, 5200.0);
     let drawn = |ctx: &egui::Context, a: &mut MailApp| -> Vec<String> {
