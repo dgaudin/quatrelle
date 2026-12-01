@@ -135,6 +135,43 @@ impl Worker {
         }
     }
 
+    /// [`Worker::relist`], the account's second connection's: the list is its own (not published
+    /// or saved), and a failure only logged (the account's status is the main one's to say).
+    pub(in crate::worker) fn relist_quiet(&mut self) -> bool {
+        let id = self.id();
+        let whole = |folders| Listed { folders, missed: Missed::default() };
+        let listed = match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => c.list(&id).map(whole),
+            Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
+            Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id, &self.acc.shared_mailboxes),
+            Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),
+            Some(Conn::Pop) => crate::pop::folders(&self.store, &id).map(whole),
+            None => Err(NetError::Closed("not connected".into())),
+        };
+        let api = matches!(self.conn, Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)));
+        if api {
+            self.save_jstate();
+        }
+        match listed {
+            Ok(Listed { folders: mut list, .. }) => {
+                // JMAP lists the counts; IMAP's come from each folder's sync.
+                for f in list.iter_mut().filter(|_| !api) {
+                    if let Some(old) = self.folders.iter().find(|o| o.path == f.path) {
+                        f.unread = old.unread;
+                        f.total = old.total;
+                    }
+                }
+                sort_folders(&mut list);
+                self.folders = list;
+                true
+            }
+            Err(e) => {
+                log::info!("{}: the folders weren't listed again: {e}", self.acc.id);
+                false
+            }
+        }
+    }
+
     /// The folders the list on disk has while folder changes wait (none when none wait); `None`,
     /// logged, when either can't be read.
     fn kept_while_waiting(&self, id: &str) -> Option<Vec<Folder>> {

@@ -138,6 +138,52 @@ fn the_flagged_sent_folder_takes_the_copy_wherever_it_is_listed() {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
+/// A server with neither Sent nor Drafts (Dovecot's new user): a message sent makes Sent on
+/// the account's second connection, and a draft saved after makes Drafts on the main one.
+/// That one's folders, as it listed them before Sent was made, were said with Drafts put in:
+/// the account had no Sent folder until they were listed again.
+#[test]
+fn drafts_made_after_sent_keeps_sent() {
+    let st = State::new();
+    st.lock().unwrap().boxes.retain(|b| b.name != "Sent" && b.name != "Drafts");
+    let (mut pool, store, _log) = online(&st, "sent-kept");
+    send(&mut pool);
+    copy_in(&st, "Sent");
+    let has = |folders: &[quatrelle_model::Folder], path: &str, role| folders.iter().any(|f| f.path == path && f.role == role);
+    eventually("the account to know Sent", || has(&store.load_folders("a1").unwrap_or_default(), "Sent", FolderRole::Sent));
+    let draft = b"From: me@studio.example\r\nSubject: Plans\r\nMessage-ID: <both@studio.example>\r\n\r\nto finish\r\n".to_vec();
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "Drafts".into(), replaces: None });
+    // The draft on the server and the account knowing Drafts, then the folder lists said since,
+    // gathered through a quiet moment.
+    let mut lists: Vec<Vec<quatrelle_model::Folder>> = Vec::new();
+    let mut quiet_since = Instant::now();
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        if let Some(e) = pool.wait(Duration::from_millis(100)) {
+            quiet_since = Instant::now();
+            if let Event::Folders { folders, .. } = e {
+                lists.push(folders);
+            }
+        }
+        let done = st.lock().unwrap().mailbox("Drafts").is_some_and(|m| !m.msgs.is_empty())
+            && store.load_folders("a1").is_ok_and(|f| has(&f, "Drafts", FolderRole::Drafts));
+        if Instant::now() >= end {
+            assert!(done, "the draft never reached the server and the account never knew Drafts");
+            break;
+        }
+        if done && quiet_since.elapsed() >= Duration::from_secs(1) {
+            break;
+        }
+    }
+    assert!(lists.iter().any(|l| has(l, "Drafts", FolderRole::Drafts)), "Drafts never said: {lists:?}");
+    for l in &lists {
+        assert!(has(l, "Sent", FolderRole::Sent), "a list said without Sent: {:?}", l.iter().map(|f| (&f.path, f.role)).collect::<Vec<_>>());
+    }
+    let kept = store.load_folders("a1").unwrap_or_default();
+    assert!(has(&kept, "Sent", FolderRole::Sent) && has(&kept, "Drafts", FolderRole::Drafts), "written: {kept:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
 /// A server with no Drafts folder (GreenMail) refused every draft ("this account has no Drafts
 /// folder"): a message being written was lost, even as Quatrelle closed. It gets one made, as it
 /// gets Sent Items, the draft goes in it, and the account knows it as Drafts.
