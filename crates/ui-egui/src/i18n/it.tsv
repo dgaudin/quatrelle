@@ -78,6 +78,7 @@
 	Flag	Contrassegna
 	Flag / Unflag (Insert)	Contrassegna / Rimuovi contrassegno (Ins)
 	Flagged	Contrassegnati
+	Left empty: found by itself	Vuoto: trovato da sé
 	Mentioned	Menzionato
 	Focused	Evidenziata
 	Focused Inbox	Posta in arrivo evidenziata
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Prima in locale: la posta resta su questo computer per cercarla velocemente anche offline. Le password restano nel portachiavi di sistema.
 	Looking up the server settings…	Ricerca delle impostazioni del server…
 	Mail from {sender}	Posta di {sender}
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Solo se le tue cartelle compaiono dentro Posta in arrivo: la cartella in cui il server le tiene, come INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · un'app ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Mailing list: annulla l'iscrizione su {address}
@@ -216,6 +218,7 @@
 	Report junk	Segnala come indesiderata
 	Results for “{query}”	Risultati per «{query}»
 	Right	A destra
+	Root folder path (optional)	Percorso della cartella radice (facoltativo)
 	Rules	Regole
 	Rules run on new mail as it arrives in an Inbox, in this order.	Le regole si applicano alla nuova posta quando arriva in una Posta in arrivo, in quest'ordine.
 	Rules…	Regole…

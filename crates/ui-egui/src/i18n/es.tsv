@@ -78,6 +78,7 @@
 	Flag	Marcar
 	Flag / Unflag (Insert)	Marcar / Quitar marca (Insert)
 	Flagged	Marcados
+	Left empty: found by itself	Si lo dejas vacío: se averigua sola
 	Mentioned	Mencionado
 	Focused	Prioritarios
 	Focused Inbox	Bandeja de entrada prioritaria
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Local primero: el correo se guarda en este equipo para buscar rápido sin conexión. Las contraseñas se quedan en el llavero del sistema.
 	Looking up the server settings…	Buscando la configuración del servidor…
 	Mail from {sender}	Correo de {sender}
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Solo si tus carpetas aparecen dentro de la Bandeja de entrada: la carpeta en la que tu servidor las guarda, como INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · una aplicación de ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Lista de correo: cancela la suscripción en {address}
@@ -216,6 +218,7 @@
 	Report junk	Marcar como no deseado
 	Results for “{query}”	Resultados de «{query}»
 	Right	Derecha
+	Root folder path (optional)	Ruta de la carpeta raíz (opcional)
 	Rules	Reglas
 	Rules run on new mail as it arrives in an Inbox, in this order.	Las reglas se aplican al correo nuevo cuando llega a una Bandeja de entrada, en este orden.
 	Rules…	Reglas…

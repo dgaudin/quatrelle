@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 
 pub use addr::{Addressee, AddresseeKind, EmailAddress};
 pub use folder::archive::{AccountRole, MAX_BATCH as MAX_ARCHIVE_BATCH, archive_folder};
-pub use folder::{Folder, FolderRole, a_to_z_order, child_path, is_within, rebase_path, sort_folders, utf7};
+pub use folder::{Folder, FolderRole, a_to_z_order, arrange_folders, child_path, inbox_root, is_within, mark_root, rebase_path, sort_folders, utf7};
 pub use job::{
     ArchiveTag, Event, FOLLOWED_PUBLIC_DOC, FieldChange, FolderSize, HeldKey, IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal,
     ImportedFolder, Job, ListChange, MAX_ARCHIVE_TAGS, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS, MAX_TAG_DAYS, MAX_TAG_NAME, MailboxQuota, ONLINE_ARCHIVE,
@@ -233,6 +233,12 @@ pub struct AccountConfig {
     /// IMAP: offer to archive mail older than this many months (1 to 120); `None`: never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archive_after_months: Option<u32>,
+    /// IMAP: the folder the server keeps the others in (issue #353, Outlook's Root folder path):
+    /// `INBOX` on cPanel's and Courier's servers, whose Sent is `INBOX.Sent`. The folders under
+    /// it are shown at the top, beside the Inbox, and a new top folder goes in it. `None`: INBOX
+    /// when every folder is under it ([`inbox_root`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_folder: Option<String>,
 }
 
 /// Longest User-Agent an account can name.
@@ -631,6 +637,7 @@ mod tests {
             archive: false,
             archive_tag: None,
             retention_tag: None,
+            root: 0,
         };
         let mut list = vec![
             f("support@contoso.example/Projects", FolderRole::Other),
@@ -832,5 +839,40 @@ mod tests {
         sort_folders(&mut v);
         let names: Vec<_> = v.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(names, ["INBOX", "Trash", "Alpha", "Zeta"]);
+    }
+
+    /// Issue #353: under the root folder INBOX, `INBOX.Projects` is a top folder (its own folders
+    /// in it), in the user's order among the others; a folder elsewhere, a shared mailbox's and a
+    /// name that only starts like the root's are left as they are.
+    #[test]
+    fn folders_under_the_root_are_top_folders() {
+        let f = |path: &str, role| Folder { path: path.into(), delimiter: Some('.'), role, selectable: true, ..Default::default() };
+        let mut folders = vec![
+            f("INBOX.Projects.2026", FolderRole::Other),
+            f("INBOX.Alpha", FolderRole::Other),
+            f("INBOX.Projects", FolderRole::Other),
+            f("INBOX", FolderRole::Inbox),
+            f("INBOX.Sent", FolderRole::Sent),
+            f("INBOXES", FolderRole::Other),
+            Folder { mailbox: Some("desk@x".into()), ..f("INBOX.Desk", FolderRole::Other) },
+        ];
+        assert_eq!(inbox_root(&folders), None, "INBOXES isn't under it");
+        assert_eq!(inbox_root(&folders[..5]).as_deref(), Some("INBOX"));
+        let mut kept = folders[..5].to_vec();
+        arrange_folders(&mut kept, None, false);
+        assert!(kept.iter().all(|x| x.root == 0), "not guessed but for IMAP");
+        arrange_folders(&mut kept, None, true);
+        assert_eq!(kept.iter().find(|x| x.path == "INBOX.Sent").map(|x| x.root), Some(6), "guessed");
+        arrange_folders(&mut folders, Some("inbox."), false);
+        let root = |p: &str| folders.iter().find(|x| x.path == p).map(|x| (x.root, x.depth(), x.tree_path().to_string()));
+        assert_eq!(root("INBOX.Projects.2026"), Some((6, 1, "Projects.2026".into())));
+        assert_eq!(root("INBOX"), Some((0, 0, "INBOX".into())), "the root itself");
+        assert_eq!(root("INBOXES"), Some((0, 0, "INBOXES".into())));
+        assert_eq!(root("INBOX.Desk").map(|r| r.0), Some(0), "another mailbox's");
+        let mut named = vec![f("Entr&AOk-e", FolderRole::Other), f("Entr&AOk-e.Plans", FolderRole::Other)];
+        mark_root(&mut named, Some("Entrée"));
+        assert_eq!(named.iter().map(Folder::depth).collect::<Vec<_>>(), [0, 0], "its name as it reads");
+        mark_root(&mut folders, None);
+        assert!(folders.iter().all(|x| x.root == 0));
     }
 }

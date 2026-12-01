@@ -78,6 +78,7 @@
 	Flag	סימון
 	Flag / Unflag (Insert)	סמן / בטל סימון (Insert)
 	Flagged	מסומנים
+	Left empty: found by itself	ריק: נמצא אוטומטית
 	Mentioned	מוזכר
 	Focused	ממוקד
 	Focused Inbox	תיבת דואר נכנס ממוקדת
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	מקומי קודם: הדואר נשמר במחשב הזה לחיפוש מהיר גם ללא חיבור. הסיסמאות נשארות במחזיק המפתחות של המערכת.
 	Looking up the server settings…	מחפש את הגדרות השרת…
 	Mail from {sender}	דואר מ-{sender}
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	רק אם התיקיות שלך מופיעות בתוך הדואר הנכנס: התיקייה שבה השרת שומר אותן, למשל INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · אפליקציה של ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	רשימת תפוצה: לביטול המינוי {address}
@@ -216,6 +218,7 @@
 	Report junk	דווח כזבל
 	Results for “{query}”	תוצאות עבור „{query}”
 	Right	ימין
+	Root folder path (optional)	נתיב תיקיית השורש (אופציונלי)
 	Rules	כללים
 	Rules run on new mail as it arrives in an Inbox, in this order.	הכללים פועלים על דואר חדש כשהוא מגיע לתיבת הדואר הנכנס, לפי הסדר הזה.
 	Rules…	כללים…

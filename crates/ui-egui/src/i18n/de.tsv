@@ -78,6 +78,7 @@
 	Flag	Kennzeichnen
 	Flag / Unflag (Insert)	Kennzeichnen / Kennzeichnung entfernen (Einfg)
 	Flagged	Gekennzeichnet
+	Left empty: found by itself	Leer: wird selbst ermittelt
 	Mentioned	Erwähnt
 	Focused	Relevant
 	Focused Inbox	Relevanter Posteingang
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Lokal zuerst: E-Mails werden auf diesem Computer zwischengespeichert, für schnelle Offline-Suche. Kennwörter bleiben im Schlüsselbund des Systems.
 	Looking up the server settings…	Servereinstellungen werden gesucht…
 	Mail from {sender}	E-Mail von {sender}
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Nur wenn Ihre Ordner im Posteingang erscheinen: der Ordner, in dem Ihr Server sie ablegt, etwa INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · eine ArtCraft-App · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Mailingliste: abmelden unter {address}
@@ -216,6 +218,7 @@
 	Report junk	Als Junk melden
 	Results for “{query}”	Ergebnisse für „{query}“
 	Right	Rechts
+	Root folder path (optional)	Stammordnerpfad (optional)
 	Rules	Regeln
 	Rules run on new mail as it arrives in an Inbox, in this order.	Regeln werden in dieser Reihenfolge auf neue E-Mails angewendet, sobald sie in einem Posteingang eintreffen.
 	Rules…	Regeln…

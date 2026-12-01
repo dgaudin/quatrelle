@@ -528,6 +528,8 @@ impl Session {
         let Some(a) = self.account_mut(&id) else { return Err(CmdError::Params(format!("no account `{id}`"))) };
         let shared_changed = a.config.shared_mailboxes != config.shared_mailboxes;
         a.config = config.clone();
+        // Its root folder changed (issue #353): its folders where they now go, at once.
+        quatrelle_model::arrange_folders(&mut a.folders, a.config.root_folder.as_deref(), a.config.is_imap());
         let local = a.is_local();
         // The shared mailboxes are suggested: what was worked out for a field is out of date.
         if shared_changed {

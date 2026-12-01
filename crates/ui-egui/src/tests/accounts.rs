@@ -175,6 +175,20 @@ fn the_account_form_adds_pop_accounts_with_their_old_data_file() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Issue #353: the server settings of an IMAP account have its root folder path (Outlook's Root
+/// folder path), sent with the rest; empty: INBOX when every folder is under it.
+#[test]
+fn the_server_settings_carry_the_root_folder_path() {
+    let mut c = quatrelle_engine::model::AccountConfig::guess("zoe@example.org");
+    c.id = "a1".into();
+    c.root_folder = Some("INBOX.".into());
+    let Dialog::EditAccount(mut f) = Dialog::edit_account(&c) else { panic!("the server settings") };
+    assert_eq!(f.root_folder, "INBOX.");
+    assert_eq!(f.params()["rootFolder"], "INBOX.");
+    f.root_folder = String::new();
+    assert_eq!(f.params()["rootFolder"], "");
+}
+
 /// Issue #1: a shared mailbox is a mailbox of its own in the folder pane, after the account's
 /// folders, open or collapsed (its unread mail then beside its name); a special folder under the
 /// server's own name draws as it is.

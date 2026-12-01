@@ -78,6 +78,7 @@
 	Flag	標幟
 	Flag / Unflag (Insert)	加上 / 清除標幟 (Insert)
 	Flagged	已加上標幟
+	Left empty: found by itself	留空：自動尋找
 	Mentioned	已提及
 	Focused	焦點
 	Focused Inbox	焦點收件匣
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	本機優先: 郵件快取在這台電腦上，可快速離線搜尋。密碼保存在系統鑰匙圈中。
 	Looking up the server settings…	正在尋找伺服器設定…
 	Mail from {sender}	來自 {sender} 的郵件
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	僅當你的資料夾顯示在收件匣裡面時填寫：伺服器存放它們的資料夾，例如 INBOX。
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft 應用程式 · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	郵寄清單: 在 {address} 取消訂閱
@@ -216,6 +218,7 @@
 	Report junk	回報垃圾郵件
 	Results for “{query}”	「{query}」的結果
 	Right	右側
+	Root folder path (optional)	根資料夾路徑（選用）
 	Rules	規則
 	Rules run on new mail as it arrives in an Inbox, in this order.	新郵件抵達收件匣時，依此順序套用規則。
 	Rules…	規則…

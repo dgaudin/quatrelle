@@ -78,6 +78,7 @@
 	Flag	フラグ
 	Flag / Unflag (Insert)	フラグの設定 / 解除 (Insert)
 	Flagged	フラグ付き
+	Left empty: found by itself	空欄の場合: 自動で見つけます
 	Mentioned	メンション
 	Focused	優先
 	Focused Inbox	優先受信トレイ
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	ローカル優先: メールはこのコンピューターに保存され、オフラインでもすばやく検索できます。パスワードはシステムのキーチェーンに保管されます。
 	Looking up the server settings…	サーバー設定を調べています…
 	Mail from {sender}	{sender} からのメール
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	フォルダーが受信トレイの中に表示される場合のみ: サーバーがフォルダーを置いているフォルダー (INBOX など)。
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft アプリ · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	メーリング リスト: {address} で登録解除
@@ -216,6 +218,7 @@
 	Report junk	迷惑メールとして報告
 	Results for “{query}”	「{query}」の検索結果
 	Right	右
+	Root folder path (optional)	ルート フォルダーのパス (任意)
 	Rules	ルール
 	Rules run on new mail as it arrives in an Inbox, in this order.	新しいメールが受信トレイに届くと、この順番でルールが適用されます。
 	Rules…	ルール…

@@ -78,6 +78,7 @@
 	Flag	Markeren
 	Flag / Unflag (Insert)	Markeren / Markering wissen (Insert)
 	Flagged	Gemarkeerd
+	Left empty: found by itself	Leeg: wordt vanzelf gevonden
 	Mentioned	Vermeld
 	Focused	Prioriteit
 	Focused Inbox	Postvak IN met prioriteit
@@ -123,6 +124,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Lokaal eerst: mail wordt op deze computer bewaard om snel offline te zoeken. Wachtwoorden blijven in de sleutelhanger van het systeem.
 	Looking up the server settings…	De serverinstellingen worden opgezocht…
 	Mail from {sender}	Mail van {sender}
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Alleen als je mappen binnen Postvak IN staan: de map waarin je server ze bewaart, zoals INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · een ArtCraft-app · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Mailinglijst: afmelden via {address}
@@ -216,6 +218,7 @@
 	Report junk	Ongewenst melden
 	Results for “{query}”	Resultaten voor “{query}”
 	Right	Rechts
+	Root folder path (optional)	Pad naar hoofdmap (optioneel)
 	Rules	Regels
 	Rules run on new mail as it arrives in an Inbox, in this order.	Regels worden in deze volgorde uitgevoerd op nieuwe mail die in een Postvak IN binnenkomt.
 	Rules…	Regels…

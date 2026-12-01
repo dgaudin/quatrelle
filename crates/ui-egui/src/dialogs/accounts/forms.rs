@@ -317,6 +317,9 @@ pub struct EditForm {
     pub ews: Option<String>,
     /// The User-Agent its EWS requests name; empty for Quatrelle's.
     pub user_agent: String,
+    /// The folder the IMAP server keeps the others in (issue #353, Outlook's Root folder path);
+    /// empty: INBOX when every folder is under it.
+    pub root_folder: String,
     /// A POP account's POP3 server (host, port, security).
     pub pop: Option<(String, String, Security)>,
     /// POP: when the server's copy of downloaded mail goes.
@@ -410,6 +413,7 @@ impl EditForm {
         });
         if !self.jmap {
             self.smtp_sign_in.params(&mut v);
+            v["rootFolder"] = json!(self.root_folder.trim());
         }
         v
     }
@@ -440,6 +444,7 @@ impl Dialog {
             jmap_url: a.jmap.clone().unwrap_or_default(),
             ews: a.ews.clone(),
             user_agent: a.user_agent.clone().unwrap_or_default(),
+            root_folder: a.root_folder.clone().unwrap_or_default(),
             pop: a.pop.as_ref().map(|p| (p.host.clone(), p.port.to_string(), p.security)),
             pop_keep: PopKeep::of(a),
             imap_host: a.imap.host.clone(),
