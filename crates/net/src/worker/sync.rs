@@ -86,6 +86,9 @@ impl Worker {
             if synced.or(before).is_some_and(|s| Some(s) != now) || c.take_news() {
                 return Ok(true);
             }
+            // Told of every folder where the server can (NOTIFY, issue #232): mail its own rules
+            // filed elsewhere is read as it comes, not at the next look.
+            c.notify()?;
             let queue = &mut self.queue;
             let closed = &mut self.closed;
             c.idle(IDLE_FOR, || {
@@ -105,25 +108,36 @@ impl Worker {
         match result {
             // How soon new mail was told of, and read, as Exchange's is (the log had nothing
             // for an IMAP account: a Gmail message that seemed not to come couldn't be followed).
-            Ok(true) => {
-                let (began, heard_at) = (Instant::now(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok());
-                let newest = self.sync_one_newest(&inbox);
-                let late = match (newest, heard_at) {
-                    (Some(came), Some(at)) => format!(
-                        "; the newest the server had at {}, told of {:.1} s later (by this computer's clock, to the second)",
-                        crate::ews_pim::utc(came).get(11..19).unwrap_or(""),
-                        listening::told_after(came, 0, at.as_millis())
-                    ),
-                    _ => String::new(),
+            Ok(changed) => {
+                if changed {
+                    let (began, heard_at) = (Instant::now(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok());
+                    let newest = self.sync_one_newest(&inbox);
+                    let late = match (newest, heard_at) {
+                        (Some(came), Some(at)) => format!(
+                            "; the newest the server had at {}, told of {:.1} s later (by this computer's clock, to the second)",
+                            crate::ews_pim::utc(came).get(11..19).unwrap_or(""),
+                            listening::told_after(came, 0, at.as_millis())
+                        ),
+                        _ => String::new(),
+                    };
+                    log::info!(
+                        "{}: new mail in {}, read in {} ms{late}",
+                        self.acc.id,
+                        quatrelle_model::utf7::decode(&inbox),
+                        began.elapsed().as_millis()
+                    );
+                }
+                // Another folder the server told of (NOTIFY) is read now too.
+                let others = match self.conn.as_mut() {
+                    Some(Conn::Imap(c)) => c.take_notified(),
+                    _ => Vec::new(),
                 };
-                log::info!(
-                    "{}: new mail in {}, read in {} ms{late}",
-                    self.acc.id,
-                    quatrelle_model::utf7::decode(&inbox),
-                    began.elapsed().as_millis()
-                );
+                let known: Vec<String> =
+                    others.into_iter().filter(|f| *f != inbox && self.folders.iter().any(|k| k.path == *f && k.selectable)).collect();
+                for f in known {
+                    self.sync_one(&f);
+                }
             }
-            Ok(false) => {}
             Err(e) => self.failed_waiting(e, waiting_since.elapsed()),
         }
     }
