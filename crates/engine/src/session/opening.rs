@@ -94,6 +94,13 @@ impl Session {
         }
     }
 
+    /// Seconds until the message waiting in the reading pane is marked read, while one is: the
+    /// window wakes then (issue #304), not at its next look.
+    pub fn read_due_in(&self) -> Option<u64> {
+        let (_, at) = self.read_due.as_ref()?;
+        Some(u64::try_from(at.saturating_sub(self.clock.now)).unwrap_or(0))
+    }
+
     /// A message waiting in the reading pane for its time to be marked read, once it's come.
     pub(crate) fn read_when_due(&mut self) {
         let Some((key, at)) = self.read_due.clone() else { return };
