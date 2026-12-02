@@ -330,3 +330,35 @@ fn enter_opens_the_selected_message() {
     frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
     assert_eq!(a.session.all_composes().count(), 1, "the draft is being written");
 }
+
+/// Mail by conversation, a conversation's older message open (picked in the reading pane's
+/// conversation, or opened from elsewhere): its conversation's row is the selected one. No row
+/// was, the conversation's row standing for its newest message.
+#[test]
+fn a_conversations_row_is_selected_while_one_of_its_messages_is_open() {
+    let (mut a, dir) = app("conversation-row-selected");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    a.run("view.conversations", json!({"on": true}));
+    let thread = a.session.threads.iter().find(|t| t.messages.len() > 1).expect("the sample has a conversation").clone();
+    let mut keys: Vec<_> = thread.messages.iter().filter_map(|&i| a.session.list.get(i)).map(|m| (m.date, m.key.clone())).collect();
+    keys.sort();
+    let oldest = keys.first().map(|(_, k)| k.clone()).unwrap();
+    a.run("list.open", json!({"key": oldest.to_id()}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let tree = out.platform_output.accesskit_update.expect("AccessKit is on");
+    let selected: Vec<String> = tree
+        .nodes
+        .iter()
+        .filter(|(_, n)| n.role() == Role::ListItem && n.bounds().is_some() && n.toggled() == Some(egui::accesskit::Toggled::True))
+        .filter_map(|(_, n)| n.label().map(|l| l.to_string()))
+        .collect();
+    assert_eq!(selected.len(), 1, "one row selected, the conversation's: {selected:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
