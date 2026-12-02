@@ -12,7 +12,9 @@ fn texts(shapes: &[egui::Shape]) -> Vec<String> {
     shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect()
 }
 
-/// Where `text` is drawn under the dialog's title `title` (the form has its own buttons).
+/// Where `text` is drawn under the dialog's title `title`, on top: the dialog's layer is painted
+/// after the form's, so the last match is the dialog's own button, not the form's (whose buttons
+/// sit behind the backdrop at other places).
 fn under(shapes: &[egui::Shape], title: &str, text: &str) -> Option<egui::Pos2> {
     let at = |t: &egui::epaint::TextShape| t.galley.rect.translate(t.pos.to_vec2());
     let top = shapes.iter().find_map(|s| match s {
@@ -20,9 +22,7 @@ fn under(shapes: &[egui::Shape], title: &str, text: &str) -> Option<egui::Pos2> 
         _ => None,
     })?;
     shapes.iter().rev().find_map(|s| match s {
-        egui::Shape::Text(t) if t.galley.text() == text && at(t).top() > top.bottom() && (at(t).center().x - top.center().x).abs() < 400.0 => {
-            Some(at(t).center())
-        }
+        egui::Shape::Text(t) if t.galley.text() == text && at(t).top() > top.bottom() => Some(at(t).center()),
         _ => None,
     })
 }
