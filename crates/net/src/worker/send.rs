@@ -235,8 +235,11 @@ impl Worker {
                     // (Sent Items, as a message went), and said, it took that one out of the
                     // account's folders until they were listed again (found on Dovecot: Drafts
                     // made for a draft, and the account had no Sent folder for a moment).
+                    // The main connection's listing keeps the list on disk whole though: a folder
+                    // only there (a change whose list couldn't be read back) isn't taken for gone
+                    // from the server here.
                     let second = self.main.is_some();
-                    let listed = if second { self.relist_quiet() } else { self.relist() };
+                    let listed = if second { self.relist_quiet() } else { self.relist_keep_disk() };
                     let unlisted = !self.folders.iter().any(|f| f.role == role);
                     if unlisted {
                         // Not listed yet, or not listed at all: known here as made.

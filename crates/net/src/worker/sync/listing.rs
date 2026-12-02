@@ -172,6 +172,31 @@ impl Worker {
         }
     }
 
+    /// [`Worker::relist`], after a folder was made for a role on the main connection: a folder the
+    /// list on disk still has but the server doesn't list isn't taken for gone here (a change whose
+    /// list couldn't be read back); it stays in the list said and written, and is looked at again at
+    /// the next listing, once.
+    pub(in crate::worker) fn relist_keep_disk(&mut self) -> bool {
+        let id = self.id();
+        let disk = self.store.load_folders(&id).ok();
+        if !self.relist() {
+            return false;
+        }
+        let Some(disk) = disk else { return true };
+        let mut added = false;
+        for f in disk {
+            if !self.folders.iter().any(|k| k.path == f.path) {
+                self.folders.push(f);
+                added = true;
+            }
+        }
+        if added {
+            sort_folders(&mut self.folders);
+            self.publish_folders();
+        }
+        true
+    }
+
     /// The folders the list on disk has while folder changes wait (none when none wait); `None`,
     /// logged, when either can't be read.
     fn kept_while_waiting(&self, id: &str) -> Option<Vec<Folder>> {
