@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	플래그 설정 / 해제 (Insert)
 	Flagged	플래그 지정됨
 	Left empty: found by itself	비워 두면: 자동으로 찾음
+	Mark as read in the reading pane	읽기 창에서 읽음으로 표시
 	Mentioned	멘션됨
 	Focused	집중
 	Focused Inbox	집중 받은 편지함
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	로컬 우선: 메일을 이 컴퓨터에 저장해 오프라인에서도 빠르게 검색합니다. 암호는 시스템 키체인에 보관됩니다.
 	Looking up the server settings…	서버 설정을 찾는 중…
 	Mail from {sender}	{sender}의 메일
+	Not in {folders}: a folder's right-click menu turns it off and on.	{folders} 제외: 폴더의 오른쪽 클릭 메뉴에서 끄고 켭니다.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	폴더가 받은 편지함 안에 표시될 때만: 서버가 폴더를 보관하는 폴더(예: INBOX).
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft 앱 · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	작성하는 동안 임시 보관함에 저장
 	Saved {time}	{time}에 저장됨
 	The message being written couldn't be saved in Drafts: {e}	작성 중인 메시지를 임시 보관함에 저장하지 못았습니다: {e}
+	Turned off for a folder it's in	이 폴더를 포함하는 폴더에서 꺼져 있음
 	Use the system's accent colour	시스템 강조 색 사용
 	Sample mailbox (offline)	예제 사서함 (오프라인)
 	Sample mailbox, kept on this computer only	이 컴퓨터에만 보관되는 예제 사서함

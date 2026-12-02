@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	Ajouter / effacer l’indicateur (Inser)
 	Flagged	Avec indicateur
 	Left empty: found by itself	Vide : trouvé automatiquement
+	Mark as read in the reading pane	Marquer comme lu dans le volet de lecture
 	Mentioned	Mentionné
 	Focused	Prioritaire
 	Focused Inbox	Boîte de réception prioritaire
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Local d’abord : le courrier est conservé sur cet ordinateur pour une recherche rapide hors connexion. Les mots de passe restent dans le trousseau du système.
 	Looking up the server settings…	Recherche des paramètres du serveur…
 	Mail from {sender}	Nouveau message — expéditeur : {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Pas dans {folders} : le menu contextuel d’un dossier le désactive et le réactive.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Seulement si vos dossiers apparaissent dans la Boîte de réception : le dossier où votre serveur les range, comme INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · une application ArtCraft · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	Enregistrer les brouillons pendant la rédaction
 	Saved {time}	Enregistré {time}
 	The message being written couldn't be saved in Drafts: {e}	Le message en cours de rédaction n'a pas pu être enregistré dans Brouillons : {e}
+	Turned off for a folder it's in	Désactivé pour un dossier qui le contient
 	Use the system's accent colour	Utiliser la couleur d'accentuation du système
 	Sample mailbox (offline)	Boîte aux lettres d’exemple (hors connexion)
 	Sample mailbox, kept on this computer only	Boîte aux lettres d’exemple, conservée uniquement sur cet ordinateur

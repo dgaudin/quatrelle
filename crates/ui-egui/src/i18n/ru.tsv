@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	Пометить / Снять пометку (Insert)
 	Flagged	Помеченные
 	Left empty: found by itself	Пусто — определяется само
+	Mark as read in the reading pane	Помечать прочитанным в области чтения
 	Mentioned	Упомянуто
 	Focused	Важные
 	Focused Inbox	Важные во входящих
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Сначала локально: почта хранится на этом компьютере для быстрого поиска без сети. Пароли остаются в системной связке ключей.
 	Looking up the server settings…	Поиск параметров сервера…
 	Mail from {sender}	Письма от {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Кроме: {folders}. Это отключается и включается в контекстном меню папки.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Только если ваши папки показаны внутри папки «Входящие»: папка, в которой сервер их хранит, например INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · приложение ArtCraft · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	Сохранять черновики во время написания
 	Saved {time}	Сохранено {time}
 	The message being written couldn't be saved in Drafts: {e}	Не удалось сохранить сообщение, которое вы пишете, в «Черновики»: {e}
+	Turned off for a folder it's in	Отключено для папки, в которую она входит
 	Use the system's accent colour	Использовать системный цвет акцента
 	Sample mailbox (offline)	Пример почтового ящика (без сети)
 	Sample mailbox, kept on this computer only	Пример почтового ящика, хранится только на этом компьютере

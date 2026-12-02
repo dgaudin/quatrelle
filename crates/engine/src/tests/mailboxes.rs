@@ -10,6 +10,7 @@ use super::*;
 mod age;
 mod archive;
 mod copying;
+mod kept_unread;
 mod not_kept;
 mod online_archive;
 mod previews;

@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	وضع علامة / إزالتها (Insert)
 	Flagged	عليها علامة
 	Left empty: found by itself	إذا تُرك فارغًا: يُعثر عليه تلقائيًا
+	Mark as read in the reading pane	تعليم كمقروءة في جزء القراءة
 	Mentioned	مذكور
 	Focused	المهم
 	Focused Inbox	علبة الوارد المركّزة
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	محلي أولًا: يُحفظ البريد على هذا الكمبيوتر لبحث سريع دون اتصال. تبقى كلمات المرور في سلسلة مفاتيح النظام.
 	Looking up the server settings…	جارٍ البحث عن إعدادات الخادم…
 	Mail from {sender}	بريد من {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	ليس في {folders}: قائمة النقر بزر الماوس الأيمن على المجلد توقفه وتشغّله.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	فقط إذا ظهرت مجلداتك داخل علبة الوارد: المجلد الذي يحفظها فيه خادمك، مثل INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · تطبيق من ArtCraft · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	حفظ المسودات أثناء الكتابة
 	Saved {time}	حُفظت {time}
 	The message being written couldn't be saved in Drafts: {e}	تعذّر حفظ الرسالة قيد الكتابة في المسودات: {e}
+	Turned off for a folder it's in	مُوقف لمجلد يحتويه
 	Use the system's accent colour	استخدام لون التمييز الخاص بالنظام
 	Sample mailbox (offline)	صندوق بريد تجريبي (غير متصل)
 	Sample mailbox, kept on this computer only	صندوق بريد تجريبي، محفوظ على هذا الكمبيوتر فقط

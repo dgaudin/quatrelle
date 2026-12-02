@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	フラグの設定 / 解除 (Insert)
 	Flagged	フラグ付き
 	Left empty: found by itself	空欄の場合: 自動で見つけます
+	Mark as read in the reading pane	閲覧ウィンドウで既読にする
 	Mentioned	メンション
 	Focused	優先
 	Focused Inbox	優先受信トレイ
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	ローカル優先: メールはこのコンピューターに保存され、オフラインでもすばやく検索できます。パスワードはシステムのキーチェーンに保管されます。
 	Looking up the server settings…	サーバー設定を調べています…
 	Mail from {sender}	{sender} からのメール
+	Not in {folders}: a folder's right-click menu turns it off and on.	{folders} を除く: フォルダーの右クリック メニューでオフとオンを切り替えます。
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	フォルダーが受信トレイの中に表示される場合のみ: サーバーがフォルダーを置いているフォルダー (INBOX など)。
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft アプリ · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	作成中に下書きを保存する
 	Saved {time}	{time} に保存
 	The message being written couldn't be saved in Drafts: {e}	作成中のメッセージを下書きに保存できませんでした: {e}
+	Turned off for a folder it's in	このフォルダーを含むフォルダーでオフになっています
 	Use the system's accent colour	システムのアクセント カラーを使う
 	Sample mailbox (offline)	サンプル メールボックス (オフライン)
 	Sample mailbox, kept on this computer only	このコンピューターだけに保存されるサンプル メールボックス

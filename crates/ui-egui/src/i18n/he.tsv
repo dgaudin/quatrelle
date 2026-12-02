@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	סמן / בטל סימון (Insert)
 	Flagged	מסומנים
 	Left empty: found by itself	ריק: נמצא אוטומטית
+	Mark as read in the reading pane	סימון כנקרא בחלונית הקריאה
 	Mentioned	מוזכר
 	Focused	ממוקד
 	Focused Inbox	תיבת דואר נכנס ממוקדת
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	מקומי קודם: הדואר נשמר במחשב הזה לחיפוש מהיר גם ללא חיבור. הסיסמאות נשארות במחזיק המפתחות של המערכת.
 	Looking up the server settings…	מחפש את הגדרות השרת…
 	Mail from {sender}	דואר מ-{sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	לא בתיקיות {folders}: תפריט הלחיצה הימנית של תיקייה מכבה ומפעיל זאת.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	רק אם התיקיות שלך מופיעות בתוך הדואר הנכנס: התיקייה שבה השרת שומר אותן, למשל INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · אפליקציה של ArtCraft · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	שמירת טיוטות בזמן הכתיבה
 	Saved {time}	נשמר {time}
 	The message being written couldn't be saved in Drafts: {e}	לא ניתן לשמור את ההודעה שנכתבת בטיוטות: {e}
+	Turned off for a folder it's in	כבוי עבור תיקייה שהיא נמצאת בה
 	Use the system's accent colour	שימוש בצבע ההדגשה של המערכת
 	Sample mailbox (offline)	תיבת דואר לדוגמה (לא מחובר)
 	Sample mailbox, kept on this computer only	תיבת דואר לדוגמה, שמורה רק במחשב הזה

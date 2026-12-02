@@ -389,6 +389,12 @@ impl Session {
                         }
                     }
                 }
+                // A folder's own kept-unread-in-the-reading-pane setting goes with it too (issue #203).
+                for f in self.prefs.unread_folders.iter_mut().filter(|f| f.account == account) {
+                    if let Some(new) = quatrelle_model::rebase_path(&f.folder, from, to, delimiter) {
+                        f.folder = new;
+                    }
+                }
                 self.organizing_follows_folder(account, from, to, delimiter);
             }
             Op::DeleteFolder { path } => {
@@ -396,6 +402,7 @@ impl Session {
                 if let Some(favs) = self.prefs.favorites.as_mut() {
                     favs.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
                 }
+                self.prefs.unread_folders.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && quatrelle_model::is_within(folder, path, delimiter))
                 {
                     self.view = self.default_view();

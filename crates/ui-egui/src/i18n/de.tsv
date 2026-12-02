@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	Kennzeichnen / Kennzeichnung entfernen (Einfg)
 	Flagged	Gekennzeichnet
 	Left empty: found by itself	Leer: wird selbst ermittelt
+	Mark as read in the reading pane	Im Lesebereich als gelesen markieren
 	Mentioned	Erwähnt
 	Focused	Relevant
 	Focused Inbox	Relevanter Posteingang
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Lokal zuerst: E-Mails werden auf diesem Computer zwischengespeichert, für schnelle Offline-Suche. Kennwörter bleiben im Schlüsselbund des Systems.
 	Looking up the server settings…	Servereinstellungen werden gesucht…
 	Mail from {sender}	E-Mail von {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Nicht in {folders}: Das Kontextmenü eines Ordners schaltet es aus und ein.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Nur wenn Ihre Ordner im Posteingang erscheinen: der Ordner, in dem Ihr Server sie ablegt, etwa INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · eine ArtCraft-App · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	Entwürfe beim Schreiben speichern
 	Saved {time}	Gespeichert {time}
 	The message being written couldn't be saved in Drafts: {e}	Die Nachricht, die Sie schreiben, konnte nicht in „Entwürfe“ gespeichert werden: {e}
+	Turned off for a folder it's in	Für einen Ordner ausgeschaltet, in dem er liegt
 	Use the system's accent colour	Akzentfarbe des Systems verwenden
 	Sample mailbox (offline)	Beispielpostfach (offline)
 	Sample mailbox, kept on this computer only	Beispielpostfach, nur auf diesem Computer gespeichert

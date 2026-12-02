@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	Sinalizar / Remover sinalização (Insert)
 	Flagged	Sinalizados
 	Left empty: found by itself	Vazio: encontrado sozinho
+	Mark as read in the reading pane	Marcar como lida no painel de leitura
 	Mentioned	Mencionado
 	Focused	Prioritários
 	Focused Inbox	Caixa de entrada prioritária
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Local primeiro: os emails ficam guardados neste computador para pesquisa rápida offline. As senhas ficam no chaveiro do sistema.
 	Looking up the server settings…	Procurando as configurações do servidor…
 	Mail from {sender}	Email de {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Exceto em {folders}: o menu de clique direito de uma pasta desativa e ativa isso.
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Só se suas pastas aparecerem dentro da Caixa de entrada: a pasta em que seu servidor as guarda, como INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · um aplicativo ArtCraft · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	Salvar rascunhos enquanto escreve
 	Saved {time}	Salvo {time}
 	The message being written couldn't be saved in Drafts: {e}	Não foi possível salvar a mensagem que você está escrevendo em Rascunhos: {e}
+	Turned off for a folder it's in	Desativado em uma pasta que a contém
 	Use the system's accent colour	Usar a cor de destaque do sistema
 	Sample mailbox (offline)	Caixa de correio de exemplo (offline)
 	Sample mailbox, kept on this computer only	Caixa de correio de exemplo, guardada só neste computador

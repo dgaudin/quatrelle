@@ -21,6 +21,7 @@ const LISTS: &[(&str, ItemCheck)] = &[
     ("quickSteps", reads_as::<quick_steps::QuickStep>),
     ("searchFolders", reads_as::<search_folders::SearchFolder>),
     ("favorites", reads_as::<FolderRef>),
+    ("unreadFolders", reads_as::<FolderRef>),
     ("webexRooms", reads_as::<WebexRoom>),
     ("hiddenCalendars", reads_as::<String>),
     ("knownCalendars", reads_as::<String>),

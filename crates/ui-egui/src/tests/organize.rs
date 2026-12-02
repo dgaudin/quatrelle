@@ -903,3 +903,38 @@ fn built_in_categories_and_calendar_are_in_the_language_shown() {
     assert_eq!(crate::i18n::category("Important"), "Important");
     assert_eq!(crate::i18n::calendar("Calendar"), "Calendar");
 }
+
+/// Issue #203: a folder's menu turns off marking its mail read in the reading pane, its
+/// subfolders' too; in a subfolder of one that's off it's greyed (the folder above's to change),
+/// and it's turned on again where it was turned off.
+#[test]
+fn a_folders_menu_leaves_its_mail_unread() {
+    let (mut a, dir) = app("folder-menu-unread");
+    let ctx = egui::Context::default();
+    let label = "Mark as read in the reading pane";
+    let choose = |ctx: &egui::Context, a: &mut MailApp, folder: &str| {
+        let row = settled_text_at(ctx, a, folder, SIZE).unwrap_or_else(|| panic!("{folder} drawn"));
+        let press = |pressed| Event::PointerButton { pos: row, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+        frame_sized(ctx, a, vec![Event::PointerMoved(row)], SIZE);
+        frame_sized(ctx, a, vec![press(true)], SIZE);
+        frame_sized(ctx, a, vec![press(false)], SIZE);
+        let item = settled_text_at(ctx, a, label, SIZE).expect("the menu item");
+        let click = |pressed| Event::PointerButton { pos: item, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame_sized(ctx, a, vec![Event::PointerMoved(item)], SIZE);
+        frame_sized(ctx, a, vec![click(true)], SIZE);
+        frame_sized(ctx, a, vec![click(false)], SIZE);
+        let esc = |pressed| Event::Key { key: Key::Escape, pressed, repeat: false, modifiers: Modifiers::NONE, physical_key: Some(Key::Escape) };
+        frame_sized(ctx, a, vec![esc(true)], SIZE);
+        frame_sized(ctx, a, vec![esc(false)], SIZE);
+        frame_sized(ctx, a, vec![], SIZE);
+    };
+    let off = |a: &MailApp| a.session.prefs.unread_folders.iter().map(|f| f.folder.clone()).collect::<Vec<_>>();
+    choose(&ctx, &mut a, "Projects");
+    assert_eq!(off(&a), ["Projects"]);
+    assert!(a.session.unread_folder_of("sample", "Projects/Short film").is_some(), "its subfolder's too");
+    choose(&ctx, &mut a, "Short film");
+    assert_eq!(off(&a), ["Projects"], "greyed in the subfolder");
+    choose(&ctx, &mut a, "Projects");
+    assert!(off(&a).is_empty(), "on again");
+    let _ = std::fs::remove_dir_all(dir);
+}

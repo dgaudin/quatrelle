@@ -86,6 +86,7 @@
 	Flag / Unflag (Insert)	标记 / 取消标记 (Insert)
 	Flagged	已标记
 	Left empty: found by itself	留空：自动查找
+	Mark as read in the reading pane	在阅读窗格中标为已读
 	Mentioned	已提及
 	Focused	重点
 	Focused Inbox	重点收件箱
@@ -131,6 +132,7 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	本地优先: 邮件缓存在这台电脑上，可快速离线搜索。密码保存在系统钥匙串中。
 	Looking up the server settings…	正在查找服务器设置…
 	Mail from {sender}	来自 {sender} 的邮件
+	Not in {folders}: a folder's right-click menu turns it off and on.	不包括 {folders}：可在文件夹的右键菜单中关闭和开启。
 	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	仅当你的文件夹显示在收件箱里面时填写：服务器存放它们的文件夹，例如 INBOX。
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft 应用 · MIT OR Apache-2.0
@@ -236,6 +238,7 @@
 	Save drafts as you write	撰写时保存草稿
 	Saved {time}	已于 {time} 保存
 	The message being written couldn't be saved in Drafts: {e}	无法将正在撰写的邮件保存到草稿: {e}
+	Turned off for a folder it's in	已在包含它的文件夹上关闭
 	Use the system's accent colour	使用系统强调色
 	Sample mailbox (offline)	示例邮箱 (脱机)
 	Sample mailbox, kept on this computer only	示例邮箱，仅保存在这台电脑上
