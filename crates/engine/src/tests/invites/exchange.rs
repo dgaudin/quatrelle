@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: an invitation on Exchange (EWS, or Microsoft 365 through Graph) is the server's to
+//! put in the calendar, and is there once (issue #364).
+
+use quatrelle_model::MessageKind;
+use quatrelle_model::pim::same_meeting;
+
+use super::*;
+
+/// The sample account on Exchange: EWS, or Microsoft 365 through Graph; its main calendar read,
+/// with nothing in it.
+fn on_exchange(name: &str, graph: bool) -> Session {
+    let mut s = sample_session(name);
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
+        if graph {
+            a.config.graph = Some("https://graph.microsoft.com/v1.0".into());
+        } else {
+            a.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+        }
+    }
+    let p = s.pim_mut("sample");
+    p.calendars = vec![main_calendar()];
+    p.events.clear();
+    s
+}
+
+fn main_calendar() -> CalendarInfo {
+    CalendarInfo { id: "calendar".into(), name: "Calendar".into(), main: true, ..Default::default() }
+}
+
+/// Ana's new meeting, the user among its guests.
+fn grade_review() -> CalEvent {
+    CalEvent {
+        uid: "grade@soundlab.example".into(),
+        summary: "Grade review".into(),
+        start: NOW + 86_400,
+        end: NOW + 86_400 + 3600,
+        organizer: Some(Attendee { email: ANA.1.into(), name: ANA.0.into(), ..Default::default() }),
+        attendees: vec![me("NEEDS-ACTION")],
+        ..Default::default()
+    }
+}
+
+/// Ana's invitation to `event` comes into the sample Inbox as message `n`, named a meeting request
+/// as Exchange names it.
+fn arrives(s: &mut Session, n: u32, event: &CalEvent) -> quatrelle_model::MessageKey {
+    let ics = quatrelle_model::ical::write(std::slice::from_ref(event), Some("REQUEST"), NOW);
+    let d = quatrelle_mime::Draft {
+        to: vec![quatrelle_model::EmailAddress::new("Riley", "riley@studio.example")],
+        subject: event.summary.clone(),
+        body: "See the calendar.".into(),
+        attachments: vec![quatrelle_mime::OutAttachment {
+            name: "invite.ics".into(),
+            mime: "text/calendar; method=REQUEST".into(),
+            data: ics.into_bytes(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let raw = quatrelle_mime::build(&d, &quatrelle_model::EmailAddress::new(ANA.0, ANA.1), NOW, &format!("<i{n}@x>")).unwrap();
+    let store = s.store.clone().unwrap();
+    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+    let key = quatrelle_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9000 + n };
+    let mut sum = quatrelle_mime::summary_from_full(&raw, key.clone(), quatrelle_model::Flags::default(), 0, NOW);
+    sum.kind = MessageKind::MeetingRequest;
+    inbox.messages.insert(0, sum);
+    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    store.write_body(&key, &raw).unwrap();
+    s.forget_echoes("sample");
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    key
+}
+
+/// The server's copy of `event` in the main calendar, as each server keeps it: Exchange's single
+/// appointment as `UID#start`, Graph's by its iCalendar UID.
+fn servers_copy(event: &CalEvent, graph: bool) -> StoredEvent {
+    let uid = if graph { event.uid.clone() } else { format!("{}#{}", event.uid, event.start) };
+    StoredEvent { calendar: "calendar".into(), href: "S2".into(), etag: "ck".into(), event: CalEvent { uid, ..event.clone() }, ..Default::default() }
+}
+
+/// A sync that read `theirs` in the main calendar.
+fn read(theirs: &StoredEvent) -> DavSync {
+    DavSync {
+        calendars: Some(vec![main_calendar()]),
+        synced_calendars: vec!["calendar".into()],
+        events: vec![theirs.clone()],
+        checked: NOW,
+        ..Default::default()
+    }
+}
+
+/// The meeting's copies kept here (the server's, and any made here).
+fn copies<'a>(s: &'a Session, uid: &str) -> Vec<&'a StoredEvent> {
+    s.pim["sample"].events.iter().filter(|e| same_meeting(&e.event.uid, uid)).collect()
+}
+
+fn calendar_asked(jobs: &[Job]) -> bool {
+    jobs.iter().any(|j| matches!(j, Job::SyncDav { account } if account == "sample"))
+}
+
+fn mailed(jobs: &[Job]) -> bool {
+    jobs.iter().any(|j| matches!(j, Job::Send { .. }))
+}
+
+/// Exchange puts the meeting in the calendar itself as it delivers the invitation: nothing of
+/// Quatrelle's is made beside it, and the calendar is read again to show the server's copy.
+/// Answered before that copy is read, the answer waits for it (nothing made on the server,
+/// nothing mailed); a sync that brings the copy without giving the answer (it had left before
+/// the answer) has the answer wait on that copy: the meeting is in the calendar once, and
+/// answered there at the next sync.
+#[test]
+fn an_invitation_on_exchange_is_in_the_calendar_once() {
+    for graph in [false, true] {
+        let mut s = on_exchange(&format!("exchange-once-{graph}"), graph);
+        let new = grade_review();
+        s.take_jobs();
+        let key = arrives(&mut s, 1, &new);
+        assert!(copies(&s, &new.uid).is_empty(), "{graph}: nothing made here");
+        assert!(calendar_asked(&s.take_jobs()), "{graph}: the calendar read again");
+
+        s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        assert!(!mailed(&s.take_jobs()), "{graph}: the server tells the organizer");
+        let waits = copies(&s, &new.uid);
+        assert!(waits.iter().all(|e| e.href.is_empty() && e.respond.as_deref() == Some("ACCEPTED")), "{graph}: {waits:?}");
+
+        let theirs = servers_copy(&new, graph);
+        s.apply_dav("sample", &read(&theirs));
+        let shown = copies(&s, &new.uid);
+        let [one] = &shown[..] else { panic!("{graph}: the meeting twice: {shown:?}") };
+        let mine = one.event.attendees.iter().find(|a| a.email == "riley@studio.example").map(|a| a.partstat.as_str());
+        assert_eq!((one.href.as_str(), one.respond.as_deref(), one.dirty, mine), ("S2", Some("ACCEPTED"), true, Some("ACCEPTED")), "{graph}");
+        assert!(calendar_asked(&s.take_jobs()), "{graph}: the answer goes at the next sync");
+
+        let given = DavSync { responded: vec![(theirs.event.uid.clone(), "ACCEPTED".into())], checked: NOW, ..Default::default() };
+        s.apply_dav("sample", &given);
+        let shown = copies(&s, &new.uid);
+        let [one] = &shown[..] else { panic!("{graph}: {shown:?}") };
+        assert_eq!((one.respond.as_deref(), one.dirty, one.event.my_answer.as_str()), (None, false, "ACCEPTED"), "{graph}");
+        assert!(!mailed(&s.take_jobs()), "{graph}");
+        done(s);
+    }
+}
+
+/// An answer that waited for the meeting and was refused once as the server's copy was read
+/// waits on that copy; refused there again, it's let go and said once, as a refused answer is.
+#[test]
+fn a_waiting_answer_refused_once_counts_once_on_the_servers_copy() {
+    let mut s = on_exchange("exchange-once-refused", false);
+    let new = grade_review();
+    let key = arrives(&mut s, 1, &new);
+    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let theirs = servers_copy(&new, false);
+    let refused = |uid: &str| DavSync { refused_answers: vec![(uid.to_string(), "the server is busy".into())], ..read(&theirs) };
+    s.apply_dav("sample", &refused(&new.uid));
+    let shown = copies(&s, &new.uid);
+    let [one] = &shown[..] else { panic!("the meeting twice: {shown:?}") };
+    assert_eq!((one.href.as_str(), one.respond.as_deref()), ("S2", Some("ACCEPTED")));
+    assert!(s.notices.iter().all(|n| !n.text.contains("the server is busy")), "{:?}", s.notices);
+    // Refused on the copy too: the second refusal.
+    s.apply_dav("sample", &refused(&theirs.event.uid));
+    let shown = copies(&s, &new.uid);
+    let [one] = &shown[..] else { panic!("{shown:?}") };
+    assert_eq!((one.respond.as_deref(), one.dirty), (None, false));
+    assert_eq!(s.notices.iter().filter(|n| n.text.contains("the server is busy")).count(), 1, "{:?}", s.notices);
+    done(s);
+}

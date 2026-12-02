@@ -15,6 +15,7 @@ use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
 
 use super::*;
 
+mod exchange;
 mod occurrences;
 mod tidy;
 mod words;
@@ -330,9 +331,10 @@ impl Session {
     /// Answer an invitation through the server: on the meeting it placed in the calendar, found
     /// by the invitation's UID (Exchange keeps a single one as `UID#start`); one not in the
     /// calendar here yet waits, shown with the answer, for the calendar to be read, and is
-    /// answered there. Never a second copy of the meeting: answering one from the invitation
-    /// made one, with the user as its organizer, beside the server's. Nothing is mailed from
-    /// here: the server tells the organizer.
+    /// answered there (it waits on the server's copy once a sync brings it:
+    /// [`Session::wait_on_servers_copy`]). Never a second copy of the meeting: answering one
+    /// from the invitation made one, with the user as its organizer, beside the server's.
+    /// Nothing is mailed from here: the server tells the organizer.
     fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let p = self.pim_mut(account);
@@ -384,6 +386,8 @@ impl Session {
             }
         }
         changed_too |= self.settle_occurrence_answers(account, sync);
+        // Answers still waiting for a meeting the sync brought: on its copy now (issue #364).
+        changed_too |= self.wait_on_servers_copy(account, sync);
         let p = self.pim_mut(account);
         // Copies of invitations: an appointment never sent, someone else's meeting, answered by
         // the user, whose meeting the server has.

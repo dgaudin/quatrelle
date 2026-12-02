@@ -276,6 +276,8 @@ impl Session {
             self.rescue_arrived(&arrived);
             return;
         }
+        // A meeting's mail on Exchange: the calendar, where the server put the meeting, read again.
+        self.meeting_mail_arrived(account, &arrived);
         // Blocked senders' mail goes to Junk, replies in ignored conversations to Deleted Items,
         // then rules; what they file away or mark read isn't announced.
         let mut quiet = self.block_arrived(&arrived);

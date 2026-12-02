@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Exchange (on premises through EWS, Microsoft 365 through Graph) puts a meeting request in the
+//! attendee's calendar itself as it delivers it, and changes or cancels it there as its organizer
+//! does, as Outlook finds it (issue #364). That copy is the meeting: one made here beside it had
+//! the meeting in the calendar twice. So an invitation or cancellation that comes in has the
+//! calendar read again, and an answer given before the server's copy was read waits on that copy
+//! as soon as a sync brings it.
+
+use quatrelle_model::MessageKind;
+use quatrelle_model::pim::DavSync;
+
+use super::*;
+
+impl Session {
+    /// Whether `account`'s calendar is on Exchange (on premises through EWS, or Microsoft 365
+    /// through Graph), whose server puts the invitations it delivers in the calendar itself.
+    pub(crate) fn exchange_places_invites(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some())
+    }
+
+    /// New mail in an Exchange account's Inbox: a meeting request or cancellation among it (as
+    /// the server names them) has the calendar read again, so the meeting the server put there,
+    /// changed or took out shows soon, as Outlook's calendar has it. Nothing is made here.
+    pub(crate) fn meeting_mail_arrived(&mut self, account: &str, arrived: &[Summary]) {
+        let meeting = |m: &Summary| matches!(m.kind, MessageKind::MeetingRequest | MessageKind::MeetingCanceled);
+        if self.exchange_places_invites(account) && arrived.iter().any(meeting) {
+            log::info!("{account}: a meeting's mail came in: the calendar is read again");
+            self.ask_pim_sync(account);
+        }
+    }
+
+    /// Answers given before the server's copy of their meeting was read: each waited, shown
+    /// with the answer, to be given on that copy ([`Session::answer_by_server`]). Once a sync has
+    /// brought the copy and the answer wasn't given in it (refused once, or the sync had left
+    /// before the answer was given), the answer waits on the copy itself and the one made here
+    /// goes: until the next sync, the meeting was in the calendar twice on EWS, which keeps a
+    /// single appointment as `UID#start`; on Graph, which keeps the invitation's UID, the copy
+    /// read wasn't taken in, the one made here standing for it. The copy is the one in
+    /// the calendar the server puts invitations in (the account's main one), the one starting as
+    /// the invitation says when there are several (a series sent as separate appointments). A
+    /// first refusal goes with the answer, so a second one still lets it go. Whether there's an
+    /// answer to give.
+    pub(super) fn wait_on_servers_copy(&mut self, account: &str, sync: &DavSync) -> bool {
+        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let Some(p) = self.pim.get_mut(account) else { return false };
+        let main: Vec<String> = p.calendars.iter().filter(|c| c.main).map(|c| c.id.clone()).collect();
+        let waiting: Vec<(String, i64, String)> = p
+            .events
+            .iter()
+            .filter(|e| e.href.is_empty() && e.event.recurrence_id.is_none())
+            .filter_map(|e| e.respond.clone().map(|stat| (e.event.uid.clone(), e.event.start, stat)))
+            .collect();
+        let mut moved: Vec<(String, String)> = Vec::new();
+        for (uid, start, stat) in waiting {
+            let servers = |x: &StoredEvent| {
+                !x.href.is_empty() && x.event.recurrence_id.is_none() && main.contains(&x.calendar) && same_meeting(&x.event.uid, &uid)
+            };
+            let kept = p.events.iter().position(|x| servers(x) && x.event.start == start).or_else(|| p.events.iter().position(servers));
+            let at = match kept {
+                Some(at) => at,
+                None => {
+                    let read = sync.events.iter().filter(|x| servers(x)).min_by_key(|x| x.event.start != start);
+                    let Some(read) = read.cloned() else { continue };
+                    p.events.push(read);
+                    p.events.len().saturating_sub(1)
+                }
+            };
+            let Some(x) = p.events.get_mut(at) else { continue };
+            // Answered there since (from the calendar): that answer stands.
+            if x.respond.is_none() {
+                // A change made here before, not sent yet: it goes once the answer is given.
+                x.changed_too |= x.dirty;
+                set_answer(&mut x.event, &mine, &me, &stat);
+                x.event.my_answer.clone_from(&stat);
+                x.respond = Some(stat);
+                x.dirty = true;
+                moved.push((uid.clone(), x.event.uid.clone()));
+            }
+            p.events.retain(|e| !(e.href.is_empty() && e.event.recurrence_id.is_none() && e.event.uid == uid));
+        }
+        for (was, now) in &moved {
+            log::info!("{account}: the answer waiting for {was} now waits on the server's copy of the meeting");
+            if self.refused_once.remove(&(account.to_string(), was.clone())) {
+                self.refused_once.insert((account.to_string(), now.clone()));
+            }
+        }
+        !moved.is_empty()
+    }
+}
