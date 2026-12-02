@@ -239,6 +239,7 @@
 	Saved {time}	Сохранено {time}
 	The message being written couldn't be saved in Drafts: {e}	Не удалось сохранить сообщение, которое вы пишете, в «Черновики»: {e}
 	Turned off for a folder it's in	Отключено для папки, в которую она входит
+	Undo	Отменить
 	Use the system's accent colour	Использовать системный цвет акцента
 	Sample mailbox (offline)	Пример почтового ящика (без сети)
 	Sample mailbox, kept on this computer only	Пример почтового ящика, хранится только на этом компьютере
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	Писем в этой беседе: {n}
 	{n} min	{n} мин
 	{n} new messages	Новых писем: {n}
+	“{name}” deleted.	«{name}» удалено.
 	• List	• Список
 	Select a message to read it	Выберите письмо, чтобы прочитать его
 	Quatrelle – Sample mailbox	Quatrelle – Пример почтового ящика

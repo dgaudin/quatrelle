@@ -239,6 +239,7 @@
 	Saved {time}	已于 {time} 保存
 	The message being written couldn't be saved in Drafts: {e}	无法将正在撰写的邮件保存到草稿: {e}
 	Turned off for a folder it's in	已在包含它的文件夹上关闭
+	Undo	撤消
 	Use the system's accent colour	使用系统强调色
 	Sample mailbox (offline)	示例邮箱 (脱机)
 	Sample mailbox, kept on this computer only	示例邮箱，仅保存在这台电脑上
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	此对话中有 {n} 封邮件
 	{n} min	{n} 分钟
 	{n} new messages	{n} 封新邮件
+	“{name}” deleted.	已删除“{name}”。
 	• List	• 列表
 	Select a message to read it	选择一封邮件进行阅读
 	Quatrelle – Sample mailbox	Quatrelle – 示例邮箱

@@ -239,6 +239,7 @@
 	Saved {time}	Gespeichert {time}
 	The message being written couldn't be saved in Drafts: {e}	Die Nachricht, die Sie schreiben, konnte nicht in „Entwürfe“ gespeichert werden: {e}
 	Turned off for a folder it's in	Für einen Ordner ausgeschaltet, in dem er liegt
+	Undo	Rückgängig
 	Use the system's accent colour	Akzentfarbe des Systems verwenden
 	Sample mailbox (offline)	Beispielpostfach (offline)
 	Sample mailbox, kept on this computer only	Beispielpostfach, nur auf diesem Computer gespeichert
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	{n} Nachrichten in dieser Unterhaltung
 	{n} min	{n} Min.
 	{n} new messages	{n} neue Nachrichten
+	“{name}” deleted.	„{name}“ gelöscht.
 	• List	• Liste
 	Select a message to read it	Wählen Sie eine Nachricht aus, um sie zu lesen
 	Quatrelle – Sample mailbox	Quatrelle – Beispielpostfach

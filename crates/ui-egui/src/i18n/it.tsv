@@ -239,6 +239,7 @@
 	Saved {time}	Salvata {time}
 	The message being written couldn't be saved in Drafts: {e}	Impossibile salvare in Bozze il messaggio che si sta scrivendo: {e}
 	Turned off for a folder it's in	Disattivato per una cartella che la contiene
+	Undo	Annulla
 	Use the system's accent colour	Usa il colore d'accento del sistema
 	Sample mailbox (offline)	Casella di esempio (offline)
 	Sample mailbox, kept on this computer only	Casella di esempio, conservata solo su questo computer
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	{n} messaggi in questa conversazione
 	{n} min	{n} min
 	{n} new messages	{n} nuovi messaggi
+	“{name}” deleted.	«{name}» eliminato.
 	• List	• Elenco
 	Select a message to read it	Seleziona un messaggio per leggerlo
 	Quatrelle – Sample mailbox	Quatrelle – Casella di esempio

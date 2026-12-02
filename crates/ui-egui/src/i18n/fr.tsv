@@ -239,6 +239,7 @@
 	Saved {time}	Enregistré {time}
 	The message being written couldn't be saved in Drafts: {e}	Le message en cours de rédaction n'a pas pu être enregistré dans Brouillons : {e}
 	Turned off for a folder it's in	Désactivé pour un dossier qui le contient
+	Undo	Annuler
 	Use the system's accent colour	Utiliser la couleur d'accentuation du système
 	Sample mailbox (offline)	Boîte aux lettres d’exemple (hors connexion)
 	Sample mailbox, kept on this computer only	Boîte aux lettres d’exemple, conservée uniquement sur cet ordinateur
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	{n} messages dans cette conversation
 	{n} min	{n} min
 	{n} new messages	{n} nouveaux messages
+	“{name}” deleted.	« {name} » supprimé.
 	• List	• Liste
 	Select a message to read it	Sélectionnez un message pour le lire
 	Quatrelle – Sample mailbox	Quatrelle – Boîte aux lettres d’exemple

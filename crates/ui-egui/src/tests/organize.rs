@@ -12,6 +12,7 @@ use crate::dialogs::{RuleCond, RuleTest, rule_field};
 use crate::look::people_field::{Piece, input_id};
 
 mod row_buttons;
+mod rules_undo;
 mod server_rules;
 
 #[test]

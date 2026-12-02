@@ -239,6 +239,7 @@
 	Saved {time}	נשמר {time}
 	The message being written couldn't be saved in Drafts: {e}	לא ניתן לשמור את ההודעה שנכתבת בטיוטות: {e}
 	Turned off for a folder it's in	כבוי עבור תיקייה שהיא נמצאת בה
+	Undo	ביטול
 	Use the system's accent colour	שימוש בצבע ההדגשה של המערכת
 	Sample mailbox (offline)	תיבת דואר לדוגמה (לא מחובר)
 	Sample mailbox, kept on this computer only	תיבת דואר לדוגמה, שמורה רק במחשב הזה
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	{n} הודעות בשיחה הזו
 	{n} min	{n} דק׳
 	{n} new messages	{n} הודעות חדשות
+	“{name}” deleted.	„{name}” נמחק.
 	• List	• רשימה
 	Select a message to read it	בחר הודעה כדי לקרוא אותה
 	Quatrelle – Sample mailbox	Quatrelle – תיבת דואר לדוגמה

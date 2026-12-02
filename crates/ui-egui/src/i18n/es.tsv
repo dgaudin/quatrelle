@@ -239,6 +239,7 @@
 	Saved {time}	Guardado {time}
 	The message being written couldn't be saved in Drafts: {e}	No se pudo guardar el mensaje que está escribiendo en Borradores: {e}
 	Turned off for a folder it's in	Desactivado en una carpeta que la contiene
+	Undo	Deshacer
 	Use the system's accent colour	Usar el color de énfasis del sistema
 	Sample mailbox (offline)	Buzón de ejemplo (sin conexión)
 	Sample mailbox, kept on this computer only	Buzón de ejemplo, guardado solo en este equipo
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	{n} mensajes en esta conversación
 	{n} min	{n} min
 	{n} new messages	{n} mensajes nuevos
+	“{name}” deleted.	«{name}» eliminado.
 	• List	• Lista
 	Select a message to read it	Selecciona un mensaje para leerlo
 	Quatrelle – Sample mailbox	Quatrelle – Buzón de ejemplo

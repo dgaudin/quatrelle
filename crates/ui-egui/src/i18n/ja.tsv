@@ -239,6 +239,7 @@
 	Saved {time}	{time} に保存
 	The message being written couldn't be saved in Drafts: {e}	作成中のメッセージを下書きに保存できませんでした: {e}
 	Turned off for a folder it's in	このフォルダーを含むフォルダーでオフになっています
+	Undo	取り消す
 	Use the system's accent colour	システムのアクセント カラーを使う
 	Sample mailbox (offline)	サンプル メールボックス (オフライン)
 	Sample mailbox, kept on this computer only	このコンピューターだけに保存されるサンプル メールボックス
@@ -369,6 +370,7 @@
 	{n} messages in this conversation	このスレッドのメッセージ {n} 件
 	{n} min	{n} 分
 	{n} new messages	{n} 件の新着メッセージ
+	“{name}” deleted.	「{name}」を削除しました。
 	• List	• リスト
 	Select a message to read it	メッセージを選択すると、ここに表示されます
 	Quatrelle – Sample mailbox	Quatrelle – サンプル メールボックス
