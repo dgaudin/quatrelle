@@ -534,7 +534,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>, s: &Ses
             let selected = d.selection().is_some().then(|| d.text(whole)).filter(|t| !t.trim().is_empty());
             if ui
                 .add_enabled(selected.is_some(), egui::Button::new((crate::widgets::menu_icon(Some(crate::icons::Icon::Copy)), tl!("Copy"))))
-                .on_hover_text("Ctrl+C")
+                .on_hover_text(tl!("Ctrl+C"))
                 .clicked()
             {
                 ui.ctx().copy_text(d.text(whole));
