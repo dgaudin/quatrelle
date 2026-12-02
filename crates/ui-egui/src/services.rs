@@ -400,6 +400,12 @@ pub trait Services {
     fn system_style(&self) -> theme::SystemStyle {
         theme::SystemStyle::default()
     }
+    /// How much larger the system asks text to be (issue #306): Windows' Accessibility › Text
+    /// size, the desktop's interface font size on Linux and the BSDs; 1 for none. Quatrelle's
+    /// own Text size scales it again.
+    fn text_scale(&self) -> f32 {
+        1.0
+    }
 }
 
 /// Services for tests: a fixed clock, no dialogs.

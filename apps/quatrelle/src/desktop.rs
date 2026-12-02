@@ -174,6 +174,9 @@ impl Services for Desktop {
     fn system_style(&self) -> quatrelle_ui_egui::theme::SystemStyle {
         self.style.get()
     }
+    fn text_scale(&self) -> f32 {
+        self.style.text_scale()
+    }
     fn clock(&self) -> (i64, i32) {
         now_and_offset()
     }

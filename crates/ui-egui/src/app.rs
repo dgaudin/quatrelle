@@ -30,6 +30,8 @@ pub(crate) use costs::Merging;
 pub(crate) use file_dialogs::FileDialogs;
 pub(crate) use frame::FrameGuard;
 pub use frame::FramePart;
+#[cfg(test)]
+pub(crate) use frame::zoom_for as frame_zoom;
 pub(crate) use frame::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use frame::{PanicAt, panic_if};

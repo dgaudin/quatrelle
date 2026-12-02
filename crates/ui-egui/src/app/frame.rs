@@ -360,7 +360,7 @@ impl MailApp {
         if ctx.options(|o| o.zoom_with_keyboard) {
             ctx.options_mut(|o| o.zoom_with_keyboard = false);
         }
-        let zoom = f32::from(self.session.prefs.text_size) / 100.0;
+        let zoom = zoom_for(self.session.prefs.text_size, self.services.text_scale());
         if ctx.zoom_factor() != zoom {
             ctx.set_zoom_factor(zoom);
         }
@@ -740,4 +740,10 @@ impl MailApp {
         let busy = self.session.accounts.iter().any(|a| matches!(a.status, SyncStatus::Connecting | SyncStatus::Syncing { .. }));
         ctx.request_repaint_after(std::time::Duration::from_secs(if busy || !self.ui.toasts.is_empty() { 1 } else { 20 }));
     }
+}
+
+/// The window's zoom: Quatrelle's own Text size over the system's own text size (#306), within
+/// what the window can be laid out at (the system's 3 times and Quatrelle's 2 would be 6).
+pub(crate) fn zoom_for(text_size: u16, system: f32) -> f32 {
+    (f32::from(text_size) / 100.0 * system).clamp(0.5, 4.0)
 }

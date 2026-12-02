@@ -16,22 +16,39 @@ use std::time::Duration;
 
 use quatrelle_ui_egui::theme::SystemStyle;
 
+mod text_scale;
+pub(crate) use text_scale::SystemScale;
+
 /// How often the desktop's settings are read again.
 const EVERY: Duration = Duration::from_secs(3);
 
 /// The style as last read, shared with the reading thread.
 #[derive(Clone, Default)]
-pub struct Watch(Arc<Mutex<SystemStyle>>);
+pub struct Watch {
+    style: Arc<Mutex<SystemStyle>>,
+    /// The text size the system asks for (issue #306), read with the style.
+    scale: SystemScale,
+}
+
+/// What one read of the desktop's settings gave.
+#[derive(PartialEq)]
+struct Read {
+    style: SystemStyle,
+    scale: Option<f32>,
+}
 
 impl Watch {
-    /// Start reading the desktop's style; `changed` is called when it changes (to repaint).
+    /// Start reading the desktop's style and text size; `changed` is called when one changes (to
+    /// repaint).
     pub fn start(changed: impl Fn() + Send + 'static) -> Watch {
         let w = Watch::default();
-        let shared = w.0.clone();
+        let shared = w.style.clone();
+        let scale = w.scale.clone();
         let first = read();
         if let Ok(mut s) = shared.lock() {
-            *s = first;
+            *s = first.style;
         }
+        scale.set_scale(first.scale);
         let spawned = std::thread::Builder::new().name("appearance".into()).spawn(move || {
             let mut last = first;
             loop {
@@ -40,8 +57,9 @@ impl Watch {
                 if now != last {
                     last = now;
                     if let Ok(mut s) = shared.lock() {
-                        *s = now;
+                        *s = last.style;
                     }
+                    scale.set_scale(last.scale);
                     changed();
                 }
             }
@@ -53,28 +71,39 @@ impl Watch {
     }
 
     pub fn get(&self) -> SystemStyle {
-        self.0.lock().map(|s| *s).unwrap_or_default()
+        self.style.lock().map(|s| *s).unwrap_or_default()
+    }
+
+    /// How much larger the system asks text to be (issue #306): 1 for none said.
+    pub fn text_scale(&self) -> f32 {
+        self.scale.scale()
     }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn read() -> SystemStyle {
-    portal::read()
+fn read() -> Read {
+    Read { style: portal::read(), scale: desktop_text_scale() }
 }
 
 #[cfg(target_os = "windows")]
-fn read() -> SystemStyle {
+fn read() -> Read {
     // DWM's accent colour: 0xAABBGGRR.
     let accent = windows_registry::CURRENT_USER
         .open(r"Software\Microsoft\Windows\DWM")
         .and_then(|k| k.get_u32("AccentColor"))
         .ok()
         .map(|v| egui::Color32::from_rgb((v & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, ((v >> 16) & 0xFF) as u8));
-    SystemStyle { dark: None, accent }
+    // Accessibility › Text size (`TextScaleFactor`, a percent), until it's changed: none.
+    let scale = windows_registry::CURRENT_USER
+        .open(r"Software\Microsoft\Accessibility")
+        .and_then(|k| k.get_u32("TextScaleFactor"))
+        .ok()
+        .and_then(text_scale::from_windows);
+    Read { style: SystemStyle { dark: None, accent }, scale }
 }
 
 #[cfg(target_os = "macos")]
-fn read() -> SystemStyle {
+fn read() -> Read {
     // System Settings › Appearance › Accent colour: a number, or nothing for Multicolour
     // (which is blue in other apps' controls).
     let out = std::process::Command::new("defaults").args(["read", "-g", "AppleAccentColor"]).output().ok();
@@ -89,12 +118,12 @@ fn read() -> SystemStyle {
         Some(6) => [0xF7, 0x4F, 0x9E],
         _ => [0x00, 0x7A, 0xFF],
     };
-    SystemStyle { dark: None, accent: Some(egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2])) }
+    Read { style: SystemStyle { dark: None, accent: Some(egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2])) }, scale: None }
 }
 
 #[cfg(not(any(unix, target_os = "windows")))]
-fn read() -> SystemStyle {
-    SystemStyle::default()
+fn read() -> Read {
+    Read { style: SystemStyle::default(), scale: None }
 }
 
 /// The XDG settings portal (`org.freedesktop.portal.Settings`).
@@ -304,19 +333,52 @@ pub fn desktop_font_files() -> Option<(std::path::PathBuf, std::path::PathBuf)> 
     (regular != bold).then_some((regular, bold))
 }
 
+/// The text size the desktop asks for (issue #306): GNOME's (and its relatives') interface font
+/// size against 11 points, times its text scaling factor; KDE's general font size against 10.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn desktop_text_scale() -> Option<f32> {
+    let (_, scale) = text_scale::chosen(gnome_font_desc().as_deref(), gnome_factor(), kde_font_value().as_deref());
+    scale
+}
+
 #[cfg(all(unix, not(target_os = "macos")))]
 fn gnome_font() -> Option<String> {
+    gnome_font_desc().and_then(|d| font_family(&d))
+}
+
+/// GNOME's interface font description, as gsettings keeps it (`'Cantarell 11'`).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn gnome_font_desc() -> Option<String> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
     if !["gnome", "unity", "cinnamon", "mate", "budgie", "pantheon", "xfce"].iter().any(|d| desktop.contains(d)) {
         return None;
     }
     let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "font-name"]).output().ok()?;
     out.status.success().then_some(())?;
-    font_family(String::from_utf8(out.stdout).ok()?.trim().trim_matches('\''))
+    let desc = String::from_utf8(out.stdout).ok()?.trim().trim_matches('\'').to_string();
+    (!desc.is_empty()).then_some(desc)
+}
+
+/// GNOME's text scaling factor.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn gnome_factor() -> Option<f64> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
+    if !["gnome", "unity", "cinnamon", "mate", "budgie", "pantheon", "xfce"].iter().any(|d| desktop.contains(d)) {
+        return None;
+    }
+    let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "text-scaling-factor"]).output().ok()?;
+    out.status.success().then_some(())?;
+    String::from_utf8(out.stdout).ok()?.trim().parse().ok()
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn kde_font() -> Option<String> {
+    kde_font_value().and_then(|v| text_scale::kde_font(&v).map(|(family, _)| family))
+}
+
+/// KDE's general font as `kdeglobals` keeps it (`Noto Sans,10,-1,5,400,…`), from its file.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn kde_font_value() -> Option<String> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
     if !desktop.contains("kde") {
         return None;
@@ -324,19 +386,18 @@ fn kde_font() -> Option<String> {
     let home = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".config")))?;
-    kde_general_font(&std::fs::read_to_string(home.join("kdeglobals")).ok()?)
+    kde_font_line(&std::fs::read_to_string(home.join("kdeglobals")).ok()?)
 }
 
-/// `font=` in kdeglobals' `[General]` group: the family before the first comma.
+/// `font=` in kdeglobals' `[General]` group, as it's written there.
 #[cfg(all(unix, not(target_os = "macos")))]
-fn kde_general_font(ini: &str) -> Option<String> {
+fn kde_font_line(text: &str) -> Option<String> {
     let mut general = false;
-    for line in ini.lines().map(str::trim) {
+    for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
             general = line == "[General]";
-        } else if general && let Some(v) = line.strip_prefix("font=") {
-            let family = v.split(',').next().unwrap_or("").trim();
-            return (!family.is_empty()).then(|| family.to_string());
+        } else if general && let Some(value) = line.strip_prefix("font=") {
+            return (!value.trim().is_empty()).then(|| value.to_string());
         }
     }
     None
@@ -550,8 +611,8 @@ mod tests {
         assert_eq!(font_family("").as_deref(), None);
         assert_eq!(font_family("Evil:weight=0 11").as_deref(), None);
         let ini = "[Colors:View]\nfont=Wrong,1\n[General]\nColorScheme=BreezeDark\nfont=Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n";
-        assert_eq!(kde_general_font(ini).as_deref(), Some("Noto Sans"));
-        assert_eq!(kde_general_font("[General]\nfont=\n").as_deref(), None);
-        assert_eq!(kde_general_font("font=Noto Sans,10\n").as_deref(), None);
+        assert_eq!(kde_font_line(ini).as_deref(), Some("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(kde_font_line("[General]\nfont=\n"), None);
+        assert_eq!(kde_font_line("font=Noto Sans,10\n"), None, "no [General]");
     }
 }
