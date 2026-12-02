@@ -19,6 +19,9 @@ use crate::{display, self_update, video};
 
 pub(crate) mod appearance;
 pub(crate) mod browsers;
+mod clipboard {
+    pub(crate) mod offered;
+}
 pub(crate) mod file_dialogs;
 pub(crate) mod keychain;
 mod lanes;
@@ -442,6 +445,9 @@ impl Services for Desktop {
         self.lanes.available()
     }
     fn clipboard_picture(&mut self) -> Option<Vec<u8>> {
+        if !may_hold(clipboard::offered::Kind::Picture) {
+            return None;
+        }
         let img = read_clipboard(|c| c.get_image().ok())?;
         let (w, h) = (u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?);
         let rgba = image::RgbaImage::from_raw(w, h, img.bytes.into_owned())?;
@@ -811,6 +817,20 @@ pub(crate) fn drag_out(_frame: &eframe::Frame, _path: PathBuf) {}
 #[cfg(all(unix, not(target_os = "macos")))]
 const CLIPBOARD_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// Whether the clipboard may hold `kind`: on Linux and the BSDs, what its owner offers, asked
+/// first (`clipboard::offered`: a request for what isn't there could spoil the picture's read);
+/// elsewhere it's read to see.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn may_hold(kind: clipboard::offered::Kind) -> bool {
+    clipboard::offered::may_hold(kind)
+}
+
+/// Whether the clipboard may hold `kind` (elsewhere: it's read to see).
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn may_hold(_: clipboard::offered::Kind) -> bool {
+    true
+}
+
 /// Read the clipboard. On Linux and the BSDs the read runs on a thread of its own and gives up
 /// after [`CLIPBOARD_WAIT`]: a Wayland or X11 read waits on the app that copied, with no time
 /// limit of its own, so an app that hangs would hang Quatrelle's window too (FigCraft found).
@@ -837,7 +857,7 @@ pub(crate) fn clipboard_html() -> Option<String> {
     #[cfg(windows)]
     let html = windows_html();
     #[cfg(not(windows))]
-    let html = read_clipboard(|c| c.get().html().ok());
+    let html = may_hold(clipboard::offered::Kind::Html).then(|| read_clipboard(|c| c.get().html().ok())).flatten();
     html.filter(|h| !h.trim().is_empty())
 }
 
