@@ -158,7 +158,17 @@ impl Data {
                     }
                     match self.occurrence_item(&master, index) {
                         Some(id) => {
-                            out.push(ok(format!("<m:Items><t:CalendarItem><t:ItemId Id=\"{id}\" ChangeKey=\"ck\"/></t:CalendarItem></m:Items>")))
+                            // Its start, and its start in the series, when asked for.
+                            let asked = super::fields_named(op);
+                            let el = self.pim.iter().find(|(i, _, _)| *i == id).map(|(_, _, e)| e);
+                            let times: String = ["Start", "OriginalStart"]
+                                .iter()
+                                .filter(|n| asked.contains(&format!("calendar:{n}").as_str()))
+                                .filter_map(|n| el.and_then(|e| e.child(n)).map(|t| format!("<t:{n}>{}</t:{n}>", t.text)))
+                                .collect();
+                            out.push(ok(format!(
+                                "<m:Items><t:CalendarItem><t:ItemId Id=\"{id}\" ChangeKey=\"ck\"/>{times}</t:CalendarItem></m:Items>"
+                            )))
                         }
                         // As Exchange: a series deleted is an item not found.
                         None if !self.pim.iter().any(|(i, _, _)| *i == master) => out.push(err("ErrorItemNotFound")),

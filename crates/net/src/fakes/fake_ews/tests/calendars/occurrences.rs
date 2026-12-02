@@ -114,3 +114,28 @@ fn an_occurrence_answered_here_is_answered_on_its_item() {
     assert!(out.responded_at.is_empty() && out.errors.is_empty());
     assert_eq!(server.data.lock().unwrap().answers.len(), asked);
 }
+
+/// An occurrence asked for by its place in a series that changed on the server since it was read
+/// (here it starts a week later than the copy read): the item at that place starts on another
+/// day, and it's never taken for the one meant (answered, changed or deleted in its place).
+#[test]
+fn an_occurrence_at_its_place_is_checked_against_its_start() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+    d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+    d.pim.push(("E1".into(), cal, standup()));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let master = read.events.iter().find(|e| e.event.uid == "standup-2").map(|e| e.event.clone()).unwrap();
+    let third = quatrelle_jmap::utc_date("2026-10-19T09:00:00Z").unwrap();
+    assert_eq!(crate::ews_pim::events::occurrence_item_id(&c, "E1", &master, third).unwrap().0, "E1:occ3");
+    let mut earlier = master.clone();
+    earlier.start -= 7 * 86_400;
+    earlier.end -= 7 * 86_400;
+    // Its third Monday (12 October) is the server's second: the server's third is the 19th.
+    let twelfth = quatrelle_jmap::utc_date("2026-10-12T09:00:00Z").unwrap();
+    let wrong = crate::ews_pim::events::occurrence_item_id(&c, "E1", &earlier, twelfth);
+    assert!(wrong.is_err(), "the 19th taken for the 12th: {wrong:?}");
+}

@@ -271,7 +271,10 @@ pub fn modified_occurrences(it: &El, since: Option<i64>) -> Vec<&El> {
 
 /// The item of one occurrence of a series (`at`: the start the series' rule gives it), with its
 /// change key: asked for by its place in the series (`OccurrenceItemId`, counting from the
-/// first occurrence, days taken out included), as Outlook opens one.
+/// first occurrence, days taken out included), as Outlook opens one. The item the server gives
+/// for that place must start at `at` in the series (or, moved, start at it): one that doesn't —
+/// the series changed on the server since it was read — is never answered, changed or deleted in
+/// the place of the one meant.
 pub fn occurrence_item_id(c: &Client, master_id: &str, master: &CalEvent, at: i64) -> Result<(String, String)> {
     let index = quatrelle_model::ical::starts(master, at.saturating_add(1))
         .iter()
@@ -281,8 +284,9 @@ pub fn occurrence_item_id(c: &Client, master_id: &str, master: &CalEvent, at: i6
     let m = super::push::call_item(
         c,
         &format!(
-            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds>\
-         <t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{}\"/></m:ItemIds></m:GetItem>",
+            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+         <t:FieldURI FieldURI=\"calendar:Start\"/><t:FieldURI FieldURI=\"calendar:OriginalStart\"/></t:AdditionalProperties>\
+         </m:ItemShape><m:ItemIds><t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{}\"/></m:ItemIds></m:GetItem>",
             esc(master_id),
             index.saturating_add(1)
         ),
@@ -290,6 +294,15 @@ pub fn occurrence_item_id(c: &Client, master_id: &str, master: &CalEvent, at: i6
     let (id, key) = new_id(&m);
     if id.is_empty() {
         return Err(NetError::Protocol("the occurrence came back without an id".into()));
+    }
+    let item = m.find("CalendarItem");
+    let given: Vec<i64> = ["OriginalStart", "Start"]
+        .iter()
+        .filter_map(|n| item.and_then(|i| i.child(n)).and_then(|e| quatrelle_jmap::utc_date(&e.text)))
+        .map(|t| if master.all_day { day(t) } else { t })
+        .collect();
+    if !given.is_empty() && !given.contains(&at) {
+        return Err(NetError::No("the server's occurrence at that place in the series isn't the one meant: it changed there".into()));
     }
     Ok((id, key))
 }
