@@ -11,6 +11,7 @@ use quatrelle_store::Store;
 
 use super::*;
 
+mod answers;
 mod cached_mode;
 mod calendars;
 mod events;

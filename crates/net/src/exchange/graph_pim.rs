@@ -22,7 +22,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments,responseStatus";
 /// Asks each event for Quatrelle's own property too, the Webex id (percent-encoded, as
 /// `graph.rs` writes its own).
 fn events_query() -> String {
@@ -279,6 +279,7 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         start,
         end,
         all_day,
+        my_answer: answering::my_answer(v),
         rrule: v.get("recurrence").filter(|r| !r.is_null()).and_then(rrule_of),
         organizer: v.get("organizer").and_then(person),
         attendees,
@@ -471,6 +472,7 @@ pub fn card_json(c: &Card) -> Value {
     })
 }
 
+mod answering;
 mod files;
 pub mod mailtips;
 mod occurrences;
@@ -604,6 +606,11 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     // the defaults, not what the server has, and aren't sent unless one was chosen since.
     let from_before = pim.version < quatrelle_model::pim::PIM_VERSION;
     for e in pim.events.iter().filter(|e| e.dirty) {
+        // An answer to a meeting: given there, on its copy; never made an appointment of its own.
+        if e.respond.is_some() {
+            answering::give(c, pim, &mut out, e);
+            continue;
+        }
         // One occurrence of a series: changed on its own there, not made a new event.
         if e.event.recurrence_id.is_some() && e.calendar != LOCAL {
             match occurrences::push(c, pim, e) {
@@ -776,6 +783,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         });
     }
     out.calendars = Some(calendars);
+    // Answers to meetings that weren't in the calendar here yet.
+    answering::pending(c, pim, &mut out);
     // The occurrences each series has lost there, taken out here too, and those changed there.
     occurrences::read_series(c, &mut out.events)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;

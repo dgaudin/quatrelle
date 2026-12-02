@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Engine tests: on Exchange, a Show As or a Private chosen around an answer to an invitation,
+//! Engine tests: on Exchange (on premises, and Microsoft 365 through Graph), a Show As or a Private chosen around an answer to an invitation,
 //! before the next sync. The server gives the answer (AcceptItem…), and only the answer went: the
 //! choice was let go with it, and the next read brought the meeting back as the server keeps it.
 
@@ -11,8 +11,9 @@ use super::*;
 
 const MINE: &str = "ews:calendar";
 
-/// An Exchange account whose calendar holds Ana's meeting, unanswered, as the server keeps it.
-fn invited() -> (Session, String, StoredEvent) {
+/// An Exchange account (`graph`: a Microsoft 365 one, through Graph) whose calendar holds Ana's
+/// meeting, unanswered, as the server keeps it.
+fn invited(graph: bool) -> (Session, String, StoredEvent) {
     let mut s = Session::open(Some(temp("answering-then-choosing")), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s
         .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
@@ -20,6 +21,10 @@ fn invited() -> (Session, String, StoredEvent) {
         .as_str()
         .unwrap()
         .to_string();
+    if graph && let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == id) {
+        a.config.ews = None;
+        a.config.graph = Some(quatrelle_model::GRAPH_URL.into());
+    }
     let person = |email: &str, partstat: &str| Attendee {
         email: email.into(),
         name: email.into(),
@@ -62,8 +67,8 @@ fn invited() -> (Session, String, StoredEvent) {
 /// place.
 #[test]
 fn a_choice_made_around_an_answer_goes_after_it() {
-    for answer_first in [true, false] {
-        let (mut s, id, server) = invited();
+    for (answer_first, graph) in [(true, false), (false, false), (true, true), (false, true)] {
+        let (mut s, id, server) = invited(graph);
         let choose = |s: &mut Session| s.run("event.update", &json!({"uid": "mtg-1", "private": true, "showAs": "free", "send": false})).unwrap();
         if answer_first {
             s.run("event.respond", &json!({"uid": "mtg-1", "answer": "accepted"})).unwrap();
@@ -89,8 +94,8 @@ fn a_choice_made_around_an_answer_goes_after_it() {
         s.apply_dav(&id, &sync);
         let e = s.pim[&id].events.iter().find(|e| e.event.uid == "mtg-1").cloned().unwrap();
         assert!(e.respond.is_none(), "the answer given");
-        assert!(e.event.private && e.event.show_as == ShowAs::Free, "the choice kept (answer first: {answer_first}): {e:?}");
-        assert!(e.dirty, "and still to go (answer first: {answer_first})");
+        assert!(e.event.private && e.event.show_as == ShowAs::Free, "the choice kept (answer first: {answer_first}, graph: {graph}): {e:?}");
+        assert!(e.dirty, "and still to go (answer first: {answer_first}, graph: {graph})");
         assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "sent at once");
         // The next sync reads the server's copy again before this one goes: it stays as chosen.
         s.apply_dav(&id, &DavSync { responded: Vec::new(), ..sync });
@@ -106,7 +111,13 @@ fn a_choice_made_around_an_answer_goes_after_it() {
 /// is read back), a declined one included.
 #[test]
 fn an_occurrence_answered_waits_for_its_own_item() {
-    let (mut s, id, server) = invited();
+    for graph in [false, true] {
+        occurrence_answered(graph);
+    }
+}
+
+fn occurrence_answered(graph: bool) {
+    let (mut s, id, server) = invited(graph);
     let at = NOW + 7 * 86_400;
     let series = StoredEvent { event: CalEvent { rrule: Some("FREQ=WEEKLY;COUNT=4".into()), ..server.event.clone() }, ..server.clone() };
     s.pim_mut(&id).events = vec![series];

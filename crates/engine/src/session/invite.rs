@@ -296,11 +296,16 @@ impl Session {
         Ok(serde_json::json!({"answer": stat, "uid": uid}))
     }
 
-    /// Whether the account's server answers invitations itself (Exchange: the meeting it placed
-    /// in the calendar is updated and the organizer told, as Outlook has it), rather than the
-    /// answer going by mail and the meeting into the calendar from here.
+    /// Whether the account's server answers invitations itself (Exchange, on premises or
+    /// Microsoft 365: the meeting it placed in the calendar is updated and the organizer told, as
+    /// Outlook has it), rather than the answer going by mail and the meeting into the calendar
+    /// from here.
     fn server_answers(&self, account: &str) -> bool {
-        self.account(account).is_some_and(|a| a.config.ews.is_some())
+        self.account(account).is_some_and(|a| {
+            // Microsoft 365 (Graph) too, once its calendar has been read: where it never was (the
+            // sign-in without calendars), the answer goes by mail as before.
+            a.config.ews.is_some() || (a.config.graph.is_some() && self.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| !c.read_only)))
+        })
     }
 
     /// Answer an invitation through the server: on the meeting it placed in the calendar, found

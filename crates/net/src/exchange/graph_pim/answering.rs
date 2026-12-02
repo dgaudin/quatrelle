@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! The user's answer to a meeting in their own calendar on Exchange Online, given as Outlook
+//! gives it there: Graph's `accept`, `tentativelyAccept` or `decline` on the server's copy (the
+//! series', or one occurrence's instance). The server then mails the organizer and keeps the
+//! answer on its copy, where Outlook on the web, phones and the organizer's tracking see it, and
+//! takes a declined one out of the calendar. Mailed by Quatrelle alone, that copy stayed
+//! unanswered, and a later read could take the answer here back.
+
+use quatrelle_model::pim::same_meeting;
+
+use super::*;
+
+/// Give the answer waiting in `e` ([`StoredEvent::respond`]): on the meeting's copy, or on the
+/// occurrence's instance (the series' instance that the series started at the day meant). One
+/// not in the calendar here yet, or whose series isn't stored there yet, waits for the next sync
+/// ([`pending`]). What came of it is noted in `out`.
+pub(super) fn give(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent) {
+    let Some(answer) = e.respond.as_deref() else { return };
+    let r = match e.event.recurrence_id {
+        None if e.href.is_empty() => return,
+        None => respond(c, &e.calendar, &e.href, answer),
+        Some(at) => {
+            let series = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
+            let id = if !e.href.is_empty() && series.is_none_or(|m| m.href != e.href) {
+                Ok(Some(e.href.clone()))
+            } else if let Some(series) = series {
+                occurrences::instance(c, &series.calendar, &series.href, at, "").map(|i| i.map(|i| s(&i, "id")))
+            } else {
+                return;
+            };
+            let calendar = series.map_or(e.calendar.as_str(), |m| m.calendar.as_str());
+            match id {
+                Ok(Some(id)) => respond(c, calendar, &id, answer),
+                Ok(None) => Err(NetError::No("the series has no such occurrence on the server".into())),
+                Err(x) => Err(x),
+            }
+        }
+    };
+    note(out, e, answer, r);
+}
+
+/// Answers to meetings that weren't in the calendar here yet: found in the calendar just read (by
+/// the invitation's UID) and given there. Not found yet: tried again at the next sync.
+pub(super) fn pending(c: &Client, pim: &Pim, out: &mut DavSync) {
+    for e in pim.events.iter().filter(|e| e.dirty && e.href.is_empty() && e.event.recurrence_id.is_none()) {
+        let Some(answer) = e.respond.as_deref() else { continue };
+        let found = out
+            .events
+            .iter()
+            .find(|x| {
+                x.event.recurrence_id.is_none()
+                    && quatrelle_model::pim::shared_calendar_owner(&x.calendar).is_none()
+                    && same_meeting(&x.event.uid, &e.event.uid)
+            })
+            .map(|x| (x.calendar.clone(), x.href.clone()));
+        if let Some((calendar, href)) = found {
+            let r = respond(c, &calendar, &href, answer);
+            note(out, e, answer, r);
+        }
+    }
+}
+
+/// What came of giving an answer, in `out`: given; the meeting gone from the server; refused (the
+/// engine sends it again at the next sync, and refused again, says so once and lets it go); or
+/// not now, tried again at the next sync.
+fn note(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) {
+    match r {
+        Ok(()) => match e.event.recurrence_id {
+            Some(at) => out.responded_at.push((e.event.uid.clone(), at, answer.to_string())),
+            None => out.responded.push((e.event.uid.clone(), answer.to_string())),
+        },
+        Err(NetError::Gone(why)) if !e.href.is_empty() && e.event.recurrence_id.is_none() => {
+            log::info!("{}: deleted on the server ({why}); the answer given here is dropped", e.event.summary);
+            if !out.gone_events.contains(&e.href) {
+                out.gone_events.push(e.href.clone());
+            }
+        }
+        Err(NetError::No(why) | NetError::Gone(why)) => {
+            log::warn!("{}: the server refused the answer: {why}", e.event.summary);
+            out.refused_answers.push((e.event.uid.clone(), why));
+        }
+        Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+    }
+}
+
+/// Answer (`ACCEPTED`, `TENTATIVE`, `DECLINED`) the meeting `id` in `calendar`, when its copy has
+/// another (its `responseStatus`): the server tells the organizer, unless they asked for no
+/// answers (`responseRequested`), as Outlook does, and takes a declined meeting out of the
+/// calendar. The user's own meeting, or one in a calendar that isn't theirs, can't be answered.
+fn respond(c: &Client, calendar: &str, id: &str, answer: &str) -> Result<()> {
+    let (action, said) = match answer {
+        "ACCEPTED" => ("accept", "accepted"),
+        "TENTATIVE" => ("tentativelyAccept", "tentativelyAccepted"),
+        "DECLINED" => ("decline", "declined"),
+        other => return Err(NetError::No(format!("no answer `{other}`"))),
+    };
+    if quatrelle_model::pim::shared_calendar_owner(calendar).is_some() {
+        return Err(NetError::No("that calendar isn't yours: an answer is given in its own".into()));
+    }
+    let path = format!("{}/events/{}", owner_path(calendar), seg(id));
+    let theirs = c.get_item(&format!("{path}?$select=responseStatus,isOrganizer,responseRequested"))?;
+    let now = theirs.get("responseStatus").map(|r| s(r, "response")).unwrap_or_default();
+    if theirs.get("isOrganizer").and_then(Value::as_bool) == Some(true) || now == "organizer" {
+        return Err(NetError::No("it is your own meeting: there is nothing to answer".into()));
+    }
+    if now == said {
+        return Ok(());
+    }
+    let send = theirs.get("responseRequested").and_then(Value::as_bool) != Some(false);
+    let body = serde_json::to_vec(&json!({ "sendResponse": send })).map_err(|x| NetError::Protocol(x.to_string()))?;
+    c.post_item(&format!("{path}/{action}"), body).map(drop)
+}
+
+/// The user's own answer to the meeting `v` (Graph's `responseStatus`): `ACCEPTED`, `TENTATIVE`,
+/// `DECLINED`, `NEEDS-ACTION`, or none (their own meeting, or no meeting).
+pub(super) fn my_answer(v: &Value) -> String {
+    match v.get("responseStatus").map(|r| s(r, "response")).as_deref() {
+        Some("accepted") => "ACCEPTED",
+        Some("tentativelyAccepted") => "TENTATIVE",
+        Some("declined") => "DECLINED",
+        Some("notResponded") => "NEEDS-ACTION",
+        _ => "",
+    }
+    .to_string()
+}

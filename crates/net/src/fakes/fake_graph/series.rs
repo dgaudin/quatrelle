@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake Graph server's repeating events: a series' occurrences (its instances) in the window
 //! asked for, one deleted from its series, and the occurrences a series has lost, named when its
-//! master is asked for by its id.
+//! master is asked for by its id; and a meeting answered, the series' or one occurrence's.
 
 use super::*;
 
@@ -48,7 +48,11 @@ impl Data {
             // One event by its id: a series' master names the occurrences it has lost, and those
             // changed on their own, then alone.
             ("GET", ["me", "events", id]) => {
-                let Some(mut e) = self.events.iter().find(|e| own(e, id)).cloned() else { return Some(not_found()) };
+                let Some(mut e) = self.events.iter().find(|e| own(e, id)).cloned() else {
+                    // One occurrence of a series, by its own id.
+                    let one = self.instances.iter().flat_map(|(_, l)| l).find(|o| o["id"] == *id).cloned();
+                    return Some(one.map_or_else(not_found, ok));
+                };
                 if e.get("recurrence").is_some_and(|r| !r.is_null()) {
                     let lost: Vec<&String> = self.cancelled.iter().filter(|(s, _)| s == id).map(|(_, o)| o).collect();
                     e["cancelledOccurrences"] = json!(lost);
@@ -57,8 +61,40 @@ impl Data {
                 }
                 Some(ok(e))
             }
+            ("POST", ["me", "events", id, action @ ("accept" | "tentativelyAccept" | "decline")]) => {
+                let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+                Some(self.answer_meeting(action, id, &input))
+            }
             _ => None,
         }
+    }
+
+    /// The user's answer to the meeting `id` (a series, one event, or one occurrence), as Graph
+    /// takes it: kept as its `responseStatus`, and one declined goes from the calendar. A meeting
+    /// that's the user's own (organized by them) takes none: Graph refuses it.
+    fn answer_meeting(&mut self, action: &str, id: &str, input: &Value) -> Answer {
+        let response = match action {
+            "accept" => "accepted",
+            "tentativelyAccept" => "tentativelyAccepted",
+            _ => "declined",
+        };
+        let not_found =
+            || (404, json!({"error": {"code": "ErrorItemNotFound", "message": "Not found."}}).to_string().into_bytes(), "application/json");
+        let own = |e: &Value| e["calendar"].as_str().is_none_or(|c| !c.starts_with("user:"));
+        let events = self.events.iter_mut().filter(|e| own(e));
+        let Some(e) = events.chain(self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut())).find(|e| e["id"] == id) else {
+            return not_found();
+        };
+        if e["isOrganizer"] == true || e["responseStatus"]["response"] == "organizer" {
+            let e = json!({"error": {"code": "ErrorInvalidRequest", "message": format!("{action} of the user's own meeting {id}")}});
+            return (400, e.to_string().into_bytes(), "application/json");
+        }
+        e["responseStatus"] = json!({"response": response});
+        self.answered.push((action.to_string(), id.to_string(), input.clone()));
+        if action == "decline" && !self.delete_instance(id) {
+            self.events.retain(|e| e["id"] != id);
+        }
+        (202, Vec::new(), "text/plain")
     }
 
     /// Delete the occurrence `id` from its series, if it's one: it's named among those the series
