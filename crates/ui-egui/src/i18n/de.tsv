@@ -5,7 +5,7 @@
 	  Loading folders…	  Ordner werden geladen…
 	(Top level)	(Oberste Ebene)
 	(no subject)	(kein Betreff)
-	1 attachment	1 Anhang
+	1 attachment	1 Anlage
 	1. List	1. Liste
 	</>	</>
 	A message being written is saved in Drafts this often while it changes	Eine Nachricht, die Sie schreiben, wird so oft in „Entwürfe“ gespeichert, solange sie sich ändert
@@ -65,7 +65,7 @@
 	Document	Dokument
 	Don't answer	Nicht antworten
 	Don't run later rules on mail this one matches	Spätere Regeln nicht auf E-Mails anwenden, auf die diese zutrifft
-	Downloading the attachments…	Anhänge werden heruntergeladen…
+	Downloading the attachments…	Anlagen werden heruntergeladen…
 	Downloading the message…	Nachricht wird heruntergeladen…
 	Draft saved	Entwurf gespeichert
 	Drafts	Entwürfe
@@ -94,7 +94,7 @@
 	From contains	Absender enthält
 	From {names}	Von {names}
 	Group messages by conversation	Nachrichten nach Unterhaltung gruppieren
-	Has attachments	Hat Anhänge
+	Has attachments	Hat Anlagen
 	Has files	Hat Dateien
 	Heading	Überschrift
 	Hidden from the other recipients	Für die anderen Empfänger nicht sichtbar
@@ -243,7 +243,7 @@
 	Save draft	Entwurf speichern
 	Save draft (Ctrl+S)	Entwurf speichern (Strg+S)
 	Saved in the Outbox: it will be sent when you're back online	Im Postausgang gespeichert: Sie wird gesendet, sobald Sie wieder online sind
-	Saved {n} attachments in {folder}	{n} Anhänge in {folder} gespeichert
+	Saved {n} attachments in {folder}	{n} Anlagen in {folder} gespeichert
 	Saved {path}	Gespeichert: {path}
 	Search folders	Ordner durchsuchen
 	Search mail (from:, subject:, has:attachment…)	E-Mails durchsuchen (from:, subject:, has:attachment…)
@@ -356,7 +356,7 @@
 	{a}, {b} and others	{a}, {b} und andere
 	{email} (sample)	{email} (Beispiel)
 	{name} could not be opened: {error}	{name} konnte nicht geöffnet werden: {error}
-	{n} attachments	{n} Anhänge
+	{n} attachments	{n} Anlagen
 	{n} messages in this conversation	{n} Nachrichten in dieser Unterhaltung
 	{n} min	{n} Min.
 	{n} new messages	{n} neue Nachrichten
@@ -492,7 +492,7 @@
 	Search people	Kontakte suchen
 	September	September
 	Starts	Beginn
-	Tentative	Vorläufig
+	Tentative	Mit Vorbehalt
 	Week	Woche
 	Your answer:	Ihre Antwort:
 	{from} {month_from} – {to} {month} {year}	{from}. {month_from} – {to}. {month} {year}
@@ -1041,7 +1041,7 @@ month	May	Mai
 	There's no message to check.	Es gibt keine Nachricht zum Prüfen.
 	Check the spelling as you type	Rechtschreibung während der Eingabe prüfen
 	{from} – {to}	{from} – {to}
-	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem der Anhang für eine andere App abgelegt werden kann
+	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem die Anlage für eine andere App abgelegt werden kann
 	Check for updates	Nach Updates suchen
 	Checking…	Wird geprüft…
 	Couldn't check for updates: {error}	Updates konnten nicht gesucht werden: {error}
@@ -2955,13 +2955,13 @@ presence	Offline	Offline
 	Fwd: {summary}	WG: {summary}
 	{who} forwarded you this meeting, organized by {organizer}.	{who} hat Ihnen diese Besprechung weitergeleitet, organisiert von {organizer}.
 	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} bittet Sie, stellvertretend an dieser Besprechung teilzunehmen. Sie wird von {organizer} organisiert.
-	Accepted: {summary}	Angenommen: {summary}
-	Tentative: {summary}	Vorläufig: {summary}
-	Declined: {summary}	Abgelehnt: {summary}
+	Accepted: {summary}	Zugesagt: {summary}
+	Tentative: {summary}	Mit Vorbehalt zugesagt: {summary}
+	Declined: {summary}	Abgesagt: {summary}
 	Delegated: {summary}	Delegiert: {summary}
-	{who} accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} angenommen.
-	{who} tentatively accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} vorläufig angenommen.
-	{who} declined the invitation to {summary}.	{who} hat die Einladung zu {summary} abgelehnt.
+	{who} accepted the invitation to {summary}.	{who} hat für {summary} zugesagt.
+	{who} tentatively accepted the invitation to {summary}.	{who} hat für {summary} mit Vorbehalt zugesagt.
+	{who} declined the invitation to {summary}.	{who} hat für {summary} abgesagt.
 	{who} asked {delegate} to go to {summary} in their place.	{who} hat {delegate} gebeten, stellvertretend an {summary} teilzunehmen.
 	New time proposed: {summary}	Neue Zeit vorgeschlagen: {summary}
 	{who} proposes a new time for {summary}: {when}.	{who} schlägt eine neue Zeit für {summary} vor: {when}.
