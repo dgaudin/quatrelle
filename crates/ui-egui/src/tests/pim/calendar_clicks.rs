@@ -231,3 +231,75 @@ fn a_double_click_on_the_all_day_strip_adds_an_all_day_event() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+fn press(at: egui::Pos2, pressed: bool) -> Event {
+    Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+}
+
+/// The Week view of the sample, its chips settled.
+fn week_view(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir, ctx) = day_view(name, 0);
+    a.run("calendar.view", json!({"mode": "week"}));
+    for _ in 0..10 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    (a, dir, ctx)
+}
+
+/// The middle of `day`'s part of the all-day strip, low enough to be under any chip.
+fn strip_point(ctx: &egui::Context, day: i64) -> egui::Pos2 {
+    let r = ctx.read_response(all_day_id(day, 0)).map(|r| r.rect).expect("the all-day strip is drawn");
+    egui::pos2(r.center().x, r.max.y - 3.0)
+}
+
+/// A press at `from`, dragged to `to`, then let go.
+fn drag_between(ctx: &egui::Context, a: &mut MailApp, from: egui::Pos2, to: egui::Pos2) {
+    frame_sized(ctx, a, vec![Event::PointerMoved(from)], SIZE);
+    frame_sized(ctx, a, vec![press(from, true)], SIZE);
+    frame_sized(ctx, a, vec![Event::PointerMoved(from + (to - from) * 0.1)], SIZE);
+    frame_sized(ctx, a, vec![Event::PointerMoved(to)], SIZE);
+    frame_sized(ctx, a, vec![press(to, false)], SIZE);
+    frame_sized(ctx, a, vec![], SIZE);
+}
+
+/// A drag over three days of the all-day strip selects them (the other half hours' selection
+/// gone), a double click on them adds one all-day event from the first to the last; Esc lets go.
+#[test]
+fn a_drag_over_the_all_day_strip_selects_days_and_a_double_click_adds_an_event_over_them() {
+    let (mut a, dir, ctx) = week_view("all-day-strip-drag");
+    let d0 = a.session.cal_days().0;
+    let (d1, d3) = (d0 + 1, d0 + 3);
+    drag_between(&ctx, &mut a, strip_point(&ctx, d1), strip_point(&ctx, d3));
+    assert_eq!(a.ui.cal_pick, Some(Pick::Strip { first: d1, last: d3, pane: 0 }), "three days selected");
+    assert!(nothing_opened(&a));
+    click_at(&ctx, &mut a, strip_point(&ctx, d1 + 1), 2, SIZE);
+    let f = form(&a).expect("a new event opened");
+    assert!(f.all_day && f.summary.is_empty(), "a new all-day event");
+    let day = |d: i64| {
+        let (y, m, d) = civil_from_days(d);
+        format!("{y:04}-{m:02}-{d:02}")
+    };
+    assert_eq!((f.date.as_str(), f.end_date.as_str()), (day(d1).as_str(), day(d3).as_str()), "over the three days");
+    (a.ui.dialog, a.ui.event_windows) = (None, Vec::new());
+    // Enter: the same days as a meeting.
+    frame_sized(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let f = form(&a).expect("a meeting opened");
+    assert!(f.all_day && f.inviting);
+    assert_eq!((f.date.as_str(), f.end_date.as_str()), (day(d1).as_str(), day(d3).as_str()));
+    (a.ui.dialog, a.ui.event_windows) = (None, Vec::new());
+    // A double click on a day outside the selection: that day alone.
+    click_at(&ctx, &mut a, strip_point(&ctx, d0), 2, SIZE);
+    let f = form(&a).expect("a new event opened");
+    assert_eq!((f.date.as_str(), f.end_date.as_str()), (day(d0).as_str(), day(d0).as_str()));
+    (a.ui.dialog, a.ui.event_windows) = (None, Vec::new());
+    // Esc during a drag lets go of it.
+    let (from, to) = (strip_point(&ctx, d0), strip_point(&ctx, d0 + 2));
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(from)], SIZE);
+    frame_sized(&ctx, &mut a, vec![press(from, true)], SIZE);
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(to)], SIZE);
+    assert!(a.ui.cal_strip_drag.is_some(), "being dragged out");
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+    assert!(a.ui.cal_strip_drag.is_none() && a.ui.cal_pick.is_none(), "let go of");
+    let _ = std::fs::remove_dir_all(dir);
+}

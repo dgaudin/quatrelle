@@ -34,7 +34,7 @@ pub(crate) use found::open_hit;
 pub(crate) use found::{CalSearch, found};
 pub(crate) use hours::{Hours, LINE};
 pub use pick::Pick;
-pub(crate) use pick::{DayDrag, SlotDrag, new_event, new_meeting};
+pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, new_event, new_meeting};
 #[cfg(test)]
 pub(crate) use schedule::lane_id as schedule_lane_id;
 pub(crate) use side::{color_menu, group_refusal_text, refusal_text};
@@ -150,10 +150,11 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let panes = if s.prefs.calendars_side_by_side { s.shown_calendars().len().max(1) } else { 1 };
     let shown_view = (s.cal_mode, d0, d1, panes, Hours::of(s));
     if st.cal_slot_view.is_some_and(|v| v != shown_view) {
-        if matches!(st.cal_pick, Some(Pick::Slot { .. } | Pick::Days { .. } | Pick::Lane { .. })) {
+        if matches!(st.cal_pick, Some(Pick::Slot { .. } | Pick::Strip { .. } | Pick::Days { .. } | Pick::Lane { .. })) {
             st.cal_pick = None;
         }
         st.cal_day_drag = None;
+        st.cal_strip_drag = None;
     }
     st.cal_slot_view = Some(shown_view);
     let began = web_time::Instant::now();
@@ -177,6 +178,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     }
     if st.cal_slot_drag.is_some() && !ui.input(|i| i.pointer.primary_down()) {
         st.cal_slot_drag = None;
+    }
+    if st.cal_strip_drag.is_some() && !ui.input(|i| i.pointer.primary_down()) {
+        st.cal_strip_drag = None;
     }
 }
 

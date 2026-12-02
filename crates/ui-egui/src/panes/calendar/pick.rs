@@ -20,6 +20,9 @@ pub enum Pick {
     /// the last one selected (the same for one line) and the calendar's pane
     /// (side by side; 0 otherwise).
     Slot { day: i64, half: i64, last: i64, pane: usize },
+    /// One or more days of the all-day strip of the Day and Week views, first to last (the same
+    /// for one day), in the calendar's pane (side by side; 0 otherwise).
+    Strip { first: i64, last: i64, pane: usize },
     /// A day of the Month view, clicked on its background.
     Day { day: i64 },
     /// Several days of the Month view, dragged out from the one pressed to the one under the
@@ -44,6 +47,20 @@ pub(crate) struct SlotDrag {
     pub(crate) day: i64,
     pub(crate) pane: usize,
     pub(crate) anchor: i64,
+}
+
+/// Days being dragged out in the all-day strip, from the day pressed (`anchor`) to the one under
+/// the pointer: they stay in the pane where it began.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct StripDrag {
+    pub(crate) pane: usize,
+    pub(crate) anchor: i64,
+}
+
+/// The calendar of pane `pane` when calendars are side by side.
+fn pane_calendar(s: &Session, pane: usize) -> Option<(String, String, String, u8)> {
+    let cals = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };
+    cals.get(pane).filter(|_| cals.len() > 1).cloned()
 }
 
 impl Pick {
@@ -95,6 +112,9 @@ pub(crate) fn new_meeting(s: &Session, pick: Option<&Pick>) -> Option<Action> {
             let midnight = s.local_midnight(*day);
             let step = Hours::of(s).line_secs();
             Some(days::new_event_in(s, midnight + first * step, midnight + (last + 1) * step, true, cal))
+        }
+        Some(Pick::Strip { first, last, pane }) if slot_shown(s, *first, *pane) && slot_shown(s, *last, *pane) => {
+            Some(days::new_all_day_in(s, (*first).min(*last), (*first).max(*last), true, pane_calendar(s, *pane).as_ref()))
         }
         Some(Pick::Day { day }) if days_shown(s, *day, *day) => Some(days::new_all_day_in(s, *day, *day, true, None)),
         Some(Pick::Days { first, last }) if days_shown(s, *first, *last) => {
@@ -169,6 +189,9 @@ pub(crate) fn new_event(s: &Session, pick: Option<&Pick>) -> Action {
             let midnight = s.local_midnight(*day);
             let step = Hours::of(s).line_secs();
             days::new_event_in(s, midnight + first * step, midnight + (last + 1) * step, false, cal)
+        }
+        Some(Pick::Strip { first, last, pane }) if slot_shown(s, *first, *pane) && slot_shown(s, *last, *pane) => {
+            days::new_all_day_in(s, (*first).min(*last), (*first).max(*last), false, pane_calendar(s, *pane).as_ref())
         }
         Some(Pick::Days { first, last }) if days_shown(s, *first, *last) => {
             let (first, last) = ((*first).min(*last), (*first).max(*last));

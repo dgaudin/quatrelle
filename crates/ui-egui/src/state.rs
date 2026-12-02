@@ -278,6 +278,8 @@ pub struct UiState {
     pub(crate) cal_drag: Option<calendar::Drag>,
     /// A stretch of half hours being dragged out in the calendar's grid ([`calendar::SlotDrag`]).
     pub(crate) cal_slot_drag: Option<calendar::SlotDrag>,
+    /// Days being dragged out in the all-day strip of the Day and Week views ([`calendar::StripDrag`]).
+    pub(crate) cal_strip_drag: Option<calendar::StripDrag>,
     /// Days being dragged out in the Month view ([`calendar::DayDrag`]).
     pub(crate) cal_day_drag: Option<calendar::DayDrag>,
     /// What the calendar last showed (its view, the days in it, the calendars side by side and

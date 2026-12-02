@@ -43,7 +43,9 @@ pub(super) fn delete_action(s: &Session, item: &AgendaItem, occurrence: Option<i
 /// The menu a right click on empty time opens, over the half hour or the days selected: a new
 /// appointment there (as Ctrl+N opens it), or a new meeting over it (as Enter does).
 pub(super) fn selection_menu(ui: &mut Ui, s: &Session, selection: Option<&Pick>, acts: &mut Vec<Action>) {
-    let Some(selection) = selection.filter(|p| matches!(p, Pick::Slot { .. } | Pick::Day { .. } | Pick::Days { .. } | Pick::Lane { .. })) else {
+    let Some(selection) =
+        selection.filter(|p| matches!(p, Pick::Slot { .. } | Pick::Strip { .. } | Pick::Day { .. } | Pick::Days { .. } | Pick::Lane { .. }))
+    else {
         return;
     };
     if ui.button((widgets::menu_icon(Some(Icon::CalendarAdd)), tl!("New event"))).clicked() {

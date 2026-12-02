@@ -11,6 +11,7 @@
 
 use super::*;
 use drag::Area;
+use pick::StripDrag;
 
 /// A new event from `start` to `end`, in calendar `cal` (account, calendar id) when it can take
 /// one; `inviting` as a meeting, else an appointment.
@@ -142,19 +143,58 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
         let (strip, _) = ui.allocate_exact_size(vec2(full.width(), 20.0 * lanes.len().clamp(1, 4) as f32 + 6.0), Sense::hover());
         ui.painter().text(pos2(strip.min.x + gutter - 6.0, strip.min.y + 10.0), Align2::RIGHT_CENTER, tl!("All day"), theme::regular(11.0), t.faint);
         // Each day's part of the strip, under the chips (made first, so a chip over it takes the
-        // pointer): lit under the pointer, a double click adding an all-day event that day in
-        // that pane's calendar.
+        // pointer): lit under the pointer; a click selects the day, a drag selects the days it
+        // goes over (in the pane where it began), a double click adds an all-day event over the
+        // days selected (or on the day clicked) in that pane's calendar, as Outlook's.
+        let sel = |st: &UiState, day: i64, j: usize| matches!(&st.cal_pick, Some(Pick::Strip { first, last, pane }) if *pane == j && day >= (*first).min(*last) && day <= (*first).max(*last));
+        let day_at = |x: f32, j: usize| (((x - strip.min.x - pane_x(j)) / cw).floor() as i64).clamp(0, n - 1);
         for j in 0..k {
             for i in 0..n {
                 let day = d0 + i;
                 let r = Rect::from_min_size(pos2(strip.min.x + day_x(i, j), strip.min.y), vec2(cw, strip.height()));
-                let resp = ui.interact(r, all_day_id(day, j), Sense::click());
-                if resp.hovered() && st.cal_drag.is_none() {
+                let resp = ui.interact(r, all_day_id(day, j), Sense::click_and_drag());
+                if sel(st, day, j) {
+                    ui.painter().rect_filled(r.shrink(1.0), 2.0, t.accent_soft);
+                } else if resp.hovered() && st.cal_drag.is_none() && st.cal_strip_drag.is_none() {
                     ui.painter().rect_filled(r.shrink(1.0), 2.0, t.hover_row);
                 }
-                if resp.double_clicked() {
-                    acts.push(new_all_day_in(s, day, day, false, pane_cal(j)));
+                // Taken hold of on a day: the selection begins there, in this pane.
+                if resp.drag_started_by(egui::PointerButton::Primary)
+                    && st.cal_drag.is_none()
+                    && st.cal_slot_drag.is_none()
+                    && st.cal_strip_drag.is_none()
+                {
+                    st.cal_strip_drag = Some(StripDrag { pane: j, anchor: day });
+                    st.cal_pick = Some(Pick::Strip { first: day, last: day, pane: j });
                 }
+                if resp.double_clicked() {
+                    // Inside several days selected: over all of them; else that day alone.
+                    let (first, last) = match &st.cal_pick {
+                        Some(Pick::Strip { first, last, pane }) if *pane == j && first != last && sel(st, day, j) => {
+                            ((*first).min(*last), (*first).max(*last))
+                        }
+                        _ => (day, day),
+                    };
+                    st.cal_pick = Some(Pick::Strip { first, last, pane: j });
+                    acts.push(new_all_day_in(s, first, last, false, pane_cal(j)));
+                } else if (resp.clicked() || resp.secondary_clicked()) && !sel(st, day, j) {
+                    st.cal_pick = Some(Pick::Strip { first: day, last: day, pane: j });
+                }
+                let pick = st.cal_pick.clone();
+                resp.context_menu(|ui| menu::selection_menu(ui, s, pick.as_ref(), acts));
+            }
+        }
+        // The days dragged out: the other end follows the pointer, within the pane; Esc lets go
+        // of it and the selection with it.
+        if let Some(d) = st.cal_strip_drag {
+            if ui.input(|i| i.key_pressed(Key::Escape)) {
+                st.cal_strip_drag = None;
+                st.cal_pick = None;
+            } else if !ui.input(|i| i.pointer.primary_down()) {
+                st.cal_strip_drag = None;
+            } else if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
+                let day = d0 + day_at(p.x, d.pane);
+                st.cal_pick = Some(Pick::Strip { first: d.anchor.min(day), last: d.anchor.max(day), pane: d.pane });
             }
         }
         for (lane, it) in placed.into_iter().filter(|(l, _)| *l < 4) {
