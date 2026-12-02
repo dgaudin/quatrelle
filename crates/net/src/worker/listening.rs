@@ -420,8 +420,18 @@ impl Worker {
 
     /// Listening stopped (the connection dropped, the subscription is gone, the server ended
     /// it at once): it starts again after a while, longer each time it stops soon, and the Inbox
-    /// is looked at meanwhile as without it.
+    /// is looked at meanwhile as without it. Its sign-in refused (the password changed on the
+    /// server, which keeps the connections signed in already), it isn't started again with that
+    /// password: a domain controller counts each refusal toward locking the account. The account
+    /// asks for its password, as when a request is refused, and listens again once it has one.
     fn listen_stopped(&mut self, e: NetError) {
+        if matches!(e, NetError::Auth(_)) {
+            log::info!("{}: no longer told of changes: the sign-in was refused", self.acc.id);
+            self.listen.ears.clear();
+            self.listen.since = None;
+            self.failed(e);
+            return;
+        }
         let delay = self.listen.delay.max(RETRY_FIRST);
         log::info!("{}: no longer told of changes ({e}); trying again in {} s", self.acc.id, delay.as_secs());
         self.listen.ears.clear();

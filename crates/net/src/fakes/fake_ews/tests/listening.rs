@@ -299,3 +299,36 @@ fn a_server_that_tells_of_new_mail_late_is_asked_for_short_answers_at_once() {
         let _ = std::fs::remove_dir_all(store.root());
     }
 }
+
+/// The password changed on the server while the account listens (Active Directory keeps the
+/// connections signed in and refuses new sign-ins): the notifications' answer, asked for again on
+/// a connection of its own, is refused. A domain controller counts each refused sign-in toward
+/// locking the account: they were asked for again with the same password, every few seconds and
+/// then every quarter of an hour. Now once more at most (the sign-in done again for a password the
+/// server took), and the account asks for its password, as when a request is refused.
+#[test]
+fn a_password_refused_to_the_notifications_isnt_sent_again() {
+    let mut d = Data { streaming: true, stream_for: Duration::from_millis(300), ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-listening-refused");
+    let pool = start(&server, &store);
+    eventually("listening", || count(&server, "GetStreamingEvents") >= 1);
+    server.data.lock().unwrap().password_changed = true;
+    // Long enough for listening to start again several times (after 200 ms, twice as long each
+    // time after).
+    let mut asked = 0;
+    let end = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < end {
+        if let Some(Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }) = pool.wait(Duration::from_millis(100)) {
+            asked += 1;
+        }
+    }
+    let refused = server.data.lock().unwrap().refused_sign_ins.clone();
+    assert!(refused.iter().all(|op| op == "GetStreamingEvents"), "{refused:?}");
+    // Refused, and done again once: the server took that password when the account started.
+    assert_eq!(refused.len(), 2, "the password went {} times: {refused:?}", refused.len());
+    assert_eq!(asked, 1, "the password asked for");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

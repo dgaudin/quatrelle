@@ -73,6 +73,12 @@ pub struct Listener {
     told: bool,
     /// An answer was seen to hold what it told until its end ([`Listener::take_held`]).
     held: bool,
+    /// The answer asked for answered an NTLM challenge: its status says whether the server took
+    /// the password.
+    signed: bool,
+    /// Its sign-in is one done again, once, for a password the server took
+    /// ([`super::requests::Gate::retry`]); held until its status comes.
+    retrying: Option<super::requests::Retry>,
 }
 
 /// What the server told of: the folders whose content changed, and the folders a change of the
@@ -141,6 +147,8 @@ impl Client {
             first: None,
             told: false,
             held: false,
+            signed: false,
+            retrying: None,
         })
     }
 
@@ -184,8 +192,9 @@ impl Client {
     }
 
     /// The answer carrying a subscription's notifications asked for, on a connection of its own,
-    /// signed in for it: its status and headers come later ([`answered`]).
-    fn open_stream(&self, l: &Listener) -> Result<http::Opening> {
+    /// signed in for it: its status and headers come later ([`answered`]); and whether it
+    /// answered an NTLM challenge.
+    fn open_stream(&self, l: &Listener) -> Result<(http::Opening, bool)> {
         let body = envelope(&format!(
             "<m:GetStreamingEvents><m:SubscriptionIds><t:SubscriptionId>{}</t:SubscriptionId></m:SubscriptionIds>\
              <m:ConnectionTimeout>{}</m:ConnectionTimeout></m:GetStreamingEvents>",
@@ -215,6 +224,7 @@ impl Client {
             None
         };
         let mut conn = Conn::open(&self.url)?;
+        let mut signed = false;
         let req = match scheme {
             Scheme::Basic => req.header("Authorization", &self.basic()),
             Scheme::Ntlm(name) => {
@@ -224,6 +234,7 @@ impl Client {
                 if first.status == 401 {
                     let binding = conn.channel_binding().map(|b| crate::stream::binding::ntlm_hash(&b));
                     let answer = self.ntlm_answer(&first, name, binding.as_ref())?;
+                    signed = true;
                     req.header("Authorization", &answer)
                 } else {
                     req
@@ -237,7 +248,7 @@ impl Client {
         if let Some(s) = signing {
             drop(s.sent());
         }
-        opening
+        Ok((opening?, signed))
     }
 }
 
@@ -245,7 +256,7 @@ impl Client {
 fn answered(answer: http::Streamed) -> Result<http::BodyStream<Stream>> {
     match answer.status {
         200 => Ok(answer.body),
-        401 | 403 => Err(NetError::Auth("the server refused to sign in its notifications".into())),
+        401 => Err(NetError::Auth("the server refused to sign in its notifications".into())),
         s => Err(NetError::Protocol(super::requests::answered_http(s))),
     }
 }
@@ -262,7 +273,9 @@ impl Listener {
         }
         if self.body.is_none() && self.opening.is_none() {
             self.minutes = if c.learnt.streams_held() { HELD_MINUTES } else { STREAM_MINUTES };
-            self.opening = Some(c.open_stream(self)?);
+            let (opening, signed) = c.open_stream(self)?;
+            self.opening = Some(opening);
+            self.signed = signed;
             self.opened = Instant::now();
             self.last = self.opened;
             self.first = None;
@@ -278,7 +291,35 @@ impl Listener {
                 Ok(None) => return Ok(heard),
                 Ok(Some(answer)) => {
                     self.opening = None;
-                    self.body = Some(answered(answer)?);
+                    let retrying = self.retrying.take();
+                    let body = match answered(answer) {
+                        Ok(body) => body,
+                        // Its sign-in refused: done again once, on a new connection at the next
+                        // look, when the server took that password before in this run (a proxy
+                        // may have passed the answer to another connection than its
+                        // challenge's). Else, or refused again, listening ends with the refusal:
+                        // asked for again with the same password, each refusal would count
+                        // toward locking the account.
+                        Err(e @ NetError::Auth(_)) => {
+                            if retrying.is_none()
+                                && self.signed
+                                && let Some(again) = c.retry_sign_in()
+                            {
+                                log::info!(
+                                    "ews: the notifications' sign-in with the password the server took earlier was refused; signing in again once"
+                                );
+                                self.retrying = Some(again);
+                                return Ok(heard);
+                            }
+                            return Err(e);
+                        }
+                        Err(e) => return Err(e),
+                    };
+                    if self.signed {
+                        c.took_sign_in();
+                    }
+                    drop(retrying);
+                    self.body = Some(body);
                     self.last = Instant::now();
                     wait = wait.saturating_sub(began.elapsed());
                 }

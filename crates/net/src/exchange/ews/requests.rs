@@ -8,7 +8,7 @@ use super::*;
 mod gate;
 mod learnt;
 mod refusals;
-pub(super) use gate::{Gate, SigningIn};
+pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
 pub(crate) use refusals::operation;
@@ -129,6 +129,18 @@ impl Client {
         Ok((resp, Some(took)))
     }
 
+    /// The server took this client's NTLM sign-in made elsewhere (the notifications' answer's):
+    /// [`Gate::took`].
+    pub(super) fn took_sign_in(&self) {
+        Gate::of(&self.url).took(&self.user, &self.password);
+    }
+
+    /// Whether a sign-in of this client's refused elsewhere (the notifications' answer's) is done
+    /// once more: [`Gate::retry`].
+    pub(super) fn retry_sign_in(&self) -> Option<Retry> {
+        Gate::of(&self.url).retry(&self.user, &self.password)
+    }
+
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
     /// the TLS channel's `binding` of the connection it came on.
     pub(super) fn ntlm_answer(&self, first: &Response, name: &str, binding: Option<&[u8; 16]>) -> Result<String> {
@@ -186,7 +198,7 @@ impl Client {
         // A sign-in refused with the password the server took before in this run is done again,
         // once ([`Gate::retry`]); held until this returns, when its verdict is known to the
         // others refused meanwhile, who wait for it.
-        let mut again: Option<gate::Retry> = None;
+        let mut again: Option<Retry> = None;
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
