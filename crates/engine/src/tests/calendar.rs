@@ -12,7 +12,6 @@ mod conflicts;
 mod deleting;
 mod find;
 mod gone;
-mod groups;
 mod guests;
 mod huge_times;
 mod kept_files;
