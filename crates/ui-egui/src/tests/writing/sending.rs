@@ -575,3 +575,22 @@ fn how_often_drafts_are_saved_is_chosen_in_options() {
     assert_eq!(a.session.prefs.save_drafts_minutes, 10);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The message's own keys are exact: Alt+Shift+S isn't Alt+S, and sends nothing (egui's
+/// `consume_key` took it with Shift held besides); Alt+S still sends.
+#[test]
+fn a_send_key_with_another_modifier_sends_nothing() {
+    let (mut a, dir, ctx, jobs) = writing("exact-send-keys", "Plans");
+    let press = |a: &mut MailApp, m: Modifiers| {
+        frame(&ctx, a, vec![Event::ModifiersChanged(m), key(Key::S, m)]);
+        frame(&ctx, a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
+        frame(&ctx, a, vec![]);
+    };
+    press(&mut a, Modifiers::ALT | Modifiers::SHIFT);
+    assert_eq!(went(&jobs), 0, "Alt+Shift+S sent the message");
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "it is still being written");
+    press(&mut a, Modifiers::ALT);
+    assert_eq!(went(&jobs), 1, "Alt+S sends");
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.sending), "it is on its way");
+    let _ = std::fs::remove_dir_all(dir);
+}
