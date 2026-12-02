@@ -83,6 +83,7 @@ fn the_banner_says_compromise_for_the_server_and_bank_details_for_the_fraud() {
         cleared: Vec::new(),
         error: None,
         watch: vec![rule],
+        read: true,
     });
     let key = deliver_iban(&mut a, 9920, &format!("Pay on {IBAN_1}"));
     a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
@@ -141,6 +142,7 @@ fn deleting_a_rule_from_the_banner_asks_first_naming_it() {
         cleared: Vec::new(),
         error: None,
         watch: vec![rule],
+        read: true,
     });
     let key = a.session.list.first().map(|m| m.key.clone()).expect("a message");
     a.run("list.open", json!({"key": key.to_id()}));
@@ -187,6 +189,7 @@ fn two_rules(a: &mut MailApp) {
         cleared: Vec::new(),
         error: None,
         watch: vec![rule("R1", "Essai transfert dehors"), rule("R2", "Essai factures")],
+        read: true,
     });
 }
 
@@ -270,6 +273,7 @@ fn the_banner_offers_the_phone_for_bank_details_only_and_says_what_it_leaves_out
         cleared: Vec::new(),
         error: None,
         watch: rules,
+        read: true,
     });
     assert!(settled_text_at(&ctx, &mut a, "and 1 more", SIZE).is_some(), "the rest is said");
     let _ = std::fs::remove_dir_all(dir);

@@ -116,6 +116,7 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         cleared: Vec::new(),
         error: None,
         watch: Vec::new(),
+        read: false,
     });
     assert_eq!(s.rules[0].remote_id.as_deref(), Some("R1"));
     assert!(s.take_jobs().is_empty(), "the same rules aren't sent twice");
@@ -144,6 +145,7 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         cleared: Vec::new(),
         error: None,
         watch: Vec::new(),
+        read: false,
     });
     assert_eq!(s.foreign_rules.len(), 1, "{:?}", s.foreign_rules);
     assert_eq!(s.foreign_rules[0].name, "Outlook rule");
@@ -192,6 +194,7 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         cleared: Vec::new(),
         error: Some("the server is busy".into()),
         watch: Vec::new(),
+        read: false,
     });
     assert_eq!(s.foreign_rules.len(), 1, "Outlook's rules stay listed after a refusal");
     // Turned off: its server copy is removed, and the id with it.
@@ -253,6 +256,7 @@ fn a_refused_rule_waits_to_be_changed() {
         cleared: Vec::new(),
         error: Some("the server refused: Outlook keeps its own copy of this mailbox's rules".into()),
         watch: Vec::new(),
+        read: false,
     };
     let errors = |s: &Session| s.notices.iter().filter(|n| n.error).count();
     s.apply(refusal());
@@ -273,6 +277,7 @@ fn a_refused_rule_waits_to_be_changed() {
         cleared: Vec::new(),
         error: Some("the server refused: access denied".into()),
         watch: Vec::new(),
+        read: false,
     });
     assert_eq!(errors(&s), 2, "another reason is told");
     // Changed here (the editor clears the marker): sent again.
@@ -290,6 +295,7 @@ fn a_refused_rule_waits_to_be_changed() {
         cleared: Vec::new(),
         error: Some("network: unreachable".into()),
         watch: Vec::new(),
+        read: false,
     });
     assert_eq!(s.rules[0].refused, None);
     s.apply(quatrelle_model::Event::Status { account: account.clone(), status: SyncStatus::Offline });
@@ -307,6 +313,51 @@ fn a_refused_rule_waits_to_be_changed() {
     on.server = true;
     s.run("rules.set", &json!({ "rules": [on] })).unwrap();
     assert_eq!(sets(&mut s), 1);
+}
+
+/// The rule watch's read of the server's rules failing (an IMAP account without ManageSieve, a
+/// busy server) changed nothing there: it says nothing of rules not changed, and the rules
+/// waiting to go to the server aren't marked refused (sent at the next connection as before).
+/// A change the server refused is still told, once.
+#[test]
+fn a_read_of_the_rules_that_fails_is_no_refusal() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction};
+    let mut s = sample_session("rules-read-failed");
+    let account = s.accounts[0].config.id.clone();
+    let rule = Rule {
+        name: "Invoices".into(),
+        enabled: true,
+        account: Some(account.clone()),
+        conditions: vec![Condition::Subject("invoice".into())],
+        match_all: true,
+        actions: vec![RuleAction::MoveTo("Inbox".into())],
+        stop: false,
+        server: true,
+        remote_id: None,
+        priority: None,
+        refused: None,
+    };
+    s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
+    s.take_jobs();
+    let answer = |read: bool| quatrelle_model::Event::ServerRules {
+        account: account.clone(),
+        ids: Vec::new(),
+        others: Vec::new(),
+        cleared: Vec::new(),
+        error: Some("the server refused: this server keeps no rules for Quatrelle (no ManageSieve)".into()),
+        watch: Vec::new(),
+        read,
+    };
+    let errors = |s: &Session| s.notices.iter().filter(|n| n.error).count();
+    s.apply(answer(true));
+    s.apply(answer(true));
+    assert_eq!(errors(&s), 0, "{:?}", s.notices);
+    assert_eq!(s.rules[0].refused, None, "nothing was sent");
+    // A change refused: told once, and the rule waits to be changed.
+    s.apply(answer(false));
+    s.apply(answer(false));
+    assert_eq!(errors(&s), 1, "{:?}", s.notices);
+    assert!(s.rules[0].refused.is_some());
 }
 
 /// An IMAP account's rules run in its Sieve script, so a rule Exchange couldn't take (looking in
@@ -387,6 +438,7 @@ fn outlooks_copy_of_the_rules_is_replaced_when_the_user_says_so() {
         cleared: Vec::new(),
         error: Some("the server refused: Outlook keeps its own copy of this mailbox's rules".into()),
         watch: Vec::new(),
+        read: false,
     });
     assert!(s.outlook_keeps_rules(&account) && s.rules[0].refused.is_some());
     let out = s.run("rules.replaceOutlookCopy", &json!({"account": account})).unwrap();

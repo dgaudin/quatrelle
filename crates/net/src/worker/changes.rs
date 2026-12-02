@@ -245,7 +245,7 @@ impl Worker {
             Job::GetServerRules { ours, categories, .. } => match self.read_server_rules(ours, &categories) {
                 Ok((ids, others, cleared, watch)) => {
                     log::info!("{}: the server keeps {} rules ({} of ours, {} others)", self.id(), ids.len() + others.len(), ids.len(), others.len());
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch });
+                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: true });
                 }
                 // Read by itself on connecting: one that fails (the server busy, a connection
                 // dropped) is only logged — the list kept is still right, and a red "the server's
@@ -287,7 +287,7 @@ impl Worker {
             Job::AuditRules { ours, categories, .. } => match self.read_server_rules(ours, &categories) {
                 Ok((ids, others, cleared, watch)) => {
                     log::info!("{}: rule watch: the server keeps {} rules", self.id(), watch.len());
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch });
+                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: true });
                 }
                 Err(e) => {
                     log::warn!("{}: rule watch: the server's rules couldn't be read: {e}", self.id());
@@ -298,6 +298,7 @@ impl Worker {
                         cleared: Vec::new(),
                         error: Some(e.to_string()),
                         watch: Vec::new(),
+                        read: true,
                     });
                     if e.is_fatal() || matches!(e, NetError::Auth(_)) {
                         self.failed(e);

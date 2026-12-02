@@ -268,6 +268,20 @@ const BROWSER_REVOCATION: &str = "the browser can't ask a certificate's authorit
 /// browser's accounts are JMAP, so the engine doesn't ask, but an answer keeps nothing waiting.
 const BROWSER_FOLDERS: &str = "this is done by the Quatrelle desktop app, not in the browser";
 
+/// The answer to a job on Exchange's rules, which need the desktop app: to a read (`read`) or a
+/// change.
+fn desktop_only_rules(account: String, read: bool) -> Event {
+    Event::ServerRules {
+        account,
+        ids: Vec::new(),
+        others: Vec::new(),
+        cleared: Vec::new(),
+        error: Some("rules can only be put on Exchange from the desktop app".into()),
+        watch: Vec::new(),
+        read,
+    }
+}
+
 async fn job(sh: &Rcs, id: &str, j: Job) {
     let store = store(sh);
     match j {
@@ -371,23 +385,15 @@ async fn job(sh: &Rcs, id: &str, j: Job) {
             emit(sh, Event::Vacation { account: id.to_string(), vacation, error });
         }
         // Rules on Exchange's server need the desktop app (the browser reaches JMAP accounts).
+        // A read (the rule watch's, the one on connecting) changed nothing: said as such, it isn't
+        // told as a change refused.
+        Job::GetServerRules { account, .. } | Job::AuditRules { account, .. } | Job::AuditSignals { account, .. } => {
+            emit(sh, desktop_only_rules(account, true))
+        }
         Job::SetServerRules { account, .. }
-        | Job::GetServerRules { account, .. }
-        | Job::AuditRules { account, .. }
-        | Job::AuditSignals { account, .. }
         | Job::SetServerRule { account, .. }
         | Job::SetServerRuleEnabled { account, .. }
-        | Job::DeleteServerRule { account, .. } => emit(
-            sh,
-            Event::ServerRules {
-                account: account.clone(),
-                ids: Vec::new(),
-                others: Vec::new(),
-                cleared: Vec::new(),
-                error: Some("rules can only be put on Exchange from the desktop app".into()),
-                watch: Vec::new(),
-            },
-        ),
+        | Job::DeleteServerRule { account, .. } => emit(sh, desktop_only_rules(account, false)),
         // A directory picture comes from Exchange, which the browser doesn't reach.
         Job::FetchPhoto { email, .. } => emit(
             sh,

@@ -209,6 +209,11 @@ pub enum Event {
         /// for the audit (`rulewatch`): the watch never looks at a filtered list.
         #[serde(default)]
         watch: Vec<crate::organize::rulewatch::Rule>,
+        /// It answers a read (the rule watch's, the one on connecting, the list read back after a
+        /// change went through), not a change: its error changed nothing on the server, and isn't
+        /// a change refused.
+        #[serde(default)]
+        read: bool,
     },
     /// The watch's other signals, as the server gave them (each with its own error).
     SignalsFetched {

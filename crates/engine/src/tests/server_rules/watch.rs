@@ -36,7 +36,15 @@ fn watch_notices(s: &Session) -> usize {
 }
 
 fn server_rules(s: &mut Session, account: &str, watch: Vec<Rule>, error: Option<String>) {
-    s.apply(quatrelle_model::Event::ServerRules { account: account.into(), ids: Vec::new(), others: Vec::new(), cleared: Vec::new(), error, watch });
+    s.apply(quatrelle_model::Event::ServerRules {
+        account: account.into(),
+        ids: Vec::new(),
+        others: Vec::new(),
+        cleared: Vec::new(),
+        error,
+        watch,
+        read: true,
+    });
 }
 
 /// The full cycle: first audit, rule added, modified to an outside target, unchanged, removed,

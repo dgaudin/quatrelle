@@ -296,7 +296,7 @@ impl Session {
             Event::SignalsFetched { account, signals } => {
                 self.rulewatch_signals_audit(&account, signals);
             }
-            Event::ServerRules { account, ids, others, cleared, error, watch } => {
+            Event::ServerRules { account, ids, others, cleared, error, watch, read } => {
                 // The rule watch audits every rule the server listed (or says the read failed).
                 self.rulewatch_audit(&account, watch, error.clone());
                 // The rules the server keeps that Quatrelle didn't make (or no longer does):
@@ -315,7 +315,15 @@ impl Session {
                     });
                 }
                 if let Some(e) = error {
-                    self.server_rules_refused(&account, e);
+                    // A read that failed (the rule watch's, one an IMAP account without ManageSieve
+                    // can't answer) changed nothing on the server: only the watch says it's
+                    // unavailable. Told as rules not changed, it marked the rules waiting to go
+                    // there as refused, though nothing was sent.
+                    if read {
+                        log::info!("rules: {account}'s rules couldn't be read: {e}");
+                    } else {
+                        self.server_rules_refused(&account, e);
+                    }
                 } else {
                     // Keep the id the server gave each rule: it's what changes or removes it
                     // there next time (nothing else may touch it).

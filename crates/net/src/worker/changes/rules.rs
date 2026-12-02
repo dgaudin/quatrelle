@@ -100,7 +100,7 @@ impl Worker {
             })();
         match r {
             Ok((ids, others, watch)) => {
-                self.sink.emit(Event::ServerRules { account: self.acc.id.clone(), ids, others, cleared: delete, error: None, watch })
+                self.sink.emit(Event::ServerRules { account: self.acc.id.clone(), ids, others, cleared: delete, error: None, watch, read: false })
             }
             Err(e) => {
                 // What the server said, in the log too: a notice alone left a refused rule
@@ -113,6 +113,7 @@ impl Worker {
                     cleared: Vec::new(),
                     error: Some(e.to_string()),
                     watch: Vec::new(),
+                    read: false,
                 });
             }
         }
@@ -257,7 +258,7 @@ impl Worker {
         match r {
             Ok(()) => match self.read_server_rules(ours, categories) {
                 Ok((ids, others, cleared, watch)) => {
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch })
+                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: false })
                 }
                 Err(e) => self.sink.emit(Event::ServerRules {
                     account: self.id(),
@@ -266,6 +267,7 @@ impl Worker {
                     cleared: Vec::new(),
                     error: Some(e.to_string()),
                     watch: Vec::new(),
+                    read: true,
                 }),
             },
             Err(e) => self.sink.emit(Event::ServerRules {
@@ -275,6 +277,7 @@ impl Worker {
                 cleared: Vec::new(),
                 error: Some(e.to_string()),
                 watch: Vec::new(),
+                read: false,
             }),
         }
     }
@@ -307,7 +310,7 @@ impl Worker {
         match r {
             Ok(()) => match self.read_server_rules(ours, categories) {
                 Ok((ids, others, cleared, watch)) => {
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch })
+                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: false })
                 }
                 Err(e) => self.sink.emit(Event::ServerRules {
                     account: self.id(),
@@ -316,6 +319,7 @@ impl Worker {
                     cleared: Vec::new(),
                     error: Some(e.to_string()),
                     watch: Vec::new(),
+                    read: true,
                 }),
             },
             Err(e) => self.sink.emit(Event::ServerRules {
@@ -325,6 +329,7 @@ impl Worker {
                 cleared: Vec::new(),
                 error: Some(e.to_string()),
                 watch: Vec::new(),
+                read: false,
             }),
         }
     }
