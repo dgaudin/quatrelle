@@ -249,6 +249,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 if one.is_none() && s.server_tells_guests(&account) {
                     return Ok(r);
                 }
+                // One occurrence, on Microsoft 365: Graph deletes that occurrence (its instance)
+                // and cancels it itself, as the whole meeting; a second one from here made two.
+                if one.is_some() && s.server_cancels_occurrences(&account) {
+                    return Ok(r);
+                }
                 // One occurrence off: the guests are told of that one.
                 if let Some(at) = one {
                     let len = e.end.saturating_sub(e.start);

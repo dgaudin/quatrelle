@@ -313,7 +313,12 @@ fn occurrence_deleted_while_it_went_up(server: Server, name: &str) {
     let (syncs, m) = asked(&mut s, &id);
     mailed.extend(m);
     assert!(syncs >= 1, "{server:?}: the change goes to the server's series");
-    let expected: &[&str] = if server == Server::CalDav { &["REQUEST", "CANCEL"] } else { &["CANCEL"] };
+    // Graph cancels that occurrence itself, as it deletes its instance.
+    let expected: &[&str] = match server {
+        Server::CalDav => &["REQUEST", "CANCEL"],
+        Server::Ews => &["CANCEL"],
+        Server::Graph => &[],
+    };
     assert_eq!(mailed, expected, "{server:?}");
     done(s);
 }

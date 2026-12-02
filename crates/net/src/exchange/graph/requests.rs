@@ -116,7 +116,7 @@ impl Client {
     /// in input order. Entries answered 429 are resubmitted on their own after the longest
     /// `Retry-After` among them, up to [`BUSY_ROUNDS`] times; whatever is still 429 is returned
     /// as such.
-    pub(super) fn batch(&self, requests: &[(&str, String, Option<Value>)]) -> Result<Vec<(u16, Value)>> {
+    pub(crate) fn batch(&self, requests: &[(&str, String, Option<Value>)]) -> Result<Vec<(u16, Value)>> {
         let mut out = Vec::with_capacity(requests.len());
         for (n, chunk) in requests.chunks(BATCH).enumerate() {
             let mut results: HashMap<usize, (u16, Value)> = HashMap::new();

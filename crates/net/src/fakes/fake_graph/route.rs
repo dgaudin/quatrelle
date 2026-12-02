@@ -59,6 +59,9 @@ impl Data {
         {
             return not_found();
         }
+        if let Some(answer) = self.series_route(method, parts.as_slice(), query) {
+            return answer;
+        }
         match (method, parts.as_slice()) {
             ("POST", ["$batch"]) => {
                 let mut out = Vec::new();
@@ -581,11 +584,7 @@ impl Data {
                     _ => not_found(),
                 }
             }
-            // A series' occurrences around a time, and a reminder answered (issue #40).
-            ("GET", ["me", "events", id, "instances"]) if q("startDateTime").is_some() && q("endDateTime").is_some() => {
-                let list = self.instances.iter().find(|(series, _)| series == id).map(|(_, l)| l.clone());
-                list.map_or_else(not_found, |l| ok(json!({ "value": l })))
-            }
+            // A reminder answered (issue #40).
             ("POST", ["me", "events", id, action @ ("dismissReminder" | "snoozeReminder")]) => {
                 let known = self.events.iter().any(|e| e["id"] == *id) || self.instances.iter().flat_map(|(_, l)| l).any(|o| o["id"] == *id);
                 if !known {

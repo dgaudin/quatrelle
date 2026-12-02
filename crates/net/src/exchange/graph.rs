@@ -163,7 +163,7 @@ fn check(resp: &Response) -> Result<()> {
 pub(crate) const NO_MAILBOX: &str = "this Microsoft account has no Outlook.com or Microsoft 365 mailbox that Quatrelle can reach. \
 If its mail is with another provider (such as Gmail), add it with that provider's settings instead";
 
-fn status_error(status: u16, body: &[u8]) -> Result<()> {
+pub(crate) fn status_error(status: u16, body: &[u8]) -> Result<()> {
     let error = serde_json::from_slice::<Value>(body).ok().and_then(|v| v.get("error").cloned());
     let field = |k: &str| error.as_ref().and_then(|e| e.get(k)).and_then(Value::as_str).unwrap_or_default().to_string();
     let detail = || {
@@ -179,6 +179,12 @@ fn status_error(status: u16, body: &[u8]) -> Result<()> {
         429 | 500..=599 => Err(NetError::Closed(format!("HTTP {status}"))),
         s => Err(NetError::No(format!("HTTP {s} {}", detail()).trim().to_string())),
     }
+}
+
+/// [`status_error`] of an answer already read (a `$batch` entry's body).
+pub(crate) fn status_error_of(status: u16, body: Option<&Value>) -> Result<()> {
+    let bytes = body.and_then(|b| serde_json::to_vec(b).ok()).unwrap_or_default();
+    status_error(status, &bytes)
 }
 
 fn json_body(body: &[u8]) -> Result<Value> {

@@ -49,6 +49,13 @@ impl Session {
         self.account(account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some())
     }
 
+    /// Whether an account's server (Microsoft 365, through Graph) cancels one occurrence of the
+    /// user's own series with its guests as it deletes that occurrence, as it does a whole
+    /// meeting: nothing is mailed from here then.
+    pub fn server_cancels_occurrences(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.graph.is_some())
+    }
+
     /// Whether one occurrence of a recurring event in this account can be changed on its own:
     /// every calendar can keep an instance of its own, but Microsoft 365 (Graph) reads only
     /// whole series back, so a moved occurrence would come back on its old day at the next

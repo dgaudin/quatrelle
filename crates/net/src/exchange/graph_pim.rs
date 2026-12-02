@@ -7,7 +7,8 @@
 //! Events and contacts are Graph's JSON resources mapped to and from Quatrelle's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again.
+//! and the contacts are read again. A series' occurrences taken out go both ways
+//! ([`occurrences`]).
 
 use quatrelle_model::ical::{Attendee, CalEvent};
 use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
@@ -472,6 +473,7 @@ pub fn card_json(c: &Card) -> Value {
 
 mod files;
 pub mod mailtips;
+mod occurrences;
 mod reminders;
 pub mod scheduling;
 
@@ -635,7 +637,9 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal))
         } else {
             let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-            c.patch_item(&format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), b).map(|v| (v, e.calendar.clone()))
+            c.patch_item(&format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), b)
+                .and_then(|v| occurrences::take_out(c, &e.calendar, &e.href, &e.event).map(|()| v))
+                .map(|v| (v, e.calendar.clone()))
         };
         match r {
             // Deleted on the server meanwhile: the server wins (the engine lets it go, and says so).
@@ -758,6 +762,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         });
     }
     out.calendars = Some(calendars);
+    // The occurrences each series has lost there, taken out here too.
+    occurrences::read_cancelled(c, &mut out.events)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {

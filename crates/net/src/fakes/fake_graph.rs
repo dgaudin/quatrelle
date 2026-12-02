@@ -148,8 +148,11 @@ pub struct Data {
     /// Teams (chats, their messages, shared files); `None`: the fake answers no Teams route.
     pub(crate) teams: Option<FakeTeams>,
     /// A series' occurrences, as `/me/events/{id}/instances` lists them: (series id, its
-    /// occurrences' `{id, start}`).
+    /// occurrences' `{id, start}`, and `originalStart` when given).
     pub instances: Vec<(String, Vec<Value>)>,
+    /// A series' occurrences it has lost (deleted), as its master names them when asked for it
+    /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).
+    pub cancelled: Vec<(String, String)>,
     /// Reminders answered (issue #40): (`dismissReminder` or `snoozeReminder`, the event's or
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,
@@ -540,6 +543,7 @@ pub fn serve(data: Data) -> Server {
 }
 
 mod route;
+mod series;
 mod teams;
 
 #[cfg(test)]
