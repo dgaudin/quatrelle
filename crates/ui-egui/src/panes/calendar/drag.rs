@@ -70,9 +70,9 @@ impl Area {
     /// Where the item lands with the pointer at `p`: its new start and end.
     fn target(&self, p: egui::Pos2, d: &Drag, s: &Session) -> Option<(i64, i64)> {
         let it = &d.item;
-        let day = self.day_at(p)?;
         match self {
             Area::Hours { grid, hours, .. } => {
+                let day = self.day_at(p)?;
                 let secs = hours.secs_at(grid.min.y, p.y).clamp(-86_400, 2 * 86_400);
                 let grain = hours.snap();
                 // Bounded with max/min, not clamp: a chip near midnight has bounds the wrong way
@@ -90,7 +90,19 @@ impl Area {
                     Some((start, start + len))
                 }
             }
+            Area::Strip { x0, cw, day0, days, .. } if d.resize => {
+                // An edge dragged along the strip: the day it's over (the nearest one past the
+                // ends), whole days, never less than the one day the chip keeps.
+                let at = day0 + (((p.x - x0) / cw).floor() as i64).clamp(0, days - 1);
+                let (first, last) = (day_of(it.start, s), day_of(it.end.max(it.start + 1) - 1, s));
+                // Whole days: an all-day event's are midnights, a longer timed one keeps its times.
+                let (new_first, new_last) = if d.top { (at.min(last), last) } else { (first, at.max(first)) };
+                let start = if it.all_day { s.local_midnight(new_first) } else { it.start + (new_first - first) * 86_400 };
+                let end = if it.all_day { s.local_midnight(new_last + 1) } else { it.end + (new_last - last) * 86_400 };
+                Some((start, end))
+            }
             Area::Strip { .. } | Area::Month { .. } => {
+                let day = self.day_at(p)?;
                 let shift = (day - day_of(it.start, s)) * 86_400;
                 Some((it.start + shift, it.end + shift))
             }
@@ -154,6 +166,13 @@ fn top_rect(rect: Rect) -> Option<Rect> {
     (rect.height() >= 26.0).then(|| Rect::from_min_max(rect.min, pos2(rect.max.x, rect.min.y + 6.0)))
 }
 
+/// Where a chip of the all-day strip is taken hold of by its right edge to change its last day,
+/// and by its left one (`left`) its first.
+fn side_rect(rect: Rect, left: bool) -> Rect {
+    let w = (rect.width() / 3.0).clamp(2.0, 6.0);
+    if left { Rect::from_min_max(rect.min, pos2(rect.min.x + w, rect.max.y)) } else { Rect::from_min_max(pos2(rect.max.x - w, rect.min.y), rect.max) }
+}
+
 /// After a chip is drawn: a drag of it started, followed, or ended (`resp`: the chip's).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn chip(
@@ -172,21 +191,42 @@ pub(super) fn chip(
     let same = |d: &Drag| d.item.uid == item.uid && d.item.occurrence == item.occurrence && d.item.start == item.start;
     // The edges, in the hours: the bottom one dragged, the end moves and the start stays; the top
     // one, the start moves and the end stays.
-    let edge = |r: Rect, name: &str| ui.interact(r, resp.id.with(name), Sense::drag()).on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    let edge = |r: Rect, name: &str, cursor| ui.interact(r, resp.id.with(name), Sense::drag()).on_hover_cursor(cursor);
+    let down = egui::CursorIcon::ResizeVertical;
+    // In the all-day strip, the right edge changes the last day and the left one the first (none
+    // where the chip runs on past the days shown).
     let (handle, top_handle) = match area {
-        Area::Hours { .. } => (Some(edge(handle_rect(rect), "resize")), top_rect(rect).map(|r| edge(r, "resize-top"))),
+        Area::Hours { .. } => (Some(edge(handle_rect(rect), "resize", down)), top_rect(rect).map(|r| edge(r, "resize-top", down))),
+        Area::Strip { day0, days, .. } => {
+            let (first, last) = (day_of(item.start, s), day_of(item.end.max(item.start + 1) - 1, s));
+            let side = egui::CursorIcon::ResizeHorizontal;
+            (
+                (last < day0 + days).then(|| edge(side_rect(rect, false), "resize", side)),
+                (first >= *day0).then(|| edge(side_rect(rect, true), "resize-top", side)),
+            )
+        }
         _ => (None, None),
     };
     // A grip on each edge of the chip pointed at, so it's seen that they can be taken hold of.
-    if handle.is_some()
+    if (handle.is_some() || top_handle.is_some())
         && st.cal_drag.is_none()
         && (resp.hovered() || handle.as_ref().is_some_and(|h| h.hovered()) || top_handle.as_ref().is_some_and(|h| h.hovered()))
     {
         let grip = st.tokens.text.gamma_multiply(0.55);
-        let bar = |y: f32| Rect::from_center_size(pos2(rect.center().x, y), vec2(18.0_f32.min(rect.width() - 8.0).max(4.0), 3.0));
-        ui.painter().rect_filled(bar(rect.max.y - 3.0), 1.5, grip);
-        if top_handle.is_some() {
-            ui.painter().rect_filled(bar(rect.min.y + 3.0), 1.5, grip);
+        if matches!(area, Area::Strip { .. }) {
+            let bar = |x: f32| Rect::from_center_size(pos2(x, rect.center().y), vec2(3.0, 10.0_f32.min(rect.height() - 4.0).max(4.0)));
+            if handle.is_some() {
+                ui.painter().rect_filled(bar(rect.max.x - 3.0), 1.5, grip);
+            }
+            if top_handle.is_some() {
+                ui.painter().rect_filled(bar(rect.min.x + 3.0), 1.5, grip);
+            }
+        } else {
+            let bar = |y: f32| Rect::from_center_size(pos2(rect.center().x, y), vec2(18.0_f32.min(rect.width() - 8.0).max(4.0), 3.0));
+            ui.painter().rect_filled(bar(rect.max.y - 3.0), 1.5, grip);
+            if top_handle.is_some() {
+                ui.painter().rect_filled(bar(rect.min.y + 3.0), 1.5, grip);
+            }
         }
     }
     // Taken hold of with the left button only: the right one opens its menu.
@@ -215,7 +255,12 @@ pub(super) fn chip(
     let pointer = ui.input(|i| i.pointer.latest_pos());
     if let (Some(d), Some(p)) = (st.cal_drag.as_mut(), pointer) {
         d.to = area.target(p, d, s);
-        ui.ctx().set_cursor_icon(if d.resize { egui::CursorIcon::ResizeVertical } else { egui::CursorIcon::Grabbing });
+        let sideways = matches!(area, Area::Strip { .. });
+        ui.ctx().set_cursor_icon(match (d.resize, sideways) {
+            (true, true) => egui::CursorIcon::ResizeHorizontal,
+            (true, false) => egui::CursorIcon::ResizeVertical,
+            _ => egui::CursorIcon::Grabbing,
+        });
     }
     // Let go: moved, when it went anywhere.
     let released = resp.drag_stopped()

@@ -335,3 +335,49 @@ fn the_all_day_label_fits_the_gutter_in_every_language() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The poster's all-day chip taken hold of by one edge (`left`) and dragged by `by` days (as
+/// far as the week allows, `want` at most): what it covers after, and by how many days it moved.
+fn stretched(name: &str, left: bool, want: i64) -> (AgendaItem, AgendaItem, i64) {
+    let (mut a, dir, ctx) = day_view(name, 2);
+    a.run("calendar.view", json!({"mode": "week"}));
+    for _ in 0..10 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let before = shown(&a, "Poster to the print shop");
+    assert!(before.all_day && before.movable);
+    let (d0, d1) = a.session.cal_days();
+    let day = day_of_item(&a, &before);
+    let by = if left { (day - d0).min(want) } else { (d1 - 1 - day).min(want) };
+    assert!(by >= 1, "room to stretch: {day} in {d0}..{d1}");
+    let cw = ctx.read_response(all_day_id(day, 0)).map(|r| r.rect.width()).expect("the strip is drawn");
+    let r = chip_rect(&ctx, &before);
+    let from = if left { egui::pos2(r.min.x + 2.0, r.center().y) } else { egui::pos2(r.max.x - 2.0, r.center().y) };
+    let to = from + egui::vec2(if left { -(by as f32) * cw } else { by as f32 * cw }, 0.0);
+    drag_between(&ctx, &mut a, from, to);
+    // A plain event asks nothing: the engine moved it.
+    assert!(nothing_opened(&a), "nothing asked: {:?}", a.ui.dialog.as_ref().map(|_| "a dialog"));
+    let after = shown(&a, "Poster to the print shop");
+    let _ = std::fs::remove_dir_all(dir);
+    (before, after, by)
+}
+
+fn day_of_item(a: &MailApp, item: &AgendaItem) -> i64 {
+    item.start.div_euclid(86_400) + a.session.clock.offset_at(item.start).div_euclid(86_400)
+}
+
+/// An all-day event's right edge dragged right ends it later by whole days, its start staying.
+#[test]
+fn the_right_edge_of_an_all_day_chip_changes_its_last_day() {
+    let (before, after, by) = stretched("strip-right-edge", false, 2);
+    assert_eq!(after.start, before.start, "starts when it did");
+    assert_eq!(after.end, before.end + by * 86_400, "ends {by} days later");
+}
+
+/// Its left edge dragged left starts it earlier by whole days, its end staying.
+#[test]
+fn the_left_edge_of_an_all_day_chip_changes_its_first_day() {
+    let (before, after, by) = stretched("strip-left-edge", true, 2);
+    assert_eq!(after.end, before.end, "ends when it did");
+    assert_eq!(after.start, before.start - by * 86_400, "starts {by} days earlier");
+}
