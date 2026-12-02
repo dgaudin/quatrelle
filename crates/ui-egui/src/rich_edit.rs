@@ -246,6 +246,15 @@ impl Editor {
 /// The message text box's id.
 /// The id of the signature being edited (the signature editor is a message editor of its own).
 pub(crate) const SIGNATURE_ID: u64 = u64::MAX;
+/// The ids of the two automatic replies being edited (inside the organisation; outside it).
+pub(crate) const VACATION_ID: u64 = u64::MAX - 1;
+pub(crate) const VACATION_OUTSIDE_ID: u64 = u64::MAX - 2;
+
+/// An editor of a text that isn't a message (a signature, an automatic reply): no address book,
+/// tables or mentions.
+pub(crate) fn is_standalone(id: u64) -> bool {
+    id >= VACATION_OUTSIDE_ID
+}
 
 pub(crate) fn body_id(c: &Compose) -> egui::Id {
     egui::Id::unique(("compose-body", c.id))
@@ -577,7 +586,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     if link_k {
         ed.link = Some(LinkForm::open(c, ed.sel.clone()));
     }
-    if book_k && c.id != SIGNATURE_ID {
+    if book_k && !is_standalone(c.id) {
         acts.push(Action::Dialog(Dialog::select_names(c, "to")));
     }
 }
@@ -642,7 +651,7 @@ pub(crate) fn body(
     let sizes = signature::with_room(pictures::sizes_as_set(picture_sizes(ed, c), c), &ed.signature);
     let base = c.base_size();
     // Tables pasted in (issue #268), drawn where their text stands; only in a message's own text.
-    ed.tables = if plain || c.id == SIGNATURE_ID || ed.in_quote {
+    ed.tables = if plain || is_standalone(c.id) || ed.in_quote {
         Vec::new()
     } else {
         c.table_places()
@@ -675,10 +684,11 @@ pub(crate) fn body(
     let behind = ui.painter().add(egui::Shape::Noop);
     // No hint over a first line that's a list item or indented (its bullet is drawn there).
     let p0 = c.styles.para(0);
-    let hint = match (p0.list == List::None && p0.indent == 0 && !ed.in_quote, c.id == SIGNATURE_ID) {
+    let hint = match (p0.list == List::None && p0.indent == 0 && !ed.in_quote, c.id) {
         (false, _) => "",
-        (true, true) => tl!("Write your signature, or paste it…"),
-        (true, false) => tl!("Write your message…"),
+        (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
+        (true, VACATION_ID | VACATION_OUTSIDE_ID) => tl!("I'm away until…"),
+        (true, _) => tl!("Write your message…"),
     };
     let edit = egui::TextEdit::multiline(&mut c.body)
         .id(id)

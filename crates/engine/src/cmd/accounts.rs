@@ -194,6 +194,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.setVacation", "Turn automatic replies on or off", "File › Info › Automatic replies", |s, v| {
             let id = account_param(s, v)?;
             let day = |k: &str| p::str(v, k).map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
+            // A time of day (`HH:MM`, local), when given; junk is refused.
+            let time = |k: &str| -> Result<Option<u32>, CmdError> {
+                match p::str(v, k).map(str::trim).filter(|t| !t.is_empty()) {
+                    None => Ok(None),
+                    Some(t) => quatrelle_model::job::clock_time(t).map(Some).ok_or_else(|| CmdError::Params(format!("`{k}`: `{t}` is not a time (HH:MM)"))),
+                }
+            };
+            let (from_time, until_time) = (time("fromTime")?, time("untilTime")?);
+            let html = |k: &str| p::str(v, k).map(|t| t.chars().take(200_000).collect::<String>()).filter(|t| !t.trim().is_empty());
             let vacation = quatrelle_model::job::Vacation {
                 enabled: p::bool(v, "enabled").unwrap_or(true),
                 subject: p::str(v, "subject").unwrap_or_default().chars().take(200).collect(),
@@ -206,12 +215,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     Some(o @ ("known" | "none")) => o.to_string(),
                     Some(other) => return Err(CmdError::Params(format!("`outside` is all, known or none, not `{other}`"))),
                 },
-                // The moments are the server's to give: a save keeps the ones it has on days left as they were.
+                html: html("html"),
+                external_html: html("externalHtml"),
+                // The moments come from the days and times (or the server's own, on days left as they were).
                 ..Default::default()
             };
-            s.set_vacation(&id, vacation)
+            s.set_vacation_at(&id, vacation, from_time, until_time)
         })
-        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one)}"#),
+        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local; Exchange and JMAP: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#),
     ]
 }
 

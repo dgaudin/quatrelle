@@ -38,6 +38,13 @@ pub struct Vacation {
     /// (the user's contacts only) or `none`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub outside: String,
+    /// Exchange and JMAP: the reply as the server keeps it (HTML) when read, and as it's to be
+    /// written when set (what the rich editor made of `text`). Unset, `text` is written as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<String>,
+    /// Exchange: the same for the reply to people outside the organisation, when it has its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_html: Option<String>,
 }
 
 impl Vacation {
@@ -90,4 +97,37 @@ pub fn is_day(s: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// A time of day as `HH:MM` (what the replies' dialog and `account.setVacation` give), in minutes
+/// since midnight; `None` for anything else.
+pub fn clock_time(s: &str) -> Option<u32> {
+    let s = s.trim();
+    let b = s.as_bytes();
+    if b.len() != 5 || b.get(2) != Some(&b':') {
+        return None;
+    }
+    let num = |a: usize, z: usize| s.get(a..z).filter(|x| x.bytes().all(|c| c.is_ascii_digit())).and_then(|x| x.parse::<u32>().ok());
+    let (h, m) = (num(0, 2)?, num(3, 5)?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+/// `HH:MM` for minutes since midnight.
+pub fn clock_string(minutes: u32) -> String {
+    format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60)
+}
+
+/// The moment (Unix seconds) of local day `day` (`YYYY-MM-DD`) at `minutes` past local midnight,
+/// in the clock's zone (summer time as it was on that day); `None` for a day that isn't one. An
+/// end at 23:59 is to the last second of the minute, as a whole day's end was always written.
+pub fn local_moment(day: &str, minutes: u32, end: bool, clock: &crate::dates::Clock) -> Option<i64> {
+    let t = moment(&format!("{}T00:00:00Z", day.trim()))?;
+    let secs = i64::from(minutes.min(24 * 60 - 1)) * 60 + i64::from(end && minutes >= 24 * 60 - 1) * 59;
+    Some(clock.utc(t.saturating_add(secs)))
+}
+
+/// The local day (`YYYY-MM-DD`) and minutes since local midnight of a moment, in the clock's zone.
+pub fn local_parts(t: i64, clock: &crate::dates::Clock) -> (String, u32) {
+    let local = clock.local(t);
+    (crate::dates::day_string(local.div_euclid(86_400)), u32::try_from(local.rem_euclid(86_400) / 60).unwrap_or(0))
 }

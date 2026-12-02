@@ -59,7 +59,7 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
     }
 
     match at {
-        "replies" => replies(t, ui, a, acts),
+        "replies" => replies(t, ui, a, &s.clock, acts),
         "mailbox" => mailbox(s, t, has_files, ui, b, a, acts),
         "rules" => rules(s, t, ui, acts),
         // S/MIME and OpenPGP, for accounts that send mail.
@@ -168,7 +168,7 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
 }
 
 /// Automatic replies: on or off, and a button to change them where the server has them.
-fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::model::dates::Clock, acts: &mut Vec<Action>) {
     let id = a.config.id.clone();
     let archives = a.config.role == Some(quatrelle_engine::model::AccountRole::Archives);
     let (color, status) = match &a.vacation {
@@ -203,7 +203,9 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
                     };
                     // Exchange keeps one reply for inside the organisation and one for outside.
                     let exchange = a.config.ews.is_some() || a.config.graph.is_some();
-                    acts.push(Action::Dialog(Dialog::vacation(&id, &current, exchange)));
+                    // Exchange and JMAP keep the moments they start and stop, and the replies formatted.
+                    let moments = exchange || a.config.jmap.is_some();
+                    acts.push(Action::Dialog(Dialog::vacation(&id, &current, exchange, moments, clock)));
                 }
                 if matches!(a.vacation, VacationState::Loading) {
                     ui.spinner();

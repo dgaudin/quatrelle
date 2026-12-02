@@ -529,6 +529,28 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     assert_eq!(data.lock().unwrap().replies["scheduledEndDateTime"]["dateTime"], "2026-10-20T23:59:59");
+    // Replies written in the rich editor go as the HTML given, and come back as it.
+    let rich = quatrelle_model::job::Vacation {
+        text: "Back Monday".into(),
+        html: Some("<div><b>Back</b> Monday</div>".into()),
+        external: Some("Out".into()),
+        external_html: Some("<div><i>Out</i></div>".into()),
+        outside: "all".into(),
+        ..away.clone()
+    };
+    pool.submit(Job::SetVacation { account: "a1".into(), vacation: rich.clone() });
+    until(
+        &pool,
+        "formatted replies",
+        |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if v.html == rich.html && v.external_html == rich.external_html && v.formatted),
+    );
+    let r = data.lock().unwrap().replies.clone();
+    assert_eq!(
+        (r["internalReplyMessage"].as_str(), r["externalReplyMessage"].as_str()),
+        (Some("<div><b>Back</b> Monday</div>"), Some("<div><i>Out</i></div>"))
+    );
+    pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
+    until(&pool, "plain again", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: quatrelle_model::job::Vacation { text: "refuse".into(), ..away.clone() } });
     until(&pool, "a refused change", |e| matches!(e, Event::Vacation { vacation: Some(v), error: Some(_), .. } if *v == away));
 
@@ -823,7 +845,7 @@ fn automatic_replies_keep_their_times_and_formatting_when_saved() {
     assert_eq!(r["scheduledEndDateTime"], json!({"dateTime": "2026-12-07T08:30:00", "timeZone": "UTC"}));
     assert_eq!((r["internalReplyMessage"].as_str(), r["externalReplyMessage"].as_str()), (Some(html), Some(html)), "the formatting kept");
     // No one outside answered: the reply for outside is left as it was.
-    c.set_vacation(&Vacation { outside: "none".into(), text: "Back on Tuesday".into(), ..read }).unwrap();
+    c.set_vacation(&Vacation { outside: "none".into(), text: "Back on Tuesday".into(), html: None, ..read }).unwrap();
     let r = server.data.lock().unwrap().replies.clone();
     assert_eq!(r["internalReplyMessage"], "Back on Tuesday", "changed: written as its text");
     assert_eq!(r["externalReplyMessage"], html, "outside's, left as it was");

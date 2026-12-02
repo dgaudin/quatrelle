@@ -634,7 +634,7 @@ pub use policy::{ArchiveTag, MAX_ARCHIVE_TAGS, MAX_TAG_DAYS, MAX_TAG_NAME, Polic
 pub use recover::{RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind};
 
 mod vacation;
-pub use vacation::{Vacation, is_day, moment};
+pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};
 mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};
 

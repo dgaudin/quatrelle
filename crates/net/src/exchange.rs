@@ -38,6 +38,24 @@ pub(crate) fn reply_kept(kept: &str, text: &str) -> String {
     if !kept.trim().is_empty() && reply_text(kept) == text.trim() { kept.to_string() } else { reply_html(text) }
 }
 
+/// The HTML to write for the reply inside the organisation: the one given (what the rich editor
+/// made), else as [`reply_kept`] has it.
+pub(crate) fn reply_inside(v: &quatrelle_model::job::Vacation, kept: &str) -> String {
+    v.html.clone().unwrap_or_else(|| reply_kept(kept, &v.text))
+}
+
+/// The HTML to write for the reply to people outside: its own when given; the same as inside when
+/// that's given and there's no text of its own; the server's when no one outside is answered and
+/// nothing's given; else as [`reply_kept`] has it.
+pub(crate) fn reply_outside(v: &quatrelle_model::job::Vacation, kept: &str) -> String {
+    match (&v.external_html, &v.html) {
+        (Some(h), _) => h.clone(),
+        (None, Some(h)) if v.external.is_none() && v.outside != "none" => h.clone(),
+        _ if v.outside == "none" && v.external.is_none() => kept.to_string(),
+        _ => reply_kept(kept, v.external_text()),
+    }
+}
+
 /// The moment to write for one end of the replies: `exact` when it's a moment, else `day` at
 /// `at` (`00:00:00` or `23:59:59`) in UTC, as whole days were always written.
 pub(crate) fn reply_bound(exact: Option<&str>, day: Option<&str>, at: &str) -> Option<i64> {

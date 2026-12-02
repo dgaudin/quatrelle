@@ -115,7 +115,7 @@ fn the_file_page_shows_accounts_replies_space_and_options() {
     a.session.apply(quatrelle_engine::model::Event::Quota { account: id.clone(), used: 3 << 30, limit: 15 << 30 });
     frame(&ctx, &mut a, vec![]);
     // The replies dialog saves through the command; bad dates are reported in it.
-    let mut d = Dialog::vacation(&id, &Default::default(), false);
+    let mut d = Dialog::vacation(&id, &Default::default(), false, false, &Default::default());
     if let Dialog::Vacation(f) = &mut d {
         f.enabled = true;
         f.text = "Back Monday".into();

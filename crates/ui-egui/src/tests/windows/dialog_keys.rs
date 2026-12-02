@@ -9,7 +9,7 @@ use super::*;
 /// Automatic replies, on, their text written: Save is the default button.
 fn replies(a: &mut MailApp) {
     let off = quatrelle_engine::model::job::Vacation { enabled: true, text: "Je suis absent cette semaine.".into(), ..Default::default() };
-    a.ui.dialog = Some(Dialog::vacation("sample", &off, false));
+    a.ui.dialog = Some(Dialog::vacation("sample", &off, false, false, &Default::default()));
 }
 
 fn form(a: &MailApp) -> Option<&crate::dialogs::VacationForm> {

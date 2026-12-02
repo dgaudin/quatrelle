@@ -162,7 +162,7 @@ fn paste_formatted(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id, 
     // their text, as before.
     if let Some(html) = &html
         && !c.plain
-        && c.id != crate::rich_edit::SIGNATURE_ID
+        && !crate::rich_edit::is_standalone(c.id)
         && !ed.in_quote
         && let Some(parts) = quatrelle_engine::mime::pasted_tables(html)
     {

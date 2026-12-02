@@ -659,6 +659,13 @@ impl Client {
             starts: start.map(quatrelle_model::dates::utc_stamp),
             ends: end.map(quatrelle_model::dates::utc_stamp),
             formatted: crate::exchange::reply_formatted(&inside) || crate::exchange::reply_formatted(&outside_html),
+            html: crate::exchange::reply_formatted(&inside).then(|| inside.clone()),
+            ..Default::default()
+        };
+        // The outside reply's HTML goes with its text, when it has one of its own and it's formatted.
+        let v = quatrelle_model::job::Vacation {
+            external_html: (v.external.is_some() && crate::exchange::reply_formatted(&outside_html)).then(|| outside_html.clone()),
+            ..v
         };
         Ok((v, inside, outside_html))
     }
@@ -683,9 +690,8 @@ impl Client {
         // no reply for outside given, the server's stays (inside's was written over it).
         let (_, inside, outside) = self.oof()?;
         // HTML, then escaped for the XML it goes in.
-        let text = esc(&crate::exchange::reply_kept(&inside, &v.text));
-        let external =
-            esc(&if v.outside == "none" && v.external.is_none() { outside } else { crate::exchange::reply_kept(&outside, v.external_text()) });
+        let text = esc(&crate::exchange::reply_inside(v, &inside));
+        let external = esc(&crate::exchange::reply_outside(v, &outside));
         let audience = match v.outside.as_str() {
             "none" => "None",
             "known" => "Known",

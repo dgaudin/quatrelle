@@ -201,6 +201,22 @@ fn an_on_premises_exchange_account_works_through_ews() {
     until(&pool, "two replies", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == split));
     let oof = data.lock().unwrap().oof.clone();
     assert_eq!((oof.4.as_str(), oof.5.as_str()), ("Out of office", "Known"));
+    // Replies written in the rich editor go as the HTML given, and come back as it.
+    let rich = quatrelle_model::job::Vacation {
+        text: "Back Monday".into(),
+        html: Some("<div><b>Back</b> Monday</div>".into()),
+        external: Some("Out".into()),
+        external_html: Some("<div><i>Out</i></div>".into()),
+        ..away.clone()
+    };
+    pool.submit(Job::SetVacation { account: "a1".into(), vacation: rich.clone() });
+    until(
+        &pool,
+        "formatted replies",
+        |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if v.html == rich.html && v.external_html == rich.external_html && v.formatted),
+    );
+    let oof = data.lock().unwrap().oof.clone();
+    assert_eq!((oof.3.as_str(), oof.4.as_str()), ("<div><b>Back</b> Monday</div>", "<div><i>Out</i></div>"));
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "one reply again", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: quatrelle_model::job::Vacation { text: "refuse".into(), ..away.clone() } });
@@ -299,7 +315,7 @@ fn automatic_replies_keep_their_times_and_formatting_when_saved() {
         let d = server.data.lock().unwrap();
         assert_eq!((d.oof.4.as_str(), d.oof.5.as_str()), (outside, "None"));
     }
-    c.set_vacation(&Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    c.set_vacation(&Vacation { text: "Back on Tuesday".into(), html: None, ..read }).unwrap();
     let d = server.data.lock().unwrap();
     assert_eq!((d.oof.3.as_str(), d.oof.4.as_str()), ("Back on Tuesday", outside), "the changed one as its text");
 }

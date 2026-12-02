@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Dialogs: an account's automatic replies and signature.
+//! Dialogs: an account's automatic replies (`replies.rs`) and signature.
 
 use super::*;
+
+mod replies;
+pub use replies::VacationForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
@@ -85,124 +88,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: 
             }
             !cancel
         }
-        Dialog::Vacation(f) => vacation(ui, f, t, acts),
+        Dialog::Vacation(f) => replies::vacation(ui, f, t, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }
-}
-
-/// Automatic replies being edited.
-#[derive(Clone, Debug, Default)]
-pub struct VacationForm {
-    pub account: String,
-    pub enabled: bool,
-    pub subject: String,
-    pub text: String,
-    /// Only between two days.
-    pub dated: bool,
-    pub from: String,
-    pub until: String,
-    /// Exchange keeps a reply for people inside the organisation and one for those outside.
-    pub exchange: bool,
-    /// Outside gets a reply of its own.
-    pub split: bool,
-    pub external: String,
-    /// Who outside gets one: `all`, `known` or `none`.
-    pub outside: String,
-    /// Exchange and JMAP (issue #330): a reply the server keeps formatted, kept so while its
-    /// words aren't changed here.
-    pub formatted: bool,
-    pub error: Option<String>,
-}
-
-impl VacationForm {
-    pub(crate) fn params(&self) -> serde_json::Value {
-        let day = |d: &str| if self.dated && !d.trim().is_empty() { json!(d.trim()) } else { serde_json::Value::Null };
-        let mut p = json!({
-            "account": self.account,
-            "enabled": self.enabled,
-            "subject": self.subject.trim(),
-            "text": self.text,
-            "from": day(&self.from),
-            "until": day(&self.until),
-        });
-        if self.exchange {
-            p["outside"] = json!(self.outside);
-            if self.split && self.outside != "none" {
-                p["external"] = json!(self.external);
-            }
-        }
-        p
-    }
-}
-
-pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(520.0);
-    title(ui, t, "Automatic replies");
-    ui.label(
-        RichText::new(tl!(
-            "Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off."
-        ))
-        .color(t.dim)
-        .small(),
-    );
-    ui.add_space(8.0);
-    ui.radio_value(&mut f.enabled, false, tl!("Don't send automatic replies"));
-    ui.radio_value(&mut f.enabled, true, tl!("Send automatic replies"));
-    ui.add_enabled_ui(f.enabled, |ui| {
-        ui.add_space(4.0);
-        ui.checkbox(&mut f.dated, tl!("Only between these days"));
-        if f.dated {
-            ui.horizontal(|ui| {
-                ui.label(tl!("From"));
-                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.from).hint_text("YYYY-MM-DD"));
-                ui.label(tl!("Until"));
-                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.until).hint_text("YYYY-MM-DD"));
-            });
-        }
-        ui.add_space(4.0);
-        ui.add_sized([ui.available_width(), 26.0], egui::TextEdit::singleline(&mut f.subject).hint_text(tl!("Subject (optional)")));
-        ui.add_space(4.0);
-        let rows = if f.exchange { 4 } else { 6 };
-        if f.exchange {
-            ui.label(RichText::new(tl!("Inside my organization")).strong().small());
-        }
-        let r = ui.add(egui::TextEdit::multiline(&mut f.text).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY));
-        lines(ui, r.id);
-        if f.formatted {
-            let note = tl!("It's formatted on your server: changing its words here saves it as plain text.");
-            ui.add(egui::Label::new(RichText::new(note).color(t.dim).small()).wrap());
-        }
-        // Exchange: who outside the organisation gets a reply, and which (Outlook's two tabs).
-        if f.exchange {
-            ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(tl!("Outside my organization")).strong().small());
-                for (code, label) in [("all", "Anyone"), ("known", "My contacts only"), ("none", "No one")] {
-                    ui.radio_value(&mut f.outside, code.to_string(), tl!(label));
-                }
-            });
-            if f.outside != "none" {
-                ui.checkbox(&mut f.split, tl!("A different reply for them"));
-                if f.split {
-                    let r = ui.add(
-                        egui::TextEdit::multiline(&mut f.external).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY),
-                    );
-                    lines(ui, r.id);
-                }
-            }
-        }
-    });
-    if let Some(e) = &f.error {
-        ui.add_space(6.0);
-        ui.label(RichText::new(e).color(t.danger));
-    }
-    let (ok, cancel) = buttons(ui, t, "Save", !f.enabled || !f.text.trim().is_empty());
-    if ok {
-        f.error = None;
-        acts.push(Action::Submit("account.setVacation", f.params()));
-    }
-    !cancel
 }
 
 /// The signature editor: the account's signature in a message editor of its own, so it can be
@@ -258,26 +147,5 @@ impl Clone for SignatureEditor {
 impl std::fmt::Debug for SignatureEditor {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("SignatureEditor")
-    }
-}
-
-impl Dialog {
-    /// Automatic replies; `exchange`: the server keeps a reply for outside the organisation too.
-    pub fn vacation(account: &str, v: &quatrelle_engine::model::job::Vacation, exchange: bool) -> Dialog {
-        Dialog::Vacation(Box::new(VacationForm {
-            account: account.to_string(),
-            enabled: v.enabled,
-            subject: v.subject.clone(),
-            text: v.text.clone(),
-            dated: v.from.is_some() || v.until.is_some(),
-            from: v.from.clone().unwrap_or_default(),
-            until: v.until.clone().unwrap_or_default(),
-            exchange,
-            split: v.external.is_some(),
-            external: v.external.clone().unwrap_or_default(),
-            outside: if v.outside.is_empty() { "all".into() } else { v.outside.clone() },
-            formatted: v.formatted,
-            error: None,
-        }))
     }
 }

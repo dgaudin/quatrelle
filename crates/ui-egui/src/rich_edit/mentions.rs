@@ -13,7 +13,7 @@ use egui::{Pos2, Rect, Sense, Ui, pos2, vec2};
 use quatrelle_engine::mime::rich;
 use quatrelle_engine::{Compose, Suggestion};
 
-use super::{Editor, SIGNATURE_ID, body_id, set_selection};
+use super::{Editor, body_id, is_standalone, set_selection};
 use crate::look::people_field::kind_icon;
 use crate::theme::{self, Tokens};
 use crate::{icons, widgets};
@@ -172,7 +172,7 @@ pub(crate) fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose) {
 /// Follow the message's text: its own body only (not a signature, not the original under a
 /// reply).
 pub(crate) fn update(ed: &mut Editor, c: &Compose, focused: bool, suggest: Option<&mut dyn FnMut(&str) -> Vec<Suggestion>>) {
-    if c.id == SIGNATURE_ID || ed.in_quote {
+    if is_standalone(c.id) || ed.in_quote {
         ed.mentions.open = None;
         return;
     }

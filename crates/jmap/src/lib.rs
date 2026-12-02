@@ -299,7 +299,11 @@ impl<H: Http> Client<H> {
         // Its words changed: the text alone, so a formatted copy of the old words isn't sent
         // instead. Unchanged, the server's are left as they are, formatting and all (issue #330).
         let now = vacation_of(&self.vacation_response().await?);
-        if now.text.trim() != v.text.trim() {
+        if let Some(html) = &v.html {
+            // The formatted reply as given, with its plain words beside it.
+            patch["textBody"] = json!(v.text);
+            patch["htmlBody"] = json!(html);
+        } else if now.text.trim() != v.text.trim() {
             patch["textBody"] = json!(v.text);
             patch["htmlBody"] = Value::Null;
         }
@@ -623,6 +627,7 @@ fn vacation_of(v: &Value) -> quatrelle_model::job::Vacation {
         starts: start.map(quatrelle_model::dates::utc_stamp),
         ends: end.map(quatrelle_model::dates::utc_stamp),
         formatted: html.is_some(),
+        html: html.map(str::to_string),
         ..Default::default()
     }
 }

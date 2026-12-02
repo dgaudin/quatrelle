@@ -124,9 +124,16 @@ fn automatic_replies_keep_their_times_and_formatting_when_saved() {
         assert_eq!((v["isEnabled"].as_bool(), v["htmlBody"].as_str()), (Some(false), Some(html)), "{v}");
         assert_eq!((v["fromDate"].as_str(), v["toDate"].as_str()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
     }
-    c.set_vacation(&quatrelle_model::job::Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    c.set_vacation(&quatrelle_model::job::Vacation { text: "Back on Tuesday".into(), html: None, ..read }).unwrap();
     let v = server.data.lock().unwrap().vacation.clone();
     assert_eq!((v["textBody"].as_str(), v["htmlBody"].is_null()), (Some("Back on Tuesday"), true), "{v}");
+    // Written from the rich editor: the HTML as given, its plain words beside it, read back the same.
+    let read = c.vacation().unwrap();
+    c.set_vacation(&quatrelle_model::job::Vacation { text: "Back Tuesday".into(), html: Some("<div><b>Back</b> Tuesday</div>".into()), ..read })
+        .unwrap();
+    let v = server.data.lock().unwrap().vacation.clone();
+    assert_eq!((v["textBody"].as_str(), v["htmlBody"].as_str()), (Some("Back Tuesday"), Some("<div><b>Back</b> Tuesday</div>")), "{v}");
+    assert_eq!(c.vacation().unwrap().html.as_deref(), Some("<div><b>Back</b> Tuesday</div>"));
     // An empty text beside the HTML: the HTML's words are the reply (it showed blank).
     server.data.lock().unwrap().vacation = serde_json::json!({"isEnabled": true, "textBody": "", "htmlBody": "<p>Gone <b>fishing</b></p>"});
     let v = c.vacation().unwrap();

@@ -271,6 +271,8 @@ pub(crate) fn tour() {
                     ..Default::default()
                 },
                 false,
+                false,
+                &quatrelle_engine::model::dates::Clock::default(),
             ),
             Dialog::vacation(
                 "sample",
@@ -279,9 +281,16 @@ pub(crate) fn tour() {
                     text: "Back soon".into(),
                     external: Some("Out of office".into()),
                     outside: "known".into(),
+                    html: Some("<div><b>Back</b> soon</div>".into()),
+                    starts: Some("2026-10-15T15:00:00Z".into()),
+                    ends: Some("2026-10-16T16:00:00Z".into()),
+                    from: Some("2026-10-15".into()),
+                    until: Some("2026-10-16".into()),
                     ..Default::default()
                 },
                 true,
+                true,
+                &quatrelle_engine::model::dates::Clock::new(1_791_979_200, 7200),
             ),
             Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true, exchange: false },
             Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true, exchange: true },
