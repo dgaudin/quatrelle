@@ -693,6 +693,9 @@ impl MailApp {
         // its title bar over a dialog holding the window.
         caption::end_frame(ui, &t, &*self.services);
         self.toasts(&ctx);
+        // Cut, Copy, Paste and Select all on a right-click in the window's text boxes, its
+        // dialogs' too (each window of its own's pass has it, in `guarded_window`).
+        super::keys::text_box_menu(&ctx);
         // Calendar reminders' window (the desktop is told in `logic`).
         let mut caught = None;
         reminders::show(&ctx, &mut self.ui.reminders, &self.session, &t, &mut caught, &mut acts);

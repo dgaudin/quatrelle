@@ -86,13 +86,12 @@ impl Backend for PoolBackend {
 /// Quatrelle's own handling of each window's input, before egui reads it, for every window: the
 /// main one and each message's, meeting's and reminders' (eframe's `viewport_hooks` runs for all
 /// of them, where `App::raw_input_hook` misses the windows drawn with `show_viewport_immediate`).
-/// For now Windows' Alt+numpad character codes ([`quatrelle_ui_egui::alt_codes`]: their digits
-/// kept out of the text, the character Windows' own); other keys taken from the window's input
-/// belong here too.
-#[cfg(windows)]
+/// An item picked in a text box's right-click menu, as its key
+/// ([`quatrelle_ui_egui::picked_input`]); on Windows, Alt+numpad character codes too
+/// ([`quatrelle_ui_egui::alt_codes`]: their digits kept out of the text, the character Windows'
+/// own); other keys taken from the window's input belong here too.
 struct WindowInput;
 
-#[cfg(windows)]
 impl eframe::ViewportHooks for WindowInput {
     /// No one-pixel offset of the window's contents: see `desktop/window_frame.rs`.
     #[cfg(windows)]
@@ -102,6 +101,8 @@ impl eframe::ViewportHooks for WindowInput {
     }
 
     fn raw_input(&self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        quatrelle_ui_egui::picked_input(ctx, raw_input);
+        #[cfg(windows)]
         quatrelle_ui_egui::alt_codes(ctx, raw_input);
     }
 }
@@ -448,12 +449,10 @@ fn main() -> eframe::Result {
     // (`desktop/window_frame.rs`): the window opens without the system's then.
     options.viewport = options.viewport.with_decorations(!desktop::window_frame::own_title_bar(saved_ui.as_ref()));
     graphics::configure(&mut options);
-    // Windows: Alt+numpad codes type their characters in every window (Alt+0201 is É; issue #23
-    // upstream). Elsewhere the window's input is egui's, unchanged.
-    #[cfg(windows)]
-    {
-        options.viewport_hooks = Some(Arc::new(WindowInput));
-    }
+    // Every window's input goes through Quatrelle's own first: an item picked in a text box's
+    // right-click menu, as its key. On Windows, Alt+numpad codes type their characters in every
+    // window too (Alt+0201 is É; issue #23 upstream).
+    options.viewport_hooks = Some(Arc::new(WindowInput));
     // Linux and the BSDs: through XWayland on a Wayland desktop, so attachments drag in and out.
     #[cfg(all(unix, not(target_os = "macos")))]
     if display::choose_from_env() == display::Choice::X11 {

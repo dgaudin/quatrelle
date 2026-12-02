@@ -71,13 +71,8 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
             }
             ui.separator();
         }
-        let item = |ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool| -> bool {
-            let b = egui::Button::new((crate::widgets::menu_icon(icon), tl!(label))).shortcut_text(keys).selected(selected);
-            let clicked = ui.add_enabled(enabled, b).clicked();
-            if clicked {
-                ui.close();
-            }
-            clicked
+        let item = |ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool| {
+            menu_item(ui, icon, label, keys, enabled, selected)
         };
         let some = !sel.is_empty();
         if item(ui, Some(Icon::Cut), "Cut", tl!("Ctrl+X"), some && !c.sending, false) {
@@ -152,4 +147,15 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
         ed.refocus = Some(sel.clone());
     }
     ed.menu_open = open;
+}
+
+/// One entry of a right-click menu: its icon, its label, its key at the right, greyed out when
+/// `enabled` is false. Whether it was clicked (the menu closes then).
+pub(crate) fn menu_item(ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool) -> bool {
+    let b = egui::Button::new((crate::widgets::menu_icon(icon), tl!(label))).shortcut_text(keys).selected(selected);
+    let clicked = ui.add_enabled(enabled, b).clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
 }

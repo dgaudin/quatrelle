@@ -36,6 +36,10 @@ pub(crate) use frame::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use frame::{PanicAt, panic_if};
 pub(crate) use keys::delete_from_window;
+pub(crate) use keys::own_menu;
+pub use keys::picked_input;
+#[cfg(test)]
+pub(crate) use keys::text_box_menu;
 #[cfg(test)]
 pub(crate) use meetings::{PageOutcome, ProfileKind, page_line};
 pub(crate) use meetings::{meeting_browser, meeting_profile};

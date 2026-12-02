@@ -29,6 +29,7 @@ mod layout;
 mod links;
 mod mentions;
 mod menu;
+pub(crate) use menu::menu_item;
 mod paste;
 mod pictures;
 mod ribbon;
@@ -768,6 +769,8 @@ pub(crate) fn body(
     // Where the right-click landed in the text (none when the menu is opened another way).
     let at_pointer =
         out.response.interact_pointer_pos().or_else(|| out.response.hover_pos()).map(|p| out.galley.cursor_from_pos(p - out.galley_pos).index.0);
+    // Its menu is its own, with more in it than any text box's.
+    crate::app::own_menu(&out.response.ctx, out.response.id);
     text_menu(&out.response, ed, c, acts, at_pointer);
     // The mention list under the cursor, over everything.
     let drawn = ed.drawn.as_ref().map(|d| (d.galley.clone(), d.pos));
