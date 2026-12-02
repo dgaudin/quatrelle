@@ -296,6 +296,19 @@ pub fn t(s: &str) -> &str {
     tr(current(), s)
 }
 
+/// A category's name as shown: one of the five Quatrelle starts with, while it's still called
+/// that, in the language shown (they stayed English in every language); any other as it's named.
+pub fn category(name: &str) -> &str {
+    const BUILT_IN: [&str; 5] = ["Important", "Work", "Personal", "To do", "Later"];
+    if BUILT_IN.contains(&name) { t(name) } else { name }
+}
+
+/// A calendar's name as shown: one called "Calendar" (this computer's, or a server's first, as
+/// most servers name it) in the language shown.
+pub fn calendar(name: &str) -> &str {
+    if name == "Calendar" { t(name) } else { name }
+}
+
 /// A template in the current language with its `{name}` values filled in, ready to draw (see
 /// `tf!`).
 pub fn tfmt(template: &str, args: &[(&str, &str)]) -> String {

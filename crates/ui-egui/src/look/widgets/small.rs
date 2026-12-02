@@ -39,3 +39,19 @@ fn small_item(ui: &mut Ui, icon: Icon, label: &str, t: &Tokens, kind: Big) -> Re
     let (_, rect) = ui.allocate_space(vec2(w, SMALL_H));
     small(ui, icon, line, t, kind, rect)
 }
+
+/// A checkbox whose words wrap: the box beside their first line (egui's centred it on all of
+/// them, two lines of German put it between them), a click on the words ticking it too.
+pub fn checkbox_wrapped(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
+    ui.horizontal_top(|ui| {
+        let mut r = ui.checkbox(on, "");
+        let words = ui.add(egui::Label::new(text).wrap().sense(Sense::click()));
+        if words.clicked() {
+            *on = !*on;
+            r.mark_changed();
+        }
+        r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, text));
+        r | words
+    })
+    .inner
+}

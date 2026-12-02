@@ -91,7 +91,7 @@ impl SmtpSignIn {
     }
 
     pub(crate) fn ui(&mut self, ui: &mut Ui, w: f32) {
-        ui.checkbox(&mut self.own, tl!("The outgoing server has its own user name and password"));
+        widgets::checkbox_wrapped(ui, &mut self.own, tl!("The outgoing server has its own user name and password"));
         if self.own {
             ui.horizontal(|ui| {
                 let half = ((w - 30.0) / 2.0).max(100.0);

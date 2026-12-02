@@ -37,7 +37,7 @@ impl Dialog {
                 if !s.calendar_mailable(&a.config.id, &c.id) || s.calendar_removed(&a.config.id, &c.id) {
                     continue;
                 }
-                let name = if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(&c.name) };
+                let name = if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(crate::i18n::calendar(&c.name)) };
                 let listed = if several { format!("{name} · {}", a.config.email) } else { name.clone() };
                 calendars.push((a.config.id.clone(), c.id.clone(), listed, name));
             }

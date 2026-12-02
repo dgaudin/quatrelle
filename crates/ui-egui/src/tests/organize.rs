@@ -887,3 +887,19 @@ fn the_follow_up_dialog_edits_the_flags_title() {
     assert!(r.params().get("title").is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The categories Quatrelle starts with are in the language shown while they're still called
+/// that (they stayed English in every language); one renamed is as it's named. A calendar called
+/// "Calendar" is in the language shown too.
+#[test]
+fn built_in_categories_and_calendar_are_in_the_language_shown() {
+    crate::i18n::set_current(crate::i18n::Lang::from_code("de").unwrap());
+    assert_eq!(crate::i18n::category("Important"), "Wichtig");
+    assert_eq!(crate::i18n::category("Later"), crate::i18n::t("Later"));
+    assert_eq!(crate::i18n::category("Clients"), "Clients", "the user's own as named");
+    assert_eq!(crate::i18n::calendar("Calendar"), "Kalender");
+    assert_eq!(crate::i18n::calendar("Work 2027"), "Work 2027");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(crate::i18n::category("Important"), "Important");
+    assert_eq!(crate::i18n::calendar("Calendar"), "Calendar");
+}

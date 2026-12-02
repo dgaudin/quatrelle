@@ -43,7 +43,7 @@ pub(super) fn header(
                 for c in cats {
                     let color = theme::category_color(c.color, t.dark);
                     egui::Frame::new().fill(color.gamma_multiply(0.18)).corner_radius(10).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
-                        ui.label(RichText::new(&c.name).color(color).small());
+                        ui.label(RichText::new(crate::i18n::category(&c.name)).color(color).small());
                     });
                 }
             });

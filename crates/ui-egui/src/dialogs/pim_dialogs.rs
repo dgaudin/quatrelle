@@ -113,7 +113,11 @@ pub(super) fn writable_calendars(s: &Session) -> Vec<(String, String, String)> {
         if let Some(p) = s.pim.get(&a.config.id) {
             // Not one removed from the list on this computer.
             for c in p.calendars.iter().filter(|c| !c.read_only && !s.calendar_removed(&a.config.id, &c.id)) {
-                let name = if c.id == quatrelle_engine::model::pim::LOCAL { tl!("Calendar").to_string() } else { c.name.clone() };
+                let name = if c.id == quatrelle_engine::model::pim::LOCAL {
+                    tl!("Calendar").to_string()
+                } else {
+                    crate::i18n::calendar(&c.name).to_string()
+                };
                 out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", a.config.email)));
             }
         }

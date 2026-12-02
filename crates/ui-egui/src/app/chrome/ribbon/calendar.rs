@@ -206,7 +206,7 @@ fn mailable(s: &Session) -> Vec<(&str, &CalendarInfo)> {
 /// A calendar's name as a menu lists it: on one line, its account's address after it when
 /// there are several.
 fn menu_name(s: &Session, account: &str, c: &CalendarInfo) -> String {
-    let name = if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(&c.name) };
+    let name = if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(crate::i18n::calendar(&c.name)) };
     match s.account(account) {
         Some(a) if s.accounts.len() > 1 => format!("{name} ({})", a.config.email),
         _ => name,
