@@ -132,13 +132,13 @@ impl Client {
     /// The server took this client's NTLM sign-in made elsewhere (the notifications' answer's):
     /// [`Gate::took`].
     pub(super) fn took_sign_in(&self) {
-        Gate::of(&self.url).took(&self.user, &self.password);
+        self.gate.took(&self.user, &self.password);
     }
 
     /// Whether a sign-in of this client's refused elsewhere (the notifications' answer's) is done
     /// once more: [`Gate::retry`].
     pub(super) fn retry_sign_in(&self) -> Option<Retry> {
-        Gate::of(&self.url).retry(&self.user, &self.password)
+        self.gate.retry(&self.user, &self.password)
     }
 
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
@@ -188,7 +188,7 @@ impl Client {
         // sent; the first request of a connection that doesn't know how to sign in yet (the
         // server's 401 says) too: its answer would free one of the proxy's connections during
         // another's sign-in.
-        let gate = Gate::of(&self.url);
+        let gate = self.gate.clone();
         let mut signing = None;
         // A connection kept open that the server had closed (idle too long) fails the request
         // before it's read: it goes again on a new connection, once.

@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 /// The gates of the servers EWS is reached at, by origin.
 static GATES: Mutex<BTreeMap<String, Arc<Gate>>> = Mutex::new(BTreeMap::new());
 
-/// Most servers whose gates are kept: past it, those no request is going through are let go.
+/// Most servers whose gates are kept: past it, those no session holds ([`crate::ews::Client`]) are
+/// let go.
 const GATES_MAX: usize = 64;
 
 /// Most sign-ins a gate remembers the server took.
@@ -244,6 +245,20 @@ mod tests {
 
     fn gate() -> Arc<Gate> {
         Arc::new(Gate::default())
+    }
+
+    /// A session's gate stays while the session lives, whatever other servers are reached
+    /// meanwhile: let go with the idle ones (each session took its gate only for a request), the
+    /// password the server took was forgotten, and the notifications' sign-in wasn't done again
+    /// (seen when the whole suite's fake servers went past `GATES_MAX`).
+    #[test]
+    fn a_sessions_gate_outlives_other_servers() {
+        let c = crate::ews::Client::new("https://gate-kept.example/EWS/Exchange.asmx", "CONTOSO\\riley", "pw", "riley@contoso.example").unwrap();
+        c.took_sign_in();
+        for i in 0..GATES_MAX + 2 {
+            drop(Gate::of(&format!("https://gate-other-{i}.example/EWS/Exchange.asmx")));
+        }
+        assert!(c.retry_sign_in().is_some(), "the password the server took is still known");
     }
 
     /// A sign-in done again is given for a password the server took, never for one it didn't,

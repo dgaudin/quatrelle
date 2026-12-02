@@ -216,7 +216,7 @@ impl Client {
         // ([`super::requests::Gate`]), held until its answer to the challenge is sent: the
         // notifications' answer may wait for something to tell (grommunio sends nothing until it
         // ends), and holds nothing up meanwhile.
-        let gate = super::requests::Gate::of(&self.url);
+        let gate = self.gate.clone();
         let signing = if matches!(scheme, Scheme::Ntlm(_)) {
             Some(gate.sign_in())
         } else {

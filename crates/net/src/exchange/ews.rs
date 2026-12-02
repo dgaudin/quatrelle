@@ -133,6 +133,9 @@ impl Timing {
 /// An EWS session: the address, who signs in, and the connection (kept open for NTLM).
 pub struct Client {
     url: String,
+    /// The server's gate ([`requests::Gate`]), held while this session or a sibling lives: what
+    /// it remembers (the passwords the server took) isn't let go with the gates no one holds.
+    gate: std::sync::Arc<requests::Gate>,
     user: String,
     password: String,
     conn: RefCell<Option<Kept>>,
@@ -290,6 +293,7 @@ impl Client {
         }
         Ok(Client {
             url: url.to_string(),
+            gate: requests::Gate::of(url),
             user: user.to_string(),
             password: password.to_string(),
             conn: RefCell::new(None),
@@ -331,6 +335,7 @@ impl Client {
     pub(crate) fn sibling(&self) -> Client {
         Client {
             url: self.url.clone(),
+            gate: self.gate.clone(),
             user: self.user.clone(),
             password: self.password.clone(),
             conn: RefCell::new(None),
