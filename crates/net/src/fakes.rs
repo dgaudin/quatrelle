@@ -34,6 +34,8 @@ mod real_layout;
 mod real_pgp;
 #[cfg(test)]
 mod real_servers;
+#[cfg(test)]
+mod real_vacation;
 
 use fake_graph::{Data, FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
 

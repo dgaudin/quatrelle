@@ -188,6 +188,8 @@ fn an_on_premises_exchange_account_works_through_ews() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         ..Default::default()
     };
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
@@ -262,6 +264,44 @@ fn an_on_premises_exchange_account_works_through_ews() {
     drop(d);
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Issue #330: replies set in Outlook from Friday 14:00 to Monday 08:30, formatted, are saved
+/// back as they were when only their state changes: they became all of Friday to the end of
+/// Monday, in plain text. A reply whose words change is written as its text.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    use quatrelle_model::job::Vacation;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let html = "<html><body><p><b>Away</b> until <a href=\"https://example.org\">Monday</a></p><p>Riley</p></body></html>";
+    let outside = "<p><i>Out of office</i></p>";
+    d.oof =
+        ("Scheduled".into(), "2026-12-04T14:00:00.000000Z".into(), "2026-12-07T08:30:00.000000Z".into(), html.into(), outside.into(), "All".into());
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert_eq!((read.from.as_deref(), read.until.as_deref()), (Some("2026-12-04"), Some("2026-12-07")));
+    assert!(read.formatted && read.text.contains("Away") && read.text.contains("Monday"), "{read:?}");
+    c.set_vacation(&Vacation { enabled: false, ..read.clone() }).unwrap();
+    c.set_vacation(&read).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        let (state, start, end, inside, out, _) = d.oof.clone();
+        assert_eq!((state.as_str(), start.as_str(), end.as_str()), ("Scheduled", "2026-12-04T14:00:00Z", "2026-12-07T08:30:00Z"));
+        assert_eq!((inside.as_str(), out.as_str()), (html, outside), "the formatting kept");
+    }
+    // No one outside answered (as the dialog saves it, with no reply for outside): theirs is
+    // left as it was; it became the reply inside.
+    c.set_vacation(&Vacation { outside: "none".into(), external: None, ..read.clone() }).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        assert_eq!((d.oof.4.as_str(), d.oof.5.as_str()), (outside, "None"));
+    }
+    c.set_vacation(&Vacation { text: "Back on Tuesday".into(), ..read }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.oof.3.as_str(), d.oof.4.as_str()), ("Back on Tuesday", outside), "the changed one as its text");
 }
 
 /// Automatic replies answer at once while the mailbox takes minutes to sync: they don't wait

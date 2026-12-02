@@ -3084,3 +3084,4 @@ presence	Offline	Не в сети
 	Replace text in the message (Ctrl+H)	Заменить текст в сообщении (Ctrl+H)
 	Data	Данные
 	Security and privacy	Безопасность и конфиденциальность
+	It's formatted on your server: changing its words here saves it as plain text.	На сервере он отформатирован: если изменить здесь его текст, он сохранится как обычный текст.

@@ -41,36 +41,6 @@ impl fmt::Debug for Private {
     }
 }
 
-/// Automatic replies (out of office): sent once per sender while on, between the dates when
-/// set. Kept on the server, so they work while this computer is off.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Vacation {
-    pub enabled: bool,
-    #[serde(default)]
-    pub subject: String,
-    #[serde(default)]
-    pub text: String,
-    /// First and last day (`YYYY-MM-DD`), when limited.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub until: Option<String>,
-    /// Exchange: the reply to people outside the organisation, when it isn't the same as `text`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub external: Option<String>,
-    /// Exchange: who outside the organisation gets a reply: `all` (the default, empty), `known`
-    /// (the user's contacts only) or `none`.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub outside: String,
-}
-
-impl Vacation {
-    /// The reply to people outside the organisation.
-    pub fn external_text(&self) -> &str {
-        self.external.as_deref().unwrap_or(&self.text)
-    }
-}
-
 /// A folder's size, as Outlook's Folder Size lists it: its place (its names from the top down),
 /// the bytes its own items take (its subfolders' not counted) and how many items it holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,28 +71,6 @@ impl MailboxQuota {
     /// coming in, else where sending stops, else the warning (0: no limit at all).
     pub fn limit(&self) -> u64 {
         [self.receive, self.send, self.warning].into_iter().find(|n| *n > 0).unwrap_or(0)
-    }
-}
-
-/// A `YYYY-MM-DD` date that is a real day.
-pub fn is_day(s: &str) -> bool {
-    let b = s.as_bytes();
-    if b.len() != 10 || b.get(4) != Some(&b'-') || b.get(7) != Some(&b'-') {
-        return false;
-    }
-    let num = |a: usize, z: usize| s.get(a..z).filter(|x| x.bytes().all(|c| c.is_ascii_digit())).and_then(|x| x.parse::<u32>().ok());
-    match (num(0, 4), num(5, 7), num(8, 10)) {
-        (Some(y), Some(m), Some(d)) => {
-            let days = match m {
-                1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-                4 | 6 | 9 | 11 => 30,
-                2 if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
-                2 => 28,
-                _ => 0,
-            };
-            y >= 1970 && (1..=days).contains(&d)
-        }
-        _ => false,
     }
 }
 
@@ -685,6 +633,8 @@ pub use pgp::{NO_KEYCHAIN, NOT_FOR_YOU, NOT_IN_BROWSER, PgpChange, PgpSignature,
 pub use policy::{ArchiveTag, MAX_ARCHIVE_TAGS, MAX_TAG_DAYS, MAX_TAG_NAME, PolicyKind, is_tag_id};
 pub use recover::{RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind};
 
+mod vacation;
+pub use vacation::{Vacation, is_day, moment};
 mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};
 

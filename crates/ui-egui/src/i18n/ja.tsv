@@ -3080,3 +3080,4 @@ presence	Offline	オフライン
 	Replace text in the message (Ctrl+H)	メッセージ内のテキストを置換 (Ctrl+H)
 	Data	データ
 	Security and privacy	セキュリティとプライバシー
+	It's formatted on your server: changing its words here saves it as plain text.	サーバーでは書式付きです。ここで文面を変えると、書式なしのテキストとして保存されます。

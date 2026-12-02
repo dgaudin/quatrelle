@@ -97,3 +97,22 @@ fn a_flag_change_reads_and_writes_as_before_unless_it_is_to_all() {
     let all = serde_json::to_string(&Op::SetFlag { keys, flag, on, all: true }).unwrap();
     assert!(all.ends_with(r#""on":true,"all":true}"#), "{all}");
 }
+
+#[test]
+fn moments() {
+    assert_eq!(moment("2026-12-04T14:00:00Z"), Some(1_796_392_800));
+    assert_eq!(moment("1970-01-01T00:00:00Z"), Some(0));
+    for bad in [
+        "2026-12-04T14:00:00",
+        "2026-12-04T24:00:00Z",
+        "2026-12-04T14:00:60Z",
+        "2026-02-30T14:00:00Z",
+        "2026-12-04 14:00:00Z",
+        "",
+        "2026-12-04",
+        "2026-12-04T1é:00:00Z",
+    ] {
+        assert_eq!(moment(bad), None, "{bad}");
+    }
+    assert_eq!(moment("2026-12-04T14:00:00Z").map(crate::dates::utc_stamp).as_deref(), Some("2026-12-04T14:00:00Z"));
+}

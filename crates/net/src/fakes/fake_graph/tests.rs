@@ -520,8 +520,11 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
         text: "Back on Monday".into(),
         from: Some("2026-10-15".into()),
         until: Some("2026-10-20".into()),
+        starts: Some("2026-10-15T00:00:00Z".into()),
+        ends: Some("2026-10-20T23:59:59Z".into()),
         external: Some("Out of office".into()),
         outside: "none".into(),
+        ..Default::default()
     };
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
@@ -790,4 +793,38 @@ fn an_events_webex_id_round_trips_through_graph() {
     assert!(d.events.iter().any(|e| e["subject"] == "Review" && e["singleValueExtendedProperties"][0]["value"] == "abc_123"));
     let back = sync.events.iter().find(|e| e.event.summary == "Review").unwrap();
     assert_eq!(back.event.webex_id.as_deref(), Some("abc_123"));
+}
+
+/// Issue #330: replies Outlook scheduled from Friday 14:00 (in the mailbox's zone, as Graph gives
+/// them when asked) to Monday 08:30 UTC, formatted, are saved back as they were when only their
+/// state changes; they became whole days, in plain text.
+#[test]
+fn automatic_replies_keep_their_times_and_formatting_when_saved() {
+    use quatrelle_model::job::Vacation;
+    let html = "<html><body><p><b>Away</b> until <a href=\"https://example.org\">Monday</a></p></body></html>";
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.replies = json!({
+        "status": "scheduled",
+        "externalAudience": "all",
+        "internalReplyMessage": html,
+        "externalReplyMessage": html,
+        "scheduledStartDateTime": {"dateTime": "2026-12-04T14:00:00.0000000", "timeZone": "W. Europe Standard Time"},
+        "scheduledEndDateTime": {"dateTime": "2026-12-07T08:30:00.0000000", "timeZone": "UTC"},
+    });
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = c.vacation().unwrap();
+    assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T13:00:00Z"), Some("2026-12-07T08:30:00Z")));
+    assert!(read.formatted, "{read:?}");
+    c.set_vacation(&read).unwrap();
+    let r = server.data.lock().unwrap().replies.clone();
+    assert_eq!(r["scheduledStartDateTime"], json!({"dateTime": "2026-12-04T13:00:00", "timeZone": "UTC"}));
+    assert_eq!(r["scheduledEndDateTime"], json!({"dateTime": "2026-12-07T08:30:00", "timeZone": "UTC"}));
+    assert_eq!((r["internalReplyMessage"].as_str(), r["externalReplyMessage"].as_str()), (Some(html), Some(html)), "the formatting kept");
+    // No one outside answered: the reply for outside is left as it was.
+    c.set_vacation(&Vacation { outside: "none".into(), text: "Back on Tuesday".into(), ..read }).unwrap();
+    let r = server.data.lock().unwrap().replies.clone();
+    assert_eq!(r["internalReplyMessage"], "Back on Tuesday", "changed: written as its text");
+    assert_eq!(r["externalReplyMessage"], html, "outside's, left as it was");
 }

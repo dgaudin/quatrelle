@@ -109,6 +109,9 @@ pub struct VacationForm {
     pub external: String,
     /// Who outside gets one: `all`, `known` or `none`.
     pub outside: String,
+    /// Exchange and JMAP (issue #330): a reply the server keeps formatted, kept so while its
+    /// words aren't changed here.
+    pub formatted: bool,
     pub error: Option<String>,
 }
 
@@ -166,6 +169,10 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
         }
         let r = ui.add(egui::TextEdit::multiline(&mut f.text).hint_text(tl!("I'm away until…")).desired_rows(rows).desired_width(f32::INFINITY));
         lines(ui, r.id);
+        if f.formatted {
+            let note = tl!("It's formatted on your server: changing its words here saves it as plain text.");
+            ui.add(egui::Label::new(RichText::new(note).color(t.dim).small()).wrap());
+        }
         // Exchange: who outside the organisation gets a reply, and which (Outlook's two tabs).
         if f.exchange {
             ui.add_space(6.0);
@@ -269,6 +276,7 @@ impl Dialog {
             split: v.external.is_some(),
             external: v.external.clone().unwrap_or_default(),
             outside: if v.outside.is_empty() { "all".into() } else { v.outside.clone() },
+            formatted: v.formatted,
             error: None,
         }))
     }

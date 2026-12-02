@@ -296,6 +296,18 @@ pub fn day_string(day: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// A moment (Unix seconds) as an ISO 8601 date and time in UTC, without a zone: `2026-11-03T10:00:00`
+/// (what Microsoft Graph takes with `"timeZone": "UTC"` beside it).
+pub fn utc_date_time(t: i64) -> String {
+    let s = t.rem_euclid(86_400);
+    format!("{}T{:02}:{:02}:{:02}", day_string(t.div_euclid(86_400)), s / 3600, s / 60 % 60, s % 60)
+}
+
+/// A moment (Unix seconds) as an RFC 3339 time in UTC: `2026-11-03T10:00:00Z`.
+pub fn utc_stamp(t: i64) -> String {
+    format!("{}Z", utc_date_time(t))
+}
+
 /// A local day as the reading pane shows it: `Fri 2026-10-16`.
 pub fn day_label(day: i64) -> String {
     let (y, m, d) = civil_from_days(day);

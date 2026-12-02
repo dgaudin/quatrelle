@@ -206,6 +206,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     Some(o @ ("known" | "none")) => o.to_string(),
                     Some(other) => return Err(CmdError::Params(format!("`outside` is all, known or none, not `{other}`"))),
                 },
+                // The moments are the server's to give: a save keeps the ones it has on days left as they were.
+                ..Default::default()
             };
             s.set_vacation(&id, vacation)
         })

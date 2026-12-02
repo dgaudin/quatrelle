@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod automatic_replies;
 mod data_files;
 mod importing;
 mod trust;

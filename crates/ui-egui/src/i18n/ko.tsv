@@ -3082,3 +3082,4 @@ presence	Offline	오프라인
 	Replace text in the message (Ctrl+H)	메시지에서 텍스트 바꾸기(Ctrl+H)
 	Data	데이터
 	Security and privacy	보안 및 개인정보
+	It's formatted on your server: changing its words here saves it as plain text.	서버에서는 서식이 있습니다. 여기서 내용을 바꾸면 일반 텍스트로 저장됩니다.
