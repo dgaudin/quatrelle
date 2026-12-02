@@ -3082,3 +3082,6 @@ presence	Offline	오프라인
 	Replace text in the message (Ctrl+H)	메시지에서 텍스트 바꾸기(Ctrl+H)
 	Data	데이터
 	Security and privacy	보안 및 개인정보
+	{name}'s calendar: a group with no one in it whose calendar can be opened	{name}의 일정: 열 수 있는 일정이 있는 사람이 없는 그룹입니다
+	{name}'s calendar: a group: at most {max} other calendars can be open	{name}의 일정: 그룹입니다. 다른 일정은 최대 {max}개까지 열 수 있습니다
+	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name}의 일정: {people}명으로 이루어진 그룹입니다. 그중 {opened}명의 일정을 열었습니다 (다른 일정은 최대 {max}개까지 열 수 있습니다)

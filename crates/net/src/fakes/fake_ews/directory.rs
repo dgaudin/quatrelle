@@ -100,6 +100,17 @@ impl Data {
         (name, vec![answer])
     }
 
+    /// Whether an operation asks for a folder of a distribution list's (issue #320): a list has no
+    /// mailbox, and Exchange says "No mailbox with such guid".
+    pub(super) fn names_a_list(&self, op: &El) -> bool {
+        if !matches!(op.name.as_str(), "GetFolder" | "FindItem" | "FindFolder" | "SyncFolderItems") {
+            return false;
+        }
+        let mut found = Vec::new();
+        op.all("Mailbox", &mut found);
+        found.iter().filter_map(|m| m.text_of("EmailAddress")).any(|a| self.mailbox_type(a.trim()) == "PublicDL")
+    }
+
     /// `ExpandDL`: the members of the list named by its address, or of the contact group named by
     /// its item id; a list nobody has, none.
     pub(super) fn expand_dl(&mut self, op: &El) -> (String, Vec<String>) {

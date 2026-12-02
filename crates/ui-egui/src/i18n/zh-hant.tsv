@@ -3086,3 +3086,6 @@ presence	Offline	離線
 	Replace text in the message (Ctrl+H)	在郵件中取代文字(Ctrl+H)
 	Data	資料
 	Security and privacy	安全性與隱私
+	{name}'s calendar: a group with no one in it whose calendar can be opened	{name} 的行事曆：該群組中沒有人擁有可開啟的行事曆
+	{name}'s calendar: a group: at most {max} other calendars can be open	{name} 的行事曆：這是一個群組；最多可開啟另外 {max} 個行事曆
+	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} 的行事曆：這是一個有 {people} 人的群組；已開啟其中 {opened} 人的行事曆（最多可開啟另外 {max} 個行事曆）

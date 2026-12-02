@@ -152,6 +152,10 @@ pub struct Client {
     /// The directory's answer for an X.500 name, once asked: a calendar group's read and each of
     /// its moves ask for the same people again and again otherwise (`ews_pim`'s shortcuts).
     resolved_names: RefCell<HashMap<String, Option<String>>>,
+    /// Who's in each address asked about as a group ([`Client::group_people`]), `None` for one
+    /// that isn't a group's: a calendar that can't be read is asked about once on a connection,
+    /// not at every sync.
+    groups: RefCell<HashMap<String, Option<Vec<String>>>>,
     /// The account's public folder hierarchy mailbox (Autodiscover's PublicFolderInformation),
     /// once asked: `None` inside when there is none.
     pf_hierarchy: RefCell<Option<Option<String>>>,
@@ -303,6 +307,7 @@ impl Client {
             pf_mailboxes: RefCell::new(HashMap::new()),
             addresses: Box::new(RefCell::new(HashMap::new())),
             resolved_names: RefCell::new(HashMap::new()),
+            groups: RefCell::new(HashMap::new()),
             pf_hierarchy: RefCell::new(None),
             pf_replicas: RefCell::new(Vec::new()),
             anchor: RefCell::new(None),
@@ -345,6 +350,7 @@ impl Client {
             pf_mailboxes: self.pf_mailboxes.clone(),
             addresses: self.addresses.clone(),
             resolved_names: self.resolved_names.clone(),
+            groups: self.groups.clone(),
             pf_hierarchy: self.pf_hierarchy.clone(),
             pf_replicas: self.pf_replicas.clone(),
             anchor: self.anchor.clone(),

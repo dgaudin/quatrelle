@@ -41,6 +41,15 @@ impl Data {
                 return (format!("{}Response", op.name), out);
             }
         }
+        // A distribution list has no mailbox (issue #320).
+        if self.names_a_list(op) {
+            out.push(
+                "<m:R ResponseClass=\"Error\"><m:MessageText>No mailbox with such guid.</m:MessageText>\
+                 <m:ResponseCode>ErrorNonExistentMailbox</m:ResponseCode></m:R>"
+                    .into(),
+            );
+            return (format!("{}Response", op.name), out);
+        }
         if let Some(done) =
             self.policy_route(op).or_else(|| self.rooms_route(op)).or_else(|| self.permissions_route(op)).or_else(|| self.group_route(op))
         {

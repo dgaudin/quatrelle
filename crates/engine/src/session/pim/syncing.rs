@@ -205,6 +205,10 @@ impl Session {
         if let Some(groups) = &sync.calendar_groups {
             self.take_calendar_groups(account, groups);
         }
+        // Groups opened as someone's calendar: their people's instead (issue #320).
+        if !sync.groups.is_empty() {
+            self.open_found_groups(account, &sync.groups);
+        }
         if refiled > 0 {
             log::info!("{account}: {refiled} appointments not yet sent moved to the main calendar, theirs gone from the server");
             self.notice("Appointments not yet sent went to the main calendar: the calendar they were in was deleted elsewhere", false);

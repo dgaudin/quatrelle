@@ -23,6 +23,12 @@ const MAX_ANSWER: usize = 100;
 /// The most members read from one `ExpandDL` answer.
 const MAX_MEMBERS: usize = 500;
 
+/// The most groups inside a group followed (each asked of the server once).
+const NESTED_MAX: usize = 50;
+
+/// The most groups (and addresses that aren't) kept on a connection.
+const GROUPS_KEPT: usize = 500;
+
 /// The longest name kept (characters; a longer one is cut).
 const MAX_NAME: usize = 200;
 
@@ -135,6 +141,66 @@ impl Client {
         }
         check_message(&m)?;
         Ok(members_of(&m))
+    }
+
+    /// Everyone with a mailbox in the distribution list `address`, the lists inside it in their
+    /// people's place (each asked about once: one inside itself, or inside a list inside it, isn't
+    /// gone round again; at most [`MAX_MEMBERS`] people, [`NESTED_MAX`] lists), by address:
+    /// `None` when the server knows no list by that address (a person's, or no one's, or one
+    /// with no one in it). Kept for the connection: a calendar that can't be read is asked about
+    /// at each sync.
+    pub(crate) fn group_people(&self, address: &str) -> Result<Option<Vec<String>>> {
+        let key = address.trim().to_ascii_lowercase();
+        if let Some(known) = self.groups.borrow().get(&key) {
+            return Ok(known.clone());
+        }
+        let found = self.expand_nested(&key)?;
+        let mut kept = self.groups.borrow_mut();
+        if kept.len() < GROUPS_KEPT {
+            kept.insert(key, found.clone());
+        }
+        Ok(found)
+    }
+
+    /// [`Client::group_people`], uncached.
+    fn expand_nested(&self, key: &str) -> Result<Option<Vec<String>>> {
+        let (first, _, _) = self.expand_list(key, None)?;
+        if first.is_empty() {
+            return Ok(None);
+        }
+        let mut seen: Vec<String> = vec![key.to_string()];
+        let mut waiting: std::collections::VecDeque<Addressee> = first.into();
+        let mut people: Vec<String> = Vec::new();
+        let mut asked = 0usize;
+        while let Some(m) = waiting.pop_front() {
+            if people.len() >= MAX_MEMBERS {
+                break;
+            }
+            let email = m.address.to_ascii_lowercase();
+            if email.is_empty() || seen.contains(&email) {
+                continue;
+            }
+            seen.push(email.clone());
+            match m.kind {
+                AddresseeKind::Person | AddresseeKind::Unknown => people.push(email),
+                AddresseeKind::DistributionList if asked < NESTED_MAX => {
+                    asked += 1;
+                    match self.expand_list(&email, None) {
+                        Ok((inner, _, _)) => waiting.extend(inner),
+                        // One the server can't expand is left out, as it has no calendar either.
+                        Err(e) => log::info!("a group inside {key}: {e}"),
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(Some(people))
+    }
+
+    /// The name the directory gives the distribution list `address` (empty when it gives none).
+    pub(crate) fn group_name_of(&self, address: &str) -> String {
+        let found = self.search_directory(address).map(|(l, _)| l).unwrap_or_default();
+        found.into_iter().find(|a| a.address.eq_ignore_ascii_case(address) && a.kind.is_list()).map(|a| a.name).unwrap_or_default()
     }
 
     /// The members of the contact group `id`. Exchange expands one by its item id (`ExpandDL`); a

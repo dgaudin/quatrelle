@@ -13,6 +13,7 @@ use crate::vcard::Card;
 
 pub mod books;
 pub mod files;
+mod groups;
 pub mod markdown;
 mod notes;
 pub mod others;
@@ -22,6 +23,7 @@ pub mod tasks;
 pub mod teams;
 
 pub use books::{BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, is_local_book};
+pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
 pub use others::{
     MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner, shared_tasks_id,
@@ -563,6 +565,10 @@ pub struct DavSync {
     /// Tasks changed here whose item the server no longer has, by that item: gone here too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone_tasks: Vec<String>,
+    /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
+    /// their people: their calendars are opened instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<FoundGroup>,
     /// Invitations the server answered ([`StoredEvent::respond`]): their UID and the answer.
     #[serde(default)]
     pub responded: Vec<(String, String)>,

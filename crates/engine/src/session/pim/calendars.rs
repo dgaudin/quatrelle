@@ -13,6 +13,7 @@ use serde_json::json;
 use super::*;
 
 mod copying;
+mod found_groups;
 mod saved_group;
 mod sharing;
 pub use copying::{CALENDAR_COPY_MAX, CopyRefusal};

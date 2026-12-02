@@ -3079,3 +3079,6 @@ presence	Offline	غير متصل
 	Replace text in the message (Ctrl+H)	استبدال نص في الرسالة (Ctrl+H)
 	Data	البيانات
 	Security and privacy	الأمان والخصوصية
+	{name}'s calendar: a group with no one in it whose calendar can be opened	تقويم {name}: مجموعة لا يملك فيها أحد تقويمًا يمكن فتحه
+	{name}'s calendar: a group: at most {max} other calendars can be open	تقويم {name}: مجموعة؛ يمكن فتح {max} تقويمًا آخر على الأكثر
+	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	تقويم {name}: مجموعة من {people} شخصًا؛ تم فتح {opened} من تقاويمهم (يمكن فتح {max} تقويمًا آخر على الأكثر)

@@ -425,6 +425,12 @@ fn read_other(
             }
             return Some(CalendarInfo { read_only: !can_edit, ctag: read.state, ..entry });
         }
+        // A distribution group's address opened by hand (issue #320): a group has no calendar
+        // ("No mailbox with such guid"), so the engine opens its people's instead.
+        Err(e) if asked && let Some(group) = found_group(c, email, &e) => {
+            out.groups.push(group);
+            return None;
+        }
         Err(e) if asked => out.errors.push(format!("{email}'s calendar: {e}")),
         Err(e) => {
             log::info!("shared mailbox {email}: no calendar ({e})");
@@ -630,4 +636,22 @@ fn read_notes(c: &Client, pim: &Pim, again: &[String], out: &mut DavSync) {
     // A scheduling tool can send several plain appointments under one series' UID: the engine
     // keeps events by UID, so they would collapse into one.
     quatrelle_model::pim::separate_shared_uids(&mut out.events);
+}
+
+/// The group `email` is, when its calendar couldn't be read for `why` (a refusal, not a server
+/// out of reach) and the server lists people in it: its people, and its name as the directory
+/// gives it. A server that can't say is taken as saying it isn't one.
+fn found_group(c: &Client, email: &str, why: &NetError) -> Option<quatrelle_model::pim::FoundGroup> {
+    if !matches!(why, NetError::No(_)) {
+        return None;
+    }
+    let people = match c.group_people(email) {
+        Ok(found) => found?,
+        Err(e) => {
+            log::info!("{email}: whether it's a group: {e}");
+            return None;
+        }
+    };
+    log::info!("{email} is a group of {} people: their calendars instead", people.len());
+    Some(quatrelle_model::pim::FoundGroup { address: email.to_string(), name: c.group_name_of(email), people })
 }

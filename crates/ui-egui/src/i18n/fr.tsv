@@ -3084,3 +3084,6 @@ presence	Offline	Hors ligne
 	Replace text in the message (Ctrl+H)	Remplacer du texte dans le message (Ctrl+H)
 	Data	Données
 	Security and privacy	Sécurité et confidentialité
+	{name}'s calendar: a group with no one in it whose calendar can be opened	{name} : calendrier, un groupe où personne n’a de calendrier qui puisse être ouvert
+	{name}'s calendar: a group: at most {max} other calendars can be open	{name} : calendrier, un groupe ; au plus {max} autres calendriers peuvent être ouverts
+	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} : calendrier, un groupe qui compte {people} personnes ; {opened} de leurs calendriers ouverts (au plus {max} autres calendriers peuvent être ouverts)
