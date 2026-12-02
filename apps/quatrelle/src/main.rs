@@ -475,6 +475,11 @@ fn main() -> eframe::Result {
             log::logger().flush();
             return Ok(());
         }
+        // A compositor not ready yet, or no adapter that can show the window: on Linux and the
+        // BSDs a new start can get past it (back here only when it couldn't be made).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        Ok(Err(e)) => desktop::start::again::or_why(&e),
+        #[cfg(not(all(unix, not(target_os = "macos"))))]
         Ok(Err(e)) => e.to_string(),
         Err(p) => logfile::panic_said(p.as_ref()),
     };
