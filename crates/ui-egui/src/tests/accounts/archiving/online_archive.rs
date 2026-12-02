@@ -224,7 +224,7 @@ fn the_move_dialog_doesnt_offer_the_archive() {
     let (mut a, dir, _) = exchange_app("oa-move-dialog");
     let key = message("a1", "INBOX", 1, "").key;
     a.session.run("list.select", &json!({"key": key.to_id()})).unwrap();
-    a.ui.dialog = Some(crate::Dialog::MoveTo { filter: String::new() });
+    a.ui.dialog = Some(crate::Dialog::MoveTo { filter: String::new(), chosen: None });
     let shapes = settle(&ctx, &mut a);
     let listed: Vec<String> = texts(&shapes).into_iter().filter(|t| t.starts_with(' ')).collect();
     assert!(listed.iter().any(|t| t.trim() == "Sent Items") || texts(&shapes).iter().any(|t| t == "Sent Items"), "{:?}", texts(&shapes));

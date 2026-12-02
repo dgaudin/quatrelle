@@ -176,24 +176,32 @@ fn move_to_lists_the_archives_folders() {
     let (mut a, dir, handed) = archiving_app("move-to-archives");
     let ctx = egui::Context::default();
     select(&mut a, "Plans");
-    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new() });
+    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen: None });
     // IMAP mail: its own account's folders, then the Archives account's, under its name.
     let at = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("the account's own folder");
     assert!(settled_text_at(&ctx, &mut a, "Archives", SIZE).is_some(), "the Archives account's name");
     let shelf = settled_text_at(&ctx, &mut a, "Work", SIZE).expect("the folder archived mail of Work is kept in");
     assert!(at.y < shelf.y, "below the account's own folders");
-    // Picking one archives (the worker puts it where it came from).
+    // Picking one picks it; Move archives (the worker puts it where it came from).
     click_at(&ctx, &mut a, shelf, 1, SIZE);
+    assert!(a.ui.dialog.is_some(), "a click picks, it doesn't archive");
+    assert!(archive_jobs(&handed).is_empty(), "nothing archived yet");
+    let move_button = settled_text_at(&ctx, &mut a, "Move", SIZE).expect("the Move button, now on");
+    click_at(&ctx, &mut a, move_button, 1, SIZE);
     assert_eq!(archive_jobs(&handed), vec![("a1".to_string(), "a2".to_string())]);
     assert!(a.ui.dialog.is_none(), "the dialog closes");
     // Archived mail: the Archives account's own folders, then the IMAP accounts' folders.
     handed.borrow_mut().clear();
     a.session.run("folder.open", &json!({"account": "a2", "folder": "Work/INBOX"})).unwrap();
     select(&mut a, "Old plans");
-    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new() });
+    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen: None });
     let projects = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("a folder of the server");
     assert!(settled_text_at(&ctx, &mut a, "me@studio.example", SIZE).is_some(), "under the account that has it");
     click_at(&ctx, &mut a, projects, 1, SIZE);
+    assert!(a.ui.dialog.is_some(), "a click picks, it doesn't put back");
+    assert!(put_back_jobs(&handed).is_empty(), "nothing put back yet");
+    let move_button = settled_text_at(&ctx, &mut a, "Move", SIZE).expect("the Move button, now on");
+    click_at(&ctx, &mut a, move_button, 1, SIZE);
     assert_eq!(put_back_jobs(&handed), vec![("a1".to_string(), "Projects".to_string())]);
     let _ = std::fs::remove_dir_all(dir);
 }

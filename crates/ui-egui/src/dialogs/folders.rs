@@ -41,7 +41,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::MoveTo { filter } => {
+        Dialog::MoveTo { filter, chosen } => {
             ui.set_width(340.0);
             title(ui, t, "Move to folder");
             let r = ui.add(egui::TextEdit::singleline(filter).hint_text(tl!("Search folders")).desired_width(f32::INFINITY));
@@ -62,33 +62,44 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 .iter()
                 .filter(|f| f.selectable && !f.archive && quatrelle_engine::model::utf7::decode(&f.path).to_lowercase().contains(&needle))
                 .collect();
-            let mut chosen = None;
-            let mut across = None;
+            // A click picks the folder and Move moves the mail there: a click moved it at once,
+            // and Move was never on. A double click still moves it at once.
+            let mut now = None;
+            // Every row shown this frame, picked or not: a picked one the search has since left
+            // out isn't moved to unseen.
+            let mut shown: Vec<(String, String)> = Vec::new();
             egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                 for f in &folders {
                     let indent = "    ".repeat(f.depth());
-                    if ui.selectable_label(false, format!("{indent}{}", crate::i18n::folder(f))).clicked() {
-                        chosen = Some(f.path.clone());
+                    shown.push((account.config.id.clone(), f.path.clone()));
+                    let picked = chosen.as_ref().is_some_and(|(a, p)| *a == account.config.id && *p == f.path);
+                    let row = ui.selectable_label(picked, format!("{indent}{}", crate::i18n::folder(f)));
+                    if row.clicked() {
+                        *chosen = Some((account.config.id.clone(), f.path.clone()));
+                    }
+                    if row.double_clicked() {
+                        now = Some((account.config.id.clone(), f.path.clone()));
                     }
                 }
                 // Mail from one account only: archiving, or putting archived mail back.
-                if accounts.len() == 1 {
-                    across = move_across::other_accounts(ui, s, t, &account.config.id, &needle);
+                if accounts.len() == 1 && move_across::other_accounts(ui, s, t, &account.config.id, &needle, chosen, &mut shown) {
+                    now = chosen.clone();
                 }
             });
-            if let Some(params) = across {
+            if chosen.as_ref().is_some_and(|c| !shown.contains(c)) {
+                *chosen = None;
+            }
+            let (ok, cancel) = buttons(ui, t, "Move", chosen.is_some());
+            // Enter: the folder picked, or the one row the search left.
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let only = (shown.len() == 1).then(|| shown.first().cloned()).flatten();
+            let go = now.or_else(|| chosen.clone().filter(|_| ok || enter)).or_else(|| only.filter(|_| enter));
+            if let Some((to, path)) = go {
+                let params = if to == account.config.id { json!({ "folder": path }) } else { json!({ "account": to, "folder": path }) };
                 acts.push(Action::Run("mail.move", params));
                 return false;
             }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if enter && folders.len() == 1 {
-                chosen = folders.first().map(|f| f.path.clone());
-            }
-            if let Some(path) = chosen {
-                acts.push(Action::Run("mail.move", json!({"folder": path})));
-                return false;
-            }
-            !buttons(ui, t, "Move", false).1
+            !cancel
         }
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(360.0);
@@ -248,7 +259,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 // The folder dialogs as they open.
 impl Dialog {
     pub fn move_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new() }
+        Dialog::MoveTo { filter: String::new(), chosen: None }
     }
 
     /// A folder's Properties, from what this computer keeps of it.

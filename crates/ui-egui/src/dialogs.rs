@@ -146,6 +146,8 @@ pub enum Dialog {
     AddFromFile(Box<FileHolds>),
     MoveTo {
         filter: String,
+        /// The folder picked (its account and path), which Move moves the mail to.
+        chosen: Option<(String, String)>,
     },
     EmptySubject,
     /// Ctrl+Enter pressed in a message: send it? `remember`: "Don't ask again".

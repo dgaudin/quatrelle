@@ -938,3 +938,41 @@ fn a_folders_menu_leaves_its_mail_unread() {
     assert!(off(&a).is_empty(), "on again");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Move to folder picks then moves: a click picks the folder (the mail stays where it is) and
+/// turns Move on, which moves it there. A click moved it at once, and Move was never on.
+#[test]
+fn move_to_folder_picks_then_moves() {
+    let (mut a, dir) = app("move-to-picks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let k = a.session.list[1].key.clone();
+    a.run("list.select", json!({"key": k.to_id()}));
+    a.ui.dialog = Some(Dialog::move_to());
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let move_is_on = |ctx: &egui::Context, a: &mut MailApp| {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        out.platform_output
+            .accesskit_update
+            .expect("AccessKit is on")
+            .nodes
+            .iter()
+            .any(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label().or(n.value()).is_some_and(|l| l == "Move") && !n.is_disabled())
+    };
+    assert!(!move_is_on(&ctx, &mut a), "nothing picked yet: Move is off");
+    let projects = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("Projects listed");
+    click_at(&ctx, &mut a, projects, 1, SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(a.ui.dialog.is_some(), "a click picks, it doesn't move");
+    assert_eq!(a.session.list.iter().filter(|m| m.key == k).count(), 1, "still in the Inbox");
+    assert!(move_is_on(&ctx, &mut a), "Move is on once a folder is picked");
+    let move_button = settled_text_at(&ctx, &mut a, "Move", SIZE).expect("the Move button");
+    click_at(&ctx, &mut a, move_button, 1, SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(a.ui.dialog.is_none(), "Move moves and closes it");
+    assert!(a.session.list.iter().all(|m| m.key != k), "moved out of the Inbox");
+    let _ = std::fs::remove_dir_all(dir);
+}
