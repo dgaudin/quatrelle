@@ -480,10 +480,49 @@ fn title_id() -> egui::Id {
     egui::Id::unique("dialog-title")
 }
 
+/// A row of buttons' height.
+const ROW_H: f32 = 30.0;
+/// The space kept between the part of a dialog that scrolls and its buttons under it.
+const FOOTER_GAP: f32 = 10.0;
+
+/// Where a dialog's row of buttons goes, under the part of it that scrolls, so they're always in
+/// sight: as [`show`] laid it out the frame before (`None` as it opens), and whether a row took
+/// it this frame.
+#[derive(Clone, Copy, Debug, Default)]
+struct Footer {
+    at: Option<Rect>,
+    taken: bool,
+}
+
+fn footer_id() -> egui::Id {
+    egui::Id::unique("dialog-footer")
+}
+
+/// Take the dialog's place for its buttons, if there is one and no row has it yet this frame:
+/// `Some(None)` as the dialog opens, its place not known yet.
+fn take_footer(ui: &Ui) -> Option<Option<Rect>> {
+    let f = ui.data(|d| d.get_temp::<Footer>(footer_id())).filter(|f| !f.taken)?;
+    ui.data_mut(|d| d.insert_temp(footer_id(), Footer { taken: true, ..f }));
+    Some(f.at)
+}
+
+/// Whether a row of buttons drawn now goes under the part that scrolls (not after the rest).
+fn in_footer(ui: &Ui) -> bool {
+    ui.data(|d| d.get_temp::<Footer>(footer_id())).is_some_and(|f| !f.taken && f.at.is_some())
+}
+
 /// A dialog's bottom row, right-aligned and one row tall: a layout given all the room left made
-/// every dialog as tall as the last one shown, with its buttons floating halfway down.
+/// every dialog as tall as the last one shown, with its buttons floating halfway down. In a
+/// dialog shown by [`show`], under the part that scrolls, where it stays in sight (the whole
+/// dialog scrolled, and a tall one's buttons were out of sight below).
 pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.allocate_ui_with_layout(vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), add).inner
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    if let Some(Some(rect)) = take_footer(ui) {
+        let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+        row.set_clip_rect(rect);
+        return add(&mut row);
+    }
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), ROW_H), layout, add).inner
 }
 
 /// A Close button on its own row, the default one (Enter closes too, [`enter`]); whether the
@@ -496,7 +535,9 @@ fn close_row(ui: &mut Ui) -> bool {
 /// OK is the default button, pressed by Enter too ([`enter`]).
 pub(crate) fn buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool) -> (bool, bool) {
     let mut res = (false, false);
-    ui.add_space(10.0);
+    if !in_footer(ui) {
+        ui.add_space(10.0);
+    }
     button_row(ui, |ui| {
         if widgets::primary_button(ui, ok, t, ok_enabled).clicked() {
             res.0 = true;
@@ -514,7 +555,9 @@ pub(crate) fn buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool) -> (b
 /// Enter; the other is pressed only by a click (or Tab, then Enter).
 pub(crate) fn danger_buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool) -> (bool, bool) {
     let mut res = (false, false);
-    ui.add_space(10.0);
+    if !in_footer(ui) {
+        ui.add_space(10.0);
+    }
     button_row(ui, |ui| {
         if ui.add_enabled(ok_enabled, egui::Button::new(tl!(ok))).clicked() {
             res.0 = true;
@@ -548,19 +591,43 @@ pub(crate) fn show(
     // (delete for good? save before closing?) is an alert, as wordcraft's save prompt is.
     let id = egui::Id::unique(("dialog", std::mem::discriminant(d)));
     let role = if d.is_alert() { egui::accesskit::Role::AlertDialog } else { egui::accesskit::Role::Dialog };
+    // Its buttons' place, as laid out the frame before, for its row of buttons to take.
+    let foot_id = id.with("footer");
+    let foot_was: Option<Rect> = ctx.data(|data| data.get_temp(foot_id));
+    ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, taken: false }));
     let modal = egui::Modal::new(id).frame(frame).show(ctx, |ui| {
         ui.scope_builder(egui::UiBuilder::new().accessibility_role(role), |ui| {
-            // As tall as it needs, up to the window: only then does it scroll.
-            let keep = egui::ScrollArea::vertical()
+            // As tall as it needs, up to the window (its buttons under it): only then does it
+            // scroll. (egui puts its space between two things there before the gap is added.)
+            let between = ui.spacing().item_spacing.y;
+            let room = (max - foot_was.map_or(0.0, |_| ROW_H + FOOTER_GAP)).max(100.0);
+            let scrolled = egui::ScrollArea::vertical()
                 .id_salt("dialog-body")
-                .max_height(max)
-                .min_scrolled_height(max)
-                .show(ui, |ui| body(ui, d, s, people, pics, t, acts))
-                .inner;
-            (keep, ui.unique_id())
+                .max_height(room)
+                .min_scrolled_height(room)
+                .show(ui, |ui| body(ui, d, s, people, pics, t, acts));
+            // Its buttons' place, taken by its row: laid out again when it moves (as it opens, or
+            // grows), so they're never drawn a frame out of place.
+            let taken = ui.data(|data| data.get_temp::<Footer>(footer_id())).is_some_and(|f| f.taken);
+            let foot = taken.then(|| {
+                ui.add_space((FOOTER_GAP - between).max(0.0));
+                ui.allocate_exact_size(vec2(scrolled.inner_rect.width(), ROW_H), Sense::hover()).0
+            });
+            if foot != foot_was {
+                ui.data_mut(|data| {
+                    if let Some(r) = foot {
+                        data.insert_temp(foot_id, r);
+                    } else {
+                        data.remove::<Rect>(foot_id);
+                    }
+                });
+                ui.ctx().request_discard("a dialog's buttons moved");
+            }
+            (scrolled.inner, ui.unique_id())
         })
         .inner
     });
+    ctx.data_mut(|data| data.remove::<Footer>(footer_id()));
     // Named by its title.
     let (keep, node_id) = modal.inner;
     let named = ctx.data_mut(|data| data.remove_temp::<Option<egui::Id>>(title_id()).flatten());
