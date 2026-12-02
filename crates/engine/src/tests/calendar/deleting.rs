@@ -434,3 +434,38 @@ fn a_moved_occurrence_and_its_series_are_deleted_on_the_server_once_each() {
     assert_eq!(hrefs, ["AAMkSeries="], "once");
     done(s);
 }
+
+/// A meeting already on the server, moved here and then deleted while the sync storing the move
+/// is on its way: the deletion goes with the version that sync just stored (the one before would
+/// be refused, 412 on CalDAV), and what that sync read isn't taken back in.
+fn moved_then_deleted_while_it_went_up(server: Server, name: &str) {
+    let (mut s, id) = session(name, server);
+    meeting(&mut s, &id, None);
+    let (made, read) = made(server, &as_saved(&s, &id));
+    let href = made.first().map(|e| e.href.clone()).unwrap();
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(result(server, "state-2", read, made, Vec::new())) });
+    let uid = s.pim[&id].events.iter().find(|e| e.href == href).map(|e| e.event.uid.clone()).unwrap();
+    s.run("event.move", &json!({"uid": uid, "start": "2026-10-21T15:30"})).unwrap();
+    // The sync storing the move starts; the meeting is deleted meanwhile.
+    let mut stored = as_saved(&s, &id).events.into_iter().find(|e| e.href == href).unwrap();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    stored.etag = "ck-2".into();
+    stored.dirty = false;
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(result(server, "state-3", vec![stored.clone()], vec![stored], Vec::new())) });
+    assert_eq!(kept(&s, &id, &href), 0, "{server:?}: not brought back by what the sync read");
+    let waiting: Vec<(&str, &str)> = s.pim[&id].deleted.iter().map(|t| (t.href.as_str(), t.etag.as_str())).collect();
+    assert_eq!(waiting, [(href.as_str(), "ck-2")], "{server:?}: deleted with the version just stored");
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(result(server, "state-4", Vec::new(), Vec::new(), vec![href.clone()])) });
+    assert!(kept(&s, &id, &href) == 0 && s.pim[&id].deleted.is_empty(), "{server:?}");
+    done(s);
+}
+
+#[test]
+fn a_meeting_moved_then_deleted_while_exchange_stored_it_is_deleted_with_the_new_version() {
+    moved_then_deleted_while_it_went_up(Server::Ews, "deleting-moved-ews");
+}
+
+#[test]
+fn a_meeting_moved_then_deleted_while_caldav_stored_it_is_deleted_with_the_new_version() {
+    moved_then_deleted_while_it_went_up(Server::CalDav, "deleting-moved-caldav");
+}

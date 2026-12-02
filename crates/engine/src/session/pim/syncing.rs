@@ -66,6 +66,13 @@ impl Session {
             if buried.contains(&at) {
                 continue;
             }
+            // Moved and then deleted here while this sync stored the move (issue #317): the
+            // deletion goes with the version just stored; the one before would be refused.
+            if !x.etag.is_empty() {
+                for t in p.deleted.iter_mut().filter(|t| t.href == x.href) {
+                    t.etag.clone_from(&x.etag);
+                }
+            }
             for e in p.events.iter_mut().filter(|e| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id) {
                 e.href = x.href.clone();
                 e.etag = x.etag.clone();
