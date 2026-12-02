@@ -11,8 +11,8 @@ type Answer = (u16, Vec<u8>, &'static str);
 
 impl Data {
     /// A series' request, if `method` and `parts` are one: its instances, an occurrence deleted,
-    /// or its master asked for by its id.
-    pub(super) fn series_route(&mut self, method: &str, parts: &[&str], query: &str) -> Option<Answer> {
+    /// one changed on its own, or its master asked for by its id.
+    pub(super) fn series_route(&mut self, method: &str, parts: &[&str], query: &str, body: &[u8]) -> Option<Answer> {
         let ok = |v: Value| (200, v.to_string().into_bytes(), "application/json");
         let not_found =
             || (404, json!({"error": {"code": "ErrorItemNotFound", "message": "Not found."}}).to_string().into_bytes(), "application/json");
@@ -28,14 +28,32 @@ impl Data {
                     self.instances.iter().find(|(series, _)| series == id).map(|(_, l)| l.iter().filter(|o| within(o)).cloned().collect::<Vec<_>>());
                 Some(list.map_or_else(not_found, |l| ok(json!({ "value": l }))))
             }
+            // A series' occurrence changed on its own: it's one of the series' changed ones.
+            ("PATCH", ["me", "events", id]) if self.instances.iter().any(|(_, l)| l.iter().any(|o| o["id"] == *id)) => {
+                let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+                if input.get("recurrence").is_some() {
+                    let e = json!({"error": {"code": "ErrorInvalidPropertyRequest", "message": "an occurrence has no recurrence of its own"}});
+                    return Some((400, e.to_string().into_bytes(), "application/json"));
+                }
+                let o = self.instances.iter_mut().flat_map(|(_, l)| l.iter_mut()).find(|o| o["id"] == *id)?;
+                for (k, v) in input.as_object().cloned().unwrap_or_default() {
+                    o[k.as_str()] = v;
+                }
+                o["type"] = json!("exception");
+                o["changeKey"] = json!("ck-occurrence");
+                Some(ok(o.clone()))
+            }
             // A series' occurrence: taken out of it, and named among those it has lost.
             ("DELETE", ["me", "events", id]) if self.delete_instance(id) => Some((204, Vec::new(), "text/plain")),
-            // One event by its id: a series' master names the occurrences it has lost then alone.
+            // One event by its id: a series' master names the occurrences it has lost, and those
+            // changed on their own, then alone.
             ("GET", ["me", "events", id]) => {
                 let Some(mut e) = self.events.iter().find(|e| own(e, id)).cloned() else { return Some(not_found()) };
                 if e.get("recurrence").is_some_and(|r| !r.is_null()) {
                     let lost: Vec<&String> = self.cancelled.iter().filter(|(s, _)| s == id).map(|(_, o)| o).collect();
                     e["cancelledOccurrences"] = json!(lost);
+                    let changed = self.instances.iter().filter(|(s, _)| s == id).flat_map(|(_, l)| l).filter(|o| o["type"] == "exception");
+                    e["exceptionOccurrences"] = json!(changed.cloned().collect::<Vec<_>>());
                 }
                 Some(ok(e))
             }

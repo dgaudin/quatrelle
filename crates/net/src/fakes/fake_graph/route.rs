@@ -59,7 +59,7 @@ impl Data {
         {
             return not_found();
         }
-        if let Some(answer) = self.series_route(method, parts.as_slice(), query) {
+        if let Some(answer) = self.series_route(method, parts.as_slice(), query, body) {
             return answer;
         }
         match (method, parts.as_slice()) {

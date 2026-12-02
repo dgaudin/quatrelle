@@ -7,7 +7,7 @@
 //! Events and contacts are Graph's JSON resources mapped to and from Quatrelle's model: times in
 //! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again. A series' occurrences taken out go both ways
+//! and the contacts are read again. A series' occurrences taken out or changed go both ways
 //! ([`occurrences`]).
 
 use quatrelle_model::ical::{Attendee, CalEvent};
@@ -604,6 +604,20 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     // the defaults, not what the server has, and aren't sent unless one was chosen since.
     let from_before = pim.version < quatrelle_model::pim::PIM_VERSION;
     for e in pim.events.iter().filter(|e| e.dirty) {
+        // One occurrence of a series: changed on its own there, not made a new event.
+        if e.event.recurrence_id.is_some() && e.calendar != LOCAL {
+            match occurrences::push(c, pim, e) {
+                Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
+                Ok(occurrences::Pushed::Gone) => {
+                    out.refused_changes.push(e.event.uid.clone());
+                    out.errors
+                        .push(format!("{}: the series on the server no longer has that occurrence; the server's copy is kept", e.event.summary));
+                }
+                Ok(occurrences::Pushed::Waiting) => {}
+                Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+            }
+            continue;
+        }
         let mut body = event_json(&e.event);
         // The mark that makes it a Teams meeting is its organizer's: it goes with an appointment
         // made here (the user's) and with a change to one the user organizes, never with a change
@@ -762,8 +776,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         });
     }
     out.calendars = Some(calendars);
-    // The occurrences each series has lost there, taken out here too.
-    occurrences::read_cancelled(c, &mut out.events)?;
+    // The occurrences each series has lost there, taken out here too, and those changed there.
+    occurrences::read_series(c, &mut out.events)?;
     let contacts = c.all(&format!("/me/contacts?$top=100&$select={CONTACT_FIELDS}"), MAX_ITEMS)?;
     for v in &contacts {
         if let Some(card) = card_of(v) {

@@ -56,12 +56,12 @@ impl Session {
         self.account(account).is_some_and(|a| a.config.graph.is_some())
     }
 
-    /// Whether one occurrence of a recurring event in this account can be changed on its own:
-    /// every calendar can keep an instance of its own, but Microsoft 365 (Graph) reads only
-    /// whole series back, so a moved occurrence would come back on its old day at the next
-    /// sync; there, only the whole series moves.
-    pub fn occurrence_moves(&self, account: &str) -> bool {
-        self.account(account).is_none_or(|a| a.config.graph.is_none())
+    /// Whether one occurrence of a recurring event in this account can be changed on its own.
+    /// Every calendar can keep an instance of its own: Microsoft 365 (Graph) reads a series'
+    /// changed occurrences with it and changes an occurrence's own instance, so a moved
+    /// occurrence stays where it was put.
+    pub fn occurrence_moves(&self, _account: &str) -> bool {
+        true
     }
 
     /// Move an event to `start`..`end` (in the event's own times: an all-day event's are UTC
