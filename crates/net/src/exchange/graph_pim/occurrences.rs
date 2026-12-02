@@ -220,8 +220,8 @@ pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
     };
     let Some(id) = id else { return Ok(gone) };
     // As the series' other fields: an occurrence has no rule of its own to say, and it doesn't
-    // make its meeting a Teams one.
-    let mut body = event_json(&e.event);
+    // make its meeting a Teams one. Its times go in UTC, as before: its zone is its series'.
+    let mut body = event_json(&without_zone(&e.event));
     if let Some(fields) = body.as_object_mut() {
         for k in ["recurrence", "isOnlineMeeting", "onlineMeetingProvider"] {
             fields.remove(k);

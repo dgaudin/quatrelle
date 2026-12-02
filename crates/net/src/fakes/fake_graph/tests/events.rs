@@ -315,3 +315,42 @@ fn the_mark_goes_only_with_an_appointment_the_user_organizes() {
     let new = d.events.iter().find(|e| e["subject"] == "New").expect("made");
     assert!(new["onlineMeeting"]["joinUrl"].is_string(), "made a Teams meeting: {new}");
 }
+
+/// Issue #365: a series read with the zone it was made in goes back in it, its times as the clock
+/// shows them there; a guest's copy of someone else's series keeps its times in UTC (its zone is
+/// its organizer's to set).
+#[test]
+fn a_series_goes_back_in_its_zone_but_a_guests_copy_in_utc() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    for (id, subject, organizer) in [("E-THEIRS", "Theirs", "ana@contoso.example"), ("E-MINE", "Mine", "me@contoso.example")] {
+        d.events.push(json!({"id": id, "calendar": "CAL1", "iCalUId": id, "subject": subject,
+            "originalStartTimeZone": "W. Europe Standard Time",
+            "start": {"dateTime": "2026-11-20T08:00:00.0000000"}, "end": {"dateTime": "2026-11-20T09:00:00.0000000"},
+            "recurrence": {"pattern": {"type": "weekly", "interval": 1, "daysOfWeek": ["friday"]}, "range": {"type": "noEnd", "startDate": "2026-11-20"}},
+            "organizer": {"emailAddress": {"address": organizer, "name": subject}}}));
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let first = crate::graph_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim::default();
+    for summary in ["Theirs", "Mine"] {
+        let mut e = stored(&first, summary);
+        assert_eq!(e.event.tzid, "Europe/Berlin", "{summary}");
+        e.event.reminder = Some(30);
+        e.dirty = true;
+        pim.events.push(e);
+    }
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    let patch = |id: &str| d.event_patches.iter().find(|(e, _)| e == id).map(|(_, body)| body.clone()).unwrap_or_else(|| panic!("{id} not changed"));
+    let mine = patch("E-MINE");
+    assert_eq!(mine["start"]["timeZone"], "W. Europe Standard Time", "{mine}");
+    assert!(mine["start"]["dateTime"].as_str().is_some_and(|t| t.starts_with("2026-11-20T09:00:00")), "{mine}");
+    let theirs = patch("E-THEIRS");
+    assert_eq!(theirs["start"]["timeZone"], "UTC", "{theirs}");
+    assert!(theirs["start"]["dateTime"].as_str().is_some_and(|t| t.starts_with("2026-11-20T08:00:00")), "{theirs}");
+    assert_eq!(theirs["reminderMinutesBeforeStart"], 30, "the change itself goes");
+}

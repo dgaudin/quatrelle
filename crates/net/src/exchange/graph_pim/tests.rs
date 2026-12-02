@@ -232,3 +232,80 @@ fn join_takes_the_servers_link_first() {
     .unwrap();
     assert_eq!(e.join_link().as_deref(), Some(server));
 }
+
+/// Issue #365: an event's zone, as Graph names it (`originalStartTimeZone`), is the event's, so
+/// that its series repeats at its time of day there; and one written goes in its zone, its rule
+/// counted from its day there.
+#[test]
+fn an_events_zone_both_ways() {
+    let read = |zone: &str| {
+        let v = json!({
+            "iCalUId": "z1", "subject": "Stand-up", "isAllDay": false, "originalStartTimeZone": zone,
+            "start": {"dateTime": "2026-10-19T07:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-10-19T07:15:00.0000000", "timeZone": "UTC"}
+        });
+        event_of(&v).unwrap().tzid
+    };
+    assert_eq!(read("W. Europe Standard Time"), "Europe/Berlin");
+    assert_eq!(read("Europe/Paris"), "Europe/Paris");
+    assert_eq!(read("tzone://Microsoft/Utc"), "UTC");
+    assert_eq!(read("tzone://Microsoft/Custom"), "", "not one Quatrelle knows");
+
+    // Mondays at 00:30 in Berlin: Sunday evenings in UTC.
+    let start = quatrelle_jmap::utc_date("2026-10-18T22:30:00Z").unwrap();
+    let e = CalEvent {
+        summary: "Night run".into(),
+        start,
+        end: start + 1800,
+        tzid: "Europe/Berlin".into(),
+        rrule: Some("FREQ=WEEKLY".into()),
+        ..Default::default()
+    };
+    let v = event_json(&e);
+    assert_eq!(v["start"]["timeZone"], "W. Europe Standard Time", "{v}");
+    assert!(v["start"]["dateTime"].as_str().unwrap().starts_with("2026-10-19T00:30:00"), "{v}");
+    assert!(v["end"]["dateTime"].as_str().unwrap().starts_with("2026-10-19T01:00:00"), "{v}");
+    assert_eq!(v["recurrence"]["pattern"]["daysOfWeek"], json!(["monday"]), "{v}");
+    assert_eq!(v["recurrence"]["range"]["startDate"], "2026-10-19", "{v}");
+    // A zone CLDR gives no Windows name goes by one keeping its time (Amsterdam's, Berlin's).
+    let v = event_json(&CalEvent { tzid: "Europe/Amsterdam".into(), ..e.clone() });
+    let named = v["start"]["timeZone"].as_str().and_then(Zone::named).unwrap();
+    assert_eq!(named.offset_at(start), Zone::named("Europe/Berlin").unwrap().offset_at(start), "{v}");
+    assert!(v["start"]["dateTime"].as_str().unwrap().starts_with("2026-10-19T00:30:00"), "{v}");
+    // In no zone, or without its zone (a guest's copy): UTC, as before.
+    for v in [event_json(&CalEvent { tzid: String::new(), ..e.clone() }), event_json(&without_zone(&e))] {
+        assert_eq!(v["start"]["timeZone"], "UTC", "{v}");
+        assert!(v["start"]["dateTime"].as_str().unwrap().starts_with("2026-10-18T22:30:00"), "{v}");
+        assert_eq!(v["recurrence"]["pattern"]["daysOfWeek"], json!(["sunday"]), "{v}");
+    }
+}
+
+/// A zone name from the server is the server's to say: one Quatrelle doesn't know, however long
+/// or odd, leaves the event in UTC, as before, and nothing fails.
+#[test]
+fn a_zone_name_that_is_no_zone_leaves_the_event_in_utc() {
+    let long = "Europe/".repeat(5000);
+    let slashes = "a/".repeat(90) + "Berlin";
+    for zone in [
+        json!(long),
+        json!(slashes),
+        json!("Mars/Olympus_Mons"),
+        json!("tzone://Microsoft/../../etc/passwd"),
+        json!("\u{0}\u{202e}"),
+        json!(42),
+        json!(null),
+    ] {
+        let v = json!({
+            "iCalUId": "z1", "subject": "Stand-up", "originalStartTimeZone": zone,
+            "start": {"dateTime": "2026-10-19T07:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-10-19T07:15:00.0000000", "timeZone": "UTC"}
+        });
+        let e = event_of(&v).unwrap();
+        assert_eq!(e.tzid, "", "{zone}");
+        assert_eq!(event_json(&e)["start"]["timeZone"], "UTC", "{zone}");
+    }
+    // An all-day event has no zone, whatever the server names.
+    let v = json!({"iCalUId": "z2", "subject": "Away", "isAllDay": true, "originalStartTimeZone": "W. Europe Standard Time",
+        "start": {"dateTime": "2026-10-19T00:00:00.0000000"}, "end": {"dateTime": "2026-10-20T00:00:00.0000000"}});
+    assert_eq!(event_of(&v).unwrap().tzid, "");
+}

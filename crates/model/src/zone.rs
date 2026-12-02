@@ -23,6 +23,10 @@ pub enum Zone {
 /// Zones whose rules are kept read, per thread, at most (a calendar shows a handful).
 const RULES_KEPT: usize = 64;
 
+/// Days over which another zone must keep a zone's time to stand for it ([`Zone::windows_like`]):
+/// a year and its summer time on both sides.
+const LIKE_DAYS: i64 = 400;
+
 /// The rules of zone `name` (a name of the database built in), read once per thread and kept: a
 /// calendar asks for an offset for every event it draws.
 fn rules(name: &'static str) -> Option<TimeZone> {
@@ -179,6 +183,36 @@ impl Zone {
         WINDOWS.iter().find(|(iana, _)| *iana == name).map(|(_, w)| *w)
     }
 
+    /// A Windows name to give a server that knows zones by those alone (Exchange): its own, else
+    /// the first one keeping the same time as it, day by day, for the 400 days from `from`
+    /// (Amsterdam's is one of Berlin's, Lisbon's London's). UTC is `UTC`. None when no Windows
+    /// zone keeps its time.
+    pub fn windows_like(&self, from: i64) -> Option<&'static str> {
+        if *self == Zone::UTC {
+            return Some("UTC");
+        }
+        if let Some(w) = self.windows_name() {
+            return Some(w);
+        }
+        // Its offsets read once; each other zone's rules read once and not kept (they would crowd
+        // out the ones a calendar draws with).
+        let days: Vec<(Timestamp, i64)> = (0..LIKE_DAYS)
+            .filter_map(|d| {
+                let t = from.saturating_add(d.saturating_mul(86_400));
+                Timestamp::from_second(t).ok().map(|at| (at, self.offset_at(t)))
+            })
+            .collect();
+        if days.is_empty() {
+            return None;
+        }
+        let keeps_its_time = |iana: &str| {
+            let Some((canonical, data)) = jiff_tzdb::get(iana) else { return false };
+            let Ok(tz) = TimeZone::tzif(canonical, data) else { return false };
+            days.iter().all(|(at, offset)| i64::from(tz.to_offset(*at).seconds()) == *offset)
+        };
+        WINDOWS.iter().find(|(iana, _)| keeps_its_time(iana)).map(|(_, w)| *w)
+    }
+
     /// The offset (seconds east of UTC) in force at the instant `utc` (Unix seconds).
     pub fn offset_at(&self, utc: i64) -> i64 {
         match self {
@@ -250,6 +284,28 @@ mod tests {
 
     fn at(y: i64, m: u32, d: u32, h: i64, mi: i64) -> i64 {
         days_from_civil(y, m, d) * 86_400 + h * 3600 + mi * 60
+    }
+
+    /// Issue #365: a zone CLDR gives no Windows name goes to Exchange by one keeping its time.
+    #[test]
+    fn a_windows_name_for_every_zone_that_keeps_one_s_time() {
+        let from = at(2026, 1, 1, 0, 0);
+        let like = |id: &str| Zone::named(id).and_then(|z| z.windows_like(from));
+        assert_eq!(like("Europe/Berlin"), Some("W. Europe Standard Time"));
+        // Another zone's, keeping its time all year.
+        for (id, other) in [("Europe/Amsterdam", "Europe/Berlin"), ("Europe/Lisbon", "Europe/London")] {
+            let w = like(id).unwrap_or_else(|| panic!("{id}"));
+            let (a, b) = (Zone::named(w).unwrap(), Zone::named(other).unwrap());
+            assert!((0..400).all(|d| a.offset_at(from + d * 86_400) == b.offset_at(from + d * 86_400)), "{id}: {w}");
+        }
+        assert_eq!(like("UTC"), Some("UTC"));
+        assert_eq!(like("Etc/UTC"), Some("UTC"));
+        // An offset no Windows zone keeps: none.
+        assert_eq!(Zone::Fixed(3600 * 14 + 1800).windows_like(from), None);
+        // Instants out of range: no panic, no name.
+        for t in [i64::MIN, i64::MAX] {
+            assert_eq!(Zone::named("Europe/Amsterdam").and_then(|z| z.windows_like(t)), None);
+        }
     }
 
     #[test]

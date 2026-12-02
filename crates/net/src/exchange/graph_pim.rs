@@ -4,8 +4,9 @@
 //! Exchange Online calendars and contacts through Microsoft Graph, synced into the same calendars
 //! and address books as CalDAV and CardDAV ([`DavSync`], which the engine merges).
 //!
-//! Events and contacts are Graph's JSON resources mapped to and from Quatrelle's model: times in
-//! UTC (`Prefer: outlook.timezone="UTC"`), recurrence patterns as RRULEs (RFC 5545), attendees
+//! Events and contacts are Graph's JSON resources mapped to and from Quatrelle's model: times read
+//! in UTC (`Prefer: outlook.timezone="UTC"`) with the zone each was made in, written in that zone
+//! (a series keeps its time of day there), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
 //! and the contacts are read again. A series' occurrences taken out or changed go both ways
 //! ([`occurrences`]).
@@ -13,6 +14,7 @@
 use quatrelle_model::ical::{Attendee, CalEvent};
 use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
 use quatrelle_model::vcard::{Card, PostalAddress, Typed};
+use quatrelle_model::zone::Zone;
 use serde_json::{Value, json};
 
 use crate::graph::Client;
@@ -22,7 +24,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments,responseStatus";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments,responseStatus,originalStartTimeZone";
 /// Asks each event for Quatrelle's own property too, the Webex id (percent-encoded, as
 /// `graph.rs` writes its own).
 fn events_query() -> String {
@@ -50,10 +52,62 @@ fn when(v: Option<&Value>) -> Option<i64> {
 }
 
 fn date_time(t: i64) -> Value {
-    let days = t.div_euclid(86_400);
-    let secs = t.rem_euclid(86_400);
+    clock_in(t, "UTC")
+}
+
+/// `{"dateTime": …, "timeZone": zone}` for `local`, a time as the clock shows it in `zone`.
+fn clock_in(local: i64, zone: &str) -> Value {
+    let days = local.div_euclid(86_400);
+    let secs = local.rem_euclid(86_400);
     let (y, m, d) = quatrelle_model::dates::civil_from_days(days);
-    json!({"dateTime": format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60), "timeZone": "UTC"})
+    json!({"dateTime": format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60), "timeZone": zone})
+}
+
+/// An event's start or end, `t`: in its zone, by the Windows name Exchange knows it by (issue
+/// #365), so that a series keeps its time of day there when summer time starts or ends; else
+/// in UTC.
+fn event_time(e: &CalEvent, t: i64) -> Value {
+    match windows_zone(e) {
+        Some((zone, name)) => clock_in(zone.local(t), name),
+        None => date_time(t),
+    }
+}
+
+/// The zone Graph names an event's `originalStartTimeZone` by (a Windows name, an IANA one, or
+/// `tzone://Microsoft/Utc`) as an event keeps it: its IANA name, or `UTC`. Empty when it isn't a
+/// zone Quatrelle knows (`tzone://Microsoft/Custom`, or anything else the server says): the
+/// event's times stay UTC's, as before. `Zone::named` bounds what it reads.
+fn zone_of_name(name: &str) -> String {
+    let name = name.trim();
+    match Zone::named(name.strip_prefix("tzone://Microsoft/").unwrap_or(name)) {
+        Some(Zone::UTC) => "UTC".into(),
+        Some(z) => z.name().map_or_else(|| z.id(), str::to_string),
+        None => String::new(),
+    }
+}
+
+/// The zone an event's times are in and the Windows name Exchange knows it by (its own, or one
+/// keeping its time): none for an all-day event, or one in no zone (its times are UTC).
+fn windows_zone(e: &CalEvent) -> Option<(Zone, &'static str)> {
+    if e.all_day || e.tzid.is_empty() {
+        return None;
+    }
+    let zone = Zone::named(&e.tzid)?;
+    Some((zone, zone.windows_like(e.start)?))
+}
+
+/// Where an event's rule is counted from: its start as the clock shows it in its zone (its day
+/// there, not UTC's).
+fn rule_start(e: &CalEvent) -> i64 {
+    windows_zone(e).map_or(e.start, |(zone, _)| zone.local(e.start))
+}
+
+/// `e` as written without its zone: its times in UTC, its rule counted from its UTC day, as
+/// everything was before issue #365. A guest's copy of someone else's meeting goes so: the time
+/// and zone of a meeting are its organizer's to set (Exchange on premises refuses a zone set on a
+/// guest's copy), and the copy keeps the instant it had.
+fn without_zone(e: &CalEvent) -> CalEvent {
+    CalEvent { tzid: String::new(), ..e.clone() }
 }
 
 fn ymd(t: i64) -> String {
@@ -279,6 +333,8 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         start,
         end,
         all_day,
+        // The zone it was made in (issue #365): its series repeats at that time of day there.
+        tzid: if all_day { String::new() } else { zone_of_name(&s(v, "originalStartTimeZone")) },
         my_answer: answering::my_answer(v),
         rrule: v.get("recurrence").filter(|r| !r.is_null()).and_then(rrule_of),
         organizer: v.get("organizer").and_then(person),
@@ -324,8 +380,8 @@ pub fn event_json(e: &CalEvent) -> Value {
         "body": {"contentType": "text", "content": e.description},
         "location": {"displayName": e.location},
         "isAllDay": e.all_day,
-        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { date_time(e.start) },
-        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { date_time(e.end) },
+        "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { event_time(e, e.start) },
+        "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { event_time(e, e.end) },
         "attendees": e.attendees.iter().map(|a| json!({"type": if a.is_resource() { "resource" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}})).collect::<Vec<_>>(),
         "categories": e.categories,
         "isReminderOn": e.reminder.is_some(),
@@ -333,7 +389,7 @@ pub fn event_json(e: &CalEvent) -> Value {
         "sensitivity": if e.private { e.private_kind.sensitivity().to_ascii_lowercase() } else { "normal".into() },
         "showAs": e.show_as.graph(),
     });
-    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, e.start)).unwrap_or(Value::Null);
+    v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, rule_start(e))).unwrap_or(Value::Null);
     // Only a meeting that has a Webex id carries the property (an event without one is left as it was).
     if let Some(id) = e.webex_id.as_deref().filter(|id| quatrelle_model::ical::valid_webex_id(id)) {
         v["singleValueExtendedProperties"] = json!([{"id": webex_property_id(), "value": id}]);
@@ -626,14 +682,12 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             }
             continue;
         }
-        let mut body = event_json(&e.event);
-        // The mark that makes it a Teams meeting is its organizer's: it goes with an appointment
-        // made here (the user's) and with a change to one the user organizes, never with a change
-        // to their copy of someone else's meeting.
-        if !e.href.is_empty()
-            && organized_elsewhere(&e.event, me.as_deref())
-            && let Some(fields) = body.as_object_mut()
-        {
+        // The mark that makes it a Teams meeting, and the zone, are its organizer's: they go with
+        // an appointment made here (the user's) and with a change to one the user organizes, never
+        // with a change to their copy of someone else's meeting (it keeps its times in UTC).
+        let guests_copy = !e.href.is_empty() && organized_elsewhere(&e.event, me.as_deref());
+        let mut body = if guests_copy { event_json(&without_zone(&e.event)) } else { event_json(&e.event) };
+        if guests_copy && let Some(fields) = body.as_object_mut() {
             fields.remove("isOnlineMeeting");
             fields.remove("onlineMeetingProvider");
         }
