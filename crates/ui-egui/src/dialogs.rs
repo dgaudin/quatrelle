@@ -400,6 +400,12 @@ impl Dialog {
         matches!(self, Dialog::SaveOnClose(_) | Dialog::LostOnClose { .. } | Dialog::UpdateOnClose(_))
     }
 
+    /// One only to look at, put away by a click beside it as well; any other keeps what's in it
+    /// until Escape or one of its buttons.
+    pub fn closes_on_a_click_beside(&self) -> bool {
+        matches!(self, Dialog::Preview { .. } | Dialog::PicturePreview { .. })
+    }
+
     /// A dialog that acts on the message it was opened for: from a message's own window, it shows
     /// there and acts on that window's message (the main window's selection left as it is).
     pub fn for_message_window(&self) -> bool {
@@ -564,8 +570,13 @@ pub(crate) fn show(
             node.push_labelled_by(title.accesskit_id());
         }
     });
+    // Escape (when nothing in it, a list it opened, has it first) and its own buttons close a
+    // dialog; a click beside it closes only one to look at (a click there put away a rule or an
+    // automatic reply half written, as Windows' dialogs never do).
+    let escape = modal.is_top_modal && !modal.any_popup_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let beside = modal.backdrop_response.clicked() && d.closes_on_a_click_beside();
+    let closing = escape || beside || modal.response.should_close();
     // Escape, or a click outside, is a no: the safe answer to a question about a password.
-    let closing = modal.should_close();
     if closing && let Dialog::TrustDomain { account, site } = d {
         acts.push(Action::Run("account.refuseDomain", json!({"account": account, "domain": site})));
     }
