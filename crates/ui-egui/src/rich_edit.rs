@@ -771,6 +771,8 @@ pub(crate) fn body(
         out.response.interact_pointer_pos().or_else(|| out.response.hover_pos()).map(|p| out.galley.cursor_from_pos(p - out.galley_pos).index.0);
     // Its menu is its own, with more in it than any text box's.
     crate::app::own_menu(&out.response.ctx, out.response.id);
+    // Named for a screen reader, which read it as "edit", nothing more.
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
     text_menu(&out.response, ed, c, acts, at_pointer);
     // The mention list under the cursor, over everything.
     let drawn = ed.drawn.as_ref().map(|d| (d.galley.clone(), d.pos));

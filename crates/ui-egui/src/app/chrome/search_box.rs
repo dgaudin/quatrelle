@@ -54,6 +54,8 @@ impl MailApp {
             .desired_width((width - ui.min_rect().width() - 2.0 * button - ui.spacing().item_spacing.x).max(80.0))
             .text_color(t.text);
         let resp = ui.add(te);
+        // Named for a screen reader, which read the hint alone as nothing (it read "edit").
+        resp.ctx.accesskit_node_builder(resp.id, |n| n.set_label(tl!("Search")));
         // Into the search box: the Search tab, as Outlook switches to it, and the recent searches.
         if resp.gained_focus() {
             self.ui.tab = RibbonTab::Search;
