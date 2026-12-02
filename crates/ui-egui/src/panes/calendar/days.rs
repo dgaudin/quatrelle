@@ -50,6 +50,30 @@ pub(crate) fn all_day_id(day: i64, pane: usize) -> egui::Id {
     egui::Id::unique(("calendar-all-day", day, pane))
 }
 
+/// The strip's label "All day" laid out to fit the gutter whatever the language: on up to two
+/// lines within the gutter less a margin, in a smaller size (down to 9) when a word is still too
+/// wide, then as small as it goes.
+pub(super) fn strip_label(ui: &Ui, gutter: f32, color: Color32) -> std::sync::Arc<egui::Galley> {
+    let text = tl!("All day").to_string();
+    layout_label(ui.ctx(), &text, gutter - 8.0, color)
+}
+
+/// `text` wrapped within `width`: the first size from 11 down to 9 that makes it fit in two
+/// lines, else the smallest.
+pub(super) fn layout_label(ctx: &egui::Context, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley> {
+    let mut galley = None;
+    for size in [11.0, 10.0, 9.0] {
+        let job = egui::text::LayoutJob::simple(text.to_string(), theme::regular(size), color, width);
+        let g = ctx.fonts_mut(|f| f.layout_job(job));
+        let fits = g.rows.len() <= 2 && g.size().x <= width + 0.5;
+        galley = Some(g);
+        if fits {
+            break;
+        }
+    }
+    galley.unwrap_or_else(|| ctx.fonts_mut(|f| f.layout_no_wrap(text.to_string(), theme::regular(9.0), color)))
+}
+
 /// The space between calendars shown side by side.
 const PANE_GAP: f32 = 10.0;
 
@@ -140,8 +164,13 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             }
             placed.push((lane, it));
         }
-        let (strip, _) = ui.allocate_exact_size(vec2(full.width(), 20.0 * lanes.len().clamp(1, 4) as f32 + 6.0), Sense::hover());
-        ui.painter().text(pos2(strip.min.x + gutter - 6.0, strip.min.y + 10.0), Align2::RIGHT_CENTER, tl!("All day"), theme::regular(11.0), t.faint);
+        // The label first: it may take two lines, and the strip grows to hold them.
+        let label = strip_label(ui, gutter, t.faint);
+        let height = (20.0 * lanes.len().clamp(1, 4) as f32 + 6.0).max(label.size().y + 8.0);
+        let (strip, _) = ui.allocate_exact_size(vec2(full.width(), height), Sense::hover());
+        let gutter_box = Rect::from_min_max(strip.min, pos2(strip.min.x + gutter, strip.max.y));
+        let at = pos2(strip.min.x + gutter - 6.0 - label.size().x, strip.center().y - label.size().y / 2.0);
+        ui.painter().with_clip_rect(gutter_box).galley(at, label, t.faint);
         // Each day's part of the strip, under the chips (made first, so a chip over it takes the
         // pointer): lit under the pointer; a click selects the day, a drag selects the days it
         // goes over (in the pane where it began), a double click adds an all-day event over the

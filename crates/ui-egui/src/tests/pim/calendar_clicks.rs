@@ -303,3 +303,35 @@ fn a_drag_over_the_all_day_strip_selects_days_and_a_double_click_adds_an_event_o
     assert!(a.ui.cal_strip_drag.is_none() && a.ui.cal_pick.is_none(), "let go of");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The strip's label stays within the 52-point gutter in every language ("Toute la journée"
+/// was cut on the left): on two lines at most, a smaller size when a word is still too wide.
+#[test]
+fn the_all_day_label_fits_the_gutter_in_every_language() {
+    let (mut a, dir, ctx) = week_view("all-day-label");
+    let gutter_left = ctx.read_response(all_day_id(a.session.cal_days().0, 0)).map(|r| r.rect.min.x).expect("the strip is drawn") - 52.0;
+    for lang in crate::i18n::Lang::all() {
+        a.ui.language = lang.code().to_string();
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+        let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+        let word = crate::i18n::t("All day").to_string();
+        let Some(text) = shapes.iter().find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text().replace('\n', " ") == word => Some(t),
+            _ => None,
+        }) else {
+            panic!("{}: the label {word:?} isn't drawn", lang.code());
+        };
+        let (left, right) = (text.pos.x + text.galley.rect.min.x, text.pos.x + text.galley.rect.max.x);
+        assert!(text.galley.rows.len() <= 2, "{}: {} lines", lang.code(), text.galley.rows.len());
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+        assert!(right - left <= 52.0 - 8.0 + 0.5, "{}: {} wide", lang.code(), right - left);
+        // Right to left, the whole window is mirrored: the width is all that's checked there.
+        assert!(
+            lang.rtl() || (left >= gutter_left && right <= gutter_left + 52.0),
+            "{}: {left}..{right} outside {gutter_left}..{}",
+            lang.code(),
+            gutter_left + 52.0
+        );
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
