@@ -148,10 +148,9 @@ impl VacationForm {
         }
         if let Some(e) = &self.inside_edit
             && !e.compose.body.trim().is_empty()
+            && let Some(h) = e.html()
         {
-            if let Some(h) = e.html() {
-                p["html"] = json!(h);
-            }
+            p["html"] = json!(h);
         }
         let split = self.exchange && self.split && self.outside != "none";
         if self.exchange {
@@ -160,10 +159,11 @@ impl VacationForm {
                 p["external"] = json!(self.outside_edit.as_ref().map_or_else(|| self.external.clone(), |e| e.parts().0));
             }
         }
-        if split && let Some(e) = &self.outside_edit {
-            if let Some(h) = e.html() {
-                p["externalHtml"] = json!(h);
-            }
+        if split
+            && let Some(e) = &self.outside_edit
+            && let Some(h) = e.html()
+        {
+            p["externalHtml"] = json!(h);
         }
         p
     }
