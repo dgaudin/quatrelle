@@ -129,19 +129,28 @@ impl Pacing {
         Pacing { last: (mode == wgpu::PresentMode::AutoNoVsync).then(std::time::Instant::now), pass: 0 }
     }
 
-    /// Called as a frame starts: waits for what's left of [`FRAME_EVERY`] since the last one,
-    /// unless the frame answers a click, a key or the wheel in the main window: kept back, it would
+    /// Called as a pass starts: waits for what's left of [`FRAME_EVERY`] since the last frame,
+    /// unless the pass answers a click, a key or the wheel in the main window: kept back, it would
     /// show that much later while something animates.
     pub fn frame(&mut self, ctx: &egui::Context) {
         let Some(last) = self.last else { return };
         let pass = ctx.cumulative_pass_nr();
         let answers = pass != self.pass && ctx.input(|i| answers_input(&i.events));
         self.pass = pass;
-        if let Some(rest) = wait_for(last.elapsed()).filter(|_| !answers) {
+        if let Some(rest) = hold(ctx.current_pass_index(), answers, last.elapsed()) {
             std::thread::sleep(rest);
         }
-        self.last = Some(std::time::Instant::now());
+        if ctx.current_pass_index() == 0 {
+            self.last = Some(std::time::Instant::now());
+        }
     }
+}
+
+/// What a pass waits before it's drawn, for `pass_index` egui's index of the pass in its frame and
+/// `since` what went by since the last frame began: only a frame's first pass is held to the frame
+/// rate, and a pass that answers input isn't held at all.
+fn hold(pass_index: usize, answers: bool, since: std::time::Duration) -> Option<std::time::Duration> {
+    if pass_index == 0 && !answers { wait_for(since) } else { None }
 }
 
 /// Whether `events` hold something the user did, that a frame answers at once: anything but the
@@ -181,6 +190,13 @@ fn common_setup(options: &mut eframe::NativeOptions, intel_mac: bool, desktop_gp
     let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup else { return };
     let asked = std::sync::Arc::clone(&setup.device_descriptor);
     setup.device_descriptor = std::sync::Arc::new(move |adapter: &wgpu::Adapter| {
+        // Which adapter, and through which API, is in the log (Windows names its own as it picks):
+        // a frame that lagged in a window of its own on Linux depends on whether the windows are
+        // drawn with Vulkan or OpenGL — wgpu's OpenGL there waits for the screen whatever is asked.
+        if !cfg!(windows) {
+            let i = adapter.get_info();
+            log::info!("graphics: drawing with {:?} on {:?} ({:?}), driver {} {}", i.backend, i.name, i.device_type, i.driver, i.driver_info);
+        }
         let mut d = asked(adapter);
         d.required_limits = device_limits(d.required_limits, &adapter.limits());
         d.memory_hints = MEMORY_HINTS;
@@ -346,6 +362,16 @@ mod tests {
         assert_eq!(wait_for(std::time::Duration::from_millis(4)), Some(FRAME_EVERY - std::time::Duration::from_millis(4)));
         assert_eq!(wait_for(std::time::Duration::from_millis(40)), None, "a slow frame isn't held back");
         assert!(Pacing::new(wgpu::PresentMode::AutoVsync).last.is_none(), "waiting for the screen paces already");
+    }
+
+    /// Only a frame's first pass is held to the frame rate: a pass egui runs again in the same
+    /// frame (a layout that moved) isn't held a second time, mid-frame, with a key read behind it.
+    #[test]
+    fn only_a_frames_first_pass_is_held() {
+        assert_eq!(hold(0, false, std::time::Duration::ZERO), Some(FRAME_EVERY));
+        assert_eq!(hold(1, false, std::time::Duration::ZERO), None, "a pass run again in the same frame");
+        assert_eq!(hold(2, false, std::time::Duration::ZERO), None, "a pass run again in the same frame");
+        assert_eq!(hold(0, true, std::time::Duration::ZERO), None, "a pass that answers input");
     }
 
     /// A click, a key or the wheel is answered without waiting; the pointer going over the window
