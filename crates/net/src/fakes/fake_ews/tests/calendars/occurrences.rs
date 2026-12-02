@@ -58,3 +58,59 @@ fn an_occurrence_deleted_here_is_deleted_on_the_server() {
     assert_eq!(server.data.lock().unwrap().cancellations.len(), 1, "deleted again");
     assert_eq!(master(&third_sync), Some(vec![third]));
 }
+
+/// One occurrence of a series answered here (an invitation to that Monday alone): the server
+/// answers it on the occurrence's own item, asked for by its place in the series, so its
+/// organizer is told about that Monday alone; the series isn't answered. One declined goes from
+/// the series there, and the answer is said with the occurrence's start. The series not on the
+/// server yet: nothing is tried, the answer waits.
+#[test]
+fn an_occurrence_answered_here_is_answered_on_its_item() {
+    use quatrelle_model::ical::CalEvent;
+    use quatrelle_model::pim::StoredEvent;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+    d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+    d.pim.push(("E1".into(), cal, standup()));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let third = quatrelle_jmap::utc_date("2026-10-19T09:00:00Z").unwrap();
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let waiting = |answer: &str| StoredEvent {
+        calendar: crate::ews_pim::CALENDAR.into(),
+        event: CalEvent {
+            uid: "standup-2".into(),
+            summary: "Stand-up".into(),
+            recurrence_id: Some(third),
+            start: third,
+            end: third + 900,
+            ..Default::default()
+        },
+        dirty: true,
+        respond: Some(answer.into()),
+        ..Default::default()
+    };
+    // Accepted: on the third Monday's item, the series' answer left alone.
+    let mut pim = Pim { events: first.events.clone(), ..Default::default() };
+    pim.events.push(waiting("ACCEPTED"));
+    let out = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(out.errors.is_empty() && out.refused_answers.is_empty(), "{:?} {:?}", out.errors, out.refused_answers);
+    assert_eq!(server.data.lock().unwrap().answers, [("E1:occ3".to_string(), "AcceptItem".to_string(), true)]);
+    assert_eq!(out.responded_at, [("standup-2".to_string(), third, "ACCEPTED".to_string())]);
+    assert!(out.responded.is_empty(), "the series wasn't answered: {:?}", out.responded);
+    // Declined: the occurrence goes from the series there.
+    let mut pim = Pim { events: first.events.clone(), ..Default::default() };
+    pim.events.push(waiting("DECLINED"));
+    let out = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    assert_eq!(server.data.lock().unwrap().answers.last().map(|a| a.1.as_str()), Some("DeclineItem"));
+    assert_eq!(out.responded_at, [("standup-2".to_string(), third, "DECLINED".to_string())]);
+    let master = out.events.iter().find(|e| e.event.uid == "standup-2" && e.event.recurrence_id.is_none()).expect("the series");
+    assert_eq!(master.event.exdates, [third], "the occurrence declined is out of the series");
+    // The series isn't here yet: nothing is asked, the answer waits.
+    let asked = server.data.lock().unwrap().answers.len();
+    let pim = Pim { events: vec![waiting("ACCEPTED")], ..Default::default() };
+    let out = crate::ews_pim::sync(&c, &pim, 1_792_000_300).unwrap();
+    assert!(out.responded_at.is_empty() && out.errors.is_empty());
+    assert_eq!(server.data.lock().unwrap().answers.len(), asked);
+}

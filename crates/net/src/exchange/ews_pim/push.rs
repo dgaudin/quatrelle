@@ -24,8 +24,10 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         // ([`answer_pending`]). Never created as an appointment of the user's own: that made a
         // second copy of the meeting, with the user as its organizer.
         if let Some(answer) = &e.respond {
-            if !e.href.is_empty() && e.event.recurrence_id.is_none() {
-                note_answer(out, e, answer, respond_item(c, &e.href, answer));
+            match e.event.recurrence_id {
+                None if !e.href.is_empty() => note_answer(out, e, answer, respond_item(c, &e.href, answer)),
+                None => {}
+                Some(at) => answer_occurrence(c, pim, out, e, at, answer),
             }
             continue;
         }
@@ -118,12 +120,30 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
+/// An answer to one occurrence of a series: given on the occurrence's own item, as Outlook gives
+/// it (asked for by its place in the series when it isn't kept here), so the server tells the
+/// organizer of that occurrence alone. The series not on the server yet: tried again at the next
+/// sync.
+fn answer_occurrence(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent, at: i64, answer: &str) {
+    let item = if !e.href.is_empty() {
+        Ok(e.href.clone())
+    } else if let Some((master_id, master)) = series_of(pim, out, &e.event.uid) {
+        occurrence_item_id(c, &master_id, &master, at).map(|(id, _)| id)
+    } else {
+        return;
+    };
+    note_answer(out, e, answer, item.and_then(|id| respond_item(c, &id, answer)));
+}
+
 /// What came of answering an invitation, in `out`: given; refused (the engine sends it again at
 /// the next sync, and refused again, says so once and lets it go, rather than send it at every
 /// sync); or not now, tried again at the next sync.
 fn note_answer(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) {
     match r {
-        Ok(()) => out.responded.push((e.event.uid.clone(), answer.to_string())),
+        Ok(()) => match e.event.recurrence_id {
+            Some(at) => out.responded_at.push((e.event.uid.clone(), at, answer.to_string())),
+            None => out.responded.push((e.event.uid.clone(), answer.to_string())),
+        },
         Err(NetError::No(why)) => {
             log::warn!("{}: the server refused the answer: {why}", e.event.summary);
             out.refused_answers.push((e.event.uid.clone(), why));

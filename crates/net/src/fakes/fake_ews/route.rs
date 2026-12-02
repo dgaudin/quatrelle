@@ -290,6 +290,8 @@ impl Data {
                             continue;
                         }
                         if m.name == "DeclineItem" {
+                            // One occurrence declined is one taken out of its series.
+                            self.delete_occurrence(&reference);
                             self.pim.retain(|(id, _, _)| *id != reference);
                         }
                         self.answers.push((reference, m.name.clone(), send));

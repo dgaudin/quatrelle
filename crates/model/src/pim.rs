@@ -572,6 +572,10 @@ pub struct DavSync {
     /// Invitations the server answered ([`StoredEvent::respond`]): their UID and the answer.
     #[serde(default)]
     pub responded: Vec<(String, String)>,
+    /// Answers the server took to one occurrence of a series: its UID, the occurrence's start and
+    /// the answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub responded_at: Vec<(String, i64, String)>,
     /// Invitations whose answer the server refused (not a failure to reach it): their UID and
     /// why, in the server's words. The engine sends the answer again at the next sync, and lets
     /// it go when it's refused again.

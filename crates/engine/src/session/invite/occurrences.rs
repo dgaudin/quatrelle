@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Exchange (EWS): an invitation to some occurrences of a series, answered on the server as
+//! Outlook answers one: on those occurrences' own items, so the series keeps its own answer and
+//! the organizer is told about those occurrences alone (an answer to the series went to every
+//! one).
+
+use super::*;
+
+impl Session {
+    /// Answer an invitation that names occurrences only (no series), through the server: each
+    /// occurrence waits, shown with the answer, to be answered on its item (asked for by its place
+    /// in the series) at the next sync, the series' answer left as it is. Nothing is mailed from
+    /// here: the server tells the organizer.
+    pub(crate) fn answer_occurrences_by_server(&mut self, account: &str, uid: &str, events: &[CalEvent], stat: &str) -> CmdResult {
+        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let p = self.pim_mut(account);
+        let master =
+            p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none() && !e.href.is_empty()).map(|e| e.calendar.clone());
+        let calendar = master.or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
+        let mut answered = 0usize;
+        for event in events.iter().filter(|e| e.recurrence_id.is_some()) {
+            if let Some(e) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id == event.recurrence_id) {
+                // A change made here before, not sent yet: it goes once the answer is given.
+                e.changed_too |= e.dirty && e.respond.is_none();
+                set_answer(&mut e.event, &mine, &me, stat);
+                e.event.my_answer = stat.to_string();
+                e.respond = Some(stat.to_string());
+                e.dirty = true;
+            } else {
+                let mut shown = event.clone();
+                set_answer(&mut shown, &mine, &me, stat);
+                shown.my_answer = stat.to_string();
+                p.events.push(StoredEvent {
+                    calendar: calendar.clone(),
+                    event: shown,
+                    dirty: true,
+                    respond: Some(stat.to_string()),
+                    ..Default::default()
+                });
+            }
+            answered += 1;
+        }
+        self.after_pim_change(account, true);
+        Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true, "occurrences": answered}))
+    }
+
+    /// After a sync: the occurrences the server took the answer to. One kept here for the answer
+    /// alone is let go (the server's own copy is read back), a declined one is gone from here as
+    /// from the server, and one with its own item takes the answer. Whether a change made around
+    /// an answer is still to send.
+    pub(super) fn settle_occurrence_answers(&mut self, account: &str, sync: &quatrelle_model::pim::DavSync) -> bool {
+        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let p = self.pim_mut(account);
+        let mut changed_too = false;
+        for (uid, at, stat) in &sync.responded_at {
+            let this = |e: &StoredEvent| e.event.uid == *uid && e.event.recurrence_id == Some(*at);
+            p.events.retain(|e| !(this(e) && (e.href.is_empty() || stat == "DECLINED")));
+            for e in p.events.iter_mut().filter(|e| this(e)) {
+                set_answer(&mut e.event, &mine, &me, stat);
+                e.event.my_answer = stat.clone();
+                e.respond = None;
+                e.dirty = e.changed_too;
+                changed_too |= e.changed_too;
+                e.changed_too = false;
+            }
+        }
+        changed_too
+    }
+}

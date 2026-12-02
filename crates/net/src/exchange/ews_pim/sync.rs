@@ -62,6 +62,7 @@ fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Result<DavSync> 
         && out.book_changes_refused.is_empty()
         && out.gone_events.is_empty()
         && out.responded.is_empty()
+        && out.responded_at.is_empty()
         && out.refused_answers.is_empty()
         && out.refused_changes.is_empty()
         && out.answered.is_empty());
@@ -82,6 +83,7 @@ fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Result<DavSync> 
         book_changes_refused: out.book_changes_refused,
         gone_events: out.gone_events,
         responded: out.responded,
+        responded_at: out.responded_at,
         refused_answers: out.refused_answers,
         refused_changes: out.refused_changes,
         answered: out.answered,

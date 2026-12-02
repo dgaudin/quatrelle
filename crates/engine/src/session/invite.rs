@@ -15,6 +15,7 @@ use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
 
 use super::*;
 
+mod occurrences;
 mod tidy;
 mod words;
 
@@ -244,6 +245,10 @@ impl Session {
             set_answer(e, &self.my_addresses(), &me, stat);
         }
         if self.server_answers(&account) {
+            // Some occurrences only: answered on their own items, not the whole series.
+            if events.iter().all(|e| e.recurrence_id.is_some()) && !events.is_empty() {
+                return self.answer_occurrences_by_server(&account, &uid, &events, stat);
+            }
             return self.answer_by_server(&account, &uid, events.into_iter().find(|e| e.recurrence_id.is_none()), stat);
         }
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
@@ -354,6 +359,8 @@ impl Session {
                 e.changed_too = false;
             }
         }
+        changed_too |= self.settle_occurrence_answers(account, sync);
+        let p = self.pim_mut(account);
         // Copies of invitations: an appointment never sent, someone else's meeting, answered by
         // the user, whose meeting the server has.
         let mine_answer = |e: &CalEvent| e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase())).map(|a| a.partstat.clone());

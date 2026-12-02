@@ -99,3 +99,29 @@ fn a_choice_made_around_an_answer_goes_after_it() {
         done(s);
     }
 }
+
+/// An invitation to one occurrence of a series, answered on Exchange: the occurrence waits, shown
+/// with the answer, to be answered on its own item, and the series' own answer stays as it is.
+/// Once the server has given it, the occurrence kept for the answer alone goes (the server's copy
+/// is read back), a declined one included.
+#[test]
+fn an_occurrence_answered_waits_for_its_own_item() {
+    let (mut s, id, server) = invited();
+    let at = NOW + 7 * 86_400;
+    let series = StoredEvent { event: CalEvent { rrule: Some("FREQ=WEEKLY;COUNT=4".into()), ..server.event.clone() }, ..server.clone() };
+    s.pim_mut(&id).events = vec![series];
+    let occurrence = CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..server.event.clone() };
+    let out = s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED").unwrap();
+    assert_eq!(out["byServer"], true);
+    let events = &s.pim[&id].events;
+    let series = events.iter().find(|e| e.event.recurrence_id.is_none()).unwrap();
+    assert!(series.respond.is_none() && !series.dirty, "the series isn't answered: {series:?}");
+    let waiting = events.iter().find(|e| e.event.recurrence_id == Some(at)).expect("the occurrence, shown with its answer");
+    assert_eq!((waiting.respond.as_deref(), waiting.event.my_answer.as_str(), waiting.dirty), (Some("DECLINED"), "DECLINED", true));
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "answered at once");
+    // The server gave the answer: the occurrence kept for it goes.
+    let sync = DavSync { responded_at: vec![("mtg-1".into(), at, "DECLINED".into())], ..Default::default() };
+    s.apply_dav(&id, &sync);
+    assert!(!s.pim[&id].events.iter().any(|e| e.event.recurrence_id == Some(at)), "{:?}", s.pim[&id].events);
+    done(s);
+}
