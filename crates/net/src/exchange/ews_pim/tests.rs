@@ -721,3 +721,50 @@ fn a_weekly_patterns_first_day_of_week_is_read() {
     let back = el.find("Recurrence").and_then(recurrence_json).as_ref().and_then(rrule_of).unwrap();
     assert_eq!(back, "FREQ=WEEKLY;BYDAY=SA,SU;WKST=SU;INTERVAL=2", "{back}");
 }
+
+/// Issue #312: a changed occurrence is sent no rule, even one it came with (an invitation for
+/// one occurrence may carry its series' RRULE): the server refuses one set on it, and the change
+/// was sent again, refused again, at every sync.
+#[test]
+fn a_changed_occurrence_is_sent_no_rule() {
+    let me = "riley@contoso.example";
+    let mut e = CalEvent { summary: "1-2-1".into(), start: 1_791_900_000, end: 1_791_901_800, ..Default::default() };
+    e.rrule = Some("FREQ=WEEKLY;BYDAY=MO".into());
+    assert!(event_fields(&e, me).iter().any(|(n, _)| *n == "calendar:Recurrence"), "the series' own");
+    e.recurrence_id = Some(1_791_900_000);
+    let names: Vec<&str> = event_fields(&e, me).iter().map(|(n, _)| *n).collect();
+    assert!(!names.contains(&"calendar:Recurrence") && names.contains(&"calendar:Start"), "{names:?}");
+}
+
+/// Issue #312: only what differs from the server's copy is sent, as Outlook writes only what was
+/// changed: a reminder set here doesn't rewrite the series' rule and times, which the server may
+/// keep for itself on that item. One that stopped repeating has its rule taken off only where
+/// the server's copy has one.
+#[test]
+fn only_what_changed_is_sent() {
+    let me = "riley@contoso.example";
+    let series = CalEvent {
+        summary: "1-2-1".into(),
+        start: 1_791_900_000,
+        end: 1_791_901_800,
+        rrule: Some("FREQ=WEEKLY;BYDAY=MO".into()),
+        ..Default::default()
+    };
+    let mut here = series.clone();
+    quatrelle_model::ical::set_reminder(&mut here, Some(10));
+    let (updates, names) = push::changes(&here, me, false, Some(&series));
+    assert_eq!(names, ["item:ReminderIsSet", "item:ReminderMinutesBeforeStart"]);
+    assert!(!updates.contains("calendar:"), "{updates}");
+    // The server's copy not read: everything, as before.
+    let (_, all) = push::changes(&here, me, false, None);
+    assert!(all.contains(&"calendar:Recurrence") && all.contains(&"calendar:Start"), "{all:?}");
+    // Nothing changed: nothing to send.
+    assert!(push::changes(&series, me, false, Some(&series)).1.is_empty());
+    // A single appointment stays one: its rule isn't taken off a copy that has none.
+    let single = CalEvent { rrule: None, ..series.clone() };
+    let (updates, names) = push::changes(&single, me, false, Some(&single));
+    assert!(names.is_empty() && updates.is_empty(), "{updates}");
+    let (updates, names) = push::changes(&single, me, false, Some(&series));
+    assert_eq!(names, ["calendar:Recurrence"]);
+    assert!(updates.contains("DeleteItemField"), "{updates}");
+}

@@ -295,7 +295,7 @@ pub fn occurrence_item_id(c: &Client, master_id: &str, master: &CalEvent, at: i6
 }
 
 /// Any appointment item as an event, whatever its place in a series.
-fn appointment(it: &El) -> Option<CalEvent> {
+pub(super) fn appointment(it: &El) -> Option<CalEvent> {
     let all_day = it.text_of("IsAllDayEvent").is_some_and(|v| v == "true");
     let start = quatrelle_jmap::utc_date(&text(it, "Start"))?;
     let end = quatrelle_jmap::utc_date(&text(it, "End")).unwrap_or(start + 3600).max(start);
@@ -506,7 +506,11 @@ pub(crate) fn event_fields(e: &CalEvent, me: &str) -> Vec<(&'static str, String)
     let zone = Zone::named(&e.tzid).filter(|_| !e.all_day);
     // The pattern starts on its first day there.
     let first = zone.map_or(e.start, |z| z.local(e.start));
-    if let Some(r) = e.rrule.as_deref().and_then(|r| recurrence_xml(r, first)) {
+    // A changed occurrence of a series has no rule of its own, whatever it came with (an
+    // invitation for one occurrence may bring the series' RRULE): the server refuses one set on
+    // it (grommunio: "Recurrence cannot be set on a single occurrence",
+    // `ErrorInvalidPropertySet`), and the change was sent again at every sync (issue #312).
+    if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, first)) {
         f.push(("calendar:Recurrence", r));
     }
     // After Recurrence in EWS's schema.

@@ -6,6 +6,7 @@
 use super::*;
 
 mod cancelled;
+mod changed_fields;
 mod contact_folders;
 mod contacts;
 mod contacts_in_place;

@@ -59,6 +59,23 @@ impl Data {
         })
     }
 
+    /// The refusal of a change setting a field the server keeps for itself on that appointment
+    /// ([`Data::unsettable`]), or a rule on a changed occurrence of a series, as grommunio
+    /// refuses it; the field named, nothing of the change kept (issue #312).
+    pub(super) fn refuses_unsettable(&self, item: &El, updates: &[El]) -> Option<String> {
+        let occurrence = matches!(item.text_of("CalendarItemType"), Some("Exception" | "Occurrence"));
+        let field = updates
+            .iter()
+            .filter(|u| u.name == "SetItemField")
+            .filter_map(|u| u.find("FieldURI").and_then(|f| f.attr("FieldURI")))
+            .find(|uri| self.unsettable.iter().any(|f| f == uri) || (occurrence && *uri == "calendar:Recurrence"))?;
+        Some(format!(
+            "<m:R ResponseClass=\"Error\"><m:MessageText>Set action is invalid for property.</m:MessageText>\
+             <m:ResponseCode>ErrorInvalidPropertySet</m:ResponseCode><m:DescriptiveLinkKey>0</m:DescriptiveLinkKey>\
+             <m:MessageXml><t:FieldURI FieldURI=\"{field}\"/></m:MessageXml><m:Items/></m:R>"
+        ))
+    }
+
     /// The refusal of a sticky note made with its window's size, when that's refused
     /// ([`Data::refuse_note_size`]).
     pub(super) fn refuses_note_size(&self, item: &El) -> Option<String> {

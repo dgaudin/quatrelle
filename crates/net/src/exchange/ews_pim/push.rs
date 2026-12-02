@@ -6,7 +6,7 @@
 //! item — and the guests told when the change asks for it; invitations answered as Outlook
 //! answers them, by the server.
 
-use super::events::guests_written;
+use super::events::{appointment, guests_written};
 use super::*;
 
 /// Send every appointment changed here, noting each one's item on the server in `out`.
@@ -85,6 +85,13 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     changed_too: false,
                     teams_meeting_taken_off: false,
                 });
+            }
+            // A field the server won't let be set on this item: sent again, it's refused again,
+            // at every sync (issue #312). Said once, with the field the server names, and given
+            // up: the server's copy, read in this sync, is kept.
+            Err(x) if crate::ews::property_refused(&x) => {
+                out.refused_changes.push(e.event.uid.clone());
+                out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
             }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
@@ -325,7 +332,26 @@ fn create_item(c: &Client, owner: Option<&str>, own: Option<&str>, e: &CalEvent,
 /// send for its recipients goes in all the same, telling no one. `teams_meeting_taken_off`: the
 /// change takes the Teams meeting out of an appointment that had one ([`updates`]).
 fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: bool, teams_meeting_taken_off: bool) -> Result<Saved> {
-    let updates = updates(e, c.email(), teams_meeting_taken_off);
+    // As Outlook writes only what was changed: the item's copy is read, and only the fields that
+    // differ from it go (issue #312). Every field went, whatever was changed: a reminder set here
+    // rewrote the rule and times, which Exchange won't let be set on some items, and a rule set
+    // again makes a series anew, without its changed occurrences (grommunio). A copy that can't
+    // be read gets every field, as before.
+    let theirs = server_copy(c, id);
+    let there = theirs.as_ref().and_then(appointment);
+    let (mut updates, mut names) = changes(e, c.email(), teams_meeting_taken_off, there.as_ref());
+    if names.is_empty() {
+        // Nothing differs: nothing to send, unless the guests are to be told of it all the same.
+        if !notify {
+            let (new, key) = theirs.as_ref().map_or_else(Default::default, new_id);
+            return Ok(Saved {
+                href: if new.is_empty() { id.to_string() } else { new },
+                etag: if key.is_empty() { change_key.to_string() } else { key },
+                untold: None,
+            });
+        }
+        (updates, names) = changes(e, c.email(), teams_meeting_taken_off, None);
+    }
     let call = |resolution: &str, key: &str, send: &str| {
         call_sending(
             c,
@@ -352,9 +378,23 @@ fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: boo
         r = call("AlwaysOverwrite", "", send);
     }
     // Refused for its recipients: saved telling no one, over whatever is there (as above).
-    let (m, untold) = or_untold(&e.summary, r, || call("AlwaysOverwrite", "", "SendToNone"))?;
+    let (m, untold) = or_untold(&e.summary, r, || call("AlwaysOverwrite", "", "SendToNone")).inspect_err(|x| {
+        // What kind of item, and what was sent: the notice says the appointment's title alone.
+        let kind = theirs.as_ref().and_then(|t| t.text_of("CalendarItemType")).map_or("unknown", str::trim);
+        log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
+    })?;
     let (new, key) = new_id(&m);
     Ok(Saved { href: if new.is_empty() { id.to_string() } else { new }, etag: key, untold })
+}
+
+/// The appointment `id` as the server has it now (its fields as a sync reads them); `None` when
+/// it won't give it.
+fn server_copy(c: &Client, id: &str) -> Option<El> {
+    get_items(c, &[id.to_string()], Shape::Appointment)
+        .inspect_err(|x| log::info!("an appointment's copy on the server not read before changing it: {x}"))
+        .ok()?
+        .into_iter()
+        .find(|it| it.name == "CalendarItem")
 }
 
 /// What the user's copy of someone else's meeting keeps as its organizer made it, neither set nor
@@ -372,29 +412,57 @@ const KEPT_ON_A_GUESTS_COPY: [&str; 4] = ["calendar:Recurrence", "calendar:Start
 /// zone written on a guest's copy, and the whole change with it ("Set action is invalid for
 /// property.", naming `calendar:StartTimeZone`). Two outside meetings changed here were refused
 /// so at every sync on 04/11, which was taken at first for a refused answer.
+#[cfg(test)]
 pub(super) fn updates(e: &CalEvent, me: &str, teams_meeting_taken_off: bool) -> String {
+    changes(e, me, teams_meeting_taken_off, None).0
+}
+
+/// [`updates`] with the fields' names, and only those that differ from `theirs`, the server's
+/// copy when it was read (issue #312): a field it has as it is here isn't set, the rule is taken
+/// off only a copy that has one, as the rooms and optional guests are. `None`: all of them.
+pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
     let guests_copy = !e.my_answer.is_empty();
     let kept = |uri: &str| guests_copy && KEPT_ON_A_GUESTS_COPY.contains(&uri);
-    let mut updates: String = event_fields(e, me)
-        .iter()
-        .filter(|(uri, _)| !kept(uri))
-        .map(|(uri, x)| format!("<t:SetItemField>{}<t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>", tasks::path(uri)))
-        .collect();
+    let now = theirs.map(|t| event_fields(t, me));
+    let mut names = Vec::new();
+    let mut updates = String::new();
+    for (uri, x) in event_fields(e, me) {
+        if kept(uri) || now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| *n == uri && *y == x)) {
+            continue;
+        }
+        updates.push_str(&format!("<t:SetItemField>{}<t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>", tasks::path(uri)));
+        names.push(uri);
+    }
     // Taken off: the Teams meeting's id, from an appointment whose meeting was taken out; the
-    // pattern of an appointment that no longer repeats (an occurrence never had one).
-    let off = [(events::TEAMS_MEETING_ID, teams_meeting_taken_off), ("calendar:Recurrence", e.rrule.is_none() && e.recurrence_id.is_none())];
+    // pattern of an appointment that no longer repeats (an occurrence never had one), where the
+    // server's copy has one.
+    let off = [
+        (events::TEAMS_MEETING_ID, teams_meeting_taken_off),
+        ("calendar:Recurrence", e.rrule.is_none() && e.recurrence_id.is_none() && theirs.is_none_or(|t| t.rrule.is_some())),
+    ];
     for (uri, _) in off.into_iter().filter(|(uri, off)| *off && !kept(uri)) {
         updates.push_str(&format!("<t:DeleteItemField>{}</t:DeleteItemField>", tasks::path(uri)));
+        names.push(uri);
     }
     // A meeting of the user's whose room was taken off loses its resources too (a plain
     // appointment, with no one invited, is left alone: nothing to take off).
     let mine = e.organizer.as_ref().is_none_or(|o| o.email.eq_ignore_ascii_case(me));
-    if mine && !e.attendees.is_empty() && !e.attendees.iter().any(|a| a.is_resource()) {
+    if mine
+        && !e.attendees.is_empty()
+        && !e.attendees.iter().any(|a| a.is_resource())
+        && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_resource()))
+    {
         updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Resources\"/></t:DeleteItemField>");
+        names.push("calendar:Resources");
     }
     // So with its optional guests, all taken off (or all made required).
-    if mine && !e.attendees.is_empty() && !e.attendees.iter().any(|a| a.is_optional()) {
+    if mine
+        && !e.attendees.is_empty()
+        && !e.attendees.iter().any(|a| a.is_optional())
+        && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_optional()))
+    {
         updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/></t:DeleteItemField>");
+        names.push("calendar:OptionalAttendees");
     }
-    updates
+    (updates, names)
 }

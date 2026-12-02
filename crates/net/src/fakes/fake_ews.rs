@@ -84,6 +84,12 @@ pub struct Data {
     pub chunked: bool,
     /// Operations asked for, in order.
     pub calls: Vec<String>,
+    /// Fields (`calendar:Recurrence`) it won't let be set on its appointments, as Exchange keeps
+    /// some for itself on some items: a change setting one is refused (`ErrorInvalidPropertySet`,
+    /// naming it). A changed occurrence's rule is refused so whatever this holds (issue #312).
+    pub unsettable: Vec<String>,
+    /// The fields each change of an appointment set or took off, in order.
+    pub appointment_changes: Vec<Vec<String>>,
     /// The `UpdateItem` bodies asked for, as XML, in order.
     pub updates: Vec<String>,
     /// Connections opened.
@@ -388,6 +394,8 @@ impl Default for Data {
             basic: false,
             chunked: false,
             calls: Vec::new(),
+            unsettable: Vec::new(),
+            appointment_changes: Vec::new(),
             updates: Vec::new(),
             connections: 0,
             handshakes: 0,

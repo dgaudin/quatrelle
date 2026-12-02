@@ -60,6 +60,23 @@ impl Session {
         // Dropped, the server no longer having them: a copy of each is kept (below).
         let mut gone = conflicts::drop_gone_events(p, &sync.gone_events, now);
         gone.extend(conflicts::drop_gone_tasks(p, &sync.gone_tasks, now));
+        // A change the server refused for good (a field it won't let be set, issue #312): not sent
+        // again, and the server's copy, read in this sync, comes back in its place. A changed
+        // occurrence made here that the server never stored has no copy to come back: it goes,
+        // else it stayed, as if stored, for good.
+        if !sync.refused_changes.is_empty() {
+            for e in p.events.iter_mut().filter(|e| sync.refused_changes.contains(&e.event.uid)) {
+                e.dirty = false;
+                e.notify = false;
+            }
+            p.events.retain(|e| {
+                !(sync.refused_changes.contains(&e.event.uid)
+                    && e.href.is_empty()
+                    && e.event.recurrence_id.is_some()
+                    && e.calendar != quatrelle_model::pim::LOCAL
+                    && !quatrelle_model::pim::is_web_calendar(&e.calendar))
+            });
+        }
         // What was stored: its address and version, and no longer to send (unless it changed
         // again meanwhile).
         for (at, x) in sync.pushed_events.iter().enumerate() {

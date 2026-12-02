@@ -91,6 +91,14 @@ impl Data {
                     out.push(refused);
                     continue;
                 }
+                if el.name == "CalendarItem" {
+                    let uri = |u: &El| u.find("FieldURI").and_then(|f| f.attr("FieldURI")).unwrap_or("").to_string();
+                    self.appointment_changes.push(updates.iter().map(uri).collect());
+                }
+                if let Some(refused) = self.refuses_unsettable(el, &updates) {
+                    out.push(refused);
+                    continue;
+                }
                 if matches!(el.name.as_str(), "Contact" | "DistributionList") {
                     match contact_updates(el, &updates) {
                         Ok(()) => {

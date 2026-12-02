@@ -101,6 +101,16 @@ fn plain_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= FIELD_NAME_MAX && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.'))
 }
 
+/// What a refusal to set a field on an item says of itself: its code ([`check_message`] gives it
+/// when the refusal names a field) and the server's own words for it.
+const PROPERTY_REFUSED: [&str; 2] = ["ErrorInvalidPropertySet", "Set action is invalid for property"];
+
+/// Whether a refusal was of a field that can't be set on that item (one the server keeps for
+/// itself there, as a changed occurrence's rule): sent again, it's refused again (issue #312).
+pub(crate) fn property_refused(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
+}
+
 /// What a `…ResponseMessage` said: a refusal in the server's words, with the fields it named
 /// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say). It
 /// reads the server's answer, hostile like any: public for the fuzz target.

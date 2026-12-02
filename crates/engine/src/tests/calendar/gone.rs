@@ -75,3 +75,61 @@ fn an_appointment_deleted_on_the_server_goes_here_too_said_once() {
     assert_eq!(said(&s).len(), 2, "said once");
     done(s);
 }
+
+/// Issue #312: a change the server refuses for good (Exchange keeping a field of the item for
+/// itself) is given up: not sent again, the series as the server has it comes back, and the
+/// changed occurrence made here that the server never stored goes with it (it stayed, as if
+/// stored, for good).
+#[test]
+fn a_change_the_server_refused_for_good_is_given_up() {
+    let mut s = Session::open(Some(temp("refused-change")), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    let start = 1_792_400_400;
+    let series = StoredEvent {
+        calendar: MINE.into(),
+        href: "SERIES1".into(),
+        etag: "ck".into(),
+        event: CalEvent {
+            uid: "standup-1".into(),
+            summary: "Stand-up".into(),
+            start,
+            end: start + 1800,
+            rrule: Some("FREQ=WEEKLY".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let occurrence = StoredEvent {
+        href: String::new(),
+        etag: String::new(),
+        event: CalEvent { recurrence_id: Some(start + 7 * 86_400), summary: "Stand-up, that week".into(), rrule: None, ..series.event.clone() },
+        dirty: true,
+        ..series.clone()
+    };
+    let mut changed = series.clone();
+    changed.event.location = "Room 2".into();
+    changed.dirty = true;
+    s.pim_mut(&id).calendars = vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }];
+    s.pim_mut(&id).events = vec![changed, occurrence];
+    let refused = DavSync {
+        calendars: Some(vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }]),
+        synced_calendars: vec![MINE.into()],
+        events: vec![series.clone()],
+        refused_changes: vec!["standup-1".into()],
+        errors: vec![
+            "Stand-up: Set action is invalid for property. (ErrorInvalidPropertySet: calendar:Recurrence); the server's copy is kept".into(),
+        ],
+        ..Default::default()
+    };
+    s.apply_dav(&id, &refused);
+    let parts: Vec<(Option<i64>, bool, &str)> =
+        s.pim[&id].events.iter().map(|e| (e.event.recurrence_id, e.dirty, e.event.location.as_str())).collect();
+    assert_eq!(parts, [(None, false, "")], "the series as the server has it, nothing left to send");
+    done(s);
+}

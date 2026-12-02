@@ -11,9 +11,9 @@ mod refusals;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
-pub(crate) use refusals::operation;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
+pub(crate) use refusals::{operation, property_refused};
 
 impl Client {
     /// Connect and check the password (asks for the Inbox).
