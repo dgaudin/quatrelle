@@ -63,6 +63,7 @@
 	Discard	Отменить
 	Disconnected: {error}	Нет связи: {error}
 	Document	Документ
+	Don't answer	Не отвечать
 	Don't run later rules on mail this one matches	Не применять следующие правила к письмам, подходящим под это
 	Downloading the attachments…	Загрузка вложений…
 	Downloading the message…	Загрузка письма…

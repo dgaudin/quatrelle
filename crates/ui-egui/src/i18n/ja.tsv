@@ -63,6 +63,7 @@
 	Discard	破棄
 	Disconnected: {error}	切断されました: {error}
 	Document	ドキュメント
+	Don't answer	返信しない
 	Don't run later rules on mail this one matches	このルールに一致したメールには以降のルールを適用しない
 	Downloading the attachments…	添付ファイルをダウンロードしています…
 	Downloading the message…	メッセージをダウンロードしています…

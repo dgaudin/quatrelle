@@ -63,6 +63,7 @@
 	Discard	捨棄
 	Disconnected: {error}	已中斷連線: {error}
 	Document	文件
+	Don't answer	不回覆
 	Don't run later rules on mail this one matches	符合此規則的郵件不再套用後續規則
 	Downloading the attachments…	正在下載附件…
 	Downloading the message…	正在下載郵件…
