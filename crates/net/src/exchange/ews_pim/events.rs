@@ -188,6 +188,11 @@ pub fn own_organizer(e: &mut CalEvent, it: &El, owner: &str) {
     if e.organizer.is_none() && owner.contains('@') && it.text_of("MyResponseType").is_some_and(|r| r.trim() == "Organizer") {
         let name = it.child("Organizer").and_then(|o| o.find("Mailbox")).map(|mb| text(mb, "Name")).unwrap_or_default();
         e.organizer = Some(Attendee { email: owner.to_ascii_lowercase(), name, ..Default::default() });
+        // Their own place among the guests (Outlook lists the organizer there) is accepted, as
+        // below, whatever answer the server gives it (issue #144).
+        for a in e.attendees.iter_mut().filter(|a| a.email.eq_ignore_ascii_case(owner)) {
+            a.partstat = "ACCEPTED".into();
+        }
     }
 }
 
@@ -309,6 +314,7 @@ fn appointment(it: &El) -> Option<CalEvent> {
     let reminder = (it.text_of("ReminderIsSet") == Some("true"))
         .then(|| it.text_of("ReminderMinutesBeforeStart").and_then(|m| m.trim().parse::<i64>().ok()))
         .flatten();
+    let organizer = it.child("Organizer").and_then(person);
     let mut attendees = Vec::new();
     // The people invited, then the rooms and equipment booked (Exchange's resources, kept
     // apart as `RESOURCE`: a room's mailbox books itself and isn't a guest).
@@ -317,7 +323,12 @@ fn appointment(it: &El) -> Option<CalEvent> {
         if let Some(l) = it.child(list) {
             for a in l.children("Attendee").take(500) {
                 if let Some(mut p) = person(a) {
+                    // The organizer among the guests (Outlook lists them) attends their own
+                    // meeting, whatever answer the server gives that place, grommunio's being
+                    // none (issue #144): it read as waiting for their answer, tentative.
+                    let organizes = organizer.as_ref().is_some_and(|o| o.email.eq_ignore_ascii_case(&p.email));
                     p.partstat = match a.text_of("ResponseType").unwrap_or("") {
+                        _ if organizes => "ACCEPTED",
                         "Accept" | "Organizer" => "ACCEPTED",
                         "Decline" => "DECLINED",
                         "Tentative" => "TENTATIVE",
@@ -365,7 +376,7 @@ fn appointment(it: &El) -> Option<CalEvent> {
         end,
         all_day,
         rrule: it.child("Recurrence").and_then(recurrence_json).as_ref().and_then(rrule_of),
-        organizer: it.child("Organizer").and_then(person),
+        organizer,
         attendees,
         status: if it.text_of("IsCancelled") == Some("true") { "CANCELLED".into() } else { String::new() },
         categories: it

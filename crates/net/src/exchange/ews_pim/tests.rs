@@ -322,6 +322,39 @@ fn ones_own_meeting_is_known_by_the_answer_organizer() {
     assert_eq!(e.my_answer, "ACCEPTED", "and it carries the owner's answer");
 }
 
+/// Issue #144: a meeting the user organized, with them on its guest list (as Outlook lists the
+/// organizer) and that place given no answer (grommunio gives none; `Unknown`), comes accepted for
+/// them: it read "No answer yet". Named by an internal (`EX`) address, the owner's place is
+/// accepted once they are known as the organizer. The other guests' answers stay.
+#[test]
+fn the_organizers_own_place_among_the_guests_is_accepted() {
+    let xml = |organizer: &str, response: &str| {
+        format!(
+            "<t:CalendarItem><t:ItemId Id=\"E1\"/><t:Subject>1-2-1</t:Subject><t:UID>one-1</t:UID>\
+             <t:Start>2026-10-16T10:00:00Z</t:Start><t:End>2026-10-16T10:30:00Z</t:End>\
+             <t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:MyResponseType>Organizer</t:MyResponseType>\
+             <t:Organizer><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>{organizer}</t:EmailAddress></t:Mailbox></t:Organizer>\
+             <t:RequiredAttendees>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>Riley@Contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             <t:Attendee><t:Mailbox><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox>{response}</t:Attendee>\
+             </t:RequiredAttendees></t:CalendarItem>"
+        )
+    };
+    let answers = |e: &CalEvent| e.attendees.iter().map(|a| a.partstat.clone()).collect::<Vec<_>>();
+    for response in ["", "<t:ResponseType>Unknown</t:ResponseType>", "<t:ResponseType>NoResponseReceived</t:ResponseType>"] {
+        let doc = parse(&xml("riley@contoso.example", response));
+        let e = event_of(doc.find("CalendarItem").unwrap()).unwrap();
+        assert_eq!(answers(&e), ["ACCEPTED", "NEEDS-ACTION"], "{response}");
+        // By an internal address: known as the organizer by their answer.
+        let doc = parse(&xml("/O=CONTOSO/CN=RILEY", response));
+        let it = doc.find("CalendarItem").unwrap();
+        let mut e = event_of(it).unwrap();
+        assert_eq!(answers(&e), ["NEEDS-ACTION", "NEEDS-ACTION"], "{response}: not known yet");
+        own_organizer(&mut e, it, "riley@contoso.example");
+        assert_eq!(answers(&e), ["ACCEPTED", "NEEDS-ACTION"], "{response}");
+    }
+}
+
 /// An appointment's version (its sequence number) is read; absent or unreadable is 0.
 #[test]
 fn an_appointment_carries_its_version() {
