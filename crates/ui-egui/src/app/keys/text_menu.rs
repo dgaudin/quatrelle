@@ -5,21 +5,19 @@
 //! alone nothing could be pasted into them. The text being written keeps its own fuller menu
 //! ([`crate::rich_edit::text_menu`], which says so with [`own_menu`]).
 //!
-//! A choice gives the box the keyboard back and its key in the window's next input
-//! ([`picked_input`]), so the box answers it as a key typed: Paste reads what Ctrl+V reads. The
-//! right press moves the box's cursor, so what's cut or copied is the selection made before it; a
+//! Cut, Copy and Paste are asked of the window as viewport commands (the clipboard is read
+//! then); Select all has no command, so it gives the box the keyboard back and its key in the
+//! window's next input ([`picked_input`]), and the box answers it as a key typed. The right
+//! press moves the box's cursor, so what's cut or copied is the selection made before it; a
 //! password field offers neither. Run once a pass, after the window's contents (the main
 //! window's end, and each window of its own's pass); not in a browser page.
 
 use egui::text_edit::TextEditState;
 
-/// What an item picked in a text box's right-click menu does. Cut, Copy and Paste are asked of
-/// the window as viewport commands (the clipboard is read then); Select all has no command, so
-/// it waits for the window's next input as its key ([`picked_input`]).
+/// What an item picked in a text box's right-click menu can leave behind: only Select all has
+/// no viewport command, so it waits for the window's next input as its key ([`picked_input`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Picked {
-    Cut,
-    Copy,
     SelectAll,
 }
 
@@ -29,14 +27,11 @@ fn picked_id(viewport: egui::ViewportId) -> egui::Id {
 }
 
 /// The item picked in a text box's menu, given to `raw`, its window's input, as its key: the text
-/// box answers it as a key typed (Paste reads what Ctrl+V reads). Run first in the window's
-/// input, before the app's own keys.
+/// box answers it as a key typed. Run first in the window's input, before the app's own keys.
 pub fn picked_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     let id = picked_id(raw.viewport_id);
     let Some(picked) = ctx.data_mut(|d| d.get_temp::<Picked>(id).inspect(|_| d.remove::<Picked>(id))) else { return };
     let event = match picked {
-        Picked::Cut => egui::Event::Cut,
-        Picked::Copy => egui::Event::Copy,
         Picked::SelectAll => egui::Event::Key {
             key: egui::Key::A,
             physical_key: Some(egui::Key::A),
@@ -107,9 +102,9 @@ pub(crate) fn text_box_menu(ctx: &egui::Context) {
                     // Asked of the window, as the key is: the clipboard is read then, files,
                     // text or a picture as Ctrl+V reads them.
                     ctx.send_viewport_cmd(cmd);
-                } else {
+                } else if let Some(picked) = picked_item {
                     // No command for it: its key in the window's next input ([`picked_input`]).
-                    ctx.data_mut(|d| d.insert_temp(picked_id(ctx.viewport_id()), picked_item.expect("Select all has no viewport command")));
+                    ctx.data_mut(|d| d.insert_temp(picked_id(ctx.viewport_id()), picked));
                 }
                 ctx.request_repaint();
             }
@@ -143,13 +138,10 @@ mod tests {
         assert!(raw.events.is_empty());
         picked_input(&ctx, &mut raw);
         assert!(raw.events.is_empty(), "nothing picked");
-        ctx.data_mut(|d| d.insert_temp(picked_id(raw.viewport_id), Picked::Copy));
-        picked_input(&ctx, &mut raw);
-        assert_eq!(raw.events, vec![egui::Event::Copy]);
-        picked_input(&ctx, &mut raw);
-        assert_eq!(raw.events.len(), 1, "given once");
         ctx.data_mut(|d| d.insert_temp(picked_id(raw.viewport_id), Picked::SelectAll));
         picked_input(&ctx, &mut raw);
         assert!(matches!(&raw.events[0], egui::Event::Key { key: egui::Key::A, pressed: true, .. }));
+        picked_input(&ctx, &mut raw);
+        assert_eq!(raw.events.len(), 1, "given once");
     }
 }

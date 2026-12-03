@@ -150,7 +150,8 @@ fn a_paste_from_the_menu_inserts_what_the_clipboard_reads() {
     let mut text = "hello".to_string();
     let id = egui::Id::unique("text");
     fn run(ctx: &egui::Context, text: &mut String, id: egui::Id, events: Vec<Event>) -> egui::FullOutput {
-        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
+        let input =
+            RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(input, |ui| {
             ui.add(egui::TextEdit::singleline(text).id(id));
             crate::app::text_box_menu(ui.ctx());
