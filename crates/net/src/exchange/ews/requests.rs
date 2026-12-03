@@ -8,12 +8,14 @@ use super::*;
 mod gate;
 mod learnt;
 mod refusals;
+mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
 pub(crate) use refusals::{operation, property_refused};
+pub(super) use split::refusal_note;
 
 impl Client {
     /// Connect and check the password (asks for the Inbox).
@@ -124,6 +126,11 @@ impl Client {
         if took {
             self.set_signed_in();
             gate.took(&self.user, &self.password);
+        } else {
+            // Which of the server's machines gave the challenge and which refused its answer: a
+            // proxy that passes the two to different ones shows in the log (issue #372).
+            let anchored = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("X-AnchorMailbox"));
+            log::warn!("{}", refusal_note(&first.headers, &resp.headers, anchored));
         }
         drop(answering);
         Ok((resp, Some(took)))
