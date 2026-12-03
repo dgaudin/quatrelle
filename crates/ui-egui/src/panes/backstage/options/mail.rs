@@ -83,6 +83,16 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 }
             });
             ui.add_space(8.0);
+            // The folders whose mail is left unread, from their own menus (issue #203).
+            let left: Vec<String> = s.prefs.unread_folders.iter().filter_map(|r| s.folder(&r.account, &r.folder)).map(crate::i18n::folder).collect();
+            if !left.is_empty() {
+                let names = left.join(", ");
+                ui.label(
+                    egui::RichText::new(tf!("Not in {folders}: a folder's right-click menu turns it off and on.", folders = names))
+                        .color(t.faint)
+                        .small(),
+                );
+            }
         }
         // The size new messages are written in (issue #267): one the message's size box offers,
         // Quatrelle's own 11 points unless chosen.
