@@ -562,7 +562,8 @@ fn how_often_drafts_are_saved_is_chosen_in_options() {
     let ctx = egui::Context::default();
     let tall = egui::vec2(1280.0, 3000.0);
     frame_sized(&ctx, &mut a, vec![], tall);
-    a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+    // The setting is in Options › Mail since Options was split into sections.
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "mail");
     for _ in 0..3 {
         frame_sized(&ctx, &mut a, vec![], tall);
     }
