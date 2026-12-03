@@ -195,6 +195,12 @@ fn right_click_in_the_message_copies_only_with_a_selection() {
     });
     assert!(icon, "the Copy item has its icon beside the label");
     assert!(click_menu(&mut a, "Copy").is_none(), "greyed out: nothing is copied");
+    // Select all in the menu: the whole message is selected, and Copy then copies it.
+    right_click(&mut a, at);
+    click_menu(&mut a, "Select all");
+    right_click(&mut a, at);
+    let text = click_menu(&mut a, "Copy").expect("after Select all, Copy is offered");
+    assert!(text.contains(body), "the whole message is selected and copied: {text:?}");
     // Something selected (Ctrl+A here): Copy is offered and copies it.
     press(&ctx, &mut a, at);
     tall(&ctx, &mut a, vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);

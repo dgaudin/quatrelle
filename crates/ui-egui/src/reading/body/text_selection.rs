@@ -540,6 +540,15 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>, s: &Ses
                 ui.ctx().copy_text(d.text(whole));
                 ui.close();
             }
+            if ui
+                .button((crate::widgets::menu_icon(None), tl!("Select all")))
+                .on_hover_text(tl!("Ctrl+A"))
+                .clicked()
+            {
+                d.anchor = Some(Mark::START);
+                d.head = Some(Mark::END);
+                ui.close();
+            }
             // Traduction, as Outlook's right-click has it: the selection when there is one, the whole
             // message otherwise; greyed out without a language model in Options, and while an answer
             // to a question is still waited for, as the Assistant menu's entries are.
