@@ -207,10 +207,13 @@ impl Session {
         let own = FolderRef { account: account.to_string(), folder: folder.to_string() };
         let off_here = self.prefs.unread_folders.contains(&own);
         let on = on.unwrap_or(off_here);
+        // A folder within one whose mail is left unread is left unread too, whichever way it's
+        // turned here: refuse both, so the command never says on where the folder above says off
+        // (nor adds a redundant entry under it).
+        if let Some(above) = self.unread_folder_of(account, folder).filter(|f| f.folder != folder) {
+            return Err(CmdError::Params(format!("`{folder}` is within `{}`, whose mail is left unread: change it there", above.folder)));
+        }
         if on {
-            if !off_here && let Some(above) = self.unread_folder_of(account, folder) {
-                return Err(CmdError::Params(format!("`{folder}` is within `{}`, whose mail is left unread: turn it on there", above.folder)));
-            }
             self.prefs.unread_folders.retain(|f| *f != own);
         } else if !off_here {
             let delimiter = self.delimiter(account);

@@ -48,9 +48,15 @@ fn a_folder_can_keep_its_mail_unread_in_the_reading_pane() {
     s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
     assert!(seen(&s, &k), "opened in its own window");
 
-    // Set on the folder above, a folder within it can't be turned back on alone.
+    // Set on the folder above, a folder within it can't be turned back on alone — nor turned off
+    // again (a redundant entry under it), whichever way.
     let sub_on = json!({"account": "sample", "folder": "Projects/Short film", "on": true});
     assert!(s.run("folder.markReadWhenShown", &sub_on).is_err());
+    let sub_off = json!({"account": "sample", "folder": "Projects/Short film", "on": false});
+    assert!(s.run("folder.markReadWhenShown", &sub_off).is_err(), "off under an off parent is refused too");
+    s.prefs.unread_folders.push(crate::FolderRef { account: "sample".into(), folder: "Projects/Short film".into() });
+    assert!(s.run("folder.markReadWhenShown", &sub_on).is_err(), "even when the subfolder is off itself: the parent stays off");
+    s.prefs.unread_folders.pop();
     assert_eq!(s.unread_folder_of("sample", "Projects/Short film").map(|f| f.folder.as_str()), Some("Projects"));
     assert!(s.unread_folder_of("sample", "INBOX").is_none());
     assert!(s.unread_folder_of("sample", "Projects2").is_none(), "a folder whose name only starts the same isn't within it");
