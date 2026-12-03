@@ -204,7 +204,7 @@ fn a_tall_dialogs_buttons_stay_in_sight() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let size = egui::vec2(1280.0, 560.0);
-    a.ui.dialog = Some(Dialog::add_account_with("zoe@hotmail.com", true));
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@example.com", true));
     for _ in 0..4 {
         frame_sized(&ctx, &mut a, vec![], size);
     }

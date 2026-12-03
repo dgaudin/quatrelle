@@ -140,3 +140,45 @@ fn a_password_is_never_cut_or_copied() {
         }
     }
 }
+
+/// Paste from the right-click menu asks the window for the clipboard, and what it reads lands in
+/// the box, replacing the selection (end to end).
+#[test]
+fn a_paste_from_the_menu_inserts_what_the_clipboard_reads() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut text = "hello".to_string();
+    let id = egui::Id::unique("text");
+    fn run(ctx: &egui::Context, text: &mut String, id: egui::Id, events: Vec<Event>) -> egui::FullOutput {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            ui.add(egui::TextEdit::singleline(text).id(id));
+            crate::app::text_box_menu(ui.ctx());
+        });
+        out.textures_delta.clear();
+        out
+    }
+    run(&ctx, &mut text, id, vec![]);
+    ctx.memory_mut(|m| m.request_focus(id));
+    run(&ctx, &mut text, id, vec![]);
+    {
+        let mut state = egui::text_edit::TextEditState::load(&ctx, id).unwrap();
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::select_all_str("hello")));
+        state.store(&ctx, id);
+    }
+    run(&ctx, &mut text, id, vec![]);
+    let rect = ctx.read_response(id).unwrap().rect;
+    let right = |pressed| Event::PointerButton { pos: rect.center(), button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+    run(&ctx, &mut text, id, vec![Event::PointerMoved(rect.center())]);
+    run(&ctx, &mut text, id, vec![right(true), right(false)]);
+    let out = run(&ctx, &mut text, id, vec![]);
+    let paste = clickables(&out).into_iter().find(|(l, _, _)| l.starts_with("Paste")).expect("Paste in the menu").2.center();
+    let click = |pressed| Event::PointerButton { pos: paste, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    run(&ctx, &mut text, id, vec![Event::PointerMoved(paste)]);
+    run(&ctx, &mut text, id, vec![click(true), click(false)]);
+    assert_eq!(ctx.memory(|m| m.focused()), Some(id), "the box gets the keyboard back for the paste");
+    // The window reads the clipboard (RequestPaste, as Ctrl+V) and answers with a Paste event;
+    // the box inserts it where its cursor is, replacing the selection.
+    run(&ctx, &mut text, id, vec![egui::Event::Paste("pasted text".to_string())]);
+    assert_eq!(text, "pasted text");
+}

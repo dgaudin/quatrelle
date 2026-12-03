@@ -13,12 +13,13 @@
 
 use egui::text_edit::TextEditState;
 
-/// What an item picked in a text box's right-click menu does.
+/// What an item picked in a text box's right-click menu does. Cut, Copy and Paste are asked of
+/// the window as viewport commands (the clipboard is read then); Select all has no command, so
+/// it waits for the window's next input as its key ([`picked_input`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Picked {
     Cut,
     Copy,
-    Paste,
     SelectAll,
 }
 
@@ -36,7 +37,6 @@ pub fn picked_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     let event = match picked {
         Picked::Cut => egui::Event::Cut,
         Picked::Copy => egui::Event::Copy,
-        Picked::Paste => egui::Event::Paste(String::new()),
         Picked::SelectAll => egui::Event::Key {
             key: egui::Key::A,
             physical_key: Some(egui::Key::A),
@@ -93,33 +93,23 @@ pub(crate) fn text_box_menu(ctx: &egui::Context) {
     let shown = response.context_menu(|ui| {
         ui.set_min_width(190.0);
         let items = [
-            (Some(crate::icons::Icon::Cut), "Cut", "Ctrl+X", Picked::Cut, copies),
-            (Some(crate::icons::Icon::Copy), "Copy", "Ctrl+C", Picked::Copy, copies),
-            (Some(crate::icons::Icon::Paste), "Paste", "Ctrl+V", Picked::Paste, true),
-            (Some(crate::icons::Icon::SelectAll), "Select all", "Ctrl+A", Picked::SelectAll, true),
+            (Some(crate::icons::Icon::Cut), "Cut", "Ctrl+X", None, Some(egui::ViewportCommand::RequestCut), copies),
+            (Some(crate::icons::Icon::Copy), "Copy", "Ctrl+C", None, Some(egui::ViewportCommand::RequestCopy), copies),
+            (Some(crate::icons::Icon::Paste), "Paste", "Ctrl+V", None, Some(egui::ViewportCommand::RequestPaste), true),
+            (Some(crate::icons::Icon::SelectAll), "Select all", "Ctrl+A", Some(Picked::SelectAll), None, true),
         ];
-        for (icon, label, keys, item, enabled) in items {
+        for (icon, label, keys, picked_item, cmd, enabled) in items {
             // As the message's own text menu writes them (`rich_edit::menu_item`).
             if crate::rich_edit::menu_item(ui, icon, label, tl!(keys), enabled, false) {
                 let ctx = ui.ctx().clone();
                 ctx.memory_mut(|m| m.request_focus(target));
-                let picked = picked_id(ctx.viewport_id());
-                match item {
+                if let Some(cmd) = cmd {
                     // Asked of the window, as the key is: the clipboard is read then, files,
                     // text or a picture as Ctrl+V reads them.
-                    Picked::Cut => {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::RequestCut);
-                    }
-                    Picked::Copy => {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::RequestCopy);
-                    }
-                    Picked::Paste => {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
-                    }
+                    ctx.send_viewport_cmd(cmd);
+                } else {
                     // No command for it: its key in the window's next input ([`picked_input`]).
-                    Picked::SelectAll => {
-                        ctx.data_mut(|d| d.insert_temp(picked, item));
-                    }
+                    ctx.data_mut(|d| d.insert_temp(picked_id(ctx.viewport_id()), picked_item.expect("Select all has no viewport command")));
                 }
                 ctx.request_repaint();
             }
