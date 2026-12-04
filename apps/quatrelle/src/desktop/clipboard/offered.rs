@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 /// A kind of content a paste reads.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Kind {
+    /// Windows reads a copied page its own way, without asking.
+    #[cfg_attr(windows, allow(dead_code))]
     Html,
     Picture,
 }
@@ -24,6 +26,7 @@ const WAIT: Duration = Duration::from_millis(250);
 
 /// The kinds of content the clipboard's owner offers, of those a paste reads (plain text is
 /// read by egui itself, without this asking).
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Offered {
     html: bool,
@@ -31,9 +34,12 @@ struct Offered {
 }
 
 /// The names of the targets each kind is read as (arboard's, `platform/linux/x11.rs`).
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 const HTML: &[&str] = &["text/html"];
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 const PICTURE: &[&str] = &["image/png", "image/jpeg", "image/bmp", "image/gif", "image/tiff", "image/x-ms-bmp", "image/vnd.microsoft.icon"];
 
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 impl Offered {
     /// From the names of the targets offered.
     fn of<'a>(names: impl IntoIterator<Item = &'a str>) -> Offered {
@@ -71,6 +77,7 @@ impl Offered {
 }
 
 /// Whether `kind` is worth asking the clipboard for: offered, or what's offered isn't known.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 fn worth(offered: Option<Offered>, kind: Kind) -> bool {
     offered.is_none_or(|o| o.has(kind))
 }
@@ -79,12 +86,6 @@ fn worth(offered: Option<Offered>, kind: Kind) -> bool {
 #[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn may_hold(kind: Kind) -> bool {
     worth(Offered::ask(), kind)
-}
-
-/// Whether the clipboard may hold `kind` (elsewhere there's no list to ask for: read to see).
-#[cfg(not(all(unix, not(target_os = "macos"))))]
-pub(crate) fn may_hold(_: Kind) -> bool {
-    true
 }
 
 /// The names of the clipboard's targets, asked of its owner (`TARGETS`).

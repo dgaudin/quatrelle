@@ -14,10 +14,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 const SCALES: RangeInclusive<f32> = 0.5..=3.0;
 /// The interface font's size on a GNOME desktop left as it came (Cantarell 11, Adwaita Sans 11):
 /// one chosen larger is text that much larger.
-#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) const GNOME_POINTS: f32 = 11.0;
 /// KDE Plasma's (Noto Sans 10).
-#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) const KDE_POINTS: f32 = 10.0;
 
 /// What the system asks of the window's text, shared with the thread that follows the desktop.
@@ -51,7 +51,7 @@ pub(crate) fn from_windows(percent: Option<u32>) -> Option<f32> {
 /// GNOME's interface font, a Pango description: its family, any style words, then its size in
 /// points (`Cantarell 11`, `Noto Sans Bold 10`). The family and the size; `None` for one without
 /// a size.
-#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn pango_font(description: &str) -> Option<(String, f32)> {
     const STYLES: [&str; 14] = [
         "Thin",
@@ -81,7 +81,7 @@ pub(crate) fn pango_font(description: &str) -> Option<(String, f32)> {
 
 /// KDE's general font, as `kdeglobals` keeps it: `Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1`
 /// (its family, then its size in points).
-#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn kde_font(value: &str) -> Option<(String, f32)> {
     let mut fields = value.split(',');
     let family = fields.next()?.trim();
@@ -92,7 +92,7 @@ pub(crate) fn kde_font(value: &str) -> Option<(String, f32)> {
 /// The desktop's interface font family and text scale, from what it said (`None` where it said
 /// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's, times its text
 /// scaling factor.
-#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn chosen(gnome_font: Option<&str>, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
     let (font, base) = match kde.and_then(kde_font) {
         Some(font) => (Some(font), KDE_POINTS),
