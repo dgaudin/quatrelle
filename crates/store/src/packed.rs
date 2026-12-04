@@ -52,6 +52,22 @@ fn is_quatrelles(dir: &Path) -> bool {
     dir.file_name().is_some_and(|n| n == crate::location::FILES_FOLDER || n == crate::legacy::OLD_FILES)
 }
 
+/// Whether a data file that wouldn't open is damaged, so it's set aside and a new one started.
+/// Not when another copy of Quatrelle has it open, nor when a repair was stopped (a file it may
+/// not write) or a transaction is still going, nor when it is a data file of an older format
+/// (`UpgradeRequired`), nor when the disk failed: setting it aside then put an account's mail out
+/// of reach for nothing. Only what isn't a data file is.
+pub(super) fn damaged(e: &redb::DatabaseError) -> bool {
+    match e {
+        redb::DatabaseError::DatabaseAlreadyOpen
+        | redb::DatabaseError::RepairAborted
+        | redb::DatabaseError::UpgradeRequired(_)
+        | redb::DatabaseError::TransactionInProgress => false,
+        redb::DatabaseError::Storage(redb::StorageError::Io(e)) => e.kind() == io::ErrorKind::InvalidData,
+        _ => true,
+    }
+}
+
 /// Open an account's data file, making it when it isn't there. On Unix only its owner may read
 /// it: made so before anything is written to it, and closed if an earlier version left it open
 /// to the computer's other accounts.
@@ -247,6 +263,7 @@ impl Packs {
             }
             // The disk failing isn't damage (a file that isn't a data file is: InvalidData).
             Err(redb::DatabaseError::Storage(redb::StorageError::Io(e))) if e.kind() != io::ErrorKind::InvalidData => return Err(e),
+            Err(e) if !damaged(&e) => return Err(other(format!("{}: {e}", path.display()))),
             Err(e) => {
                 // Damaged: set aside, and start again (the server has the mail of most accounts).
                 let aside = path.with_extension(format!("{EXTENSION}.damaged"));

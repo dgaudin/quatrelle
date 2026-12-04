@@ -655,3 +655,20 @@ fn a_damaged_list_with_the_folder_not_there_stops_the_opening() {
     assert!(Store::open_packed(&app, &files).is_ok_and(|s| s.data_file("a1").is_none()));
     let _ = std::fs::remove_dir_all(t);
 }
+
+/// A data file another copy of Quatrelle has open is never set aside as damaged, nor one whose
+/// repair was stopped, one of an older format, or one whose disk failed: only what isn't a data
+/// file is.
+#[test]
+fn only_a_damaged_data_file_is_set_aside() {
+    use redb::{DatabaseError, StorageError};
+    use std::io;
+    let damaged = super::super::damaged;
+    assert!(!damaged(&DatabaseError::DatabaseAlreadyOpen));
+    assert!(!damaged(&DatabaseError::RepairAborted), "a repair stopped");
+    assert!(!damaged(&DatabaseError::TransactionInProgress));
+    assert!(!damaged(&DatabaseError::UpgradeRequired(2)), "a data file of an older format");
+    assert!(!damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::PermissionDenied)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Io(io::Error::from(io::ErrorKind::InvalidData)))));
+    assert!(damaged(&DatabaseError::Storage(StorageError::Corrupted("a page".into()))));
+}
