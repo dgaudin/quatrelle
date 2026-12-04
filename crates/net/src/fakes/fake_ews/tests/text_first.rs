@@ -592,26 +592,31 @@ fn a_refused_sign_in_is_tried_once_for_a_message() {
 }
 
 /// A password changed while the account is open: the text request is refused, and that is told as
-/// the connection's failure. A second request for the whole message would cost a second refused
-/// sign-in, which on Active Directory counts toward locking the account.
+/// the connection's failure. Its sign-in is done once more, as one refused with a password the
+/// server took is once in the run (#342: a proxy may have lost its challenge). A request for the
+/// whole message would cost one more refused sign-in, which on Active Directory counts toward
+/// locking the account.
 #[test]
-fn a_password_changed_meanwhile_costs_one_refused_sign_in_for_a_message() {
+fn a_password_changed_meanwhile_is_paid_for_the_text_alone() {
     let (d, _) = inbox_of(1);
     let server = serve(d);
     let store = crate::fake::tests_store("ews-text-first-changed");
     let mut pool = start(&server, &store);
+    // Online comes before the account's calendars are synced and it subscribes to its changes: one
+    // of those refused would ask for the password before the message is opened, or take the sign-in
+    // done again.
+    eventually("the account at rest", || server.data.lock().unwrap().calls.iter().any(|c| c == "Subscribe"));
     let key = key_of(&store, "M0");
     {
         let mut d = server.data.lock().unwrap();
         d.password_changed = true;
         d.forget_sign_in = true;
     }
-    // The sync's own requests meet the refusal too: only the message's are counted.
-    let refused = || server.data.lock().unwrap().refused_sign_ins.iter().filter(|op| *op == "GetItem").count();
+    let refused = || server.data.lock().unwrap().refused_sign_ins.clone();
     open(&mut pool, &key);
     let seen = until(&pool, "the failure", |e| is_failed(e, &key));
     assert!(!seen.iter().any(|e| matches!(e, Event::TextFirst { .. } | Event::Body { .. })), "{seen:?}");
-    assert_eq!(refused(), 1, "one request for the text, none for the whole message");
+    assert_eq!(refused(), ["GetItem", "GetItem"], "the text's request and its sign-in done again, none for the whole message");
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
