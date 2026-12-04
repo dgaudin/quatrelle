@@ -409,6 +409,28 @@ fn the_rooms_menu_books_rooms_and_equipment() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A click inside Rooms…' menu that chooses nothing (on its words, its scroll bar) leaves it
+/// open: it closed on any click inside it (upstream b7019596).
+#[test]
+fn a_click_inside_the_rooms_menu_choosing_nothing_keeps_it_open() {
+    let (mut a, dir) = app("rooms-menu-stays");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 900.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    a.session.rooms.insert(
+        "sample".into(),
+        quatrelle_engine::Fetched::Ready(quatrelle_engine::RoomFinder { lists: Vec::new(), rooms: Vec::new(), from_calendar: false }),
+    );
+    a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 3600)));
+    let at = settled_text_at(&ctx, &mut a, "Rooms…", size).expect("the Rooms… button");
+    click_at(&ctx, &mut a, at, 1, size);
+    let none = "No rooms are offered here yet: a room booked in one of your meetings shows here.";
+    let words = settled_text_at(&ctx, &mut a, none, size).expect("the menu is open");
+    click_at(&ctx, &mut a, words, 1, size);
+    assert!(settled_text_at(&ctx, &mut a, none, size).is_some(), "still open");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A Teams meeting that couldn't be changed or deleted says so in the interface's language:
 /// Quatrelle's words translated, Graph's status and code as they came.
 #[test]

@@ -147,3 +147,21 @@ fn with_no_templates_the_menu_says_so() {
     assert!(a.ui.dialog.is_none(), "nothing to edit");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A click in My templates' menu on none of its items (between its two parts) leaves it open:
+/// it closed on any click inside it, its scroll bar's included (upstream b7019596).
+#[test]
+fn a_click_inside_my_templates_choosing_nothing_keeps_it_open() {
+    let (mut a, ctx, dir) = writing("templates-stay-open");
+    click_text(&ctx, &mut a, "My templates");
+    let shown = drawn_at(&ctx, &mut a);
+    let at = |text: &str| shown.iter().rev().find(|(d, _)| d == text).map(|(_, r)| *r).unwrap_or_else(|| panic!("{text} drawn"));
+    let (last, next) = (at("Directions"), at("New template…"));
+    click_at(&ctx, &mut a, egui::pos2(last.center().x, (last.bottom() + next.top()) / 2.0), 1, SIZE);
+    assert!(drawn(&ctx, &mut a).iter().any(|s| s == "Directions"), "still open");
+    assert_eq!(a.session.compose.as_ref().map(|c| c.body.as_str()), Some("Hello,\n\nSee you."), "nothing put in");
+    // A template chosen closes it.
+    click_text(&ctx, &mut a, "Bank details");
+    assert!(!drawn(&ctx, &mut a).iter().any(|s| s == "Directions"), "closed by a choice");
+    let _ = std::fs::remove_dir_all(dir);
+}

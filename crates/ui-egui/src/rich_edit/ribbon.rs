@@ -430,7 +430,11 @@ fn include(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range
     // My templates (upstream issue #327): one put in at the cursor, a new one (from the
     // selection), the templates to edit; beside Signature, as the other pieces put in.
     let r = widgets::big_button(ui, Icon::Template, "My templates", &t, !c.sending);
-    egui::Popup::menu(&r).show(|ui| super::templates::menu(ui, ed, c, input.templates, sel, acts));
+    // Closed by a click outside it or a template chosen (each item closes it), not one on its
+    // scroll bar or between its parts (upstream b7019596).
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| super::templates::menu(ui, ed, c, input.templates, sel, acts));
 }
 
 /// Tags: high and low importance.

@@ -48,7 +48,10 @@ const MENU_ROOMS: usize = 200;
 pub(super) fn rooms_menu(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let account = f.account_id();
     let known = s.rooms_now(&account);
-    let open = ui.menu_button((widgets::menu_icon(Some(Icon::Room)), tl!("Rooms…")), |ui| {
+    // Closed by a click outside it or a room chosen, not one on its scroll bar (upstream
+    // b7019596: a click anywhere in it closed it).
+    let config = egui::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let (_, open) = egui::menu::MenuButton::new((widgets::menu_icon(Some(Icon::Room)), tl!("Rooms…"))).config(config).ui(ui, |ui| {
         ui.set_max_width(320.0);
         match known {
             None | Some(Fetched::Loading) => {
@@ -68,13 +71,14 @@ pub(super) fn rooms_menu(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens
                         let label = room_label(r);
                         if ui.add(egui::Button::selectable(booked, (widgets::menu_icon(Some(icon)), label))).on_hover_text(&r.email).clicked() {
                             toggle(f, r.equipment, &r.name, &r.email);
+                            ui.close();
                         }
                     }
                 });
             }
         }
     });
-    if open.inner.is_some() && known.is_none() {
+    if open.is_some() && known.is_none() {
         acts.push(Action::Run("calendar.rooms", json!({"account": account})));
     }
 }
