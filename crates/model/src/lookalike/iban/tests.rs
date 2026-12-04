@@ -137,19 +137,58 @@ fn the_document_round_trips() {
     assert_eq!(serde_json::from_str::<FraudDoc>(&json).unwrap(), doc);
 }
 
-/// Mail read newest first (a first sync) doesn't make a correspondent's history a change: a
-/// number of an older message read after a newer one is recorded, not a finding; one newer than
-/// all read still is.
+/// Mail read newest first (a first sync, each message downloaded apart) finds what mail read in
+/// order does: the newer number, asked for, once the older message is read; a message between
+/// two read already is history; one newer than all read is compared as it comes.
 #[test]
-fn an_older_message_read_after_a_newer_one_is_history() {
+fn mail_read_newest_first_finds_what_reading_in_order_does() {
+    let last4 = |iban: &str| iban[iban.len() - 4..].to_string();
     let mut doc = FraudDoc::new(7);
     let who = "billing@supplier.example";
     let (f, _) = audit_found(&mut doc, 100, 50, who, &[FR_IBAN_2.to_string()], true);
     assert!(f.is_empty(), "the first read is the baseline: {f:?}");
     let (f, recorded) = audit_found(&mut doc, 100, 10, who, &[FR_IBAN.to_string()], false);
-    assert!(f.is_empty() && recorded, "older mail is history: {f:?}");
+    assert!(recorded);
+    assert_eq!(f, [FraudFinding::NewBankDetails { who: who.into(), last4: last4(FR_IBAN_2), asked: true }], "the newer one changed it");
+    let (f, _) = audit_found(&mut doc, 100, 30, who, &[DE_IBAN.to_string()], false);
+    assert!(f.is_empty(), "a message between two read is history: {f:?}");
     let (f, _) = audit_found(&mut doc, 100, 60, who, &[DE_IBAN.to_string()], true);
+    assert!(f.is_empty(), "known already: {f:?}");
+    let (f, _) = audit_found(&mut doc, 100, 70, who, &["GB82WEST12345698765432".to_string()], true);
     assert!(matches!(f.as_slice(), [FraudFinding::NewBankDetails { asked: true, .. }]), "{f:?}");
+}
+
+/// Read newest first, a number kept from one message to the next is no change; the oldest
+/// message, with another number, finds the change at the one after it, and only once.
+#[test]
+fn the_oldest_message_read_last_finds_the_change_once() {
+    let last4 = |iban: &str| iban[iban.len() - 4..].to_string();
+    let mut doc = FraudDoc::new(7);
+    let who = "billing@supplier.example";
+    assert!(audit_found(&mut doc, 100, 50, who, &[FR_IBAN_2.to_string()], false).0.is_empty());
+    let (f, _) = audit_found(&mut doc, 100, 40, who, &[FR_IBAN_2.to_string()], true);
+    assert!(f.is_empty(), "the same number: {f:?}");
+    let (f, _) = audit_found(&mut doc, 100, 10, who, &[FR_IBAN.to_string()], false);
+    assert_eq!(f, [FraudFinding::NewBankDetails { who: who.into(), last4: last4(FR_IBAN_2), asked: true }]);
+    let (f, _) = audit_found(&mut doc, 100, 5, who, &[FR_IBAN.to_string()], false);
+    assert!(f.is_empty(), "found once: {f:?}");
+}
+
+/// A correspondent kept before this was told apart (no unchecked message) reads older mail as
+/// history, as it did.
+#[test]
+fn a_correspondent_kept_before_reads_older_mail_as_history() {
+    let mut doc = FraudDoc::new(7);
+    let who = "billing@supplier.example";
+    audit_found(&mut doc, 100, 50, who, &[FR_IBAN_2.to_string()], true);
+    if let Some(c) = doc.correspondents.get_mut(who) {
+        c.unchecked = None;
+    }
+    let json = serde_json::to_string(&doc).unwrap();
+    assert!(!json.contains("unchecked"), "{json}");
+    let mut doc: FraudDoc = serde_json::from_str(&json).unwrap();
+    let (f, recorded) = audit_found(&mut doc, 100, 10, who, &[FR_IBAN.to_string()], false);
+    assert!(f.is_empty() && recorded, "{f:?}");
 }
 
 /// A message's print is read once: the same source again is known, past the cap the oldest go.

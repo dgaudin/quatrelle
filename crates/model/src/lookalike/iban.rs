@@ -307,6 +307,27 @@ pub struct Correspondent {
     /// their history, not a change.
     #[serde(default)]
     pub latest: i64,
+    /// The numbers of the oldest message read from them, while nothing older was: mail read
+    /// newest first makes it their baseline, and an older message read after it, without its
+    /// numbers, finds the change reading in order would have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unchecked: Option<Unchecked>,
+}
+
+/// The numbers of a correspondent's oldest message read, not yet compared with an older one
+/// ([`Correspondent::unchecked`]): their hashes, the last four characters of its last one,
+/// whether it asked for a change of bank details, and when it came to the server.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unchecked {
+    #[serde(default)]
+    pub hashes: Vec<u64>,
+    #[serde(default)]
+    pub last4: String,
+    #[serde(default)]
+    pub asked: bool,
+    #[serde(default)]
+    pub came: i64,
 }
 
 /// A message vanished from a folder on the server without a local action: when, which folder,
@@ -432,7 +453,10 @@ pub fn audit_incoming(doc: &mut FraudDoc, now: i64, from: &str, text: &str) -> (
 
 /// [`audit_incoming`] for what was read out of a message already ([`extract`], [`asks_change`]),
 /// and `came`, when it came to the server: a number new for a known correspondent in a message
-/// older than the newest read from them is recorded, not a finding.
+/// older than the newest read from them is recorded, not a finding. A message older than all
+/// read from them is compared the other way: the oldest one read before it ([`Unchecked`]) is a
+/// finding when it carries a number this one doesn't, as reading in order would have found
+/// (mail read newest first, its downloads apart, gives what mail read in order does).
 pub fn audit_found(doc: &mut FraudDoc, now: i64, came: i64, from: &str, ibans: &[String], asked: bool) -> (Vec<FraudFinding>, bool) {
     let who = from.trim().to_lowercase();
     if who.is_empty() {
@@ -451,8 +475,20 @@ pub fn audit_found(doc: &mut FraudDoc, now: i64, came: i64, from: &str, ibans: &
     // Met for the first time: everything this message carries is the baseline.
     let fresh = !doc.correspondents.contains_key(&who);
     let older = doc.correspondents.get(&who).is_some_and(|c| came < c.latest);
+    // Older than every message read from them: the oldest of those is compared with it.
+    let earliest = doc.correspondents.get(&who).and_then(|c| c.unchecked.as_ref()).filter(|u| came < u.came);
+    let changed = earliest.filter(|u| u.hashes.iter().any(|h| !found.iter().any(|(f, _)| f == h))).map(|u| (u.last4.clone(), u.asked));
+    let baseline = (fresh || earliest.is_some()).then(|| Unchecked {
+        hashes: found.iter().map(|(h, _)| *h).collect(),
+        last4: found.last().map(|(_, l)| l.clone()).unwrap_or_default(),
+        asked,
+        came,
+    });
     let mut out = Vec::new();
     let mut recorded = false;
+    if let Some((last4, asked)) = changed {
+        out.push(FraudFinding::NewBankDetails { who: who.clone(), last4, asked });
+    }
     for (h, last4) in found {
         let rec = doc.correspondents.entry(who.clone()).or_insert_with(|| Correspondent {
             hashes: Vec::new(),
@@ -460,6 +496,7 @@ pub fn audit_found(doc: &mut FraudDoc, now: i64, came: i64, from: &str, ibans: &
             first_seen: now,
             seen: 0,
             latest: came,
+            unchecked: None,
         });
         rec.seen = rec.seen.saturating_add(1);
         rec.latest = rec.latest.max(came);
@@ -477,6 +514,12 @@ pub fn audit_found(doc: &mut FraudDoc, now: i64, came: i64, from: &str, ibans: &
         if !older {
             rec.last4 = last4;
         }
+    }
+    if let Some(u) = baseline
+        && let Some(rec) = doc.correspondents.get_mut(&who)
+    {
+        rec.unchecked = Some(u);
+        recorded = true;
     }
     for f in &out {
         doc.keep_finding(f.clone());
