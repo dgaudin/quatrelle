@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn select_all_picked_selects_the_whole_text() {
         let ctx = egui::Context::default();
-        let id = egui::Id::new("a text box");
+        let id = egui::Id::unique("a text box");
         let mut text = String::from("Lunch on Friday");
         let mut pass = |raw: egui::RawInput| {
             let mut out = ctx.run_ui(raw, |ui| {
