@@ -56,6 +56,8 @@ pub(crate) struct RibbonInput<'a> {
     pub written: bool,
     /// The emoji put in last, newest first (Insert › Emoji's Recent row).
     pub recent_emoji: &'a [String],
+    /// The person's templates (My templates, upstream issue #327).
+    pub templates: &'a [quatrelle_engine::Template],
 }
 
 /// Typefaces offered (Outlook's usual ones); the first is the message's own.
@@ -425,6 +427,10 @@ fn include(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range
             ui.close();
         }
     });
+    // My templates (upstream issue #327): one put in at the cursor, a new one (from the
+    // selection), the templates to edit; beside Signature, as the other pieces put in.
+    let r = widgets::big_button(ui, Icon::Template, "My templates", &t, !c.sending);
+    egui::Popup::menu(&r).show(|ui| super::templates::menu(ui, ed, c, input.templates, sel, acts));
 }
 
 /// Tags: high and low importance.

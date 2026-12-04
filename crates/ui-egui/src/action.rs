@@ -143,6 +143,12 @@ pub enum Action {
     SignaturePicture,
     /// The account's signature at the cursor of the message being written.
     InsertSignature,
+    /// My templates to edit (upstream issue #327): a new one (`new`), starting with what was
+    /// selected in the message (`text`) when given; else the first.
+    Templates {
+        new: bool,
+        text: Option<Box<(String, quatrelle_engine::mime::rich::Styles)>>,
+    },
     /// Paste a picture from the clipboard, if there is one.
     PastePicture,
     /// Put a picture pasted (a screenshot: its PNG) in the message being written.

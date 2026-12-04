@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Dialogs: while writing (Address Book, saving changes, no subject, word count).
+//! Dialogs: while writing (Address Book, saving changes, no subject, word count, My templates
+//! in `writing/templates.rs`).
 
 use super::*;
+
+mod templates;
+pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::SelectNames(f) => names::select_names(ui, f, s, people, t, acts),
         Dialog::AttachItem(f) => attach_item(ui, f, s, t, acts),
+        Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
         Dialog::SaveChanges => {
             ui.set_width(380.0);
             title(ui, t, "Want to save your changes?");

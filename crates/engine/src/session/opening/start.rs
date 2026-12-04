@@ -159,6 +159,7 @@ impl Session {
             pim: HashMap::new(),
             pim_unread: HashSet::new(),
             docs_unread: HashSet::new(),
+            templates: Arc::default(),
             accounts_unread: None,
             rooms: HashMap::new(),
             free_busy: HashMap::new(),

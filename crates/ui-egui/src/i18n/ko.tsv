@@ -3125,3 +3125,16 @@ presence	Offline	오프라인
 	Select none	모두 선택 해제
 	Always send messages as HTML	메시지를 항상 HTML로 보내기
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	서식이 없어도 HTML로 보내므로 메일 서버가 추가하는 서명의 모양이 유지됩니다.
+	My templates	내 템플릿
+	No templates yet	아직 템플릿이 없습니다
+	New template from the selection…	선택 영역으로 새 템플릿 만들기…
+	New template…	새 템플릿…
+	Edit templates…	템플릿 편집…
+	Write the text to reuse, or paste it…	다시 쓸 텍스트를 입력하거나 붙여 넣으세요…
+	New template	새 템플릿
+	Template	템플릿
+	Template title	템플릿 제목
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	서식째 붙여 넣거나 Ctrl+B, Ctrl+I, Ctrl+U로 서식을 지정하세요. 굵게, 색, 목록, 링크는 유지되고 그림은 유지되지 않습니다.
+	A template needs a title.	템플릿에는 제목이 필요합니다.
+	A template needs some text.	템플릿에는 텍스트가 필요합니다.
+	Another template has that title.	같은 제목의 템플릿이 이미 있습니다.

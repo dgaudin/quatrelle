@@ -3129,3 +3129,16 @@ presence	Offline	離線
 	Select none	全部不選
 	Always send messages as HTML	一律以 HTML 格式傳送郵件
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	即使沒有任何格式也是如此，讓郵件伺服器加入的簽名保持原本的樣式。
+	My templates	我的範本
+	No templates yet	還沒有範本
+	New template from the selection…	以選取內容新增範本…
+	New template…	新增範本…
+	Edit templates…	編輯範本…
+	Write the text to reuse, or paste it…	輸入要重複使用的文字，或將其貼上…
+	New template	新增範本
+	Template	範本
+	Template title	範本標題
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	連同格式一起貼上，或用 Ctrl+B、Ctrl+I 和 Ctrl+U 設定格式：粗體、色彩、清單和連結會保留，圖片不會。
+	A template needs a title.	範本需要標題。
+	A template needs some text.	範本需要文字。
+	Another template has that title.	已有其他範本使用此標題。

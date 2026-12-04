@@ -3123,3 +3123,16 @@ presence	Offline	Offline
 	Select none	Niets selecteren
 	Always send messages as HTML	Berichten altijd als HTML verzenden
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Ook zonder opmaak, zodat een handtekening die uw mailserver toevoegt haar opmaak behoudt.
+	My templates	Mijn sjablonen
+	No templates yet	Nog geen sjablonen
+	New template from the selection…	Nieuwe sjabloon uit de selectie…
+	New template…	Nieuwe sjabloon…
+	Edit templates…	Sjablonen bewerken…
+	Write the text to reuse, or paste it…	Schrijf de tekst om te hergebruiken, of plak hem…
+	New template	Nieuwe sjabloon
+	Template	Sjabloon
+	Template title	Titel van de sjabloon
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Plak hem met zijn opmaak, of maak hem op met Ctrl+B, Ctrl+I en Ctrl+U: vet, kleuren, lijsten en koppelingen blijven, afbeeldingen niet.
+	A template needs a title.	Een sjabloon heeft een titel nodig.
+	A template needs some text.	Een sjabloon heeft tekst nodig.
+	Another template has that title.	Een andere sjabloon heeft die titel al.

@@ -26,7 +26,10 @@ mod vote;
 pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewriteProblem};
 pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
 use compose::with_html_signature;
-pub use compose::{Compose, add_pictures, signature_block, style_signature};
+pub use compose::{
+    Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, add_pictures, signature_block,
+    style_signature, template_title,
+};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
 pub use items::{ItemChoice, ItemKind};
 pub use mailtips::{MailTipsState, mail_tips_recipients};

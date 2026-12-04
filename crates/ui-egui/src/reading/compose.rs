@@ -175,6 +175,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let assistant = !s.prefs.llm_url.trim().is_empty();
     let written = s.has_written_text();
     let recent_emoji = s.prefs.recent_emoji.clone();
+    let templates = s.templates();
     let signature = s.compose.as_ref().and_then(|c| s.account(&c.account)).map(|a| a.config.signature.clone()).unwrap_or_default();
     // Out of the session while its form is drawn, so that the original under a reply can be
     // drawn from the session as the reading pane draws a message; put back after, on every way
@@ -317,6 +318,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                 assistant,
                 written,
                 recent_emoji: &recent_emoji,
+                templates: &templates,
             };
             // In the reading pane, Pop out and Discard where they're seen, as Outlook's reply there
             // has them (a window has them small beside its tabs); Rewrite beside them, with a

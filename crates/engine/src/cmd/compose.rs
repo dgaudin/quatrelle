@@ -9,6 +9,7 @@ use super::*;
 
 mod finding;
 mod saving;
+mod templates;
 pub(crate) use saving::mark_from_internet;
 pub(super) use saving::{export_pdf, message_headers, refuse_runnable, save_message, save_messages};
 use saving::{preview_attachment, save_all_attachments, save_attachment};
@@ -202,6 +203,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     ];
     // Find and Replace in the message (Format Text › Editing).
     all.extend(finding::commands());
+    // My templates (upstream issue #327).
+    all.extend(templates::commands());
     all
 }
 

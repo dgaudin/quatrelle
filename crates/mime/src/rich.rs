@@ -630,6 +630,8 @@ mod html;
 pub use html::{to_html, to_html_in, to_html_mentioning};
 pub mod mention;
 mod rewrite;
+// My templates (upstream issue #327): what one holds, read from its file as hostile.
+pub mod template;
 pub use rewrite::{MARKER, RewritePicture, base_style, inbound, outbound};
 
 #[cfg(test)]

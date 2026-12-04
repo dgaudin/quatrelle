@@ -492,7 +492,22 @@ impl Store {
     }
 
     fn read_json<T: DeserializeOwned + Default>(&self, path: &Path) -> Result<T> {
-        match self.files.read(path) {
+        self.read_json_within(path, None)
+    }
+
+    /// As `read_json`, no further than `max` bytes when given: a longer file is set aside as a
+    /// damaged one is, unread.
+    fn read_json_within<T: DeserializeOwned + Default>(&self, path: &Path, max: Option<u64>) -> Result<T> {
+        let read = match max {
+            Some(max) => self.files.read_within(path, max),
+            None => self.files.read(path),
+        };
+        match read {
+            Err(e) if e.kind() == io::ErrorKind::FileTooLarge => {
+                log::warn!("{}: longer than its cap, starting fresh", path.display());
+                let _ = self.files.rename(path, &path.with_extension("json.bad"));
+                Ok(T::default())
+            }
             Ok(bytes) => match serde_json::from_slice(&bytes) {
                 Ok(v) => Ok(v),
                 Err(source) => {
@@ -560,6 +575,13 @@ impl Store {
     /// missing or damaged. `name` is a plain file name.
     pub fn load_doc<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
         self.read_json(&self.root.join(safe_doc(name)))
+    }
+
+    /// As [`Store::load_doc`], read no further than `max` bytes: a longer document is set aside
+    /// as a damaged one is (`.json.bad`), and read as empty. For a document whose length the
+    /// person, or anyone with the folder, decides (the templates).
+    pub fn load_doc_within<T: DeserializeOwned + Default>(&self, name: &str, max: u64) -> Result<T> {
+        self.read_json_within(&self.root.join(safe_doc(name)), Some(max))
     }
 
     /// As [`Store::load_doc`], for a document that must never be taken for an empty one: a damaged

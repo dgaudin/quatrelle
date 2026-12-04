@@ -67,6 +67,8 @@ pub use session::{
     search_folders::SearchFolder,
     text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
+// My templates (upstream issue #327).
+pub use session::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq)]
 pub enum CmdError {

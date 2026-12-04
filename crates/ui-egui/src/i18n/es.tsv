@@ -3127,3 +3127,16 @@ presence	Offline	Desconectado
 	Select none	No seleccionar nada
 	Always send messages as HTML	Enviar siempre los mensajes en HTML
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Incluso sin formato, para que una firma que añada su servidor de correo conserve su aspecto.
+	My templates	Mis plantillas
+	No templates yet	Aún no hay plantillas
+	New template from the selection…	Nueva plantilla a partir de la selección…
+	New template…	Nueva plantilla…
+	Edit templates…	Editar plantillas…
+	Write the text to reuse, or paste it…	Escriba el texto que quiere reutilizar, o péguelo…
+	New template	Nueva plantilla
+	Template	Plantilla
+	Template title	Título de la plantilla
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Péguelo con su aspecto, o dele formato con Ctrl+B, Ctrl+I y Ctrl+U: se conservan la negrita, los colores, las listas y los vínculos, no las imágenes.
+	A template needs a title.	Una plantilla necesita un título.
+	A template needs some text.	Una plantilla necesita un texto.
+	Another template has that title.	Otra plantilla ya tiene ese título.

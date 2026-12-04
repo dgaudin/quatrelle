@@ -6,6 +6,10 @@
 use super::*;
 use mime::rich::mention::MentionIds;
 
+mod templates;
+pub use mime::rich::template::template_title;
+pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};
+
 /// A message being written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Compose {

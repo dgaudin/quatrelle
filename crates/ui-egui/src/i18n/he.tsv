@@ -3122,3 +3122,16 @@ presence	Offline	לא מחובר
 	Select none	בטל את כל הבחירות
 	Always send messages as HTML	לשלוח הודעות תמיד כ-HTML
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	גם ללא עיצוב, כדי שחתימה ששרת הדואר מוסיף תשמור על המראה שלה.
+	My templates	התבניות שלי
+	No templates yet	אין עדיין תבניות
+	New template from the selection…	תבנית חדשה מהבחירה…
+	New template…	תבנית חדשה…
+	Edit templates…	עריכת תבניות…
+	Write the text to reuse, or paste it…	כתבו את הטקסט לשימוש חוזר, או הדביקו אותו…
+	New template	תבנית חדשה
+	Template	תבנית
+	Template title	כותרת התבנית
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	הדביקו אותו עם העיצוב שלו, או עצבו אותו עם Ctrl+B,‏ Ctrl+I ו-Ctrl+U: הדגשה, צבעים, רשימות וקישורים נשמרים, תמונות לא.
+	A template needs a title.	לתבנית נדרשת כותרת.
+	A template needs some text.	לתבנית נדרש טקסט.
+	Another template has that title.	לתבנית אחרת יש כבר את הכותרת הזו.

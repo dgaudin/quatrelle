@@ -35,6 +35,7 @@ mod pictures;
 mod ribbon;
 mod signature;
 mod spelling;
+mod templates;
 mod toolbar;
 pub(crate) use emoji::{Picker, picker};
 use layout::*;
@@ -250,11 +251,13 @@ pub(crate) const SIGNATURE_ID: u64 = u64::MAX;
 /// The ids of the two automatic replies being edited (inside the organisation; outside it).
 pub(crate) const VACATION_ID: u64 = u64::MAX - 1;
 pub(crate) const VACATION_OUTSIDE_ID: u64 = u64::MAX - 2;
+/// The id of the template being edited in My templates (upstream issue #327).
+pub(crate) const TEMPLATE_ID: u64 = u64::MAX - 3;
 
-/// An editor of a text that isn't a message (a signature, an automatic reply): no address book,
-/// tables or mentions.
+/// An editor of a text that isn't a message (a signature, an automatic reply, a template): no
+/// address book, tables or mentions.
 pub(crate) fn is_standalone(id: u64) -> bool {
-    id >= VACATION_OUTSIDE_ID
+    id >= TEMPLATE_ID
 }
 
 pub(crate) fn body_id(c: &Compose) -> egui::Id {
@@ -689,6 +692,7 @@ pub(crate) fn body(
         (false, _) => "",
         (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
         (true, VACATION_ID | VACATION_OUTSIDE_ID) => tl!("I'm away until…"),
+        (true, TEMPLATE_ID) => tl!("Write the text to reuse, or paste it…"),
         (true, _) => tl!("Write your message…"),
     };
     let edit = egui::TextEdit::multiline(&mut c.body)

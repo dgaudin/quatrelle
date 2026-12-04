@@ -3123,3 +3123,16 @@ presence	Offline	オフライン
 	Select none	選択を解除
 	Always send messages as HTML	メッセージを常に HTML で送信する
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	書式がなくても HTML で送るため、メール サーバーが追加する署名の見た目が保たれます。
+	My templates	マイ テンプレート
+	No templates yet	テンプレートはまだありません
+	New template from the selection…	選択範囲から新しいテンプレート…
+	New template…	新しいテンプレート…
+	Edit templates…	テンプレートの編集…
+	Write the text to reuse, or paste it…	再利用する文章を入力するか、貼り付けてください…
+	New template	新しいテンプレート
+	Template	テンプレート
+	Template title	テンプレートのタイトル
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	書式ごと貼り付けるか、Ctrl+B、Ctrl+I、Ctrl+U で書式を設定します。太字、色、箇条書き、リンクは保持され、画像は保持されません。
+	A template needs a title.	テンプレートにはタイトルが必要です。
+	A template needs some text.	テンプレートには本文が必要です。
+	Another template has that title.	そのタイトルのテンプレートは既にあります。

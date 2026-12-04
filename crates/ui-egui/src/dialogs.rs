@@ -367,6 +367,9 @@ pub enum Dialog {
     SaveView(Box<SaveViewForm>),
     ManageViews(Box<ManageViewsForm>),
     ViewSettings(Box<ViewSettingsForm>),
+    /// My templates (upstream issue #327), opened from a message being written. Last, as a new
+    /// kind goes: a dialog's window is known by its kind's place in this list.
+    Templates(Box<TemplatesForm>),
 }
 
 impl Dialog {
@@ -438,6 +441,7 @@ impl Dialog {
                 | Dialog::NoAttachment
                 | Dialog::Spelling(_)
                 | Dialog::WordCount(..)
+                | Dialog::Templates(_)
         ) || matches!(self, Dialog::Signature(f) if f.insert)
     }
 
@@ -712,7 +716,8 @@ fn body(
         | Dialog::SendCheck(_)
         | Dialog::NoAttachment
         | Dialog::WordCount(..)
-        | Dialog::Spelling(..) => writing::draw(ui, d, s, people, t, acts),
+        | Dialog::Spelling(..)
+        | Dialog::Templates(..) => writing::draw(ui, d, s, people, t, acts),
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }

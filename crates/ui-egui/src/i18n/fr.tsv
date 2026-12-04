@@ -3127,3 +3127,16 @@ presence	Offline	Hors ligne
 	Select none	Ne rien sélectionner
 	Always send messages as HTML	Toujours envoyer les messages en HTML
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Même sans mise en forme, pour qu'une signature ajoutée par votre serveur de messagerie garde son apparence.
+	My templates	Mes modèles
+	No templates yet	Aucun modèle pour l'instant
+	New template from the selection…	Nouveau modèle à partir de la sélection…
+	New template…	Nouveau modèle…
+	Edit templates…	Modifier les modèles…
+	Write the text to reuse, or paste it…	Écrivez le texte à réutiliser, ou collez-le…
+	New template	Nouveau modèle
+	Template	Modèle
+	Template title	Titre du modèle
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Collez-le avec sa mise en forme, ou mettez-le en forme avec Ctrl+B, Ctrl+I et Ctrl+U : le gras, les couleurs, les listes et les liens sont gardés, pas les images.
+	A template needs a title.	Un modèle a besoin d'un titre.
+	A template needs some text.	Un modèle a besoin d'un texte.
+	Another template has that title.	Un autre modèle porte déjà ce titre.

@@ -560,6 +560,9 @@ impl MailApp {
             Action::EditSignature { account, insert } => {
                 self.ui.dialog = Some(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
             }
+            Action::Templates { new, text } => {
+                self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
+            }
             Action::InsertSignature => {
                 let r = self.session.run("compose.insertSignature", &json!({"at": self.picture_at()}));
                 match r {

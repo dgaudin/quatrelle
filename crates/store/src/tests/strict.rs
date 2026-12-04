@@ -175,3 +175,24 @@ fn a_damaged_document_is_an_error_then_set_aside_whole() {
         assert!(s.load_doc_strict::<Vec<usize>>("pending-marks.json").unwrap().is_empty(), "{round}: read as none next");
     }
 }
+
+/// A document read within a length (the templates, whose length anyone with the folder decides):
+/// one longer is set aside unread (`.json.bad`) and read as none, as a damaged one is; one within
+/// it is read; one that isn't there is none.
+#[test]
+fn a_document_past_its_length_is_set_aside_unread() {
+    let s = temp_store("doc-within");
+    let none: Vec<String> = s.load_doc_within("templates.json", 64).unwrap();
+    assert!(none.is_empty());
+    s.save_doc("templates.json", &["short"]).unwrap();
+    assert_eq!(s.load_doc_within::<Vec<String>>("templates.json", 64).unwrap(), ["short"]);
+    let long = vec!["x".repeat(100)];
+    s.save_doc("templates.json", &long).unwrap();
+    let read: Vec<String> = s.load_doc_within("templates.json", 64).unwrap();
+    assert!(read.is_empty(), "past its length: none");
+    let path = s.root().join("templates.json");
+    assert!(!path.exists() && path.with_extension("json.bad").exists(), "set aside");
+    std::fs::write(&path, b"[\"half").unwrap();
+    assert!(s.load_doc_within::<Vec<String>>("templates.json", 64).unwrap().is_empty(), "damaged: none");
+    let _ = std::fs::remove_dir_all(s.root());
+}

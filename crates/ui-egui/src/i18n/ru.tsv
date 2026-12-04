@@ -3127,3 +3127,16 @@ presence	Offline	Не в сети
 	Select none	Снять выделение
 	Always send messages as HTML	Всегда отправлять сообщения в HTML
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Даже без форматирования, чтобы подпись, которую добавляет почтовый сервер, сохраняла свой вид.
+	My templates	Мои шаблоны
+	No templates yet	Шаблонов пока нет
+	New template from the selection…	Новый шаблон из выделенного…
+	New template…	Новый шаблон…
+	Edit templates…	Изменить шаблоны…
+	Write the text to reuse, or paste it…	Напишите текст для повторного использования или вставьте его…
+	New template	Новый шаблон
+	Template	Шаблон
+	Template title	Название шаблона
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Вставьте его с оформлением или оформите с помощью Ctrl+B, Ctrl+I и Ctrl+U: полужирный, цвета, списки и ссылки сохраняются, изображения — нет.
+	A template needs a title.	У шаблона должно быть название.
+	A template needs some text.	У шаблона должен быть текст.
+	Another template has that title.	Шаблон с таким названием уже есть.

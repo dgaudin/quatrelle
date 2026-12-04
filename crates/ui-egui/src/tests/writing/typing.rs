@@ -8,6 +8,7 @@ use super::*;
 
 mod find;
 mod mentions;
+mod templates;
 mod text_menu;
 
 /// A frame whose input goes through the Alt codes first, as the app's windows' does.

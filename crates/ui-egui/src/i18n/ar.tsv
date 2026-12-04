@@ -3122,3 +3122,16 @@ presence	Offline	غير متصل
 	Select none	إلغاء تحديد الكل
 	Always send messages as HTML	إرسال الرسائل دائمًا بتنسيق HTML
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	حتى دون أي تنسيق، كي يحتفظ التوقيع الذي يضيفه خادم البريد بمظهره.
+	My templates	قوالبي
+	No templates yet	لا توجد قوالب بعد
+	New template from the selection…	قالب جديد من التحديد…
+	New template…	قالب جديد…
+	Edit templates…	تحرير القوالب…
+	Write the text to reuse, or paste it…	اكتب النص لإعادة استخدامه، أو الصقه…
+	New template	قالب جديد
+	Template	قالب
+	Template title	عنوان القالب
+	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	الصقه بمظهره، أو نسّقه باستخدام Ctrl+B وCtrl+I وCtrl+U: تبقى الكتابة الغامقة والألوان والقوائم والروابط، أما الصور فلا.
+	A template needs a title.	يحتاج القالب إلى عنوان.
+	A template needs some text.	يحتاج القالب إلى نص.
+	Another template has that title.	هناك قالب آخر بهذا العنوان.

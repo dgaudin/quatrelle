@@ -91,6 +91,7 @@ pub use writing::{
     NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
     Written, add_pictures, find_text_problem, group_entry, mail_tips_recipients, style_signature,
 };
+pub use writing::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -491,6 +492,9 @@ pub struct Session {
     /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
     /// at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,
+    /// The person's templates, as kept (upstream issue #327): shared with the window, which lists
+    /// them in each message's ribbon, without a copy a frame.
+    pub(crate) templates: Arc<Vec<Template>>,
     /// Why the list of accounts couldn't be read: while set, it is never saved.
     pub accounts_unread: Option<String>,
     /// Webex's sign-in and the meetings on their way.

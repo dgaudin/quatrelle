@@ -9,3 +9,4 @@ mod fonts;
 mod mentions;
 mod sending;
 mod tables;
+mod templates;

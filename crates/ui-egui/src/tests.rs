@@ -363,6 +363,12 @@ pub(crate) fn tour() {
             Dialog::add_account_with("zoe@hotmail.com", true),
             Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))),
             Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", true))),
+            // My templates (upstream issue #327): a new one from what was selected in a message.
+            Dialog::Templates(Box::new(crate::dialogs::TemplatesForm::new(
+                &a.session,
+                true,
+                Some(("Our bank: Studio Lantern, IBAN on request.".into(), quatrelle_engine::mime::rich::Styles::default())),
+            ))),
             Dialog::Password { account: "sample".into(), email: "x".into(), password: String::new() },
             Dialog::trust_domain("sample", "fastmailusercontent.com"),
             Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() },

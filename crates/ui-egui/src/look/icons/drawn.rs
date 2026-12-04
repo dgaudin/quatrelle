@@ -472,6 +472,13 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(2.0, 11.0), (4.0, 7.0), (6.0, 11.0), (8.0, 5.0), (10.0, 11.0), (12.0, 8.0), (14.0, 10.0)]);
             pen.line(&[(2.0, 14.0), (14.0, 14.0)]);
         }
+        Icon::Template => {
+            // A page with its corner turned, and lines of text on it.
+            pen.line(&[(10.5, 2.0), (4.0, 2.0), (4.0, 14.5), (12.5, 14.5), (12.5, 4.0), (10.5, 2.0), (10.5, 4.0), (12.5, 4.0)]);
+            pen.line(&[(6.0, 8.0), (10.5, 8.0)]);
+            pen.line(&[(6.0, 10.0), (10.5, 10.0)]);
+            pen.line(&[(6.0, 12.0), (9.0, 12.0)]);
+        }
         Icon::Important => {
             // An exclamation mark.
             pen.line(&[(8.0, 2.5), (8.0, 10.5)]);
