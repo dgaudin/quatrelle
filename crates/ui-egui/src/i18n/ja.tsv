@@ -3133,6 +3133,4 @@ presence	Offline	オフライン
 	Template	テンプレート
 	Template title	テンプレートのタイトル
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	書式ごと貼り付けるか、Ctrl+B、Ctrl+I、Ctrl+U で書式を設定します。太字、色、箇条書き、リンクは保持され、画像は保持されません。
-	A template needs a title.	テンプレートにはタイトルが必要です。
-	A template needs some text.	テンプレートには本文が必要です。
 	Another template has that title.	そのタイトルのテンプレートは既にあります。

@@ -44,15 +44,20 @@ fn click_text(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     click_at(ctx, a, at, 1, SIZE);
 }
 
-/// Every text drawn in a frame.
-fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+/// Every text drawn in a frame, and where.
+fn drawn_at(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
     frame_shapes(ctx, a, vec![], SIZE)
         .iter()
         .filter_map(|s| match s {
-            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
             _ => None,
         })
         .collect()
+}
+
+/// Every text drawn in a frame.
+fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+    drawn_at(ctx, a).into_iter().map(|(text, _)| text).collect()
 }
 
 #[test]
@@ -86,7 +91,12 @@ fn a_new_template_starts_from_what_is_selected_in_a_dialog_over_the_message() {
     assert_eq!((f.editing.as_deref(), f.compose.body.as_str()), (None, "Hello,"), "a new one, the selection's text");
     assert!(a.ui.dialog.as_ref().is_some_and(crate::Dialog::for_compose), "over the message");
     let texts = drawn(&ctx, &mut a);
-    assert!(texts.iter().any(|s| s == "Template title") && texts.iter().any(|s| s == "A template needs a title."), "{texts:?}");
+    assert!(texts.iter().any(|s| s == "My templates") && texts.iter().any(|s| s == "Template title"), "{texts:?}");
+    // No title yet is no mistake (upstream 4f9f8aaf): nothing said, and Save does nothing until
+    // there is one.
+    assert!(!texts.iter().any(|s| s.starts_with("A template needs") || s.starts_with("Another template")), "{texts:?}");
+    click_text(&ctx, &mut a, "Save");
+    assert!(a.ui.dialog.is_some() && a.session.templates().len() == 2, "Save off without a title");
     if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
         f.title = "Greeting".into();
     }
@@ -99,7 +109,11 @@ fn a_new_template_starts_from_what_is_selected_in_a_dialog_over_the_message() {
     if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
         (f.title, f.compose.body) = ("bank details".into(), "Again".into());
     }
-    assert!(drawn(&ctx, &mut a).iter().any(|s| s == "Another template has that title."));
+    // Said under the title's box, between it and the text's label.
+    let shown = drawn_at(&ctx, &mut a);
+    let at = |text: &str| shown.iter().rev().find(|(d, _)| d == text).map(|(_, r)| *r).unwrap_or_else(|| panic!("{text} drawn"));
+    let (title, error, text) = (at("Template title"), at("Another template has that title."), at("Text"));
+    assert!(title.max.y < error.min.y && error.max.y < text.min.y, "the title {title:?}, the error {error:?}, Text {text:?}");
     click_text(&ctx, &mut a, "Save");
     assert!(a.ui.dialog.is_some(), "not saved");
     assert_eq!(a.session.template("Bank details").map(|t| t.text), Some("IBAN on request".to_string()));

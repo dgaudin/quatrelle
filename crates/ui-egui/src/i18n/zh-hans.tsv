@@ -3136,6 +3136,4 @@ presence	Offline	离线
 	Template	模板
 	Template title	模板标题
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	连同格式一起粘贴，或用 Ctrl+B、Ctrl+I 和 Ctrl+U 设置格式：粗体、颜色、列表和链接会保留，图片不会。
-	A template needs a title.	模板需要标题。
-	A template needs some text.	模板需要文字。
 	Another template has that title.	已有其他模板使用此标题。

@@ -82,18 +82,19 @@ impl TemplatesForm {
         self.title.trim().is_empty() && self.compose.body.trim().is_empty()
     }
 
-    /// What keeps the one being edited from being saved: no title, another's, or no text.
-    pub fn problem(&self) -> Option<String> {
+    /// What's wrong with its title, said under it: another template's.
+    pub fn title_problem(&self) -> Option<String> {
         let title = self.title.trim();
-        if title.is_empty() {
-            return Some(tl!("A template needs a title.").to_string());
-        }
-        if self.compose.body.trim().is_empty() {
-            return Some(tl!("A template needs some text.").to_string());
-        }
         let mine = |n: &str| self.editing.as_deref().is_some_and(|e| quatrelle_engine::same_name(e, n));
         let taken = self.titles.iter().any(|n| quatrelle_engine::same_name(n, title) && !mine(n));
         taken.then(|| tl!("Another template has that title.").to_string())
+    }
+
+    /// Whether the one being edited can be saved: a title of its own and some text. Either left
+    /// empty is said by Save being off, nothing more, as a folder's empty name is: a new one from
+    /// the selection has no title yet, and that's no mistake.
+    fn ready(&self) -> bool {
+        !self.title.trim().is_empty() && !self.compose.body.trim().is_empty() && self.title_problem().is_none()
     }
 
     /// Save the one being edited, if it changed: the list then names it as saved.
@@ -157,8 +158,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
         }
     });
     // Saved first; one that can't be (its title, its text) stays, to be put right.
-    let problem = f.problem().filter(|_| !f.is_empty());
-    if let Some(next) = pick.filter(|_| problem.is_none()) {
+    if let Some(next) = pick.filter(|_| f.is_empty() || f.ready()) {
         if !f.is_empty() {
             f.save(acts);
         }
@@ -167,6 +167,10 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Template title")).color(t.dim).small());
     ui.add(egui::TextEdit::singleline(&mut f.title).desired_width(f32::INFINITY).char_limit(quatrelle_engine::TEMPLATE_TITLE_MAX));
+    // What's wrong with it, under it.
+    if let Some(p) = f.title_problem() {
+        ui.label(RichText::new(p).color(t.danger).small());
+    }
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Text")).color(t.dim).small());
     ui.label(
@@ -185,11 +189,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
             crate::rich_edit::link_dialog(ui, t, &mut editor.0, compose);
         });
     });
-    let problem = f.problem().filter(|_| !f.is_empty());
-    if let Some(p) = &problem {
-        ui.label(RichText::new(p.as_str()).color(t.danger).small());
-    }
-    let (ok, cancel) = buttons(ui, t, "Save", problem.is_none());
+    let (ok, cancel) = buttons(ui, t, "Save", f.is_empty() || f.ready());
     if ok {
         if !f.is_empty() {
             f.save(acts);
