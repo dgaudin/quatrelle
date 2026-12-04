@@ -435,6 +435,10 @@ impl Session {
         let before: HashSet<String> = self.refused_once.iter().filter(|(a, _)| a == account).map(|(_, u)| u.clone()).collect();
         for (uid, why) in &sync.refused_answers {
             let key = (account.to_string(), uid.clone());
+            // Refused, yet the server's copy read back has it (issue #385): given.
+            if self.given_all_the_same(account, uid, why, sync) {
+                continue;
+            }
             if !before.contains(uid) {
                 log::info!("{account}: the server refused the answer to {uid} ({why}); sent again at the next sync before it counts");
                 self.refused_once.insert(key);

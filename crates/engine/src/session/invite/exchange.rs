@@ -6,7 +6,8 @@
 //! does, as Outlook finds it (issue #364). That copy is the meeting: one made here beside it had
 //! the meeting in the calendar twice. So an invitation or cancellation that comes in has the
 //! calendar read again, and an answer given before the server's copy was read waits on that copy
-//! as soon as a sync brings it.
+//! as soon as a sync brings it. An answer the server said no to, while its copy read back has it,
+//! was given (issue #385).
 
 use quatrelle_model::MessageKind;
 use quatrelle_model::pim::DavSync;
@@ -87,5 +88,59 @@ impl Session {
             }
         }
         !moved.is_empty()
+    }
+
+    /// An answer to meeting `uid` the server refused (`why`) in `sync`, settled as given when its
+    /// copy read back has it ([`Session::answer_read_back`]), as Outlook takes the server's word:
+    /// what waited for the server's copy goes, and what was changed besides still goes, as after
+    /// any answer. Whether it was.
+    pub(super) fn given_all_the_same(&mut self, account: &str, uid: &str, why: &str, sync: &DavSync) -> bool {
+        if !self.answer_read_back(account, uid, sync) {
+            return false;
+        }
+        log::info!("{account}: the server refused the answer to {uid} ({why}), but its copy has it: given");
+        self.refused_once.remove(&(account.to_string(), uid.to_string()));
+        let p = self.pim_mut(account);
+        p.events.retain(|e| !(e.href.is_empty() && answer_for(&e.event.uid, uid)));
+        for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid) && e.respond.is_some()) {
+            e.respond = None;
+            e.dirty = e.changed_too;
+            e.changed_too = false;
+        }
+        true
+    }
+
+    /// Whether the server's copy of meeting `uid`, as read in the sync that refused the answer to
+    /// it, has that answer all the same, in every part answered (issue #385): the server took it
+    /// though the call said no (it saved the answer, then failed on what came after), or it was
+    /// given meanwhile elsewhere (Outlook on the web, a phone). Then it's given: not sent again,
+    /// not said refused. A copy read without it, or not read, leaves the refusal as it was. The
+    /// answer is the server's word for the user's (`my_answer`), else the user's own line among
+    /// the guests; copies in a colleague's calendar or a public folder don't count.
+    pub(super) fn answer_read_back(&self, account: &str, uid: &str, sync: &DavSync) -> bool {
+        let Some(p) = self.pim.get(account) else { return false };
+        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let answer_of = |e: &CalEvent| -> Option<String> {
+            if !e.my_answer.is_empty() {
+                return Some(e.my_answer.clone());
+            }
+            e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase()) || same_address(&a.email, &me)).map(|a| a.partstat.clone())
+        };
+        let waiting: Vec<(Option<i64>, &str)> = p
+            .events
+            .iter()
+            .filter(|e| answer_for(&e.event.uid, uid))
+            .filter_map(|e| e.respond.as_deref().map(|r| (e.event.recurrence_id, r)))
+            .collect();
+        !waiting.is_empty()
+            && waiting.iter().all(|(at, given)| {
+                sync.events.iter().any(|x| {
+                    !x.href.is_empty()
+                        && x.event.recurrence_id == *at
+                        && answer_for(&x.event.uid, uid)
+                        && crate::session::pim::own_calendar(&x.calendar)
+                        && answer_of(&x.event).is_some_and(|a| a.eq_ignore_ascii_case(given))
+                })
+            })
     }
 }

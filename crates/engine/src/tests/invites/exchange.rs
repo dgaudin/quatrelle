@@ -170,3 +170,44 @@ fn a_waiting_answer_refused_once_counts_once_on_the_servers_copy() {
     assert_eq!(s.notices.iter().filter(|n| n.text.contains("the server is busy")).count(), 1, "{:?}", s.notices);
     done(s);
 }
+
+/// Issue #385: the server said no to an answer, yet its copy read back in that sync has it (it
+/// saved the answer, then failed after; or it was given meanwhile elsewhere): it's given, not sent
+/// again, not said refused. A copy read back without it leaves the refusal as it was.
+#[test]
+fn an_answer_refused_while_the_servers_copy_has_it_is_given() {
+    for graph in [false, true] {
+        let mut s = on_exchange(&format!("exchange-read-back-{graph}"), graph);
+        let new = grade_review();
+        let theirs = servers_copy(&new, graph);
+        s.apply_dav("sample", &read(&theirs));
+        let key = arrives(&mut s, 1, &new);
+        s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        let uid = theirs.event.uid.clone();
+        let refused_with = |answer: &str| {
+            let mut copy = theirs.clone();
+            copy.event.my_answer = answer.into();
+            DavSync { refused_answers: vec![(uid.clone(), "the server is busy".into())], ..read(&copy) }
+        };
+        let only = |s: &Session| {
+            let shown = copies(s, &new.uid);
+            let [one] = &shown[..] else { panic!("{graph}: {shown:?}") };
+            (one.respond.clone(), one.dirty, one.event.my_answer.clone())
+        };
+        // Read back without it: refused once, sent again at the next sync.
+        s.apply_dav("sample", &refused_with("NEEDS-ACTION"));
+        assert_eq!(only(&s), (Some("ACCEPTED".into()), true, "ACCEPTED".into()), "{graph}");
+        // Refused again, but read back with it: given, nothing said.
+        s.apply_dav("sample", &refused_with("ACCEPTED"));
+        assert_eq!(only(&s), (None, false, "ACCEPTED".into()), "{graph}");
+        // Answered again from the calendar, refused the first time but read back with it: given
+        // at once, not sent again.
+        s.run("event.respond", &json!({"uid": uid, "answer": "tentative"})).unwrap();
+        s.apply_dav("sample", &refused_with("TENTATIVE"));
+        assert_eq!(only(&s), (None, false, "TENTATIVE".into()), "{graph}");
+        assert!(s.notices.iter().all(|n| !n.text.contains("the server is busy")), "{graph}: {:?}", s.notices);
+        done(s);
+    }
+}
