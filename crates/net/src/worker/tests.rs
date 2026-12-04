@@ -8,6 +8,7 @@ use super::*;
 mod copying;
 mod damaged;
 mod drafts;
+mod edits;
 mod importing;
 mod outbox_once;
 mod read_errors;

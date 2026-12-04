@@ -36,8 +36,13 @@ pub(super) const HELD_ACCOUNT: &str = "held-edits";
 #[cfg(test)]
 pub(super) static HOLD_EDITS: Mutex<()> = Mutex::new(());
 
-/// The thread writing edits, in the order they were made, until the pool shuts down.
+/// The thread writing edits, in the order they were made, until the pool shuts down. It waits
+/// out a file another program holds for seconds ([`quatrelle_store::patient`]): an antivirus
+/// scanning a folder's list just written held it past a rename's short retries, and a mark
+/// wasn't made in the cache (the origin's e6329421). Nothing waits on this thread but an export
+/// and closing.
 fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
+    quatrelle_store::patient();
     for edit in rx {
         match edit {
             Edit::Apply(account, op, worker, seen) => {

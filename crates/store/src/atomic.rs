@@ -50,8 +50,8 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 /// Renames `from` to `to`. On Windows a file another program has open for a moment (OneDrive
 /// syncing Documents, an antivirus scan, the search indexer) refuses the rename with a sharing
-/// or lock violation, or access denied: it's tried again for up to about a second before that
-/// counts as a failure (craft-libs' atomic writes found this).
+/// or lock violation, or access denied: it's tried again for up to about a second (five on a
+/// [`patient`] thread) before that counts as a failure (craft-libs' atomic writes found this).
 pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
     return patiently(|| fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms)));
@@ -59,15 +59,38 @@ pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::rename(from, to)
 }
 
+thread_local! {
+    /// This thread may wait seconds for a file another program holds ([`patient`]).
+    static PATIENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Let this thread wait out a file held for seconds before a write to it counts as failed: the
+/// thread writing changes to mail into the cache (a message read, flagged, marked complete),
+/// which the window never waits on; an export waits ten seconds at most for it, and closing for
+/// what it was handed. An antivirus scanning a list just written, on a busy computer, held it
+/// past a rename's own retries (under a second), and the mark wasn't made in the cache. Other
+/// threads, the window's first, keep the short retries: a file held for good never stops a
+/// frame for long.
+pub fn patient() {
+    PATIENT.set(true);
+}
+
+/// How many times a held rename is tried again on this thread: 7 (about 0.7 s in all), or on a
+/// [`patient`] thread 30 (about 5 s).
+#[cfg(any(windows, test))]
+fn held_tries() -> u32 {
+    if PATIENT.get() { 30 } else { 7 }
+}
+
 /// `attempt` until it works, fails for good, or has been held up seven times (waiting 10, 20,
-/// 40… ms between, at most 200).
+/// 40… ms between, at most 200), thirty on a [`patient`] thread.
 #[cfg(any(windows, test))]
 fn patiently(mut attempt: impl FnMut() -> std::io::Result<()>, mut wait: impl FnMut(u64)) -> std::io::Result<()> {
     const SHARING_VIOLATION: i32 = 32;
     const LOCK_VIOLATION: i32 = 33;
     let held =
         |e: &std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION));
-    let (mut delay, mut left) = (10u64, 7u32);
+    let (mut delay, mut left) = (10u64, held_tries());
     loop {
         match attempt() {
             Err(e) if held(&e) && left > 0 => {
@@ -321,6 +344,25 @@ mod tests {
             |_| panic!("no wait for a file that isn't there"),
         );
         assert!(r.is_err() && tries == 1);
+        // On a patient thread (the one writing changes to mail): thirty times, about five
+        // seconds, no wait longer than 200 ms. The thread that made none patient keeps its seven.
+        let waited = std::thread::spawn(|| {
+            patient();
+            let mut waited = Vec::new();
+            let r = patiently(|| Err(Error::from_raw_os_error(32)), |ms| waited.push(ms));
+            assert!(r.is_err());
+            waited
+        })
+        .join()
+        .unwrap();
+        assert_eq!(waited.len(), 30, "{waited:?}");
+        assert!(waited.iter().all(|&ms| ms <= 200), "{waited:?}");
+        let all: u64 = waited.iter().sum();
+        assert!((5_000..6_000).contains(&all), "{all} ms");
+        let mut waited = Vec::new();
+        let r = patiently(|| Err(Error::from(ErrorKind::PermissionDenied)), |ms| waited.push(ms));
+        assert!(r.is_err());
+        assert_eq!(waited.len(), 7, "this thread wasn't made patient");
     }
 
     /// On Windows itself: a file held open by another program (no delete sharing, as OneDrive or

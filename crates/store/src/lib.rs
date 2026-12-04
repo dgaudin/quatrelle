@@ -671,7 +671,7 @@ pub fn no_waiting() {
 
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
-pub use atomic::{check_writable, write_atomic};
+pub use atomic::{check_writable, patient, write_atomic};
 pub use bodies::ARRIVALS_MAX;
 use files::{Files, Routed};
 pub use folders::{NOTED_MAX, NoteGuard, Noted};
