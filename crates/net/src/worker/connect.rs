@@ -9,9 +9,9 @@ use quatrelle_model::EWS_FOUND_DOC;
 use quatrelle_model::addr::trust::withdrawn;
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
-/// server took a token gets a fresh one each time; a server that takes every token for its
-/// folder list and refuses it for what comes next would ask without pause and without end. So
-/// only so many go at once.
+/// server took a token gets a fresh one each time; a server that takes every token to sign in
+/// and refuses it for what comes next would ask without pause and without end. So only so many
+/// go at once.
 #[derive(Default)]
 pub(super) struct Renewals(std::collections::VecDeque<Instant>);
 
@@ -323,8 +323,8 @@ impl Worker {
             }
             // An OAuth token refused (expired early, revoked by a password change elsewhere, or
             // taken before the computer slept): a fresh one from the refresh token, then the
-            // connection again, once. Only a refused refresh, or a fresh token refused too,
-            // means signing in again.
+            // connection again, once. Only a refused refresh, or a fresh token refused too
+            // before the server signed in with it, means signing in again.
             NetError::Auth(m) if self.acc.oauth.is_some() && !self.token_retried => {
                 log::info!("{}: token refused ({m}); refreshing it", self.acc.id);
                 self.token_retried = true;
@@ -376,6 +376,15 @@ impl Worker {
         match &r {
             Ok(()) => {
                 self.auth_failed = false;
+                // The server took the token (every kind is asked for mail, or the mail's session,
+                // as it signs in): a refusal from here on is a new one, and gets a fresh token
+                // again. It was cleared only once a folder's sync was done, but what a connection
+                // made again does first may be refused before then (a sync asked for meanwhile,
+                // a message opened): the token the server had just signed in with was taken for
+                // a fresh one refused, and the account asked to be signed in again, the refresh
+                // token never tried (the origin's 526d82a3). A token refused as it signs in still
+                // means signing in again; renewals made at once stay limited (`Renewals`).
+                self.token_retried = false;
                 if self.last_full.is_some() {
                     self.status(SyncStatus::Online { at: now() });
                 }

@@ -132,6 +132,10 @@ pub struct Data {
     /// How long a request for a message's source (`$value`) waits before its token is checked:
     /// what a sync saves before it asks for the sources is seen while the sync goes on.
     pub source_delay: std::time::Duration,
+    /// The first request whose first line holds a text, held unanswered until the test lets it
+    /// go, its token looked at after ([`crate::fake::Hold::on`]).
+    #[cfg(test)]
+    pub hold_on: Option<crate::fake::Hold>,
     /// Set per request from its `Prefer` header; without `IdType="ImmutableId"` message ids
     /// are returned in the other (prefixed) form.
     asked_immutable: bool,
@@ -474,6 +478,13 @@ pub fn serve(data: Data) -> Server {
             if first.contains("/$value") {
                 let wait = shared.lock().unwrap().source_delay;
                 std::thread::sleep(wait);
+            }
+            #[cfg(test)]
+            {
+                let held = shared.lock().unwrap().hold_on.take_if(|h| h.holds(&first));
+                if let Some(held) = held {
+                    held.wait();
+                }
             }
             let bearer = format!("Bearer {}", shared.lock().unwrap().token.clone().unwrap_or_else(|| TOKEN.into()));
             loop {
