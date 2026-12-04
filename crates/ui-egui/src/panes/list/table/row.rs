@@ -58,6 +58,20 @@ pub(crate) fn table_row(
             p.with_clip_rect(inner).galley(egui::pos2(x, line1 - g.size().y / 2.0), g, color);
         };
         match c {
+            Col::Check => {
+                // Ticked while the message is selected (#358); a click ticks it in or out of the
+                // selection, as Ctrl+click does, and opens nothing in its place.
+                let at = egui::pos2(cell.center().x, line1);
+                let room = ui.spacing().icon_width + 6.0;
+                let cresp = ui.interact(Rect::from_center_size(at, vec2(room, room)), id.with("select"), Sense::click());
+                paint_check(ui, at, &cresp, Some(selected));
+                let name = tl!("Select this message");
+                cresp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, selected, name));
+                if cresp.clicked() {
+                    clicked_action = true;
+                    acts.push(Action::Run("list.select", json!({"key": m.key.to_id(), "add": true})));
+                }
+            }
             Col::Importance if m.importance != 0 => {
                 let (mark, color) = if m.importance > 0 { ("!", t.danger) } else { ("↓", t.accent) };
                 p.text(egui::pos2(cell.center().x, line1), egui::Align2::CENTER_CENTER, mark, theme::bold(13.0), color);

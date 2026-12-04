@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the table's headings (#345, #358): the columns chosen by a right-click, the list
 //! sorted by a click with an arrow saying which way, each heading named to a screen reader, the
-//! columns moved by a drag or the menu.
+//! columns moved by a drag or the menu, the checkboxes' column.
 
 use egui::accesskit::Role;
 
@@ -146,11 +146,11 @@ fn a_heading_dragged_moves_its_column() {
         |s| matches!(s, egui::Shape::LineSegment { points, stroke } if stroke.width == 2.0 && points[0].x == points[1].x && points[0].x < from.x),
     );
     assert!(line, "a line where it goes");
-    assert_eq!(place(&a, "received"), Some(5), "not moved before it's let go");
+    assert_eq!(place(&a, "received"), Some(6), "not moved before it's let go");
     frame_sized(&ctx, &mut a, vec![press(from, false)], SIZE);
     frame_sized(&ctx, &mut a, vec![], SIZE);
     assert!(place(&a, "received") < place(&a, "from"), "{:?}", a.session.prefs.table_columns());
-    assert_eq!(place(&a, "received"), Some(3), "between the paperclip and the sender");
+    assert_eq!(place(&a, "received"), Some(4), "between the paperclip and the sender");
     let r = settled_text_at(&ctx, &mut a, "Received", SIZE).expect("the Received heading");
     assert!(r.x < settled_text_at(&ctx, &mut a, "From", SIZE).expect("the From heading").x, "drawn where it stands");
     let _ = std::fs::remove_dir_all(dir);
@@ -175,5 +175,66 @@ fn the_menu_moves_a_column_and_puts_them_back() {
     click_at(&ctx, &mut a, reset, 1, SIZE);
     assert!(a.session.prefs.column_order.is_empty(), "every column back");
     assert_eq!(a.session.prefs.table_columns(), quatrelle_engine::TABLE_COLUMNS);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The list's checkboxes (#358), top to bottom: what each is called, whether it's ticked, and
+/// where.
+fn checkboxes(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, Option<egui::accesskit::Toggled>, egui::Rect)> {
+    ctx.enable_accesskit();
+    frame_sized(ctx, a, vec![], SIZE);
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let tree = out.platform_output.accesskit_update.expect("AccessKit is on");
+    let mut found: Vec<_> = tree
+        .nodes
+        .iter()
+        .filter(|(_, n)| n.role() == Role::CheckBox && matches!(n.label(), Some("Select all" | "Select this message")))
+        .filter_map(|(_, n)| {
+            let b = n.bounds()?;
+            let at = egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32));
+            Some((n.label().unwrap_or_default().to_string(), n.toggled(), at))
+        })
+        .collect();
+    found.sort_by(|x, y| x.2.min.y.total_cmp(&y.2.min.y));
+    found
+}
+
+/// The checkboxes' column (#358): none until it's chosen in the header's menu; a row's box ticks
+/// its message in or out as Ctrl+click does; the heading's, half ticked while some are, selects
+/// every message, then none.
+#[test]
+fn the_checkboxes_select_messages() {
+    use egui::accesskit::Toggled;
+    let (mut a, dir, ctx) = table("columns-checkboxes");
+    assert!(checkboxes(&ctx, &mut a).is_empty(), "none at first");
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    let shapes = right_click(&ctx, &mut a, subject);
+    let item = text_at(&shapes, "Checkboxes").expect("Checkboxes in the menu");
+    click_at(&ctx, &mut a, item, 1, SIZE);
+    assert!(a.session.prefs.checkbox_column);
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+    a.run("list.selectNone", json!({}));
+
+    let boxes = checkboxes(&ctx, &mut a);
+    assert_eq!(boxes.first().map(|b| (b.0.as_str(), b.1)), Some(("Select all", Some(Toggled::False))), "{boxes:?}");
+    assert!(boxes.len() > 3, "a box a row: {boxes:?}");
+    let (first, second) = (boxes[1].2.center(), boxes[2].2.center());
+    click_at(&ctx, &mut a, first, 1, SIZE);
+    click_at(&ctx, &mut a, second, 1, SIZE);
+    assert_eq!(a.session.selection.len(), 2, "both ticked in");
+    let boxes = checkboxes(&ctx, &mut a);
+    assert_eq!(boxes[0].1, Some(Toggled::Mixed), "the heading half ticked");
+    assert_eq!((boxes[1].1, boxes[2].1, boxes[3].1), (Some(Toggled::True), Some(Toggled::True), Some(Toggled::False)));
+    click_at(&ctx, &mut a, second, 1, SIZE);
+    assert_eq!(a.session.selection.len(), 1, "ticked out again");
+
+    let heading = boxes[0].2.center();
+    click_at(&ctx, &mut a, heading, 1, SIZE);
+    assert_eq!(a.session.selection.len(), a.session.list.len(), "every message");
+    assert_eq!(checkboxes(&ctx, &mut a)[0].1, Some(Toggled::True));
+    click_at(&ctx, &mut a, heading, 1, SIZE);
+    assert!(a.session.selection.is_empty(), "then none");
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: how the message list looks: every other message shaded, the categories by
-//! name, a tagged message tinted; the table's columns moved.
+//! name, a tagged message tinted; the table's columns moved; the checkboxes' column.
 
 use super::*;
 
@@ -44,8 +44,9 @@ fn the_tables_columns_are_moved() {
     let own = crate::session::TABLE_COLUMNS;
     assert_eq!(s.run("view.columnOrder", &json!({})).unwrap()["order"], json!(own));
     let moved = s.run("view.columnOrder", &json!({"order": ["flag", "attachments"]})).unwrap();
-    assert_eq!(moved["order"], json!(["flag", "attachments", "importance", "icon", "from", "subject", "received", "size", "categories"]));
-    assert_eq!(s.prefs.table_columns(), ["flag", "attachments", "importance", "icon", "from", "subject", "received", "size", "categories"]);
+    let laid = ["flag", "attachments", "checkboxes", "importance", "icon", "from", "subject", "received", "size", "categories"];
+    assert_eq!(moved["order"], json!(laid));
+    assert_eq!(s.prefs.table_columns(), laid);
     // Again: the rest stand as they were moved.
     s.run("view.columnOrder", &json!({"order": ["received"]})).unwrap();
     assert_eq!(s.prefs.table_columns()[..3], ["received", "flag", "attachments"]);
@@ -62,4 +63,28 @@ fn the_tables_columns_are_moved() {
     // Moved back to Quatrelle's own: nothing kept.
     s.run("view.columnOrder", &json!({"order": own})).unwrap();
     assert!(s.prefs.column_order.is_empty());
+}
+
+/// The checkboxes' column (#358): off at first, chosen like the other columns, first in the
+/// table's order and kept with the preferences; its heading selects every message, or none.
+#[test]
+fn the_checkboxes_column_is_chosen_and_selects_all_or_none() {
+    let mut s = sample_session("list-look-checkboxes");
+    assert!(!s.prefs.checkbox_column, "off at first");
+    assert_eq!(s.prefs.table_columns()[0], "checkboxes");
+    assert_eq!(s.run("view.column", &json!({"name": "checkboxes"})).unwrap()["on"], true);
+    assert!(s.prefs.checkbox_column && s.prefs.hidden_columns.is_empty());
+    let (back, _) = crate::session::Prefs::from_saved(&s.prefs.to_saved()).unwrap();
+    assert!(back.checkbox_column, "kept with the preferences");
+    assert_eq!(s.run("view.column", &json!({"name": "checkboxes", "on": false})).unwrap()["on"], false);
+    assert!(!s.prefs.checkbox_column);
+
+    assert!(s.list.len() > 1);
+    let k = s.list[0].key.clone();
+    s.run("list.open", &json!({"key": k.to_id()})).unwrap();
+    assert_eq!(s.run("list.selectAll", &json!({})).unwrap()["selected"], s.list.len());
+    assert_eq!(s.run("list.selectNone", &json!({})).unwrap()["selected"], 0);
+    assert!(s.selection.is_empty() && s.reading.is_none(), "nothing read");
+    // Nothing selected already: still none.
+    assert_eq!(s.run("list.selectNone", &json!({})).unwrap()["selected"], 0);
 }

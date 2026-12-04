@@ -13,10 +13,11 @@ use super::*;
 pub const LIST_COLUMNS: [&str; 6] = ["importance", "icon", "attachments", "size", "categories", "flag"];
 
 /// Every column of the message list's table, in Quatrelle's own order (as Outlook's): the
-/// importance mark, the message's icon, the paperclip, the sender (the recipients in Sent), the
-/// subject, when it came, its size, its categories and its flag. Moved, they stand in
-/// [`Prefs::column_order`]'s.
-pub const TABLE_COLUMNS: [&str; 9] = ["importance", "icon", "attachments", "from", "subject", "received", "size", "categories", "flag"];
+/// checkboxes (shown only when chosen, [`Prefs::checkbox_column`]), the importance mark, the
+/// message's icon, the paperclip, the sender (the recipients in Sent), the subject, when it
+/// came, its size, its categories and its flag. Moved, they stand in [`Prefs::column_order`]'s.
+pub const TABLE_COLUMNS: [&str; 10] =
+    ["checkboxes", "importance", "icon", "attachments", "from", "subject", "received", "size", "categories", "flag"];
 
 /// The name in [`TABLE_COLUMNS`] that is `name`, as a `'static` one.
 fn known(name: &str) -> Option<&'static str> {
@@ -114,18 +115,24 @@ mod tests {
         assert_eq!(ordered_columns::<&str>(&[]), TABLE_COLUMNS);
         assert_eq!(
             ordered_columns(&["flag", "attachments"]),
-            ["importance", "icon", "flag", "attachments", "from", "subject", "received", "size", "categories"]
+            ["checkboxes", "importance", "icon", "flag", "attachments", "from", "subject", "received", "size", "categories"]
         );
         assert_eq!(ordered_columns(&["subject"]), TABLE_COLUMNS, "the others round it, as they stand");
         assert_eq!(
             ordered_columns(&["received", "zoe", "received", "from"]),
-            ["importance", "icon", "attachments", "received", "size", "categories", "flag", "from", "subject"]
+            ["checkboxes", "importance", "icon", "attachments", "received", "size", "categories", "flag", "from", "subject"]
         );
-        // A column a later version adds before the first comes first.
-        assert_eq!(ordered_columns(&["from", "subject", "received", "size", "categories", "flag", "attachments", "icon"])[0], "importance");
+        // A column a later version adds before the first comes first: the checkboxes in an order
+        // kept before they were there (#358).
+        let before = ["flag", "importance", "icon", "attachments", "from", "subject", "received", "size", "categories"];
+        assert_eq!(ordered_columns(&before)[..3], ["checkboxes", "flag", "importance"]);
+        assert_eq!(
+            ordered_columns(&["from", "subject", "received", "size", "categories", "flag", "attachments", "icon"])[..2],
+            ["checkboxes", "importance"]
+        );
         assert!(kept_order(&TABLE_COLUMNS).is_empty(), "Quatrelle's own is kept as nothing");
         assert!(kept_order(&["flag"]).is_empty(), "the flag alone stands where it did");
-        assert_eq!(kept_order(&["flag", "importance"])[0], "flag");
+        assert_eq!(kept_order(&["flag", "importance"])[..3], ["checkboxes", "flag", "importance"]);
     }
 
     /// A hand-edited or damaged file's order: unknown names, names that aren't text, the same one

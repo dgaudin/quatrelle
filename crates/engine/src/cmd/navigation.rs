@@ -103,6 +103,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("list.open", "Open message", "Message list", open_message).params(r#"{"key": "account:validity:uid:folder"}"#),
         CommandSpec::new("list.select", "Select", "Message list", select).params(r#"{"key": string, "add"?: bool}"#),
         CommandSpec::new("list.selectAll", "Select all", "Message list", select_all).key("Mod+A"),
+        // #358: the checkboxes' heading, every message ticked, ticks them all out.
+        CommandSpec::new("list.selectNone", "Select none", "Message list", |s, _| {
+            s.select_no_message();
+            Ok(json!({"selected": s.selection.len()}))
+        }),
         CommandSpec::new("list.selectRange", "Select to here", "Message list (Shift+click)", |s, v| {
             let k = key_param(s, v)?;
             s.select_range(&k, p::bool(v, "add").unwrap_or(false))

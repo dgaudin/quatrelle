@@ -97,8 +97,10 @@ fn module_name(m: ViewModule) -> &'static str {
     }
 }
 
-/// The message table's columns that can be left out, with their names (`LIST_COLUMNS`' order).
-const MAIL_COLUMNS: [(&str, &str); 6] = [
+/// The message table's columns that can be left out (the checkboxes: chosen, #358), with their
+/// names, in `TABLE_COLUMNS`' order.
+const MAIL_COLUMNS: [(&str, &str); 7] = [
+    ("checkboxes", "Checkboxes"),
     ("importance", "Importance"),
     ("icon", "Message icon"),
     ("attachments", "Attachments"),
@@ -112,7 +114,8 @@ const MAIL_COLUMNS: [(&str, &str); 6] = [
 pub(crate) fn mail_column_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     let ordered = s.prefs.table_columns().into_iter().filter_map(|code| MAIL_COLUMNS.into_iter().find(|(name, _)| *name == code));
     for (name, label) in ordered {
-        let mut on = !s.prefs.hidden_columns.contains(name);
+        // The checkboxes are off until chosen (#358), the others shown until left out.
+        let mut on = if name == "checkboxes" { s.prefs.checkbox_column } else { !s.prefs.hidden_columns.contains(name) };
         if ui.checkbox(&mut on, tl!(label)).clicked() {
             acts.push(Action::Run("view.column", json!({"name": name, "on": on})));
         }

@@ -201,8 +201,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"heading"?: string (one heading, as the list names it before translation: Today, a sender's name…; none: every heading), "collapsed"?: bool (default: that heading the other way; every heading collapsed)}"#),
         CommandSpec::new("view.column", "Show or hide a column of the list's table", "View › Arrangement", |s, v| {
             let name = p::req_str(v, "name")?;
+            // The checkboxes are off until chosen (#358), the others shown until left out.
+            if name == "checkboxes" {
+                s.prefs.checkbox_column = p::bool(v, "on").unwrap_or(!s.prefs.checkbox_column);
+                return Ok(json!({"name": name, "on": s.prefs.checkbox_column}));
+            }
             let Some(name) = crate::session::LIST_COLUMNS.into_iter().find(|c| *c == name) else {
-                return Err(CmdError::Params(format!("`{name}` isn't one of {}", crate::session::LIST_COLUMNS.join(", "))));
+                return Err(CmdError::Params(format!("`{name}` isn't one of checkboxes, {}", crate::session::LIST_COLUMNS.join(", "))));
             };
             let on = p::bool(v, "on").unwrap_or(s.prefs.hidden_columns.contains(name));
             if on {
@@ -212,7 +217,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"name": name, "on": on}))
         })
-        .params(r#"{"name": "importance"|"icon"|"attachments"|"size"|"categories"|"flag", "on"?: bool (shown; default: the other way)}"#),
+        .params(r#"{"name": "checkboxes"|"importance"|"icon"|"attachments"|"size"|"categories"|"flag", "on"?: bool (shown; default: the other way)}"#),
         CommandSpec::new("view.reverseSort", "Reverse sort", "View › Arrangement", |s, v| {
             s.prefs.reverse_sort = p::bool(v, "on").unwrap_or(!s.prefs.reverse_sort);
             s.refresh_list();

@@ -234,6 +234,9 @@ pub struct Prefs {
     /// their own. Read leniently: unknown or repeated names are left out.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "columns::checked_column_order")]
     pub column_order: Vec<String>,
+    /// The table shows a column of checkboxes (#358), a message's ticked while it's selected:
+    /// off until it's chosen in the columns' menu, so no one's list changes unasked.
+    pub checkbox_column: bool,
     /// The reading pane always shows the list of a conversation's messages above the one read
     /// (View › Conversation settings), rather than folded to one line.
     pub expand_conversation: bool,
@@ -475,6 +478,7 @@ impl Default for Prefs {
             reverse_sort: false,
             hidden_columns: BTreeSet::new(),
             column_order: Vec::new(),
+            checkbox_column: false,
             striped_list: false,
             category_names: false,
             category_tint: false,

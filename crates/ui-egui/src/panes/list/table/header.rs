@@ -51,12 +51,16 @@ pub(crate) fn table_header(
             Some(false) => tf!("{column}, sorted descending", column = name),
             None => name.to_string(),
         };
-        widgets::named(ui, &resp, &said, true, None);
+        if c == Col::Check {
+            check_heading(s, ui, &resp, cell, acts);
+        } else {
+            widgets::named(ui, &resp, &said, true, None);
+        }
         let color = if active.is_some() { t.text } else { t.dim };
         match c {
             Col::Attach => icons::paint(&p, icons::centered(cell, 13.0), Icon::Attach, color),
             Col::Flag => icons::paint(&p, icons::centered(cell, 13.0), Icon::Flag, color),
-            Col::Icon => {}
+            Col::Icon | Col::Check => {}
             Col::Importance => {
                 p.text(cell.center(), egui::Align2::CENTER_CENTER, "!", theme::bold(12.0), color);
             }
@@ -133,6 +137,7 @@ pub(crate) fn table_header(
 /// columns menu.
 pub(super) fn column_name(c: Col, sent_view: bool) -> &'static str {
     match c {
+        Col::Check => tl!("Checkboxes"),
         Col::Importance => tl!("Importance"),
         Col::Icon => tl!("Message icon"),
         Col::Attach => tl!("Attachments"),
@@ -142,6 +147,29 @@ pub(super) fn column_name(c: Col, sent_view: bool) -> &'static str {
         Col::Size => tl!("Size"),
         Col::Categories => tl!("Categories"),
         Col::Flag => tl!("Flag status"),
+    }
+}
+
+/// The checkboxes' heading (#358): ticked while every message is selected, half while some are
+/// (by count: the list can be long), empty while none; a click selects them all, or none once
+/// they all are. A screen reader hears a checkbox, the half state too.
+fn check_heading(s: &Session, ui: &Ui, resp: &egui::Response, cell: Rect, acts: &mut Vec<Action>) {
+    let every = !s.list.is_empty() && s.selection.len() >= s.list.len();
+    let state = if every {
+        Some(true)
+    } else if s.selection.is_empty() {
+        Some(false)
+    } else {
+        None
+    };
+    paint_check(ui, cell.center(), resp, state);
+    let all = tl!("Select all");
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, every, all));
+    if state.is_none() {
+        ui.ctx().accesskit_node_builder(resp.id, |n| n.set_toggled(egui::accesskit::Toggled::Mixed));
+    }
+    if resp.clicked() {
+        acts.push(Action::Run(if every { "list.selectNone" } else { "list.selectAll" }, json!({})));
     }
 }
 
