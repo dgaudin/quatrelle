@@ -94,11 +94,9 @@ fn read() -> Read {
         .ok()
         .map(|v| egui::Color32::from_rgb((v & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, ((v >> 16) & 0xFF) as u8));
     // Accessibility › Text size (`TextScaleFactor`, a percent), until it's changed: none.
-    let scale = windows_registry::CURRENT_USER
-        .open(r"Software\Microsoft\Accessibility")
-        .and_then(|k| k.get_u32("TextScaleFactor"))
-        .ok()
-        .and_then(text_scale::from_windows);
+    let scale = text_scale::from_windows(
+        windows_registry::CURRENT_USER.open(r"Software\Microsoft\Accessibility").and_then(|k| k.get_u32("TextScaleFactor")).ok(),
+    );
     Read { style: SystemStyle { dark: None, accent }, scale }
 }
 
