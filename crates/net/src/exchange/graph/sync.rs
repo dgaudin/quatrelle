@@ -5,21 +5,26 @@
 
 use std::collections::HashSet;
 
+use quatrelle_model::job::SharedRefusal;
+
 use super::*;
 
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
-/// couldn't be listed this time ([`Listed::missed`]).
+/// couldn't be listed this time ([`Listed::missed`]) and why ([`Listed::refused`]).
 pub fn list_folders(c: &Client, st: &mut State, account: &str, shared: &[String]) -> Result<Listed> {
     let mut boxes = c.mailboxes()?;
     let mut missed = Missed::default();
+    let mut refused = Vec::new();
     // Other mailboxes opened here, each under a folder named after it. One this account can't
     // open (no right to it, or gone) is left out, and said; the others still list.
     let mut owner_of_box: HashMap<String, String> = HashMap::new();
     for owner in shared {
         let theirs = c.shared_mailbox(owner);
-        // Refused, or nothing under the folder named for it: its folders didn't list.
+        // Refused, or nothing under the folder named for it: its folders didn't list. Nothing of
+        // it came back is what a mailbox without Full Access to it gives.
         if !theirs.as_ref().is_ok_and(|t| t.len() > 1) {
             missed.shared.push(owner.clone());
+            refused.push((owner.clone(), theirs.as_ref().map_or_else(shared_refusal, |_| SharedRefusal::NoAccess)));
         }
         match theirs {
             Ok(theirs) => {
@@ -28,14 +33,35 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str, shared: &[String]
                 }
                 boxes.extend(theirs);
             }
-            Err(e) => log::warn!("{owner}'s mailbox: {e}"),
+            Err(e) => log::warn!("{owner}'s mailbox: {}", quatrelle_model::job::refusal_for_log(&e.to_string())),
         }
     }
     let mut found = jmap::folders(account, &boxes);
     st.mailboxes = found.iter().map(|(f, id)| (f.path.clone(), id.clone())).collect();
     st.owners = found.iter().filter_map(|(f, id)| Some((f.path.clone(), owner_of_box.get(id)?.clone()))).collect();
     jmap::name_special(&mut found, &boxes);
-    Ok(Listed { folders: found.into_iter().map(|(f, _)| f).collect(), missed })
+    Ok(Listed { folders: found.into_iter().map(|(f, _)| f).collect(), missed, refused })
+}
+
+/// Why Microsoft 365 refused another mailbox, by its answer ([`status_error`]): 403, no right to
+/// it (or the sign-in hasn't approved reading other people's mailboxes, which only what it granted
+/// tells: [`shared_refusal_granted`]); 404, or no mailbox Graph can reach, no such mailbox.
+pub(crate) fn shared_refusal(e: &NetError) -> SharedRefusal {
+    match e {
+        NetError::No(m) if m.starts_with("HTTP 403") => SharedRefusal::NoAccess,
+        NetError::No(m) if m.starts_with("HTTP 404") || m == NO_MAILBOX => SharedRefusal::NotFound,
+        _ => SharedRefusal::Unknown,
+    }
+}
+
+/// A refusal for want of rights, told by what Microsoft's sign-in granted (its scopes, as the
+/// token answer gives them): one that didn't grant reading other people's mailboxes
+/// (`Mail.ReadWrite.Shared`) has a sign-in to approve. Nothing said granted tells nothing.
+pub(crate) fn shared_refusal_granted(why: SharedRefusal, granted: &str) -> SharedRefusal {
+    const SHARED: &str = "Mail.ReadWrite.Shared";
+    let mut said = granted.split_whitespace().peekable();
+    let approved = said.peek().is_none() || said.any(|g| g.rsplit('/').next().is_some_and(|g| g.eq_ignore_ascii_case(SHARED)));
+    if why == SharedRefusal::NoAccess && !approved { SharedRefusal::ToApprove } else { why }
 }
 
 /// Now, in Unix seconds.

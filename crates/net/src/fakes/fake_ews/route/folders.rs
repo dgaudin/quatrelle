@@ -17,6 +17,9 @@ pub struct ZoneScript {
     pub refused: Vec<String>,
     /// Shared mailboxes (by address) whose folders' list comes back with none.
     pub emptied: Vec<String>,
+    /// Shared mailboxes (by address) whose root is refused with this code (a store unavailable,
+    /// or any code the client doesn't know).
+    pub shared_codes: Vec<(String, String)>,
     /// A shared mailbox's folders come in pages of this many at most (as many as asked, without).
     pub shared_page: Option<usize>,
     /// Shared mailboxes (by address) whose list's pages after the first come back with no
@@ -71,6 +74,22 @@ fn names(list: &[String], address: &str) -> bool {
 }
 
 impl Data {
+    /// The refusal of another mailbox's root asked for by its address (`msgfolderroot` with a
+    /// `Mailbox`): the code scripted for a shared one ([`ZoneScript::shared_codes`]), or no such
+    /// mailbox for an address the server has none for, in the dialect's code (Exchange's
+    /// `ErrorNonExistentMailbox`, grommunio's `ErrorCannotFindUser`).
+    fn mailbox_root_error(&self, f: &El) -> Option<String> {
+        if f.name != "DistinguishedFolderId" || f.attr("Id") != Some("msgfolderroot") {
+            return None;
+        }
+        let who = f.find("Mailbox").and_then(|m| m.text_of("EmailAddress"))?.trim().to_ascii_lowercase();
+        if let Some((_, code)) = self.zones.shared_codes.iter().find(|(a, _)| a.eq_ignore_ascii_case(&who)) {
+            return Some(code.clone());
+        }
+        let known = self.shared.iter().any(|b| b.address.eq_ignore_ascii_case(&who));
+        (!known).then(|| if self.grommunio.cannot_find_user { "ErrorCannotFindUser" } else { "ErrorNonExistentMailbox" }.to_string())
+    }
+
     /// A folder operation answered; `None` for any other, which `route` answers.
     pub(super) fn folder_route(&mut self, op: &El) -> Option<Vec<String>> {
         let ok = |inner: String| format!("<m:R ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>{inner}</m:R>");
@@ -95,6 +114,10 @@ impl Data {
                     }
                     if matches!(self.shared_of(&f), Some(Err(()))) {
                         out.push(err("ErrorAccessDenied"));
+                        continue;
+                    }
+                    if let Some(code) = self.mailbox_root_error(&f) {
+                        out.push(err(&code));
                         continue;
                     }
                     if let Some(code) = self.archive_error(&f) {

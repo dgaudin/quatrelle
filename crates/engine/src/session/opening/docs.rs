@@ -97,7 +97,14 @@ impl Session {
                     }
                 }
                 quatrelle_model::arrange_folders(&mut folders, config.root_folder.as_deref(), config.is_imap());
-                self.accounts.push(AccountState { config, folders, status: SyncStatus::Offline, quota: None, vacation: VacationState::Unknown });
+                self.accounts.push(AccountState {
+                    config,
+                    folders,
+                    status: SyncStatus::Offline,
+                    quota: None,
+                    vacation: VacationState::Unknown,
+                    shared_refused: Vec::new(),
+                });
             }
         }
         if marks_unread {

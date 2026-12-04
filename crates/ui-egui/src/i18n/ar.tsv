@@ -3217,3 +3217,9 @@ kind	Home	المنزل
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	لا تقبل Microsoft إرسال البريد من هذا الحساب عبر SMTP؛ أوقفت مؤسسته ذلك: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	يرسل Microsoft Graph البريد دون SMTP، ويجلب تقويم الحساب وجهات اتصاله أيضًا. يبدأ الحساب من جديد عبره: يُنزَّل بريده من الخادم، ويُرسَل عبره ما ينتظر في علبة الصادر.
 	Use Microsoft Graph…	استخدام Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	صناديق بريد أخرى يفتحها هذا الحساب، مثل صندوق فريق
+	Couldn't be opened: {reason}	تعذر فتحه: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	ليس لهذا الحساب وصول كامل (Full Access) إليه؛ يمكن لمن يدير صندوق البريد منحه
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	لم يسمح تسجيل الدخول إلى Microsoft بعد بفتح صناديق بريد الآخرين؛ سجّل الدخول مجددًا للسماح بذلك
+	the server knows no mailbox at this address; check how it's written	لا يعرف الخادم أي صندوق بريد بهذا العنوان؛ تحقق من كتابته
+	the server didn't open it; it's tried again at each sync	لم يفتحه الخادم؛ تُعاد المحاولة عند كل مزامنة

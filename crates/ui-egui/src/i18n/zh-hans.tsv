@@ -3221,3 +3221,9 @@ kind	Home	住宅
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft 不接受通过 SMTP 从此帐户发送邮件；其组织已关闭此功能: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph 无需 SMTP 即可发送邮件，还会带来此帐户的日历和联系人。帐户将通过它重新开始：邮件从服务器下载，发件箱中等待的邮件通过它发送。
 	Use Microsoft Graph…	使用 Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	此帐户打开的其他邮箱，例如团队的邮箱
+	Couldn't be opened: {reason}	无法打开：{reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	此帐户对其没有完全访问权限 (Full Access)；邮箱的管理者可以授予
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	Microsoft 登录尚未允许打开其他人的邮箱；请重新登录以允许
+	the server knows no mailbox at this address; check how it's written	服务器上没有此地址的邮箱；请检查拼写
+	the server didn't open it; it's tried again at each sync	服务器未打开它；每次同步时都会重试

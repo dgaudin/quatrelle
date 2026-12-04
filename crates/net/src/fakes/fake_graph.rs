@@ -95,6 +95,9 @@ pub struct Data {
     /// Other mailboxes this account may open (shared, or as a delegate), reached under
     /// `/users/<address>`; their folders hang under `root-<address>`.
     pub shared: Vec<String>,
+    /// Other mailboxes refused under `/users/<address>/…` with this status: 404 as Graph answers
+    /// an address no one has (`ErrorInvalidUser`), any other as a request it won't take.
+    pub users_refused: Vec<(String, u16)>,
     /// Whose mailbox the request being answered is about (`None`: `/me`).
     ctx: Option<String>,
     /// The user's calendar groups: (id, name, the calendars in it).
@@ -184,6 +187,19 @@ impl Data {
     }
 
     /// Whose mailbox a folder is in (`None`: this account's).
+    /// The answer refusing another mailbox (`who`, in lower case) asked for under
+    /// `/users/<address>/…`: one scripted ([`Data::users_refused`]), or one not shared with this
+    /// account (403); `None` when it may be opened.
+    fn refused_user(&self, who: &str) -> Option<(u16, Vec<u8>, &'static str)> {
+        let (status, code, message) = match self.users_refused.iter().find(|(a, _)| a.eq_ignore_ascii_case(who)) {
+            Some((_, 404)) => (404, "ErrorInvalidUser", format!("The requested user '{who}' is invalid.")),
+            Some((_, status)) => (*status, "ErrorInvalidRequest", "The request can't be served.".to_string()),
+            None if !self.shared.iter().any(|s| s == who) => (403, "ErrorAccessDenied", "Access is denied.".to_string()),
+            None => return None,
+        };
+        Some((status, json!({"error": {"code": code, "message": message}}).to_string().into_bytes(), "application/json"))
+    }
+
     fn owner_of(&self, folder: &str) -> Option<String> {
         let mut at = folder.to_string();
         for _ in 0..32 {

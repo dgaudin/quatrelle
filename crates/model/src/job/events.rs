@@ -205,6 +205,12 @@ pub enum Event {
         used: u64,
         limit: u64,
     },
+    /// The shared mailboxes added to an Exchange or Microsoft 365 account that its last folder
+    /// listing couldn't open, by address, and why (none: every one opened).
+    SharedRefused {
+        account: String,
+        refused: Vec<(String, SharedRefusal)>,
+    },
     /// The account's automatic replies as the server has them; `None` with an error when it
     /// offers none (or they couldn't be read or changed).
     Vacation {

@@ -7,12 +7,16 @@
 use std::collections::HashSet;
 
 use quatrelle_model::Folder;
+use quatrelle_model::job::SharedRefusal;
 
 /// A folder listing: the folders, and what it couldn't list.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Listed {
     pub folders: Vec<Folder>,
     pub missed: Missed,
+    /// The shared mailboxes added to the account that couldn't be opened, and why: said in
+    /// Account settings ([`quatrelle_model::job::Event::SharedRefused`]).
+    pub refused: Vec<(String, SharedRefusal)>,
 }
 
 /// What a listing couldn't say, so that nothing of it is taken for gone.

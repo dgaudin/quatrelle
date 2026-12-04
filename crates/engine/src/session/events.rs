@@ -290,6 +290,19 @@ impl Session {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::SharedRefused { account, refused } => {
+                if let Some(a) = self.account_mut(&account) {
+                    // Only those still added, once each: as many as can be added at most.
+                    let mut kept: Vec<(String, quatrelle_model::job::SharedRefusal)> = Vec::new();
+                    for (who, why) in refused {
+                        let added = a.config.shared_mailboxes.iter().any(|m| m.trim().eq_ignore_ascii_case(who.trim()));
+                        if added && !kept.iter().any(|(k, _)| k.eq_ignore_ascii_case(&who)) {
+                            kept.push((who, why));
+                        }
+                    }
+                    a.shared_refused = kept;
+                }
+            }
             Event::Vacation { account, vacation, error } => {
                 self.watch_vacation_read(&account, vacation.as_ref(), error.is_none());
                 let mut failed = None;

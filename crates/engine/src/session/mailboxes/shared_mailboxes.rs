@@ -95,6 +95,7 @@ impl Session {
         let gone: Vec<String> =
             a.folders.iter().filter(|f| a.folder_mailbox(&f.path).is_some_and(|m| m.eq_ignore_ascii_case(&email))).map(|f| f.path.clone()).collect();
         a.config.shared_mailboxes.retain(|m| !m.eq_ignore_ascii_case(&email));
+        a.shared_refused.retain(|(m, _)| !m.eq_ignore_ascii_case(&email));
         a.folders.retain(|f| !gone.contains(&f.path));
         let config = a.config.clone();
         self.contacts.changed();

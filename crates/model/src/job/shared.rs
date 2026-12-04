@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Why a shared mailbox added to an Exchange or Microsoft 365 account couldn't be opened, as a
+//! reason rather than the server's words: the window says each in Quatrelle's own, translated.
+
+use serde::{Deserialize, Serialize};
+
+/// Why a shared mailbox the account was asked to open didn't open at its last folder listing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SharedRefusal {
+    /// The server refused it for want of rights (Exchange's `ErrorAccessDenied`, Microsoft 365's
+    /// 403 with the permission already granted), or nothing of it came back: whoever runs the
+    /// mailbox can give Full Access to it.
+    NoAccess,
+    /// Microsoft 365 refused it, and the sign-in hasn't approved reading other people's
+    /// mailboxes: signing in again asks for it.
+    ToApprove,
+    /// No such mailbox (a mistyped address, or one deleted since).
+    NotFound,
+    /// Anything else (the server's own words go to the log only).
+    #[default]
+    Unknown,
+}
+
+/// The most characters of a server's refusal kept for the log.
+pub const REFUSAL_LOG_CHARS: usize = 300;
+
+/// A server's refusal as the log keeps it: on one line, without control characters, cut to
+/// [`REFUSAL_LOG_CHARS`] characters. Never shown in the window, which says the reason instead.
+pub fn refusal_for_log(text: &str) -> String {
+    text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(REFUSAL_LOG_CHARS).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A server's text is bounded and on one line before it reaches the log.
+    #[test]
+    fn a_refusal_is_logged_on_one_bounded_line() {
+        assert_eq!(refusal_for_log("no\r\naccess\u{1b}[31m"), "no  access [31m");
+        assert_eq!(refusal_for_log(&"é".repeat(1000)).chars().count(), REFUSAL_LOG_CHARS);
+        assert_eq!(serde_json::to_string(&SharedRefusal::ToApprove).ok().as_deref(), Some("\"toApprove\""));
+    }
+}

@@ -705,8 +705,8 @@ mod text_first;
 pub use super::missed::{Listed, Missed, PublicMissed};
 pub(crate) use requests::backoff_secs;
 use requests::send_through_limits;
-pub(crate) use sync::download_ahead;
 pub use sync::{append, append_received, apply_remote, fetch_body, find_on_server, list_folders, send, sync_folder, vote};
+pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};
 
 #[cfg(test)]

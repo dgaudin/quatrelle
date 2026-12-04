@@ -14,6 +14,7 @@ mod recovering;
 mod sections;
 mod sending_off;
 mod settings;
+mod shared_mailboxes;
 mod trust;
 
 #[test]

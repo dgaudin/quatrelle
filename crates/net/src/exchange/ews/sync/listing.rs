@@ -8,7 +8,8 @@ use super::*;
 use crate::exchange::missed::Listed;
 
 /// Refresh the folder list (and the folder ids behind it), with what of it couldn't be listed
-/// this time ([`Listed::missed`]: a shared mailbox, the public folders, the online archive).
+/// this time ([`Listed::missed`]: a shared mailbox, the public folders, the online archive), and
+/// the shared mailboxes added by hand that couldn't be opened ([`Listed::refused`]).
 pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Listed> {
     let (boxes, missed) = c.mailboxes()?;
     let mut found = jmap::folders(account, &boxes);
@@ -37,5 +38,6 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Listed>
             f.archive = true;
         }
     }
-    Ok(Listed { folders: found.into_iter().map(|(f, _)| f).collect(), missed })
+    let refused = c.shared_refused.borrow().clone();
+    Ok(Listed { folders: found.into_iter().map(|(f, _)| f).collect(), missed, refused })
 }

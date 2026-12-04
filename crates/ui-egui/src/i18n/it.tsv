@@ -3211,3 +3211,9 @@ kind	Home	Casa
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft non accetta posta da inviare da questo account tramite SMTP; la sua organizzazione l'ha disattivato: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph invia la posta senza SMTP e porta anche il calendario e i contatti dell'account. L'account riparte tramite esso: la sua posta viene scaricata dal server e ciò che attende nella Posta in uscita viene inviato tramite esso.
 	Use Microsoft Graph…	Usa Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	Altre cassette postali che questo account apre, come quella di un team
+	Couldn't be opened: {reason}	Impossibile aprirla: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	questo account non ha accesso completo (Full Access) a essa; chi gestisce la cassetta postale può concederlo
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	l'accesso Microsoft non ha ancora consentito di aprire le cassette postali di altre persone; accedi di nuovo per consentirlo
+	the server knows no mailbox at this address; check how it's written	il server non conosce alcuna cassetta postale a questo indirizzo; controlla come è scritto
+	the server didn't open it; it's tried again at each sync	il server non l'ha aperta; viene ritentata a ogni sincronizzazione

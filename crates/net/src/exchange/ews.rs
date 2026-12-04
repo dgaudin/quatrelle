@@ -27,6 +27,7 @@ use crate::http::{self, Conn, Request, Response};
 use crate::jmap::{self, Mailbox, State, VALIDITY};
 use crate::sync::{SyncOptions, SyncReport, WordQuery, fill_from_source};
 use crate::{NetError, Result};
+use quatrelle_model::job::SharedRefusal;
 use quatrelle_model::organize::{Condition, Rule, RuleAction};
 use quatrelle_model::voting;
 
@@ -170,6 +171,9 @@ pub struct Client {
     /// The shared mailboxes whose folders were listed: a request not found in this one is
     /// tried routed to them.
     shared_open: RefCell<Vec<String>>,
+    /// The shared mailboxes added by hand the last listing couldn't open, and why (said with the
+    /// folders it listed: [`crate::exchange::missed::Listed::refused`]).
+    shared_refused: RefCell<Vec<(String, SharedRefusal)>>,
     /// The account's Autodiscover answer, once asked (`None` inside when there was none).
     discovered: RefCell<Option<Option<String>>>,
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
@@ -316,6 +320,7 @@ impl Client {
             anchor: RefCell::new(None),
             shared_added: RefCell::default(),
             shared_open: RefCell::new(Vec::new()),
+            shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
             archive: RefCell::default(),
@@ -360,6 +365,7 @@ impl Client {
             anchor: self.anchor.clone(),
             shared_added: self.shared_added.clone(),
             shared_open: self.shared_open.clone(),
+            shared_refused: self.shared_refused.clone(),
             discovered: self.discovered.clone(),
             shared_roles: self.shared_roles.clone(),
             archive: self.archive.clone(),

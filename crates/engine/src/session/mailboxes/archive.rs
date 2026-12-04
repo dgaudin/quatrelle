@@ -143,7 +143,14 @@ impl Session {
             role: Some(AccountRole::Archives),
             ..Default::default()
         };
-        self.accounts.push(AccountState { config, folders: Vec::new(), status: SyncStatus::Offline, quota: None, vacation: VacationState::Unknown });
+        self.accounts.push(AccountState {
+            config,
+            folders: Vec::new(),
+            status: SyncStatus::Offline,
+            quota: None,
+            vacation: VacationState::Unknown,
+            shared_refused: Vec::new(),
+        });
         self.save_accounts()?;
         Ok(id)
     }

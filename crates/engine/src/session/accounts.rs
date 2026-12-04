@@ -87,6 +87,7 @@ impl Session {
             status: SyncStatus::Connecting,
             quota: None,
             vacation: VacationState::Unknown,
+            shared_refused: Vec::new(),
         });
         self.save_accounts()?;
         self.move_to_sending_account();
@@ -138,6 +139,7 @@ impl Session {
             status: SyncStatus::Syncing { folder: String::new() },
             quota: None,
             vacation: VacationState::Unknown,
+            shared_refused: Vec::new(),
         });
         self.save_accounts()?;
         self.begin_import(&id, false, 0, None);
@@ -593,6 +595,9 @@ pub struct AccountState {
     pub quota: Option<(u64, u64)>,
     /// The automatic replies as last read from the server.
     pub vacation: VacationState,
+    /// The shared mailboxes added to it that its last folder listing couldn't open, and why
+    /// (Exchange and Microsoft 365): said in Account settings till a listing opens them.
+    pub shared_refused: Vec<(String, quatrelle_model::job::SharedRefusal)>,
 }
 
 /// What is known of an account's automatic replies.

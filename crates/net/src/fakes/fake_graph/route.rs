@@ -42,12 +42,8 @@ impl Data {
         self.ctx = None;
         if let ["users", who, "mailFolders" | "messages", ..] = parts.as_slice() {
             let who = who.replace("%40", "@").to_ascii_lowercase();
-            if !self.shared.contains(&who) {
-                return (
-                    403,
-                    json!({"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}}).to_string().into_bytes(),
-                    "application/json",
-                );
+            if let Some(refused) = self.refused_user(&who) {
+                return refused;
             }
             self.ctx = Some(who);
             parts = std::iter::once("me").chain(parts.iter().skip(2).copied()).collect();

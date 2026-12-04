@@ -179,3 +179,68 @@ fn shared_mailboxes_are_kept_unless_read_online() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A shared mailbox added by hand that can't be opened says why, as a reason the window says in
+/// its own words, the same on Exchange and on grommunio (each with its own code for a mailbox no
+/// one has): no Full Access to it (refused, or nothing of it comes back), no such mailbox, or
+/// anything else. One the server maps to the account by itself wasn't asked for: not said.
+#[test]
+fn a_shared_mailbox_that_cant_be_opened_says_why() {
+    use quatrelle_model::job::SharedRefusal::{NoAccess, NotFound, Unknown};
+    let [sales, boss, team, nobody, busy, hr] = ["sales", "boss", "team", "nobody", "busy", "hr"].map(|who| format!("{who}@contoso.example"));
+    for grommunio in [Grommunio::default(), Grommunio::all()] {
+        let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+        d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let box_ = |address: &str, automap: bool, granted: bool| SharedBox {
+            address: address.into(),
+            name: address.into(),
+            automap,
+            legacy: false,
+            granted,
+        };
+        for (who, automap, granted) in [(&sales, false, true), (&boss, false, false), (&team, false, true), (&busy, false, true), (&hr, true, false)]
+        {
+            d.shared_mailbox(box_(who, automap, granted));
+        }
+        d.zones.emptied.push(team.clone());
+        d.zones.shared_codes.push((busy.clone(), "ErrorMailboxStoreUnavailable".into()));
+        let server = serve(d);
+        let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        c.set_shared(&[sales.clone(), boss.clone(), team.clone(), nobody.clone(), busy.clone()]);
+        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+        assert_eq!(
+            listed.refused,
+            [(boss.clone(), NoAccess), (team.clone(), NoAccess), (nobody.clone(), NotFound), (busy.clone(), Unknown)],
+            "{grommunio:?}"
+        );
+        assert!(listed.folders.iter().any(|f| f.mailbox.as_deref() == Some(sales.as_str())), "the others still open");
+    }
+}
+
+/// The worker says it after each listing of an account with shared mailboxes added, for Account
+/// settings to show: those it couldn't open, and why.
+#[test]
+fn the_worker_says_which_shared_mailboxes_couldnt_be_opened() {
+    use quatrelle_model::job::SharedRefusal::{NoAccess, NotFound};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.shared_mailbox(SharedBox { address: "boss@contoso.example".into(), name: "Boss".into(), automap: false, legacy: false, granted: false });
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-shared-refused");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "riley@contoso.example".into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        shared_mailboxes: vec!["boss@contoso.example".into(), "nobody@contoso.example".into()],
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    let seen = until(&pool, "the refusals said", |e| matches!(e, Event::SharedRefused { .. }));
+    let said = seen.last().cloned();
+    let want = vec![("boss@contoso.example".to_string(), NoAccess), ("nobody@contoso.example".to_string(), NotFound)];
+    assert_eq!(said, Some(Event::SharedRefused { account: "a1".into(), refused: want }));
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

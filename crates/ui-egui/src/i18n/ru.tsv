@@ -3213,3 +3213,9 @@ kind	Home	Домашний
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft не принимает почту для отправки с этой учётной записи по SMTP; организация это отключила: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph отправляет почту без SMTP и также подключает календарь и контакты учётной записи. Учётная запись начинается заново через него: почта загружается с сервера, а то, что ждёт в папке «Исходящие», отправляется через него.
 	Use Microsoft Graph…	Использовать Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	Другие почтовые ящики, которые открывает эта учётная запись, например ящик команды
+	Couldn't be opened: {reason}	Не удалось открыть: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	у этой учётной записи нет полного доступа (Full Access) к нему; его может предоставить тот, кто управляет ящиком
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	вход в Microsoft ещё не разрешил открывать почтовые ящики других людей; войдите снова, чтобы разрешить это
+	the server knows no mailbox at this address; check how it's written	сервер не знает почтового ящика с этим адресом; проверьте, как он написан
+	the server didn't open it; it's tried again at each sync	сервер не открыл его; попытка повторяется при каждой синхронизации

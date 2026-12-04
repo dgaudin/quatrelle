@@ -3213,3 +3213,9 @@ kind	Home	Privat
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft nimmt von diesem Konto keine E-Mails zum Senden über SMTP an; seine Organisation hat das deaktiviert: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph sendet E-Mails ohne SMTP und bringt auch den Kalender und die Kontakte des Kontos mit. Das Konto startet darüber neu: Seine E-Mails werden vom Server geladen, und was im Postausgang wartet, wird darüber gesendet.
 	Use Microsoft Graph…	Microsoft Graph verwenden…
+	Other mailboxes this account opens, such as a team's	Weitere Postfächer, die dieses Konto öffnet, etwa das eines Teams
+	Couldn't be opened: {reason}	Konnte nicht geöffnet werden: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	dieses Konto hat keinen Vollzugriff (Full Access) darauf; wer das Postfach verwaltet, kann ihn erteilen
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	die Microsoft-Anmeldung hat das Öffnen der Postfächer anderer Personen noch nicht erlaubt; melden Sie sich erneut an, um es zu erlauben
+	the server knows no mailbox at this address; check how it's written	der Server kennt kein Postfach unter dieser Adresse; prüfen Sie die Schreibweise
+	the server didn't open it; it's tried again at each sync	der Server hat es nicht geöffnet; es wird bei jeder Synchronisierung erneut versucht

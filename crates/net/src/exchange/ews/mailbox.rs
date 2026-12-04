@@ -244,13 +244,21 @@ impl Client {
         self.shared_roles.borrow_mut().clear();
         let (boxes, untold) = self.shared_mailboxes_told();
         missed.shared_unknown = untold;
+        // One added by hand that won't open is said, with why; one the server maps to the
+        // account by itself wasn't asked for.
+        let mut refused = Vec::new();
+        let added = |address: &str| self.shared_added.borrow().addresses.iter().any(|a| a.eq_ignore_ascii_case(address));
         for sm in boxes {
             let taken = |n: &str| out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(n));
             let top = if taken(&sm.name) { format!("{} ({})", sm.name, sm.address) } else { sm.name.clone() };
             let listed = self.shared_folders(&sm, &top);
             // Refused, cut, or nothing under the folder named for it: its folders didn't list.
+            // Nothing of it came back is what a mailbox without Full Access to it gives.
             if !listed.as_ref().is_ok_and(|f| f.len() > 1) {
                 missed.shared.push(sm.address.clone());
+                if added(&sm.address) {
+                    refused.push((sm.address.clone(), listed.as_ref().map_or_else(|u| u.why, |_| SharedRefusal::NoAccess)));
+                }
             }
             match listed {
                 Ok(f) if !f.is_empty() => {
@@ -259,9 +267,10 @@ impl Client {
                     out.extend(f);
                 }
                 Ok(_) => log::info!("shared mailbox {}: no folders", sm.address),
-                Err(e) => log::warn!("shared mailbox {}: {e}", sm.address),
+                Err(u) => log::warn!("shared mailbox {}: {}", sm.address, quatrelle_model::job::refusal_for_log(&u.error.to_string())),
             }
         }
+        *self.shared_refused.borrow_mut() = refused;
         // The online archive, under a folder of its own after all the rest (named so it can't be
         // taken for a folder or a shared mailbox of the account). One that refuses, or whose
         // server is down, is passed over: the account's own folders are listed all the same.

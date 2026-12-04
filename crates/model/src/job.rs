@@ -656,6 +656,8 @@ mod recover;
 pub use pgp::{NO_KEYCHAIN, NOT_FOR_YOU, NOT_IN_BROWSER, PgpChange, PgpSignature, PgpWork, Unavailable};
 pub use policy::{ArchiveTag, MAX_ARCHIVE_TAGS, MAX_TAG_DAYS, MAX_TAG_NAME, PolicyKind, is_tag_id};
 pub use recover::{RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind};
+mod shared;
+pub use shared::{REFUSAL_LOG_CHARS, SharedRefusal, refusal_for_log};
 
 mod vacation;
 pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};

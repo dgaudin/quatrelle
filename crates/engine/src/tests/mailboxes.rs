@@ -731,3 +731,36 @@ fn a_damaged_list_of_public_folders_followed_that_cant_be_written_stays_as_it_is
     assert_eq!(store.account_file(&id, FOLLOWED_PUBLIC_DOC).unwrap().as_deref(), Some(DAMAGED), "written over");
     assert!(synced(&mut s).is_empty());
 }
+
+/// A shared mailbox that couldn't be opened is kept with its account, and why, till a listing
+/// opens it (Account settings says it): only those added to the account, each once. Closed,
+/// it's no longer said.
+#[test]
+fn the_shared_mailboxes_that_couldnt_be_opened_are_kept_with_the_account() {
+    use quatrelle_model::job::SharedRefusal::{NoAccess, NotFound};
+    let mut s = Session::open(Some(temp("shared-refused")), quatrelle_model::dates::Clock::new(NOW, 0));
+    let config = quatrelle_model::AccountConfig {
+        email: "riley@contoso.example".into(),
+        username: "riley".into(),
+        ews: Some("https://mail.contoso.example/EWS/Exchange.asmx".into()),
+        ..Default::default()
+    };
+    let id = s.add_account(config, Some("pw".into())).unwrap();
+    for who in ["sales@contoso.example", "help@contoso.example"] {
+        s.run("account.openMailbox", &json!({"account": id, "email": who, "calendar": false})).unwrap();
+    }
+    s.take_jobs();
+    let refused = vec![
+        ("Sales@contoso.example".to_string(), NoAccess),
+        ("gone@contoso.example".to_string(), NotFound),
+        ("sales@contoso.example".to_string(), NotFound),
+    ];
+    s.apply(Event::SharedRefused { account: id.clone(), refused });
+    assert_eq!(s.account(&id).unwrap().shared_refused, [("Sales@contoso.example".to_string(), NoAccess)]);
+    s.run("account.closeMailbox", &json!({"account": id, "email": "sales@contoso.example"})).unwrap();
+    assert!(s.account(&id).unwrap().shared_refused.is_empty(), "closed: no longer said");
+    s.apply(Event::SharedRefused { account: id.clone(), refused: vec![("help@contoso.example".into(), NotFound)] });
+    assert_eq!(s.account(&id).unwrap().shared_refused.len(), 1);
+    s.apply(Event::SharedRefused { account: id.clone(), refused: Vec::new() });
+    assert!(s.account(&id).unwrap().shared_refused.is_empty(), "opened since");
+}

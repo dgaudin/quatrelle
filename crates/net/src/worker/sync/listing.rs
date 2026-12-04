@@ -7,7 +7,7 @@
 use quatrelle_model::utf7;
 
 use super::*;
-use crate::exchange::missed::{Listed, Missed};
+use crate::exchange::missed::Listed;
 
 // Run once, on this thread, as [`Worker::publish_folders`] is about to write the folder list: a
 // test's way to come between deciding to write it and writing it.
@@ -36,7 +36,7 @@ impl Worker {
                     .collect(),
             );
         }
-        let whole = |folders| Listed { folders, missed: Missed::default() };
+        let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
             Some(Conn::Imap(c)) => c.list(&id).map(whole),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
@@ -48,7 +48,7 @@ impl Worker {
         // A zone that didn't list keeps its folders as they were, with their ids: the numbering
         // saved next must have them (taken for gone, the zone's numbers went, and its mail was
         // downloaded again once it listed).
-        let listed = listed.map(|Listed { folders: mut list, missed }| {
+        let listed = listed.map(|Listed { folders: mut list, missed, refused }| {
             let kept = zones::keep_missed(
                 &self.folders,
                 &ids_before,
@@ -64,14 +64,14 @@ impl Worker {
                 HashSet::new()
             };
             zones::log_missed(&id, kept.len(), &missed);
-            (list, missed, kept, unread)
+            (list, missed, kept, unread, refused)
         });
         let jmap = matches!(self.conn, Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)));
         if jmap {
             self.save_jstate();
         }
         match listed {
-            Ok((mut list, missed, kept, unread)) => {
+            Ok((mut list, missed, kept, unread, refused)) => {
                 // JMAP lists the counts; IMAP's come from each folder's sync.
                 for f in list.iter_mut().filter(|_| !jmap) {
                     if let Some(old) = self.folders.iter().find(|o| o.path == f.path) {
@@ -120,6 +120,7 @@ impl Worker {
                 }
                 self.folders = list;
                 self.publish_folders();
+                self.say_refused_shared(refused);
                 // The archive and retention policy tags the server offers (asked once a session).
                 if let Some(Conn::Ews(c)) = &self.conn
                     && let Ok(tags) = c.archive_tags()
@@ -135,11 +136,30 @@ impl Worker {
         }
     }
 
+    /// The shared mailboxes added that the listing just done couldn't open, and why (none when
+    /// every one opened), for Account settings: an Exchange or Microsoft 365 account's that has
+    /// some added. Microsoft 365's refusal for want of rights is told from a sign-in still to
+    /// approve by what the sign-in granted.
+    fn say_refused_shared(&self, refused: Vec<(String, quatrelle_model::job::SharedRefusal)>) {
+        if self.acc.shared_mailboxes.is_empty() {
+            return;
+        }
+        let refused = match self.conn {
+            Some(Conn::Graph(_)) => {
+                let granted = self.granted();
+                refused.into_iter().map(|(who, why)| (who, crate::graph::shared_refusal_granted(why, &granted))).collect()
+            }
+            Some(Conn::Ews(_)) => refused,
+            _ => return,
+        };
+        self.sink.emit(Event::SharedRefused { account: self.id(), refused });
+    }
+
     /// [`Worker::relist`], the account's second connection's: the list is its own (not published
     /// or saved), and a failure only logged (the account's status is the main one's to say).
     pub(in crate::worker) fn relist_quiet(&mut self) -> bool {
         let id = self.id();
-        let whole = |folders| Listed { folders, missed: Missed::default() };
+        let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
             Some(Conn::Imap(c)) => c.list(&id).map(whole),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),

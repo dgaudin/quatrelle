@@ -3213,3 +3213,9 @@ kind	Home	Particular
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft no acepta correo para enviar desde esta cuenta por SMTP; su organización lo ha desactivado: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph envía correo sin SMTP y también trae el calendario y los contactos de la cuenta. La cuenta empieza de nuevo a través de él: su correo se descarga del servidor y lo que espera en la Bandeja de salida se envía a través de él.
 	Use Microsoft Graph…	Usar Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	Otros buzones que abre esta cuenta, como el de un equipo
+	Couldn't be opened: {reason}	No se pudo abrir: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	esta cuenta no tiene acceso total (Full Access) a él; quien administra el buzón puede concedérselo
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	el inicio de sesión de Microsoft aún no ha permitido abrir los buzones de otras personas; vuelva a iniciar sesión para permitirlo
+	the server knows no mailbox at this address; check how it's written	el servidor no conoce ningún buzón con esta dirección; compruebe cómo está escrita
+	the server didn't open it; it's tried again at each sync	el servidor no lo abrió; se vuelve a intentar en cada sincronización

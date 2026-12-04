@@ -24,6 +24,36 @@ pub(super) struct ArchiveListed {
     pub(super) roles: HashMap<String, FolderRole>,
 }
 
+/// Why a shared mailbox's folders didn't list: the reason the window says, and the error the
+/// log keeps.
+#[derive(Debug)]
+pub(super) struct Unopened {
+    pub(super) why: SharedRefusal,
+    pub(super) error: NetError,
+}
+
+impl From<NetError> for Unopened {
+    fn from(error: NetError) -> Unopened {
+        Unopened { why: SharedRefusal::Unknown, error }
+    }
+}
+
+/// What a refusal about another mailbox says of it, by its code, Exchange's or grommunio's: no
+/// right to it (`ErrorAccessDenied`, both), no such mailbox (`ErrorNonExistentMailbox`,
+/// Exchange's; `ErrorCannotFindUser`, grommunio's), or anything else.
+pub(super) fn refusal_of(code: &str) -> SharedRefusal {
+    match code.trim() {
+        "ErrorAccessDenied" => SharedRefusal::NoAccess,
+        "ErrorNonExistentMailbox" | "ErrorCannotFindUser" | "ErrorInvalidSmtpAddress" => SharedRefusal::NotFound,
+        _ => SharedRefusal::Unknown,
+    }
+}
+
+/// [`check_message`] of an answer about another mailbox, the reason kept with the error.
+pub(super) fn check_opened(m: &El) -> std::result::Result<(), Unopened> {
+    check_message(m).map_err(|error| Unopened { why: m.text_of("ResponseCode").map_or(SharedRefusal::Unknown, refusal_of), error })
+}
+
 /// Mailboxes remembered without a calendar, at most (other people's calendars are listed by the
 /// few hundred at most).
 const MAX_WITHOUT_CALENDAR: usize = 500;
@@ -202,7 +232,7 @@ impl Client {
     }
 
     /// Run `f` with every request routed to another mailbox (a shared one).
-    pub(super) fn anchored_to<T>(&self, mailbox: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub(super) fn anchored_to<T, E>(&self, mailbox: &str, f: impl FnOnce() -> std::result::Result<T, E>) -> std::result::Result<T, E> {
         let before = self.anchor.replace(Some(mailbox.to_string()));
         let r = f();
         *self.anchor.borrow_mut() = before;
@@ -211,14 +241,17 @@ impl Client {
 
     /// A shared mailbox's mail folders, under a folder named for it (`top`): asked for in that
     /// mailbox (its root named with the `Mailbox` element), routed there. Its special folders'
-    /// roles there are noted (`shared_roles`), for their icons and places.
-    pub(super) fn shared_folders(&self, sm: &SharedMailbox, top: &str) -> Result<Vec<Mailbox>> {
+    /// roles there are noted (`shared_roles`), for their icons and places. Refused, it says why
+    /// ([`Unopened`]).
+    pub(super) fn shared_folders(&self, sm: &SharedMailbox, top: &str) -> std::result::Result<Vec<Mailbox>, Unopened> {
         let mb = format!("<t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox>", esc(&sm.address));
         self.anchored_to(&sm.address, || {
-            let root = self.call_one(&format!(
+            let doc = self.call(&format!(
                 "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape>\
                  <m:FolderIds><t:DistinguishedFolderId Id=\"msgfolderroot\">{mb}</t:DistinguishedFolderId></m:FolderIds></m:GetFolder>"
             ))?;
+            let root = messages(&doc).first().copied().ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
+            check_opened(root)?;
             let Some(root_id) = root.find("FolderId").and_then(|f| f.attr("Id")).map(str::to_string) else { return Ok(Vec::new()) };
             // Its special folders, and its Outbox and the like, which stay out as the account's
             // own do; one it hasn't is an error in its place.
@@ -265,8 +298,9 @@ impl Client {
     /// The mail folders under a mailbox's root (`root`, the element naming it; `root_id`, its
     /// id), with a folder named `top` standing for the root: mail folders only (`IPF.Note` and
     /// containers), without the hidden ones nor those in `skip`, a page at a time, at most
-    /// [`MAX_FOLDERS`]; one whose parent isn't listed is left out.
-    fn mail_tree(&self, root: &str, root_id: &str, top: &str, skip: &[String]) -> Result<Vec<Mailbox>> {
+    /// [`MAX_FOLDERS`]; one whose parent isn't listed is left out. Refused, it says why
+    /// ([`Unopened`]).
+    fn mail_tree(&self, root: &str, root_id: &str, top: &str, skip: &[String]) -> std::result::Result<Vec<Mailbox>, Unopened> {
         let mut out = vec![Mailbox { id: root_id.to_string(), name: top.to_string(), parent: None, role: FolderRole::Other, total: 0, unread: 0 }];
         let mut offset = 0;
         loop {
@@ -281,7 +315,7 @@ impl Client {
             // An answer without a response message ends the list, as the account's own folders'
             // does, rather than failing the mailbox: the folders before it are listed.
             let Some(m) = messages(&doc).first().copied() else { break };
-            check_message(m)?;
+            check_opened(m)?;
             let Some(rf) = m.child("RootFolder") else { break };
             let folders = rf.folders();
             let n = folders.len();
@@ -347,7 +381,7 @@ impl Client {
                 .and_then(|m| m.find("FolderId"))
                 .and_then(|f| f.attr("Id"))
                 .map(str::to_string);
-            let mut out = self.mail_tree(&distinguished("archivemsgfolderroot", None), &root_id, top, &[])?;
+            let mut out = self.mail_tree(&distinguished("archivemsgfolderroot", None), &root_id, top, &[]).map_err(|u| u.error)?;
             for m in out.iter_mut().skip(1) {
                 m.name = clean_name(&m.name);
             }

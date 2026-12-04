@@ -3209,3 +3209,9 @@ kind	Home	自宅
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft はこのアカウントから SMTP で送信するメールを受け付けません。組織がこれを無効にしています: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph は SMTP を使わずにメールを送信し、アカウントの予定表と連絡先も取り込みます。アカウントは Graph 経由で最初からやり直します。メールはサーバーからダウンロードされ、送信トレイで待っているメールは Graph 経由で送信されます。
 	Use Microsoft Graph…	Microsoft Graph を使う…
+	Other mailboxes this account opens, such as a team's	このアカウントが開くほかのメールボックス (チームのものなど)
+	Couldn't be opened: {reason}	開けませんでした: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	このアカウントにはフル アクセス (Full Access) がありません。メールボックスの管理者が付与できます
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	Microsoft のサインインで、ほかのユーザーのメールボックスを開くことがまだ許可されていません。もう一度サインインして許可してください
+	the server knows no mailbox at this address; check how it's written	サーバーはこのアドレスのメールボックスを知りません。綴りを確認してください
+	the server didn't open it; it's tried again at each sync	サーバーが開きませんでした。同期のたびに再試行されます

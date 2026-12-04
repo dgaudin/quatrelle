@@ -42,6 +42,9 @@ pub struct Grommunio {
     /// domain of the list asked about, the rooms' addresses as written. Rooms only: equipment
     /// isn't listed.
     pub rooms_by_domain: bool,
+    /// A mailbox asked for by an address no one has is `ErrorCannotFindUser` (gromox's "cannot
+    /// find user"), not Exchange's `ErrorNonExistentMailbox`.
+    pub cannot_find_user: bool,
 }
 
 impl Grommunio {
@@ -60,6 +63,7 @@ impl Grommunio {
             oof_reply: true,
             oof_always_disabled: true,
             rooms_by_domain: true,
+            cannot_find_user: true,
             ..Default::default()
         }
     }

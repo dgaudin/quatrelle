@@ -3209,3 +3209,9 @@ kind	Home	Privé
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft neemt geen e-mail aan om via SMTP vanaf dit account te verzenden; de organisatie heeft dat uitgeschakeld: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph verzendt e-mail zonder SMTP en brengt ook de agenda en contactpersonen van het account mee. Het account begint er opnieuw mee: de e-mail wordt van de server gedownload en wat in het Postvak UIT wacht, wordt erlangs verzonden.
 	Use Microsoft Graph…	Microsoft Graph gebruiken…
+	Other mailboxes this account opens, such as a team's	Andere postvakken die dit account opent, zoals dat van een team
+	Couldn't be opened: {reason}	Kon niet worden geopend: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	dit account heeft er geen volledige toegang (Full Access) toe; wie het postvak beheert, kan die verlenen
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	de aanmelding bij Microsoft staat het openen van postvakken van anderen nog niet toe; meld u opnieuw aan om het toe te staan
+	the server knows no mailbox at this address; check how it's written	de server kent geen postvak op dit adres; controleer hoe het geschreven is
+	the server didn't open it; it's tried again at each sync	de server heeft het niet geopend; het wordt bij elke synchronisatie opnieuw geprobeerd

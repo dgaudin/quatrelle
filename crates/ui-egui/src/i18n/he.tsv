@@ -3208,3 +3208,9 @@ kind	Home	בית
 	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft לא מקבלת דואר לשליחה מחשבון זה דרך SMTP; הארגון שלו כיבה זאת: {error}
 	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph שולח דואר בלי SMTP, ומביא גם את לוח השנה ואנשי הקשר של החשבון. החשבון מתחיל מחדש דרכו: הדואר שלו יורד מהשרת, ומה שממתין בדואר היוצא נשלח דרכו.
 	Use Microsoft Graph…	שימוש ב-Microsoft Graph…
+	Other mailboxes this account opens, such as a team's	תיבות דואר נוספות שהחשבון הזה פותח, כמו תיבה של צוות
+	Couldn't be opened: {reason}	לא ניתן היה לפתוח: {reason}
+	this account has no Full Access to it; whoever manages the mailbox can grant it	לחשבון הזה אין גישה מלאה (Full Access) אליה; מי שמנהל את תיבת הדואר יכול להעניק אותה
+	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	הכניסה ל-Microsoft עדיין לא התירה לפתוח תיבות דואר של אנשים אחרים; היכנסו שוב כדי להתיר זאת
+	the server knows no mailbox at this address; check how it's written	השרת אינו מכיר תיבת דואר בכתובת הזו; בדקו איך היא כתובה
+	the server didn't open it; it's tried again at each sync	השרת לא פתח אותה; הניסיון חוזר בכל סנכרון

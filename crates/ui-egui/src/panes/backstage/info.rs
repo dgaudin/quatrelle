@@ -6,6 +6,7 @@
 
 use super::sections::Section;
 use super::*;
+use quatrelle_engine::model::job::SharedRefusal;
 
 /// The sections of Info: those of the account shown (a data file has no S/MIME or OpenPGP to set).
 pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
@@ -118,6 +119,10 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
                 acts.push(Action::EditSignature { account: id.clone(), insert: false });
             }
         });
+        // Exchange and Microsoft 365: the other mailboxes it opens.
+        if !a.is_local() && (a.config.ews.is_some() || a.config.graph.is_some()) {
+            shared_mailboxes(t, ui, a, acts);
+        }
         // IMAP only: the other kinds of account have no Archive folder to leave for this computer.
         if s.is_imap(&id) {
             let about = tl!(
@@ -165,6 +170,42 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
             }
         });
     });
+}
+
+/// The shared mailboxes added to an Exchange or Microsoft 365 account, as Outlook's list of
+/// mailboxes to open besides the account's own: one more opened from here, each one closed
+/// from its row (one that couldn't be opened has no folder to close it from), and why one
+/// couldn't be opened, in Quatrelle's words (the server's go to the log only).
+fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+    let id = a.config.id.clone();
+    let about = tl!("Other mailboxes this account opens, such as a team's");
+    setting_row(ui, t, false, name(t, tl!("Shared mailboxes")), Some(note(t, about)), |ui| {
+        if ui.button(tl!("Open another mailbox…")).clicked() {
+            acts.push(Action::Dialog(Dialog::OpenSharedMailbox { account: id.clone(), email: String::new(), calendar: true, error: None }));
+        }
+    });
+    for address in &a.config.shared_mailboxes {
+        let refused = a.shared_refused.iter().find(|(who, _)| who.eq_ignore_ascii_case(address)).map(|(_, why)| *why);
+        let why = refused.map(|why| RichText::new(tf!("Couldn't be opened: {reason}", reason = refusal(why))).color(t.warn).size(12.0));
+        setting_row(ui, t, false, name(t, address), why, |ui| {
+            if ui.button(RichText::new(tl!("Close this mailbox")).color(t.danger)).clicked() {
+                acts.push(Action::Run("account.closeMailbox", json!({"account": id, "email": address})));
+            }
+            if refused == Some(SharedRefusal::ToApprove) && ui.button(tl!("Sign in again…")).clicked() {
+                acts.push(Action::SignInAgain(id.clone()));
+            }
+        });
+    }
+}
+
+/// Why a shared mailbox couldn't be opened, in Quatrelle's words.
+fn refusal(why: SharedRefusal) -> &'static str {
+    match why {
+        SharedRefusal::NoAccess => tl!("this account has no Full Access to it; whoever manages the mailbox can grant it"),
+        SharedRefusal::ToApprove => tl!("Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it"),
+        SharedRefusal::NotFound => tl!("the server knows no mailbox at this address; check how it's written"),
+        SharedRefusal::Unknown => tl!("the server didn't open it; it's tried again at each sync"),
+    }
 }
 
 /// Automatic replies: on or off, and a button to change them where the server has them.

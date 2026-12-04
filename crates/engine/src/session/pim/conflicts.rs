@@ -203,6 +203,7 @@ impl Session {
                 status: SyncStatus::Offline,
                 quota: None,
                 vacation: VacationState::Unknown,
+                shared_refused: Vec::new(),
             });
             let _ = self.save_accounts();
         }
