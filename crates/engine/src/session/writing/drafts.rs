@@ -13,6 +13,11 @@ use super::*;
 /// Most replies set aside at once: past that, the oldest stays in Drafts only.
 const MAX_SET_ASIDE: usize = 20;
 
+/// How long, in seconds, a save's copy not listed in Drafts yet keeps the next save from replacing
+/// any: after that the list is taken as it is (a Drafts read again only as changes, never told
+/// as read anew, kept every later save from replacing its copies).
+const UNLISTED_FOR: i64 = 60;
+
 impl Session {
     /// File `c` in Drafts in place of its earlier copies (`keep`: kept on this computer first,
     /// as Quatrelle closes). The new copy's key when it's known at once (a local account's), and
@@ -56,11 +61,13 @@ impl Session {
     }
 
     /// The copies of `c` to replace at its next save: as [`Session::saved_copies`], but when its
-    /// last save isn't listed in Drafts yet ([`Compose::unlisted`]), none — the copy the list
-    /// shows may be one that save replaced (found with #327: saved again at once, the copy the
-    /// list still showed was replaced, and the newer one stayed too).
+    /// last save, made less than [`UNLISTED_FOR`] ago, isn't listed in Drafts yet
+    /// ([`Compose::unlisted`]), none — the copy the list shows may be one that save replaced
+    /// (found with #327: saved again at once, the copy the list still showed was replaced, and
+    /// the newer one stayed too).
     pub(super) fn copies_to_replace(&mut self, c: &Compose) -> Vec<MessageKey> {
-        if c.unlisted && c.draft.is_none() {
+        let lately = c.saved_at.is_some_and(|at| self.clock.now.saturating_sub(at) < UNLISTED_FOR);
+        if c.unlisted && c.draft.is_none() && lately {
             return Vec::new();
         }
         self.saved_copies(c)
@@ -128,6 +135,8 @@ impl Session {
         }
         match self.file_draft(&c, false) {
             Ok((draft, saved_id)) => {
+                // Said, and so is where it went: a save on its own before kept that quiet.
+                self.quiet_saves.remove(&c.account);
                 self.set_aside.push(Compose { draft, saved_id, ..c });
                 if self.set_aside.len() > MAX_SET_ASIDE {
                     self.set_aside.remove(0);

@@ -151,6 +151,44 @@ fn a_server_accounts_draft_is_found_by_its_message_id() {
     let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
 }
 
+/// A save's copy not listed yet replaces nothing (#327), but only for a minute: on a server
+/// whose Drafts is read again as changes (no `FolderChanged`), every later save replaced
+/// nothing, and each one left a copy more.
+#[test]
+fn a_draft_not_listed_for_a_minute_replaces_its_copies_again() {
+    let store = temp("server-draft-unlisted");
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let f = |p: &str, role| quatrelle_model::Folder { account: id.clone(), path: p.into(), role, selectable: true, ..Default::default() };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![f("INBOX", FolderRole::Inbox), f("Drafts", FolderRole::Drafts)] });
+    s.take_jobs();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Plans"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SaveDraft { replaces: None, .. }]));
+    let mid = s.compose.as_ref().unwrap().saved_id.clone();
+    // The copy comes in Drafts' list as a change (the list isn't read anew).
+    let key = MessageKey { account: id.clone(), folder: "Drafts".into(), validity: 1, uid: 7 };
+    let m = Summary { key: key.clone(), message_id: mid.clone(), subject: "Plans".into(), ..Default::default() };
+    let st = quatrelle_store::FolderState { validity: 1, uid_next: 8, messages: vec![m], ..Default::default() };
+    // Told as its account's thread tells a sync's changes.
+    let store = s.store.clone().unwrap();
+    let noting = store.note_changes(&id, "Drafts");
+    store.save_folder(&id, "Drafts", &st).unwrap();
+    match noting.take() {
+        quatrelle_store::Noted::Changed(change) => s.apply(Event::FolderSynced { account: id.clone(), folder: "Drafts".into(), change }),
+        other => panic!("not told: {other:?}"),
+    }
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SaveDraft { replaces: None, .. }]), "saved again at once: nothing replaced");
+    later(&mut s, 61);
+    s.take_jobs();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(matches!(jobs.as_slice(), [Job::SaveDraft { replaces: Some(k), .. }] if *k == key), "a minute on, its copy is replaced: {jobs:?}");
+    let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+}
+
 /// A server account that lists no Drafts (GreenMail, a new account on many hosts) refused every
 /// draft ("this account has no Drafts folder"), so a message being written was lost as Quatrelle
 /// closed. Its draft goes to `Drafts`, which the connection makes there.
@@ -546,4 +584,27 @@ fn a_message_saved_on_its_own_on_a_server_stays_one_draft_and_says_little() {
     later(&mut s, 180);
     assert!(s.take_jobs().iter().all(|j| !matches!(j, Job::SaveDraft { .. } | Job::KeepDraft { .. })), "nothing being sent is saved");
     let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+}
+
+/// A message set aside says where its draft went, though a save on its own before kept that
+/// quiet (#327): the account stayed among the quiet ones.
+#[test]
+fn a_draft_set_aside_after_a_quiet_save_says_where_it_went() {
+    let (mut s, id) = server_session("aside-after-quiet");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Plans", "body": "One"})).unwrap();
+    s.tick();
+    later(&mut s, 180);
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SaveDraft { .. }]), "saved on its own");
+    let notice = "the draft is kept on this computer; it goes to Drafts when you're back online";
+    s.apply(Event::DraftNotice { account: id.clone(), message: notice.into() });
+    assert!(said(&s).is_empty());
+    s.run("compose.update", &json!({"body": "One two"})).unwrap();
+    // Written in the reading pane, as a reply is: another message opened sets it aside.
+    if let Some(c) = s.compose.as_mut() {
+        c.window = false;
+    }
+    s.set_compose_aside(None);
+    s.apply(Event::DraftNotice { account: id.clone(), message: notice.into() });
+    assert_eq!(said(&s), vec!["Draft saved".to_string(), format!("zoe@example.org: {notice}")]);
 }
