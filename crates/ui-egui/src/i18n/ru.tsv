@@ -3113,3 +3113,6 @@ presence	Offline	Не в сети
 	{name}'s calendar: a group: at most {max} other calendars can be open	Календарь {name}: группа; можно открыть не более {max} других календарей
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Календарь {name}: группа из {people} человек; открыто календарей: {opened} (можно открыть не более {max} других календарей)
 	Shade every other message	Затенять каждое второе сообщение
+	Show category names in the list	Показывать названия категорий в списке
+	Tint messages in their category's colour	Подкрашивать сообщения цветом их категории
+	The first category's, when a message has several	Цветом первой категории, если у сообщения их несколько

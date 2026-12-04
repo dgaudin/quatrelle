@@ -3111,3 +3111,6 @@ presence	Offline	오프라인
 	{name}'s calendar: a group: at most {max} other calendars can be open	{name}의 일정: 그룹입니다. 다른 일정은 최대 {max}개까지 열 수 있습니다
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name}의 일정: {people}명으로 이루어진 그룹입니다. 그중 {opened}명의 일정을 열었습니다 (다른 일정은 최대 {max}개까지 열 수 있습니다)
 	Shade every other message	메시지를 한 줄씩 걸러 음영 표시
+	Show category names in the list	목록에 범주 이름 표시
+	Tint messages in their category's colour	메시지를 범주 색으로 칠하기
+	The first category's, when a message has several	메시지에 범주가 여러 개이면 첫 번째 범주의 색

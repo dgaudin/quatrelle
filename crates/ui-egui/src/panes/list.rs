@@ -47,10 +47,15 @@ fn banded(rows: &[Row]) -> Vec<bool> {
         .collect()
 }
 
-/// A row's ground at rest, under the pointer's and the selection's: every other message's
-/// shade when the list is striped, else nothing.
-fn row_ground(s: &Session, t: &theme::Tokens, shaded: bool) -> Color32 {
-    if s.prefs.striped_list && shaded { theme::striped_row(t) } else { Color32::TRANSPARENT }
+/// A row's ground at rest, under the pointer's and the selection's: a tagged message on a wash
+/// of its category's colour, when asked (#356); else every other message's shade when the list
+/// is striped; else nothing.
+fn row_ground(s: &Session, t: &theme::Tokens, m: &Summary, shaded: bool) -> Color32 {
+    match labels::category_tint(s, t, m) {
+        Some(tint) => tint,
+        None if s.prefs.striped_list && shaded => theme::striped_row(t),
+        None => Color32::TRANSPARENT,
+    }
 }
 
 /// A row's ground `ground` (its rest), `hover` (0 to 1) of the way to the pointer's.
@@ -65,6 +70,7 @@ mod age_bar;
 mod arranging;
 mod cards;
 pub(crate) mod icon_column;
+mod labels;
 mod spoken;
 mod table;
 use arranging::{arrange_menu, heading_row};
@@ -276,7 +282,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         st.want_previews.push(m.key.clone());
                     }
                     let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, mh));
-                    let ground = row_ground(s, &t, odd.get(i).copied().unwrap_or(false));
+                    let ground = row_ground(s, &t, m, odd.get(i).copied().unwrap_or(false));
                     if table {
                         table_row(s, &t, ui, r, &cols, m, (*count, *unread), sent_view, ground, acts);
                     } else {

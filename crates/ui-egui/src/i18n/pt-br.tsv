@@ -3112,3 +3112,6 @@ presence	Offline	Offline
 	{name}'s calendar: a group: at most {max} other calendars can be open	Calendário de {name}: um grupo; no máximo {max} outros calendários podem ficar abertos
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Calendário de {name}: um grupo de {people} pessoas; {opened} dos calendários delas abertos (no máximo {max} outros calendários podem ficar abertos)
 	Shade every other message	Sombrear uma mensagem a cada duas
+	Show category names in the list	Mostrar os nomes das categorias na lista
+	Tint messages in their category's colour	Colorir as mensagens com a cor da categoria
+	The first category's, when a message has several	A da primeira categoria, quando uma mensagem tem várias

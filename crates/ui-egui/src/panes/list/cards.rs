@@ -141,8 +141,15 @@ pub(super) fn message_row(
             marker(icon_column::icon_of(i), icon_column::color_of(i, t), &mut icons_w);
         }
     }
-    // Categories: a coloured dot each, before the markers.
-    if !hovered {
+    // Categories, before the markers: by name when asked (#356), in at most four tenths of the
+    // line; else a coloured dot each.
+    if !hovered && s.prefs.category_names {
+        let end = right - icons_w;
+        let w = labels::category_labels(s, t, &p, m, (end - (end - x) * 0.4, end), line2, true);
+        if w > 0.0 {
+            icons_w += w + 4.0;
+        }
+    } else if !hovered {
         for c in s.categories_of(m).into_iter().rev().take(4) {
             icons_w += 13.0;
             p.circle_filled(egui::pos2(right - icons_w + 7.0, line2 + 8.0), 5.0, theme::category_color(c.color, t.dark));

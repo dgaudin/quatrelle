@@ -3108,3 +3108,6 @@ presence	Offline	غير متصل
 	{name}'s calendar: a group: at most {max} other calendars can be open	تقويم {name}: مجموعة؛ يمكن فتح {max} تقويمًا آخر على الأكثر
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	تقويم {name}: مجموعة من {people} شخصًا؛ تم فتح {opened} من تقاويمهم (يمكن فتح {max} تقويمًا آخر على الأكثر)
 	Shade every other message	تظليل رسالة من كل رسالتين
+	Show category names in the list	إظهار أسماء الفئات في القائمة
+	Tint messages in their category's colour	تلوين الرسائل بلون فئتها
+	The first category's, when a message has several	لون الفئة الأولى، إذا كانت للرسالة عدة فئات

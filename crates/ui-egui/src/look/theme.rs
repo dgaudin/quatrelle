@@ -210,6 +210,36 @@ pub fn striped_row(t: &Tokens) -> Color32 {
     Color32::from_rgb(m[0], m[1], m[2])
 }
 
+/// A tagged message's ground when the list tints them (#356): a pale wash of its category's
+/// colour `c` (as [`category_color`] gives it), paler where the row's text, its quieter text or
+/// the accent's marks (the unread bar) wouldn't read on it, in light and dark.
+pub fn category_wash(t: &Tokens, c: Color32) -> Color32 {
+    readable_wash(t, c, if t.dark { 0.22 } else { 0.12 }, true)
+}
+
+/// A category's label in the list (#356): its name in the theme's text on a pale ground of its
+/// colour `c`, paler where the name wouldn't read.
+pub fn category_label_fill(t: &Tokens, c: Color32) -> Color32 {
+    readable_wash(t, c, if t.dark { 0.28 } else { 0.16 }, false)
+}
+
+/// The pane moved at most `most` of the way toward `c`, less as needed for the text (and, when
+/// `quiet`, the dim text at 4.5:1 and the accent's marks at 3:1) to read on it.
+fn readable_wash(t: &Tokens, c: Color32, most: f32, quiet: bool) -> Color32 {
+    const STEPS: u8 = 40;
+    let (surface, c) = (rgb(t.surface), rgb(c));
+    let reads = |w: [u8; 3]| contrast(rgb(t.text), w) >= 4.5 && (!quiet || contrast(rgb(t.dim), w) >= 4.5 && contrast(rgb(t.accent), w) >= 3.0);
+    let mut w = surface;
+    for step in 0..=STEPS {
+        let k = most * f32::from(STEPS - step) / f32::from(STEPS);
+        w = mix(surface, c, k);
+        if reads(w) {
+            break;
+        }
+    }
+    Color32::from_rgb(w[0], w[1], w[2])
+}
+
 /// Apply the tokens to egui's style.
 pub fn apply(ctx: &egui::Context, t: &Tokens) {
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };
@@ -494,6 +524,28 @@ mod tests {
                 assert!(contrast(rgb(t.accent_soft), rgb(t.surface)) >= contrast(rgb(t.hover_row), rgb(t.surface)));
                 assert_ne!(t.accent_soft, t.surface);
             }
+        }
+    }
+
+    /// A tagged message's wash and a category's label, every category colour, light and dark:
+    /// the row's text and its quieter text read (4.5), the unread bar stands out (3), the name on
+    /// its label reads; a tagged row stays tinted, and the striped shade keeps the dim text.
+    #[test]
+    fn category_washes_keep_the_list_readable() {
+        for t in [Tokens::light(), Tokens::dark()] {
+            for i in 0..quatrelle_engine::model::organize::CATEGORY_COLORS {
+                let c = category_color(i, t.dark);
+                let wash = rgb(category_wash(&t, c));
+                let at = format!("colour {i}, dark {}", t.dark);
+                assert!(contrast(rgb(t.text), wash) >= 4.5, "{at}");
+                assert!(contrast(rgb(t.dim), wash) >= 4.5, "{at}");
+                assert!(contrast(rgb(t.accent), wash) >= 3.0, "{at}");
+                assert_ne!(wash, rgb(t.surface), "{at}: still tinted");
+                let label = rgb(category_label_fill(&t, c));
+                assert!(contrast(rgb(t.text), label) >= 4.5, "{at}");
+                assert_ne!(label, rgb(t.surface), "{at}: still tinted");
+            }
+            assert!(contrast(rgb(t.dim), rgb(striped_row(&t))) >= 4.5, "dark {}", t.dark);
         }
     }
 

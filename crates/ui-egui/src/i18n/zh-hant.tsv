@@ -3115,3 +3115,6 @@ presence	Offline	離線
 	{name}'s calendar: a group: at most {max} other calendars can be open	{name} 的行事曆：這是一個群組；最多可開啟另外 {max} 個行事曆
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} 的行事曆：這是一個有 {people} 人的群組；已開啟其中 {opened} 人的行事曆（最多可開啟另外 {max} 個行事曆）
 	Shade every other message	隔行為郵件加上底色
+	Show category names in the list	在清單中顯示類別名稱
+	Tint messages in their category's colour	以類別色彩為郵件著色
+	The first category's, when a message has several	郵件有多個類別時，使用第一個類別的色彩

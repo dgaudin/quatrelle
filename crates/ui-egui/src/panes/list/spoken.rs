@@ -7,7 +7,7 @@ use super::*;
 
 /// To a screen reader a row is one item of the list: who, the subject, when, and what its
 /// markers show (a sender to check, external, unread, flagged or completed, what the message is
-/// or was done with, attachments).
+/// or was done with, attachments), and its categories.
 pub(super) fn row_spoken(s: &Session, m: &Summary, marks: &quatrelle_engine::SenderMarks, unread: bool, sent_view: bool) -> String {
     let mut who = if sent_view { m.to.first().map(|a| a.display().to_string()).unwrap_or_default() } else { m.from.display().to_string() };
     if marks.address {
@@ -35,5 +35,7 @@ pub(super) fn row_spoken(s: &Session, m: &Summary, marks: &quatrelle_engine::Sen
     if m.has_attachments {
         spoken.push(tl!("Has attachments").to_string());
     }
+    // Its categories by name, whether the list shows them as dots or as names (#356).
+    spoken.extend(s.categories_of(m).iter().map(|c| crate::i18n::category(&c.name).to_string()));
     spoken.join(", ")
 }

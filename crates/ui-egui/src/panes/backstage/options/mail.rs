@@ -30,6 +30,18 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
         o.setting(ui, false, tl!("Shade every other message"), None, &mut |ui| {
             o.switch(ui, s.prefs.striped_list, tl!("Shade every other message"), "view.stripedList", acts);
         });
+        o.setting(ui, false, tl!("Show category names in the list"), None, &mut |ui| {
+            o.switch(ui, s.prefs.category_names, tl!("Show category names in the list"), "view.categoryNames", acts);
+        });
+        o.setting(
+            ui,
+            false,
+            tl!("Tint messages in their category's colour"),
+            Some(tl!("The first category's, when a message has several")),
+            &mut |ui| {
+                o.switch(ui, s.prefs.category_tint, tl!("Tint messages in their category's colour"), "view.categoryTint", acts);
+            },
+        );
         // The buttons a message in the list shows under the pointer (issue #274), each on or off,
         // as many as a row has room for.
         {

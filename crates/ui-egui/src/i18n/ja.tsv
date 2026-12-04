@@ -3109,3 +3109,6 @@ presence	Offline	オフライン
 	{name}'s calendar: a group: at most {max} other calendars can be open	{name} の予定表: グループです。開ける他の予定表は最大 {max} 件までです
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} の予定表: {people} 人のグループです。{opened} 人の予定表を開きました (開ける他の予定表は最大 {max} 件までです)
 	Shade every other message	メッセージを1行おきに網掛け
+	Show category names in the list	一覧にカテゴリ名を表示
+	Tint messages in their category's colour	メッセージをカテゴリの色で色付け
+	The first category's, when a message has several	複数ある場合は最初のカテゴリの色

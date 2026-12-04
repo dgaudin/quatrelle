@@ -360,6 +360,12 @@ pub(super) fn table_row(
                 text_cell(&p, when, if unread { t.accent } else { t.dim }, 12.0);
             }
             Col::Size => text_cell(&p, widgets::human_size(m.size as usize), t.dim, 12.0),
+            // By name when asked (#356), as many as the column has room for; else a coloured
+            // dot each and the first one's name.
+            Col::Categories if s.prefs.category_names => {
+                let span = (cell.min.x + 4.0, cell.max.x - 4.0);
+                labels::category_labels(s, t, &p, m, span, line1 - labels::LABEL_H / 2.0, false);
+            }
             Col::Categories => {
                 let cats = s.categories_of(m);
                 let mut x = cell.min.x + 6.0;
@@ -368,7 +374,7 @@ pub(super) fn table_row(
                     x += 13.0;
                 }
                 if let Some(first) = cats.first() {
-                    let g = p.layout_no_wrap(first.name.clone(), theme::regular(12.0), t.dim);
+                    let g = p.layout_no_wrap(crate::i18n::category(&first.name).to_string(), theme::regular(12.0), t.dim);
                     p.with_clip_rect(cell.shrink2(vec2(4.0, 0.0))).galley(egui::pos2(x + 2.0, line1 - g.size().y / 2.0), g, t.dim);
                 }
             }

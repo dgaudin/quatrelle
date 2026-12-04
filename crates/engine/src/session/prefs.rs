@@ -134,6 +134,12 @@ pub struct Prefs {
     /// Every other message in the list on a light shade, as a table's rows, so a row is followed
     /// across the list (#352). Off at first, as Outlook's list has none.
     pub striped_list: bool,
+    /// A message's categories written by name in the list, in a small label of their colour,
+    /// where their dots were (#356). Off at first.
+    pub category_names: bool,
+    /// A tagged message's row on a pale wash of its first category's colour (#356); on a
+    /// striped list it takes the place of that row's shade. Off at first.
+    pub category_tint: bool,
     /// Cards, a table, or whichever suits where the reading pane is.
     pub list_layout: ListLayout,
     /// Whether the To-Do bar beside the mail shows at all, as the version before it had parts
@@ -466,6 +472,8 @@ impl Default for Prefs {
             reverse_sort: false,
             hidden_columns: BTreeSet::new(),
             striped_list: false,
+            category_names: false,
+            category_tint: false,
             expand_conversation: false,
             row_actions: crate::RowAction::DEFAULT.to_vec(),
             work_offline: false,
