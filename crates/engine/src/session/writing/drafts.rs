@@ -19,7 +19,7 @@ impl Session {
     /// the `Message-ID` the copies go by.
     pub(super) fn file_draft(&mut self, c: &Compose, keep: bool) -> Result<(Option<MessageKey>, String), CmdError> {
         let (raw, folder, mid) = self.draft_bytes(c)?;
-        let mut earlier = self.saved_copies(c);
+        let mut earlier = self.copies_to_replace(c);
         if self.account(&c.account).is_none_or(AccountState::is_local) {
             // The new copy first: the earlier ones go only once this one is kept.
             let key = self.file_locally(&c.account, &folder, &raw, false)?;
@@ -53,6 +53,17 @@ impl Session {
             }
         }
         keys
+    }
+
+    /// The copies of `c` to replace at its next save: as [`Session::saved_copies`], but when its
+    /// last save isn't listed in Drafts yet ([`Compose::unlisted`]), none — the copy the list
+    /// shows may be one that save replaced (found with #327: saved again at once, the copy the
+    /// list still showed was replaced, and the newer one stayed too).
+    pub(super) fn copies_to_replace(&mut self, c: &Compose) -> Vec<MessageKey> {
+        if c.unlisted && c.draft.is_none() {
+            return Vec::new();
+        }
+        self.saved_copies(c)
     }
 
     /// `c` is sent or discarded: its copies in Drafts go.
@@ -199,14 +210,53 @@ fn drafts_of(s: &Session) -> Vec<(String, String)> {
 impl Session {
     /// Save the message being written to Drafts.
     pub fn save_draft(&mut self) -> CmdResult {
-        let c = self.compose.clone().ok_or_else(|| CmdError::Disabled("nothing to save".into()))?;
-        let (draft, saved_id) = self.file_draft(&c, false)?;
-        if let Some(cm) = self.compose.as_mut() {
+        let id = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("nothing to save".into()))?.id;
+        self.save_compose_draft(id, false)?;
+        Ok(serde_json::json!({ "saved": id }))
+    }
+
+    /// Save the message being written `id` to Drafts, in place of its earlier copies; `quiet`
+    /// when it's saved on its own every few minutes (#327): the message says when it was saved
+    /// beside Save draft, and no notice is said for the save.
+    pub(crate) fn save_compose_draft(&mut self, id: u64, quiet: bool) -> Result<(), CmdError> {
+        let Some(c) = self.compose_by_id(id) else { return Err(CmdError::Disabled("nothing to save".into())) };
+        let (draft, mid) = match self.file_draft(&c, false) {
+            Ok(done) => done,
+            Err(e) => {
+                if quiet {
+                    // Saved on its own every few minutes: said once, until a save keeps it.
+                    let said = self.compose_mut(id).is_some_and(|cm| std::mem::replace(&mut cm.autosave.failed, true));
+                    if said {
+                        log::info!("{}: a draft saved on its own wasn't kept: {e}", c.account);
+                    } else {
+                        self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
+                    }
+                }
+                return Err(e);
+            }
+        };
+        let now = self.clock.now;
+        let fp = c.fingerprint();
+        let server = self.account(&c.account).is_some_and(|a| !a.is_local());
+        if let Some(cm) = self.compose_mut(id) {
             cm.draft = draft;
-            cm.saved_id = saved_id;
+            cm.saved_id = mid;
+            cm.saved_at = Some(now);
+            cm.autosave.saved_fp = Some(fp);
+            cm.autosave.failed = false;
+            if server {
+                // The server numbers the new copy: the list may still show one it replaced.
+                cm.unlisted = true;
+            }
         }
-        self.notice("Draft saved", false);
-        Ok(serde_json::json!({ "saved": c.id }))
+        if quiet {
+            // Where that draft goes ([`Event::DraftNotice`]) isn't said: the message says it.
+            self.quiet_saves.insert(c.account.clone());
+        } else {
+            self.quiet_saves.remove(&c.account);
+            self.notice("Draft saved", false);
+        }
+        Ok(())
     }
 
     /// Every message being written with something in it, kept as a draft as Quatrelle closes:

@@ -8,6 +8,7 @@
 	1 attachment	1 pièce jointe
 	1. List	1. Liste
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	Un message en cours de rédaction est enregistré dans Brouillons à cette fréquence tant qu’il change
 	Accounts	Comptes
 	Accounts and settings	Comptes et paramètres
 	Add a subject	Ajoutez un objet
@@ -50,6 +51,12 @@
 	Conversations	Conversations
 	Create	Créer
 	Create rule…	Créer une règle…
+	Ctrl+A	Ctrl+A
+	Ctrl+C	Ctrl+C
+	Ctrl+Shift+{n}	Ctrl+Maj+{n}
+	Ctrl+Space	Ctrl+Espace
+	Ctrl+V	Ctrl+V
+	Ctrl+X	Ctrl+X
 	Dark	Sombre
 	Date	Date
 	Dec	déc.
@@ -62,6 +69,7 @@
 	Discard	Abandonner
 	Disconnected: {error}	Déconnecté : {error}
 	Document	Document
+	Don't answer	Ne pas répondre
 	Don't run later rules on mail this one matches	Ne pas appliquer les règles suivantes au courrier qui correspond à celle-ci
 	Downloading the attachments…	Téléchargement des pièces jointes…
 	Downloading the message…	Téléchargement du message…
@@ -77,6 +85,8 @@
 	Flag	Indicateur
 	Flag / Unflag (Insert)	Ajouter / effacer l’indicateur (Inser)
 	Flagged	Avec indicateur
+	Left empty: found by itself	Vide : trouvé automatiquement
+	Mark as read in the reading pane	Marquer comme lu dans le volet de lecture
 	Mentioned	Mentionné
 	Focused	Prioritaire
 	Focused Inbox	Boîte de réception prioritaire
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Local d’abord : le courrier est conservé sur cet ordinateur pour une recherche rapide hors connexion. Les mots de passe restent dans le trousseau du système.
 	Looking up the server settings…	Recherche des paramètres du serveur…
 	Mail from {sender}	Nouveau message — expéditeur : {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Pas dans {folders} : le menu contextuel d’un dossier le désactive et le réactive.
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Seulement si vos dossiers apparaissent dans la Boîte de réception : le dossier où votre serveur les range, comme INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · une application ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Liste de diffusion : désabonnement à {address}
@@ -215,6 +227,7 @@
 	Report junk	Signaler comme indésirable
 	Results for “{query}”	Résultats pour « {query} »
 	Right	À droite
+	Root folder path (optional)	Chemin du dossier racine (facultatif)
 	Rules	Règles
 	Rules run on new mail as it arrives in an Inbox, in this order.	Les règles s’appliquent au nouveau courrier à son arrivée dans une boîte de réception, dans cet ordre.
 	Rules…	Règles…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	Exécuter sur le dossier affiché
 	S	B
 	Same as the system	Comme le système
+	Save drafts as you write	Enregistrer les brouillons pendant la rédaction
+	Saved {time}	Enregistré {time}
+	The message being written couldn't be saved in Drafts: {e}	Le message en cours de rédaction n'a pas pu être enregistré dans Brouillons : {e}
+	Turned off for a folder it's in	Désactivé pour un dossier qui le contient
+	Undo	Annuler
 	Use the system's accent colour	Utiliser la couleur d'accentuation du système
 	Sample mailbox (offline)	Boîte aux lettres d’exemple (hors connexion)
 	Sample mailbox, kept on this computer only	Boîte aux lettres d’exemple, conservée uniquement sur cet ordinateur
@@ -350,7 +368,9 @@
 	{name} could not be opened: {error}	Impossible d’ouvrir {name} : {error}
 	{n} attachments	{n} pièces jointes
 	{n} messages in this conversation	{n} messages dans cette conversation
+	{n} min	{n} min
 	{n} new messages	{n} nouveaux messages
+	“{name}” deleted.	« {name} » supprimé.
 	• List	• Liste
 	Select a message to read it	Sélectionnez un message pour le lire
 	Quatrelle – Sample mailbox	Quatrelle – Boîte aux lettres d’exemple

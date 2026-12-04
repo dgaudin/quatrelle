@@ -71,23 +71,18 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
             }
             ui.separator();
         }
-        let item = |ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool| -> bool {
-            let b = egui::Button::new((crate::widgets::menu_icon(icon), tl!(label))).shortcut_text(keys).selected(selected);
-            let clicked = ui.add_enabled(enabled, b).clicked();
-            if clicked {
-                ui.close();
-            }
-            clicked
+        let item = |ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool| {
+            menu_item(ui, icon, label, keys, enabled, selected)
         };
         let some = !sel.is_empty();
-        if item(ui, Some(Icon::Cut), "Cut", "Ctrl+X", some && !c.sending, false) {
+        if item(ui, Some(Icon::Cut), "Cut", tl!("Ctrl+X"), some && !c.sending, false) {
             cut(ui, ed, c, &sel);
         }
-        if item(ui, Some(Icon::Copy), "Copy", "Ctrl+C", some, false) {
+        if item(ui, Some(Icon::Copy), "Copy", tl!("Ctrl+C"), some, false) {
             copy_selection(ui, c, &sel);
             ed.refocus = Some(sel.clone());
         }
-        if item(ui, Some(Icon::Paste), "Paste", "Ctrl+V", !c.sending, false) {
+        if item(ui, Some(Icon::Paste), "Paste", tl!("Ctrl+V"), !c.sending, false) {
             ed.paste_here(sel.clone());
         }
         // The paste option, as the ribbon's: text only, with its help.
@@ -100,7 +95,7 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
             ui.close();
         }
         ui.separator();
-        if item(ui, Some(Icon::SelectAll), "Select all", "Ctrl+A", n > 0, false) {
+        if item(ui, Some(Icon::SelectAll), "Select all", tl!("Ctrl+A"), n > 0, false) {
             ed.refocus = Some(0..n);
         }
         if !c.plain {
@@ -125,7 +120,7 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
                 }
             }
             ui.separator();
-            if item(ui, Some(Icon::ClearFormat), "Clear formatting", "Ctrl+Space", some && !c.sending, false) {
+            if item(ui, Some(Icon::ClearFormat), "Clear formatting", tl!("Ctrl+Space"), some && !c.sending, false) {
                 apply(ed, c, Op::Clear);
                 ed.refocus = Some(sel.clone());
             }
@@ -152,4 +147,15 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
         ed.refocus = Some(sel.clone());
     }
     ed.menu_open = open;
+}
+
+/// One entry of a right-click menu: its icon, its label, its key at the right, greyed out when
+/// `enabled` is false. Whether it was clicked (the menu closes then).
+pub(crate) fn menu_item(ui: &mut Ui, icon: Option<Icon>, label: &str, keys: &str, enabled: bool, selected: bool) -> bool {
+    let b = egui::Button::new((crate::widgets::menu_icon(icon), tl!(label))).shortcut_text(keys).selected(selected);
+    let clicked = ui.add_enabled(enabled, b).clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
 }

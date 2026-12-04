@@ -35,7 +35,7 @@ impl MailApp {
                 };
             }
             let close = ctx.show_viewport_immediate(id, builder, |ui, _| {
-                guarded_window(&mut caught, || {
+                guarded_window(&mut caught, &ui.ctx().clone(), || {
                     let mut place = st.places.get("attached").copied();
                     super::windows::after_open(ui, place);
                     trace_window(ui, "attached");

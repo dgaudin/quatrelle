@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The text size the system asks for (issue #306), under Quatrelle's own Text size (File ›
+//! Options › General), which scales it again: Windows' Accessibility › Text size, and on Linux
+//! and the BSDs the desktop's interface font size against the size that desktop has unchanged
+//! (GNOME's times its text scaling factor; KDE's). A Mac has no such setting.
+
+use std::ops::RangeInclusive;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// The scales taken: one past them is no setting a desktop makes (Windows' goes from 100 % to
+/// 225 %, GNOME's factor from 0.5 to 3).
+const SCALES: RangeInclusive<f32> = 0.5..=3.0;
+/// The interface font's size on a GNOME desktop left as it came (Cantarell 11, Adwaita Sans 11):
+/// one chosen larger is text that much larger.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) const GNOME_POINTS: f32 = 11.0;
+/// KDE Plasma's (Noto Sans 10).
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) const KDE_POINTS: f32 = 10.0;
+
+/// What the system asks of the window's text, shared with the thread that follows the desktop.
+#[derive(Clone, Default)]
+pub(crate) struct SystemScale(Arc<AtomicU32>);
+
+impl SystemScale {
+    /// How much larger text is to be: 1 for none said.
+    pub(crate) fn scale(&self) -> f32 {
+        match self.0.load(Ordering::Relaxed) {
+            0 => 1.0,
+            bits => f32::from_bits(bits),
+        }
+    }
+
+    /// The scale, as the system said it (`None`, or one out of range: as it comes). Whether it
+    /// changed.
+    pub(crate) fn set_scale(&self, scale: Option<f32>) -> bool {
+        let bits = scale.filter(|s| s.is_finite() && SCALES.contains(s) && (s - 1.0).abs() > f32::EPSILON).map_or(0, f32::to_bits);
+        self.0.swap(bits, Ordering::Relaxed) != bits
+    }
+}
+
+/// Windows' Text size, kept as a percent (`TextScaleFactor`, 100 to 225; missing until it's
+/// changed).
+#[cfg(any(test, windows))]
+pub(crate) fn from_windows(percent: Option<u32>) -> Option<f32> {
+    percent.filter(|p| (100..=225).contains(p)).map(|p| p as f32 / 100.0)
+}
+
+/// GNOME's interface font, a Pango description: its family, any style words, then its size in
+/// points (`Cantarell 11`, `Noto Sans Bold 10`). The family and the size; `None` for one without
+/// a size.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) fn pango_font(description: &str) -> Option<(String, f32)> {
+    const STYLES: [&str; 14] = [
+        "Thin",
+        "Light",
+        "Book",
+        "Regular",
+        "Medium",
+        "Semi-Bold",
+        "SemiBold",
+        "Bold",
+        "Heavy",
+        "Black",
+        "Italic",
+        "Oblique",
+        "Condensed",
+        "Expanded",
+    ];
+    let (rest, size) = description.trim().rsplit_once(' ')?;
+    let size: f32 = size.trim_end_matches("px").parse().ok().filter(|s: &f32| s.is_finite() && *s > 0.0)?;
+    let mut words: Vec<&str> = rest.split_whitespace().collect();
+    while words.len() > 1 && words.last().is_some_and(|w| STYLES.iter().any(|s| s.eq_ignore_ascii_case(w))) {
+        words.pop();
+    }
+    let family = words.join(" ").trim_end_matches(',').to_string();
+    (!family.is_empty()).then_some((family, size))
+}
+
+/// KDE's general font, as `kdeglobals` keeps it: `Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1`
+/// (its family, then its size in points).
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) fn kde_font(value: &str) -> Option<(String, f32)> {
+    let mut fields = value.split(',');
+    let family = fields.next()?.trim();
+    let size: f32 = fields.next()?.trim().parse().ok().filter(|s: &f32| s.is_finite() && *s > 0.0)?;
+    (!family.is_empty()).then(|| (family.to_string(), size))
+}
+
+/// The desktop's interface font family and text scale, from what it said (`None` where it said
+/// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's, times its text
+/// scaling factor.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) fn chosen(gnome_font: Option<&str>, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
+    let (font, base) = match kde.and_then(kde_font) {
+        Some(font) => (Some(font), KDE_POINTS),
+        None => (gnome_font.and_then(pango_font), GNOME_POINTS),
+    };
+    let factor = factor.filter(|f| f.is_finite()).map_or(1.0, |f| f as f32);
+    let scale = font.as_ref().map_or(1.0, |(_, points)| points / base) * factor;
+    (font.map(|(family, _)| family), Some(scale))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Windows' Text size, as the registry keeps it: missing is 100 %, and only its own range counts.
+    #[test]
+    fn windows_text_size_is_its_percent() {
+        assert_eq!(from_windows(None), None);
+        assert_eq!(from_windows(Some(150)), Some(1.5));
+        assert_eq!(from_windows(Some(225)), Some(2.25));
+        assert_eq!(from_windows(Some(99)), None);
+        assert_eq!(from_windows(Some(4000)), None);
+    }
+
+    /// The scale kept: 1 when none was said or it's out of range; a change is said once.
+    #[test]
+    fn the_scale_is_kept_within_reason() {
+        let scale = SystemScale::default();
+        assert_eq!(scale.scale(), 1.0);
+        assert!(scale.set_scale(Some(1.25)));
+        assert!(!scale.set_scale(Some(1.25)), "the same again isn't a change");
+        assert_eq!(scale.scale(), 1.25);
+        for odd in [Some(f32::NAN), Some(9.0), Some(0.1), None] {
+            scale.set_scale(odd);
+            assert_eq!(scale.scale(), 1.0, "{odd:?}");
+        }
+    }
+
+    /// GNOME's font descriptions: the family without its style words, and the size.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn gnome_fonts_are_read_from_their_description() {
+        assert_eq!(pango_font("Cantarell 11"), Some(("Cantarell".into(), 11.0)));
+        assert_eq!(pango_font("Adwaita Sans 11"), Some(("Adwaita Sans".into(), 11.0)));
+        assert_eq!(pango_font("Noto Sans Bold Italic 10.5"), Some(("Noto Sans".into(), 10.5)));
+        assert_eq!(pango_font("Inter, 12"), Some(("Inter".into(), 12.0)));
+        assert_eq!(pango_font("Cantarell"), None, "no size");
+        assert_eq!(pango_font("Cantarell -3"), None);
+        assert_eq!(pango_font(""), None);
+    }
+
+    /// KDE's font, from its value and from `kdeglobals`' `[General]` section alone.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn kde_fonts_are_read_from_kdeglobals() {
+        assert_eq!(kde_font("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"), Some(("Noto Sans".into(), 10.0)));
+        assert_eq!(kde_font("Inter,12.5,-1,5,50,0,0,0,0,0"), Some(("Inter".into(), 12.5)));
+        assert_eq!(kde_font("Noto Sans"), None);
+    }
+
+    /// What a desktop said, as the window takes it: GNOME's font against 11 points times its text
+    /// scaling factor, KDE's against 10, nothing said as it comes.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn the_desktops_font_and_size_are_chosen() {
+        assert_eq!(chosen(Some("Cantarell 11"), Some(1.0), None), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None), (Some("Inter".into()), Some(1.5)));
+        assert_eq!(chosen(None, Some(1.25), None), (None, Some(1.25)), "the factor alone");
+        assert_eq!(chosen(Some("Cantarell 11"), None, Some("Noto Sans,12,-1,5,400")), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
+        assert_eq!(chosen(Some("Cantarell 11"), Some(f64::NAN), None), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(None, None, None), (None, Some(1.0)));
+    }
+}

@@ -36,6 +36,7 @@ fn a_full_sync_starts_with_the_inbox() {
         archive: false,
         archive_tag: None,
         retention_tag: None,
+        root: 0,
     };
     let folders = vec![
         f("ASP", FolderRole::Other),

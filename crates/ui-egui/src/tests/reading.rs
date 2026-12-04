@@ -195,6 +195,35 @@ fn dialogs_fit_what_they_show() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A dialog taller than the window keeps its buttons in sight, under the part that scrolls: the
+/// whole of it scrolled before, and Add account with its server settings open had Connect and
+/// Cancel out of sight below.
+#[test]
+fn a_tall_dialogs_buttons_stay_in_sight() {
+    let (mut a, dir) = app("dialog-tall");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 560.0);
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@example.com", true));
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let nodes = out.platform_output.accesskit_update.expect("AccessKit is on").nodes;
+    for label in ["Connect", "Cancel"] {
+        let b = nodes
+            .iter()
+            .filter(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label().or(n.value()).is_some_and(|l| l == label))
+            .find_map(|(_, n)| n.bounds())
+            .unwrap_or_else(|| panic!("no {label}"));
+        let rect = egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32));
+        assert!(rect.top() >= 0.0 && rect.bottom() <= size.y, "{label} at {rect:?}, in a window {size:?} tall");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn keyboard_shortcuts_run_commands() {
     let (mut a, dir) = app("keys");

@@ -5,9 +5,10 @@
 	  Loading folders…	  Ordner werden geladen…
 	(Top level)	(Oberste Ebene)
 	(no subject)	(kein Betreff)
-	1 attachment	1 Anhang
+	1 attachment	1 Anlage
 	1. List	1. Liste
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	Eine Nachricht, die Sie schreiben, wird so oft in „Entwürfe“ gespeichert, solange sie sich ändert
 	Accounts	Konten
 	Accounts and settings	Konten und Einstellungen
 	Add a subject	Betreff hinzufügen
@@ -50,6 +51,12 @@
 	Conversations	Unterhaltungen
 	Create	Erstellen
 	Create rule…	Regel erstellen…
+	Ctrl+A	Strg+A
+	Ctrl+C	Strg+C
+	Ctrl+Shift+{n}	Strg+Umschalt+{n}
+	Ctrl+Space	Strg+Leertaste
+	Ctrl+V	Strg+V
+	Ctrl+X	Strg+X
 	Dark	Dunkel
 	Date	Datum
 	Dec	Dez
@@ -62,8 +69,9 @@
 	Discard	Verwerfen
 	Disconnected: {error}	Getrennt: {error}
 	Document	Dokument
+	Don't answer	Nicht antworten
 	Don't run later rules on mail this one matches	Spätere Regeln nicht auf E-Mails anwenden, auf die diese zutrifft
-	Downloading the attachments…	Anhänge werden heruntergeladen…
+	Downloading the attachments…	Anlagen werden heruntergeladen…
 	Downloading the message…	Nachricht wird heruntergeladen…
 	Draft saved	Entwurf gespeichert
 	Drafts	Entwürfe
@@ -77,6 +85,8 @@
 	Flag	Kennzeichnen
 	Flag / Unflag (Insert)	Kennzeichnen / Kennzeichnung entfernen (Einfg)
 	Flagged	Gekennzeichnet
+	Left empty: found by itself	Leer: wird selbst ermittelt
+	Mark as read in the reading pane	Im Lesebereich als gelesen markieren
 	Mentioned	Erwähnt
 	Focused	Relevant
 	Focused Inbox	Relevanter Posteingang
@@ -91,7 +101,7 @@
 	From contains	Absender enthält
 	From {names}	Von {names}
 	Group messages by conversation	Nachrichten nach Unterhaltung gruppieren
-	Has attachments	Hat Anhänge
+	Has attachments	Hat Anlagen
 	Has files	Hat Dateien
 	Heading	Überschrift
 	Hidden from the other recipients	Für die anderen Empfänger nicht sichtbar
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	Lokal zuerst: E-Mails werden auf diesem Computer zwischengespeichert, für schnelle Offline-Suche. Kennwörter bleiben im Schlüsselbund des Systems.
 	Looking up the server settings…	Servereinstellungen werden gesucht…
 	Mail from {sender}	E-Mail von {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	Nicht in {folders}: Das Kontextmenü eines Ordners schaltet es aus und ein.
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	Nur wenn Ihre Ordner im Posteingang erscheinen: der Ordner, in dem Ihr Server sie ablegt, etwa INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · eine ArtCraft-App · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	Mailingliste: abmelden unter {address}
@@ -215,6 +227,7 @@
 	Report junk	Als Junk melden
 	Results for “{query}”	Ergebnisse für „{query}“
 	Right	Rechts
+	Root folder path (optional)	Stammordnerpfad (optional)
 	Rules	Regeln
 	Rules run on new mail as it arrives in an Inbox, in this order.	Regeln werden in dieser Reihenfolge auf neue E-Mails angewendet, sobald sie in einem Posteingang eintreffen.
 	Rules…	Regeln…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	Auf den angezeigten Ordner anwenden
 	S	D
 	Same as the system	Wie das System
+	Save drafts as you write	Entwürfe beim Schreiben speichern
+	Saved {time}	Gespeichert {time}
+	The message being written couldn't be saved in Drafts: {e}	Die Nachricht, die Sie schreiben, konnte nicht in „Entwürfe“ gespeichert werden: {e}
+	Turned off for a folder it's in	Für einen Ordner ausgeschaltet, in dem er liegt
+	Undo	Rückgängig
 	Use the system's accent colour	Akzentfarbe des Systems verwenden
 	Sample mailbox (offline)	Beispielpostfach (offline)
 	Sample mailbox, kept on this computer only	Beispielpostfach, nur auf diesem Computer gespeichert
@@ -235,7 +253,7 @@
 	Save draft	Entwurf speichern
 	Save draft (Ctrl+S)	Entwurf speichern (Strg+S)
 	Saved in the Outbox: it will be sent when you're back online	Im Postausgang gespeichert: Sie wird gesendet, sobald Sie wieder online sind
-	Saved {n} attachments in {folder}	{n} Anhänge in {folder} gespeichert
+	Saved {n} attachments in {folder}	{n} Anlagen in {folder} gespeichert
 	Saved {path}	Gespeichert: {path}
 	Search folders	Ordner durchsuchen
 	Search mail (from:, subject:, has:attachment…)	E-Mails durchsuchen (from:, subject:, has:attachment…)
@@ -284,7 +302,7 @@
 	Text	Text
 	Text or address	Text oder Adresse
 	The PDF couldn't be opened: {error}	Das PDF konnte nicht geöffnet werden: {error}
-	The attachments couldn't be downloaded: {error}	Die Anhänge konnten nicht heruntergeladen werden: {error}
+	The attachments couldn't be downloaded: {error}	Die Anlagen konnten nicht heruntergeladen werden: {error}
 	The folder and everything in it will be moved to Deleted Items.	Der Ordner und sein gesamter Inhalt werden nach „Gelöschte Elemente“ verschoben.
 	The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.	Der Ordner, seine Unterordner und alle E-Mails darin werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.
 	The link couldn't be opened: {error}	Der Link konnte nicht geöffnet werden: {error}
@@ -348,9 +366,11 @@
 	{a}, {b} and others	{a}, {b} und andere
 	{email} (sample)	{email} (Beispiel)
 	{name} could not be opened: {error}	{name} konnte nicht geöffnet werden: {error}
-	{n} attachments	{n} Anhänge
+	{n} attachments	{n} Anlagen
 	{n} messages in this conversation	{n} Nachrichten in dieser Unterhaltung
+	{n} min	{n} Min.
 	{n} new messages	{n} neue Nachrichten
+	“{name}” deleted.	„{name}“ gelöscht.
 	• List	• Liste
 	Select a message to read it	Wählen Sie eine Nachricht aus, um sie zu lesen
 	Quatrelle – Sample mailbox	Quatrelle – Beispielpostfach
@@ -483,7 +503,7 @@
 	Search people	Kontakte suchen
 	September	September
 	Starts	Beginn
-	Tentative	Vorläufig
+	Tentative	Mit Vorbehalt
 	Week	Woche
 	Your answer:	Ihre Antwort:
 	{from} {month_from} – {to} {month} {year}	{from}. {month_from} – {to}. {month} {year}
@@ -1032,7 +1052,7 @@ month	May	Mai
 	There's no message to check.	Es gibt keine Nachricht zum Prüfen.
 	Check the spelling as you type	Rechtschreibung während der Eingabe prüfen
 	{from} – {to}	{from} – {to}
-	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem der Anhang für eine andere App abgelegt werden kann
+	There's no folder to put the attachment in for another app	Es gibt keinen Ordner, in dem die Anlage für eine andere App abgelegt werden kann
 	Check for updates	Nach Updates suchen
 	Checking…	Wird geprüft…
 	Couldn't check for updates: {error}	Updates konnten nicht gesucht werden: {error}
@@ -1344,7 +1364,7 @@ month	May	Mai
 	this account has no certificate to decrypt it with (File › Info › Security)	dieses Konto hat kein Zertifikat zum Entschlüsseln (Datei › Informationen › Sicherheit)
 	it can't be decrypted with your certificate	sie lässt sich mit Ihrem Zertifikat nicht entschlüsseln
 	its account is gone	sein Konto gibt es nicht mehr
-	its attachments are still downloading: a moment	die Anhänge werden noch heruntergeladen: einen Moment
+	its attachments are still downloading: a moment	die Anlagen werden noch heruntergeladen: einen Moment
 	Hide the subject of encrypted mail	Betreff verschlüsselter Mails verbergen
 	On the way it reads [...]; the real one is inside, for its recipients (header protection).	Unterwegs steht dort [...]; der echte steht innen, für die Empfänger (Header-Schutz).
 	Its subject and addresses were protected inside it too.	Betreff und Adressen waren darin ebenfalls geschützt.
@@ -1997,7 +2017,7 @@ month	May	Mai
 folder	Conflicts	Konflikte
 	On this computer only	Nur auf diesem Computer
 	{item} — deleted on the server ({account})	{item} — auf dem Server gelöscht ({account})
-	{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.	{item} wurde auf dem Server gelöscht, während es hier geändert wurde.\n\nKonto: {account}\nIn: {place}\nWann: {when}\n\nDie Version des Servers wurde behalten, die hier vorgenommene Änderung wurde verworfen. Der Anhang enthält die Version, die hier war: Öffnen Sie ihn, um sie wiederherzustellen.
+	{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.	{item} wurde auf dem Server gelöscht, während es hier geändert wurde.\n\nKonto: {account}\nIn: {place}\nWann: {when}\n\nDie Version des Servers wurde behalten, die hier vorgenommene Änderung wurde verworfen. Die Anlage enthält die Version, die hier war: Öffnen Sie ihn, um sie wiederherzustellen.
 	{event}: deleted on the server meanwhile; the change made here was dropped (a copy is in Sync Issues › Conflicts)	{event}: Inzwischen auf dem Server gelöscht; die hier vorgenommene Änderung wurde verworfen (eine Kopie ist in Synchronisierungsprobleme › Konflikte)
 	Careful: you know {name} as {known}, but this comes from {real}.	Vorsicht: Sie kennen {name} unter {known}, aber dies kommt von {real}.
 	Careful: the signature gives {shown}, but this comes from {real}.	Vorsicht: Die Signatur nennt {shown}, aber dies kommt von {real}.
@@ -2554,8 +2574,8 @@ presence	Offline	Offline
 	Meeting request	Besprechungsanfrage
 	Meeting canceled	Besprechung abgesagt
 	Answer: accepted	Antwort: zugesagt
-	Answer: tentative	Antwort: vorläufig
-	Answer: declined	Antwort: abgelehnt
+	Answer: tentative	Antwort: mit Vorbehalt zugesagt
+	Answer: declined	Antwort: abgesagt
 	Encrypted	Verschlüsselt
 	Signed	Signiert
 	Minimize	Minimieren
@@ -2946,13 +2966,13 @@ presence	Offline	Offline
 	Fwd: {summary}	WG: {summary}
 	{who} forwarded you this meeting, organized by {organizer}.	{who} hat Ihnen diese Besprechung weitergeleitet, organisiert von {organizer}.
 	{who} asked you to go to this meeting in their place. It's organized by {organizer}.	{who} bittet Sie, stellvertretend an dieser Besprechung teilzunehmen. Sie wird von {organizer} organisiert.
-	Accepted: {summary}	Angenommen: {summary}
-	Tentative: {summary}	Vorläufig: {summary}
-	Declined: {summary}	Abgelehnt: {summary}
+	Accepted: {summary}	Zugesagt: {summary}
+	Tentative: {summary}	Mit Vorbehalt zugesagt: {summary}
+	Declined: {summary}	Abgesagt: {summary}
 	Delegated: {summary}	Delegiert: {summary}
-	{who} accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} angenommen.
-	{who} tentatively accepted the invitation to {summary}.	{who} hat die Einladung zu {summary} vorläufig angenommen.
-	{who} declined the invitation to {summary}.	{who} hat die Einladung zu {summary} abgelehnt.
+	{who} accepted the invitation to {summary}.	{who} hat für {summary} zugesagt.
+	{who} tentatively accepted the invitation to {summary}.	{who} hat für {summary} mit Vorbehalt zugesagt.
+	{who} declined the invitation to {summary}.	{who} hat für {summary} abgesagt.
 	{who} asked {delegate} to go to {summary} in their place.	{who} hat {delegate} gebeten, stellvertretend an {summary} teilzunehmen.
 	New time proposed: {summary}	Neue Zeit vorgeschlagen: {summary}
 	{who} proposes a new time for {summary}: {when}.	{who} schlägt eine neue Zeit für {summary} vor: {when}.

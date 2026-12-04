@@ -17,11 +17,14 @@ pub(super) fn folder_key(account: &str, path: &str) -> String {
     format!("folder:{account}/{path}")
 }
 
-/// The folders a folder is inside (`A/B/C` → `A`, `A/B`).
+/// The folders a folder is inside (`A/B/C` → `A`, `A/B`). Not the account's root folder
+/// (issue #353): `INBOX.Sent` is beside the Inbox, not in it.
 pub(super) fn ancestors(f: &Folder) -> Vec<String> {
     let d = f.delimiter.unwrap_or('/');
-    let parts: Vec<&str> = f.path.split(d).collect();
-    (1..parts.len()).map(|n| parts.get(..n).unwrap_or_default().join(&d.to_string())).collect()
+    let tree = f.tree_path();
+    let base = &f.path[..f.path.len().saturating_sub(tree.len())];
+    let parts: Vec<&str> = tree.split(d).collect();
+    (1..parts.len()).map(|n| format!("{base}{}", parts.get(..n).unwrap_or_default().join(&d.to_string()))).collect()
 }
 
 /// The account's own folders (not another mailbox's), in the order the pane lists them.

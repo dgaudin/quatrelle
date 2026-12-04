@@ -92,3 +92,14 @@ fn windows_keep_their_size_and_place_on_the_screen_at_any_text_size() {
     assert_eq!(crate::app::at_zoom([520.0, 420.0], 2.0), [260.0, 210.0]);
     assert_eq!(crate::app::at_zoom([520.0, 420.0], 0.0), [520.0, 420.0]);
 }
+
+/// The window's zoom is Quatrelle's own Text size over the system's text size (#306), kept within
+/// what the window can be laid out at.
+#[test]
+fn the_system_text_size_scales_the_window_too() {
+    assert_eq!(crate::app::frame_zoom(100, 1.0), 1.0);
+    assert_eq!(crate::app::frame_zoom(100, 1.5), 1.5, "the system's 150 %");
+    assert_eq!(crate::app::frame_zoom(120, 1.25), 1.5, "both together");
+    assert_eq!(crate::app::frame_zoom(200, 3.0), 4.0, "6 would be too much to lay out");
+    assert_eq!(crate::app::frame_zoom(50, 0.5), 0.5, "kept within 0.5 to 4");
+}

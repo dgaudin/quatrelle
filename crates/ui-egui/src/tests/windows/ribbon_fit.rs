@@ -146,8 +146,13 @@ fn search_people_box(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> 
     if let Some(r) = find(&nodes) {
         return Some(r);
     }
-    // Folded: its group's button, on the ribbon's row.
-    let button = nodes.iter().filter(|n| n.label() == Some(tl!("Find"))).filter_map(bounds).find(|r| r.top() < 200.0)?;
+    // Folded: its group's button, on the ribbon's row. A button only: in French the message
+    // search's box is labelled like "Find" too ("Rechercher"), and it sits higher.
+    let button = nodes
+        .iter()
+        .filter(|n| n.role() == egui::accesskit::Role::Button && n.label() == Some(tl!("Find")))
+        .filter_map(bounds)
+        .find(|r| r.top() < 200.0)?;
     click_at(ctx, a, button.center(), 1, size);
     let found = find(&told(ctx, a, size));
     frame_sized(ctx, a, vec![key(Key::Escape, Modifiers::NONE)], size);

@@ -29,9 +29,15 @@ pub fn a_to_z_order(folders: &[&Folder], shown: impl Fn(&Folder) -> String) -> V
     let keys: Vec<Vec<(u8, String)>> = folders
         .iter()
         .map(|f| {
-            // The path's prefixes, each a level: `INBOX`, `INBOX.Projects`, `INBOX.Projects.2026`.
+            // The path's prefixes, each a level: `INBOX`, `INBOX.Projects`, `INBOX.Projects.2026`;
+            // below the account's root folder (issue #353) the levels start there: `INBOX.Projects`,
+            // `INBOX.Projects.2026`, so `INBOX.Projects` is at the top, beside the Inbox.
             let ends: Vec<usize> = match f.delimiter {
-                Some(d) => f.path.char_indices().filter(|(_, c)| *c == d).map(|(i, _)| i).chain(std::iter::once(f.path.len())).collect(),
+                Some(d) => {
+                    let tree = f.tree_path();
+                    let base = f.path.len().saturating_sub(tree.len());
+                    tree.char_indices().filter(|(_, c)| *c == d).map(|(i, _)| base + i).chain(std::iter::once(f.path.len())).collect()
+                }
                 None => vec![f.path.len()],
             };
             let mut from = 0;

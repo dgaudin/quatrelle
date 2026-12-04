@@ -174,7 +174,7 @@ pub(crate) fn windows(ctx: &egui::Context, s: &Session, st: &mut UiState, caught
         // A panic in a window's drawing is kept for the frame's guard; the window stays open, and
         // so does what's typed in it (it goes on, in `keep`, whatever happens).
         let closed = if embedded {
-            guarded_window(caught, || in_page(ctx, note, &mut w, st, acts)).unwrap_or(false)
+            guarded_window(caught, ctx, || in_page(ctx, note, &mut w, st, acts)).unwrap_or(false)
         } else {
             of_its_own(ctx, note, &mut w, n, st, caught, acts)
         };
@@ -302,7 +302,7 @@ fn of_its_own(
     let hook = st.test_panic;
     let places = &mut st.places;
     ctx.show_viewport_immediate(id, builder, |ui, _| {
-        guarded_window(caught, || {
+        guarded_window(caught, ctx, || {
             #[cfg(test)]
             crate::app::panic_if(hook, crate::app::PanicAt::Note);
             let mut place = places.get("note").copied();

@@ -146,10 +146,10 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
                     });
                 }
                 RuleDo::Categorize => {
-                    let shown = if a.target.is_empty() { tl!("Choose…").to_string() } else { tl!(&a.target).to_string() };
+                    let shown = if a.target.is_empty() { tl!("Choose…").to_string() } else { crate::i18n::category(&a.target).to_string() };
                     egui::ComboBox::from_id_salt(("rule-cat", i)).width(200.0).selected_text(shown).show_ui(ui, |ui| {
                         for c in &s.prefs.categories {
-                            ui.selectable_value(&mut a.target, c.name.clone(), &c.name);
+                            ui.selectable_value(&mut a.target, c.name.clone(), crate::i18n::category(&c.name));
                         }
                     });
                 }

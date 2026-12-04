@@ -8,6 +8,7 @@
 	1 attachment	첨부 파일 1개
 	1. List	1. 목록
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	작성 중인 메시지는 바뀌는 동안 이 간격으로 임시 보관함에 저장됩니다
 	Accounts	계정
 	Accounts and settings	계정 및 설정
 	Add a subject	제목을 추가하세요
@@ -50,6 +51,12 @@
 	Conversations	대화
 	Create	만들기
 	Create rule…	규칙 만들기…
+	Ctrl+A	Ctrl+A
+	Ctrl+C	Ctrl+C
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Ctrl+V	Ctrl+V
+	Ctrl+X	Ctrl+X
 	Dark	어둡게
 	Date	날짜
 	Dec	12월
@@ -62,6 +69,7 @@
 	Discard	버리기
 	Disconnected: {error}	연결 끊김: {error}
 	Document	문서
+	Don't answer	응답 안 함
 	Don't run later rules on mail this one matches	이 규칙에 해당하는 메일에는 다음 규칙을 적용하지 않음
 	Downloading the attachments…	첨부 파일을 다운로드하는 중…
 	Downloading the message…	메시지를 다운로드하는 중…
@@ -77,6 +85,8 @@
 	Flag	플래그
 	Flag / Unflag (Insert)	플래그 설정 / 해제 (Insert)
 	Flagged	플래그 지정됨
+	Left empty: found by itself	비워 두면: 자동으로 찾음
+	Mark as read in the reading pane	읽기 창에서 읽음으로 표시
 	Mentioned	멘션됨
 	Focused	집중
 	Focused Inbox	집중 받은 편지함
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	로컬 우선: 메일을 이 컴퓨터에 저장해 오프라인에서도 빠르게 검색합니다. 암호는 시스템 키체인에 보관됩니다.
 	Looking up the server settings…	서버 설정을 찾는 중…
 	Mail from {sender}	{sender}의 메일
+	Not in {folders}: a folder's right-click menu turns it off and on.	{folders} 제외: 폴더의 오른쪽 클릭 메뉴에서 끄고 켭니다.
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	폴더가 받은 편지함 안에 표시될 때만: 서버가 폴더를 보관하는 폴더(예: INBOX).
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft 앱 · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	메일링 리스트: {address}에서 구독 취소
@@ -215,6 +227,7 @@
 	Report junk	정크로 신고
 	Results for “{query}”	"{query}" 검색 결과
 	Right	오른쪽
+	Root folder path (optional)	루트 폴더 경로(선택 사항)
 	Rules	규칙
 	Rules run on new mail as it arrives in an Inbox, in this order.	새 메일이 받은 편지함에 도착하면 이 순서대로 규칙이 적용됩니다.
 	Rules…	규칙…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	표시된 폴더에서 실행
 	S	S
 	Same as the system	시스템과 같게
+	Save drafts as you write	작성하는 동안 임시 보관함에 저장
+	Saved {time}	{time}에 저장됨
+	The message being written couldn't be saved in Drafts: {e}	작성 중인 메시지를 임시 보관함에 저장하지 못았습니다: {e}
+	Turned off for a folder it's in	이 폴더를 포함하는 폴더에서 꺼져 있음
+	Undo	취소
 	Use the system's accent colour	시스템 강조 색 사용
 	Sample mailbox (offline)	예제 사서함 (오프라인)
 	Sample mailbox, kept on this computer only	이 컴퓨터에만 보관되는 예제 사서함
@@ -350,7 +368,9 @@
 	{name} could not be opened: {error}	{name}을(를) 열 수 없습니다: {error}
 	{n} attachments	첨부 파일 {n}개
 	{n} messages in this conversation	이 대화의 메시지 {n}개
+	{n} min	{n}분
 	{n} new messages	새 메시지 {n}개
+	“{name}” deleted.	"{name}"을(를) 삭제했습니다.
 	• List	• 목록
 	Select a message to read it	메시지를 선택해 읽으세요
 	Quatrelle – Sample mailbox	Quatrelle – 예제 사서함

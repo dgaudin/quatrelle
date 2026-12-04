@@ -83,6 +83,16 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 }
             });
             ui.add_space(8.0);
+            // The folders whose mail is left unread, from their own menus (issue #203).
+            let left: Vec<String> = s.prefs.unread_folders.iter().filter_map(|r| s.folder(&r.account, &r.folder)).map(crate::i18n::folder).collect();
+            if !left.is_empty() {
+                let names = left.join(", ");
+                ui.label(
+                    egui::RichText::new(tf!("Not in {folders}: a folder's right-click menu turns it off and on.", folders = names))
+                        .color(t.faint)
+                        .small(),
+                );
+            }
         }
         // The size new messages are written in (issue #267): one the message's size box offers,
         // Quatrelle's own 11 points unless chosen.
@@ -129,6 +139,31 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
         o.setting(ui, false, tl!("Check the spelling as you type"), None, &mut |ui| {
             o.switch(ui, s.prefs.spell_check, tl!("Check the spelling as you type"), "view.spelling", acts);
         });
+        // Issue #327: a message being written is saved in Drafts this often while it changes, as
+        // Outlook saves items not sent (every 3 minutes unless set). A number set another way is
+        // shown among these.
+        o.setting(
+            ui,
+            false,
+            tl!("Save drafts as you write"),
+            Some(tl!("A message being written is saved in Drafts this often while it changes")),
+            &mut |ui| {
+                let mut every = vec![0u32, 1, 3, 5, 10];
+                let now = s.prefs.save_drafts_minutes.min(quatrelle_engine::SAVE_DRAFTS_MAX);
+                if !every.contains(&now) {
+                    every.push(now);
+                    every.sort_unstable();
+                }
+                let labels: Vec<String> = every.iter().map(|n| if *n == 0 { tl!("Off").to_string() } else { tf!("{n} min", n = n) }).collect();
+                let shown: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let at = every.iter().position(|n| *n == now).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, &t, "save-drafts", &shown, at)
+                    && let Some(n) = every.get(i)
+                {
+                    acts.push(Action::Run("options.saveDrafts", json!({"minutes": n})));
+                }
+            },
+        );
         // RFC 3676's delimiter before the signature: off, as Outlook adds none.
         let about = tl!("Some mail apps use it to tell the signature apart; Outlook adds none.");
         o.setting(ui, false, tl!("Put a “-- ” line before the signature"), Some(about), &mut |ui| {

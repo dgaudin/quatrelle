@@ -12,6 +12,7 @@ use crate::dialogs::{RuleCond, RuleTest, rule_field};
 use crate::look::people_field::{Piece, input_id};
 
 mod row_buttons;
+mod rules_undo;
 mod server_rules;
 
 #[test]
@@ -885,5 +886,94 @@ fn the_follow_up_dialog_edits_the_flags_title() {
     // Add Reminder… sends no title.
     let r = crate::dialogs::FollowUpForm::of(&a.session, false, None);
     assert!(r.params().get("title").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The categories Quatrelle starts with are in the language shown while they're still called
+/// that (they stayed English in every language); one renamed is as it's named. A calendar called
+/// "Calendar" is in the language shown too.
+#[test]
+fn built_in_categories_and_calendar_are_in_the_language_shown() {
+    crate::i18n::set_current(crate::i18n::Lang::from_code("de").unwrap());
+    assert_eq!(crate::i18n::category("Important"), "Wichtig");
+    assert_eq!(crate::i18n::category("Later"), crate::i18n::t("Later"));
+    assert_eq!(crate::i18n::category("Clients"), "Clients", "the user's own as named");
+    assert_eq!(crate::i18n::calendar("Calendar"), "Kalender");
+    assert_eq!(crate::i18n::calendar("Work 2027"), "Work 2027");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(crate::i18n::category("Important"), "Important");
+    assert_eq!(crate::i18n::calendar("Calendar"), "Calendar");
+}
+
+/// Issue #203: a folder's menu turns off marking its mail read in the reading pane, its
+/// subfolders' too; in a subfolder of one that's off it's greyed (the folder above's to change),
+/// and it's turned on again where it was turned off.
+#[test]
+fn a_folders_menu_leaves_its_mail_unread() {
+    let (mut a, dir) = app("folder-menu-unread");
+    let ctx = egui::Context::default();
+    let label = "Mark as read in the reading pane";
+    let choose = |ctx: &egui::Context, a: &mut MailApp, folder: &str| {
+        let row = settled_text_at(ctx, a, folder, SIZE).unwrap_or_else(|| panic!("{folder} drawn"));
+        let press = |pressed| Event::PointerButton { pos: row, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+        frame_sized(ctx, a, vec![Event::PointerMoved(row)], SIZE);
+        frame_sized(ctx, a, vec![press(true)], SIZE);
+        frame_sized(ctx, a, vec![press(false)], SIZE);
+        let item = settled_text_at(ctx, a, label, SIZE).expect("the menu item");
+        let click = |pressed| Event::PointerButton { pos: item, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame_sized(ctx, a, vec![Event::PointerMoved(item)], SIZE);
+        frame_sized(ctx, a, vec![click(true)], SIZE);
+        frame_sized(ctx, a, vec![click(false)], SIZE);
+        let esc = |pressed| Event::Key { key: Key::Escape, pressed, repeat: false, modifiers: Modifiers::NONE, physical_key: Some(Key::Escape) };
+        frame_sized(ctx, a, vec![esc(true)], SIZE);
+        frame_sized(ctx, a, vec![esc(false)], SIZE);
+        frame_sized(ctx, a, vec![], SIZE);
+    };
+    let off = |a: &MailApp| a.session.prefs.unread_folders.iter().map(|f| f.folder.clone()).collect::<Vec<_>>();
+    choose(&ctx, &mut a, "Projects");
+    assert_eq!(off(&a), ["Projects"]);
+    assert!(a.session.unread_folder_of("sample", "Projects/Short film").is_some(), "its subfolder's too");
+    choose(&ctx, &mut a, "Short film");
+    assert_eq!(off(&a), ["Projects"], "greyed in the subfolder");
+    choose(&ctx, &mut a, "Projects");
+    assert!(off(&a).is_empty(), "on again");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Move to folder picks then moves: a click picks the folder (the mail stays where it is) and
+/// turns Move on, which moves it there. A click moved it at once, and Move was never on.
+#[test]
+fn move_to_folder_picks_then_moves() {
+    let (mut a, dir) = app("move-to-picks");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let k = a.session.list[1].key.clone();
+    a.run("list.select", json!({"key": k.to_id()}));
+    a.ui.dialog = Some(Dialog::move_to());
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let move_is_on = |ctx: &egui::Context, a: &mut MailApp| {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        out.platform_output
+            .accesskit_update
+            .expect("AccessKit is on")
+            .nodes
+            .iter()
+            .any(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label().or(n.value()).is_some_and(|l| l == "Move") && !n.is_disabled())
+    };
+    assert!(!move_is_on(&ctx, &mut a), "nothing picked yet: Move is off");
+    let projects = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("Projects listed");
+    click_at(&ctx, &mut a, projects, 1, SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(a.ui.dialog.is_some(), "a click picks, it doesn't move");
+    assert_eq!(a.session.list.iter().filter(|m| m.key == k).count(), 1, "still in the Inbox");
+    assert!(move_is_on(&ctx, &mut a), "Move is on once a folder is picked");
+    let move_button = settled_text_at(&ctx, &mut a, "Move", SIZE).expect("the Move button");
+    click_at(&ctx, &mut a, move_button, 1, SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(a.ui.dialog.is_none(), "Move moves and closes it");
+    assert!(a.session.list.iter().all(|m| m.key != k), "moved out of the Inbox");
     let _ = std::fs::remove_dir_all(dir);
 }

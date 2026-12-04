@@ -36,7 +36,7 @@ impl MailApp {
                 };
             }
             let close = ctx.show_viewport_immediate(id, builder, |ui, _| {
-                guarded_window(&mut caught, || {
+                guarded_window(&mut caught, &ui.ctx().clone(), || {
                     // In tests, the first of the windows is the one made to panic.
                     #[cfg(test)]
                     if sources.first().is_some_and(|first| first.key == key) {

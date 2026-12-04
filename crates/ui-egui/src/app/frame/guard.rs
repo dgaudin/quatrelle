@@ -91,14 +91,18 @@ fn drop_quietly(payload: Caught) {
 /// own inside the main window's): a panic in it is kept in `caught` (the first one stays) and
 /// `None` stands for what it would have given, for [`MailApp::window_drawn`] once that pass is
 /// over. Let out of the window's pass, the panic would leave egui unable to draw it again.
-pub(crate) fn guarded_window<T>(caught: &mut Option<Caught>, draw: impl FnOnce() -> T) -> Option<T> {
-    match catch_unwind(AssertUnwindSafe(draw)) {
+pub(crate) fn guarded_window<T>(caught: &mut Option<Caught>, ctx: &egui::Context, draw: impl FnOnce() -> T) -> Option<T> {
+    let out = match catch_unwind(AssertUnwindSafe(draw)) {
         Ok(v) => Some(v),
         Err(payload) => {
             caught.get_or_insert(payload);
             None
         }
-    }
+    };
+    // The window's text boxes' right-click menu, in its own pass (drawn in the main window's,
+    // the main window's end has it).
+    super::super::keys::text_box_menu(ctx);
+    out
 }
 
 impl MailApp {

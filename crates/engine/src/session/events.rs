@@ -30,6 +30,9 @@ impl Session {
         let written = match &e {
             Event::FolderChanged { account, folder } | Event::FolderSynced { account, folder, .. } => {
                 self.disk_folder_changed(account, folder);
+                if matches!(&e, Event::FolderChanged { .. }) {
+                    self.drafts_listed(account, folder);
+                }
                 Some((account.clone(), folder.clone()))
             }
             _ => None,
@@ -139,7 +142,8 @@ impl Session {
                         f.account.clone_from(&account);
                     }
                 }
-                sort_folders(&mut folders);
+                let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+                quatrelle_model::arrange_folders(&mut folders, root.as_deref(), imap);
                 // The pool counts a folder as it syncs it, and lists them all again now and then
                 // (Drafts made, a draft's folder synced) with the others' counts from their last
                 // sync, from before mail read here since reached the server: a count it reports
@@ -549,6 +553,15 @@ impl Session {
                     Some(who) => self.notice_with("{who}: {error}", &[("who", &who), ("error", &message)], true),
                     None if account.is_empty() => self.notice(message, true),
                     None => self.notice_with("{who}: {error}", &[("who", &account), ("error", &message)], true),
+                }
+            }
+            Event::DraftNotice { account, message } => {
+                // After a draft saved on its own (#327): the message says it was saved.
+                if self.quiet_saves.contains(&account) {
+                    log::info!("{account}: {message}");
+                } else {
+                    let who = self.account(&account).map(|a| a.config.email.clone()).filter(|w| !w.is_empty()).unwrap_or_else(|| account.clone());
+                    self.notice(format!("{who}: {message}"), true);
                 }
             }
         }

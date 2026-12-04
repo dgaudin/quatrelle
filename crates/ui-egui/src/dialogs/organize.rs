@@ -8,6 +8,7 @@ use crate::dialogs::people_field::{DIALOG_WINDOWS, PeopleFields, accepts_of, dia
 use quatrelle_engine::model::addr::{matched, matched_text};
 use quatrelle_engine::model::search::from_people;
 
+mod deleted;
 mod follow_up;
 mod quick_step;
 mod rule_form;
@@ -109,9 +110,19 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             if s.rules.is_empty() {
                 ui.label(RichText::new(tl!("No rules yet.")).color(t.faint));
             }
+            // The rule just deleted, with Undo (deleting one asks nothing first): put back where
+            // it was, the list as it was set again.
+            if let Some((name, rules)) = deleted::last::<(String, Vec<Rule>)>(ui, "rules")
+                && deleted::undo_line(ui, t, &name)
+            {
+                deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
+                acts.push(Action::Run("rules.set", json!({"rules": rules})));
+            }
             let mut rules = s.rules.clone();
             let mut changed = false;
             let mut remove = None;
+            // A rule moved up or down the list (they run in its order): from where, to where.
+            let mut moved: Option<(usize, usize)> = None;
             let mut shown = 0usize;
             // One line a rule (its switch, name, what it does, and its buttons as icons), in a
             // list that scrolls past a dozen or so.
@@ -145,7 +156,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             changed |= ui.checkbox(&mut r.server, "").on_hover_text(tl!("Also run on the server")).changed();
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 2.0;
+                            // Apart enough that Delete isn't hit for Edit beside it.
+                            ui.spacing_mut().item_spacing.x = 6.0;
                             if widgets::tiny_icon_button(ui, Icon::Delete, "Delete", t).clicked() {
                                 remove = Some(i);
                             }
@@ -154,6 +166,13 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             }
                             if widgets::tiny_icon_button(ui, Icon::Sync, "Run now", t).clicked() {
                                 acts.push(Action::Run("rules.run", json!({"index": i, "inbox": true})));
+                            }
+                            let last = i + 1 >= s.rules.len();
+                            if ui.add_enabled_ui(!last, |ui| widgets::tiny_icon_button(ui, Icon::ChevronDown, "Move down", t)).inner.clicked() {
+                                moved = Some((i, i + 1));
+                            }
+                            if ui.add_enabled_ui(i > 0, |ui| widgets::tiny_icon_button(ui, Icon::ChevronUp, "Move up", t)).inner.clicked() {
+                                moved = i.checked_sub(1).map(|to| (i, to));
                             }
                             ui.add_space(6.0);
                             // The server wouldn't take it: said here with why, until it's
@@ -187,7 +206,15 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                 });
             });
             if let Some(i) = remove {
+                if let Some(r) = s.rules.get(i) {
+                    deleted::remember(ui, "rules", (r.name.clone(), s.rules.clone()));
+                }
                 acts.push(Action::Run("rules.delete", json!({"index": i})));
+            } else if let Some((from, to)) = moved.filter(|&(f, t)| f < s.rules.len() && t < s.rules.len()) {
+                let mut all = s.rules.clone();
+                all.swap(from, to);
+                deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
+                acts.push(Action::Run("rules.set", json!({"rules": all})));
             } else if changed {
                 acts.push(Action::Run("rules.set", json!({"rules": rules})));
             }
@@ -224,7 +251,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             let text = if who.is_empty() { f.name.clone() } else { format!("{} — {}", f.name, who) };
                             // Its buttons first, at the right; its name in what's left, cut there.
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.spacing_mut().item_spacing.x = 2.0;
+                                // Apart enough that Delete isn't hit for Edit beside it.
+                                ui.spacing_mut().item_spacing.x = 6.0;
                                 if !sieve && widgets::tiny_icon_button(ui, Icon::Delete, "Delete", t).clicked() {
                                     // Asked first, the rule named; this dialog comes back after.
                                     acts.push(Action::Dialog(Dialog::ConfirmDeleteServerRule {

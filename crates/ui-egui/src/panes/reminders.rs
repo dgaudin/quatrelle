@@ -149,7 +149,7 @@ pub(crate) fn show(ctx: &egui::Context, st: &mut State, s: &Session, t: &Tokens,
         // Panicked: it stays open (closing it would count every reminder in it as answered).
         open = ctx
             .show_viewport_immediate(id, builder, |ui, _| {
-                guarded_window(caught, || {
+                guarded_window(caught, &ui.ctx().clone(), || {
                     #[cfg(test)]
                     assert!(!st.test_panic, "a panic the guard's tests asked for");
                     let open = !ui.input(|i| i.viewport().close_requested());

@@ -271,10 +271,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         if !c.sending {
             let (alt_s, send_key, save_key, spelling) = ui.input_mut(|i| {
                 (
-                    i.consume_key(egui::Modifiers::ALT, egui::Key::S),
-                    in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
-                    in_window && i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
-                    i.consume_key(egui::Modifiers::NONE, egui::Key::F7),
+                    consume_exact(i, egui::Modifiers::ALT, egui::Key::S),
+                    in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::Enter),
+                    in_window && consume_exact(i, egui::Modifiers::COMMAND, egui::Key::S),
+                    consume_exact(i, egui::Modifiers::NONE, egui::Key::F7),
                 )
             });
             // Ctrl+Enter in a window of its own asks first, or does nothing, as set (the main window
@@ -611,6 +611,20 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         st.caught.keep(payload);
     }
     st.editor = Some(ed);
+}
+
+/// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's
+/// `consume_key` takes it with Shift or Alt held besides: Alt+Shift+S sent the message being
+/// written, and Ctrl+Shift+Enter or Ctrl+Alt+Enter one in a window of its own, where the main
+/// window's keys are exact.
+fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui::Key) -> bool {
+    let mut found = false;
+    i.events.retain(|e| {
+        let hit = !found && matches!(e, egui::Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && m.matches_exact(modifiers));
+        found |= hit;
+        !hit
+    });
+    found
 }
 
 /// Whether HTML copied holds a picture and no text (a picture copied from a web page): the

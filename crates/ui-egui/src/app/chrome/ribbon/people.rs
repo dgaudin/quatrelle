@@ -217,7 +217,7 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quatrelle_e
             let clicked = ui
                 .horizontal(|ui| {
                     crate::organize::dot(ui, c.color, t.dark);
-                    ui.selectable_label(on, tl!(&c.name)).clicked()
+                    ui.selectable_label(on, crate::i18n::category(&c.name)).clicked()
                 })
                 .inner;
             if clicked {

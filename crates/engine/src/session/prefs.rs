@@ -124,6 +124,9 @@ pub struct Prefs {
     pub keep_days: u32,
     /// With `ReadInPane::Shown`: after it's been shown this many seconds (0: at once).
     pub read_after_secs: u32,
+    /// Minutes between saves of a message being written while it changes (issue #327), as
+    /// Outlook's 3 by default; 0: never.
+    pub save_drafts_minutes: u32,
     /// Show the first line of text under each message.
     pub show_preview: bool,
     /// Tighter rows.
@@ -188,6 +191,10 @@ pub struct Prefs {
     /// Folders the user pinned to Favorites, in order. `None` until the user changes them: the
     /// Inbox, Sent Items and Drafts of a single account are shown.
     pub favorites: Option<Vec<FolderRef>>,
+    /// Folders whose mail the reading pane doesn't mark read, with the folders within them (issue
+    /// #203: a shared mailbox, where unread mail is what nobody has dealt with yet).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unread_folders: Vec<FolderRef>,
     /// New messages open in a window of their own (replies start in the reading pane).
     pub new_mail_window: bool,
     /// Replies and forwards open in a window of their own too, not in the reading pane (issue
@@ -421,6 +428,7 @@ impl Default for Prefs {
             views: SavedViews::default(),
             keep_days: KEEP_DAYS,
             read_after_secs: 0,
+            save_drafts_minutes: 3,
             show_preview: true,
             compact: false,
             list_layout: ListLayout::Auto,
@@ -429,6 +437,7 @@ impl Default for Prefs {
             todo_bar_shares: None,
             confirm_permanent_delete: true,
             favorites: None,
+            unread_folders: Vec::new(),
             notify: true,
             envelope: true,
             keep_running: true,

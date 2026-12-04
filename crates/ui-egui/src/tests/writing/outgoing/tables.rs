@@ -80,3 +80,28 @@ fn a_table_pasted_into_a_signature_is_its_text() {
     assert!(c.tables.is_empty(), "no table kept");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Cancel in the signature editor leaves the account's signature as it was when it opened:
+/// the editor keeps its changes in the form until Save, so nothing is written on Cancel.
+#[test]
+fn cancel_in_the_signature_editor_leaves_the_signature_as_it_was() {
+    let (mut a, dir, ctx) = writing("signature-cancel");
+    a.run("account.setSignature", json!({"account": "sample", "signature": "R.", "newMessages": true, "replies": true}));
+    let before = a.session.account("sample").unwrap().config.clone();
+    a.act(crate::Action::Dialog(crate::Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false)))));
+    frame(&ctx, &mut a, vec![]);
+    // The text edited in the form, and a checkbox flipped.
+    if let Some(crate::Dialog::Signature(f)) = a.ui.dialog.as_mut() {
+        f.compose.set_text("Riley, quickly".into());
+        f.on_new = false;
+    }
+    let cancel = settled_text_at(&ctx, &mut a, "Cancel", SIZE).expect("the Cancel button");
+    click_at(&ctx, &mut a, cancel, 1, SIZE);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "closed");
+    let after = a.session.account("sample").unwrap().config.clone();
+    assert_eq!(after.signature, before.signature, "the signature is as it was");
+    assert_eq!(after.signature_not_new, before.signature_not_new, "so is its use for new messages");
+    assert_eq!(after.signature_not_replies, before.signature_not_replies, "and for replies");
+    let _ = std::fs::remove_dir_all(dir);
+}

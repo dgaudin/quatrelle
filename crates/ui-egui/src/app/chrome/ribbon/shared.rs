@@ -318,6 +318,8 @@ fn find_box_width(ui: &Ui) -> f32 {
 fn find_contact(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let w = find_box_width(ui);
     let r = ui.add(egui::TextEdit::singleline(&mut st.contact_search).desired_width(w).min_size(egui::vec2(w, 0.0)).hint_text(tl!("Search people")));
+    // Named for a screen reader, which read the hint alone as nothing.
+    r.ctx.accesskit_node_builder(r.id, |n| n.set_label(tl!("Search people")));
     let query = st.contact_search.trim().to_string();
     let found = if query.is_empty() { Vec::new() } else { contacts_found(ui.ctx(), s, &query) };
     let mut open = |uid: &str, st: &mut UiState| {

@@ -36,8 +36,16 @@ pub(in crate::worker) fn keep_draft(
     // no copy known to replace (its Message-ID, as the engine gives its copies the one it
     // went by): one entry, not two.
     let id = draft_id(&raw);
+    // A newer version of a draft kept here that replaces no copy (saved again before Drafts was
+    // listed, the same draft by its Message-ID) replaces the copy that one was to (found with
+    // #327: saved twice offline, the copy on the server before stayed beside the new one).
+    let inherited = if replaces.is_some() {
+        None
+    } else {
+        id.as_ref().and_then(|mid| list.iter().filter(|d| draft_id(&d.raw).as_ref() == Some(mid)).find_map(|d| d.replaces.clone()))
+    };
     list.retain(|d| d.raw != raw && (id.is_none() || draft_id(&d.raw) != id));
-    list.push(PendingDraft { folder: folder.to_string(), replaces, raw });
+    list.push(PendingDraft { folder: folder.to_string(), replaces: replaces.or(inherited), raw });
     store.save_account_doc(account, PENDING_DRAFTS, &list).map_err(NetError::from)
 }
 

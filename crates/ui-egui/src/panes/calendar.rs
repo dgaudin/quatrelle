@@ -473,7 +473,7 @@ fn calendar_name(s: &Session, item: &AgendaItem) -> String {
     s.shown_calendars()
         .into_iter()
         .find(|(a, c, _, _)| *a == item.account && *c == item.calendar)
-        .map(|(_, _, n, _)| n)
+        .map(|(_, _, n, _)| crate::i18n::calendar(&n).to_string())
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| tl!("Calendar").to_string())
 }

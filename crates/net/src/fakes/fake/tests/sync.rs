@@ -59,6 +59,8 @@ fn full_sync_cycle() {
     let r = sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
     assert!(!r.touched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("FLAGS")), "{:?}", st.lock().unwrap().log);
+    // Nor a search for new mail, UIDNEXT the same (issue #357: a round trip per folder per sync).
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.contains(":*")), "{:?}", st.lock().unwrap().log);
 
     // New mail, a flag change and a deletion on the server.
     {
@@ -686,4 +688,49 @@ fn a_sync_says_when_the_newest_message_came_to_the_server() {
     assert_eq!(sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap().newest, None, "nothing came");
     st.lock().unwrap().add("INBOX", "third", &[]);
     assert_eq!(sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap().newest, Some(RECEIVED));
+}
+
+/// Issue #357: a new message is in the window's list as soon as the folder's list is read, not
+/// once its source has downloaded (held here): the folder is said changed between the two, and
+/// again once the download is in.
+#[test]
+fn a_new_message_shows_before_its_download() {
+    let st = State::new();
+    st.lock().unwrap().add("INBOX", "First", &[]);
+    let port = serve_tcp(&st);
+    let store = store("listed-first");
+    let pim = quatrelle_model::pim::Pim { dav_checked: Some(crate::worker::now()), ..Default::default() };
+    store.save_account_doc("a1", quatrelle_model::pim::PIM_DOC, &pim).unwrap();
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.prefetch = 40;
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "me@studio.example".into(),
+        username: "me@studio.example".into(),
+        imap: ServerConfig { host: "127.0.0.1".into(), port, security: Security::None },
+        smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    // The first sync's own events pass before the test's.
+    while pool.wait(Duration::from_millis(300)).is_some() {}
+    // The next whole-message download waits: the list is said while it is still on its way.
+    st.lock().unwrap().stall_on = Some(("BODY.PEEK[]".into(), Duration::from_secs(6)));
+    st.lock().unwrap().add("INBOX", "Just in", &[]);
+    pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
+    until(&pool, "the Inbox said while its download is held", |e| matches!(e, Event::FolderChanged { folder, .. } if folder == "INBOX"));
+    let inbox = store.load_folder("a1", "INBOX").unwrap();
+    let just_in = inbox.messages.iter().find(|m| m.subject == "Just in");
+    assert!(just_in.is_some(), "the list has the new message: {:?}", inbox.messages.iter().map(|m| &m.subject).collect::<Vec<_>>());
+    assert!(!just_in.is_some_and(|m| store.has_body(&m.key)), "its source is still on its way");
+    until(
+        &pool,
+        "the Inbox said again once its download is in",
+        |e| matches!(e, Event::FolderChanged { folder, .. } | Event::FolderSynced { folder, .. } if folder == "INBOX"),
+    );
+    let inbox = store.load_folder("a1", "INBOX").unwrap();
+    assert!(inbox.messages.iter().find(|m| m.subject == "Just in").is_some_and(|m| store.has_body(&m.key)), "its source came in");
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(store.root());
 }

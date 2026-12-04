@@ -403,7 +403,7 @@ impl Pool {
             Job::SaveDraft { account, raw, folder, replaces } if !self.workers.contains_key(&account) => {
                 let raw_kept = raw.clone();
                 match keep_draft(&self.store, &account, &folder, replaces, raw) {
-                    Ok(()) => self.sink.emit(Event::Notice {
+                    Ok(()) => self.sink.emit(Event::DraftNotice {
                         account,
                         message: "the draft is kept on this computer; it goes to Drafts when you're back online".into(),
                     }),

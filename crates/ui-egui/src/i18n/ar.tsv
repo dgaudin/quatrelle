@@ -8,6 +8,7 @@
 	1 attachment	مرفق واحد
 	1. List	1. قائمة
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	تُحفظ الرسالة قيد الكتابة في المسودات بهذا التواتر ما دامت تتغير
 	Accounts	الحسابات
 	Accounts and settings	الحسابات والإعدادات
 	Add a subject	أضف موضوعًا
@@ -50,6 +51,12 @@
 	Conversations	المحادثات
 	Create	إنشاء
 	Create rule…	إنشاء قاعدة…
+	Ctrl+A	Ctrl+A
+	Ctrl+C	Ctrl+C
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Ctrl+V	Ctrl+V
+	Ctrl+X	Ctrl+X
 	Dark	داكن
 	Date	التاريخ
 	Dec	ديسمبر
@@ -62,6 +69,7 @@
 	Discard	تجاهل
 	Disconnected: {error}	انقطع الاتصال: {error}
 	Document	مستند
+	Don't answer	بلا رد
 	Don't run later rules on mail this one matches	لا تشغّل القواعد التالية على البريد الذي تطابقه هذه القاعدة
 	Downloading the attachments…	جارٍ تنزيل المرفقات…
 	Downloading the message…	جارٍ تنزيل الرسالة…
@@ -77,6 +85,8 @@
 	Flag	علامة
 	Flag / Unflag (Insert)	وضع علامة / إزالتها (Insert)
 	Flagged	عليها علامة
+	Left empty: found by itself	إذا تُرك فارغًا: يُعثر عليه تلقائيًا
+	Mark as read in the reading pane	تعليم كمقروءة في جزء القراءة
 	Mentioned	مذكور
 	Focused	المهم
 	Focused Inbox	علبة الوارد المركّزة
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	محلي أولًا: يُحفظ البريد على هذا الكمبيوتر لبحث سريع دون اتصال. تبقى كلمات المرور في سلسلة مفاتيح النظام.
 	Looking up the server settings…	جارٍ البحث عن إعدادات الخادم…
 	Mail from {sender}	بريد من {sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	ليس في {folders}: قائمة النقر بزر الماوس الأيمن على المجلد توقفه وتشغّله.
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	فقط إذا ظهرت مجلداتك داخل علبة الوارد: المجلد الذي يحفظها فيه خادمك، مثل INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · تطبيق من ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	قائمة بريدية: ألغِ الاشتراك عبر {address}
@@ -215,6 +227,7 @@
 	Report junk	الإبلاغ كبريد عشوائي
 	Results for “{query}”	نتائج «{query}»
 	Right	يمين
+	Root folder path (optional)	مسار المجلد الجذر (اختياري)
 	Rules	القواعد
 	Rules run on new mail as it arrives in an Inbox, in this order.	تُطبّق القواعد على البريد الجديد فور وصوله إلى علبة الوارد، بهذا الترتيب.
 	Rules…	القواعد…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	تشغيل على المجلد المعروض
 	S	S
 	Same as the system	مثل النظام
+	Save drafts as you write	حفظ المسودات أثناء الكتابة
+	Saved {time}	حُفظت {time}
+	The message being written couldn't be saved in Drafts: {e}	تعذّر حفظ الرسالة قيد الكتابة في المسودات: {e}
+	Turned off for a folder it's in	مُوقف لمجلد يحتويه
+	Undo	تراجع
 	Use the system's accent colour	استخدام لون التمييز الخاص بالنظام
 	Sample mailbox (offline)	صندوق بريد تجريبي (غير متصل)
 	Sample mailbox, kept on this computer only	صندوق بريد تجريبي، محفوظ على هذا الكمبيوتر فقط
@@ -350,7 +368,9 @@
 	{name} could not be opened: {error}	تعذّر فتح {name}: {error}
 	{n} attachments	{n} مرفقات
 	{n} messages in this conversation	{n} رسائل في هذه المحادثة
+	{n} min	{n} د
 	{n} new messages	{n} رسائل جديدة
+	“{name}” deleted.	تم حذف «{name}».
 	• List	• قائمة
 	Select a message to read it	اختر رسالة لقراءتها
 	Quatrelle – Sample mailbox	Quatrelle – صندوق بريد تجريبي

@@ -165,6 +165,7 @@ impl AccountConfig {
             role: None,
             archive_local: false,
             archive_after_months: None,
+            root_folder: None,
         }
     }
 
@@ -194,6 +195,11 @@ impl AccountConfig {
     /// SMTP.
     pub fn is_api(&self) -> bool {
         self.jmap.is_some() || self.graph.is_some() || self.ews.is_some()
+    }
+
+    /// Whether the account syncs over IMAP and SMTP (not a web API, POP, or only here).
+    pub fn is_imap(&self) -> bool {
+        !self.is_local() && !self.is_api() && self.pop.is_none()
     }
 
     /// Whether calendars are made, renamed and deleted on the account's server from here:

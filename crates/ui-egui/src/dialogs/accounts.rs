@@ -646,6 +646,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         });
         f.smtp_sign_in.ui(ui, w);
         clear_text_warning(ui, t, f.imap_security == Security::None || f.smtp_security == Security::None);
+        root_folder_field(ui, t, w, &mut f.root_folder);
     }
     // Signed in with Microsoft: the organisation's own registration, or the built-in one.
     if f.oauth.as_deref() == Some("microsoft") {
@@ -746,6 +747,16 @@ fn microsoft_app(ui: &mut Ui, t: &Tokens, w: f32, client_id: &mut String, tenant
 
 /// The User-Agent an Exchange account's requests name: for a server that lets in only the
 /// clients it knows. Said in place when it can't be used.
+/// The folder an IMAP server keeps the others in (issue #353, Outlook's Root folder path): for a
+/// server whose folders show inside the Inbox when not every one is in it.
+pub(super) fn root_folder_field(ui: &mut Ui, t: &Tokens, w: f32, root: &mut String) {
+    ui.add_space(4.0);
+    ui.label(RichText::new(tl!("Root folder path (optional)")).strong().small());
+    ui.add_sized([w, 26.0], egui::TextEdit::singleline(root).hint_text(tl!("Left empty: found by itself")).char_limit(200));
+    let note = tl!("Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.");
+    ui.add(egui::Label::new(RichText::new(note).color(t.faint).small()).wrap());
+}
+
 pub(super) fn user_agent_field(ui: &mut Ui, t: &Tokens, w: f32, agent: &mut String) {
     ui.add_space(4.0);
     ui.label(RichText::new(tl!("User-Agent (optional)")).strong().small());
@@ -761,7 +772,7 @@ pub(super) fn user_agent_field(ui: &mut Ui, t: &Tokens, w: f32, agent: &mut Stri
 /// Online only (issue #4), as an account is added or changed: none of its mail on this computer.
 pub(super) fn online_only(ui: &mut Ui, t: &Tokens, on: &mut bool) {
     ui.add_space(6.0);
-    ui.checkbox(on, tl!("Online only: keep none of this account's mail on this computer"));
+    widgets::checkbox_wrapped(ui, on, tl!("Online only: keep none of this account's mail on this computer"));
     if *on {
         ui.add(egui::Label::new(RichText::new(online_only_about()).color(t.faint).small()).wrap());
     }

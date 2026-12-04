@@ -14,8 +14,7 @@ use quatrelle_model::job::{IMAP_TEXT_FIRST_OVER, Secret, TEXT_FIRST_OVER, Vacati
 use quatrelle_model::search::{Doc, Index, Query, summary_sum, summary_text};
 use quatrelle_model::thread::{Thread, threads};
 use quatrelle_model::{
-    AccountConfig, EmailAddress, Event, FieldChange, Flag, Folder, FolderRole, Job, MessageKey, Op, Summary, SyncStatus, addr, sort_folders,
-    sort_newest_first,
+    AccountConfig, EmailAddress, Event, FieldChange, Flag, Folder, FolderRole, Job, MessageKey, Op, Summary, SyncStatus, addr, sort_newest_first,
 };
 use quatrelle_store::{FolderState, OutboxItem, Store};
 use serde::{Deserialize, Serialize};
@@ -89,8 +88,8 @@ pub(crate) use writing::Answered;
 use writing::NameCheck;
 pub use writing::{
     AssistKind, Assistant, Compose, FIND_MAX, Filing, FindIn, Finding, Found, ItemChoice, ItemKind, LlmModels, MailTipsState, NAMES_NOT_FOUND,
-    NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SendBlock, SendCheck, Sender, Written, add_pictures,
-    find_text_problem, group_entry, mail_tips_recipients, style_signature,
+    NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
+    Written, add_pictures, find_text_problem, group_entry, mail_tips_recipients, style_signature,
 };
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
@@ -285,6 +284,9 @@ pub struct Session {
     pub prefs: Prefs,
     pub clock: Clock,
     pub notices: Vec<Notice>,
+    /// The accounts whose last draft save was one made on its own (issue #327): where that
+    /// draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
+    pub(crate) quiet_saves: HashSet<String>,
     /// Message files put into folders, for the window to say: what each drop did, taken as said
     /// ([`Session::take_filed`]).
     pub filed: Vec<Filed>,

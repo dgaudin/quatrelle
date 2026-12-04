@@ -67,6 +67,8 @@ pub struct State {
     /// What every password sign-in is refused with, when set (Outlook.com: "Basic authentication
     /// is disabled").
     pub refuse_passwords: Option<String>,
+    /// `NOTIFY SET` is refused (BAD) though `caps` says the server has it.
+    pub refuse_notify: bool,
     /// How long a text `SEARCH` takes (a server reading every message rather than an index).
     pub search_delay: std::time::Duration,
     /// Connections open now, and the most there were at once (what a sync on several
@@ -118,6 +120,7 @@ impl State {
             token: GOOD_TOKEN.to_string(),
             not_connected: Vec::new(),
             refuse_passwords: None,
+            refuse_notify: false,
             search_delay: std::time::Duration::ZERO,
             open: 0,
             peak: 0,
@@ -241,6 +244,8 @@ pub struct Fake {
     flood: Option<Vec<u8>>,
     /// In IDLE (this tag) until `DONE`.
     idling: Option<String>,
+    /// NOTIFY is on (`notifying.rs`): each folder's next UID when last told of.
+    notifying: Option<std::collections::HashMap<String, u32>>,
 }
 
 /// The only access token the fake accepts.
@@ -258,6 +263,7 @@ impl Fake {
             refused: false,
             flood: None,
             idling: None,
+            notifying: None,
         };
         f.say("* OK fake ready");
         f
@@ -336,10 +342,11 @@ impl Read for Fake {
         if !trickle.is_zero() {
             std::thread::sleep(trickle);
         }
-        if self.out.is_empty()
-            && let Some(f) = &self.flood
-        {
-            self.out.extend(f.iter());
+        if self.out.is_empty() {
+            self.tell_notified();
+            if let Some(f) = &self.flood {
+                self.out.extend(f.iter());
+            }
         }
         let n = buf.len().min(self.out.len()).min(11);
         for b in buf.iter_mut().take(n) {
@@ -372,6 +379,9 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
             // Each answer at once, as the client sends (stream.rs): held for the client's delayed
             // acknowledgement, a thousand messages took over a minute on Windows, a test timed out.
             let _ = sock.set_nodelay(true);
+            // Woken now and then while the client says nothing, for what the server tells
+            // unasked (NOTIFY during IDLE).
+            let _ = sock.set_read_timeout(Some(std::time::Duration::from_millis(100)));
             std::thread::spawn(move || {
                 let mut fake = Fake::connect(&st);
                 let mut sock = sock;
@@ -407,10 +417,14 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
                         return;
                     }
                     match sock.read(&mut buf) {
-                        Ok(0) | Err(_) => return,
+                        Ok(0) => return,
                         Ok(n) => {
                             let _ = fake.write(&buf[..n]);
                         }
+                        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
+                            fake.tell_notified();
+                        }
+                        Err(_) => return,
                     }
                 }
             });
@@ -531,6 +545,7 @@ fn login(st: &Arc<Mutex<State>>) -> Client<Fake> {
 }
 
 mod commands;
+mod notifying;
 mod search;
 mod structure;
 

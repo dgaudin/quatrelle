@@ -5,6 +5,11 @@
 
 use crate::*;
 
+mod text_menu;
+
+pub use text_menu::picked_input;
+pub(crate) use text_menu::{own_menu, text_box_menu};
+
 impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
         // A message's text had the keyboard last frame (it says so again while it keeps it).

@@ -196,7 +196,7 @@ written offline
 "
     .to_vec();
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "INBOX".into(), replaces: None });
-    until(&pool, "draft kept", |e| matches!(e, Event::Notice { message, .. } if message.contains("kept on this computer")));
+    until(&pool, "draft kept", |e| matches!(e, Event::DraftNotice { message, .. } if message.contains("kept on this computer")));
     pool.submit(Job::Send {
         account: "a1".into(),
         id: 7,

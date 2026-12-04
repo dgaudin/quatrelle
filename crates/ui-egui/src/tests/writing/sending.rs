@@ -511,3 +511,87 @@ fn a_check_before_sending_that_cant_be_shown_still_says_so() {
     assert!(nodes.iter().any(|(role, name, ..)| *role == Role::Button && name == "Send anyway"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Every text a frame of `size` drew.
+fn drawn_texts_at(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> Vec<String> {
+    let shapes = frame_shapes(ctx, a, vec![], size);
+    shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect()
+}
+
+/// Click at `at` in a window of `size`.
+fn click_at(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2, size: egui::Vec2) {
+    let button = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame_sized(ctx, a, vec![Event::PointerMoved(at)], size);
+    frame_sized(ctx, a, vec![button(true)], size);
+    frame_sized(ctx, a, vec![button(false)], size);
+    frame_sized(ctx, a, vec![], size);
+}
+
+/// A message being written is saved on its own every few minutes (issue #327): the message says
+/// when, beside Save draft, as the list writes a time, and no notice pops up.
+#[test]
+fn a_message_saved_on_its_own_says_when_beside_save_draft() {
+    let (mut a, dir) = app("saved-on-its-own");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ana@soundlab.example", "subject": "Plans", "body": "First thoughts"}));
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    let texts = drawn_texts_at(&ctx, &mut a, size);
+    assert!(!texts.iter().any(|t| t.starts_with("Saved ")), "not saved yet: {texts:?}");
+    // Three minutes on, by the window's clock: saved, and it says when.
+    a.services = Box::new(NullServices(NOW + 180));
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    let when = crate::i18n::date(&quatrelle_engine::model::dates::list_time(NOW + 180, &a.session.clock));
+    let saved = format!("Saved {when}");
+    let texts = drawn_texts_at(&ctx, &mut a, size);
+    assert!(texts.iter().any(|t| t == &saved), "{saved}: {texts:?}");
+    assert!(!a.session.notices.iter().any(|n| n.text == "Draft saved"), "quietly");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// File › Options › Mail: how often a message being written is saved, as joined choices, three
+/// minutes (Outlook's) chosen by default; another chosen is set.
+#[test]
+fn how_often_drafts_are_saved_is_chosen_in_options() {
+    let (mut a, dir) = app("saved-options");
+    let ctx = egui::Context::default();
+    let tall = egui::vec2(1280.0, 3000.0);
+    frame_sized(&ctx, &mut a, vec![], tall);
+    // The setting is in Options › Mail since Options was split into sections.
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "mail");
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], tall);
+    }
+    let texts = drawn_texts_at(&ctx, &mut a, tall);
+    assert!(texts.iter().any(|t| t == "Save drafts as you write"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "3 min") && texts.iter().any(|t| t == "10 min"), "{texts:?}");
+    let shapes = frame_shapes(&ctx, &mut a, vec![], tall);
+    let at = text_at(&shapes, "10 min").expect("10 min is drawn");
+    click_at(&ctx, &mut a, at, tall);
+    assert_eq!(a.session.prefs.save_drafts_minutes, 10);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The message's own keys are exact: Alt+Shift+S isn't Alt+S, and sends nothing (egui's
+/// `consume_key` took it with Shift held besides); Alt+S still sends.
+#[test]
+fn a_send_key_with_another_modifier_sends_nothing() {
+    let (mut a, dir, ctx, jobs) = writing("exact-send-keys", "Plans");
+    let press = |a: &mut MailApp, m: Modifiers| {
+        frame(&ctx, a, vec![Event::ModifiersChanged(m), key(Key::S, m)]);
+        frame(&ctx, a, vec![Event::ModifiersChanged(Modifiers::NONE)]);
+        frame(&ctx, a, vec![]);
+    };
+    press(&mut a, Modifiers::ALT | Modifiers::SHIFT);
+    assert_eq!(went(&jobs), 0, "Alt+Shift+S sent the message");
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "it is still being written");
+    press(&mut a, Modifiers::ALT);
+    assert_eq!(went(&jobs), 1, "Alt+S sends");
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.sending), "it is on its way");
+    let _ = std::fs::remove_dir_all(dir);
+}

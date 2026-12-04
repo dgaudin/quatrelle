@@ -139,11 +139,11 @@ fn a_windows_own_panic_counts_as_the_frames() {
         a.frame_part_starts(crate::FramePart::Logic);
         a.frame_part_starts(crate::FramePart::Ui);
         let mut caught = None;
-        let first = crate::app::guarded_window(&mut caught, || -> u8 {
+        let first = crate::app::guarded_window(&mut caught, &egui::Context::default(), || -> u8 {
             assert!(pass == 0, "the window's own panic");
             0
         });
-        let second = crate::app::guarded_window(&mut caught, || 7u8);
+        let second = crate::app::guarded_window(&mut caught, &egui::Context::default(), || 7u8);
         assert!(first.is_none() && second == Some(7) && caught.is_some());
         a.window_drawn(&ctx, caught);
         let ended = a.frame_part_ended(&ctx, crate::FramePart::Ui, Ok(()));

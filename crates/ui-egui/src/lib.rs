@@ -59,7 +59,7 @@ use quatrelle_engine::model::{MessageKey, SyncStatus};
 use quatrelle_engine::{CalMode, Module, ReadingPane, SearchScope, Session};
 use serde_json::{Value, json};
 
-pub use app::{FramePart, MIN_WINDOW_SIZE, WindowPlace, after_open, alt_codes};
+pub use app::{FramePart, MIN_WINDOW_SIZE, WindowPlace, after_open, alt_codes, picked_input};
 pub(crate) use app::{SearchDrop, cleaned_on_written_host, junk_menu, meeting_browser, meeting_profile, quick_steps_menu, scope_label};
 pub use dialogs::Dialog;
 use icons::Icon;

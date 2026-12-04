@@ -85,3 +85,29 @@ fn a_question_that_cant_be_taken_back_answers_no_to_enter() {
     assert_eq!(count(&a), before, "nothing deleted");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A click beside a dialog with things to fill in leaves it open (a click there closed it, a rule
+/// half written lost); Escape and its buttons close it. A dialog only to look at (an attachment's
+/// preview) still closes on a click beside it.
+#[test]
+fn a_click_beside_a_form_leaves_it_open() {
+    let (mut a, dir) = app("click-beside");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let size = egui::vec2(1280.0, 800.0);
+    let beside = egui::pos2(8.0, 790.0);
+    a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None, false, None));
+    frame(&ctx, &mut a, vec![]);
+    click_at(&ctx, &mut a, beside, 1, size);
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::EditRule(_))), "still open, the rule kept: {:?}", a.ui.dialog.is_some());
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "Escape closes it");
+    a.ui.dialog = Some(Dialog::Preview { title: "notes.txt".into(), header: vec![], text: "Hello".into(), warning: None });
+    frame(&ctx, &mut a, vec![]);
+    click_at(&ctx, &mut a, beside, 1, size);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "a preview closes on a click beside it");
+    let _ = std::fs::remove_dir_all(dir);
+}

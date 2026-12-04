@@ -49,7 +49,14 @@ fn decoded(data: &[u8]) -> Option<image::DynamicImage> {
     limits.max_alloc = Some(256 << 20);
     let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
     reader.limits(limits);
-    reader.decode().ok()
+    // The way up its camera says (a phone's photo, EXIF's orientation): decoded as stored, a photo
+    // taken upright would show on its side.
+    use image::ImageDecoder as _;
+    let mut decoder = reader.into_decoder().ok()?;
+    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+    decoded.apply_orientation(orientation);
+    Some(decoded)
 }
 
 /// A picture from a stranger read within `max_pixels` pixels and `max_alloc` bytes: its header
@@ -69,7 +76,13 @@ pub(crate) fn decode_bounded(data: &[u8], max_pixels: u64, max_alloc: u64) -> Op
         limits.max_alloc = Some(max_alloc);
         let mut reader = reader()?;
         reader.limits(limits);
-        reader.decode().ok()
+        // Turned as its EXIF says, like [`decoded`] does.
+        use image::ImageDecoder as _;
+        let mut decoder = reader.into_decoder().ok()?;
+        let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+        let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
+        decoded.apply_orientation(orientation);
+        Some(decoded)
     })
     .ok()
     .flatten()
@@ -134,6 +147,34 @@ fn pixels_of(data: &[u8], max: u32, limit: u32, round: bool) -> Option<(egui::Co
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A 4 by 2 JPEG whose camera says to turn it a quarter clockwise to see it (EXIF orientation
+    /// 6, as a phone stores a photo taken upright): an EXIF block put in after the file's start.
+    fn sideways_jpeg() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(4, 2, image::Rgb([200, 100, 50])).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+        let jpeg = out.into_inner();
+        // TIFF, little-endian: one entry, Orientation (0x0112), a SHORT of 6.
+        let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0".to_vec();
+        exif.extend_from_slice(&[0x12, 0x01, 0x03, 0, 0x01, 0, 0, 0, 0x06, 0, 0, 0, 0, 0, 0, 0]);
+        let len = u16::try_from(exif.len() + 2).unwrap().to_be_bytes();
+        let mut file = jpeg[..2].to_vec();
+        file.extend_from_slice(&[0xFF, 0xE1, len[0], len[1]]);
+        file.extend_from_slice(&exif);
+        file.extend_from_slice(&jpeg[2..]);
+        file
+    }
+
+    /// A phone's photo, stored on its side with the way up said, shows upright in a message and in
+    /// a conversation's picture.
+    #[test]
+    fn a_photo_stored_on_its_side_shows_upright() {
+        let (image, _, own) = decode_pixels(&sideways_jpeg(), 512, 4096).unwrap();
+        assert_eq!(image.size, [2, 4], "turned as its EXIF says, not as stored");
+        assert_eq!(own, vec2(2.0, 4.0));
+        let bounded = decode_bounded(&sideways_jpeg(), 512 * 4096, 256 << 20).unwrap();
+        assert_eq!((bounded.width(), bounded.height()), (2, 4));
+    }
 
     /// A picture that isn't square is cut to its middle square before the circle: drawn in a
     /// square box, a wide one was stretched and its "circle" came out an oval.

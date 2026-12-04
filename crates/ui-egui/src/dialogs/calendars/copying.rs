@@ -23,7 +23,7 @@ pub struct CopyCalendarForm {
 
 /// A calendar's name as a dialog says it (one line; "Calendar" for the one on this computer).
 fn shown_name(c: &CalendarInfo) -> String {
-    if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(&c.name) }
+    if c.id == LOCAL { tl!("Calendar").to_string() } else { one_line(crate::i18n::calendar(&c.name)) }
 }
 
 /// Why the copy can't be made, as the dialog says it.

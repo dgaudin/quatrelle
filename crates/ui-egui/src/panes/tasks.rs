@@ -441,6 +441,7 @@ fn heading_of(s: &Session, r: &TodoRef, arrange: TaskArrange, today: i64) -> Opt
                 TodoRef::Task(t) => t.task.categories.first().cloned(),
                 TodoRef::Mail(m) => m.categories.first().cloned(),
             }
+            .map(|c| crate::i18n::category(&c).to_string())
             .unwrap_or_else(|| tl!("No category").to_string()),
             false,
         )),

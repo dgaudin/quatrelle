@@ -9,6 +9,10 @@ use quatrelle_ui_egui::backstage::{Backstage, Page};
 
 use crate::say;
 
+/// Starting again when the window couldn't open for a reason a new start gets past.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+pub(crate) mod again;
+
 /// Run each `--cmd` of `args`, in order.
 pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
     for c in args.windows(2).filter(|w| w.first().is_some_and(|a| a == "--cmd")).filter_map(|w| w.get(1)) {

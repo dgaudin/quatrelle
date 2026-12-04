@@ -61,6 +61,10 @@ impl Fake {
             self.say(&format!("{tag} {status} keywords aren't kept in this mailbox"));
             return;
         }
+        if upper_line.starts_with(&format!("{tag} NOTIFY SET")) {
+            self.notify_set(&st, tag);
+            return;
+        }
         if upper == "IDLE" {
             // RFC 2177, without pushing anything: what came before IDLE isn't said again.
             self.idling = Some(tag.to_string());
@@ -148,7 +152,8 @@ impl Fake {
                 Some(b) => {
                     let (n, unseen) = (b.msgs.len(), b.msgs.iter().filter(|m| !m.flags.iter().any(|f| f == "\\Seen")).count());
                     if upper.contains("UIDNEXT") {
-                        self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UIDNEXT {})", b.uid_next));
+                        let validity = if upper.contains("UIDVALIDITY") { format!(" UIDVALIDITY {}", b.validity) } else { String::new() };
+                        self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UIDNEXT {}{validity})", b.uid_next));
                     } else {
                         self.say(&format!("* STATUS \"{name}\" (MESSAGES {n} UNSEEN {unseen})"));
                     }

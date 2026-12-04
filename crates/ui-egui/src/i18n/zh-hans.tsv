@@ -8,6 +8,7 @@
 	1 attachment	1 个附件
 	1. List	1. 列表
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	正在撰写的邮件在有改动时按此频率保存到草稿
 	Accounts	帐户
 	Accounts and settings	帐户和设置
 	Add a subject	添加主题
@@ -50,6 +51,12 @@
 	Conversations	对话
 	Create	创建
 	Create rule…	创建规则…
+	Ctrl+A	Ctrl+A
+	Ctrl+C	Ctrl+C
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+空格
+	Ctrl+V	Ctrl+V
+	Ctrl+X	Ctrl+X
 	Dark	深色
 	Date	日期
 	Dec	12月
@@ -62,6 +69,7 @@
 	Discard	放弃
 	Disconnected: {error}	已断开连接: {error}
 	Document	文档
+	Don't answer	不答复
 	Don't run later rules on mail this one matches	此规则匹配的邮件不再运行后续规则
 	Downloading the attachments…	正在下载附件…
 	Downloading the message…	正在下载邮件…
@@ -77,6 +85,8 @@
 	Flag	标记
 	Flag / Unflag (Insert)	标记 / 取消标记 (Insert)
 	Flagged	已标记
+	Left empty: found by itself	留空：自动查找
+	Mark as read in the reading pane	在阅读窗格中标为已读
 	Mentioned	已提及
 	Focused	重点
 	Focused Inbox	重点收件箱
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	本地优先: 邮件缓存在这台电脑上，可快速离线搜索。密码保存在系统钥匙串中。
 	Looking up the server settings…	正在查找服务器设置…
 	Mail from {sender}	来自 {sender} 的邮件
+	Not in {folders}: a folder's right-click menu turns it off and on.	不包括 {folders}：可在文件夹的右键菜单中关闭和开启。
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	仅当你的文件夹显示在收件箱里面时填写：服务器存放它们的文件夹，例如 INBOX。
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · ArtCraft 应用 · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	邮件列表: 在 {address} 退订
@@ -215,6 +227,7 @@
 	Report junk	报告垃圾邮件
 	Results for “{query}”	“{query}”的结果
 	Right	右侧
+	Root folder path (optional)	根文件夹路径（可选）
 	Rules	规则
 	Rules run on new mail as it arrives in an Inbox, in this order.	新邮件到达收件箱时，按此顺序运行规则。
 	Rules…	规则…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	在当前显示的文件夹上运行
 	S	S
 	Same as the system	与系统相同
+	Save drafts as you write	撰写时保存草稿
+	Saved {time}	已于 {time} 保存
+	The message being written couldn't be saved in Drafts: {e}	无法将正在撰写的邮件保存到草稿: {e}
+	Turned off for a folder it's in	已在包含它的文件夹上关闭
+	Undo	撤消
 	Use the system's accent colour	使用系统强调色
 	Sample mailbox (offline)	示例邮箱 (脱机)
 	Sample mailbox, kept on this computer only	示例邮箱，仅保存在这台电脑上
@@ -350,7 +368,9 @@
 	{name} could not be opened: {error}	无法打开 {name}: {error}
 	{n} attachments	{n} 个附件
 	{n} messages in this conversation	此对话中有 {n} 封邮件
+	{n} min	{n} 分钟
 	{n} new messages	{n} 封新邮件
+	“{name}” deleted.	已删除“{name}”。
 	• List	• 列表
 	Select a message to read it	选择一封邮件进行阅读
 	Quatrelle – Sample mailbox	Quatrelle – 示例邮箱

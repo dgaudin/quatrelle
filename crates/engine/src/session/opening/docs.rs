@@ -93,7 +93,7 @@ impl Session {
                         f.account.clone_from(&config.id);
                     }
                 }
-                sort_folders(&mut folders);
+                quatrelle_model::arrange_folders(&mut folders, config.root_folder.as_deref(), config.is_imap());
                 self.accounts.push(AccountState { config, folders, status: SyncStatus::Offline, quota: None, vacation: VacationState::Unknown });
             }
         }

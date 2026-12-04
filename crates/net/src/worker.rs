@@ -331,6 +331,13 @@ const MAX_PICTURE: usize = 8 << 20;
 const FULL_SYNC_EVERY: Duration = Duration::from_secs(15 * 60);
 const IDLE_FOR: Duration = Duration::from_secs(10 * 60);
 const POLL_EVERY: Duration = Duration::from_secs(120);
+
+/// Tests: how often each named account is looked at, in place of its usual interval (issue #232
+/// and #58: what the looks bring is theirs alone), by account id. Each stays for the whole run,
+/// so a test names an account of its own here, never one other tests share ("a1"): theirs would
+/// look as often, and say so among what they wait for.
+#[cfg(test)]
+pub static POLL_FOR: std::sync::Mutex<Vec<(String, Duration)>> = std::sync::Mutex::new(Vec::new());
 /// An Exchange account's Inbox is looked at more often: a look is one GetFolder now (an
 /// unchanged folder isn't read), so new mail shows within half a minute.
 const EWS_POLL_EVERY: Duration = Duration::from_secs(30);
@@ -453,6 +460,9 @@ struct Worker {
     /// no push). A deadline, not a wait restarted by every job: while someone works (messages
     /// opened, pictures, read marks), the look kept being put off, and new mail with it.
     next_poll: Instant,
+    /// When the Inbox was last looked at, for an account that looks at set times (issue #58);
+    /// or, on a server with IDLE and no NOTIFY, when the other folders' STATUS was (issue #232).
+    looked: Option<Instant>,
     /// The IMAP change the server refused for now, tried again at its time (see `changes::Waiting`).
     waiting: Option<changes::Waiting>,
     /// Big messages whose text came first, on their way whole. Shared with [`Worker::opened`].
@@ -581,6 +591,7 @@ impl Worker {
             soon: Vec::new(),
             search: Arc::new(AtomicU64::new(0)),
             next_poll: Instant::now() + POLL_EVERY,
+            looked: None,
             waiting: None,
             listen: listening::Listening::default(),
             rest,
@@ -614,6 +625,12 @@ impl Worker {
 
     fn notice(&self, message: impl Into<String>) {
         self.sink.emit(Event::Notice { account: self.id(), message: message.into() });
+    }
+
+    /// Where a draft whose save just ended went, kept on this computer: said after the save's
+    /// end, as its own event (the session says it, unless it saved that draft on its own).
+    fn draft_notice(&self, message: impl Into<String>) {
+        self.sink.emit(Event::DraftNotice { account: self.id(), message: message.into() });
     }
 
     fn drain(&mut self, rx: &Receiver<Job>) {

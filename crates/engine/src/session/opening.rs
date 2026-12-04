@@ -94,6 +94,13 @@ impl Session {
         }
     }
 
+    /// Seconds until the message waiting in the reading pane is marked read, while one is: the
+    /// window wakes then (issue #304), not at its next look.
+    pub fn read_due_in(&self) -> Option<u64> {
+        let (_, at) = self.read_due.as_ref()?;
+        Some(u64::try_from(at.saturating_sub(self.clock.now)).unwrap_or(0))
+    }
+
     /// A message waiting in the reading pane for its time to be marked read, once it's come.
     pub(crate) fn read_when_due(&mut self) {
         let Some((key, at)) = self.read_due.clone() else { return };
@@ -183,7 +190,9 @@ impl Session {
         // With the reading pane off, a chosen message isn't shown at all: only opening it in its
         // own window reads it (#146, mail passed over with the arrow keys was marked read).
         let shown = self.prefs.reading_pane != ReadingPane::Off;
-        if mark && unread && shown && self.prefs.mark_read_on_open {
+        // Nor in a folder chosen to keep its mail unread there (#203).
+        let kept = self.unread_folder_of(&key.account, &key.folder).is_some();
+        if mark && unread && shown && self.prefs.mark_read_on_open && !kept {
             match (self.prefs.read_in_pane, self.prefs.read_after_secs) {
                 (ReadInPane::Shown, 0) => self.mark_seen(key),
                 (ReadInPane::Shown, secs) => self.read_due = Some((key.clone(), self.clock.now.saturating_add(i64::from(secs.min(3600))))),

@@ -14,14 +14,19 @@ impl Session {
         self.account(account).and_then(|a| a.folders.iter().find_map(|f| f.delimiter))
     }
 
-    /// Where top-level folders go: the root, or `INBOX` on servers that keep every folder under
-    /// it (`INBOX.Sent`, `INBOX.Projects`).
+    /// Where top-level folders go: the account's root folder (issue #353, its settings' Root
+    /// folder path), else `INBOX` on servers that keep every folder under it (`INBOX.Sent`,
+    /// `INBOX.Projects`), else the server's top.
     pub(crate) fn top_parent(&self, account: &str) -> Option<String> {
         let a = self.account(account)?;
         let d = self.delimiter(account)?;
-        let others: Vec<&Folder> = a.folders.iter().filter(|f| !f.path.eq_ignore_ascii_case("INBOX")).collect();
-        let inbox = a.folders.iter().find(|f| f.path.eq_ignore_ascii_case("INBOX"))?;
-        (!others.is_empty() && others.iter().all(|f| f.path.starts_with(&format!("{}{d}", inbox.path)))).then(|| inbox.path.clone())
+        match a.config.root_folder.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+            Some(r) => {
+                let r = quatrelle_model::utf7::encode(r);
+                Some(r.strip_suffix(d).unwrap_or(&r).to_string()).filter(|r| !r.is_empty())
+            }
+            None => quatrelle_model::inbox_root(&a.folders),
+        }
     }
 
     pub(crate) fn parent_of(path: &str, delimiter: Option<char>) -> Option<&str> {
@@ -182,6 +187,39 @@ impl Session {
         }
         self.prefs.favorites = Some(list);
         self.follow_public_favorites();
+        Ok(serde_json::json!({ "on": on }))
+    }
+
+    /// The folder chosen to keep its mail unread in the reading pane that `account`'s `folder` is
+    /// in, or is (issue #203).
+    pub fn unread_folder_of(&self, account: &str, folder: &str) -> Option<&FolderRef> {
+        let delimiter = self.delimiter(account);
+        self.prefs.unread_folders.iter().find(|f| f.account == account && quatrelle_model::is_within(folder, &f.folder, delimiter))
+    }
+
+    /// Whether the reading pane marks a folder's mail read, with the folders within it (`on:
+    /// None` switches it). Off on a folder above it, it can't be on here alone: that folder's is
+    /// changed. Turned off here, the folders within it that were are this one's now.
+    pub fn set_marks_read_when_shown(&mut self, account: &str, folder: &str, on: Option<bool>) -> CmdResult {
+        if self.folder(account, folder).is_none() {
+            return Err(CmdError::Params(format!("no folder `{folder}` in account `{account}`")));
+        }
+        let own = FolderRef { account: account.to_string(), folder: folder.to_string() };
+        let off_here = self.prefs.unread_folders.contains(&own);
+        let on = on.unwrap_or(off_here);
+        // A folder within one whose mail is left unread is left unread too, whichever way it's
+        // turned here: refuse both, so the command never says on where the folder above says off
+        // (nor adds a redundant entry under it).
+        if let Some(above) = self.unread_folder_of(account, folder).filter(|f| f.folder != folder) {
+            return Err(CmdError::Params(format!("`{folder}` is within `{}`, whose mail is left unread: change it there", above.folder)));
+        }
+        if on {
+            self.prefs.unread_folders.retain(|f| *f != own);
+        } else if !off_here {
+            let delimiter = self.delimiter(account);
+            self.prefs.unread_folders.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, folder, delimiter));
+            self.prefs.unread_folders.push(own);
+        }
         Ok(serde_json::json!({ "on": on }))
     }
 

@@ -124,7 +124,7 @@ impl MailApp {
         }
         let (session, st) = (&mut self.session, &mut self.ui);
         let close = ctx.show_viewport_immediate(id, builder, |ui, _| {
-            guarded_window(caught, || {
+            guarded_window(caught, &ui.ctx().clone(), || {
                 let mut place = st.places.get("compose").copied();
                 after_open(ui, place);
                 trace_window(ui, "compose");
@@ -229,7 +229,7 @@ impl MailApp {
             // Its address book, listed from the session's (which the window only reads), and its
             // contacts fields made ready: its lines, and the address book's rows while it's open.
             let (session, ui) = (&mut self.session, &mut self.ui);
-            let prepared = guarded_window(&mut caught, || {
+            let prepared = guarded_window(&mut caught, ctx, || {
                 #[cfg(test)]
                 ui.panic_at(PanicAt::Prepare);
                 if let Some(book) = f.attendees_book.as_mut() {
@@ -260,7 +260,7 @@ impl MailApp {
             let mut mine: Vec<Action> = Vec::new();
             let (keep, close) = ctx
                 .show_viewport_immediate(id, builder, |ui, _| {
-                    guarded_window(&mut caught, || {
+                    guarded_window(&mut caught, &ui.ctx().clone(), || {
                         #[cfg(test)]
                         super::frame::panic_if(hook, PanicAt::Meeting);
                         let mut place = places.get("event").copied();
@@ -373,7 +373,7 @@ impl MailApp {
             }
             let (session, st) = (&mut self.session, &mut self.ui);
             let close = ctx.show_viewport_immediate(id, builder, |ui, _| {
-                guarded_window(&mut caught, || {
+                guarded_window(&mut caught, &ui.ctx().clone(), || {
                     #[cfg(test)]
                     st.panic_at(PanicAt::ReadMessage);
                     let mut place = st.places.get("message").copied();

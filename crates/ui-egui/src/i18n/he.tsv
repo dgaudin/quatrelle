@@ -8,6 +8,7 @@
 	1 attachment	קובץ מצורף אחד
 	1. List	1. רשימה
 	</>	</>
+	A message being written is saved in Drafts this often while it changes	הודעה שנכתבת נשמרת בטיוטות בתדירות זו כל עוד היא משתנה
 	Accounts	חשבונות
 	Accounts and settings	חשבונות והגדרות
 	Add a subject	הוסף נושא
@@ -50,6 +51,12 @@
 	Conversations	שיחות
 	Create	צור
 	Create rule…	צור כלל…
+	Ctrl+A	Ctrl+A
+	Ctrl+C	Ctrl+C
+	Ctrl+Shift+{n}	Ctrl+Shift+{n}
+	Ctrl+Space	Ctrl+Space
+	Ctrl+V	Ctrl+V
+	Ctrl+X	Ctrl+X
 	Dark	כהה
 	Date	תאריך
 	Dec	דצמ׳
@@ -62,6 +69,7 @@
 	Discard	בטל
 	Disconnected: {error}	החיבור נותק: {error}
 	Document	מסמך
+	Don't answer	ללא תשובה
 	Don't run later rules on mail this one matches	אל תפעיל כללים נוספים על דואר שהכלל הזה תואם
 	Downloading the attachments…	מוריד את הקבצים המצורפים…
 	Downloading the message…	מוריד את ההודעה…
@@ -77,6 +85,8 @@
 	Flag	סימון
 	Flag / Unflag (Insert)	סמן / בטל סימון (Insert)
 	Flagged	מסומנים
+	Left empty: found by itself	ריק: נמצא אוטומטית
+	Mark as read in the reading pane	סימון כנקרא בחלונית הקריאה
 	Mentioned	מוזכר
 	Focused	ממוקד
 	Focused Inbox	תיבת דואר נכנס ממוקדת
@@ -122,6 +132,8 @@
 	Local-first: mail is cached on this computer for fast offline search. Passwords stay in the system keychain.	מקומי קודם: הדואר נשמר במחשב הזה לחיפוש מהיר גם ללא חיבור. הסיסמאות נשארות במחזיק המפתחות של המערכת.
 	Looking up the server settings…	מחפש את הגדרות השרת…
 	Mail from {sender}	דואר מ-{sender}
+	Not in {folders}: a folder's right-click menu turns it off and on.	לא בתיקיות {folders}: תפריט הלחיצה הימנית של תיקייה מכבה ומפעיל זאת.
+	Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.	רק אם התיקיות שלך מופיעות בתוך הדואר הנכנס: התיקייה שבה השרת שומר אותן, למשל INBOX.
 	Quatrelle	Quatrelle
 	Quatrelle {version} · an ArtCraft app · MIT OR Apache-2.0	Quatrelle {version} · אפליקציה של ArtCraft · MIT OR Apache-2.0
 	Mailing list: unsubscribe at {address}	רשימת תפוצה: לביטול המינוי {address}
@@ -215,6 +227,7 @@
 	Report junk	דווח כזבל
 	Results for “{query}”	תוצאות עבור „{query}”
 	Right	ימין
+	Root folder path (optional)	נתיב תיקיית השורש (אופציונלי)
 	Rules	כללים
 	Rules run on new mail as it arrives in an Inbox, in this order.	הכללים פועלים על דואר חדש כשהוא מגיע לתיבת הדואר הנכנס, לפי הסדר הזה.
 	Rules…	כללים…
@@ -222,6 +235,11 @@
 	Run on the folder on screen	הפעל על התיקייה המוצגת
 	S	S
 	Same as the system	כמו המערכת
+	Save drafts as you write	שמירת טיוטות בזמן הכתיבה
+	Saved {time}	נשמר {time}
+	The message being written couldn't be saved in Drafts: {e}	לא ניתן לשמור את ההודעה שנכתבת בטיוטות: {e}
+	Turned off for a folder it's in	כבוי עבור תיקייה שהיא נמצאת בה
+	Undo	ביטול
 	Use the system's accent colour	שימוש בצבע ההדגשה של המערכת
 	Sample mailbox (offline)	תיבת דואר לדוגמה (לא מחובר)
 	Sample mailbox, kept on this computer only	תיבת דואר לדוגמה, שמורה רק במחשב הזה
@@ -350,7 +368,9 @@
 	{name} could not be opened: {error}	לא ניתן היה לפתוח את {name}: {error}
 	{n} attachments	{n} קבצים מצורפים
 	{n} messages in this conversation	{n} הודעות בשיחה הזו
+	{n} min	{n} דק׳
 	{n} new messages	{n} הודעות חדשות
+	“{name}” deleted.	„{name}” נמחק.
 	• List	• רשימה
 	Select a message to read it	בחר הודעה כדי לקרוא אותה
 	Quatrelle – Sample mailbox	Quatrelle – תיבת דואר לדוגמה

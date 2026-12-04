@@ -98,9 +98,13 @@ fn a_message_windows_move_to_asks_in_it_and_moves_its_message() {
     assert!(a.ui.dialog.is_none(), "not the main window's dialog");
     assert!(matches!(&a.ui.window_dialog, Some((k, Dialog::MoveTo { .. })) if *k == mine));
     let size = egui::vec2(1280.0, 800.0);
-    // Its folders, the window's message's account's, drawn on top: Archive picked.
+    // Its folders, the window's message's account's, drawn on top: Archive picked, then Move.
     let at = settled_text_at(&ctx, &mut a, "Archive", size).expect("the dialog's Archive");
     click_at(&ctx, &mut a, at, 1, size);
+    assert!(a.ui.window_dialog.is_some(), "a click picks, it doesn't move");
+    assert!(a.session.summary(&mine).is_some(), "still in the Inbox");
+    let move_button = settled_text_at(&ctx, &mut a, "Move", size).expect("the Move button, now on");
+    click_at(&ctx, &mut a, move_button, 1, size);
     assert!(a.session.summary(&mine).is_none(), "moved out of the Inbox");
     assert!(a.session.summary(&other).is_some(), "the main window's message stays");
     assert_eq!(a.session.selection, vec![other]);
