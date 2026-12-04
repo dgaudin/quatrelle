@@ -44,6 +44,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "size": s.prefs.compose_size }))
         })
         .params(r#"{"size"?: number (points: 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28 or 36; new messages, replies and forwards are written in it) | null (Quatrelle's own, 11)}"#),
+        // Upstream issue #305: HTML with nothing formatted too, so what the mail server adds on
+        // the way out (an Exchange signature written in HTML) is added as HTML.
+        CommandSpec::new("options.composeHtml", "Always send messages as HTML", "File › Options › Mail", |s, v| {
+            s.prefs.compose_html = p::bool(v, "on").unwrap_or(!s.prefs.compose_html);
+            Ok(json!({"on": s.prefs.compose_html}))
+        })
+        .params(r#"{"on"?: bool (new messages, replies and forwards go as HTML even with nothing formatted; off: as plain text until something is)}"#),
         // Issue #327: a message being written saved in Drafts every so often while it changes.
         CommandSpec::new("options.saveDrafts", "Save drafts as you write", "File › Options › Mail", |s, v| {
             if let Some(n) = v.get("minutes") {

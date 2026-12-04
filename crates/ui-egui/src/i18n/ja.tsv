@@ -3121,3 +3121,5 @@ presence	Offline	オフライン
 	Checkboxes	チェック ボックス
 	Select this message	このメッセージを選択
 	Select none	選択を解除
+	Always send messages as HTML	メッセージを常に HTML で送信する
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	書式がなくても HTML で送るため、メール サーバーが追加する署名の見た目が保たれます。

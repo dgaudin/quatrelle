@@ -3123,3 +3123,5 @@ presence	Offline	오프라인
 	Checkboxes	확인란
 	Select this message	이 메시지 선택
 	Select none	모두 선택 해제
+	Always send messages as HTML	메시지를 항상 HTML로 보내기
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	서식이 없어도 HTML로 보내므로 메일 서버가 추가하는 서명의 모양이 유지됩니다.

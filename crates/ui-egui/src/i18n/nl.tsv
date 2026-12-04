@@ -3121,3 +3121,5 @@ presence	Offline	Offline
 	Checkboxes	Selectievakjes
 	Select this message	Dit bericht selecteren
 	Select none	Niets selecteren
+	Always send messages as HTML	Berichten altijd als HTML verzenden
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Ook zonder opmaak, zodat een handtekening die uw mailserver toevoegt haar opmaak behoudt.

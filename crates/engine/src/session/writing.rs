@@ -263,7 +263,8 @@ impl Session {
         let body = if signature.is_empty() { String::new() } else { format!("\n\n{signature}") };
         let window = self.prefs.new_mail_window;
         let styles = mime::rich::Styles::plain(&body);
-        self.open_compose(Compose { id, account, body, styles, window, signature, size: self.prefs.compose_size, ..Default::default() });
+        let (size, html) = (self.prefs.compose_size, self.prefs.compose_html);
+        self.open_compose(Compose { id, account, body, styles, window, signature, size, html, ..Default::default() });
         self.style_signature();
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
     }
@@ -355,6 +356,7 @@ impl Session {
             in_reply_to: d.in_reply_to,
             references: d.references,
             size: self.prefs.compose_size,
+            html: self.prefs.compose_html,
             attachments,
             inline,
             mode: Some(mode),

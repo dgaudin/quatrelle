@@ -3125,3 +3125,5 @@ presence	Offline	Не в сети
 	Checkboxes	Флажки
 	Select this message	Выбрать это сообщение
 	Select none	Снять выделение
+	Always send messages as HTML	Всегда отправлять сообщения в HTML
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Даже без форматирования, чтобы подпись, которую добавляет почтовый сервер, сохраняла свой вид.

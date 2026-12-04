@@ -73,6 +73,8 @@ impl Session {
             importance,
             read_receipt,
             saved_id: p.message_id.clone(),
+            // Saved as HTML, it goes as HTML again, formatted or not (upstream issue #305).
+            html: html.is_some(),
             ..Default::default()
         };
         match html.as_deref() {

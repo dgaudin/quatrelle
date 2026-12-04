@@ -134,6 +134,18 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                     .accessible_name(tl!("Font size for new messages"));
             },
         );
+        // Upstream issue #305: HTML even with nothing formatted, so what the mail server adds on
+        // the way out (an Exchange signature written in HTML) keeps its look. On, as Outlook
+        // writes mail in HTML.
+        o.setting(
+            ui,
+            false,
+            tl!("Always send messages as HTML"),
+            Some(tl!("Even with nothing formatted, so that a signature your mail server adds keeps its look.")),
+            &mut |ui| {
+                o.switch(ui, s.prefs.compose_html, tl!("Always send messages as HTML"), "options.composeHtml", acts);
+            },
+        );
         o.setting(ui, false, tl!("Write new messages in a window of their own"), None, &mut |ui| {
             o.switch(ui, s.prefs.new_mail_window, tl!("Write new messages in a window of their own"), "view.newMailWindow", acts);
         });

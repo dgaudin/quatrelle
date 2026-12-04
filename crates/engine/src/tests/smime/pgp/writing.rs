@@ -54,6 +54,9 @@ fn without_randomness(text: &str, markers: &[&str]) -> String {
 #[test]
 fn nothing_changes_for_an_account_without_a_key() {
     let mut s = sample_session("pgp-no-key-send");
+    // The message below went as text alone: written so again (upstream issue #305 sends one with
+    // nothing formatted as HTML too, unless that's turned off).
+    s.run("options.composeHtml", &json!({"on": false})).unwrap();
     // Bo's key is known, and encryption may turn itself on: still nothing, the account has none.
     s.run("pgp.importPublic", &json!({"data": bo_key().public})).unwrap();
     s.run("view.encryptWhenPossible", &json!({"on": true})).unwrap();

@@ -3124,3 +3124,5 @@ presence	Offline	Offline
 	Checkboxes	Caixas de seleção
 	Select this message	Selecionar esta mensagem
 	Select none	Desmarcar tudo
+	Always send messages as HTML	Sempre enviar mensagens em HTML
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Mesmo sem formatação, para que uma assinatura adicionada pelo seu servidor de email mantenha a aparência.

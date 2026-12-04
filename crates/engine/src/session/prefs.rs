@@ -214,6 +214,12 @@ pub struct Prefs {
     /// `None`: Quatrelle's own ([`quatrelle_mime::rich::DEFAULT_SIZE`]).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "checked_size")]
     pub compose_size: Option<u8>,
+    /// New messages, replies and forwards go as HTML, with their plain-text version, even with
+    /// nothing formatted in them (upstream issue #305), as Outlook writes mail in HTML unless told
+    /// otherwise: what the mail server adds on the way out (an Exchange signature or notice written
+    /// in HTML) is then added as HTML, not flattened to plain text. Off: a message with nothing
+    /// formatted goes as plain text alone. One set to Plain text always goes as text.
+    pub compose_html: bool,
     /// What Ctrl+Enter does in a message being written.
     pub ctrl_enter: CtrlEnter,
     /// The folder pane shows Favorites at its top (issue #11: it could only be collapsed).
@@ -471,6 +477,7 @@ impl Default for Prefs {
             reply_window: false,
             text_size: NORMAL_TEXT,
             compose_size: None,
+            compose_html: true,
             ctrl_enter: CtrlEnter::Ask,
             show_favorites: true,
             folders_a_to_z: false,

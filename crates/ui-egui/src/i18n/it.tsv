@@ -3123,3 +3123,5 @@ presence	Offline	Offline
 	Checkboxes	Caselle di controllo
 	Select this message	Seleziona questo messaggio
 	Select none	Deseleziona tutto
+	Always send messages as HTML	Invia sempre i messaggi in HTML
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Anche senza formattazione, così una firma aggiunta dal server di posta mantiene il suo aspetto.

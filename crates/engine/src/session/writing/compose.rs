@@ -30,6 +30,10 @@ pub struct Compose {
     /// Its text's size in points where none is set on it (issue #267).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u8>,
+    /// Sent as HTML even with nothing in it formatted (upstream issue #305): as the preferences
+    /// said when it was begun, or as a draft opened again was saved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub html: bool,
     pub to: String,
     pub cc: String,
     pub bcc: String,
@@ -155,7 +159,8 @@ impl Compose {
     }
 
     /// The text, HTML and pictures to send: formatted when the text uses formatting or has
-    /// pictures (and the message isn't set to plain text), else plain text alone. A signature
+    /// pictures, or when it's written in HTML anyway ([`Compose::html`]), and the message isn't
+    /// set to plain text; else plain text alone. A signature
     /// written in HTML goes as it was written where it stands, and as text in the text; the
     /// original of a reply kept as it came goes after it ([`super::Quote`]). Its mentions get
     /// ids from a fixed seed: what goes out takes them from the session's randomness
@@ -205,7 +210,7 @@ impl Compose {
         }
         // Tables pasted in (issue #268): none in a message sent as plain text.
         let mut places = if self.plain { Vec::new() } else { self.table_places() };
-        if self.plain || (places.is_empty() && styles.is_plain() && pictures.is_empty() && !signed && self.size.is_none()) {
+        if self.plain || (!self.html && places.is_empty() && styles.is_plain() && pictures.is_empty() && !signed && self.size.is_none()) {
             (text, None, Vec::new())
         } else if places.is_empty() {
             let mut html = mime::rich::to_html_mentioning(&self.body, &styles, self.size, ids);

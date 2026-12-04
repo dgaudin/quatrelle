@@ -3120,3 +3120,5 @@ presence	Offline	غير متصل
 	Checkboxes	خانات الاختيار
 	Select this message	تحديد هذه الرسالة
 	Select none	إلغاء تحديد الكل
+	Always send messages as HTML	إرسال الرسائل دائمًا بتنسيق HTML
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	حتى دون أي تنسيق، كي يحتفظ التوقيع الذي يضيفه خادم البريد بمظهره.

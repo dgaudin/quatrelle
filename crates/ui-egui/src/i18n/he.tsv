@@ -3120,3 +3120,5 @@ presence	Offline	לא מחובר
 	Checkboxes	תיבות סימון
 	Select this message	בחר הודעה זו
 	Select none	בטל את כל הבחירות
+	Always send messages as HTML	לשלוח הודעות תמיד כ-HTML
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	גם ללא עיצוב, כדי שחתימה ששרת הדואר מוסיף תשמור על המראה שלה.

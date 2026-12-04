@@ -3124,3 +3124,5 @@ presence	Offline	离线
 	Checkboxes	复选框
 	Select this message	选择此邮件
 	Select none	全部不选
+	Always send messages as HTML	始终以 HTML 格式发送邮件
+	Even with nothing formatted, so that a signature your mail server adds keeps its look.	即使没有任何格式也如此，这样邮件服务器添加的签名能保持原样。
