@@ -483,6 +483,9 @@ struct Worker {
     /// The folders of a zone the last listing couldn't list (a shared mailbox, public folders,
     /// the online archive), kept as they were ([`Worker::kept_unlisted`]).
     unlisted_kept: HashSet<String>,
+    /// The folders server rules named that the folder list didn't have, each looked for once by
+    /// listing the folders again ([`Worker::name_rule_folders`]); a bounded set.
+    rule_folders_looked: HashSet<String>,
     /// The folder list before couldn't be read, or is damaged: a zone a listing misses may have
     /// folders here the worker doesn't know of; no number is pruned, nor the list kept, till one
     /// misses none (whose save sets a damaged one aside first).
@@ -608,6 +611,7 @@ impl Worker {
             opened: None,
             gone_meanwhile: Vec::new(),
             unlisted_kept: HashSet::new(),
+            rule_folders_looked: HashSet::new(),
             folders_unread,
             numbering_unread,
             removals,

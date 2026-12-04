@@ -487,6 +487,11 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   directory path, is read by their name), a new one goes by address, and a word among them makes
   the test words. A rule with exceptions, or with a person said by neither address nor name, is
   listed but neither run nor changed here: without them it would file other mail.
+- **A server rule's folder** comes by the id the server knows; the folder list here turns it into
+  a path. One the list doesn't have (the account just added, its folders not listed yet, or the
+  folder made in another program since) has the folders listed again, then the rules' folders
+  named again, without asking for the rules twice; once per folder in the worker's life (at most
+  500), so a rule to a folder gone doesn't have the folders listed at each read.
 - **Certificates from the address book:** a message to encrypt whose recipient has sent no
   signed mail asks `ResolveNames` (`ReturnFullContactData`, `ContactDataShape="AllProperties"`,
   the directory) once per address, as Outlook finds them in the GAL: `MSExchangeCertificate`

@@ -57,3 +57,58 @@ fn outlooks_copy_of_the_rules_is_told_and_replaced_with_the_change() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A rule moving mail matching `word` to the folder `id`, as the server lists it.
+fn to_folder(id: &str, name: &str, word: &str, folder: &str) -> String {
+    format!(
+        "<t:RuleId Id=\"{id}\"/><t:DisplayName>{name}</t:DisplayName><t:Priority>1</t:Priority><t:IsEnabled>true</t:IsEnabled>\
+         <t:Conditions><t:ContainsSubjectStrings><t:String>{word}</t:String></t:ContainsSubjectStrings></t:Conditions>\
+         <t:Actions><t:MoveToFolder><t:FolderId Id=\"{folder}\"/></t:MoveToFolder></t:Actions>"
+    )
+}
+
+/// The rules the server keeps, read through the worker: the foreign ones and the watch's.
+fn read_rules(pool: &mut crate::worker::Pool) -> (Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>) {
+    pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() });
+    let seen = until(pool, "the rules read", |e| matches!(e, Event::ServerRules { .. }));
+    match seen.last() {
+        Some(Event::ServerRules { others, watch, error: None, .. }) => (others.clone(), watch.clone()),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A folder made in another program since the folders were listed, and a rule moving mail to it:
+/// read here, the rule names it by its path (the folders listed again), so it can be changed here
+/// and the watch knows where it files mail. A rule to a folder that isn't there has the folders
+/// listed again once, not at each read.
+#[test]
+fn a_rule_to_a_folder_made_elsewhere_names_it() {
+    use quatrelle_model::organize::{RuleAction, rulewatch::Action};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-rule-folder-made-elsewhere");
+    let mut pool = start_at(&server.url, &store);
+    let listings = || server.data.lock().unwrap().calls.iter().filter(|c| *c == "FindFolder").count();
+    assert!(listings() > 0, "the folders listed before the one made elsewhere");
+    {
+        let mut d = server.data.lock().unwrap();
+        let clients = d.folder("Clients", None, None, "IPF.Note");
+        d.rules_raw = vec![to_folder("R1", "Clients", "client", &clients), to_folder("R2", "Old", "old", "F-gone")];
+    }
+    let before = listings();
+    let (others, watch) = read_rules(&mut pool);
+    assert!(listings() > before, "the folders listed again");
+    let moves = |name: &str| others.iter().find(|r| r.name == name).and_then(|r| r.rule.as_ref()).map(|r| r.actions.clone());
+    assert_eq!(moves("Clients"), Some(vec![RuleAction::MoveTo("Clients".into())]), "{others:?}");
+    assert_eq!(moves("Old"), Some(vec![RuleAction::MoveTo("id:F-gone".into())]), "a folder not there stays unknown");
+    assert!(watch.iter().any(|r| r.actions.contains(&Action::MoveTo("Clients".into()))), "{watch:?}");
+
+    // Read again: the folder not there isn't looked for again.
+    let before = listings();
+    let (others, _) = read_rules(&mut pool);
+    assert_eq!(listings(), before, "no listing for a folder already looked for");
+    assert!(others.iter().any(|r| r.name == "Clients" && r.rule.as_ref().is_some_and(|r| r.actions == [RuleAction::MoveTo("Clients".into())])));
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

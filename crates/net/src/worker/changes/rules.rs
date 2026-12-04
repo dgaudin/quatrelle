@@ -6,6 +6,13 @@
 
 use super::*;
 
+/// The folders server rules name that the folder list here didn't have, each looked for once (the
+/// folders listed again) in the worker's life: at most this many.
+const MAX_RULE_FOLDERS_LOOKED: usize = 500;
+
+/// No folder id is longer: a longer one a rule names is never looked for.
+const MAX_RULE_FOLDER_ID: usize = 1024;
+
 impl Worker {
     /// Put the account's server-marked rules on its server (Exchange's inbox rules), so mail is
     /// filed while Quatrelle is closed, and remove the ones turned off or deleted here.
@@ -90,13 +97,12 @@ impl Worker {
                     _ => (Vec::new(), Vec::new()),
                 };
                 self.tell_outlook_rules_copy();
-                self.resolve_watch_folders(&mut watch);
                 let mine: Vec<String> = ids.iter().map(|(_, id)| id.clone()).collect();
                 let (_, mut others) = split_rules(all, &mine);
                 for r in &mut others {
                     r.account.clone_from(&self.acc.id);
                 }
-                self.resolve_rule_folders(&mut others);
+                self.name_rule_folders(&mut others, &mut watch);
                 Ok((ids, others, watch))
             })();
         match r {
@@ -176,14 +182,13 @@ impl Worker {
             _ => return Err(NetError::No("this server keeps no inbox rules".into())),
         };
         self.tell_outlook_rules_copy();
-        self.resolve_watch_folders(&mut watch);
         let on_server: Vec<&str> = all.iter().map(|r| r.id.as_str()).collect();
         let cleared = ours.iter().filter(|id| !on_server.contains(&id.as_str())).cloned().collect();
         let (ids, mut others) = split_rules(all, &ours);
         for r in &mut others {
             r.account.clone_from(&self.acc.id);
         }
-        self.resolve_rule_folders(&mut others);
+        self.name_rule_folders(&mut others, &mut watch);
         Ok((ids, others, cleared, watch))
     }
 
@@ -220,6 +225,47 @@ impl Worker {
                     *path = found;
                 }
             }
+        }
+    }
+
+    /// The folders the server's rules file mail into, by their paths here
+    /// ([`Worker::resolve_rule_folders`], [`Worker::resolve_watch_folders`]). A folder the list
+    /// here doesn't have (the account's folders not listed yet, just added; or the folder made in
+    /// another program since) has the folders listed again, then the rules named again: by its
+    /// id, the rule showed a folder no one knows, and the audit couldn't tell where it files mail.
+    /// Once per folder in the worker's life, so a rule to a folder gone, or one the list leaves
+    /// out, doesn't have the folders listed at each read; no request is made for the rules.
+    pub(crate) fn name_rule_folders(
+        &mut self,
+        others: &mut [quatrelle_model::organize::ForeignRule],
+        watch: &mut [quatrelle_model::organize::rulewatch::Rule],
+    ) {
+        use quatrelle_model::organize::{RuleAction, rulewatch::Action};
+        self.resolve_rule_folders(others);
+        self.resolve_watch_folders(watch);
+        let named = others.iter().filter_map(|f| f.rule.as_ref()).flat_map(|r| &r.actions).filter_map(|a| match a {
+            RuleAction::MoveTo(path) => path.strip_prefix("id:"),
+            _ => None,
+        });
+        let watched = watch.iter().flat_map(|r| &r.actions).filter_map(|a| match a {
+            Action::MoveTo(path) => path.strip_prefix("id:"),
+            _ => None,
+        });
+        let unknown: Vec<String> = named
+            .chain(watched)
+            .filter(|id| !id.is_empty() && id.len() <= MAX_RULE_FOLDER_ID && !self.rule_folders_looked.contains(*id))
+            .map(str::to_string)
+            .collect();
+        let mut new = false;
+        for id in unknown {
+            if self.rule_folders_looked.len() >= MAX_RULE_FOLDERS_LOOKED {
+                break;
+            }
+            new |= self.rule_folders_looked.insert(id);
+        }
+        if new && self.relist() {
+            self.resolve_rule_folders(others);
+            self.resolve_watch_folders(watch);
         }
     }
 
