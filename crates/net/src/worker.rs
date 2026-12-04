@@ -265,12 +265,17 @@ fn write_edit(store: &Store, sink: &Sink, account: String, op: Op, worker: Optio
     }
 }
 
-/// [`write_edit`]'s change journaled and made in the cache.
+/// [`write_edit`]'s change journaled, then made in the cache: a sync of its folder that read the
+/// list before the change and saves it after puts back the changes queued by then, so one made
+/// in the cache first and queued second could come between and be lost. One the cache can't
+/// take stays queued: the server still gets it, and the next sync brings it here.
 fn make_edit(store: &Store, sink: &Sink, account: &str, op: &Op) {
     let account = account.to_string();
     if let Err(e) = store.add_op(&account, op.clone()) {
         sink.emit(Event::Notice { account: account.clone(), message: e.to_string() });
     }
+    #[cfg(test)]
+    pool::between_writes(&account);
     match store.apply_op(&account, op) {
         Ok(changed) => {
             // Told only as read (the disk failing): taken for none, the account showed no folders.

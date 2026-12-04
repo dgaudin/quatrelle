@@ -28,6 +28,10 @@ impl Fake {
             let delay = self.st.lock().map(|s| s.search_delay).unwrap_or_default();
             std::thread::sleep(delay);
         }
+        let held = self.st.lock().ok().and_then(|mut s| s.hold_on.take_if(|h| h.holds(line)));
+        if let Some(held) = held {
+            held.wait();
+        }
         let stall = self.st.lock().ok().and_then(|s| s.stall_on.clone()).filter(|(text, _)| line.contains(text.as_str()));
         if let Some((_, how_long)) = stall {
             std::thread::sleep(how_long);

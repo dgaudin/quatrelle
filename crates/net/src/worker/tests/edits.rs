@@ -53,3 +53,79 @@ fn a_mark_outlasts_a_list_held_for_seconds() {
 fn a_mark_made_while_its_list_is_open_elsewhere_is_kept() {
     a_mark_made_while_its_list_is_held("open-marks", |list| std::fs::File::open(list).unwrap());
 }
+
+/// Waits for an event `f` picks, twenty seconds at most: what came until then.
+fn until(pool: &Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut seen = Vec::new();
+    while Instant::now() < end {
+        if let Some(e) = pool.wait(Duration::from_millis(100)) {
+            let hit = f(&e);
+            seen.push(e);
+            if hit {
+                return seen;
+            }
+        }
+    }
+    panic!("timed out waiting for {what}; saw {seen:?}");
+}
+
+/// A mark made as a sync of its folder goes stays in the cache. The sync reads the folder's list
+/// before the mark and writes it back after, with the server's flags and the changes queued by
+/// then: one made in the cache first and queued second could come between the two, and the
+/// message showed unread again until the next sync (the origin's e18a86eb, found under load).
+/// A change is queued first here, then made in the cache. The test holds the sync at its
+/// SELECT, the list read by then and mail arriving meanwhile so it's written back, and the mark
+/// between its two writes until the sync is done.
+#[test]
+fn a_mark_made_as_its_folder_syncs_is_kept() {
+    let st = crate::fake::State::new();
+    st.lock().unwrap().add("INBOX", "hello", &[]);
+    let id = "marked-mid-sync";
+    let store = crate::fake::store(id);
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let server = |port| quatrelle_model::ServerConfig { host: "127.0.0.1".into(), port, security: quatrelle_model::Security::None };
+    let account = AccountConfig {
+        id: id.into(),
+        email: "me@studio.example".into(),
+        username: "me@studio.example".into(),
+        imap: server(crate::fake::serve_tcp(&st)),
+        smtp: server(1),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let key = store.load_folder(id, "INBOX").unwrap().messages[0].key.clone();
+    let (hold, holding) = crate::fake::Hold::on("SELECT \"INBOX\"");
+    st.lock().unwrap().hold_on = Some(hold);
+    pool.submit(Job::SyncFolder { account: id.into(), folder: "INBOX".into() });
+    holding.came();
+    st.lock().unwrap().add("INBOX", "meanwhile", &[]);
+    let (came, at_mark) = mpsc::channel();
+    let (go, let_go) = mpsc::channel::<()>();
+    let hold_mark = move || {
+        let _ = came.send(());
+        let _ = let_go.recv_timeout(Duration::from_secs(30));
+    };
+    pool::BETWEEN_WRITES.lock().unwrap().push((id.into(), Box::new(hold_mark)));
+    pool.submit(Job::Apply { account: id.into(), op: Op::SetFlag { keys: vec![key.clone()], flag: Flag::Seen, on: true, all: false } });
+    assert!(at_mark.recv_timeout(Duration::from_secs(30)).is_ok(), "the mark never came between its writes");
+    // What was said before the sync goes on isn't its end.
+    drop(pool.poll());
+    holding.go();
+    until(&pool, "the Inbox synced", |e| matches!(e, Event::FolderSynced { folder, .. } | Event::FolderChanged { folder, .. } if folder == "INBOX"));
+    let read = || store.load_folder(id, "INBOX").unwrap().find(key.uid).is_some_and(|m| m.flags.seen);
+    // The sync written, the mark not made in the cache yet: the sync made it again from the queue.
+    assert!(read(), "the mark lost by the sync");
+    go.send(()).unwrap();
+    let end = Instant::now() + Duration::from_secs(20);
+    let on_server = || st.lock().unwrap().mailbox("INBOX").unwrap().msgs.iter().any(|m| m.uid == key.uid && m.flags.iter().any(|f| f == "\\Seen"));
+    while !on_server() {
+        assert!(Instant::now() < end, "the mark never reached the server");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(read(), "the mark kept in the cache");
+    pool.submit(Job::Remove { account: id.into() });
+    pool.shutdown();
+    let _ = std::fs::remove_dir_all(store.root());
+}

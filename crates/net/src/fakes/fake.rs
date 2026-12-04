@@ -91,6 +91,9 @@ pub struct State {
     /// Commands containing this text take this long (a big folder on a slow server): the
     /// connection that sent it waits, others don't.
     pub stall_on: Option<(String, std::time::Duration)>,
+    /// The first command containing its text is held unanswered until the test lets it go
+    /// ([`Hold::on`]): the connection that sent it waits, others don't.
+    pub hold_on: Option<Hold>,
     /// Bytes a second the server sends over TCP (0: as fast as it can), a line to the internet.
     pub rate: usize,
     /// The next this many `EXPUNGE` / `UID EXPUNGE` are answered `NO` (a server that refuses to
@@ -130,6 +133,7 @@ impl State {
             create_under: None,
             hang_up_idle: None,
             stall_on: None,
+            hold_on: None,
             rate: 0,
             refuse_expunge: 0,
             refuse_append: 0,
@@ -545,10 +549,12 @@ fn login(st: &Arc<Mutex<State>>) -> Client<Fake> {
 }
 
 mod commands;
+mod holding;
 mod notifying;
 mod search;
 mod structure;
 
+pub(crate) use holding::Hold;
 use search::{in_set, search_matches, search_tokens};
 
 #[cfg(test)]

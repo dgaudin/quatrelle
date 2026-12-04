@@ -36,6 +36,21 @@ pub(super) const HELD_ACCOUNT: &str = "held-edits";
 #[cfg(test)]
 pub(super) static HOLD_EDITS: Mutex<()> = Mutex::new(());
 
+/// Tests: what runs once between a change's two writes (the queue for the server, then the
+/// cache), for the account named: a change held there while something else goes on.
+#[cfg(test)]
+pub(super) static BETWEEN_WRITES: Mutex<Vec<(String, Box<dyn FnOnce() + Send>)>> = Mutex::new(Vec::new());
+
+/// Tests: what [`BETWEEN_WRITES`] holds for `account`, run once.
+#[cfg(test)]
+pub(super) fn between_writes(account: &str) {
+    let mut held = BETWEEN_WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(at) = held.iter().position(|(a, _)| a == account) else { return };
+    let (_, then) = held.remove(at);
+    drop(held);
+    then();
+}
+
 /// The thread writing edits, in the order they were made, until the pool shuts down. It waits
 /// out a file another program holds for seconds ([`quatrelle_store::patient`]): an antivirus
 /// scanning a folder's list just written held it past a rename's short retries, and a mark
