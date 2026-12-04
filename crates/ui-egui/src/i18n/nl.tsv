@@ -3112,3 +3112,6 @@ presence	Offline	Offline
 	Show category names in the list	Categorienamen in de lijst tonen
 	Tint messages in their category's colour	Berichten tinten in de kleur van hun categorie
 	The first category's, when a message has several	Die van de eerste categorie, als een bericht er meerdere heeft
+	Reset column widths	Kolombreedtes herstellen
+	{column}, sorted ascending	{column}, oplopend gesorteerd
+	{column}, sorted descending	{column}, aflopend gesorteerd

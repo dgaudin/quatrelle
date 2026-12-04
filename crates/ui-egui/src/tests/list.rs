@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod columns;
 mod deleting;
 pub(in crate::tests) mod follow_up;
 mod kinds;

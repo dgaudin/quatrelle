@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The message list as it's arranged: the Arrange by menu above it, and the headings between its
-//! rows, a click collapsing one (its mail hidden under it) or expanding it again.
+//! The message list as it's arranged: the Arrange by menu above it (with the table's columns),
+//! and the headings between its rows, a click collapsing one (its mail hidden under it) or
+//! expanding it again.
 
 use super::*;
 
@@ -37,8 +38,9 @@ pub(super) fn heading_row(ui: &mut Ui, s: &Session, t: &theme::Tokens, r: Rect, 
     }
 }
 
-/// Arrange the list by…, as a menu (the list's own).
-pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
+/// Arrange the list by…, as a menu (the list's own); with the table's `widths`, its Columns too
+/// (#345), as the header's right-click has them.
+pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, widths: Option<&mut ColumnWidths>, acts: &mut Vec<Action>) {
     for a in quatrelle_engine::Arrange::ALL {
         if ui.selectable_label(s.prefs.arrange == a, tl!(a.label())).clicked() {
             acts.push(Action::Run("view.arrange", json!({"by": a.code()})));
@@ -49,5 +51,9 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     if ui.selectable_label(s.prefs.reverse_sort, tl!("Reverse sort")).clicked() {
         acts.push(Action::Run("view.reverseSort", json!({})));
         ui.close();
+    }
+    if let Some(widths) = widths {
+        ui.separator();
+        ui.menu_button(tl!("Columns"), |ui| columns_menu(ui, s, widths, acts));
     }
 }

@@ -3112,3 +3112,6 @@ presence	Offline	オフライン
 	Show category names in the list	一覧にカテゴリ名を表示
 	Tint messages in their category's colour	メッセージをカテゴリの色で色付け
 	The first category's, when a message has several	複数ある場合は最初のカテゴリの色
+	Reset column widths	列の幅を元に戻す
+	{column}, sorted ascending	{column}、昇順
+	{column}, sorted descending	{column}、降順

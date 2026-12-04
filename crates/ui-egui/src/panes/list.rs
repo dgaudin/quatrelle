@@ -176,7 +176,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         acts.push(Action::Run("view.reverseSort", json!({})));
                     }
                     let r = ui.add(egui::Button::new(RichText::new(arrange).color(t.dim).small()).frame_when_inactive(false));
-                    egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, acts));
+                    // In the table, its columns too, for the keyboard (#345).
+                    let widths = s.list_as_table().then_some(&mut st.list_columns);
+                    egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, widths, acts));
                 });
             }
         });

@@ -3116,3 +3116,6 @@ presence	Offline	Не в сети
 	Show category names in the list	Показывать названия категорий в списке
 	Tint messages in their category's colour	Подкрашивать сообщения цветом их категории
 	The first category's, when a message has several	Цветом первой категории, если у сообщения их несколько
+	Reset column widths	Сбросить ширину столбцов
+	{column}, sorted ascending	{column}, по возрастанию
+	{column}, sorted descending	{column}, по убыванию

@@ -3116,3 +3116,6 @@ presence	Offline	Desconectado
 	Show category names in the list	Mostrar los nombres de las categorías en la lista
 	Tint messages in their category's colour	Teñir los mensajes con el color de su categoría
 	The first category's, when a message has several	El de la primera categoría, si un mensaje tiene varias
+	Reset column widths	Restablecer el ancho de las columnas
+	{column}, sorted ascending	{column}, orden ascendente
+	{column}, sorted descending	{column}, orden descendente

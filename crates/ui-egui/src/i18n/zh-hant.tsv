@@ -3118,3 +3118,6 @@ presence	Offline	離線
 	Show category names in the list	在清單中顯示類別名稱
 	Tint messages in their category's colour	以類別色彩為郵件著色
 	The first category's, when a message has several	郵件有多個類別時，使用第一個類別的色彩
+	Reset column widths	重設欄寬
+	{column}, sorted ascending	{column}，遞增排序
+	{column}, sorted descending	{column}，遞減排序

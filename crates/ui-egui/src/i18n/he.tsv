@@ -3111,3 +3111,6 @@ presence	Offline	לא מחובר
 	Show category names in the list	הצגת שמות הקטגוריות ברשימה
 	Tint messages in their category's colour	צביעת הודעות בצבע הקטגוריה שלהן
 	The first category's, when a message has several	צבע הקטגוריה הראשונה, כשלהודעה יש כמה
+	Reset column widths	איפוס רוחב העמודות
+	{column}, sorted ascending	{column}, ממוין בסדר עולה
+	{column}, sorted descending	{column}, ממוין בסדר יורד

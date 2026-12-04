@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: the table's headings (#345): the columns chosen by a right-click, the list sorted
+//! by a click with an arrow saying which way, each heading named to a screen reader.
+
+use egui::accesskit::Role;
+
+use super::*;
+
+const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+
+/// The sample in the table, the reading pane at the bottom (the table as wide as the window).
+fn table(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir) = app(name);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("view.readingPane", json!({"value": "bottom"}));
+    a.run("view.listLayout", json!({"value": "table"}));
+    (a, dir, ctx)
+}
+
+/// A right-click at `at`, and the frame after.
+fn right_click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) -> Vec<egui::Shape> {
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+    frame_sized(ctx, a, vec![Event::PointerMoved(at)], SIZE);
+    frame_sized(ctx, a, vec![press(true)], SIZE);
+    frame_sized(ctx, a, vec![press(false)], SIZE);
+    frame_shapes(ctx, a, vec![], SIZE)
+}
+
+/// A right-click on a heading gives the columns: each shown or left out, as View › Add columns
+/// has them, then Reset column widths, greyed until one is dragged and then putting them all
+/// back.
+#[test]
+fn a_right_click_on_the_header_chooses_the_columns() {
+    let (mut a, dir, ctx) = table("columns-menu");
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    let shapes = right_click(&ctx, &mut a, subject);
+    for name in ["Importance", "Message icon", "Attachments", "Size", "Categories", "Flag status", "Reset column widths"] {
+        assert!(text_at(&shapes, name).is_some(), "{name} in the menu");
+    }
+    let size = text_at(&shapes, "Size").expect("Size in the menu");
+    click_at(&ctx, &mut a, size, 1, SIZE);
+    assert!(a.session.prefs.hidden_columns.contains("size"), "left out");
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+
+    a.ui.list_columns.who = Some(320.0);
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    let shapes = right_click(&ctx, &mut a, subject);
+    let reset = text_at(&shapes, "Reset column widths").expect("Reset column widths");
+    click_at(&ctx, &mut a, reset, 1, SIZE);
+    assert_eq!(a.ui.list_columns, crate::panes::list::ColumnWidths::default(), "every width put back");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A click on a heading arranges the list by it, again the other way, with an arrow saying
+/// which way: down for the newest or the biggest first, up for names from A to Z; a screen
+/// reader hears it with the heading's name.
+#[test]
+fn a_heading_sorts_with_an_arrow_saying_which_way() {
+    let (mut a, dir, ctx) = table("columns-sort");
+    ctx.enable_accesskit();
+    let arrows = |shapes: &[egui::Shape]| (text_at(shapes, "▲").is_some(), text_at(shapes, "▼").is_some());
+    let said = |ctx: &egui::Context, a: &mut MailApp| -> Vec<String> {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        let tree = out.platform_output.accesskit_update.expect("AccessKit is on");
+        tree.nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label().map(str::to_string)).collect()
+    };
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert_eq!(arrows(&frame_shapes(&ctx, &mut a, vec![], SIZE)), (false, true), "by date, the newest first");
+    assert!(said(&ctx, &mut a).iter().any(|l| l == "Received, sorted descending"));
+
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    click_at(&ctx, &mut a, subject, 1, SIZE);
+    assert_eq!((a.session.prefs.arrange, a.session.prefs.reverse_sort), (quatrelle_engine::Arrange::Subject, false));
+    assert_eq!(arrows(&frame_shapes(&ctx, &mut a, vec![], SIZE)), (true, false), "A to Z");
+    assert!(said(&ctx, &mut a).iter().any(|l| l == "Subject, sorted ascending"));
+    assert!(said(&ctx, &mut a).iter().any(|l| l == "Received"), "a heading the list isn't sorted by: its name");
+
+    click_at(&ctx, &mut a, subject, 1, SIZE);
+    assert!(a.session.prefs.reverse_sort, "again: the other way");
+    assert_eq!(arrows(&frame_shapes(&ctx, &mut a, vec![], SIZE)), (false, true), "Z to A");
+    assert!(said(&ctx, &mut a).iter().any(|l| l == "Subject, sorted descending"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The list's By Date menu has the table's Columns, for the keyboard; the cards have none.
+#[test]
+fn the_arrange_menu_has_the_tables_columns() {
+    let (mut a, dir, ctx) = table("columns-arrange-menu");
+    let by = settled_text_at(&ctx, &mut a, "By Date ⏷", SIZE).expect("the arrange button");
+    click_at(&ctx, &mut a, by, 1, SIZE);
+    let columns = settled_text_at(&ctx, &mut a, "Columns", SIZE).expect("Columns in the table's menu");
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(columns)], SIZE);
+    assert!(settled_text_at(&ctx, &mut a, "Message icon", SIZE).is_some(), "its columns");
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+
+    a.run("view.listLayout", json!({"value": "cards"}));
+    let by = settled_text_at(&ctx, &mut a, "By Date ⏷", SIZE).expect("the arrange button");
+    click_at(&ctx, &mut a, by, 1, SIZE);
+    assert!(settled_text_at(&ctx, &mut a, "Reverse sort", SIZE).is_some(), "the menu is open");
+    assert!(text_at(&frame_shapes(&ctx, &mut a, vec![], SIZE), "Columns").is_none(), "no columns in the cards");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Mail whose size the server didn't give (Microsoft Graph's) has an empty Size, never "0 B".
+#[test]
+fn an_unknown_size_is_empty() {
+    let (mut a, dir, ctx) = table("columns-no-size");
+    for m in &mut a.session.list {
+        std::sync::Arc::make_mut(m).size = 0;
+    }
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    assert!(text_at(&shapes, "Size").is_some(), "the Size column is there");
+    let zero = crate::widgets::human_size(0);
+    assert!(text_at(&shapes, &zero).is_none(), "no {zero}");
+    let _ = std::fs::remove_dir_all(dir);
+}

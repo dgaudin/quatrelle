@@ -3116,3 +3116,6 @@ presence	Offline	Hors ligne
 	Show category names in the list	Afficher le nom des catégories dans la liste
 	Tint messages in their category's colour	Teinter les messages de la couleur de leur catégorie
 	The first category's, when a message has several	Celle de la première catégorie, si un message en a plusieurs
+	Reset column widths	Réinitialiser la largeur des colonnes
+	{column}, sorted ascending	{column}, tri croissant
+	{column}, sorted descending	{column}, tri décroissant
