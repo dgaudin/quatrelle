@@ -1875,6 +1875,7 @@ month	May	maggio
 	not available: {error}	non disponibile: {error}
 	older mail couldn't be read on the server: {error}	Non è stato possibile leggere sul server la posta meno recente: {error}
 	secure connection: {error}	connessione protetta: {error}
+	the server takes only older encryption, which Quatrelle doesn't accept; its administrator can turn on TLS 1.3, or TLS 1.2 with an ECDHE key exchange and AES-GCM or ChaCha20. Asked again with the older kinds offered too, the server chose: {error}	il server accetta solo una cifratura datata, che Quatrelle non accetta; il suo amministratore può attivare TLS 1.3, o TLS 1.2 con scambio di chiavi ECDHE e AES-GCM o ChaCha20. Interrogato di nuovo offrendo anche i tipi più vecchi, il server ha scelto: {error}
 	sending failed: {error}	invio non riuscito: {error}
 	sent, but no copy was saved in Sent Items: {error}	inviato, ma nessuna copia è stata salvata in Posta inviata: {error}
 	sign-in failed: {error}	accesso non riuscito: {error}

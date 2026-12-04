@@ -250,7 +250,7 @@ impl Client<Stream> {
 
     fn secured(cfg: &ServerConfig, sock: std::net::TcpStream) -> Result<Client<Stream>> {
         match cfg.security {
-            quatrelle_model::Security::Tls => Client::from_stream(stream::tls(sock, &cfg.host)?),
+            quatrelle_model::Security::Tls => Client::from_stream(stream::tls_account_server(sock, &cfg.host)?),
             quatrelle_model::Security::None => Client::from_stream(Stream::Plain(sock)),
             quatrelle_model::Security::StartTls => {
                 let mut c = Client::from_stream(Stream::Plain(sock))?;

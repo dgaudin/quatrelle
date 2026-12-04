@@ -110,7 +110,7 @@ pub fn sign_in_only(server: &ServerConfig, user: &str, password: &str) -> Result
     if let Err(e) = (host, server.port).to_socket_addrs() {
         return Err(crate::stream::no_such_server(host, &e));
     }
-    let said = |e: lettre::transport::smtp::Error| checked_failure(e, host);
+    let said = |e: lettre::transport::smtp::Error| checked_failure(e, server);
     let mut conn = open(server, said)?;
     let signed = if user.is_empty() {
         Ok(())
@@ -129,8 +129,13 @@ pub fn sign_in_only(server: &ServerConfig, user: &str, password: &str) -> Result
 /// What a check's failure means ([`sign_in_only`]): a reply as [`failure`] reads it; otherwise
 /// what the network said, kept (a port nothing listens on, no answer in time), or the secure
 /// connection's failure, a certificate's in plain words ([`crate::stream::handshake_failed`]).
-/// Sending reads them all as no answer ([`failure`]), which they are for a message.
-fn checked_failure(e: lettre::transport::smtp::Error, host: &str) -> NetError {
+/// A server secured from the start (465) that refused the hello is asked once more what it
+/// takes, by its name and port as lettre reached it ([`crate::stream::older_encryption`]); not
+/// after STARTTLS. Sending reads them all as no answer ([`failure`]), which they are for a
+/// message, and asks nothing.
+fn checked_failure(e: lettre::transport::smtp::Error, server: &ServerConfig) -> NetError {
+    use crate::stream::{legacy, older_encryption, refused_hello};
+    let host = server.host.as_str();
     if e.is_permanent() || e.is_transient() {
         return failure(e, &[]);
     }
@@ -138,7 +143,10 @@ fn checked_failure(e: lettre::transport::smtp::Error, host: &str) -> NetError {
     while let Some(cause) = source {
         if let Some(io) = cause.downcast_ref::<std::io::Error>() {
             if io.get_ref().is_some_and(|inner| inner.is::<rustls::Error>()) {
-                return NetError::Tls(crate::stream::handshake_failed(host, io));
+                let told = (server.security == Security::Tls && refused_hello(io))
+                    .then(|| older_encryption(host, io, legacy::Server::Named(host, server.port)))
+                    .flatten();
+                return NetError::Tls(told.unwrap_or_else(|| crate::stream::handshake_failed(host, io)));
             }
             return NetError::Io(std::io::Error::new(io.kind(), e.to_string()));
         }

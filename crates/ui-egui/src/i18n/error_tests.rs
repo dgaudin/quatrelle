@@ -292,3 +292,29 @@ fn sending_turned_off_has_a_line_in_every_catalog() {
     set_current(Lang::EN);
     assert!(said.starts_with("Microsoft nimmt") && said.ends_with("5.7.139 SmtpClientAuthentication is disabled for the Tenant."), "{said}");
 }
+
+/// What a server that takes only older encryption chose (`net/src/stream.rs`,
+/// `OLDER_ENCRYPTION`, after `secure connection: `): Quatrelle's wording before the server's
+/// version, cipher and name, which stay as they came.
+const OLDER_ENCRYPTION: &str = "the server takes only older encryption, which Quatrelle doesn't accept; its administrator can turn on TLS 1.3, or TLS 1.2 with an ECDHE key exchange and AES-GCM or ChaCha20. Asked again with the older kinds offered too, the server chose: {error}";
+
+/// The wording is still the network crate's, every catalog has a line for it, and the server's
+/// choice comes through as it was said.
+#[test]
+fn older_encryption_has_a_line_in_every_catalog() {
+    let net = include_str!("../../../net/src/stream.rs");
+    let head = OLDER_ENCRYPTION.trim_end_matches(": {error}");
+    assert!(net.contains(&format!("pub const OLDER_ENCRYPTION: &str = \"{head}\";")), "not in the network crate any more");
+    assert!(!head.contains(": "), "the head must be free of ': ': `i18n::error` cuts at the first");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        let line = lang.catalog().get(OLDER_ENCRYPTION).unwrap_or_else(|| panic!("{}: no line for {OLDER_ENCRYPTION}", lang.code));
+        assert!(line.ends_with("{error}"), "{}: the value goes at the end: {line}", lang.code);
+    }
+    let chose = "TLS 1.2, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, DHE 1024 bits (pop.example.com)";
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(&format!("secure connection: {head}: {chose}"));
+    set_current(Lang::EN);
+    assert!(said.starts_with("connexion sécurisée : le serveur") && said.contains("Quatrelle refuse"), "{said}");
+    assert!(said.ends_with(chose), "the server's choice changed: {said}");
+    assert!(!said.contains("older encryption"), "left in English: {said}");
+}

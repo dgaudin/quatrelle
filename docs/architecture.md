@@ -193,6 +193,20 @@ which only matters during the connection itself. The log says, once per server, 
 negotiated (`mail.example.com: TLS 1.3, X25519MLKEM768`); SMTP goes through lettre, which takes
 the process's default provider, this one, but doesn't say what it negotiated.
 
+A server that refuses the hello outright (a handshake alert, or the connection dropped) may take
+only older encryption, which rustls doesn't have. For an account's own server, over SSL/TLS from
+the start (IMAP and POP through `stream::tls_account_server`, the account check's SMTP), the
+connection then asks it once more (`stream/legacy.rs`): a second connection to the same address
+carries a hand-built TLS 1.2 ClientHello that offers the older kinds too, and reads the answer up
+to the end of the server's hello, passing certificates over unread, for the version, the cipher
+and a DHE key's length; then it closes. Nothing but that hello is ever written to it, no handshake
+is completed and no credential goes near it; reading is capped (64 KiB, 8 seconds, on the
+connection's own thread) and the reader runs behind `catch_unwind`, with a fuzz target
+(`tls_hello`). An answer is remembered for ten minutes, so an account's retries don't ask again.
+The error names what the server chose and that Quatrelle doesn't accept it; nothing is made an
+exception. HTTPS connections, those after STARTTLS and sending never ask: their refusal keeps its
+own words.
+
 ## The browser (`apps/quatrelle-web`)
 
 The same `MailApp` runs in eframe's web runner. The store is `Store::memory()`, loaded from

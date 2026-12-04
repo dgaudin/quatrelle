@@ -137,7 +137,7 @@ impl Client<Stream> {
     pub fn connect(cfg: &ServerConfig) -> Result<Client<Stream>> {
         let sock = stream::tcp(&cfg.host, cfg.port)?;
         match cfg.security {
-            Security::Tls => Client::greet(stream::tls(sock, &cfg.host)?),
+            Security::Tls => Client::greet(stream::tls_account_server(sock, &cfg.host)?),
             Security::None => Client::greet(Stream::Plain(sock)),
             Security::StartTls => {
                 let mut c = Client::greet(Stream::Plain(sock))?;

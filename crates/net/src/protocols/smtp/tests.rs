@@ -568,11 +568,12 @@ fn a_check_keeps_what_its_failure_was() {
     let tls = tls_parameters("localhost", &[internal_ca()]).unwrap();
     let hello = ClientId::Domain("client.test".into());
     let Err(e) = SmtpConnection::connect(("127.0.0.1", port), Some(TIMEOUT), &hello, Some(&tls), None) else { panic!("connected") };
-    let said = checked_failure(e, "localhost");
+    let said = checked_failure(e, &ServerConfig { host: "localhost".into(), port, security: Security::Tls });
     assert!(matches!(&said, NetError::Tls(t) if t.contains("mail.corp.test") && !t.contains("DnsName")), "{said:?}");
     assert!(crate::stream::certificate_refused(&said.to_string()));
 
     let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let Err(e) = SmtpConnection::connect(("127.0.0.1", closed), Some(TIMEOUT), &hello, None, None) else { panic!("connected") };
-    assert!(matches!(checked_failure(e, "127.0.0.1"), NetError::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused));
+    let at = ServerConfig { host: "127.0.0.1".into(), port: closed, security: Security::None };
+    assert!(matches!(checked_failure(e, &at), NetError::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused));
 }

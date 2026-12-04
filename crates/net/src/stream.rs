@@ -16,6 +16,7 @@ use crate::{NetError, Result};
 
 pub(crate) mod binding;
 pub mod kx;
+pub mod legacy;
 pub(crate) mod trust;
 pub(crate) use trust::system_roots;
 
@@ -357,13 +358,65 @@ pub fn nothing_yet(e: &io::Error) -> bool {
 
 /// Wrap a TCP connection in TLS, verifying the certificate against `host`.
 pub fn tls(sock: TcpStream, host: &str) -> Result<Stream> {
+    secure(sock, host, None)
+}
+
+/// [`tls`] for a connection to an account's own mail server, the one the user typed or
+/// confirmed, secured from the start (IMAP and POP with SSL/TLS): a server that refuses
+/// Quatrelle's hello is asked once more what it takes ([`legacy`]), on the same address, and the
+/// error says it ([`older_encryption`]). Not after STARTTLS (the second connection would meet
+/// the plain greeting, and asking again would mean sending commands), and never for a web
+/// address, a message's picture or a server found by discovery: those go through [`tls`].
+pub fn tls_account_server(sock: TcpStream, host: &str) -> Result<Stream> {
+    let peer = sock.peer_addr().ok();
+    secure(sock, host, peer)
+}
+
+/// The handshake, finished now so certificate problems surface as TLS errors, not later I/O;
+/// `ask`, the address a refused hello is asked about again ([`tls_account_server`]).
+fn secure(sock: TcpStream, host: &str, ask: Option<SocketAddr>) -> Result<Stream> {
     let mut s = StreamOwned::new(client(host)?, sock);
-    // Finish the handshake now so certificate problems surface as TLS errors, not later I/O.
     while s.conn.is_handshaking() {
-        s.conn.complete_io(&mut s.sock).map_err(|e| NetError::Tls(handshake_failed(host, &e)))?;
+        if let Err(e) = s.conn.complete_io(&mut s.sock) {
+            let said = handshake_failed(host, &e);
+            let ask = ask.filter(|_| refused_hello(&e));
+            // The refused connection is closed before the next one opens.
+            drop(s);
+            let told = ask.and_then(|at| older_encryption(host, &e, legacy::Server::At(at)));
+            return Err(NetError::Tls(told.unwrap_or(said)));
+        }
     }
     kx::note(host, &s.conn);
     Ok(Stream::Tls(Box::new(s)))
+}
+
+/// Whether a handshake failed as a server that refuses the hello fails it: it hung up on it,
+/// answered that the two sides have nothing in common (`handshake_failure`, `protocol_version`,
+/// `insufficient_security`), or chose what Quatrelle doesn't take (an older version). Not a
+/// certificate refused, a timeout, or a server that doesn't speak TLS at all.
+pub(crate) fn refused_hello(e: &io::Error) -> bool {
+    use rustls::{AlertDescription as A, Error as E};
+    match e.get_ref().and_then(|inner| inner.downcast_ref::<E>()) {
+        Some(inner) => matches!(inner, E::AlertReceived(A::HandshakeFailure | A::ProtocolVersion | A::InsufficientSecurity) | E::PeerIncompatible(_)),
+        None => matches!(e.kind(), io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::UnexpectedEof),
+    }
+}
+
+/// How a refusal explained by [`legacy`] starts, before what the server chose. Its wording is
+/// translated in the interface (`ui-egui`'s catalogs, `secure connection: …` before it), so it
+/// holds no `: `.
+pub const OLDER_ENCRYPTION: &str = "the server takes only older encryption, which Quatrelle doesn't accept; its administrator can turn on TLS 1.3, or TLS 1.2 with an ECDHE key exchange and AES-GCM or ChaCha20. Asked again with the older kinds offered too, the server chose";
+
+/// What a server that refused the hello (`e`) takes instead, asked at `to` ([`legacy::asked`]),
+/// in words: [`OLDER_ENCRYPTION`], then the version, the cipher, a DHE key's length, and the
+/// server's name. `None` when it can't be told, or the server would have taken what Quatrelle
+/// offers: the refusal's own words stand.
+pub(crate) fn older_encryption(host: &str, e: &io::Error, to: legacy::Server<'_>) -> Option<String> {
+    log::warn!("{host}: the secure connection was refused as it began ({e}); asking what the server takes");
+    let what = legacy::asked(to, host)?;
+    log::warn!("{host} takes {what}");
+    let host: String = host.chars().filter(|c| !c.is_control()).take(253).collect();
+    Some(format!("{OLDER_ENCRYPTION}: {what} ({host})"))
 }
 
 /// [`tls`] with a deadline for all of the connection's exchange, its handshake included: TLS is

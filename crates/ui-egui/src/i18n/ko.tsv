@@ -1875,6 +1875,7 @@ month	May	5월
 	not available: {error}	사용할 수 없음: {error}
 	older mail couldn't be read on the server: {error}	서버에서 이전 메일을 읽지 못했습니다: {error}
 	secure connection: {error}	보안 연결: {error}
+	the server takes only older encryption, which Quatrelle doesn't accept; its administrator can turn on TLS 1.3, or TLS 1.2 with an ECDHE key exchange and AES-GCM or ChaCha20. Asked again with the older kinds offered too, the server chose: {error}	서버가 오래된 암호화만 지원하며 Quatrelle은 이를 허용하지 않습니다. 서버 관리자는 TLS 1.3 또는 ECDHE 키 교환과 AES-GCM이나 ChaCha20을 쓰는 TLS 1.2를 켤 수 있습니다. 오래된 방식도 함께 제시해 다시 물었을 때 서버가 선택한 것: {error}
 	sending failed: {error}	보내기 실패: {error}
 	sent, but no copy was saved in Sent Items: {error}	보냈지만 보낸 편지함에 사본을 저장하지 못했습니다: {error}
 	sign-in failed: {error}	로그인 실패: {error}

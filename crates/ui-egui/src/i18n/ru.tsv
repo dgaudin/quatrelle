@@ -1875,6 +1875,7 @@ month	May	Май
 	not available: {error}	недоступно: {error}
 	older mail couldn't be read on the server: {error}	Не удалось прочитать на сервере более старую почту: {error}
 	secure connection: {error}	защищённое соединение: {error}
+	the server takes only older encryption, which Quatrelle doesn't accept; its administrator can turn on TLS 1.3, or TLS 1.2 with an ECDHE key exchange and AES-GCM or ChaCha20. Asked again with the older kinds offered too, the server chose: {error}	сервер поддерживает только устаревшее шифрование, которое Quatrelle не принимает; его администратор может включить TLS 1.3 или TLS 1.2 с обменом ключами ECDHE и AES-GCM или ChaCha20. При повторном запросе, где предлагались и устаревшие варианты, сервер выбрал: {error}
 	sending failed: {error}	отправка не удалась: {error}
 	sent, but no copy was saved in Sent Items: {error}	отправлено, но копия не сохранена в «Отправленных»: {error}
 	sign-in failed: {error}	вход не удался: {error}

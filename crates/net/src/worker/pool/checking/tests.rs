@@ -339,3 +339,25 @@ fn the_pool_answers_each_check_by_its_number() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A POP server and an SMTP server (465) that take only older encryption: the check says, under
+/// each, what it chose and that Quatrelle doesn't accept it, as the security's to change; each
+/// heard the second hello and nothing after it, and no password reached either.
+#[test]
+fn servers_with_only_older_encryption_say_what_they_take() {
+    use crate::stream::legacy::tests::servers::{Second, certificate, done, key_exchange, old_server, records, server_hello};
+    let (pop, pop_heard) = old_server(Second::Says(records(&server_hello(0x0303, 0x0035), 4096)));
+    let dhe = [server_hello(0x0303, 0x009f), certificate(2000), key_exchange(128, 0xff), done()].concat();
+    let (smtp, smtp_heard) = old_server(Second::Says(records(&dhe, 4096)));
+    let secured = |port| ServerConfig { security: Security::Tls, ..at_port(port) };
+    let a = AccountConfig { pop: Some(secured(pop)), smtp: secured(smtp), ..account(closed_port(), smtp) };
+    let (incoming, outgoing) = check(&a, "pw");
+    assert_eq!((at(&incoming), at(&outgoing)), (Some(CheckedAt::Security), Some(CheckedAt::Security)), "{incoming:?} {outgoing:?}");
+    let (incoming, outgoing) = (said(&incoming), said(&outgoing));
+    assert!(incoming.contains("Quatrelle doesn't accept") && incoming.contains("TLS 1.2, TLS_RSA_WITH_AES_256_CBC_SHA (127.0.0.1)"), "{incoming}");
+    assert!(outgoing.contains("TLS 1.2, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, DHE 1024 bits (127.0.0.1)"), "{outgoing}");
+    for heard in [pop_heard.join().unwrap(), smtp_heard.join().unwrap()] {
+        assert!(heard.refused && heard.hello.is_some(), "{heard:?}");
+        assert!(heard.after.is_empty(), "sent after the hello: {:?}", heard.after);
+    }
+}
