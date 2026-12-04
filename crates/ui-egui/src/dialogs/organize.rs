@@ -216,6 +216,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                 deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
                 acts.push(Action::Run("rules.set", json!({"rules": all})));
             } else if changed {
+                // Undo would set the list as it was before this change too.
+                deleted::forget::<(String, Vec<Rule>)>(ui, "rules");
                 acts.push(Action::Run("rules.set", json!({"rules": rules})));
             }
             // The rules the accounts' servers run that Quatrelle didn't make (Outlook's own, a
