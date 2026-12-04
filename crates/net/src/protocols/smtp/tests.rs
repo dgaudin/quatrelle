@@ -512,3 +512,35 @@ fn a_message_cut_before_its_end_can_go_again() {
     assert!(matches!(e, NetError::Io(_)) && e.is_retryable(), "{e:?}");
     assert_eq!(heard.messages(), 0);
 }
+
+/// A settings check's failure keeps what it was: a certificate made out to other names says
+/// which in plain words, and reads as a certificate refused (never to be added anyway); a port
+/// nothing listens on keeps the network's own kind. Sending reads them as no answer.
+#[test]
+fn a_check_keeps_what_its_failure_was() {
+    use crate::stream::trust::test_certs::{internal_ca, server, server_key};
+    let config = rustls::ServerConfig::builder_with_provider(crate::stream::kx::provider())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![server()], server_key())
+        .unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut sock, _) = l.accept().unwrap();
+        let mut conn = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        while conn.is_handshaking() && conn.complete_io(&mut sock).is_ok() {}
+    });
+    // The tests' CA trusted: the name is what fails.
+    let tls = tls_parameters("localhost", &[internal_ca()]).unwrap();
+    let hello = ClientId::Domain("client.test".into());
+    let Err(e) = SmtpConnection::connect(("127.0.0.1", port), Some(TIMEOUT), &hello, Some(&tls), None) else { panic!("connected") };
+    let said = checked_failure(e, "localhost");
+    assert!(matches!(&said, NetError::Tls(t) if t.contains("mail.corp.test") && !t.contains("DnsName")), "{said:?}");
+    assert!(crate::stream::certificate_refused(&said.to_string()));
+
+    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let Err(e) = SmtpConnection::connect(("127.0.0.1", closed), Some(TIMEOUT), &hello, None, None) else { panic!("connected") };
+    assert!(matches!(checked_failure(e, "127.0.0.1"), NetError::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused));
+}

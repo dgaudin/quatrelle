@@ -64,18 +64,7 @@ pub fn send_with(server: &ServerConfig, user: &str, password: &str, oauth: bool,
 /// sign-in (renewed for OAuth, explained for Microsoft), never a refused message.
 fn submit(server: &ServerConfig, user: &str, password: &str, oauth: bool, envelope: &Envelope, raw: &[u8], recipients: &[String]) -> Result<()> {
     let failed = |e: lettre::transport::smtp::Error| failure(e, recipients);
-    let host = server.host.as_str();
-    // Made once, for the handshake as the connection opens (465) or after STARTTLS (587).
-    let tls = match server.security {
-        Security::Tls | Security::StartTls => Some(tls_parameters(host, crate::stream::system_roots())?),
-        Security::None => None,
-    };
-    let hello = hello_for(host, server.port);
-    let wrapper = tls.as_ref().filter(|_| server.security == Security::Tls);
-    let mut conn = SmtpConnection::connect((host, server.port), Some(TIMEOUT), &hello, wrapper, None).map_err(failed)?;
-    if let Some(tls) = tls.as_ref().filter(|_| server.security == Security::StartTls) {
-        conn.starttls(tls, &hello).map_err(failed)?;
-    }
+    let mut conn = open(server, failed)?;
     if !user.is_empty() {
         let mechanisms: &[Mechanism] = if oauth { &[Mechanism::Xoauth2] } else { DEFAULT_MECHANISMS };
         conn.auth(mechanisms, &Credentials::new(user.to_string(), password.to_string())).map_err(failed)?;
@@ -89,6 +78,73 @@ fn submit(server: &ServerConfig, user: &str, password: &str, oauth: bool, envelo
         conn.abort();
     }
     sent
+}
+
+/// The connection to `server` made, greeted and asked what it offers (EHLO), secured as it says:
+/// from the start (465), or by STARTTLS and EHLO again (587). Ready to sign in; `failed` reads
+/// what went wrong.
+fn open(server: &ServerConfig, failed: impl Fn(lettre::transport::smtp::Error) -> NetError) -> Result<SmtpConnection> {
+    let host = server.host.as_str();
+    // Made once, for the handshake as the connection opens (465) or after STARTTLS (587).
+    let tls = match server.security {
+        Security::Tls | Security::StartTls => Some(tls_parameters(host, crate::stream::system_roots())?),
+        Security::None => None,
+    };
+    let hello = hello_for(host, server.port);
+    let wrapper = tls.as_ref().filter(|_| server.security == Security::Tls);
+    let mut conn = SmtpConnection::connect((host, server.port), Some(TIMEOUT), &hello, wrapper, None).map_err(&failed)?;
+    if let Some(tls) = tls.as_ref().filter(|_| server.security == Security::StartTls) {
+        conn.starttls(tls, &hello).map_err(&failed)?;
+    }
+    Ok(conn)
+}
+
+/// Sign in to an account's outgoing server and leave: the greeting, EHLO, STARTTLS where it's
+/// chosen, the sign-in (only as the server offers it, after EHLO), then QUIT. Nothing else is
+/// sent: no MAIL, RCPT or DATA. What checking an account's settings does before it's added
+/// ([`crate::worker`]'s account check). No `user`: the server takes mail without a sign-in, and
+/// reaching it is the check.
+pub fn sign_in_only(server: &ServerConfig, user: &str, password: &str) -> Result<()> {
+    let host = server.host.as_str();
+    // Said as the incoming server's is: the name's fault, not the network's.
+    if let Err(e) = (host, server.port).to_socket_addrs() {
+        return Err(crate::stream::no_such_server(host, &e));
+    }
+    let said = |e: lettre::transport::smtp::Error| checked_failure(e, host);
+    let mut conn = open(server, said)?;
+    let signed = if user.is_empty() {
+        Ok(())
+    } else if conn.server_info().get_auth_mechanism(DEFAULT_MECHANISMS).is_none() {
+        // Nothing to answer: the password stays here.
+        let unsecured = if server.security == Security::None { ": servers often offer one only over SSL/TLS or STARTTLS" } else { "" };
+        Err(NetError::Protocol(format!("{host} offers no sign-in Quatrelle knows (PLAIN or LOGIN){unsecured}")))
+    } else {
+        conn.auth(DEFAULT_MECHANISMS, &Credentials::new(user.to_string(), password.to_string())).map(|_| ()).map_err(said)
+    };
+    // QUIT, and the connection closed: the last word sent.
+    conn.abort();
+    signed
+}
+
+/// What a check's failure means ([`sign_in_only`]): a reply as [`failure`] reads it; otherwise
+/// what the network said, kept (a port nothing listens on, no answer in time), or the secure
+/// connection's failure, a certificate's in plain words ([`crate::stream::handshake_failed`]).
+/// Sending reads them all as no answer ([`failure`]), which they are for a message.
+fn checked_failure(e: lettre::transport::smtp::Error, host: &str) -> NetError {
+    if e.is_permanent() || e.is_transient() {
+        return failure(e, &[]);
+    }
+    let mut source = std::error::Error::source(&e);
+    while let Some(cause) = source {
+        if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+            if io.get_ref().is_some_and(|inner| inner.is::<rustls::Error>()) {
+                return NetError::Tls(crate::stream::handshake_failed(host, io));
+            }
+            return NetError::Io(std::io::Error::new(io.kind(), e.to_string()));
+        }
+        source = cause.source();
+    }
+    if e.is_tls() { NetError::Tls(e.to_string()) } else { NetError::Io(std::io::Error::other(e.to_string())) }
 }
 
 /// MAIL, RCPT, DATA and the message, as lettre's `SmtpConnection::send` goes through them, one

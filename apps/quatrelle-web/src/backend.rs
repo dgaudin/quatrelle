@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use quatrelle_engine::model::{AccountConfig, Event, Folder, FolderRole, Job, Op, SyncStatus, WebexError};
+use quatrelle_engine::model::{AccountConfig, Checked, Event, Folder, FolderRole, Job, Op, SyncStatus, WebexError};
 use quatrelle_engine::store::Store;
 use quatrelle_jmap::{Client, Error, State, SyncOptions};
 use quatrelle_ui_egui::Backend;
@@ -493,6 +493,7 @@ async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::Discover { .. }
+        | Job::CheckAccount { .. }
         | Job::SignIn { .. }
         | Job::ImportPst { .. }
         | Job::StopImport { .. }
@@ -656,6 +657,8 @@ impl Backend for WebBackend {
             }
             // No autoconfiguration in the browser: the user gives the JMAP address.
             Job::Discover { email } => emit(sh, Event::Discovered { email, config: None, source: String::new(), unverified: false }),
+            // Nor a check before an account is added: it's added, and connecting says how it went.
+            Job::CheckAccount { check, .. } => emit(sh, Event::AccountChecked { check, incoming: Checked::Skipped, outgoing: Checked::Skipped }),
             Job::SignIn { account } => {
                 status(sh, &account.id, SyncStatus::NeedsPassword { error: "signing in through Google or Microsoft needs the desktop app".into() })
             }

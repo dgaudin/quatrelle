@@ -546,6 +546,7 @@ impl Session {
                     }
                 }
             }
+            Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
             Event::Discovered { email, config, source, unverified } => {
                 let email = email.trim().to_ascii_lowercase();
                 if unverified && config.is_some() {

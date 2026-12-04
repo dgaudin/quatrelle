@@ -283,14 +283,18 @@ pub fn is_public(ip: std::net::IpAddr) -> bool {
     }
 }
 
+/// A server name that doesn't resolve: almost always a mistyped or guessed one. Its words start
+/// with "no server called", which an account's settings check reads as the name's fault.
+pub(crate) fn no_such_server(host: &str, e: &io::Error) -> NetError {
+    NetError::Io(io::Error::new(
+        e.kind(),
+        format!("no server called {host} could be found: check the server name in Server settings, and that this computer is online ({e})"),
+    ))
+}
+
 fn connect(host: &str, port: u16, public_only: bool, until: Option<Instant>) -> Result<TcpStream> {
     // A name that doesn't resolve is almost always a mistyped or guessed server name.
-    let addrs = (host, port).to_socket_addrs().map_err(|e| {
-        NetError::Io(io::Error::new(
-            e.kind(),
-            format!("no server called {host} could be found: check the server name in Server settings, and that this computer is online ({e})"),
-        ))
-    })?;
+    let addrs = (host, port).to_socket_addrs().map_err(|e| no_such_server(host, &e))?;
     let mut last = io::Error::new(io::ErrorKind::NotFound, format!("{host}: no address"));
     let found: Vec<SocketAddr> = addrs.take(64).collect();
     let reachable: Vec<SocketAddr> = if public_only { found.iter().copied().filter(|a| is_public(a.ip())).collect() } else { found.clone() };
@@ -388,12 +392,36 @@ pub fn tls_within(sock: TcpStream, host: &str, until: Instant) -> Result<Stream>
 /// A TLS client for `host`, verifying its certificate against it.
 fn client(host: &str) -> Result<ClientConnection> {
     let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
+    #[cfg(test)]
+    if TEST_CA_FOR.lock().is_ok_and(|hosts| hosts.iter().any(|h| h == host)) {
+        let roots = trust::root_store(&[trust::test_certs::internal_ca()], trust::distrusted());
+        let config = trust::client_config(roots, Arc::clone(trust::distrusted())).map_err(NetError::Tls)?;
+        return ClientConnection::new(config, name).map_err(|e| NetError::Tls(e.to_string()));
+    }
     ClientConnection::new(tls_config()?, name).map_err(|e| NetError::Tls(e.to_string()))
 }
 
+/// The tests' own servers named here are checked against the tests' internal CA as well as the
+/// usual roots, so a certificate it signed for other names meets the name check. Only in the
+/// tests: no exception to the checks exists otherwise.
+#[cfg(test)]
+pub(crate) static TEST_CA_FOR: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether a secure connection's failure (its words, as [`handshake_failed`] or rustls gives
+/// them) is the server's certificate refused: no authority vouches for it, it's out of date, or
+/// it's made out to other names. The settings check says it as a certificate to check with the
+/// server's administrator, never one to be added anyway.
+pub(crate) fn certificate_refused(said: &str) -> bool {
+    // rustls's words for `Error::InvalidCertificate`, and [`not_for_this_name`]'s.
+    said.contains("invalid peer certificate") || said.contains(CERTIFICATE_SHOWN)
+}
+
+/// How [`not_for_this_name`]'s words start, after the server's name.
+const CERTIFICATE_SHOWN: &str = "The certificate ";
+
 /// What a handshake that failed says: a certificate made out to other names says which
 /// ([`not_for_this_name`]); anything else, rustls's own words.
-fn handshake_failed(host: &str, e: &io::Error) -> String {
+pub(crate) fn handshake_failed(host: &str, e: &io::Error) -> String {
     use rustls::{CertificateError, Error as E};
     match e.get_ref().and_then(|inner| inner.downcast_ref::<E>()) {
         Some(E::InvalidCertificate(CertificateError::NotValidForNameContext { presented, .. })) => not_for_this_name(host, presented),
@@ -421,14 +449,14 @@ fn not_for_this_name(host: &str, presented: &[String]) -> String {
     let named = match names.split_last() {
         None => {
             return format!(
-                "The certificate {host} shows names no server, so it can't be checked: ask the server's administrator for one made out to {host}"
+                "{CERTIFICATE_SHOWN}{host} shows names no server, so it can't be checked: ask the server's administrator for one made out to {host}"
             );
         }
         Some((last, [])) => last.clone(),
         Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
     };
     format!(
-        "The certificate {host} shows is for {named}, not for {host}. Put the server name your mail service gives in \
+        "{CERTIFICATE_SHOWN}{host} shows is for {named}, not for {host}. Put the server name your mail service gives in \
          the account's server settings (it will be one of those), or ask {host}'s administrator for a certificate made out to it"
     )
 }
@@ -518,6 +546,27 @@ mod tests {
         // A hostile certificate's names: only so many, only so long.
         let e = wrong((0..100).map(|i| format!(r#"DnsName("{}{i}.example")"#, "a".repeat(500))).collect());
         assert!(e.len() < 2000, "{}", e.len());
+    }
+
+    /// A certificate refused is told from the other ways a secure connection fails, by rustls's
+    /// words and the plain ones above: the settings check never offers to go on past one.
+    #[test]
+    fn a_certificate_refused_is_told_from_other_tls_failures() {
+        use rustls::{CertificateError, Error, pki_types::ServerName};
+        let io = |e: Error| std::io::Error::new(std::io::ErrorKind::InvalidData, e);
+        let other_names = Error::InvalidCertificate(CertificateError::NotValidForNameContext {
+            expected: ServerName::try_from("imap.example.org").unwrap().to_owned(),
+            presented: vec![r#"DnsName("mail.example")"#.into()],
+        });
+        for refused in [other_names, Error::InvalidCertificate(CertificateError::UnknownIssuer), Error::InvalidCertificate(CertificateError::Expired)]
+        {
+            let said = super::handshake_failed("imap.example.org", &io(refused));
+            assert!(super::certificate_refused(&said), "{said}");
+            assert!(super::certificate_refused(&crate::NetError::Tls(said).to_string()));
+        }
+        let corrupt = super::handshake_failed("imap.example.org", &io(Error::InvalidMessage(rustls::InvalidMessage::InvalidContentType)));
+        assert!(!super::certificate_refused(&corrupt), "{corrupt}");
+        assert!(!super::certificate_refused("the server does not offer STARTTLS"));
     }
 
     #[test]

@@ -5,8 +5,11 @@
 
 use super::*;
 
+mod checking;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = checking::commands();
+    all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {
             let account = account_param(s, v)?;
             let folder = match (p::str(v, "folder"), p::str(v, "role")) {
@@ -227,7 +230,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_vacation_at(&id, vacation, from_time, until_time)
         })
         .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, kept as they are in place of the days' times), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#),
-    ]
+    ]);
+    all
 }
 
 pub(super) fn server(v: &Value, prefix: &str, guess: &ServerConfig) -> Result<ServerConfig, CmdError> {
@@ -247,6 +251,30 @@ pub(super) fn server(v: &Value, prefix: &str, guess: &ServerConfig) -> Result<Se
 }
 
 pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
+    let NewAccount { config, password, smtp_password, pst } = new_account(s, v)?;
+    let id = s.add_account(config, password)?;
+    if let Some(pw) = smtp_password {
+        s.keep_smtp_password(&id, pw);
+    }
+    // `pst`: an existing data file whose mail comes into the account first.
+    if let Some(path) = pst {
+        s.attach_data_file(&id, &path)?;
+    }
+    Ok(json!({"account": id}))
+}
+
+/// The account `account.add` makes from its params, and what goes with it: what
+/// `account.check` checks before it's added.
+pub(super) struct NewAccount {
+    pub(super) config: AccountConfig,
+    pub(super) password: Option<String>,
+    /// The outgoing server's own password.
+    pub(super) smtp_password: Option<String>,
+    /// A data file whose mail comes in first.
+    pub(super) pst: Option<String>,
+}
+
+pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError> {
     let email = p::req_str(v, "email")?;
     let guess = AccountConfig::guess(email);
     let local = p::bool(v, "local").unwrap_or(false);
@@ -362,15 +390,8 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
     // The outgoing server's own sign-in (IMAP or POP with SMTP).
     let mut config = config;
     let smtp_password = smtp_sign_in(v, &mut config, true)?;
-    let id = s.add_account(config, password)?;
-    if let Some(pw) = smtp_password {
-        s.keep_smtp_password(&id, pw);
-    }
-    // `pst`: an existing data file whose mail comes into the account first.
-    if let Some(path) = p::str(v, "pst").map(str::trim).filter(|p| !p.is_empty()) {
-        s.attach_data_file(&id, path)?;
-    }
-    Ok(json!({"account": id}))
+    let pst = p::str(v, "pst").map(str::trim).filter(|p| !p.is_empty()).map(str::to_string);
+    Ok(NewAccount { config, password, smtp_password, pst })
 }
 
 /// `oauthClientId` / `oauthTenant`: an organisation's own Microsoft app registration. `None`
@@ -430,6 +451,18 @@ pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
+    let id = p::req_str(v, "account")?;
+    let (c, smtp_password) = updated_account(s, v)?;
+    let done = s.update_account(c, None)?;
+    if let Some(pw) = smtp_password {
+        s.keep_smtp_password(id, pw);
+    }
+    Ok(done)
+}
+
+/// The account as `account.update`'s params change it, and the outgoing server's own password
+/// given with them: what `account.check` checks before it's saved.
+pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, Option<String>), CmdError> {
     let id = p::req_str(v, "account")?;
     let mut c = s.account(id).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
     if c.is_local() {
@@ -499,11 +532,7 @@ pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
         c.oauth_tenant = t;
     }
     let smtp_password = smtp_sign_in(v, &mut c, false)?;
-    let done = s.update_account(c, None)?;
-    if let Some(pw) = smtp_password {
-        s.keep_smtp_password(id, pw);
-    }
-    Ok(done)
+    Ok((c, smtp_password))
 }
 
 /// The outgoing server's own sign-in, as Outlook's "Log on using" for SMTP (issue #3: its user

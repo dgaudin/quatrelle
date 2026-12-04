@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod checking;
+pub use checking::AccountCheck;
 mod downloading;
 pub(crate) use downloading::DownloadAll;
 mod importing;

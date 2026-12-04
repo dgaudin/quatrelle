@@ -246,6 +246,9 @@ pub struct Data {
     pub scopes: Vec<String>,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
+    /// The scheme each request's `Authorization` named (`""`: none), in order: what went before
+    /// the server's challenge.
+    pub authorizations: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent`: a server that lets in only
     /// the clients it knows.
     pub only_agent: Option<String>,
@@ -471,6 +474,7 @@ impl Default for Data {
             list_members: Vec::new(),
             scopes: Vec::new(),
             agents: Vec::new(),
+            authorizations: Vec::new(),
             only_agent: None,
             slow_sync: None,
             sync_gate: None,

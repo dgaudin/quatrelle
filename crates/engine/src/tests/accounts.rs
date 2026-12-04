@@ -6,6 +6,7 @@
 use super::*;
 
 mod automatic_replies;
+mod checking;
 mod data_files;
 mod importing;
 mod trust;

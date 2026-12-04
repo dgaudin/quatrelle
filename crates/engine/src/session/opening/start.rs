@@ -144,6 +144,8 @@ impl Session {
             pictures_for: BTreeSet::new(),
             discovered: HashMap::new(),
             discovered_unverified: BTreeSet::new(),
+            account_check: None,
+            checks: 0,
             held: HashMap::new(),
             importing: HashMap::new(),
             unfinished_imports: HashMap::new(),

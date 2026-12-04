@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod checking;
 mod data_file;
 mod importing;
 #[cfg(test)]
@@ -283,6 +284,7 @@ impl Pool {
                     log::warn!("autoconfiguration: {e}");
                 }
             }
+            Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
             Job::ImportPst { account, path } => self.import_pst(account, path, None),
             Job::ResumeImport { account, path, allow_changed } => self.import_pst(account, path, Some(allow_changed)),
             Job::StopImport { account } => self.stop_import(&account),

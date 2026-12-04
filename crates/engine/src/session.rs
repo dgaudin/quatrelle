@@ -46,7 +46,7 @@ mod writing;
 // named here as before.
 use accounts::DownloadAll;
 pub use accounts::{
-    ACCOUNTS_UNREAD, AccountState, Cancel, ImportState, UnfinishedImport, UpdateCheck, VacationState, WorkKind, WorkLine, newer_release,
+    ACCOUNTS_UNREAD, AccountCheck, AccountState, Cancel, ImportState, UnfinishedImport, UpdateCheck, VacationState, WorkKind, WorkLine, newer_release,
 };
 use changing::UNDO_DEPTH;
 pub use changing::{MarkWork, Undo};
@@ -468,6 +468,10 @@ pub struct Session {
     /// The addresses whose settings were found through DNS records nothing vouches for
     /// (`Event::Discovered::unverified`): see `found_unconfirmed`.
     pub discovered_unverified: BTreeSet<String>,
+    /// The latest check of an account's settings (Connect and Save in its windows), and the
+    /// number the last one was asked with.
+    account_check: Option<accounts::AccountCheck>,
+    checks: u64,
     /// Accounts waiting for a data file to come in before they connect (their start).
     held: HashMap<String, Job>,
     /// The data files being imported, by account, and the imports left unfinished (read from

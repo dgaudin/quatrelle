@@ -15,6 +15,7 @@ mod view;
 fn every_command_survives_junk_params() {
     let mut s = sample_session("junk");
     let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).collect();
+    assert!(ids.contains(&"account.check"), "the settings check takes junk too");
     let junk = [
         json!(null),
         json!({}),
@@ -23,6 +24,7 @@ fn every_command_survives_junk_params() {
         json!({"value": "sideways", "index": -1, "path": "", "data": [999, -4]}),
         json!({"query": "\"unterminated from: -", "scope": 3}),
         json!({"email": "@", "password": "", "imapPort": 99_999_999}),
+        json!({"account": "sample", "password": 5, "smtpUsername": [], "smtpPassword": {}, "ews": true, "jmap": null}),
         json!({"index": 1e300, "limit": -5, "on": "yes", "width": 1e300, "height": -3}),
         json!({"width": "wide", "height": 120.5, "uid": "x"}),
         json!({"url": "https://acme.webex.com/meet/x", "was": 3, "name": [1], "details": {"a": 1}, "remove": "yes", "uid": 5, "conference": {"url": [], "label": {}}}),

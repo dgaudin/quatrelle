@@ -160,6 +160,12 @@ pub enum Job {
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
     /// Look up the server settings for an address (autoconfiguration).
     Discover { email: String },
+    /// Check an account's settings before it's added or its servers change: its incoming server
+    /// and its outgoing one each signed in to once, nothing read or written, then left. `password`
+    /// is what was typed; `None` takes the one kept for `account.id` (its servers changed, the
+    /// password not), and `smtp_password` the outgoing server's own likewise. Answered by
+    /// [`Event::AccountChecked`] with the same `check`.
+    CheckAccount { check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret> },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
@@ -523,6 +529,8 @@ impl Job {
             | Job::GetMailTips { account, .. } => account,
             Job::FetchUrl { .. }
             | Job::Discover { .. }
+            // Not an account's yet (or not as it is): checked on a thread of its own.
+            | Job::CheckAccount { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates
@@ -626,6 +634,8 @@ pub use importing::{
     IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_FOLDERS_UNREAD, IMPORT_NO_JOURNAL, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS,
 };
 
+mod check;
+pub use check::{Checked, CheckedAt};
 mod copying;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;

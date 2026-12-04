@@ -337,6 +337,7 @@ impl Worker {
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
+            | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::ImportPst { .. }
             | Job::StopImport { .. }

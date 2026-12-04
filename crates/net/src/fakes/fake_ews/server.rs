@@ -140,6 +140,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         let only = {
             let mut d = shared.lock().unwrap();
             d.agents.push(agent.clone());
+            d.authorizations.push(auth.split(' ').next().unwrap_or_default().to_string());
             d.only_agent.clone()
         };
         if only.is_some_and(|o| o != agent) {

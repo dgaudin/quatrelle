@@ -169,6 +169,13 @@ pub enum Event {
         #[serde(default)]
         unverified: bool,
     },
+    /// How an account's settings checked ([`Job::CheckAccount`] with this `check`): its incoming
+    /// server (IMAP, POP, JMAP or Exchange) and its outgoing one (SMTP).
+    AccountChecked {
+        check: u64,
+        incoming: Checked,
+        outgoing: Checked,
+    },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {
         url: String,

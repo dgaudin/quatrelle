@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use quatrelle_engine::Session;
 use quatrelle_engine::model::job::Secret;
-use quatrelle_engine::model::{Event, Job, SyncStatus};
+use quatrelle_engine::model::{Checked, Event, Job, SyncStatus};
 use quatrelle_engine::store::Store;
 use quatrelle_net::worker::{MemoryCredentials, Pool};
 use serde_json::{Value, json};
@@ -214,6 +214,7 @@ fn work_of(j: &Job) -> Work {
         Job::FetchEventFile { .. } => Account("an appointment's file"),
         Job::FetchUrl { .. } => Pool("a picture"),
         Job::Discover { .. } => Pool("finding an address's servers"),
+        Job::CheckAccount { .. } => Pool("checking an account's settings"),
         Job::CheckUpdates => Pool("the update check"),
         Job::AskLlm { .. } | Job::ListLlmModels { .. } => Pool("the language model"),
         Job::CheckRevocation { .. } => Pool("a certificate's revocation"),
@@ -324,6 +325,13 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::FetchEventFile { ask, .. }, Event::EventFile { ask: k, error, .. }) if k == ask => Some(said(error)),
         (Job::FetchUrl { url }, Event::Fetched { url: u, error, .. }) if u == url => Some(said(error)),
         (Job::Discover { email }, Event::Discovered { email: m, .. }) if m == email => Some(Ok(())),
+        (Job::CheckAccount { check, .. }, Event::AccountChecked { check: c, incoming, outgoing }) if c == check => {
+            let failed: Vec<String> = [incoming, outgoing]
+                .into_iter()
+                .filter_map(|c| if let Checked::Failed { error, .. } = c { Some(error.clone()) } else { None })
+                .collect();
+            Some(if failed.is_empty() { Ok(()) } else { Err(failed.join("; ")) })
+        }
         (Job::CheckUpdates, Event::Releases { error, .. }) => Some(said(error)),
         (Job::AskLlm { id, .. }, Event::LlmAnswered { id: i, error, .. }) if i == id => Some(said(error)),
         (Job::ListLlmModels { url }, Event::LlmModels { url: u, error, .. }) if u == url => Some(said(error)),
