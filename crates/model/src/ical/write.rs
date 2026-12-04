@@ -51,8 +51,10 @@ fn mailbox(prop: &str, a: &Attendee) -> String {
     if !a.role.is_empty() {
         s.push_str(&format!(";ROLE={}", a.role.replace(|c: char| !c.is_ascii_alphanumeric() && c != '-', "")));
     }
-    if a.is_resource() {
-        s.push_str(&format!(";CUTYPE={}", a.cutype));
+    // Its kind as it came (a room, equipment, a group…): nothing a value can add to the line.
+    let cutype = cutype_kept(&a.cutype);
+    if !cutype.is_empty() {
+        s.push_str(&format!(";CUTYPE={cutype}"));
     }
     s.push_str(&format!(":mailto:{}", a.email.replace(['\r', '\n'], "")));
     s

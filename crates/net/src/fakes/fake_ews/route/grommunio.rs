@@ -37,6 +37,11 @@ pub struct Grommunio {
     /// said disabled whatever the recipient's (as seen; a test may lift that).
     pub oof_reply: bool,
     pub oof_always_disabled: bool,
+    /// The room lists are made up, one per domain with rooms (`rooms@<domain>`, a public list
+    /// named after the domain), left out where there are no rooms; `GetRooms` answers by the
+    /// domain of the list asked about, the rooms' addresses as written. Rooms only: equipment
+    /// isn't listed.
+    pub rooms_by_domain: bool,
 }
 
 impl Grommunio {
@@ -54,6 +59,7 @@ impl Grommunio {
             unknown_find_people: true,
             oof_reply: true,
             oof_always_disabled: true,
+            rooms_by_domain: true,
             ..Default::default()
         }
     }

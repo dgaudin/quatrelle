@@ -173,6 +173,20 @@ pub(super) fn role_of(param: Option<&str>) -> String {
     }
 }
 
+/// A guest's kind (`CUTYPE`, RFC 5545 §3.2.3) as kept, to be written back as it came: in
+/// capitals, of letters, digits and `-` alone, 30 of them at most (it goes back into a line); a
+/// person's (`INDIVIDUAL`, the default) kept empty.
+pub fn cutype_kept(v: &str) -> String {
+    let t: String = v.trim().trim_matches('"').chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(30).collect();
+    let t = t.to_ascii_uppercase();
+    if t == "INDIVIDUAL" { String::new() } else { t }
+}
+
+/// Whether a kind is a room's or equipment's, which its own calendar answers for.
+pub fn is_resource_type(cutype: &str) -> bool {
+    matches!(cutype, "ROOM" | "RESOURCE")
+}
+
 /// Read one of the properties this module knows into `e`; `false` for any other. `said`: the
 /// event's Microsoft status was read already (it says more than `TRANSP`, whichever comes first).
 pub(super) fn read(e: &mut CalEvent, name: &str, value: &str, said: &mut bool) -> bool {

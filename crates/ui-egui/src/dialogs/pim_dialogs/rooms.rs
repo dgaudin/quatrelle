@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The Room Finder: the rooms the account's server offers (its room lists, as Outlook's Room
-//! Finder lists them), or those its calendar knows where the server has no lists set up, to
-//! book one for the meeting; and any room by its address.
+//! Finder lists them, or a calendar server's rooms and equipment), or those its calendar knows
+//! where the server has none, to book one for the meeting; and any room by its address. And the
+//! Rooms… menu at the end of the place's row: the same rooms and equipment, a click booking one.
 
 use quatrelle_engine::Fetched;
 
@@ -35,6 +36,52 @@ pub(super) fn with_finder_toggle(ui: &mut Ui, f: &mut EventForm, line: impl FnOn
         });
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), line);
     });
+}
+
+/// The rooms and equipment a menu lists at most (the Room Finder filters the rest).
+const MENU_ROOMS: usize = 200;
+
+/// The Rooms… button at the end of the place's row: a menu of the rooms and equipment the
+/// account offers, as the Room Finder has them, those booked marked; a click books one (a room's
+/// name becomes the place unless one was typed; equipment is no place) or frees it. Asked for
+/// once, as the menu first opens.
+pub(super) fn rooms_menu(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+    let account = f.account_id();
+    let known = s.rooms_now(&account);
+    let open = ui.menu_button((widgets::menu_icon(Some(Icon::Room)), tl!("Rooms…")), |ui| {
+        ui.set_max_width(320.0);
+        match known {
+            None | Some(Fetched::Loading) => {
+                ui.label(RichText::new(tl!("Looking for rooms…")).color(t.dim));
+            }
+            Some(Fetched::Failed(e)) => {
+                ui.label(RichText::new(tf!("The rooms couldn't be read: {error}", error = e)).color(t.danger));
+            }
+            Some(Fetched::Ready(finder)) if finder.rooms.is_empty() => {
+                ui.label(RichText::new(tl!("No rooms are offered here yet: a room booked in one of your meetings shows here.")).color(t.dim));
+            }
+            Some(Fetched::Ready(finder)) => {
+                egui::ScrollArea::vertical().id_salt("rooms-menu").max_height(320.0).show(ui, |ui| {
+                    for r in finder.rooms.iter().take(MENU_ROOMS) {
+                        let booked = f.rooms.iter().any(|(_, e)| e.eq_ignore_ascii_case(&r.email));
+                        let icon = if r.equipment { Icon::Equipment } else { Icon::Room };
+                        let label = room_label(r);
+                        if ui.add(egui::Button::selectable(booked, (widgets::menu_icon(Some(icon)), label))).on_hover_text(&r.email).clicked() {
+                            toggle(f, r.equipment, &r.name, &r.email);
+                        }
+                    }
+                });
+            }
+        }
+    });
+    if open.inner.is_some() && known.is_none() {
+        acts.push(Action::Run("calendar.rooms", json!({"account": account})));
+    }
+}
+
+/// A room's name as a list shows it, equipment said so.
+fn room_label(r: &quatrelle_engine::model::scheduling::Room) -> String {
+    if r.equipment { tf!("{name} (equipment)", name = r.name).to_string() } else { r.name.clone() }
 }
 
 /// The Room Finder under its row: the list to choose from (when the server has lists), a
@@ -97,13 +144,14 @@ pub(super) fn finder(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, ac
                         for r in rooms {
                             let booked = f.rooms.iter().any(|(_, e)| *e == r.email);
                             let shown = st.shown.as_ref().is_some_and(|(_, e)| *e == r.email);
-                            let label = if r.list.is_empty() || chosen.is_some() { r.name.clone() } else { format!("{} · {}", r.name, r.list) };
+                            let name = room_label(r);
+                            let label = if r.list.is_empty() || chosen.is_some() { name } else { format!("{name} · {}", r.list) };
                             let row = room_row(ui, t, room_row_id(f.window, &r.email), &label, booked, shown).on_hover_text(&r.email);
                             if row.clicked() {
                                 st.shown = Some((r.name.clone(), r.email.clone()));
                             }
                             if row.double_clicked() {
-                                toggle(f, &r.name, &r.email);
+                                toggle(f, r.equipment, &r.name, &r.email);
                             }
                         }
                     });
@@ -132,7 +180,7 @@ pub(super) fn finder(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, ac
                     let booked = f.rooms.iter().any(|(_, e)| *e == email);
                     let label = if booked { "Remove this room" } else { "Book this room" };
                     if ui.button(tl!(label)).clicked() {
-                        toggle(f, &name, &email);
+                        toggle(f, s.is_equipment(Some(&account), &email), &name, &email);
                     }
                 });
             });
@@ -156,10 +204,12 @@ pub(super) fn finder(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, ac
     f.finder = Some(st);
 }
 
-/// Book a room, or free it when it's booked.
-fn toggle(f: &mut EventForm, name: &str, email: &str) {
+/// Book a room or equipment, or free it when it's booked.
+fn toggle(f: &mut EventForm, equipment: bool, name: &str, email: &str) {
     if f.rooms.iter().any(|(_, e)| e.eq_ignore_ascii_case(email)) {
         f.remove_room(email);
+    } else if equipment {
+        f.add_equipment(name, email);
     } else {
         f.add_room(name, email);
     }

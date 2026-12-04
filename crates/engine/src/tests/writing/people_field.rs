@@ -41,7 +41,7 @@ fn seine(account: &str) -> Event {
     Event::Rooms {
         account: account.into(),
         lists: Vec::new(),
-        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into() }],
+        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into(), ..Default::default() }],
         error: None,
     }
 }
@@ -66,7 +66,7 @@ fn rooms_are_known_from_the_lists_loaded_at_start_up_and_a_day_later() {
     s.apply(Event::Rooms {
         account: gal.clone(),
         lists: vec![RoomList { email: "rooms.paris@contoso.example".into(), name: "Paris".into() }],
-        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into() }],
+        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into(), ..Default::default() }],
         error: None,
     });
     assert_eq!(s.addressee_kind(Some(&gal), "Room.Seine@contoso.example"), AddresseeKind::Room);

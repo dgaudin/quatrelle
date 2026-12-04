@@ -50,6 +50,9 @@ pub struct EventForm {
     pub rooms_line: String,
     /// The Room Finder, while it's open.
     pub finder: Option<RoomFinderUi>,
+    /// Which of the rooms are equipment the server listed (addresses in lower case): booked,
+    /// but no place.
+    pub equipment: Vec<String>,
     /// The Scheduling Assistant is shown; the local day it shows (`None`: the meeting's); a
     /// drag of the meeting's slot in it.
     pub scheduling: bool,
@@ -240,6 +243,7 @@ impl EventForm {
             new_times: !e.no_new_times,
             rooms: e.attendees.iter().filter(|a| a.is_resource()).map(|a| (shown(a), a.email.clone())).collect(),
             rooms_line: line_of(e.attendees.iter().filter(|a| a.is_resource()).map(|a| room_entry(&a.name, &a.email))),
+            equipment: e.attendees.iter().filter(|a| s.is_equipment(Some(account), &a.email)).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
             asks_cancel: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()))
                 && !e.attendees.is_empty()
@@ -280,9 +284,25 @@ impl EventForm {
         self.teams_meeting_id.is_some() || self.teams_online
     }
 
-    /// The rooms' names, as the place reads when the meeting is held in them.
+    /// The rooms' names, as the place reads when the meeting is held in them (equipment is no
+    /// place).
     pub fn rooms_text(&self) -> String {
-        self.rooms.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("; ")
+        let place = |e: &str| !self.equipment.iter().any(|q| q.eq_ignore_ascii_case(e));
+        self.rooms.iter().filter(|(_, e)| place(e)).map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("; ")
+    }
+
+    /// Know an address as equipment the server listed: booked, it isn't the place.
+    pub fn mark_equipment(&mut self, email: &str) {
+        let email = email.trim().to_ascii_lowercase();
+        if !self.equipment.contains(&email) && self.equipment.len() < MAX_ROOMS {
+            self.equipment.push(email);
+        }
+    }
+
+    /// Book equipment: as a room ([`EventForm::add_room`]), the place left as it was.
+    pub fn add_equipment(&mut self, name: &str, email: &str) -> bool {
+        self.mark_equipment(email);
+        self.add_room(name, email)
     }
 
     /// Book a room: it joins the rooms (and the Rooms line, unless an entry there has its

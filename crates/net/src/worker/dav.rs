@@ -262,6 +262,16 @@ impl Worker {
         self.dav_done(done);
     }
 
+    /// The rooms and equipment the account's CalDAV server lists, from the calendars' home
+    /// found before (none where none was), signed in as a sync is.
+    pub(super) fn dav_rooms(&self) -> Result<Vec<quatrelle_model::scheduling::Room>> {
+        let pim: Pim = self.store.load_account_doc(&self.acc.id, quatrelle_model::pim::PIM_DOC).unwrap_or_default();
+        let Some(home) = pim.caldav_home.clone().filter(|h| !h.is_empty()) else { return Ok(Vec::new()) };
+        let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
+        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
+        crate::dav::Dav::for_account(&user, &password, &self.acc, &pim).rooms(&home)
+    }
+
     /// What the server told of in the account's own calendar or contacts (on-premises Exchange):
     /// those two read by their changes alone, a few requests on the connection new mail comes on,
     /// not the whole sync (a real calendar's few hundred appointments, 3 to 6 s, at each change, 06/11). The
@@ -351,7 +361,7 @@ impl Worker {
 
 /// Whether an account's calendars are looked for over CalDAV and CardDAV: OAuth tokens are for
 /// mail only, Exchange has its own way, and Google's take no password.
-fn looks_for_calendars(acc: &AccountConfig) -> bool {
+pub(super) fn looks_for_calendars(acc: &AccountConfig) -> bool {
     acc.oauth.is_none() && acc.ews.is_none() && !quatrelle_model::google_mailbox(&acc.imap.host, &acc.smtp.host)
 }
 

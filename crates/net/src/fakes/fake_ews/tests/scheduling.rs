@@ -56,6 +56,39 @@ fn rooms_come_from_the_lists_the_server_has() {
     assert!(crate::ews_pim::scheduling::rooms(&client(&server)).is_err());
 }
 
+/// grommunio's rooms: a made-up list per domain with rooms (`rooms@<domain>`), the rooms of the
+/// domain asked about, their addresses as written; no lists at all where there are no rooms.
+/// Read the same as Exchange's.
+#[test]
+fn grommunios_rooms_by_domain_are_read() {
+    let mut d = Data { grommunio: crate::fakes::fake_ews::Grommunio { rooms_by_domain: true, ..Default::default() }, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.rooms = vec![
+        ("Salle Rhône".into(), "Room.Rhone@contoso.example".into(), String::new()),
+        ("Harbour".into(), "harbour@example.org".into(), String::new()),
+        ("Salle Seine".into(), "room.seine@contoso.example".into(), String::new()),
+    ];
+    let server = serve(d);
+    let (lists, rooms) = crate::ews_pim::scheduling::rooms(&client(&server)).unwrap();
+    let got: Vec<(&str, &str)> = lists.iter().map(|l| (l.email.as_str(), l.name.as_str())).collect();
+    assert_eq!(got, [("rooms@contoso.example", "contoso.example"), ("rooms@example.org", "example.org")]);
+    let got: Vec<(&str, &str)> = rooms.iter().map(|r| (r.email.as_str(), r.list.as_str())).collect();
+    assert_eq!(
+        got,
+        [
+            ("room.rhone@contoso.example", "contoso.example"),
+            ("room.seine@contoso.example", "contoso.example"),
+            ("harbour@example.org", "example.org")
+        ]
+    );
+    // No rooms: no lists, no error.
+    let mut d = Data { grommunio: crate::fakes::fake_ews::Grommunio::all(), ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let (lists, rooms) = crate::ews_pim::scheduling::rooms(&client(&server)).unwrap();
+    assert!(lists.is_empty() && rooms.is_empty());
+}
+
 /// Free/busy for the organizer, a colleague and a room: each one's calendar between the dates,
 /// in UTC; a mailbox the account may not read says so on its own; a window shorter than a day
 /// is asked for as a day (Exchange answers for nothing less).

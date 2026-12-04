@@ -516,8 +516,18 @@ fn header(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, people: &mut 
             }
         }
         times(ui, t, f, s);
+        // The place, and the rooms and equipment to book at its end (Rooms…).
         form_row(ui, t, false, None, "Location", |ui| {
-            field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
+            if !f.can_invite {
+                field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
+                return;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                super::rooms::rooms_menu(ui, f, s, t, acts);
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                    field(ui, &mut f.location, tl!("Add a place"), f32::INFINITY);
+                });
+            });
         });
         // The rooms booked are its Rooms line (the address book opens on its Resources), the
         // Room Finder's toggle after it.
@@ -529,8 +539,12 @@ fn header(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, people: &mut 
             }) {
                 open = Some(super::Line::Resources);
             }
-            // What the line books, as it changed (an entry typed, removed, or settled).
+            // What the line books, as it changed (an entry typed, removed, or settled); equipment
+            // the server listed is no place.
             let booked = people.addressees(field);
+            for b in booked.iter().filter(|b| s.is_equipment(Some(&account), &b.address)) {
+                f.mark_equipment(&b.address);
+            }
             if line != f.rooms_line || !f.books(&booked) {
                 f.rooms_from_field(&booked, line);
             }

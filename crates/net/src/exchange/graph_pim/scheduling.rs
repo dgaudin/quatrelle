@@ -4,7 +4,9 @@
 //! `findRoomLists`/`findRooms` where the sign-in hasn't `Place.Read.All`) and when people and
 //! rooms are busy (`getSchedule`, the Scheduling Assistant's free/busy).
 
-use quatrelle_model::scheduling::{Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, Room, RoomList, merge_slots};
+use quatrelle_model::scheduling::{
+    Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, Room, RoomList, lists_kept, merge_slots, room_kept, rooms_kept,
+};
 
 use super::*;
 
@@ -14,19 +16,18 @@ const SCHEDULES_PER_CALL: usize = 20;
 const MERGED_STEP: i64 = 30;
 
 /// A room or list as Graph gives it: `/places` names them `emailAddress` and `displayName`,
-/// `findRooms` `address` and `name`.
+/// `findRooms` `address` and `name`; kept if its address is one.
 fn room_of(v: &Value, list: &str) -> Option<Room> {
-    let email = [s(v, "emailAddress"), s(v, "address")].into_iter().find(|e| e.contains('@'))?.trim().to_ascii_lowercase();
-    if email.len() > 320 {
-        return None;
-    }
-    let name: String = [s(v, "displayName"), s(v, "name")].into_iter().find(|n| !n.trim().is_empty()).unwrap_or_else(|| email.clone());
-    Some(Room { name: name.trim().chars().take(200).collect(), email, list: list.to_string() })
+    let email = [s(v, "emailAddress"), s(v, "address")].into_iter().find(|e| e.contains('@'))?;
+    let name = [s(v, "displayName"), s(v, "name")].into_iter().find(|n| !n.trim().is_empty()).unwrap_or_default();
+    room_kept(&email, &name, list, false)
 }
 
 /// The rooms of every list, by whichever of Graph's two ways the sign-in allows: the Places
 /// API first, then the older functions. No lists at all is an empty answer (the directory has
-/// none, or the organisation set none up).
+/// none, or the organisation set none up). Each list is one request:
+/// [`MAX_ROOM_LISTS`](quatrelle_model::scheduling::MAX_ROOM_LISTS) of them at most, none once
+/// [`MAX_ROOMS`] rooms are found.
 pub fn rooms(c: &Client) -> Result<(Vec<RoomList>, Vec<Room>)> {
     let places = c.all("/places/microsoft.graph.roomList?$top=100", MAX_ROOMS);
     let (lists, by_list): (Vec<Value>, fn(&str) -> String) = match places {
@@ -36,19 +37,15 @@ pub fn rooms(c: &Client) -> Result<(Vec<RoomList>, Vec<Room>)> {
             (c.all("/me/findRoomLists", MAX_ROOMS)?, |email| format!("/me/findRooms(RoomList='{}')", seg(email)))
         }
     };
-    let lists: Vec<RoomList> =
-        lists.iter().filter_map(|v| room_of(v, "")).map(|r| RoomList { email: r.email, name: r.name }).take(MAX_ROOMS).collect();
+    let lists = lists_kept(lists.iter().filter_map(|v| room_of(v, "")).map(|r| RoomList { email: r.email, name: r.name }));
     let mut out: Vec<Room> = Vec::new();
     for l in &lists {
+        if out.len() >= MAX_ROOMS {
+            break;
+        }
         let label = if l.name.is_empty() { l.email.as_str() } else { l.name.as_str() };
         match c.all(&by_list(&l.email), MAX_ROOMS) {
-            Ok(found) => {
-                for r in found.iter().filter_map(|v| room_of(v, label)) {
-                    if !out.iter().any(|x| x.email == r.email) && out.len() < MAX_ROOMS {
-                        out.push(r);
-                    }
-                }
-            }
+            Ok(found) => out = rooms_kept(out.into_iter().chain(found.iter().filter_map(|v| room_of(v, label)))),
             Err(e) => log::info!("room list {}: {e}", l.email),
         }
     }
@@ -56,7 +53,7 @@ pub fn rooms(c: &Client) -> Result<(Vec<RoomList>, Vec<Room>)> {
     if lists.is_empty()
         && let Ok(all) = c.all("/me/findRooms", MAX_ROOMS)
     {
-        out.extend(all.iter().filter_map(|v| room_of(v, "")).take(MAX_ROOMS));
+        out = rooms_kept(all.iter().filter_map(|v| room_of(v, "")));
     }
     Ok((lists, out))
 }

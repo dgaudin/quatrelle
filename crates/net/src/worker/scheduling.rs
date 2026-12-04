@@ -9,16 +9,20 @@
 use super::*;
 
 impl Worker {
-    /// The server's room lists and rooms, answered with [`Event::Rooms`].
+    /// The server's room lists and rooms, answered with [`Event::Rooms`]: Exchange's and
+    /// Microsoft 365's room lists, or the rooms and equipment a CalDAV server keeps (no lists).
     pub(super) fn rooms(&mut self) {
         let r = (|| -> Result<(Vec<quatrelle_model::scheduling::RoomList>, Vec<quatrelle_model::scheduling::Room>)> {
+            if super::dav::looks_for_calendars(&self.acc) {
+                return self.dav_rooms().map(|rooms| (Vec::new(), rooms));
+            }
             if self.conn.is_none() {
                 self.connect()?;
             }
             match self.conn.as_ref() {
                 Some(Conn::Ews(c)) => crate::ews_pim::scheduling::rooms(c),
                 Some(Conn::Graph(c)) => crate::graph_pim::scheduling::rooms(c),
-                _ => Err(NetError::No("rooms are offered by Exchange and Microsoft 365 accounts".into())),
+                _ => Err(NetError::No("rooms are offered by Exchange, Microsoft 365 and calendar servers".into())),
             }
         })();
         let (lists, rooms, error) = match r {

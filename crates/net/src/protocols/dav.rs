@@ -18,6 +18,7 @@
 
 mod answers;
 mod discovery;
+mod rooms;
 mod syncing;
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,7 @@ use quatrelle_model::pim::Pim;
 use crate::http::{self, Request, Response, Url};
 use crate::{NetError, Result};
 pub use answers::{Item, multistatus};
+pub use rooms::{refusal_in, rooms_in};
 pub use syncing::sync;
 
 /// Largest answer read.
@@ -219,7 +221,11 @@ impl Dav {
             200..=299 => Ok(resp.header("ETag").unwrap_or_default().to_string()),
             401 | 403 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
             412 => Err(NetError::No("changed on the server meanwhile".into())),
-            s => Err(NetError::No(format!("the server didn't store it (HTTP {s})"))),
+            // A booking turned down as the meeting is stored (SOGo's room taken at that time).
+            s => Err(NetError::No(match refusal_in(s, &resp.body) {
+                Some(why) => format!("the server turned it down: {why}"),
+                None => format!("the server didn't store it (HTTP {s})"),
+            })),
         }
     }
 

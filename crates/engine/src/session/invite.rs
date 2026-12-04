@@ -588,10 +588,18 @@ impl Session {
     /// language (issue #235).
     pub fn send_invitations(&mut self, event: &CalEvent, account: &str, method: &str) -> Result<usize, CmdError> {
         let me = self.account(account).map(|a| a.config.email.to_ascii_lowercase()).unwrap_or_default();
+        // A room or equipment the account's CalDAV server listed is booked by that server as the
+        // meeting is stored (RFC 6638): it isn't mailed as well.
+        let booked = |a: &quatrelle_model::ical::Attendee| {
+            a.is_resource()
+                && self.people.rooms_from_server.contains(account)
+                && self.dav_lists_rooms(account)
+                && self.room_name(account, &a.email).is_some()
+        };
         let to: Vec<EmailAddress> = event
             .attendees
             .iter()
-            .filter(|a| !a.email.eq_ignore_ascii_case(&me) && addr::is_valid_email(&a.email))
+            .filter(|a| !a.email.eq_ignore_ascii_case(&me) && addr::is_valid_email(&a.email) && !booked(a))
             .map(|a| EmailAddress::new(a.name.clone(), a.email.clone()))
             .collect();
         if to.is_empty() {

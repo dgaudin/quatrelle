@@ -8,7 +8,9 @@
 //! the request's `TimeZone` is the fixed one that means UTC, and the answer's times, written
 //! without a zone, are read as UTC.
 
-use quatrelle_model::scheduling::{Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, Room, RoomList, merge_slots};
+use quatrelle_model::scheduling::{
+    Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, Room, RoomList, lists_kept, merge_slots, room_kept, rooms_kept,
+};
 
 use super::*;
 
@@ -27,58 +29,52 @@ fn answer<'a>(doc: &'a El, element: &str) -> Result<&'a El> {
     }
 }
 
-/// A mailbox element (`Name`, `EmailAddress`) as a room.
+/// A mailbox element (`Name`, `EmailAddress`) as a room, kept if its address is one.
 fn room_of(e: &El, list: &str) -> Option<Room> {
-    let email = text(e, "EmailAddress").to_ascii_lowercase();
-    if !email.contains('@') || email.len() > 320 {
-        return None;
-    }
-    let name = text(e, "Name").chars().take(200).collect::<String>();
-    Some(Room { name: if name.is_empty() { email.clone() } else { name }, email, list: list.to_string() })
+    room_kept(&text(e, "EmailAddress"), &text(e, "Name"), list, false)
 }
 
-/// The room lists the organisation set up: none where it set none up (many on-premises
-/// servers), which isn't an error.
+/// The room lists a `GetRoomLists` answer names: none where the organisation set none up (many
+/// on-premises servers, and grommunio, which leaves `RoomLists` out then), which isn't an error;
+/// [`MAX_ROOM_LISTS`](quatrelle_model::scheduling::MAX_ROOM_LISTS) at most.
+pub fn room_lists_read(doc: &El) -> Result<Vec<RoomList>> {
+    let m = answer(doc, "GetRoomListsResponse")?;
+    let found = m.child("RoomLists").into_iter().flat_map(|l| l.children("Address")).take(MAX_ROOMS).filter_map(|a| room_of(a, ""));
+    Ok(lists_kept(found.map(|r| RoomList { email: r.email, name: r.name })))
+}
+
+/// The rooms a `GetRooms` answer names, under the list's `label`: [`MAX_ROOMS`] at most.
+pub fn rooms_read(doc: &El, label: &str) -> Result<Vec<Room>> {
+    let m = answer(doc, "GetRoomsResponse")?;
+    let found =
+        m.child("Rooms").into_iter().flat_map(|l| l.children("Room")).take(MAX_ROOMS).filter_map(|r| r.child("Id").and_then(|id| room_of(id, label)));
+    Ok(rooms_kept(found))
+}
+
+/// The room lists the organisation set up.
 pub fn room_lists(c: &Client) -> Result<Vec<RoomList>> {
-    let doc = c.call("<m:GetRoomLists/>")?;
-    let m = answer(&doc, "GetRoomListsResponse")?;
-    let mut out = Vec::new();
-    for a in m.child("RoomLists").map(|l| l.children("Address").collect::<Vec<_>>()).unwrap_or_default().into_iter().take(MAX_ROOMS) {
-        if let Some(r) = room_of(a, "") {
-            out.push(RoomList { email: r.email, name: r.name });
-        }
-    }
-    Ok(out)
+    room_lists_read(&c.call("<m:GetRoomLists/>")?)
 }
 
 /// The rooms in one room list.
 pub fn rooms_in(c: &Client, list: &RoomList) -> Result<Vec<Room>> {
     let doc = c.call(&format!("<m:GetRooms><m:RoomList><t:EmailAddress>{}</t:EmailAddress></m:RoomList></m:GetRooms>", esc(&list.email)))?;
-    let m = answer(&doc, "GetRoomsResponse")?;
-    let label = if list.name.is_empty() { list.email.as_str() } else { list.name.as_str() };
-    let mut out = Vec::new();
-    for r in m.child("Rooms").map(|l| l.children("Room").collect::<Vec<_>>()).unwrap_or_default().into_iter().take(MAX_ROOMS) {
-        if let Some(room) = r.child("Id").and_then(|id| room_of(id, label)) {
-            out.push(room);
-        }
-    }
-    Ok(out)
+    rooms_read(&doc, if list.name.is_empty() { list.email.as_str() } else { list.name.as_str() })
 }
 
 /// Every room list and every room in them, as the Room Finder lists them. A list that won't
-/// open is left out (the others still count); no lists at all is an empty answer.
+/// open is left out (the others still count); no lists at all is an empty answer. Each list is
+/// one request: [`MAX_ROOM_LISTS`](quatrelle_model::scheduling::MAX_ROOM_LISTS) of them at most,
+/// none once [`MAX_ROOMS`] rooms are found.
 pub fn rooms(c: &Client) -> Result<(Vec<RoomList>, Vec<Room>)> {
     let lists = room_lists(c)?;
     let mut out: Vec<Room> = Vec::new();
     for l in &lists {
+        if out.len() >= MAX_ROOMS {
+            break;
+        }
         match rooms_in(c, l) {
-            Ok(found) => {
-                for r in found {
-                    if !out.iter().any(|x| x.email == r.email) && out.len() < MAX_ROOMS {
-                        out.push(r);
-                    }
-                }
-            }
+            Ok(found) => out = rooms_kept(out.into_iter().chain(found)),
             Err(e) => log::info!("room list {}: {e}", l.email),
         }
     }
@@ -272,5 +268,79 @@ mod tests {
         assert!(out[0].slots.len() <= MAX_SLOTS && !out[0].slots.is_empty());
         let empty = parse_availability(&parse("<x/>"), &["a@x".into()], 0);
         assert!(empty[0].error.is_some());
+    }
+
+    /// An answer in an envelope, as the server sends it.
+    fn envelope(body: &str) -> El {
+        parse(&format!("<s:Envelope xmlns:s=\"s\" xmlns:m=\"m\" xmlns:t=\"t\"><s:Body>{body}</s:Body></s:Envelope>"))
+    }
+
+    /// Exchange's answers and grommunio's alike: grommunio's list is one per domain with rooms
+    /// (`rooms@<domain>`, a public list), its addresses as written, and no `RoomLists` at all
+    /// where there's none; a refusal in the code alone is one.
+    #[test]
+    fn room_lists_and_rooms_are_read_as_either_server_answers() {
+        let lists = room_lists_read(&envelope(
+            "<m:GetRoomListsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode><m:RoomLists>\
+             <t:Address><t:Name>Paris</t:Name><t:EmailAddress>Rooms.Paris@Example.com</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType><t:MailboxType>PublicDL</t:MailboxType></t:Address>\
+             <t:Address><t:Name>No address</t:Name><t:EmailAddress>none</t:EmailAddress></t:Address>\
+             <t:Address><t:Name></t:Name><t:EmailAddress>rooms@example.org</t:EmailAddress></t:Address>\
+             </m:RoomLists></m:GetRoomListsResponse>",
+        ))
+        .unwrap();
+        let got: Vec<(&str, &str)> = lists.iter().map(|l| (l.email.as_str(), l.name.as_str())).collect();
+        assert_eq!(got, [("rooms.paris@example.com", "Paris"), ("rooms@example.org", "rooms@example.org")]);
+        let none = room_lists_read(&envelope(
+            "<m:GetRoomListsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode></m:GetRoomListsResponse>",
+        ));
+        assert_eq!(none.unwrap(), []);
+        let refused = room_lists_read(&envelope(
+            "<m:GetRoomListsResponse><m:MessageText>Not allowed</m:MessageText><m:ResponseCode>ErrorAccessDenied</m:ResponseCode></m:GetRoomListsResponse>",
+        ));
+        assert!(matches!(refused, Err(NetError::No(ref m)) if m == "Not allowed"), "{refused:?}");
+        let rooms = rooms_read(
+            &envelope(
+                "<m:GetRoomsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode><m:Rooms>\
+                 <t:Room><t:Id><t:Name>Salle Seine</t:Name><t:EmailAddress>Seine@Example.com</t:EmailAddress><t:MailboxType>Mailbox</t:MailboxType></t:Id></t:Room>\
+                 <t:Room><t:Id><t:Name>Again</t:Name><t:EmailAddress>seine@example.com</t:EmailAddress></t:Id></t:Room>\
+                 <t:Room><t:Name>No Id</t:Name></t:Room>\
+                 </m:Rooms></m:GetRoomsResponse>",
+            ),
+            "Paris",
+        )
+        .unwrap();
+        assert_eq!(rooms, [Room { email: "seine@example.com".into(), name: "Salle Seine".into(), list: "Paris".into(), equipment: false }]);
+        assert_eq!(
+            rooms_read(&envelope("<m:GetRoomsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode></m:GetRoomsResponse>"), "x")
+                .unwrap(),
+            []
+        );
+    }
+
+    /// A hostile answer: lists and rooms by the ten thousand, names of 100 000 characters on
+    /// several lines, addresses that aren't: capped, short, on one line.
+    #[test]
+    fn a_hostile_room_answer_is_kept_small() {
+        let name = "Big\nroom ".repeat(10_000);
+        let lists: String = (0..5000)
+            .map(|n| format!("<t:Address><t:Name>{name}</t:Name><t:EmailAddress>l{n}@example.org</t:EmailAddress></t:Address><t:Address><t:EmailAddress>bad {n}</t:EmailAddress></t:Address>"))
+            .collect();
+        let got = room_lists_read(&envelope(&format!(
+            "<m:GetRoomListsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode><m:RoomLists>{lists}</m:RoomLists></m:GetRoomListsResponse>"
+        )))
+        .unwrap();
+        assert!(!got.is_empty() && got.len() <= quatrelle_model::scheduling::MAX_ROOM_LISTS);
+        assert!(got.iter().all(|l| l.name.chars().count() <= quatrelle_model::scheduling::ROOM_NAME_MAX && !l.name.contains('\n')));
+        let rooms: String = (0..5000)
+            .map(|n| format!("<t:Room><t:Id><t:Name>{name}</t:Name><t:EmailAddress>r{n}@example.org</t:EmailAddress></t:Id></t:Room>"))
+            .collect();
+        let got = rooms_read(
+            &envelope(&format!("<m:GetRoomsResponse ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode><m:Rooms>{rooms}</m:Rooms></m:GetRoomsResponse>")),
+            &name,
+        )
+        .unwrap();
+        assert!(!got.is_empty() && got.len() <= MAX_ROOMS);
+        assert!(got.iter().all(|r| r.name.chars().count() <= quatrelle_model::scheduling::ROOM_NAME_MAX
+            && r.list.chars().count() <= quatrelle_model::scheduling::ROOM_NAME_MAX));
     }
 }

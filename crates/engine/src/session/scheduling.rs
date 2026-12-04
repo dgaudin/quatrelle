@@ -4,14 +4,15 @@
 //! Scheduling a meeting: the rooms to pick from (Outlook's Room Finder) and when people and
 //! rooms are busy (its Scheduling Assistant). An Exchange or Microsoft 365 account asks its
 //! server ([`Job::GetRooms`], [`Job::GetAvailability`], answered by events while the form stays
-//! responsive); every other account is answered at once from the calendars kept here. What
-//! was asked is kept, so the form draws from it frame after frame and asks once per window.
+//! responsive), and so does an account whose calendars are on a CalDAV server for its rooms and
+//! equipment; every other account is answered at once from the calendars kept here. What was
+//! asked is kept, so the form draws from it frame after frame and asks once per window.
 
 use quatrelle_model::ical::{self, CalEvent};
 use quatrelle_model::pim::{StoredEvent, shared_calendar_id, shared_calendar_owner};
 use quatrelle_model::scheduling::{
-    Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, REFUSAL_MAX, Room, RoomList, is_rooms_group, merge_slots,
-    short_line, within_window,
+    Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, REFUSAL_MAX, Room, RoomList, is_rooms_group, lists_kept,
+    merge_slots, rooms_kept, short_line, within_window,
 };
 
 use super::mailboxes::people::{ROOMS_EVERY, ROOMS_RETRY};
@@ -63,6 +64,22 @@ impl Session {
         self.account(account).is_some_and(|a| !a.is_local() && (a.config.ews.is_some() || a.config.graph.is_some()))
     }
 
+    /// Whether an account's calendars are on a CalDAV server, found already, which may list its
+    /// rooms and equipment (a password account's: Exchange and OAuth sign-ins have their own way,
+    /// Google's none).
+    pub fn dav_lists_rooms(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| {
+            let c = &a.config;
+            !a.is_local() && c.ews.is_none() && c.graph.is_none() && c.oauth.is_none() && !quatrelle_model::google_mailbox(&c.imap.host, &c.smtp.host)
+        }) && self.pim.get(account).is_some_and(|p| p.caldav_home.as_deref().is_some_and(|h| !h.is_empty()))
+    }
+
+    /// Whether an account's server is asked for its rooms: Exchange's and Microsoft 365's room
+    /// lists, or a CalDAV server's rooms and equipment.
+    pub fn server_lists_rooms(&self, account: &str) -> bool {
+        self.server_schedules(account) || self.dav_lists_rooms(account)
+    }
+
     /// The rooms an account knows from its calendars alone: the mailboxes of the calendars
     /// Outlook keeps in its rooms group ("Rooms", or "Salles" in a French Outlook), and every
     /// room or resource booked in a meeting kept here. What a server with no room lists set up
@@ -74,7 +91,7 @@ impl Session {
             let email = email.trim().to_ascii_lowercase();
             if email.contains('@') && !out.iter().any(|r| r.email == email) && out.len() < MAX_ROOMS {
                 let name = if name.trim().is_empty() { email.clone() } else { name.trim().to_string() };
-                out.push(Room { email, name, list: String::new() });
+                out.push(Room { email, name, ..Default::default() });
             }
         };
         for c in p.calendars.iter().filter(|c| is_rooms_group(&c.group)) {
@@ -102,7 +119,7 @@ impl Session {
             return Err(CmdError::Params(format!("no account `{account}`")));
         }
         if refresh || !self.rooms.contains_key(account) {
-            if self.server_schedules(account) {
+            if self.server_lists_rooms(account) {
                 self.rooms.insert(account.to_string(), Fetched::Loading);
                 self.ask_rooms(account);
             } else {
@@ -125,7 +142,7 @@ impl Session {
         let due: Vec<String> = self
             .accounts
             .iter()
-            .filter(|a| matches!(a.status, SyncStatus::Online { .. } | SyncStatus::Syncing { .. }) && self.server_schedules(&a.config.id))
+            .filter(|a| matches!(a.status, SyncStatus::Online { .. } | SyncStatus::Syncing { .. }) && self.server_lists_rooms(&a.config.id))
             .filter(|a| match self.people.rooms_asked.get(&a.config.id) {
                 None => true,
                 Some(&(at, failed)) => now.saturating_sub(at) >= if failed { ROOMS_RETRY } else { ROOMS_EVERY },
@@ -149,7 +166,10 @@ impl Session {
                 v["fromCalendar"] = serde_json::json!(f.from_calendar);
                 v["lists"] = serde_json::json!(f.lists.iter().map(|l| serde_json::json!({"name": l.name, "email": l.email})).collect::<Vec<_>>());
                 v["rooms"] = serde_json::json!(
-                    f.rooms.iter().map(|r| serde_json::json!({"name": r.name, "email": r.email, "list": r.list})).collect::<Vec<_>>()
+                    f.rooms
+                        .iter()
+                        .map(|r| serde_json::json!({"name": r.name, "email": r.email, "list": r.list, "equipment": r.equipment}))
+                        .collect::<Vec<_>>()
                 );
             }
             _ => {}
@@ -158,12 +178,15 @@ impl Session {
     }
 
     /// The server's answer about rooms, the calendar's added after them: a server with no
-    /// lists set up (or one that refused) still offers what the calendar knows.
-    pub(crate) fn rooms_answered(&mut self, account: &str, lists: Vec<RoomList>, mut rooms: Vec<Room>, error: Option<String>) {
+    /// lists set up (or one that refused) still offers what the calendar knows. What it gave is
+    /// kept as any server's answer is: capped, each room once, with an address that is one.
+    pub(crate) fn rooms_answered(&mut self, account: &str, lists: Vec<RoomList>, rooms: Vec<Room>, error: Option<String>) {
         // An answer for an account removed meanwhile.
         if self.account(account).is_none() {
             return;
         }
+        let (lists, mut rooms) = (lists_kept(lists), rooms_kept(rooms));
+        let error = error.map(|e| short_line(&e, REFUSAL_MAX));
         let failed = error.is_some() && rooms.is_empty();
         self.people.rooms_out.remove(account);
         self.people.rooms_asked.insert(account.to_string(), (self.clock.now, failed));

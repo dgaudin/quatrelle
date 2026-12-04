@@ -197,7 +197,7 @@ fn text_fed_in_becomes_chips_with_their_kinds() {
     let gal = with_exchange(&mut a);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    let seine = Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into() };
+    let seine = Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into(), ..Default::default() };
     a.session.apply(MailEvent::Rooms { account: gal.clone(), lists: Vec::new(), rooms: vec![seine], error: None });
     a.run("mail.new", json!({}));
     let fed = "\"Dupont, Marc\" <m@contoso.example>; Dupont, Anne <a@contoso.example>; room.seine@contoso.example; nobody here";

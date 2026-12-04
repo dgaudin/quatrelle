@@ -3,7 +3,9 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An in-memory CalDAV / CardDAV server for tests: the well-known redirect, a principal with
 //! its homes, one calendar and one address book, PROPFIND, multiget REPORTs, conditional PUT
-//! and DELETE, Basic authentication.
+//! and DELETE, Basic authentication; and a room and equipment among its principals, found by a
+//! `principal-property-search` (as Stalwart answers one) or by listing their own collection (as
+//! Nextcloud keeps them).
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -35,6 +37,27 @@ pub struct Data {
     pub book_name: Option<String>,
     /// What `MKCOL`, `PROPPATCH` and a collection's `DELETE` answer instead (a status line).
     pub refuse_books: Option<String>,
+    /// The principal search finds the rooms; otherwise it isn't offered (501) and the rooms are
+    /// listed in `/dav/principals/rooms/` alone.
+    pub rooms_searchable: bool,
+}
+
+/// The principals of the rooms collection: a room, equipment, and a person among them.
+const PRINCIPALS: [(&str, &str, &str, &str); 3] = [
+    ("/dav/principals/rooms/harbour/", "Harbour room", "ROOM", "harbour@example.com"),
+    ("/dav/principals/rooms/beamer/", "Beamer", "RESOURCE", "beamer@example.com"),
+    ("/dav/principals/rooms/ann/", "Ann", "INDIVIDUAL", "ann@example.com"),
+];
+
+/// A principal's answer: its name, kind and addresses.
+fn principal(href: &str, name: &str, kind: &str, email: &str) -> String {
+    response(
+        href,
+        &format!(
+            "<d:displayname>{}</d:displayname><c:calendar-user-type>{kind}</c:calendar-user-type><c:calendar-user-address-set><d:href>{href}</d:href><d:href>mailto:{email}</d:href></c:calendar-user-address-set>",
+            esc(name)
+        ),
+    )
 }
 
 /// The `displayname` a request's body sets.
@@ -135,6 +158,15 @@ pub fn serve() -> Server {
                     let to = d.well_known.clone().unwrap_or_else(|| "/dav/".into());
                     respond(&mut s, "301 Moved", &[("Location", to)], "");
                 }
+                ("PROPFIND", p) if p != "/dav/" && p.starts_with("/dav/") && body.contains("current-user-principal") => respond(
+                    &mut s,
+                    "207 Multi-Status",
+                    &[],
+                    &multistatus(&[response(
+                        p,
+                        &format!("<d:current-user-principal><d:href>{}/dav/principals/me/</d:href></d:current-user-principal>", d.principal_at),
+                    )]),
+                ),
                 ("PROPFIND", "/dav/") => respond(
                     &mut s,
                     "207 Multi-Status",
@@ -147,9 +179,27 @@ pub fn serve() -> Server {
                 ("PROPFIND", "/dav/principals/me/") => {
                     let at = &d.homes_at;
                     let props = format!(
-                        "<c:calendar-home-set><d:href>{at}/dav/cal/</d:href></c:calendar-home-set><card:addressbook-home-set><d:href>{at}/dav/card/</d:href></card:addressbook-home-set>"
+                        "<c:calendar-home-set><d:href>{at}/dav/cal/</d:href></c:calendar-home-set><card:addressbook-home-set><d:href>{at}/dav/card/</d:href></card:addressbook-home-set>\
+                         <d:principal-collection-set><d:href>/dav/principals/</d:href><d:href>/dav/principals/rooms/</d:href></d:principal-collection-set>"
                     );
                     respond(&mut s, "207 Multi-Status", &[], &multistatus(&[response("/dav/principals/me/", &props)]));
+                }
+                ("REPORT", "/dav/principals/") if body.contains("principal-property-search") => {
+                    if d.rooms_searchable {
+                        let found: Vec<String> = PRINCIPALS
+                            .iter()
+                            .filter(|p| p.2 != "INDIVIDUAL")
+                            .map(|(href, name, kind, email)| principal(href, name, kind, email))
+                            .collect();
+                        respond(&mut s, "207 Multi-Status", &[], &multistatus(&found));
+                    } else {
+                        respond(&mut s, "501 Not Implemented", &[], "");
+                    }
+                }
+                ("PROPFIND", "/dav/principals/rooms/") => {
+                    let mut rs = vec![response("/dav/principals/rooms/", "<d:resourcetype><d:collection/></d:resourcetype>")];
+                    rs.extend(PRINCIPALS.iter().map(|(href, name, kind, email)| principal(href, name, kind, email)));
+                    respond(&mut s, "207 Multi-Status", &[], &multistatus(&rs));
                 }
                 ("PROPFIND", "/dav/cal/" | "/dav/card/") => {
                     let (kind, child, name) = if path == "/dav/cal/" {

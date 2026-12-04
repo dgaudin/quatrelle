@@ -44,6 +44,8 @@ pub const ROOMS_RETRY: i64 = 600;
 pub(crate) struct People {
     /// Each account's rooms: the address (lower case) → the name.
     pub(crate) rooms: HashMap<String, HashMap<String, String>>,
+    /// Which of them are equipment (a projector: invited, but no place), by account.
+    pub(crate) equipment: HashMap<String, HashSet<String>>,
     /// When each account's room lists were last asked or answered, and whether that failed.
     pub(crate) rooms_asked: HashMap<String, (i64, bool)>,
     /// The accounts whose room set comes from the server's lists (a failed ask leaves it as it
@@ -102,6 +104,8 @@ impl Session {
         let set: HashMap<String, String> =
             rooms.iter().map(|r| (r.email.trim().to_ascii_lowercase(), r.name.clone())).filter(|(e, _)| !e.is_empty()).collect();
         self.people.rooms.insert(account.to_string(), set);
+        let equipment: HashSet<String> = rooms.iter().filter(|r| r.equipment).map(|r| r.email.trim().to_ascii_lowercase()).collect();
+        self.people.equipment.insert(account.to_string(), equipment);
         if from_server {
             self.people.rooms_from_server.insert(account.to_string());
         } else {
@@ -113,6 +117,7 @@ impl Session {
     /// An account is gone: so are its rooms.
     pub(crate) fn forget_rooms(&mut self, account: &str) {
         self.people.rooms.remove(account);
+        self.people.equipment.remove(account);
         self.people.rooms_asked.remove(account);
         self.people.rooms_from_server.remove(account);
         self.people.rooms_out.remove(account);
@@ -135,6 +140,16 @@ impl Session {
     pub fn room_name(&self, account: &str, email: &str) -> Option<&str> {
         let email = email.trim().to_ascii_lowercase();
         self.people.rooms.get(account)?.get(&email).map(String::as_str)
+    }
+
+    /// Whether an address is equipment the server listed (a projector, a car: invited with
+    /// `CUTYPE=RESOURCE`, its name no place); `account` narrows it to that account's.
+    pub fn is_equipment(&self, account: Option<&str>, email: &str) -> bool {
+        let email = email.trim().to_ascii_lowercase();
+        match account {
+            Some(a) => self.people.equipment.get(a).is_some_and(|e| e.contains(&email)),
+            None => self.people.equipment.values().any(|e| e.contains(&email)),
+        }
     }
 
     /// What an address stands for: a room (the room lists), a shared mailbox opened by an

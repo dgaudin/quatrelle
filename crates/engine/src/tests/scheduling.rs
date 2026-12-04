@@ -9,6 +9,7 @@ use quatrelle_model::scheduling::{Availability, BusyKind, BusySlot, MailTip, Roo
 
 use super::*;
 
+mod caldav_rooms;
 mod schedule;
 
 /// The sample's rooms: the calendars in Outlook's Rooms group and the room booked in a
@@ -136,7 +137,7 @@ fn an_exchange_account_asks_its_server_once() {
     s.apply(Event::Rooms {
         account: id.clone(),
         lists: vec![RoomList { email: "rooms.paris@contoso.example".into(), name: "Paris".into() }],
-        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into() }],
+        rooms: vec![Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into(), ..Default::default() }],
         error: None,
     });
     let r = s.run("calendar.rooms", &json!({})).unwrap();

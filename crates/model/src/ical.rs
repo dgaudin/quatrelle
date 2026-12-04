@@ -38,7 +38,7 @@ mod zones;
 pub use alarms::*;
 pub use conference::{CONFERENCE_LABEL_MAX, Conference};
 pub use find::*;
-pub use meeting::{OPTIONAL, PrivateKind, ShowAs, intended_show_as, show_as_answered, valid_webex_id};
+pub use meeting::{OPTIONAL, PrivateKind, ShowAs, cutype_kept, intended_show_as, is_resource_type, show_as_answered, valid_webex_id};
 use notes::*;
 pub use notes::*;
 use recurrence::*;
@@ -73,7 +73,8 @@ pub struct Attendee {
     pub rsvp: bool,
     /// What kind of participant (RFC 5545 `CUTYPE`): empty for a person; `ROOM` for a room
     /// booked for the meeting, `RESOURCE` for other equipment (Exchange's resource attendees,
-    /// which book themselves).
+    /// which book themselves); any other kind a calendar gave (`GROUP`…) kept as it came, to be
+    /// written back ([`cutype_kept`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub cutype: String,
     /// Its role (RFC 5545 `ROLE`): empty for a required guest, the default; [`OPTIONAL`] for an
@@ -85,7 +86,7 @@ pub struct Attendee {
 impl Attendee {
     /// A room or other resource booked for the meeting rather than someone invited to it.
     pub fn is_resource(&self) -> bool {
-        matches!(self.cutype.as_str(), "ROOM" | "RESOURCE")
+        is_resource_type(&self.cutype)
     }
 }
 
@@ -368,8 +369,8 @@ fn person(l: &Line) -> Attendee {
         name: l.param("CN").map(|n| n.trim_matches('"').to_string()).unwrap_or_default(),
         partstat: l.param("PARTSTAT").map(str::to_ascii_uppercase).unwrap_or_default(),
         rsvp: l.param("RSVP").is_some_and(|r| r.eq_ignore_ascii_case("TRUE")),
-        // Only the kinds that matter here are kept: a person is the default.
-        cutype: l.param("CUTYPE").map(str::to_ascii_uppercase).filter(|c| matches!(c.as_str(), "ROOM" | "RESOURCE")).unwrap_or_default(),
+        // Its kind as it came, written back so (a person, the default, as none).
+        cutype: l.param("CUTYPE").map(cutype_kept).unwrap_or_default(),
         role: meeting::role_of(l.param("ROLE")),
     }
 }

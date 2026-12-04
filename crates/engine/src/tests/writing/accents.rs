@@ -28,7 +28,7 @@ fn suggestions_read_accents_away_in_the_same_order() {
     // Written to more: ranked first among those that fit as well.
     s.contacts_sent(&[EmailAddress::new("Hélène Martin", "hmartin@x.example")]);
     answer(&mut s, &gal, "lef", &[("Éric Lefèvre", "eric.lefevre@contoso.example")]);
-    let room = Room { email: "salle.etoile@contoso.example".into(), name: "Salle Étoile".into(), list: "Paris".into() };
+    let room = Room { email: "salle.etoile@contoso.example".into(), name: "Salle Étoile".into(), list: "Paris".into(), ..Default::default() };
     s.apply(Event::Rooms { account: gal.clone(), lists: Vec::new(), rooms: vec![room], error: None });
     let f = FieldId { window: 1, name: "to" };
     let mut ask = |text: &str| names(&s.people_suggest(f, Some(&gal), &Accepts::RECIPIENTS, text));

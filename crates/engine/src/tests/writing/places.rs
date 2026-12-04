@@ -35,7 +35,7 @@ fn a_known_list_is_refused_by_open_mailbox() {
     let refused = s.run("account.openMailbox", &json!({"email": "team@contoso.example"}));
     assert!(matches!(&refused, Err(CmdError::Params(m)) if m == "not a mailbox to open: team@contoso.example"), "{refused:?}");
     assert!(s.account(&id).unwrap().config.shared_mailboxes.is_empty(), "nothing was opened");
-    let seine = Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into() };
+    let seine = Room { email: "room.seine@contoso.example".into(), name: "Salle Seine".into(), list: "Paris".into(), ..Default::default() };
     s.apply(Event::Rooms { account: id.clone(), lists: Vec::new(), rooms: vec![seine], error: None });
     s.run("account.openMailbox", &json!({"email": "room.seine@contoso.example"})).unwrap();
     s.run("account.openMailbox", &json!({"email": "ana@contoso.example"})).unwrap();

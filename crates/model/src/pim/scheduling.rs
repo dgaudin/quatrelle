@@ -17,6 +17,10 @@ pub struct Room {
     /// room known from the calendar rather than from a list.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub list: String,
+    /// Equipment (a projector, a car: RFC 5545's `CUTYPE=RESOURCE`) rather than a room: it's
+    /// invited, but its name isn't the meeting's place.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub equipment: bool,
 }
 
 /// A room list (a group of rooms the organisation set up: a building, a floor).
@@ -141,8 +145,14 @@ impl MailTip {
     }
 }
 
-/// Rooms and room lists read at most.
+/// Rooms read at most.
 pub const MAX_ROOMS: usize = 2000;
+/// Room lists read at most (each is one more request to the server).
+pub const MAX_ROOM_LISTS: usize = 100;
+/// The longest room or list name kept, in characters.
+pub const ROOM_NAME_MAX: usize = 200;
+/// The longest room address kept, in bytes (RFC 5321's path, less its brackets).
+pub const ROOM_ADDRESS_MAX: usize = 254;
 /// Busy stretches kept for one person over one window at most.
 pub const MAX_SLOTS: usize = 2000;
 /// People and rooms asked about in one request at most.
@@ -180,6 +190,64 @@ pub fn is_rooms_group(name: &str) -> bool {
     ];
     let n = name.trim().to_lowercase();
     !n.is_empty() && NAMES.contains(&n.as_str())
+}
+
+/// A room's address as a server gave it (`mailto:` or not), kept if it's one: a single `@`
+/// with something on both sides, no space, control or punctuation an address can't hold,
+/// [`ROOM_ADDRESS_MAX`] bytes at most; in small letters, so the same room is known once.
+pub fn room_address(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    let t = match t.get(..7) {
+        Some(p) if p.eq_ignore_ascii_case("mailto:") => t.get(7..).unwrap_or_default(),
+        _ => t,
+    };
+    let (local, domain) = t.split_once('@')?;
+    let bad = |c: char| c.is_whitespace() || c.is_control() || "<>()[],;:\\\"@/".contains(c);
+    (!local.is_empty() && !domain.is_empty() && t.len() <= ROOM_ADDRESS_MAX && !local.chars().any(bad) && !domain.chars().any(bad))
+        .then(|| t.to_lowercase())
+}
+
+/// A room (or equipment) as a server gave it, kept if its address is one ([`room_address`]):
+/// its name on one line and [`ROOM_NAME_MAX`] characters at most (its address where it has
+/// none), as its list's.
+pub fn room_kept(email: &str, name: &str, list: &str, equipment: bool) -> Option<Room> {
+    let email = room_address(email)?;
+    let name = short_line(name, ROOM_NAME_MAX);
+    Some(Room { name: if name.is_empty() { email.clone() } else { name }, email, list: short_line(list, ROOM_NAME_MAX), equipment })
+}
+
+/// The rooms a server gave, each kept ([`room_kept`]), each once, [`MAX_ROOMS`] at most.
+pub fn rooms_kept(rooms: impl IntoIterator<Item = Room>) -> Vec<Room> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out: Vec<Room> = Vec::new();
+    for r in rooms {
+        if out.len() >= MAX_ROOMS {
+            break;
+        }
+        if let Some(r) = room_kept(&r.email, &r.name, &r.list, r.equipment)
+            && seen.insert(r.email.clone())
+        {
+            out.push(r);
+        }
+    }
+    out
+}
+
+/// The room lists a server gave, kept as rooms are, each once, [`MAX_ROOM_LISTS`] at most.
+pub fn lists_kept(lists: impl IntoIterator<Item = RoomList>) -> Vec<RoomList> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out: Vec<RoomList> = Vec::new();
+    for l in lists {
+        if out.len() >= MAX_ROOM_LISTS {
+            break;
+        }
+        if let Some(r) = room_kept(&l.email, &l.name, "", false)
+            && seen.insert(r.email.clone())
+        {
+            out.push(RoomList { email: r.email, name: r.name });
+        }
+    }
+    out
 }
 
 /// The longest subject kept for a stretch of someone's time, in characters, and the longest
@@ -268,6 +336,38 @@ mod tests {
         assert!(a.slots.iter().any(|x| (x.start, x.end) == (990, 1000)), "cut at the window's end");
         assert!(a.slots.iter().all(|x| x.subject.chars().count() <= SLOT_SUBJECT_MAX));
         assert!(a.error.as_deref().is_some_and(|e| e.chars().count() <= REFUSAL_MAX && !e.contains('\n')));
+    }
+
+    #[test]
+    fn room_addresses_are_kept_when_they_are_ones() {
+        assert_eq!(room_address(" MAILTO:Room-A@Example.com ").as_deref(), Some("room-a@example.com"));
+        for bad in ["", "room", "@example.com", "room@", "a@b@c", "a b@example.com", "a@exa\r\nmple.com", "<a@example.com>", "a@example.com;x"] {
+            assert_eq!(room_address(bad), None, "{bad:?}");
+        }
+        assert_eq!(room_address(&format!("{}@example.com", "a".repeat(300))), None);
+    }
+
+    /// A hostile answer: rooms and lists by the ten thousand, names of a megabyte on several
+    /// lines, addresses that aren't, the same room twice: kept capped, short, on one line, once.
+    #[test]
+    fn a_hostile_room_list_is_kept_small() {
+        let huge = "Room\nA ".repeat(150_000);
+        let mut rooms = vec![
+            Room { email: "not an address".into(), name: "Bad".into(), ..Default::default() },
+            Room { email: "Big@Example.com".into(), name: huge.clone(), list: huge.clone(), equipment: true },
+            Room { email: "big@example.com".into(), name: "Again".into(), ..Default::default() },
+            Room { email: "plain@example.com".into(), ..Default::default() },
+        ];
+        rooms.extend((0..10_000).map(|n| Room { email: format!("r{n}@example.org"), name: format!("R{n}"), ..Default::default() }));
+        let kept = rooms_kept(rooms);
+        assert_eq!(kept.len(), MAX_ROOMS);
+        assert_eq!(kept[0].email, "big@example.com");
+        assert!(kept[0].equipment && kept[0].name.chars().count() <= ROOM_NAME_MAX && !kept[0].name.contains('\n'));
+        assert!(kept[0].list.chars().count() <= ROOM_NAME_MAX);
+        assert_eq!((kept[1].email.as_str(), kept[1].name.as_str()), ("plain@example.com", "plain@example.com"));
+        let lists = lists_kept((0..10_000).map(|n| RoomList { email: format!("l{n}@example.org"), name: huge.clone() }));
+        assert_eq!(lists.len(), MAX_ROOM_LISTS);
+        assert!(lists.iter().all(|l| l.name.chars().count() <= ROOM_NAME_MAX));
     }
 
     #[test]

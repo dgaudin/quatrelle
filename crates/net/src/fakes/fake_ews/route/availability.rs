@@ -10,6 +10,9 @@ impl Data {
     /// The room lists and the rooms of one (`GetRoomLists`, `GetRooms`); `None` for any other
     /// operation.
     pub(super) fn rooms_route(&self, op: &El) -> Option<(String, Vec<String>)> {
+        if self.grommunio.rooms_by_domain && !self.rooms_refused {
+            return self.rooms_by_domain(op);
+        }
         match op.name.as_str() {
             "GetRoomLists" => {
                 if self.rooms_refused {
@@ -50,6 +53,57 @@ impl Data {
                     })
                     .collect();
                 Some(("GetRoomsResponse".into(), vec![format!("<m:ResponseCode>NoError</m:ResponseCode><m:Rooms>{rooms}</m:Rooms>")]))
+            }
+            _ => None,
+        }
+    }
+
+    /// The room lists and rooms as grommunio makes them up: a list per domain with rooms,
+    /// `rooms@<domain>` named after the domain, no `RoomLists` at all where there are none; the
+    /// rooms of the domain of the list asked about, their addresses as written.
+    fn rooms_by_domain(&self, op: &El) -> Option<(String, Vec<String>)> {
+        let domain = |email: &str| email.rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase()).unwrap_or_default();
+        let mut domains: Vec<String> = Vec::new();
+        for (_, email, _) in &self.rooms {
+            let d = domain(email);
+            if !d.is_empty() && !domains.contains(&d) {
+                domains.push(d);
+            }
+        }
+        let ok = "<m:ResponseCode>NoError</m:ResponseCode>";
+        match op.name.as_str() {
+            "GetRoomLists" => {
+                let list: String = domains
+                    .iter()
+                    .map(|d| {
+                        format!(
+                            "<t:Address><t:Name>{}</t:Name><t:EmailAddress>rooms@{}</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType>\
+                             <t:MailboxType>PublicDL</t:MailboxType></t:Address>",
+                            esc(d),
+                            esc(d)
+                        )
+                    })
+                    .collect();
+                let body = if list.is_empty() { ok.to_string() } else { format!("{ok}<m:RoomLists>{list}</m:RoomLists>") };
+                Some(("GetRoomListsResponse".into(), vec![body]))
+            }
+            "GetRooms" => {
+                let wanted = op.find("EmailAddress").map(|e| domain(e.text.trim())).unwrap_or_default();
+                let rooms: String = self
+                    .rooms
+                    .iter()
+                    .filter(|(_, email, _)| domain(email) == wanted)
+                    .map(|(name, email, _)| {
+                        format!(
+                            "<t:Room><t:Id><t:Name>{}</t:Name><t:EmailAddress>{}</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType>\
+                             <t:MailboxType>Mailbox</t:MailboxType></t:Id></t:Room>",
+                            esc(name),
+                            esc(email)
+                        )
+                    })
+                    .collect();
+                let body = if rooms.is_empty() { ok.to_string() } else { format!("{ok}<m:Rooms>{rooms}</m:Rooms>") };
+                Some(("GetRoomsResponse".into(), vec![body]))
             }
             _ => None,
         }

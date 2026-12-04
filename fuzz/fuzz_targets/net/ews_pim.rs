@@ -5,13 +5,18 @@
 //! a contact card (its categories, private mark and flag), a note and a task, the folders of
 //! contacts and of tasks a listing names, and the navigation shortcuts Outlook keeps for the calendars in
 //! groups of its Calendar pane ([MS-OXOCFG] 2.2.9; their binary address book entry ids are
-//! length-checked before they are read). Guests, categories, deleted occurrences, folders and
-//! shortcuts stay within their caps; nothing is read outside the bytes it says it has.
+//! length-checked before they are read), and the room lists and rooms Exchange or grommunio
+//! names (`GetRoomLists`, `GetRooms`). Guests, categories, deleted occurrences, folders,
+//! shortcuts, room lists and rooms stay within their caps; nothing is read outside the bytes it
+//! says it has.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_net::ews;
-use quatrelle_net::{card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, shortcuts_checked, task_folders_listed, task_of};
+use quatrelle_net::{
+    card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, room_lists_read, rooms_read, shortcuts_checked,
+    task_folders_listed, task_of,
+};
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
@@ -63,5 +68,15 @@ fuzz_target!(|data: &[u8]| {
         assert!(books.len() <= 64 && books.iter().all(|(id, name)| !id.is_empty() && id.len() <= 512 && name.chars().count() <= 120));
         let lists = task_folders_listed(m);
         assert!(lists.len() <= 64 && lists.iter().all(|(id, name)| !id.is_empty() && id.len() <= 512 && name.chars().count() <= 120));
+    }
+    // The room lists, and the rooms of one (under a list's name as long as any).
+    use quatrelle_model::scheduling::{MAX_ROOM_LISTS, MAX_ROOMS, ROOM_ADDRESS_MAX, ROOM_NAME_MAX};
+    if let Ok(lists) = room_lists_read(&root) {
+        assert!(lists.len() <= MAX_ROOM_LISTS);
+        assert!(lists.iter().all(|l| l.email.contains('@') && l.email.len() <= ROOM_ADDRESS_MAX && l.name.chars().count() <= ROOM_NAME_MAX));
+    }
+    if let Ok(rooms) = rooms_read(&root, &text) {
+        assert!(rooms.len() <= MAX_ROOMS);
+        assert!(rooms.iter().all(|r| r.email.contains('@') && r.name.chars().count() <= ROOM_NAME_MAX && r.list.chars().count() <= ROOM_NAME_MAX));
     }
 });

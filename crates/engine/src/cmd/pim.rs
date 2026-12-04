@@ -484,7 +484,15 @@ pub(super) fn event_from(s: &Session, v: &Value, mut e: quatrelle_model::ical::C
                 quatrelle_model::ical::Attendee {
                     partstat: known.map_or_else(|| "NEEDS-ACTION".to_string(), |k| k.partstat.clone()),
                     rsvp: known.is_none_or(|k| k.rsvp),
-                    cutype: known.map_or_else(|| if resource { "ROOM".to_string() } else { String::new() }, |k| k.cutype.clone()),
+                    // A room booked is a `ROOM`, equipment the server listed a `RESOURCE`.
+                    cutype: known.map_or_else(
+                        || match resource {
+                            true if s.is_equipment(None, &a.email) => "RESOURCE".to_string(),
+                            true => "ROOM".to_string(),
+                            false => String::new(),
+                        },
+                        |k| k.cutype.clone(),
+                    ),
                     role: if optional { quatrelle_model::ical::OPTIONAL.to_string() } else { String::new() },
                     email: a.email,
                     name: a.name,
@@ -500,10 +508,14 @@ pub(super) fn event_from(s: &Session, v: &Value, mut e: quatrelle_model::ical::C
         e.attendees = if resource { others.into_iter().chain(kept).collect() } else { kept.into_iter().chain(others).collect() };
     }
     // A meeting in a room is held there: the rooms' names become the place, unless a place was
-    // given with them (the form always gives one).
+    // given with them (the form always gives one). Equipment is no place.
     if p::str(v, "rooms").is_some() && p::str(v, "location").is_none() {
-        let names: Vec<&str> =
-            e.attendees.iter().filter(|a| a.is_resource()).map(|a| if a.name.is_empty() { a.email.as_str() } else { a.name.as_str() }).collect();
+        let names: Vec<&str> = e
+            .attendees
+            .iter()
+            .filter(|a| a.is_resource() && !s.is_equipment(None, &a.email))
+            .map(|a| if a.name.is_empty() { a.email.as_str() } else { a.name.as_str() })
+            .collect();
         if !names.is_empty() {
             e.location = names.join("; ");
         }

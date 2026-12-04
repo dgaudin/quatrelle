@@ -370,6 +370,45 @@ fn a_click_shows_a_rooms_day_and_a_double_click_books_it() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Rooms… at the end of the place's row lists the rooms and equipment the account offers: a
+/// click on equipment books it and leaves the place as it was, a click on a room books it and
+/// makes it the place; booked, a click frees it.
+#[test]
+fn the_rooms_menu_books_rooms_and_equipment() {
+    use quatrelle_engine::model::scheduling::Room;
+    let (mut a, dir) = app("rooms-menu");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 900.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let rooms = vec![
+        Room { email: "sound.lab@studio.example".into(), name: "Sound Lab".into(), ..Default::default() },
+        Room { email: "projector@studio.example".into(), name: "Projector".into(), equipment: true, ..Default::default() },
+    ];
+    a.session
+        .rooms
+        .insert("sample".into(), quatrelle_engine::Fetched::Ready(quatrelle_engine::RoomFinder { lists: Vec::new(), rooms, from_calendar: false }));
+    a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 3600)));
+    let pick = |a: &mut MailApp, item: &str| {
+        let at = settled_text_at(&ctx, a, "Rooms…", size).expect("the Rooms… button");
+        click_at(&ctx, a, at, 1, size);
+        let at = settled_text_at(&ctx, a, item, size).unwrap_or_else(|| panic!("{item} in the menu"));
+        click_at(&ctx, a, at, 1, size);
+    };
+    pick(&mut a, "Projector (equipment)");
+    {
+        let f = &a.ui.event_windows[0].1;
+        assert_eq!(f.rooms, [("Projector".to_string(), "projector@studio.example".to_string())]);
+        assert_eq!(f.location, "", "equipment is no place");
+    }
+    pick(&mut a, "Sound Lab");
+    assert_eq!(a.ui.event_windows[0].1.location, "Sound Lab");
+    assert_eq!(a.ui.event_windows[0].1.rooms.len(), 2);
+    pick(&mut a, "Sound Lab");
+    let f = &a.ui.event_windows[0].1;
+    assert_eq!((f.rooms.len(), f.location.as_str()), (1, ""), "freed, and the place with it");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A Teams meeting that couldn't be changed or deleted says so in the interface's language:
 /// Quatrelle's words translated, Graph's status and code as they came.
 #[test]

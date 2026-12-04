@@ -71,6 +71,8 @@ use data_files::pst_pim;
 pub use data_files::{msg, pst, pst_export};
 use exchange::ews_pim;
 #[doc(hidden)]
+pub use exchange::ews_pim::scheduling::{room_lists_read, rooms_read};
+#[doc(hidden)]
 pub use exchange::ews_pim::{
     card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, shortcuts_checked, task_folders_listed, task_of,
 };
