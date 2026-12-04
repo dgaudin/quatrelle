@@ -44,6 +44,10 @@ pub(crate) fn contents<'m>(p: MessagePart<'m>) -> Cow<'m, [u8]> {
 /// source, shows best), or more lines of the file's width after the words (a damaged line in
 /// the file, which mail-parser's reading passes over).
 pub(crate) fn base64_before_footer(p: MessagePart<'_>) -> Option<Vec<u8>> {
+    // Sent as it is (7bit, quoted-printable), a line that looks like base64 is the part's own.
+    if p.encoding() != Encoding::Base64 {
+        return None;
+    }
     let lines = || p.raw_body().split(|&b| b == b'\n').map(<[u8]>::trim_ascii).filter(|l| !l.is_empty());
     // Words, with their spaces and stops, aren't base64.
     let base64_line = |line: &[u8]| line.iter().all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));

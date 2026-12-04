@@ -277,3 +277,17 @@ fn a_footer_after_unpadded_base64_isnt_the_file() {
     let part = m.parts().find(|p| p.raw_body().starts_with(&lines.as_bytes()[..20])).unwrap();
     assert_eq!(crate::attachments::base64_before_footer(part), None, "more of the file after the line");
 }
+
+/// Found reviewing #260's fix: a part was read as base64 before a footer whatever its transfer
+/// encoding, so a text or a file sent as it is (7bit, quoted-printable) whose first line looks
+/// like base64 (a token, a hash) followed by words came out as that line's "decoding".
+#[test]
+fn a_part_not_sent_as_base64_is_never_read_as_base64() {
+    let body = b"QUJDREVGR0hJSktMTU5PUFFSU1RVVldY\r\nThanks, the token is above.".to_vec();
+    for encoding in ["7bit", "8bit", "quoted-printable"] {
+        for ctype in ["text/plain; charset=utf-8", "text/csv", "application/octet-stream"] {
+            let raw = message(&[(file(ctype, "t.txt", encoding), body.clone())]);
+            assert_eq!(attachment_data(&raw, 0).as_deref(), Some(&body[..]), "{ctype}, {encoding}");
+        }
+    }
+}
