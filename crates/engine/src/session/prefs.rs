@@ -7,6 +7,7 @@ use super::*;
 
 mod calendar_look;
 mod choices;
+mod columns;
 mod contact_flags;
 mod people_look;
 mod saved;
@@ -14,6 +15,7 @@ mod views;
 mod webex_rooms;
 pub use calendar_look::*;
 pub use choices::*;
+pub use columns::LIST_COLUMNS;
 pub use people_look::*;
 pub use views::*;
 pub use webex_rooms::*;
@@ -45,11 +47,6 @@ pub fn is_true(b: &bool) -> bool {
 pub fn is_profile_dir(dir: &str) -> bool {
     (1..=255).contains(&dir.len()) && dir != "." && dir != ".." && dir.trim() == dir && !dir.chars().any(|c| c == '/' || c == '\\' || c.is_control())
 }
-
-/// The columns of the message list's table that can be left out (View › Add columns): the
-/// importance mark, the message's icon, the paperclip, its size, its categories and its flag.
-/// The sender, subject and date are always there.
-pub const LIST_COLUMNS: [&str; 6] = ["importance", "icon", "attachments", "size", "categories", "flag"];
 
 /// Settings the user changes from the View tab (saved by the app).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,7 +226,8 @@ pub struct Prefs {
     pub arrange: Arrange,
     pub reverse_sort: bool,
     /// The message list's table leaves these columns out (View › Add columns), by their names
-    /// in [`LIST_COLUMNS`].
+    /// in [`LIST_COLUMNS`]; read leniently (#345): a name this version doesn't know is left out.
+    #[serde(deserialize_with = "columns::checked_hidden_columns")]
     pub hidden_columns: BTreeSet<String>,
     /// The reading pane always shows the list of a conversation's messages above the one read
     /// (View › Conversation settings), rather than folded to one line.

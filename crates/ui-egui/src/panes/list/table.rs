@@ -32,13 +32,22 @@ pub(super) enum Col {
 
 /// The widths the table's columns were dragged to (`None`: as wide as it sets them), kept with
 /// the app's settings. The subject takes what the others leave.
-#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
 pub struct ColumnWidths {
     pub who: Option<f32>,
     pub received: Option<f32>,
     pub size: Option<f32>,
     pub categories: Option<f32>,
+}
+
+/// Read leniently, width by width (#345): one that isn't a number, or is out of bounds, is
+/// set aside or brought within them, and never takes the others with it.
+impl<'de> serde::Deserialize<'de> for ColumnWidths {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let read = <serde_json::Value as serde::Deserialize>::deserialize(d)?;
+        let width = |k: &str| read.get(k).and_then(serde_json::Value::as_f64).map(|w| w as f32);
+        Ok(ColumnWidths { who: width("who"), received: width("received"), size: width("size"), categories: width("categories") }.clamped())
+    }
 }
 
 impl ColumnWidths {
@@ -444,6 +453,22 @@ mod column_tests {
         assert!(width(&cols, Col::Subject) >= 80.0);
         let bad = ColumnWidths { who: Some(-5.0), received: Some(f32::NAN), size: Some(1e9), categories: None }.clamped();
         assert_eq!((bad.who, bad.received, bad.size), (Some(60.0), None, Some(160.0)));
+    }
+
+    /// Saved widths a hand or a damaged disk changed are read width by width (#345): one that
+    /// isn't a number is set aside alone, one too big for a float too, the rest brought within
+    /// bounds; what isn't widths at all is none.
+    #[test]
+    fn hostile_saved_widths_are_read_one_by_one() {
+        let read = |v: serde_json::Value| serde_json::from_value::<ColumnWidths>(v).unwrap();
+        let w = read(serde_json::json!({"who": "wide", "received": 5000, "size": -5, "categories": 100, "later": [1, 2]}));
+        assert_eq!(w, ColumnWidths { who: None, received: Some(320.0), size: Some(40.0), categories: Some(100.0) });
+        assert_eq!(read(serde_json::json!({"who": 1e300, "size": null})), ColumnWidths::default());
+        for odd in [serde_json::json!("zoe@studio.example"), serde_json::json!(42), serde_json::json!([200, 100])] {
+            assert_eq!(read(odd), ColumnWidths::default());
+        }
+        let kept = ColumnWidths { who: Some(300.0), received: Some(100.0), size: None, categories: Some(80.0) };
+        assert_eq!(read(serde_json::to_value(kept).unwrap()), kept, "saved and read back");
     }
 
     /// The icon column sits between the importance mark and the paperclip, and isn't a heading
