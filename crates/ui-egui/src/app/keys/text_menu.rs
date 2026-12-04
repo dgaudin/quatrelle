@@ -37,7 +37,11 @@ pub fn picked_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
             physical_key: Some(egui::Key::A),
             pressed: true,
             repeat: false,
-            modifiers: if cfg!(target_os = "macos") { egui::Modifiers::COMMAND } else { egui::Modifiers::CTRL },
+            // As the window gives the key: egui's text box answers it by `command` alone (Ctrl
+            // without it did nothing outside a Mac).
+            // As the window gives the key: egui's text box answers it by `command` alone (Ctrl
+            // without it did nothing outside a Mac).
+            modifiers: if cfg!(target_os = "macos") { egui::Modifiers::MAC_CMD } else { egui::Modifiers::CTRL } | egui::Modifiers::COMMAND,
         },
     };
     raw.events.insert(0, event);
@@ -143,5 +147,33 @@ mod tests {
         assert!(matches!(&raw.events[0], egui::Event::Key { key: egui::Key::A, pressed: true, .. }));
         picked_input(&ctx, &mut raw);
         assert_eq!(raw.events.len(), 1, "given once");
+    }
+
+    /// Select all, picked, selects the box's whole text: the key alone was checked, and with
+    /// Ctrl as its modifier the box did nothing.
+    #[test]
+    fn select_all_picked_selects_the_whole_text() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("a text box");
+        let mut text = String::from("Lunch on Friday");
+        let mut pass = |raw: egui::RawInput| {
+            let mut out = ctx.run_ui(raw, |ui| {
+                ui.add(egui::TextEdit::singleline(&mut text).id(id));
+            });
+            out.textures_delta.clear();
+        };
+        pass(egui::RawInput::default());
+        ctx.memory_mut(|m| m.request_focus(id));
+        pass(egui::RawInput::default());
+        ctx.data_mut(|d| d.insert_temp(picked_id(egui::ViewportId::ROOT), Picked::SelectAll));
+        let mut raw = egui::RawInput::default();
+        picked_input(&ctx, &mut raw);
+        pass(raw);
+        let range = TextEditState::load(&ctx, id).and_then(|s| s.cursor.char_range());
+        let ends = range.map(|r| {
+            let (a, b) = (r.primary.index.0, r.secondary.index.0);
+            (a.min(b), a.max(b))
+        });
+        assert_eq!(ends, Some((0, "Lunch on Friday".chars().count())));
     }
 }
