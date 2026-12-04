@@ -561,7 +561,8 @@ fn imap_mail_kept_is_downloaded_whole_through_the_worker() {
         assert!(Instant::now() < end, "new mail never came while downloading");
         let _ = pool.wait(Duration::from_millis(20));
     }
-    let end = Instant::now() + Duration::from_secs(60);
+    // 35 s alone on Windows, past 60 s with the whole suite running beside it.
+    let end = Instant::now() + Duration::from_secs(180);
     while missing(&store) > 0 {
         assert!(Instant::now() < end, "never downloaded whole: {} missing", missing(&store));
         let _ = pool.wait(Duration::from_millis(50));

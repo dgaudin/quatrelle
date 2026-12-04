@@ -12,7 +12,8 @@ fn a_megabyte_of_tables_left_open_is_read_at_once() {
     let p = parse(format!("Content-Type: text/html\r\n\r\n{html}").as_bytes()).unwrap();
     let took = started.elapsed();
     eprintln!("tables left open: {took:?}");
-    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
+    // Over 15 minutes before html/deep.rs (release); 2.5 s in a test build, 5 s on a busy CI machine.
+    assert!(took < std::time::Duration::from_secs(30), "{took:?}");
     assert!(p.text.contains("link") && p.text.contains("https://x.example/a"));
 }
 
