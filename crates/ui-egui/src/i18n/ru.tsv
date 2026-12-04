@@ -227,7 +227,7 @@
 	Report junk	Это спам
 	Results for “{query}”	Результаты для «{query}»
 	Right	Справа
-	Root folder path (optional)	Путь к корневой папке (необязательно)
+	Folder holding the others (optional)	Папка, в которой лежат остальные (необязательно)
 	Rules	Правила
 	Rules run on new mail as it arrives in an Inbox, in this order.	Правила применяются к новой почте при поступлении во «Входящие», в этом порядке.
 	Rules…	Правила…

@@ -227,7 +227,7 @@
 	Report junk	Segnala come indesiderata
 	Results for “{query}”	Risultati per «{query}»
 	Right	A destra
-	Root folder path (optional)	Percorso della cartella radice (facoltativo)
+	Folder holding the others (optional)	Cartella che contiene le altre (facoltativo)
 	Rules	Regole
 	Rules run on new mail as it arrives in an Inbox, in this order.	Le regole si applicano alla nuova posta quando arriva in una Posta in arrivo, in quest'ordine.
 	Rules…	Regole…

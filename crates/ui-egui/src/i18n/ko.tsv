@@ -227,7 +227,7 @@
 	Report junk	정크로 신고
 	Results for “{query}”	"{query}" 검색 결과
 	Right	오른쪽
-	Root folder path (optional)	루트 폴더 경로(선택 사항)
+	Folder holding the others (optional)	다른 폴더를 담고 있는 폴더(선택 사항)
 	Rules	규칙
 	Rules run on new mail as it arrives in an Inbox, in this order.	새 메일이 받은 편지함에 도착하면 이 순서대로 규칙이 적용됩니다.
 	Rules…	규칙…

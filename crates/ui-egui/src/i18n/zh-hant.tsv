@@ -227,7 +227,7 @@
 	Report junk	回報垃圾郵件
 	Results for “{query}”	「{query}」的結果
 	Right	右側
-	Root folder path (optional)	根資料夾路徑（選用）
+	Folder holding the others (optional)	包含其他資料夾的資料夾（選用）
 	Rules	規則
 	Rules run on new mail as it arrives in an Inbox, in this order.	新郵件抵達收件匣時，依此順序套用規則。
 	Rules…	規則…

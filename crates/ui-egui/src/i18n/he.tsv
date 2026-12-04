@@ -227,7 +227,7 @@
 	Report junk	דווח כזבל
 	Results for “{query}”	תוצאות עבור „{query}”
 	Right	ימין
-	Root folder path (optional)	נתיב תיקיית השורש (אופציונלי)
+	Folder holding the others (optional)	התיקייה שמכילה את האחרות (אופציונלי)
 	Rules	כללים
 	Rules run on new mail as it arrives in an Inbox, in this order.	הכללים פועלים על דואר חדש כשהוא מגיע לתיבת הדואר הנכנס, לפי הסדר הזה.
 	Rules…	כללים…

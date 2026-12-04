@@ -227,7 +227,7 @@
 	Report junk	Denunciar como lixo eletrônico
 	Results for “{query}”	Resultados para “{query}”
 	Right	Direita
-	Root folder path (optional)	Caminho da pasta raiz (opcional)
+	Folder holding the others (optional)	Pasta que contém as demais (opcional)
 	Rules	Regras
 	Rules run on new mail as it arrives in an Inbox, in this order.	As regras são aplicadas ao email novo quando ele chega a uma Caixa de entrada, nesta ordem.
 	Rules…	Regras…

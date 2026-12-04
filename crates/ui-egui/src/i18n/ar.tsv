@@ -227,7 +227,7 @@
 	Report junk	الإبلاغ كبريد عشوائي
 	Results for “{query}”	نتائج «{query}»
 	Right	يمين
-	Root folder path (optional)	مسار المجلد الجذر (اختياري)
+	Folder holding the others (optional)	المجلد الذي يضم المجلدات الأخرى (اختياري)
 	Rules	القواعد
 	Rules run on new mail as it arrives in an Inbox, in this order.	تُطبّق القواعد على البريد الجديد فور وصوله إلى علبة الوارد، بهذا الترتيب.
 	Rules…	القواعد…

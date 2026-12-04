@@ -227,7 +227,7 @@
 	Report junk	Als Junk melden
 	Results for “{query}”	Ergebnisse für „{query}“
 	Right	Rechts
-	Root folder path (optional)	Stammordnerpfad (optional)
+	Folder holding the others (optional)	Ordner, der die anderen enthält (optional)
 	Rules	Regeln
 	Rules run on new mail as it arrives in an Inbox, in this order.	Regeln werden in dieser Reihenfolge auf neue E-Mails angewendet, sobald sie in einem Posteingang eintreffen.
 	Rules…	Regeln…

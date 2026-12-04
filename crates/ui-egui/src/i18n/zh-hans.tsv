@@ -227,7 +227,7 @@
 	Report junk	报告垃圾邮件
 	Results for “{query}”	“{query}”的结果
 	Right	右侧
-	Root folder path (optional)	根文件夹路径（可选）
+	Folder holding the others (optional)	包含其他文件夹的文件夹（可选）
 	Rules	规则
 	Rules run on new mail as it arrives in an Inbox, in this order.	新邮件到达收件箱时，按此顺序运行规则。
 	Rules…	规则…
