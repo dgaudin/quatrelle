@@ -89,18 +89,32 @@ pub(crate) fn kde_font(value: &str) -> Option<(String, f32)> {
     (!family.is_empty()).then(|| (family.to_string(), size))
 }
 
-/// The desktop's interface font family and text scale, from what it said (`None` where it said
-/// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's, times its text
-/// scaling factor.
+/// Whether the desktop (`XDG_CURRENT_DESKTOP`, lowercased) is GNOME itself or Unity, whose
+/// interface font left as it came is [`GNOME_POINTS`]: its relatives keep theirs in the same
+/// setting at other sizes (Cinnamon's 10, Pantheon's 9), and against 11 their window came out
+/// smaller than it was asked.
 #[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn chosen(gnome_font: Option<&str>, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
+pub(crate) fn gnome_sized(desktop: &str) -> bool {
+    let names = || desktop.split(':').map(str::trim);
+    let relative = names().any(|d| ["cinnamon", "x-cinnamon", "mate", "budgie", "pantheon", "xfce"].contains(&d));
+    !relative && names().any(|d| d == "gnome" || d == "unity")
+}
+
+/// The desktop's interface font family and text scale, from what it said (`None` where it said
+/// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's where its size is
+/// known (`gnome_sized`), times its text scaling factor.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) fn chosen(gnome_font: Option<&str>, gnome_sized: bool, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
     let (font, base) = match kde.and_then(kde_font) {
-        Some(font) => (Some(font), KDE_POINTS),
-        None => (gnome_font.and_then(pango_font), GNOME_POINTS),
+        Some(font) => (Some(font), Some(KDE_POINTS)),
+        None => (gnome_font.and_then(pango_font), gnome_sized.then_some(GNOME_POINTS)),
     };
     let factor = factor.filter(|f| f.is_finite()).map_or(1.0, |f| f as f32);
-    let scale = font.as_ref().map_or(1.0, |(_, points)| points / base) * factor;
-    (font.map(|(family, _)| family), Some(scale))
+    let sized = match (&font, base) {
+        (Some((_, points)), Some(base)) => points / base,
+        _ => 1.0,
+    };
+    (font.map(|(family, _)| family), Some(sized * factor))
 }
 
 #[cfg(test)]
@@ -158,11 +172,26 @@ mod tests {
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn the_desktops_font_and_size_are_chosen() {
-        assert_eq!(chosen(Some("Cantarell 11"), Some(1.0), None), (Some("Cantarell".into()), Some(1.0)));
-        assert_eq!(chosen(Some("Inter 13.75"), Some(1.2), None), (Some("Inter".into()), Some(1.5)));
-        assert_eq!(chosen(None, Some(1.25), None), (None, Some(1.25)), "the factor alone");
-        assert_eq!(chosen(Some("Cantarell 11"), None, Some("Noto Sans,12,-1,5,400")), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
-        assert_eq!(chosen(Some("Cantarell 11"), Some(f64::NAN), None), (Some("Cantarell".into()), Some(1.0)));
-        assert_eq!(chosen(None, None, None), (None, Some(1.0)));
+        assert_eq!(chosen(Some("Cantarell 11"), true, Some(1.0), None), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(Some("Inter 13.75"), true, Some(1.2), None), (Some("Inter".into()), Some(1.5)));
+        assert_eq!(chosen(None, true, Some(1.25), None), (None, Some(1.25)), "the factor alone");
+        assert_eq!(chosen(Some("Cantarell 11"), true, None, Some("Noto Sans,12,-1,5,400")), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
+        assert_eq!(chosen(Some("Cantarell 11"), true, Some(f64::NAN), None), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(None, true, None, None), (None, Some(1.0)));
+        // A relative of GNOME's: its font as it came, not against GNOME's 11 points.
+        assert_eq!(chosen(Some("Noto Sans 10"), false, Some(1.0), None), (Some("Noto Sans".into()), Some(1.0)), "Cinnamon");
+        assert_eq!(chosen(Some("Inter 9"), false, Some(1.25), None), (Some("Inter".into()), Some(1.25)), "Pantheon, its factor");
+    }
+
+    /// GNOME's own desktops, told from its relatives that keep their font in the same setting.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn gnome_is_told_from_its_relatives() {
+        for gnome in ["gnome", "ubuntu:gnome", "unity", "gnome-classic:gnome"] {
+            assert!(gnome_sized(gnome), "{gnome}");
+        }
+        for other in ["x-cinnamon", "mate", "budgie:gnome", "pantheon", "xfce", "kde", ""] {
+            assert!(!gnome_sized(other), "{other}");
+        }
     }
 }

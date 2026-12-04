@@ -331,11 +331,14 @@ pub fn desktop_font_files() -> Option<(std::path::PathBuf, std::path::PathBuf)> 
     (regular != bold).then_some((regular, bold))
 }
 
-/// The text size the desktop asks for (issue #306): GNOME's (and its relatives') interface font
-/// size against 11 points, times its text scaling factor; KDE's general font size against 10.
+/// The text size the desktop asks for (issue #306): GNOME's interface font size against 11
+/// points (its relatives' sizes aren't known), times its text scaling factor; KDE's general font
+/// size against 10.
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn desktop_text_scale() -> Option<f32> {
-    let (_, scale) = text_scale::chosen(gnome_font_desc().as_deref(), gnome_factor(), kde_font_value().as_deref());
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
+    let sized = text_scale::gnome_sized(&desktop);
+    let (_, scale) = text_scale::chosen(gnome_font_desc().as_deref(), sized, gnome_factor(), kde_font_value().as_deref());
     scale
 }
 
