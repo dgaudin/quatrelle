@@ -325,7 +325,11 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   details. Sources downloaded ahead go ten (8 MB) to a `GetItem` with the MIME content. Item ids
   are numbered like JMAP's; Exchange gives a moved item a new id, so it shows up as a new message
   in its new folder. The Inbox is looked at every thirty seconds (one `GetFolder` when nothing
-  came). The numbering is written only when it changed.
+  came), counted from its last read whatever is done meanwhile: a look that's due goes ahead of
+  the next job; the full sync's read of the Inbox, its first folder, counts as one, and a pass
+  that takes longer looks at it between its folders (on one connection or while readers take
+  them), so new mail doesn't wait for the pass's end and then the calendars'. The numbering is
+  written only when it changed.
   A folder too big for its state to be taken (more than 200 pages of changes) is listed without
   one, and the mark says so (`too_big`): it isn't asked again for a week (asked at every pass,
   two public folders of 100,000 reports each took a quarter of an hour).

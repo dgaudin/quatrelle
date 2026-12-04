@@ -258,6 +258,11 @@ pub struct Data {
     pub slow_sources: Option<std::time::Duration>,
     /// Answer `GetFolder` (a folder's counts, the first step of reading it) only after this long.
     pub slow_counts: Option<std::time::Duration>,
+    /// Answer the `GetFolder` that begins reading one of the mailbox's own folders, its Inbox
+    /// and the folders Exchange names aside, only after this long: a big mailbox's full sync, a
+    /// minute and more (issue #145); and how many were answered so.
+    pub slow_mail_folders: Option<std::time::Duration>,
+    pub slow_mail_folders_done: usize,
     /// Answer the next item search in a calendar or a contact folder only after this long: the
     /// calendars' and contacts' sync of a big mailbox. Taken by that search.
     pub slow_pim: Option<std::time::Duration>,
@@ -469,6 +474,8 @@ impl Default for Data {
             held_searches: 0,
             slow_sources: None,
             slow_counts: None,
+            slow_mail_folders: None,
+            slow_mail_folders_done: 0,
             slow_pim: None,
             slow_items: None,
             items_in_flight: 0,

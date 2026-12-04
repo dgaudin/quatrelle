@@ -222,8 +222,10 @@ impl Worker {
         self.let_go_of_online();
         let mut paths = sync_order(&self.folders, |f: &Folder| !self.read_online(&f.path) && !self.kept_unlisted(&f.path));
         let followed = paths.clone();
+        // Whether this pass read the Inbox: the next look counts from then (issue #145).
+        let mut inbox_read = false;
         if self.opts.parallel > 0 && paths.len() > 2 {
-            paths = self.sync_parallel(paths, rx);
+            paths = self.sync_parallel(paths, rx, &mut inbox_read);
             if self.closed {
                 return;
             }
@@ -247,11 +249,22 @@ impl Worker {
                     return;
                 }
             }
+            // Not told of changes, the Inbox is looked at between two folders when its time
+            // comes, once the pass has read it.
+            if inbox_read {
+                self.look_during_full_sync();
+                if self.closed || self.conn.is_none() {
+                    return;
+                }
+            }
             // A folder that went from the server meanwhile (told while listening) is passed over.
             if !self.folders.iter().any(|f| f.path == path) {
                 continue;
             }
             self.sync_one(&path);
+            if self.inbox().as_deref() == Some(path.as_str()) {
+                self.inbox_read_in_full_sync(&mut inbox_read);
+            }
         }
         // "Online" is said once the mail is current: the calendars and contacts can take far
         // longer, and shouldn't hold the status bar on the last folder's name.
@@ -275,7 +288,12 @@ impl Worker {
             self.report_quota();
             self.prune_jmap_numbers();
             self.last_full = Some(Instant::now());
-            self.next_poll = Instant::now() + self.poll_every();
+            // The look after the pass counts from when it read the Inbox, its first folder, not
+            // from its end (issue #145: a pass of a minute and more, then the calendars, and new
+            // mail that came just after the Inbox was read waited minutes).
+            if !inbox_read {
+                self.next_poll = Instant::now() + self.poll_every();
+            }
             log::info!("{}: full sync done in {:.0} s", self.acc.id, began.elapsed().as_secs_f32());
             // Anything left from a failed attempt gets another try every full sync.
             self.flush_outbox();

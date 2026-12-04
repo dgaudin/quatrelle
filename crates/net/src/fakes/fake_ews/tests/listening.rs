@@ -332,3 +332,96 @@ fn a_password_refused_to_the_notifications_isnt_sent_again() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// How often the accounts below look at their Inbox (`POLL_FOR`, each account a name of its own).
+const LOOK: Duration = Duration::from_millis(150);
+
+/// [`start`], for an account of its own (`id`) that looks at its Inbox every [`LOOK`] and reads
+/// its folders on `parallel` connections of their own beside the main one, as the app does.
+fn start_looking(server: &Server, store: &Store, id: &str, parallel: usize) -> crate::worker::Pool {
+    crate::worker::POLL_FOR.lock().unwrap().push((id.into(), LOOK));
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.parallel = parallel;
+    let account = AccountConfig {
+        id: id.into(),
+        email: "riley@contoso.example".into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    pool
+}
+
+fn in_inbox(store: &Store, id: &str, subject: &str) -> bool {
+    store.load_folder(id, "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == subject))
+}
+
+/// Issue #145, on a server that can't tell of changes: what's asked meanwhile (a colleague's
+/// free/busy times, five times in a look's time) doesn't put the look at the Inbox off: the
+/// looks count from the last, and one that's due goes ahead of the next job.
+#[test]
+fn whats_asked_meanwhile_doesnt_put_the_look_off() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-look-busy");
+    let mut pool = start_looking(&server, &store, "look-busy", 0);
+    server.data.lock().unwrap().deliver(&inbox, &mail("While busy", "w1"), false, "2026-11-28T15:00:00Z");
+    let (from, to) = (1_795_000_000, 1_795_086_400);
+    let mut read = false;
+    // For twenty looks' time at most.
+    for _ in 0..100 {
+        pool.submit(Job::GetAvailability { account: "look-busy".into(), emails: vec!["ben@contoso.example".into()], from, to });
+        std::thread::sleep(LOOK / 5);
+        while pool.wait(Duration::ZERO).is_some() {}
+        read = in_inbox(&store, "look-busy", "While busy");
+        if read {
+            break;
+        }
+    }
+    assert!(read, "the Inbox looked at while things were asked");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// Issue #145, on a server that can't tell of changes: a full sync that takes a while (a big
+/// mailbox, a minute and more) looks at the Inbox between its folders when the look's time comes,
+/// once it has read it, on one connection or with readers beside it; new mail waited for the
+/// pass's end, then the calendars'.
+fn a_long_full_sync_looks_at_the_inbox(id: &str, parallel: usize) {
+    const OLD: usize = 8;
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    for n in 0..OLD {
+        d.folder(&format!("Old {n}"), None, None, "IPF.Note");
+    }
+    let server = serve(d);
+    let store = crate::fake::tests_store(id);
+    let mut pool = start_looking(&server, &store, id, parallel);
+    server.data.lock().unwrap().slow_mail_folders = Some(Duration::from_millis(500));
+    pool.submit(Job::SyncAll { account: id.into() });
+    // The Inbox read, the other folders to go: mail comes.
+    until(
+        &pool,
+        "a folder past the Inbox",
+        |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder.starts_with("Old")),
+    );
+    server.data.lock().unwrap().deliver(&inbox, &mail("During the full sync", "f1"), false, "2026-11-28T15:10:00Z");
+    eventually("the new mail read", || in_inbox(&store, id, "During the full sync"));
+    let done = server.data.lock().unwrap().slow_mail_folders_done;
+    assert!(done < OLD, "read while the full sync went on, not after its {OLD} folders ({done} read)");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+#[test]
+fn a_long_full_sync_looks_at_the_inbox_between_its_folders() {
+    a_long_full_sync_looks_at_the_inbox("look-long", 0);
+}
+
+#[test]
+fn a_long_full_sync_on_readers_looks_at_the_inbox_meanwhile() {
+    a_long_full_sync_looks_at_the_inbox("look-long-readers", 2);
+}

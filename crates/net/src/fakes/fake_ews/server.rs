@@ -46,6 +46,15 @@ pub(super) fn take_one(n: &mut usize) -> bool {
 }
 
 /// Start the server; it runs until the test process ends.
+/// Whether `op` names one folder, one of the mailbox's own that Exchange doesn't name (not its
+/// Inbox, Sent Items, a shared mailbox's), holding mail.
+fn one_ordinary_folder(d: &Data, op: &El) -> bool {
+    let named: Vec<&El> = op.child("FolderIds").map(|f| f.kids.iter().collect()).unwrap_or_default();
+    let [one] = named.as_slice() else { return false };
+    let Some(id) = d.folder_id(one) else { return false };
+    d.folders.iter().any(|f| f.id == id && f.owner.is_empty() && f.known.is_none() && f.class == "IPF.Note")
+}
+
 pub fn serve(data: Data) -> Server {
     serve_at(data, "127.0.0.1:0")
 }
@@ -339,6 +348,15 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         };
         if let Some(h) = hold {
             std::thread::sleep(h);
+        }
+        // A big mailbox's full sync: each of its own folders read slowly, the Inbox aside.
+        let slow_folder = {
+            let d = shared.lock().unwrap();
+            d.slow_mail_folders.filter(|_| op.name == "GetFolder" && one_ordinary_folder(&d, &op))
+        };
+        if let Some(h) = slow_folder {
+            std::thread::sleep(h);
+            shared.lock().unwrap().slow_mail_folders_done += 1;
         }
         // Items' properties, slowly: how many are asked at the same time is kept.
         let slow = {

@@ -29,6 +29,27 @@ impl Worker {
         }
     }
 
+    /// A full sync's pass read the Inbox: the next look counts from now, not from the pass's
+    /// end (issue #145).
+    pub(super) fn inbox_read_in_full_sync(&mut self, read: &mut bool) {
+        *read = true;
+        self.next_poll = Instant::now() + self.poll_every();
+    }
+
+    /// Between two folders of a full sync that has read the Inbox: a look at it when its time
+    /// comes, on an Exchange account whose server doesn't tell of changes (one that does is left
+    /// to listening). A pass over a big mailbox takes a minute and more, and new mail waited for
+    /// its end, then the calendars' (issue #145).
+    pub(super) fn look_during_full_sync(&mut self) {
+        if self.listen.on() || !matches!(self.conn, Some(Conn::Ews(_))) || Instant::now() < self.next_poll {
+            return;
+        }
+        self.next_poll = Instant::now() + self.poll_every();
+        if let Some(f) = self.inbox() {
+            self.sync_one(&f);
+        }
+    }
+
     /// Wait for new mail: IDLE on the Inbox when the server supports it, else poll.
     pub(super) fn wait_for_mail(&mut self, rx: &Receiver<Job>) {
         if self.listening() {
@@ -52,7 +73,11 @@ impl Worker {
             if let Some(retry) = self.listen.retry_in().filter(|_| self.main.is_none() && matches!(self.conn, Some(Conn::Ews(_)))) {
                 wait = wait.min(retry.max(Duration::from_millis(10)));
             }
-            match rx.recv_timeout(wait) {
+            // A look whose time has come goes ahead of the next job (issue #145: an account in use
+            // had its look put off by each thing asked); the looks count from the last one, so
+            // what's done meanwhile never moves them.
+            let got = if wait.is_zero() { Err(RecvTimeoutError::Timeout) } else { rx.recv_timeout(wait) };
+            match got {
                 Ok(j) => push_job(&mut self.queue, j),
                 Err(RecvTimeoutError::Disconnected) => self.closed = true,
                 Err(RecvTimeoutError::Timeout) if next_soon.is_some_and(|at| at <= Instant::now()) => self.sync_soon_due(),
@@ -355,7 +380,9 @@ impl Worker {
     /// from a shared list, while this connection stays free for what someone is waiting on.
     /// Answers the folders no connection read (none unless one was refused): the caller reads
     /// them here.
-    pub(super) fn sync_parallel(&mut self, paths: Vec<String>, rx: &Receiver<Job>) -> Vec<String> {
+    /// `inbox_read`: set once a reader has read the Inbox, which this connection then looks at
+    /// when its time comes, as a pass on one connection does between its folders.
+    pub(super) fn sync_parallel(&mut self, paths: Vec<String>, rx: &Receiver<Job>, inbox_read: &mut bool) -> Vec<String> {
         let n = self.opts.parallel.min(3).min(paths.len().saturating_sub(1));
         if n == 0 || matches!(self.conn, Some(Conn::Pop) | None) {
             return paths;
@@ -412,6 +439,10 @@ impl Worker {
             if self.closed {
                 break;
             }
+            // Free meanwhile: the Inbox looked at when its time comes, once a reader has read it.
+            if *inbox_read {
+                self.look_during_full_sync();
+            }
             match done.recv_timeout(std::time::Duration::from_millis(25)) {
                 Ok(SyncDone::Folder(path, result, given, noted)) => {
                     // Known here before the folder is shown: a message in it may be read (and
@@ -440,6 +471,9 @@ impl Worker {
                             let noting = self.store.note_changes(&self.acc.id, &path);
                             tell_noted(&self.sink, &self.acc.id, &path, noted);
                             self.apply_report(&path, result, noting);
+                            if self.inbox().as_deref() == Some(path.as_str()) {
+                                self.inbox_read_in_full_sync(inbox_read);
+                            }
                         }
                     }
                 }
