@@ -3111,3 +3111,4 @@ presence	Offline	离线
 	{name}'s calendar: a group with no one in it whose calendar can be opened	{name} 的日历：该组中没有人拥有可打开的日历
 	{name}'s calendar: a group: at most {max} other calendars can be open	{name} 的日历：这是一个组；最多可打开另外 {max} 个日历
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} 的日历：这是一个有 {people} 人的组；已打开其中 {opened} 人的日历（最多可打开另外 {max} 个日历）
+	Shade every other message	隔行为邮件添加底色

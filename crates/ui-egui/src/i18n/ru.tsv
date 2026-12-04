@@ -3112,3 +3112,4 @@ presence	Offline	Не в сети
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Календарь {name}: группа, в которой ни у кого нет календаря, который можно открыть
 	{name}'s calendar: a group: at most {max} other calendars can be open	Календарь {name}: группа; можно открыть не более {max} других календарей
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Календарь {name}: группа из {people} человек; открыто календарей: {opened} (можно открыть не более {max} других календарей)
+	Shade every other message	Затенять каждое второе сообщение

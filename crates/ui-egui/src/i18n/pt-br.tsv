@@ -3111,3 +3111,4 @@ presence	Offline	Offline
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Calendário de {name}: um grupo em que ninguém tem um calendário que possa ser aberto
 	{name}'s calendar: a group: at most {max} other calendars can be open	Calendário de {name}: um grupo; no máximo {max} outros calendários podem ficar abertos
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Calendário de {name}: um grupo de {people} pessoas; {opened} dos calendários delas abertos (no máximo {max} outros calendários podem ficar abertos)
+	Shade every other message	Sombrear uma mensagem a cada duas

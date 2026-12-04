@@ -3108,3 +3108,4 @@ presence	Offline	オフライン
 	{name}'s calendar: a group with no one in it whose calendar can be opened	{name} の予定表: 開ける予定表を持つ人がいないグループです
 	{name}'s calendar: a group: at most {max} other calendars can be open	{name} の予定表: グループです。開ける他の予定表は最大 {max} 件までです
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	{name} の予定表: {people} 人のグループです。{opened} 人の予定表を開きました (開ける他の予定表は最大 {max} 件までです)
+	Shade every other message	メッセージを1行おきに網掛け

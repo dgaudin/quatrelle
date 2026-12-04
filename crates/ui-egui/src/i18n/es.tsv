@@ -3112,3 +3112,4 @@ presence	Offline	Desconectado
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Calendario de {name}: un grupo en el que nadie tiene un calendario que pueda abrirse
 	{name}'s calendar: a group: at most {max} other calendars can be open	Calendario de {name}: un grupo; se pueden abrir como máximo {max} calendarios más
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Calendario de {name}: un grupo de {people} personas; se abrieron {opened} de sus calendarios (se pueden abrir como máximo {max} calendarios más)
+	Shade every other message	Sombrear un mensaje de cada dos

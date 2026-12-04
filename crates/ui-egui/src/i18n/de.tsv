@@ -3112,3 +3112,4 @@ presence	Offline	Offline
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Kalender von {name}: eine Gruppe, in der niemand einen Kalender hat, der geöffnet werden kann
 	{name}'s calendar: a group: at most {max} other calendars can be open	Kalender von {name}: eine Gruppe; höchstens {max} weitere Kalender können geöffnet sein
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Kalender von {name}: eine Gruppe mit {people} Personen; {opened} ihrer Kalender geöffnet (höchstens {max} weitere Kalender können geöffnet sein)
+	Shade every other message	Jede zweite Nachricht schattieren

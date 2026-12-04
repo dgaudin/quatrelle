@@ -203,6 +203,13 @@ pub fn category_color(i: u8, dark: bool) -> Color32 {
     if dark { c.gamma_multiply(1.15) } else { c }
 }
 
+/// Every other message's shade when the list is striped (#352): a step from the pane toward its
+/// lines, plain in light and dark, lighter than a row under the pointer.
+pub fn striped_row(t: &Tokens) -> Color32 {
+    let m = mix(rgb(t.surface), rgb(t.border), 0.3);
+    Color32::from_rgb(m[0], m[1], m[2])
+}
+
 /// Apply the tokens to egui's style.
 pub fn apply(ctx: &egui::Context, t: &Tokens) {
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };

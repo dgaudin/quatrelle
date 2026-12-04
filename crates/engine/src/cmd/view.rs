@@ -7,11 +7,13 @@ use super::compose::insert_signature;
 use super::*;
 
 mod calendar;
+mod list;
 mod people;
 mod views;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = calendar::commands();
+    all.extend(list::commands());
     all.extend(views::commands());
     all.extend(people::commands());
     all.extend(vec![

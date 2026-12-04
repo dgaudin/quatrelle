@@ -27,6 +27,9 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
         o.setting(ui, false, tl!("Compact list"), None, &mut |ui| {
             o.switch(ui, s.prefs.compact, tl!("Compact list"), "view.compact", acts);
         });
+        o.setting(ui, false, tl!("Shade every other message"), None, &mut |ui| {
+            o.switch(ui, s.prefs.striped_list, tl!("Shade every other message"), "view.stripedList", acts);
+        });
         // The buttons a message in the list shows under the pointer (issue #274), each on or off,
         // as many as a row has room for.
         {

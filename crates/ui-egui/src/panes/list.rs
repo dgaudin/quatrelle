@@ -22,7 +22,40 @@ use crate::{Action, Dialog, UiState};
 pub(crate) struct ListRows {
     key: (u64, u32),
     tops: Vec<f32>,
+    /// The rows shaded when every other message is ([`banded`]), worked out with the tops.
+    odd: Vec<bool>,
     total: f32,
+}
+
+/// Which rows are shaded when every other message is (#352): the second, fourth… message under
+/// each heading, its first plain, so a heading never puts two shaded or two plain messages
+/// together; straight through a list without headings. By its place, a row keeps its shade as
+/// the list scrolls.
+fn banded(rows: &[Row]) -> Vec<bool> {
+    let mut place = 0usize;
+    rows.iter()
+        .map(|r| match r {
+            Row::Message { .. } => {
+                place += 1;
+                place.is_multiple_of(2)
+            }
+            Row::Header(_) | Row::Group(_) => {
+                place = 0;
+                false
+            }
+        })
+        .collect()
+}
+
+/// A row's ground at rest, under the pointer's and the selection's: every other message's
+/// shade when the list is striped, else nothing.
+fn row_ground(s: &Session, t: &theme::Tokens, shaded: bool) -> Color32 {
+    if s.prefs.striped_list && shaded { theme::striped_row(t) } else { Color32::TRANSPARENT }
+}
+
+/// A row's ground `ground` (its rest), `hover` (0 to 1) of the way to the pointer's.
+fn under_pointer(t: &theme::Tokens, ground: Color32, hover: f32) -> Color32 {
+    if ground.a() == 0 { t.hover_row.gamma_multiply(hover) } else { crate::motion::mix(ground, t.hover_row, hover) }
 }
 
 /// What a dragged row carries.
@@ -30,10 +63,12 @@ pub struct DragKeys(pub Vec<MessageKey>);
 
 mod age_bar;
 mod arranging;
+mod cards;
 pub(crate) mod icon_column;
 mod spoken;
 mod table;
 use arranging::{arrange_menu, heading_row};
+use cards::message_row;
 use spoken::row_spoken;
 pub use table::ColumnWidths;
 use table::*;
@@ -166,10 +201,10 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             tops.push(y);
             y += if matches!(r, Row::Header(_) | Row::Group(_)) { hh } else { mh };
         }
-        st.list_rows = Some(ListRows { key, tops, total: y });
+        st.list_rows = Some(ListRows { key, tops, odd: banded(rows), total: y });
     }
     let Some(cached) = st.list_rows.take() else { return };
-    let ListRows { tops, total, .. } = &cached;
+    let ListRows { tops, odd, total, .. } = &cached;
     let (tops, total) = (tops.as_slice(), *total);
     if rows.is_empty() {
         ui.vertical_centered(|ui| {
@@ -241,10 +276,11 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         st.want_previews.push(m.key.clone());
                     }
                     let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, mh));
+                    let ground = row_ground(s, &t, odd.get(i).copied().unwrap_or(false));
                     if table {
-                        table_row(s, &t, ui, r, &cols, m, *count, *unread, sent_view, acts);
+                        table_row(s, &t, ui, r, &cols, m, (*count, *unread), sent_view, ground, acts);
                     } else {
-                        message_row(s, &t, ui, r, m, *count, *unread, sent_view, acts);
+                        message_row(s, &t, ui, r, m, (*count, *unread), sent_view, ground, acts);
                     }
                 }
             }
@@ -424,240 +460,6 @@ fn sender_with_address(
     p.galley(egui::pos2(left + nw + 6.0, top + lift.max(0.0)), ag, t.dim);
 }
 
-#[allow(clippy::too_many_arguments)]
-fn message_row(
-    s: &Session,
-    t: &theme::Tokens,
-    ui: &mut Ui,
-    r: Rect,
-    m: &Summary,
-    count: usize,
-    unread_in_thread: usize,
-    sent_view: bool,
-    acts: &mut Vec<Action>,
-) {
-    let id = ui.make_persistent_id(("row", &m.key));
-    let resp = ui.interact(r, id, Sense::click_and_drag());
-    // The pointer anywhere on the row, its own buttons included (egui hovers only the button
-    // under the pointer, and the buttons must stay while they're pointed at).
-    let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
-    // A conversation's row stands for all of it: selected while the one message selected is
-    // any of its own (an older one, picked in the reading pane's conversation, or opened from
-    // elsewhere; no row was selected).
-    let selected = s.selection.contains(&m.key)
-        || count > 1 && s.selection.len() == 1 && s.reading.as_ref().is_some_and(|r| s.selection.contains(&r.key) && r.thread.contains(&m.key));
-    let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
-    // What the sender check says about the sender: a warning, their address, External (never
-    // for the user's own mail, nor in Sent, which lists whom it went to).
-    let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, row_spoken(s, m, &marks, unread, sent_view)));
-    let p = ui.painter_at(r);
-    let sel = crate::motion::toward(ui.ctx(), id.with("selected"), selected, crate::motion::NORMAL);
-    let hover = crate::motion::toward(ui.ctx(), id.with("hover"), hovered, crate::motion::FAST);
-    let fill = crate::motion::mix(t.hover_row.gamma_multiply(hover), t.accent_soft, sel);
-    p.rect_filled(r.shrink2(vec2(4.0, 1.0)), 6.0, fill);
-    if unread {
-        p.rect_filled(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0)), 2.0, t.accent);
-    }
-    row_line(&p, t, r, 8.0);
-
-    let compact = s.prefs.compact;
-    let mut x = r.min.x + 14.0;
-    let who_addr = if sent_view { m.to.first().cloned().unwrap_or_default() } else { m.from.clone() };
-    if !compact {
-        let c = egui::pos2(x + 17.0, r.min.y + 26.0);
-        // A sender whose picture we have (the directory's) shows it; otherwise their initials.
-        match crate::people::address_picture(ui, s, &who_addr.email) {
-            Some(tex) => {
-                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter().image(tex.id(), egui::Rect::from_center_size(c, vec2(34.0, 34.0)), uv, Color32::WHITE);
-            }
-            None => widgets::avatar(ui, c, 17.0, &who_addr.initials(), theme::avatar_color(&who_addr.email, t.dark)),
-        }
-        x += 44.0;
-    }
-    let right = r.max.x - 14.0;
-    let line1 = r.min.y + if compact { 7.0 } else { 11.0 };
-    // Sender (or recipients in Sent) and time.
-    let time = crate::i18n::date(&dates::list_time(m.received_at(), &s.clock));
-    let time_g = p.layout_no_wrap(time, if unread { theme::bold(12.0) } else { theme::regular(12.0) }, if unread { t.accent } else { t.dim });
-    let mut tw = time_g.size().x;
-    p.galley(egui::pos2(right - tw, line1 + 1.0), time_g, t.dim);
-    // A search over several folders: each result says where it is, before its time.
-    let several =
-        s.search.as_ref().is_some_and(|(_, scope)| *scope != SearchScope::Current) || matches!(s.view, quatrelle_engine::View::Unified { .. });
-    if let Some(f) = s.folder(&m.key.account, &m.key.folder).filter(|_| several) {
-        let name: String = crate::i18n::folder(f).chars().take(24).collect();
-        let fg = p.layout_no_wrap(name, theme::regular(11.5), t.faint);
-        let fw = fg.size().x;
-        p.galley(egui::pos2(right - tw - 10.0 - fw, line1 + 2.0), fg, t.faint);
-        tw += fw + 10.0;
-    }
-    // From outside the organisation: a small framed tag before the time.
-    if marks.external {
-        tw += external_mark(ui, &p, t, &resp, right - tw - 10.0, line1) + 10.0;
-    }
-    let mut name_x = x;
-    // The sender doesn't add up: a warning sign before the name (the reading pane says what).
-    if marks.warning || marks.scam.is_some() {
-        name_x += warning_mark(ui, &p, t, &resp, &marks, name_x, line1 + 1.0);
-    }
-    let who = if sent_view { tf!("To: {names}", names = addr::display_list(&m.to)) } else { m.from.display().to_string() };
-    let who = if count > 1 && !marks.address { format!("{who}  ({count})") } else { who };
-    let (who, who_rtl) = crate::bidi::shown(&who);
-    let who_font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
-    let who_right = right - tw - 8.0;
-    if marks.address {
-        sender_with_address(ui, &p, t, (name_x, who_right, line1), &who, who_font, m.from.email.trim(), count);
-    } else {
-        let who_g = p.layout_no_wrap(who.into_owned(), who_font, t.text);
-        // Right-to-left text starts at the right, so that's where it goes when it doesn't fit.
-        let who_x = if who_rtl { (who_right - 2.0 - who_g.size().x).max(name_x) } else { name_x };
-        p.with_clip_rect(Rect::from_x_y_ranges(name_x..=who_right, r.y_range())).galley(egui::pos2(who_x, line1), who_g, t.text);
-    }
-
-    // Subject with markers.
-    let line2 = line1 + 19.0;
-    let mut icons_w = 0.0;
-    let marker = |ic: Icon, color: Color32, w: &mut f32| {
-        *w += 18.0;
-        let ir = Rect::from_min_size(egui::pos2(right - *w + 3.0, line2 + 1.0), vec2(14.0, 14.0));
-        icons::paint(&p, ir, ic, color);
-    };
-    if !hovered {
-        if m.flags.pinned() {
-            marker(Icon::Pin, t.accent, &mut icons_w);
-        }
-        if m.flags.flagged {
-            marker(Icon::Flag, t.flag, &mut icons_w);
-        } else if m.flags.follow_up_complete() {
-            // Marked complete: a tick where the flag was, as Outlook shows it.
-            marker(Icon::Done, t.dim, &mut icons_w);
-        }
-        // Mentioned (`@…` to the account's own address): an @ before the other markers.
-        if m.mentioned {
-            icons_w += 12.0;
-            p.text(egui::pos2(right - icons_w + 6.0, line2 + 8.0), egui::Align2::CENTER_CENTER, "@", theme::bold(13.0), t.accent);
-        }
-        if m.has_attachments {
-            marker(Icon::Attach, t.dim, &mut icons_w);
-        }
-        // S/MIME, as the header says (checked once it's opened).
-        match m.smime {
-            quatrelle_engine::model::Smime::Encrypted => marker(Icon::Lock, t.dim, &mut icons_w),
-            quatrelle_engine::model::Smime::Signed => marker(Icon::Seal, t.dim, &mut icons_w),
-            quatrelle_engine::model::Smime::None => {}
-        }
-        // Importance the sender set: a red ! for high, a ↓ for low.
-        if m.importance != 0 {
-            icons_w += 12.0;
-            let (mark, color) = if m.importance > 0 { ("!", t.danger) } else { ("↓", t.accent) };
-            p.text(egui::pos2(right - icons_w + 6.0, line2 + 8.0), egui::Align2::CENTER_CENTER, mark, theme::bold(13.0), color);
-        }
-        // What the message is or what was done with it, one icon (S/MIME has its own marks above).
-        if let Some(i) = s.list_icon(m, false) {
-            marker(icon_column::icon_of(i), icon_column::color_of(i, t), &mut icons_w);
-        }
-    }
-    // Categories: a coloured dot each, before the markers.
-    if !hovered {
-        for c in s.categories_of(m).into_iter().rev().take(4) {
-            icons_w += 13.0;
-            p.circle_filled(egui::pos2(right - icons_w + 7.0, line2 + 8.0), 5.0, theme::category_color(c.color, t.dark));
-        }
-    }
-    // A reply waiting in Drafts: `[Draft]` before the preview (the subject, without one).
-    let draft = s.has_draft_reply(m);
-    let previews = s.prefs.show_preview && !compact;
-    let mut subj_left = x;
-    if draft && !previews {
-        let g = draft_galley(&p, t, 13.0);
-        subj_left += g.size().x + 5.0;
-        p.galley(egui::pos2(x, line2), g, t.danger);
-    }
-    let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
-    let subj_color = if unread { t.accent } else { t.text };
-    let (subject, subj_rtl) = crate::bidi::shown(&subject);
-    let subj_g = p.layout_no_wrap(subject.into_owned(), if unread { theme::bold(13.0) } else { theme::regular(13.0) }, subj_color);
-    let buttons_w = (s.prefs.row_actions.len().min(quatrelle_engine::ROW_ACTIONS_MAX) as f32) * 24.0 - 2.0;
-    let subj_right = right - icons_w.max(if hovered { buttons_w } else { 0.0 }) - 4.0;
-    let subj_x = if subj_rtl { (subj_right - subj_g.size().x).max(subj_left) } else { subj_left };
-    p.with_clip_rect(Rect::from_x_y_ranges(subj_left..=subj_right, r.y_range())).galley(egui::pos2(subj_x, line2), subj_g, subj_color);
-    let preview = preview_shown(s, m);
-    if previews && (draft || !preview.is_empty()) {
-        let mut pv_left = x;
-        if draft {
-            let g = draft_galley(&p, t, 12.5);
-            pv_left += g.size().x + 5.0;
-            p.galley(egui::pos2(x, line2 + 19.0), g, t.danger);
-        }
-        let (preview, pv_rtl) = crate::bidi::shown(&preview);
-        let pv = p.layout_no_wrap(preview.into_owned(), theme::regular(12.5), t.dim);
-        let pv_x = if pv_rtl { (right - pv.size().x).max(pv_left) } else { pv_left };
-        p.with_clip_rect(Rect::from_x_y_ranges(pv_left..=right, r.y_range())).galley(egui::pos2(pv_x, line2 + 19.0), pv, t.dim);
-    }
-
-    // Hover actions: the buttons chosen for a row (File › Options; issue #274), as many as a
-    // row has room for.
-    let mut clicked_action = false;
-    if hovered {
-        let mut bx = right - 22.0;
-        let in_archive = s.read_only_folder(&m.key.account, &m.key.folder);
-        let pinned = m.flags.pinned();
-        for action in s.prefs.row_actions.iter().copied().take(quatrelle_engine::ROW_ACTIONS_MAX) {
-            // The online archive's mail has no Delete button: it can't be deleted.
-            if in_archive && action == quatrelle_engine::RowAction::Delete {
-                continue;
-            }
-            let (ic, tip, cmd, params): (Icon, &str, &'static str, serde_json::Value) = match action {
-                quatrelle_engine::RowAction::Delete => (Icon::Delete, tl!("Delete"), "mail.delete", json!({})),
-                quatrelle_engine::RowAction::Archive => (Icon::Archive, tl!("Archive"), "mail.archive", json!({})),
-                quatrelle_engine::RowAction::Flag => (Icon::Flag, tl!(if m.flags.flagged { "Unflag" } else { "Flag" }), "mail.flag", json!({})),
-                quatrelle_engine::RowAction::Read => (
-                    if m.flags.seen { Icon::Unread } else { Icon::Read },
-                    tl!(if m.flags.seen { "Mark unread" } else { "Mark read" }),
-                    "mail.toggleRead",
-                    json!({}),
-                ),
-                quatrelle_engine::RowAction::Pin => (Icon::Pin, tl!(if pinned { "Unpin" } else { "Pin" }), "mail.pin", json!({"on": !pinned})),
-            };
-            let br = Rect::from_min_size(egui::pos2(bx, line2 - 3.0), vec2(22.0, 22.0));
-            let bresp = ui.interact(br, id.with(cmd), Sense::click()).on_hover_text(tip);
-            crate::widgets::named(ui, &bresp, tip, true, None);
-            if bresp.hovered() {
-                ui.painter().rect_filled(br, 4.0, t.border);
-            }
-            let lit = match action {
-                quatrelle_engine::RowAction::Flag => m.flags.flagged.then_some(t.flag),
-                quatrelle_engine::RowAction::Pin => pinned.then_some(t.accent),
-                _ => None,
-            };
-            icons::paint(ui.painter(), icons::centered(br, 14.0), ic, lit.unwrap_or(t.dim));
-            if bresp.clicked() {
-                clicked_action = true;
-                if cmd == "mail.delete" {
-                    // Delete asks first where it's for good (Deleted Items), as the key does; on
-                    // a row not selected, it's selected first, as the question is for the
-                    // selection.
-                    if !selected {
-                        acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
-                    }
-                    acts.push(Action::DeleteMail { for_good: false });
-                } else if selected {
-                    // As the ribbon's: what's selected.
-                    acts.push(Action::Run(cmd, params));
-                } else {
-                    // That message alone, the selection kept (issue #216).
-                    acts.push(Action::Run("list.rowAction", json!({"key": m.key.to_id(), "action": action.code()})));
-                }
-            }
-            bx -= 24.0;
-        }
-    }
-
-    row_input(s, t, ui, &resp, id, m, selected, clicked_action, acts);
-}
-
 /// What a row does with the pointer, in cards and in the table alike: a click opens it (Ctrl
 /// adds it to the selection, Shift selects up to it), a double-click opens it in a window (a
 /// draft carries on being written), a drag takes it to a folder, a right-click gives its menu.
@@ -795,5 +597,25 @@ fn row_input(
     let one_of_several = selected && s.selection.len() > 1;
     if resp.secondary_clicked() && !one_of_several && s.reading.as_ref().is_none_or(|r| r.key != m.key) {
         acts.push(Action::Open(m.key.clone()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn message(index: usize) -> Row {
+        Row::Message { index, count: 1, unread: 0 }
+    }
+
+    /// The second, fourth… message under each heading shaded, its first plain; straight through
+    /// a list without headings.
+    #[test]
+    fn every_other_message_under_a_heading_is_shaded() {
+        let rows = [Row::Header("Today"), message(0), message(1), message(2), Row::Group("Zoe".into()), message(3), message(4)];
+        assert_eq!(banded(&rows), [false, false, true, false, false, false, true]);
+        let plain: Vec<Row> = (0..5).map(message).collect();
+        assert_eq!(banded(&plain), [false, true, false, true, false]);
+        assert!(banded(&[]).is_empty());
     }
 }

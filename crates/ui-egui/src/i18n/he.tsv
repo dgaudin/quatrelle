@@ -3107,3 +3107,4 @@ presence	Offline	לא מחובר
 	{name}'s calendar: a group with no one in it whose calendar can be opened	לוח השנה של {name}: קבוצה שאף אחד בה אין לוח שנה שאפשר לפתוח
 	{name}'s calendar: a group: at most {max} other calendars can be open	לוח השנה של {name}: קבוצה; אפשר לפתוח לכל היותר {max} לוחות שנה נוספים
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	לוח השנה של {name}: קבוצה של {people} אנשים; נפתחו {opened} מלוחות השנה שלהם (אפשר לפתוח לכל היותר {max} לוחות שנה נוספים)
+	Shade every other message	הצללת כל הודעה שנייה

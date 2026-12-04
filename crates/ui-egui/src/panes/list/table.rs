@@ -240,9 +240,9 @@ pub(super) fn table_row(
     r: Rect,
     cols: &[(Col, f32, f32)],
     m: &Summary,
-    count: usize,
-    unread_in_thread: usize,
+    (count, unread_in_thread): (usize, usize),
     sent_view: bool,
+    ground: Color32,
     acts: &mut Vec<Action>,
 ) {
     let id = ui.make_persistent_id(("row", &m.key));
@@ -257,12 +257,13 @@ pub(super) fn table_row(
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, row_spoken(s, m, &marks, unread, sent_view)));
     let p = ui.painter_at(r);
+    // At rest, its ground (every other message's shade, when asked).
     let fill = if selected {
         t.accent_soft
     } else if hovered {
         t.hover_row
     } else {
-        Color32::TRANSPARENT
+        ground
     };
     p.rect_filled(r, 0.0, fill);
     if unread {

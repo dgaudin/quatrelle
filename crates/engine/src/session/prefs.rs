@@ -131,6 +131,9 @@ pub struct Prefs {
     pub show_preview: bool,
     /// Tighter rows.
     pub compact: bool,
+    /// Every other message in the list on a light shade, as a table's rows, so a row is followed
+    /// across the list (#352). Off at first, as Outlook's list has none.
+    pub striped_list: bool,
     /// Cards, a table, or whichever suits where the reading pane is.
     pub list_layout: ListLayout,
     /// Whether the To-Do bar beside the mail shows at all, as the version before it had parts
@@ -462,6 +465,7 @@ impl Default for Prefs {
             arrange: Arrange::Date,
             reverse_sort: false,
             hidden_columns: BTreeSet::new(),
+            striped_list: false,
             expand_conversation: false,
             row_actions: crate::RowAction::DEFAULT.to_vec(),
             work_offline: false,

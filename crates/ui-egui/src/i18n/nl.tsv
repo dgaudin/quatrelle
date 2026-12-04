@@ -3108,3 +3108,4 @@ presence	Offline	Offline
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Agenda van {name}: een groep waarin niemand een agenda heeft die kan worden geopend
 	{name}'s calendar: a group: at most {max} other calendars can be open	Agenda van {name}: een groep; er kunnen maximaal {max} andere agenda’s geopend zijn
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Agenda van {name}: een groep van {people} personen; {opened} van hun agenda’s geopend (er kunnen maximaal {max} andere agenda’s geopend zijn)
+	Shade every other message	Om het andere bericht arceren

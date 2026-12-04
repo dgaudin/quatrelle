@@ -3110,3 +3110,4 @@ presence	Offline	Offline
 	{name}'s calendar: a group with no one in it whose calendar can be opened	Calendario di {name}: un gruppo in cui nessuno ha un calendario che si possa aprire
 	{name}'s calendar: a group: at most {max} other calendars can be open	Calendario di {name}: un gruppo; si possono aprire al massimo altri {max} calendari
 	{name}'s calendar: a group of {people} people; {opened} of their calendars opened (at most {max} other calendars can be open)	Calendario di {name}: un gruppo di {people} persone; aperti {opened} dei loro calendari (si possono aprire al massimo altri {max} calendari)
+	Shade every other message	Ombreggia un messaggio ogni due
