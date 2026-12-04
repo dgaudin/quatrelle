@@ -73,8 +73,8 @@ pub use organize::{RulesScope, junk, quick_steps, search_folders};
 pub use prefs::{
     CalendarLook, CtrlEnter, LIST_COLUMNS, ListLayout, Look, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, OwnView, PEOPLE_COLUMNS_AT_FIRST,
     PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs, QuatrelleView, READING_ZOOM, RECENT_EMOJI, ReadInPane, ReadingPane, SavedViews,
-    SenderAddresses, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem, ViewModule, ViewRef,
-    WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, is_profile_dir,
+    SenderAddresses, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem, ViewModule,
+    ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, is_profile_dir,
     parse_time_of_day, quatrelle_views, same_name, text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
 use searching::SearchIndex;

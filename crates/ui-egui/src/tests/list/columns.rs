@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: the table's headings (#345): the columns chosen by a right-click, the list sorted
-//! by a click with an arrow saying which way, each heading named to a screen reader.
+//! UI tests: the table's headings (#345, #358): the columns chosen by a right-click, the list
+//! sorted by a click with an arrow saying which way, each heading named to a screen reader, the
+//! columns moved by a drag or the menu.
 
 use egui::accesskit::Role;
 
@@ -120,5 +121,59 @@ fn an_unknown_size_is_empty() {
     assert!(text_at(&shapes, "Size").is_some(), "the Size column is there");
     let zero = crate::widgets::human_size(0);
     assert!(text_at(&shapes, &zero).is_none(), "no {zero}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Where `name`'s column stands among the table's.
+fn place(a: &MailApp, name: &str) -> Option<usize> {
+    a.session.prefs.table_columns().iter().position(|c| *c == name)
+}
+
+/// A heading dragged moves its column (#358): a line shows where it goes while it's dragged, and
+/// let go there it stands, the order kept with the settings.
+#[test]
+fn a_heading_dragged_moves_its_column() {
+    let (mut a, dir, ctx) = table("columns-drag");
+    let received = settled_text_at(&ctx, &mut a, "Received", SIZE).expect("the Received heading");
+    let from = settled_text_at(&ctx, &mut a, "From", SIZE).expect("the From heading");
+    let press = |at, pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(received)], SIZE);
+    frame_sized(&ctx, &mut a, vec![press(received, true)], SIZE);
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(received + (from - received) * 0.5)], SIZE);
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(from)], SIZE);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    let line = shapes.iter().any(
+        |s| matches!(s, egui::Shape::LineSegment { points, stroke } if stroke.width == 2.0 && points[0].x == points[1].x && points[0].x < from.x),
+    );
+    assert!(line, "a line where it goes");
+    assert_eq!(place(&a, "received"), Some(5), "not moved before it's let go");
+    frame_sized(&ctx, &mut a, vec![press(from, false)], SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(place(&a, "received") < place(&a, "from"), "{:?}", a.session.prefs.table_columns());
+    assert_eq!(place(&a, "received"), Some(3), "between the paperclip and the sender");
+    let r = settled_text_at(&ctx, &mut a, "Received", SIZE).expect("the Received heading");
+    assert!(r.x < settled_text_at(&ctx, &mut a, "From", SIZE).expect("the From heading").x, "drawn where it stands");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A heading's right-click moves its column a place left or right, for the keyboard, and
+/// Reset column order puts every column back.
+#[test]
+fn the_menu_moves_a_column_and_puts_them_back() {
+    let (mut a, dir, ctx) = table("columns-move-menu");
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    let shapes = right_click(&ctx, &mut a, subject);
+    let left = text_at(&shapes, "Move left").expect("Move left");
+    assert!(text_at(&shapes, "Move right").is_some());
+    click_at(&ctx, &mut a, left, 1, SIZE);
+    assert!(place(&a, "subject") < place(&a, "from"), "{:?}", a.session.prefs.table_columns());
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+
+    let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
+    let shapes = right_click(&ctx, &mut a, subject);
+    let reset = text_at(&shapes, "Reset column order").expect("Reset column order");
+    click_at(&ctx, &mut a, reset, 1, SIZE);
+    assert!(a.session.prefs.column_order.is_empty(), "every column back");
+    assert_eq!(a.session.prefs.table_columns(), quatrelle_engine::TABLE_COLUMNS);
     let _ = std::fs::remove_dir_all(dir);
 }

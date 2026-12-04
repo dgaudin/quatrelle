@@ -3121,3 +3121,6 @@ presence	Offline	離線
 	Reset column widths	重設欄寬
 	{column}, sorted ascending	{column}，遞增排序
 	{column}, sorted descending	{column}，遞減排序
+	Move left	左移
+	Move right	右移
+	Reset column order	重設欄順序

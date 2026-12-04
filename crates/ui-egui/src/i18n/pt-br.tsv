@@ -3118,3 +3118,6 @@ presence	Offline	Offline
 	Reset column widths	Redefinir a largura das colunas
 	{column}, sorted ascending	{column}, em ordem crescente
 	{column}, sorted descending	{column}, em ordem decrescente
+	Move left	Mover para a esquerda
+	Move right	Mover para a direita
+	Reset column order	Redefinir a ordem das colunas

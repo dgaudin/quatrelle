@@ -3117,3 +3117,6 @@ presence	Offline	오프라인
 	Reset column widths	열 너비 초기화
 	{column}, sorted ascending	{column}, 오름차순
 	{column}, sorted descending	{column}, 내림차순
+	Move left	왼쪽으로 이동
+	Move right	오른쪽으로 이동
+	Reset column order	열 순서 초기화

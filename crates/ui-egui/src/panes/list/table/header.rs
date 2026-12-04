@@ -2,13 +2,13 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The table's headings: a click arranges the list by a column, a drag between two makes one
-//! wider or narrower.
+//! wider or narrower, a heading dragged moves its column (#358), a right-click chooses them.
 
 use super::*;
 
 /// The table's headings: a click arranges the list by that column, again turns it round, with
-/// an arrow saying which way; a right-click, on a heading or beside them, chooses the columns
-/// (#345).
+/// an arrow saying which way; a heading dragged moves its column (#358); a right-click, on a
+/// heading or beside them, chooses the columns (#345).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn table_header(
     s: &Session,
@@ -23,16 +23,23 @@ pub(crate) fn table_header(
     beside.context_menu(|ui| columns_menu(ui, s, widths, acts));
     let p = ui.painter_at(r);
     bottom_line(&p, r, 0.0, t.border);
+    let mut moved = None;
+    let mut before: Option<Col> = None;
     for &(c, x0, x1) in cols {
         let cell = Rect::from_x_y_ranges(r.min.x + x0..=r.min.x + x1, r.y_range());
         let arrange = column_arrange(c, sent_view);
-        let resp = ui.interact(cell, ui.scope_id().with(("col", c as u8)), Sense::click());
-        if arrange.is_some() && resp.hovered() {
+        let resp = ui.interact(cell, ui.scope_id().with(("col", c as u8)), Sense::click_and_drag());
+        if resp.dragged() || resp.drag_stopped() {
+            moved = Some((c, resp.drag_stopped()));
+        }
+        if arrange.is_some() && resp.hovered() || resp.dragged() {
             p.rect_filled(cell, 0.0, t.hover);
         }
-        if x0 > 50.0 {
+        // A line between two headings, none between two marks' (as Outlook's).
+        if before.is_some_and(|b| !(b.is_mark() && c.is_mark())) {
             p.line_segment([cell.left_top() + vec2(0.0, 5.0), cell.left_bottom() - vec2(0.0, 5.0)], egui::Stroke::new(1.0, t.border));
         }
+        before = Some(c);
         let active = arrange.filter(|a| *a == s.prefs.arrange);
         // Which way the list runs by it: its own order (names A to Z, the newest, the biggest
         // or the flagged first), or turned round.
@@ -69,7 +76,20 @@ pub(crate) fn table_header(
                 }
             }
         }
-        resp.context_menu(|ui| columns_menu(ui, s, widths, acts));
+        resp.context_menu(|ui| {
+            // Moved without the mouse too, a place at a time (#358).
+            for (words, later) in [(tl!("Move left"), false), (tl!("Move right"), true)] {
+                let to = step(cols, c, later);
+                if ui.add_enabled(to.is_some(), egui::Button::new(words).frame(false)).clicked() {
+                    if let Some(to) = to {
+                        acts.push(order_action(s, &to));
+                    }
+                    ui.close();
+                }
+            }
+            ui.separator();
+            columns_menu(ui, s, widths, acts);
+        });
         if let Some(a) = arrange
             && resp.on_hover_text(tf!("Arrange by: {field}", field = tl!(a.label()))).clicked()
         {
@@ -80,11 +100,18 @@ pub(crate) fn table_header(
             }
         }
     }
+    if let Some((c, let_go)) = moved {
+        moving(s, t, ui, &p, r, cols, c, let_go, acts);
+    }
     // Above the headings (registered last, so it wins the hover at an edge).
-    // The edges between headings resize the columns, dragged (a double-click sets it back).
+    // The edges between headings resize the columns, dragged (a double-click sets it back): a
+    // column before the subject by its right edge, one after it by its left (the subject gives
+    // way).
+    let subject = cols.iter().find(|x| x.0 == Col::Subject).map_or(f32::MAX, |x| x.1);
     for &(c, x0, x1) in cols {
         let current = x1 - x0;
-        let Some((slot, (lo, hi), sign)) = widths.slot(c) else { continue };
+        let Some((slot, (lo, hi))) = widths.slot(c) else { continue };
+        let sign = if x1 <= subject { 1.0 } else { -1.0 };
         let edge = r.min.x + if sign > 0.0 { x1 } else { x0 };
         let grip = Rect::from_x_y_ranges(edge - 3.0..=edge + 3.0, r.y_range());
         let resp =
@@ -129,8 +156,9 @@ fn rising(a: quatrelle_engine::Arrange) -> bool {
     }
 }
 
-/// The table's columns, each shown or left out (as View › Add columns), and Reset column widths
-/// (#345): the header's right-click menu, and the list's By Date menu's Columns, for the keyboard.
+/// The table's columns, each shown or left out (as View › Add columns, in the order they stand),
+/// Reset column widths (#345) and Reset column order (#358): the header's right-click menu, and
+/// the list's By Date menu's Columns, for the keyboard.
 pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, widths: &mut ColumnWidths, acts: &mut Vec<Action>) {
     crate::dialogs::mail_column_menu(ui, s, acts);
     ui.separator();
@@ -138,4 +166,70 @@ pub(crate) fn columns_menu(ui: &mut Ui, s: &Session, widths: &mut ColumnWidths, 
         *widths = ColumnWidths::default();
         ui.close();
     }
+    if ui.add_enabled(!s.prefs.column_order.is_empty(), egui::Button::new(tl!("Reset column order")).frame(false)).clicked() {
+        acts.push(Action::Run("view.columnOrder", json!({"reset": true})));
+        ui.close();
+    }
+}
+
+/// A column being moved by its heading (#358): while dragged, a line where it would go; let go,
+/// the new order kept. It goes between the two headings the pointer is between.
+#[allow(clippy::too_many_arguments)]
+fn moving(
+    s: &Session,
+    t: &theme::Tokens,
+    ui: &Ui,
+    p: &egui::Painter,
+    r: Rect,
+    cols: &[(Col, f32, f32)],
+    col: Col,
+    let_go: bool,
+    acts: &mut Vec<Action>,
+) {
+    let Some(at) = ui.input(|i| i.pointer.latest_pos()) else { return };
+    let x = at.x - r.min.x;
+    let others: Vec<(Col, f32, f32)> = cols.iter().copied().filter(|o| o.0 != col).collect();
+    let slot = others.iter().filter(|o| (o.1 + o.2) / 2.0 < x).count();
+    if let_go {
+        let mut order: Vec<Col> = others.iter().map(|o| o.0).collect();
+        order.insert(slot.min(order.len()), col);
+        if order.iter().ne(cols.iter().map(|o| &o.0)) {
+            acts.push(order_action(s, &order));
+        }
+        return;
+    }
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    let edge = match slot.checked_sub(1).and_then(|i| others.get(i)) {
+        Some(before) => before.2,
+        None => others.first().map_or(0.0, |o| o.1),
+    };
+    let x = r.min.x + edge;
+    p.line_segment([pos2(x, r.top() + 3.0), pos2(x, r.bottom() - 3.0)], egui::Stroke::new(2.0, t.accent));
+}
+
+/// The columns laid out with `col` a place to the right (`later`) or the left of where it is;
+/// `None` at the end it would go past.
+fn step(cols: &[(Col, f32, f32)], col: Col, later: bool) -> Option<Vec<Col>> {
+    let mut order: Vec<Col> = cols.iter().map(|c| c.0).collect();
+    let at = order.iter().position(|c| *c == col)?;
+    let to = if later { at.checked_add(1).filter(|t| *t < order.len())? } else { at.checked_sub(1)? };
+    order.swap(at, to);
+    Some(order)
+}
+
+/// The columns laid out in their new order `laid`, as an order to keep: each takes the place of
+/// one laid out before, in turn; those not laid out (left out, or out of a narrow list) keep
+/// theirs.
+fn order_action(s: &Session, laid: &[Col]) -> Action {
+    let mut next = laid.iter();
+    let order: Vec<&str> = s
+        .prefs
+        .table_columns()
+        .into_iter()
+        .map(|code| match Col::from_code(code) {
+            Some(c) if laid.contains(&c) => next.next().map_or(code, |n| n.code()),
+            _ => code,
+        })
+        .collect();
+    Action::Run("view.columnOrder", json!({"order": order}))
 }

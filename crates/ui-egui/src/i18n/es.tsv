@@ -3119,3 +3119,6 @@ presence	Offline	Desconectado
 	Reset column widths	Restablecer el ancho de las columnas
 	{column}, sorted ascending	{column}, orden ascendente
 	{column}, sorted descending	{column}, orden descendente
+	Move left	Mover a la izquierda
+	Move right	Mover a la derecha
+	Reset column order	Restablecer el orden de las columnas

@@ -107,9 +107,11 @@ const MAIL_COLUMNS: [(&str, &str); 6] = [
     ("flag", "Flag status"),
 ];
 
-/// Mail's table's columns, each shown or left out (View › Add columns, View settings).
+/// Mail's table's columns, each shown or left out (View › Add columns, View settings), in the
+/// order they stand (#358).
 pub(crate) fn mail_column_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
-    for (name, label) in MAIL_COLUMNS {
+    let ordered = s.prefs.table_columns().into_iter().filter_map(|code| MAIL_COLUMNS.into_iter().find(|(name, _)| *name == code));
+    for (name, label) in ordered {
         let mut on = !s.prefs.hidden_columns.contains(name);
         if ui.checkbox(&mut on, tl!(label)).clicked() {
             acts.push(Action::Run("view.column", json!({"name": name, "on": on})));

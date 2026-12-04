@@ -3117,3 +3117,6 @@ presence	Offline	Offline
 	Reset column widths	Ripristina la larghezza delle colonne
 	{column}, sorted ascending	{column}, ordine crescente
 	{column}, sorted descending	{column}, ordine decrescente
+	Move left	Sposta a sinistra
+	Move right	Sposta a destra
+	Reset column order	Ripristina l'ordine delle colonne

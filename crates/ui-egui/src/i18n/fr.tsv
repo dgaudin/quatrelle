@@ -3119,3 +3119,6 @@ presence	Offline	Hors ligne
 	Reset column widths	Réinitialiser la largeur des colonnes
 	{column}, sorted ascending	{column}, tri croissant
 	{column}, sorted descending	{column}, tri décroissant
+	Move left	Déplacer vers la gauche
+	Move right	Déplacer vers la droite
+	Reset column order	Réinitialiser l'ordre des colonnes

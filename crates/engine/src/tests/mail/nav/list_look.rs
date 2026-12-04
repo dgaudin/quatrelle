@@ -2,7 +2,7 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: how the message list looks: every other message shaded, the categories by
-//! name, a tagged message tinted.
+//! name, a tagged message tinted; the table's columns moved.
 
 use super::*;
 
@@ -34,4 +34,32 @@ fn category_names_and_tint_are_switched() {
     }
     s.run("view.categoryTint", &json!({"on": true})).unwrap();
     assert!(crate::session::Prefs::from_saved(&s.prefs.to_saved()).is_some_and(|(p, _)| p.category_tint && !p.category_names));
+}
+
+/// The table's columns moved: those named first, the rest as they stand; put back; a column it
+/// doesn't know, one named twice or too many refused, changing nothing.
+#[test]
+fn the_tables_columns_are_moved() {
+    let mut s = Session::blank();
+    let own = crate::session::TABLE_COLUMNS;
+    assert_eq!(s.run("view.columnOrder", &json!({})).unwrap()["order"], json!(own));
+    let moved = s.run("view.columnOrder", &json!({"order": ["flag", "attachments"]})).unwrap();
+    assert_eq!(moved["order"], json!(["flag", "attachments", "importance", "icon", "from", "subject", "received", "size", "categories"]));
+    assert_eq!(s.prefs.table_columns(), ["flag", "attachments", "importance", "icon", "from", "subject", "received", "size", "categories"]);
+    // Again: the rest stand as they were moved.
+    s.run("view.columnOrder", &json!({"order": ["received"]})).unwrap();
+    assert_eq!(s.prefs.table_columns()[..3], ["received", "flag", "attachments"]);
+    let before = s.prefs.column_order.clone();
+    let too_many: Vec<&str> = own.iter().chain(own.iter()).copied().collect();
+    for bad in
+        [json!({"order": ["zoe"]}), json!({"order": ["flag", "flag"]}), json!({"order": "flag"}), json!({"order": too_many}), json!({"order": [3]})]
+    {
+        assert!(s.run("view.columnOrder", &bad).is_err(), "{bad}");
+        assert_eq!(s.prefs.column_order, before, "{bad}: nothing changed");
+    }
+    assert_eq!(s.run("view.columnOrder", &json!({"reset": true})).unwrap()["order"], json!(own));
+    assert!(s.prefs.column_order.is_empty());
+    // Moved back to Quatrelle's own: nothing kept.
+    s.run("view.columnOrder", &json!({"order": own})).unwrap();
+    assert!(s.prefs.column_order.is_empty());
 }

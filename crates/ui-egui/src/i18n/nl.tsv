@@ -3115,3 +3115,6 @@ presence	Offline	Offline
 	Reset column widths	Kolombreedtes herstellen
 	{column}, sorted ascending	{column}, oplopend gesorteerd
 	{column}, sorted descending	{column}, aflopend gesorteerd
+	Move left	Naar links verplaatsen
+	Move right	Naar rechts verplaatsen
+	Reset column order	Kolomvolgorde herstellen

@@ -3118,3 +3118,6 @@ presence	Offline	离线
 	Reset column widths	重置列宽
 	{column}, sorted ascending	{column}，升序
 	{column}, sorted descending	{column}，降序
+	Move left	左移
+	Move right	右移
+	Reset column order	重置列顺序

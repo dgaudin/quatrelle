@@ -3115,3 +3115,6 @@ presence	Offline	オフライン
 	Reset column widths	列の幅を元に戻す
 	{column}, sorted ascending	{column}、昇順
 	{column}, sorted descending	{column}、降順
+	Move left	左へ移動
+	Move right	右へ移動
+	Reset column order	列の順序をリセット

@@ -191,7 +191,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     // A table where the list is wide (see `Session::list_as_table`): its headings stay put above
     // the rows, sized as the rows are (the scroll bar's width aside).
     let table = s.list_as_table();
-    let cols = columns(ui.available_width() - ui.spacing().scroll.bar_width - 2.0, &st.list_columns, &s.prefs.hidden_columns);
+    let cols =
+        columns(ui.available_width() - ui.spacing().scroll.bar_width - 2.0, &st.list_columns, &s.prefs.hidden_columns, &s.prefs.table_columns());
     if table {
         table_header(s, &t, ui, &cols, sent_view, &mut st.list_columns, acts);
     }

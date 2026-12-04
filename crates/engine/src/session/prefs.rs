@@ -15,7 +15,7 @@ mod views;
 mod webex_rooms;
 pub use calendar_look::*;
 pub use choices::*;
-pub use columns::LIST_COLUMNS;
+pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
 pub use people_look::*;
 pub use views::*;
 pub use webex_rooms::*;
@@ -229,6 +229,11 @@ pub struct Prefs {
     /// in [`LIST_COLUMNS`]; read leniently (#345): a name this version doesn't know is left out.
     #[serde(deserialize_with = "columns::checked_hidden_columns")]
     pub hidden_columns: BTreeSet<String>,
+    /// The table's columns in the order they were moved to (#358), by their names in
+    /// [`TABLE_COLUMNS`] ([`Prefs::table_columns`] gives them all); empty while they stand in
+    /// their own. Read leniently: unknown or repeated names are left out.
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "columns::checked_column_order")]
+    pub column_order: Vec<String>,
     /// The reading pane always shows the list of a conversation's messages above the one read
     /// (View › Conversation settings), rather than folded to one line.
     pub expand_conversation: bool,
@@ -469,6 +474,7 @@ impl Default for Prefs {
             arrange: Arrange::Date,
             reverse_sort: false,
             hidden_columns: BTreeSet::new(),
+            column_order: Vec::new(),
             striped_list: false,
             category_names: false,
             category_tint: false,

@@ -3119,3 +3119,6 @@ presence	Offline	Offline
 	Reset column widths	Spaltenbreiten zurücksetzen
 	{column}, sorted ascending	{column}, aufsteigend sortiert
 	{column}, sorted descending	{column}, absteigend sortiert
+	Move left	Nach links verschieben
+	Move right	Nach rechts verschieben
+	Reset column order	Spaltenreihenfolge zurücksetzen

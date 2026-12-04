@@ -3114,3 +3114,6 @@ presence	Offline	לא מחובר
 	Reset column widths	איפוס רוחב העמודות
 	{column}, sorted ascending	{column}, ממוין בסדר עולה
 	{column}, sorted descending	{column}, ממוין בסדר יורד
+	Move left	הזז שמאלה
+	Move right	הזז ימינה
+	Reset column order	איפוס סדר העמודות
