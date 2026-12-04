@@ -796,7 +796,9 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
 - **Outlook's copy of the rules:** when Exchange refuses a change because of it, the Rules dialog
   offers to replace it (`RemoveOutlookRuleBlob`), saying what's lost. Known from the list of the
   rules (`OutlookRuleBlobExists`), a rule made elsewhere is turned on or off, changed or deleted
-  after one question, the copy replaced first (#214).
+  after one question, the copy replaced first (#214). One from people (named by their address or,
+  inside the organization, by their name) or with several words is changed here too, written over
+  what the server has: what wasn't changed goes back as the server wrote it.
 - **Assistant:** a language model the user sets in Options (an OpenAI-compatible
   `chat/completions`: Ollama, LM Studio, vLLM, OpenAI, Mistral…; the key in the keychain; the
   Options say the text of the messages asked about is sent there). Its address, then its key,

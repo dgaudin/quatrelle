@@ -17,6 +17,7 @@ mod pooled;
 mod previews;
 mod refusals;
 mod replied;
+mod rules;
 mod search;
 mod stamps;
 mod watch;

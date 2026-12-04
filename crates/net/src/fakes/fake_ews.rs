@@ -92,6 +92,8 @@ pub struct Data {
     pub appointment_changes: Vec<Vec<String>>,
     /// The `UpdateItem` bodies asked for, as XML, in order.
     pub updates: Vec<String>,
+    /// The `UpdateInboxRules` bodies asked for, as XML, in order.
+    pub rule_updates: Vec<String>,
     /// Connections opened.
     pub connections: usize,
     /// NTLM handshakes done (one per connection).
@@ -402,6 +404,7 @@ impl Default for Data {
             unsettable: Vec::new(),
             appointment_changes: Vec::new(),
             updates: Vec::new(),
+            rule_updates: Vec::new(),
             connections: 0,
             handshakes: 0,
             forget_sign_in: false,

@@ -480,6 +480,13 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   mailbox, `UpdateInboxRules` answers `ErrorOutlookRuleBlobExists`. The Rules dialog then offers
   to replace it: once the user agrees (Outlook's client-only rules are lost), the account's rules
   go again with `RemoveOutlookRuleBlob`, on that change only.
+- **A server rule changed here** is written over the element `GetInboxRules` listed for it, from
+  the same list the change starts with (no request more): conditions or actions not changed go
+  back as the server wrote them, its exceptions too; the people of `FromAddresses` and
+  `SentToAddresses` still named keep their entries (a person inside the organization, named by a
+  directory path, is read by their name), a new one goes by address, and a word among them makes
+  the test words. A rule with exceptions, or with a person said by neither address nor name, is
+  listed but neither run nor changed here: without them it would file other mail.
 - **Certificates from the address book:** a message to encrypt whose recipient has sent no
   signed mail asks `ResolveNames` (`ReturnFullContactData`, `ContactDataShape="AllProperties"`,
   the directory) once per address, as Outlook finds them in the GAL: `MSExchangeCertificate`

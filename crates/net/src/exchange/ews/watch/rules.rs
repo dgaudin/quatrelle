@@ -4,10 +4,24 @@
 
 use super::*;
 
+mod writing;
+
+pub(crate) use writing::inbox_rule_xml;
+
 /// A rule's id: the element's attribute in the schema, its text from a server that keeps the
 /// older shape (Exchange 2016 does).
 fn rule_id(r: &El) -> String {
     r.child("RuleId").map(|x| x.attr("Id").map(str::to_string).unwrap_or_else(|| x.text.trim().to_string())).unwrap_or_default()
+}
+
+/// A person of `FromAddresses` or `SentToAddresses` as Quatrelle says them: their address, or
+/// their name where Exchange names them by a directory path (issue #214). `None` when neither is
+/// there.
+fn address_text(a: &El) -> Option<String> {
+    let email = a.text_of("EmailAddress").unwrap_or("").trim();
+    let name = a.text_of("Name").unwrap_or("").trim();
+    let said = if email.contains('@') { email } else { name };
+    (!said.is_empty()).then(|| said.to_string())
 }
 
 /// A rule as the server keeps it, in Quatrelle's terms when every part of it can be said there.
@@ -53,14 +67,16 @@ pub(crate) fn server_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
                     }
                 }
                 // "From these people" / "sent to these people": addresses as Exchange keeps
-                // them, which Quatrelle reads by their address.
+                // them, which Quatrelle reads by their address, or their name where the server
+                // names them by a directory path; one said by neither (or anything else in the
+                // list) leaves the rule as the server has it: run without that person, it would
+                // match other mail (issue #214).
                 "FromAddresses" | "SentToAddresses" => {
                     let who = k.name == "FromAddresses";
-                    let people: Vec<String> = k
-                        .children("Address")
-                        .filter_map(|a| a.text_of("EmailAddress").map(|e| e.trim().to_string()))
-                        .filter(|e| e.contains('@'))
-                        .collect();
+                    let people: Vec<String> = k.children("Address").filter_map(address_text).collect();
+                    if people.len() != k.kids.len() {
+                        runnable = false;
+                    }
                     when.push(RulePart::Field {
                         field: if who { HeaderField::From } else { HeaderField::To },
                         values: people.clone(),
@@ -89,6 +105,12 @@ pub(crate) fn server_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
                 }
             }
         }
+    }
+    // What a rule leaves out isn't said in Quatrelle's rules: one with exceptions is left as the
+    // server has it (run here without them, it filed the mail they keep out; issue #214).
+    if r.child("Exceptions").is_some_and(|e| !e.kids.is_empty()) {
+        when.push(RulePart::Word("Exceptions".into()));
+        runnable = false;
     }
     if let Some(a) = r.child("Actions") {
         for k in &a.kids {
@@ -238,87 +260,6 @@ fn xml_of(el: &El) -> String {
 /// unbounded).
 const MAX_RULES: usize = 500;
 
-/// A rule test's values, as Exchange writes a list of them.
-fn rule_strings(element: &str, values: &[String]) -> String {
-    let list: String = values.iter().filter(|v| !v.trim().is_empty()).map(|v| format!("<t:String>{}</t:String>", esc(v))).collect();
-    if list.is_empty() { String::new() } else { format!("<t:{element}>{list}</t:{element}>") }
-}
-
-/// A rule as Exchange's `InboxRules` hold it, for `CreateRuleOperation` / `SetRuleOperation`.
-/// Only the parts Exchange can express are written; the engine never sends the others.
-///
-/// Written as the schema has it (`RulePredicatesType`, `RuleActionsType`): each test and action
-/// once, in the schema's order, and the yes-or-no ones saying `true`. Exchange refuses anything
-/// else with the whole update: `<t:Delete/>` (an empty boolean) or a sender test after a subject
-/// test was enough for every rule sent from here to be turned down. The same test twice (two
-/// "from" tests) becomes one list, which Exchange matches when any of it does.
-pub(crate) fn inbox_rule_xml(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> String {
-    let mut x = String::from("<t:Rule>");
-    if let Some(id) = id {
-        x.push_str(&format!("<t:RuleId Id=\"{0}\">{0}</t:RuleId>", esc(id)));
-    }
-    x.push_str(&format!("<t:DisplayName>{}</t:DisplayName>", esc(&r.name)));
-    // Its place among the server's rules: the one it had, so that changing it leaves the others
-    // where they are (a new rule goes last).
-    x.push_str(&format!("<t:Priority>{}</t:Priority>", r.priority.unwrap_or(priority as u32)));
-    x.push_str(&format!("<t:IsEnabled>{}</t:IsEnabled>", r.enabled));
-    let (mut senders, mut recipients, mut subjects, mut attachments) = (Vec::new(), Vec::new(), Vec::new(), false);
-    for c in &r.conditions {
-        match c {
-            Condition::From(t) => senders.push(t.clone()),
-            Condition::To(t) => recipients.push(t.clone()),
-            Condition::Subject(t) => subjects.push(t.clone()),
-            Condition::HasAttachment => attachments = true,
-            // A list: any of them matches (Exchange's own "from these people").
-            Condition::FromAny(v) => senders.extend(v.iter().cloned()),
-            Condition::ToAny(v) => recipients.extend(v.iter().cloned()),
-            Condition::SubjectAny(v) => subjects.extend(v.iter().cloned()),
-            // Exchange knows neither: the engine keeps those rules at home.
-            Condition::AnyText(_) | Condition::Bulk | Condition::ListId(_) => {}
-        }
-    }
-    let unique = |v: &mut Vec<String>| {
-        let mut seen = std::collections::HashSet::new();
-        v.retain(|t| seen.insert(t.trim().to_lowercase()));
-    };
-    for v in [&mut senders, &mut recipients, &mut subjects] {
-        unique(v);
-    }
-    x.push_str("<t:Conditions>");
-    x.push_str(&rule_strings("ContainsRecipientStrings", &recipients));
-    x.push_str(&rule_strings("ContainsSenderStrings", &senders));
-    x.push_str(&rule_strings("ContainsSubjectStrings", &subjects));
-    if attachments {
-        x.push_str("<t:HasAttachments>true</t:HasAttachments>");
-    }
-    x.push_str("</t:Conditions><t:Actions>");
-    let mut categories: Vec<String> = r
-        .actions
-        .iter()
-        .filter_map(|a| match a {
-            RuleAction::Categorize(c) => Some(c.clone()),
-            _ => None,
-        })
-        .collect();
-    unique(&mut categories);
-    x.push_str(&rule_strings("AssignCategories", &categories));
-    let has = |want: fn(&RuleAction) -> bool| r.actions.iter().any(want);
-    if has(|a| matches!(a, RuleAction::Delete)) {
-        x.push_str("<t:Delete>true</t:Delete>");
-    }
-    if has(|a| matches!(a, RuleAction::MarkRead)) {
-        x.push_str("<t:MarkAsRead>true</t:MarkAsRead>");
-    }
-    if let Some(folder) = folder.filter(|_| has(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToRole(_)))) {
-        x.push_str(&format!("<t:MoveToFolder><t:FolderId Id=\"{}\"/></t:MoveToFolder>", esc(folder)));
-    }
-    if r.stop {
-        x.push_str("<t:StopProcessingRules>true</t:StopProcessingRules>");
-    }
-    x.push_str("</t:Actions></t:Rule>");
-    x
-}
-
 impl Client {
     /// The ids of the rules Exchange keeps for the Inbox, by name.
     pub fn inbox_rule_ids(&self) -> Result<Vec<(String, String)>> {
@@ -336,20 +277,19 @@ impl Client {
     /// action kept, including the forward and redirect targets the display doesn't need, and
     /// the server's own « not supported / in error » marks (which make the watch partial).
     pub fn inbox_rules_watch(&self) -> Result<(Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>)> {
+        let listed = self.inbox_rule_elements()?;
+        Ok((listed.iter().map(server_rule).collect(), listed.iter().map(watch_rule).collect()))
+    }
+
+    /// The rule elements a `GetInboxRules` answers with, at most [`MAX_RULES`], as the server
+    /// wrote them (what a rule changed here is written over).
+    fn inbox_rule_elements(&self) -> Result<Vec<El>> {
         let doc = self.call("<m:GetInboxRules/>")?;
         let m = operation(&doc, "GetInboxRulesResponse")?;
         check_message(m)?;
         // Outlook's copy of the rules (issue #214): a change removes it, asked about first.
         self.outlook_rules_copy.set(Some(m.find("OutlookRuleBlobExists").is_some_and(|b| b.text.trim().eq_ignore_ascii_case("true"))));
-        let mut out = Vec::new();
-        let mut watch = Vec::new();
-        if let Some(list) = m.find("InboxRules") {
-            for r in list.children("Rule").take(MAX_RULES) {
-                watch.push(watch_rule(r));
-                out.push(server_rule(r));
-            }
-        }
-        Ok((out, watch))
+        Ok(m.find("InboxRules").map(|l| l.children("Rule").take(MAX_RULES).cloned().collect()).unwrap_or_default())
     }
 
     /// Turn one of the server's own rules on or off: the rule is sent back as the server keeps
@@ -368,10 +308,7 @@ impl Client {
 
     /// The element a rule is kept as, found by its id.
     pub(crate) fn rule_element(&self, id: &str) -> Result<Option<El>> {
-        let doc = self.call("<m:GetInboxRules/>")?;
-        let m = operation(&doc, "GetInboxRulesResponse")?;
-        check_message(m)?;
-        Ok(m.find("InboxRules").and_then(|l| l.children("Rule").find(|r| rule_id(r) == id)).cloned())
+        Ok(self.inbox_rule_elements()?.into_iter().find(|r| rule_id(r) == id))
     }
 
     /// The next change of the rules removes the copy Outlook keeps of them, which makes
@@ -421,12 +358,17 @@ impl Client {
         if wanted.is_empty() && delete.is_empty() {
             return Ok(Vec::new());
         }
-        // What the server has before: a rule it just created is the one it didn't have.
-        let before: Vec<String> = self.inbox_rule_ids()?.into_iter().map(|(_, id)| id).collect();
+        // What the server has before: a rule it just created is the one it didn't have, and one
+        // changed is written over what it was (issue #214).
+        let listed = self.inbox_rule_elements()?;
+        let before: Vec<String> = listed.iter().map(rule_id).collect();
         let mut ops = String::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let known = r.remote_id.as_deref().filter(|id| !id.is_empty());
-            let rule = inbox_rule_xml(r, folder.as_deref(), i + 1, known);
+            let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
+                Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was),
+                None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
+            };
             if known.is_some() {
                 ops.push_str(&format!("<t:SetRuleOperation>{rule}</t:SetRuleOperation>"));
             } else {
@@ -487,4 +429,30 @@ pub fn rules_listed(doc: &El) -> Vec<quatrelle_model::organize::ForeignRule> {
 #[doc(hidden)]
 pub fn rule_written(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> String {
     inbox_rule_xml(r, folder, priority, id)
+}
+
+/// The rule elements a `GetInboxRules` answer lists, as the server wrote them, at most
+/// [`MAX_RULES`]. For the fuzz target.
+#[doc(hidden)]
+pub fn rule_elements_listed(doc: &El) -> Vec<El> {
+    let mut out = Vec::new();
+    for m in messages(doc) {
+        if let Some(list) = m.find("InboxRules") {
+            out.extend(list.children("Rule").take(MAX_RULES.saturating_sub(out.len())).cloned());
+        }
+    }
+    out
+}
+
+/// A rule element as Quatrelle reads it. For the fuzz target.
+#[doc(hidden)]
+pub fn rule_read(el: &El) -> quatrelle_model::organize::ForeignRule {
+    server_rule(el)
+}
+
+/// A rule changed here, written over the server's element for it (`was`, its id kept), as the
+/// server is sent it (issue #214). For the fuzz target.
+#[doc(hidden)]
+pub fn rule_written_over(was: &El, r: &Rule, folder: Option<&str>) -> String {
+    writing::inbox_rule_over(r, folder, 1, &rule_id(was), was)
 }

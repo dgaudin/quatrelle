@@ -4,13 +4,23 @@
 //! folder's changes (`SyncFolderItems`), the items a `FindItem` lists with their marks, response
 //! codes and refusals, the directory (`ResolveNames`, `FindPeople`, `ExpandDL`, a contact group
 //! read whole, its certificates), the Inbox rules (`GetInboxRules`, and the rule written back for
-//! it), the rule watch's delegates, hidden folders and the Inbox's associated items, reminders and
+//! it, new or over the server's own), the rule watch's delegates, hidden folders and the Inbox's associated items, reminders and
 //! archive tags. Never a panic: counts, names and items stay within their caps; a refusal is an
 //! `Err`, not a value.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use quatrelle_model::organize::{Condition, ForeignRule};
 use quatrelle_net::ews;
+
+/// The rules a `GetInboxRules` holding `rule` (as written, `<t:Rule>…</t:Rule>`) lists.
+fn read_back(rule: &str) -> Vec<ForeignRule> {
+    ews::rules_listed(&ews::parse(&format!(
+        "<soap:Envelope><soap:Body><m:ResponseMessages><m:GetInboxRulesResponseMessage>\
+         <m:ResponseCode>NoError</m:ResponseCode><m:InboxRules>{rule}</m:InboxRules>\
+         </m:GetInboxRulesResponseMessage></m:ResponseMessages></soap:Body></soap:Envelope>"
+    )))
+}
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
@@ -86,12 +96,7 @@ fuzz_target!(|data: &[u8]| {
     assert!(rules.len() <= 500, "{} rules", rules.len());
     for r in rules.iter().filter_map(|r| r.rule.as_ref()) {
         let xml = ews::rule_written(r, Some("inbox-id"), 1, r.remote_id.as_deref());
-        let doc = ews::parse(&format!(
-            "<soap:Envelope><soap:Body><m:ResponseMessages><m:GetInboxRulesResponseMessage>\
-             <m:ResponseCode>NoError</m:ResponseCode><m:InboxRules>{xml}</m:InboxRules>\
-             </m:GetInboxRulesResponseMessage></m:ResponseMessages></soap:Body></soap:Envelope>"
-        ));
-        let again = ews::rules_listed(&doc);
+        let again = read_back(&xml);
         assert_eq!(again.len(), 1, "a rule written and read back");
         if let Some(a) = again.first() {
             // XML 1.0 carries no control character: `esc` drops them, and a name is trimmed when
@@ -100,6 +105,26 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(clean(&a.name), clean(&r.name));
             assert_eq!(a.enabled, r.enabled);
             assert!(a.rule.is_some());
+        }
+    }
+    // A rule changed here, written over the server's own element for it (issue #214): what wasn't
+    // changed is copied from the hostile answer, so the rule must still read back as one rule,
+    // and, said whole, with the change in it.
+    for el in ews::rule_elements_listed(&root) {
+        let Some(mut r) = ews::rule_read(&el).rule else { continue };
+        let xml = ews::rule_written_over(&el, &r, Some("inbox-id"));
+        assert_eq!(read_back(&xml).len(), 1, "a rule written over unchanged and read back");
+        r.conditions.push(Condition::Subject("quatrelle-fuzz-edit".into()));
+        let xml = ews::rule_written_over(&el, &r, Some("inbox-id"));
+        let again = read_back(&xml);
+        assert_eq!(again.len(), 1, "a rule written over and read back");
+        if let Some(back) = again.first().and_then(|a| a.rule.as_ref()) {
+            let said = back.conditions.iter().any(|c| match c {
+                Condition::Subject(s) => s.eq_ignore_ascii_case("quatrelle-fuzz-edit"),
+                Condition::SubjectAny(v) => v.iter().any(|s| s.eq_ignore_ascii_case("quatrelle-fuzz-edit")),
+                _ => false,
+            });
+            assert!(said, "the change is in the rule: {xml}");
         }
     }
 
