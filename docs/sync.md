@@ -131,7 +131,9 @@ JMAP accounts wait for the main connection as before (their copy would need the 
   minutes. A full sync runs every 15 minutes. When the server can say of other folders (NOTIFY),
   it ends the wait and names them; without NOTIFY (Zimbra), each look's time (every 2 minutes) the
   other folders are asked with `STATUS` (MESSAGES UIDNEXT UIDVALIDITY) and those that grew are read
-  then, so mail a server's rules file into one of them is not held to the next full sync.
+  then, so mail a server's rules file into one of them is not held to the next full sync. A folder
+  grew when its `STATUS` differs from what its last sync was told, on whichever connection it ran.
+  A look stops when a job comes or after 15 seconds, and the next goes on from there.
 - **Failures:** a broken connection is retried with exponential back-off (5 s → 5 min). A refused
   password stops retrying and asks the user (`NeedsPassword`). A refused command is reported and
   the cache is resynced.

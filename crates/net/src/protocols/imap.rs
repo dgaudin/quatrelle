@@ -50,6 +50,12 @@ pub fn quoted(s: &str) -> Option<String> {
 }
 
 /// Mailbox names are already 7-bit (modified UTF-7); quote them, or fall back to a literal.
+/// Whether a `STATUS` answer is of `folder`: its name as sent, or the Inbox's in any case (RFC
+/// 3501 §5.1: "INBOX" is case-insensitive, and a server may answer it as it spells it).
+fn names(mailbox: &str, folder: &str) -> bool {
+    mailbox == folder || (mailbox.eq_ignore_ascii_case("INBOX") && folder.eq_ignore_ascii_case("INBOX"))
+}
+
 fn mailbox_arg(name: &str) -> String {
     quoted(name).unwrap_or_else(|| format!("\"{}\"", name.chars().filter(|c| (' '..='~').contains(c) && *c != '"' && *c != '\\').collect::<String>()))
 }
@@ -562,7 +568,7 @@ impl<S: Read + Write> Client<S> {
         let (mut total, mut unseen) = (0, 0);
         for r in rs {
             if let Response::MailboxData(MailboxDatum::Status { mailbox, status }) = r
-                && mailbox.as_ref() == folder
+                && names(&mailbox, folder)
             {
                 for s in status {
                     match s {
@@ -577,27 +583,29 @@ impl<S: Read + Write> Client<S> {
     }
 
     /// `STATUS` of a folder that isn't selected, as its `SELECT` would say it: (validity, next
-    /// UID, messages).
-    pub fn status_next(&mut self, folder: &str) -> Result<(u32, u32, u32)> {
+    /// UID, messages); `None` when the answer said nothing of it (zeros read as a change at
+    /// every look).
+    pub fn status_next(&mut self, folder: &str) -> Result<Option<(u32, u32, u32)>> {
         let cmd = format!("STATUS {} (MESSAGES UIDNEXT UIDVALIDITY)", mailbox_arg(folder));
         let rs = self.cmd(&[Part::Text(&cmd)])?;
         self.notified.retain(|f| f != folder);
-        let (mut v, mut next, mut n) = (0, 0, 0);
+        let mut told = None;
         for r in rs {
             if let Response::MailboxData(MailboxDatum::Status { mailbox, status }) = r
-                && mailbox.as_ref() == folder
+                && names(&mailbox, folder)
             {
+                let (v, next, n) = told.get_or_insert((0, 0, 0));
                 for s in status {
                     match s {
-                        StatusAttribute::UidValidity(x) => v = x,
-                        StatusAttribute::UidNext(x) => next = x,
-                        StatusAttribute::Messages(x) => n = x,
+                        StatusAttribute::UidValidity(x) => *v = x,
+                        StatusAttribute::UidNext(x) => *next = x,
+                        StatusAttribute::Messages(x) => *n = x,
                         _ => {}
                     }
                 }
             }
         }
-        Ok((v, next, n))
+        Ok(told)
     }
 
     /// `UID SEARCH` with these arguments: strings quoted, or sent as literals in UTF-8 (with

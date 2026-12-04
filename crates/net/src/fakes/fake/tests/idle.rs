@@ -340,3 +340,46 @@ fn mail_filed_elsewhere_without_notify_shows_at_the_next_look() {
     crate::worker::POLL_FOR.lock().unwrap().retain(|(id, _)| id != ID);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A look at the other folders' STATUS reads none that didn't change: compared with what the
+/// account's sync was told of them, not with what the waiting connection selected (none, as
+/// the sync reads them on connections of their own), which read every folder again at each
+/// connection's first look.
+#[test]
+fn a_look_without_notify_reads_no_folder_that_did_not_change() {
+    use std::time::Duration;
+    const ID: &str = "no-notify-unchanged";
+    crate::worker::POLL_FOR.lock().unwrap().push((ID.into(), Duration::from_millis(300)));
+    let st = State::new();
+    {
+        let mut s = st.lock().unwrap();
+        s.caps = "IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE QUOTA IDLE";
+        s.add("INBOX", "First", &[]);
+        s.add("Sent", "Sent before", &[]);
+        s.add("Archive", "Filed before", &[]);
+    }
+    let port = serve_tcp(&st);
+    let store = store(ID);
+    let pim = quatrelle_model::pim::Pim { dav_checked: Some(crate::worker::now()), ..Default::default() };
+    store.save_account_doc(ID, quatrelle_model::pim::PIM_DOC, &pim).unwrap();
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    // As the app reads them: on connections of their own beside the main one.
+    pool.opts.parallel = 2;
+    pool.submit(Job::Start { account: AccountConfig { id: ID.into(), ..account(port) }, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    // A look, then the wait that follows it.
+    let looked = |log: &[String]| log.iter().position(|l| l.starts_with("STATUS"));
+    eventually("a look and the wait after it", || {
+        let s = st.lock().unwrap();
+        looked(&s.log).is_some_and(|at| s.log.iter().skip(at).any(|l| l == "IDLE"))
+    });
+    let s = st.lock().unwrap();
+    let at = looked(&s.log).unwrap_or(0);
+    let read: Vec<&String> =
+        s.log.iter().skip(at).filter(|l| (l.starts_with("SELECT") || l.starts_with("EXAMINE")) && !l.contains("INBOX")).collect();
+    assert!(read.is_empty(), "read again though nothing changed: {read:?}");
+    drop(s);
+    pool.submit(Job::Remove { account: ID.into() });
+    crate::worker::POLL_FOR.lock().unwrap().retain(|(id, _)| id != ID);
+    let _ = std::fs::remove_dir_all(store.root());
+}

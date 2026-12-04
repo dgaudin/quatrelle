@@ -143,10 +143,14 @@ impl Worker {
                 // tells of; they were read only at the next full sync, twenty minutes or more
                 // apart. The account is said to be up to date as of that look.
                 if !notifying && self.looked.is_none_or(|t| t.elapsed() >= poll) {
-                    others.extend(self.grown_elsewhere(&inbox));
-                    self.looked = Some(Instant::now());
-                    if self.last_full.is_some() {
-                        self.status(SyncStatus::Online { at: super::now() });
+                    let (grown, whole) = self.grown_elsewhere(&inbox, rx);
+                    others.extend(grown);
+                    // A look stopped part way goes on at the next.
+                    if whole {
+                        self.looked = Some(Instant::now());
+                        if self.last_full.is_some() {
+                            self.status(SyncStatus::Online { at: super::now() });
+                        }
                     }
                 }
                 let known: Vec<String> =
@@ -303,6 +307,12 @@ impl Worker {
     pub(super) fn apply_report(&mut self, path: &str, result: std::result::Result<SyncReport, NetError>, noting: NoteGuard) {
         if self.inbox().as_deref() == Some(path) {
             self.inbox_synced = result.as_ref().ok().map(|r| (r.validity, r.uid_next, r.total));
+        }
+        // What IMAP's SELECT said (the others leave it out), for the look at its STATUS.
+        if let Ok(r) = &result
+            && r.validity != 0
+        {
+            self.folders_told.insert(path.to_string(), (r.validity, r.uid_next, r.total));
         }
         match result {
             Ok(mut r) => {
@@ -573,23 +583,56 @@ pub(super) fn tell_noted(sink: &Sink, account: &str, folder: &str, noted: Noted)
     }
 }
 
+/// How long one look at the other folders' STATUS goes on before the rest waits for the next
+/// look: the Inbox isn't watched meanwhile.
+const LOOK_FOR: Duration = Duration::from_secs(15);
+
 impl Worker {
-    /// The folders but the Inbox whose STATUS differs from what their last SELECT said.
-    fn grown_elsewhere(&mut self, inbox: &str) -> Vec<String> {
+    /// The folders but the Inbox whose STATUS differs from what their last sync was told, on
+    /// whichever connection it ran (or, for one never synced, from what this connection's
+    /// SELECT said): compared with this connection's SELECT alone, every folder the sync read on
+    /// a connection of its own was read again at each connection's first look. A look stops
+    /// when a job comes or after [`LOOK_FOR`], and the next goes on from there; `true` when it
+    /// looked at every folder.
+    fn grown_elsewhere(&mut self, inbox: &str, rx: &Receiver<Job>) -> (Vec<String>, bool) {
         let paths: Vec<String> = self.folders.iter().filter(|f| f.selectable && f.path != inbox).map(|f| f.path.clone()).collect();
-        let Some(Conn::Imap(c)) = self.conn.as_mut() else { return Vec::new() };
-        let mut grown = Vec::new();
-        for f in paths {
-            match c.status_next(&f) {
-                Ok((v, next, n)) => {
-                    if c.seen(&f).is_none_or(|s| (s.validity, s.uid_next, s.exists) != (v, next, n)) {
-                        grown.push(f);
+        let Some(Conn::Imap(c)) = self.conn.as_mut() else { return (Vec::new(), true) };
+        let deadline = Instant::now() + LOOK_FOR;
+        let start = self.look_from.checked_rem(paths.len()).unwrap_or(0);
+        let (mut grown, mut looked, mut whole) = (Vec::new(), 0, true);
+        for f in paths.iter().cycle().skip(start).take(paths.len()) {
+            if looked > 0 {
+                loop {
+                    match rx.try_recv() {
+                        Ok(j) => push_job(&mut self.queue, j),
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Disconnected) => {
+                            self.closed = true;
+                            break;
+                        }
                     }
                 }
-                Err(NetError::No(_) | NetError::Bad(_)) => {}
-                Err(_) => break,
+                if self.closed || !self.queue.is_empty() || Instant::now() >= deadline {
+                    whole = false;
+                    break;
+                }
+            }
+            looked += 1;
+            match c.status_next(f) {
+                Ok(Some(now)) => {
+                    let told = self.folders_told.get(f).copied().or_else(|| c.seen(f).map(|s| (s.validity, s.uid_next, s.exists)));
+                    if told != Some(now) {
+                        grown.push(f.clone());
+                    }
+                }
+                Ok(None) | Err(NetError::No(_) | NetError::Bad(_)) => {}
+                Err(_) => {
+                    whole = false;
+                    break;
+                }
             }
         }
-        grown
+        self.look_from = start.saturating_add(looked);
+        (grown, whole)
     }
 }

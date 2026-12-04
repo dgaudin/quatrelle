@@ -463,6 +463,12 @@ struct Worker {
     /// When the Inbox was last looked at, for an account that looks at set times (issue #58);
     /// or, on a server with IDLE and no NOTIFY, when the other folders' STATUS was (issue #232).
     looked: Option<Instant>,
+    /// What each folder's last sync was told, on whichever connection it ran: (validity, next
+    /// UID, messages). A look at the other folders' STATUS (IDLE without NOTIFY) is compared
+    /// with it.
+    folders_told: HashMap<String, (u32, u32, u32)>,
+    /// Where the next look at the other folders' STATUS begins, when the last stopped part way.
+    look_from: usize,
     /// The IMAP change the server refused for now, tried again at its time (see `changes::Waiting`).
     waiting: Option<changes::Waiting>,
     /// Big messages whose text came first, on their way whole. Shared with [`Worker::opened`].
@@ -592,6 +598,8 @@ impl Worker {
             search: Arc::new(AtomicU64::new(0)),
             next_poll: Instant::now() + POLL_EVERY,
             looked: None,
+            folders_told: HashMap::new(),
+            look_from: 0,
             waiting: None,
             listen: listening::Listening::default(),
             rest,

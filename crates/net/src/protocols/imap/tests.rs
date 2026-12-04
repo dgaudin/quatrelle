@@ -359,3 +359,15 @@ M1 OK done\r\n";
     let bodies: Vec<(u32, Option<&[u8]>)> = got.iter().map(|f| (f.uid, f.body.as_deref())).collect();
     assert_eq!(bodies, [(7, Some(&b"a\nb\nc\n"[..])), (8, Some(&b"x\r\n"[..]))]);
 }
+
+/// A STATUS answer is of the folder asked for when it names it as sent, or names the Inbox in
+/// another case; another folder's (NOTIFY sends them unasked) isn't.
+#[test]
+fn a_status_answer_names_its_folder() {
+    assert!(names("Archive", "Archive"));
+    assert!(names("Inbox", "INBOX"));
+    assert!(names("INBOX", "inbox"));
+    assert!(!names("archive", "Archive"), "only the Inbox's name is case-insensitive");
+    assert!(!names("INBOX/Projects", "INBOX"));
+    assert!(!names("", "INBOX"));
+}
