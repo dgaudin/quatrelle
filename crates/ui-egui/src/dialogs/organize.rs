@@ -19,6 +19,37 @@ pub use quick_step::*;
 pub use rule_form::*;
 pub use views::*;
 
+/// A change of a rule the server keeps, waiting for the user to agree to Outlook's copy of the
+/// account's rules being replaced (issue #214): a command run, or the rule's form opened.
+#[derive(Clone, Debug)]
+pub enum RuleChange {
+    Run(&'static str, serde_json::Value),
+    Edit(Box<RuleForm>),
+}
+
+impl RuleChange {
+    /// The change made: its command run, or its form opened.
+    fn action(self) -> Action {
+        match self {
+            RuleChange::Run(cmd, params) => Action::Run(cmd, params),
+            RuleChange::Edit(form) => Action::Dialog(Dialog::EditRule(form)),
+        }
+    }
+}
+
+/// A change of one of an account's rules on the server, as its buttons make it: at once, or,
+/// while Outlook keeps its own copy of an Exchange account's rules (Exchange changes none of them
+/// while it's there), once the user has agreed to the copy being replaced, asked first (issue
+/// #214: refused, the change had to be made again after). `back`: made from the Rules dialog,
+/// which comes back after the question.
+pub(crate) fn server_rule_change(s: &Session, account: &str, change: RuleChange, back: bool) -> Action {
+    if s.outlook_rules_copy_kept(account) {
+        let email = s.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+        return Action::Dialog(Dialog::ReplaceOutlookRules { account: account.to_string(), email, then: Some(change), back });
+    }
+    change.action()
+}
+
 /// Follow Up › Custom… and Add Reminder… (`follow_up.rs`).
 fn draw_follow_up(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     follow_up::draw(ui, d, s, t, acts)
@@ -60,19 +91,31 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             }
             !cancel
         }
-        Dialog::ReplaceOutlookRules { account, email } => {
+        Dialog::ReplaceOutlookRules { account, email, then, back } => {
             ui.set_width(440.0);
             title(ui, t, "Replace Outlook's copy of the rules?");
             ui.label(RichText::new(email.as_str()).color(t.dim));
             ui.add_space(4.0);
+            // A change asked for waits on the answer (issue #214): said first.
+            if then.is_some() {
+                ui.label(RichText::new(tl!("Exchange makes this change only once Outlook's own copy of the rules is replaced.")));
+                ui.add_space(2.0);
+            }
             ui.label(RichText::new(tl!(
-                "Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook runs only while it's open on a computer will be lost; the rules on the server stay."
+                "Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost for good; the rules on the server stay."
             )));
+            // Enter cancels: what's lost can't be brought back.
             let (ok, cancel) = danger_buttons(ui, t, "Replace", true);
+            let edit = matches!(then, Some(RuleChange::Edit(_)));
             if ok {
                 acts.push(Action::Run("rules.replaceOutlookCopy", json!({"account": account})));
+                // The change after it, on the account's connection: its own request removes the copy.
+                if let Some(change) = then.take() {
+                    acts.push(change.action());
+                }
             }
-            if ok || cancel {
+            // A rule's form opened stays; the Rules dialog comes back otherwise.
+            if (cancel || (ok && !edit)) && *back {
                 acts.push(Action::Dialog(Dialog::Rules));
             }
             !(ok || cancel)
@@ -93,7 +136,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                     );
                     ui.label(RichText::new(text).color(t.text));
                     if ui.button(tl!("Replace Outlook's copy…")).clicked() {
-                        acts.push(Action::Dialog(Dialog::ReplaceOutlookRules { account: a.config.id.clone(), email: a.config.email.clone() }));
+                        acts.push(Action::Dialog(Dialog::ReplaceOutlookRules {
+                            account: a.config.id.clone(),
+                            email: a.config.email.clone(),
+                            then: None,
+                            back: true,
+                        }));
                     }
                 });
                 ui.add_space(6.0);
@@ -240,9 +288,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             } else {
                                 // The server's own rule: it runs whether Quatrelle is open or not, so
                                 // its switch acts there, not here.
+                                // While Outlook keeps its own copy of the rules, asked first.
                                 let mut on = f.enabled;
                                 if ui.checkbox(&mut on, "").on_hover_text(tl!("On / off on the server")).changed() {
-                                    acts.push(Action::Run("rules.server.enabled", json!({"account": f.account, "id": f.id, "enabled": on})));
+                                    let change = RuleChange::Run("rules.server.enabled", json!({"account": f.account, "id": f.id, "enabled": on}));
+                                    acts.push(server_rule_change(s, &f.account, change, true));
                                 }
                             }
                             let who = if s.accounts.len() > 1 {
@@ -256,12 +306,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                                 // Apart enough that Delete isn't hit for Edit beside it.
                                 ui.spacing_mut().item_spacing.x = 6.0;
                                 if !sieve && widgets::tiny_icon_button(ui, Icon::Delete, "Delete", t).clicked() {
-                                    // Asked first, the rule named; this dialog comes back after.
+                                    // Asked first, the rule named, Outlook's copy of the rules
+                                    // too when it goes with it; this dialog comes back after.
                                     acts.push(Action::Dialog(Dialog::ConfirmDeleteServerRule {
                                         account: f.account.clone(),
                                         id: f.id.clone(),
                                         name: f.name.clone(),
                                         back: true,
+                                        replace_copy: s.outlook_rules_copy_kept(&f.account),
                                     }));
                                 }
                                 if f.runnable {
@@ -279,7 +331,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                                     if widgets::tiny_icon_button(ui, Icon::Drafts, "Edit", t).clicked()
                                         && let Some(form) = RuleForm::from_server(&f.account, f)
                                     {
-                                        acts.push(Action::Dialog(Dialog::EditRule(Box::new(form))));
+                                        acts.push(server_rule_change(s, &f.account, RuleChange::Edit(Box::new(form)), true));
                                     }
                                 } else if !f.runnable {
                                     ui.label(RichText::new(tl!("Quatrelle doesn't know every part of this rule yet")).color(t.faint).small());
@@ -306,6 +358,18 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             .small(),
                     );
                 }
+            }
+            // Outlook's copy of an Exchange mailbox's rules (issue #214): the rules turned off in
+            // Outlook, or run only on its computer, are in it alone, which isn't read here.
+            if s.accounts.iter().any(|a| s.outlook_rules_copy_kept(&a.config.id)) {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(tl!(
+                        "Outlook keeps the rules turned off there, or run only on its computer, in its own copy of the rules: they aren't listed here."
+                    ))
+                    .color(t.faint)
+                    .small(),
+                );
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {

@@ -105,12 +105,14 @@ pub enum Dialog {
         name: String,
     },
     /// Confirmation before `rules.server.delete`, which can't be undone: the rule named. `back`:
-    /// asked from the Rules dialog, which comes back after.
+    /// asked from the Rules dialog, which comes back after. `replace_copy`: Outlook keeps its own
+    /// copy of the account's rules, replaced first, which is said too (one question, issue #214).
     ConfirmDeleteServerRule {
         account: String,
         id: String,
         name: String,
         back: bool,
+        replace_copy: bool,
     },
     /// Confirmation before `task.delete` (Tasks › Delete, Remove from List on a task).
     ConfirmDeleteTask {
@@ -324,10 +326,14 @@ pub enum Dialog {
         error: Option<String>,
     },
     Rules,
-    /// Before Outlook's copy of an Exchange account's rules is replaced: what's lost.
+    /// Before Outlook's copy of an Exchange account's rules is replaced: what's lost. `then`: the
+    /// change of a rule that waits for it (issue #214), made once the copy is replaced; `back`:
+    /// asked from the Rules dialog, which comes back after.
     ReplaceOutlookRules {
         account: String,
         email: String,
+        then: Option<RuleChange>,
+        back: bool,
     },
     EditRule(Box<RuleForm>),
     /// A Search Folder made or changed (Outlook's New Search Folder).

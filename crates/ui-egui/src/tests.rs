@@ -296,7 +296,14 @@ pub(crate) fn tour() {
             Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true, exchange: true },
             Dialog::ConfirmEmpty { account: "sample".into(), folder: "INBOX".into(), name: "Inbox".into(), for_good: false, exchange: false },
             Dialog::folder_size(&a.session, "sample"),
-            Dialog::ReplaceOutlookRules { account: "sample".into(), email: "riley@studio.example".into() },
+            Dialog::ReplaceOutlookRules { account: "sample".into(), email: "riley@studio.example".into(), then: None, back: true },
+            Dialog::ReplaceOutlookRules {
+                account: "sample".into(),
+                email: "riley@studio.example".into(),
+                then: Some(crate::dialogs::RuleChange::Run("rules.server.enabled", json!({"account": "sample", "id": "R1", "enabled": false}))),
+                back: true,
+            },
+            Dialog::ConfirmDeleteServerRule { account: "sample".into(), id: "R1".into(), name: "Cleanup".into(), back: true, replace_copy: true },
             Dialog::FolderProperties {
                 name: "Inbox".into(),
                 id: "sample".into(),

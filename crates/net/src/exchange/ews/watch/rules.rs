@@ -339,6 +339,8 @@ impl Client {
         let doc = self.call("<m:GetInboxRules/>")?;
         let m = operation(&doc, "GetInboxRulesResponse")?;
         check_message(m)?;
+        // Outlook's copy of the rules (issue #214): a change removes it, asked about first.
+        self.outlook_rules_copy.set(Some(m.find("OutlookRuleBlobExists").is_some_and(|b| b.text.trim().eq_ignore_ascii_case("true"))));
         let mut out = Vec::new();
         let mut watch = Vec::new();
         if let Some(list) = m.find("InboxRules") {
@@ -379,6 +381,12 @@ impl Client {
         self.replace_outlook_rules.set(true);
     }
 
+    /// Whether Outlook keeps its own copy of the rules, as the last read of them said (`None`
+    /// before one): Exchange changes them only once it's removed (issue #214).
+    pub fn outlook_rules_copy(&self) -> Option<bool> {
+        self.outlook_rules_copy.get()
+    }
+
     /// An `UpdateInboxRules` of these operations, removing Outlook's copy when asked to.
     pub(crate) fn update_request(&self, operations: &str) -> String {
         let remove = if self.replace_outlook_rules.get() { "<m:RemoveOutlookRuleBlob>true</m:RemoveOutlookRuleBlob>" } else { "" };
@@ -396,7 +404,9 @@ impl Client {
             check_message(m)?;
         }
         // Done once: Outlook's copy is gone.
-        self.replace_outlook_rules.set(false);
+        if self.replace_outlook_rules.replace(false) {
+            self.outlook_rules_copy.set(Some(false));
+        }
         Ok(())
     }
 

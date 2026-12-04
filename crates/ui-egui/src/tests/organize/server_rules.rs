@@ -123,3 +123,91 @@ fn a_foreign_rules_hover_is_in_the_interfaces_language() {
     assert!(hovered, "the hover says it in French");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+type Handed = std::rc::Rc<std::cell::RefCell<Vec<quatrelle_engine::model::Job>>>;
+
+/// The jobs the app hands to the network, kept.
+struct Recorder(Handed);
+
+impl crate::Backend for Recorder {
+    fn submit(&mut self, job: quatrelle_engine::model::Job) {
+        self.0.borrow_mut().push(job);
+    }
+
+    fn poll(&mut self) -> Vec<MailEvent> {
+        Vec::new()
+    }
+}
+
+/// Issue #214: while Outlook keeps its own copy of an Exchange mailbox's rules (their list said
+/// so), a rule made elsewhere is changed after one question, the copy replaced first; nothing is
+/// sent before the answer, and without the copy the change goes at once. A delete asks once,
+/// saying both. The rules Outlook keeps to itself are said not to be listed.
+#[test]
+fn a_rule_made_in_outlook_is_changed_after_one_question() {
+    use crate::dialogs::{RuleChange, server_rule_change};
+    use quatrelle_engine::model::Job;
+    let (mut a, dir) = app("outlook-rules-copy");
+    let handed = Handed::default();
+    a.backend = Box::new(Recorder(handed.clone()));
+    let ctx = egui::Context::default();
+    let id = a
+        .session
+        .run("account.add", &json!({"email": "riley@contoso.example", "ews": "mail.contoso.example", "username": "CONTOSO\\riley", "password": "pw"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.foreign_rules.push(quatrelle_engine::model::organize::ForeignRule {
+        account: id.clone(),
+        id: "R3".into(),
+        name: "From Ben".into(),
+        enabled: true,
+        runnable: false,
+        rule: None,
+        summary: RuleSummary::default(),
+    });
+    let off = || RuleChange::Run("rules.server.enabled", json!({"account": id, "id": "R3", "enabled": false}));
+    assert!(matches!(server_rule_change(&a.session, &id, off(), true), crate::Action::Run("rules.server.enabled", _)), "no copy: at once");
+    a.session.apply(MailEvent::OutlookRulesCopy { account: id.clone(), kept: true });
+    open(&ctx, &mut a, Dialog::Rules);
+    let note = "Outlook keeps the rules turned off there, or run only on its computer, in its own copy of the rules: they aren't listed here.";
+    assert!(settled_text_at(&ctx, &mut a, note, SIZE).is_some(), "the rules not listed are said");
+
+    // Turned off: asked first, nothing sent; Replace sends the copy's replacement, then the change.
+    let crate::Action::Dialog(asked) = server_rule_change(&a.session, &id, off(), true) else { panic!("asked first") };
+    assert!(matches!(&asked, Dialog::ReplaceOutlookRules { then: Some(RuleChange::Run(..)), back: true, .. }));
+    open(&ctx, &mut a, asked);
+    handed.borrow_mut().clear();
+    assert!(settled_text_at(&ctx, &mut a, "Exchange makes this change only once Outlook's own copy of the rules is replaced.", SIZE).is_some());
+    let replace = settled_text_at(&ctx, &mut a, "Replace", SIZE).expect("its Replace");
+    let rules_jobs = |h: &Handed| {
+        h.borrow()
+            .iter()
+            .filter(|j| matches!(j, Job::ReplaceOutlookRules { .. } | Job::SetServerRuleEnabled { .. } | Job::DeleteServerRule { .. }))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert!(rules_jobs(&handed).is_empty(), "nothing sent before the answer");
+    click_at(&ctx, &mut a, replace, 1, SIZE);
+    let jobs = rules_jobs(&handed);
+    assert!(
+        matches!(jobs.as_slice(), [Job::ReplaceOutlookRules { .. }, Job::SetServerRuleEnabled { enabled: false, .. }]),
+        "the copy first, then the change: {jobs:?}"
+    );
+    assert!(matches!(a.ui.dialog, Some(Dialog::Rules)), "the Rules dialog back");
+    assert!(matches!(server_rule_change(&a.session, &id, off(), true), crate::Action::Run(..)), "not asked again");
+
+    // Deleted: one question, saying the copy goes too.
+    a.session.apply(MailEvent::OutlookRulesCopy { account: id.clone(), kept: true });
+    let replace_copy = a.session.outlook_rules_copy_kept(&id);
+    open(&ctx, &mut a, Dialog::ConfirmDeleteServerRule { account: id.clone(), id: "R3".into(), name: "From Ben".into(), back: true, replace_copy });
+    let also = "Outlook's own copy of this mailbox's rules is replaced first: the rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost with it.";
+    assert!(settled_text_at(&ctx, &mut a, also, SIZE).is_some(), "said in the one question");
+    let delete = settled_text_at(&ctx, &mut a, "Delete", SIZE).expect("its Delete");
+    handed.borrow_mut().clear();
+    click_at(&ctx, &mut a, delete, 1, SIZE);
+    let jobs = rules_jobs(&handed);
+    assert!(matches!(jobs.as_slice(), [Job::ReplaceOutlookRules { .. }, Job::DeleteServerRule { .. }]), "the copy first: {jobs:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

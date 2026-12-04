@@ -89,6 +89,7 @@ impl Worker {
                     }
                     _ => (Vec::new(), Vec::new()),
                 };
+                self.tell_outlook_rules_copy();
                 self.resolve_watch_folders(&mut watch);
                 let mine: Vec<String> = ids.iter().map(|(_, id)| id.clone()).collect();
                 let (_, mut others) = split_rules(all, &mine);
@@ -174,6 +175,7 @@ impl Worker {
             }
             _ => return Err(NetError::No("this server keeps no inbox rules".into())),
         };
+        self.tell_outlook_rules_copy();
         self.resolve_watch_folders(&mut watch);
         let on_server: Vec<&str> = all.iter().map(|r| r.id.as_str()).collect();
         let cleared = ours.iter().filter(|id| !on_server.contains(&id.as_str())).cloned().collect();
@@ -183,6 +185,16 @@ impl Worker {
         }
         self.resolve_rule_folders(&mut others);
         Ok((ids, others, cleared, watch))
+    }
+
+    /// Whether Outlook keeps its own copy of the rules, as the read just done said (Exchange
+    /// only): the dialog asks before a change removes it (issue #214).
+    fn tell_outlook_rules_copy(&self) {
+        if let Some(Conn::Ews(c)) = self.conn.as_ref()
+            && let Some(kept) = c.outlook_rules_copy()
+        {
+            self.sink.emit(Event::OutlookRulesCopy { account: self.id(), kept });
+        }
     }
 
     /// The folder path behind the id a server's rule files mail into (Exchange names folders by

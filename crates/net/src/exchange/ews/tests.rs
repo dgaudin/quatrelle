@@ -636,11 +636,16 @@ fn outlooks_copy_of_the_rules_is_replaced_only_when_asked() {
         priority: None,
         refused: None,
     };
+    // Known from the list of the rules (issue #214), so a change is asked about first.
+    assert_eq!(c.outlook_rules_copy(), None, "not before a read");
+    c.inbox_rules().unwrap();
+    assert_eq!(c.outlook_rules_copy(), Some(true), "the list says it's there");
     let refused = c.set_inbox_rules(&[(rule.clone(), None)], &[]).unwrap_err().to_string();
     assert!(refused.contains("Outlook keeps its own copy"), "{refused}");
     c.replace_outlook_rules();
     let ids = c.set_inbox_rules(&[(rule.clone(), None)], &[]).unwrap();
     assert_eq!(ids.len(), 1, "Outlook's copy removed, the rule made");
+    assert_eq!(c.outlook_rules_copy(), Some(false), "gone, as the list read back says");
     // Once: the next change goes as usual (and the copy is gone, so it passes).
     assert!(!c.update_request("").contains("RemoveOutlookRuleBlob"));
 }

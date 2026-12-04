@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The mailbox over EWS: the folder list, searching, voting, public folders and shared mailboxes.
+//! The mailbox over EWS: the folder list, searching, voting, public folders, shared mailboxes and
+//! the Inbox rules.
 
 use super::*;
 
 mod archive;
 mod permissions;
 mod public_pages;
+mod rules;
 mod shared;
 mod zones;
 

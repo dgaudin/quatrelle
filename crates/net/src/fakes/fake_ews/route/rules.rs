@@ -35,7 +35,7 @@ impl Data {
                 } else {
                     self.rules_raw.iter().map(|r| format!("<t:Rule>{r}</t:Rule>")).collect()
                 };
-                out.push(ok(format!("<m:OutlookRuleBlobExists>false</m:OutlookRuleBlobExists><m:InboxRules>{list}</m:InboxRules>")));
+                out.push(ok(format!("<m:OutlookRuleBlobExists>{}</m:OutlookRuleBlobExists><m:InboxRules>{list}</m:InboxRules>", self.outlook_rules)));
             }
             "UpdateInboxRules" if self.outlook_rules && op.text_of("RemoveOutlookRuleBlob") != Some("true") => {
                 out.push(err("ErrorOutlookRuleBlobExists"));

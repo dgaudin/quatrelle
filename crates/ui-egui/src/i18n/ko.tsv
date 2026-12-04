@@ -1641,7 +1641,10 @@ month	May	5월
 	Exchange won't change the rules of the account {email} while Outlook keeps its own copy of them.	Outlook이 자체 사본을 보관하는 동안 Exchange는 계정 {email}의 규칙을 변경하지 않습니다.
 	Replace Outlook's copy…	Outlook 사본 바꾸기…
 	Replace Outlook's copy of the rules?	Outlook의 규칙 사본을 바꾸시겠습니까?
-	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook runs only while it's open on a computer will be lost; the rules on the server stay.	Outlook은 이 사서함 규칙의 사본을 보관하며, 사본이 있는 동안 Exchange는 규칙을 변경하지 않습니다. 사본을 바꾸면 Quatrelle이 규칙을 변경할 수 있습니다. Outlook이 컴퓨터에서 열려 있을 때만 실행하는 규칙은 사라지고, 서버의 규칙은 유지됩니다.
+	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost for good; the rules on the server stay.	Outlook은 이 사서함 규칙의 사본을 보관하며, 사본이 있는 동안 Exchange는 규칙을 변경하지 않습니다. 사본을 바꾸면 Quatrelle이 규칙을 변경할 수 있습니다. Outlook이 꺼 둔 규칙과 컴퓨터에서 열려 있을 때만 실행하는 규칙은 영구히 사라지고, 서버의 규칙은 유지됩니다.
+	Exchange makes this change only once Outlook's own copy of the rules is replaced.	Exchange는 Outlook 자체의 규칙 사본을 바꾼 뒤에야 이 변경을 적용합니다.
+	Outlook keeps the rules turned off there, or run only on its computer, in its own copy of the rules: they aren't listed here.	Outlook에서 꺼 둔 규칙이나 그 컴퓨터에서만 실행되는 규칙은 Outlook 자체의 규칙 사본에 있으며, 여기에는 표시되지 않습니다.
+	Outlook's own copy of this mailbox's rules is replaced first: the rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost with it.	이 사서함 규칙에 대한 Outlook 자체 사본을 먼저 바꿉니다. Outlook이 꺼 둔 규칙과 컴퓨터에서 열려 있을 때만 실행하는 규칙은 사본과 함께 사라집니다.
 	Replace Outlook's copy of the rules	Outlook의 규칙 사본 바꾸기
 	the account is offline: connect it, then replace Outlook's copy of the rules	계정이 오프라인입니다. 연결한 다음 Outlook의 규칙 사본을 바꾸세요
 	Replace	바꾸기

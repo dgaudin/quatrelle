@@ -321,6 +321,9 @@ pub struct Session {
     /// The last reason each account's server gave for refusing its rules that was told this
     /// session: the same one isn't told again on every try.
     rules_refused_told: HashMap<String, String>,
+    /// The Exchange accounts whose last read of the rules said Outlook keeps its own copy of
+    /// them (issue #214): a change of them is asked about first.
+    outlook_rules_copy: HashSet<String>,
     /// Invitations whose answer the server refused once (account, UID), in memory only: sent
     /// again at the next sync before the refusal counts ([`Session::drop_refused_answers`]).
     refused_once: HashSet<(String, String)>,

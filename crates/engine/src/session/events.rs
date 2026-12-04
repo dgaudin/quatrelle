@@ -300,6 +300,13 @@ impl Session {
             Event::SignalsFetched { account, signals } => {
                 self.rulewatch_signals_audit(&account, signals);
             }
+            Event::OutlookRulesCopy { account, kept } => {
+                if kept {
+                    self.outlook_rules_copy.insert(account);
+                } else {
+                    self.outlook_rules_copy.remove(&account);
+                }
+            }
             Event::ServerRules { account, ids, others, cleared, error, watch, read } => {
                 // The rule watch audits every rule the server listed (or says the read failed).
                 self.rulewatch_audit(&account, watch, error.clone());

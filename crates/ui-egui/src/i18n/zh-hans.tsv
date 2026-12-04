@@ -1639,7 +1639,10 @@ month	May	5月
 	Exchange won't change the rules of the account {email} while Outlook keeps its own copy of them.	只要 Outlook 保留其自己的副本，Exchange 就不会更改帐户 {email} 的规则。
 	Replace Outlook's copy…	替换 Outlook 的副本…
 	Replace Outlook's copy of the rules?	替换 Outlook 保留的规则副本？
-	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook runs only while it's open on a computer will be lost; the rules on the server stay.	Outlook 保留了此邮箱规则的副本，只要副本存在，Exchange 就不会更改这些规则。替换后 Quatrelle 即可更改它们。Outlook 仅在计算机上打开时运行的规则将丢失；服务器上的规则保留。
+	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost for good; the rules on the server stay.	Outlook 保留了此邮箱规则的副本，只要副本存在，Exchange 就不会更改这些规则。替换后 Quatrelle 即可更改它们。Outlook 保持关闭的规则，以及仅在计算机上打开时运行的规则，将永久丢失；服务器上的规则保留。
+	Exchange makes this change only once Outlook's own copy of the rules is replaced.	只有替换 Outlook 自己的规则副本后，Exchange 才会进行此更改。
+	Outlook keeps the rules turned off there, or run only on its computer, in its own copy of the rules: they aren't listed here.	在 Outlook 中关闭的规则，或仅在其计算机上运行的规则，保存在 Outlook 自己的规则副本中，不会在此列出。
+	Outlook's own copy of this mailbox's rules is replaced first: the rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost with it.	将先替换 Outlook 为此邮箱保留的规则副本：Outlook 保持关闭的规则，以及仅在计算机上打开时运行的规则，将随之丢失。
 	Replace Outlook's copy of the rules	替换 Outlook 保留的规则副本
 	the account is offline: connect it, then replace Outlook's copy of the rules	帐户处于脱机状态：请连接后再替换 Outlook 保留的规则副本
 	Replace	替换

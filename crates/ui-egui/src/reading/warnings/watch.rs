@@ -151,8 +151,11 @@ pub(crate) fn watch_banner(s: &Session, t: &Tokens, ui: &mut Ui, account: &str, 
                     if f["signal"].is_null() && !id.is_empty() {
                         let name = f["ruleName"].as_str().unwrap_or("").to_string();
                         ui.horizontal_wrapped(|ui| {
+                            // While Outlook keeps its own copy of the rules, asked first (issue #214).
                             if ui.button(tl!("Disable the rule")).on_hover_text(&name).clicked() {
-                                acts.push(Action::Run("rules.server.enabled", json!({"account": account, "id": id, "enabled": false})));
+                                let change =
+                                    crate::dialogs::RuleChange::Run("rules.server.enabled", json!({"account": account, "id": id, "enabled": false}));
+                                acts.push(crate::dialogs::server_rule_change(s, account, change, false));
                             }
                             // It can't be undone: asked first, the rule named.
                             if ui.button(tl!("Delete the rule")).on_hover_text(&name).clicked() {
@@ -161,6 +164,7 @@ pub(crate) fn watch_banner(s: &Session, t: &Tokens, ui: &mut Ui, account: &str, 
                                     id: id.clone(),
                                     name: name.clone(),
                                     back: false,
+                                    replace_copy: s.outlook_rules_copy_kept(account),
                                 }));
                             }
                         });

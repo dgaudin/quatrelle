@@ -215,6 +215,14 @@ pub enum Event {
         #[serde(default)]
         read: bool,
     },
+    /// Whether Outlook keeps its own copy of an Exchange mailbox's rules, as the last read of them
+    /// said (`OutlookRuleBlobExists`): Exchange changes them only once that copy is removed, which
+    /// loses the rules Outlook keeps turned off or runs only on its computer, so a change is asked
+    /// about first (issue #214).
+    OutlookRulesCopy {
+        account: String,
+        kept: bool,
+    },
     /// The watch's other signals, as the server gave them (each with its own error).
     SignalsFetched {
         account: String,

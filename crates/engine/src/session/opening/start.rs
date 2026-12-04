@@ -77,6 +77,7 @@ impl Session {
             policy: Default::default(),
             followed_public: HashMap::new(),
             rules_refused_told: HashMap::new(),
+            outlook_rules_copy: HashSet::new(),
             refused_once: HashSet::new(),
             jobs: Vec::new(),
             cache: HashMap::new(),

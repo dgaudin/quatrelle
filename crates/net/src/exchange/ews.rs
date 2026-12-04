@@ -187,6 +187,9 @@ pub struct Client {
     user_agent: Option<String>,
     /// The next change of the rules removes Outlook's own copy of them (the user said so).
     replace_outlook_rules: Cell<bool>,
+    /// Whether Outlook keeps its own copy of the rules, as the last `GetInboxRules` said
+    /// (`OutlookRuleBlobExists`); `None` before one is read.
+    outlook_rules_copy: Cell<Option<bool>>,
     /// The shared mailboxes found without a calendar this session (their addresses): not asked
     /// again at each calendar read (three on a real account, 2.6 s of the 9 the calendar took to
     /// open, 29/10).
@@ -319,6 +322,7 @@ impl Client {
             tags: RefCell::new(None),
             folder_tags: RefCell::new(HashMap::new()),
             replace_outlook_rules: Cell::new(false),
+            outlook_rules_copy: Cell::new(None),
             user_agent: None,
             no_calendar: RefCell::new(Vec::new()),
             common_views: RefCell::new(None),
@@ -362,6 +366,7 @@ impl Client {
             tags: self.tags.clone(),
             folder_tags: self.folder_tags.clone(),
             replace_outlook_rules: Cell::new(false),
+            outlook_rules_copy: Cell::new(self.outlook_rules_copy.get()),
             user_agent: self.user_agent.clone(),
             no_calendar: self.no_calendar.clone(),
             common_views: self.common_views.clone(),

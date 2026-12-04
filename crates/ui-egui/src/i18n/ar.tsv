@@ -1638,7 +1638,10 @@ month	May	مايو
 	Exchange won't change the rules of the account {email} while Outlook keeps its own copy of them.	لن يغيّر Exchange قواعد الحساب {email} ما دام Outlook يحتفظ بنسخته الخاصة منها.
 	Replace Outlook's copy…	استبدال نسخة Outlook…
 	Replace Outlook's copy of the rules?	هل تريد استبدال نسخة Outlook من القواعد؟
-	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook runs only while it's open on a computer will be lost; the rules on the server stay.	يحتفظ Outlook بنسخة من قواعد صندوق البريد هذا، ولن يغيّرها Exchange ما دامت موجودة. استبدالها يتيح لـ Quatrelle تغييرها. ستُفقد القواعد التي لا يطبقها Outlook إلا وهو مفتوح على كمبيوتر؛ وتبقى قواعد الخادم.
+	Outlook keeps a copy of this mailbox's rules, and Exchange won't change them while it's there. Replacing it lets Quatrelle change them. The rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost for good; the rules on the server stay.	يحتفظ Outlook بنسخة من قواعد صندوق البريد هذا، ولن يغيّرها Exchange ما دامت موجودة. استبدالها يتيح لـ Quatrelle تغييرها. ستُفقد نهائيًا القواعد التي يُبقيها Outlook معطّلة أو لا يطبقها إلا وهو مفتوح على كمبيوتر؛ وتبقى قواعد الخادم.
+	Exchange makes this change only once Outlook's own copy of the rules is replaced.	لا يُجري Exchange هذا التغيير إلا بعد استبدال نسخة القواعد الخاصة بـ Outlook.
+	Outlook keeps the rules turned off there, or run only on its computer, in its own copy of the rules: they aren't listed here.	يحتفظ Outlook في نسخته الخاصة من القواعد بالقواعد المعطّلة فيه أو التي لا تُطبَّق إلا على كمبيوتره: لذلك لا تظهر هنا.
+	Outlook's own copy of this mailbox's rules is replaced first: the rules Outlook keeps turned off, or runs only while it's open on a computer, will be lost with it.	تُستبدل أولًا نسخة Outlook الخاصة من قواعد صندوق البريد هذا: وستُفقد معها القواعد التي يُبقيها Outlook معطّلة أو لا يطبقها إلا وهو مفتوح على كمبيوتر.
 	Replace Outlook's copy of the rules	استبدال نسخة Outlook من القواعد
 	the account is offline: connect it, then replace Outlook's copy of the rules	الحساب غير متصل: اتصل به، ثم استبدل نسخة Outlook من القواعد
 	Replace	استبدال

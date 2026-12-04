@@ -14,6 +14,13 @@ impl Session {
         self.rules_refused_told.get(account).is_some_and(|w| w.contains(OUTLOOK_COPY))
     }
 
+    /// Whether a change of this Exchange account's rules removes the copy Outlook keeps of them
+    /// (its last read said so, or a change was refused for it), and is asked about first: with
+    /// the copy go the rules Outlook keeps turned off or runs only on its computer (issue #214).
+    pub fn outlook_rules_copy_kept(&self, account: &str) -> bool {
+        self.outlook_rules_copy.contains(account) || self.outlook_keeps_rules(account)
+    }
+
     /// Replace Outlook's copy of an Exchange account's rules (the user agreed to lose the rules
     /// Outlook runs only on its computer): every rule of the account meant for the server goes
     /// again, the first change removing the copy.
@@ -32,6 +39,8 @@ impl Session {
             self.save_rules();
         }
         self.rules_refused_told.remove(account);
+        // Not asked again before the change this answer was for (the read after it says).
+        self.outlook_rules_copy.remove(account);
         self.jobs.push(Job::ReplaceOutlookRules { account: account.to_string() });
         let rules: Vec<Rule> =
             self.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(account) && r.refused.is_none()).cloned().collect();

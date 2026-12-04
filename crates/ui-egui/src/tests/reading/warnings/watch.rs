@@ -151,8 +151,8 @@ fn deleting_a_rule_from_the_banner_asks_first_naming_it() {
     let delete = settled_text_at(&ctx, &mut a, "Delete the rule", SIZE).expect("its Delete");
     click_at(&ctx, &mut a, delete, 1, SIZE);
     match &a.ui.dialog {
-        Some(Dialog::ConfirmDeleteServerRule { account, id, name, back }) => {
-            assert_eq!((account.as_str(), id.as_str(), name.as_str(), *back), ("sample", "R1", "Cleanup", false));
+        Some(Dialog::ConfirmDeleteServerRule { account, id, name, back, replace_copy }) => {
+            assert_eq!((account.as_str(), id.as_str(), name.as_str(), *back, *replace_copy), ("sample", "R1", "Cleanup", false, false));
         }
         _ => panic!("asked first"),
     }
