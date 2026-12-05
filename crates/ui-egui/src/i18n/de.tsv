@@ -3140,3 +3140,5 @@ presence	Offline	Offline
 	Another template has that title.	Eine andere Vorlage hat diesen Titel.
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Ihre Tastenkombinationen in {file} konnten nicht gelesen werden: Es gelten die von Quatrelle. {error}
 	Some keys in {file} were left out: {keys}	Einige Tasten in {file} wurden ausgelassen: {keys}
+	Play the system's new mail sound	Den Systemton für neue E-Mails abspielen
+	The sound the system has for new mail, at the system's volume	Der Ton, den das System für neue E-Mails hat, in der Lautstärke des Systems

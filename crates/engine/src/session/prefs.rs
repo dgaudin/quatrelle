@@ -156,6 +156,10 @@ pub struct Prefs {
     pub confirm_permanent_delete: bool,
     /// Desktop notifications for new mail in an Inbox.
     pub notify: bool,
+    /// A new mail notification sounds the system's new mail sound (issue #308): Windows' toast
+    /// sound for mail, the freedesktop theme's `message-new-email`, a Mac's default sound. On
+    /// unless turned off.
+    pub notify_sound: bool,
     /// An envelope in the notification area while mail that arrived in an Inbox is unread, as
     /// Outlook shows one.
     pub envelope: bool,
@@ -460,6 +464,7 @@ impl Default for Prefs {
             favorites: None,
             unread_folders: Vec::new(),
             notify: true,
+            notify_sound: true,
             envelope: true,
             keep_running: true,
             reminders_on_top: true,

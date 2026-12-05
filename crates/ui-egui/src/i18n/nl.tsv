@@ -3136,3 +3136,5 @@ presence	Offline	Offline
 	Another template has that title.	Een andere sjabloon heeft die titel al.
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Je sneltoetsen in {file} konden niet worden gelezen: die van Quatrelle gelden. {error}
 	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}
+	Play the system's new mail sound	Het systeemgeluid voor nieuwe e-mail afspelen
+	The sound the system has for new mail, at the system's volume	Het geluid dat het systeem voor nieuwe e-mail heeft, op het volume van het systeem

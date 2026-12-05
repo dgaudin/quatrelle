@@ -231,6 +231,13 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
         o.setting(ui, true, tl!("Show a desktop notification when new mail arrives"), None, &mut |ui| {
             o.switch(ui, s.prefs.notify, tl!("Show a desktop notification when new mail arrives"), "view.notifications", acts);
         });
+        // The system's new mail sound with each (issue #308), while there are notifications.
+        if s.prefs.notify {
+            let (label, about) = (tl!("Play the system's new mail sound"), tl!("The sound the system has for new mail, at the system's volume"));
+            o.setting(ui, false, label, Some(about), &mut |ui| {
+                o.switch(ui, s.prefs.notify_sound, label, "view.notifySound", acts);
+            });
+        }
         o.setting(ui, false, tl!("Show an envelope in the notification area while new mail is unread"), None, &mut |ui| {
             o.switch(ui, s.prefs.envelope, tl!("Show an envelope in the notification area while new mail is unread"), "view.envelope", acts);
         });

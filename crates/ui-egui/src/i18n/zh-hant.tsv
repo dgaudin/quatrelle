@@ -3142,3 +3142,5 @@ presence	Offline	離線
 	Another template has that title.	已有其他範本使用此標題。
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	無法讀取 {file} 中你的鍵盤快速鍵：使用 Quatrelle 內建的快速鍵。{error}
 	Some keys in {file} were left out: {keys}	{file} 中的部分按鍵已略過：{keys}
+	Play the system's new mail sound	播放系統的新郵件提示音
+	The sound the system has for new mail, at the system's volume	系統為新郵件設定的聲音，使用系統音量

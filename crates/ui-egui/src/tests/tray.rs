@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Quatrelle's icon in the notification area: closing the window leaves Quatrelle running there,
-//! the icon brings the window back, and its Exit quits as File › Exit does.
+//! the icon brings the window back, and its Exit quits as File › Exit does; and the sound of the
+//! new mail notifications.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -205,5 +206,52 @@ fn closing_while_a_data_file_is_compacted_waits_for_it() {
     a.session.compact_phase = quatrelle_engine::CompactPhase::Recompressing { done: 3, total: 9 };
     let told = pass(&ctx, &mut a, true);
     assert!(!told.contains(&ViewportCommand::CancelClose) && !a.ui.close_after_compact, "at once: {told:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Services that remember whether each new mail notification sounds.
+struct Sounding(Rc<RefCell<Vec<bool>>>);
+
+impl crate::Services for Sounding {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Err("refused".into())
+    }
+    fn notify_mail(&mut self, _: &str, _: &str, _: Option<MessageKey>, sound: bool) {
+        self.0.borrow_mut().push(sound);
+    }
+}
+
+/// New mail's notification sounds the system's new mail sound (issue #308), then not once that's
+/// turned off; File › Options › Mail has the switch while there are notifications, not without.
+#[test]
+fn new_mail_sounds_unless_turned_off() {
+    let (mut a, dir) = app("new-mail-sound");
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    a.services = Box::new(Sounding(heard.clone()));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let m = |uid: u32| Summary {
+        key: MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: 1, uid },
+        from: quatrelle_engine::model::EmailAddress::new("Zoe Park", "zoe@example.org"),
+        subject: format!("m{uid}"),
+        date: NOW - 5,
+        ..Default::default()
+    };
+    a.session.new_mail = vec![m(90)];
+    frame(&ctx, &mut a, vec![]);
+    a.run("view.notifySound", json!({"on": false}));
+    a.session.new_mail = vec![m(91)];
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(*heard.borrow(), [true, false]);
+
+    let label = "Play the system's new mail sound";
+    let size = egui::vec2(1100.0, 4600.0);
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "mail");
+    assert!(settled_text_at(&ctx, &mut a, label, size).is_some(), "the switch, with notifications on");
+    a.run("view.notifications", json!({"on": false}));
+    assert!(settled_text_at(&ctx, &mut a, label, size).is_none(), "no switch without notifications");
     let _ = std::fs::remove_dir_all(dir);
 }

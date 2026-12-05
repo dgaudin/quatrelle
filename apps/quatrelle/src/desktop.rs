@@ -11,8 +11,6 @@ use std::sync::Arc;
 use quatrelle_engine::store::location;
 use quatrelle_ui_egui::{BrowserProfile, FileAsk, ReminderAction, Services, VideoFrame};
 
-#[cfg(windows)]
-use crate::toast;
 #[cfg(all(unix, not(target_os = "macos")))]
 use crate::xdnd;
 use crate::{display, self_update, video};
@@ -514,7 +512,9 @@ impl Services for Desktop {
     fn open_app_window(&mut self, program: &str, profile: Option<&str>, url: &str) -> Result<(), String> {
         browsers::launch(Path::new(program), profile, url)
     }
-    fn notify_mail(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>) {
+    fn notify_mail(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>, sound: bool) {
+        // With the system's new mail sound unless that's turned off (issue #308).
+        let chime = notified::Chime::new_mail(sound);
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             // A click here only raises the window (the desktop's own doing): no message to open.
@@ -524,6 +524,7 @@ impl Services for Desktop {
             off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
                 let mut n = notify_rust::Notification::new();
                 n.summary(&title).body(&body).appname("Quatrelle");
+                chime.put_on(&mut n);
                 match n.show() {
                     Ok(handle) => {
                         let mut up = notes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -536,7 +537,7 @@ impl Services for Desktop {
             });
         }
         #[cfg(not(all(unix, not(target_os = "macos"))))]
-        self.notify_about(title, body, opens);
+        notified::show(self, title, body, opens, chime);
     }
     fn withdraw_mail(&mut self) {
         #[cfg(all(unix, not(target_os = "macos")))]
@@ -555,42 +556,7 @@ impl Services for Desktop {
         self.notify_about(title, body, None);
     }
     fn notify_about(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>) {
-        let (title, body) = (title.to_string(), shown_as_text(body));
-        #[cfg(windows)]
-        let portable = self.portable;
-        #[cfg(windows)]
-        let clicks = self.clicks.clone();
-        #[cfg(not(windows))]
-        let _ = &opens;
-        // Off the UI thread: the notification service can be slow, or missing.
-        off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-            let mut n = notify_rust::Notification::new();
-            n.summary(&title).body(&body).appname("Quatrelle");
-            // Windows names a toast after its app id (PowerShell's when none is given). A
-            // portable copy writes nothing to the registry: it uses an installed Quatrelle's.
-            #[cfg(windows)]
-            if (!portable && toast::registered()) || (portable && toast::installed()) {
-                n.app_id(toast::APP_ID);
-            }
-            match n.show() {
-                // Clicked on Windows, Quatrelle comes forward at the message (issue #273): the
-                // toast tells this thread, which waits for that or the toast going away.
-                #[cfg(windows)]
-                Ok(shown) => {
-                    let _ = shown.wait_for_response(|r: &notify_rust::NotificationResponse| {
-                        if matches!(r, notify_rust::NotificationResponse::Default | notify_rust::NotificationResponse::Action(_)) {
-                            log::info!("notification clicked");
-                            clicks.clicked(opens);
-                        } else {
-                            log::info!("notification gone unclicked: {r:?}");
-                        }
-                    });
-                }
-                #[cfg(not(windows))]
-                Ok(_) => {}
-                Err(e) => log::warn!("notification: {e}"),
-            }
-        });
+        notified::show(self, title, body, opens, notified::Chime::Silent);
     }
     fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::model::MessageKey>> {
         self.clicks.take()
@@ -598,7 +564,8 @@ impl Services for Desktop {
     /// A reminder on the desktop. On Linux (and the BSDs) it's one that stays until answered,
     /// sounding the alarm, with Snooze and Dismiss buttons and a click that brings the window
     /// forward: a thread waits on what's pressed and leaves it for the window. Elsewhere, a
-    /// plain notification (Windows' toasts have no buttons without unsafe code; macOS's none).
+    /// plain notification sounding the system's reminder sound (Windows' toasts have no buttons
+    /// without unsafe code; macOS's none).
     fn notify_reminder(&mut self, key: &str, title: &str, body: &str, snooze: &str, dismiss: &str) {
         #[cfg(all(unix, not(target_os = "macos")))]
         {
@@ -614,12 +581,12 @@ impl Services for Desktop {
                     .appname("Quatrelle")
                     .urgency(notify_rust::Urgency::Critical)
                     .timeout(notify_rust::Timeout::Never)
-                    .hint(notify_rust::Hint::SoundName("alarm-clock-elapsed".into()))
                     // The notification itself (its label is the title: a desktop that shows
                     // one says what opens).
                     .action("default", &title)
                     .action("snooze", &snooze)
                     .action("dismiss", &dismiss);
+                notified::Chime::Reminder.put_on(&mut n);
                 let handle = match n.show() {
                     Ok(h) => Arc::new(h),
                     Err(e) => {
@@ -655,10 +622,11 @@ impl Services for Desktop {
                 log::warn!("reminder notification: {e}");
             }
         }
+        // Sounding the system's reminder sound.
         #[cfg(not(all(unix, not(target_os = "macos"))))]
         {
             let _ = (key, snooze, dismiss);
-            self.notify(title, body);
+            notified::show(self, title, body, None, notified::Chime::Reminder);
         }
     }
     fn unread_count(&mut self, n: u32) {

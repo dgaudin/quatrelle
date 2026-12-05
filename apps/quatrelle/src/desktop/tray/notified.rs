@@ -1,12 +1,93 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! A notification clicked (issue #273): what it was about, kept for the window's next frame, and
-//! the window woken for it (minimized or in the notification area, it draws none by itself).
+//! The desktop notifications shown off the window's thread, with their sound (issue #308); and
+//! one clicked (issue #273): what it was about, kept for the window's next frame, and the window
+//! woken for it (minimized or in the notification area, it draws none by itself).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quatrelle_engine::model::MessageKey;
+
+use super::super::{Desktop, off_thread, shown_as_text};
+#[cfg(windows)]
+use crate::toast;
+
+/// The sound a notification makes: none, the system's new mail sound (issue #308), or its
+/// reminder sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chime {
+    Silent,
+    NewMail,
+    Reminder,
+}
+
+impl Chime {
+    /// New mail's: the system's new mail sound, unless `sound` is off.
+    pub(crate) fn new_mail(sound: bool) -> Chime {
+        if sound { Chime::NewMail } else { Chime::Silent }
+    }
+
+    /// The sound put on a notification, by its name on this system.
+    pub(crate) fn put_on(self, n: &mut notify_rust::Notification) {
+        if let Some(name) = self.name_on(cfg!(windows), cfg!(target_os = "macos")) {
+            n.sound_name(name);
+        }
+    }
+
+    /// The sound's name as notify-rust takes it: on Windows a toast's sound event (`Mail` is
+    /// written `ms-winsoundevent:Notification.Mail`, the sound Windows' settings call New Mail
+    /// Notification; none is a toast marked silent); on a Mac its default notification sound for
+    /// either; elsewhere the freedesktop sound theme's names, which the notification server plays.
+    fn name_on(self, windows: bool, mac: bool) -> Option<&'static str> {
+        match self {
+            Chime::Silent => None,
+            _ if windows => Some(if self == Chime::NewMail { "Mail" } else { "Reminder" }),
+            _ if mac => Some("NSUserNotificationDefaultSoundName"),
+            Chime::NewMail => Some("message-new-email"),
+            Chime::Reminder => Some("alarm-clock-elapsed"),
+        }
+    }
+}
+
+/// Show a notification, off the window's thread (the notification service can be slow, or
+/// missing), sounding `chime`; clicked on Windows, Quatrelle comes forward at `opens` (issue #273).
+pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKey>, chime: Chime) {
+    let (title, body) = (title.to_string(), shown_as_text(body));
+    #[cfg(windows)]
+    let (portable, clicks) = (d.portable, d.clicks.clone());
+    #[cfg(not(windows))]
+    let _ = (d, &opens);
+    off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
+        let mut n = notify_rust::Notification::new();
+        n.summary(&title).body(&body).appname("Quatrelle");
+        chime.put_on(&mut n);
+        // Windows names a toast after its app id (PowerShell's when none is given). A portable
+        // copy writes nothing to the registry: it uses an installed Quatrelle's.
+        #[cfg(windows)]
+        if (!portable && toast::registered()) || (portable && toast::installed()) {
+            n.app_id(toast::APP_ID);
+        }
+        match n.show() {
+            // Clicked on Windows, Quatrelle comes forward at the message (issue #273): the toast
+            // tells this thread, which waits for that or the toast going away.
+            #[cfg(windows)]
+            Ok(shown) => {
+                let _ = shown.wait_for_response(|r: &notify_rust::NotificationResponse| {
+                    if matches!(r, notify_rust::NotificationResponse::Default | notify_rust::NotificationResponse::Action(_)) {
+                        log::info!("notification clicked");
+                        clicks.clicked(opens);
+                    } else {
+                        log::info!("notification gone unclicked: {r:?}");
+                    }
+                });
+            }
+            #[cfg(not(windows))]
+            Ok(_) => {}
+            Err(e) => log::warn!("notification: {e}"),
+        }
+    });
+}
 
 /// The click waiting for the window, and the window to wake.
 #[derive(Clone, Default)]
@@ -49,6 +130,35 @@ impl Clicks {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each sound by its name on each system: Windows' toast sound events, a Mac's default
+    /// sound, the freedesktop theme's new mail and alarm; none for a silent one, anywhere.
+    #[test]
+    fn each_chime_is_named_as_its_system_names_it() {
+        let names = |windows, mac| [Chime::Silent, Chime::NewMail, Chime::Reminder].map(|c| c.name_on(windows, mac));
+        assert_eq!(names(true, false), [None, Some("Mail"), Some("Reminder")]);
+        assert_eq!(names(false, true), [None, Some("NSUserNotificationDefaultSoundName"), Some("NSUserNotificationDefaultSoundName")]);
+        assert_eq!(names(false, false), [None, Some("message-new-email"), Some("alarm-clock-elapsed")]);
+        assert_eq!((Chime::new_mail(true), Chime::new_mail(false)), (Chime::NewMail, Chime::Silent));
+    }
+
+    /// On Linux and the BSDs the sound goes to the notification server as the `sound-name` hint
+    /// (no program is started to play it); a silent notification carries none.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn the_sound_goes_as_the_notifications_hint() {
+        let hinted = |c: Chime| {
+            let mut n = notify_rust::Notification::new();
+            c.put_on(&mut n);
+            n.hints.iter().find_map(|h| match h {
+                notify_rust::Hint::SoundName(name) => Some(name.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(hinted(Chime::NewMail).as_deref(), Some("message-new-email"));
+        assert_eq!(hinted(Chime::Reminder).as_deref(), Some("alarm-clock-elapsed"));
+        assert_eq!(hinted(Chime::Silent), None);
+    }
 
     /// A click is kept until it's taken, once; the latest of two before then.
     #[test]

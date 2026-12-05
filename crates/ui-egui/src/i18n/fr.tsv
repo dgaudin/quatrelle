@@ -3140,3 +3140,5 @@ presence	Offline	Hors ligne
 	Another template has that title.	Un autre modèle porte déjà ce titre.
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Vos raccourcis clavier du fichier {file} n'ont pas pu être lus : ceux de Quatrelle sont utilisés. {error}
 	Some keys in {file} were left out: {keys}	Certaines touches du fichier {file} ont été ignorées : {keys}
+	Play the system's new mail sound	Jouer le son de nouveau courrier du système
+	The sound the system has for new mail, at the system's volume	Le son prévu par le système pour le nouveau courrier, au volume du système

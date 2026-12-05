@@ -228,8 +228,10 @@ pub trait Services {
     /// A new-mail notification, `key` the newest message it announced: clicked, the window comes
     /// forward at that message where the desktop says so (issue #273). Kept so
     /// [`Services::withdraw_mail`] can take it back once the mail it announced is read (a dock
-    /// counts the notifications left up). The default is [`Services::notify_about`].
-    fn notify_mail(&mut self, title: &str, body: &str, key: Option<quatrelle_engine::model::MessageKey>) {
+    /// counts the notifications left up). `sound`: with the system's new mail sound (issue
+    /// #308). The default is [`Services::notify_about`], silent.
+    fn notify_mail(&mut self, title: &str, body: &str, key: Option<quatrelle_engine::model::MessageKey>, sound: bool) {
+        let _ = sound;
         self.notify_about(title, body, key);
     }
     /// Take back the new-mail notifications still up: the mail they announced is read. The

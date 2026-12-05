@@ -3140,3 +3140,5 @@ presence	Offline	Desconectado
 	Another template has that title.	Otra plantilla ya tiene ese título.
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	No se pudieron leer tus métodos abreviados de teclado de {file}: se usan los de Quatrelle. {error}
 	Some keys in {file} were left out: {keys}	Algunas teclas de {file} se han omitido: {keys}
+	Play the system's new mail sound	Reproducir el sonido de correo nuevo del sistema
+	The sound the system has for new mail, at the system's volume	El sonido que tiene el sistema para el correo nuevo, al volumen del sistema

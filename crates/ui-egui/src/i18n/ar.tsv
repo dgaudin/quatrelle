@@ -3135,3 +3135,5 @@ presence	Offline	غير متصل
 	Another template has that title.	هناك قالب آخر بهذا العنوان.
 	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	تعذّرت قراءة اختصارات لوحة المفاتيح في {file}: تُستخدم اختصارات Quatrelle. {error}
 	Some keys in {file} were left out: {keys}	تُركت بعض المفاتيح في {file}: {keys}
+	Play the system's new mail sound	تشغيل صوت البريد الجديد في النظام
+	The sound the system has for new mail, at the system's volume	الصوت الذي يخصّصه النظام للبريد الجديد، بمستوى صوت النظام

@@ -284,6 +284,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.notify}))
         })
         .params(r#"{"on"?: bool}"#),
+        CommandSpec::new("view.notifySound", "New mail notification sound", "File › Options › Mail", |s, v| {
+            s.prefs.notify_sound = p::bool(v, "on").unwrap_or(!s.prefs.notify_sound);
+            Ok(json!({"on": s.prefs.notify_sound}))
+        })
+        .params(r#"{"on"?: bool} (a new mail notification sounds the system's new mail sound)"#),
         CommandSpec::new("view.envelope", "Envelope in the notification area", "File › Options › Mail", |s, v| {
             s.prefs.envelope = p::bool(v, "on").unwrap_or(!s.prefs.envelope);
             Ok(json!({"on": s.prefs.envelope}))
