@@ -58,6 +58,11 @@ pub struct EventForm {
     pub scheduling: bool,
     pub sched_day: Option<i64>,
     pub sched_drag: Option<SchedDrag>,
+    /// Next free time pressed (upstream issue #277): the moment it looks from, while the
+    /// guests' times are on their way; and the start it found nothing after (said until the
+    /// meeting moves).
+    pub next_free: Option<i64>,
+    pub next_free_none: Option<i64>,
     /// The user can change the guests (a new event, or one they organize).
     pub can_invite: bool,
     /// The user was invited and hasn't answered.

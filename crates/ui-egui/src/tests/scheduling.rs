@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod next_free;
 mod room_options;
 pub(in crate::tests) mod schedule_view;
 mod teams_button;

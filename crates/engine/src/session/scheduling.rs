@@ -18,6 +18,8 @@ use quatrelle_model::scheduling::{
 use super::mailboxes::people::{ROOMS_EVERY, ROOMS_RETRY};
 use super::*;
 
+mod next_free;
+pub use next_free::{NEXT_FREE_DAYS, NextFree};
 mod schedule;
 pub use schedule::{Lane, RowSource, SCHEDULE_DAYS_MAX, SCHEDULE_ROWS_MAX, SCHEDULE_WAIT, ScheduleRow, busy_kind};
 

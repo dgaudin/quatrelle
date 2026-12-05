@@ -17,15 +17,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         ),
         CommandSpec::new("calendar.availability", "Scheduling Assistant", "Calendar › Event › Scheduling", |s, v| {
             let account = scheduling_account(s, v)?;
-            let emails: Vec<String> = match v.get("emails") {
-                Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
-                Some(Value::String(x)) => quatrelle_model::addr::parse_list(x)
-                    .map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?
-                    .into_iter()
-                    .map(|a| a.email)
-                    .collect(),
-                _ => return Err(CmdError::Params("`emails` is needed: whose availability".into())),
-            };
+            let emails = emails_param(v, false)?;
             // A date alone is that whole local day.
             let when = |k: &str, end: bool| -> Option<i64> {
                 match p::str(v, k) {
@@ -39,6 +31,34 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(
             r#"{"emails": [string] | "a@x, Name <b@y>" (people and rooms), "from": "YYYY-MM-DD[THH:MM]" | Unix seconds, "to"?: … (default: a day after from; two months at most), "account"?: string, "refresh"?: bool} → each one's state (loading|ready|failed) and busy stretches [{"start", "end", "kind": "busy"|"tentative"|"outOfOffice"|"workingElsewhere"|"noData", "subject"}]; asked once per window, the answer kept"#,
+        ),
+        // Upstream issue #277: the next time a meeting's guests, its rooms and the user are all
+        // free (Outlook's AutoPick Next), from what their servers said for six weeks on.
+        CommandSpec::new("event.nextFree", "Next free time", "Calendar › Event › Scheduling", |s, v| {
+            let account = scheduling_account(s, v)?;
+            let emails = emails_param(v, true)?;
+            let start = match p::str(v, "start") {
+                Some(x) => parse_local(x, &s.clock).map(|(t, _)| t),
+                None => p::i64(v, "start"),
+            }
+            .ok_or_else(|| CmdError::Params("`start` is needed (YYYY-MM-DDTHH:MM or Unix seconds): looked for from then on".into()))?;
+            let minutes = p::u64(v, "minutes").filter(|m| (5..=1440).contains(m)).ok_or_else(|| CmdError::Params("`minutes` is 5 to 1440".into()))?;
+            let length = i64::try_from(minutes).unwrap_or(30) * 60;
+            let except = p::str(v, "uid").map(|u| (u, p::i64(v, "occurrence")));
+            // Asked once for the whole stretch (what's known answers at once).
+            let people = s.next_free_people(&emails);
+            if !people.is_empty() {
+                let (from, to) = s.next_free_window(start);
+                s.request_availability(&account, &people, from, to, false)?;
+            }
+            Ok(match s.next_free_time(&account, &emails, start, length, except) {
+                crate::NextFree::Waiting => json!({"state": "loading"}),
+                crate::NextFree::At(t) => json!({"state": "ready", "found": true, "start": t, "end": t + length}),
+                crate::NextFree::None => json!({"state": "ready", "found": false}),
+            })
+        })
+        .params(
+            r#"{"emails" (or "attendees"): [string] | "a@x, Name <b@y>" (guests and rooms), "start": "YYYY-MM-DDTHH:MM" | Unix seconds (from then on, now at the earliest), "minutes": 5 to 1440 (the meeting's length), "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken), "occurrence"?: Unix seconds (that occurrence of it)} → {"state": "loading"} (their servers asked: call again) | {"state": "ready", "found": true, "start", "end"} | {"state": "ready", "found": false} (none in six weeks); on the half hour, in the working hours of a working day"#,
         ),
         CommandSpec::new("calendar.schedule", "Schedule view", "Calendar › View › Schedule view", |s, v| {
             // Everything checked before anything changes.
@@ -83,4 +103,21 @@ fn scheduling_account(s: &Session, v: &Value) -> Result<String, CmdError> {
         .or_else(|| s.current_account())
         .map(|a| a.config.id.clone())
         .ok_or_else(|| CmdError::Disabled("add an account first".into()))
+}
+
+/// The people and rooms of `emails`: a list of addresses, or as they're typed (`a@x, Name <b@y>`).
+/// None at all is refused unless `none_ok`.
+fn emails_param(v: &Value, none_ok: bool) -> Result<Vec<String>, CmdError> {
+    // Upstream's event.nextFree names them `attendees`.
+    match v.get("emails").or_else(|| v.get("attendees").filter(|_| none_ok)) {
+        Some(Value::Array(a)) => Ok(a.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+        Some(Value::String(x)) if none_ok && x.trim().is_empty() => Ok(Vec::new()),
+        Some(Value::String(x)) => Ok(quatrelle_model::addr::parse_list(x)
+            .map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?
+            .into_iter()
+            .map(|a| a.email)
+            .collect()),
+        None | Some(Value::Null) if none_ok => Ok(Vec::new()),
+        _ => Err(CmdError::Params("`emails` is needed: whose availability".into())),
+    }
 }

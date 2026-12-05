@@ -103,8 +103,6 @@ pub fn room_timeline_id(window: u64) -> egui::Id {
 /// The view, under the form's fields.
 pub(super) fn view(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let account = f.account_id();
-    let Some(day) = day_bar(ui, f, s, t, true) else { return };
-    ui.add_space(4.0);
     // Who: the organizer, the guests as typed (required, then optional), the rooms.
     let me = s.account(&account).map(|a| (a.config.name.clone(), a.config.email.clone())).unwrap_or_default();
     let mut rows = vec![Row { name: if me.0.trim().is_empty() { me.1.clone() } else { me.0.clone() }, email: me.1.clone(), kind: "Organizer" }];
@@ -117,6 +115,10 @@ pub(super) fn view(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts
     }
     rows.extend(f.rooms.iter().map(|(name, email)| Row { name: name.clone(), email: email.clone(), kind: "Room" }));
     rows.truncate(MAX_ROWS);
+    let everyone: Vec<String> = rows.iter().skip(1).map(|r| r.email.clone()).collect();
+    next_free(f, s, &account, &everyone);
+    let Some(day) = day_bar(ui, f, s, t, Some((&account, &everyone, &mut *acts))) else { return };
+    ui.add_space(4.0);
     grid(ui, f, s, t, acts, &rows, day, timeline_id(f.window));
     legend(ui, t);
     // Outlook's Add Attendees: the address book.
@@ -131,16 +133,18 @@ pub(super) fn view(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts
 /// One room's day (the meeting's, or the one the Scheduling Assistant shows), the meeting over
 /// it: when it's free, as its row in the Scheduling Assistant.
 pub(super) fn room_day(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>, name: &str, email: &str) {
-    let Some(day) = day_bar(ui, f, s, t, false) else { return };
+    let Some(day) = day_bar(ui, f, s, t, None) else { return };
     ui.add_space(2.0);
     let rows = [Row { name: name.to_string(), email: email.to_string(), kind: "Room" }];
     grid(ui, f, s, t, acts, &rows, day, room_timeline_id(f.window));
     legend(ui, t);
 }
 
-/// The day shown, and the way to the others (`today_too`: back to today as well). `None`, said:
-/// the meeting has no times to show.
-fn day_bar(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, today_too: bool) -> Option<i64> {
+/// The day shown, and the way to the others; in the Scheduling Assistant (`assistant`: the
+/// account asked and everyone in the meeting), back to today as well, and Next free time.
+/// `None`, said: the meeting has no times to show.
+fn day_bar(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, assistant: Option<(&str, &[String], &mut Vec<Action>)>) -> Option<i64> {
+    let today_too = assistant.is_some();
     let Some((start, _)) = f.times(s) else {
         ui.label(RichText::new(tl!("Give the meeting a start and an end to see when everyone is free.")).color(t.dim));
         return None;
@@ -162,8 +166,59 @@ fn day_bar(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, today_too: b
         if today_too && day != today && ui.small_button(tl!("Today")).clicked() {
             f.sched_day = Some(today);
         }
+        if let Some((account, everyone, acts)) = assistant
+            && !f.read_only
+            && !f.all_day
+        {
+            ui.add_space(8.0);
+            let looking = f.next_free.is_some();
+            let pressed = ui
+                .add_enabled(!looking, egui::Button::new(tl!("Next free time")).small())
+                .on_hover_text(tl!("The next time you and your guests are all free"))
+                .clicked();
+            if pressed {
+                // As Outlook's AutoPick Next: from the half hour after the meeting's start (a
+                // time when someone is taken gives way to the next when all are free). Their
+                // times are asked for once, six weeks of them, and read as they come.
+                f.next_free = Some(start + 1);
+                f.next_free_none = None;
+                let people = s.next_free_people(everyone);
+                if !people.is_empty() {
+                    let (from, to) = s.next_free_window(start + 1);
+                    acts.push(Action::Run("calendar.availability", json!({"account": account, "emails": people, "from": from, "to": to})));
+                }
+            }
+            if looking {
+                ui.spinner();
+                ui.label(RichText::new(tl!("Loading availability…")).color(t.dim).small());
+            } else if f.next_free_none == Some(start) {
+                ui.label(RichText::new(tl!("No time when everyone is free in the next six weeks")).color(t.dim).small());
+            }
+        }
     });
     Some(day)
+}
+
+/// Next free time, once pressed: what's known of everyone's times read each frame until it
+/// finds a time (the meeting moves there, the view to its day) or finds none.
+fn next_free(f: &mut EventForm, s: &Session, account: &str, everyone: &[String]) {
+    let (Some(from), Some((start, end)), Some(_)) = (f.next_free, f.times(s), s.account(account)) else {
+        f.next_free = None;
+        return;
+    };
+    let except = f.uid.as_deref().map(|u| (u, f.occurrence.filter(|_| f.recurring)));
+    match s.next_free_time(account, everyone, from, (end - start).max(SNAP), except) {
+        quatrelle_engine::NextFree::Waiting => {}
+        quatrelle_engine::NextFree::At(at) => {
+            f.next_free = None;
+            f.set_times(s, at, at + (end - start).max(SNAP));
+            f.sched_day = None;
+        }
+        quatrelle_engine::NextFree::None => {
+            f.next_free = None;
+            f.next_free_none = Some(start);
+        }
+    }
 }
 
 /// The rows' busy hours on a local day, the hours across, and the meeting over them: a click

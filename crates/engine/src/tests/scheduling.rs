@@ -10,6 +10,7 @@ use quatrelle_model::scheduling::{Availability, BusyKind, BusySlot, MailTip, Roo
 use super::*;
 
 mod caldav_rooms;
+mod next_free;
 mod schedule;
 
 /// The sample's rooms: the calendars in Outlook's Rooms group and the room booked in a
