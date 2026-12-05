@@ -317,6 +317,11 @@ fn one_occurrence_moves_on_its_own() {
     assert!(s.run("event.move", &json!({"uid": lunch.uid})).is_err());
     assert!(s.run("event.move", &json!({"uid": lunch.uid, "start": "noon"})).is_err());
     assert!(s.run("event.move", &json!({"uid": "nobody", "start": NOW})).is_err());
+    // An end before the start: refused, the event as it was (upstream issue #318).
+    let at = s.find_event(&lunch.uid).unwrap().1.event.clone();
+    assert!(s.run("event.move", &json!({"uid": lunch.uid, "start": at.start, "end": at.start - 900})).is_err());
+    let now = s.find_event(&lunch.uid).unwrap().1.event.clone();
+    assert_eq!((now.start, now.end), (at.start, at.end));
     done(s);
 }
 

@@ -213,9 +213,14 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
             selection(ui, st, &t, &across, lane, row, day, seen);
             match lane_now {
                 Lane::Events => {
-                    for item in items.iter().filter(|it| it.account == row.account && it.calendar == row.calendar) {
-                        appointment(ui, s, st, &across, lane, seen, item, row, from, acts);
+                    // Dragged along the row, or by an edge (upstream issue #318).
+                    let band = Rect::from_min_max(pos2(lane.min.x, lane.min.y + ALL_DAY_H + 2.0), pos2(lane.max.x, lane.max.y - 3.0));
+                    let area = drag::Area::Schedule { x0: across.x0, hour_w: across.hour_w, hours: across.hours, day, band, seen };
+                    let mine = |it: &AgendaItem| it.account == row.account && it.calendar == row.calendar;
+                    for item in items.iter().filter(|it| mine(it)) {
+                        appointment(ui, s, st, &across, lane, seen, item, row, from, &area, acts);
                     }
+                    drag::paint(ui, st, s, &t, &area, i, &|it| if mine(it) { i } else { usize::MAX });
                 }
                 Lane::Busy(slots) => busy(ui, s, &t, &across, lane, seen, slots, row, from),
                 other => said(ui, &t, lane, seen, &other, row),
@@ -318,6 +323,7 @@ fn kind_strip(kind: BusyKind) -> StripLook {
 /// One of the row's appointments: in its colour, its subject where it fits (a colleague's
 /// private one says only how it takes their time, and doesn't open); a click selects it, a
 /// double click opens it, a right click opens its menu; an all-day one is a band at the top.
+/// One the user can move, within the day, is dragged along the row or by its ends (`area`).
 #[allow(clippy::too_many_arguments)]
 fn appointment(
     ui: &mut Ui,
@@ -329,6 +335,7 @@ fn appointment(
     item: &AgendaItem,
     row: &ScheduleRow,
     from: i64,
+    area: &drag::Area,
     acts: &mut Vec<Action>,
 ) {
     let t = st.tokens;
@@ -362,7 +369,10 @@ fn appointment(
     if hit.width() <= 0.0 || hit.height() <= 0.0 {
         return;
     }
-    let resp = ui.interact(hit, chip_id(item).with("schedule"), Sense::click());
+    // What can be dragged: the user's own (not a calendar that can't be changed, nor a meeting
+    // someone else organizes), with its details shown, within the day, not an all-day band.
+    let draggable = item.movable && !secret && !item.all_day && item.start >= from && item.end <= from + 86_400;
+    let resp = ui.interact(hit, chip_id(item).with("schedule"), if draggable { Sense::click_and_drag() } else { Sense::click() });
     // A colleague's private one isn't selected (Enter would open it), opened, nor given a menu.
     if secret {
         let when = format!("{} – {}", hm(item.start, s), hm(item.end, s));
@@ -374,6 +384,9 @@ fn appointment(
     }
     if resp.double_clicked() {
         acts.extend(open(s, item));
+    }
+    if draggable {
+        drag::chip(ui, st, s, &resp, rect, item, area, acts);
     }
     if !ui.input(|i| i.pointer.primary_down()) && !resp.context_menu_opened() {
         hover_card(&resp, s, &t, item);

@@ -8,6 +8,7 @@ use super::*;
 
 mod next_free;
 mod room_options;
+mod schedule_drag;
 pub(in crate::tests) mod schedule_view;
 mod schedule_words;
 mod teams_button;

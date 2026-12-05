@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Appointments dragged to another time, as Outlook's calendar has it: a chip's body moves it
 //! (the day from where the pointer is, the time snapped to the quarter hour; in the month and
-//! the all-day strip, to another day as long as it was), its bottom edge changes when it ends
-//! and its top edge when it starts (the edges show a grip on the chip pointed at), a ghost
-//! shows where it would land, Esc lets go, and letting go asks the engine to move it —
+//! the all-day strip, to another day as long as it was; in the Schedule view, along its row),
+//! its bottom edge changes when it ends and its top edge when it starts (in the Schedule view
+//! its right and left edges: upstream issue #318; the edges show a grip on the chip pointed
+//! at), a ghost shows where it would land, Esc lets go, and letting go asks the engine to move it —
 //! after asking the user what Outlook asks: one occurrence or the whole series, and whether
 //! the guests of a meeting they organize hear of it ([`crate::dialogs::MoveForm`]).
 //!
@@ -42,6 +43,15 @@ pub(super) enum Area {
     Strip { rect: Rect, x0: f32, cw: f32, day0: i64, days: i64 },
     /// The month's cells: the heading's height, a cell's size, the first day shown.
     Month { area: Rect, head: f32, cw: f32, rh: f32, day0: i64 },
+    /// A row of the Schedule view: where its hours start and an hour's width, the hours drawn,
+    /// the day shown, the band its appointments are drawn in, and the part of the rows seen.
+    Schedule { x0: f32, hour_w: f32, hours: Hours, day: i64, band: Rect, seen: Rect },
+}
+
+/// The time at `x` across the Schedule view's hours (`x0` where they start), in seconds from
+/// midnight, kept within the day before and the day after.
+fn secs_across(x0: f32, hour_w: f32, hours: &Hours, x: f32) -> i64 {
+    (hours.from as f32 + (x - x0) / hour_w.max(1.0) * 3600.0).clamp(-86_400.0, 2.0 * 86_400.0) as i64
 }
 
 fn snap(secs: i64, grain: i64) -> i64 {
@@ -64,6 +74,7 @@ impl Area {
                 let w = ((p.y - area.min.y - head) / rh).floor();
                 (0.0..6.0).contains(&w).then(|| day0 + (w as i64) * 7 + i)
             }
+            Area::Schedule { day, .. } => Some(*day),
         }
     }
 
@@ -105,6 +116,22 @@ impl Area {
                 let day = self.day_at(p)?;
                 let shift = (day - day_of(it.start, s)) * 86_400;
                 Some((it.start + shift, it.end + shift))
+            }
+            Area::Schedule { x0, hour_w, hours, day, .. } => {
+                // The hours across, as the Day view's down: the right edge the end, the left one
+                // the start, the body along the row, within its day.
+                let secs = secs_across(*x0, *hour_w, hours, p.x);
+                let grain = hours.snap();
+                let midnight = s.local_midnight(*day);
+                if d.resize && d.top {
+                    Some(((midnight + snap(secs, grain)).max(midnight).min(it.end - grain), it.end))
+                } else if d.resize {
+                    Some((it.start, (midnight + snap(secs, grain)).min(midnight + 86_400).max(it.start + grain)))
+                } else {
+                    let len = (it.end - it.start).clamp(grain, 86_400);
+                    let start = midnight + snap(secs - d.grab, grain).clamp(0, 86_400 - len);
+                    Some((start, start + len))
+                }
             }
         }
     }
@@ -152,6 +179,23 @@ impl Area {
                 let text = if d.item.all_day { title(&d.item) } else { format!("{} {}", hm(start, s), title(&d.item)) };
                 painter.with_clip_rect(r).text(r.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, text, theme::regular(12.0), t.text);
             }
+            Area::Schedule { x0, hour_w, hours, day, band, seen } => {
+                let midnight = s.local_midnight(*day);
+                let x = |time: i64| x0 + ((time - midnight - hours.from) as f32 / 3600.0) * hour_w;
+                let r = Rect::from_min_max(pos2(x(start), band.min.y), pos2(x(end).max(x(start) + 3.0), band.max.y));
+                // On the pane's colour first: the appointment's own title doesn't show through.
+                let painter = ui.painter_at(*seen);
+                painter.rect_filled(r, 3.0, t.surface);
+                painter.rect(r, 3.0, fill, stroke, egui::StrokeKind::Inside);
+                let label = format!("{} – {}", hm(start, s), hm(end, s));
+                painter.with_clip_rect(r.intersect(*seen)).text(
+                    r.left_center() + vec2(6.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    label,
+                    theme::bold(12.0),
+                    t.text,
+                );
+            }
         }
     }
 }
@@ -198,6 +242,18 @@ pub(super) fn chip(
     // where the chip runs on past the days shown).
     let (handle, top_handle) = match area {
         Area::Hours { .. } => (Some(edge(handle_rect(rect), "resize", down)), top_rect(rect).map(|r| edge(r, "resize-top", down))),
+        // In the Schedule view, the right edge changes the end and the left one the start: its
+        // own ends only, seen, on a box wide enough to keep a body to move it by (not where
+        // the hours drawn cut it).
+        Area::Schedule { hours, day, seen, .. } => {
+            let midnight = s.local_midnight(*day);
+            let side = egui::CursorIcon::ResizeHorizontal;
+            let end = |left: bool, own: bool| {
+                let r = side_rect(rect, left);
+                (own && rect.width() >= 18.0 && seen.contains_rect(r)).then(|| edge(r, if left { "resize-top" } else { "resize" }, side))
+            };
+            (end(false, item.end <= midnight + hours.to), end(true, item.start >= midnight + hours.from))
+        }
         Area::Strip { day0, days, .. } => {
             let (first, last) = (day_of(item.start, s), day_of(item.end.max(item.start + 1) - 1, s));
             let side = egui::CursorIcon::ResizeHorizontal;
@@ -214,7 +270,7 @@ pub(super) fn chip(
         && (resp.hovered() || handle.as_ref().is_some_and(|h| h.hovered()) || top_handle.as_ref().is_some_and(|h| h.hovered()))
     {
         let grip = st.tokens.text.gamma_multiply(0.55);
-        if matches!(area, Area::Strip { .. }) {
+        if matches!(area, Area::Strip { .. } | Area::Schedule { .. }) {
             let bar = |x: f32| Rect::from_center_size(pos2(x, rect.center().y), vec2(3.0, 10.0_f32.min(rect.height() - 4.0).max(4.0)));
             if handle.is_some() {
                 ui.painter().rect_filled(bar(rect.max.x - 3.0), 1.5, grip);
@@ -242,6 +298,7 @@ pub(super) fn chip(
             (Area::Hours { grid, hours, .. }, Some(p)) => {
                 hours.secs_at(grid.min.y, p.y).clamp(-86_400, 2 * 86_400) - (item.start - s.local_midnight(day_of(item.start, s)))
             }
+            (Area::Schedule { x0, hour_w, hours, day, .. }, Some(p)) => secs_across(*x0, *hour_w, hours, p.x) - (item.start - s.local_midnight(*day)),
             _ => 0,
         };
         st.cal_drag = Some(Drag { item: item.clone(), resize, top, grab, to: None });
@@ -256,7 +313,7 @@ pub(super) fn chip(
     let pointer = ui.input(|i| i.pointer.latest_pos());
     if let (Some(d), Some(p)) = (st.cal_drag.as_mut(), pointer) {
         d.to = area.target(p, d, s);
-        let sideways = matches!(area, Area::Strip { .. });
+        let sideways = matches!(area, Area::Strip { .. } | Area::Schedule { .. });
         ui.ctx().set_cursor_icon(match (d.resize, sideways) {
             (true, true) => egui::CursorIcon::ResizeHorizontal,
             (true, false) => egui::CursorIcon::ResizeVertical,
@@ -290,6 +347,7 @@ pub(super) fn paint(ui: &Ui, st: &UiState, s: &Session, t: &Tokens, area: &Area,
         Area::Hours { .. } => !d.item.all_day && d.item.end - d.item.start < 86_400,
         Area::Strip { .. } => d.item.all_day || d.item.end - d.item.start >= 86_400,
         Area::Month { .. } => true,
+        Area::Schedule { .. } => !d.item.all_day,
     };
     if fits {
         area.ghost(ui, t, s, d, start, end);
@@ -349,5 +407,31 @@ mod edge_tests {
         assert_eq!((a, b), (midnight, start + 1800));
         let (a, b) = area.target(pos2(10.0, 24.0 * HOUR - 1.0), &drag(true), &s).unwrap();
         assert_eq!((a, b), (midnight + 86_400, start + 1800));
+    }
+
+    /// In the Schedule view, the pointer anywhere along the row (far off either side, or no
+    /// number at all): the appointment stays within its day, as long as it was, and an end
+    /// dragged never passes the other.
+    #[test]
+    fn the_schedule_views_drags_stay_in_the_day() {
+        let noon = 1_800_000_000 - 1_800_000_000 % 86_400 + 12 * 3600;
+        let s = Session::open(None, quatrelle_engine::model::dates::Clock::new(noon, 0));
+        let day = day_of(noon, &s);
+        let midnight = s.local_midnight(day);
+        let item = AgendaItem { start: midnight + 10 * 3600, end: midnight + 11 * 3600, movable: true, ..Default::default() };
+        let band = Rect::from_min_size(pos2(0.0, 0.0), vec2(2400.0, 30.0));
+        let area = Area::Schedule { x0: 0.0, hour_w: 100.0, hours: Hours::DAY, day, band, seen: band };
+        let drag = |resize: bool, top: bool| Drag { item: item.clone(), resize, top, grab: 1800, to: None };
+        for x in [f32::MIN, -1e9, -10.0, 0.0, 1050.0, 2399.0, 1e9, f32::MAX, f32::NAN] {
+            let p = pos2(x, 10.0);
+            let (a, b) = area.target(p, &drag(false, false), &s).unwrap();
+            assert!(a >= midnight && b <= midnight + 86_400 && b - a == 3600, "{x}: {a} {b}");
+            let (a, b) = area.target(p, &drag(true, false), &s).unwrap();
+            assert!(a == item.start && b >= a + SNAP && b <= midnight + 86_400, "{x}: {a} {b}");
+            let (a, b) = area.target(p, &drag(true, true), &s).unwrap();
+            assert!(b == item.end && a >= midnight && a <= b - SNAP, "{x}: {a} {b}");
+        }
+        // An hour on from 10:30, where it was taken hold of: 11:00 to 12:00.
+        assert_eq!(area.target(pos2(1150.0, 10.0), &drag(false, false), &s), Some((midnight + 11 * 3600, midnight + 12 * 3600)));
     }
 }

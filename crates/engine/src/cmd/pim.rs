@@ -223,6 +223,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 // Times kept in the calendar's file are whatever it holds: none overflows here.
                 start = start.saturating_sub(start.rem_euclid(86_400));
                 end = end.saturating_sub(end.rem_euclid(86_400)).max(start.saturating_add(86_400));
+            } else if end < start {
+                // An end dragged past the start (upstream issue #318: the start kept before it).
+                return Err(CmdError::Params("the end comes before the start".into()));
             }
             s.move_event(&uid, occurrence, start, end, p::bool(v, "send").unwrap_or(true))
         })

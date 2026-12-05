@@ -59,11 +59,17 @@ pub(super) fn draw(ui: &mut Ui, f: &mut MoveForm, t: &Tokens, acts: &mut Vec<Act
             if ui.button(tl!("Cancel")).clicked() {
                 keep = false;
             }
-            if widgets::primary_button(ui, "The whole series", t, true).clicked() || enter(ui) {
+            // This occurrence by default, as Outlook changes the one dragged (the whole series
+            // where only it can be moved).
+            if f.occurrence_allowed {
+                if widgets::primary_button(ui, "This occurrence", t, true).clicked() || enter(ui) {
+                    picked = Some(true);
+                }
+                if ui.button(tl!("The whole series")).clicked() {
+                    picked = Some(false);
+                }
+            } else if widgets::primary_button(ui, "The whole series", t, true).clicked() || enter(ui) {
                 picked = Some(false);
-            }
-            if f.occurrence_allowed && ui.button(tl!("This occurrence")).clicked() {
-                picked = Some(true);
             }
         });
         if let Some(one) = picked {
