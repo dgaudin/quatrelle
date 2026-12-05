@@ -171,3 +171,20 @@ fn a_reply_through_ours_is_theirs_while_ours_is_off() {
     let (port, _) = serve(fake(&[("quatrelle", &ours)], "quatrelle"));
     assert_eq!(connect(port).vacation().unwrap(), Vacation::default());
 }
+
+/// Ours on, and a webmail turned a reply on since in its script, which ours includes: both
+/// would run, so the server would send neither; theirs is said beside ours (issue #330).
+#[test]
+fn a_reply_of_theirs_beside_ours_is_said() {
+    let on = Settings { vacation: Vacation { enabled: true, text: "Away".into(), ..Default::default() }, ..Default::default() };
+    let ours = script(&on, Some("roundcube"), &[]);
+    let (port, _) = serve(fake(&[("quatrelle", &ours), ("roundcube", "require \"vacation\";\r\nvacation \"Gone fishing.\";")], "quatrelle"));
+    let v = connect(port).vacation().unwrap();
+    assert_eq!((v.enabled, v.text.as_str(), v.also.as_deref(), v.sent_by.as_deref()), (true, "Away", Some("roundcube"), None));
+    // Theirs can't be read: taken for none, ours shown alone.
+    let mut f = fake(&[("quatrelle", &ours), ("roundcube", "vacation \"x\";")], "quatrelle");
+    f.refuse = vec!["roundcube".into()];
+    let (port, _) = serve(f);
+    let v = connect(port).vacation().unwrap();
+    assert_eq!((v.enabled, v.also), (true, None));
+}

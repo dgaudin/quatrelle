@@ -315,7 +315,8 @@ impl<S: Read + Write> Client<S> {
 
     /// The automatic replies that run: ours (the default when never set up here), or, while ours
     /// are off, those of another program's filters that run in place of ours or through ours
-    /// (issue #243: SOGo's showed as off). One of theirs that can't be read is taken for none.
+    /// (issue #243: SOGo's showed as off); while ours are on, theirs beside them is said
+    /// (`also`). One of theirs that can't be read is taken for none.
     pub fn vacation(&mut self) -> Result<Vacation> {
         let (names, active) = self.list()?;
         let (settings, previous) = self.settings(&names, active.as_deref())?;
@@ -327,11 +328,18 @@ impl<S: Read + Write> Client<S> {
         }
         // The other program's script that runs: the one ours includes, or the one in place of ours.
         let other = if ours_runs { previous.filter(|p| names.contains(p)) } else { active };
-        if !v.enabled
-            && let Some(name) = other
-            && let Ok(Some((by, (subject, text)))) = self.their_reply(&name, &names, false)
-        {
-            v = Vacation { enabled: true, subject, text, sent_by: Some(by), instead: v.instead, ..Vacation::default() };
+        let theirs = match other {
+            Some(name) => self.their_reply(&name, &names, false).ok().flatten(),
+            None => None,
+        };
+        match theirs {
+            Some((by, (subject, text))) if !v.enabled => {
+                v = Vacation { enabled: true, subject, text, sent_by: Some(by), instead: v.instead, ..Vacation::default() };
+            }
+            // Theirs turned on since, in the script ours includes (issue #330): beside ours, the
+            // server would send neither.
+            Some((by, _)) => v.also = Some(by),
+            None => {}
         }
         Ok(v)
     }

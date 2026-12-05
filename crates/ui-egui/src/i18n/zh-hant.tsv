@@ -3158,3 +3158,6 @@ presence	Offline	離線
 	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	這些是你在伺服器上的其他篩選器（「{name}」）傳送的回覆：請在建立它們的程式中變更。只有這些關閉時，Quatrelle 的回覆才能開啟：伺服器只會傳送一份回覆。
 	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	這些規則沒有執行：另一個程式讓它自己的篩選器成為執行的那組。在這裡重新執行它們，並與那個程式的篩選器一起執行。
 	On the server: {account}	伺服器上：{account}
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	伺服器上的其他篩選器（「{name}」）也會傳送自動回覆。伺服器一次只傳送一個：兩者都開啟時，可能一個都不傳送，也不執行你的任何規則。請關閉其中一個。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	已開啟，伺服器上的其他篩選器（「{name}」）也在傳送：請關閉其中一個
+	Sent by your other filters on the server (“{name}”): turn them off where they were made	由你在伺服器上的其他篩選器（「{name}」）傳送：請在建立它們的地方關閉

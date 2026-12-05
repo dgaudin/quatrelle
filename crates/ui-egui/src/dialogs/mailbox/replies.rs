@@ -123,6 +123,8 @@ pub struct VacationForm {
     /// changed there, not here; and another program's filters run in place of Quatrelle's.
     pub sent_by: Option<String>,
     pub instead: Option<String>,
+    /// IMAP (issue #330): another program's filters, run with Quatrelle's, send a reply too.
+    pub also: Option<String>,
     /// The clock the times are shown in.
     pub clock: Clock,
     pub(crate) inside_edit: Option<Box<ReplyEdit>>,
@@ -241,6 +243,15 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
             name = name
         );
         ui.add(egui::Label::new(RichText::new(text).color(t.dim).small()).wrap());
+    }
+    // Theirs on beside Quatrelle's (issue #330): the server would send neither.
+    if let Some(name) = &f.also {
+        ui.add_space(6.0);
+        let text = tf!(
+            "Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.",
+            name = name
+        );
+        ui.add(egui::Label::new(RichText::new(text).color(t.warn).small()).wrap());
     }
     ui.add_space(8.0);
     ui.add_enabled_ui(theirs.is_none(), |ui| form(ui, f, t, acts));
@@ -420,6 +431,7 @@ impl Dialog {
             sieve: false,
             sent_by: v.sent_by.clone(),
             instead: v.instead.clone(),
+            also: v.also.clone(),
             clock: *clock,
             inside_edit,
             outside_edit,

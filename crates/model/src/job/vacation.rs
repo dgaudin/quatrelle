@@ -54,6 +54,12 @@ pub struct Vacation {
     /// run, in place of Quatrelle's: Quatrelle's replies and rules on the server don't run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instead: Option<String>,
+    /// IMAP (Sieve, issues #243 and #330): another program's filters that run with Quatrelle's
+    /// (this script, included in ours) send a reply of their own as well, turned on there since.
+    /// The server sends one at a time: Pigeonhole then stops the script, sending neither and
+    /// running no rule. Never set from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also: Option<String>,
 }
 
 impl Vacation {

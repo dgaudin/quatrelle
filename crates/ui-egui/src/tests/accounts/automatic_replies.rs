@@ -201,3 +201,37 @@ fn an_empty_date_box_speaks_the_windows_language() {
     assert_eq!(words.iter().filter(|w| *w == "JJJJ-MM-TT").count(), 2, "{words:?}");
     assert!(!words.iter().any(|w| w == "YYYY-MM-DD"), "{words:?}");
 }
+
+/// Replies another program's filters send (issue #243): the bar says they're on and where they
+/// come from, with no Turn off (they're turned off in that program). And theirs beside
+/// Quatrelle's (issue #330): said in the dialog and in File › Info, with what to do.
+#[test]
+fn another_programs_replies_are_said_not_turned_off_here() {
+    let (mut a, _) = app("replies-theirs");
+    let id =
+        a.session.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    a.session.view = quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() };
+    let ctx = egui::Context::default();
+    let sogo = Vacation { enabled: true, subject: "Away".into(), text: "Back on Monday.".into(), sent_by: Some("sogo".into()), ..Default::default() };
+    a.session.apply(quatrelle_engine::model::Event::Vacation { account: id.clone(), vacation: Some(sogo), error: None });
+    let words = drawn(&ctx, &mut a);
+    assert!(words.iter().any(|w| w == "Automatic replies are on"), "{words:?}");
+    assert!(words.iter().any(|w| w == "Sent by your other filters on the server (“sogo”): turn them off where they were made"), "{words:?}");
+    assert!(!words.iter().any(|w| w == "Turn off"), "not turned off here: {words:?}");
+    assert!(a.replies_on().iter().all(|r| r.off.is_none()));
+
+    // Ours on, and theirs beside them: the dialog and File › Info say so.
+    let both = Vacation { enabled: true, text: "Away".into(), also: Some("roundcube".into()), ..Default::default() };
+    let (words, _) = dialog("replies-also", &both, false, false);
+    assert!(words.iter().any(|w| w.starts_with("Your other filters on the server (“roundcube”) send an automatic reply too.")), "{words:?}");
+    crate::tests::open_at(&mut a, crate::backstage::Page::Info, "replies");
+    if let Some(b) = a.ui.backstage.as_mut() {
+        b.account = Some(id.clone());
+    }
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    a.session.apply(quatrelle_engine::model::Event::Vacation { account: id.clone(), vacation: Some(both), error: None });
+    let words = drawn(&ctx, &mut a);
+    let said = "On, and your other filters on the server (“roundcube”) send one too: turn one of them off";
+    assert!(words.iter().any(|w| w == said), "{words:?}");
+}

@@ -184,6 +184,13 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
         VacationState::Loaded(v) if v.instead.is_some() => {
             (t.warn, tf!("Off: another program's filters (“{name}”) run in place of Quatrelle's", name = v.instead.as_deref().unwrap_or_default()))
         }
+        VacationState::Loaded(v) if v.enabled && v.also.is_some() => (
+            t.warn,
+            tf!(
+                "On, and your other filters on the server (“{name}”) send one too: turn one of them off",
+                name = v.also.as_deref().unwrap_or_default()
+            ),
+        ),
         // Past their last moment (issue #330): the server sends no more, though they're still on.
         VacationState::Loaded(v) if v.enabled && crate::dialogs::replies_ended(v, clock) => {
             (t.dim, tf!("Ended {when}", when = crate::dialogs::shown_when(v, clock).1.unwrap_or_default()))

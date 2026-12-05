@@ -3152,3 +3152,6 @@ presence	Offline	オフライン
 	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	これはサーバー上のほかのフィルター（「{name}」）が送る応答です。作成したプログラムで変更してください。Quatrelle の応答は、こちらがオフの間だけオンにできます。サーバーが送る応答は 1 つです。
 	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	これらのルールは実行されていません。別のプログラムが自身のフィルターを実行対象にしました。ここで、そのプログラムのフィルターと一緒に再び実行できます。
 	On the server: {account}	サーバー上: {account}
+	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	サーバー上の別のフィルター (「{name}」) も自動応答を送ります。サーバーは一度に 1 つしか送らないため、両方がオンだと、どちらも送らず、ルールも実行されないことがあります。どちらかをオフにしてください。
+	On, and your other filters on the server (“{name}”) send one too: turn one of them off	オン。サーバー上の別のフィルター (「{name}」) も送っています。どちらかをオフにしてください
+	Sent by your other filters on the server (“{name}”): turn them off where they were made	サーバー上のほかのフィルター（「{name}」）が送信：作成した場所でオフにしてください
