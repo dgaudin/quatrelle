@@ -225,3 +225,42 @@ fn press(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) {
     frame(ctx, a, vec![b(false)]);
     frame(ctx, a, vec![]);
 }
+
+/// Upstream issue #291: icons in a message (a calendar, a clock) printed as empty boxes: the
+/// PDF's font hasn't them, and it had no other. The window's fallback fonts draw them, as on
+/// screen: one is embedded only when the message has something for it.
+#[test]
+fn what_the_pdfs_font_lacks_is_drawn_with_the_windows_fallbacks() {
+    let (mut a, _) = app("print-fallbacks");
+    // egui's own text font, which has letters and not emoji: the same on every system.
+    let defaults = egui::FontDefinitions::default();
+    let text_font = defaults.font_data.get("Ubuntu-Light").map(|d| (*d.font).as_ref().to_vec()).expect("egui's text font");
+    a.session.print_fonts = Some((text_font, None));
+    assert!(!a.session.print_fallbacks.is_empty(), "the window gives its fallbacks");
+    let open_saying = |a: &mut MailApp, uid: u32, text: &str| {
+        let store = a.session.store.clone().unwrap();
+        let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+        let key = quatrelle_engine::model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
+        let raw =
+            format!("From: Ann <ann@news.example>\r\nSubject: Summit\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n").into_bytes();
+        inbox.messages.insert(0, quatrelle_engine::mime::summary_from_full(&raw, key.clone(), Default::default(), 0, NOW));
+        store.save_folder("sample", "INBOX", &inbox).unwrap();
+        store.write_body(&key, &raw).unwrap();
+        a.session.apply(quatrelle_engine::model::Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+        a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+        a.run("list.open", json!({"key": key.to_id()}));
+    };
+    // A font past the regular and bold ones (`/F1`, `/F2`) named on the pages: a fallback.
+    let fallback_in_pdf = |a: &MailApp| {
+        let pdf = String::from_utf8_lossy(&a.session.message_pdf().unwrap()).into_owned();
+        (3..40).any(|n| pdf.contains(&format!("/F{n} ")))
+    };
+    open_saying(&mut a, 9983, "\u{1F4C5} Thursday \u{1F552} 10:00");
+    assert!(fallback_in_pdf(&a), "a fallback is embedded and named");
+    open_saying(&mut a, 9984, "Thursday 10:00");
+    assert!(!fallback_in_pdf(&a), "none is, with nothing for it");
+    // Without fallbacks, as before: none.
+    a.session.print_fallbacks.clear();
+    open_saying(&mut a, 9985, "\u{1F4C5} Thursday");
+    assert!(!fallback_in_pdf(&a));
+}

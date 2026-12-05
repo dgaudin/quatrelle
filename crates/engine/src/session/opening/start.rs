@@ -155,6 +155,7 @@ impl Session {
             portable: false,
             jmap_only: false,
             print_fonts: None,
+            print_fallbacks: Vec::new(),
             open_urls: Vec::new(),
             vote_sending: None,
             pim: HashMap::new(),

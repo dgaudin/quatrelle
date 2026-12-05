@@ -485,6 +485,8 @@ pub struct Session {
     pub jmap_only: bool,
     /// The fonts PDFs embed (regular, bold): the system's, set by the app.
     pub print_fonts: Option<(Vec<u8>, Option<Vec<u8>>)>,
+    /// The fonts a PDF draws what those don't have with, as the window does (upstream issue #291).
+    pub print_fallbacks: Vec<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>>,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
     /// A vote on its way: the message and the choice.

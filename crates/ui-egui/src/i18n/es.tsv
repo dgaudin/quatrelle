@@ -3159,3 +3159,5 @@ presence	Offline	Desconectado
 	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	Tus otros filtros del servidor («{name}») también envían una respuesta automática. El servidor envía una sola: con ambas activadas, puede que no envíe ninguna ni aplique ninguna de tus reglas. Desactiva una de ellas.
 	On, and your other filters on the server (“{name}”) send one too: turn one of them off	Activadas, y tus otros filtros del servidor («{name}») también envían una: desactiva una de ellas
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	Enviadas por tus otros filtros del servidor («{name}»): desactívalas donde se crearon
+# Printing: the words a text too long for the pages ends with.
+	(The rest of the message didn't fit in this document.)	(El resto del mensaje no cabía en este documento.)

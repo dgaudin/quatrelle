@@ -3154,3 +3154,5 @@ presence	Offline	לא מחובר
 	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	גם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה אוטומטית. השרת שולח תשובה אחת בכל פעם: כששתיהן פעילות הוא עלול לא לשלוח אף אחת ולא להפעיל אף אחד מהכללים שלך. כבה אחת מהן.
 	On, and your other filters on the server (“{name}”) send one too: turn one of them off	פעילות, וגם המסננים האחרים שלך בשרת („{name}“) שולחים תשובה: כבה אחת מהן
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	נשלח על ידי המסננים האחרים שלך בשרת („{name}”): יש לכבות אותם במקום שבו נוצרו
+# Printing: the words a text too long for the pages ends with.
+	(The rest of the message didn't fit in this document.)	(שאר ההודעה לא נכנס למסמך הזה.)

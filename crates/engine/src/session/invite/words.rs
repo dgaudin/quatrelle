@@ -26,6 +26,34 @@ pub struct MailWords {
     pub date: fn(&str) -> String,
     /// The five categories a new profile starts with, by name (`organize::default_categories`).
     pub categories: [String; 5],
+    /// A printed message's header and notes (Print, Save as PDF; upstream issue #291).
+    pub print: PrintWords,
+}
+
+/// The words a printed message has of Quatrelle's own, in the window's language.
+#[derive(Clone, Debug)]
+pub struct PrintWords {
+    pub from: String,
+    pub to: String,
+    pub cc: String,
+    pub date: String,
+    pub attachments: String,
+    /// At the end of a message too long for the pages.
+    pub cut: String,
+}
+
+impl Default for PrintWords {
+    fn default() -> Self {
+        let s = |x: &str| x.to_string();
+        PrintWords {
+            from: s("From"),
+            to: s("To"),
+            cc: s("Cc"),
+            date: s("Date"),
+            attachments: s("Attachments"),
+            cut: s("(The rest of the message didn't fit in this document.)"),
+        }
+    }
 }
 
 fn same(s: &str) -> String {
@@ -52,6 +80,7 @@ impl Default for MailWords {
             declined_body: s("{who} declined the invitation to {summary}."),
             date: same,
             categories: [s("Important"), s("Work"), s("Personal"), s("To do"), s("Later")],
+            print: PrintWords::default(),
         }
     }
 }

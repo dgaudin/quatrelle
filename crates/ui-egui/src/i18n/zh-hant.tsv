@@ -3161,3 +3161,5 @@ presence	Offline	離線
 	Your other filters on the server (“{name}”) send an automatic reply too. The server sends one at a time: with both on, it may send none and run none of your rules. Turn one of them off.	伺服器上的其他篩選器（「{name}」）也會傳送自動回覆。伺服器一次只傳送一個：兩者都開啟時，可能一個都不傳送，也不執行你的任何規則。請關閉其中一個。
 	On, and your other filters on the server (“{name}”) send one too: turn one of them off	已開啟，伺服器上的其他篩選器（「{name}」）也在傳送：請關閉其中一個
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	由你在伺服器上的其他篩選器（「{name}」）傳送：請在建立它們的地方關閉
+# Printing: the words a text too long for the pages ends with.
+	(The rest of the message didn't fit in this document.)	（郵件的其餘部分未能放入此文件。）

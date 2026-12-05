@@ -48,22 +48,25 @@ impl Session {
         self.whole_here()?;
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        let mut header = vec![("From".to_string(), m.from.to_string())];
+        // In the window's language, the date as Quatrelle writes it there (upstream issue #291).
+        let w = &self.mail_words.print;
+        let mut header = vec![(w.from.clone(), m.from.to_string())];
         if !m.to.is_empty() {
-            header.push(("To".into(), quatrelle_model::addr::format_list(&m.to)));
+            header.push((w.to.clone(), quatrelle_model::addr::format_list(&m.to)));
         }
         if !m.cc.is_empty() {
-            header.push(("Cc".into(), quatrelle_model::addr::format_list(&m.cc)));
+            header.push((w.cc.clone(), quatrelle_model::addr::format_list(&m.cc)));
         }
         if m.date > 0 {
-            header.push(("Date".into(), quatrelle_model::dates::full_time(m.date, &self.clock)));
+            header.push((w.date.clone(), self.mail_words.time(m.date, &self.clock)));
         }
         let files: Vec<String> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
         if !files.is_empty() {
-            header.push(("Attachments".into(), files.join(", ")));
+            header.push((w.attachments.clone(), files.join(", ")));
         }
-        let doc = quatrelle_print::Doc { title: m.subject.clone(), header, body: m.text.clone() };
-        let fonts = self.print_fonts.as_ref().map(|(r, b)| quatrelle_print::Fonts { regular: r, bold: b.as_deref() });
+        let doc = quatrelle_print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone() };
+        let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
+        let fonts = self.print_fonts.as_ref().map(|(r, b)| quatrelle_print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks });
         quatrelle_print::pdf(&doc, fonts).map_err(CmdError::Failed)
     }
 }

@@ -47,6 +47,35 @@ fn messages_save_as_eml_and_pdf() {
     done(s);
 }
 
+/// A date as a translation writes it, for the test below.
+fn in_german(date: &str) -> String {
+    format!("de:{date}")
+}
+
+/// Upstream issue #291: a printed message's header is in the window's language (its words and
+/// its date, as Quatrelle writes it there), and so are the words a text too long ends with.
+#[test]
+fn a_printed_message_says_its_header_in_the_windows_language() {
+    let mut s = sample_session("print-words");
+    let store = s.store.clone().unwrap();
+    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+    let key = quatrelle_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9981 };
+    let raw = b"From: Ann <ann@news.example>\r\nTo: Riley <riley@studio.example>\r\nSubject: Summit\r\nDate: Wed, 25 Nov 2026 20:54:00 +0000\r\nContent-Type: text/plain\r\n\r\nHello\r\n";
+    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), quatrelle_model::Flags::default(), 0, NOW));
+    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    store.write_body(&key, raw).unwrap();
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    s.mail_words.print = crate::PrintWords { from: "Von".into(), to: "An".into(), date: "Datum".into(), ..Default::default() };
+    s.mail_words.date = in_german;
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    let text = quatrelle_print::text_of(&s.message_pdf().unwrap());
+    for said in ["(Von:)", "(An:)", "(Datum:)", "(de:Wed 2026-11-25 "] {
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    assert!(!text.contains("(From:)") && !text.contains("(Date:)"), "{text}");
+    done(s);
+}
+
 /// Attach Item: a message, a contact and an appointment on this computer go along as files
 /// (`.eml`, `.vcf`, `.ics`) that read back as what they were; words typed narrow the choice.
 #[test]

@@ -160,6 +160,8 @@ impl MailApp {
         let mut session = session;
         // The window reads the address book a slice a frame: the session never reads it whole.
         session.interactive = true;
+        // A PDF draws what its font lacks with the fonts the window does (upstream issue #291).
+        session.print_fallbacks = theme::print_fallbacks();
         // A search's slices keep to a share of each frame, by the window's clock (the engine
         // reads none: std's panics in the browser, web-time's runs there too).
         let started = web_time::Instant::now();

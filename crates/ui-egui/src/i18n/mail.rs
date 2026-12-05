@@ -26,6 +26,14 @@ pub fn mail_words() -> MailWords {
         declined_body: tl!("{who} declined the invitation to {summary}.").into(),
         date: super::date,
         categories: [tl!("Important"), tl!("Work"), tl!("Personal"), tl!("To do"), tl!("Later")].map(String::from),
+        print: quatrelle_engine::PrintWords {
+            from: tl!("From").into(),
+            to: tl!("To").into(),
+            cc: tl!("Cc").into(),
+            date: tl!("Date").into(),
+            attachments: tl!("Attachments").into(),
+            cut: tl!("(The rest of the message didn't fit in this document.)").into(),
+        },
     }
 }
 
