@@ -463,6 +463,18 @@ fn a_tour_in_the_pseudo_language_only_draws_known_strings() {
     assert!(literal.is_empty(), "drawn, written in the code, but not in the catalogs: {literal:?}");
 }
 
+/// The Reminders window's hint names its Snooze button as each language has it (upstream issue
+/// #239: in six, it named another word, German "Erneut erinnern" beside a "Zurückstellen"
+/// button, French "Répéter" beside "Répéter plus tard").
+#[test]
+fn the_snooze_hint_names_the_snooze_button() {
+    for lang in Lang::all() {
+        set_current(lang);
+        assert!(t("Click Snooze to be reminded again in:").contains(t("Snooze")), "{}", lang.code());
+    }
+    set_current(Lang::EN);
+}
+
 #[test]
 fn sizes_and_counts_are_written_as_the_language_writes_them() {
     use crate::widgets::{count_text, size_text};

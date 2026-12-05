@@ -13,6 +13,7 @@ mod mail_work;
 pub(super) mod main_ribbon;
 mod message_ribbon;
 mod people_ribbon;
+mod reminder_buttons;
 mod ribbon_fit;
 mod sharing_ribbon;
 mod tasks_ribbon;

@@ -1112,7 +1112,7 @@ month	May	Mai
 	0 minutes before start	0 Minuten vor Beginn
 	1 Reminder	1 Erinnerung
 	{n} Reminders	{n} Erinnerungen
-	Click Snooze to be reminded again in:	Klicken Sie auf „Erneut erinnern“, um erinnert zu werden in:
+	Click Snooze to be reminded again in:	Klicken Sie auf „Zurückstellen“, um erneut erinnert zu werden in:
 	Dismiss	Schließen
 	Dismiss All	Alle schließen
 	Open Item	Element öffnen
@@ -3170,3 +3170,5 @@ presence	Offline	Offline
 	The selected contact only	Nur der ausgewählte Kontakt
 	Every task listed, as shown	Alle Aufgaben der Liste, wie angezeigt
 	The selected task only	Nur die ausgewählte Aufgabe
+	In 1 minute	In 1 Minute
+	In 1 day	In 1 Tag

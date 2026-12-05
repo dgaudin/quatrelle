@@ -108,15 +108,18 @@ fn when(r: &DueReminder, s: &Session) -> String {
     if r.all_day { date } else { format!("{date} {:02}:{:02}", c.hour, c.minute) }
 }
 
-/// How far off it is: `Now`, `In 15 minutes`, `Overdue`.
-fn due_in(r: &DueReminder, now: i64) -> String {
+/// How far off it is: `Now`, `In 15 minutes`, `In 1 minute`, `Overdue`. One of each has words
+/// of its own (upstream issue #239: German said "In 1 Minuten").
+pub(crate) fn due_in(r: &DueReminder, now: i64) -> String {
     let minutes = (r.start - now).div_euclid(60);
     if r.start <= now {
         if r.end.max(r.start) < now { tl!("Overdue").to_string() } else { tl!("Now").to_string() }
     } else if minutes < 60 {
-        tf!("In {n} minutes", n = minutes.max(1))
+        if minutes <= 1 { tl!("In 1 minute").to_string() } else { tf!("In {n} minutes", n = minutes) }
     } else if minutes < 1440 {
-        tf!("In {n} hours", n = minutes / 60)
+        if minutes / 60 == 1 { tl!("In 1 hour").to_string() } else { tf!("In {n} hours", n = minutes / 60) }
+    } else if minutes / 1440 == 1 {
+        tl!("In 1 day").to_string()
     } else {
         tf!("In {n} days", n = minutes / 1440)
     }
@@ -190,36 +193,45 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
     });
     ui.add_space(6.0);
     let picked = st.selected.clone().and_then(|k| st.due.iter().find(|r| r.key == k).cloned());
-    ui.horizontal(|ui| {
+    // An online meeting (Teams, Zoom, Webex…): joined from here, as from its form, on a line of
+    // its own above the other buttons (upstream issue #239: beside them, one was drawn over
+    // another in German).
+    let join = picked.as_ref().filter(|r| !r.task && r.message.is_none()).and_then(|r| s.find_event(&r.uid)).and_then(|(_, e)| e.event.join_link());
+    if let Some(url) = join
+        && widgets::accent_button(ui, crate::icons::Icon::Video, "Join meeting", t, true).on_hover_text(&url).clicked()
+    {
+        acts.push(Action::OpenMeeting(url));
+    }
+    // Wrapped: a language with longer words takes a second line rather than one button drawn
+    // over another.
+    ui.horizontal_wrapped(|ui| {
         if ui.button(tl!("Dismiss All")).clicked() {
             acts.push(Action::Run("reminders.dismiss", json!({})));
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(r) = &picked {
-                if widgets::accent_button(ui, crate::icons::Icon::Close, "Dismiss", t, true).clicked() {
-                    acts.push(Action::Run("reminders.dismiss", json!({ "key": r.key })));
-                }
-                if r.message.is_some() {
-                    if ui.button(tl!("Open Item")).clicked() {
-                        if let Some(k) = &r.message {
-                            acts.push(Action::Open(k.clone()));
-                        }
-                        acts.push(Action::FocusMain);
+        if let Some(r) = &picked {
+            if r.message.is_some() {
+                if ui.button(tl!("Open Item")).clicked() {
+                    if let Some(k) = &r.message {
+                        acts.push(Action::Open(k.clone()));
                     }
-                } else if r.task {
-                    if ui.button(tl!("Open Item")).clicked() {
-                        acts.push(Action::OpenTask(r.uid.clone()));
-                        acts.push(Action::FocusMain);
-                    }
-                } else if ui.button(tl!("Open Item")).clicked()
-                    && let Some(d) = Dialog::open_event(s, &r.uid, r.occurrence)
-                {
-                    acts.push(Action::Dialog(d));
-                    // The event opens in the main window: brought forward for it.
                     acts.push(Action::FocusMain);
                 }
+            } else if r.task {
+                if ui.button(tl!("Open Item")).clicked() {
+                    acts.push(Action::OpenTask(r.uid.clone()));
+                    acts.push(Action::FocusMain);
+                }
+            } else if ui.button(tl!("Open Item")).clicked()
+                && let Some(d) = Dialog::open_event(s, &r.uid, r.occurrence)
+            {
+                acts.push(Action::Dialog(d));
+                // The event opens in the main window: brought forward for it.
+                acts.push(Action::FocusMain);
             }
-        });
+            if widgets::accent_button(ui, crate::icons::Icon::Close, "Dismiss", t, true).clicked() {
+                acts.push(Action::Run("reminders.dismiss", json!({ "key": r.key })));
+            }
+        }
     });
     ui.add_space(4.0);
     ui.label(RichText::new(tl!("Click Snooze to be reminded again in:")).color(t.dim).small());

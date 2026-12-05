@@ -1108,7 +1108,7 @@ month	May	مايو
 	0 minutes before start	0 دقيقة قبل البدء
 	1 Reminder	تذكير واحد
 	{n} Reminders	{n} تذكيرات
-	Click Snooze to be reminded again in:	انقر فوق «غفوة» للتذكير مرة أخرى بعد:
+	Click Snooze to be reminded again in:	انقر فوق «تأجيل» للتذكير مرة أخرى بعد:
 	Dismiss	تجاهل
 	Dismiss All	تجاهل الكل
 	Open Item	فتح العنصر
@@ -3165,3 +3165,5 @@ presence	Offline	غير متصل
 	The selected contact only	جهة الاتصال المحددة فقط
 	Every task listed, as shown	كل المهام في القائمة كما تظهر
 	The selected task only	المهمة المحددة فقط
+	In 1 minute	خلال دقيقة واحدة
+	In 1 day	خلال يوم واحد

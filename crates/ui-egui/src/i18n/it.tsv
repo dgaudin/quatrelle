@@ -1111,7 +1111,7 @@ month	May	maggio
 	0 minutes before start	0 minuti prima dell'inizio
 	1 Reminder	1 promemoria
 	{n} Reminders	{n} promemoria
-	Click Snooze to be reminded again in:	Fare clic su Posponi per ricevere un nuovo promemoria tra:
+	Click Snooze to be reminded again in:	Fare clic su Posticipa per ricevere un nuovo promemoria tra:
 	Dismiss	Chiudi
 	Dismiss All	Chiudi tutto
 	Open Item	Apri elemento
@@ -3168,3 +3168,5 @@ presence	Offline	Offline
 	The selected contact only	Solo il contatto selezionato
 	Every task listed, as shown	Tutte le attività dell’elenco, come mostrate
 	The selected task only	Solo l’attività selezionata
+	In 1 minute	Tra 1 minuto
+	In 1 day	Tra 1 giorno
