@@ -4,6 +4,10 @@
 //! The desktop notifications shown off the window's thread, with their sound (issue #308); and
 //! one clicked (issue #273): what it was about, kept for the window's next frame, and the window
 //! woken for it (minimized or in the notification area, it draws none by itself).
+//!
+//! Windows: the toast's click while it shows. Linux and the BSDs: the notification's default
+//! action, a click on it, while the notification server keeps it (its list of them too). macOS:
+//! a click, in Notification Center too, until it's cleared.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -50,18 +54,27 @@ impl Chime {
     }
 }
 
+/// The most notifications waited on for a click at once: each holds a thread until it's clicked
+/// or gone, which on macOS is when it's cleared from Notification Center, and in GNOME's list
+/// when it's taken out of it. One past them is shown all the same, its click not followed.
+#[cfg(not(windows))]
+const WAITING_MAX: usize = 32;
+
 /// Show a notification, off the window's thread (the notification service can be slow, or
-/// missing), sounding `chime`; clicked on Windows, Quatrelle comes forward at `opens` (issue #273).
+/// missing), sounding `chime`; clicked, Quatrelle comes forward at `opens` (issue #273).
 pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKey>, chime: Chime) {
     let (title, body) = (title.to_string(), shown_as_text(body));
+    let clicks = d.clicks.clone();
     #[cfg(windows)]
-    let (portable, clicks) = (d.portable, d.clicks.clone());
-    #[cfg(not(windows))]
-    let _ = (d, &opens);
+    let portable = d.portable;
     off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
         let mut n = notify_rust::Notification::new();
         n.summary(&title).body(&body).appname("Quatrelle");
         chime.put_on(&mut n);
+        // A click on the notification is its default action (the freedesktop spec); on a Mac
+        // it's reported by itself, and an action would be a button.
+        #[cfg(all(unix, not(target_os = "macos")))]
+        n.action("default", tl!("Open"));
         // Windows names a toast after its app id (PowerShell's when none is given). A portable
         // copy writes nothing to the registry: it uses an installed Quatrelle's.
         #[cfg(windows)]
@@ -82,8 +95,25 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
                     }
                 });
             }
+            // Elsewhere the click is waited for too, up to [`WAITING_MAX`] notifications at once.
             #[cfg(not(windows))]
-            Ok(_) => {}
+            Ok(shown) => {
+                use std::sync::atomic::{AtomicUsize, Ordering};
+                static WAITING: AtomicUsize = AtomicUsize::new(0);
+                if WAITING.fetch_add(1, Ordering::SeqCst) >= WAITING_MAX {
+                    WAITING.fetch_sub(1, Ordering::SeqCst);
+                    log::info!("notification: {WAITING_MAX} already wait for a click; this one's isn't followed");
+                    // Dropped: on a Mac it goes out then, by itself.
+                    return;
+                }
+                shown.wait_for_action(|action| {
+                    if action == "default" {
+                        log::info!("notification clicked");
+                        clicks.clicked(opens);
+                    }
+                });
+                WAITING.fetch_sub(1, Ordering::SeqCst);
+            }
             Err(e) => log::warn!("notification: {e}"),
         }
     });
@@ -111,8 +141,6 @@ impl Clicks {
     }
 
     /// A notification about `opens` clicked: kept (the latest), the window woken.
-    // Only Windows' toasts report a click; elsewhere the method is unused outside its test.
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn clicked(&self, opens: Option<MessageKey>) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner.clicked = Some(opens);
