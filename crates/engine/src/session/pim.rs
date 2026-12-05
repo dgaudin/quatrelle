@@ -167,6 +167,41 @@ pub struct AgendaItem {
 /// A calendar colour of this or above is an account's colour ([`Session::calendar_color`]).
 pub const ACCOUNT_COLOR: u8 = 16;
 
+/// The day's events (in order of start), each with its lane and how many lanes its group has: a
+/// group is the events that overlap one another, directly or through others, and shares the
+/// column among itself alone, as Outlook draws them (a morning meeting keeps the whole column
+/// when three overlap in the afternoon). An event is taken as long as it's drawn: `least`
+/// seconds at least (a short one is drawn taller). The day and week views' print lays them out
+/// with it (upstream issue #329); the window keeps its own lanes, across the whole day.
+pub fn side_by_side<'a>(todays: &[&'a AgendaItem], least: i64) -> Vec<(&'a AgendaItem, usize, usize)> {
+    let mut out: Vec<(&AgendaItem, usize, usize)> = Vec::with_capacity(todays.len());
+    // The group being laid out: where it starts in `out`, each lane's end, and its own end.
+    let (mut first, mut lane_end, mut group_end): (usize, Vec<i64>, i64) = (0, Vec::new(), i64::MIN);
+    let close = |out: &mut Vec<(&AgendaItem, usize, usize)>, first: usize, lanes: usize| {
+        for o in out.iter_mut().skip(first) {
+            o.2 = lanes;
+        }
+    };
+    for it in todays {
+        if !lane_end.is_empty() && it.start >= group_end {
+            close(&mut out, first, lane_end.len());
+            first = out.len();
+            lane_end.clear();
+            group_end = i64::MIN;
+        }
+        let end = it.end.max(it.start.saturating_add(least));
+        let lane = lane_end.iter().position(|e| *e <= it.start).unwrap_or(lane_end.len());
+        match lane_end.get_mut(lane) {
+            Some(e) => *e = end,
+            None => lane_end.push(end),
+        }
+        group_end = group_end.max(end);
+        out.push((*it, lane, 0));
+    }
+    close(&mut out, first, lane_end.len());
+    out
+}
+
 impl Session {
     pub(crate) fn load_pim(&mut self) {
         let Some(store) = self.store.clone() else { return };

@@ -204,3 +204,38 @@ fn pdfs_are_on_the_papers_size() {
     s.run("list.open", &k).unwrap();
     assert!(String::from_utf8_lossy(&s.message_pdf().unwrap()).contains(letter), "a message's too");
 }
+
+/// Events that overlap share their column among themselves alone: a morning meeting keeps the
+/// whole column when three overlap in the afternoon; an event shorter than it's drawn is taken
+/// as long as it's drawn; one that starts as another ends doesn't overlap it.
+#[test]
+fn overlapping_events_share_their_group_s_lanes() {
+    let at = |summary: &str, start: i64, end: i64| crate::AgendaItem { summary: summary.into(), start, end, ..Default::default() };
+    let h = 3600;
+    let day = [
+        at("Breakfast", 8 * h, 9 * h),
+        at("Review", 13 * h, 15 * h),
+        at("Call", 13 * h + 1800, 14 * h),
+        at("Lunch walk", 14 * h, 14 * h + 60),
+        at("Tea", 15 * h, 16 * h),
+        at("Ping", 16 * h, 16 * h + 60),
+        at("Late call", 16 * h + 600, 17 * h),
+    ];
+    let todays: Vec<&crate::AgendaItem> = day.iter().collect();
+    let laid: Vec<(&str, usize, usize)> =
+        crate::side_by_side(&todays, 20 * 60).into_iter().map(|(i, lane, lanes)| (i.summary.as_str(), lane, lanes)).collect();
+    assert_eq!(
+        laid,
+        vec![
+            ("Breakfast", 0, 1),
+            ("Review", 0, 2),
+            ("Call", 1, 2),
+            ("Lunch walk", 1, 2),
+            ("Tea", 0, 1),
+            // A minute long, drawn as twenty: the call ten minutes later goes beside it.
+            ("Ping", 0, 2),
+            ("Late call", 1, 2),
+        ]
+    );
+    assert!(crate::side_by_side(&[], 0).is_empty());
+}

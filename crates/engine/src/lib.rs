@@ -61,7 +61,7 @@ pub use session::{
         TEAMS_PEOPLE_KEPT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_DOWNLOADS, TEAMS_TOO_MANY_FILES, TaskChange, TaskList,
         TaskListRefusal, TaskListServer, TaskRef, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound,
         TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved, TeamsState, TodoRef, WebexAsk,
-        WebexState, due_by_day, parse_local, teams_could_run, teams_open,
+        WebexState, due_by_day, parse_local, side_by_side, teams_could_run, teams_open,
     },
     quatrelle_views,
     quick_steps::{QuickStep, StepWrite},
