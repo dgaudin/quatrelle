@@ -1,0 +1,13 @@
+{
+  "j": "list.next",
+  "k": {"command": "list.prev"},
+  "g i": {"command": "folder.unified", "params": {"role": "inbox"}},
+  "g": "mail.new",
+  "Ctrl+Shift+R": null,
+  "Ctrl++": "mail.new",
+  "Escape": "mail.new",
+  "x": "account.remove",
+  "Delete": {"command": "mail.delete", "params": {"permanent": true}},
+  "Hyper+Q": "mail.new",
+  "a b c": "list.next"
+}

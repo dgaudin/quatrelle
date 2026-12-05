@@ -7,6 +7,7 @@ use super::*;
 
 mod held;
 mod journal;
+mod keymap;
 mod listing;
 mod noted;
 mod online_only;

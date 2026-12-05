@@ -3137,3 +3137,5 @@ presence	Offline	离线
 	Template title	模板标题
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	连同格式一起粘贴，或用 Ctrl+B、Ctrl+I 和 Ctrl+U 设置格式：粗体、颜色、列表和链接会保留，图片不会。
 	Another template has that title.	已有其他模板使用此标题。
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	无法读取 {file} 中你的键盘快捷方式：使用 Quatrelle 自带的快捷方式。{error}
+	Some keys in {file} were left out: {keys}	{file} 中的部分按键已被略过：{keys}

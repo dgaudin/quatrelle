@@ -14,6 +14,8 @@
 //!                                     before is read first)
 //! <account>/<folder-hash>/state.json  UIDVALIDITY, UIDNEXT, HIGHESTMODSEQ and the summaries
 //! <account>/<folder-hash>/<validity>/<uid>.eml   downloaded message sources
+//! keymap.json                         the user's own keyboard shortcuts, written by hand and
+//!                                     only ever read ([`keymap`])
 //! ```
 //!
 //! Every file is written to a temporary name and renamed into place, so a crash or power cut
@@ -24,6 +26,7 @@
 //! outlast the page.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod keymap;
 pub mod location;
 #[cfg(not(target_arch = "wasm32"))]
 mod packed;

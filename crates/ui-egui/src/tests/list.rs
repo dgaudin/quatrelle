@@ -11,6 +11,7 @@ pub(in crate::tests) mod follow_up;
 mod kinds;
 mod look;
 mod mentions;
+mod own_keys;
 mod replied;
 mod search_big;
 mod searching;

@@ -36,6 +36,7 @@ pub(crate) use frame::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use frame::{PanicAt, panic_if};
 pub(crate) use keys::delete_from_window;
+pub(crate) use keys::keymap;
 pub(crate) use keys::own_menu;
 pub use keys::picked_input;
 #[cfg(test)]

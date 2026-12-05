@@ -3134,3 +3134,5 @@ presence	Offline	オフライン
 	Template title	テンプレートのタイトル
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	書式ごと貼り付けるか、Ctrl+B、Ctrl+I、Ctrl+U で書式を設定します。太字、色、箇条書き、リンクは保持され、画像は保持されません。
 	Another template has that title.	そのタイトルのテンプレートは既にあります。
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	{file} のキーボード ショートカットを読み取れませんでした。Quatrelle のショートカットを使います。{error}
+	Some keys in {file} were left out: {keys}	{file} の一部のキーは使われませんでした: {keys}

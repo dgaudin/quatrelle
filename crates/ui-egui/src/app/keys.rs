@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Keyboard shortcuts, Outlook's, dispatched to commands.
+//! Keyboard shortcuts, Outlook's and the user's own, dispatched to commands.
 
 use crate::*;
 
+pub(crate) mod keymap;
 mod text_menu;
+
+use keymap::Bound;
 
 pub use text_menu::picked_input;
 pub(crate) use text_menu::{own_menu, text_box_menu};
@@ -96,13 +99,14 @@ impl MailApp {
                 .collect()
         });
         let reg = self.session.registry();
+        let now = ctx.input(|i| i.time);
         // A key held down repeats faster than a frame is drawn: the presses of Down or Up (J,
         // K, with Shift too) queued in a row go as one step of so many messages, so only the
         // message landed on is read, and a frame costs one step whatever the repeat rate.
         let mut runs: Vec<(Key, egui::Modifiers, String, i64)> = Vec::new();
         for (key, m) in pressed {
             let combo = combo_of(key, m);
-            let step = |c: &str| reg.by_shortcut(c).map(|spec| spec.id).filter(|id| steps(id));
+            let step = |c: &str| step_of(&reg, &self.ui.keymap, c);
             if let Some(last) = runs.last_mut()
                 && let Some(id) = step(&combo)
                 && step(&last.2) == Some(id)
@@ -113,6 +117,14 @@ impl MailApp {
             runs.push((key, m, combo, 1));
         }
         for (key, m, combo, n) in runs {
+            // The first of two of the user's keys waits for this one: any key the window takes
+            // for itself first lets it go.
+            let first = self.ui.second_key.take();
+            // The user's own keys come before the module's Ctrl+N and Mail's Ctrl+P.
+            let own = {
+                let k = &self.ui.keymap;
+                k.key(&combo).is_some() || k.begins_pair(&combo) || first.as_ref().is_some_and(|(f, _)| k.pair(f, &combo).is_some())
+            };
             let plain = !(m.command || m.ctrl || m.alt);
             // Single keys type text when a text box has focus.
             if typing && plain && !matches!(key, Key::F9 | Key::Escape) {
@@ -129,7 +141,7 @@ impl MailApp {
                 }
             }
             // Ctrl+N: the shown module's new item, as Outlook's.
-            if combo == "Mod+N" && self.session.module != Module::Mail {
+            if combo == "Mod+N" && self.session.module != Module::Mail && !own {
                 self.new_item();
                 continue;
             }
@@ -145,6 +157,7 @@ impl MailApp {
             // Ctrl+P prints the message read in Mail, not while one is written here. Taken, so a
             // message's window drawn inside this one (the browser) doesn't print its own too.
             if combo == "Mod+P"
+                && !own
                 && self.session.module == Module::Mail
                 && self.session.reading.is_some()
                 && !self.session.all_composes().any(|c| compose_inline(c, ctx))
@@ -211,8 +224,7 @@ impl MailApp {
             if text_keys && text_key(&combo) {
                 continue;
             }
-            if let Some(spec) = reg.by_shortcut(&combo) {
-                let id = spec.id;
+            if let Some((id, given)) = self.bound(&reg, &combo, first, now) {
                 if !mail_send && id == "compose.send" {
                     continue;
                 }
@@ -252,7 +264,9 @@ impl MailApp {
                 // Page Up and Page Down go as many rows as the list shows (with Shift too: the
                 // plain ones are `list.pageUp`, a small p, which `ends_with("PageUp")` missed).
                 let page = matches!(id, "list.pageUp" | "list.pageDown" | "list.extendPageUp" | "list.extendPageDown");
-                let params = if page {
+                let params = if let Some(given) = given {
+                    given
+                } else if page {
                     json!({"rows": self.ui.list_page})
                 } else if steps(id) {
                     json!({"by": n})
@@ -281,6 +295,33 @@ impl MailApp {
                     conversations::leave_new_chat(&mut self.ui.conversations);
                 }
             }
+        }
+    }
+
+    /// What a key runs, with the params the user's own keys give it (issue #348): the second of
+    /// two of theirs (the `first` pressed within [`keymap::SECOND_KEY_WAIT`]), else one of theirs,
+    /// else Quatrelle's shortcut. `None` for nothing: a key taken away, or the first of two,
+    /// which waits for the second.
+    fn bound(
+        &mut self,
+        reg: &quatrelle_engine::Registry,
+        combo: &str,
+        first: Option<(String, f64)>,
+        now: f64,
+    ) -> Option<(&'static str, Option<Value>)> {
+        let first = first.filter(|(_, at)| now - at <= keymap::SECOND_KEY_WAIT).map(|(first, _)| first);
+        let mine = match first.and_then(|first| self.ui.keymap.pair(&first, combo)) {
+            Some(b) => Some(b.clone()),
+            None if self.ui.keymap.begins_pair(combo) => {
+                self.ui.second_key = Some((combo.to_string(), now));
+                return None;
+            }
+            None => self.ui.keymap.key(combo).cloned(),
+        };
+        match mine {
+            Some(Bound::Run { id, params }) => Some((id, params)),
+            Some(Bound::Off) => None,
+            None => reg.by_shortcut(combo).map(|spec| (spec.id, None)),
         }
     }
 
@@ -429,6 +470,20 @@ fn combo_of(key: Key, m: egui::Modifiers) -> String {
         k => k.name(),
     });
     combo
+}
+
+/// The command a key goes a message at a time with, the user's own or Quatrelle's, if it does:
+/// none for one of two keys, each press of which goes alone, nor for one given its params.
+fn step_of(reg: &quatrelle_engine::Registry, keymap: &keymap::Keymap, combo: &str) -> Option<&'static str> {
+    if keymap.in_pair(combo) {
+        return None;
+    }
+    let id = match keymap.key(combo) {
+        Some(Bound::Run { id, params: None }) => Some(*id),
+        Some(_) => None,
+        None => reg.by_shortcut(combo).map(|spec| spec.id),
+    };
+    id.filter(|id| steps(id))
 }
 
 /// The commands that go a message at a time (`{"by": n}`: so many at once).

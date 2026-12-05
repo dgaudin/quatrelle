@@ -3138,3 +3138,5 @@ presence	Offline	Desconectado
 	Template title	Título de la plantilla
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Péguelo con su aspecto, o dele formato con Ctrl+B, Ctrl+I y Ctrl+U: se conservan la negrita, los colores, las listas y los vínculos, no las imágenes.
 	Another template has that title.	Otra plantilla ya tiene ese título.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	No se pudieron leer tus métodos abreviados de teclado de {file}: se usan los de Quatrelle. {error}
+	Some keys in {file} were left out: {keys}	Algunas teclas de {file} se han omitido: {keys}

@@ -3136,3 +3136,5 @@ presence	Offline	Offline
 	Template title	Titolo del modello
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Incollalo con il suo aspetto, o formattalo con Ctrl+B, Ctrl+I e Ctrl+U: grassetto, colori, elenchi e collegamenti restano, le immagini no.
 	Another template has that title.	Un altro modello ha già questo titolo.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Non è stato possibile leggere le scelte rapide da tastiera in {file}: si usano quelle di Quatrelle. {error}
+	Some keys in {file} were left out: {keys}	Alcuni tasti in {file} sono stati tralasciati: {keys}

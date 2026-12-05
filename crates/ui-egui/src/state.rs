@@ -159,6 +159,10 @@ pub struct UiState {
     pub(super) backstage_typing: bool,
     /// How many message rows the list shows at once: a page, for Page Up and Page Down.
     pub(super) list_page: u64,
+    /// The user's own keyboard shortcuts (`keymap.json`, issue #348).
+    pub(super) keymap: quatrelle_engine::store::keymap::Keymap,
+    /// The first of two of the user's keys, pressed: it, and when (the input's time).
+    pub(super) second_key: Option<(String, f64)>,
     /// A message source's window to bring to the front (asked for again while open).
     pub(super) raise_source: Option<MessageKey>,
     /// The message sources shown as their header only (by key).

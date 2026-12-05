@@ -3133,3 +3133,5 @@ presence	Offline	غير متصل
 	Template title	عنوان القالب
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	الصقه بمظهره، أو نسّقه باستخدام Ctrl+B وCtrl+I وCtrl+U: تبقى الكتابة الغامقة والألوان والقوائم والروابط، أما الصور فلا.
 	Another template has that title.	هناك قالب آخر بهذا العنوان.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	تعذّرت قراءة اختصارات لوحة المفاتيح في {file}: تُستخدم اختصارات Quatrelle. {error}
+	Some keys in {file} were left out: {keys}	تُركت بعض المفاتيح في {file}: {keys}

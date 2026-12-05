@@ -165,6 +165,13 @@ impl MailApp {
         let started = web_time::Instant::now();
         session.set_search_clock(Some(quatrelle_engine::SearchClock { budget: SEARCH_FRAME_SHARE, now: Box::new(move || started.elapsed()) }));
         session.set_zone(services.zone().as_deref());
+        // The user's own keyboard shortcuts, beside the account list. A cache kept in memory, the
+        // browser's, has no folder ("memory").
+        let folder = session.store.as_ref().map(|s| s.root().to_path_buf()).filter(|r| r.is_absolute());
+        let (keymap, said) = folder.map(|f| app::keymap::read(&f, &session.registry())).unwrap_or_default();
+        if let Some(said) = said {
+            session.notice(said, true);
+        }
         match services.take_data_moved() {
             Some(Ok(to)) => session.notice(tf!("Your mail is now kept in {folder}", folder = to.display().to_string()), false),
             Some(Err(e)) => session.notice(tf!("Your mail couldn't be moved, so it stays where it was: {error}", error = e), true),
@@ -246,6 +253,8 @@ impl MailApp {
                 scroll_to_focus: false,
                 backstage_typing: false,
                 list_page: 10,
+                keymap,
+                second_key: None,
                 raise_source: None,
                 source_headers: Default::default(),
                 fonts_ready: false,

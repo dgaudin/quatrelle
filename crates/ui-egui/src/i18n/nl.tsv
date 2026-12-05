@@ -3134,3 +3134,5 @@ presence	Offline	Offline
 	Template title	Titel van de sjabloon
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Plak hem met zijn opmaak, of maak hem op met Ctrl+B, Ctrl+I en Ctrl+U: vet, kleuren, lijsten en koppelingen blijven, afbeeldingen niet.
 	Another template has that title.	Een andere sjabloon heeft die titel al.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Je sneltoetsen in {file} konden niet worden gelezen: die van Quatrelle gelden. {error}
+	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}

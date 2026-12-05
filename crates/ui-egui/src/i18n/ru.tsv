@@ -3138,3 +3138,5 @@ presence	Offline	Не в сети
 	Template title	Название шаблона
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	Вставьте его с оформлением или оформите с помощью Ctrl+B, Ctrl+I и Ctrl+U: полужирный, цвета, списки и ссылки сохраняются, изображения — нет.
 	Another template has that title.	Шаблон с таким названием уже есть.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	Не удалось прочитать ваши сочетания клавиш из {file}: действуют сочетания Quatrelle. {error}
+	Some keys in {file} were left out: {keys}	Некоторые клавиши из {file} пропущены: {keys}

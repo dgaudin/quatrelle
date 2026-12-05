@@ -3133,3 +3133,5 @@ presence	Offline	לא מחובר
 	Template title	כותרת התבנית
 	Paste it with its look, or format it with Ctrl+B, Ctrl+I and Ctrl+U: bold, colours, lists and links are kept, pictures aren't.	הדביקו אותו עם העיצוב שלו, או עצבו אותו עם Ctrl+B,‏ Ctrl+I ו-Ctrl+U: הדגשה, צבעים, רשימות וקישורים נשמרים, תמונות לא.
 	Another template has that title.	לתבנית אחרת יש כבר את הכותרת הזו.
+	Your keyboard shortcuts in {file} couldn't be read: Quatrelle's own are used. {error}	לא ניתן היה לקרוא את קיצורי המקלדת שלך ב-{file}: נעשה שימוש בקיצורים של Quatrelle. {error}
+	Some keys in {file} were left out: {keys}	חלק מהמקשים ב-{file} הושמטו: {keys}
