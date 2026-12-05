@@ -502,7 +502,10 @@ impl MailApp {
                     if self.session.open_search_folder_name().is_some() {
                         self.ui.search_text.clear();
                     }
-                    self.ui.dialog = None;
+                    // A check of an account's settings leaves its window open for the answer.
+                    if id != "account.check" {
+                        self.ui.dialog = None;
+                    }
                     if let Some(name) = then {
                         self.run("quickStep.run", json!({"name": name}));
                     }

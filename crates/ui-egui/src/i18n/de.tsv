@@ -3200,3 +3200,9 @@ kind	Home	Privat
 	a rule can't move this account's mail into that account yet	eine Regel kann die E-Mails dieses Kontos noch nicht in jenes Konto verschieben
 	Sign-in split by the proxy	Anmeldung vom Proxy aufgeteilt
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	der Proxy vor Exchange leitet die beiden Hälften einer Anmeldung an verschiedene Server weiter, die dann das richtige Kennwort ablehnen; er muss jede Verbindung bei einem Server halten. Beteiligte Server: {error}
+	Certificate to check	Zu prüfendes Zertifikat
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle verbindet sich nur mit einem Server, dessen Zertifikat es prüfen kann. Prüfen Sie den Servernamen, oder fragen Sie den Betreiber des Servers.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	Ein Server hat nicht wie erwartet geantwortet. Prüfen Sie die Einstellungen, oder fahren Sie trotzdem fort: Quatrelle versucht weiter, eine Verbindung herzustellen.
+	Checking the settings…	Einstellungen werden geprüft…
+	Add anyway	Trotzdem hinzufügen
+	Save anyway	Trotzdem speichern

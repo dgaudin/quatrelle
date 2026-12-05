@@ -3211,3 +3211,9 @@ kind	Home	住家
 	a rule can't move this account's mail into that account yet	規則暫時還不能將此帳戶的郵件移到該帳戶
 	Sign-in split by the proxy	代理伺服器拆分了登入
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 前方的代理伺服器將登入的兩個步驟傳送到不同的伺服器，導致正確的密碼遭到拒絕；代理伺服器必須讓每個連線維持在同一台伺服器上。相關的伺服器: {error}
+	Certificate to check	需要核實的憑證
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle 只連線到能驗證其憑證的伺服器。請檢查伺服器名稱，或詢問伺服器的管理者。
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	某個伺服器未如預期回應。請檢查設定，或仍要繼續：Quatrelle 會持續嘗試連線。
+	Checking the settings…	正在檢查設定…
+	Add anyway	仍要新增
+	Save anyway	仍要儲存

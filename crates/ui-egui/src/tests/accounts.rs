@@ -7,6 +7,7 @@ use super::*;
 
 mod archiving;
 mod automatic_replies;
+pub(super) mod checking;
 mod importing;
 mod pgp;
 mod recovering;

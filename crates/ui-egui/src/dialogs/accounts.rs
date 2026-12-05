@@ -8,10 +8,12 @@ use super::*;
 use crate::look::people_field::input_id;
 
 mod adding;
+mod checking;
 mod editing;
 mod forms;
 
 use adding::add_account;
+pub use checking::{Check, Field};
 use editing::edit_account;
 pub use forms::*;
 

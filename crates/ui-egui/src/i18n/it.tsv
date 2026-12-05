@@ -3198,3 +3198,9 @@ kind	Home	Casa
 	a rule can't move this account's mail into that account yet	una regola non può ancora spostare la posta di questo account in quell'account
 	Sign-in split by the proxy	Accesso diviso dal proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	il proxy davanti a Exchange invia le due metà di un accesso a server diversi, che rifiutano la password corretta; deve mantenere ogni connessione su un solo server. Server coinvolti: {error}
+	Certificate to check	Certificato da verificare
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle si connette solo a un server di cui può verificare il certificato. Controlla il nome del server o chiedi a chi gestisce il server.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	Un server non ha risposto come previsto. Controlla le impostazioni o continua comunque: Quatrelle continua a provare a connettersi.
+	Checking the settings…	Verifica delle impostazioni…
+	Add anyway	Aggiungi comunque
+	Save anyway	Salva comunque

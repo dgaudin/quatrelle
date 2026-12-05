@@ -3198,3 +3198,9 @@ kind	Home	집
 	a rule can't move this account's mail into that account yet	규칙은 아직 이 계정의 메일을 그 계정으로 옮길 수 없습니다
 	Sign-in split by the proxy	프록시가 로그인을 나누고 있음
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 앞의 프록시가 로그인의 두 단계를 서로 다른 서버로 보내므로 올바른 암호가 거부됩니다. 프록시는 각 연결을 한 서버에 유지해야 합니다. 관련 서버: {error}
+	Certificate to check	확인이 필요한 인증서
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle은 인증서를 확인할 수 있는 서버에만 연결합니다. 서버 이름을 확인하거나 서버 관리자에게 문의하세요.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	서버가 예상대로 응답하지 않았습니다. 설정을 확인하거나 그대로 계속하세요. Quatrelle은 계속 연결을 시도합니다.
+	Checking the settings…	설정 확인 중…
+	Add anyway	그래도 추가
+	Save anyway	그래도 저장

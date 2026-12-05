@@ -224,6 +224,7 @@ pub(crate) fn tour() {
         pim_tour(&mut a, &ctx);
         windows::main_ribbon::tour(&mut a, &ctx);
         updates::tour(&mut a, &ctx);
+        accounts::checking::tour(&mut a, &ctx);
         let projects = a.session.folder("sample", "Projects").cloned().unwrap();
         a.session.oauth_available = vec!["google".into()];
         for d in [

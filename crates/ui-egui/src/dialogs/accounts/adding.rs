@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Add an email account: the address (its settings looked up once it's typed), the name and the
 //! password; the server settings, opened when they're wanted; then Connect, or signing in through
-//! the browser where that's the way.
+//! the browser where that's the way. Connect checks the settings first (`checking`): the account
+//! is added once they pass, or anyway when what failed may not be them.
 
 use super::*;
 
@@ -24,6 +25,19 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         ui.label(RichText::new(tl!("Works with any provider: IMAP or POP with SMTP, JMAP, or Exchange. Your password is kept in this computer's keychain and only ever sent to your mail server.")).color(t.dim).small());
     }
     ui.add_space(10.0);
+    // Connect's check answered: the account added as it was checked, once it passed; Server
+    // settings opened when what failed is there.
+    if let Some((c, checked)) = f.check.fresh(s) {
+        if c.passed() {
+            acts.push(Action::Submit("account.add", checked));
+        } else {
+            if !s.jmap_only && f.check.said(s, f.smtp_sign_in.own).in_servers() {
+                f.advanced = true;
+            }
+            checking::scroll_to_said(ui);
+        }
+    }
+    let said = f.check.said(s, f.smtp_sign_in.own);
     egui::Grid::new("acct").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
         ui.label(tl!("Email address"));
         let r = ui.add(egui::TextEdit::singleline(&mut f.email).hint_text(tl!("you@example.com")).min_size(vec2(300.0, 26.0)).desired_width(300.0));
@@ -88,6 +102,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             ui.end_row();
         }
     });
+    checking::under(ui, t, &said, Field::Password);
     ui.add_space(6.0);
     if !s.jmap_only {
         ui.checkbox(&mut f.advanced, tl!("Server settings"));
@@ -150,6 +165,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 label(ui, "User name");
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("DOMAIN\\user, or the email address")));
                 user_agent_field(ui, t, w, &mut f.user_agent);
+                checking::under(ui, t, &said, Field::Incoming);
                 return;
             }
             if f.jmap {
@@ -158,6 +174,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 ui.add_space(4.0);
                 label(ui, "User name");
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("Usually the email address")));
+                checking::under(ui, t, &said, Field::Incoming);
                 return;
             }
             if f.pop {
@@ -173,6 +190,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                         .changed();
                     security_combo(ui, "popsec", &mut f.pop_security);
                 });
+                checking::under(ui, t, &said, Field::Incoming);
                 f.pop_keep.ui(ui);
             } else {
                 label(ui, "Incoming mail (IMAP)");
@@ -187,6 +205,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                         .changed();
                     security_combo(ui, "imapsec", &mut f.imap_security);
                 });
+                checking::under(ui, t, &said, Field::Incoming);
             }
             ui.add_space(4.0);
             label(ui, "Outgoing mail (SMTP)");
@@ -200,11 +219,13 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                     .changed();
                 security_combo(ui, "smtpsec", &mut f.smtp_security);
             });
+            checking::under(ui, t, &said, Field::Outgoing);
             ui.add_space(4.0);
             label(ui, "User name");
             edited |=
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("Usually the email address"))).changed();
             f.smtp_sign_in.ui(ui, w);
+            checking::under(ui, t, &said, Field::SmtpPassword);
             f.servers_edited |= edited;
             if f.signs_in_with_microsoft() {
                 microsoft_app(ui, t, w, &mut f.client_id, &mut f.tenant, built_in);
@@ -278,6 +299,12 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             .color(t.faint)
             .small(),
         );
+    }
+    // Closed again: what failed there is still said.
+    if !f.advanced {
+        for field in [Field::Incoming, Field::Outgoing, Field::SmtpPassword] {
+            checking::under(ui, t, &said, field);
+        }
     }
     let email = f.email.trim().to_ascii_lowercase();
     // Found through DNS records alone: shown, and nothing goes there until confirmed.
@@ -370,9 +397,17 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             ui.label(RichText::new(tl!("in your browser: no password stored")).color(t.faint).small());
         });
     }
-    let ready =
-        !f.graph && !consumer && !f.email.trim().is_empty() && !f.password.is_empty() && (!f.jmap || !f.jmap_url.trim().is_empty()) && confirmed;
-    let (ok, cancel) = buttons(ui, t, "Connect", ready);
+    let running = f.check.running(s);
+    let ready = !running
+        && !f.graph
+        && !consumer
+        && !f.email.trim().is_empty()
+        && !f.password.is_empty()
+        && (!f.jmap || !f.jmap_url.trim().is_empty())
+        && confirmed;
+    // Only while the form says what was checked: a field changed, Connect checks again.
+    let anyway = (said.anyway && !running && f.check.still(&f.params())).then_some(tl!("Add anyway"));
+    let (ok, add_anyway, cancel) = checking::buttons(ui, t, "Connect", ready, anyway, running);
     if ok {
         if !f.jmap && !f.ews && f.imap_host.is_empty() {
             f.guess();
@@ -381,7 +416,18 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             f.guess_pop();
         }
         f.error = None;
-        acts.push(Action::Submit("account.add", f.params()));
+        if s.jmap_only {
+            // The browser has no way to check first: its page reaches only the JMAP server, as
+            // the account does once added.
+            acts.push(Action::Submit("account.add", f.params()));
+        } else {
+            // Checked first: added once it passes (above).
+            f.check.ask(s, f.params(), acts);
+        }
+    }
+    if add_anyway && let Some(p) = f.check.checked_params() {
+        f.error = None;
+        acts.push(Action::Submit("account.add", p));
     }
     !cancel
 }

@@ -3200,3 +3200,9 @@ kind	Home	Particular
 	a rule can't move this account's mail into that account yet	una regla aún no puede mover el correo de esta cuenta a esa cuenta
 	Sign-in split by the proxy	Inicio de sesión dividido por el proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	el proxy situado delante de Exchange envía las dos mitades de un inicio de sesión a servidores distintos, que rechazan la contraseña correcta; debe mantener cada conexión en un solo servidor. Servidores implicados: {error}
+	Certificate to check	Certificado que hay que comprobar
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle solo se conecta a un servidor cuyo certificado puede comprobar. Compruebe el nombre del servidor o pregunte a quien administra el servidor.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	Un servidor no respondió como se esperaba. Compruebe la configuración o continúe de todos modos: Quatrelle sigue intentando conectarse.
+	Checking the settings…	Comprobando la configuración…
+	Add anyway	Agregar de todos modos
+	Save anyway	Guardar de todos modos

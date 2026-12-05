@@ -3196,3 +3196,9 @@ kind	Home	Privé
 	a rule can't move this account's mail into that account yet	een regel kan de e-mail van dit account nog niet naar dat account verplaatsen
 	Sign-in split by the proxy	Aanmelding gesplitst door de proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	de proxy vóór Exchange stuurt de twee helften van een aanmelding naar verschillende servers, die het juiste wachtwoord dan weigeren; hij moet elke verbinding bij één server houden. Betrokken servers: {error}
+	Certificate to check	Te controleren certificaat
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle maakt alleen verbinding met een server waarvan het het certificaat kan controleren. Controleer de servernaam, of vraag het aan wie de server beheert.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	Een server antwoordde niet zoals verwacht. Controleer de instellingen, of ga toch door: Quatrelle blijft proberen verbinding te maken.
+	Checking the settings…	Instellingen controleren…
+	Add anyway	Toch toevoegen
+	Save anyway	Toch opslaan

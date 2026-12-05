@@ -3196,3 +3196,9 @@ kind	Home	自宅
 	a rule can't move this account's mail into that account yet	ルールはまだこのアカウントのメールをそのアカウントに移動できません
 	Sign-in split by the proxy	プロキシがサインインを分割しています
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange の前にあるプロキシがサインインの 2 つの段階を別々のサーバーに送るため、正しいパスワードが拒否されます。プロキシは各接続を 1 台のサーバーに固定する必要があります。関係するサーバー: {error}
+	Certificate to check	確認が必要な証明書
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle は、証明書を確認できるサーバーにのみ接続します。サーバー名を確認するか、サーバーの管理者に問い合わせてください。
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	サーバーが想定どおりに応答しませんでした。設定を確認するか、このまま続行してください。Quatrelle は接続を試み続けます。
+	Checking the settings…	設定を確認しています…
+	Add anyway	このまま追加
+	Save anyway	このまま保存

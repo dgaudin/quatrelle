@@ -452,7 +452,11 @@ impl Dialog {
     /// (Select Names, a question such as Ctrl+Enter's): the caller says it some other way.
     pub fn set_error(&mut self, e: String) -> bool {
         match self {
-            Dialog::AddAccount(f) => f.error = Some(e),
+            // Refused before anything was checked: nothing is being checked.
+            Dialog::AddAccount(f) => {
+                f.error = Some(e);
+                f.check.refused();
+            }
             Dialog::FolderName { error, .. }
             | Dialog::MoveFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
@@ -460,7 +464,10 @@ impl Dialog {
             Dialog::EditRule(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
             Dialog::QuickStep(f) => f.error = Some(e),
-            Dialog::EditAccount(f) => f.error = Some(e),
+            Dialog::EditAccount(f) => {
+                f.error = Some(e);
+                f.check.refused();
+            }
             Dialog::Event(f) => f.error = Some(e),
             Dialog::Contact(f) => f.error = Some(e),
             Dialog::MoveEvent(f) => f.error = Some(e),

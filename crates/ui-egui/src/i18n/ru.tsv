@@ -3200,3 +3200,9 @@ kind	Home	Домашний
 	a rule can't move this account's mail into that account yet	правило пока не может перемещать почту этой учётной записи в ту учётную запись
 	Sign-in split by the proxy	Вход разделён прокси-сервером
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	прокси-сервер перед Exchange передаёт две половины входа разным серверам, и они отклоняют правильный пароль; он должен держать каждое соединение на одном сервере. Затронутые серверы: {error}
+	Certificate to check	Сертификат нужно проверить
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle подключается только к серверу, сертификат которого он может проверить. Проверьте имя сервера или обратитесь к тому, кто управляет сервером.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	Сервер ответил не так, как ожидалось. Проверьте настройки или всё равно продолжите: Quatrelle будет и дальше пытаться подключиться.
+	Checking the settings…	Проверка настроек…
+	Add anyway	Всё равно добавить
+	Save anyway	Всё равно сохранить

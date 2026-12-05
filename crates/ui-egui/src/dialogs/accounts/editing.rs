@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! An account's server settings, changed: its name and user name, its kind's own rows, and the
-//! other servers it may send its password to.
+//! other servers it may send its password to. Changed servers or sign-in are checked before
+//! they're saved (`checking`), each failure said under its field.
 
 use super::*;
 
@@ -18,6 +19,16 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     title(ui, t, "Server settings");
     ui.label(RichText::new(&f.email).color(t.dim));
     ui.add_space(8.0);
+    // Save's check answered: saved as it was checked, once it passed; else scrolled to what it
+    // said.
+    if let Some((c, checked)) = f.check.fresh(s) {
+        if c.passed() {
+            acts.push(save(f, checked));
+        } else {
+            checking::scroll_to_said(ui);
+        }
+    }
+    let said = f.check.said(s, f.smtp_sign_in.own);
     let w = ui.available_width();
     let host_w = (w - 196.0).max(140.0);
     let label = |ui: &mut Ui, s: &str| {
@@ -28,11 +39,14 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     ui.add_space(4.0);
     label(ui, "User name");
     ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("Usually the email address")));
+    // The password kept for it refused: with the user name, all there is here to change.
+    checking::under(ui, t, &said, Field::Password);
     ui.add_space(6.0);
     if let Some(url) = f.ews.as_mut() {
         label(ui, "Exchange server");
         ui.add_sized([w, 26.0], egui::TextEdit::singleline(url).hint_text("mail.example.com"));
         user_agent_field(ui, t, w, &mut f.user_agent);
+        checking::under(ui, t, &said, Field::Incoming);
     } else if let Some((host, port, security)) = f.pop.as_mut() {
         label(ui, "Incoming mail (POP)");
         ui.horizontal(|ui| {
@@ -40,6 +54,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
             ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(port).hint_text("995").align(egui::Align2::CENTER_TOP));
             security_combo(ui, "edit-popsec", security);
         });
+        checking::under(ui, t, &said, Field::Incoming);
         f.pop_keep.ui(ui);
         ui.add_space(4.0);
         label(ui, "Outgoing mail (SMTP)");
@@ -48,7 +63,9 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
             ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP));
             security_combo(ui, "edit-smtpsec", &mut f.smtp_security);
         });
+        checking::under(ui, t, &said, Field::Outgoing);
         f.smtp_sign_in.ui(ui, w);
+        checking::under(ui, t, &said, Field::SmtpPassword);
         clear_text_warning(ui, t, *security == Security::None || f.smtp_security == Security::None);
     } else {
         ui.horizontal(|ui| {
@@ -61,6 +78,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     if f.jmap && f.ews.is_none() {
         label(ui, "JMAP session address");
         ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.jmap_url).hint_text("https://api.example.com/jmap/session"));
+        checking::under(ui, t, &said, Field::Incoming);
     } else if f.ews.is_none() && f.pop.is_none() {
         label(ui, "Incoming mail (IMAP)");
         ui.horizontal(|ui| {
@@ -68,6 +86,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
             ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.imap_port).hint_text("993").align(egui::Align2::CENTER_TOP));
             security_combo(ui, "edit-imapsec", &mut f.imap_security);
         });
+        checking::under(ui, t, &said, Field::Incoming);
         ui.add_space(4.0);
         label(ui, "Outgoing mail (SMTP)");
         ui.horizontal(|ui| {
@@ -75,7 +94,9 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
             ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP));
             security_combo(ui, "edit-smtpsec", &mut f.smtp_security);
         });
+        checking::under(ui, t, &said, Field::Outgoing);
         f.smtp_sign_in.ui(ui, w);
+        checking::under(ui, t, &said, Field::SmtpPassword);
         clear_text_warning(ui, t, f.imap_security == Security::None || f.smtp_security == Security::None);
         root_folder_field(ui, t, w, &mut f.root_folder);
     }
@@ -98,17 +119,35 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         ui.add_space(6.0);
         ui.label(RichText::new(e).color(t.danger));
     }
-    let (ok, cancel) = buttons(ui, t, "Save", true);
+    let running = f.check.running(s);
+    // Only while the form says what was checked: a field changed, Save checks again.
+    let anyway = (said.anyway && !running && f.check.still(&f.params())).then_some(tl!("Save anyway"));
+    let (ok, save_anyway, cancel) = checking::buttons(ui, t, "Save", !running, anyway, running);
     if ok {
         f.error = None;
-        let typed = f.trust_add.trim();
-        acts.push(if typed.is_empty() {
-            Action::Submit("account.update", f.params())
+        // What signs in unchanged (its name, a folder, how long POP keeps mail), or signing in
+        // through the browser: saved as it is. Otherwise checked first, and saved once it passes.
+        if f.sign_in_changed() {
+            f.check.ask(s, f.params(), acts);
         } else {
-            Action::SaveWithDomain(json!({"account": f.account, "domain": typed}), f.params())
-        });
+            acts.push(save(f, f.params()));
+        }
+    }
+    if save_anyway && let Some(p) = f.check.checked_params() {
+        f.error = None;
+        acts.push(save(f, p));
     }
     !cancel
+}
+
+/// Saving `params`, with the domain typed under Other servers allowed when there's one.
+fn save(f: &EditForm, params: serde_json::Value) -> Action {
+    let typed = f.trust_add.trim();
+    if typed.is_empty() {
+        Action::Submit("account.update", params)
+    } else {
+        Action::SaveWithDomain(json!({"account": f.account, "domain": typed}), params)
+    }
 }
 
 /// The other domains the account may send its password or sign-in to (`trusted_domains`): each

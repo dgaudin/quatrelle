@@ -3204,3 +3204,9 @@ kind	Home	المنزل
 	a rule can't move this account's mail into that account yet	لا يمكن لقاعدة بعد نقل بريد هذا الحساب إلى ذلك الحساب
 	Sign-in split by the proxy	الوكيل يقسم تسجيل الدخول
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	يرسل الوكيل الموجود أمام Exchange نصفي تسجيل الدخول إلى خوادم مختلفة، فترفض كلمة المرور الصحيحة؛ يجب أن يُبقي كل اتصال على خادم واحد. الخوادم المعنية: {error}
+	Certificate to check	شهادة يجب التحقق منها
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	لا يتصل Quatrelle إلا بخادم يمكنه التحقق من شهادته. تحقّق من اسم الخادم، أو اسأل من يدير الخادم.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	لم يستجب أحد الخوادم كما هو متوقع. تحقّق من الإعدادات، أو تابع على أي حال: سيواصل Quatrelle محاولة الاتصال.
+	Checking the settings…	جارٍ التحقق من الإعدادات…
+	Add anyway	إضافة على أي حال
+	Save anyway	حفظ على أي حال

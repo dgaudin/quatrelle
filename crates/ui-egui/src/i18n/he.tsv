@@ -3195,3 +3195,9 @@ kind	Home	בית
 	a rule can't move this account's mail into that account yet	כלל עדיין לא יכול להעביר את הדואר של חשבון זה לחשבון ההוא
 	Sign-in split by the proxy	השרת המתווך מפצל את הכניסה
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	השרת המתווך שלפני Exchange שולח את שני חלקי הכניסה לשרתים שונים, והם דוחים את הסיסמה הנכונה; עליו לשמור כל חיבור על שרת אחד. השרתים המעורבים: {error}
+	Certificate to check	תעודה שיש לבדוק
+	Quatrelle connects only to a server whose certificate it can check. Check the server name, or ask whoever runs the server.	Quatrelle מתחבר רק לשרת שאת התעודה שלו הוא יכול לבדוק. בדקו את שם השרת, או פנו למי שמנהל את השרת.
+	A server didn't answer as expected. Check the settings, or go on anyway: Quatrelle keeps trying to connect.	שרת לא ענה כמצופה. בדקו את ההגדרות, או המשיכו בכל זאת: Quatrelle ממשיך לנסות להתחבר.
+	Checking the settings…	בודק את ההגדרות…
+	Add anyway	להוסיף בכל זאת
+	Save anyway	לשמור בכל זאת

@@ -55,6 +55,8 @@ pub struct AccountForm {
     /// (client) ID and tenant (empty: the one built into this copy, at `common`).
     pub client_id: String,
     pub tenant: String,
+    /// Its settings checked before it's added (Connect).
+    pub check: Check,
 }
 
 /// The outgoing server's own sign-in, as Outlook's "Log on using" for SMTP: for servers whose
@@ -349,6 +351,9 @@ pub struct EditForm {
     /// account's, read from the session.
     pub trust_add: String,
     pub error: Option<String>,
+    /// Changed servers checked before they're saved (Save), and what they were when it opened.
+    pub check: Check,
+    pub original: serde_json::Value,
 }
 
 impl EditForm {
@@ -367,6 +372,21 @@ impl EditForm {
             p["oauthTenant"] = json!(self.tenant.trim());
         }
         p
+    }
+
+    /// Whether Save has its servers or how they're signed in to to check: not when only its name,
+    /// root folder or how long POP keeps mail changed, nor when it signs in through the browser.
+    pub(crate) fn sign_in_changed(&self) -> bool {
+        let sign_in = |p: &serde_json::Value| {
+            let mut p = p.clone();
+            if let Some(o) = p.as_object_mut() {
+                for key in ["name", "rootFolder", "popDelete", "popKeepDays", "popDeleteWithTrash"] {
+                    o.remove(key);
+                }
+            }
+            p
+        };
+        self.oauth.is_none() && sign_in(&self.server_params()) != sign_in(&self.original)
     }
 
     pub(crate) fn server_params(&self) -> serde_json::Value {
@@ -435,7 +455,7 @@ impl Dialog {
     }
 
     pub fn edit_account(a: &AccountConfig) -> Dialog {
-        Dialog::EditAccount(Box::new(EditForm {
+        let mut f = EditForm {
             account: a.id.clone(),
             email: a.email.clone(),
             name: a.name.clone(),
@@ -462,7 +482,12 @@ impl Dialog {
             tenant: a.oauth_tenant.clone().unwrap_or_default(),
             trust_add: String::new(),
             error: None,
-        }))
+            check: Check::default(),
+            original: serde_json::Value::Null,
+        };
+        // What its servers are, to check only what's changed before it's saved.
+        f.original = f.server_params();
+        Dialog::EditAccount(Box::new(f))
     }
 
     /// The question a server's proposal of another domain raises (`Session::ask_trust`).
