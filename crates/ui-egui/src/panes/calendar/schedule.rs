@@ -24,7 +24,8 @@ use crate::pim_dialogs::scheduling::{colors as busy_colors, kind_label as busy_l
 const NAMES_W: f32 = 200.0;
 const HEAD_H: f32 = 24.0;
 const ROW_H: f32 = 34.0;
-/// How wide a line of the time scale is drawn (a half hour at first), and the narrowest hour.
+/// How wide a line of the time scale is drawn (a half hour at first), and the narrowest hour
+/// (wider when the hours shown fill less than the pane).
 const LINE_W: f32 = 36.0;
 const HOUR_MIN_W: f32 = 48.0;
 /// The band at the top of a row an all-day appointment takes.
@@ -52,9 +53,14 @@ struct Across {
 }
 
 impl Across {
-    fn of(s: &Session) -> (Hours, f32) {
+    /// The hours shown and an hour's width in a pane `width` wide: the time scale's, or as
+    /// wide as fills the pane when they're fewer than fill it (Only work hours; upstream issue
+    /// #206: nine hours took half of it, and a group's meetings were a letter or two each).
+    fn of(s: &Session, width: f32) -> (Hours, f32) {
         let hours = Hours::of(s);
-        (hours, (LINE_W * 60.0 / hours.scale.max(1) as f32).max(HOUR_MIN_W))
+        let scaled = (LINE_W * 60.0 / hours.scale.max(1) as f32).max(HOUR_MIN_W);
+        let count = ((hours.to - hours.from) as f32 / 3600.0).max(1.0);
+        (hours, scaled.max(((width - NAMES_W - 2.0) / count).floor()))
     }
 
     /// Where `secs` from midnight is drawn.
@@ -170,7 +176,7 @@ fn bar(s: &Session, t: &Tokens, ui: &mut Ui, rows: &[ScheduleRow], more: usize, 
 /// The rows, scrolled both ways under the hours' heading, beside the names.
 fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items: &[AgendaItem], day: i64, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    let (hours, hour_w) = Across::of(s);
+    let (hours, hour_w) = Across::of(s, ui.available_width());
     let mut area = egui::ScrollArea::both().id_salt(grid_id()).auto_shrink(false);
     // Opened on the working day, and again once the time scale or the hours drawn change.
     let opened = egui::Id::unique("calendar-schedule-opened");
@@ -196,9 +202,16 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
                 continue;
             }
             background(ui, s, &t, &across, lane, day, seen);
-            free_time(ui, s, st, &across, lane.intersect(seen), row, day, acts);
+            let lane_now = s.schedule_lane(row, from, to);
+            // On a colleague's busy time, its own hint (what and when: a plain block says
+            // nothing else), not the free time's under it.
+            let on_busy = match &lane_now {
+                Lane::Busy(slots) => ui.ctx().pointer_hover_pos().is_some_and(|p| lane.contains(p) && busy_at(&across, slots, from, p.x)),
+                _ => false,
+            };
+            free_time(ui, s, st, &across, lane.intersect(seen), row, day, !on_busy, acts);
             selection(ui, st, &t, &across, lane, row, day, seen);
-            match s.schedule_lane(row, from, to) {
+            match lane_now {
                 Lane::Events => {
                     for item in items.iter().filter(|it| it.account == row.account && it.calendar == row.calendar) {
                         appointment(ui, s, st, &across, lane, seen, item, row, from, acts);
@@ -231,7 +244,17 @@ fn background(ui: &Ui, s: &Session, t: &Tokens, across: &Across, lane: Rect, day
 /// The free time of a row: a click selects the line under it, a drag the stretch from the one
 /// pressed, a double click prepares a meeting over what's selected, a right click offers it.
 #[allow(clippy::too_many_arguments)]
-fn free_time(ui: &mut Ui, s: &Session, st: &mut UiState, across: &Across, hit: Rect, row: &ScheduleRow, day: i64, acts: &mut Vec<Action>) {
+fn free_time(
+    ui: &mut Ui,
+    s: &Session,
+    st: &mut UiState,
+    across: &Across,
+    hit: Rect,
+    row: &ScheduleRow,
+    day: i64,
+    hint: bool,
+    acts: &mut Vec<Action>,
+) {
     if hit.width() <= 0.0 || hit.height() <= 0.0 {
         return;
     }
@@ -261,7 +284,7 @@ fn free_time(ui: &mut Ui, s: &Session, st: &mut UiState, across: &Across, hit: R
     } else {
         tf!("Double-click to prepare a meeting with {name}", name = row_name(row))
     };
-    let resp = resp.on_hover_text(tip);
+    let resp = if hint { resp.on_hover_text(tip) } else { resp };
     let pick = st.cal_pick.clone();
     resp.context_menu(|ui| menu::selection_menu(ui, s, pick.as_ref(), acts));
 }
@@ -328,9 +351,10 @@ fn appointment(
     } else {
         p.rect(rect, 3.0, fill, stroke, egui::StrokeKind::Inside);
         strip(&p, &t, Rect::from_min_size(rect.min, vec2(STRIP.min(rect.width()), rect.height())), c, kind_strip(kind));
-        if rect.width() >= 30.0 {
-            let text = if secret { tl!(busy_label(kind)).to_string() } else { title(item) };
-            let galley = widgets::one_line(ui, &text, theme::regular(12.0), t.text, rect.width() - TEXT_X - 3.0);
+        let text = if secret { tl!(busy_label(kind)).to_string() } else { title(item) };
+        let shown = whole_words(ui, &text, rect.width() - TEXT_X - 3.0);
+        if !shown.is_empty() {
+            let galley = ui.painter().layout_no_wrap(shown, theme::regular(12.0), t.text);
             p.with_clip_rect(rect.intersect(seen)).galley(pos2(rect.min.x + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, t.text);
         }
     }
@@ -382,8 +406,9 @@ fn busy(
         p.rect_filled(rect, 2.0, fill);
         p.rect_stroke(rect, 2.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
         let ink = if matches!(slot.kind, BusyKind::Busy | BusyKind::OutOfOffice) { t.on_accent } else { t.text };
-        if rect.width() >= 30.0 && !slot.subject.is_empty() {
-            let galley = widgets::one_line(ui, &slot.subject, theme::regular(12.0), ink, rect.width() - 8.0);
+        let shown = whole_words(ui, &slot.subject, rect.width() - 8.0);
+        if !shown.is_empty() {
+            let galley = ui.painter().layout_no_wrap(shown, theme::regular(12.0), ink);
             p.with_clip_rect(rect.intersect(seen)).galley(pos2(rect.min.x + 4.0, rect.center().y - galley.size().y / 2.0), galley, ink);
         }
         let hit = rect.intersect(seen);
@@ -397,6 +422,26 @@ fn busy(
             ui.interact(hit, lane_id(&row.account, &row.calendar).with(("busy", n)), Sense::hover()).on_hover_text(format!("{what}\n{when}"));
         }
     }
+}
+
+/// Whether `x` is on one of a row's busy times (`slots`, from its server; `from`: the day's start).
+fn busy_at(across: &Across, slots: &[quatrelle_engine::model::scheduling::BusySlot], from: i64, x: f32) -> bool {
+    slots
+        .iter()
+        .filter(|slot| slot.kind != BusyKind::Free)
+        .any(|slot| across.span(slot.start.saturating_sub(from), slot.end.saturating_sub(from)).is_some_and(|(x0, x1)| (x0..=x1).contains(&x)))
+}
+
+/// `text` on a line `width` wide in whole words, with "…" after them when more is left; nothing
+/// where not even its first word fits, the box then a plain block, its title and time on hover
+/// (upstream issue #206: a group's meetings were cut to a letter or two, "З…" for Занят).
+fn whole_words(ui: &Ui, text: &str, width: f32) -> String {
+    if width < 4.0 {
+        return String::new();
+    }
+    let font = theme::regular(12.0);
+    let fits = |line: &str| ui.painter().layout_no_wrap(line.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= width;
+    quatrelle_engine::print::whole_words(text, 1, false, fits).into_iter().next().unwrap_or_default()
 }
 
 /// A row with nothing to draw yet, or nothing at all: said across it (the reason under the

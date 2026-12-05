@@ -89,7 +89,9 @@ pub fn heading(s: &Session) -> String {
                 tf!("{from} {month_from} – {to} {month} {year}", from = a, month_from = month(m0), to = b, month = month(m1), year = y1)
             }
         }
-        CalMode::Day | CalMode::Schedule => long_date(d0),
+        // Its first letter a capital where the language writes a weekday small (upstream issue
+        // #206: Russian's read "понедельник, 30 ноября 2026").
+        CalMode::Day | CalMode::Schedule => crate::i18n::sentence(&long_date(d0)),
     }
 }
 

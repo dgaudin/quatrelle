@@ -9,6 +9,7 @@ use super::*;
 mod next_free;
 mod room_options;
 pub(in crate::tests) mod schedule_view;
+mod schedule_words;
 mod teams_button;
 mod teams_mailbox;
 mod teams_meeting;
