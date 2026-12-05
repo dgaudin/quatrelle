@@ -15,7 +15,7 @@ use crate::calendar::{HOUR, Pick, chip_id, month_day_id};
 /// A window tall enough for the whole day, so a drag can reach its last half hour.
 const TALL: egui::Vec2 = egui::vec2(1280.0, 1600.0);
 /// A window tall enough for a Month view's days to hold a few appointments.
-const MONTH: egui::Vec2 = egui::vec2(1280.0, 1300.0);
+const MONTH: egui::Vec2 = egui::vec2(1280.0, 1500.0);
 
 fn press(at: egui::Pos2, pressed: bool) -> Event {
     Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE }

@@ -146,10 +146,11 @@ impl Area {
                 let (w, i) = ((day - day0).div_euclid(7), (day - day0).rem_euclid(7));
                 let cell = Rect::from_min_size(pos2(area.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(*cw, *rh));
                 painter.rect_stroke(cell.shrink(1.0), 0.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
-                let r = Rect::from_min_size(cell.min + vec2(3.0, 24.0), vec2(cw - 6.0, 17.0));
+                // As tall as the month's boxes, its line in the middle.
+                let r = Rect::from_min_size(cell.min + vec2(3.0, 24.0), vec2(cw - 6.0, super::month_chip(painter.ctx()).0));
                 painter.rect(r, 4.0, fill, stroke, egui::StrokeKind::Inside);
                 let text = if d.item.all_day { title(&d.item) } else { format!("{} {}", hm(start, s), title(&d.item)) };
-                painter.with_clip_rect(r).text(r.min + vec2(6.0, 2.0), Align2::LEFT_TOP, text, theme::regular(12.0), t.text);
+                painter.with_clip_rect(r).text(r.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, text, theme::regular(12.0), t.text);
             }
         }
     }

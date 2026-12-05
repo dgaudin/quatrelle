@@ -9,6 +9,34 @@ use quatrelle_engine::model::ical::ShowAs;
 use super::*;
 use crate::calendar::{StripLook, chip_id, strip_look, title};
 
+mod month_chips;
+
+/// A text drawn: what it says, where its letters are, and the rectangle it's cut to.
+struct Clipped {
+    text: String,
+    rect: egui::Rect,
+    clip: egui::Rect,
+}
+
+/// A frame in a window of `size`, and the texts it drew, each with its clip rectangle.
+fn clipped_texts(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> Vec<Clipped> {
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    fn flat(s: egui::Shape, clip: egui::Rect, out: &mut Vec<Clipped>) {
+        match s {
+            egui::Shape::Vec(v) => v.into_iter().for_each(|s| flat(s, clip, out)),
+            egui::Shape::Text(t) => out.push(Clipped { text: t.galley.text().to_string(), rect: t.galley.rect.translate(t.pos.to_vec2()), clip }),
+            _ => {}
+        }
+    }
+    let mut texts = Vec::new();
+    for s in out.shapes {
+        flat(s.shape, s.clip_rect, &mut texts);
+    }
+    texts
+}
+
 #[test]
 fn each_show_as_has_its_strip() {
     assert_eq!(strip_look(ShowAs::Busy), StripLook::Solid);

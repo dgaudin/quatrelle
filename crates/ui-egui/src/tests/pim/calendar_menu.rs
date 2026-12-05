@@ -80,20 +80,25 @@ pub(super) fn right_click_at(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos
 /// Through the menu open: each of `path` but the last pointed at (a submenu opens), the last
 /// clicked.
 pub(super) fn choose(ctx: &egui::Context, a: &mut MailApp, path: &[&str]) {
+    choose_in(ctx, a, path, SIZE);
+}
+
+/// [`choose`] in a window of `size`.
+pub(super) fn choose_in(ctx: &egui::Context, a: &mut MailApp, path: &[&str], size: egui::Vec2) {
     let Some((last, through)) = path.split_last() else { return };
     for entry in through {
-        let at = settled_text_at(ctx, a, entry, SIZE).unwrap_or_else(|| panic!("no {entry} in the menu"));
-        frame(ctx, a, vec![Event::PointerMoved(at)]);
+        let at = settled_text_at(ctx, a, entry, size).unwrap_or_else(|| panic!("no {entry} in the menu"));
+        frame_sized(ctx, a, vec![Event::PointerMoved(at)], size);
         for _ in 0..5 {
-            frame(ctx, a, vec![]);
+            frame_sized(ctx, a, vec![], size);
         }
     }
-    let at = settled_text_at(ctx, a, last, SIZE).unwrap_or_else(|| panic!("no {last} in the menu"));
+    let at = settled_text_at(ctx, a, last, size).unwrap_or_else(|| panic!("no {last} in the menu"));
     let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
-    frame(ctx, a, vec![Event::PointerMoved(at)]);
-    frame(ctx, a, vec![press(true)]);
-    frame(ctx, a, vec![press(false)]);
-    frame(ctx, a, vec![]);
+    frame_sized(ctx, a, vec![Event::PointerMoved(at)], size);
+    frame_sized(ctx, a, vec![press(true)], size);
+    frame_sized(ctx, a, vec![press(false)], size);
+    frame_sized(ctx, a, vec![], size);
 }
 
 fn sent(a: &MailApp) -> usize {
@@ -268,15 +273,18 @@ fn an_appointment_over_two_days_answers_once() {
     mix.event.end += 86_400;
     a.session.pim_revision += 1;
     a.run("calendar.view", json!({"mode": "month"}));
+    // Tall enough for the day's appointments, each a box a line and 6 points tall.
+    let tall = egui::vec2(1280.0, 1500.0);
     for _ in 0..10 {
-        frame(&ctx, &mut a, vec![]);
+        frame_sized(&ctx, &mut a, vec![], tall);
     }
     let mix = shown(&a, "Sound mix playback");
     assert!(mix.end - mix.start > 86_400 && mix.answer.as_deref() == Some("NEEDS-ACTION"));
     let before = sent(&a);
-    let menu = right_click(&ctx, &mut a, &mix);
+    let at = ctx.read_response(chip_id(&mix)).map(|r| r.rect.center()).expect("the chip is drawn");
+    let menu = right_click_at(&ctx, &mut a, at, tall);
     assert_eq!(menu.iter().filter(|t| *t == "Accept").count(), 1, "one menu: {menu:?}");
-    choose(&ctx, &mut a, &["Accept"]);
+    choose_in(&ctx, &mut a, &["Accept"], tall);
     assert_eq!(shown(&a, "Sound mix playback").answer.as_deref(), Some("ACCEPTED"));
     assert_eq!(sent(&a), before + 1, "one reply");
     let _ = std::fs::remove_dir_all(dir);

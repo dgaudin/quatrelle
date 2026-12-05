@@ -74,8 +74,9 @@ fn a_click_selects_an_appointment_a_double_click_opens_it() {
 fn a_click_selects_a_month_chip_a_double_click_opens_it() {
     let (mut a, dir, ctx) = day_view("clicks-month", 0);
     a.run("calendar.view", json!({"mode": "month"}));
-    // Tall enough for a day's two appointments (at 800 points, one and "1 more").
-    let tall = egui::vec2(1280.0, 1300.0);
+    // Tall enough for a day's two appointments (at 800 points, one and "1 more"; their boxes
+    // as tall as a line and 6 points).
+    let tall = egui::vec2(1280.0, 1500.0);
     for _ in 0..10 {
         frame_sized(&ctx, &mut a, vec![], tall);
     }
@@ -171,7 +172,7 @@ fn a_right_click_selects_the_appointment() {
 fn a_click_selects_a_month_day() {
     let (mut a, dir, ctx) = day_view("clicks-month-day", 0);
     a.run("calendar.view", json!({"mode": "month"}));
-    let tall = egui::vec2(1280.0, 1300.0);
+    let tall = egui::vec2(1280.0, 1500.0);
     for _ in 0..10 {
         frame_sized(&ctx, &mut a, vec![], tall);
     }

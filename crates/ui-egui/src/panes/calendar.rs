@@ -285,16 +285,19 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
     let painter = ui.painter().with_clip_rect(rect.shrink(1.0));
     let words: Vec<&str> = text.split_whitespace().collect();
     let narrow = words.iter().any(|w| ui.fonts_mut(|f| f.layout_no_wrap((*w).to_string(), font.clone(), t.text)).size().x > width);
+    // A box with room for one line (the month view's, the all-day strip's) has it in its middle;
+    // a taller one starts its lines at its top.
+    let down = if rect.height() < 2.0 * row { ((rect.height() - row) / 2.0).max(1.0) } else { 2.0 };
     if narrow {
         // Too narrow for its words (appointments side by side): a word a line, cut with "…",
         // rather than broken letter by letter ("Dail / ie").
         for (i, w) in words.iter().take(rows).enumerate() {
             let more = i + 1 == rows && words.len() > rows;
             let galley = lay(ui, if more { format!("{w}…") } else { (*w).to_string() }, 1);
-            painter.galley(rect.min + vec2(TEXT_X, 2.0 + row * i as f32), galley, t.text);
+            painter.galley(rect.min + vec2(TEXT_X, down + row * i as f32), galley, t.text);
         }
     } else {
-        painter.galley(rect.min + vec2(TEXT_X, 2.0), lay(ui, text.to_string(), rows), t.text);
+        painter.galley(rect.min + vec2(TEXT_X, down), lay(ui, text.to_string(), rows), t.text);
     }
     // Outlook's card when the pointer rests on it: what it is, when, where, and its calendar
     // (not while something is dragged: the card would hide where it's going).
@@ -515,6 +518,15 @@ fn hover_card(resp: &egui::Response, s: &Session, t: &Tokens, item: &AgendaItem)
     });
 }
 
+/// A month view appointment's box: as tall as a line of its text and 6 points more, 20 at the
+/// least (17 points cut the lower part of the letters off, worst in a system font whose lines
+/// are taller); and from one box to the next, 2 points more.
+pub(super) fn month_chip(ctx: &egui::Context) -> (f32, f32) {
+    let row = ctx.fonts_mut(|f| f.row_height(&theme::regular(12.0)));
+    let h = (row + 6.0).max(20.0).round();
+    (h, h + 2.0)
+}
+
 fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i64, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let t = &t;
@@ -524,6 +536,7 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
     let head = 22.0;
     let cw = area.width() / 7.0;
     let rh = ((area.height() - head) / 6.0).max(60.0);
+    let (chip_h, pitch) = month_chip(ui.ctx());
     // Dragged to another day, as long as it was, at the same time.
     let drag_area = drag::Area::Month { area, head, cw, rh, day0: d0 };
     for (i, d) in DAYS.iter().enumerate() {
@@ -579,10 +592,10 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
             );
             let todays: Vec<&AgendaItem> =
                 items.iter().filter(|it| day_of(it.start, s) <= d && day_of(it.end.max(it.start + 1) - 1, s) >= d).collect();
-            let fit = ((rh - 26.0) / 19.0).floor().max(0.0) as usize;
+            let fit = ((rh - 26.0) / pitch).floor().max(0.0) as usize;
             let shown = if todays.len() > fit { fit.saturating_sub(1) } else { todays.len() };
             for (k, it) in todays.iter().take(shown).enumerate() {
-                let cr = Rect::from_min_size(r.min + vec2(3.0, 24.0 + 19.0 * k as f32), vec2(cw - 6.0, 17.0));
+                let cr = Rect::from_min_size(r.min + vec2(3.0, 24.0 + pitch * k as f32), vec2(cw - 6.0, chip_h));
                 let text = if it.all_day { title(it) } else { format!("{} {}", hm(it.start, s), title(it)) };
                 let resp = chip(ui, s, st, cr, it, &text, d, acts);
                 // Only on the day it starts: a chip drawn on each day it spans would start a
@@ -593,7 +606,7 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
             }
             if todays.len() > shown {
                 let more = ui.put(
-                    Rect::from_min_size(r.min + vec2(6.0, 24.0 + 19.0 * shown as f32), vec2(cw - 12.0, 17.0)),
+                    Rect::from_min_size(r.min + vec2(6.0, 24.0 + pitch * shown as f32), vec2(cw - 12.0, chip_h)),
                     egui::Link::new(RichText::new(tf!("{n} more", n = todays.len() - shown)).small()),
                 );
                 if more.clicked() {
