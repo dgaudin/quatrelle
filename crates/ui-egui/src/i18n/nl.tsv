@@ -419,7 +419,6 @@
 	On from {from}	Aan vanaf {from}
 	On from {from} until {until}	Aan van {from} tot {until}
 	On until {until}	Aan tot {until}
-	Only between these days	Alleen tussen deze dagen
 	Privacy	Privacy
 	Reading	Lezen
 	Rules: {n}	Regels: {n}
@@ -3140,3 +3139,4 @@ presence	Offline	Offline
 	The sound the system has for new mail, at the system's volume	Het geluid dat het systeem voor nieuwe e-mail heeft, op het volume van het systeem
 	It says inside that it's from {claimed}, but no signature confirms that.	Binnenin staat dat het van {claimed} komt, maar geen handtekening bevestigt dat.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Het wordt getoond als afkomstig van het adres waarvan uw mailserver het heeft aangenomen. Wees voorzichtig met wat het vraagt.
+	Only between these times	Alleen tussen deze tijden

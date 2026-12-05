@@ -420,7 +420,6 @@
 	On from {from}	Ativadas a partir de {from}
 	On from {from} until {until}	Ativadas de {from} até {until}
 	On until {until}	Ativadas até {until}
-	Only between these days	Somente entre estes dias
 	Privacy	Privacidade
 	Reading	Leitura
 	Rules: {n}	Regras: {n}
@@ -3143,3 +3142,4 @@ presence	Offline	Offline
 	The sound the system has for new mail, at the system's volume	O som que o sistema tem para novos e-mails, no volume do sistema
 	It says inside that it's from {claimed}, but no signature confirms that.	Internamente diz ser de {claimed}, mas nenhuma assinatura confirma isso.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	É mostrada como do endereço do qual seu servidor de email a recebeu. Cuidado com o que ela pede.
+	Only between these times	Somente entre estes horários

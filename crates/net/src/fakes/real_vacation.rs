@@ -10,7 +10,8 @@
 //! ```
 //!
 //! EWS: grommunio. Replies are set first as Outlook sets them (from a day
-//! and a time, formatted), then saved from Quatrelle.
+//! and a time, formatted), then saved from Quatrelle. Sieve: Dovecot, Mailcow or Stalwart over
+//! ManageSieve (`real_vacation_sieve`).
 
 use quatrelle_model::job::Vacation;
 
@@ -69,4 +70,46 @@ fn real_vacation_ews_keeps_times_and_formatting() {
     let (_, start, _, inside, _) = ews_oof(&c, &user);
     assert_eq!((crate::jmap::utc_date(&start), inside.as_str()), (Some(1_796_392_800), "Back on Tuesday"));
     c.set_vacation(&Vacation::default()).unwrap();
+}
+
+/// Sieve: the script Quatrelle writes for replies with times of day, which the server compiles (a
+/// script it can't is refused), read back as written.
+///
+/// ```text
+/// QUATRELLE_REAL_SIEVE_VACATION="127.0.0.1 4190 user password" \
+///   cargo test -p quatrelle-net real_vacation_sieve -- --ignored --nocapture
+/// ```
+///
+/// The ManageSieve server in plain text (Dovecot, Mailcow, or Stalwart with plain-text sign-in
+/// allowed), its port, a user and password.
+#[test]
+#[ignore = "needs a real ManageSieve server in QUATRELLE_REAL_SIEVE_VACATION"]
+fn real_vacation_sieve_scripts_are_compiled() {
+    let Ok(v) = std::env::var("QUATRELLE_REAL_SIEVE_VACATION") else {
+        eprintln!("QUATRELLE_REAL_SIEVE_VACATION not set: skipped");
+        return;
+    };
+    let p: Vec<&str> = v.split_whitespace().collect();
+    let [host, port, user, password] = p.as_slice() else { panic!("QUATRELLE_REAL_SIEVE_VACATION: host port user password") };
+    let port: u16 = port.parse().unwrap();
+    let server = quatrelle_model::ServerConfig { host: host.to_string(), port, security: quatrelle_model::Security::None };
+    let mut c = crate::sieve::Client::connect(&server, port).unwrap();
+    c.login(user, password).unwrap();
+    let away = Vacation {
+        enabled: true,
+        subject: "Away".into(),
+        text: "Back on Monday".into(),
+        from: Some("2026-12-04".into()),
+        until: Some("2026-12-07".into()),
+        starts: Some("2026-12-04T14:00:00Z".into()),
+        ends: Some("2026-12-07T08:30:00Z".into()),
+        ..Default::default()
+    };
+    c.set_vacation(&away).unwrap();
+    let ours = c.get(crate::sieve::SCRIPT).unwrap();
+    eprintln!("{ours}");
+    assert!(ours.contains(r#"currentdate :zone "+0000" :value "ge" "time" "14:00:00""#), "{ours}");
+    assert_eq!(c.vacation().unwrap(), away);
+    c.set_vacation(&Vacation { enabled: false, ..away }).unwrap();
+    c.logout();
 }

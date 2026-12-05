@@ -209,6 +209,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 text: p::str(v, "text").unwrap_or_default().chars().take(20_000).collect(),
                 from: day("from"),
                 until: day("until"),
+                // The moments themselves, when given (a junk one is refused): kept as they are.
+                starts: day("starts"),
+                ends: day("ends"),
                 external: p::str(v, "external").map(|t| t.chars().take(20_000).collect::<String>()).filter(|t| !t.trim().is_empty()),
                 outside: match p::str(v, "outside").map(str::trim) {
                     None | Some("" | "all") => String::new(),
@@ -217,12 +220,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 },
                 html: html("html"),
                 external_html: html("externalHtml"),
-                // The moments come from the days and times (or the server's own, on days left as they were).
+                // Else the moments come from the days and times (or the server's own, on days left
+                // as they were).
                 ..Default::default()
             };
             s.set_vacation_at(&id, vacation, from_time, until_time)
         })
-        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local; Exchange and JMAP: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#),
+        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, kept as they are in place of the days' times), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#),
     ]
 }
 

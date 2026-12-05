@@ -419,7 +419,6 @@
 	On from {from}	{from}부터 켜짐
 	On from {from} until {until}	{from}부터 {until}까지 켜짐
 	On until {until}	{until}까지 켜짐
-	Only between these days	이 기간에만
 	Privacy	개인 정보
 	Reading	읽기
 	Rules: {n}	규칙: {n}
@@ -3142,3 +3141,4 @@ presence	Offline	오프라인
 	The sound the system has for new mail, at the system's volume	시스템이 새 메일에 쓰는 소리를 시스템 음량으로 재생합니다
 	It says inside that it's from {claimed}, but no signature confirms that.	내부에는 {claimed}에게서 왔다고 되어 있지만, 이를 확인하는 서명은 없습니다.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	메일 서버가 받은 주소에서 온 것으로 표시됩니다. 요청하는 내용에 주의하세요.
+	Only between these times	이 기간에만

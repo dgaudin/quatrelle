@@ -419,7 +419,6 @@
 	On from {from}	Включены с {from}
 	On from {from} until {until}	Включены с {from} по {until}
 	On until {until}	Включены до {until}
-	Only between these days	Только в эти дни
 	Privacy	Конфиденциальность
 	Reading	Чтение
 	Rules: {n}	Правил: {n}
@@ -3144,3 +3143,4 @@ presence	Offline	Не в сети
 	The sound the system has for new mail, at the system's volume	Звук, который система использует для новой почты, с громкостью системы
 	It says inside that it's from {claimed}, but no signature confirms that.	Внутри указано, что письмо от {claimed}, но ни одна подпись этого не подтверждает.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Письмо показано как отправленное с адреса, с которого его принял почтовый сервер. Будьте осторожны с тем, о чём оно просит.
+	Only between these times	Только в этот период

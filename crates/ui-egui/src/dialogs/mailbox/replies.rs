@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The dialog of an account's automatic replies. Where the server keeps moments and HTML
-//! (Exchange, JMAP) it shows each day with its time in the local zone and edits each reply
-//! formatted, as Outlook's does; Sieve keeps days and plain text only.
+//! The dialog of an account's automatic replies: each day with its time in the local zone, as
+//! Outlook's (every server keeps the moments: Exchange and JMAP, and Quatrelle's Sieve script,
+//! issue #330); where the server keeps HTML (Exchange, JMAP) each reply is edited formatted, Sieve
+//! keeping plain text.
 
 use super::*;
 use quatrelle_engine::mime::rich::{PICTURE, Styles};
@@ -99,11 +100,11 @@ pub struct VacationForm {
     pub enabled: bool,
     pub subject: String,
     pub text: String,
-    /// Only between two days.
+    /// Only between two days, at these times of day.
     pub dated: bool,
     pub from: String,
     pub until: String,
-    /// The times of day on them (`HH:MM`, local), where the server keeps moments.
+    /// The times of day on them (`HH:MM`, local).
     pub from_time: String,
     pub until_time: String,
     /// Exchange keeps a reply for people inside the organisation and one for those outside.
@@ -114,9 +115,8 @@ pub struct VacationForm {
     /// Who outside gets one: `all`, `known` or `none`.
     pub outside: String,
     pub error: Option<String>,
-    /// The server keeps moments and HTML (Exchange, JMAP): the replies are edited formatted and
-    /// the days have times.
-    pub moments: bool,
+    /// The server keeps HTML (Exchange, JMAP): the replies are edited formatted.
+    pub rich: bool,
     /// The clock the times are shown in.
     pub clock: Clock,
     pub(crate) inside_edit: Option<Box<ReplyEdit>>,
@@ -131,9 +131,8 @@ impl VacationForm {
 
     pub(crate) fn params(&self) -> serde_json::Value {
         let day = |d: &str| if self.dated && !d.trim().is_empty() { json!(d.trim()) } else { serde_json::Value::Null };
-        let time = |d: &str, t: &str| {
-            if self.moments && self.dated && !d.trim().is_empty() && !t.trim().is_empty() { json!(t.trim()) } else { serde_json::Value::Null }
-        };
+        let time =
+            |d: &str, t: &str| if self.dated && !d.trim().is_empty() && !t.trim().is_empty() { json!(t.trim()) } else { serde_json::Value::Null };
         let mut p = json!({
             "account": self.account,
             "enabled": self.enabled,
@@ -141,11 +140,9 @@ impl VacationForm {
             "text": self.words(),
             "from": day(&self.from),
             "until": day(&self.until),
+            "fromTime": time(&self.from, &self.from_time),
+            "untilTime": time(&self.until, &self.until_time),
         });
-        if self.moments {
-            p["fromTime"] = time(&self.from, &self.from_time);
-            p["untilTime"] = time(&self.until, &self.until_time);
-        }
         if let Some(e) = &self.inside_edit
             && !e.compose.body.trim().is_empty()
             && let Some(h) = e.html()
@@ -221,26 +218,17 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
     ui.radio_value(&mut f.enabled, true, tl!("Send automatic replies"));
     ui.add_enabled_ui(f.enabled, |ui| {
         ui.add_space(4.0);
-        if ui.checkbox(&mut f.dated, tl!("Only between these days")).changed()
-            && f.dated
-            && f.moments
-            && f.from.trim().is_empty()
-            && f.until.trim().is_empty()
-        {
+        if ui.checkbox(&mut f.dated, tl!("Only between these times")).changed() && f.dated && f.from.trim().is_empty() && f.until.trim().is_empty() {
             f.prefill();
         }
         if f.dated {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tl!("From"));
                 ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.from).hint_text("YYYY-MM-DD"));
-                if f.moments {
-                    time_choice(ui, "vacation-from-time", &mut f.from_time);
-                }
+                time_choice(ui, "vacation-from-time", &mut f.from_time);
                 ui.label(tl!("Until"));
                 ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.until).hint_text("YYYY-MM-DD"));
-                if f.moments {
-                    time_choice(ui, "vacation-until-time", &mut f.until_time);
-                }
+                time_choice(ui, "vacation-until-time", &mut f.until_time);
             });
         }
         ui.add_space(4.0);
@@ -298,16 +286,32 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
     !cancel
 }
 
+/// When the replies start and stop, as File › Info says it: each end's local day, with its time
+/// unless it's the whole day (00:00 at the start, 23:59 at the end), the day written as the
+/// interface's language writes it (issue #330).
+pub(crate) fn shown_when(v: &Vacation, clock: &Clock) -> (Option<String>, Option<String>) {
+    let one = |at: &Option<String>, day: &Option<String>, last: bool| match at.as_deref().and_then(moment) {
+        Some(t) => {
+            let (d, minutes) = local_parts(t, clock);
+            let whole = minutes == if last { 23 * 60 + 59 } else { 0 };
+            Some(crate::i18n::date(&if whole { d } else { format!("{d} {}", clock_string(minutes)) }))
+        }
+        None => day.as_deref().map(crate::i18n::date),
+    };
+    (one(&v.starts, &v.from, false), one(&v.ends, &v.until, true))
+}
+
 impl Dialog {
     /// Automatic replies; `exchange`: the server keeps a reply for outside the organisation too;
-    /// `moments`: it keeps the moments they start and stop and the replies' HTML (Exchange, JMAP),
+    /// `rich`: it keeps the replies' HTML (Exchange, JMAP). The moments they start and stop are
     /// shown and set in the local zone of `clock`.
-    pub fn vacation(account: &str, v: &Vacation, exchange: bool, moments: bool, clock: &Clock) -> Dialog {
+    pub fn vacation(account: &str, v: &Vacation, exchange: bool, rich: bool, clock: &Clock) -> Dialog {
         // Each end as its local day and time: the server's moment when it has one (the day it falls on
-        // here is the one Outlook shows), else the day with its first or last minute.
+        // here is the one Outlook shows), else the day with its first or last minute (a script
+        // written by an earlier Quatrelle keeps days alone).
         let end = |at: &Option<String>, day: &Option<String>, last: bool| -> (String, String) {
             match (at.as_deref().and_then(moment), day) {
-                (Some(t), _) if moments => {
+                (Some(t), _) => {
                     let (day, minutes) = local_parts(t, clock);
                     (day, clock_string(minutes))
                 }
@@ -316,8 +320,8 @@ impl Dialog {
             }
         };
         let ((from, from_time), (until, until_time)) = (end(&v.starts, &v.from, false), end(&v.ends, &v.until, true));
-        let inside_edit = moments.then(|| Box::new(ReplyEdit::new(crate::rich_edit::VACATION_ID, account, v.html.as_deref(), &v.text)));
-        let outside_edit = (moments && exchange).then(|| {
+        let inside_edit = rich.then(|| Box::new(ReplyEdit::new(crate::rich_edit::VACATION_ID, account, v.html.as_deref(), &v.text)));
+        let outside_edit = (rich && exchange).then(|| {
             Box::new(ReplyEdit::new(
                 crate::rich_edit::VACATION_OUTSIDE_ID,
                 account,
@@ -340,7 +344,7 @@ impl Dialog {
             external: v.external.clone().unwrap_or_default(),
             outside: if v.outside.is_empty() { "all".into() } else { v.outside.clone() },
             error: None,
-            moments,
+            rich,
             clock: *clock,
             inside_edit,
             outside_edit,

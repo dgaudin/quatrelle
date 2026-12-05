@@ -129,3 +129,31 @@ fn junk_times_are_refused() {
     let v = saved(&mut s, &id, json!({"html": "x".repeat(300_000)}));
     assert_eq!(v.html.map(|h| h.len()), Some(200_000));
 }
+
+/// On an IMAP server, Quatrelle's Sieve script tests the moments too (issue #330: it compared the
+/// days on the server's own clock): the local days and times become UTC moments as for Exchange,
+/// the moments themselves are taken as given, and junk ones, or an end before the start, refused.
+#[test]
+fn an_imap_servers_replies_get_moments_too() {
+    let mut s = Session::open(Some(temp("replies-sieve")), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    assert!(s.account(&id).is_some_and(|a| a.config.is_imap()));
+    s.clock = quatrelle_model::dates::Clock::new(NOW, 3600).in_zone(quatrelle_model::zone::Zone::named("Europe/Paris"));
+    let v = saved(&mut s, &id, json!({"from": "2026-12-05", "fromTime": "16:00", "until": "2026-12-06"}));
+    assert_eq!((v.starts.as_deref(), v.ends.as_deref()), (Some("2026-12-05T15:00:00Z"), Some("2026-12-06T22:59:59Z")));
+    let v = saved(&mut s, &id, json!({"starts": "2026-12-05T15:00:30Z", "ends": "2026-12-07T08:00:00Z"}));
+    assert_eq!((v.starts.as_deref(), v.ends.as_deref(), v.from), (Some("2026-12-05T15:00:30Z"), Some("2026-12-07T08:00:00Z"), None));
+    for bad in [
+        json!({"starts": "tomorrow"}),
+        json!({"ends": "2026-12-05T25:00:00Z"}),
+        json!({"starts": "2026-12-05"}),
+        json!({"starts": "2026-12-07T08:00:00Z", "ends": "2026-12-05T15:00:00Z"}),
+    ] {
+        let mut p = bad.clone();
+        p["account"] = json!(id);
+        p["text"] = json!("Away");
+        assert!(matches!(s.run("account.setVacation", &p), Err(CmdError::Params(_))), "{bad}");
+    }
+    assert!(s.take_jobs().is_empty());
+}

@@ -7,6 +7,7 @@ use super::*;
 
 mod replies;
 pub use replies::VacationForm;
+pub(crate) use replies::shown_when;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {

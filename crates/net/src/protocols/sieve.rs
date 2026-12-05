@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Automatic replies and inbox rules on IMAP servers: a small ManageSieve client (RFC 5804)
 //! that keeps a Sieve script (RFC 5228) named `quatrelle` with a `vacation` action (RFC 5230),
-//! limited to a date range with `currentdate` (RFC 5260) when one is set, and the rules marked
+//! limited to a date range with `currentdate` (RFC 5260) when one is set (to the second, in UTC,
+//! where its moments are known: [`reply`]), and the rules marked
 //! "also run on the server" (filing mail with `fileinto`, marking it with `imap4flags`).
 //!
 //! The script is Quatrelle's own: the settings it was made from are kept in its first lines, so
@@ -18,7 +19,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 
-use quatrelle_model::job::{Vacation, is_day};
+use quatrelle_model::job::{Vacation, is_day, moment};
 use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary};
 use quatrelle_model::{PINNED, Security, ServerConfig, keyword_for, utf7};
 
@@ -355,7 +356,8 @@ impl<S: Read + Write> Client<S> {
             Some(a) if a != SCRIPT => Some(a.to_string()),
             _ => previous.filter(|p| names.contains(p)),
         };
-        let dated = s.vacation.from.is_some() || s.vacation.until.is_some();
+        let v = &s.vacation;
+        let dated = v.from.is_some() || v.until.is_some() || v.starts.is_some() || v.ends.is_some();
         let files = s.rules.iter().any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_))));
         let marks = s
             .rules
@@ -453,7 +455,10 @@ pub fn script(s: &Settings, include: Option<&str>) -> String {
     }
     let from = v.from.as_deref().filter(|d| is_day(d));
     let until = v.until.as_deref().filter(|d| is_day(d));
-    let dated = v.enabled && (from.is_some() || until.is_some());
+    // To the second where the moments are known (issue #330: times of day, as Outlook has them).
+    let starts = v.starts.as_deref().and_then(moment);
+    let ends = v.ends.as_deref().and_then(moment);
+    let dated = v.enabled && (from.is_some() || until.is_some() || starts.is_some() || ends.is_some());
     let files = s.rules.iter().any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_))));
     let marks = s
         .rules
@@ -486,11 +491,16 @@ pub fn script(s: &Settings, include: Option<&str>) -> String {
     }
     if v.enabled {
         let mut tests = Vec::new();
-        if let Some(d) = from {
-            tests.push(format!("currentdate :value \"ge\" \"date\" {}", sieve_str(d)));
+        // Scripts from days alone (an earlier Quatrelle's) are still written as they were.
+        match (starts, from) {
+            (Some(t), _) => tests.push(reply::moment_test(t, true)),
+            (None, Some(d)) => tests.push(format!("currentdate :value \"ge\" \"date\" {}", sieve_str(d))),
+            (None, None) => {}
         }
-        if let Some(d) = until {
-            tests.push(format!("currentdate :value \"le\" \"date\" {}", sieve_str(d)));
+        match (ends, until) {
+            (Some(t), _) => tests.push(reply::moment_test(t, false)),
+            (None, Some(d)) => tests.push(format!("currentdate :value \"le\" \"date\" {}", sieve_str(d))),
+            (None, None) => {}
         }
         let subject = if v.subject.trim().is_empty() { String::new() } else { format!(":subject {} ", sieve_str(v.subject.trim())) };
         let action = format!("vacation :days 1 {subject}{};\r\n", sieve_str(&v.text));
@@ -616,6 +626,7 @@ pub fn included_scripts(script: &str) -> Vec<String> {
 }
 
 mod parse;
+mod reply;
 
 pub(crate) use parse::clean;
 pub use parse::parse_rules;

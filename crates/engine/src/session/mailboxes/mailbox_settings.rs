@@ -113,14 +113,21 @@ impl Session {
     }
 
     /// [`Session::set_vacation`] with the local times of day (minutes since midnight) the first
-    /// and last day begin and end at, where the server keeps moments (Exchange, JMAP): each day
-    /// becomes its UTC moment in the local zone, summer time as it was on that day. A day without
-    /// a time keeps the server's moment while it's the day the server has, else it's the day's
-    /// start (local 00:00) or end (local 23:59:59).
+    /// and last day begin and end at: each day becomes its UTC moment in the local zone, summer
+    /// time as it was on that day, whatever the server (Exchange and JMAP keep the moments;
+    /// Quatrelle's Sieve script tests them in UTC, where it compared days on the server's own
+    /// clock, issue #330). A day without a time keeps the server's moment while it's the day the
+    /// server has, else it's the day's start (local 00:00) or end (local 23:59:59). Moments given
+    /// (`starts`, `ends`) are kept as they are.
     pub fn set_vacation_at(&mut self, account: &str, mut v: Vacation, from_time: Option<u32>, until_time: Option<u32>) -> CmdResult {
         for d in [&v.from, &v.until].into_iter().flatten() {
             if !quatrelle_model::job::is_day(d) {
                 return Err(CmdError::Params(format!("`{d}` is not a date (YYYY-MM-DD)")));
+            }
+        }
+        for m in [&v.starts, &v.ends].into_iter().flatten() {
+            if quatrelle_model::job::moment(m).is_none() {
+                return Err(CmdError::Params(format!("`{m}` is not a moment (YYYY-MM-DDTHH:MM:SSZ)")));
             }
         }
         if let (Some(a), Some(b)) = (&v.from, &v.until)
@@ -131,49 +138,44 @@ impl Session {
         if v.enabled && v.text.trim().is_empty() {
             return Err(CmdError::Params("write the reply first".into()));
         }
+        let clock = self.clock;
         let a = self.account_mut(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         if a.is_local() {
             return Err(CmdError::Params("the sample mailbox has no server".into()));
         }
-        // Only where the server keeps moments (Sieve's are days).
-        if a.config.ews.is_some() || a.config.graph.is_some() || a.config.jmap.is_some() {
-            let clock = self.clock;
-            let a = self.account_mut(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
-            let was = match &a.vacation {
-                VacationState::Loaded(was) => Some(was.clone()),
-                _ => None,
+        let was = match &a.vacation {
+            VacationState::Loaded(was) => Some(was.clone()),
+            _ => None,
+        };
+        // A day left as it was keeps the time the server has on it (issue #330: Outlook's
+        // "Friday 14:00" became all of Friday when saved here).
+        if v.starts.is_none()
+            && let Some(day) = v.from.clone()
+        {
+            v.starts = match from_time {
+                Some(m) => quatrelle_model::job::local_moment(&day, m, false, &clock).map(quatrelle_model::dates::utc_stamp),
+                None => match &was {
+                    Some(w) if w.from.as_deref() == Some(&day) && w.starts.is_some() => w.starts.clone(),
+                    _ => quatrelle_model::job::local_moment(&day, 0, false, &clock).map(quatrelle_model::dates::utc_stamp),
+                },
             };
-            // A day left as it was keeps the time the server has on it (issue #330: Outlook's
-            // "Friday 14:00" became all of Friday when saved here).
-            if v.starts.is_none()
-                && let Some(day) = v.from.clone()
-            {
-                v.starts = match from_time {
-                    Some(m) => quatrelle_model::job::local_moment(&day, m, false, &clock).map(quatrelle_model::dates::utc_stamp),
-                    None => match &was {
-                        Some(w) if w.from.as_deref() == Some(&day) && w.starts.is_some() => w.starts.clone(),
-                        _ => quatrelle_model::job::local_moment(&day, 0, false, &clock).map(quatrelle_model::dates::utc_stamp),
-                    },
-                };
-            }
-            if v.ends.is_none()
-                && let Some(day) = v.until.clone()
-            {
-                v.ends = match until_time {
-                    Some(m) => quatrelle_model::job::local_moment(&day, m, true, &clock).map(quatrelle_model::dates::utc_stamp),
-                    None => match &was {
-                        Some(w) if w.until.as_deref() == Some(&day) && w.ends.is_some() => w.ends.clone(),
-                        _ => quatrelle_model::job::local_moment(&day, 23 * 60 + 59, true, &clock).map(quatrelle_model::dates::utc_stamp),
-                    },
-                };
-            }
-            if let (Some(a), Some(b)) = (&v.starts, &v.ends)
-                && quatrelle_model::job::moment(a) > quatrelle_model::job::moment(b)
-            {
-                return Err(CmdError::Params("the replies end before they start".into()));
-            }
         }
-        let a = self.account_mut(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
+        if v.ends.is_none()
+            && let Some(day) = v.until.clone()
+        {
+            v.ends = match until_time {
+                Some(m) => quatrelle_model::job::local_moment(&day, m, true, &clock).map(quatrelle_model::dates::utc_stamp),
+                None => match &was {
+                    Some(w) if w.until.as_deref() == Some(&day) && w.ends.is_some() => w.ends.clone(),
+                    _ => quatrelle_model::job::local_moment(&day, 23 * 60 + 59, true, &clock).map(quatrelle_model::dates::utc_stamp),
+                },
+            };
+        }
+        if let (Some(a), Some(b)) = (&v.starts, &v.ends)
+            && quatrelle_model::job::moment(a) > quatrelle_model::job::moment(b)
+        {
+            return Err(CmdError::Params("the replies end before they start".into()));
+        }
         a.vacation = VacationState::Loading;
         self.jobs.push(Job::SetVacation { account: account.to_string(), vacation: v });
         self.watch_own_vacation(account);

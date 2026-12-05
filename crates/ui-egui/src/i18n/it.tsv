@@ -419,7 +419,6 @@
 	On from {from}	Attive dal {from}
 	On from {from} until {until}	Attive dal {from} al {until}
 	On until {until}	Attive fino al {until}
-	Only between these days	Solo tra questi giorni
 	Privacy	Privacy
 	Reading	Lettura
 	Rules: {n}	Regole: {n}
@@ -3142,3 +3141,4 @@ presence	Offline	Offline
 	The sound the system has for new mail, at the system's volume	Il suono che il sistema ha per la nuova posta, al volume del sistema
 	It says inside that it's from {claimed}, but no signature confirms that.	All’interno dice di provenire da {claimed}, ma nessuna firma lo conferma.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	Viene mostrato come proveniente dall’indirizzo da cui il server di posta l’ha ricevuto. Fai attenzione a ciò che chiede.
+	Only between these times	Solo tra questi orari

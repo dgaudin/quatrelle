@@ -178,7 +178,8 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
         VacationState::Unknown | VacationState::Loading => (t.faint, tl!("Checking with the server…").to_string()),
         VacationState::Loaded(v) if v.enabled => (
             t.ok,
-            match (&v.from, &v.until) {
+            // Their moments in this computer's zone, as the dialog shows them (issue #330).
+            match crate::dialogs::shown_when(v, clock) {
                 (Some(f), Some(u)) => tf!("On from {from} until {until}", from = f, until = u),
                 (Some(f), None) => tf!("On from {from}", from = f),
                 (None, Some(u)) => tf!("On until {until}", until = u),
@@ -203,9 +204,9 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
                     };
                     // Exchange keeps one reply for inside the organisation and one for outside.
                     let exchange = a.config.ews.is_some() || a.config.graph.is_some();
-                    // Exchange and JMAP keep the moments they start and stop, and the replies formatted.
-                    let moments = exchange || a.config.jmap.is_some();
-                    acts.push(Action::Dialog(Dialog::vacation(&id, &current, exchange, moments, clock)));
+                    // Exchange and JMAP keep the replies formatted (every server keeps their moments).
+                    let rich = exchange || a.config.jmap.is_some();
+                    acts.push(Action::Dialog(Dialog::vacation(&id, &current, exchange, rich, clock)));
                 }
                 if matches!(a.vacation, VacationState::Loading) {
                     ui.spinner();

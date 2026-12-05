@@ -419,7 +419,6 @@
 	On from {from}	{from} からオン
 	On from {from} until {until}	{from} から {until} までオン
 	On until {until}	{until} までオン
-	Only between these days	この期間だけ
 	Privacy	プライバシー
 	Reading	閲覧
 	Rules: {n}	ルール: {n}
@@ -3140,3 +3139,4 @@ presence	Offline	オフライン
 	The sound the system has for new mail, at the system's volume	システムが新着メール用に用意しているサウンドを、システムの音量で鳴らします
 	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	メール サーバーが受け取った送信元のアドレスで表示しています。求められている内容には注意してください。
+	Only between these times	この期間のみ

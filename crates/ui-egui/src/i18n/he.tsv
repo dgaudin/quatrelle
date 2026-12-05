@@ -419,7 +419,6 @@
 	On from {from}	פועל מ-{from}
 	On from {from} until {until}	פועל מ-{from} עד {until}
 	On until {until}	פועל עד {until}
-	Only between these days	רק בין הימים האלה
 	Privacy	פרטיות
 	Reading	קריאה
 	Rules: {n}	כללים: {n}
@@ -3139,3 +3138,4 @@ presence	Offline	לא מחובר
 	The sound the system has for new mail, at the system's volume	הצליל שיש למערכת לדואר חדש, בעוצמת הקול של המערכת
 	It says inside that it's from {claimed}, but no signature confirms that.	בתוכה כתוב שהיא מאת {claimed}, אבל שום חתימה לא מאשרת זאת.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	היא מוצגת כאילו נשלחה מהכתובת שממנה שרת הדואר קיבל אותה. היזהרו במה שהיא מבקשת.
+	Only between these times	רק בין המועדים האלה

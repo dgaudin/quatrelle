@@ -10,8 +10,8 @@ fn paris() -> Clock {
     Clock::new(1_796_379_600 + 20 * 60, 3600).in_zone(Zone::named("Europe/Paris"))
 }
 
-fn form(v: &Vacation, moments: bool) -> Box<VacationForm> {
-    match Dialog::vacation("a", v, true, moments, &paris()) {
+fn form(v: &Vacation, rich: bool) -> Box<VacationForm> {
+    match Dialog::vacation("a", v, true, rich, &paris()) {
         Dialog::Vacation(f) => f,
         _ => panic!("a replies dialog"),
     }
@@ -51,9 +51,9 @@ fn moments_show_as_local_days_and_times() {
     };
     let f = form(&v, true);
     assert_eq!((f.from.as_str(), f.from_time.as_str(), f.until.as_str(), f.until_time.as_str()), ("2026-12-05", "16:00", "2026-12-06", "17:15"));
-    // Where the server keeps days only, they're the days.
+    // Where the server keeps plain text (Sieve), the times are shown and sent all the same.
     let f = form(&v, false);
-    assert_eq!((f.from.as_str(), f.until.as_str(), f.params()["fromTime"].is_null()), ("2026-12-05", "2026-12-06", true));
+    assert_eq!((f.from.as_str(), f.from_time.as_str(), f.params()["fromTime"].as_str()), ("2026-12-05", "16:00", Some("16:00")));
 }
 
 /// The server's HTML is read as the text it shows, formatting kept; too long, or with nothing in
@@ -119,4 +119,24 @@ fn a_reply_left_as_it_was_goes_back_as_the_server_has_it() {
         e.compose.body.push_str(" now");
     }
     assert!(f.params()["html"].as_str().is_some_and(|h| h.contains("now")));
+}
+
+/// File › Info says when they start and stop as the dialog shows them: local days and times, a
+/// whole day as its day alone; days alone (an earlier Quatrelle's Sieve script) as they are.
+#[test]
+fn info_says_the_moments_as_local_days_and_times() {
+    let v = Vacation {
+        enabled: true,
+        text: "Away".into(),
+        from: Some("2026-12-05".into()),
+        until: Some("2026-12-06".into()),
+        starts: Some("2026-12-04T23:00:00Z".into()),
+        ends: Some("2026-12-06T16:15:00Z".into()),
+        ..Default::default()
+    };
+    assert_eq!(shown_when(&v, &paris()), (Some("2026-12-05".into()), Some("2026-12-06 17:15".into())));
+    let whole = Vacation { starts: Some("2026-12-05T15:00:00Z".into()), ends: Some("2026-12-06T22:59:59Z".into()), ..v.clone() };
+    assert_eq!(shown_when(&whole, &paris()), (Some("2026-12-05 16:00".into()), Some("2026-12-06".into())));
+    let days = Vacation { starts: None, ends: None, until: None, ..v };
+    assert_eq!(shown_when(&days, &paris()), (Some("2026-12-05".into()), None));
 }

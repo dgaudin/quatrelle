@@ -14,10 +14,10 @@ fn paris() -> Clock {
 }
 
 /// The replies' dialog drawn for `v`, the words in it, and the dialog.
-fn dialog(name: &str, v: &Vacation, exchange: bool, moments: bool) -> (Vec<String>, MailApp) {
+fn dialog(name: &str, v: &Vacation, exchange: bool, rich: bool) -> (Vec<String>, MailApp) {
     let (mut a, _) = app(name);
     let ctx = egui::Context::default();
-    a.ui.dialog = Some(Dialog::vacation("sample", v, exchange, moments, &paris()));
+    a.ui.dialog = Some(Dialog::vacation("sample", v, exchange, rich, &paris()));
     for _ in 0..3 {
         frame_sized(&ctx, &mut a, vec![], SIZE);
     }
@@ -58,16 +58,19 @@ fn the_dialog_shows_the_hours_and_the_reply_formatted() {
     assert!(!words.iter().any(|w| w.contains("formatted on your server")), "{words:?}");
 }
 
-/// A server that keeps days only (Sieve): plain text, no hours.
+/// Quatrelle's Sieve script (issue #330): plain text, and hours too. Days alone (as an earlier
+/// Quatrelle wrote them) are whole days; its moments are the local times they fall on.
 #[test]
-fn a_server_with_days_only_shows_plain_text_and_no_hours() {
+fn a_sieve_server_shows_plain_text_and_hours() {
     let v =
         Vacation { enabled: true, text: "**Away**".into(), from: Some("2026-12-05".into()), until: Some("2026-12-06".into()), ..Default::default() };
     let (words, a) = dialog("replies-sieve", &v, false, false);
-    assert!(words.iter().any(|w| w == "**Away**") && !words.iter().any(|w| w == "16:00" || w == "00:00"), "{words:?}");
+    assert!(words.iter().any(|w| w == "**Away**") && words.iter().any(|w| w == "00:00") && words.iter().any(|w| w == "23:59"), "{words:?}");
     let Some(Dialog::Vacation(f)) = &a.ui.dialog else { panic!("open") };
     let p = f.params();
-    assert!(p.get("fromTime").is_none() && p.get("html").is_none(), "{p}");
+    assert_eq!((p["fromTime"].as_str(), p["untilTime"].as_str(), p.get("html")), (Some("00:00"), Some("23:59"), None), "{p}");
+    let (words, _) = dialog("replies-sieve-times", &Vacation { html: None, formatted: false, ..scheduled() }, false, false);
+    assert!(["16:00", "17:00"].iter().all(|t| words.iter().any(|w| w == t)), "{words:?}");
 }
 
 /// Save sends the local times and the reply's HTML and plain words.
