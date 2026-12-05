@@ -12,6 +12,7 @@ mod permissions;
 mod public_pages;
 mod rules;
 mod shared;
+mod subject;
 mod zones;
 
 /// Gap #7: searching Exchange through EWS (`QueryString`, and a `Restriction` for the read

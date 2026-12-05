@@ -51,6 +51,33 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
         }
         return;
     };
+    // A subject changed (adapted from upstream 8b0e7fa): a checked copy put in the message's
+    // place (`quatrelle_jmap::set_subject`); the changes waiting after it, and the window, follow.
+    if let Op::SetSubject { key, subject, was } = &op {
+        let mut st = state(sh, id);
+        let made = quatrelle_jmap::set_subject(&c, &mut st, &store(sh), key, subject).await;
+        put_state(sh, id, st);
+        match made {
+            Ok(Some(r)) => {
+                if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
+                    a.ops.iter_mut().for_each(|o| o.rekey(key, &r.to));
+                }
+                emit(sh, Event::Replaced { from: key.clone(), to: r.to, kept: r.kept });
+            }
+            // Gone from the server, or the subject it has already: no copy is coming.
+            Ok(None) => emit(sh, Event::Replaced { from: key.clone(), to: key.clone(), kept: None }),
+            // Refused: the subject the server has back in the list here; the message as it was.
+            Err(e) => {
+                let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                if let Err(e) = store(sh).apply_op(id, &back) {
+                    log::warn!("{id}: the subject it had isn't back in the list: {e}");
+                }
+                emit(sh, Event::OpFailed { account: id.to_string(), op: op.clone(), error: e.to_string() });
+            }
+        }
+        sync_one(sh, id, &key.folder).await;
+        return;
+    }
     let st = state(sh, id);
     match quatrelle_jmap::apply_remote(&c, &st, &op).await {
         Ok(()) => {
@@ -63,6 +90,8 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
                     relist(sh, id).await;
                 }
                 Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::Expunge { .. } | Op::SetArchiveTag { .. } => {}
+                // Made above, with its copy.
+                Op::SetSubject { .. } => {}
                 // Refused by JMAP: never here.
                 Op::MoveToDeletedItems { .. }
                 | Op::CreateCalendar { .. }

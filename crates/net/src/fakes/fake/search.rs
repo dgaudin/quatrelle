@@ -89,6 +89,7 @@ fn search_key(ctx: &SearchCtx<'_>, keys: &[String], i: usize) -> (bool, usize) {
         "UNSEEN" => (!ctx.m.flags.iter().any(|f| f == "\\Seen"), 1),
         "SEEN" => (ctx.m.flags.iter().any(|f| f == "\\Seen"), 1),
         "FLAGGED" => (ctx.m.flags.iter().any(|f| f == "\\Flagged"), 1),
+        "DELETED" => (ctx.m.flags.iter().any(|f| f == "\\Deleted"), 1),
         "UNFLAGGED" => (!ctx.m.flags.iter().any(|f| f == "\\Flagged"), 1),
         "UID" => (in_set(ctx.m.uid, &arg, ctx.max), 2),
         "TEXT" => (ctx.raw.contains(&arg), 2),

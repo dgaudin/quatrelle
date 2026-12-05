@@ -59,8 +59,18 @@ impl Echoes {
                         m.flags.follow_up.title = t.clone().unwrap_or_default();
                     }
                 }
+                // A subject changed where it is (Exchange, Microsoft 365): read before it was.
+                Op::SetSubject { subject, .. } => m.subject = subject.clone(),
                 _ => {}
             }
+        }
+    }
+
+    /// A message the server replaced by a copy (its subject changed, issue #392): the changes
+    /// waiting that name it name the copy.
+    pub(crate) fn rekey(&mut self, from: &MessageKey, to: &MessageKey) {
+        for (_, op) in self.0.values_mut().flatten() {
+            op.rekey(from, to);
         }
     }
 

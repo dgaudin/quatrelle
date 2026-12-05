@@ -59,6 +59,18 @@ impl Store {
         Ok(())
     }
 
+    /// A message's source kept here written again as `change` makes it (its subject changed,
+    /// issue #392): whether there was one. Only whole sources are kept here (a message's text
+    /// that came first is shown, never stored), so each is the message itself.
+    pub fn rewrite_body(&self, key: &MessageKey, change: impl Fn(&[u8]) -> Vec<u8>) -> Result<bool> {
+        let Some(raw) = self.load_body(key)? else { return Ok(false) };
+        let new = change(&raw);
+        if new != raw {
+            self.write_body(key, &new)?;
+        }
+        Ok(true)
+    }
+
     /// Many message sources at once: one transaction for all of them in a data file (importing
     /// hundreds of thousands, a commit each spent most of the time waiting for the disk).
     pub fn write_bodies(&self, bodies: &[(MessageKey, Vec<u8>)]) -> Result<()> {

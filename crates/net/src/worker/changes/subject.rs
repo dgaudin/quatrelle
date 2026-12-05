@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! A message's subject changed on its server (issue #392). An IMAP server keeps a message as it
+//! came (RFC 3501 §2.3.1.1: a UID names one that never changes), so a copy with the new subject
+//! is appended to its folder, marked and dated as it is (§6.3.11), its UID learnt from APPENDUID
+//! (RFC 4315) or found among those numbered since; it's read back and checked; and only then is
+//! the message deleted. There's at least one copy on the server at every step:
+//!
+//! - the copy is checked before anything is deleted: found by its Message-ID, and its whole
+//!   source, read back, the one appended byte for byte but for its `Subject:` field
+//!   ([`quatrelle_mime::is_copy_of`]);
+//! - not found, not the same, or the server answering with the message's own number: the copy
+//!   appended goes again (only one this try numbered, never a message that was there before),
+//!   the message stays, the change is refused;
+//! - the message not deleted after its copy was checked: both stay (one too many, never none),
+//!   and that's said ([`Replacement::kept`]);
+//! - an answer that never came: tried again from the start, the copy put before is found by its
+//!   Message-ID and its source, and none is put twice.
+//!
+//! Exchange and Microsoft 365 change it in place; a POP account's message and a data file's are
+//! rewritten here ([`subject_locally`]).
+
+use super::*;
+use crate::sync::SearchArg;
+pub(crate) use quatrelle_jmap::Replacement;
+use std::io::{Read, Write};
+
+/// The most messages looked at for a copy put before.
+const COPIES_MAX: usize = 50;
+
+/// The most of those, with the subject given, whose whole source is read to tell the copy.
+const SOURCES_MAX: usize = 8;
+
+/// Why a change is refused when the copy put isn't the one checked: the message stays.
+const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on the server, so the message was kept as it was";
+
+/// `raw` with each bare line feed given its carriage return: what IMAP sends (RFC 3501 §6.3.11),
+/// so what's read back is what was sent.
+fn crlf(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len().saturating_add(raw.len() / 32));
+    for (i, b) in raw.iter().enumerate() {
+        if *b == b'\n' && (i == 0 || raw.get(i - 1) != Some(&b'\r')) {
+            out.push(b'\r');
+        }
+        out.push(*b);
+    }
+    out
+}
+
+/// The flags a copy is appended with: the message's own, but `\Recent`, which only a server sets,
+/// and `\Deleted` (one marked deleted by another program meanwhile): the copy would go with the
+/// next expunge.
+fn append_flags(flags: &[String]) -> String {
+    let own = |f: &&String| !f.eq_ignore_ascii_case("\\Recent") && !f.eq_ignore_ascii_case("\\Deleted") && !f.starts_with("\\*");
+    flags.iter().filter(own).take(64).cloned().collect::<Vec<_>>().join(" ")
+}
+
+/// Give message `key` the subject `subject` on an IMAP server: its copy now, `None` when it's gone
+/// from the server (nothing done then). Deleted with the account's `trash`, as any message is
+/// (Gmail's).
+pub(crate) fn imap_set_subject<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    key: &MessageKey,
+    subject: &str,
+    trash: Option<&str>,
+) -> Result<Option<Replacement>> {
+    let info = c.select(&key.folder, false)?;
+    // Numbered anew: the message as it was known is gone.
+    if info.validity != key.validity {
+        return Ok(None);
+    }
+    // A folder the user may read but not change (a shared one): its copy could be put, and
+    // stay beside it.
+    if info.read_only {
+        return Err(NetError::No("this folder can only be read".into()));
+    }
+    let uid = key.uid.to_string();
+    let was = c.uid_fetch(&uid, "UID FLAGS INTERNALDATE", "")?.into_iter().find(|f| f.uid == key.uid);
+    let raw = match (store.read_body(key), &was) {
+        (Some(raw), _) => raw,
+        (None, Some(_)) => c
+            .uid_fetch(&uid, "UID BODY.PEEK[]", "")?
+            .into_iter()
+            .find(|f| f.uid == key.uid)
+            .and_then(|f| f.body)
+            .ok_or_else(|| NetError::No("the message is no longer on the server".into()))?,
+        (None, None) => return Ok(None),
+    };
+    let base = crlf(&raw);
+    let new = crlf(&quatrelle_mime::with_subject(&base, subject));
+    let message_id = quatrelle_mime::written_message_id(&new);
+    // Without a Message-ID the copy can't be found again and told from another message alike.
+    if message_id.is_empty() || !quatrelle_mime::same_but_subject(&base, &new) {
+        return Err(NetError::No("this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed".into()));
+    }
+    // The subject it has already: a copy would only be one more.
+    if quatrelle_mime::same_source(&base, &new) {
+        return Ok(None);
+    }
+    // A copy put by a try whose answer never came.
+    let alike = c.uid_search_args(&[
+        SearchArg::Atom(format!("NOT UID {}", key.uid)),
+        SearchArg::Atom("HEADER Message-ID".into()),
+        SearchArg::Str(message_id.clone()),
+    ])?;
+    let (made, fresh) = match (copy_among(c, key.uid, alike, &new, subject)?, &was) {
+        (Some(copy), _) => (copy, false),
+        (None, Some(was)) => {
+            let flags = append_flags(was.flags.as_deref().unwrap_or_default());
+            match c.append_dated(&key.folder, &flags, was.internal_date, &new)? {
+                Some(u) => (u, true),
+                // No UIDPLUS: among those numbered since the folder was opened.
+                None => {
+                    let since = c.uid_search_args(&[SearchArg::Atom(format!("UID {}:*", info.uid_next.max(1)))])?;
+                    let found = copy_among(c, key.uid, since, &new, subject)?;
+                    (
+                        found.ok_or_else(|| {
+                            NetError::No("the server didn't say where the copy with the new subject went, so the message was kept as it was".into())
+                        })?,
+                        true,
+                    )
+                }
+            }
+        }
+        (None, None) => return Ok(None),
+    };
+    // A server that keeps one message of a Message-ID may answer with the message itself:
+    // deleting it would delete the only one.
+    if made == key.uid {
+        return Err(NetError::No("this server keeps one copy of a message, so its subject can't change".into()));
+    }
+    if !checked(c, &message_id, made, &new, subject)? {
+        // Taken away again only when this try numbered it, as a copy of this message.
+        if fresh && made >= info.uid_next && written_id(c, made)? == message_id {
+            let copy = MessageKey { uid: made, ..key.clone() };
+            if let Err(e) = expunge_keys(c, std::slice::from_ref(&copy), trash) {
+                log::warn!("{}: the copy that couldn't be checked stays beside the message: {e}", key.account);
+            }
+        }
+        return Err(NetError::No(NOT_CHECKED.into()));
+    }
+    let to = MessageKey { uid: made, ..key.clone() };
+    let kept = match was {
+        Some(_) => delete_after_copy(c, key, trash)?,
+        // Gone already: deleted by the try whose answer never came.
+        None => None,
+    };
+    if let Err(e) = store.write_body(&to, &new) {
+        log::warn!("{}: the message's new source isn't kept here: {e}", key.account);
+    }
+    Ok(Some(Replacement { to, kept }))
+}
+
+/// The message deleted once its copy is checked: `None` when it's gone from its folder, else why
+/// it stays beside its copy (refused, or let go by), its `\Deleted` taken off again so another
+/// program's expunge doesn't take it later. No answer is an error: tried again, the copy's found.
+fn delete_after_copy<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, trash: Option<&str>) -> Result<Option<String>> {
+    let said = match expunge_keys(c, std::slice::from_ref(key), trash) {
+        Ok(()) => None,
+        Err(e @ (NetError::No(_) | NetError::Bad(_))) => Some(e.to_string()),
+        Err(e) => return Err(e),
+    };
+    // Deleted as the server said? One the user may add to but not delete from can let a delete
+    // go by. Gmail moves a message to its Trash and expunges it there: with the second refused,
+    // it's gone from its folder all the same.
+    if !still_in_folder(c, key)? {
+        if let Some(e) = said {
+            log::warn!("{}: the message with the old subject stays in Trash: {e}", key.account);
+        }
+        return Ok(None);
+    }
+    if let Err(e) = c.uid_store(&key.uid.to_string(), false, "\\Deleted") {
+        log::warn!("{}: the message kept beside its copy is still marked deleted: {e}", key.account);
+    }
+    Ok(Some(said.unwrap_or_else(|| "the server didn't delete it".into())))
+}
+
+/// Whether message `key` is still in its folder (selected again to see).
+fn still_in_folder<S: Read + Write>(c: &mut Client<S>, key: &MessageKey) -> Result<bool> {
+    c.select(&key.folder, false)?;
+    Ok(c.uid_search_args(&[SearchArg::Atom(format!("UID {}", key.uid))])?.contains(&key.uid))
+}
+
+/// Whether `made`, in the folder selected, is the copy put: found by its Message-ID, its source
+/// read back `new` byte for byte but for its subject, which reads as `subject`.
+fn checked<S: Read + Write>(c: &mut Client<S>, message_id: &str, made: u32, new: &[u8], subject: &str) -> Result<bool> {
+    let found = c.uid_search_args(&[SearchArg::Atom("HEADER Message-ID".into()), SearchArg::Str(message_id.to_string())])?;
+    if !found.contains(&made) {
+        return Ok(false);
+    }
+    let read = c.uid_fetch(&made.to_string(), "UID BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == made).and_then(|f| f.body);
+    Ok(read.is_some_and(|read| quatrelle_mime::is_copy_of(new, &read, subject)))
+}
+
+/// The Message-ID message `uid` of the folder selected was written with (empty: none, or gone).
+fn written_id<S: Read + Write>(c: &mut Client<S>, uid: u32) -> Result<String> {
+    let head = c.uid_fetch(&uid.to_string(), "UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)]", "")?.into_iter().find(|f| f.uid == uid);
+    Ok(head.and_then(|f| f.header).map(|h| quatrelle_mime::written_message_id(&h)).unwrap_or_default())
+}
+
+/// Which of `uids`, in the folder selected, is the copy with source `new` and subject `subject`
+/// (not message `uid` itself): the newest whose subject is that and whose source is `new` byte for
+/// byte, line ends aside. Sizes aren't asked: some servers give them roughly.
+fn copy_among<S: Read + Write>(c: &mut Client<S>, uid: u32, mut uids: Vec<u32>, new: &[u8], subject: &str) -> Result<Option<u32>> {
+    uids.retain(|u| *u != uid);
+    uids.sort_unstable_by(|a, b| b.cmp(a));
+    uids.truncate(COPIES_MAX);
+    if uids.is_empty() {
+        return Ok(None);
+    }
+    let want = quatrelle_mime::clean_subject(subject);
+    let mut named: Vec<u32> = c
+        .uid_fetch(&crate::imap::uid_set(&uids), "UID BODY.PEEK[HEADER.FIELDS (SUBJECT)]", "")?
+        .into_iter()
+        .filter(|f| {
+            let head = f.header.as_deref().unwrap_or_default();
+            quatrelle_mime::summary_from_header(head, MessageKey::default(), quatrelle_model::Flags::default(), 0, 0).subject.trim() == want
+        })
+        .map(|f| f.uid)
+        .collect();
+    named.sort_unstable_by(|a, b| b.cmp(a));
+    for u in named.into_iter().take(SOURCES_MAX) {
+        let body = c.uid_fetch(&u.to_string(), "UID BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == u).and_then(|f| f.body);
+        if body.is_some_and(|b| quatrelle_mime::same_source(&b, new)) {
+            return Ok(Some(u));
+        }
+    }
+    Ok(None)
+}
+
+/// The most messages replaced by a copy an account's worker keeps, to make a change named as one
+/// was on its copy.
+const REPLACED_KEPT: usize = 256;
+
+impl Worker {
+    /// Give message `key` the subject `subject` on the server: IMAP and JMAP replace it by a
+    /// checked copy (`Some`, the copy); Exchange and Microsoft 365 change it in place (`None`),
+    /// the source kept here then changed the same way. `None` too when it's gone from the server,
+    /// or for a POP account, whose message was changed here already.
+    pub(super) fn set_subject(&mut self, key: &MessageKey, subject: &str, trash: Option<&str>) -> Result<Option<Replacement>> {
+        let op = Op::SetSubject { key: key.clone(), subject: subject.to_string(), was: String::new() };
+        let in_place = match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => return imap_set_subject(c, &self.store, key, subject, trash),
+            Some(Conn::Jmap(c)) => return jmap::set_subject(c, &mut self.jstate, &self.store, key, subject),
+            Some(Conn::Graph(c)) => crate::graph::apply_remote(c, &self.jstate, &op),
+            Some(Conn::Ews(c)) => {
+                crate::ews::find_lost(c, &mut self.jstate, &self.store, op.keys()).and_then(|()| crate::ews::apply_remote(c, &self.jstate, &op))
+            }
+            Some(Conn::Pop) => return Ok(None),
+            None => return Err(NetError::Closed("not connected".into())),
+        };
+        in_place?;
+        // The source kept here says it too, as the server keeps it: a sync reads again only the
+        // sources it hasn't, and one opened, replied to or forwarded is read here.
+        let said = crate::ews::exchange_subject(subject);
+        if let Err(e) = self.store.rewrite_body(key, |raw| quatrelle_mime::with_subject(raw, &said)) {
+            log::warn!("{}: the message's source here keeps its old subject: {e}", key.account);
+        }
+        Ok(None)
+    }
+
+    /// The server replaced message `from` by its checked copy: the numbering kept (JMAP), the
+    /// copy remembered for a change still to come named as it was, and the window told.
+    pub(super) fn followed(&mut self, from: MessageKey, r: Replacement) {
+        if matches!(self.conn, Some(Conn::Jmap(_))) {
+            self.save_jstate();
+        }
+        if self.replaced.len() >= REPLACED_KEPT {
+            self.replaced.remove(0);
+        }
+        self.replaced.push((from.clone(), r.to.clone()));
+        self.sink.emit(Event::Replaced { from, to: r.to, kept: r.kept });
+    }
+
+    /// A subject change the server refused: the subject it had back in the list kept here (its
+    /// source wasn't changed), unless it's changed again after (that one is shown until made).
+    pub(super) fn subject_refused(&mut self, op: &Op) {
+        let Op::SetSubject { key, subject, was } = op else { return };
+        let again = self.store.load_ops(&self.acc.id).is_ok_and(|ops| ops.iter().any(|o| matches!(o, Op::SetSubject { key: k, .. } if k == key)));
+        if again {
+            return;
+        }
+        let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+        if let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.store.apply_op(&self.acc.id, &back)) {
+            log::warn!("{}: the subject it had isn't back in the list: {e}", self.acc.id);
+        }
+    }
+}
+
+/// Give a message kept on this computer (a POP account's are only here) a new subject: in its
+/// folder's list, and in its source, all or nothing. Returns the folders changed.
+pub(crate) fn subject_locally(store: &Store, account: &str, op: &Op) -> Result<Vec<String>> {
+    let changed = store.apply_op(account, op)?;
+    if let Op::SetSubject { key, subject, was } = op
+        && let Err(e) = store.rewrite_body(key, |raw| quatrelle_mime::with_subject(raw, subject))
+    {
+        // Its source not written: the list as it was too.
+        let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+        if let Err(again) = store.apply_op(account, &back) {
+            log::warn!("{account}: the list keeps a subject its message's source hasn't: {again}");
+        }
+        return Err(e.into());
+    }
+    Ok(changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_ends_and_flags_as_imap_takes_them() {
+        assert_eq!(crlf(b"a\nb\r\nc\n"), b"a\r\nb\r\nc\r\n".to_vec());
+        assert_eq!(crlf(b"\n"), b"\r\n".to_vec());
+        let flags = ["\\Seen".to_string(), "\\Recent".into(), "$label1".into(), "\\Deleted".into(), "\\Flagged".into(), "\\*".into()];
+        assert_eq!(append_flags(&flags), "\\Seen $label1 \\Flagged");
+    }
+}

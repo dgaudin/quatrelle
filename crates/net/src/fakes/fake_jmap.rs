@@ -67,6 +67,19 @@ pub struct Data {
     pub elsewhere: Vec<&'static str>,
     /// Every request, as `host path` (its `Host` header without the port).
     pub requests: Vec<String>,
+    /// Emails `Email/set` won't destroy (`forbidden`), as in a mailbox the user may only read.
+    pub keep: Vec<String>,
+    /// The next so many `Email/set` calls that destroy are dropped, the connection closed
+    /// before anything is done (a connection lost between a copy and the delete after it).
+    pub destroys_cut: usize,
+    /// The next so many `Email/import` calls answer a message made, and keep nothing.
+    pub imports_lost: usize,
+    /// A header line the server writes at the top of each message imported (a server that
+    /// doesn't keep a message as it was given).
+    pub import_stamp: Option<String>,
+    /// One message for each Message-ID: an import of one already there is `alreadyExists`,
+    /// naming it (RFC 8621 §4.8).
+    pub one_per_message_id: bool,
     next: u32,
 }
 
@@ -137,6 +150,27 @@ impl Data {
             && has(&header("to"), "to")
             && has(&header("subject"), "subject")
             && has(body, "body")
+            && self.headed(&header, f)
+    }
+
+    /// Whether an email meets a filter's `header` (a field's name, and text in its value, any
+    /// case); `header` gives a field's lines, lower case.
+    fn headed(&self, header: &dyn Fn(&str) -> String, f: &Value) -> bool {
+        f.get("header").and_then(Value::as_array).is_none_or(|h| {
+            let name = h.first().and_then(Value::as_str).unwrap_or_default().to_lowercase();
+            let want = h.get(1).and_then(Value::as_str).unwrap_or_default().to_lowercase();
+            let lines = header(&name);
+            !lines.is_empty() && lines.contains(&want)
+        })
+    }
+
+    /// The Message-ID of a message's source, as written.
+    fn message_id(raw: &[u8]) -> String {
+        let text = String::from_utf8_lossy(raw);
+        let head = text.split("\r\n\r\n").next().unwrap_or_default();
+        head.split("\r\n")
+            .find_map(|l| l.get(..11).filter(|n| n.eq_ignore_ascii_case("message-id:")).map(|_| l[11..].trim().to_string()))
+            .unwrap_or_default()
     }
 
     fn email_json(&self, e: &Em) -> Value {
@@ -161,6 +195,7 @@ impl Data {
             "keywords": e.keywords.iter().map(|k| (k.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
             "size": raw.len(),
             "receivedAt": e.received,
+            "subject": quatrelle_mime::summary_from_header(&raw, Default::default(), Default::default(), 0, 0).subject,
             "preview": body.chars().take(60).collect::<String>(),
             "hasAttachment": text.contains("Content-Disposition: attachment"),
             "headers": headers.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
@@ -266,30 +301,49 @@ impl Data {
                         }
                     }
                 }
-                let destroy: Vec<String> = args
+                let (refused, destroy): (Vec<String>, Vec<String>) = args
                     .get("destroy")
                     .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default();
+                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<String>>())
+                    .unwrap_or_default()
+                    .into_iter()
+                    .partition(|id| self.keep.contains(id));
                 self.emails.retain(|e| !destroy.contains(&e.id));
-                (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy}))
+                let not_destroyed: Map<String, Value> = refused.into_iter().map(|id| (id, json!({"type": "forbidden"}))).collect();
+                (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy, "notDestroyed": not_destroyed}))
             }
             "Email/import" => {
-                let mut created = Map::new();
+                let (mut created, mut not_created) = (Map::new(), Map::new());
                 for (k, v) in args.get("emails").and_then(Value::as_object).cloned().unwrap_or_default() {
-                    let blob = v["blobId"].as_str().unwrap_or_default().to_string();
+                    let mut blob = v["blobId"].as_str().unwrap_or_default().to_string();
+                    let raw = self.blobs.get(&blob).cloned().unwrap_or_default();
+                    let message_id = Self::message_id(&raw);
+                    let there = self.emails.iter().find(|e| self.blobs.get(&e.blob).is_some_and(|r| Self::message_id(r) == message_id));
+                    if let Some(e) = there.filter(|_| self.one_per_message_id && !message_id.is_empty()) {
+                        not_created.insert(k, json!({"type": "alreadyExists", "existingId": e.id}));
+                        continue;
+                    }
                     let id = self.id("E");
+                    if self.imports_lost > 0 {
+                        self.imports_lost -= 1;
+                        created.insert(k, json!({"id": id, "blobId": blob}));
+                        continue;
+                    }
+                    if let Some(stamp) = self.import_stamp.clone() {
+                        blob = self.id("B");
+                        self.blobs.insert(blob.clone(), [format!("{stamp}\r\n").into_bytes(), raw].concat());
+                    }
                     let keys = |f: &str| v[f].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
                     self.emails.push(Em {
                         id: id.clone(),
                         blob: blob.clone(),
                         mailboxes: keys("mailboxIds"),
                         keywords: keys("keywords"),
-                        received: "2030-01-01T00:00:00Z".into(),
+                        received: v["receivedAt"].as_str().unwrap_or("2030-01-01T00:00:00Z").into(),
                     });
                     created.insert(k, json!({"id": id, "blobId": blob}));
                 }
-                (name.into(), json!({"accountId": ACCOUNT, "created": created}))
+                (name.into(), json!({"accountId": ACCOUNT, "created": created, "notCreated": not_created}))
             }
             "Quota/get" => (
                 name.into(),
@@ -487,7 +541,14 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                 let mut earlier = BTreeMap::new();
                 let mut out = Vec::new();
                 let mut submitted = false;
-                for call in req["methodCalls"].as_array().cloned().unwrap_or_default() {
+                let calls = req["methodCalls"].as_array().cloned().unwrap_or_default();
+                // A delete lost on the way: the connection closed, nothing done.
+                let destroys = |c: &Value| c[0] == "Email/set" && c[1]["destroy"].as_array().is_some_and(|a| !a.is_empty());
+                if d.destroys_cut > 0 && calls.iter().any(destroys) {
+                    d.destroys_cut -= 1;
+                    return;
+                }
+                for call in calls {
                     let (name, args, id) =
                         (call[0].as_str().unwrap_or_default().to_string(), call[1].clone(), call[2].as_str().unwrap_or_default().to_string());
                     submitted |= name == "EmailSubmission/set";

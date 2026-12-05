@@ -117,6 +117,18 @@ pub enum Event {
         moved: usize,
         error: Option<String>,
     },
+    /// A message the server can't change in place was replaced by a changed copy, checked on the
+    /// server before the message was deleted ([`Op::SetSubject`], issue #392): it's `to` now,
+    /// where it was `from`. `kept`: the message couldn't be deleted after its copy was put, so
+    /// both are there (one too many, never none), and this says why. `to` the same as `from`:
+    /// made with no copy (the message gone, or its subject the one asked already), so none is
+    /// coming.
+    Replaced {
+        from: MessageKey,
+        to: MessageKey,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kept: Option<String>,
+    },
     /// A mailbox change could not be applied on the server (it was rolled back locally).
     OpFailed {
         account: String,

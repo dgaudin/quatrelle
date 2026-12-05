@@ -3219,3 +3219,19 @@ kind	Home	Privé
 	the server didn't open it; it's tried again at each sync	de server heeft het niet geopend; het wordt bij elke synchronisatie opnieuw geprobeerd
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	De server wilde dit bericht niet in de Verwijderde items van zijn postvak zetten, dus het staat er nog.
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	De server wilde deze {n} berichten niet in de Verwijderde items van hun postvak zetten, dus ze staan er nog.
+	The subject couldn't be changed: {error}	Het onderwerp kon niet worden gewijzigd: {error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	Het onderwerp is op een kopie gewijzigd, maar het oorspronkelijke bericht kon niet worden verwijderd, dus beide staan in de map: {error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	de kopie met het nieuwe onderwerp kon op de server niet worden gecontroleerd, dus het bericht is gebleven zoals het was
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	dit bericht heeft geen Message-ID, dus een kopie kon niet worden gecontroleerd: het onderwerp is niet gewijzigd
+	this server keeps one copy of a message, so its subject can't change	deze server bewaart één exemplaar van een bericht, dus het onderwerp kan niet veranderen
+	this folder can only be read	deze map kan alleen worden gelezen
+	the message is no longer on the server	het bericht staat niet meer op de server
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	de server zei niet waar de kopie met het nieuwe onderwerp heen ging, dus het bericht is gebleven zoals het was
+	the server didn't delete it	de server heeft het niet verwijderd
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 vraagt toestemming van een beheerder voordat Quatrelle het onderwerp van een ontvangen bericht kan wijzigen; het bericht is ongewijzigd
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 wilde het onderwerp van dit bericht niet wijzigen; het bericht is ongewijzigd
+	a message waiting to be sent is changed where it's written	een bericht dat wacht om te worden verzonden, wordt gewijzigd waar het wordt geschreven
+	the message isn't here any more	het bericht is hier niet meer
+	a draft's subject is changed where it's written	het onderwerp van een concept wordt gewijzigd waar het wordt geschreven
+	this account's import is running	de import van dit account loopt
+	the message isn't here any more, so its subject can't be put back	het bericht is hier niet meer, dus het onderwerp kan niet worden teruggezet

@@ -328,6 +328,8 @@ mod smime;
 mod sync;
 mod webex;
 
+#[cfg(test)]
+pub(crate) use changes::imap_set_subject;
 use changes::{PENDING_DRAFTS, PendingDraft, keep_draft};
 pub use changes::{apply_remote, apply_remote_with};
 use connect::{SyncDone, connect_for_sync, fenced, reader_stops, sync_folders};
@@ -403,6 +405,9 @@ struct Worker {
     conn: Option<Conn>,
     /// JMAP and Graph accounts: message numbers and mailbox ids.
     jstate: jmap::State,
+    /// Messages the server replaced by a copy (a subject changed, issue #392), as they were and
+    /// are, the latest last: a change queued before the window heard names the message as it was.
+    replaced: Vec<(quatrelle_model::MessageKey, quatrelle_model::MessageKey)>,
     /// The numbers a server-side search gave messages that are in no folder's cache (they live
     /// on the server only): never pruned, or a result couldn't be opened.
     search_numbers: Vec<u32>,
@@ -579,6 +584,7 @@ impl Worker {
             opts,
             conn: None,
             jstate,
+            replaced: Vec::new(),
             search_numbers: Vec::new(),
             folders,
             windows,

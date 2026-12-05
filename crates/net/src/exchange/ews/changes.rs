@@ -9,6 +9,15 @@ mod between;
 
 pub use between::{COPIES_LOOKED_AT, CopySource, copies_listed, copy_source_read};
 
+/// The longest subject Exchange keeps (issue #392).
+const SUBJECT_MAX: usize = 255;
+
+/// A subject as Exchange and Microsoft 365 are given it: one line ([`quatrelle_mime::clean_subject`]),
+/// no longer than they keep, cut at a character.
+pub(crate) fn exchange_subject(subject: &str) -> String {
+    quatrelle_mime::clean_subject(subject).chars().take(SUBJECT_MAX).collect()
+}
+
 fn item_ids(ids: &[String]) -> String {
     ids.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect()
 }
@@ -342,6 +351,15 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             }
             Ok(())
         }
+        // In place, as Outlook changes it (issue #392): Exchange keeps a subject of 255
+        // characters at most, and the conversation its first one named.
+        Op::SetSubject { key, subject, .. } => update(
+            std::slice::from_ref(key),
+            &format!(
+                "<t:SetItemField><t:FieldURI FieldURI=\"item:Subject\"/><t:Message><t:Subject>{}</t:Subject></t:Message></t:SetItemField>",
+                esc(&exchange_subject(subject))
+            ),
+        ),
         // An archive or retention policy tag: set on messages or on a folder, or taken off. A
         // message the server no longer has under that id (it moved it into the archive
         // meanwhile) is an error, not a change made here only: the engine says so and puts the

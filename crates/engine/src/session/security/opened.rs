@@ -66,6 +66,15 @@ impl Opened {
         gone
     }
 
+    /// What was decrypted of `from` kept for `to`, its copy with a subject changed here (issue
+    /// #392): the same message, not decrypted again (a card or keychain asked again).
+    pub(crate) fn follow(&mut self, from: &MessageKey, to: &MessageKey) {
+        if let Some(v) = self.held.remove(from) {
+            self.held.insert(to.clone(), v);
+            self.order.iter_mut().filter(|k| *k == from).for_each(|k| *k = to.clone());
+        }
+    }
+
     /// Those `keep` says no to let go of.
     fn retain(&mut self, keep: impl Fn(&MessageKey) -> bool) {
         self.held.retain(|k, _| keep(k));

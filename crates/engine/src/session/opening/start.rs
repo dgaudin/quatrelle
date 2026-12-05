@@ -137,6 +137,7 @@ impl Session {
             watch: Default::default(),
             fraud: Default::default(),
             seen_uid: HashMap::new(),
+            subjects: Default::default(),
             new_mail: Vec::new(),
             envelope: Default::default(),
             rules: Vec::new(),

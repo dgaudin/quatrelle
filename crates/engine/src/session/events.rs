@@ -518,10 +518,14 @@ impl Session {
                 if let Op::MoveToDeletedItems { keys } = &op {
                     log::info!("{account}: the server wouldn't put {} message(s) in Deleted Items: {error}", keys.len());
                     self.trash_refused(&account, keys);
+                // A subject the server wouldn't take: the one it has shown again (issue #392).
+                } else if matches!(op, Op::SetSubject { .. }) {
+                    self.subject_failed(&account, &op, &error);
                 } else {
                     self.notice_with("A change wasn't kept: {error}", &[("error", &error)], true);
                 }
             }
+            Event::Replaced { from, to, kept } => self.replaced(from, to, kept),
             Event::OpsSetAside { account, count } => {
                 // What they made here isn't the server's: none is waited on as an echo, and the
                 // account's folders held in memory are read again.

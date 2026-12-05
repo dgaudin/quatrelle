@@ -3234,3 +3234,19 @@ kind	Home	住家
 	the server didn't open it; it's tried again at each sync	伺服器未開啟它；每次同步時都會重試
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	伺服器未將此郵件放入其信箱的「刪除的郵件」，因此它仍在原處。
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	伺服器未將這 {n} 封郵件放入其信箱的「刪除的郵件」，因此它們仍在原處。
+	The subject couldn't be changed: {error}	無法變更主旨：{error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	已在副本上變更主旨，但無法刪除原郵件，因此兩封都在其資料夾中：{error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	無法在伺服器上核對帶新主旨的副本，因此郵件保持原樣
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	此郵件沒有 Message-ID，因此無法核對其副本：主旨未變更
+	this server keeps one copy of a message, so its subject can't change	此伺服器每封郵件只保留一份，因此無法變更其主旨
+	this folder can only be read	此資料夾為唯讀
+	the message is no longer on the server	郵件已不在伺服器上
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	伺服器未說明帶新主旨的副本去了哪裡，因此郵件保持原樣
+	the server didn't delete it	伺服器未刪除它
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 需要管理員許可，Quatrelle 才能變更收到的郵件的主旨；郵件保持原樣
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 未變更此郵件的主旨；郵件保持原樣
+	a message waiting to be sent is changed where it's written	等待傳送的郵件請在撰寫處變更
+	the message isn't here any more	郵件已不在此處
+	a draft's subject is changed where it's written	草稿的主旨請在撰寫處變更
+	this account's import is running	此帳戶正在匯入
+	the message isn't here any more, so its subject can't be put back	郵件已不在此處，因此無法還原其主旨

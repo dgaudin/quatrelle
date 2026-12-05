@@ -559,6 +559,7 @@ impl Session {
                 self.move_event_back(&uid, occurrence, start, end, send)?;
                 Ok(serde_json::json!({ "undone": "event", "uid": uid }))
             }
+            Undo::Subject { key, subject } => self.subject_back(key, subject),
         }
     }
 }

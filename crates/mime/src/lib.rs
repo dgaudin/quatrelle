@@ -41,6 +41,7 @@ mod html;
 mod photos;
 mod reply;
 pub mod smime;
+mod subject;
 pub use smime::pgp;
 mod trackers;
 pub use attachments::{
@@ -65,6 +66,7 @@ pub use reply::{
     QUOTE_CLASS, QuoteWords, ReplyMode, SIGNATURE_CLASS, SOURCE_HEADER, draft_copy, quoted_body, quoted_part, reply, reply_doc, reply_head_doc,
     sending_options, split_marked,
 };
+pub use subject::{SUBJECT_MAX, clean_subject, header_end, is_copy_of, same_but_subject, same_source, with_subject, written_message_id};
 pub use trackers::{Trackers, clean_link, link_destination, trackers, tracks_click};
 
 /// `bytes` read in the character set `charset` names (`iso-8859-1`, `shift_jis`), when it's one

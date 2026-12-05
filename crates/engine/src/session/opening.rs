@@ -230,6 +230,8 @@ impl Session {
                 None => self.jobs.push(self.fetch_job(key)),
             }
             self.windows.push(w);
+            // Its subject changed here, waiting for the server or over the one protected inside.
+            self.show_subject_waiting(key);
             // Opened on its own (a double-click): read, whatever the reading pane does.
             self.mark_seen(key);
             self.window_opened(key);
@@ -396,6 +398,8 @@ impl Session {
                 r.parsed = Some(parsed);
             }
         }
+        // Its subject changed here, waiting for the server or over the one protected inside.
+        self.show_subject_waiting(key);
         self.request_pictures();
     }
 }

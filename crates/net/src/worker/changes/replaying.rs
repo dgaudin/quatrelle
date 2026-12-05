@@ -157,21 +157,33 @@ impl Worker {
                 Some(w) if w.op != op => self.waiting = None,
                 _ => {}
             }
-            let r = match self.conn.as_mut() {
-                Some(Conn::Imap(c)) => apply_remote_with(c, &op, trash.as_deref()),
-                Some(Conn::Jmap(c)) => jmap::apply_remote(c, &self.jstate, &op),
-                Some(Conn::Graph(c)) => crate::graph::apply_remote(c, &self.jstate, &op),
-                // Messages the numbering lost are looked for first: left out, the change was
-                // made here only.
-                Some(Conn::Ews(c)) => {
-                    crate::ews::find_lost(c, &mut self.jstate, &self.store, op.keys()).and_then(|()| crate::ews::apply_remote(c, &self.jstate, &op))
+            // As queued (what's taken off the queue), and as made: one named as a message was
+            // before the server replaced it by a copy is made on the copy (issue #392).
+            let stored = op.clone();
+            let mut op = op;
+            for (from, to) in &self.replaced {
+                op.rekey(from, to);
+            }
+            // A message the server replaced by a checked copy with its new subject.
+            let mut replaced: Option<subject::Replacement> = None;
+            let r = if let Op::SetSubject { key, subject, .. } = &op {
+                self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
+            } else {
+                match self.conn.as_mut() {
+                    Some(Conn::Imap(c)) => apply_remote_with(c, &op, trash.as_deref()),
+                    Some(Conn::Jmap(c)) => jmap::apply_remote(c, &self.jstate, &op),
+                    Some(Conn::Graph(c)) => crate::graph::apply_remote(c, &self.jstate, &op),
+                    // Messages the numbering lost are looked for first: left out, the change was
+                    // made here only.
+                    Some(Conn::Ews(c)) => crate::ews::find_lost(c, &mut self.jstate, &self.store, op.keys())
+                        .and_then(|()| crate::ews::apply_remote(c, &self.jstate, &op)),
+                    // POP: changes are made here only (the cache has them already).
+                    Some(Conn::Pop) => Ok(()),
+                    None => Err(NetError::Closed("not connected".into())),
                 }
-                // POP: changes are made here only (the cache has them already).
-                Some(Conn::Pop) => Ok(()),
-                None => Err(NetError::Closed("not connected".into())),
             };
             let (r, gave_up) = match r {
-                Err(e) => self.refused_for_now(&op, e),
+                Err(e) => self.refused_for_now(&stored, e),
                 ok => (ok, false),
             };
             // A change given up on isn't tried once more after the folders are listed anew.
@@ -188,6 +200,8 @@ impl Worker {
                         }
                         Op::CreateFolder { .. } | Op::DeleteFolder { .. } => relist = true,
                         Op::EmptyFolder { path } => destinations.push(path.clone()),
+                        // Read again: changed in place, or replaced by its copy.
+                        Op::SetSubject { key, .. } => destinations.push(key.folder.clone()),
                         Op::SetFlag { .. }
                         | Op::SetKeyword { .. }
                         | Op::SetFollowUp { .. }
@@ -201,9 +215,28 @@ impl Worker {
                         | Op::MoveCalendarGroup { .. }
                         | Op::MoveCalendarToGroup { .. } => calendars = true,
                     }
-                    if let Err(e) = self.store.remove_op(&self.acc.id, &op) {
+                    let taken = match &replaced {
+                        // The changes after it that name the message name its copy, in the same go.
+                        Some(r) => {
+                            let named: Vec<MessageKey> = stored.keys().iter().chain(op.keys()).cloned().collect();
+                            self.store.remove_op_then(&self.acc.id, &stored, |later| named.iter().for_each(|from| later.rekey(from, &r.to)))
+                        }
+                        None => self.store.remove_op(&self.acc.id, &stored),
+                    };
+                    if let Err(e) = taken {
                         self.notice(e.to_string());
                         break;
+                    }
+                    if let Some(r) = replaced.take()
+                        && let Some(from) = op.keys().first().cloned()
+                    {
+                        self.followed(from, r);
+                    } else if let Op::SetSubject { key, .. } = &op
+                        && matches!(self.conn, Some(Conn::Imap(_) | Conn::Jmap(_)))
+                    {
+                        // Made with no copy (the message gone, or its subject the one asked
+                        // already): the window stops looking for one ([`Event::Replaced`]).
+                        self.sink.emit(Event::Replaced { from: key.clone(), to: key.clone(), kept: None });
                     }
                     // The next edit may name this folder (or its new name): refresh the ids now
                     // rather than after the pass.
@@ -234,10 +267,12 @@ impl Worker {
                     self.waiting = None;
                     // The server refused: drop the change and resync so the cache matches the
                     // server again (forcing a full flag check).
-                    if let Err(e) = self.store.remove_op(&self.acc.id, &op) {
+                    // A subject changed again after it is changed from the one the server has.
+                    if let Err(e) = self.store.remove_op_then(&self.acc.id, &stored, |later| later.after_refused(&op)) {
                         self.notice(e.to_string());
                         break;
                     }
+                    self.subject_refused(&op);
                     let mut folders: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
                     folders.dedup();
                     self.mark_to_read_in_full(&folders);

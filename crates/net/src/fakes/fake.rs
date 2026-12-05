@@ -107,6 +107,19 @@ pub struct State {
     /// Commands starting with this text (case ignored) are answered `NO` with this text, this many
     /// times each (a server's passing failure, or a refusal with a code).
     pub refuse_on: Vec<(String, String, usize)>,
+    /// Commands starting with this text (case ignored) are answered `OK` and not done, this many
+    /// times each: a delete in a folder the user may add to but not delete from, which a server
+    /// may let go by (RFC 4314 §4).
+    pub ignore_on: Vec<(String, usize)>,
+    /// An `APPEND` of a message whose Message-ID the mailbox has is answered with that message's
+    /// UID and nothing kept, as a server that keeps one message of a Message-ID does.
+    pub one_per_message_id: bool,
+    /// A line put first in each message appended (a server that stamps what it keeps): what it
+    /// keeps isn't what it was given.
+    pub stamp_appends: Option<String>,
+    /// The next this many `APPEND` are answered `OK` (with an `APPENDUID`, given UIDPLUS) and
+    /// nothing kept.
+    pub drop_appends: usize,
     /// What a `STORE` naming a keyword does.
     pub keywords: Keywords,
 }
@@ -142,6 +155,10 @@ impl State {
             refuse_expunge: 0,
             refuse_append: 0,
             refuse_on: Vec::new(),
+            ignore_on: Vec::new(),
+            one_per_message_id: false,
+            stamp_appends: None,
+            drop_appends: 0,
             keywords: Keywords::Kept,
         }))
     }
@@ -166,6 +183,11 @@ impl State {
     /// The next `n` commands starting with `command` are answered `NO` followed by `answer`.
     pub fn refuse_command(&mut self, command: &str, answer: &str, n: usize) {
         self.refuse_on.push((command.to_ascii_uppercase(), answer.to_string(), n));
+    }
+
+    /// The next `n` commands starting with `command` are answered `OK` and not done.
+    pub fn ignore_command(&mut self, command: &str, n: usize) {
+        self.ignore_on.push((command.to_ascii_uppercase(), n));
     }
 
     /// The next `n` expunges are refused.

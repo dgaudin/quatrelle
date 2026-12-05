@@ -3219,3 +3219,19 @@ kind	Home	自宅
 	the server didn't open it; it's tried again at each sync	サーバーが開きませんでした。同期のたびに再試行されます
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	サーバーがこのメッセージをそのメールボックスの削除済みアイテムに移さなかったため、メッセージはまだそこにあります。
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	サーバーがこれら {n} 件のメッセージをそのメールボックスの削除済みアイテムに移さなかったため、メッセージはまだそこにあります。
+	The subject couldn't be changed: {error}	件名を変更できませんでした: {error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	件名はコピーで変更されましたが、元のメッセージを削除できなかったため、両方がフォルダーにあります: {error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	新しい件名のコピーをサーバーで確認できなかったため、メッセージはそのまま残しました
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	このメッセージには Message-ID がないため、コピーを確認できません: 件名は変更されていません
+	this server keeps one copy of a message, so its subject can't change	このサーバーはメッセージを 1 通しか保持しないため、件名を変更できません
+	this folder can only be read	このフォルダーは読み取り専用です
+	the message is no longer on the server	メッセージはもうサーバーにありません
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	新しい件名のコピーの行き先をサーバーが示さなかったため、メッセージはそのまま残しました
+	the server didn't delete it	サーバーが削除しませんでした
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	受信したメッセージの件名を Quatrelle が変更するには、Microsoft 365 で管理者の許可が必要です。メッセージは変更されていません
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 がこのメッセージの件名を変更しませんでした。メッセージは変更されていません
+	a message waiting to be sent is changed where it's written	送信待ちのメッセージは作成画面で変更します
+	the message isn't here any more	メッセージはもうここにありません
+	a draft's subject is changed where it's written	下書きの件名は作成画面で変更します
+	this account's import is running	このアカウントのインポートを実行中です
+	the message isn't here any more, so its subject can't be put back	メッセージはもうここにないため、件名を元に戻せません

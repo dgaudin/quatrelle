@@ -7,6 +7,17 @@ use quatrelle_model::organize::sent_follow_up::SentFollowUp;
 
 use super::*;
 
+/// `mail.editSubject`: message `key` (else the one open) given `subject` (adapted from upstream
+/// 8b0e7fa). The window asks for the subject; this only changes it.
+fn edit_subject(s: &mut Session, v: &Value) -> CmdResult {
+    let subject = p::req_str(v, "subject")?;
+    let key = match v.get("key") {
+        Some(_) => parse_key(v).ok_or_else(|| CmdError::Params("`key` is not a message (account:validity:uid:folder)".into()))?,
+        None => s.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?,
+    };
+    s.edit_subject(key, subject)
+}
+
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Home › New
@@ -98,6 +109,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"choice": string (one of the message's voting buttons), "key"?: string (else the message being read)}"#)
             .when(has_voting),
         CommandSpec::new("mail.forwardAsAttachment", "Forward as attachment", "Reading pane › More", |s, _| s.forward_as_attachment()).when(has_reading),
+        // A received message's subject changed, as Outlook's Edit Message lets it be (upstream 8b0e7fa).
+        CommandSpec::new("mail.editSubject", "Edit subject", "Reading pane › More", edit_subject)
+            .params(r#"{"subject": string, "key"?: string (a message; else the one open)}"#),
         // Home › Move
         CommandSpec::new("mail.move", "Move to", "Home › Move", move_to).key("Mod+Shift+V").params(
             r#"{"folder": string, "account"?: string (another account's folder: from an IMAP account into the Archives account ("archives" makes it on first use) it archives the mail on this computer, checked before it is deleted on the server; from the Archives account to a folder of an IMAP account it puts the mail back; other pairs are refused)}"#,

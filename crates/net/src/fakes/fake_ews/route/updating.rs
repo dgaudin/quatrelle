@@ -172,9 +172,7 @@ impl Data {
                 if u.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("item:Subject")
                     && let Some(subject) = u.find("Subject").map(|s| s.text.clone())
                 {
-                    let text = String::from_utf8_lossy(&it.raw).into_owned();
-                    let kept: String = text.split_inclusive("\r\n").filter(|l| !l.starts_with("Subject:")).collect();
-                    it.raw = format!("Subject: {subject}\r\n{kept}").into_bytes();
+                    it.raw = quatrelle_mime::with_subject(&it.raw, &subject);
                 }
             }
             out.push(ok(format!("<m:Items><t:Message><t:ItemId Id=\"{id}\" ChangeKey=\"ck2\"/></t:Message></m:Items>")));

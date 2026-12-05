@@ -38,10 +38,12 @@ use serde_json::{Map, Value, json};
 
 pub use url::{Url, base64, pct};
 
+mod replace;
 mod search;
 mod session;
 mod state;
 mod syncing;
+pub use replace::{Replacement, set_subject};
 pub use search::*;
 use session::*;
 pub use session::{Client, Http, Request, Response, session_url};
@@ -539,6 +541,8 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
         Op::Expunge { keys, .. } => c.set_emails(Map::new(), ids(keys).into_iter().map(|(id, _)| id).collect()).await,
         // Nothing goes: the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(Error::No("only Exchange puts mail in another mailbox's Deleted Items".into())),
+        // Made with its source, the copy checked and the numbering kept: [`set_subject`].
+        Op::SetSubject { .. } => Err(Error::Bad("a subject is changed with its source (set_subject)".into())),
         Op::CreateFolder { path } => {
             let (parent, name) = split_path(st, path)?;
             c.set_mailboxes(json!({"create": {"f": {"name": name, "parentId": parent}}})).await.map(|_| ())

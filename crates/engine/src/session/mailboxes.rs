@@ -273,6 +273,9 @@ impl Session {
         self.seen_uid.insert(k, max);
         // Moved here from another mailbox (its copy, under a new key): not new mail.
         let arrived = self.not_moved_across(account, arrived);
+        // A message's copy with a subject changed here didn't arrive: no rules, nothing announced
+        // (adapted from upstream 8b0e7fa).
+        let arrived: Vec<Summary> = arrived.into_iter().filter(|m| !self.subjects.is_copy(m)).collect();
         // Junk from safe senders goes back to the Inbox (and is seen arriving there).
         if role == Some(FolderRole::Junk) {
             self.rescue_arrived(&arrived);
@@ -445,6 +448,11 @@ impl Session {
     /// Show `list`, as filtered and arranged: its conversations, its index and its rows built
     /// with it, and the selection kept where it's still in it.
     pub(super) fn take_list(&mut self, list: Vec<Arc<Summary>>) {
+        // The message open replaced by its copy with a subject changed here, listed before the
+        // server's word that it was: followed there (as by that word), not closed.
+        if let Some((from, to)) = self.copy_listed_in(&list) {
+            self.follow_copy(&from, &to);
+        }
         // Conversations are worked out once here when the list shows them (arranged by date);
         // arranged otherwise, the reading pane still shows the open message's, worked out once
         // with the first message opened (`thread_at`) rather than with every rebuild.

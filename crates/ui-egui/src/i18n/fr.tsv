@@ -3223,3 +3223,19 @@ kind	Home	Domicile
 	the server didn't open it; it's tried again at each sync	le serveur ne l'a pas ouverte ; elle est réessayée à chaque synchronisation
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Le serveur n'a pas voulu mettre ce message dans les Éléments supprimés de sa boîte : il y est toujours.
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Le serveur n'a pas voulu mettre ces {n} messages dans les Éléments supprimés de leur boîte : ils y sont toujours.
+	The subject couldn't be changed: {error}	L'objet n'a pas pu être modifié : {error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	L'objet a été modifié sur une copie, mais le message d'origine n'a pas pu être supprimé : les deux sont dans son dossier : {error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	la copie avec le nouvel objet n'a pas pu être vérifiée sur le serveur, le message a donc été gardé tel quel
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	ce message n'a pas de Message-ID, une copie ne pouvait donc pas être vérifiée : son objet n'a pas été modifié
+	this server keeps one copy of a message, so its subject can't change	ce serveur ne garde qu'un exemplaire d'un message, son objet ne peut donc pas changer
+	this folder can only be read	ce dossier est en lecture seule
+	the message is no longer on the server	le message n'est plus sur le serveur
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	le serveur n'a pas dit où est allée la copie avec le nouvel objet, le message a donc été gardé tel quel
+	the server didn't delete it	le serveur ne l'a pas supprimé
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 demande l'autorisation d'un administrateur avant que Quatrelle puisse modifier l'objet d'un message reçu ; le message est inchangé
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 n'a pas voulu modifier l'objet de ce message ; le message est inchangé
+	a message waiting to be sent is changed where it's written	un message en attente d'envoi se modifie là où il est rédigé
+	the message isn't here any more	le message n'est plus ici
+	a draft's subject is changed where it's written	l'objet d'un brouillon se modifie là où il est rédigé
+	this account's import is running	l'importation de ce compte est en cours
+	the message isn't here any more, so its subject can't be put back	le message n'est plus ici, son objet ne peut donc pas être rétabli

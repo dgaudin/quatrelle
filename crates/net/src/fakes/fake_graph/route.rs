@@ -277,6 +277,7 @@ impl Data {
                 }
                 ok(v)
             }),
+            ("PATCH", ["me", "messages", _]) if self.subject_refusal(&input).is_some() => self.subject_refusal(&input).unwrap_or_else(not_found),
             ("PATCH", ["me", "messages", id]) => match self.messages.iter_mut().find(|m| m.id == plain_id(id)) {
                 Some(m) => {
                     // Graph refuses a due date without a start one ("To set the due date, you
@@ -315,9 +316,7 @@ impl Data {
                         }
                     }
                     if let Some(subject) = input["subject"].as_str() {
-                        let text = String::from_utf8_lossy(&m.raw).into_owned();
-                        let kept: String = text.split_inclusive("\r\n").filter(|l| !l.starts_with("Subject:")).collect();
-                        m.raw = format!("Subject: {subject}\r\n{kept}").into_bytes();
+                        m.raw = quatrelle_mime::with_subject(&m.raw, subject);
                     }
                     for p in input["singleValueExtendedProperties"].as_array().cloned().unwrap_or_default() {
                         let value = p["value"].as_str().map(str::to_string);

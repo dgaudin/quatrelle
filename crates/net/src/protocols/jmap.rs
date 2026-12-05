@@ -143,6 +143,11 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     Ok(block_on(quatrelle_jmap::apply_remote(&c.0, st, op))?)
 }
 
+/// Give a message a new subject: its copy imported and checked, then it destroyed (issue #392).
+pub fn set_subject(c: &Client, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<quatrelle_jmap::Replacement>> {
+    Ok(block_on(quatrelle_jmap::set_subject(&c.0, st, store, key, subject))?)
+}
+
 /// Store a message in a folder (a draft, or the copy of a sent message).
 pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str]) -> Result<String> {
     Ok(block_on(quatrelle_jmap::append(&c.0, st, folder, raw, keywords))?)

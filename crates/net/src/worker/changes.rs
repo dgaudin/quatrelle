@@ -14,6 +14,7 @@ mod recovering;
 mod remote;
 mod replaying;
 mod rules;
+mod subject;
 
 /// How many times in all an IMAP change is tried when the server keeps refusing it for now
 /// (Gmail's "System Error", RFC 5530's `UNAVAILABLE`): the third refusal drops it, as a final one.
@@ -36,6 +37,8 @@ pub(super) use filing::{file_here, file_name};
 pub(super) use pending_drafts::{PENDING_DRAFTS, PendingDraft, forget_draft, keep_draft};
 use remote::expunge_keys;
 pub use remote::{apply_remote, apply_remote_with};
+#[cfg(test)]
+pub(crate) use subject::imap_set_subject;
 
 impl Worker {
     pub(super) fn handle(&mut self, job: Job) {
@@ -112,6 +115,7 @@ impl Worker {
                     let noted = crate::pop::deleted_for_good(&self.store, &self.acc.id, &gone);
                     let applied = match &op {
                         Op::Move { keys, to } if self.acc.pop.is_some() => crate::pop::move_locally(&self.store, &self.acc.id, keys, to),
+                        Op::SetSubject { .. } if self.acc.pop.is_some() => subject::subject_locally(&self.store, &self.acc.id, &op),
                         _ => self.store.apply_op(&self.acc.id, &op).map_err(NetError::from),
                     };
                     (noted, applied)

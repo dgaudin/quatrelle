@@ -37,6 +37,8 @@ fn eventually(what: &str, mut f: impl FnMut() -> bool) {
     }
 }
 
+mod subject;
+
 /// A JMAP folder kept no more than the server's `maxObjectsInGet` (100 here) whatever it was
 /// to keep, so Show more showed nothing more: the newest are asked a page at a time.
 #[test]

@@ -3227,3 +3227,19 @@ kind	Home	المنزل
 	the server didn't open it; it's tried again at each sync	لم يفتحه الخادم؛ تُعاد المحاولة عند كل مزامنة
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	لم يقبل الخادم وضع هذه الرسالة في العناصر المحذوفة لصندوق بريدها، لذا فهي لا تزال هناك.
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	لم يقبل الخادم وضع هذه الرسائل ({n}) في العناصر المحذوفة لصندوق بريدها، لذا فهي لا تزال هناك.
+	The subject couldn't be changed: {error}	تعذّر تغيير الموضوع: {error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	تم تغيير الموضوع في نسخة، لكن تعذّر حذف الرسالة الأصلية، لذا كلتاهما في مجلدها: {error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	تعذّر التحقق على الخادم من النسخة ذات الموضوع الجديد، لذا بقيت الرسالة كما كانت
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	ليس لهذه الرسالة Message-ID، لذا تعذّر التحقق من نسخة منها: لم يتغير موضوعها
+	this server keeps one copy of a message, so its subject can't change	يحتفظ هذا الخادم بنسخة واحدة من الرسالة، لذا لا يمكن تغيير موضوعها
+	this folder can only be read	هذا المجلد للقراءة فقط
+	the message is no longer on the server	لم تعد الرسالة على الخادم
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	لم يذكر الخادم أين ذهبت النسخة ذات الموضوع الجديد، لذا بقيت الرسالة كما كانت
+	the server didn't delete it	لم يحذفها الخادم
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	يطلب Microsoft 365 إذن مسؤول قبل أن يتمكن Quatrelle من تغيير موضوع رسالة مستلمة؛ الرسالة كما كانت
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	رفض Microsoft 365 تغيير موضوع هذه الرسالة؛ الرسالة كما كانت
+	a message waiting to be sent is changed where it's written	تُعدَّل الرسالة المنتظرة للإرسال حيث تُكتب
+	the message isn't here any more	لم تعد الرسالة هنا
+	a draft's subject is changed where it's written	يُعدَّل موضوع المسودة حيث تُكتب
+	this account's import is running	استيراد هذا الحساب جارٍ
+	the message isn't here any more, so its subject can't be put back	لم تعد الرسالة هنا، لذا لا يمكن استعادة موضوعها

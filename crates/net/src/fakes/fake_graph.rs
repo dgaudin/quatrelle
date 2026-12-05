@@ -106,6 +106,10 @@ pub struct Data {
     pub group_calendars: Vec<(String, String, String, bool)>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// A received message's subject isn't changed, answered with this status: 403 without a
+    /// permission an administrator grants (from 31 December 2026), 400 as Microsoft's reference
+    /// has it (updatable only on a draft).
+    pub subject_refused: Option<u16>,
     /// A message's text first (`$expand=attachments`) is refused with this status.
     pub text_status: Option<u16>,
     /// Messages that are meeting invitations: Graph types them `eventMessage`, unasked.
@@ -574,6 +578,21 @@ pub fn serve(data: Data) -> Server {
         }
     });
     Server { base, data }
+}
+
+impl Data {
+    /// A `PATCH` of a message's subject refused: [`Data::subject_refused`], or one longer than
+    /// Exchange keeps (255 characters). The answer, as Graph gives it.
+    fn subject_refusal(&self, input: &Value) -> Option<(u16, Vec<u8>, &'static str)> {
+        let subject = input.get("subject").and_then(Value::as_str)?;
+        let (status, code, message) = match self.subject_refused {
+            Some(403) => (403, "ErrorAccessDenied", "Access is denied. Check credentials and try again."),
+            Some(status) => (status, "ErrorInvalidPropertyUpdateSentMessage", "Update operation is invalid for property of a sent message."),
+            None if subject.chars().count() > 255 => (400, "ErrorPropertyValidation", "The subject is too long."),
+            None => return None,
+        };
+        Some((status, json!({"error": {"code": code, "message": message}}).to_string().into_bytes(), "application/json"))
+    }
 }
 
 mod route;

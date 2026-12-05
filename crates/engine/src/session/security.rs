@@ -107,6 +107,9 @@ pub struct Security {
     pub key_changed: bool,
     /// It was protected with OpenPGP, not S/MIME.
     pub pgp: bool,
+    /// The subject protected inside, when one changed here is shown in its place (issue #392):
+    /// shown again once it's put back.
+    pub protected_subject: Option<String>,
 }
 
 impl Security {

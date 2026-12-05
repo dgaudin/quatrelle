@@ -60,6 +60,11 @@ impl Fake {
             self.say(&format!("{tag} NO {answer}"));
             return;
         }
+        if let Some(i) = st.ignore_on.iter().position(|(c, n)| *n > 0 && upper.starts_with(c.as_str())) {
+            st.ignore_on[i].1 -= 1;
+            self.say(&format!("{tag} OK done (not really)"));
+            return;
+        }
         if let Keywords::Refused(status) = st.keywords
             && upper.starts_with("UID STORE ")
             && paren_arg(rest).iter().any(|f| !f.starts_with('\\'))
@@ -218,11 +223,31 @@ impl Fake {
                 rest.rsplit_once(')').and_then(|(_, after)| after.split('"').nth(1)).and_then(crate::imap::parse_internal_date).unwrap_or(RECEIVED);
             st.modseq += 1;
             let modseq = st.modseq;
+            let raw = match &st.stamp_appends {
+                Some(stamp) => [stamp.as_bytes(), b"\r\n", &literal.unwrap_or_default()].concat(),
+                None => literal.unwrap_or_default(),
+            };
+            let message_id = quatrelle_mime::written_message_id(&raw);
+            let (one_per_message_id, uidplus) = (st.one_per_message_id, st.caps.contains("UIDPLUS"));
+            let dropped = st.drop_appends > 0;
+            st.drop_appends = st.drop_appends.saturating_sub(1);
+            let same = |b: &Mailbox| {
+                b.msgs.iter().find(|m| !message_id.is_empty() && quatrelle_mime::written_message_id(&m.raw) == message_id).map(|m| m.uid)
+            };
             match st.mailbox(&name) {
+                Some(b) if one_per_message_id && same(b).is_some() => {
+                    let (v, uid) = (b.validity, same(b).unwrap_or(0));
+                    ok(self, &format!("[APPENDUID {v} {uid}] "));
+                }
+                Some(b) if dropped => {
+                    let (v, uid) = (b.validity, b.uid_next);
+                    b.uid_next += 1;
+                    ok(self, &if uidplus { format!("[APPENDUID {v} {uid}] ") } else { String::new() });
+                }
                 Some(b) => {
                     let uid = b.uid_next;
                     b.uid_next += 1;
-                    b.msgs.push(Msg { uid, flags, raw: literal.unwrap_or_default(), modseq, received });
+                    b.msgs.push(Msg { uid, flags, raw, modseq, received });
                     let v = b.validity;
                     // Without UIDPLUS the server doesn't say where it put the message.
                     ok(self, &if st.caps.contains("UIDPLUS") { format!("[APPENDUID {v} {uid}] ") } else { String::new() });
@@ -289,6 +314,26 @@ impl Fake {
                         }
                         if upper.contains("INTERNALDATE") {
                             item.extend(format!(" INTERNALDATE \"{}\"", internal_date(m.received)).as_bytes());
+                        }
+                        // The fields asked for, each line as the message has it.
+                        if let Some(names) = upper.split("BODY.PEEK[HEADER.FIELDS (").nth(1).and_then(|r| r.split(")]").next()) {
+                            let names: Vec<String> = names.split_whitespace().map(|n| format!("{}:", n.to_ascii_lowercase())).collect();
+                            let end = m.raw.windows(4).position(|w| w == b"\r\n\r\n").map_or(m.raw.len(), |p| p + 2);
+                            let mut fields = Vec::new();
+                            let mut on = false;
+                            for line in m.raw[..end].split_inclusive(|b| *b == b'\n') {
+                                if !line.starts_with(b" ") && !line.starts_with(b"\t") {
+                                    let lower = line.to_ascii_lowercase();
+                                    on = names.iter().any(|n| lower.starts_with(n.as_bytes()));
+                                }
+                                if on {
+                                    fields.extend_from_slice(line);
+                                }
+                            }
+                            fields.extend_from_slice(b"\r\n");
+                            let spec = upper.split("BODY.PEEK[").nth(1).and_then(|r| r.split(']').next()).unwrap_or_default().to_string();
+                            item.extend(format!(" BODY[{spec}] {{{}}}\r\n", fields.len()).as_bytes());
+                            item.extend(&fields);
                         }
                         if upper.contains("BODY.PEEK[HEADER]") {
                             let end = m.raw.windows(4).position(|w| w == b"\r\n\r\n").map_or(m.raw.len(), |p| p + 4);

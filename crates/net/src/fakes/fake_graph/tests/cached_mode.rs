@@ -8,6 +8,8 @@ use crate::sync::{SyncOptions, WordQuery};
 
 use super::*;
 
+mod subject;
+
 fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
 }

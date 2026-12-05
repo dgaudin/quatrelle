@@ -104,6 +104,53 @@ impl Store {
         Ok(())
     }
 
+    /// [`Store::remove_op`] for change `made`, the first of those alike, with `then` done to each
+    /// change after it (issue #392: the message it changed named anew, or a subject changed again
+    /// after a refused one made from the subject the server has). The changes after it are
+    /// written first, each in place, and `made` taken out last: stopped between, `made` is made
+    /// again (found done: its copy found by its Message-ID and source), never lost; the other way
+    /// round, those after it would be made on a message gone. Damaged ones stop it, as there.
+    pub fn remove_op_then(&self, account: &str, made: &Op, mut then: impl FnMut(&mut Op)) -> Result<()> {
+        let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let old_path = self.account_dir(account).join(OLD);
+        let mut old: Vec<Op> = self.read_json_strict(&old_path)?;
+        let mut found = None;
+        if let Some(i) = old.iter().position(|o| o == made) {
+            found = Some(None);
+            // The queue from before: one file, written once with `made` out and the rest changed.
+            old.remove(i);
+            old.iter_mut().skip(i).for_each(&mut then);
+            self.save_old_ops(&old_path, &old)?;
+        }
+        let mut writes = Vec::new();
+        for (_, path) in self.op_files(account) {
+            let Some(mut op) = self.read_op(&path)? else { continue };
+            if found.is_none() && op == *made {
+                found = Some(Some(path));
+                continue;
+            }
+            if found.is_none() {
+                continue;
+            }
+            let before = op.clone();
+            then(&mut op);
+            if op != before {
+                let bytes = serde_json::to_vec(&op).map_err(|source| StoreError::Json { path: path.display().to_string(), source })?;
+                writes.push((path, bytes));
+            }
+        }
+        if !writes.is_empty() {
+            self.write_files(&writes)?;
+        }
+        match found {
+            Some(Some(path)) => match self.files.remove_file(&path) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(io_err(&path)(e)),
+                _ => Ok(()),
+            },
+            _ => Ok(()),
+        }
+    }
+
     /// Replace the whole queue with `ops` (in order).
     pub fn save_ops(&self, account: &str, ops: &[Op]) -> Result<()> {
         let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

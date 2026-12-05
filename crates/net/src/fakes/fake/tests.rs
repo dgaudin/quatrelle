@@ -24,6 +24,7 @@ mod previews;
 mod refusals;
 mod search;
 mod sent;
+mod subject;
 mod sync;
 
 /// The ids a `ServerRules` event carries.

@@ -283,6 +283,7 @@ impl Store {
                 | Op::Expunge { keys, .. }
                 | Op::MoveToDeletedItems { keys } => touches(keys),
                 Op::Move { keys, to } => to != folder && touches(keys),
+                Op::SetSubject { key, .. } => touches(std::slice::from_ref(key)),
                 _ => false,
             })
             .collect()
@@ -418,6 +419,15 @@ impl Store {
                     let uids: HashSet<u32> = sources_gone.iter().map(|k| k.uid).collect();
                     st.messages.retain(|m| !uids.contains(&m.key.uid));
                 }
+                // The list's subject; its source here is rewritten by who has the message
+                // format ([`Store::rewrite_body`]).
+                Op::SetSubject { key, subject, .. } => {
+                    if !in_folder(key) {
+                        continue;
+                    }
+                    let Some(m) = st.messages.iter_mut().find(|m| m.key.uid == key.uid && m.subject != *subject) else { continue };
+                    m.subject = subject.clone();
+                }
                 Op::CreateFolder { .. }
                 | Op::RenameFolder { .. }
                 | Op::DeleteFolder { .. }
@@ -449,6 +459,7 @@ impl Store {
         let mut list = self.load_folders(account)?;
         let delimiter = list.iter().find_map(|f| f.delimiter);
         let changed = match op {
+            Op::SetSubject { .. } => return Ok(Vec::new()),
             Op::CreateFolder { path } => {
                 if !list.iter().any(|f| &f.path == path) {
                     // Made in another mailbox (a shared one), it's in that mailbox too.
@@ -521,6 +532,8 @@ enum Effect<'o> {
     FollowUp(Option<quatrelle_model::FieldChange>, Option<quatrelle_model::FieldChange>, Option<quatrelle_model::FieldChange>),
     /// Moved away or deleted.
     Gone,
+    /// Its subject changed (issue #392).
+    Subject(&'o str),
 }
 
 /// Edits not yet on the server, made again on a folder's list (they're what the user sees until
@@ -543,6 +556,7 @@ pub(crate) fn reapply<'a>(
             Op::SetKeyword { keyword, on, name, .. } => Effect::Category(keyword, name.as_deref(), *on),
             Op::SetFollowUp { start, due, reminder, .. } => Effect::FollowUp(*start, *due, *reminder),
             Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => Effect::Gone,
+            Op::SetSubject { subject, .. } => Effect::Subject(subject),
             _ => continue,
         };
         // Each message once an edit (a key named twice is changed once).
@@ -555,6 +569,7 @@ pub(crate) fn reapply<'a>(
                 Effect::Category(k, n, on) => Effect::Category(k, *n, *on),
                 Effect::FollowUp(s, d, r) => Effect::FollowUp(*s, *d, *r),
                 Effect::Gone => Effect::Gone,
+                Effect::Subject(s) => Effect::Subject(s),
             });
         }
     }
@@ -566,10 +581,17 @@ pub(crate) fn reapply<'a>(
             continue;
         };
         let mut flags = m.flags.clone();
+        let mut subject: Option<&str> = None;
         let mut gone = false;
         for e in list {
             let before = flags.clone();
             match e {
+                Effect::Subject(s) => {
+                    if *s != subject.unwrap_or(&m.subject) {
+                        touched.insert(m.key.uid);
+                    }
+                    subject = Some(s);
+                }
                 Effect::Flag(f, on, all) => f.apply(&mut flags, *on, *all),
                 Effect::Category(k, n, on) => flags.set_category(k, *n, *on),
                 Effect::FollowUp(s, d, r) => {
@@ -596,11 +618,15 @@ pub(crate) fn reapply<'a>(
         if gone {
             continue;
         }
-        if flags == m.flags {
+        let subject = subject.filter(|s| *s != m.subject);
+        if flags == m.flags && subject.is_none() {
             out.push(std::borrow::Cow::Borrowed(m));
         } else {
             let mut changed = m.clone();
             changed.flags = flags;
+            if let Some(s) = subject {
+                changed.subject = s.to_string();
+            }
             out.push(std::borrow::Cow::Owned(changed));
         }
     }

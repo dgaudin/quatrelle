@@ -6,8 +6,10 @@
 use super::*;
 
 mod marks;
+mod subject;
 pub(crate) use marks::LocalMarks;
 pub use marks::MarkWork;
+pub(crate) use subject::Subjects;
 
 /// A change the user made that Undo can put back.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +32,9 @@ pub enum Undo {
     /// An appointment moved (or one occurrence of it, `occurrence`): where it was, and whether
     /// its guests were told (they're told of its return the same way).
     EventMove { uid: String, occurrence: Option<i64>, start: i64, end: i64, send: bool },
+    /// A message's subject changed (adapted from upstream 8b0e7fa): the message, and the subject
+    /// it had.
+    Subject { key: MessageKey, subject: String },
 }
 
 /// Changes Undo remembers.
@@ -188,6 +193,11 @@ impl Session {
                         }
                     }
                 }
+                Op::SetSubject { subject, .. } => {
+                    for m in st.messages.iter_mut().filter(|m| mine.contains(&m.key.uid) && m.subject != *subject) {
+                        Arc::make_mut(m).subject = subject.clone();
+                    }
+                }
                 Op::Move { to, .. } if to == f => {}
                 Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => {
                     let unread = st.messages.iter().filter(|m| mine.contains(&m.key.uid) && !m.flags.seen).count();
@@ -243,6 +253,24 @@ impl Session {
         }
         // Anything else after the marks made before it.
         self.finish_local_marks();
+        // A subject changed here: its source too, as the list has it, all or nothing.
+        if let Op::SetSubject { key, subject, was } = op {
+            let made = store.apply_op(account, op).and_then(|changed| match store.rewrite_body(key, |raw| mime::with_subject(raw, subject)) {
+                Ok(_) => Ok(changed),
+                Err(e) => {
+                    let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };
+                    if let Err(again) = store.apply_op(account, &back) {
+                        log::warn!("{account}: the list keeps a subject its message's source hasn't: {again}");
+                    }
+                    Err(e)
+                }
+            });
+            // Read again either way: the list in memory had it already.
+            for f in &touched {
+                self.reload_folder(account, f);
+            }
+            return made.map(|_| ());
+        }
         if let Op::Move { keys, to } = op {
             // Not filed in the destination: the messages stay where they were (taken from the
             // sources after all, they were lost), and the lists in memory are read again.
@@ -358,6 +386,7 @@ impl Session {
                 Op::SetFlag { .. }
                 | Op::SetKeyword { .. }
                 | Op::SetFollowUp { .. }
+                | Op::SetSubject { .. }
                 | Op::Move { .. }
                 | Op::Expunge { .. }
                 | Op::MoveToDeletedItems { .. }
@@ -417,6 +446,7 @@ impl Session {
             Op::SetFlag { .. }
             | Op::SetKeyword { .. }
             | Op::SetFollowUp { .. }
+            | Op::SetSubject { .. }
             | Op::Move { .. }
             | Op::Expunge { .. }
             | Op::MoveToDeletedItems { .. }

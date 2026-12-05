@@ -156,7 +156,7 @@ pub async fn sync_folder<H: Http>(
 
 impl<H: Http> Client<H> {
     /// The newest `limit` ids in a mailbox that `filter` matches.
-    async fn search(&self, mailbox: &str, filter: &Value, limit: usize) -> Result<Vec<String>> {
+    pub(crate) async fn search(&self, mailbox: &str, filter: &Value, limit: usize) -> Result<Vec<String>> {
         let filter = json!({"operator": "AND", "conditions": [{"inMailbox": mailbox}, filter]});
         let r = self
             .mail(vec![(

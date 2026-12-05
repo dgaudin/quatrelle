@@ -3223,3 +3223,19 @@ kind	Home	Домашний
 	the server didn't open it; it's tried again at each sync	сервер не открыл его; попытка повторяется при каждой синхронизации
 	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Сервер не переместил это сообщение в папку «Удалённые» его почтового ящика, поэтому оно всё ещё там.
 	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Сервер не переместил эти сообщения ({n}) в папку «Удалённые» их почтового ящика, поэтому они всё ещё там.
+	The subject couldn't be changed: {error}	Не удалось изменить тему: {error}
+	The subject was changed on a copy, but the message as it was couldn't be deleted, so both are in its folder: {error}	Тема изменена в копии, но исходное сообщение не удалось удалить, поэтому в папке оба: {error}
+	the copy with the new subject couldn't be checked on the server, so the message was kept as it was	копию с новой темой не удалось проверить на сервере, поэтому сообщение оставлено как было
+	this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed	у этого сообщения нет Message-ID, поэтому его копию нельзя было проверить: тема не изменена
+	this server keeps one copy of a message, so its subject can't change	этот сервер хранит один экземпляр сообщения, поэтому его тему нельзя изменить
+	this folder can only be read	эта папка доступна только для чтения
+	the message is no longer on the server	сообщения больше нет на сервере
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	сервер не сообщил, куда попала копия с новой темой, поэтому сообщение оставлено как было
+	the server didn't delete it	сервер его не удалил
+	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 требует разрешения администратора, чтобы Quatrelle мог изменить тему полученного сообщения; сообщение не изменено
+	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 не стал менять тему этого сообщения; сообщение не изменено
+	a message waiting to be sent is changed where it's written	сообщение, ожидающее отправки, изменяется там, где оно пишется
+	the message isn't here any more	сообщения здесь больше нет
+	a draft's subject is changed where it's written	тема черновика изменяется там, где он пишется
+	this account's import is running	идёт импорт этой учётной записи
+	the message isn't here any more, so its subject can't be put back	сообщения здесь больше нет, поэтому его тему нельзя вернуть

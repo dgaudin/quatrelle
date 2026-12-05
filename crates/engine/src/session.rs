@@ -454,6 +454,8 @@ pub struct Session {
     fraud: security::FraudState,
     /// The highest UID seen per Inbox, so only mail that arrives later is announced.
     pub(crate) seen_uid: HashMap<(String, String), u32>,
+    /// Subjects changed here whose copy is awaited or followed (IMAP, JMAP; upstream 8b0e7fa).
+    pub(crate) subjects: changing::Subjects,
     /// New mail to announce (desktop notifications), oldest first.
     pub new_mail: Vec<Summary>,
     /// New mail still unread, for the envelope in the notification area.

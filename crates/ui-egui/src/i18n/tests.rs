@@ -140,6 +140,27 @@ const ONLINE_ARCHIVE_REFUSALS: [&str; 1] = [quatrelle_engine::ARCHIVE_READ_ONLY]
 const POLICY_REFUSALS: [&str; 2] =
     ["a message is no longer in the mailbox under that name: the server moved it", "that isn't one of the server's policy tags"];
 
+/// Why a message's subject wasn't changed (`net/src/worker/changes/subject.rs`, `jmap/src/replace.rs`,
+/// `net/src/exchange/graph/sync.rs`, `engine/src/session/changing/subject.rs`), said through
+/// `i18n::error` in the notice of a change that wasn't kept or of a command refused.
+const SUBJECT_REFUSALS: [&str; 14] = [
+    "the copy with the new subject couldn't be checked on the server, so the message was kept as it was",
+    "this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed",
+    "this server keeps one copy of a message, so its subject can't change",
+    "this folder can only be read",
+    "the message is no longer on the server",
+    "the server didn't say where the copy with the new subject went, so the message was kept as it was",
+    "the server didn't delete it",
+    // `net`'s SUBJECT_REFUSED and SUBJECT_UNCHANGEABLE (Microsoft 365).
+    "Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was",
+    "Microsoft 365 wouldn't change this message's subject; the message is as it was",
+    "a message waiting to be sent is changed where it's written",
+    "the message isn't here any more",
+    "a draft's subject is changed where it's written",
+    "this account's import is running",
+    "the message isn't here any more, so its subject can't be put back",
+];
+
 /// The reasons the network layer gives for mail that stayed where it was when it was archived or
 /// put back (`net/src/worker/changes/archive.rs`); the notice says them through `i18n::error`.
 /// "not enough room on the disk, space needed: 101 MB" is read as its head and an amount.
@@ -187,6 +208,7 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(ARCHIVE_REFUSALS.map(str::to_string));
     out.extend(ONLINE_ARCHIVE_REFUSALS.map(str::to_string));
     out.extend(POLICY_REFUSALS.map(str::to_string));
+    out.extend(SUBJECT_REFUSALS.map(str::to_string));
     out.insert(quatrelle_engine::NAMES_NOT_FOUND.to_string());
     out.insert(quatrelle_engine::STILL_COMING.to_string());
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());

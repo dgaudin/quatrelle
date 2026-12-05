@@ -372,6 +372,13 @@ pub fn vote(c: &Client, st: &State, key: &MessageKey, choice: &str, subject: &st
     c.vote(&id, choice, subject, st.owner(&key.folder))
 }
 
+/// Why a received message's subject wasn't changed on Microsoft 365 (issue #392): from 31
+/// December 2026 Microsoft asks for a permission an administrator grants.
+pub const SUBJECT_REFUSED: &str =
+    "Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was";
+/// Why it wasn't changed when Microsoft 365 refuses the change itself.
+pub const SUBJECT_UNCHANGEABLE: &str = "Microsoft 365 wouldn't change this message's subject; the message is as it was";
+
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     // Each message by its id, in its own mailbox (another one opened here is under `/users`).
@@ -403,6 +410,21 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             c.batch_ok(&reqs)?;
             between::move_between(c, st, &between, to)
         }
+        // Changed where it is, as Exchange does (issue #392); refused (403) where Microsoft asks
+        // for the permission an administrator grants, or (400) where it won't change it: said in
+        // Quatrelle's words (translated), what the server said only in the log.
+        Op::SetSubject { key, subject, .. } => patch_all(std::slice::from_ref(key), json!({ "subject": crate::ews::exchange_subject(subject) }))
+            .map_err(|e| match e {
+                NetError::No(m) if m.starts_with("HTTP 403") => {
+                    log::warn!("{}: subject refused: {m}", key.account);
+                    NetError::No(SUBJECT_REFUSED.into())
+                }
+                NetError::No(m) if m.starts_with("HTTP 400") => {
+                    log::warn!("{}: subject refused: {m}", key.account);
+                    NetError::No(SUBJECT_UNCHANGEABLE.into())
+                }
+                e => e,
+            }),
         // `DELETE` leaves it recoverable, Quatrelle's own tidying of drafts too (`tidy`): where
         // EWS purges that, Graph's `permanentDelete` would, but it isn't used yet.
         // Not asked of Graph (its mail deleted in another mailbox goes as it always has): nothing

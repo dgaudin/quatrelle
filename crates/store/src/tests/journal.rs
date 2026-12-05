@@ -401,3 +401,54 @@ fn a_damaged_queue_from_before_the_journal_is_kept_apart_whole() {
         assert_eq!(s.files.read(&aside.join(p.file_name().unwrap())).ok().as_ref(), Some(bytes), "{}", p.display());
     }
 }
+
+/// A message the server replaced by a copy (its subject changed, issue #392): the change that did
+/// it comes off and the ones after it name the copy, those before it left as they were, from
+/// either form of the journal; a refused one leaves the next made from the subject it had.
+#[test]
+fn a_message_replaced_is_named_anew_after_it() {
+    let subject = |uid: u32, s: &str, was: &str| Op::SetSubject { key: key(uid), subject: s.into(), was: was.into() };
+    let seen = |uid: u32| Op::SetFlag { keys: vec![key(uid)], flag: Flag::Seen, on: true, all: false };
+    let made = subject(1, "Paid", "Invoice");
+    let s = Store::memory();
+    for op in [seen(1), made.clone(), seen(1), seen(2), Op::Move { keys: vec![key(1)], to: "Archive".into() }] {
+        s.add_op("a1", op).unwrap();
+    }
+    s.remove_op_then("a1", &made, |op| op.rekey(&key(1), &key(9))).unwrap();
+    assert_eq!(s.load_ops("a1").unwrap(), [seen(1), seen(9), seen(2), Op::Move { keys: vec![key(9)], to: "Archive".into() }]);
+    // The queue from before the journal, and files after it.
+    let s = Store::memory();
+    let path = s.account_dir("a1").join("ops.json");
+    s.files.write(&path, &serde_json::to_vec(&[seen(1), made.clone(), seen(1)]).unwrap()).unwrap();
+    s.add_op("a1", seen(1)).unwrap();
+    s.remove_op_then("a1", &made, |op| op.rekey(&key(1), &key(9))).unwrap();
+    assert_eq!(s.load_ops("a1").unwrap(), [seen(1), seen(9), seen(9)]);
+    // Refused: changed back after it, made from the subject the server has.
+    let s = Store::memory();
+    for op in [made.clone(), subject(1, "Invoice", "Paid"), subject(2, "x", "Paid")] {
+        s.add_op("a1", op).unwrap();
+    }
+    s.remove_op_then("a1", &made, |later| later.after_refused(&made)).unwrap();
+    assert_eq!(s.load_ops("a1").unwrap(), [subject(1, "Invoice", "Invoice"), subject(2, "x", "Paid")]);
+    // Not there: nothing changed.
+    s.remove_op_then("a1", &made, |op| op.rekey(&key(1), &key(9))).unwrap();
+    assert_eq!(s.load_ops("a1").unwrap().len(), 2);
+}
+
+/// A subject changed here, still waiting for the server, stays on the list a sync saves (issue
+/// #392): the last change of it wins, and one changed back to the server's touches nothing.
+#[test]
+fn a_subject_waiting_is_made_again_on_the_list() {
+    let s = Store::memory();
+    let st = folder(5);
+    s.add_op("a1", Op::SetSubject { key: key(2), subject: "Paid".into(), was: "m2".into() }).unwrap();
+    s.add_op("a1", Op::SetSubject { key: key(3), subject: "x".into(), was: "m3".into() }).unwrap();
+    s.add_op("a1", Op::SetSubject { key: key(3), subject: "m3".into(), was: "x".into() }).unwrap();
+    s.save_folder("a1", "INBOX", &st).unwrap();
+    let back = s.load_folder("a1", "INBOX").unwrap();
+    assert_eq!(back.find(2).unwrap().subject, "Paid");
+    assert_eq!(back.find(3).unwrap().subject, "m3");
+    let (list, touched) = crate::folders::reapply(st.messages.iter(), "a1", "INBOX", 3, &s.load_ops("a1").unwrap());
+    assert_eq!(list.iter().filter(|m| matches!(m, std::borrow::Cow::Owned(_))).count(), 1, "only the one changed is copied");
+    assert!(touched.contains(&2) && touched.contains(&3));
+}

@@ -94,6 +94,8 @@ pub fn apply_remote_with<S: std::io::Read + std::io::Write>(c: &mut Client<S>, o
         Op::Expunge { keys, .. } => expunge_keys(c, keys, trash),
         // Nothing goes: the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(NetError::No("only Exchange puts mail in another mailbox's Deleted Items".into())),
+        // Made with its source and the copy checked: [`subject::imap_set_subject`].
+        Op::SetSubject { .. } => Err(NetError::Bad("a subject is changed with its source (imap_set_subject)".into())),
         Op::CreateFolder { path } => c.create(path),
         Op::RenameFolder { from, to } => c.rename(from, to),
         Op::DeleteFolder { path } => c.delete(path),

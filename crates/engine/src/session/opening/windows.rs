@@ -65,6 +65,29 @@ struct MainView {
     listed_len: usize,
 }
 
+impl OwnWindows {
+    /// A window's message replaced by its copy with a subject changed here (issue #392): what's
+    /// kept of the window by it is kept by the copy.
+    pub(crate) fn follow(&mut self, from: &MessageKey, to: &MessageKey) {
+        if let Some(mut m) = self.seen.remove(from) {
+            Arc::make_mut(&mut m).key = to.clone();
+            self.seen.insert(to.clone(), m);
+        }
+        if self.gone.remove(from) {
+            self.gone.insert(to.clone());
+        }
+        if let Some(z) = self.zoom.remove(from) {
+            self.zoom.insert(to.clone(), z);
+        }
+        if let Some(a) = self.acting.as_mut().filter(|a| a.key == *from) {
+            a.key = to.clone();
+            if let Some(m) = a.unlisted.as_mut() {
+                Arc::make_mut(m).key = to.clone();
+            }
+        }
+    }
+}
+
 impl Session {
     /// Make the message of the window `key` the one selected and read, until
     /// [`Session::leave_window`]: what acts on the list's selection acts on it, wherever it is (the

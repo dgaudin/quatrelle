@@ -48,6 +48,7 @@ mod one_parse;
 mod reply_layout;
 mod report;
 mod report_status;
+mod subject;
 mod table_footer;
 mod tables_left_open;
 

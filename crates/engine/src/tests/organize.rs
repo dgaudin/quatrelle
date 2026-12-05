@@ -9,6 +9,7 @@ use super::*;
 mod quick_steps;
 mod root_folder;
 mod row_buttons;
+mod subject;
 mod view;
 
 #[test]
