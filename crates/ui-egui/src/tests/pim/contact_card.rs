@@ -199,3 +199,108 @@ fn a_contact_groups_card_lists_its_members_and_writes_to_it() {
     assert!(to.starts_with("Team <group:G1>"), "written to as itself: {to}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A 3.0 card with a name's parts, web pages of their kinds (one the form has no name for) and
+/// IM addresses (upstream #324), saved from the form as it opened, is written as it was, line
+/// for line; a page's kind chosen changes that page's line only.
+#[test]
+fn a_full_card_through_the_form_is_saved_unchanged() {
+    use quatrelle_engine::model::vcard;
+    let (mut a, dir) = app("contact-full-form");
+    let uid = a.session.run("contact.create", &json!({"name": "Zoë"})).unwrap()["uid"].as_str().unwrap().to_string();
+    let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë Marie Park-Lee PhD\r\nN:Park-Lee;Zoë;Marie,Anne;Dr.;PhD\r\nNICKNAME:Zo\r\n\
+                ORG:Studio Lantern;Story\r\nTITLE:Director\r\nROLE:Producer\r\nitem1.URL;TYPE=WORK:https://studio.example\r\n\
+                URL;TYPE=x-blog:https://zoe.example\r\nIMPP;TYPE=home:xmpp:zoe@chat.example\r\nIMPP:sip:zoe@voip.example\r\n\
+                X-ANNIVERSARY:2010-06-05\r\nEMAIL;TYPE=INTERNET:zoe@studio.example\r\nEND:VCARD\r\n";
+    let mut card = vcard::parse(text).remove(0);
+    card.uid.clone_from(&uid);
+    a.session.update_card(&uid, |c| *c = card).unwrap();
+    let before = a.session.find_person(&uid).unwrap().card.clone();
+    let form = crate::pim_dialogs::ContactForm::edit(&before);
+    let parts = [&form.prefix, &form.given, &form.middle, &form.family, &form.suffix].map(|x| x.as_str());
+    assert_eq!(parts, ["Dr.", "Zoë", "Marie,Anne", "Park-Lee", "PhD"]);
+    assert_eq!(form.ims, ["zoe@chat.example", "sip:zoe@voip.example"]);
+    a.act(crate::Action::Submit("contact.update", form.params()));
+    let after = a.session.find_person(&uid).unwrap().card.clone();
+    assert_eq!(vcard::write(&after), vcard::write(&before));
+    let mut kind = crate::pim_dialogs::ContactForm::edit(&after);
+    kind.pages[1].kind = "home".into();
+    a.act(crate::Action::Submit("contact.update", kind.params()));
+    let changed = vcard::write(&a.session.find_person(&uid).unwrap().card);
+    let lines = |t: &str| t.split("\r\n").map(str::to_string).collect::<Vec<_>>();
+    let new: Vec<String> = lines(&changed).into_iter().filter(|l| !lines(&vcard::write(&after)).contains(l)).collect();
+    assert_eq!(new, ["URL;TYPE=home:https://zoe.example"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The full name and its parts follow each other as Outlook's Full Name does: a name typed fills
+/// in the first and last names while they were none or those of the name before ("Ann Lee", or
+/// "Lee, Ann"); parts typed make the full name while it's empty or what they made, and leave one
+/// typed by hand.
+#[test]
+fn the_full_name_and_its_parts_follow_each_other() {
+    let mut f = crate::pim_dialogs::ContactForm { name: "Lee, Ann".into(), ..Default::default() };
+    f.name_typed("");
+    f.follow_parts();
+    assert_eq!((f.given.as_str(), f.family.as_str(), f.name.as_str()), ("Ann", "Lee", "Lee, Ann"));
+    let was = f.name.clone();
+    f.name = "Ann Park".into();
+    f.name_typed(&was);
+    assert_eq!((f.given.as_str(), f.family.as_str()), ("Ann", "Park"));
+    let mut g = crate::pim_dialogs::ContactForm { given: "Ann".into(), ..Default::default() };
+    g.follow_parts();
+    assert_eq!(g.name, "Ann");
+    (g.family, g.prefix) = ("Lee".into(), "Dr.".into());
+    g.follow_parts();
+    assert_eq!(g.name, "Dr. Ann Lee");
+    g.name = "Annie".into();
+    g.middle = "May".into();
+    g.follow_parts();
+    assert_eq!(g.name, "Annie", "a name typed by hand stays");
+    // With a middle name, a name typed leaves the parts as they are.
+    let was = g.name.clone();
+    g.name = "Annie Lee-Park".into();
+    g.name_typed(&was);
+    assert_eq!(g.family, "Lee");
+    let p = g.params();
+    assert_eq!((p["middle"].as_str(), p["prefix"].as_str(), p["family"].as_str()), (Some("May"), Some("Dr."), Some("Lee")));
+    // A new contact from someone in a message: the name's first and last names.
+    let from = crate::pim_dialogs::ContactForm::from_address(&quatrelle_engine::model::EmailAddress {
+        name: "Mira Chen".into(),
+        email: "mira@colour.example".into(),
+    });
+    assert_eq!((from.given.as_str(), from.family.as_str()), ("Mira", "Chen"));
+}
+
+/// The form draws the name's parts once Full name is pressed, a row for each web page with its
+/// kind and each IM address, and an Add link under each list; with nothing in them, one empty
+/// row of each.
+#[test]
+fn the_contact_form_draws_the_names_parts_web_pages_and_ims() {
+    let (mut a, dir) = app("contact-form-rows");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 2000.0);
+    let shown = |a: &mut MailApp, form: crate::pim_dialogs::ContactForm| {
+        a.ui.dialog = Some(Dialog::Contact(Box::new(form)));
+        // (A dialog fades in: drawn once it has.)
+        for _ in 0..8 {
+            let _ = frame_shapes(&ctx, a, vec![], size);
+        }
+        let shapes = frame_shapes(&ctx, a, vec![], size);
+        let has = |s: &str| text_at(&shapes, s).is_some();
+        let count = |s: &str| shapes.iter().filter(|x| matches!(x, egui::Shape::Text(t) if t.galley.text() == s)).count();
+        (has("Middle name"), count("Web page"), count("IM address"), has("+ Add web page"), has("+ Add IM address"))
+    };
+    let empty = crate::pim_dialogs::ContactForm::default();
+    assert_eq!(shown(&mut a, empty), (false, 1, 1, false, false), "one empty row of each, no link while it's empty");
+    let typed = |value: &str, kind: &str| quatrelle_engine::model::vcard::Typed { value: value.into(), kind: kind.into() };
+    let full = crate::pim_dialogs::ContactForm {
+        name: "Ann Lee".into(),
+        parts_shown: true,
+        pages: vec![typed("https://a.example", "work"), typed("https://b.example", "x-blog")],
+        ims: vec!["ann@chat.example".into()],
+        ..Default::default()
+    };
+    assert_eq!(shown(&mut a, full), (true, 2, 1, true, true));
+    let _ = std::fs::remove_dir_all(dir);
+}

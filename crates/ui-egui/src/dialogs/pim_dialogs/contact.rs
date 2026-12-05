@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The contact form: Outlook's, with its emails, phones by kind, addresses and birthday.
+//! The contact form: Outlook's, with its full name and the name's parts, emails, phones by kind,
+//! web pages and IM addresses, addresses and birthday.
+
+use quatrelle_engine::model::vcard::Typed;
 
 use super::*;
 
 /// Outlook's phone fields, and the kind each keeps.
 const PHONES: [(&str, &str); 5] = [("Business", "work"), ("Home", "home"), ("Mobile", "cell"), ("Fax", "fax"), ("Other", "")];
+/// A web page's kinds, as an address's.
+const PAGE_KINDS: [(&str, &str); 3] = [("Business", "work"), ("Home", "home"), ("Other", "")];
 /// Outlook's addresses, and the kind each keeps.
 const ADDRESSES: [(&str, &str); 3] = [("Business", "work"), ("Home", "home"), ("Other", "")];
 
@@ -15,7 +20,19 @@ const ADDRESSES: [(&str, &str); 3] = [("Business", "work"), ("Home", "home"), ("
 #[derive(Clone, Debug, Default)]
 pub struct ContactForm {
     pub uid: Option<String>,
+    /// The full name, as shown.
     pub name: String,
+    /// Its parts (upstream #324): the title before it, first, middle and last names, the suffix;
+    /// shown under the full name once its button is pressed, as Outlook's Full Name button
+    /// shows them.
+    pub prefix: String,
+    pub given: String,
+    pub middle: String,
+    pub family: String,
+    pub suffix: String,
+    pub parts_shown: bool,
+    /// The name the parts made when last drawn: the full name follows them while it's this.
+    pub made: String,
     /// Email, Email 2 and Email 3.
     pub emails: [String; 3],
     /// More than three, kept as they were.
@@ -47,8 +64,10 @@ pub struct ContactForm {
     pub profession: String,
     pub manager: String,
     pub assistant: String,
-    pub web: String,
-    pub im: String,
+    /// Web pages, each with its kind (work, home or none; another one kept until it's changed).
+    pub pages: Vec<Typed>,
+    /// IM addresses, each keeping its kind.
+    pub ims: Vec<String>,
     pub nickname: String,
     pub spouse: String,
     pub anniversary: String,
@@ -69,13 +88,20 @@ impl ContactForm {
     pub fn from_address(a: &quatrelle_engine::model::EmailAddress) -> ContactForm {
         let mut f = ContactForm { uid: None, name: a.name.trim().to_string(), ..Default::default() };
         f.emails[0] = a.email.trim().to_string();
+        f.name_typed("");
         f
     }
 
     pub fn edit(c: &quatrelle_engine::model::vcard::Card) -> ContactForm {
+        let [middle, prefix, suffix] = c.name_extras();
         let mut f = ContactForm {
             uid: Some(c.uid.clone()),
             name: c.display(),
+            prefix,
+            given: c.given.clone(),
+            middle,
+            family: c.family.clone(),
+            suffix,
             org: c.org.clone(),
             department: c.department.clone(),
             office: c.office.clone(),
@@ -83,8 +109,8 @@ impl ContactForm {
             profession: c.profession.clone(),
             manager: c.manager.clone(),
             assistant: c.assistant.clone(),
-            web: c.web_pages.first().map(|t| t.value.clone()).unwrap_or_default(),
-            im: c.ims.first().map(|t| t.value.clone()).unwrap_or_default(),
+            pages: c.web_pages.clone(),
+            ims: c.ims.iter().map(|t| t.value.clone()).collect(),
             nickname: c.nickname.clone(),
             spouse: c.spouse.clone(),
             anniversary: c.anniversary.clone(),
@@ -129,6 +155,7 @@ impl ContactForm {
             }
         }
         f.address_shown = f.addresses.iter().position(|a| !a.is_empty()).unwrap_or(0);
+        f.made = f.composed();
         f
     }
 
@@ -161,8 +188,16 @@ impl ContactForm {
             })
             .collect();
         addresses.extend(self.more_addresses.iter().map(|a| address(&a.kind, a)));
+        let pages: Vec<Value> =
+            self.pages.iter().filter(|x| !x.value.trim().is_empty()).map(|x| json!({"value": x.value.trim(), "kind": x.kind})).collect();
+        let ims: Vec<&str> = self.ims.iter().map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
         let mut p = json!({
             "name": self.name.trim(),
+            "prefix": self.prefix.trim(),
+            "given": self.given.trim(),
+            "middle": self.middle.trim(),
+            "family": self.family.trim(),
+            "suffix": self.suffix.trim(),
             "emails": emails,
             "phones": phones,
             "addresses": addresses,
@@ -174,8 +209,8 @@ impl ContactForm {
             "profession": self.profession.trim(),
             "manager": self.manager.trim(),
             "assistant": self.assistant.trim(),
-            "web": self.web.trim(),
-            "im": self.im.trim(),
+            "webPages": pages,
+            "ims": ims,
             "nickname": self.nickname.trim(),
             "spouse": self.spouse.trim(),
             "anniversary": self.anniversary.trim(),
@@ -185,6 +220,119 @@ impl ContactForm {
             p["uid"] = json!(u);
         }
         p
+    }
+
+    /// The full name typed (it was `was`): its first and last names from it, while the parts
+    /// were none or those of the name before, as Outlook fills them in from Full Name ("Ann
+    /// Lee", or "Lee, Ann").
+    pub(crate) fn name_typed(&mut self, was: &str) {
+        let others = [&self.middle, &self.prefix, &self.suffix].iter().any(|x| !x.trim().is_empty());
+        let now = (self.given.trim(), self.family.trim());
+        if others || !(now == ("", "") || now == first_and_last(was)) {
+            return;
+        }
+        let (given, family) = first_and_last(&self.name);
+        (self.given, self.family) = (given.to_string(), family.to_string());
+        self.made = self.composed();
+    }
+
+    /// The full name following its parts, while it's empty or what they made.
+    pub(crate) fn follow_parts(&mut self) {
+        let now = self.composed();
+        if now != self.made && (self.name.trim().is_empty() || self.name.trim() == self.made) {
+            self.name.clone_from(&now);
+        }
+        self.made = now;
+    }
+
+    /// The name its parts make, as Outlook's Full Name: prefix, first, middle and last names,
+    /// suffix.
+    fn composed(&self) -> String {
+        [&self.prefix, &self.given, &self.middle, &self.family, &self.suffix]
+            .into_iter()
+            .map(|x| x.trim())
+            .filter(|x| !x.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// A full name's first and last names: the last word is the last name, or what's before a comma.
+fn first_and_last(name: &str) -> (&str, &str) {
+    let name = name.trim();
+    match name.split_once(',') {
+        Some((family, given)) => (given.trim(), family.trim()),
+        None => name.rsplit_once(char::is_whitespace).map_or((name, ""), |(g, f)| (g.trim(), f.trim())),
+    }
+}
+
+/// A "+ Add …" link under a list's rows, lined up with the fields. `true`: it was pressed.
+fn add_link(ui: &mut Ui, t: &Tokens, what: &str) -> bool {
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        ui.add_space(LABEL_W);
+        let text = RichText::new(format!("+ {}", tl!(what))).color(t.accent);
+        clicked = ui.add(egui::Button::new(text).frame(false)).clicked();
+    });
+    ui.add_space(8.0);
+    clicked
+}
+
+/// The name's parts, as Outlook's Full Name button shows them: the title before it, first,
+/// middle and last names, the suffix (a title or degree as wide as one).
+fn name_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
+    for (label, value, width) in [
+        ("Prefix", &mut f.prefix, 140.0),
+        ("First name", &mut f.given, f32::INFINITY),
+        ("Middle name", &mut f.middle, f32::INFINITY),
+        ("Last name", &mut f.family, f32::INFINITY),
+        ("Suffix", &mut f.suffix, 140.0),
+    ] {
+        form_row(ui, t, false, None, label, |ui| {
+            field(ui, value, "", width);
+        });
+    }
+}
+
+/// The web pages, each with its kind, and the IM addresses: one row each, an empty one more once
+/// asked for (one of each, empty, when there's none).
+fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
+    if f.pages.is_empty() {
+        f.pages.push(Typed::default());
+    }
+    for (i, page) in f.pages.iter_mut().enumerate() {
+        form_row(ui, t, false, None, "Web page", |ui| {
+            field(ui, &mut page.value, "", (ui.available_width() - 128.0).max(120.0));
+            // A kind the form has no name for shows as Other and stays until another is chosen.
+            let shown = PAGE_KINDS.iter().position(|(_, k)| *k == page.kind).unwrap_or(2);
+            let name = |i: usize| tl!(PAGE_KINDS.get(i).map_or("Other", |(n, _)| *n));
+            egui::ComboBox::from_id_salt(("contact-page-kind", i))
+                .width(120.0)
+                .selected_text(name(shown))
+                .show_ui(ui, |ui| {
+                    for (j, (_, kind)) in PAGE_KINDS.iter().enumerate() {
+                        if ui.selectable_label(shown == j, name(j)).clicked() {
+                            page.kind = (*kind).to_string();
+                        }
+                    }
+                })
+                .response
+                .accessible_name(tl!("Web page"));
+        });
+    }
+    if f.pages.iter().all(|p| !p.value.trim().is_empty()) && add_link(ui, t, "Add web page") {
+        f.pages.push(Typed::default());
+    }
+    if f.ims.is_empty() {
+        f.ims.push(String::new());
+    }
+    for im in &mut f.ims {
+        form_row(ui, t, false, None, "IM address", |ui| {
+            field(ui, im, "", f32::INFINITY);
+        });
+    }
+    if f.ims.iter().all(|x| !x.trim().is_empty()) && add_link(ui, t, "Add IM address") {
+        f.ims.push(String::new());
     }
 }
 
@@ -198,9 +346,21 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Acti
     egui::ScrollArea::vertical().max_height(tall.max(260.0)).auto_shrink([false, true]).show(ui, |ui| {
         // Room on the right for the scroll bar, so it doesn't run over the fields.
         ui.set_max_width((ui.available_width() - 14.0).max(120.0));
-        form_row(ui, t, false, None, "Name", |ui| {
+        // Outlook's Full Name: a button beside it shows the name's parts.
+        let was = f.name.clone();
+        let parts = button_row(ui, t, egui::Id::unique("contact-full-name"), "Full name", tl!("Add name details"), |ui| {
             field(ui, &mut f.name, tl!("First and last name"), f32::INFINITY);
         });
+        if parts {
+            f.parts_shown = !f.parts_shown;
+        }
+        if f.name != was {
+            f.name_typed(&was);
+        }
+        if f.parts_shown {
+            name_rows(ui, t, f);
+        }
+        f.follow_parts();
         form_row(ui, t, false, None, "Company", |ui| {
             field(ui, &mut f.org, "", f32::INFINITY);
         });
@@ -223,12 +383,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Acti
         form_row(ui, t, false, None, "Assistant", |ui| {
             field(ui, &mut f.assistant, "", f32::INFINITY);
         });
-        form_row(ui, t, false, None, "Web page", |ui| {
-            field(ui, &mut f.web, "", f32::INFINITY);
-        });
-        form_row(ui, t, false, None, "Instant messaging", |ui| {
-            field(ui, &mut f.im, "", f32::INFINITY);
-        });
+        web_rows(ui, t, f);
         form_row(ui, t, false, None, "Nickname", |ui| {
             field(ui, &mut f.nickname, "", f32::INFINITY);
         });

@@ -3183,3 +3183,12 @@ letter	Thu	四
 letter	Fri	五
 letter	Sat	六
 letter	Sun	日
+	Prefix	前缀
+	First name	名字
+	Middle name	中间名
+	Last name	姓氏
+	Suffix	后缀
+	IM address	即时通讯地址
+	Add name details	添加姓名详细信息
+	Add web page	添加网页
+	Add IM address	添加即时通讯地址
