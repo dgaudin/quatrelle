@@ -37,7 +37,7 @@ fn gnupg_keys_read_as_they_are() {
     assert!(rev.revoked.is_some());
     assert!(matches!(rev.encryptable(NOW), Err(Problem::Revoked(_))));
     for k in ["sign-only.asc", "expired.asc", "revoked.asc"] {
-        assert!(encrypt(b"x", &[&public(k)], None, NOW, &mut rand_core::OsRng).is_err(), "{k}");
+        assert!(encrypt(b"x", &[&public(k)], None, NOW, &mut rng()).is_err(), "{k}");
     }
 }
 
@@ -77,7 +77,7 @@ fn gnupg_reads_a_key_and_mail_quatrelle_made() {
     }
     // GnuPG refuses a key made in the future: this one is made now.
     let now = i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()).unwrap();
-    let mut rng = rand_core::OsRng;
+    let mut rng = rng();
     let k = generate("Riley Moreno", "riley@studio.example", now, &mut rng).unwrap();
     let fp = k.info.fingerprint.clone();
     let home = std::env::temp_dir().join(format!("quatrelle-gnupg-{}-{now}", std::process::id()));
@@ -184,7 +184,7 @@ fn a_signature_says_when_its_key_part_runs_out() {
     // A signature that runs out an hour after it was made.
     let ana = super::unlocked("Ana <ana@posteo.example>");
     let key = crate::message::secret(&ana.secret).unwrap();
-    let mut config = SignatureConfig::from_key(rand_core::OsRng, &key.primary_key, SignatureType::Binary).unwrap();
+    let mut config = SignatureConfig::from_key(rng06(), &key.primary_key, SignatureType::Binary).unwrap();
     config.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::IssuerFingerprint(key.primary_key.fingerprint())).unwrap(),
         Subpacket::regular(SubpacketData::SignatureCreationTime(crate::stamp(NOW))).unwrap(),

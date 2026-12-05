@@ -35,7 +35,7 @@ const READ: &[&str] = &[
 
 /// Whether `c` says something critical that isn't read here.
 pub(super) fn unread_critical(c: &Certificate) -> bool {
-    c.tbs_certificate.extensions.iter().flatten().any(|e| e.critical && !READ.contains(&e.extn_id.to_string().as_str()))
+    c.tbs_certificate().extensions().into_iter().flatten().any(|e| e.critical && !READ.contains(&e.extn_id.to_string().as_str()))
 }
 
 /// Whether `c`, an authority's certificate on a chain, may sign the certificate under it:
@@ -70,14 +70,14 @@ fn address_within(address: &str, base: &str) -> bool {
 
 /// Whether the directory name `name` is within `base`: `base`'s parts, in order, start it.
 fn name_within(name: &x509_cert::name::Name, base: &x509_cert::name::Name) -> bool {
-    base.0.len() <= name.0.len() && base.0.iter().zip(name.0.iter()).all(|(b, n)| matches!((b.to_der(), n.to_der()), (Ok(x), Ok(y)) if x == y))
+    base.len() <= name.len() && base.iter_rdn().zip(name.iter_rdn()).all(|(b, n)| matches!((b.to_der(), n.to_der()), (Ok(x), Ok(y)) if x == y))
 }
 
 /// Whether `tree` holds `leaf`: one of its addresses, or its name.
 fn holds(tree: &GeneralSubtree, addresses: &[String], leaf: &Certificate) -> Option<bool> {
     match &tree.base {
         GeneralName::Rfc822Name(base) => Some(addresses.iter().any(|a| address_within(a, base.as_str()))),
-        GeneralName::DirectoryName(base) => Some(name_within(&leaf.tbs_certificate.subject, base)),
+        GeneralName::DirectoryName(base) => Some(name_within(leaf.tbs_certificate().subject(), base)),
         _ => None,
     }
 }
@@ -86,7 +86,7 @@ fn holds(tree: &GeneralSubtree, addresses: &[String], leaf: &Certificate) -> Opt
 /// every address of `leaf` within what's permitted, when addresses are; its name too, when names
 /// are; and neither within what's left out. Constraints that can't be read allow nothing.
 pub(super) fn allows(c: &Certificate, leaf: &Certificate) -> bool {
-    let Some(e) = c.tbs_certificate.extensions.iter().flatten().find(|e| e.extn_id == oids::NAME_CONSTRAINTS) else { return true };
+    let Some(e) = c.tbs_certificate().extensions().into_iter().flatten().find(|e| e.extn_id == oids::NAME_CONSTRAINTS) else { return true };
     let Ok(limits) = NameConstraints::from_der(e.extn_value.as_bytes()) else { return false };
     let addresses = emails(leaf);
     let permitted = limits.permitted_subtrees.unwrap_or_default();

@@ -55,7 +55,7 @@ fn a_card_signs_and_decrypts_what_openssl_and_quatrelle_read() {
     assert!(matches!(open(&found[0].key, Some(PIN), PinFrom::Kept), Err(Error::PinAtRisk)), "a kept PIN waits");
     assert!(open(&found[0].key, Some(PIN), PinFrom::Typed).is_ok(), "a typed one may try");
     let now = 1_792_900_000;
-    let mut rng = rand_core::OsRng;
+    let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
     for f in &found {
         let mut k = open(&f.key, Some(PIN), PinFrom::Kept).unwrap();
         // Signed on the card, checked as any reader would.

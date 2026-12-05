@@ -18,7 +18,7 @@ fn a_draft_kept_encrypted_is_still_sent_encrypted() {
         b"Content-Type: text/plain; charset=utf-8\r\n\r\nThe figures, as agreed.\r\n",
         std::slice::from_ref(&riley().chain[0]),
         smime::Cipher::Aes256Gcm,
-        &mut rand_core::OsRng,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
     )
     .unwrap();
     let outer = b"From: Riley <riley@studio.example>\r\nTo: ana@posteo.example\r\nSubject: Figures\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMessage-ID: <d1@studio.example>\r\n";
@@ -44,9 +44,11 @@ fn a_draft_kept_encrypted_is_still_sent_encrypted() {
 /// `written` signed by Riley, and encrypted to Riley, as they wait in the Outbox.
 fn signed_and_encrypted(written: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let (outer, entity) = quatrelle_mime::smime::entity_of(written);
-    let signature = smime::sign(&entity, &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(&entity, &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let signed = quatrelle_mime::smime::signed_message(&outer, &entity, &signature, "=_o1");
-    let sealed = smime::encrypt(&entity, std::slice::from_ref(&riley().chain[0]), smime::Cipher::Aes256Gcm, &mut rand_core::OsRng).unwrap();
+    let sealed =
+        smime::encrypt(&entity, std::slice::from_ref(&riley().chain[0]), smime::Cipher::Aes256Gcm, &mut rand_core::UnwrapErr(getrandom::SysRng))
+            .unwrap();
     (signed, quatrelle_mime::smime::encrypted_message(&outer, &sealed, true))
 }
 
@@ -139,7 +141,7 @@ fn what_was_decrypted_in_the_outbox_stays_with_its_message() {
     // The second's answer, asked under the row the third has now, comes: not the third's.
     for j in late {
         if let Job::Decrypt { key, cms, ask, .. } = j {
-            let (c, authenticated) = smime::decrypt(&cms, &riley(), &mut rand_core::OsRng).unwrap();
+            let (c, authenticated) = smime::decrypt(&cms, &riley(), &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
             s.apply(Event::Decrypted { key, ask, content: Some(quatrelle_model::Private(c)), authenticated, error: None });
         }
     }
@@ -179,7 +181,7 @@ fn answers_for_an_outbox_row_coming_out_of_order_stay_with_their_messages() {
     // The second's answer first, then the first's.
     for j in second.into_iter().chain(first) {
         let Job::Decrypt { key, cms, ask, .. } = j else { continue };
-        let (c, authenticated) = smime::decrypt(&cms, &riley(), &mut rand_core::OsRng).unwrap();
+        let (c, authenticated) = smime::decrypt(&cms, &riley(), &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
         s.apply(Event::Decrypted { key, ask, content: Some(quatrelle_model::Private(c)), authenticated, error: None });
     }
     let key = outbox_key(&s, 92);

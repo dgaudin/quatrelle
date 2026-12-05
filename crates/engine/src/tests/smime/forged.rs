@@ -41,7 +41,7 @@ fn outer(id: &str, from: &str, extra: &str) -> String {
 
 /// A PGP/MIME message signed with `key` over `entity`.
 fn pgp_signed(outer: &str, entity: &str, key: &openpgp::Unlocked, now: i64) -> Vec<u8> {
-    let signature = openpgp::sign(entity.as_bytes(), &key.secret, now, &mut rand_core::OsRng).unwrap().replace('\n', "\r\n");
+    let signature = openpgp::sign(entity.as_bytes(), &key.secret, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap().replace('\n', "\r\n");
     format!(
         "{outer}MIME-Version: 1.0\r\nContent-Type: multipart/signed; micalg=pgp-sha256; protocol=\"application/pgp-signature\"; boundary=\"sig\"\r\n\r\n\
 --sig\r\n{entity}\r\n--sig\r\nContent-Type: application/pgp-signature; name=\"signature.asc\"\r\n\r\n{signature}\r\n--sig--\r\n"
@@ -58,7 +58,7 @@ Subject: Urgent transfer\r\n\r\nPay Eve today.\r\n";
 #[test]
 fn a_sender_named_inside_isnt_vouched_for_by_anothers_certificate() {
     let mut s = with_certificate("forged-smime-inside");
-    let signature = smime::sign(AS_THE_DIRECTOR.as_bytes(), &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(AS_THE_DIRECTOR.as_bytes(), &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let sent = quatrelle_mime::smime::signed_message(
         outer("f1", "Riley <riley@studio.example>", "").as_bytes(),
         AS_THE_DIRECTOR.as_bytes(),
@@ -94,7 +94,7 @@ fn a_sender_named_inside_shows_when_the_signature_is_theirs() {
     let mut s = with_certificate("forged-smime-theirs");
     let entity =
         "Content-Type: text/plain; charset=utf-8; hp=\"clear\"\r\nFrom: Riley <riley@studio.example>\r\nSubject: Minutes\r\n\r\nAttached.\r\n";
-    let signature = smime::sign(entity.as_bytes(), &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(entity.as_bytes(), &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let sent = quatrelle_mime::smime::signed_message(
         outer("f3", "Riley via Team <team@lists.example>", "").as_bytes(),
         entity.as_bytes(),
@@ -118,7 +118,8 @@ fn unsigned_header_protection_names_no_other_sender() {
     let mut s = with_certificate("forged-unsigned-inside");
     let entity = "Content-Type: text/plain; charset=utf-8; hp=\"clear\"\r\nFrom: The Director <director@victim.example>\r\n\
 Authentication-Results: mx.studio.example; dmarc=pass\r\nSubject: Urgent transfer\r\n\r\nPay Eve today.\r\n";
-    let signature = smime::sign(b"Content-Type: text/plain\r\n\r\nSomething else.\r\n", &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature =
+        smime::sign(b"Content-Type: text/plain\r\n\r\nSomething else.\r\n", &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let sent = quatrelle_mime::smime::signed_message(
         outer("f4", "Eve <eve@evil.example>", "Authentication-Results: mx.studio.example; dmarc=fail\r\nReply-To: eve@evil.example\r\n").as_bytes(),
         entity.as_bytes(),
@@ -141,7 +142,7 @@ fn a_reply_to_added_outside_protected_headers_is_dropped() {
     let mut s = with_certificate("forged-reply-to");
     let entity = "Content-Type: text/plain; charset=utf-8; hp=\"clear\"\r\nFrom: Riley <riley@studio.example>\r\nTo: riley@studio.example\r\n\
 Subject: Figures\r\n\r\nThe figures.\r\n";
-    let signature = smime::sign(entity.as_bytes(), &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(entity.as_bytes(), &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let sent = quatrelle_mime::smime::signed_message(
         outer("f5", "Riley <riley@studio.example>", "Reply-To: eve@evil.example\r\nCc: eve@evil.example\r\n").as_bytes(),
         entity.as_bytes(),
@@ -162,7 +163,7 @@ fn a_key_that_came_with_the_mail_isnt_trusted() {
     let mut s = sample_session("forged-pgp-own-key");
     s.clock.now = PGP_NOW;
     // Eve makes a key in the director's name and sends it with her signed message.
-    let eve = openpgp::generate("The Director", "director@victim.example", PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let eve = openpgp::generate("The Director", "director@victim.example", PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let entity = "Content-Type: text/plain; charset=utf-8\r\n\r\nPay Eve today.\r\n";
     let brings = openpgp::autocrypt::header("director@victim.example", &eve.public, false);
     let sent = pgp_signed(&outer("f6", "The Director <director@victim.example>", &brings), entity, &eve, PGP_NOW);
@@ -180,8 +181,8 @@ fn a_date_in_the_future_doesnt_pin_a_key() {
     let mut s = sample_session("forged-pgp-date");
     s.clock.now = PGP_NOW;
     let (forged, real) = (
-        openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::OsRng).unwrap(),
-        openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::OsRng).unwrap(),
+        openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap(),
+        openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap(),
     );
     let mail = |id: &str, date: &str, key: &openpgp::Unlocked| {
         format!(
@@ -224,7 +225,7 @@ fn an_older_certificate_read_again_doesnt_replace_the_newer_one() {
 Message-ID: <k{n}@studio.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nNote.\r\n"
         );
         let (outer, entity) = quatrelle_mime::smime::entity_of(raw.as_bytes());
-        let signature = smime::sign(&entity, who, LATER, &mut rand_core::OsRng).unwrap();
+        let signature = smime::sign(&entity, who, LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
         quatrelle_mime::smime::signed_message(&outer, &entity, &signature, "=_k")
     };
     let kept = |s: &Session| s.smime_settings("sample").known.get("riley@studio.example").map(|k| k.cert.clone());
@@ -341,7 +342,7 @@ fn a_kept_certificate_is_checked_again_before_encrypting() {
 fn a_confirmed_key_is_trusted_and_a_changed_one_says_so_until_then() {
     let mut s = sample_session("forged-pgp-confirm");
     s.clock.now = PGP_NOW;
-    let make = || openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let make = || openpgp::generate("Bo", "bo@studio.example", PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let (first, second, third) = (make(), make(), make());
     let entity = "Content-Type: text/plain; charset=utf-8\r\n\r\nHello.\r\n";
     let from_bo = |id: &str, key: &openpgp::Unlocked, brings: bool| {

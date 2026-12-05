@@ -28,7 +28,7 @@ fn answer_make(s: &mut Session) -> pgp::Unlocked {
             _ => None,
         })
         .expect("a key asked for");
-    let key = pgp::generate(&name, &email, now, &mut rand_core::OsRng).unwrap();
+    let key = pgp::generate(&name, &email, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let changed = Some(PgpChange::Made { fingerprint: key.info.fingerprint.clone() });
     s.apply(Event::PgpKeys { account, keys: vec![key.public.clone()], changed, error: None });
     key
@@ -140,7 +140,7 @@ fn a_key_running_out_says_so_a_month_before() {
     s.clock.now = end + DAY;
     assert_eq!(s.pgp_card("sample").expires_soon, Some(end));
     // Extended (the network layer's answer): three years from that day.
-    let longer = pgp::extend(&key, s.clock.now, &mut rand_core::OsRng).unwrap();
+    let longer = pgp::extend(&key, s.clock.now, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let changed = Some(PgpChange::Extended { fingerprint: key.info.fingerprint.clone() });
     s.apply(Event::PgpKeys { account: "sample".into(), keys: vec![longer.public], changed, error: None });
     assert_eq!(s.pgp_card("sample").expires_soon, None);
@@ -165,7 +165,7 @@ fn removing_an_account_forgets_its_secrets() {
     s.apply(Event::PgpKeys { account: "sample".into(), keys: both, changed: None, error: None });
     assert_eq!(s.pgp_card("sample").keys.len(), 2);
     assert!(store.load_account_doc::<AccountPgp>("sample", PGP_DOC).unwrap().keys.len() == 2);
-    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     s.run("pgp.importPublic", &json!({"data": bo.public})).unwrap();
     assert_ne!(store.load_account_doc::<Value>("sample", PEOPLE_DOC).unwrap(), Value::Null);
     let removed = s.remove_account("sample").unwrap();
@@ -215,7 +215,7 @@ Content-Type: application/pgp-keys; name=\"key.asc\"\r\nContent-Disposition: att
 }
 
 fn bo_key() -> pgp::Unlocked {
-    pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap()
+    pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap()
 }
 
 /// Open another message, then `key` again: shown anew.
@@ -259,12 +259,12 @@ fn a_newer_messages_key_replaces_an_older_ones_and_says_so_once() {
 #[test]
 fn only_the_senders_address_is_learnt() {
     let mut s = sample_session("pgp-sender-only");
-    let (bo, eve) = (bo_key(), pgp::generate("Eve", "eve@studio.example", NOW, &mut rand_core::OsRng).unwrap());
+    let (bo, eve) = (bo_key(), pgp::generate("Eve", "eve@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap());
     // Bo's mail with an Autocrypt header for Eve's address, or Eve's key attached: nothing.
     open_raw(&mut s, 9011, &mail("Bo <bo@studio.example>", OCT_24, &pgp::autocrypt::header("eve@studio.example", &eve.public, false)));
     open_raw(&mut s, 9012, &with_key_attached("Bo <bo@studio.example>", &eve.public));
     // Riley's own mail brings no one's key, not even Riley's.
-    let riley = pgp::generate("Riley", "riley@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let riley = pgp::generate("Riley", "riley@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     open_raw(
         &mut s,
         9013,
@@ -304,7 +304,7 @@ fn a_key_imported_by_hand_is_never_replaced_from_mail() {
     open_raw(&mut s, 9022, &mail("Bo <bo@studio.example>", OCT_25, &pgp::autocrypt::header("bo@studio.example", &b.public, false)));
     assert_eq!(s.person_key("sample", "bo@studio.example").unwrap().learnt, Learnt::FromMail);
     // A key only for the account's own address, or no key: nothing kept, said.
-    let riley = pgp::generate("Riley", "riley@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let riley = pgp::generate("Riley", "riley@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     assert!(matches!(s.run("pgp.importPublic", &json!({"data": riley.public})), Err(CmdError::Params(_))));
     assert!(matches!(s.run("pgp.importPublic", &json!({"data": b"not a key".to_vec()})), Err(CmdError::Params(_))));
     // Attached to the open message: imported from there.

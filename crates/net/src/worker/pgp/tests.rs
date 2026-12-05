@@ -169,7 +169,7 @@ fn a_missing_keychain_makes_nothing() {
     let Event::PgpKeys { error, keys, .. } = answer(&p, |e| matches!(e, Event::PgpKeys { .. })) else { panic!("another answer") };
     assert!(error.unwrap().starts_with(NO_KEYCHAIN) && keys.is_empty());
     // Decrypting with the keychain locked: the keychain, not a wrong key.
-    let sealed = pgp::encrypt(b"x", &[&ana().public], None, NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(b"x", &[&ana().public], None, NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let e = decrypt(&NoKeychain, &a, sealed.as_bytes(), false, "", &[]).unwrap_err();
     assert!(e.starts_with(NO_KEYCHAIN), "{e}");
     // The key's entry kept but its listing refused: the entry goes too.
@@ -202,7 +202,7 @@ fn encrypted_mail_is_decrypted_in_memory_only() {
     let kept = creds.get_secret(&a, &entry(&ana.info.fingerprint)).unwrap();
     assert!(!kept.contains("secret") && unhex(&kept).is_some());
     let entity = b"Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
-    let sealed = pgp::encrypt(entity, &[&ana.public], Some(&ana.secret), NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(entity, &[&ana.public], Some(&ana.secret), NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let work = PgpWork::Decrypt {
         key: MessageKey::default(),
         data: sealed.clone().into_bytes(),
@@ -266,7 +266,7 @@ fn keys_attached_inside_come_back_with_the_message() {
         entity.push_str(&format!("--in\r\nContent-Type: application/pgp-keys; name=\"bo.asc\"\r\n\r\n{armored}\r\n"));
     }
     entity.push_str("--in\r\nContent-Type: application/pgp-keys; name=\"junk.asc\"\r\n\r\nnot a key\r\n--in--\r\n");
-    let sealed = pgp::encrypt(entity.as_bytes(), &[&ana.public], None, NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(entity.as_bytes(), &[&ana.public], None, NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let (opened, _, keys) = decrypt(&creds, &a, sealed.as_bytes(), false, "", &[]).unwrap();
     assert_eq!(opened, entity.as_bytes());
     assert_eq!(keys.len(), 4, "a few at most");
@@ -376,9 +376,9 @@ fn mail_is_signed_then_encrypted_with_the_key_in_the_keychain() {
     let mut p = Pool::new(store.clone(), creds.clone());
     let a = account("ana");
     // Made now: the pool signs at the system's time.
-    let ana = pgp::generate("Ana", "ana@posteo.example", now() - 60, &mut rand_core::OsRng).unwrap();
+    let ana = pgp::generate("Ana", "ana@posteo.example", now() - 60, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     take(creds.as_ref(), &a, &ana).unwrap();
-    let bo = pgp::generate("Bo", "bo@studio.example", now() - 60, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", now() - 60, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let raw = b"From: ana@posteo.example\r\nTo: bo@studio.example\r\nSubject: Plan\r\nMessage-ID: <p@x>\r\nMIME-Version: 1.0\r\n\
 Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
     let encrypt_to = vec![bo.public.clone(), ana.public.clone()];

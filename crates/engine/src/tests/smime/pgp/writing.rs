@@ -90,8 +90,10 @@ fn answer_protect(s: &mut Session, secret: &[u8]) -> (Vec<Vec<u8>>, bool) {
         .expect("asked to sign or encrypt");
     let keys: Vec<&[u8]> = encrypt_to.iter().map(Vec::as_slice).collect();
     let now = s.clock.now;
-    let mut sign_with = |e: &[u8]| pgp::sign(e, secret, now, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
-    let mut encrypt_with = |e: &[u8]| pgp::encrypt(e, &keys, None, now, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
+    let mut sign_with =
+        |e: &[u8]| pgp::sign(e, secret, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string());
+    let mut encrypt_with =
+        |e: &[u8]| pgp::encrypt(e, &keys, None, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string());
     let signer: Option<quatrelle_mime::smime::Crypto<'_>> = if sign { Some(&mut sign_with) } else { None };
     let encrypter: Option<quatrelle_mime::smime::Crypto<'_>> = if keys.is_empty() { None } else { Some(&mut encrypt_with) };
     let sent = quatrelle_mime::pgp::protect(&raw, signer, encrypter, hide, "=_test").unwrap();
@@ -123,7 +125,7 @@ fn answer_decrypt_with(s: &mut Session, secret: &[u8]) {
 /// PGP/MIME mail from `from` to Riley (and `cc`), encrypted to `to_key` at `now`.
 fn encrypted_mail(from: &str, cc: &str, to_key: &[u8], text: &str, now: i64) -> Vec<u8> {
     let entity = format!("Content-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n");
-    let armored = pgp::encrypt(entity.as_bytes(), &[to_key], None, now, &mut rand_core::OsRng).unwrap();
+    let armored = pgp::encrypt(entity.as_bytes(), &[to_key], None, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     format!(
         "From: {from}\r\nTo: Riley Moreno <riley@studio.example>\r\nCc: {cc}\r\nSubject: Plan\r\nDate: {OCT_24}\r\nMessage-ID: <{}@studio.example>\r\n\
 MIME-Version: 1.0\r\nContent-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"enc\"\r\n\r\n\
@@ -135,7 +137,7 @@ Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\
 }
 
 fn zoe_key() -> pgp::Unlocked {
-    pgp::generate("Zoe", "zoe@studio.example", NOW, &mut rand_core::OsRng).unwrap()
+    pgp::generate("Zoe", "zoe@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap()
 }
 
 #[test]
@@ -192,7 +194,7 @@ fn sending_signs_then_encrypts_to_everyone_and_the_sender() {
 fn a_recipient_without_a_usable_key_is_named() {
     let (mut s, riley) = with_key("pgp-missing");
     // Bo's key ran out a year ago; Zoe's holds.
-    let old = pgp::generate("Bo", "bo@studio.example", NOW - 4 * 365 * DAY, &mut rand_core::OsRng).unwrap();
+    let old = pgp::generate("Bo", "bo@studio.example", NOW - 4 * 365 * DAY, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     assert!(old.info.encryptable(NOW).is_err());
     s.run("pgp.importPublic", &json!({"data": old.public})).unwrap();
     s.run("pgp.importPublic", &json!({"data": zoe_key().public})).unwrap();
@@ -235,7 +237,7 @@ fn auto_answers_in_the_scheme_it_was_written_in() {
     let riley = answer_make(&mut s);
     assert!(s.identity("sample").is_some() && s.pgp_active("sample"));
     // Ana has an OpenPGP key known, no certificate: a new message to her goes with OpenPGP.
-    let ana = pgp::generate("Ana", "ana@posteo.example", s.clock.now, &mut rand_core::OsRng).unwrap();
+    let ana = pgp::generate("Ana", "ana@posteo.example", s.clock.now, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     s.run("pgp.importPublic", &json!({"data": ana.public})).unwrap();
     s.run("mail.new", &json!({})).unwrap();
     s.run("compose.update", &json!({"to": "ana@posteo.example", "subject": "New"})).unwrap();
@@ -388,7 +390,7 @@ fn a_draft_kept_encrypted_with_openpgp_is_still_sent_encrypted() {
 #[test]
 fn a_draft_with_an_encrypted_block_in_its_text_opens() {
     let (mut s, _) = with_key("pgp-pasted");
-    let block = pgp::encrypt(b"For Bo only.", &[bo_key().public.as_slice()], None, NOW, &mut rand_core::OsRng).unwrap();
+    let block = pgp::encrypt(b"For Bo only.", &[bo_key().public.as_slice()], None, NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let raw = format!(
         "From: Riley <riley@studio.example>\r\nTo: bo@studio.example\r\nSubject: For you\r\nMessage-ID: <pasted@studio.example>\r\n\
 Content-Type: text/plain; charset=utf-8\r\n\r\n{}\r\n",

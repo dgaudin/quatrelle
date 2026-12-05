@@ -30,6 +30,7 @@ pub mod autocrypt;
 mod keys;
 mod make;
 mod message;
+mod rng;
 
 pub use armor::{Inline, inline};
 pub use keys::{KeyInfo, Problem, Unlocked, armored_public, info, minimal, public_keys, read_secret_key, same_key};

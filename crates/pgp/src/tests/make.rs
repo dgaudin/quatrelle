@@ -12,7 +12,7 @@ const THREE_YEARS: i64 = 94_608_000;
 /// One key for the whole file: making one is cheap, but a proptest case needn't.
 fn riley() -> &'static Unlocked {
     static KEY: std::sync::OnceLock<Unlocked> = std::sync::OnceLock::new();
-    KEY.get_or_init(|| generate("Riley Moreno", "riley@studio.example", NOW, &mut rand_core::OsRng).unwrap())
+    KEY.get_or_init(|| generate("Riley Moreno", "riley@studio.example", NOW, &mut rng()).unwrap())
 }
 
 #[test]
@@ -37,15 +37,15 @@ fn a_made_key_reads_back_as_the_spec_says() {
     assert_eq!(again.public, k.public);
     assert!(!format!("{k:?}").contains("secret: ["), "never in a log");
     // Without a name, the address alone; an address that isn't one makes nothing.
-    let bare = generate("", "Bo@Studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bare = generate("", "Bo@Studio.example", NOW, &mut rng()).unwrap();
     assert_eq!(bare.info.user_ids, ["<Bo@Studio.example>"]);
     assert_eq!(bare.info.emails, ["bo@studio.example"]);
     assert_eq!(bare.info.name, "bo@studio.example");
     // A name can't break out of its user ID.
-    let odd = generate("Eve <eve@evil.example>\r\nX", "eve@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let odd = generate("Eve <eve@evil.example>\r\nX", "eve@studio.example", NOW, &mut rng()).unwrap();
     assert_eq!(odd.info.emails, ["eve@studio.example"]);
     for bad in ["", "riley", "a b@c.example", "<riley@studio.example>"] {
-        assert!(generate("Riley", bad, NOW, &mut rand_core::OsRng).is_err(), "{bad:?}");
+        assert!(generate("Riley", bad, NOW, &mut rng()).is_err(), "{bad:?}");
     }
 }
 
@@ -100,9 +100,9 @@ fn a_made_key_has_no_v6_algorithm() {
 #[test]
 fn extending_keeps_the_key_and_moves_its_end() {
     let k = riley();
-    let sealed = encrypt(b"Before.", &[&k.public], None, NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = encrypt(b"Before.", &[&k.public], None, NOW, &mut rng()).unwrap();
     let later = NOW + 1000;
-    let x = extend(k, later, &mut rand_core::OsRng).unwrap();
+    let x = extend(k, later, &mut rng()).unwrap();
     assert_eq!(x.info.fingerprint, k.info.fingerprint);
     assert_eq!(x.info.created, NOW);
     assert_eq!(x.info.expires, Some(later + THREE_YEARS));
@@ -119,14 +119,14 @@ fn extending_keeps_the_key_and_moves_its_end() {
     assert_eq!(key.details.users[0].signatures[0].created().map(|t| i64::from(t.as_secs())), Some(later));
     // Past the first end, the extended key still encrypts and signs.
     let then = NOW + THREE_YEARS + 10;
-    assert!(encrypt(b"x", &[&k.public], None, then, &mut rand_core::OsRng).is_err());
-    let sealed = encrypt(b"After.", &[&x.public], None, then, &mut rand_core::OsRng).unwrap();
+    assert!(encrypt(b"x", &[&k.public], None, then, &mut rng()).is_err());
+    let sealed = encrypt(b"After.", &[&x.public], None, then, &mut rng()).unwrap();
     assert_eq!(decrypt(sealed.as_bytes(), &[&x.secret], &[]).unwrap().data, b"After.");
-    let sig = sign(b"part", &x.secret, then, &mut rand_core::OsRng).unwrap();
+    let sig = sign(b"part", &x.secret, then, &mut rng()).unwrap();
     assert!(matches!(verify(b"part", sig.as_bytes(), &[&x.public]).unwrap(), Check::Good { key: 0, .. }));
     // Something that isn't an unlocked key isn't extended.
     let junk = Unlocked { secret: b"junk".to_vec(), public: Vec::new(), info: KeyInfo::default() };
-    assert!(extend(&junk, later, &mut rand_core::OsRng).is_err());
+    assert!(extend(&junk, later, &mut rng()).is_err());
 }
 
 proptest! {
@@ -135,9 +135,9 @@ proptest! {
     #[test]
     fn a_made_key_signs_and_encrypts_round_trip(data in proptest::collection::vec(any::<u8>(), 0..=64 << 10)) {
         let k = riley();
-        let sig = sign(&data, &k.secret, NOW, &mut rand_core::OsRng).unwrap();
+        let sig = sign(&data, &k.secret, NOW, &mut rng()).unwrap();
         prop_assert_eq!(verify(&data, sig.as_bytes(), &[&k.public]).unwrap(), Check::Good { key: 0, at: Some(NOW), weak: false, until: Some(NOW + VALID_FOR_SECS as i64) });
-        let sealed = encrypt(&data, &[&k.public], Some(&k.secret), NOW, &mut rand_core::OsRng).unwrap();
+        let sealed = encrypt(&data, &[&k.public], Some(&k.secret), NOW, &mut rng()).unwrap();
         let d = decrypt(sealed.as_bytes(), &[&k.secret], &[&k.public]).unwrap();
         prop_assert_eq!(d.data, data);
         prop_assert_eq!(d.check, Some(Check::Good { key: 0, at: Some(NOW), weak: false, until: Some(NOW + VALID_FOR_SECS as i64) }));
@@ -161,7 +161,7 @@ fn scalars(key: &[u8]) -> Vec<Vec<u8>> {
 #[test]
 fn a_backup_reads_back_with_its_passphrase_only() {
     let k = riley();
-    let file = backup(k, "correct horse", &mut rand_core::OsRng).unwrap();
+    let file = backup(k, "correct horse", &mut rng()).unwrap();
     assert!(file.starts_with("-----BEGIN PGP PRIVATE KEY BLOCK-----"), "{file}");
     let back = read_secret_key(file.as_bytes(), "correct horse").unwrap();
     assert_eq!(back.info.fingerprint, k.info.fingerprint);
@@ -169,7 +169,7 @@ fn a_backup_reads_back_with_its_passphrase_only() {
     assert_eq!(scalars(&back.secret), scalars(&k.secret));
     assert_eq!(read_secret_key(file.as_bytes(), "wrong").unwrap_err(), Error::Passphrase);
     assert_eq!(read_secret_key(file.as_bytes(), "").unwrap_err(), Error::Passphrase);
-    assert!(matches!(backup(k, "", &mut rand_core::OsRng), Err(Error::Failed(_))));
+    assert!(matches!(backup(k, "", &mut rng()), Err(Error::Failed(_))));
     // Every secret part locked as GnuPG 2.2 reads it: usage 254, AES-256, iterated and salted
     // SHA-256, each with a salt of its own.
     let (locked, _) = <pgp::composed::SignedSecretKey as pgp::composed::Deserializable>::from_string(&file).unwrap();

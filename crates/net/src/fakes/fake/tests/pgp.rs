@@ -67,7 +67,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday.\r\n"
 }
 
 fn bo() -> pgp::Unlocked {
-    pgp::generate("Bo", "bo@studio.example", crate::worker::now() - 60, &mut rand_core::OsRng).unwrap()
+    pgp::generate("Bo", "bo@studio.example", crate::worker::now() - 60, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap()
 }
 
 /// The message of `folder` whose subject is `subject`, once the account's cache has it.

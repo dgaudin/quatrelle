@@ -118,7 +118,7 @@ fn use_key(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) 
 fn extend(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str, now: i64) -> std::result::Result<String, String> {
     let _changing = changing();
     let key = unlocked(creds, account, fingerprint)?;
-    let longer = pgp::extend(&key, now, &mut rand_core::OsRng).map_err(|e| e.to_string())?;
+    let longer = pgp::extend(&key, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string())?;
     creds.set_secret(account, &entry(&key.info.fingerprint), &hex(&longer.secret)).map_err(no_keychain)?;
     Ok(longer.info.fingerprint)
 }
@@ -129,7 +129,7 @@ fn backup(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str, p
         return Err("there's nowhere to save the backup".into());
     }
     let key = unlocked(creds, account, fingerprint)?;
-    let armored = pgp::backup(&key, passphrase, &mut rand_core::OsRng).map_err(|e| e.to_string())?;
+    let armored = pgp::backup(&key, passphrase, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string())?;
     quatrelle_store::write_atomic(std::path::Path::new(path), armored.as_bytes()).map_err(|e| e.to_string())
 }
 
@@ -211,13 +211,16 @@ fn attached_keys(entity: &[u8]) -> Vec<Vec<u8>> {
 /// `raw` signed with `secret` (`sign`) and/or encrypted to `encrypt_to` (empty: not encrypted),
 /// as PGP/MIME, as it will be sent (adapted from upstream f32b54b).
 pub(crate) fn protect(raw: &[u8], secret: &[u8], sign: bool, encrypt_to: &[Vec<u8>], hide_subject: bool) -> std::result::Result<Vec<u8>, String> {
-    use rand_core::RngCore as _;
-    let boundary = format!("=_mcp{:016x}", rand_core::OsRng.next_u64());
+    use rand_core::Rng as _;
+    let boundary = format!("=_mcp{:016x}", rand_core::UnwrapErr(getrandom::SysRng).next_u64());
     let at = now();
     let keys: Vec<&[u8]> = encrypt_to.iter().map(Vec::as_slice).collect();
-    let mut sign_with = |entity: &[u8]| pgp::sign(entity, secret, at, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
-    let mut encrypt_with =
-        |entity: &[u8]| pgp::encrypt(entity, &keys, None, at, &mut rand_core::OsRng).map(String::into_bytes).map_err(|e| e.to_string());
+    let mut sign_with = |entity: &[u8]| {
+        pgp::sign(entity, secret, at, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
+    let mut encrypt_with = |entity: &[u8]| {
+        pgp::encrypt(entity, &keys, None, at, &mut rand_core::UnwrapErr(getrandom::SysRng)).map(String::into_bytes).map_err(|e| e.to_string())
+    };
     let signer: Option<quatrelle_mime::smime::Crypto<'_>> = if sign { Some(&mut sign_with) } else { None };
     let encrypter: Option<quatrelle_mime::smime::Crypto<'_>> = if keys.is_empty() { None } else { Some(&mut encrypt_with) };
     quatrelle_mime::pgp::protect(raw, signer, encrypter, hide_subject, &boundary)
@@ -255,7 +258,7 @@ fn work(creds: &dyn Credentials, account: &AccountConfig, work: PgpWork) -> Opti
             keys_now(creds, account, done)
         }
         PgpWork::Make { name, email, now } => {
-            let done = pgp::generate(&name, &email, now, &mut rand_core::OsRng)
+            let done = pgp::generate(&name, &email, now, &mut rand_core::UnwrapErr(getrandom::SysRng))
                 .map_err(|e| e.to_string())
                 .and_then(|key| take(creds, account, &key).map(|()| Some(PgpChange::Made { fingerprint: key.info.fingerprint })));
             keys_now(creds, account, done)

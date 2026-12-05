@@ -85,7 +85,7 @@ fn signing_time(unix: i64) -> Result<Any, Error> {
 /// A detached signature (`ContentInfo` of `SignedData`, DER) over `content` (the MIME part
 /// exactly as it will be sent) by `id`, signed at `now`. The chain goes with it, its root left
 /// out, so a reader can check it and later encrypt to the signer.
-pub fn sign(content: &[u8], id: &Identity, now: i64, rng: &mut impl rand_core::CryptoRngCore) -> Result<Vec<u8>, Error> {
+pub fn sign(content: &[u8], id: &Identity, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Vec<u8>, Error> {
     sign_with(content, &id.chain, &mut crate::key::Software { key: &id.key, rng }, now)
 }
 
@@ -102,7 +102,7 @@ pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::Private
     put(&mut attrs, attribute(oids::SMIME_CAPABILITIES, any(&capabilities())?)?)?;
     let signed_bytes = attrs.to_der().map_err(|_| Error::Malformed("can't be written"))?;
     let to_sign = Hash::Sha256.digest(&signed_bytes);
-    let kind = leaf.tbs_certificate.subject_public_key_info.algorithm.oid;
+    let kind = leaf.tbs_certificate().subject_public_key_info().algorithm.oid;
     let signature_alg = if kind == oids::RSA_ENCRYPTION {
         // `rsaEncryption` with NULL parameters: what every reader expects in CMS.
         AlgorithmIdentifierOwned { oid: oids::RSA_ENCRYPTION, parameters: Some(Any::null()) }
@@ -115,8 +115,8 @@ pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::Private
     let signer = SignerInfo {
         version: CmsVersion::V1,
         sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-            issuer: leaf.tbs_certificate.issuer.clone(),
-            serial_number: leaf.tbs_certificate.serial_number.clone(),
+            issuer: leaf.tbs_certificate().issuer().clone(),
+            serial_number: leaf.tbs_certificate().serial_number().clone(),
         }),
         digest_alg: algorithm(oids::SHA256),
         signed_attrs: Some(attrs),
@@ -132,7 +132,7 @@ pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::Private
     for d in chain {
         let c = Certificate::from_der(d).map_err(|_| Error::Malformed("a certificate can't be read"))?;
         // The root is the reader's to have; sending it proves nothing.
-        if c.tbs_certificate.subject == c.tbs_certificate.issuer && chain.len() > 1 {
+        if c.tbs_certificate().subject() == c.tbs_certificate().issuer() && chain.len() > 1 {
             continue;
         }
         certs.push(d);
@@ -160,7 +160,7 @@ pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::Private
 /// `[0] IMPLICIT CertificateSet`, written as they are.
 fn carrying(sd: &SignedData, certs: &[&[u8]]) -> Result<Any, Error> {
     let written = |r: der::Result<Vec<u8>>| r.map_err(|_| Error::Malformed("can't be written"));
-    let set = Any::new(Tag::ContextSpecific { constructed: true, number: TagNumber::N0 }, certs.concat())
+    let set = Any::new(Tag::ContextSpecific { constructed: true, number: TagNumber(0) }, certs.concat())
         .map_err(|_| Error::Malformed("can't be written"))?;
     let inner = [
         written(sd.version.to_der())?,
@@ -238,7 +238,7 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
         }
         let Ok(signed_bytes) = attrs.to_der() else { continue };
         if !cert::signature_holds(
-            &signer.tbs_certificate.subject_public_key_info,
+            signer.tbs_certificate().subject_public_key_info(),
             &si.signature_algorithm,
             Some(hash),
             &signed_bytes,
@@ -310,10 +310,10 @@ fn cert_set_bytes(signed_data: &[u8]) -> Option<Vec<&[u8]>> {
         r.tlv_bytes().ok()?;
     }
     let header = der::Header::decode(&mut r).ok()?;
-    if header.tag != (Tag::ContextSpecific { constructed: true, number: TagNumber::N0 }) {
+    if header.tag() != (Tag::ContextSpecific { constructed: true, number: TagNumber(0) }) {
         return None;
     }
-    let mut set = der::SliceReader::new(r.read_slice(header.length).ok()?).ok()?;
+    let mut set = der::SliceReader::new(r.read_slice(header.length()).ok()?).ok()?;
     let mut out = Vec::new();
     while !set.is_finished() {
         out.push(set.tlv_bytes().ok()?);
@@ -336,13 +336,15 @@ pub fn carried(cms: &[u8]) -> Result<Vec<u8>, Error> {
 /// Whether `sid` names `c` (by issuer and serial number, or by subject key identifier).
 pub(crate) fn identifies(sid: &SignerIdentifier, c: &Certificate) -> bool {
     match sid {
-        SignerIdentifier::IssuerAndSerialNumber(i) => i.issuer == c.tbs_certificate.issuer && i.serial_number == c.tbs_certificate.serial_number,
+        SignerIdentifier::IssuerAndSerialNumber(i) => {
+            i.issuer == *c.tbs_certificate().issuer() && i.serial_number == *c.tbs_certificate().serial_number()
+        }
         SignerIdentifier::SubjectKeyIdentifier(k) => key_id(c).is_some_and(|id| id == k.0.as_bytes()),
     }
 }
 
 /// A certificate's subject key identifier.
 pub(crate) fn key_id(c: &Certificate) -> Option<Vec<u8>> {
-    let e = c.tbs_certificate.extensions.as_ref()?.iter().find(|e| e.extn_id == oids::SUBJECT_KEY_ID)?;
+    let e = c.tbs_certificate().extensions()?.iter().find(|e| e.extn_id == oids::SUBJECT_KEY_ID)?;
     OctetString::from_der(e.extn_value.as_bytes()).ok().map(|o| o.as_bytes().to_vec())
 }

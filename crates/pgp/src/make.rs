@@ -14,10 +14,11 @@ use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{PublicKey, PublicSubkey, SecretKey, Signature, SignatureConfig, SignatureType, Subpacket, SubpacketData};
 use pgp::ser::Serialize as _;
 use pgp::types::{CompressionAlgorithm, Duration, KeyDetails as _, KeyVersion, Password, S2kParams, StringToKey, Tag};
-use rand_core::{CryptoRng, RngCore};
+use rand_core06::{CryptoRng, RngCore};
 
 use crate::keys::{Unlocked, analyse, email_of};
 use crate::message::secret;
+use crate::rng::Compat;
 use crate::{Error, guard, stamp};
 
 /// How long a key made or extended here is valid: three years (1,095 days), on the primary key
@@ -51,7 +52,8 @@ fn unlocked(key: &SignedSecretKey) -> Result<Unlocked, Error> {
 
 /// A new key pair for `name` and `email`, made at `now` and valid for [`VALID_FOR_SECS`], its
 /// secret part unprotected (for the system keychain).
-pub fn generate(name: &str, email: &str, now: i64, rng: &mut (impl RngCore + CryptoRng)) -> Result<Unlocked, Error> {
+pub fn generate(name: &str, email: &str, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Unlocked, Error> {
+    let rng = &mut Compat(rng);
     let email = email.trim();
     if email_of(email).is_none_or(|e| !e.eq_ignore_ascii_case(email)) || email.contains(['<', '>', '"']) {
         return Err(Error::Failed("the address isn't one a key can be made for".into()));
@@ -89,7 +91,8 @@ pub fn generate(name: &str, email: &str, now: i64, rng: &mut (impl RngCore + Cry
 
 /// `key` (unlocked) with new self-signatures, made at `now` and valid for [`VALID_FOR_SECS`]
 /// from then: the same key (fingerprint and key material), its end moved.
-pub fn extend(key: &Unlocked, now: i64, rng: &mut (impl RngCore + CryptoRng)) -> Result<Unlocked, Error> {
+pub fn extend(key: &Unlocked, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Unlocked, Error> {
+    let rng = &mut Compat(rng);
     let k = secret(&key.secret)?;
     guard(Error::Failed("the key can't be extended".into()), || unlocked(&resign(k, now, rng)?))
 }
@@ -204,7 +207,8 @@ fn s2k(rng: &mut (impl RngCore + CryptoRng)) -> S2kParams {
 
 /// `key` (unlocked) as a backup file: the armored transferable secret key, every secret part
 /// locked with `passphrase` as GnuPG 2.2 reads it. An empty passphrase is refused.
-pub fn backup(key: &Unlocked, passphrase: &str, rng: &mut (impl RngCore + CryptoRng)) -> Result<String, Error> {
+pub fn backup(key: &Unlocked, passphrase: &str, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
+    let rng = &mut Compat(rng);
     if passphrase.is_empty() {
         return Err(Error::Failed("a backup needs a passphrase".into()));
     }

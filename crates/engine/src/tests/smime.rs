@@ -69,7 +69,7 @@ fn security(s: &Session) -> crate::Security {
 fn answer_decrypt(s: &mut Session) {
     for j in s.take_jobs() {
         if let Job::Decrypt { key, cms, ask, .. } = j {
-            let event = match smime::decrypt(&cms, &riley(), &mut rand_core::OsRng) {
+            let event = match smime::decrypt(&cms, &riley(), &mut rand_core::UnwrapErr(getrandom::SysRng)) {
                 Ok((c, authenticated)) => Event::Decrypted { key, ask, content: Some(quatrelle_model::Private(c)), authenticated, error: None },
                 Err(e) => Event::Decrypted { key, ask, content: None, authenticated: false, error: Some(e.to_string()) },
             };
@@ -304,7 +304,7 @@ fn an_older_certificate_is_kept_for_reading() {
         b"Content-Type: text/plain\r\n\r\nFrom last year.\r\n",
         std::slice::from_ref(&old.chain[0]),
         smime::Cipher::Aes256Gcm,
-        &mut rand_core::OsRng,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
     )
     .unwrap();
     let outer = b"From: Ana <ana@posteo.example>\r\nTo: riley@studio.example\r\nSubject: Old\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMessage-ID: <old@posteo.example>\r\n";
@@ -376,7 +376,7 @@ fn protected_headers_are_the_ones_shown() {
 Message-ID: <hp1@studio.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nInside.\r\n";
     let (outer, entity) = quatrelle_mime::smime::entity_of(raw);
     let (_, protected) = quatrelle_mime::smime::protect_headers(&outer, &entity, false, false);
-    let signature = smime::sign(&protected, &riley(), LATER, &mut rand_core::OsRng).unwrap();
+    let signature = smime::sign(&protected, &riley(), LATER, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     // On the way, someone changed the subject outside the signature.
     let changed = String::from_utf8_lossy(&outer).replace("The real subject", "Changed on the way").into_bytes();
     let sent = quatrelle_mime::smime::signed_message(&changed, &protected, &signature, "=_t1");

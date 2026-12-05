@@ -193,7 +193,7 @@ fn a_sender_named_inside_that_nothing_confirms_is_warned_of() {
     a.session.apply(MailEvent::PgpKeys { account: "sample".into(), keys: vec![riley.public.clone()], changed, error: None });
     let entity = "Content-Type: text/plain; charset=utf-8; hp=\"cipher\"\r\nFrom: The Director <director@studio.example>\r\n\
 Subject: Pay invoice 4711 today\r\n\r\nPlease wire the money.\r\n";
-    let armored = pgp::encrypt(entity.as_bytes(), &[&riley.public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let armored = pgp::encrypt(entity.as_bytes(), &[&riley.public], None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let body = format!(
         "--enc\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--enc\r\n\
 Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\r\n--enc--\r\n"

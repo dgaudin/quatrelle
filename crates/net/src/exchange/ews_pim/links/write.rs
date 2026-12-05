@@ -6,7 +6,7 @@
 //! and the entries under it (types 0 and 2). Other sections' shortcuts, and any shortcut that
 //! doesn't read as one, are left as they are.
 
-use rand_core::RngCore as _;
+use rand_core::Rng as _;
 
 use super::*;
 use crate::NetError;
@@ -260,7 +260,7 @@ fn ordinal_between(low: Option<&[u8]>, high: Option<&[u8]>) -> Option<Vec<u8>> {
 /// A new GUID for a group header ([MS-OXOCFG] 2.2.9.3).
 fn new_guid() -> [u8; 16] {
     let mut out = [0u8; 16];
-    rand_core::OsRng.fill_bytes(&mut out);
+    rand_core::UnwrapErr(getrandom::SysRng).fill_bytes(&mut out);
     out
 }
 

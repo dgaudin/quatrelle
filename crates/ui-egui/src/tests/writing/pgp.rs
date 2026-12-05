@@ -43,7 +43,7 @@ fn has(texts: &[String], wanted: &str) -> bool {
 
 /// Riley's key made (the network layer's answer played).
 fn make_key(a: &mut MailApp) -> pgp::Unlocked {
-    let key = pgp::generate("Riley Moreno", "riley@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let key = pgp::generate("Riley Moreno", "riley@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let changed = Some(PgpChange::Made { fingerprint: key.info.fingerprint.clone() });
     a.session.apply(MailEvent::PgpKeys { account: "sample".into(), keys: vec![key.public.clone()], changed, error: None });
     key
@@ -72,7 +72,7 @@ fn the_message_window_offers_the_scheme_only_with_both() {
     a.session.prefs.new_mail_window = false;
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
-    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     a.session.run("pgp.importPublic", &json!({"data": bo.public})).unwrap();
     // Neither a certificate nor a key: no Encrypt group at all.
     write_to_bo_and_eve(&ctx, &mut a, &mut tex);
@@ -105,7 +105,7 @@ fn sending_encrypted_without_a_key_names_who_lacks_one() {
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
     make_key(&mut a);
-    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     a.session.run("pgp.importPublic", &json!({"data": bo.public})).unwrap();
     write_to_bo_and_eve(&ctx, &mut a, &mut tex);
     a.run("compose.security", json!({"encrypt": true}));
@@ -130,7 +130,7 @@ fn the_line_says_who_cant_receive_it_encrypted() {
     a.session.prefs.new_mail_window = false;
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
-    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     a.session.run("pgp.importPublic", &json!({"data": bo.public})).unwrap();
     // Without a key of the account's: no line.
     write_to_bo_and_eve(&ctx, &mut a, &mut tex);

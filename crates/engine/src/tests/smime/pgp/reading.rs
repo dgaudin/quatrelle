@@ -196,7 +196,8 @@ fn a_signature_says_whose_key_made_it_and_whether_it_holds() {
 fn encrypted_mail_is_decrypted_in_memory_only() {
     let mut s = with_riley("pgp-read-encrypted");
     let entity = b"Content-Type: text/plain; charset=utf-8\r\n\r\nThe quokkaplan is ready for Tuesday.\r\n";
-    let sealed = pgp::encrypt(entity, &[&riley_key().public], Some(&ana_key().secret), PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let sealed =
+        pgp::encrypt(entity, &[&riley_key().public], Some(&ana_key().secret), PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let raw = encrypted_from_ana("Proof", true, &sealed);
     let key = open_raw(&mut s, 9611, &raw);
     assert_eq!(security(&s).lock, Some(Lock::Opening));
@@ -271,7 +272,7 @@ fn mail_encrypted_to_a_key_quatrelle_doesnt_have_says_so() {
 fn a_protected_subject_shows_once_decrypted() {
     let mut s = with_riley("pgp-read-subject");
     let entity = b"Content-Type: text/plain; charset=utf-8; hp=\"cipher\"\r\nSubject: Budget 2027\r\n\r\nThe figures.\r\n";
-    let sealed = pgp::encrypt(entity, &[&riley_key().public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(entity, &[&riley_key().public], None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let key = open_raw(&mut s, 9631, &encrypted_from_ana("...", false, &sealed));
     assert_eq!(s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.subject.clone()).unwrap_or_default(), "...");
     answer_decrypt(&mut s);
@@ -288,14 +289,14 @@ fn a_protected_subject_shows_once_decrypted() {
 fn a_key_inside_encrypted_mail_is_learnt_for_its_sender() {
     let mut s = with_riley("pgp-read-inside");
     let ana = pgp::armored_public(&ana_key().public).unwrap().replace('\n', "\r\n");
-    let eve = pgp::generate("Eve", "eve@posteo.example", PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let eve = pgp::generate("Eve", "eve@posteo.example", PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let eve = pgp::armored_public(&eve.public).unwrap().replace('\n', "\r\n");
     let entity = format!(
         "Content-Type: multipart/mixed; boundary=\"in\"\r\n\r\n--in\r\nContent-Type: text/plain\r\n\r\nMy keys.\r\n\
 --in\r\nContent-Type: application/pgp-keys; name=\"ana.asc\"\r\n\r\n{ana}\r\n\
 --in\r\nContent-Type: application/pgp-keys; name=\"eve.asc\"\r\n\r\n{eve}\r\n--in--\r\n"
     );
-    let sealed = pgp::encrypt(entity.as_bytes(), &[&riley_key().public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(entity.as_bytes(), &[&riley_key().public], None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     open_raw(&mut s, 9641, &encrypted_from_ana("Keys", false, &sealed));
     assert!(s.pgp_people("sample").is_empty(), "nothing seen yet");
     answer_decrypt(&mut s);
@@ -318,7 +319,7 @@ fn an_unsigned_message_cant_name_another_sender_nor_bring_their_key() {
 --in\r\nContent-Type: text/plain\r\n\r\nApproved.\r\n\
 --in\r\nContent-Type: application/pgp-keys; name=\"ana.asc\"\r\n\r\n{ana}\r\n--in--\r\n"
     );
-    let sealed = pgp::encrypt(entity.as_bytes(), &[&riley_key().public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let sealed = pgp::encrypt(entity.as_bytes(), &[&riley_key().public], None, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let raw = String::from_utf8(encrypted_from_ana("...", false, &sealed))
         .unwrap()
         .replace("From: Ana Exemple <ana@posteo.example>", "From: Mallory <mallory@evil.example>");

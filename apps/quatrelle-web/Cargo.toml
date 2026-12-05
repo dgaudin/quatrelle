@@ -26,8 +26,10 @@ serde_json = { workspace = true }
 # `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback; `persistence` keeps
 # settings in the page's localStorage.
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "persistence"] }
-# Random numbers for S/MIME, from the browser's `crypto.getRandomValues`.
-rand_core = { version = "0.6", features = ["getrandom"] }
+# Random numbers for S/MIME, from the browser's `crypto.getRandomValues`: getrandom's, as a
+# rand_core generator.
+rand_core = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
 # The browser's file picker (attach, insert pictures, certificates).
 rfd = "0.17"
 wasm-bindgen = "0.2"

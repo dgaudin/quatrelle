@@ -20,13 +20,16 @@ pub fn read_p12(bytes: &[u8], password: &str) -> Result<Identity, Error> {
     if bytes.len() > P12_MAX {
         return Err(Error::Malformed("too big for a certificate file"));
     }
-    let store = p12_keystore::KeyStore::from_pkcs12(bytes, password).map_err(|_| Error::Password)?;
+    // Each key with the certificates the file pairs with it (`Strict`: a key with none is left
+    // out), as p12-keystore 0.1 read them.
+    let store = p12_keystore::KeyStore::from_pkcs12(bytes, password, p12_keystore::Pkcs12ImportPolicy::Strict).map_err(|_| Error::Password)?;
     let mut found: Vec<Identity> = Vec::new();
     for (_, entry) in store.entries() {
         let p12_keystore::KeyStoreEntry::PrivateKeyChain(c) = entry else { continue };
-        let certs: Vec<Vec<u8>> = c.chain().iter().map(|x| x.as_der().to_vec()).collect();
-        let Some(leaf) = certs.iter().find(|d| matches_key(d, c.key())) else { continue };
-        found.push(Identity { key: c.key().to_vec(), chain: ordered(leaf, &certs) });
+        let certs: Vec<Vec<u8>> = c.certs().iter().map(|x| x.as_der().to_vec()).collect();
+        let key = c.key().as_der();
+        let Some(leaf) = certs.iter().find(|d| matches_key(d, key)) else { continue };
+        found.push(Identity { key: key.to_vec(), chain: ordered(leaf, &certs) });
     }
     // The one for email first, when there are several.
     found.sort_by_key(|id| !cert::parse(id.certificate()).is_ok_and(|c| !cert::emails(&c).is_empty()));
@@ -36,7 +39,7 @@ pub fn read_p12(bytes: &[u8], password: &str) -> Result<Identity, Error> {
 /// Whether the certificate `cert` (DER) is the public half of `key` (PKCS #8 DER).
 pub(crate) fn matches_key(cert_der: &[u8], key: &[u8]) -> bool {
     let Ok(c) = Certificate::from_der(cert_der) else { return false };
-    let spki = &c.tbs_certificate.subject_public_key_info;
+    let spki = c.tbs_certificate().subject_public_key_info();
     let Ok(ours) = public_of(key) else { return false };
     spki.to_der().ok() == Some(ours)
 }
@@ -44,12 +47,12 @@ pub(crate) fn matches_key(cert_der: &[u8], key: &[u8]) -> bool {
 /// The public key (SubjectPublicKeyInfo DER) of a PKCS #8 private key.
 pub(crate) fn public_of(key: &[u8]) -> Result<Vec<u8>, Error> {
     use pkcs8::EncodePublicKey as _;
-    let info = pkcs8::PrivateKeyInfo::from_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
+    let info = pkcs8::PrivateKeyInfoRef::from_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
     let alg = info.algorithm.oid;
     let doc = if alg == oids::RSA_ENCRYPTION {
         use pkcs8::DecodePrivateKey as _;
-        let k = rsa::RsaPrivateKey::from_pkcs8_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
-        rsa::RsaPublicKey::from(&k).to_public_key_der()
+        let k = rsa::PrivateKey::from_pkcs8_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
+        rsa::PublicKey::from(&k).to_public_key_der()
     } else if alg == oids::EC_PUBLIC_KEY {
         use pkcs8::DecodePrivateKey as _;
         match p256::SecretKey::from_pkcs8_der(key) {
@@ -70,10 +73,10 @@ fn ordered(leaf: &[u8], all: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let parsed: Vec<(&Vec<u8>, Certificate)> = all.iter().filter_map(|d| Certificate::from_der(d).ok().map(|c| (d, c))).collect();
     for _ in 0..all.len() {
         let Some(last) = chain.last().and_then(|d| Certificate::from_der(d).ok()) else { break };
-        if last.tbs_certificate.subject == last.tbs_certificate.issuer {
+        if last.tbs_certificate().subject() == last.tbs_certificate().issuer() {
             break;
         }
-        let up = parsed.iter().find(|(d, c)| c.tbs_certificate.subject == last.tbs_certificate.issuer && !chain.contains(d));
+        let up = parsed.iter().find(|(d, c)| c.tbs_certificate().subject() == last.tbs_certificate().issuer() && !chain.contains(d));
         let Some((d, _)) = up else { break };
         chain.push((*d).clone());
     }

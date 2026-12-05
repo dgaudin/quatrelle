@@ -55,7 +55,7 @@ fn the_openpgp_card_offers_a_key_then_its_backup() {
     assert!(has(&t, "No OpenPGP key") && has(&t, "Create an OpenPGP key") && has(&t, "Import a key…"), "{t:?}");
     assert!(!has(&t, "Send my public key with my messages") && !has(&t, "Save a backup…"), "{t:?}");
     // Made (the network layer's answer played): its fingerprint and end, and its backup asked for.
-    let key = pgp::generate("Riley Moreno", "riley@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let key = pgp::generate("Riley Moreno", "riley@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let changed = Some(PgpChange::Made { fingerprint: key.info.fingerprint.clone() });
     a.session.apply(MailEvent::PgpKeys { account: "sample".into(), keys: vec![key.public.clone()], changed, error: None });
     let t = drawn(&ctx, &mut a, &mut tex, "made");
@@ -66,7 +66,7 @@ fn the_openpgp_card_offers_a_key_then_its_backup() {
     assert!(has(&t, "Send my public key with my messages") && !has(&t, "Create an OpenPGP key"), "{t:?}");
     assert!(!has(&t, "Extend"), "not yet: {t:?}");
     // Someone's key, learnt from their mail.
-    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::OsRng).unwrap();
+    let bo = pgp::generate("Bo", "bo@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     a.session.run("pgp.importPublic", &json!({"data": bo.public})).unwrap();
     let t = drawn(&ctx, &mut a, &mut tex, "people");
     assert!(has(&t, "Keys of the people you write to: 1") && has(&t, "bo@studio.example"), "{t:?}");
