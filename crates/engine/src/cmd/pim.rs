@@ -714,7 +714,6 @@ pub(super) fn card_from(v: &Value, mut c: quatrelle_model::vcard::Card) -> Resul
     if let Some(ph) = typed("phones") {
         c.phones = ph.into_iter().take(quatrelle_model::vcard::MAX_CARD_PHONES).collect();
     }
-    c.drop_unused_lines();
     if let Some(list) = v.get("addresses").and_then(Value::as_array) {
         let field = |a: &Value, k: &str| p::str(a, k).unwrap_or_default().trim().chars().take(500).collect::<String>();
         c.addresses = list
@@ -732,6 +731,7 @@ pub(super) fn card_from(v: &Value, mut c: quatrelle_model::vcard::Card) -> Resul
             .take(quatrelle_model::vcard::MAX_CARD_ADDRESSES)
             .collect();
     }
+    c.drop_unused_lines();
     if let Some(b) = p::str(v, "birthday") {
         c.birthday = if b.trim().is_empty() {
             String::new()

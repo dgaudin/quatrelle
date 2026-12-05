@@ -17,7 +17,7 @@ EMAIL;TYPE=INTERNET,WORK;PREF=1:zoe@studio.example\r\nTEL;VALUE=uri;TYPE=cell:te
 /// [`SERVER_CARD`] as this engine records it once its work number is changed from the form: the
 /// network side's test of the same name starts from this very text (no crate sees both the engine
 /// and the fake server, so the document the store keeps is the joint).
-const EDITED_CARD: &str = "BEGIN:VCARD\r\nVERSION:4.0\r\nPRODID:-//Quatrelle//Quatrelle//EN\r\nUID:zoe-server\r\nFN:Dr. Zoe Marie Park Jr.\r\n\
+const EDITED_CARD: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:-//Quatrelle//Quatrelle//EN\r\nUID:zoe-server\r\nFN:Dr. Zoe Marie Park Jr.\r\n\
 N:Park;Zoe;Marie;Dr.;Jr.\r\nEMAIL;TYPE=INTERNET,WORK;PREF=1:zoe@studio.example\r\nTEL;TYPE=work:+1 555 0199\r\n\
 TEL;VALUE=uri;TYPE=cell:tel:+49-151-234\r\nitem1.X-ABLabel:Studio fax\r\nEND:VCARD\r\n";
 
@@ -69,8 +69,8 @@ fn a_server_contact_changed_from_the_form_is_kept_with_its_names() {
     done(s);
 }
 
-/// The same card saved from the form with nothing changed is written as it was read, except
-/// that vCard 4 is what Quatrelle writes: its lines keep their group, types and preference.
+/// The same card saved from the form with nothing changed is written as it was read, its
+/// version too (upstream #324): its lines keep their group, types and preference.
 #[test]
 fn a_server_contact_saved_from_the_form_keeps_what_it_had() {
     let (mut s, id) = account_with_server_card("server-card-same");

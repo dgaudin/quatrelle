@@ -7,6 +7,8 @@ use super::reading::MAX_INPUT;
 use super::written::quoted_printable;
 use super::*;
 
+mod round_trip;
+
 #[test]
 fn a_card_keeps_the_photo_and_outlooks_fields() {
     // vCard 3 as Exchange and Outlook write it: a picture in base64, and their X- fields.
@@ -211,7 +213,11 @@ fn categories_and_class_are_read_bounded_and_written_back() {
     assert!(!c.extra.iter().any(|l| l.starts_with("CATEGORIES") || l.starts_with("CLASS")), "read, not kept as written");
     let back = &parse(&write(c))[0];
     assert_eq!((back.categories.clone(), back.private), (c.categories.clone(), true));
-    assert!(write(c).contains("CLASS:PRIVATE\r\n"));
+    // As written while they say the same (#324); made private here, `PRIVATE`.
+    assert!(write(c).contains("CLASS:CONFIDENTIAL\r\n"), "{}", write(c));
+    assert!(write(c).contains("CATEGORIES:Clients,Golf\\, club, clients ,,\r\nCATEGORIES:Board\r\n"), "{}", write(c));
+    let made = Card { uid: "m".into(), name: "M".into(), private: true, ..Default::default() };
+    assert!(write(&made).contains("CLASS:PRIVATE\r\n"));
     // A stranger's list: at most so many, each so long, no control characters.
     let many = (0..500).map(|i| format!("c{i}")).collect::<Vec<_>>().join(",");
     let long = "x".repeat(5000);

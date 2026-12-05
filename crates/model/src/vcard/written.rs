@@ -2,10 +2,10 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! vCard content lines read one by one: a structured value's components, the kind a line's
-//! parameters give, the quoted-printable text of the older versions, and an address's or
-//! number's line kept as written ([`Card::as_written`]).
+//! parameters give, the quoted-printable text of the older versions, what a field reads from its
+//! line, and the lines kept as written ([`Card::as_written`]).
 
-use super::Card;
+use super::{Card, MAX_NAME_REST, PostalAddress};
 
 /// A component of a structured value (`N`, `ORG`): split on unescaped `;`, unescaped.
 pub(super) fn components(v: &str) -> Vec<String> {
@@ -29,9 +29,9 @@ pub(super) fn components(v: &str) -> Vec<String> {
 pub(super) fn kind(params: &[(String, String)]) -> String {
     let mut kinds: Vec<String> = Vec::new();
     for (k, v) in params {
-        let v = v.trim_matches('"');
         if k == "TYPE" {
-            kinds.extend(v.split(',').map(|x| x.trim().to_ascii_lowercase()));
+            // Each value apart from its quotes: some are quoted alone (`"voice,work",PREF`).
+            kinds.extend(v.split(',').map(|x| x.trim().trim_matches('"').trim().to_ascii_lowercase()));
         } else if v.is_empty() {
             kinds.push(k.to_ascii_lowercase());
         }
@@ -167,18 +167,90 @@ pub(super) fn written_key(prop: &str, value: &str) -> String {
     format!("{prop}:{value}")
 }
 
+/// Where the `nth` line of one value is kept, counted from 0: of two with one value (a number
+/// both work and home, with a preference each), each its own.
+pub(super) fn nth_key(key: &str, nth: usize) -> String {
+    if nth == 0 { key.to_string() } else { format!("{key}\u{1f}{nth}") }
+}
+
+/// Where a postal address's line as written is kept: by what it says, its kind aside.
+pub(super) fn address_key(a: &PostalAddress) -> String {
+    written_key("ADR", &[&a.street, &a.city, &a.region, &a.postcode, &a.country].map(|x| x.as_str()).join("\u{1f}"))
+}
+
 /// The longest line kept as written: a longer one (hostile, or a mistake) is written back the
 /// plain way, so a card can't grow the cache by what its lines carry.
 const MAX_WRITTEN: usize = 2048;
 
-/// Keep an address's or number's line as written, when it can go into the 4.0 card written
-/// back as it is: not 2.1's quoted-printable or character set, nor 3.0's bare `WORK`. Of two
-/// with one value (a number both work and home), the first.
-pub(super) fn keep_written(c: &mut Card, prop: &str, value: &str, raw: &str, params: &[(String, String)]) {
-    let fits = raw.len() <= MAX_WRITTEN && params.iter().all(|(k, v)| !v.is_empty() && k != "ENCODING" && k != "CHARSET");
-    if fits {
-        c.as_written.entry(written_key(prop, value)).or_insert_with(|| raw.to_string());
+/// Whether a line can go back into the card written as it is: not 2.1's quoted-printable or
+/// character set, nor 3.0's bare `WORK`; 3.0's base64 (`ENCODING=b`) only in a 3.0 card, which
+/// goes back as 3.0.
+fn fits(version: &str, raw: &str, params: &[(String, String)]) -> bool {
+    let base64 = |v: &str| version == "3.0" && v.trim().trim_matches('"').eq_ignore_ascii_case("b");
+    raw.len() <= MAX_WRITTEN && params.iter().all(|(k, v)| !v.is_empty() && k != "CHARSET" && (k != "ENCODING" || base64(v)))
+}
+
+/// Keep a line as written under `key`, when it [`fits`].
+pub(super) fn keep_written(c: &mut Card, key: &str, raw: &str, params: &[(String, String)]) {
+    if fits(&c.version, raw, params) {
+        c.as_written.insert(key.to_string(), raw.to_string());
     }
+}
+
+/// A line's property name, without its group, upper-cased.
+pub(super) fn prop_of(head: &str) -> String {
+    head.split(';').next().unwrap_or("").rsplit('.').next().unwrap_or("").trim().to_ascii_uppercase()
+}
+
+/// `N`'s family and given names, and the rest as written (additional names; prefixes;
+/// suffixes), empty when there's none or it's too long to keep.
+pub(super) fn name_of(value: &str) -> (String, String, String) {
+    let n = components(value);
+    let rest = after_components(value, 2).unwrap_or("");
+    let rest = if rest.len() > MAX_NAME_REST || rest.chars().all(|ch| ch == ';') { String::new() } else { rest.to_string() };
+    (n.first().cloned().unwrap_or_default(), n.get(1).cloned().unwrap_or_default(), rest)
+}
+
+/// `ORG`'s company, and the units after it, one after another (`Story, Animation`).
+pub(super) fn org_of(value: &str) -> (String, String) {
+    let parts = components(value);
+    let company = parts.first().map(|x| x.trim().to_string()).unwrap_or_default();
+    (company, parts.iter().skip(1).map(|x| x.trim()).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "))
+}
+
+/// A text value (`FN`, `TITLE`): its parts, should it have any, one after another.
+pub(super) fn text_of(value: &str) -> String {
+    components(value).join(" ").trim().to_string()
+}
+
+/// A note: as written, but for its escapes.
+pub(super) fn note_of(value: &str) -> String {
+    components(value).join(";")
+}
+
+/// A nickname, its names one after another as written.
+pub(super) fn nickname_of(value: &str) -> String {
+    components(value).join(", ")
+}
+
+/// An instant-messaging address, without the `xmpp:` most are written with.
+pub(super) fn im_of(value: &str) -> String {
+    let v = value.trim();
+    v.strip_prefix("xmpp:").unwrap_or(v).to_string()
+}
+
+/// Whether a `CLASS` says the card is private.
+pub(super) fn private_of(value: &str) -> bool {
+    matches!(value.trim().to_ascii_uppercase().as_str(), "PRIVATE" | "CONFIDENTIAL")
+}
+
+/// A postal address from `ADR`, its kind aside: the box, the extended address and the street
+/// as the street's lines.
+pub(super) fn address_of(value: &str) -> PostalAddress {
+    let a = components(value);
+    let part = |i: usize| a.get(i).map(|x| x.trim().to_string()).unwrap_or_default();
+    let street = [part(0), part(1), part(2)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n");
+    PostalAddress { kind: String::new(), street, city: part(3), region: part(4), postcode: part(5), country: part(6) }
 }
 
 /// An address's or number's line as it goes back: as written while it's of the kind read from

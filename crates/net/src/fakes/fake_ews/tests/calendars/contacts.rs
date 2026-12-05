@@ -11,7 +11,7 @@ use super::*;
 /// the engine's test `a_server_contact_changed_from_the_form_is_kept_with_its_names` ends on this
 /// very text (no crate sees both the engine and this server, so the document the store keeps is
 /// the joint between the two halves).
-const EDITED_CARD: &str = "BEGIN:VCARD\r\nVERSION:4.0\r\nPRODID:-//Quatrelle//Quatrelle//EN\r\nUID:zoe-server\r\nFN:Dr. Zoe Marie Park Jr.\r\n\
+const EDITED_CARD: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:-//Quatrelle//Quatrelle//EN\r\nUID:zoe-server\r\nFN:Dr. Zoe Marie Park Jr.\r\n\
 N:Park;Zoe;Marie;Dr.;Jr.\r\nEMAIL;TYPE=INTERNET,WORK;PREF=1:zoe@studio.example\r\nTEL;TYPE=work:+1 555 0199\r\n\
 TEL;VALUE=uri;TYPE=cell:tel:+49-151-234\r\nitem1.X-ABLabel:Studio fax\r\nEND:VCARD\r\n";
 

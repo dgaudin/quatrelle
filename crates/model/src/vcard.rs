@@ -17,7 +17,7 @@ mod written;
 pub use reading::parse;
 use writing::esc;
 pub use writing::write;
-use written::{components, written_key};
+use written::{address_key, components, nth_key, written_key};
 
 /// A typed value (an address or number with its kind: `work`, `home`, `cell`…).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,10 +181,18 @@ pub struct Card {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<String>,
     /// The addresses' and numbers' lines as written (`item1.TEL;TYPE=WORK,FAX;PREF=1:…`), by
-    /// property and value (`TEL:+1 555 0100`): written back so, with all their types, their
-    /// preference and their group, while they're of the kind read from them.
+    /// property and value (`TEL:+1 555 0100`, and which of that value it is): written back so,
+    /// with all their types, their preference and their group, while they're of the kind read
+    /// from them; the postal addresses' by what they say. The lines of the fields read from one
+    /// line each (the name, the organization, the job title, the note, the birthday…) by
+    /// property alone (`ORG`), and the categories' lines: written back as they were while they
+    /// still say what the card does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub as_written: BTreeMap<String, String>,
+    /// `3.0` for a card read as vCard 3.0, written back so: the lines kept as written are 3.0's
+    /// (a photo's `ENCODING=b`, `TYPE=pref`), which a 4.0 card can't hold. Else 4.0.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 /// The most categories a card keeps, and the longest name of one, in characters: what's read
@@ -320,11 +328,21 @@ impl Card {
         std::array::from_fn(|_| parts.next().unwrap_or_default())
     }
 
-    /// Forget the lines kept as written of the addresses and numbers no longer on the card.
+    /// Forget the lines kept as written of the addresses, numbers and postal addresses no longer
+    /// on the card.
     pub fn drop_unused_lines(&mut self) {
-        let (emails, phones) = (&self.emails, &self.phones);
-        self.as_written
-            .retain(|k, _| emails.iter().any(|e| *k == written_key("EMAIL", &e.value)) || phones.iter().any(|p| *k == written_key("TEL", &p.value)));
+        let mut used = std::collections::BTreeSet::new();
+        for (prop, list) in [("EMAIL", &self.emails), ("TEL", &self.phones)] {
+            for (i, t) in list.iter().enumerate() {
+                let nth = list.get(..i).unwrap_or_default().iter().filter(|x| x.value == t.value).count();
+                used.insert(nth_key(&written_key(prop, &t.value), nth));
+            }
+        }
+        for (i, a) in self.addresses.iter().enumerate() {
+            let nth = self.addresses.get(..i).unwrap_or_default().iter().filter(|b| address_key(b) == address_key(a)).count();
+            used.insert(nth_key(&address_key(a), nth));
+        }
+        self.as_written.retain(|k, _| !["EMAIL:", "TEL:", "ADR:"].iter().any(|p| k.starts_with(p)) || used.contains(k));
     }
 
     /// Set the additional names, prefix and suffix (what Exchange and Graph keep in fields of
@@ -334,8 +352,8 @@ impl Card {
         self.name_rest = if parts.iter().all(String::is_empty) { String::new() } else { parts.join(";") };
     }
 
-    /// Whether the card matches a search (name, organisation or any address, case-insensitive,
-    /// accents read away as the mail search reads them).
+    /// Whether the card matches a search (name, organisation and department or any address,
+    /// case-insensitive, accents read away as the mail search reads them).
     pub fn matches(&self, q: &str) -> bool {
         use crate::search::fold_word;
         let q = fold_word(q.trim());
@@ -343,6 +361,7 @@ impl Card {
         q.is_empty()
             || has(&self.display())
             || has(&self.org)
+            || has(&self.department)
             || self.emails.iter().any(|e| has(&e.value))
             || self.phones.iter().any(|p| p.value.replace(' ', "").contains(&q.replace(' ', "")))
     }

@@ -4,9 +4,47 @@
 //! Reading cards: every card in a text, its fields read and the rest of its lines kept.
 
 use super::written::{
-    after_components, charset_of, components, keep_written, kind, params_of, quoted_printable, quoted_printable_line, reread_head, split_line,
+    address_key, address_of, charset_of, im_of, keep_written, kind, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of,
+    quoted_printable, quoted_printable_line, reread_head, split_line, text_of, written_key,
 };
 use super::*;
+
+/// The properties read into one field each: the first of each that says something; another (a
+/// title in a second language) is kept as written with the rest ([`Card::extra`]).
+const ONE_EACH: [&str; 17] = [
+    "FN",
+    "N",
+    "ORG",
+    "TITLE",
+    "ROLE",
+    "NOTE",
+    "BDAY",
+    "NICKNAME",
+    "X-OFFICE",
+    "X-MANAGER",
+    "X-ASSISTANT",
+    "X-SPOUSE",
+    "ANNIVERSARY",
+    "URL",
+    "IMPP",
+    "PHOTO",
+    "CLASS",
+];
+
+/// Whether a line of one of [`ONE_EACH`] says nothing its field would hold (`TITLE:`, a birthday
+/// that isn't a day, a link to a picture): it's kept with the rest, as a field it would be lost.
+fn says_nothing(prop: &str, value: &str, params: &[(String, String)]) -> bool {
+    match prop {
+        "NOTE" | "URL" | "CLASS" => value.trim().is_empty(),
+        "IMPP" => im_of(value).is_empty(),
+        "NICKNAME" => nickname_of(value).trim().is_empty(),
+        "ORG" => org_of(value) == Default::default(),
+        "BDAY" | "ANNIVERSARY" => birthday_of(value).is_none(),
+        "PHOTO" => photo_of(value, params).is_none(),
+        "N" => false,
+        _ => text_of(value).is_empty(),
+    }
+}
 
 /// The longest input read: as much as an address book file opened is (one written with its cards'
 /// files, as a `.pst` import keeps them, reads back whole).
@@ -37,7 +75,7 @@ pub(super) fn list_values(v: &str) -> Vec<String> {
 
 /// A `PHOTO` property's value and parameters, when it carries the picture itself (a link to one
 /// isn't fetched: Quatrelle never loads remote content on its own).
-fn photo_of(value: &str, params: &[(String, String)]) -> Option<Photo> {
+pub(super) fn photo_of(value: &str, params: &[(String, String)]) -> Option<Photo> {
     let value = value.trim();
     let (media, b64) = match value.strip_prefix("data:") {
         // vCard 4: `data:image/jpeg;base64,…`
@@ -104,6 +142,9 @@ pub fn parse(text: &str) -> Vec<Card> {
     }
     let mut cards = Vec::new();
     let mut cur: Option<Card> = None;
+    // Those of [`ONE_EACH`] read into the card's fields, and its `CATEGORIES` lines read.
+    let mut read: Vec<&str> = Vec::new();
+    let mut category_lines = 0;
     for raw in unfolded {
         let Some((head, value)) = split_line(&raw) else { continue };
         let decoded;
@@ -117,7 +158,11 @@ pub fn parse(text: &str) -> Vec<Card> {
         let name = head.split(';').next().unwrap_or("").rsplit('.').next().unwrap_or("").trim().to_ascii_uppercase();
         let params = params_of(head);
         match name.as_str() {
-            "BEGIN" if value.trim().eq_ignore_ascii_case("VCARD") => cur = Some(Card::default()),
+            "BEGIN" if value.trim().eq_ignore_ascii_case("VCARD") => {
+                cur = Some(Card::default());
+                read.clear();
+                category_lines = 0;
+            }
             "END" if value.trim().eq_ignore_ascii_case("VCARD") => {
                 if let Some(c) = cur.take()
                     && cards.len() < 50_000
@@ -127,80 +172,69 @@ pub fn parse(text: &str) -> Vec<Card> {
             }
             _ => {
                 let Some(c) = cur.as_mut() else { continue };
-                let text = || components(value).join(" ").trim().to_string();
+                let one = ONE_EACH.iter().copied().find(|p| *p == name).filter(|p| !read.contains(p) && !says_nothing(p, value, &params));
+                let first = one.is_some();
                 match name.as_str() {
+                    "VERSION" if value.trim() == "3.0" => c.version = "3.0".into(),
                     "VERSION" | "PRODID" | "REV" => {}
                     "UID" => c.uid = crate::ical::stored_uid(value),
-                    "FN" => c.name = text(),
-                    "N" => {
-                        let n = components(value);
-                        c.family = n.first().cloned().unwrap_or_default();
-                        c.given = n.get(1).cloned().unwrap_or_default();
-                        let rest = after_components(value, 2).unwrap_or("");
-                        c.name_rest = if rest.len() > MAX_NAME_REST || rest.chars().all(|ch| ch == ';') { String::new() } else { rest.to_string() };
-                    }
-                    "EMAIL" if c.emails.len() < MAX_CARD_EMAILS => {
+                    "FN" if first => c.name = text_of(value),
+                    "N" if first => (c.family, c.given, c.name_rest) = name_of(value),
+                    "EMAIL" if c.emails.len() < MAX_CARD_EMAILS && !value.trim().is_empty() => {
                         let t = Typed { value: value.trim().to_string(), kind: kind(&params) };
-                        keep_written(c, "EMAIL", &t.value, &raw, &params);
+                        let nth = c.emails.iter().filter(|e| e.value == t.value).count();
+                        keep_written(c, &nth_key(&written_key("EMAIL", &t.value), nth), &raw, &params);
                         c.emails.push(t);
                     }
-                    "TEL" if c.phones.len() < MAX_CARD_PHONES => {
+                    "TEL" if c.phones.len() < MAX_CARD_PHONES && !value.trim().is_empty() => {
                         let v = value.trim();
                         let t = Typed { value: v.strip_prefix("tel:").unwrap_or(v).to_string(), kind: kind(&params) };
-                        keep_written(c, "TEL", &t.value, &raw, &params);
+                        let nth = c.phones.iter().filter(|p| p.value == t.value).count();
+                        keep_written(c, &nth_key(&written_key("TEL", &t.value), nth), &raw, &params);
                         c.phones.push(t);
                     }
-                    "ORG" => {
-                        let parts: Vec<String> = components(value).into_iter().filter(|x| !x.is_empty()).collect();
-                        c.org = parts.first().map(|x| x.trim().to_string()).unwrap_or_default();
-                        c.department = parts.get(1).map(|x| x.trim().to_string()).unwrap_or_default();
+                    "ORG" if first => (c.org, c.department) = org_of(value),
+                    "TITLE" if first => c.title = text_of(value),
+                    "ROLE" if first => c.profession = text_of(value),
+                    "URL" if first => c.web = value.trim().to_string(),
+                    "IMPP" if first => c.im = im_of(value),
+                    "NICKNAME" if first => c.nickname = nickname_of(value),
+                    "ANNIVERSARY" if first => c.anniversary = birthday_of(value).unwrap_or_default(),
+                    "X-OFFICE" if first => c.office = text_of(value),
+                    "X-MANAGER" if first => c.manager = text_of(value),
+                    "X-ASSISTANT" if first => c.assistant = text_of(value),
+                    "X-SPOUSE" if first => c.spouse = text_of(value),
+                    "PHOTO" if first => c.photo = photo_of(value, &params),
+                    "NOTE" if first => c.note = note_of(value),
+                    // One with nothing but its parameters (a label alone) is kept with the rest.
+                    "ADR" if c.addresses.len() < MAX_CARD_ADDRESSES && !address_of(value).is_empty() => {
+                        let a = PostalAddress { kind: kind(&params), ..address_of(value) };
+                        let nth = c.addresses.iter().filter(|b| address_key(b) == address_key(&a)).count();
+                        keep_written(c, &nth_key(&address_key(&a), nth), &raw, &params);
+                        c.addresses.push(a);
                     }
-                    "TITLE" => c.title = text(),
-                    "ROLE" => c.profession = text(),
-                    "URL" => {
-                        if c.web.is_empty() {
-                            c.web = value.trim().to_string();
-                        }
-                    }
-                    "IMPP" => {
-                        let v = value.trim();
-                        if c.im.is_empty() {
-                            c.im = v.strip_prefix("xmpp:").unwrap_or(v).to_string();
-                        }
-                    }
-                    "NICKNAME" => c.nickname = components(value).join(", "),
-                    "ANNIVERSARY" => c.anniversary = birthday_of(value).unwrap_or_default(),
-                    "X-OFFICE" => c.office = text(),
-                    "X-MANAGER" => c.manager = text(),
-                    "X-ASSISTANT" => c.assistant = text(),
-                    "X-SPOUSE" => c.spouse = text(),
-                    "PHOTO" => {
-                        if c.photo.is_none() {
-                            c.photo = photo_of(value, &params);
-                        }
-                    }
-                    "NOTE" => c.note = components(value).join(";"),
-                    "ADR" if c.addresses.len() < MAX_CARD_ADDRESSES => {
-                        let a = components(value);
-                        let part = |i: usize| a.get(i).map(|x| x.trim().to_string()).unwrap_or_default();
-                        let street = [part(0), part(1), part(2)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n");
-                        let adr = PostalAddress { kind: kind(&params), street, city: part(3), region: part(4), postcode: part(5), country: part(6) };
-                        if !adr.is_empty() {
-                            c.addresses.push(adr);
-                        }
-                    }
-                    "BDAY" if birthday_of(value).is_some() => c.birthday = birthday_of(value).unwrap_or_default(),
-                    "CATEGORIES" => {
+                    "BDAY" if first => c.birthday = birthday_of(value).unwrap_or_default(),
+                    // Each line read, and kept as written: they go back as they were while the
+                    // categories are what they gave.
+                    "CATEGORIES" if category_lines < MAX_CARD_CATEGORIES => {
                         let all = list_values(value);
                         let names = c.categories.iter().map(String::as_str).chain(all.iter().map(String::as_str));
                         c.categories = card_categories(names);
+                        keep_written(c, &nth_key("CATEGORIES", category_lines), &raw, &params);
+                        category_lines += 1;
                     }
-                    "CLASS" => c.private = matches!(value.trim().to_ascii_uppercase().as_str(), "PRIVATE" | "CONFIDENTIAL"),
+                    "CLASS" if first => c.private = private_of(value),
+                    // And those past what the fields hold (a 51st number, a second title).
                     _ => {
                         if c.extra.len() < 200 {
                             c.extra.push(raw.clone());
                         }
+                        continue;
                     }
+                }
+                if let Some(p) = one {
+                    read.push(p);
+                    keep_written(c, p, &raw, &params);
                 }
             }
         }

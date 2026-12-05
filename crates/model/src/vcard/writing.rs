@@ -3,7 +3,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Writing cards: a [`Card`] as vCard text, its lines as they were read where they still say the same.
 
-use super::written::{separators, split_line, written_again, written_key};
+use super::reading::{list_values, photo_of};
+use super::written::{
+    address_key, after_components, im_of, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of, prop_of, separators, split_line,
+    text_of, written_again, written_key,
+};
 use super::*;
 
 pub(super) fn esc(v: &str) -> String {
@@ -34,18 +38,72 @@ fn begins_or_ends_a_card(line: &str) -> bool {
     (name.eq_ignore_ascii_case("BEGIN") || name.eq_ignore_ascii_case("END")) && value.trim().eq_ignore_ascii_case("VCARD")
 }
 
-/// A card as vCard 4.0 text.
+/// A field's line kept as written under `key` ([`Card::as_written`]), with its head and value:
+/// one of that property only (`ANNIVERSARY`'s may be 3.0's `X-ANNIVERSARY`), so a cache edited
+/// by hand can't make a card write another.
+fn kept<'a>(c: &'a Card, key: &str) -> Option<(&'a String, &'a str, &'a str)> {
+    let line = c.as_written.get(key)?;
+    let (head, value) = split_line(line)?;
+    let prop = prop_of(head);
+    let base = key.split('\u{1f}').next().unwrap_or(key);
+    (prop == base || (base == "ANNIVERSARY" && prop == "X-ANNIVERSARY")).then_some((line, head, value))
+}
+
+/// A head without `SORT-AS`, which sorted the old value.
+fn unsorted(head: &str) -> String {
+    head.split(';').filter(|p| !p.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("SORT-AS"))).collect::<Vec<_>>().join(";")
+}
+
+/// A field's line: as it was read while it still says what the card does (`same` reads its
+/// value), else what it says now (`value`, as written) with its group and parameters; `fresh`
+/// the head of one the card didn't have.
+fn one_line(c: &Card, key: &str, fresh: &str, value: &str, same: impl Fn(&str) -> bool) -> String {
+    let line = match kept(c, key) {
+        Some((line, _, was)) if same(was) => line.clone(),
+        Some((_, head, _)) => format!("{}:{value}", unsorted(head)),
+        None => format!("{fresh}:{value}"),
+    };
+    line.replace(['\r', '\n'], "")
+}
+
+/// A day as vCard writes one (`19850412`, `--0412`).
+fn date_value(day: &str) -> String {
+    match day.strip_prefix("--") {
+        Some(md) => format!("--{}", md.replace('-', "")),
+        None => day.replace('-', ""),
+    }
+}
+
+/// A picture as a 3.0 card (`ENCODING=b`) or a 4.0 one (a `data:` URI) holds it.
+fn photo_line(ph: &Photo, three: bool) -> String {
+    let media: String = ph.media.chars().filter(|ch| ch.is_ascii_alphanumeric() || "/+.-".contains(*ch)).collect();
+    let media = if media.is_empty() { "image/jpeg".to_string() } else { media };
+    if three {
+        let kind = media.strip_prefix("image/").unwrap_or("jpeg").to_ascii_uppercase();
+        format!("PHOTO;ENCODING=b;TYPE={kind}:{}", ph.base64)
+    } else {
+        format!("PHOTO:data:{media};base64,{}", ph.base64)
+    }
+}
+
+/// A card as vCard text: 3.0 for one read so, else 4.0.
 pub fn write(c: &Card) -> String {
-    let mut lines: Vec<String> = vec!["BEGIN:VCARD".into(), "VERSION:4.0".into(), "PRODID:-//Quatrelle//Quatrelle//EN".into()];
+    let three = c.version == "3.0";
+    let version = if three { "VERSION:3.0" } else { "VERSION:4.0" };
+    let mut lines: Vec<String> = vec!["BEGIN:VCARD".into(), version.into(), "PRODID:-//Quatrelle//Quatrelle//EN".into()];
     lines.push(format!("UID:{}", c.uid.replace(['\r', '\n'], "")));
-    lines.push(format!("FN:{}", esc(&c.display())));
+    let shown = c.display();
+    lines.push(one_line(c, "FN", "FN", &esc(&shown), |v| text_of(v) == shown));
     // Five components: the rest as written, made up to three.
     let rest = c.name_rest.replace(['\r', '\n'], "");
     let pad = ";".repeat(2usize.saturating_sub(separators(&rest).len()));
-    lines.push(format!("N:{};{};{rest}{pad}", esc(&c.family), esc(&c.given)));
-    let typed = |prop: &str, t: &Typed| {
+    let n = format!("{};{};{rest}{pad}", esc(&c.family), esc(&c.given));
+    lines.push(one_line(c, "N", "N", &n, |v| name_of(v) == (c.family.clone(), c.given.clone(), c.name_rest.clone())));
+    // The `i`th of a list, the line kept for the same `nth` of its value.
+    let typed = |prop: &str, list: &[Typed], i: usize, t: &Typed| {
         let kind = t.kind.replace(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-', "");
-        if let Some(line) = c.as_written.get(&written_key(prop, &t.value)).and_then(|l| written_again(l, prop, &kind)) {
+        let nth = list.get(..i).unwrap_or_default().iter().filter(|x| x.value == t.value).count();
+        if let Some(line) = c.as_written.get(&nth_key(&written_key(prop, &t.value), nth)).and_then(|l| written_again(l, prop, &kind)) {
             line
         } else if kind.is_empty() {
             format!("{prop}:{}", t.value.replace(['\r', '\n'], ""))
@@ -53,70 +111,72 @@ pub fn write(c: &Card) -> String {
             format!("{prop};TYPE={kind}:{}", t.value.replace(['\r', '\n'], ""))
         }
     };
-    lines.extend(c.emails.iter().map(|e| typed("EMAIL", e)));
-    lines.extend(c.phones.iter().map(|p| typed("TEL", p)));
+    lines.extend(c.emails.iter().enumerate().map(|(i, e)| typed("EMAIL", &c.emails, i, e)));
+    lines.extend(c.phones.iter().enumerate().map(|(i, p)| typed("TEL", &c.phones, i, p)));
     if !c.org.is_empty() || !c.department.is_empty() {
-        lines.push(format!("ORG:{};{}", esc(&c.org), esc(&c.department)));
+        // The units as written while the department is what was read from them (two, say).
+        let was = kept(c, "ORG").map(|(_, _, v)| v).filter(|v| org_of(v).1 == c.department);
+        let units = match was {
+            Some(v) => after_components(v, 1).unwrap_or_default().replace(['\r', '\n'], ""),
+            None => esc(&c.department),
+        };
+        let value = if units.is_empty() { esc(&c.org) } else { format!("{};{units}", esc(&c.org)) };
+        lines.push(one_line(c, "ORG", "ORG", &value, |v| org_of(v) == (c.org.clone(), c.department.clone())));
     }
-    if !c.title.is_empty() {
-        lines.push(format!("TITLE:{}", esc(&c.title)));
-    }
-    if !c.profession.is_empty() {
-        lines.push(format!("ROLE:{}", esc(&c.profession)));
-    }
-    if !c.office.is_empty() {
-        lines.push(format!("X-OFFICE:{}", esc(&c.office)));
-    }
-    if !c.manager.is_empty() {
-        lines.push(format!("X-MANAGER:{}", esc(&c.manager)));
-    }
-    if !c.assistant.is_empty() {
-        lines.push(format!("X-ASSISTANT:{}", esc(&c.assistant)));
+    for (prop, field) in
+        [("TITLE", &c.title), ("ROLE", &c.profession), ("X-OFFICE", &c.office), ("X-MANAGER", &c.manager), ("X-ASSISTANT", &c.assistant)]
+    {
+        if !field.is_empty() {
+            lines.push(one_line(c, prop, prop, &esc(field), |v| text_of(v) == *field));
+        }
     }
     if !c.web.is_empty() {
-        lines.push(format!("URL:{}", c.web.replace(['\r', '\n'], "")));
+        lines.push(one_line(c, "URL", "URL", &c.web, |v| v.trim() == c.web));
     }
     if !c.im.is_empty() {
-        lines.push(format!("IMPP:{}", c.im.replace(['\r', '\n'], "")));
+        lines.push(one_line(c, "IMPP", "IMPP", &c.im, |v| im_of(v) == c.im));
     }
     if !c.nickname.is_empty() {
-        lines.push(format!("NICKNAME:{}", esc(&c.nickname)));
+        lines.push(one_line(c, "NICKNAME", "NICKNAME", &esc(&c.nickname), |v| nickname_of(v) == c.nickname));
     }
     if !c.spouse.is_empty() {
-        lines.push(format!("X-SPOUSE:{}", esc(&c.spouse)));
+        lines.push(one_line(c, "X-SPOUSE", "X-SPOUSE", &esc(&c.spouse), |v| text_of(v) == c.spouse));
     }
-    if !c.anniversary.is_empty()
-        && let Some(a) = birthday_of(&c.anniversary)
-    {
-        lines.push(match a.strip_prefix("--") {
-            Some(md) => format!("ANNIVERSARY:--{}", md.replace('-', "")),
-            None => format!("ANNIVERSARY:{}", a.replace('-', "")),
-        });
+    if let Some(a) = birthday_of(&c.anniversary) {
+        lines.push(one_line(c, "ANNIVERSARY", "ANNIVERSARY", &date_value(&a), |v| birthday_of(v).as_deref() == Some(a.as_str())));
     }
     if let Some(ph) = &c.photo {
-        let media = if ph.media.is_empty() { "image/jpeg" } else { ph.media.as_str() };
-        lines.push(format!("PHOTO:data:{media};base64,{}", ph.base64));
+        // As written while it's the same picture.
+        let was = kept(c, "PHOTO").filter(|(_, head, v)| photo_of(v, &params_of(head)).as_ref() == Some(ph));
+        lines.push(match was {
+            Some((line, _, _)) => line.replace(['\r', '\n'], ""),
+            None => photo_line(ph, three),
+        });
     }
     if !c.note.is_empty() {
-        lines.push(format!("NOTE:{}", esc(&c.note)));
+        lines.push(one_line(c, "NOTE", "NOTE", &esc(&c.note), |v| note_of(v) == c.note));
     }
-    for a in c.addresses.iter().filter(|a| !a.is_empty()) {
+    for (i, a) in c.addresses.iter().enumerate().filter(|(_, a)| !a.is_empty()) {
         let kind = a.kind.replace(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-', "");
+        // As written while it says the same (its box and the rest of its street apart, its
+        // label and its place on the map), with its new kind as its type.
+        let nth = c.addresses.get(..i).unwrap_or_default().iter().filter(|b| address_key(b) == address_key(a)).count();
+        if let Some(line) = c.as_written.get(&nth_key(&address_key(a), nth)).and_then(|l| written_again(l, "ADR", &kind)) {
+            lines.push(line);
+            continue;
+        }
         let head = if kind.is_empty() { "ADR".to_string() } else { format!("ADR;TYPE={kind}") };
         lines.push(format!("{head}:;;{};{};{};{};{}", esc(&a.street), esc(&a.city), esc(&a.region), esc(&a.postcode), esc(&a.country)));
     }
     if let Some(b) = birthday_of(&c.birthday) {
-        lines.push(match b.strip_prefix("--") {
-            Some(md) => format!("BDAY:--{}", md.replace('-', "")),
-            None => format!("BDAY:{}", b.replace('-', "")),
-        });
+        lines.push(one_line(c, "BDAY", "BDAY", &date_value(&b), |v| birthday_of(v).as_deref() == Some(b.as_str())));
     }
-    let categories = card_categories(c.categories.iter().map(String::as_str));
-    if !categories.is_empty() {
-        lines.push(format!("CATEGORIES:{}", categories.iter().map(|x| esc(x)).collect::<Vec<_>>().join(",")));
-    }
-    if c.private {
-        lines.push("CLASS:PRIVATE".into());
+    lines.extend(category_lines(c));
+    // Private, as read (`CLASS:PUBLIC` too) while it still says so.
+    match kept(c, "CLASS") {
+        Some((line, _, v)) if private_of(v) == c.private => lines.push(line.replace(['\r', '\n'], "")),
+        _ if c.private => lines.push(one_line(c, "CLASS", "CLASS", "PRIVATE", |_| false)),
+        _ => {}
     }
     // Without the characters a line can't hold (line breaks too), as they'll be written; one
     // that would then begin or end a card when read back (`END:VCARD` and a control
@@ -129,4 +189,20 @@ pub fn write(c: &Card) -> String {
         fold(&l, &mut out);
     }
     out
+}
+
+/// The categories' lines: those read, as written, while the categories are what they gave; else
+/// one line (the first one's head, should there have been one) with them all.
+fn category_lines(c: &Card) -> Vec<String> {
+    let now = card_categories(c.categories.iter().map(String::as_str));
+    let lines: Vec<(&String, &str, &str)> = (0..MAX_CARD_CATEGORIES).filter_map(|i| kept(c, &nth_key("CATEGORIES", i))).collect();
+    let values: Vec<String> = lines.iter().flat_map(|(_, _, v)| list_values(v)).collect();
+    if !lines.is_empty() && card_categories(values.iter().map(String::as_str)) == now {
+        return lines.iter().map(|(l, _, _)| l.replace(['\r', '\n'], "")).collect();
+    }
+    if now.is_empty() {
+        return Vec::new();
+    }
+    let head = lines.first().map_or_else(|| "CATEGORIES".to_string(), |(_, head, _)| unsorted(head));
+    vec![format!("{head}:{}", now.iter().map(|x| esc(x)).collect::<Vec<_>>().join(","))]
 }
