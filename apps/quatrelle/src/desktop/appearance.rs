@@ -128,7 +128,7 @@ fn read() -> Read {
 #[cfg(all(unix, not(target_os = "macos")))]
 mod portal {
     use quatrelle_ui_egui::theme::SystemStyle;
-    use zbus::zvariant::{OwnedValue, Value};
+    use zbus::{OwnedVariant, Variant};
 
     const NS: &str = "org.freedesktop.appearance";
 
@@ -138,51 +138,56 @@ mod portal {
     const CALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
 
     /// The session bus, opened once (`None` without one: no desktop settings to follow).
-    static BUS: std::sync::OnceLock<Option<zbus::blocking::Connection>> = std::sync::OnceLock::new();
+    static BUS: std::sync::OnceLock<Option<zbus::Connection>> = std::sync::OnceLock::new();
 
+    /// zbus 6 has no blocking calls: each read runs in `zbus::block_on`, on the thread that
+    /// reads (the window's for the first, then the watcher's). The connection's own work in
+    /// between is run by zbus's runtime, on a thread of its own while no read is under way.
     pub fn read() -> SystemStyle {
-        let Some(bus) = BUS.get_or_init(|| connect(zbus::blocking::connection::Builder::session())) else { return SystemStyle::default() };
-        read_from(bus)
+        let Some(bus) = BUS.get_or_init(|| zbus::block_on(connect(zbus::connection::Builder::session()))) else { return SystemStyle::default() };
+        zbus::block_on(read_from(bus))
     }
 
     /// The bus `builder` opens, each call on it given up after [`CALL_LIMIT`].
-    pub(super) fn connect(builder: zbus::Result<zbus::blocking::connection::Builder<'_>>) -> Option<zbus::blocking::Connection> {
-        builder.map(|b| b.method_timeout(CALL_LIMIT)).and_then(|b| b.build()).ok()
+    pub(super) async fn connect(builder: zbus::connection::Builder<'_>) -> Option<zbus::Connection> {
+        builder.method_timeout(CALL_LIMIT).build().await.ok()
     }
 
     /// The style `bus`'s portal says. One that doesn't answer in time isn't asked the rest:
     /// a read costs [`CALL_LIMIT`] once at most.
-    pub(super) fn read_from(bus: &zbus::blocking::Connection) -> SystemStyle {
-        let dark = match setting(bus, "color-scheme") {
+    pub(super) async fn read_from(bus: &zbus::Connection) -> SystemStyle {
+        let dark = match setting(bus, "color-scheme").await {
             Ok(v) => scheme(&v),
             Err(e) => {
                 log::debug!("colour scheme: the desktop's portal didn't answer: {e}");
                 return SystemStyle::default();
             }
         };
-        SystemStyle { dark, accent: setting(bus, "accent-color").ok().and_then(|v| accent(&v)) }
+        SystemStyle { dark, accent: setting(bus, "accent-color").await.ok().and_then(|v| accent(&v)) }
     }
 
     /// One setting: `ReadOne` (portal version 2), else the older `Read`, which wraps the value
     /// in one more variant. An error only when the portal didn't answer in time.
-    fn setting(bus: &zbus::blocking::Connection, key: &str) -> zbus::Result<Option<OwnedValue>> {
-        let call = |method: &str| -> zbus::Result<Option<OwnedValue>> {
-            let reply = bus.call_method(
-                Some("org.freedesktop.portal.Desktop"),
-                "/org/freedesktop/portal/desktop",
-                Some("org.freedesktop.portal.Settings"),
-                method,
-                &(NS, key),
-            );
+    async fn setting(bus: &zbus::Connection, key: &str) -> zbus::Result<Option<OwnedVariant>> {
+        let call = async |method: &str| -> zbus::Result<Option<OwnedVariant>> {
+            let reply = bus
+                .call_method(
+                    Some("org.freedesktop.portal.Desktop"),
+                    "/org/freedesktop/portal/desktop",
+                    Some("org.freedesktop.portal.Settings"),
+                    method,
+                    &(NS, key),
+                )
+                .await;
             match reply {
-                Ok(m) => Ok(m.body().deserialize::<OwnedValue>().ok()),
+                Ok(m) => Ok(m.body().deserialize::<OwnedVariant>().ok()),
                 Err(e) if timed_out(&e) => Err(e),
                 Err(_) => Ok(None),
             }
         };
-        let value = match call("ReadOne")? {
+        let value = match call("ReadOne").await? {
             Some(v) => Some(v),
-            None => call("Read")?,
+            None => call("Read").await?,
         };
         Ok(value.map(unwrap))
     }
@@ -193,11 +198,11 @@ mod portal {
     }
 
     /// The value inside any variants around it (at most a few: the reply is the desktop's).
-    fn unwrap(v: OwnedValue) -> OwnedValue {
+    fn unwrap(v: OwnedVariant) -> OwnedVariant {
         let mut v = v;
         for _ in 0..4 {
             let inner = match &*v {
-                Value::Value(inner) => inner.try_to_owned().ok(),
+                Variant::Variant(inner) => inner.try_to_owned().ok(),
                 _ => None,
             };
             match inner {
@@ -209,7 +214,7 @@ mod portal {
     }
 
     /// `color-scheme`: 1 prefers dark, 2 prefers light, 0 says nothing.
-    pub(super) fn scheme(v: &Option<OwnedValue>) -> Option<bool> {
+    pub(super) fn scheme(v: &Option<OwnedVariant>) -> Option<bool> {
         match v.as_ref().and_then(|v| u32::try_from(v).ok()) {
             Some(1) => Some(true),
             Some(2) => Some(false),
@@ -218,7 +223,7 @@ mod portal {
     }
 
     /// `accent-color`: red, green and blue from 0 to 1; outside that range, none was chosen.
-    pub(super) fn accent(v: &Option<OwnedValue>) -> Option<egui::Color32> {
+    pub(super) fn accent(v: &Option<OwnedVariant>) -> Option<egui::Color32> {
         let (r, g, b) = v.as_ref().and_then(|v| <(f64, f64, f64)>::try_from(v.try_clone().ok()?).ok())?;
         let ch = |c: f64| (0.0..=1.0).contains(&c).then(|| (c * 255.0).round() as u8);
         Some(egui::Color32::from_rgb(ch(r)?, ch(g)?, ch(b)?))
@@ -228,24 +233,24 @@ mod portal {
     mod tests {
         use super::*;
 
-        fn owned(v: Value<'_>) -> Option<OwnedValue> {
+        fn owned(v: Variant<'_>) -> Option<OwnedVariant> {
             v.try_to_owned().ok()
         }
 
         #[test]
         fn reads_the_portal_values() {
-            assert_eq!(scheme(&owned(Value::U32(1))), Some(true));
-            assert_eq!(scheme(&owned(Value::U32(2))), Some(false));
-            assert_eq!(scheme(&owned(Value::U32(0))), None);
-            assert_eq!(scheme(&owned(Value::from("dark"))), None);
+            assert_eq!(scheme(&owned(Variant::U32(1))), Some(true));
+            assert_eq!(scheme(&owned(Variant::U32(2))), Some(false));
+            assert_eq!(scheme(&owned(Variant::U32(0))), None);
+            assert_eq!(scheme(&owned(Variant::from("dark"))), None);
             assert_eq!(scheme(&None), None);
-            let blue = owned(Value::from((0.208_f64, 0.518_f64, 0.894_f64)));
+            let blue = owned(Variant::from((0.208_f64, 0.518_f64, 0.894_f64)));
             assert_eq!(accent(&blue), Some(egui::Color32::from_rgb(53, 132, 228)));
             // Out of range: no accent chosen.
-            assert_eq!(accent(&owned(Value::from((-1.0_f64, 0.5_f64, 0.5_f64)))), None);
-            assert_eq!(accent(&owned(Value::U32(3))), None);
+            assert_eq!(accent(&owned(Variant::from((-1.0_f64, 0.5_f64, 0.5_f64)))), None);
+            assert_eq!(accent(&owned(Variant::U32(3))), None);
             // `Read`'s extra variant comes off.
-            let wrapped = owned(Value::Value(Box::new(Value::Value(Box::new(Value::U32(1))))));
+            let wrapped = owned(Variant::Variant(Box::new(Variant::Variant(Box::new(Variant::U32(1))))));
             assert_eq!(scheme(&wrapped.map(unwrap)), Some(true));
         }
 
@@ -299,13 +304,16 @@ mod portal {
             assert!(matches!(read, Some(Ok(n)) if n > 0), "dbus-daemon gave no address");
             let address = address.trim().to_string();
             // The mute portal: the name taken, no object server, so a call is never answered.
-            let mute = zbus::blocking::connection::Builder::address(address.as_str()).and_then(|b| b.build()).unwrap();
-            mute.request_name("org.freedesktop.portal.Desktop").unwrap();
-            let bus = connect(zbus::blocking::connection::Builder::address(address.as_str())).expect("the bus");
+            let mute = zbus::block_on(async {
+                let mute = zbus::connection::Builder::address(address.as_str()).build().await.unwrap();
+                mute.request_name("org.freedesktop.portal.Desktop").await.unwrap();
+                mute
+            });
+            let bus = zbus::block_on(connect(zbus::connection::Builder::address(address.as_str()))).expect("the bus");
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 let began = std::time::Instant::now();
-                let style = read_from(&bus);
+                let style = zbus::block_on(read_from(&bus));
                 let _ = tx.send((style, began.elapsed()));
             });
             let got = rx.recv_timeout(std::time::Duration::from_secs(15));

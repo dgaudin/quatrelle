@@ -7,7 +7,9 @@
 //!   copies, two-sided) and, on Print, answers with a token; `Print` then prints the document
 //!   with the settings chosen, handed over as a file descriptor open for reading. Each answer is
 //!   a `Response` signal on a `Request` object, waited for on a thread of its own: the window
-//!   goes on drawing meanwhile, and looks for the outcome each frame.
+//!   goes on drawing meanwhile, and looks for the outcome each frame. zbus 6 has no blocking
+//!   calls: that thread runs the whole printing in one `zbus::block_on`, so the connection is
+//!   made, used and dropped there.
 //! - **Windows and macOS:** no print window here yet; the window falls back on the PDF opened
 //!   in the viewer.
 //!
@@ -90,8 +92,9 @@ mod portal {
     use std::collections::HashMap;
     use std::time::Duration;
 
+    use futures_lite::StreamExt as _;
     use quatrelle_ui_egui::PrintOutcome;
-    use zbus::zvariant::{Fd, OwnedObjectPath, OwnedValue, Value};
+    use zbus::{Fd, OwnedObjectPath, OwnedVariant, Variant};
 
     const DESKTOP: &str = "org.freedesktop.portal.Desktop";
     const PATH: &str = "/org/freedesktop/portal/desktop";
@@ -99,7 +102,7 @@ mod portal {
     const REQUEST: &str = "org.freedesktop.portal.Request";
 
     /// A method's options (`a{sv}`).
-    pub(super) type Options<'a> = HashMap<&'static str, Value<'a>>;
+    pub(super) type Options<'a> = HashMap<&'static str, Variant<'a>>;
     /// `PreparePrint`'s arguments: the parent window, the title, the print settings, the page
     /// setup, the options.
     pub(super) type PrepareBody<'a> = (&'a str, &'a str, Options<'a>, Options<'a>, Options<'a>);
@@ -120,7 +123,7 @@ mod portal {
 
     /// Print `pdf` through the portal: the print window, then the printing.
     pub(super) fn print(title: &str, pdf: &[u8]) -> PrintOutcome {
-        match run(title, pdf) {
+        match zbus::block_on(run(title, pdf)) {
             Ok(outcome) => outcome,
             Err(e) => {
                 log::warn!("printing through the portal: {e}");
@@ -129,22 +132,20 @@ mod portal {
         }
     }
 
-    fn run(title: &str, pdf: &[u8]) -> Result<PrintOutcome, String> {
+    async fn run(title: &str, pdf: &[u8]) -> Result<PrintOutcome, String> {
         // A method call is answered at once (the window's answer is a signal): one that isn't
         // within the minute has no portal behind it.
-        let bus = zbus::blocking::connection::Builder::session()
-            .map(|b| b.method_timeout(Duration::from_secs(60)))
-            .and_then(|b| b.build())
-            .map_err(|e| format!("no session bus: {e}"))?;
+        let bus =
+            zbus::connection::Builder::session().method_timeout(Duration::from_secs(60)).build().await.map_err(|e| format!("no session bus: {e}"))?;
         let unique = bus.unique_name().map(|n| n.to_string()).ok_or("no name on the session bus")?;
         // The portal started if it's only started when asked for: its Response is listened for
         // from its owner, which must be there first.
-        let _ = bus.call_method(Some(DESKTOP), PATH, Some("org.freedesktop.DBus.Peer"), "Ping", &());
+        let _ = bus.call_method(Some(DESKTOP), PATH, Some("org.freedesktop.DBus.Peer"), "Ping", &()).await;
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let prepare = format!("quatrelle_prepare_print_{n}");
         let body: PrepareBody<'_> = ("", title, Options::new(), Options::new(), prepare_options(&prepare));
         let (code, results) =
-            ask(&bus, &unique, "PreparePrint", &prepare, || bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "PreparePrint", &body))?;
+            ask(&bus, &unique, "PreparePrint", &prepare, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "PreparePrint", &body)).await?;
         let token = match prepared(code, &results) {
             Prepared::Print(token) => token,
             Prepared::Cancelled => return Ok(PrintOutcome::Cancelled),
@@ -153,33 +154,35 @@ mod portal {
         let file = super::unlinked_copy(&std::env::temp_dir(), pdf)?;
         let handle = format!("quatrelle_print_{n}");
         let body: PrintBody<'_> = ("", title, Fd::from(&file), print_options(&handle, token));
-        let (code, _) = ask(&bus, &unique, "Print", &handle, || bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body))?;
+        let (code, _) = ask(&bus, &unique, "Print", &handle, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body)).await?;
         Ok(printed(code))
     }
 
-    /// Call the portal's `method` (`call`), its request named `token`, and wait for the
-    /// request's `Response`: its code and results. The signal is listened for before the call,
-    /// at the request's path worked out ahead, so an answer can't come before it's listened for.
-    fn ask(
-        bus: &zbus::blocking::Connection,
+    /// Call the portal's `method` (`call`, not started until it's awaited), its request named
+    /// `token`, and wait for the request's `Response`: its code and results. The signal is
+    /// listened for before the call, at the request's path worked out ahead, so an answer can't
+    /// come before it's listened for.
+    async fn ask(
+        bus: &zbus::Connection,
         unique: &str,
         method: &str,
         token: &str,
-        call: impl FnOnce() -> zbus::Result<zbus::Message>,
-    ) -> Result<(u32, HashMap<String, OwnedValue>), String> {
-        let listen = |path: String| {
-            zbus::blocking::Proxy::new(bus, DESKTOP, path, REQUEST).and_then(|p| p.receive_signal("Response")).map_err(|e| e.to_string())
+        call: impl Future<Output = zbus::Result<zbus::Message>>,
+    ) -> Result<(u32, HashMap<String, OwnedVariant>), String> {
+        let listen = async |path: String| -> Result<zbus::proxy::SignalStream<'static>, String> {
+            let proxy = zbus::Proxy::new(bus, DESKTOP, path, REQUEST).await.map_err(|e| e.to_string())?;
+            proxy.receive_signal("Response").await.map_err(|e| e.to_string())
         };
         let expected = request_path(unique, token);
-        let mut responses = listen(expected.clone())?;
-        let reply = call().map_err(|e| format!("{method}: {e}"))?;
+        let mut responses = listen(expected.clone()).await?;
+        let reply = call.await.map_err(|e| format!("{method}: {e}"))?;
         let handle: OwnedObjectPath = reply.body().deserialize().map_err(|e| format!("{method}: {e}"))?;
         // An older portal names the request its own way.
         if handle.as_str() != expected {
-            responses = listen(handle.to_string())?;
+            responses = listen(handle.to_string()).await?;
         }
-        let response = responses.next().ok_or_else(|| format!("{method}: the portal went away"))?;
-        response.body().deserialize::<(u32, HashMap<String, OwnedValue>)>().map_err(|e| format!("{method}: {e}"))
+        let response = responses.next().await.ok_or_else(|| format!("{method}: the portal went away"))?;
+        response.body().deserialize::<(u32, HashMap<String, OwnedVariant>)>().map_err(|e| format!("{method}: {e}"))
     }
 
     /// The path of the request a call with `handle_token` makes (the portal's documented
@@ -191,19 +194,19 @@ mod portal {
 
     /// `PreparePrint`'s options: the request's name, and a window that waits for an answer.
     pub(super) fn prepare_options(handle: &str) -> Options<'_> {
-        HashMap::from([("handle_token", Value::from(handle)), ("modal", Value::from(true))])
+        HashMap::from([("handle_token", Variant::from(handle)), ("modal", Variant::from(true))])
     }
 
     /// `Print`'s options: the request's name, and the token `PreparePrint` gave, so it prints
     /// as chosen there without asking again.
     pub(super) fn print_options(handle: &str, token: u32) -> Options<'_> {
         let mut o = prepare_options(handle);
-        o.insert("token", Value::from(token));
+        o.insert("token", Variant::from(token));
         o
     }
 
     /// `PreparePrint`'s response: 0 is Print (with its token), 1 Cancel, anything else a failure.
-    pub(super) fn prepared(code: u32, results: &HashMap<String, OwnedValue>) -> Prepared {
+    pub(super) fn prepared(code: u32, results: &HashMap<String, OwnedVariant>) -> Prepared {
         match code {
             0 => match results.get("token").and_then(|t| u32::try_from(t).ok()) {
                 Some(token) => Prepared::Print(token),
@@ -227,7 +230,7 @@ mod portal {
     mod tests {
         use super::*;
 
-        fn owned(v: Value<'_>) -> OwnedValue {
+        fn owned(v: Variant<'_>) -> OwnedVariant {
             v.try_to_owned().unwrap()
         }
 
@@ -239,24 +242,24 @@ mod portal {
         #[test]
         fn the_options_name_the_request_and_carry_the_token() {
             let p = prepare_options("quatrelle_prepare_print_7");
-            assert_eq!(p.get("handle_token"), Some(&Value::from("quatrelle_prepare_print_7")));
-            assert_eq!(p.get("modal"), Some(&Value::from(true)));
+            assert_eq!(p.get("handle_token"), Some(&Variant::from("quatrelle_prepare_print_7")));
+            assert_eq!(p.get("modal"), Some(&Variant::from(true)));
             assert_eq!(p.len(), 2);
             let o = print_options("quatrelle_print_7", 99);
-            assert_eq!(o.get("handle_token"), Some(&Value::from("quatrelle_print_7")));
-            assert_eq!(o.get("token"), Some(&Value::U32(99)));
+            assert_eq!(o.get("handle_token"), Some(&Variant::from("quatrelle_print_7")));
+            assert_eq!(o.get("token"), Some(&Variant::U32(99)));
             // The arguments' D-Bus signatures, as the portal's methods take them.
-            use zbus::zvariant::Type;
+            use zbus::Type;
             assert_eq!(<PrepareBody<'_> as Type>::SIGNATURE.to_string(), "(ssa{sv}a{sv}a{sv})");
             assert_eq!(<PrintBody<'_> as Type>::SIGNATURE.to_string(), "(ssha{sv})");
         }
 
         #[test]
         fn the_answers_are_read() {
-            let token = HashMap::from([("token".to_string(), owned(Value::U32(5))), ("settings".to_string(), owned(Value::from("x")))]);
+            let token = HashMap::from([("token".to_string(), owned(Variant::U32(5))), ("settings".to_string(), owned(Variant::from("x")))]);
             assert_eq!(prepared(0, &token), Prepared::Print(5));
             assert!(matches!(prepared(0, &HashMap::new()), Prepared::Failed(_)), "no token");
-            let wrong = HashMap::from([("token".to_string(), owned(Value::from("5")))]);
+            let wrong = HashMap::from([("token".to_string(), owned(Variant::from("5")))]);
             assert!(matches!(prepared(0, &wrong), Prepared::Failed(_)), "a token of the wrong type");
             assert_eq!(prepared(1, &token), Prepared::Cancelled);
             assert!(matches!(prepared(2, &token), Prepared::Failed(_)));

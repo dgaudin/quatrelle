@@ -105,13 +105,14 @@ pub fn install_menu(ctx: &egui::Context) -> muda::Result<()> {
     menu.append(&app_menu)?;
     menu.init_for_nsapp();
     let ctx = ctx.clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    // muda 0.22 takes the handler as an `Arc`.
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
         if event.id.as_ref() == QUIT_ITEM {
             // Between frames: egui keeps the command for the next one, which this wakes.
             ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
             ctx.request_repaint();
         }
-    }));
+    })));
     MENU.set(Some(menu));
     Ok(())
 }

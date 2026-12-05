@@ -15,7 +15,9 @@ pub(super) fn show_share(uri: String) -> Result<(), String> {
         .name("open-share".into())
         .spawn(move || {
             let method = if file { "ShowItems" } else { "ShowFolders" };
-            let shown = zbus::blocking::Connection::session().and_then(|bus| {
+            // zbus 6 has no blocking calls: the connection is made and used in one `block_on`.
+            let shown = zbus::block_on(async {
+                let bus = zbus::Connection::session().await?;
                 bus.call_method(
                     Some("org.freedesktop.FileManager1"),
                     "/org/freedesktop/FileManager1",
@@ -23,6 +25,7 @@ pub(super) fn show_share(uri: String) -> Result<(), String> {
                     method,
                     &(vec![uri.as_str()], ""),
                 )
+                .await
                 .map(drop)
             });
             if let Err(e) = shown {

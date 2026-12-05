@@ -149,7 +149,7 @@ impl Drop for ReminderNotes {
         let (tx, rx) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new().name("reminder-close".into()).spawn(move || {
             for note in up {
-                async_io::block_on(note.close_async());
+                zbus::block_on(note.close_async());
             }
             let _ = tx.send(());
         });
@@ -597,9 +597,9 @@ impl Services for Desktop {
                 // Kept, so it can be taken back; told again (after a snooze), the one before goes.
                 let before = notes.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(key.clone(), handle.clone());
                 if let Some(before) = before {
-                    async_io::block_on(before.close_async());
+                    zbus::block_on(before.close_async());
                 }
-                async_io::block_on(handle.wait_for_action_async(|response| {
+                zbus::block_on(handle.wait_for_action_async(|response| {
                     let what = match response {
                         notify_rust::NotificationResponse::Action(a) if a == "snooze" => ReminderAction::Snooze,
                         notify_rust::NotificationResponse::Action(a) if a == "dismiss" => ReminderAction::Dismiss,
@@ -649,7 +649,7 @@ impl Services for Desktop {
     #[cfg(all(unix, not(target_os = "macos")))]
     fn withdraw_reminder(&mut self, key: &str) {
         let Some(note) = self.reminder_notes.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(key) else { return };
-        let spawned = std::thread::Builder::new().name("reminder-close".into()).spawn(move || async_io::block_on(note.close_async()));
+        let spawned = std::thread::Builder::new().name("reminder-close".into()).spawn(move || zbus::block_on(note.close_async()));
         if let Err(e) = spawned {
             log::warn!("reminder notification: {e}");
         }

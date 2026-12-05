@@ -66,7 +66,7 @@ windows-registry = "0.6"
 # The version zbus brings, so it's built once.
 uds_windows = "1.2"
 # The envelope in the notification area while new mail is unread (`desktop/tray.rs`).
-tray-icon = { version = "0.26.1", default-features = false }
+tray-icon = { version = "0.27", default-features = false }
 # The main window kept without the system's frame while Quatrelle's top bar is its title bar
 # (`desktop/window_frame.rs`): winit's own shadow off as the window is made (`main.rs`), and
 # winsafe's safe wrappers over Win32, only the parts it calls.
@@ -90,7 +90,7 @@ objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSDockTile"] }
 # The count of new mail on the Dock's icon (`desktop/tray.rs`).
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
-muda = { version = "0.21.2", default-features = false }
+muda = { version = "0.22", default-features = false }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
@@ -103,13 +103,17 @@ raw-window-handle = "0.6"
 # the window manager draws title bars (KDE, X11), it still does. The main window has one only
 # when File › Options asks for the system's title bar (`desktop/window_frame.rs`).
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita", "x11"] }
-# The desktop's light or dark style and accent colour (the XDG settings portal).
-zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
-# Waits on, and closes, reminder notifications (notify-rust's handle is async there). The
-# version zbus uses, so it's built once.
-async-io = "2"
+# The desktop's light or dark style and accent colour (the XDG settings portal), the print
+# portal (`desktop/printing.rs`), the file manager for network shares and the count on the
+# docks. zbus 6 comes in through notify-rust already, with its own runtime (`default-rt`); this
+# only makes it direct. It has no blocking API: each runs its calls in `zbus::block_on` (the
+# reminder notifications too: notify-rust's handle is async there), and the print portal takes
+# its answer off the signal stream with futures-lite's `next` (the version notify-rust uses).
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
+futures-lite = "2.6"
 # The envelope in the notification area while new mail is unread (`desktop/tray.rs`): a
-# StatusNotifierItem over the zbus already here.
+# StatusNotifierItem, on zbus 5 with async-io as AccessKit's is (ksni 0.3 and the keyring's
+# Secret Service store are still on zbus 5).
 ksni = { version = "0.3.7", default-features = false, features = ["async-io", "blocking"] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]

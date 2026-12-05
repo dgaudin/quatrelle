@@ -177,7 +177,10 @@ impl Tray {
             }
             return;
         }
-        // Set once for the app's life (later calls are ignored), so they share `done`.
+        // The icon's click handler is set once for the app's life (tray-icon ignores later
+        // calls); the menu's is put in place again with each icon made (muda 0.22 replaces it,
+        // where 0.21 kept the first). Both hold only what every icon shares: `done`, the waker
+        // and the items' fixed ids.
         let (done, waker) = (self.done.clone(), self.waker.clone());
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
             if matches!(
@@ -189,11 +192,11 @@ impl Tray {
             }
         }));
         let (done, waker) = (self.done.clone(), self.waker.clone());
-        MenuEvent::set_event_handler(Some(move |e: MenuEvent| match e.id.0.as_str() {
+        MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| match e.id.0.as_str() {
             "open" => tell(&done, waker.as_ref(), OPEN),
             "quit" => tell(&done, waker.as_ref(), QUIT),
             _ => {}
-        }));
+        })));
         let open = MenuItem::with_id("open", &shown.open, true, None);
         let quit = MenuItem::with_id("quit", &shown.quit, true, None);
         let built = Menu::with_items(&[&open, &PredefinedMenuItem::separator(), &quit]).map_err(|e| e.to_string()).and_then(|menu| {
@@ -460,10 +463,12 @@ mod tests {
     #[ignore = "needs a desktop session with a StatusNotifierWatcher"]
     fn the_icon_registers_with_the_desktop() {
         let items = || -> Vec<String> {
-            let bus = zbus::blocking::Connection::session().unwrap();
-            let watcher =
-                zbus::blocking::Proxy::new(&bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher").unwrap();
-            watcher.get_property("RegisteredStatusNotifierItems").unwrap()
+            zbus::block_on(async {
+                let bus = zbus::Connection::session().await.unwrap();
+                let watcher =
+                    zbus::Proxy::new(&bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher").await.unwrap();
+                watcher.get_property("RegisteredStatusNotifierItems").await.unwrap()
+            })
         };
         let mine = format!("StatusNotifierItem-{}-", std::process::id());
         let before = items().iter().filter(|i| i.contains(&mine)).count();
@@ -501,13 +506,14 @@ mod tests {
 const TOLD_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The thread that tells the docks the count it's sent, the latest only, and again every
-/// [`TOLD_AGAIN`]; none without a session bus or a thread.
+/// [`TOLD_AGAIN`]; none without a session bus or a thread. zbus 6 has no blocking calls: each
+/// is made in `zbus::block_on`, and zbus's runtime runs the connection in between.
 #[cfg(all(unix, not(target_os = "macos")))]
 fn tell_docks() -> Option<std::sync::mpsc::Sender<u32>> {
     use std::sync::mpsc::RecvTimeoutError;
     let (tx, rx) = std::sync::mpsc::channel::<u32>();
     let spawned = std::thread::Builder::new().name("dock-count".into()).spawn(move || {
-        let bus = match zbus::blocking::Connection::session() {
+        let bus = match zbus::block_on(zbus::Connection::session()) {
             Ok(bus) => bus,
             Err(e) => {
                 log::warn!("dock count: {e}");
@@ -540,12 +546,14 @@ fn tell_docks() -> Option<std::sync::mpsc::Sender<u32>> {
 
 /// The Unity launcher signal: Quatrelle's launcher (by its desktop file) shows `n`, or no count.
 #[cfg(all(unix, not(target_os = "macos")))]
-fn tell_count(bus: &zbus::blocking::Connection, n: u32) {
-    use zbus::zvariant::Value;
+fn tell_count(bus: &zbus::Connection, n: u32) {
+    use zbus::Variant;
     let uri = format!("application://{}.desktop", quatrelle_ui_egui::APP_ID);
-    let props: std::collections::HashMap<&str, Value<'_>> = [("count", Value::from(i64::from(n))), ("count-visible", Value::from(n > 0))].into();
-    if let Err(e) = bus.emit_signal(None::<&str>, "/ai/storyteller/quatrelle/launcher", "com.canonical.Unity.LauncherEntry", "Update", &(uri, props))
-    {
+    let props: std::collections::HashMap<&str, Variant<'_>> =
+        [("count", Variant::from(i64::from(n))), ("count-visible", Variant::from(n > 0))].into();
+    let body = (uri, props);
+    let told = bus.emit_signal(None::<&str>, "/ai/storyteller/quatrelle/launcher", "com.canonical.Unity.LauncherEntry", "Update", &body);
+    if let Err(e) = zbus::block_on(told) {
         log::warn!("dock count: {e}");
     }
 }
