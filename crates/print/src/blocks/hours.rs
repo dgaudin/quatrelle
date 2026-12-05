@@ -6,6 +6,11 @@
 //! long as it lasts, side by side with those it overlaps, and the all-day ones in a band over
 //! the hours. The hours fill the room left on the page, as Outlook's daily and weekly styles
 //! fill theirs (a new page when too little is left), an hour at most [`HOUR_MAX`] tall.
+//!
+//! An event's words are cut at whole words, with "…" where more is left
+//! ([`crate::whole_words`]): two events side by side in a week read "Rende" over "r farm"
+//! when wrapped as a message's text is. A first word too long for its box is cut with "…"
+//! rather than left out, there being no hover on paper.
 
 use super::*;
 
@@ -55,6 +60,10 @@ const ALL_DAY_LINES: usize = 4;
 /// too small for a line of text goes on a page of its own).
 pub(crate) const HOUR_MAX: f32 = 72.0;
 const HOUR_MIN: f32 = 12.0;
+/// An event's title, its times and place, an all-day event's title: their sizes.
+const TITLE: f32 = 7.5;
+const DETAIL: f32 = 6.5;
+const ALL_DAY_TEXT: f32 = 7.0;
 /// The shortest an event is drawn, and the narrowest that gets its text.
 const SHORTEST: f32 = 10.0;
 const NARROWEST: f32 = 12.0;
@@ -76,6 +85,21 @@ fn small(text: &str, size: f32, bold: bool, color: Option<[u8; 3]>) -> Run {
 /// A rectangle from its top (`top`, down from the block's top at 0) `h` tall.
 fn fill(x: f32, top: f32, w: f32, h: f32, color: [u8; 3]) -> Op {
     Op::Fill { x, y: top - h, w, h, color }
+}
+
+/// `text` in a size, bold or not and a colour, on at most `lines` lines `width` wide, cut at
+/// whole words with "…" where more is left; where not even its first word fits, as much of it
+/// as does with "…" ("Ren…").
+fn words(faces: &[Face<'_>], text: &str, (size, bold, color): (f32, bool, Option<[u8; 3]>), width: f32, lines: usize) -> Vec<Vec<Run>> {
+    let face = faces.get(usize::from(bold)).or_else(|| faces.first());
+    let fits = |s: &str| face.is_some_and(|f| f.text_width(s, size) <= width - 0.01);
+    crate::whole_words(crate::cut(text, MAX_TEXT), lines, true, fits).iter().map(|l| vec![small(l, size, bold, color)]).collect()
+}
+
+/// How many lines of text of `size` fit in `room`.
+fn lines_in(room: f32, size: f32) -> usize {
+    let n = ((room - 0.01) / line_height(size)).floor();
+    if n.is_finite() && n > 0.0 { (n as usize).min(1000) } else { 0 }
 }
 
 /// `lines` in a box `width` wide at `x`, from `top` down, as many as fit in `height` (the first
@@ -137,12 +161,13 @@ pub(super) fn lay(pages: &mut Pages, faces: &[Face<'_>], h: &Hours) {
         for (k, title) in titles.iter().enumerate() {
             let ly = -heading - 1.0 - ALL_DAY * k as f32;
             ops.push(fill(cx + 1.0, ly, col - 2.0, ALL_DAY - 1.0, EVENT));
-            boxed(faces, &mut ops, &[vec![small(title, 7.0, false, None)]], (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
+            let shown = words(faces, title, (ALL_DAY_TEXT, false, None), col - 6.0, 1);
+            boxed(faces, &mut ops, &shown, (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
         }
         if *left > 0 {
             let ly = -heading - 1.0 - ALL_DAY * titles.len() as f32;
             let said = d.more.replace("{n}", &left.to_string());
-            boxed(faces, &mut ops, &[vec![small(&said, 7.0, false, Some(DIM))]], (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
+            boxed(faces, &mut ops, &[vec![small(&said, ALL_DAY_TEXT, false, Some(DIM))]], (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
         }
     }
     let grid = -heading - band_h;
@@ -183,11 +208,11 @@ pub(super) fn lay(pages: &mut Pages, faces: &[Face<'_>], h: &Hours) {
             ops.push(fill(ex, ey, (w - 1.0).max(0.5), eh, EVENT));
             ops.push(fill(ex, ey, 2.0f32.min(w), eh, EDGE));
             if w >= NARROWEST {
-                let mut text = vec![vec![small(&e.title, 7.5, true, None)]];
-                if !e.detail.is_empty() {
-                    text.push(vec![small(&e.detail, 6.5, false, Some(DIM))]);
-                }
-                boxed(faces, &mut ops, &text, (ex + 3.5, w - 6.0), (ey - 0.5, eh - 1.0), false);
+                // Its title on the lines it has room for, its times and place on those left.
+                let mut text = words(faces, &e.title, (TITLE, true, None), w - 6.0, lines_in(eh - 1.0, TITLE).max(1));
+                let left = lines_in(eh - 1.0 - line_height(TITLE) * text.len() as f32, DETAIL);
+                text.extend(words(faces, &e.detail, (DETAIL, false, Some(DIM)), w - 6.0, left));
+                boxed(faces, &mut ops, &text, (ex + 3.5, w - 6.0), (ey - 0.5, eh - 1.0), true);
             }
         }
     }
@@ -265,6 +290,43 @@ mod tests {
         lay(&mut pages, &faces, &short);
         let farm = boxes(&pages, EVENT)[1];
         assert!((farm.3 - 2.0 * HOUR_MAX).abs() < 0.01, "9 to 11 shown of 9 to 13: {farm:?}");
+    }
+
+    /// An event too narrow for a word of its title (two side by side in a week) printed a piece of
+    /// it on a line and the rest under it, "Rende" over "r farm": it's cut at whole words, with
+    /// "…" where more is left. Where not even its first word fits, as much of it as does with
+    /// "…", never a blank box: paper has no hover.
+    #[test]
+    fn a_narrow_events_title_is_cut_at_whole_words() {
+        let faces = crate::writer::faces(None).0;
+        let titles = |pages: &Pages| -> Vec<String> {
+            pages
+                .list
+                .iter()
+                .flatten()
+                .filter_map(|o| match o {
+                    Op::Text { font: 1, size, text, .. } if (size - TITLE).abs() < 0.01 => Some(text.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        for room in (10..=60).step_by(5) {
+            for minutes in [15, 30, 60] {
+                let render = HourEvent { detail: "09:00 – 10:00".into(), ..event("Render farm", (9 * 60, 9 * 60 + minutes), (0, 2)) };
+                let hours = Hours { days: vec![day(vec![render, event("", (9 * 60, 10 * 60), (1, 2))])], first: 8, last: 18, labels: Vec::new() };
+                // Each lane `room` wide for its words.
+                let col = 2.0 * (room as f32 + 6.0) + 3.0;
+                let mut pages = Pages::new(2.0 * MARGIN + GUTTER + col, crate::Paper::A4.height);
+                lay(&mut pages, &faces, &hours);
+                let shown = titles(&pages);
+                assert!(!shown.is_empty(), "{room} pt, {minutes} min: something of it");
+                for t in &shown {
+                    let whole = ["Render", "farm", "Render…", "Render farm"].contains(&t.as_str());
+                    let cut = t.strip_suffix('…').is_some_and(|w| "Render".starts_with(w));
+                    assert!(whole || cut, "{room} pt, {minutes} min: {shown:?}");
+                }
+            }
+        }
     }
 
     /// All day long, a span too long for the page, and more events than the band holds: the

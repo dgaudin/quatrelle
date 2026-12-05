@@ -19,10 +19,12 @@ mod layout;
 mod paper;
 #[cfg(test)]
 mod tests;
+mod whole_words;
 mod writer;
 
 pub use blocks::{HourEvent, Hours, HoursDay};
 pub use paper::Paper;
+pub use whole_words::whole_words;
 
 /// What goes on the pages.
 #[derive(Clone, Debug, Default, PartialEq)]
