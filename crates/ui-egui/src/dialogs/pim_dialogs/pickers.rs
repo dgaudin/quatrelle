@@ -25,7 +25,7 @@ pub(crate) fn date(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, today: 
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        changed |= field(ui, text, "YYYY-MM-DD", 104.0).changed();
+        changed |= field(ui, text, tl!("YYYY-MM-DD"), 104.0).changed();
         let r = widgets::tiny_icon_button(ui, Icon::Calendar, "Pick a day", t);
         let month_id = ui.make_persistent_id(("picker-month", id));
         if r.clicked() {

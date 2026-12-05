@@ -41,7 +41,7 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
     ui.label(RichText::new(tl!("Don't send before")).color(t.dim).small());
     let mut chosen = None;
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut day).desired_width(90.0).hint_text("YYYY-MM-DD"));
+        ui.add(egui::TextEdit::singleline(&mut day).desired_width(90.0).hint_text(tl!("YYYY-MM-DD")));
         ui.add(egui::TextEdit::singleline(&mut time).desired_width(50.0).hint_text("HH:MM"));
         let parsed = parse_local(&day, &time).map(|(d, m)| at(d, m));
         if ui.add_enabled(parsed.is_some_and(|w| w > clock.now), egui::Button::new(tl!("Set"))).clicked() {

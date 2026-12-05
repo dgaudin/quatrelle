@@ -230,10 +230,10 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
         if f.dated {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tl!("From"));
-                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.from).hint_text("YYYY-MM-DD"));
+                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.from).hint_text(tl!("YYYY-MM-DD")));
                 time_choice(ui, "vacation-from-time", &mut f.from_time);
                 ui.label(tl!("Until"));
-                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.until).hint_text("YYYY-MM-DD"));
+                ui.add_sized([110.0, 26.0], egui::TextEdit::singleline(&mut f.until).hint_text(tl!("YYYY-MM-DD")));
                 time_choice(ui, "vacation-until-time", &mut f.until_time);
             });
         }

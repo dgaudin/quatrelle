@@ -177,3 +177,20 @@ fn a_bar_says_while_replies_are_being_sent() {
     assert!(matches!(a.session.account(&id).unwrap().vacation, quatrelle_engine::VacationState::Loading), "saved");
     assert!(!drawn(&ctx, &mut a).iter().any(|w| w == bar));
 }
+
+/// An empty date box says how to write a day in the window's language (issue #330): JJJJ-MM-TT in
+/// German, in both of the replies' boxes; it said YYYY-MM-DD in English in every language.
+#[test]
+fn an_empty_date_box_speaks_the_windows_language() {
+    let (mut a, _) = app("replies-date-hint");
+    a.ui.language = "de".into();
+    let ctx = egui::Context::default();
+    a.ui.dialog = Some(Dialog::vacation("sample", &Vacation { enabled: true, ..Default::default() }, false, false, &paris()));
+    if let Some(Dialog::Vacation(f)) = &mut a.ui.dialog {
+        f.dated = true;
+    }
+    let words = drawn(&ctx, &mut a);
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(words.iter().filter(|w| *w == "JJJJ-MM-TT").count(), 2, "{words:?}");
+    assert!(!words.iter().any(|w| w == "YYYY-MM-DD"), "{words:?}");
+}

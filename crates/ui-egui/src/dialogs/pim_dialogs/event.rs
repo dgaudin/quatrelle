@@ -579,13 +579,13 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         );
         ui.add_space(12.0);
         form_row(ui, t, true, Some(Icon::Clock), "Starts", |ui| {
-            field(ui, &mut f.date, "YYYY-MM-DD", 120.0);
+            field(ui, &mut f.date, tl!("YYYY-MM-DD"), 120.0);
             if !f.all_day {
                 field(ui, &mut f.start, "09:00", 70.0);
             }
         });
         form_row(ui, t, true, None, "Ends", |ui| {
-            field(ui, &mut f.end_date, "YYYY-MM-DD", 120.0);
+            field(ui, &mut f.end_date, tl!("YYYY-MM-DD"), 120.0);
             if !f.all_day {
                 field(ui, &mut f.end, "10:00", 70.0);
             }
