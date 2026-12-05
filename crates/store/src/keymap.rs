@@ -132,6 +132,9 @@ pub fn parse(
     if text.len() > LARGEST {
         return Err(too_large());
     }
+    // A file saved with a byte order mark (Notepad's "UTF-8 with BOM", PowerShell 5.1's
+    // `Out-File`) is read as one without; serde_json refused it whole.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let Value::Object(entries) = serde_json::from_str::<Value>(text).map_err(|e| e.to_string())? else {
         return Err("it isn't a JSON object of keys and commands".into());
     };

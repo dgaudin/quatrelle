@@ -116,6 +116,17 @@ fn a_key_beginning_two_keys_does_nothing_alone() {
     assert_eq!(out, [LeftOut { keys: "G".into(), why: "it begins two keys too" }]);
 }
 
+/// A file saved with a byte order mark, as Notepad and PowerShell 5.1 save one, is read; a
+/// second mark, or one further in, is no JSON.
+#[test]
+fn a_file_with_a_byte_order_mark_is_read() {
+    let (map, out) = parse("\u{feff}{\"j\": \"list.next\"}");
+    assert_eq!((map.key("J"), out.len()), (Some(&Bound::Run { id: "list.next", params: None }), 0));
+    for text in ["\u{feff}\u{feff}{}", "{\u{feff}}"] {
+        assert!(keymap::parse(text, key_name, command).is_err(), "{text:?}");
+    }
+}
+
 /// A file that isn't an object of keys is an error (said, and Quatrelle's keys kept); so is
 /// one past the size read, or nested past what the JSON reader follows.
 #[test]
