@@ -3170,3 +3170,12 @@ presence	Offline	غير متصل
 	Next free time	وقت الفراغ التالي
 	The next time you and your guests are all free	الوقت التالي الذي تكون فيه أنت وكل الحضور متفرغين
 	No time when everyone is free in the next six weeks	لا يوجد وقت يكون فيه الجميع متفرغين في الأسابيع الستة القادمة
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	ن
+letter	Tue	ث
+letter	Wed	ر
+letter	Thu	خ
+letter	Fri	ج
+letter	Sat	س
+letter	Sun	ح

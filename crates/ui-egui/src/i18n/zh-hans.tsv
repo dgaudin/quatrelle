@@ -3174,3 +3174,12 @@ presence	Offline	离线
 	Next free time	下一个空闲时间
 	The next time you and your guests are all free	你和所有与会者都空闲的下一个时间
 	No time when everyone is free in the next six weeks	接下来六周内没有所有人都空闲的时间
+
+# A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日

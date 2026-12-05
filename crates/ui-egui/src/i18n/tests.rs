@@ -636,6 +636,25 @@ fn the_online_archive_says_its_words_in_the_interfaces_language() {
     set_current(Lang::EN);
 }
 
+/// A small month's weekday letters tell the days apart in every language: in Arabic they were all
+/// ا (every day's name starts with the article, الاثنين), in Chinese all 周 or 週 (upstream
+/// df675266f).
+#[test]
+fn a_small_months_letters_tell_the_days_apart() {
+    let letters = || crate::calendar::DAYS.iter().map(|d| crate::calendar::weekday_letter(d)).collect::<Vec<_>>();
+    for lang in Lang::all() {
+        set_current(lang);
+        let distinct: BTreeSet<String> = letters().into_iter().collect();
+        assert!(distinct.len() >= 4, "{}: {distinct:?}", lang.code());
+    }
+    set_current(Lang::from_code("ar").unwrap_or(Lang::EN));
+    assert_eq!(letters().concat(), "نثرخجسح", "Monday to Sunday");
+    set_current(Lang::from_code("zh-hant").unwrap_or(Lang::EN));
+    assert_eq!(letters().concat(), "一二三四五六日");
+    set_current(Lang::EN);
+    assert_eq!(letters().concat(), "MTWTFSS");
+}
+
 /// `s` as `date` writes it in the language `code`, the language put back after.
 fn dated(code: &str, s: &str) -> String {
     set_current(Lang::from_code(code).unwrap_or(Lang::EN));

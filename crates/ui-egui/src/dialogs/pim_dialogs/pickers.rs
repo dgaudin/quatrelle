@@ -68,7 +68,7 @@ fn month(ui: &mut Ui, t: &Tokens, month_id: egui::Id, chosen: Option<i64>, today
         ui.spacing_mut().item_spacing.x = 0.0;
         for d in crate::calendar::DAYS {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-            let letter = tl!(d).chars().next().map(String::from).unwrap_or_default();
+            let letter = crate::calendar::weekday_letter(d);
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, letter, theme::regular(11.0), t.faint);
         }
     });

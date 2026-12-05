@@ -548,13 +548,7 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
         ui.spacing_mut().item_spacing.x = 0.0;
         for d in DAYS {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-            ui.painter().text(
-                r.center(),
-                Align2::CENTER_CENTER,
-                tl!(d).chars().next().map(String::from).unwrap_or_default(),
-                theme::regular(11.0),
-                t.faint,
-            );
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, weekday_letter(d), theme::regular(11.0), t.faint);
         }
     });
     let first = days_from_civil(y, m, 1);

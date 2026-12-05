@@ -46,6 +46,14 @@ pub(crate) const MONTHS: [&str; 12] =
     ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 pub(crate) const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/// A weekday's letter over a small month's days (`Mon`: a weekday's short name): the one the
+/// language gives it in the `letter` context where the first of its name isn't it (Arabic's
+/// names all start with the article, Chinese's with 周 or 週: every day had the same letter),
+/// else the first of its name.
+pub(crate) fn weekday_letter(day: &str) -> String {
+    crate::i18n::tc("letter", day).chars().next().map(String::from).unwrap_or_default()
+}
+
 /// A calendar's colour (`Session::calendar_color`): the first one is the app's; then Quatrelle's
 /// eight categories' in turn; one chosen on this computer, the palette's.
 pub fn color(i: u8, t: &Tokens) -> Color32 {
