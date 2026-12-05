@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! vCard: reading and writing cards back.
 
+use super::reading::MAX_INPUT;
+use super::written::quoted_printable;
 use super::*;
 
 #[test]
