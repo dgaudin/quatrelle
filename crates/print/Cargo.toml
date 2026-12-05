@@ -11,9 +11,9 @@ description = "Quatrelle print and export: a message laid out on pages as a PDF 
 workspace = true
 
 [dependencies]
-# Reads the font it embeds (glyphs, widths, metrics): the maintained successor to ttf-parser, and
-# the version the UI uses, so it's built once.
-skrifa = "0.44"
+# Reads the font it embeds (glyphs, widths, metrics): the maintained successor to ttf-parser.
+# Not the interface's (crates/ui-egui), which must stay on epaint's for its emoji shaper.
+skrifa = "0.50"
 # Compressed page and font streams.
 # The version flate2 (the PDF reader's) uses, so it's built once.
 miniz_oxide = "0.9"
