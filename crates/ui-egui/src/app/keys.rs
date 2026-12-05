@@ -78,6 +78,10 @@ impl MailApp {
         self.ui.attachment_hovered = false;
         // Text selected in a message (its body, headers): Ctrl+A and Ctrl+C are the text's.
         let text_selected = ctx.plugin_opt::<egui::text_selection::LabelSelectionState>().is_some_and(|p| p.lock().has_selection());
+        let reg = self.session.registry();
+        let now = ctx.input(|i| i.time);
+        let keymap = &self.ui.keymap;
+        let known = |c: &str| keymap.key(c).is_some() || keymap.in_pair(c) || reg.by_shortcut(c).is_some();
         let pressed: Vec<(Key, egui::Modifiers)> = ctx.input(|i| {
             i.events
                 .iter()
@@ -91,22 +95,30 @@ impl MailApp {
                                 Key::Num0 | Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 | Key::Num6 | Key::Num7 | Key::Num8 | Key::Num9
                             )
                         });
-                        Some((digit.unwrap_or(*key), *modifiers))
+                        // A punctuation key with Shift comes as the character it types
+                        // (Ctrl+Shift+/ as `?`): where that names no shortcut, the key where it
+                        // is (`Ctrl+Shift+/` in keymap.json); one that names one keeps it (Ctrl
+                        // and + typed with Shift for a larger text).
+                        let key = digit.unwrap_or(*key);
+                        let placed = physical_key.filter(|p| modifiers.shift && *p != key && punctuation(*p));
+                        let key = match placed {
+                            Some(p) if !known(&combo_of(key, *modifiers)) && known(&combo_of(p, *modifiers)) => p,
+                            _ => key,
+                        };
+                        Some((key, *modifiers))
                     }
                     egui::Event::Cut if cut_is_shift_delete(i.modifiers) => Some((Key::Delete, egui::Modifiers::SHIFT)),
                     _ => None,
                 })
                 .collect()
         });
-        let reg = self.session.registry();
-        let now = ctx.input(|i| i.time);
         // A key held down repeats faster than a frame is drawn: the presses of Down or Up (J,
         // K, with Shift too) queued in a row go as one step of so many messages, so only the
         // message landed on is read, and a frame costs one step whatever the repeat rate.
         let mut runs: Vec<(Key, egui::Modifiers, String, i64)> = Vec::new();
         for (key, m) in pressed {
             let combo = combo_of(key, m);
-            let step = |c: &str| step_of(&reg, &self.ui.keymap, c);
+            let step = |c: &str| step_of(&reg, keymap, c);
             if let Some(last) = runs.last_mut()
                 && let Some(id) = step(&combo)
                 && step(&last.2) == Some(id)
@@ -484,6 +496,24 @@ fn step_of(reg: &quatrelle_engine::Registry, keymap: &keymap::Keymap, combo: &st
         None => reg.by_shortcut(combo).map(|spec| spec.id),
     };
     id.filter(|id| steps(id))
+}
+
+/// The keys that type punctuation, where Shift types another character on them.
+fn punctuation(k: Key) -> bool {
+    matches!(
+        k,
+        Key::Slash
+            | Key::Backslash
+            | Key::Comma
+            | Key::Period
+            | Key::Semicolon
+            | Key::Quote
+            | Key::OpenBracket
+            | Key::CloseBracket
+            | Key::Minus
+            | Key::Equals
+            | Key::Backtick
+    )
 }
 
 /// The commands that go a message at a time (`{"by": n}`: so many at once).

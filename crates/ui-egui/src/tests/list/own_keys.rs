@@ -102,3 +102,25 @@ fn a_key_of_ones_own_comes_before_the_windows_ctrl_n_and_ctrl_p() {
     assert!(a.ui.dialog.is_none(), "no new appointment");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A key of one's own with Shift on punctuation: `Ctrl+Shift+/` comes as the system sends it,
+/// the key typing `?` where `/` is, and its command runs; Ctrl and Shift with the key typing `+`
+/// keeps Quatrelle's larger text, which names it as typed.
+#[test]
+fn a_shifted_punctuation_key_of_ones_own_runs() {
+    let (mut a, dir) = app_with_keys("own-shifted-keys", r#"{"ctrl+shift+/": "list.prev", "ctrl+shift+=": "list.prev"}"#);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    let keys = a.session.row_keys();
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[1]));
+    let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+    let typed = |k: Key, placed: Key| Event::Key { key: k, physical_key: Some(placed), pressed: true, repeat: false, modifiers: shifted };
+    frame(&ctx, &mut a, vec![typed(Key::Questionmark, Key::Slash)]);
+    assert_eq!(a.session.focus.as_ref(), Some(&keys[0]), "Ctrl+Shift+/ went up");
+    let size = a.session.prefs.text_size;
+    frame(&ctx, &mut a, vec![typed(Key::Plus, Key::Equals)]);
+    assert!(a.session.prefs.text_size > size, "Ctrl+Shift++ made the text larger");
+    let _ = std::fs::remove_dir_all(dir);
+}
