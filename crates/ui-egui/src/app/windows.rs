@@ -597,25 +597,47 @@ fn title_bar_follows(ctx: &egui::Context) {
 impl WindowPlace {
     /// Note where a window is now (nothing while it's minimized; while maximized, only that).
     /// Every window comes by here each frame: its title bar is kept in Quatrelle's light or dark.
+    ///
+    /// On Wayland no window knows where it is (KDE Plasma), so its size is noted without a place,
+    /// the last place kept, as the system places it anyway; and maximized, as the first thing
+    /// known of it. Neither was noted, and every start opened a small window. Only a window of
+    /// the system's own: one drawn inside another (the browser's) would note the whole page.
     pub fn note(place: &mut Option<WindowPlace>, ui: &Ui) {
         title_bar_follows(ui.ctx());
         let v = ui.input(|i| i.viewport().clone());
         if v.minimized == Some(true) {
             return;
         }
-        let maximized = v.maximized == Some(true);
-        if maximized {
-            if let Some(p) = place.as_mut() {
-                p.maximized = true;
+        // Kept in the monitor's own points, whatever the text size: the window keeps its size
+        // and place on the screen as the text is made larger or smaller.
+        let zoom = ui.ctx().zoom_factor();
+        let size = ui.input(|i| i.viewport_rect().size());
+        let sized = !ui.ctx().embed_viewports() && size.is_finite() && size.x > 0.0 && size.y > 0.0;
+        let monitor = v.monitor_size.filter(|m| m.is_finite() && m.x > 0.0 && m.y > 0.0).map(|m| [m.x, m.y]);
+        if v.maximized == Some(true) {
+            match place.as_mut() {
+                Some(p) => p.maximized = true,
+                // Never placed: its size as it is, for when it's no longer maximized.
+                None if sized => {
+                    *place = Some(WindowPlace { w: size.x, h: size.y, maximized: true, monitor, ..WindowPlace::default() }.scaled(zoom));
+                }
+                None => {}
             }
             return;
         }
-        if let (Some(outer), Some(inner)) = (v.outer_rect, v.inner_rect) {
-            let monitor = v.monitor_size.filter(|m| m.is_finite() && m.x > 0.0 && m.y > 0.0).map(|m| [m.x, m.y]);
-            let here = WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), maximized: false, monitor };
-            // Kept in the monitor's own points, whatever the text size: the window keeps its
-            // size and place on the screen as the text is made larger or smaller.
-            *place = Some(here.scaled(ui.ctx().zoom_factor()));
+        match (v.outer_rect, v.inner_rect) {
+            (Some(outer), Some(inner)) => {
+                let here = WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), maximized: false, monitor };
+                *place = Some(here.scaled(zoom));
+            }
+            _ if sized => {
+                let mut here = WindowPlace { w: size.x, h: size.y, maximized: false, monitor, ..WindowPlace::default() }.scaled(zoom);
+                if let Some(was) = place.as_ref() {
+                    (here.x, here.y) = (was.x, was.y);
+                }
+                *place = Some(here);
+            }
+            _ => {}
         }
     }
 
@@ -727,6 +749,12 @@ pub fn after_open(ui: &Ui, place: Option<WindowPlace>) {
         Some(p) if known => {
             let restored = place.is_some();
             let zoom = ctx.zoom_factor();
+            // Maximized as it opened, and not now: an X11 window manager (KWin under XWayland)
+            // passes over maximizing a window that isn't shown yet, which is how it was asked;
+            // asked again now it's shown.
+            if p.maximized && info.maximized == Some(false) && !ctx.embed_viewports() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
             if let Some(pos) = p.rescue(&info, zoom) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
             } else if !p.maximized
