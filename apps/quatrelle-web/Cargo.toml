@@ -39,5 +39,5 @@ web-sys = { version = "0.3", features = [
     "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestCache", "Response",
     "ReadableStream", "ReadableStreamDefaultReader", "AbortController", "AbortSignal",
     "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore",
-    "DomStringList", "Event",
+    "DomStringList", "Event", "EventTarget", "KeyboardEvent",
 ] }

@@ -35,6 +35,7 @@ pub(crate) use frame::zoom_for as frame_zoom;
 pub(crate) use frame::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use frame::{PanicAt, panic_if};
+pub use keys::browser_claims_key;
 pub(crate) use keys::delete_from_window;
 pub(crate) use keys::keymap;
 pub(crate) use keys::own_menu;
