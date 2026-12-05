@@ -13,6 +13,7 @@ mod importing;
 mod outbox_once;
 mod read_errors;
 mod removed;
+mod sieve_rules;
 mod unconfirmed;
 mod zones;
 

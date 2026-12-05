@@ -29,6 +29,12 @@ impl Worker {
                 // An IMAP account keeps them in its Sieve script, through ManageSieve: the script
                 // holds the whole set, so it is written again (nothing to remove by id).
                 if matches!(self.conn, Some(Conn::Imap(_))) {
+                    // The account's folders not listed yet (it was just added): a rule filing mail
+                    // by a folder's role (Archive, or Delete into Trash) waited, the account said
+                    // to have no such folder.
+                    if self.folders.is_empty() {
+                        self.relist();
+                    }
                     let (wanted, ids) = self.sieve_rules(&rules);
                     let secret = self.secret()?;
                     let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
