@@ -119,6 +119,13 @@ fn the_calendar_prints_a_day_a_week_or_a_month_to_a_page() {
     let (text, pages, _) = print(&mut s, json!({"style": "day", "from": "2026-12-07", "to": "2026-12-09"}), "days");
     assert_eq!(pages, 3, "a day to a page");
     assert!(has(&text, "Tuesday, 8 December 2026") && has(&text, "10:00") && has(&text, "Edit review"), "{text}");
+    // With its hours down the side, the working hours at least, the event at its own.
+    assert!(has(&text, "08:00") && has(&text, "16:00") && !has(&text, "07:00"), "{text}");
+    assert!(text.contains("(10:00 \\226 11:00 \\267 Room 2)"), "its times and place under its title: {text}");
+    // An hour an event falls in is shown too.
+    s.run("event.create", &json!({"summary": "Early run", "start": "2026-12-09T06:30", "end": "2026-12-09T07:15"})).unwrap();
+    let (text, _, _) = print(&mut s, json!({"style": "day", "from": "2026-12-09", "to": "2026-12-09"}), "early");
+    assert!(has(&text, "06:00") && !has(&text, "05:00") && has(&text, "Early run"), "{text}");
     let (text, pages, _) = print(&mut s, json!({"style": "week", "from": "2026-12-07", "to": "2026-12-13"}), "week");
     assert_eq!(pages, 1);
     assert!(has(&text, "Tue") && has(&text, "2026-12-08") && has(&text, "Edit review"), "{text}");

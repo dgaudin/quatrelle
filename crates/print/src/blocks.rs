@@ -9,6 +9,10 @@ use crate::face::Face;
 use crate::layout::{Op, Pages, clusters};
 use crate::{Block, Cell, MARGIN, Run, Table, Width};
 
+mod hours;
+
+pub use hours::{HourEvent, Hours, HoursDay};
+
 /// The size of a run that says none.
 pub(crate) const TEXT_SIZE: f32 = 9.5;
 /// Most lines one cell or text is laid out in (what's past them is left out): the work a long
@@ -191,6 +195,7 @@ pub(crate) fn lay(pages: &mut Pages, faces: &[Face<'_>], block: &Block) {
             }
         }
         Block::Table(t) => table(pages, faces, t),
+        Block::Hours(h) => hours::lay(pages, faces, h),
         Block::PageBreak => {
             if pages.y < pages.top() {
                 pages.next_page();

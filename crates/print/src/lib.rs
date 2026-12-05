@@ -9,8 +9,8 @@
 //! with identity encoding and a Unicode map, so the text can be searched and copied), with the
 //! window's fallback fonts for what it lacks; without one the standard Helvetica is used and
 //! characters outside Windows-1252 print as `?`. Pages carry the title, the header, the text,
-//! blocks (lines of styled runs, tables of cells) and page numbers. Pure Rust, no I/O: the
-//! caller writes the bytes.
+//! blocks (lines of styled runs, tables of cells, days with their hours) and page numbers. Pure
+//! Rust, no I/O: the caller writes the bytes.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod blocks;
@@ -21,6 +21,7 @@ mod paper;
 mod tests;
 mod writer;
 
+pub use blocks::{HourEvent, Hours, HoursDay};
 pub use paper::Paper;
 
 /// What goes on the pages.
@@ -47,6 +48,8 @@ pub enum Block {
     /// Lines, each its runs, each wrapped to the width.
     Text(Vec<Vec<Run>>),
     Table(Table),
+    /// Days with their hours, as a calendar's day and week views show them.
+    Hours(Hours),
     /// What follows starts on a new page.
     PageBreak,
 }

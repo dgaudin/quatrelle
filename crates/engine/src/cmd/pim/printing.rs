@@ -16,6 +16,8 @@ use quatrelle_print as print;
 use super::*;
 use crate::{AgendaItem, CalMode, MailWords, TodoRef};
 
+mod hours;
+
 /// The light grey a list's lines are drawn in, the shade of its heading, the grey of what's
 /// said of something under it.
 const LINE: [u8; 3] = [0xC8, 0xC8, 0xC8];
@@ -33,8 +35,7 @@ const MAX_PER_DAY: usize = 200;
 const MAX_FIELD: usize = 300;
 /// The size of an event in a day's box.
 const SMALL: f32 = 8.0;
-/// The height of a day's box: a day on its page, a week's days side by side, a month's.
-const DAY_BOX: f32 = 560.0;
+/// The height of a month's day's box.
 const MONTH_BOX: f32 = 84.0;
 
 /// How the calendar prints, as Outlook's print styles: a day to a page, a week to a page, a
@@ -483,31 +484,18 @@ impl Session {
         table(rows, false)
     }
 
-    /// A day's box: its heading over its events (its time, title and, a day to a page, place),
-    /// what doesn't fit counted in its last line. A month's boxes, small, keep each event to
-    /// a line; a week's, narrow and tall, wrap their titles.
-    fn day_box(
-        &self,
-        heading: Vec<Vec<print::Run>>,
-        (events, all): (Vec<&AgendaItem>, usize),
-        width: f32,
-        height: f32,
-        style: CalStyle,
-    ) -> print::Cell {
-        let place = style == CalStyle::Day;
+    /// A month's day's box: its heading over its events (its time and title), each on a line,
+    /// what doesn't fit counted in its last line.
+    fn day_box(&self, heading: Vec<Vec<print::Run>>, (events, all): (Vec<&AgendaItem>, usize), width: f32, height: f32) -> print::Cell {
         let line = Some(print::Line { width: 0.5, color: LINE });
         let mut lines = heading;
         let hidden = all.saturating_sub(events.len());
         for i in events {
             let at = if i.all_day { String::new() } else { format!("{} ", self.print_hm(i.start)) };
-            let mut l = vec![
+            lines.push(vec![
                 print::Run { size: Some(SMALL), color: Some(DIM), ..run(at) },
                 print::Run { size: Some(SMALL), bold: i.all_day, ..run(self.event_title(i)) },
-            ];
-            if place && !i.location.trim().is_empty() {
-                l.push(print::Run { size: Some(SMALL), color: Some(DIM), ..run(format!(" · {}", short(&i.location))) });
-            }
-            lines.push(l);
+            ]);
         }
         print::Cell {
             blocks: vec![print::Block::Text(lines)],
@@ -515,44 +503,42 @@ impl Session {
             padding: Some([3.0, 3.0, 3.0, 3.0]),
             borders: [line; 4],
             height: Some(height),
-            nowrap: style == CalStyle::Month,
+            nowrap: true,
             more: self.word("{n} more"),
             hidden,
             ..Default::default()
         }
     }
 
-    /// A day to a page: its date over a box of its events.
+    /// A day to a page: its date over its hours ([`Session::days_with_hours`]).
     fn days_alone<'a>(&self, from: i64, to: i64, on: &dyn Fn(i64) -> (Vec<&'a AgendaItem>, usize)) -> Vec<print::Block> {
         let mut blocks = Vec::new();
         for day in from..to {
             if day > from {
                 blocks.push(print::Block::PageBreak);
             }
-            let heading = print::Run { size: Some(12.0), ..bold(self.print_long_day(day)) };
-            blocks.push(table(vec![vec![self.day_box(vec![vec![heading]], on(day), 100.0, DAY_BOX, CalStyle::Day)]], false));
+            let heading = print::Run { size: Some(11.0), ..bold(self.print_long_day(day)) };
+            blocks.push(self.days_with_hours(vec![(day, vec![vec![heading]])], on));
         }
         blocks
     }
 
-    /// A week to a page: its days side by side, each a box under its date.
+    /// A week to a page: its days side by side over their hours, each under its date.
     fn weeks<'a>(&self, from: i64, to: i64, on: &dyn Fn(i64) -> (Vec<&'a AgendaItem>, usize)) -> Vec<print::Block> {
         let mut blocks = Vec::new();
         for first in (from..to).step_by(7) {
             if first > from {
                 blocks.push(print::Block::PageBreak);
             }
-            let last = (first + 7).min(to);
-            let share = 100.0 / (last - first).max(1) as f32;
             // Its weekday over its date: a seventh of the page is narrow.
-            let row = (first..last)
+            let days = (first..(first + 7).min(to))
                 .map(|d| {
                     let label = self.print_day(d);
                     let (name, date) = label.split_once(' ').unwrap_or((label.as_str(), ""));
-                    self.day_box(vec![vec![bold(name)], vec![run(date)]], on(d), share, DAY_BOX, CalStyle::Week)
+                    (d, vec![vec![bold(name)], vec![run(date)]])
                 })
                 .collect();
-            blocks.push(table(vec![row], false));
+            blocks.push(self.days_with_hours(days, on));
         }
         blocks
     }
@@ -589,7 +575,7 @@ impl Session {
                         .map(|d| {
                             let (_, dm, dd) = dates::civil_from_days(d);
                             let heading = print::Run { color: (dm != m).then_some(DIM), ..bold(dd.to_string()) };
-                            self.day_box(vec![vec![heading]], on(d), 100.0 / 7.0, MONTH_BOX, CalStyle::Month)
+                            self.day_box(vec![vec![heading]], on(d), 100.0 / 7.0, MONTH_BOX)
                         })
                         .collect(),
                 );

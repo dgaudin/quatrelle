@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! A day, a work week or a week on paper as the calendar shows it (upstream issue #329): the
+//! hours down the left, a column for each day under its date, each event where it falls and as
+//! long as it lasts, side by side with those it overlaps, and the all-day ones in a band over
+//! the hours. The hours fill the room left on the page, as Outlook's daily and weekly styles
+//! fill theirs (a new page when too little is left), an hour at most [`HOUR_MAX`] tall.
+
+use super::*;
+
+/// Days printed with their hours.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hours {
+    pub days: Vec<HoursDay>,
+    /// The hours shown: from `first` up to `last` (0 to 24), each labelled (`labels`, from
+    /// `first`'s on).
+    pub first: u32,
+    pub last: u32,
+    pub labels: Vec<String>,
+}
+
+/// A day's column.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HoursDay {
+    /// Over its column: its lines (a week's: its weekday over its date).
+    pub heading: Vec<Vec<Run>>,
+    /// Its all-day events' titles, and those longer than a day.
+    pub all_day: Vec<String>,
+    pub events: Vec<HourEvent>,
+    /// How many of its events weren't given, and what says so (`{n}` how many with those the
+    /// band has no room for): `+{n} more`.
+    pub hidden: usize,
+    pub more: String,
+}
+
+/// An event at its time: from `start` to `end` (minutes from the day's midnight), in `lane` of
+/// the `lanes` it and those it overlaps share.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HourEvent {
+    pub start: u32,
+    pub end: u32,
+    pub lane: usize,
+    pub lanes: usize,
+    pub title: String,
+    /// Under the title: its times and place.
+    pub detail: String,
+}
+
+/// The hours' column, an all-day line, most all-day lines.
+const GUTTER: f32 = 34.0;
+const ALL_DAY: f32 = 11.0;
+const ALL_DAY_LINES: usize = 4;
+/// Most and fewest points an hour is tall (an inch: a short span of hours isn't stretched; one
+/// too small for a line of text goes on a page of its own).
+pub(crate) const HOUR_MAX: f32 = 72.0;
+const HOUR_MIN: f32 = 12.0;
+/// The shortest an event is drawn, and the narrowest that gets its text.
+const SHORTEST: f32 = 10.0;
+const NARROWEST: f32 = 12.0;
+/// Most days and events a day laid out (what's past them is left out).
+const MAX_DAYS: usize = 31;
+const MAX_EVENTS: usize = 500;
+/// Most characters of a title or a detail laid out.
+const MAX_TEXT: usize = 300;
+const RULE: [u8; 3] = [0xC8, 0xC8, 0xC8];
+const FAINT: [u8; 3] = [0xE6, 0xE6, 0xE6];
+const SHADE: [u8; 3] = [0xEE, 0xEE, 0xEE];
+const EVENT: [u8; 3] = [0xE4, 0xEC, 0xF7];
+const EDGE: [u8; 3] = [0x4A, 0x72, 0xB0];
+
+fn small(text: &str, size: f32, bold: bool, color: Option<[u8; 3]>) -> Run {
+    Run { text: crate::cut(text, MAX_TEXT).to_string(), size: Some(size), bold, color, ..Default::default() }
+}
+
+/// A rectangle from its top (`top`, down from the block's top at 0) `h` tall.
+fn fill(x: f32, top: f32, w: f32, h: f32, color: [u8; 3]) -> Op {
+    Op::Fill { x, y: top - h, w, h, color }
+}
+
+/// `lines` in a box `width` wide at `x`, from `top` down, as many as fit in `height` (the first
+/// always), each wrapped (`nowrap`: cut where it's full).
+fn boxed(faces: &[Face<'_>], ops: &mut Vec<Op>, lines: &[Vec<Run>], (x, width): (f32, f32), (top, height): (f32, f32), nowrap: bool) {
+    let mut down = 0.0f32;
+    for line in wrap_runs(faces, lines, width.max(1.0), nowrap) {
+        if down > 0.0 && down + line.height() > height + 0.01 {
+            break;
+        }
+        draw_line(faces, ops, &line, x, top - down);
+        down += line.height();
+    }
+}
+
+/// `h` laid on the pages, all on one: the room left on this one, or a new one's.
+pub(super) fn lay(pages: &mut Pages, faces: &[Face<'_>], h: &Hours) {
+    let days: Vec<&HoursDay> = h.days.iter().take(MAX_DAYS).collect();
+    let n = days.len().max(1);
+    let (first, last) = (h.first.min(23), h.last.clamp(h.first.min(23) + 1, 24));
+    let span = last - first;
+    let width = pages.width();
+    let col = ((width - GUTTER) / n as f32).max(1.0);
+    // The dates over the days: as tall as the tallest.
+    let headings: Vec<Vec<Laid>> = days.iter().map(|d| wrap_runs(faces, &d.heading, (col - 6.0).max(1.0), true)).collect();
+    let heading = headings.iter().map(|l| l.iter().map(Laid::height).sum::<f32>()).fold(0.0f32, f32::max) + 6.0;
+    // The all-day band: each day's titles, the last line saying what's left out.
+    let band: Vec<(Vec<&String>, usize)> = days
+        .iter()
+        .map(|d| {
+            let wanted = d.all_day.len() + usize::from(d.hidden > 0);
+            let shown = if wanted > ALL_DAY_LINES { ALL_DAY_LINES - 1 } else { d.all_day.len() };
+            (d.all_day.iter().take(shown).collect(), d.all_day.len() - shown + d.hidden)
+        })
+        .collect();
+    let lines = band.iter().map(|(titles, left)| titles.len() + usize::from(*left > 0)).max().unwrap_or(0);
+    let band_h = ALL_DAY * lines as f32 + if lines > 0 { 2.0 } else { 0.0 };
+    let above = heading + band_h + 4.0;
+    if pages.room() < above + HOUR_MIN * span as f32 && pages.y < pages.top() && !pages.next_page() {
+        return;
+    }
+    if pages.full {
+        return;
+    }
+    let hour = ((pages.room() - above) / span as f32).min(HOUR_MAX);
+    if hour < 1.0 {
+        return;
+    }
+    let mut ops = Vec::new();
+    for (i, (d, laid)) in days.iter().zip(&headings).enumerate() {
+        let cx = MARGIN + GUTTER + col * i as f32;
+        ops.push(fill(cx, 0.0, col, heading, SHADE));
+        let mut top = -3.0;
+        for line in laid {
+            draw_line(faces, &mut ops, line, cx + 3.0, top);
+            top -= line.height();
+        }
+        let (titles, left) = &band[i];
+        for (k, title) in titles.iter().enumerate() {
+            let ly = -heading - 1.0 - ALL_DAY * k as f32;
+            ops.push(fill(cx + 1.0, ly, col - 2.0, ALL_DAY - 1.0, EVENT));
+            boxed(faces, &mut ops, &[vec![small(title, 7.0, false, None)]], (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
+        }
+        if *left > 0 {
+            let ly = -heading - 1.0 - ALL_DAY * titles.len() as f32;
+            let said = d.more.replace("{n}", &left.to_string());
+            boxed(faces, &mut ops, &[vec![small(&said, 7.0, false, Some(DIM))]], (cx + 3.0, col - 6.0), (ly - 1.0, ALL_DAY - 1.0), true);
+        }
+    }
+    let grid = -heading - band_h;
+    let bottom = grid - hour * span as f32;
+    let (left, right) = (MARGIN + GUTTER, MARGIN + GUTTER + col * n as f32);
+    // Each hour: its line across the days, a fainter one at the half hour, its label beside it.
+    for k in 0..=span {
+        let ly = grid - hour * k as f32;
+        ops.push(Op::Line { x1: left, y1: ly, x2: right, y2: ly, width: 0.5, color: RULE });
+        if k < span {
+            let half = ly - hour / 2.0;
+            ops.push(Op::Line { x1: left, y1: half, x2: right, y2: half, width: 0.3, color: FAINT });
+            if let Some(label) = usize::try_from(k).ok().and_then(|k| h.labels.get(k)) {
+                boxed(faces, &mut ops, &[vec![small(label, 7.0, false, Some(DIM))]], (MARGIN, GUTTER - 4.0), (ly - 1.0, hour), true);
+            }
+        }
+    }
+    // The days' sides.
+    for i in 0..=n {
+        let x = left + col * i as f32;
+        ops.push(Op::Line { x1: x, y1: 0.0, x2: x, y2: bottom, width: 0.5, color: RULE });
+    }
+    // The events, where they fall.
+    let (from, to) = (first * 60, last * 60);
+    for (i, d) in days.iter().enumerate() {
+        let cx = left + col * i as f32;
+        for e in d.events.iter().take(MAX_EVENTS) {
+            let (s, f) = (e.start.clamp(from, to), e.end.clamp(from, to));
+            // Wholly outside the hours shown: not drawn (the engine shows the hours events fall in).
+            if f <= s && !(from..to).contains(&e.start) {
+                continue;
+            }
+            let lanes = e.lanes.max(1);
+            let w = (col - 3.0) / lanes as f32;
+            let ex = cx + 1.5 + w * e.lane.min(lanes - 1) as f32;
+            let ey = grid - (s - from) as f32 / 60.0 * hour;
+            let eh = ((f - s) as f32 / 60.0 * hour).max(SHORTEST).min(ey - bottom);
+            ops.push(fill(ex, ey, (w - 1.0).max(0.5), eh, EVENT));
+            ops.push(fill(ex, ey, 2.0f32.min(w), eh, EDGE));
+            if w >= NARROWEST {
+                let mut text = vec![vec![small(&e.title, 7.5, true, None)]];
+                if !e.detail.is_empty() {
+                    text.push(vec![small(&e.detail, 6.5, false, Some(DIM))]);
+                }
+                boxed(faces, &mut ops, &text, (ex + 3.5, w - 6.0), (ey - 0.5, eh - 1.0), false);
+            }
+        }
+    }
+    let top = pages.y;
+    ops.into_iter().for_each(|op| pages.push(op.shifted(top)));
+    pages.y -= heading + band_h + hour * span as f32 + 4.0;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(events: Vec<HourEvent>) -> HoursDay {
+        HoursDay {
+            heading: vec![vec![Run { text: "Thu 2026-10-15".into(), ..Default::default() }]],
+            all_day: vec!["Poster".into()],
+            events,
+            ..Default::default()
+        }
+    }
+
+    fn event(title: &str, (start, end): (u32, u32), (lane, lanes): (usize, usize)) -> HourEvent {
+        HourEvent { start, end, lane, lanes, title: title.into(), detail: String::new() }
+    }
+
+    /// The fills of a colour laid, as (x, top, w, h), tops down from the first one's page top.
+    fn boxes(pages: &Pages, color: [u8; 3]) -> Vec<(f32, f32, f32, f32)> {
+        let top = pages.top();
+        pages
+            .list
+            .iter()
+            .flatten()
+            .filter_map(|o| match o {
+                Op::Fill { x, y, w, h, color: c } if *c == color => Some((*x, top - (*y + *h), *w, *h)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn text_x(pages: &Pages, text: &str) -> f32 {
+        pages
+            .list
+            .iter()
+            .flatten()
+            .find_map(|o| matches!(o, Op::Text { text: t, .. } if t == text).then(|| if let Op::Text { x, .. } = o { *x } else { 0.0 }))
+            .unwrap_or(-1.0)
+    }
+
+    /// A day printed as the view shows it (it was a box of its events, no hours): each event
+    /// where it falls, as long as it lasts, two that overlap side by side; the all-day one in a
+    /// band over the hours; the hours at the left.
+    #[test]
+    fn events_at_their_hours() {
+        let faces = crate::writer::faces(None).0;
+        let days = vec![day(vec![event("Farm", (9 * 60, 13 * 60), (0, 2)), event("Mix", (11 * 60, 12 * 60), (1, 2))])];
+        let hours = Hours { days, first: 8, last: 18, labels: (8..18).map(|h| format!("{h:02}:00")).collect() };
+        let mut pages = Pages::new(crate::Paper::A4.width, crate::Paper::A4.height);
+        lay(&mut pages, &faces, &hours);
+        assert_eq!(pages.list.len(), 1);
+        let events = boxes(&pages, EVENT);
+        // The all-day one first (in its band), then the two at their hours.
+        assert_eq!(events.len(), 3, "{events:?}");
+        let (band, farm, mix) = (events[0], events[1], events[2]);
+        let hour = farm.3 / 4.0;
+        assert!(hour > 40.0 && hour < HOUR_MAX, "ten hours fill the page: {hour}");
+        assert!((pages.y - pages.bottom()).abs() < 0.01, "to its bottom: {}", pages.y);
+        assert!((mix.1 - (farm.1 + 2.0 * hour)).abs() < 0.01 && (mix.3 - hour).abs() < 0.01, "9 to 13, 11 to 12: {farm:?} {mix:?}");
+        assert!(mix.0 > farm.0 + farm.2 - 0.01 && (mix.2 - farm.2).abs() < 0.01, "side by side, as wide: {farm:?} {mix:?}");
+        assert!(band.1 < farm.1 - hour, "the band over the hours: {band:?}");
+        assert!(text_x(&pages, "09:00") < farm.0 && text_x(&pages, "09:00") >= MARGIN, "the hours at the left");
+        assert!(text_x(&pages, "Farm") > farm.0 && text_x(&pages, "Mix") > mix.0, "each title in its box");
+        // Two hours aren't stretched past an inch each.
+        let short = Hours { days: hours.days.clone(), first: 9, last: 11, labels: vec!["09:00".into(), "10:00".into()] };
+        let mut pages = Pages::new(crate::Paper::A4.width, crate::Paper::A4.height);
+        lay(&mut pages, &faces, &short);
+        let farm = boxes(&pages, EVENT)[1];
+        assert!((farm.3 - 2.0 * HOUR_MAX).abs() < 0.01, "9 to 11 shown of 9 to 13: {farm:?}");
+    }
+
+    /// All day long, a span too long for the page, and more events than the band holds: the
+    /// hours shrink to the page, the band says what's left out, nothing is drawn past the page.
+    #[test]
+    fn a_full_day_fits_its_page() {
+        let faces = crate::writer::faces(None).0;
+        let mut d = day((0..24).map(|h| event(&format!("Slot {h}"), (h * 60, h * 60 + 60), (0, 1))).collect());
+        d.all_day = (0..6).map(|i| format!("Away {i}")).collect();
+        d.hidden = 2;
+        d.more = "+{n} more".into();
+        let hours = Hours { days: vec![d.clone(), d], first: 0, last: 24, labels: (0..24).map(|h| format!("{h:02}:00")).collect() };
+        let mut pages = Pages::new(crate::Paper::LETTER.width, crate::Paper::LETTER.height);
+        pages.y -= 100.0;
+        lay(&mut pages, &faces, &hours);
+        assert_eq!(pages.list.len(), 1, "on the room left");
+        assert!(pages.y >= pages.bottom() - 0.01, "{}", pages.y);
+        let said: Vec<&Op> = pages.list.iter().flatten().filter(|o| matches!(o, Op::Text { text, .. } if text == "+5 more")).collect();
+        assert_eq!(said.len(), 2, "three titles and +5 more in each day's band");
+        for o in pages.list.iter().flatten() {
+            if let Op::Fill { x, y, w, .. } = o {
+                assert!(*y >= pages.bottom() - 0.01 && *x >= MARGIN - 0.01 && x + w <= crate::Paper::LETTER.width - MARGIN + 0.01, "{o:?}");
+            }
+        }
+        // Too little room left: on a page of its own.
+        let mut pages = Pages::new(crate::Paper::A4.width, crate::Paper::A4.height);
+        pages.y = pages.bottom() + 100.0;
+        lay(&mut pages, &faces, &hours);
+        assert_eq!(pages.list.len(), 2);
+    }
+}
