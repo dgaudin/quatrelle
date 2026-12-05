@@ -7,6 +7,7 @@
 pub mod bidi;
 pub mod craft_fonts;
 pub(crate) mod emoji;
+pub(crate) mod fields;
 pub mod icons;
 pub mod motion;
 pub(crate) mod people_field;

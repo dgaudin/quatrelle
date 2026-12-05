@@ -66,6 +66,13 @@ impl Finds {
         }
     }
 
+    /// `from`'s window shows `to` now, the server's copy of it (issue #392): its bar stays.
+    pub(crate) fn follow(&mut self, from: &MessageKey, to: &MessageKey) {
+        for (k, _) in self.windows.iter_mut().filter(|(k, _)| k == from) {
+            *k = to.clone();
+        }
+    }
+
     /// Whether `key`'s window shows its bar (Escape is the bar's then, not the window's).
     pub(crate) fn shown_in_window(&self, ctx: &egui::Context, key: &MessageKey) -> bool {
         self.windows.iter().any(|(k, b)| k == key && b.shown(ctx))

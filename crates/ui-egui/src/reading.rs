@@ -23,6 +23,9 @@ pub(crate) mod check_names;
 mod compose;
 mod find;
 mod header;
+pub(crate) use header::subject_box_holds;
+#[cfg(test)]
+pub(crate) use header::subject_edit_id;
 mod long_text;
 mod people;
 pub(crate) mod pictures;
@@ -227,7 +230,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
         let formatted = shown_formatted(s, st, &r.key, p);
         egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(most).id_salt(("reading-head", in_window, r.key.to_id())).show(ui, |ui| {
             egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top: 18, bottom: 4 }).show(ui, |ui| {
-                placed = header::header(s, t, ui, &r, p, &summary, formatted, acts);
+                placed = header::header(s, t, ui, &r, p, &summary, formatted, in_window, acts);
             });
         });
         egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top: 0, bottom: 4 }).show(ui, |ui| {

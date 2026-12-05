@@ -231,6 +231,12 @@ impl MailApp {
                     self.run("teams.search", json!({"query": ""}));
                     continue;
                 }
+                // Escape in the reading pane's subject box puts the box away alone (issue #392).
+                let subject_box = self.session.module == Module::Mail
+                    && self.session.reading.as_ref().is_some_and(|r| crate::reading::subject_box_holds(ctx, false, &r.key));
+                if subject_box {
+                    continue;
+                }
                 if self.session.search.is_some() {
                     self.ui.search_text.clear();
                     self.run("search.clear", json!({}));

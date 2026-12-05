@@ -24,18 +24,11 @@ pub(super) fn header(
     p: &mime::Parsed,
     summary: &Option<Summary>,
     formatted: bool,
+    in_window: bool,
     acts: &mut Vec<Action>,
 ) -> bool {
     let mut placed = false;
-    // Subject.
-    ui.horizontal_wrapped(|ui| {
-        let subject = if p.subject.is_empty() { tl!("(no subject)") } else { p.subject.as_str() };
-        crate::bidi::label(ui, subject, theme::bold(21.0), t.text);
-        if summary.as_ref().is_some_and(|m| m.flags.flagged) {
-            let (ir, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-            icons::paint(ui.painter(), ir, Icon::Flag, t.flag);
-        }
-    });
+    subject_line(s, &t, ui, r, p, summary, in_window, acts);
     if let Some(m) = &summary {
         let cats = s.categories_of(m);
         if !cats.is_empty() {
@@ -136,7 +129,7 @@ pub(super) fn header(
                 ui.allocate_ui_with_layout(vec2(right, 0.0), egui::Layout::top_down(egui::Align::Max), |ui| {
                     if let Some(w) = with_actions {
                         ui.allocate_ui_with_layout(vec2(w, 28.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            action_row(s, &t, ui, r, p, formatted, false, acts);
+                            action_row(s, &t, ui, r, p, formatted, false, in_window, acts);
                         });
                         ui.add_space(6.0);
                     }
@@ -235,6 +228,100 @@ fn acted_line(s: &Session, f: &quatrelle_engine::model::Flags) -> Option<(Icon, 
     }
 }
 
+/// Where the subject being changed is kept while it's typed: the message's, in the pane or its
+/// window.
+pub(crate) fn subject_edit_id(in_window: bool, key: &MessageKey) -> egui::Id {
+    egui::Id::unique(("subject-edit", in_window, key.to_id()))
+}
+
+/// Whether message `key`'s subject box (in the pane or its window) holds the keyboard: it had it
+/// when last drawn, or asks for it. Escape is the box's then, not the window's or the search's.
+/// (egui gives up a box's keyboard to Escape before the pass that sees the key, so the box's
+/// keeping its entry only while it has the keyboard is what tells: one drawn without it is put
+/// away, [`subject_box`].)
+pub(crate) fn subject_box_holds(ctx: &egui::Context, in_window: bool, key: &MessageKey) -> bool {
+    ctx.data(|d| d.get_temp::<(String, bool)>(subject_edit_id(in_window, key)).is_some())
+}
+
+/// The subject made a box to type a new one in, the one it has in it, all of it selected.
+fn start_subject_edit(ctx: &egui::Context, in_window: bool, key: &MessageKey, subject: &str) {
+    ctx.data_mut(|d| d.insert_temp(subject_edit_id(in_window, key), (subject.to_string(), true)));
+}
+
+/// The subject (with a flag when flagged), and under it the message's categories. In a window of
+/// its own, as Outlook's, a pencil beside it makes it a box to type a new one in (issue #392);
+/// More actions has Edit subject, in the pane and the window alike.
+#[allow(clippy::too_many_arguments)]
+fn subject_line(
+    s: &Session,
+    t: &Tokens,
+    ui: &mut Ui,
+    r: &quatrelle_engine::Reading,
+    p: &mime::Parsed,
+    summary: &Option<Summary>,
+    in_window: bool,
+    acts: &mut Vec<Action>,
+) {
+    let editable = summary.as_ref().is_some_and(|m| s.subject_refused_for(&r.key, m).is_none());
+    let editing = ui.data(|d| d.get_temp::<(String, bool)>(subject_edit_id(in_window, &r.key))).filter(|_| editable);
+    if let Some((text, focus)) = editing {
+        subject_box(ui, t, &r.key, &p.subject, in_window, text, focus, acts);
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let subject = if p.subject.is_empty() { tl!("(no subject)") } else { p.subject.as_str() };
+        crate::bidi::label(ui, subject, theme::bold(21.0), t.text);
+        if summary.as_ref().is_some_and(|m| m.flags.flagged) {
+            let (ir, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+            icons::paint(ui.painter(), ir, Icon::Flag, t.flag);
+        }
+        if in_window && editable && widgets::tiny_icon_button(ui, Icon::Edit, "Edit subject", t).clicked() {
+            start_subject_edit(ui.ctx(), in_window, &r.key, &p.subject);
+        }
+    });
+}
+
+/// The subject being changed: Enter or a click elsewhere keeps it (Undo puts the old one back),
+/// Escape leaves it as it was.
+#[allow(clippy::too_many_arguments)]
+fn subject_box(ui: &mut Ui, t: &Tokens, key: &MessageKey, was: &str, in_window: bool, mut text: String, mut focus: bool, acts: &mut Vec<Action>) {
+    let id = subject_edit_id(in_window, key);
+    // Asked before the box sees the key: it gives up the focus to Escape too.
+    let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    // Enter while an input method composes ends the composition: the box mustn't take it as
+    // keeping the subject (egui's box gives up the keyboard to it whatever it's for).
+    if crate::look::fields::input_method_composing(ui, id.with("box")) {
+        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    }
+    let resp = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .id(id.with("box"))
+            .hint_text(tl!("Subject"))
+            .font(theme::bold(21.0))
+            .text_color(t.text)
+            .char_limit(mime::SUBJECT_MAX)
+            .desired_width(f32::INFINITY),
+    );
+    // What a screen reader says it's for (its hint isn't said).
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_label(tl!("Subject")));
+    let pending = focus;
+    crate::look::fields::focus_selecting_all(ui, &resp, &text, &mut focus);
+    // Without the keyboard, none asked for, and not given up now (where a click elsewhere keeps
+    // it): left behind, as the window went on to another message and back. Put away, as
+    // Escape would, so it holds neither Escape nor the window's keys.
+    let left_behind = !pending && !resp.lost_focus() && !ui.memory(|m| m.has_focus(resp.id));
+    if left_behind || (escape && (resp.has_focus() || resp.lost_focus())) {
+        ui.data_mut(|d| d.remove::<(String, bool)>(id));
+    } else if resp.lost_focus() {
+        ui.data_mut(|d| d.remove::<(String, bool)>(id));
+        if text != was {
+            acts.push(Action::Run("mail.editSubject", json!({"key": key.to_id(), "subject": text})));
+        }
+    } else {
+        ui.data_mut(|d| d.insert_temp(id, (text, focus)));
+    }
+}
+
 /// Whether the message has Reply | Reply all | Forward beside it, as Outlook's header has them in
 /// the reading pane and in a message's own window: not in the Outbox (Send now… instead).
 fn offers_actions(s: &Session, r: &quatrelle_engine::Reading) -> bool {
@@ -265,6 +352,7 @@ fn action_row(
     p: &mime::Parsed,
     formatted: bool,
     compact: bool,
+    in_window: bool,
     acts: &mut Vec<Action>,
 ) {
     ui.spacing_mut().item_spacing.x = 6.0;
@@ -323,6 +411,11 @@ fn action_row(
         }
         if item(ui, Icon::Forward, "Forward as attachment") {
             acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
+            ui.close();
+        }
+        // The subject made a box to type a new one in (issue #392).
+        if s.summary(&r.key).is_some_and(|m| s.subject_refused_for(&r.key, m).is_none()) && item(ui, Icon::Edit, "Edit subject") {
+            start_subject_edit(ui.ctx(), in_window, &r.key, &p.subject);
             ui.close();
         }
         if item(ui, Icon::Search, "Find in message") {
@@ -438,7 +531,7 @@ pub(super) fn actions(
     } else if !placed {
         // On one line: their icons alone when it has no room for their words.
         let compact = ui.available_width() < action_width(ui, s, false);
-        ui.horizontal(|ui| action_row(s, &t, ui, r, p, formatted, compact, acts));
+        ui.horizontal(|ui| action_row(s, &t, ui, r, p, formatted, compact, in_window, acts));
     }
 }
 

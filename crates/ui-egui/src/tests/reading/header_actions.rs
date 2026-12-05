@@ -7,6 +7,8 @@
 
 use super::*;
 
+mod edit_subject;
+
 /// The sample's first message open in a window `width` wide, with a language model set or not;
 /// the sender's name as the header writes it.
 fn opened(name: &str, width: f32, llm: bool) -> (MailApp, std::path::PathBuf, egui::Vec2, String) {

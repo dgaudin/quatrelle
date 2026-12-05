@@ -366,6 +366,8 @@ impl MailApp {
         }
         self.shortcuts(&ctx);
 
+        // A window whose message the server replaced by a copy follows it first.
+        self.windows_follow_replaced();
         let mut acts: Vec<Action> = Vec::new();
         self.messages_onto_windows(&ctx, &mut acts);
         let t = self.ui.tokens;

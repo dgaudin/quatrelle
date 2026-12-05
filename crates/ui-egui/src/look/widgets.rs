@@ -250,9 +250,12 @@ pub fn bar_icon_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Tokens) -> Respon
     resp.on_hover_text(tl!(tip))
 }
 
+/// How wide (and tall) a [`tiny_icon_button`] is.
+pub const TINY_ICON_BUTTON: f32 = 22.0;
+
 /// A small icon button inside panes.
 pub fn tiny_icon_button(ui: &mut Ui, icon: Icon, tip: &str, t: &Tokens) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(TINY_ICON_BUTTON, TINY_ICON_BUTTON), Sense::click());
     named(ui, &resp, tl!(tip), true, None);
     if resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, t.hover);

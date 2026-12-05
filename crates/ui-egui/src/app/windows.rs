@@ -10,6 +10,8 @@ use crate::dialogs::people_field::{MEETING_WINDOWS, places};
 use crate::*;
 
 mod file_page;
+mod followed;
+use followed::message_viewport;
 mod ribbon;
 mod teams_meeting;
 
@@ -361,7 +363,7 @@ impl MailApp {
             let key = w.key.clone();
             let subject =
                 w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
-            let id = egui::ViewportId::from_hash_of(("message-window", key.to_id()));
+            let id = message_viewport(&self.ui.window_of, &key);
             let zoom = ctx.zoom_factor();
             let mut builder = crate::os_window()
                 .with_title(crate::window_title(tf!("{subject} – Message", subject = subject)))
@@ -389,7 +391,10 @@ impl MailApp {
                     // Escape closes the find bar first, while it's shown, and the window's dialog; on
                     // the File page, it goes back to the message, as Outlook's.
                     let filing = file_page::shown(ui.ctx(), &key);
-                    let bar = st.find.shown_in_window(ui.ctx(), &key) || st.window_dialog.as_ref().is_some_and(|(k, _)| *k == key) || filing;
+                    // Escape in the subject being changed leaves the subject as it was, not the window.
+                    let typing = crate::reading::subject_box_holds(ui.ctx(), true, &key);
+                    let bar =
+                        st.find.shown_in_window(ui.ctx(), &key) || st.window_dialog.as_ref().is_some_and(|(k, _)| *k == key) || filing || typing;
                     let closing = ui.input(|i| i.viewport().close_requested() || (i.key_pressed(Key::Escape) && !bar));
                     if filing && st.window_dialog.is_none() && ui.input(|i| i.key_pressed(Key::Escape)) {
                         file_page::show(ui.ctx(), &key, false);
@@ -407,6 +412,11 @@ impl MailApp {
                         });
                         if delete || for_good {
                             mine.extend(super::keys::delete_from_window(&key, for_good));
+                        }
+                        // Ctrl+Z (Cmd+Z) undoes here as in the main window (a subject changed
+                        // here, issue #392); in a text box it's the box's.
+                        if !session.undo.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::Z)) {
+                            mine.push(Action::Run("edit.undo", json!({})));
                         }
                         // Reply, Reply all and Forward by their keys, as in the main window.
                         let answer = ui.input_mut(|i| {

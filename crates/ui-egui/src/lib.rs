@@ -287,6 +287,7 @@ impl MailApp {
                 title_base: "Quatrelle".into(),
                 places: Default::default(),
                 page_message: None,
+                window_of: HashMap::new(),
                 title_shown: String::new(),
                 tray_shown: TrayIcon::default(),
                 focus_main: false,
