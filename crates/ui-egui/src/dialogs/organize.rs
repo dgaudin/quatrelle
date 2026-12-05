@@ -146,6 +146,24 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                 });
                 ui.add_space(6.0);
             }
+            // Another program made its own Sieve filters the ones that run (issue #243): the
+            // account's rules on the server stopped. Said, with the way back.
+            for a in s.accounts.iter().filter(|a| s.rules_not_running.contains(&a.config.id)) {
+                egui::Frame::new().fill(t.warn.gamma_multiply(0.15)).corner_radius(6).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(tf!("On the server: {account}", account = a.config.email)).color(t.text).strong());
+                    ui.label(
+                        RichText::new(tl!(
+                            "These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's."
+                        ))
+                        .color(t.text),
+                    );
+                    if ui.button(tl!("Run my rules again")).clicked() {
+                        acts.push(Action::Run("rules.server.resume", json!({"account": a.config.id})));
+                    }
+                });
+                ui.add_space(6.0);
+            }
             // Many rules: a box to find one by its name or what it does.
             let find_id = egui::Id::unique("rules-find");
             let mut find: String = ui.ctx().data(|d| d.get_temp(find_id)).unwrap_or_default();

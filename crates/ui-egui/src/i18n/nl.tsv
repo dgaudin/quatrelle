@@ -3145,3 +3145,10 @@ presence	Offline	Offline
 	Turn off	Uitzetten
 	{account}: until {when}	{account}: tot {when}
 	Ended {when}	Afgelopen op {when}
+	Quatrelle's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	De automatische antwoorden en regels van Quatrelle op de server lopen niet: een ander programma heeft zijn eigen filters (‘{name}’) de lopende gemaakt.
+	Off: another program's filters (“{name}”) run in place of Quatrelle's	Uit: de filters van een ander programma (‘{name}’) lopen in plaats van die van Quatrelle
+	On, sent by your other filters on the server (“{name}”)	Aan, verstuurd door je andere filters op de server (‘{name}’)
+	Run my rules again	Mijn regels weer laten lopen
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	Dit zijn de antwoorden die je andere filters op de server (‘{name}’) versturen: wijzig ze in het programma dat ze heeft gemaakt. Die van Quatrelle kunnen alleen aan staan zolang deze uit staan: de server verstuurt één antwoord.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	Deze regels lopen niet: een ander programma heeft zijn eigen filters de lopende gemaakt. Laat ze hier weer lopen, samen met die van dat programma.
+	On the server: {account}	Op de server: {account}

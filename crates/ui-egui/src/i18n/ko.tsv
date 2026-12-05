@@ -3147,3 +3147,10 @@ presence	Offline	오프라인
 	Turn off	끄기
 	{account}: until {when}	{account}: {when}까지
 	Ended {when}	{when}에 종료됨
+	Quatrelle's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	서버의 Quatrelle 자동 회신과 규칙이 실행되지 않습니다. 다른 프로그램이 자체 필터(“{name}”)를 실행 대상으로 바꿨습니다.
+	Off: another program's filters (“{name}”) run in place of Quatrelle's	꺼짐: Quatrelle 대신 다른 프로그램의 필터(“{name}”)가 실행됩니다
+	On, sent by your other filters on the server (“{name}”)	켜짐, 서버의 다른 필터(“{name}”)가 보냄
+	Run my rules again	내 규칙 다시 실행
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	서버의 다른 필터(“{name}”)가 보내는 회신입니다. 그것을 만든 프로그램에서 바꾸세요. Quatrelle의 회신은 이 회신이 꺼져 있을 때만 켤 수 있습니다. 서버는 회신을 하나만 보냅니다.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	이 규칙은 실행되지 않습니다. 다른 프로그램이 자체 필터를 실행 대상으로 바꿨습니다. 여기서 그 프로그램의 필터와 함께 다시 실행하세요.
+	On the server: {account}	서버: {account}

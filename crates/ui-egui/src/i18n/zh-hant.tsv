@@ -3151,3 +3151,10 @@ presence	Offline	離線
 	Turn off	關閉
 	{account}: until {when}	{account}：至 {when}
 	Ended {when}	已於 {when} 結束
+	Quatrelle's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	Quatrelle 在伺服器上的自動回覆和規則沒有執行：另一個程式讓它自己的篩選器（「{name}」）成為執行的那組。
+	Off: another program's filters (“{name}”) run in place of Quatrelle's	關閉：執行的是另一個程式的篩選器（「{name}」），而不是 Quatrelle 的
+	On, sent by your other filters on the server (“{name}”)	開啟，由你在伺服器上的其他篩選器（「{name}」）傳送
+	Run my rules again	重新執行我的規則
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	這些是你在伺服器上的其他篩選器（「{name}」）傳送的回覆：請在建立它們的程式中變更。只有這些關閉時，Quatrelle 的回覆才能開啟：伺服器只會傳送一份回覆。
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	這些規則沒有執行：另一個程式讓它自己的篩選器成為執行的那組。在這裡重新執行它們，並與那個程式的篩選器一起執行。
+	On the server: {account}	伺服器上：{account}

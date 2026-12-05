@@ -119,6 +119,10 @@ pub struct VacationForm {
     pub rich: bool,
     /// IMAP: Quatrelle's Sieve script sends them, never to a list or bulk mail (issue #330).
     pub sieve: bool,
+    /// IMAP (issue #243): the replies shown are another program's filters' (that script's),
+    /// changed there, not here; and another program's filters run in place of Quatrelle's.
+    pub sent_by: Option<String>,
+    pub instead: Option<String>,
     /// The clock the times are shown in.
     pub clock: Clock,
     pub(crate) inside_edit: Option<Box<ReplyEdit>>,
@@ -219,7 +223,41 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
     if f.sieve {
         ui.label(RichText::new(tl!("Mailing lists, bulk mail and mail sent automatically get no reply.")).color(t.dim).small());
     }
+    // Another program's filters on the server (issue #243: SOGo's took over, and its replies
+    // showed as off here).
+    if let Some(name) = &f.instead {
+        ui.add_space(6.0);
+        let text = tf!(
+            "Quatrelle's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.",
+            name = name
+        );
+        ui.add(egui::Label::new(RichText::new(text).color(t.warn).small()).wrap());
+    }
+    let theirs = f.sent_by.clone();
+    if let Some(name) = &theirs {
+        ui.add_space(6.0);
+        let text = tf!(
+            "These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.",
+            name = name
+        );
+        ui.add(egui::Label::new(RichText::new(text).color(t.dim).small()).wrap());
+    }
     ui.add_space(8.0);
+    ui.add_enabled_ui(theirs.is_none(), |ui| form(ui, f, t, acts));
+    if let Some(e) = &f.error {
+        ui.add_space(6.0);
+        ui.label(RichText::new(e).color(t.danger));
+    }
+    let (ok, cancel) = buttons(ui, t, "Save", theirs.is_none() && (!f.enabled || !f.words().trim().is_empty()));
+    if ok {
+        f.error = None;
+        acts.push(Action::Submit("account.setVacation", f.params()));
+    }
+    !cancel
+}
+
+/// The replies' fields: on or off, when, and what they say.
+fn form(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut Vec<Action>) {
     ui.radio_value(&mut f.enabled, false, tl!("Don't send automatic replies"));
     ui.radio_value(&mut f.enabled, true, tl!("Send automatic replies"));
     ui.add_enabled_ui(f.enabled, |ui| {
@@ -280,16 +318,6 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
             }
         }
     });
-    if let Some(e) = &f.error {
-        ui.add_space(6.0);
-        ui.label(RichText::new(e).color(t.danger));
-    }
-    let (ok, cancel) = buttons(ui, t, "Save", !f.enabled || !f.words().trim().is_empty());
-    if ok {
-        f.error = None;
-        acts.push(Action::Submit("account.setVacation", f.params()));
-    }
-    !cancel
 }
 
 /// When the replies start and stop, as File › Info says it: each end's local day, with its time
@@ -390,6 +418,8 @@ impl Dialog {
             error: None,
             rich,
             sieve: false,
+            sent_by: v.sent_by.clone(),
+            instead: v.instead.clone(),
             clock: *clock,
             inside_edit,
             outside_edit,

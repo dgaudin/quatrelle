@@ -61,7 +61,7 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
     match at {
         "replies" => replies(t, ui, a, &s.clock, acts),
         "mailbox" => mailbox(s, t, has_files, ui, b, a, acts),
-        "rules" => rules(s, t, ui, acts),
+        "rules" => rules(s, t, ui, a, acts),
         // S/MIME and OpenPGP, for accounts that send mail.
         "security" if !a.is_data_file() => {
             super::security::security(s, t, ui, a, acts);
@@ -176,6 +176,14 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
         _ if a.is_data_file() => (t.faint, tl!("Not available: a data file has no server.").to_string()),
         _ if a.is_local() => (t.faint, tl!("Not available: the sample mailbox has no server.").to_string()),
         VacationState::Unknown | VacationState::Loading => (t.faint, tl!("Checking with the server…").to_string()),
+        // Another program's filters on the server (issue #243): their replies, or theirs running
+        // in place of Quatrelle's.
+        VacationState::Loaded(v) if v.enabled && v.sent_by.is_some() => {
+            (t.ok, tf!("On, sent by your other filters on the server (“{name}”)", name = v.sent_by.as_deref().unwrap_or_default()))
+        }
+        VacationState::Loaded(v) if v.instead.is_some() => {
+            (t.warn, tf!("Off: another program's filters (“{name}”) run in place of Quatrelle's", name = v.instead.as_deref().unwrap_or_default()))
+        }
         // Past their last moment (issue #330): the server sends no more, though they're still on.
         VacationState::Loaded(v) if v.enabled && crate::dialogs::replies_ended(v, clock) => {
             (t.dim, tf!("Ended {when}", when = crate::dialogs::shown_when(v, clock).1.unwrap_or_default()))
@@ -343,8 +351,9 @@ fn mailbox(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mut Backst
     });
 }
 
-/// Rules.
-fn rules(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// The rules (issue #243: they were hard to find): Quatrelle's, each by name and whether it's
+/// on, then those the account's server runs, and Manage rules.
+fn rules(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
     let n = s.rules.len();
     card(ui, t, tl!("Rules"), Some(tl!("Sort new mail as it arrives: move it, flag it, categorize it.")), |ui| {
         let count = if n == 0 { tl!("No rules yet.").to_string() } else { tf!("Rules: {n}", n = n) };
@@ -353,5 +362,58 @@ fn rules(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 acts.push(Action::Dialog(Dialog::Rules));
             }
         });
+        for r in s.rules.iter().take(SHOWN_RULES) {
+            listed_rule(ui, t, &r.name, r.enabled);
+        }
+        if n > SHOWN_RULES {
+            ui.label(RichText::new(tf!("and {n} more", n = n - SHOWN_RULES)).color(t.dim).small());
+        }
+        // What the account's server runs: Quatrelle's rules there, and those made elsewhere.
+        let id = &a.config.id;
+        if a.is_local() || s.server_kind(id).is_none() {
+            return;
+        }
+        let ours: Vec<(&str, bool)> =
+            s.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(id.as_str())).map(|r| (r.name.as_str(), r.enabled)).collect();
+        let theirs = s.foreign_rules.iter().filter(|r| r.account == *id).map(|r| (r.name.as_str(), r.enabled));
+        let on_server: Vec<(&str, bool)> = ours.into_iter().chain(theirs).collect();
+        let stopped = s.rules_not_running.contains(id);
+        if on_server.is_empty() && !stopped {
+            return;
+        }
+        ui.add_space(8.0);
+        ui.label(RichText::new(tf!("On the server: {account}", account = a.config.email)).color(t.text).strong());
+        if stopped {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(tl!(
+                        "These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's."
+                    ))
+                    .color(t.warn)
+                    .small(),
+                )
+                .wrap(),
+            );
+            if ui.button(tl!("Run my rules again")).clicked() {
+                acts.push(Action::Run("rules.server.resume", json!({"account": id})));
+            }
+        }
+        for (rule, on) in on_server.iter().take(SHOWN_RULES) {
+            listed_rule(ui, t, rule, *on);
+        }
+        if on_server.len() > SHOWN_RULES {
+            ui.label(RichText::new(tf!("and {n} more", n = on_server.len() - SHOWN_RULES)).color(t.dim).small());
+        }
+    });
+}
+
+/// The most rules named in a list here: Manage rules has them all.
+const SHOWN_RULES: usize = 8;
+
+/// A rule by name, and whether it's on.
+fn listed_rule(ui: &mut Ui, t: &Tokens, rule: &str, on: bool) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(rule).color(if on { t.text } else { t.dim }));
+        ui.label(RichText::new(tl!(if on { "On" } else { "Off" })).color(t.dim).small());
     });
 }

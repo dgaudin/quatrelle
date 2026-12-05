@@ -3147,3 +3147,10 @@ presence	Offline	Offline
 	Turn off	Disattiva
 	{account}: until {when}	{account}: fino al {when}
 	Ended {when}	Terminate il {when}
+	Quatrelle's automatic replies and rules on the server aren't running: another program made its own filters (“{name}”) the ones that run.	Le risposte automatiche e le regole di Quatrelle sul server non sono attive: un altro programma ha reso attivi i propri filtri («{name}»).
+	Off: another program's filters (“{name}”) run in place of Quatrelle's	Disattivate: i filtri di un altro programma («{name}») vengono eseguiti al posto di quelli di Quatrelle
+	On, sent by your other filters on the server (“{name}”)	Attivate, inviate dagli altri tuoi filtri sul server («{name}»)
+	Run my rules again	Riattiva le mie regole
+	These are the replies your other filters on the server (“{name}”) send: change them in the program that made them. Quatrelle's can be on only while those are off: the server sends one reply.	Queste sono le risposte inviate dagli altri tuoi filtri sul server («{name}»): modificale nel programma che le ha create. Quelle di Quatrelle possono essere attive solo mentre queste sono disattivate: il server invia una sola risposta.
+	These rules aren't running: another program made its own filters the ones that run. Run them again here, with that program's.	Queste regole non sono attive: un altro programma ha reso attivi i propri filtri. Riattivale qui, insieme a quelli di quel programma.
+	On the server: {account}	Sul server: {account}

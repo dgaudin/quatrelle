@@ -211,3 +211,110 @@ fn a_rule_made_in_outlook_is_changed_after_one_question() {
     assert!(matches!(jobs.as_slice(), [Job::ReplaceOutlookRules { .. }, Job::DeleteServerRule { .. }]), "the copy first: {jobs:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The texts drawn in one frame once the window settles.
+fn drawn_texts(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> Vec<String> {
+    for _ in 0..3 {
+        frame_sized(ctx, a, vec![], size);
+    }
+    frame_shapes(ctx, a, vec![], size)
+        .iter()
+        .filter_map(|s| match s {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Issue #243, as met on Mailcow: SOGo's filters run in place of Quatrelle's. Rules and File ›
+/// Info say so, with a button that runs Quatrelle's again (asked of the server, nothing on its
+/// own); Info lists the rules by name, the server's beside Quatrelle's; SOGo's automatic reply
+/// is shown as SOGo's, not as off, and isn't changed from here.
+#[test]
+fn rules_another_programs_filters_stopped_are_said_and_run_again() {
+    use quatrelle_engine::model::Job;
+    let (mut a, dir) = app("rules-not-running");
+    let ctx = egui::Context::default();
+    let handed = Handed::default();
+    a.backend = Box::new(Recorder(handed.clone()));
+    let id =
+        a.session.run("account.add", &json!({"email": "ann@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let rule = Rule {
+        name: "Archive invoices".into(),
+        enabled: true,
+        account: Some(id.clone()),
+        conditions: vec![Condition::Subject("invoice".into())],
+        match_all: true,
+        actions: vec![RuleAction::MarkRead],
+        stop: false,
+        server: true,
+        remote_id: Some("sieve:Archive invoices".into()),
+        priority: None,
+        refused: None,
+    };
+    a.session.run("rules.set", &json!({ "rules": [rule] })).unwrap();
+    a.session.foreign_rules.push(quatrelle_engine::model::organize::ForeignRule {
+        account: id.clone(),
+        id: "sieve:sogo#0".into(),
+        name: "Trips".into(),
+        enabled: false,
+        runnable: false,
+        rule: None,
+        summary: RuleSummary::default(),
+    });
+    a.session.apply(MailEvent::RulesNotRunning { account: id.clone(), not_running: true });
+    // Rules: said, and run again when asked (never on its own).
+    open(&ctx, &mut a, Dialog::Rules);
+    let at = settled_text_at(&ctx, &mut a, "Run my rules again", SIZE).expect("Run my rules again is drawn");
+    let resumed = |h: &Handed| h.borrow().iter().filter(|j| matches!(j, Job::SetServerRules { account, .. } if *account == id)).count();
+    handed.borrow_mut().clear();
+    frames(&ctx, &mut a, 3);
+    assert_eq!(resumed(&handed), 0, "nothing sent before asked");
+    click_at(&ctx, &mut a, at, 1, SIZE);
+    assert_eq!(resumed(&handed), 1, "asked of the server once");
+
+    // File › Info: the rules by name, the server's, the warning, and SOGo's reply as SOGo's.
+    a.ui.dialog = None;
+    let sogo = quatrelle_engine::model::job::Vacation {
+        enabled: true,
+        subject: "Away".into(),
+        text: "Back on Monday.".into(),
+        sent_by: Some("sogo".into()),
+        instead: Some("sogo".into()),
+        ..Default::default()
+    };
+    for (section, wants) in [
+        ("replies", &["On, sent by your other filters on the server (“sogo”)"][..]),
+        ("rules", &["Archive invoices", "On the server: ann@studio.example", "Trips", "Off", "Run my rules again"][..]),
+    ] {
+        crate::tests::open_at(&mut a, crate::backstage::Page::Info, section);
+        if let Some(b) = a.ui.backstage.as_mut() {
+            b.account = Some(id.clone());
+        }
+        // Info asks the server once open: its answer, SOGo's reply.
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+        a.session.apply(MailEvent::Vacation { account: id.clone(), vacation: Some(sogo.clone()), error: None });
+        let texts = drawn_texts(&ctx, &mut a, egui::vec2(1280.0, 2400.0));
+        for want in wants {
+            assert!(texts.iter().any(|t| t == want), "{section}: {want}: {texts:?}");
+        }
+    }
+    // Run again: nothing to say any more.
+    a.session.apply(MailEvent::RulesNotRunning { account: id.clone(), not_running: false });
+    let texts = drawn_texts(&ctx, &mut a, egui::vec2(1280.0, 2400.0));
+    assert!(!texts.iter().any(|t| t == "Run my rules again"), "{texts:?}");
+
+    // The replies' dialog: said whose they are, and not saved from here.
+    a.ui.backstage = None;
+    let clock = a.session.clock;
+    open(&ctx, &mut a, Dialog::vacation(&id, &sogo, false, false, &clock));
+    let texts = drawn_texts(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t.starts_with("Quatrelle's automatic replies and rules on the server aren't running")), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("These are the replies your other filters on the server (“sogo”) send")), "{texts:?}");
+    let save = settled_text_at(&ctx, &mut a, "Save", SIZE).expect("Save is drawn");
+    handed.borrow_mut().clear();
+    click_at(&ctx, &mut a, save, 1, SIZE);
+    assert!(!handed.borrow().iter().any(|j| matches!(j, Job::SetVacation { .. })), "SOGo's replies aren't saved from here");
+    assert!(matches!(a.ui.dialog, Some(Dialog::Vacation(_))), "still open");
+    let _ = std::fs::remove_dir_all(dir);
+}
