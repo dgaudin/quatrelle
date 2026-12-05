@@ -171,7 +171,7 @@ fn a_long_list_goes_on_over_pages_under_its_headings() {
     assert_eq!(text.matches("(Name) Tj").count(), n, "the headings on each page");
     assert!(text.contains("(Person 0) Tj") && text.contains("(p299@studio.example) Tj"));
     // Each page's rows are under its headings, none below the bottom margin.
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, PAGE_W, PAGE_H);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0, Paper::A4.width, Paper::A4.height);
     for page in &laid {
         for op in page {
             if let layout::Op::Text { y, size, .. } = op
@@ -194,7 +194,7 @@ fn a_box_says_how_many_it_left_out() {
         blocks: vec![Block::Table(Table { rows: vec![vec![boxed]], width: Some(Width::Pt(120.0)), ..Default::default() })],
         ..Default::default()
     };
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, PAGE_W, PAGE_H);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0, Paper::A4.width, Paper::A4.height);
     let texts: Vec<&str> =
         laid.iter().flatten().filter_map(|op| if let layout::Op::Text { text, .. } = op { Some(text.as_str()) } else { None }).collect();
     let events = texts.iter().filter(|t| t.starts_with("Event")).count();
@@ -301,4 +301,26 @@ fn a_wrapped_box_counts_its_items() {
     // Each event shown or counted, the one cut by the box counted too (once).
     let started = text.matches("(Event ").count();
     assert!(n == 12 + 3 - started || n == 12 + 3 - started + 1, "{started} started, {n} counted\n{text}");
+}
+
+/// Pages were A4 whatever the paper: a PDF printed on Letter in the US was scaled down. The
+/// document's paper is its pages' size, its lines laid across it and down from its top.
+#[test]
+fn pages_are_the_papers_size() {
+    for paper in [Paper::A4, Paper::LETTER, Paper::LEGAL] {
+        let bytes = pdf(&Doc { paper, ..doc("Hello") }, None).unwrap();
+        let raw = String::from_utf8_lossy(&bytes).into_owned();
+        assert!(raw.contains(&format!("/MediaBox [0 0 {:.2} {:.2}]", paper.width, paper.height)), "{paper:?}");
+        let text = text_of(&bytes);
+        // The rule under the header goes to the right margin; the title starts at the top's.
+        let right = format!(" {:.2} ", paper.width - MARGIN);
+        let rule = text.lines().find(|l| l.ends_with(" l S")).unwrap_or_default();
+        assert!(rule.contains(&right), "{paper:?}: {rule}");
+        let title = text.lines().find(|l| l.contains("(Storyboard")).unwrap_or_default();
+        let y: f32 = title.split(" Tm").next().and_then(|t| t.split(' ').next_back()).and_then(|y| y.parse().ok()).unwrap_or(0.0);
+        assert!(y < paper.height - MARGIN && y > paper.height - MARGIN - 30.0, "{paper:?}: {title}");
+    }
+    // A size no paper has is A4.
+    let odd = String::from_utf8_lossy(&pdf(&Doc { paper: Paper { width: -1.0, height: 1e9 }, ..doc("x") }, None).unwrap()).into_owned();
+    assert!(odd.contains("/MediaBox [0 0 595.28 841.89]"));
 }

@@ -214,6 +214,11 @@ pub trait Services {
     fn print_now(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
         false
     }
+    /// The paper PDFs are laid out on: the system's default, else its region's (Letter in the
+    /// US, A4 in Germany); asked once, as the first PDF is made. The default: none known (A4).
+    fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
+        None
+    }
     /// How the printing asked for went, once it's known (asked every frame meanwhile); `None`
     /// while the print window is open, or when nothing is being printed.
     fn take_printed(&mut self) -> Option<PrintOutcome> {

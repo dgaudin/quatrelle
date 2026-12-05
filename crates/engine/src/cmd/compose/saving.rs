@@ -64,7 +64,14 @@ impl Session {
         if !files.is_empty() {
             header.push((w.attachments.clone(), files.join(", ")));
         }
-        let doc = quatrelle_print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone(), ..Default::default() };
+        let doc = quatrelle_print::Doc {
+            title: m.subject.clone(),
+            header,
+            body: m.text.clone(),
+            cut: w.cut.clone(),
+            paper: self.print_paper,
+            ..Default::default()
+        };
         self.pdf_of(&doc)
     }
 }

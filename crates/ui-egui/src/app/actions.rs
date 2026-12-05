@@ -199,6 +199,10 @@ impl MailApp {
             self.session.notice(why, true);
             return;
         }
+        if matches!(a, Action::ExportPdf | Action::Print | Action::QuickPrint | Action::PrintAsPdf | Action::PrintItem(_) | Action::PrintItemAsPdf(_))
+        {
+            self.paper_for_pdfs();
+        }
         match a {
             // Done to the message whose window asked; a dialog it opens shows there.
             Action::ForCompose(id, inner) => {

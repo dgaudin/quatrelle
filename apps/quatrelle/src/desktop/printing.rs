@@ -23,6 +23,7 @@ use std::sync::mpsc;
 use quatrelle_ui_egui::PrintOutcome;
 
 mod direct;
+pub(crate) mod paper;
 
 /// The printing under way, if any: its outcome to come from the thread that waits on it.
 #[derive(Default)]

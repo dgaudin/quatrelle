@@ -35,6 +35,17 @@ pub enum PrintWhat {
 }
 
 impl MailApp {
+    /// PDFs on the system's paper (upstream issue #329: always A4, Letter's users' pages scaled
+    /// down), asked for as the first is made.
+    pub(crate) fn paper_for_pdfs(&mut self) {
+        if !self.ui.files.paper_asked {
+            self.ui.files.paper_asked = true;
+            if let Some(p) = self.services.paper() {
+                self.session.print_paper = p;
+            }
+        }
+    }
+
     /// Print the open message: its PDF to the system's print window, else [`Self::print_as_pdf`].
     pub(crate) fn print(&mut self) {
         // Its print window is open already: that one prints.

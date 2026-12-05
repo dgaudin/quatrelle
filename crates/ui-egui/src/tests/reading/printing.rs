@@ -27,6 +27,8 @@ struct Asked {
     opened: Vec<PathBuf>,
     /// Documents sent to the default printer at once (Quick print).
     printed_now: Vec<(String, Vec<u8>)>,
+    /// How many times the system's paper was asked for.
+    papers: usize,
 }
 
 /// A desktop with a print window (`print`) or without, whose Save dialog answers in `dir`.
@@ -41,6 +43,11 @@ struct Printer {
 impl crate::Services for Printer {
     fn clock(&self) -> (i64, i32) {
         (NOW, 0)
+    }
+    // A computer in the US.
+    fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
+        self.asked.borrow_mut().papers += 1;
+        Some(quatrelle_engine::Paper::LETTER)
     }
     fn print(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         if self.print {
@@ -107,6 +114,7 @@ fn ctrl_p_hands_the_message_read_to_the_print_window() {
         assert_eq!(asked.printed.len(), 1, "one document to print");
         let (title, pdf) = &asked.printed[0];
         assert!(pdf.len() > 100 && pdf.starts_with(b"%PDF"), "a PDF: {:?}", &pdf[..pdf.len().min(8)]);
+        assert!(String::from_utf8_lossy(pdf).contains("/MediaBox [0 0 612.00 792.00]"), "on the system's paper");
         assert!(!title.trim().is_empty());
         assert!(asked.saves.is_empty() && asked.opened.is_empty(), "nothing saved, nothing opened");
     }
@@ -119,6 +127,7 @@ fn ctrl_p_hands_the_message_read_to_the_print_window() {
     // Done: Ctrl+P prints again.
     ctrl_p(&ctx, &mut a);
     assert_eq!(asked.borrow().printed.len(), 2);
+    assert_eq!(asked.borrow().papers, 1, "the paper asked for once");
     let _ = std::fs::remove_dir_all(dir);
 }
 

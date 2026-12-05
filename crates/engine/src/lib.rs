@@ -28,6 +28,8 @@ pub use quatrelle_mime as mime;
 pub use quatrelle_model as model;
 pub use quatrelle_pgp as pgp;
 pub use quatrelle_print as print;
+/// The paper PDFs are laid out on ([`Session::print_paper`]).
+pub use quatrelle_print::Paper;
 pub use quatrelle_smime as smime;
 pub use quatrelle_store as store;
 pub use session::{

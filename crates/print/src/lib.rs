@@ -2,8 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! On paper: a message, or a document of Quatrelle's own (an event, a contact, a task, the
-//! people or the tasks listed, the calendar's days), laid out on A4 pages and written as a PDF
-//! (ISO 32000).
+//! people or the tasks listed, the calendar's days), laid out on pages of the paper it says (A4,
+//! Letter, Legal: [`Paper`]) and written as a PDF (ISO 32000).
 //!
 //! The installed system font is embedded when the app has one (a TrueType font, as a CID font
 //! with identity encoding and a Unicode map, so the text can be searched and copied), with the
@@ -16,9 +16,12 @@
 mod blocks;
 mod face;
 mod layout;
+mod paper;
 #[cfg(test)]
 mod tests;
 mod writer;
+
+pub use paper::Paper;
 
 /// What goes on the pages.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -34,6 +37,8 @@ pub struct Doc {
     /// Said at the end of a text too long for the pages, in the window's language (English when
     /// empty).
     pub cut: String,
+    /// The paper it's laid out on (A4 unless the system or the region says otherwise).
+    pub paper: Paper,
 }
 
 /// Something laid out after the text.
@@ -118,8 +123,6 @@ pub struct Fonts<'a> {
     pub fallbacks: &'a [&'a [u8]],
 }
 
-const PAGE_W: f32 = 595.28;
-const PAGE_H: f32 = 841.89;
 const MARGIN: f32 = 56.0;
 /// Most pages written (a very long message is cut, with a note).
 const MAX_PAGES: usize = 500;
@@ -149,8 +152,9 @@ pub fn cut(text: &str, max: usize) -> &str {
 /// The document as PDF bytes.
 pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Result<Vec<u8>, String> {
     let (mut faces, mut extra) = writer::faces(fonts);
-    let pages = layout::lay_out(doc, &faces, PAGE_W, PAGE_H);
-    Ok(writer::write(&title_of(doc), &pages, &mut faces, &mut extra, PAGE_W, PAGE_H))
+    let paper = doc.paper.checked();
+    let pages = layout::lay_out(doc, &faces, paper.width, paper.height);
+    Ok(writer::write(&title_of(doc), &pages, &mut faces, &mut extra, paper.width, paper.height))
 }
 
 /// What a PDF's pages draw, as written: each compressed stream inflated (one too large left

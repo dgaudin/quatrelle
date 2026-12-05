@@ -43,7 +43,7 @@ impl Printer {
     pub(crate) fn find() -> Option<Printer> {
         #[cfg(unix)]
         {
-            lp().map(Printer::Lp)
+            installed("lp").map(Printer::Lp)
         }
         #[cfg(windows)]
         {
@@ -166,12 +166,13 @@ fn clear_old_jobs(root: &Path) {
     }
 }
 
-/// CUPS' `lp`: at a place systems install it, else in a folder of `PATH` named in full.
+/// A CUPS program (`lp`, `lpoptions`): at a place systems install it, else in a folder of
+/// `PATH` named in full.
 #[cfg(unix)]
-fn lp() -> Option<PathBuf> {
-    let fixed = ["/usr/bin/lp", "/bin/lp", "/usr/local/bin/lp"].map(PathBuf::from);
+pub(super) fn installed(name: &str) -> Option<PathBuf> {
+    let fixed = ["/usr/bin", "/bin", "/usr/local/bin"].map(|d| Path::new(d).join(name));
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let listed: Vec<PathBuf> = std::env::split_paths(&path).filter(|d| d.is_absolute()).map(|d| d.join("lp")).collect();
+    let listed: Vec<PathBuf> = std::env::split_paths(&path).filter(|d| d.is_absolute()).map(|d| d.join(name)).collect();
     fixed.into_iter().chain(listed).find(|p| runnable(p))
 }
 

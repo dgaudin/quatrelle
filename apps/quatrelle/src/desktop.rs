@@ -270,6 +270,10 @@ impl Services for Desktop {
     fn print_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         self.printing.start_now(title, pdf)
     }
+    /// The system's paper, else its region's (`desktop/printing/paper.rs`).
+    fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
+        Some(printing::paper::paper())
+    }
     fn take_printed(&mut self) -> Option<quatrelle_ui_egui::PrintOutcome> {
         self.printing.take()
     }

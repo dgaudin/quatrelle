@@ -487,6 +487,9 @@ pub struct Session {
     pub print_fonts: Option<(Vec<u8>, Option<Vec<u8>>)>,
     /// The fonts a PDF draws what those don't have with, as the window does (upstream issue #291).
     pub print_fallbacks: Vec<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>>,
+    /// The paper PDFs are laid out on: the system's default, else its region's (set by the
+    /// window as it makes its first PDF; A4 until then, and in the CLI).
+    pub print_paper: quatrelle_print::Paper,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
     /// A vote on its way: the message and the choice.

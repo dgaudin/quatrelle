@@ -181,6 +181,7 @@ impl Session {
             cut: self.mail_words.print.cut.clone(),
             body: body.to_string(),
             blocks,
+            paper: self.print_paper,
         }
     }
 

@@ -156,6 +156,7 @@ impl Session {
             jmap_only: false,
             print_fonts: None,
             print_fallbacks: Vec::new(),
+            print_paper: quatrelle_print::Paper::A4,
             open_urls: Vec::new(),
             vote_sending: None,
             pim: HashMap::new(),
