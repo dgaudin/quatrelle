@@ -122,6 +122,7 @@ fn job_folder() -> std::io::Result<PathBuf> {
     for _ in 0..8 {
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = root.join(format!("quatrelle-print-{}-{n}-{stamp:08x}", std::process::id()));
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
