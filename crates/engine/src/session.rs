@@ -216,6 +216,14 @@ pub struct Session {
     /// already asked while this runs.
     pub ask_password: Vec<String>,
     asked_password: HashSet<String>,
+    /// Accounts to offer Microsoft Graph to, Microsoft having refused to take their mail over
+    /// SMTP (`MICROSOFT_SMTP_CLOSED`, issue #403), and those offered it while this runs: once.
+    pub ask_graph: Vec<String>,
+    asked_graph: HashSet<String>,
+    /// Accounts whose Outbox is being handed over to the account each became (from, to), until
+    /// the network side says it's done ([`Event::OutboxHandedOver`]); kept on disk, so that a
+    /// move cut short goes on at the next start. Neither id is given to a new account meanwhile.
+    outbox_moves: Vec<(String, String)>,
     /// Other sites a server proposed for an account, one question each (account, site), waiting
     /// for the user's answer (`account.trustDomain`, `account.refuseDomain`).
     pub ask_trust: Vec<(String, String)>,

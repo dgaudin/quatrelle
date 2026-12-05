@@ -433,6 +433,38 @@ fn a_refused_sign_in_stays_a_sign_in_refusal() {
     assert!(matches!(e, NetError::Io(_)), "no mechanism in common: {e:?}");
 }
 
+/// Microsoft refuses a sign-in to send where the organisation turned SMTP off (issue #403):
+/// said as such ([`NetError::SmtpClosed`], Microsoft's words after, cut short, on one line),
+/// kept in the Outbox and no password to ask for. Another 535 stays a refused sign-in.
+#[test]
+fn an_organisation_that_turned_smtp_off_is_said_so() {
+    use quatrelle_model::MICROSOFT_SMTP_CLOSED;
+    let to = ["ana@studio.example".to_string()];
+    let said = "5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant. Visit https://aka.ms/smtp_auth_disabled for more information.";
+    let e = refusal(535, said, &to);
+    assert!(matches!(&e, NetError::SmtpClosed(m) if m.starts_with(MICROSOFT_SMTP_CLOSED) && m.contains("disabled for the Tenant")), "{e:?}");
+    assert!(e.is_retryable() && !e.is_refused_sign_in(), "{e:?}");
+    // Its words come from the server: cut short, on one line.
+    let long = format!("5.7.139 SmtpClientAuthentication is disabled {}\r\nX-Said: more", "é".repeat(5000));
+    let NetError::SmtpClosed(m) = refusal(535, &long, &to) else { panic!("not recognised") };
+    assert!(m.chars().count() <= MICROSOFT_SMTP_CLOSED.chars().count() + 2 + 300 && !m.contains(['\r', '\n']), "{m}");
+    for (code, text) in
+        [(535, "5.7.139 Authentication unsuccessful, the user credentials were incorrect."), (535, "5.7.8 Username and Password not accepted")]
+    {
+        assert!(matches!(refusal(code, text, &to), NetError::Auth(_)), "{text}");
+    }
+    // As a server says it, at AUTH.
+    let port = scripted(|command| match command.split(' ').next().unwrap_or_default() {
+        "EHLO" => "250-scripted.example\r\n250 AUTH PLAIN\r\n",
+        "AUTH" => "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.\r\n",
+        "QUIT" => "221 2.0.0 closing\r\n",
+        _ => "250 2.0.0 fine\r\n",
+    });
+    let server = ServerConfig { security: Security::None, port, host: "127.0.0.1".into() };
+    let e = send(&server, "me@contoso.example", "pw", "me@contoso.example", &to, b"Subject: hi\r\n\r\nhi\r\n").unwrap_err();
+    assert!(matches!(&e, NetError::SmtpClosed(m) if m.starts_with(MICROSOFT_SMTP_CLOSED)), "{e:?}");
+}
+
 /// An address outside ASCII (the sender's here, the recipients' all ASCII) goes where the server
 /// says SMTPUTF8 (RFC 6531), with the parameter on MAIL FROM; elsewhere nothing of the message
 /// goes, and it can go once the server takes it.

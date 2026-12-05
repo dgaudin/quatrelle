@@ -267,6 +267,8 @@ fn tls_parameters(host: &str, roots: &[CertificateDer<'static>]) -> Result<TlsPa
 /// ("553 5.7.1 sender not owned by authenticated user" is a refusal of the message):
 /// - 530 / 534 / 535 / 538, or the enhanced codes 5.7.8 (bad credentials) and 5.7.9 (mechanism
 ///   too weak): the sign-in was refused. Not the message's fault: it waits for a new sign-in.
+///   Of those, Microsoft's "SmtpClientAuthentication is disabled" (its 5.7.139, issue #403): the
+///   organisation turned sending over SMTP off, which no new sign-in clears ([`smtp_closed`]).
 /// - anything else (550/551/552/553/554 on MAIL, RCPT or DATA): this message is refused for good,
 ///   naming the recipients the server's text names.
 fn refusal(code: u16, msg: &str, recipients: &[String]) -> NetError {
@@ -274,12 +276,25 @@ fn refusal(code: u16, msg: &str, recipients: &[String]) -> NetError {
     let says = |status: &str| msg.split(|c: char| c.is_whitespace() || ":()".contains(c)).any(|token| token == status);
     let sign_in_code = matches!(code, 530 | 534 | 535 | 538);
     if sign_in_code || says("5.7.8") || says("5.7.9") {
+        if msg.to_ascii_lowercase().contains("smtpclientauthentication is disabled") {
+            return smtp_closed(msg);
+        }
         return NetError::Auth(msg.to_string());
     }
     let lower = msg.to_ascii_lowercase();
     let named: Vec<String> =
         recipients.iter().map(|r| r.trim().to_ascii_lowercase()).filter(|r| !r.is_empty() && lower.contains(r.as_str())).collect();
     if named.is_empty() { NetError::Smtp(msg.to_string()) } else { NetError::Smtp(format!("{} refused: {msg}", named.join(", "))) }
+}
+
+/// The most of Microsoft's words [`smtp_closed`] keeps, in characters.
+const SAID_MAX: usize = 300;
+
+/// Sending over SMTP turned off ([`quatrelle_model::MICROSOFT_SMTP_CLOSED`]), then what the server
+/// said: on one line and cut short, as it comes from outside.
+fn smtp_closed(msg: &str) -> NetError {
+    let said: String = msg.chars().map(|c| if c.is_control() { ' ' } else { c }).take(SAID_MAX).collect();
+    NetError::SmtpClosed(format!("{}: {}", quatrelle_model::MICROSOFT_SMTP_CLOSED, said.trim()))
 }
 
 #[cfg(test)]

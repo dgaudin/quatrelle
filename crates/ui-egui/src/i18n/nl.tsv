@@ -3202,3 +3202,4 @@ kind	Home	Privé
 	Checking the settings…	Instellingen controleren…
 	Add anyway	Toch toevoegen
 	Save anyway	Toch opslaan
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Een deel van de e-mail die in Postvak UIT wacht, kon nog niet naar het account; dat gebeurt wanneer Quatrelle opnieuw start: {error}

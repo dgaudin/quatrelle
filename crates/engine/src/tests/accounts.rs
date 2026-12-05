@@ -8,6 +8,7 @@ use super::*;
 mod automatic_replies;
 mod checking;
 mod data_files;
+mod graph;
 mod importing;
 mod trust;
 
@@ -586,7 +587,8 @@ fn a_microsoft_account_moves_to_graph() {
     assert_eq!((c.email.as_str(), c.name.as_str(), c.signature.as_str()), ("zoe@hotmail.com", "Zoe", "Zoe x"));
     assert_eq!((c.graph.as_deref(), c.oauth.as_deref()), (Some(quatrelle_model::GRAPH_URL), Some("microsoft")));
     let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::Remove { account } if *account == id)));
+    // Its Outbox goes with it (issue #403); its worker stops as the network side hands it over.
+    assert!(jobs.iter().any(|j| matches!(j, Job::HandOverOutbox { from, to } if *from == id && *to == new)), "{jobs:?}");
     assert!(jobs.iter().any(|j| matches!(j, Job::SignIn { account } if account.id == new && account.graph.is_some())));
     assert!(s.run("account.useGraph", &json!({"account": new})).is_err(), "already on Graph");
     let _ = std::fs::remove_dir_all(store.root());

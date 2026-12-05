@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! An organisation that turned sending over SMTP off (issue #403): Microsoft Graph is offered
+//! once while Quatrelle runs, and the account moving to it takes its Outbox along, and what's
+//! being written from it, each Outbox message handed over once, after a new start too.
+
+use super::*;
+use quatrelle_model::MICROSOFT_SMTP_CLOSED;
+use quatrelle_store::OutboxItem;
+
+fn turned_off() -> String {
+    format!(
+        "{MICROSOFT_SMTP_CLOSED}: permanent error (535): 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant."
+    )
+}
+
+fn session(store: &Store) -> Session {
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into()];
+    s
+}
+
+fn add(s: &mut Session, params: serde_json::Value) -> String {
+    s.run("account.add", &params).unwrap()["account"].as_str().unwrap().to_string()
+}
+
+/// Queued or not sent for that reason, an account that can move to Graph is offered it once
+/// while Quatrelle runs; none is asked for its password. Another refusal, an account that isn't
+/// Microsoft's, or a copy without Microsoft's sign-in: not offered.
+#[test]
+fn sending_turned_off_offers_graph_once() {
+    let store = temp("graph-offered");
+    let mut s = session(&store);
+    let zoe = add(&mut s, json!({"email": "zoe@hotmail.com", "oauth": "microsoft"}));
+    let ann = add(&mut s, json!({"email": "ann@studio.example", "password": "pw"}));
+    let bo = add(&mut s, json!({"email": "bo@outlook.com", "password": "pw"}));
+    s.apply(Event::Queued { account: ann.clone(), id: 1, error: turned_off() });
+    s.apply(Event::Queued { account: zoe.clone(), id: 2, error: "sign-in failed: 535 5.7.8 Username and Password not accepted".into() });
+    assert!(s.ask_graph.is_empty(), "{:?}", s.ask_graph);
+    s.apply(Event::Queued { account: zoe.clone(), id: 3, error: turned_off() });
+    s.apply(Event::SendFailed { account: zoe.clone(), id: 4, error: turned_off(), unconfirmed: false });
+    assert_eq!(s.ask_graph, [zoe.as_str()]);
+    s.ask_graph.clear();
+    s.apply(Event::Queued { account: zoe.clone(), id: 5, error: turned_off() });
+    assert!(s.ask_graph.is_empty(), "asked again");
+    assert!(s.ask_password.is_empty(), "{:?}", s.ask_password);
+    // A Microsoft account with a password could move, in a copy that signs in with Microsoft.
+    s.oauth_available.clear();
+    s.apply(Event::Queued { account: bo.clone(), id: 6, error: turned_off() });
+    assert!(s.ask_graph.is_empty(), "{:?}", s.ask_graph);
+    s.oauth_available = vec!["microsoft".into()];
+    s.apply(Event::Queued { account: bo.clone(), id: 7, error: turned_off() });
+    assert_eq!(s.ask_graph, [bo]);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// The account alone (the id the new one would take is its own): moving to Graph keeps its
+/// Outbox's files for the network side to hand over once its connections are over, ahead of the
+/// new account's sign-in; the message being written stays open, the new account's. Closed before
+/// the move ends, the next start hands it over again; once it's done, never again.
+#[test]
+fn moving_to_graph_takes_the_outbox_and_the_mail_being_written_along() {
+    let store = temp("graph-outbox");
+    let mut s = session(&store);
+    let zoe = add(&mut s, json!({"email": "zoe@hotmail.com", "oauth": "microsoft", "name": "Zoe"}));
+    let item = OutboxItem { id: 7, from: "zoe@hotmail.com".into(), recipients: vec!["ana@contoso.example".into()], ..Default::default() };
+    store.outbox_add(&zoe, &item, b"Subject: Lunch\r\n\r\nAt one?\r\n").unwrap();
+    s.apply(Event::Queued { account: zoe.clone(), id: 7, error: turned_off() });
+    s.run("mail.new", &json!({})).unwrap();
+    let writing = s.compose.as_ref().map(|c| (c.id, c.account.clone()));
+    assert_eq!(writing.as_ref().map(|w| w.1.as_str()), Some(zoe.as_str()));
+    s.take_jobs();
+    let new = s.run("account.useGraph", &json!({"account": zoe})).unwrap()["account"].as_str().unwrap().to_string();
+    assert_ne!(new, zoe, "the new account took the old one's id: its files are the old one's");
+    let jobs = s.take_jobs();
+    let at = |f: &dyn Fn(&Job) -> bool| jobs.iter().position(f);
+    let handed = at(&|j| matches!(j, Job::HandOverOutbox { from, to } if *from == zoe && *to == new));
+    let signing = at(&|j| matches!(j, Job::SignIn { account } if account.id == new));
+    assert!(handed.is_some() && handed < signing, "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::Remove { .. })), "{jobs:?}");
+    assert_eq!(store.outbox(&zoe).len(), 1, "the old Outbox went before it was handed over");
+    assert_eq!(s.compose.as_ref().map(|c| (c.id, c.account.clone())), writing.map(|(id, _)| (id, new.clone())), "the message being written");
+    // An account added meanwhile takes neither id.
+    let ann = add(&mut s, json!({"email": "ann@studio.example", "password": "pw"}));
+    assert!(ann != zoe && ann != new, "{ann}");
+    // Closed before the move: the next start hands it over again, before the new account starts.
+    drop(s);
+    let mut s = session(&store);
+    let jobs = s.take_jobs();
+    let handed = jobs.iter().position(|j| matches!(j, Job::HandOverOutbox { from, to } if *from == zoe && *to == new));
+    let starting = jobs.iter().position(|j| j.account() == new && !matches!(j, Job::HandOverOutbox { .. }));
+    assert!(handed.is_some() && (starting.is_none() || handed < starting), "{jobs:?}");
+    // Not all of it moved: said, and tried again at the next start.
+    s.apply(Event::OutboxHandedOver { account: new.clone(), from: zoe.clone(), moved: 0, error: Some("the disk is full".into()) });
+    assert!(s.notices.last().is_some_and(|n| n.text.contains("the disk is full")), "{:?}", s.notices.last());
+    drop(s);
+    let mut s = session(&store);
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::HandOverOutbox { .. })), "not tried again");
+    // Handed over: the new account sends it, and no start hands it over again.
+    assert_eq!(store.outbox_hand_over(&zoe, &new).unwrap(), 1);
+    s.apply(Event::OutboxHandedOver { account: new.clone(), from: zoe.clone(), moved: 1, error: None });
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FlushOutbox { account } if *account == new)));
+    assert_eq!(s.outbox.iter().filter(|(a, _)| *a == new).count(), 1, "{:?}", s.outbox);
+    drop(s);
+    let mut s = session(&store);
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::HandOverOutbox { .. })), "handed over again");
+    let _ = std::fs::remove_dir_all(store.root());
+}

@@ -9,6 +9,8 @@ mod checking;
 pub use checking::AccountCheck;
 mod downloading;
 pub(crate) use downloading::DownloadAll;
+mod graph;
+pub(crate) use graph::OUTBOX_MOVES;
 mod importing;
 mod unread;
 mod work;
@@ -17,6 +19,19 @@ pub use importing::{ImportState, UnfinishedImport};
 pub use unread::ACCOUNTS_UNREAD;
 pub(crate) use work::Work;
 pub use work::{Cancel, WorkKind, WorkLine};
+
+/// What an account dropped leaves ([`Session::drop_account`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Leaves {
+    /// Its data file, closed, where it is (an account the user removes).
+    DataFile,
+    /// Nothing: its files go (one that never held anyone's mail).
+    Nothing,
+    /// Its files, for the network side to hand what waits in its Outbox over to the account it
+    /// became, once its connections are over, then remove them (`Job::HandOverOutbox`, pushed by
+    /// the caller). What's being written from it stays open, for the caller to move.
+    Outbox,
+}
 
 impl Session {
     /// Add an account (the password goes to the keychain through the `Start` job).
@@ -87,9 +102,12 @@ impl Session {
         Ok(id)
     }
 
+    /// An id no account has, nor one whose Outbox is being handed over ([`Session::outbox_moves`]):
+    /// its files are still there.
     pub(super) fn new_account_id(&self) -> String {
         let mut n = self.accounts.len() + 1;
-        while self.accounts.iter().any(|a| a.config.id == format!("a{n}")) {
+        let taken = |id: &str| self.accounts.iter().any(|a| a.config.id == id) || self.outbox_moves.iter().any(|(f, t)| f == id || t == id);
+        while taken(&format!("a{n}")) {
             n += 1;
         }
         format!("a{n}")
@@ -278,12 +296,11 @@ impl Session {
     /// Remove an account as Outlook does: gone from here, its data file kept (closed) where it
     /// is, so it can be opened again from File › Open & Export; nothing changes on the server.
     pub fn remove_account(&mut self, id: &str) -> CmdResult {
-        self.drop_account(id, true)
+        self.drop_account(id, Leaves::DataFile)
     }
 
-    /// An account gone; `keep` keeps its data file (an account the user removes), otherwise the
-    /// file goes too (one that never held anyone's mail, or an account starting again).
-    pub(super) fn drop_account(&mut self, id: &str, keep: bool) -> CmdResult {
+    /// An account gone, leaving what `leaves` says.
+    pub(super) fn drop_account(&mut self, id: &str, leaves: Leaves) -> CmdResult {
         self.accounts_writable()?;
         let Some(email) = self.account(id).map(|a| a.config.email.clone()) else {
             return Err(CmdError::Params(format!("no account `{id}`")));
@@ -304,8 +321,10 @@ impl Session {
         self.forget_expansions(id);
         self.forget_name_checks(id);
         let mut kept = None;
-        if let Some(store) = &self.store {
-            let gone = if keep { store.remove_account(id).map(|f| kept = f) } else { store.delete_account(id) };
+        if let Some(store) = &self.store
+            && leaves != Leaves::Outbox
+        {
+            let gone = if leaves == Leaves::DataFile { store.remove_account(id).map(|f| kept = f) } else { store.delete_account(id) };
             if let Err(e) = gone {
                 self.notice(e.to_string(), true);
             }
@@ -314,7 +333,10 @@ impl Session {
             self.notice_with("{email} removed. Its data file stays at {path}", &[("email", &email), ("path", &f.display().to_string())], false);
         }
         self.save_accounts()?;
-        self.jobs.push(Job::Remove { account: id.to_string() });
+        // Handing its Outbox over stops it too (`Job::HandOverOutbox`, the caller's).
+        if leaves != Leaves::Outbox {
+            self.jobs.push(Job::Remove { account: id.to_string() });
+        }
         if self.compose.as_ref().is_some_and(|c| c.account == id) {
             self.compose = None;
         }
@@ -346,49 +368,6 @@ impl Session {
         self.save_accounts()?;
         self.jobs.push(Job::SignIn { account: config });
         Ok(serde_json::json!({ "account": id, "signingIn": true }))
-    }
-
-    /// A Microsoft account that signs in with Microsoft moved from IMAP and SMTP to Microsoft
-    /// Graph (for a mailbox Microsoft won't open over IMAP). Graph names folders its own way, so
-    /// it starts again as a new account in the same place: its mail comes down from the server,
-    /// and what was only on this computer for it (unsent mail in the Outbox) goes.
-    pub fn use_graph(&mut self, id: &str) -> CmdResult {
-        self.accounts_writable()?;
-        let a = self.account(id).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
-        let c = a.config.clone();
-        let microsoft = c.oauth.as_deref() == Some("microsoft") || quatrelle_model::microsoft_password_account(&c);
-        if c.graph.is_some() || c.jmap.is_some() || c.ews.is_some() || c.pop.is_some() || !microsoft {
-            return Err(CmdError::Params("only a Microsoft account connected over IMAP can move to Microsoft Graph".into()));
-        }
-        if !quatrelle_model::microsoft_sign_in_possible(&c, &self.oauth_available) {
-            return Err(CmdError::Params("signing in with Microsoft isn't set up in this copy of Quatrelle".into()));
-        }
-        let at = self.accounts.iter().position(|x| x.config.id == id).unwrap_or(0);
-        // Starting again from the server: its old file isn't kept beside the new one.
-        self.drop_account(id, false)?;
-        let config = AccountConfig {
-            name: c.name,
-            email: c.email,
-            username: String::new(),
-            signature: c.signature,
-            oauth: Some("microsoft".into()),
-            graph: Some(quatrelle_model::GRAPH_URL.to_string()),
-            // Its own registration goes with it.
-            oauth_client_id: c.oauth_client_id,
-            oauth_tenant: c.oauth_tenant,
-            // The servers it was allowed to use go with it.
-            trusted_domains: c.trusted_domains,
-            ..Default::default()
-        };
-        let new = self.add_account(config, None)?;
-        if let Some(from) = self.accounts.iter().position(|x| x.config.id == new) {
-            let mut moved = self.accounts.remove(from);
-            moved.config.color = c.color;
-            self.accounts.insert(at.min(self.accounts.len()), moved);
-            self.save_accounts()?;
-        }
-        self.open_view(View::Folder { account: new.clone(), folder: "INBOX".into() });
-        Ok(serde_json::json!({ "account": new, "graph": true }))
     }
 
     /// What closing would lose: online-only accounts' mail still waiting to be sent, and their

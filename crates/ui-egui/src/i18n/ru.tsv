@@ -3206,3 +3206,4 @@ kind	Home	Домашний
 	Checking the settings…	Проверка настроек…
 	Add anyway	Всё равно добавить
 	Save anyway	Всё равно сохранить
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Часть почты из «Исходящих» пока не удалось перенести в учётную запись; это произойдёт при следующем запуске Quatrelle: {error}

@@ -429,6 +429,30 @@ impl Worker {
         self.after_sent(id, raw, sent_folder);
     }
 
+    /// Mail handed to this connection that it won't send now: the account stops (moving to
+    /// Microsoft Graph, its settings changed) with it still waiting, given over by the second
+    /// connection maybe. Kept in the Outbox, where the account's next connection, or the one it
+    /// moved to, sends it; dropped, its window waited for news of it that never came, and it
+    /// was lost. An account removed meanwhile keeps nothing.
+    pub(super) fn keep_unsent(&mut self) {
+        let unsent: Vec<Job> = self.queue.drain(..).filter(|j| matches!(j, Job::Send { .. })).collect();
+        for job in unsent {
+            let Job::Send { id, raw, from, recipients, sent_folder, .. } = job else { continue };
+            let item = OutboxItem { id, from, recipients, sent_folder, queued: now(), attempts: 0, error: Some("offline".into()), not_before: 0 };
+            let (store, account) = (&self.store, &self.acc.id);
+            match store.while_kept(account, self.removals, || store.outbox_add(account, &item, &raw)) {
+                Some(Ok(())) => self.sink.emit(Event::Queued { account: self.id(), id, error: "offline".into() }),
+                Some(Err(e)) => self.sink.emit(Event::SendFailed {
+                    account: self.id(),
+                    id,
+                    error: format!("the Outbox couldn't keep it: {e}"),
+                    unconfirmed: false,
+                }),
+                None => self.sink.emit(Event::SendFailed { account: self.id(), id, error: "the account was removed".into(), unconfirmed: false }),
+            }
+        }
+    }
+
     /// Send what waits in the Outbox, oldest first. Stops at the first failure that may clear
     /// up later (still offline); a message refused for good stays, marked `refused:` with the
     /// error, and one that may have gone (`Unconfirmed`) stays marked `unconfirmed:`: neither is

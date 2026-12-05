@@ -690,6 +690,11 @@ impl Session {
     /// `$RepliedAll`); on Exchange a reply after one takes Answered off first, for the reply to
     /// all's mark to go with it (the server makes nothing of that either).
     pub(super) fn mark_original(&mut self, key: MessageKey, flag: Flag, all: bool) {
+        // Its account gone (moved to Microsoft Graph as another, removed): nothing to mark, and
+        // nothing written in its place.
+        if self.account(&key.account).is_none() {
+            return;
+        }
         let exchange = self.account(&key.account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some());
         let other = if flag == Flag::Forwarded { Flag::Answered } else { Flag::Forwarded };
         let all = all && flag == Flag::Answered;

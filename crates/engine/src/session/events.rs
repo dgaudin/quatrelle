@@ -441,7 +441,9 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::Queued { id, error, .. } => {
+            Event::OutboxHandedOver { account, from, moved, error } => self.outbox_handed_over(&account, &from, moved, error),
+            Event::Queued { account, id, error } => {
+                self.offer_graph(&account, &error);
                 if let Some(c) = self.compose_by_id(id) {
                     // It's safe in the Outbox: as far as the user is concerned, the message is done
                     // (a Replied/Forwarded flag stays owed until delivery).
@@ -453,7 +455,8 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::SendFailed { id, error, unconfirmed, .. } => {
+            Event::SendFailed { account, id, error, unconfirmed } => {
+                self.offer_graph(&account, &error);
                 // Closed while it was being sent: open again, to be sent again or kept.
                 self.back_from_sent_away(id);
                 if let Some(c) = self.compose.iter_mut().chain(self.composes.iter_mut()).find(|c| c.id == id) {

@@ -123,6 +123,13 @@ pub enum NetError {
     /// Outbox, to go once the account is asked to connect again.
     #[error("{0}")]
     Split(String),
+    /// Microsoft won't take mail to send from this account over SMTP: its organisation turned
+    /// that off (issue #403), and signing in again never clears it. Said in full
+    /// ([`quatrelle_model::MICROSOFT_SMTP_CLOSED`], Microsoft's words after it). Not the
+    /// password's fault, so it isn't asked for; the message stays in the Outbox, to go once the
+    /// account moves to Microsoft Graph (or the organisation turns SMTP back on).
+    #[error("{0}")]
+    SmtpClosed(String),
     /// The item a change went to update isn't on the server any more (deleted there meanwhile),
     /// as its answer's code says: the server wins, the change made here goes.
     #[error("not on the server any more ({0})")]
@@ -144,11 +151,12 @@ impl NetError {
     }
 
     /// Whether sending may work later (keep the message in the Outbox rather than give up): a
-    /// refused sign-in, or one a proxy split, is the account's problem, not the message's, and
-    /// clears once signed in. A message that may have gone already (`Unconfirmed`) never is: sent
+    /// refused sign-in, one a proxy split, or sending over SMTP turned off by the organisation, is
+    /// the account's problem, not the message's, and clears once that's seen to. A message that may have gone already (`Unconfirmed`) never is: sent
     /// again unasked, it arrives twice.
     pub fn is_retryable(&self) -> bool {
-        self.is_fatal() || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Split(_) | NetError::Untrusted { .. })
+        self.is_fatal()
+            || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Split(_) | NetError::SmtpClosed(_) | NetError::Untrusted { .. })
     }
 
     /// Whether the server won't sign the account in: a refused password (`Auth`), or a sign-in a

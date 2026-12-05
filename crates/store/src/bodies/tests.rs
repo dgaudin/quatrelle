@@ -104,3 +104,38 @@ fn the_sources_written_are_noted_once_for_the_window() {
     assert_eq!((keys.len(), dropped), (ARRIVALS_MAX, 2));
     assert_eq!(keys.first(), Some(&key(2)), "the oldest were let go");
 }
+
+/// What waits in an account's Outbox moves to another's (an account moving to Microsoft Graph,
+/// #403), each message once, whatever stops the move on the way: never listed in both (both
+/// accounts would send it), never in neither (lost). A message taken out already doesn't come
+/// back.
+#[test]
+fn the_outbox_moves_to_another_account_each_message_once() {
+    let s = Store::failing();
+    let ids = |a: &str| s.outbox(a).iter().map(|i| i.id).collect::<Vec<u64>>();
+    for id in [7, 8, 9] {
+        s.outbox_add("a1", &waiting(id), format!("m{id}").as_bytes()).unwrap();
+    }
+    // 8 sent already, its files left behind its mark.
+    s.fail(None, Some("a1/outbox/8.json|a1/outbox/8.eml"));
+    s.outbox_remove("a1", 8).unwrap();
+    // 9 can't be taken out of a1's: it stays a1's alone.
+    s.fail(None, Some("a1/outbox/9.json|a1/outbox/9.eml|a1/outbox/9.gone"));
+    assert!(s.outbox_hand_over("a1", "a2").is_err());
+    assert_eq!((ids("a1"), ids("a2")), (vec![9], vec![7]));
+    // Taken out of a1's, then a2's list can't be written: listed nowhere, until the move is
+    // made again, which lists it in a2's.
+    s.fail(None, Some("a2/outbox/9.json"));
+    assert!(s.outbox_hand_over("a1", "a2").is_err());
+    assert_eq!((ids("a1"), ids("a2")), (vec![], vec![7]));
+    s.fail(None, None);
+    assert_eq!(s.outbox_hand_over("a1", "a2").unwrap(), 1);
+    assert_eq!((ids("a1"), ids("a2")), (vec![], vec![7, 9]));
+    assert_eq!(s.outbox_raw("a2", 9).unwrap(), b"m9");
+    assert_eq!(s.outbox("a2").first(), Some(&waiting(7)));
+    // Sent from a2 since: nothing comes back.
+    s.outbox_remove("a2", 7).unwrap();
+    assert_eq!(s.outbox_hand_over("a1", "a2").unwrap(), 0);
+    assert_eq!(ids("a2"), [9]);
+    assert_eq!(s.outbox_hand_over("a2", "a2").unwrap(), 0);
+}

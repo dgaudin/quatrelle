@@ -3217,3 +3217,4 @@ kind	Home	住家
 	Checking the settings…	正在檢查設定…
 	Add anyway	仍要新增
 	Save anyway	仍要儲存
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	寄件匣中等待的部分郵件尚未能移到該帳戶；將在 Quatrelle 下次啟動時移過去: {error}

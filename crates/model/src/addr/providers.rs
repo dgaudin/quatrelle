@@ -86,6 +86,13 @@ pub const MICROSOFT_NO_PASSWORDS: &str = "Microsoft doesn't accept passwords fro
 /// with this, so the UI can offer what helps (signing in again, or Microsoft Graph).
 pub const MICROSOFT_IMAP_CLOSED: &str = "Microsoft signed you in, but its mail server won't open this mailbox over IMAP";
 
+/// Why mail from a Microsoft account wasn't sent: its organisation has turned off signing in to
+/// send over SMTP (Microsoft's "535 5.7.139 … SmtpClientAuthentication is disabled", issue
+/// #403), which signing in again never clears. The error starts with this, followed by `: ` and
+/// Microsoft's own words (cut short); free of `: ` itself, so the interface can say it in its
+/// language, and offer Microsoft Graph, which sends without SMTP.
+pub const MICROSOFT_SMTP_CLOSED: &str = "Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off";
+
 /// Why an on-premises Exchange account can't sign in although its password is right: a proxy in
 /// front of Exchange passes the two halves of each NTLM sign-in to different servers (issue
 /// #372). The status starts with this, followed by `: ` and the two servers' names as they call

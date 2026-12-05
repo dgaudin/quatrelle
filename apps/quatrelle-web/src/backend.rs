@@ -490,6 +490,7 @@ async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::CheckUpdates
         | Job::StopSearch
         | Job::Remove { .. }
+        | Job::HandOverOutbox { .. }
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::Discover { .. }
@@ -764,6 +765,21 @@ impl Backend for WebBackend {
             Job::Start { account, password } => accounts::start(sh, account, password),
             Job::Remove { account } => {
                 sh.borrow_mut().accounts.remove(&account);
+            }
+            // No IMAP account here to move to Microsoft Graph from; handed over all the same.
+            Job::HandOverOutbox { from, to } => {
+                sh.borrow_mut().accounts.remove(&from);
+                let st = store(sh);
+                let (moved, error) = match st.outbox_hand_over(&from, &to) {
+                    Ok(n) => {
+                        if let Err(e) = st.delete_account(&from) {
+                            log::warn!("{from}: {e}");
+                        }
+                        (n, None)
+                    }
+                    Err(e) => (0, Some(e.to_string())),
+                };
+                emit(sh, Event::OutboxHandedOver { account: to, from, moved, error });
             }
             Job::StopSearch => sh.borrow_mut().search = 0,
             other => {

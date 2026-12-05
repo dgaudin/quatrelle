@@ -15,6 +15,9 @@ pub(crate) use arrivals::Arrivals;
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).
 const GONE: &str = ".gone";
+/// The end of a message's bookkeeping copied to another account's Outbox, not listed there until
+/// taken out of its own ([`Store::outbox_hand_over`]).
+const MOVING: &str = ".moving";
 
 impl Store {
     pub fn read_body(&self, key: &MessageKey) -> Option<Vec<u8>> {
@@ -199,6 +202,54 @@ impl Store {
         if swept > 0 || held > 0 {
             log::info!("{account}: Outbox: {swept} messages taken out earlier cleared away, {held} still have files left");
         }
+    }
+
+    /// What waits in `from`'s Outbox moved to `to`'s (an account started again under another
+    /// id: moving to Microsoft Graph, issue #403), each message once, and never listed in both,
+    /// where both accounts would send it: its source and its bookkeeping are copied to `to`'s
+    /// unlisted (`<id>.moving`), it's taken out of `from`'s ([`Store::outbox_remove`]), then
+    /// listed in `to`'s. A move cut short (an error, Quatrelle closed) leaves it unlisted in
+    /// `to`'s, listed in `from`'s or nowhere: the next move takes it from where it is. What
+    /// `from`'s doesn't list (sent, its files left behind a mark) doesn't move. To be called once
+    /// nothing sends from `from` any more. How many messages were listed in `to`'s; an error stops
+    /// at the message that couldn't move, the rest staying where they are, to move later.
+    pub fn outbox_hand_over(&self, from: &str, to: &str) -> Result<usize> {
+        if from == to {
+            return Ok(0);
+        }
+        let (src, dst) = (self.outbox_dir(from), self.outbox_dir(to));
+        let waiting: Vec<OutboxItem> = self.outbox(from);
+        let mut moved = 0;
+        // Moves cut short once taken out of `from`'s: listed in `to`'s now.
+        for (name, path) in self.files.list(&dst) {
+            let Some(id) = name.strip_suffix(MOVING).and_then(|id| id.parse::<u64>().ok()) else { continue };
+            if waiting.iter().any(|i| i.id == id) {
+                continue;
+            }
+            match self.files.read(&path).ok().and_then(|b| serde_json::from_slice::<OutboxItem>(&b).ok()) {
+                Some(item) if item.id == id && self.files.is_file(&dst.join(format!("{id}.eml"))) => {
+                    self.write_json(&dst.join(format!("{id}.json")), &item)?;
+                    moved += 1;
+                }
+                _ => log::warn!("{to}: a message moved from another account's Outbox couldn't be read back"),
+            }
+            let _ = self.files.remove_file(&path);
+        }
+        for item in waiting {
+            let id = item.id;
+            let raw = self.files.read(&src.join(format!("{id}.eml"))).map_err(io_err(&src))?;
+            let (mark, moving) = (dst.join(format!("{id}{GONE}")), dst.join(format!("{id}{MOVING}")));
+            if let Some(e) = self.left_after_removal(&mark) {
+                return Err(io_err(&mark)(e));
+            }
+            self.files.write(&dst.join(format!("{id}.eml")), &raw)?;
+            self.write_json(&moving, &item)?;
+            self.outbox_remove(from, id)?;
+            self.write_json(&dst.join(format!("{id}.json")), &item)?;
+            let _ = self.files.remove_file(&moving);
+            moved += 1;
+        }
+        Ok(moved)
     }
 
     /// Removes a file of the Outbox, and says why it's still there when it is: its removal failed,

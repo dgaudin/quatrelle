@@ -7,6 +7,7 @@ use super::*;
 
 mod checking;
 mod data_file;
+mod handing_over;
 mod importing;
 #[cfg(test)]
 pub(super) use importing::{kept, said_copied};
@@ -380,14 +381,9 @@ impl Pool {
             }
             Job::Remove { account } => {
                 self.stop(&account);
-                if let Some(c) = self.configs.remove(&account) {
-                    self.creds.delete(&c);
-                    self.creds.delete_smtp(&c);
-                    // Its certificates' keys and its OpenPGP keys go with it.
-                    smime::forget_all(self.creds.as_ref(), &c);
-                    pgp::forget_all(self.creds.as_ref(), &c);
-                }
+                self.forget(&account);
             }
+            Job::HandOverOutbox { from, to } => self.hand_over_outbox(from, to),
             Job::Search { account, query, .. } if !self.workers.contains_key(&account) => {
                 // No connection: the local index's answer stands.
                 self.sink.emit(Event::Found { account, query, items: Vec::new(), error: Some("the account is offline".into()) });
@@ -668,6 +664,16 @@ impl Pool {
             Err(e) => self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::Error { error: e.to_string() } }),
         }
         self.configs.insert(account.id.clone(), account);
+    }
+
+    /// An account gone: its passwords, its certificates' keys and its OpenPGP keys go with it.
+    fn forget(&mut self, account: &str) {
+        if let Some(c) = self.configs.remove(account) {
+            self.creds.delete(&c);
+            self.creds.delete_smtp(&c);
+            smime::forget_all(self.creds.as_ref(), &c);
+            pgp::forget_all(self.creds.as_ref(), &c);
+        }
     }
 
     fn stop(&mut self, account: &str) {

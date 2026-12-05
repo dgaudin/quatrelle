@@ -114,6 +114,11 @@ pub enum Job {
     SmtpPassword { account: AccountConfig, password: Secret },
     /// Stop the worker and forget the stored password.
     Remove { account: String },
+    /// Account `from` is gone, started again as `to` (Use Microsoft Graph): its worker stopped
+    /// and its passwords forgotten, as [`Job::Remove`]; once its connections have ended (whatever
+    /// they were sending has gone or come back to its Outbox), what waits in its Outbox moves to
+    /// `to`'s, each message once, and its files go. [`Event::OutboxHandedOver`] says so.
+    HandOverOutbox { from: String, to: String },
     /// Refresh the folder list and every folder.
     SyncAll { account: String },
     /// Refresh one folder (new mail, flag changes, deletions).
@@ -481,6 +486,7 @@ impl Job {
                 &key.account
             }
             Job::Remove { account }
+            | Job::HandOverOutbox { from: account, .. }
             | Job::SyncAll { account }
             | Job::SyncFolder { account, .. }
             | Job::MoreMail { account, .. }

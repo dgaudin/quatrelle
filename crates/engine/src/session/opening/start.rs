@@ -32,6 +32,9 @@ impl Session {
             showing_more: None,
             ask_password: Vec::new(),
             asked_password: HashSet::new(),
+            ask_graph: Vec::new(),
+            asked_graph: HashSet::new(),
+            outbox_moves: Vec::new(),
             ask_trust: Vec::new(),
             asked_trust: HashSet::new(),
             refused_trust: HashSet::new(),
@@ -200,6 +203,10 @@ impl Session {
             update: UpdateCheck::NotAsked,
         };
         s.load_documents();
+        // Outboxes whose hand-over was cut short, handed over again ahead of the accounts' starts.
+        let moves =
+            s.store.as_ref().and_then(|st| st.load_doc::<Vec<(String, String)>>(crate::session::accounts::OUTBOX_MOVES).ok()).unwrap_or_default();
+        s.resume_outbox_moves(moves);
         let mut local = Vec::new();
         for a in &s.accounts {
             if a.is_local() {

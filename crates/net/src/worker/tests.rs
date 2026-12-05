@@ -14,6 +14,7 @@ mod outbox_once;
 mod read_errors;
 mod removed;
 mod sieve_rules;
+mod smtp_closed;
 mod unconfirmed;
 mod zones;
 

@@ -3204,3 +3204,4 @@ kind	Home	집
 	Checking the settings…	설정 확인 중…
 	Add anyway	그래도 추가
 	Save anyway	그래도 저장
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	보낼 편지함에서 기다리는 메일 일부를 아직 계정으로 옮기지 못했습니다. Quatrelle을 다시 시작할 때 옮깁니다: {error}

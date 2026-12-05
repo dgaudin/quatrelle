@@ -3206,3 +3206,4 @@ kind	Home	Privat
 	Checking the settings…	Einstellungen werden geprüft…
 	Add anyway	Trotzdem hinzufügen
 	Save anyway	Trotzdem speichern
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Einige E-Mails im Postausgang konnten noch nicht zum Konto wechseln; das geschieht beim nächsten Start von Quatrelle: {error}

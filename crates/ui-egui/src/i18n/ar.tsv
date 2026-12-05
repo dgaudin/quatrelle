@@ -3210,3 +3210,4 @@ kind	Home	المنزل
 	Checking the settings…	جارٍ التحقق من الإعدادات…
 	Add anyway	إضافة على أي حال
 	Save anyway	حفظ على أي حال
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	تعذّر حتى الآن نقل بعض البريد المنتظر في علبة الصادر إلى الحساب؛ سيُنقل عند بدء Quatrelle من جديد: {error}

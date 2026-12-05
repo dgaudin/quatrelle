@@ -3204,3 +3204,4 @@ kind	Home	Casa
 	Checking the settings…	Verifica delle impostazioni…
 	Add anyway	Aggiungi comunque
 	Save anyway	Salva comunque
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Parte della posta in attesa in Posta in uscita non è ancora passata all'account; lo farà al prossimo avvio di Quatrelle: {error}

@@ -43,7 +43,7 @@ impl From<NetError> for quatrelle_jmap::Error {
             NetError::Bad(m) => E::Bad(m),
             NetError::Auth(m) => E::Auth(m),
             NetError::Closed(m) => E::Closed(m),
-            NetError::Smtp(m) | NetError::Later(m) => E::Send(m),
+            NetError::Smtp(m) | NetError::Later(m) | NetError::SmtpClosed(m) => E::Send(m),
             NetError::Unconfirmed(m) => E::Unconfirmed(m),
             NetError::Store(e) => E::Store(e),
             NetError::Untrusted { site } => E::Untrusted { site },

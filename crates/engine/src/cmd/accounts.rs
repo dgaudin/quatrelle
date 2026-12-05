@@ -133,7 +133,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let id = p::req_str(v, "account")?.to_string();
             s.use_graph(&id)
         })
-        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP)"#),
+        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP or won't send from over SMTP; what waits in its Outbox goes with it, to be sent through Graph)"#),
         CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password).params(r#"{"account": string, "password": string}"#),
         // The servers an account's password or sign-in may go to, besides its own: a server that
         // proposes another domain is asked about first (`Session.ask_trust`).

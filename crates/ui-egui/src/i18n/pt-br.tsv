@@ -3205,3 +3205,4 @@ kind	Home	Residencial
 	Checking the settings…	Verificando as configurações…
 	Add anyway	Adicionar mesmo assim
 	Save anyway	Salvar mesmo assim
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Parte do e-mail aguardando na Caixa de saída ainda não pôde passar para a conta; isso acontecerá quando o Quatrelle iniciar de novo: {error}

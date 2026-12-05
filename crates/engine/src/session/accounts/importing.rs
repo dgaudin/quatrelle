@@ -206,7 +206,7 @@ impl Session {
         match error {
             Some(e) if !came_in && !keep => {
                 // Nothing came in: the account goes again, and the file it was starting.
-                let _ = self.drop_account(account, false);
+                let _ = self.drop_account(account, Leaves::Nothing);
                 self.notice_with("{name} could not be opened: {error}", &[("name", &name), ("error", &e)], true);
             }
             Some(e) if !came_in => {

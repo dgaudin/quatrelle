@@ -3202,3 +3202,4 @@ kind	Home	自宅
 	Checking the settings…	設定を確認しています…
 	Add anyway	このまま追加
 	Save anyway	このまま保存
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	送信トレイで待機中のメールの一部をまだアカウントに移せませんでした。Quatrelle の次回起動時に移します: {error}

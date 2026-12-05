@@ -134,6 +134,7 @@ impl Worker {
         if let Some(Conn::Imap(c)) = self.conn.as_mut() {
             c.logout();
         }
+        self.keep_unsent();
     }
 
     /// One turn of the account's loop: a job, a connection, a sync, or a wait for mail. `false`

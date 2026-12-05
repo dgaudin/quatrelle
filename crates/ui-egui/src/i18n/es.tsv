@@ -3206,3 +3206,4 @@ kind	Home	Particular
 	Checking the settings…	Comprobando la configuración…
 	Add anyway	Agregar de todos modos
 	Save anyway	Guardar de todos modos
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Parte del correo en espera en la Bandeja de salida aún no ha podido pasar a la cuenta; lo hará cuando Quatrelle vuelva a iniciarse: {error}

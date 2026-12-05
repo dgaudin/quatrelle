@@ -3206,3 +3206,4 @@ kind	Home	Domicile
 	Checking the settings…	Vérification des paramètres…
 	Add anyway	Ajouter quand même
 	Save anyway	Enregistrer quand même
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Une partie du courrier en attente dans la boîte d’envoi n’a pas encore pu passer au compte ; elle le fera au prochain démarrage de Quatrelle : {error}

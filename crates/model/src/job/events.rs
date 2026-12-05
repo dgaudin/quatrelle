@@ -106,6 +106,17 @@ pub enum Event {
         id: u64,
         error: String,
     },
+    /// What waited in account `from`'s Outbox is in `account`'s now ([`Job::HandOverOutbox`]):
+    /// `moved` messages, once `from`'s connections had ended. `error`: some couldn't be moved
+    /// yet; they stay in `from`'s files, to be moved when Quatrelle next starts.
+    ///
+    /// [`Job::HandOverOutbox`]: crate::Job::HandOverOutbox
+    OutboxHandedOver {
+        account: String,
+        from: String,
+        moved: usize,
+        error: Option<String>,
+    },
     /// A mailbox change could not be applied on the server (it was rolled back locally).
     OpFailed {
         account: String,

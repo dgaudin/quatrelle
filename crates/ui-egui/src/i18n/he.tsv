@@ -3201,3 +3201,4 @@ kind	Home	בית
 	Checking the settings…	בודק את ההגדרות…
 	Add anyway	להוסיף בכל זאת
 	Save anyway	לשמור בכל זאת
+	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	חלק מהדואר הממתין בדואר היוצא עדיין לא עבר לחשבון; הוא יעבור כש-Quatrelle יופעל מחדש: {error}
