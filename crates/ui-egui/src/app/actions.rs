@@ -670,7 +670,8 @@ impl MailApp {
         if let SyncStatus::Error { error } = &status
             && error.starts_with(quatrelle_engine::model::MICROSOFT_IMAP_CLOSED)
         {
-            self.ui.dialog = Some(Dialog::MailboxClosed { account: id.to_string(), email: config.email.clone(), error: error.clone() });
+            self.ui.dialog =
+                Some(Dialog::MailboxClosed { account: id.to_string(), email: config.email.clone(), error: error.clone(), sending: false });
             return;
         }
         // A Microsoft account with a password, which Microsoft refuses: Sign in with Microsoft.

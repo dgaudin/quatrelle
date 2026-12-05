@@ -3207,3 +3207,8 @@ kind	Home	Домашний
 	Add anyway	Всё равно добавить
 	Save anyway	Всё равно сохранить
 	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Часть почты из «Исходящих» пока не удалось перенести в учётную запись; это произойдёт при следующем запуске Quatrelle: {error}
+	Mail can't be sent	Не удаётся отправить почту
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off	Microsoft не принимает почту для отправки с этой учётной записи по SMTP; организация это отключила
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft не принимает почту для отправки с этой учётной записи по SMTP; организация это отключила: {error}
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph отправляет почту без SMTP и также подключает календарь и контакты учётной записи. Учётная запись начинается заново через него: почта загружается с сервера, а то, что ждёт в папке «Исходящие», отправляется через него.
+	Use Microsoft Graph…	Использовать Microsoft Graph…

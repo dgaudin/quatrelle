@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! What the engine waits to ask about (a password, another domain, a data file changed), asked
-//! one at a time, once nothing else is open.
+//! What the engine waits to ask about (a password, another domain, a data file changed,
+//! Microsoft Graph for mail SMTP won't take), asked one at a time, once nothing else is open.
 
 use crate::*;
 
@@ -33,6 +33,15 @@ impl MailApp {
             let account = self.session.ask_import.remove(0);
             if self.session.account(&account).is_some() {
                 self.ui.dialog = Some(Dialog::ImportChanged { account });
+            }
+        }
+        // Mail the organisation won't let go over SMTP: Microsoft Graph offered, as where IMAP is
+        // closed (issue #403). One that can't move any more (moved, gone) has nothing to ask.
+        while self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_graph.is_empty() {
+            let id = self.session.ask_graph.remove(0);
+            if let Some(email) = self.session.account(&id).filter(|_| self.session.can_use_graph(&id)).map(|a| a.config.email.clone()) {
+                let error = quatrelle_engine::model::MICROSOFT_SMTP_CLOSED.to_string();
+                self.ui.dialog = Some(Dialog::MailboxClosed { account: id, email, error, sending: true });
             }
         }
     }

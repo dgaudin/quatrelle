@@ -3206,3 +3206,8 @@ kind	Home	Residencial
 	Add anyway	Adicionar mesmo assim
 	Save anyway	Salvar mesmo assim
 	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Parte do e-mail aguardando na Caixa de saída ainda não pôde passar para a conta; isso acontecerá quando o Quatrelle iniciar de novo: {error}
+	Mail can't be sent	Não é possível enviar o e-mail
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off	A Microsoft não aceita e-mails para enviar desta conta por SMTP; a organização desativou isso
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	A Microsoft não aceita e-mails para enviar desta conta por SMTP; a organização desativou isso: {error}
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	O Microsoft Graph envia e-mails sem SMTP e também traz o calendário e os contatos da conta. A conta recomeça por ele: os e-mails são baixados do servidor, e o que está aguardando na Caixa de saída é enviado por ele.
+	Use Microsoft Graph…	Usar o Microsoft Graph…

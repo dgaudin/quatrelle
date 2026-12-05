@@ -3205,3 +3205,8 @@ kind	Home	집
 	Add anyway	그래도 추가
 	Save anyway	그래도 저장
 	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	보낼 편지함에서 기다리는 메일 일부를 아직 계정으로 옮기지 못했습니다. Quatrelle을 다시 시작할 때 옮깁니다: {error}
+	Mail can't be sent	메일을 보낼 수 없습니다
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off	Microsoft가 이 계정에서 SMTP로 보내는 메일을 받지 않습니다. 조직에서 이 기능을 껐습니다
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft가 이 계정에서 SMTP로 보내는 메일을 받지 않습니다. 조직에서 이 기능을 껐습니다: {error}
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph는 SMTP 없이 메일을 보내며 계정의 일정과 연락처도 가져옵니다. 계정은 Graph를 통해 다시 시작됩니다. 메일은 서버에서 내려받고, 보낼 편지함에서 기다리는 메일은 Graph를 통해 보내집니다.
+	Use Microsoft Graph…	Microsoft Graph 사용…

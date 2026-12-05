@@ -167,11 +167,15 @@ pub enum Dialog {
         account: String,
         email: String,
     },
-    /// Microsoft signed the account in but won't open its mailbox over IMAP: why, and the way out.
+    /// Microsoft signed the account in but won't open its mailbox over IMAP, or won't take its
+    /// mail to send over SMTP: why, and the way out.
     MailboxClosed {
         account: String,
         email: String,
         error: String,
+        /// It's sending that's closed: the organisation turned off sending over SMTP (issue
+        /// #403), not IMAP.
+        sending: bool,
     },
     Signature(Box<SignatureForm>),
     /// An account's name, user name and servers.

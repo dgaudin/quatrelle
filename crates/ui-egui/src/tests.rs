@@ -360,6 +360,13 @@ pub(crate) fn tour() {
                 account: "sample".into(),
                 email: "zoe@hotmail.com".into(),
                 error: format!("{}. Turn on IMAP on Outlook.com.", quatrelle_engine::model::MICROSOFT_IMAP_CLOSED),
+                sending: false,
+            },
+            Dialog::MailboxClosed {
+                account: "sample".into(),
+                email: "zoe@studio.example".into(),
+                error: quatrelle_engine::model::MICROSOFT_SMTP_CLOSED.into(),
+                sending: true,
             },
             Dialog::add_account_with("zoe@hotmail.com", true),
             Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))),

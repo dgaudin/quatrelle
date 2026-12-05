@@ -375,7 +375,11 @@ pub(super) fn actions(
     placed: bool,
     acts: &mut Vec<Action>,
 ) {
-    if let Some((_, item)) = s.outbox_entry(&r.key) {
+    if let Some((account, item)) = s.outbox_entry(&r.key) {
+        // Microsoft won't take it over SMTP (issue #403): Microsoft Graph, which sends without it,
+        // offered where the account can move there, asked first as the window asks.
+        let graph = Session::outbox_trouble(&item).is_some_and(|(_, e)| e.starts_with(quatrelle_engine::model::MICROSOFT_SMTP_CLOSED))
+            && s.can_use_graph(&account);
         egui::Frame::new().fill(t.warn.gamma_multiply(0.12)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
             let why = match Session::outbox_trouble(&item) {
                 // The server never said whether it took it: it may have gone, and Send now sends it
@@ -398,6 +402,11 @@ pub(super) fn actions(
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
+            if graph && widgets::pill_button(ui, Icon::Sync, "Use Microsoft Graph…", &t).clicked() {
+                let email = s.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
+                let error = quatrelle_engine::model::MICROSOFT_SMTP_CLOSED.to_string();
+                acts.push(Action::Dialog(crate::dialogs::Dialog::MailboxClosed { account: account.clone(), email, error, sending: true }));
+            }
             if widgets::pill_button(ui, Icon::Send, "Send now", &t).clicked() {
                 acts.push(Action::Run("outbox.send", json!({"key": r.key.to_id()})));
             }

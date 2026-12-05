@@ -3205,3 +3205,8 @@ kind	Home	Casa
 	Add anyway	Aggiungi comunque
 	Save anyway	Salva comunque
 	Some mail waiting in the Outbox couldn't move to the account yet; it will when Quatrelle starts again: {error}	Parte della posta in attesa in Posta in uscita non è ancora passata all'account; lo farà al prossimo avvio di Quatrelle: {error}
+	Mail can't be sent	Impossibile inviare la posta
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off	Microsoft non accetta posta da inviare da questo account tramite SMTP; la sua organizzazione l'ha disattivato
+	Microsoft won't take mail to send from this account over SMTP; its organisation has turned that off: {error}	Microsoft non accetta posta da inviare da questo account tramite SMTP; la sua organizzazione l'ha disattivato: {error}
+	Microsoft Graph sends mail without SMTP, and brings the account's calendar and contacts too. The account starts again through it: its mail comes down from the server, and what's waiting in the Outbox is sent through it.	Microsoft Graph invia la posta senza SMTP e porta anche il calendario e i contatti dell'account. L'account riparte tramite esso: la sua posta viene scaricata dal server e ciò che attende nella Posta in uscita viene inviato tramite esso.
+	Use Microsoft Graph…	Usa Microsoft Graph…

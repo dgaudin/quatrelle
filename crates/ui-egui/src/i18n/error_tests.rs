@@ -274,3 +274,21 @@ fn a_proxy_splitting_the_sign_in_is_translated() {
     assert!(said.ends_with("EX01, EX02"), "the servers' names changed: {said}");
     assert!(!said.contains("halves"), "left in English: {said}");
 }
+
+/// Mail Microsoft won't take over SMTP (issue #403): the model's wording alone (the window's
+/// question) and before Microsoft's words, which `i18n::error` leaves as they came.
+#[test]
+fn sending_turned_off_has_a_line_in_every_catalog() {
+    let head = quatrelle_engine::model::MICROSOFT_SMTP_CLOSED;
+    assert!(!head.contains(": "), "the head must be free of ': ': `i18n::error` cuts at the first");
+    let key = format!("{head}: {{error}}");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        assert!(lang.catalog().get(head).is_some(), "{}: no line for {head}", lang.code);
+        let line = lang.catalog().get(key.as_str()).unwrap_or_else(|| panic!("{}: no line for {key}", lang.code));
+        assert!(line.ends_with("{error}"), "{}: the value goes at the end: {line}", lang.code);
+    }
+    set_current(Lang::from_code("de").unwrap_or(Lang::EN));
+    let said = error(&format!("{head}: permanent error (535): 5.7.139 SmtpClientAuthentication is disabled for the Tenant."));
+    set_current(Lang::EN);
+    assert!(said.starts_with("Microsoft nimmt") && said.ends_with("5.7.139 SmtpClientAuthentication is disabled for the Tenant."), "{said}");
+}

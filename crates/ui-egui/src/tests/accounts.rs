@@ -12,6 +12,7 @@ mod importing;
 mod pgp;
 mod recovering;
 mod sections;
+mod sending_off;
 mod settings;
 mod trust;
 
