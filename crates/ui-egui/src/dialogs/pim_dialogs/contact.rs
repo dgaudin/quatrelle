@@ -305,7 +305,7 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
             field(ui, &mut page.value, "", (ui.available_width() - 128.0).max(120.0));
             // A kind the form has no name for shows as Other and stays until another is chosen.
             let shown = PAGE_KINDS.iter().position(|(_, k)| *k == page.kind).unwrap_or(2);
-            let name = |i: usize| tl!(PAGE_KINDS.get(i).map_or("Other", |(n, _)| *n));
+            let name = |i: usize| crate::i18n::tc("kind", PAGE_KINDS.get(i).map_or("Other", |(n, _)| *n));
             egui::ComboBox::from_id_salt(("contact-page-kind", i))
                 .width(120.0)
                 .selected_text(name(shown))
@@ -419,7 +419,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Acti
             let shown = f.address_shown.min(2);
             let name = |i: usize| match i {
                 0 => tl!("Business"),
-                1 => tl!("Home"),
+                1 => crate::i18n::tc("kind", "Home"),
                 _ => tl!("Other"),
             };
             egui::ComboBox::from_id_salt("contact-address").selected_text(name(shown)).show_ui(ui, |ui| {

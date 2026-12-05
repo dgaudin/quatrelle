@@ -405,6 +405,11 @@ fn tags_templates_and_dates() {
     assert_eq!(t("Delete"), "Löschen");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Archivieren", "Archiv"), "the command, then the folder");
     assert_eq!(tc("folder", "Projects"), "Projects");
+    // A contact's home number, address or page isn't the ribbon's Home tab.
+    assert_eq!((t("Home"), tc("kind", "Home")), ("Start", "Privat"), "the tab, then what a number is");
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    assert_eq!((t("Home"), tc("kind", "Home")), ("Accueil", "Domicile"));
+    assert_eq!(tc("kind", "Business"), t("Business"), "no context: the plain word");
     set_current(Lang::EN);
     assert_eq!(date("Wed 21:51"), "Wed 21:51");
 }

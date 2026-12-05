@@ -124,7 +124,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             for a in c.addresses.iter().filter(|a| !a.is_empty()) {
                 let kind = match a.kind.as_str() {
                     "work" => tl!("Business"),
-                    "home" => tl!("Home"),
+                    "home" => crate::i18n::tc("kind", "Home"),
                     _ => tl!("Other"),
                 };
                 let lines =
@@ -281,7 +281,7 @@ pub(crate) fn write_to(name: &str, email: &str) -> [Action; 3] {
 fn phone_kind(kind: &str) -> &'static str {
     match kind {
         "work" | "voice" => tl!("Business"),
-        "home" => tl!("Home"),
+        "home" => crate::i18n::tc("kind", "Home"),
         "cell" | "mobile" => tl!("Mobile"),
         "fax" => tl!("Fax"),
         "pager" => tl!("Pager"),
