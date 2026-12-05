@@ -204,6 +204,23 @@ fn a_box_says_how_many_it_left_out() {
     assert!(texts.iter().filter(|t| t.starts_with("Event")).all(|t| !t.contains("rather long title")), "cut at the width: {texts:?}");
 }
 
+/// A line kept on one line (a month's day's box) is cut at whole words with "…", after the
+/// runs before it (the event's time): never in the middle of a word as "Team stan".
+#[test]
+fn a_line_kept_on_one_line_is_cut_at_whole_words() {
+    let faces = writer::faces(None).0;
+    let line = vec![Run { color: Some([128, 128, 128]), ..run("09:30 ") }, run("Team stand-up meeting")];
+    let width = 70.0;
+    let laid = blocks::wrap_runs(&faces, &[line], width, true);
+    let text: String = laid.iter().flat_map(|l| l.pieces.iter().map(|p| p.text.as_str())).collect();
+    assert_eq!(text, "09:30 Team…", "the time kept, the title at whole words");
+    assert!(laid.iter().all(|l| l.pieces.iter().map(|p| p.width).sum::<f32>() <= width + 0.01), "within the box: {laid:?}");
+    // What fits is left as it is.
+    let short = blocks::wrap_runs(&faces, &[vec![run("09:30 "), run("Team")]], 200.0, true);
+    let text: String = short.iter().flat_map(|l| l.pieces.iter().map(|p| p.text.as_str())).collect();
+    assert_eq!(text, "09:30 Team");
+}
+
 /// A line is never cut inside a character's cluster: an accent typed after its letter, an
 /// emoji with its skin tone, a family joined by ZWJ stay whole.
 #[test]

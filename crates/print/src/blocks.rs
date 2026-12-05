@@ -94,8 +94,17 @@ impl Filling<'_, '_> {
 }
 
 /// `lines`, each its runs, wrapped to `width` at spaces (a word longer than a line in pieces,
-/// never inside a character's cluster); `nowrap`, each kept on one line, cut where it's full.
+/// never inside a character's cluster); `nowrap`, each kept on one line, its last run cut at
+/// whole words with "…" where it's full ([`crate::whole_words`], as a month's day's box shows
+/// an event: "Team…", not "Team stan").
 pub(crate) fn wrap_runs(faces: &[Face<'_>], lines: &[Vec<Run>], width: f32, nowrap: bool) -> Vec<Laid> {
+    let fitted: Vec<Vec<Run>>;
+    let lines = if nowrap {
+        fitted = lines.iter().map(|l| one_line(faces, l, width.max(1.0))).collect();
+        &fitted[..]
+    } else {
+        lines
+    };
     let mut f = Filling { faces, width: width.max(1.0), out: Vec::new(), line: Laid::default(), x: 0.0 };
     'lines: for line in lines {
         let mut size = TEXT_SIZE;
@@ -159,6 +168,23 @@ pub(crate) fn wrap_runs(faces: &[Face<'_>], lines: &[Vec<Run>], width: f32, nowr
         }
     }
     f.out
+}
+
+/// A line of runs kept to `width`: unchanged when it fits (or holds a line break, cut there),
+/// else its last run cut at whole words with "…" after the runs before it, as much of its
+/// first word as fits when no whole one does.
+fn one_line(faces: &[Face<'_>], line: &[Run], width: f32) -> Vec<Run> {
+    let size = |r: &Run| r.size.filter(|s| s.is_finite() && *s > 0.0).map_or(TEXT_SIZE, |s| s.min(72.0));
+    let wide = |r: &Run, text: &str| faces.get(usize::from(r.bold)).or_else(|| faces.first()).map_or(0.0, |f| f.text_width(text, size(r)));
+    let Some((last, before)) = line.split_last() else { return Vec::new() };
+    let used: f32 = before.iter().map(|r| wide(r, &r.text)).sum();
+    if last.text.contains('\n') || used + wide(last, &last.text) <= width {
+        return line.to_vec();
+    }
+    let cut = crate::whole_words(&last.text, 1, true, |s| used + wide(last, s) <= width);
+    let mut out = before.to_vec();
+    out.push(Run { text: cut.into_iter().next().unwrap_or_default(), ..last.clone() });
+    out
 }
 
 /// The operators drawing a laid line at `x`, its top at `top`.
