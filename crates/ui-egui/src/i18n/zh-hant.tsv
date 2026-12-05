@@ -3144,3 +3144,5 @@ presence	Offline	離線
 	Some keys in {file} were left out: {keys}	{file} 中的部分按鍵已略過：{keys}
 	Play the system's new mail sound	播放系統的新郵件提示音
 	The sound the system has for new mail, at the system's volume	系統為新郵件設定的聲音，使用系統音量
+	It says inside that it's from {claimed}, but no signature confirms that.	郵件內部聲稱來自 {claimed}，但沒有簽章能證實這一點。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	顯示的是郵件伺服器接收它時的寄件地址。請謹慎對待其中的要求。

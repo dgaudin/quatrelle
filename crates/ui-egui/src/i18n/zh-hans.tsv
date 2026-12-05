@@ -3141,3 +3141,5 @@ presence	Offline	离线
 	Some keys in {file} were left out: {keys}	{file} 中的部分按键已被略过：{keys}
 	Play the system's new mail sound	播放系统的新邮件提示音
 	The sound the system has for new mail, at the system's volume	系统为新邮件设定的声音，使用系统音量
+	It says inside that it's from {claimed}, but no signature confirms that.	邮件内部声称来自 {claimed}，但没有签名能证实这一点。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	显示的是邮件服务器接收它时的发件地址。请谨慎对待其中的要求。

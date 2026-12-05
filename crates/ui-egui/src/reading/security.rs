@@ -135,6 +135,19 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, r: &Reading, se
         ui.label(RichText::new(tl!("Its subject and addresses were protected inside it too.")).color(t.faint).small());
         ui.add_space(4.0);
     }
+    // A sender named inside that no signature confirms (RFC 9788 §4.4.2): said as a warning, with
+    // the address it named; the one shown is the address its mail server took it from.
+    if let Some(claimed) = &sec.claimed_from {
+        line(
+            ui,
+            t,
+            Icon::Warning,
+            t.danger,
+            tf!("It says inside that it's from {claimed}, but no signature confirms that.", claimed = claimed),
+            Some(tl!("It's shown as from the address its mail server took it from. Be careful with what it asks.").to_string()),
+            None,
+        );
+    }
     let Some(signed) = &sec.signed else { return };
     // Who signed: the address the message is from when the certificate or key is for it (one
     // may list others, and list them first), else the first it names.

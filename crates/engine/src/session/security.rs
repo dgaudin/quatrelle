@@ -99,6 +99,10 @@ pub struct Security {
     /// The sender shown is the one named inside (header protection), not the one it came
     /// from: its signature is trusted for that sender.
     pub sender_inside: bool,
+    /// The sender it names inside, where it was protected, when that isn't the one its mail
+    /// server took it from and no signature trusted for them confirms it: the outer one is shown,
+    /// and this is said beside it (RFC 9788 §4.4.2 and §4.4.3).
+    pub claimed_from: Option<String>,
     /// OpenPGP: the key it brought for its sender replaced the one learnt before (said once).
     pub key_changed: bool,
     /// It was protected with OpenPGP, not S/MIME.
@@ -177,6 +181,12 @@ fn put_back(cur: &[u8], entity: &[u8], theirs: bool) -> (Vec<u8>, bool) {
 /// The sender's address, from a message's headers.
 fn sender(raw: &[u8]) -> String {
     mime::parse(raw).map(|p| p.from.email.trim().to_lowercase()).unwrap_or_default()
+}
+
+/// The sender `entity` names inside (header protection) when it isn't the one `cur`, the message
+/// it was put back into, came from: shown from outside, it's said beside it.
+fn claimed(cur: &[u8], entity: &[u8]) -> Option<String> {
+    mime::smime::sender_inside(entity).filter(|a| *a != sender(cur))
 }
 
 impl Session {
@@ -371,6 +381,7 @@ impl Session {
                         sec.lock = Some(Lock::Open { authenticated: *authenticated });
                         let (next, headers) = mime::smime::with_entity_protected(&cur, entity);
                         sec.headers |= headers;
+                        sec.claimed_from = claimed(&cur, entity).or(sec.claimed_from.take());
                         cur = next;
                         continue;
                     }
@@ -406,7 +417,7 @@ impl Session {
         let inside = mime::smime::sender_inside(entity).filter(|a| *a != outside);
         let mut theirs = false;
         if sec.signed.is_none() {
-            let for_inside = inside.map(|a| check(self, &a)).filter(|by| by.seal == Seal::Trusted);
+            let for_inside = inside.as_deref().map(|a| check(self, a)).filter(|by| by.seal == Seal::Trusted);
             theirs = for_inside.is_some();
             sec.signed = Some(match for_inside {
                 Some(by) => by,
@@ -416,6 +427,8 @@ impl Session {
         let (next, headers) = put_back(cur, entity, theirs);
         sec.headers |= headers;
         sec.sender_inside |= theirs;
+        // The one named inside, shown from outside: said beside it; confirmed, nothing to say.
+        sec.claimed_from = if theirs { None } else { inside.or(sec.claimed_from.take()) };
         next
     }
 

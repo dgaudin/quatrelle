@@ -3140,3 +3140,5 @@ presence	Offline	오프라인
 	Some keys in {file} were left out: {keys}	{file}의 일부 키가 제외되었습니다: {keys}
 	Play the system's new mail sound	시스템의 새 메일 소리 재생
 	The sound the system has for new mail, at the system's volume	시스템이 새 메일에 쓰는 소리를 시스템 음량으로 재생합니다
+	It says inside that it's from {claimed}, but no signature confirms that.	내부에는 {claimed}에게서 왔다고 되어 있지만, 이를 확인하는 서명은 없습니다.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	메일 서버가 받은 주소에서 온 것으로 표시됩니다. 요청하는 내용에 주의하세요.

@@ -3138,3 +3138,5 @@ presence	Offline	Offline
 	Some keys in {file} were left out: {keys}	Sommige toetsen in {file} zijn weggelaten: {keys}
 	Play the system's new mail sound	Het systeemgeluid voor nieuwe e-mail afspelen
 	The sound the system has for new mail, at the system's volume	Het geluid dat het systeem voor nieuwe e-mail heeft, op het volume van het systeem
+	It says inside that it's from {claimed}, but no signature confirms that.	Binnenin staat dat het van {claimed} komt, maar geen handtekening bevestigt dat.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Het wordt getoond als afkomstig van het adres waarvan uw mailserver het heeft aangenomen. Wees voorzichtig met wat het vraagt.

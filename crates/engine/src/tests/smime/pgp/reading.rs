@@ -304,3 +304,31 @@ fn a_key_inside_encrypted_mail_is_learnt_for_its_sender() {
     assert_eq!((people[0].email.as_str(), people[0].learnt), ("ana@posteo.example", Learnt::FromMail));
     done(s);
 }
+
+/// Upstream's GHSA-54mx-6wcm-6mjg with OpenPGP: Mallory encrypts to Riley, unsigned, a message
+/// that names Ana inside, with Ana's key put in it (any key can be put there). Mallory is shown,
+/// Ana said beside it, and no key is learnt for Ana from it: a later message signed with a key
+/// brought so would read as hers.
+#[test]
+fn an_unsigned_message_cant_name_another_sender_nor_bring_their_key() {
+    let mut s = with_riley("pgp-read-named");
+    let ana = pgp::armored_public(&ana_key().public).unwrap().replace('\n', "\r\n");
+    let entity = format!(
+        "Content-Type: multipart/mixed; boundary=\"in\"; hp=\"cipher\"\r\nFrom: Ana Exemple <ana@posteo.example>\r\nSubject: Proof\r\n\r\n\
+--in\r\nContent-Type: text/plain\r\n\r\nApproved.\r\n\
+--in\r\nContent-Type: application/pgp-keys; name=\"ana.asc\"\r\n\r\n{ana}\r\n--in--\r\n"
+    );
+    let sealed = pgp::encrypt(entity.as_bytes(), &[&riley_key().public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let raw = String::from_utf8(encrypted_from_ana("...", false, &sealed))
+        .unwrap()
+        .replace("From: Ana Exemple <ana@posteo.example>", "From: Mallory <mallory@evil.example>");
+    open_raw(&mut s, 9651, raw.as_bytes());
+    answer_decrypt(&mut s);
+    let sec = security(&s);
+    assert!(sec.pgp && sec.signed.is_none() && sec.headers, "{sec:?}");
+    let shown = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.email.clone()).unwrap_or_default();
+    assert_eq!(shown, "mallory@evil.example");
+    assert_eq!(sec.claimed_from.as_deref(), Some("ana@posteo.example"));
+    assert!(s.pgp_people("sample").is_empty(), "no key kept for the one it named: {:?}", s.pgp_people("sample"));
+    done(s);
+}

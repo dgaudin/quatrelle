@@ -3137,3 +3137,5 @@ presence	Offline	לא מחובר
 	Some keys in {file} were left out: {keys}	חלק מהמקשים ב-{file} הושמטו: {keys}
 	Play the system's new mail sound	השמעת צליל הדואר החדש של המערכת
 	The sound the system has for new mail, at the system's volume	הצליל שיש למערכת לדואר חדש, בעוצמת הקול של המערכת
+	It says inside that it's from {claimed}, but no signature confirms that.	בתוכה כתוב שהיא מאת {claimed}, אבל שום חתימה לא מאשרת זאת.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	היא מוצגת כאילו נשלחה מהכתובת שממנה שרת הדואר קיבל אותה. היזהרו במה שהיא מבקשת.

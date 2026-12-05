@@ -232,6 +232,7 @@ impl Session {
             }
             let (next, headers) = mime::smime::with_entity_protected(cur, entity);
             sec.headers |= headers;
+            sec.claimed_from = claimed(cur, entity).or(sec.claimed_from.take());
             return Step::Next(next);
         }
         sec.lock = Some(match self.decrypt_errors.get(key) {

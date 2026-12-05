@@ -3142,3 +3142,5 @@ presence	Offline	Не в сети
 	Some keys in {file} were left out: {keys}	Некоторые клавиши из {file} пропущены: {keys}
 	Play the system's new mail sound	Воспроизводить системный звук новой почты
 	The sound the system has for new mail, at the system's volume	Звук, который система использует для новой почты, с громкостью системы
+	It says inside that it's from {claimed}, but no signature confirms that.	Внутри указано, что письмо от {claimed}, но ни одна подпись этого не подтверждает.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Письмо показано как отправленное с адреса, с которого его принял почтовый сервер. Будьте осторожны с тем, о чём оно просит.

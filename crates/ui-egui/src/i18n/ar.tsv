@@ -3137,3 +3137,5 @@ presence	Offline	غير متصل
 	Some keys in {file} were left out: {keys}	تُركت بعض المفاتيح في {file}: {keys}
 	Play the system's new mail sound	تشغيل صوت البريد الجديد في النظام
 	The sound the system has for new mail, at the system's volume	الصوت الذي يخصّصه النظام للبريد الجديد، بمستوى صوت النظام
+	It says inside that it's from {claimed}, but no signature confirms that.	تقول الرسالة في داخلها إنها من {claimed}، لكن لا يوجد توقيع يؤكد ذلك.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	تظهر على أنها من العنوان الذي استلمها منه خادم البريد. كن حذرًا مما تطلبه.

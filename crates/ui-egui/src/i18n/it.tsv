@@ -3140,3 +3140,5 @@ presence	Offline	Offline
 	Some keys in {file} were left out: {keys}	Alcuni tasti in {file} sono stati tralasciati: {keys}
 	Play the system's new mail sound	Riproduci il suono di nuova posta del sistema
 	The sound the system has for new mail, at the system's volume	Il suono che il sistema ha per la nuova posta, al volume del sistema
+	It says inside that it's from {claimed}, but no signature confirms that.	All’interno dice di provenire da {claimed}, ma nessuna firma lo conferma.
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	Viene mostrato come proveniente dall’indirizzo da cui il server di posta l’ha ricevuto. Fai attenzione a ciò che chiede.

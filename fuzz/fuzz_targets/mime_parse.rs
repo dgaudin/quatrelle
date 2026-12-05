@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 //! A message source as it comes from a server or a file: parsed for reading, for the message
 //! list and for search, and its attachments taken out; told signed or encrypted from its header
-//! alone, never wrongly told it isn't; told a report, meeting mail or automatic reply from its
+//! alone, never wrongly told it isn't; its protected header fields and the sender named inside
+//! taken from an entity; told a report, meeting mail or automatic reply from its
 //! source; and as an export to a data file takes it.
 #![no_main]
 
@@ -22,6 +23,11 @@ fuzz_target!(|raw: &[u8]| {
     if !mime::smime::is_protected(raw) {
         assert_eq!(mime::smime::protection(raw), mime::smime::Protection::None);
     }
+    // Protected header fields taken from an entity inside a message (RFC 9788), and the sender
+    // that entity names inside: the input split in two, a message and its entity.
+    let (outer, entity) = raw.split_at(raw.len() / 2);
+    let _ = mime::smime::with_entity_protected(outer, entity);
+    let _ = mime::smime::sender_inside(entity);
     if let Some(p) = mime::parse(raw) {
         for i in 0..p.attachments.len().min(8) {
             let _ = mime::attachment_data(raw, i);

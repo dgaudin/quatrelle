@@ -3138,3 +3138,5 @@ presence	Offline	オフライン
 	Some keys in {file} were left out: {keys}	{file} の一部のキーは使われませんでした: {keys}
 	Play the system's new mail sound	システムの新着メールのサウンドを鳴らす
 	The sound the system has for new mail, at the system's volume	システムが新着メール用に用意しているサウンドを、システムの音量で鳴らします
+	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
+	It's shown as from the address its mail server took it from. Be careful with what it asks.	メール サーバーが受け取った送信元のアドレスで表示しています。求められている内容には注意してください。

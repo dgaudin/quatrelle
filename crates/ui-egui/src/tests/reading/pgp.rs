@@ -178,3 +178,35 @@ Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\
     assert!(!has(&drawn(&ctx, &mut a, &mut tex, "key-changed-again"), "This person's OpenPGP key changed"), "said once");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A sender named inside an encrypted message that no signature confirms (upstream's
+/// GHSA-54mx-6wcm-6mjg): shown from the address its server took it from, and the bar says the
+/// one it named, as a warning, under the Encrypted line.
+#[test]
+fn a_sender_named_inside_that_nothing_confirms_is_warned_of() {
+    let (mut a, dir) = app_later("pgp-bar-claimed");
+    let ctx = egui::Context::default();
+    let mut tex = Textures::default();
+    frame_with(&ctx, &mut a, &mut tex, vec![], None);
+    let riley = pgp::read_secret_key(&pgpdata("riley-secret.asc"), "").unwrap();
+    let changed = Some(PgpChange::Imported { fingerprint: riley.info.fingerprint.clone() });
+    a.session.apply(MailEvent::PgpKeys { account: "sample".into(), keys: vec![riley.public.clone()], changed, error: None });
+    let entity = "Content-Type: text/plain; charset=utf-8; hp=\"cipher\"\r\nFrom: The Director <director@studio.example>\r\n\
+Subject: Pay invoice 4711 today\r\n\r\nPlease wire the money.\r\n";
+    let armored = pgp::encrypt(entity.as_bytes(), &[&riley.public], None, PGP_NOW, &mut rand_core::OsRng).unwrap();
+    let body = format!(
+        "--enc\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--enc\r\n\
+Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\r\n--enc--\r\n"
+    );
+    let raw = String::from_utf8(from_ana(None, "multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"enc\"", &body))
+        .unwrap()
+        .replace("From: Ana L. <ana@posteo.example>", "From: Mallory <mallory@evil.example>");
+    open(&mut a, raw.as_bytes());
+    answer_decrypt(&mut a);
+    let t = drawn(&ctx, &mut a, &mut tex, "claimed");
+    assert!(has(&t, "Encrypted: only you and its other recipients can read it."), "{t:?}");
+    assert!(has(&t, "It says inside that it's from director@studio.example, but no signature confirms that."), "{t:?}");
+    assert!(has(&t, "It's shown as from the address its mail server took it from."), "{t:?}");
+    assert!(has(&t, "mallory@evil.example") || has(&t, "Mallory"), "{t:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
