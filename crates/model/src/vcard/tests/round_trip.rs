@@ -99,13 +99,14 @@ fn a_card_changed_in_one_field_keeps_every_other_line() {
         same_but(card, &["ROLE"], |c| c.profession = "Writer".into());
         same_but(card, &["NICKNAME"], |c| c.nickname = "Zed".into());
         same_but(card, &["X-OFFICE"], |c| c.office = "Room 4".into());
-        same_but(card, &["URL"], |c| c.web = "https://lantern.example".into());
-        same_but(card, &["IMPP"], |c| c.im = "zoe@talk.example".into());
+        same_but(card, &["URL"], |c| c.web_pages[0].value = "https://lantern.example".into());
+        same_but(card, &["IMPP"], |c| c.ims[0].value = "zoe@talk.example".into());
         same_but(card, &["PHOTO"], |c| c.photo = Some(Photo { media: "image/png".into(), base64: "AAAA".into() }));
         same_but(card, &["CATEGORIES"], |c| c.categories.push("Board".into()));
         same_but(card, &["CLASS"], |c| c.private = true);
-        let years = same_but(card, &["ANNIVERSARY"], |c| c.anniversary = "2011-06-05".into());
-        assert_eq!(years, ["ANNIVERSARY:20110605"]);
+        // A 3.0 card has no `ANNIVERSARY`: its clients read `X-ANNIVERSARY`.
+        let years = same_but(card, &["ANNIVERSARY", "X-ANNIVERSARY"], |c| c.anniversary = "2011-06-05".into());
+        assert_eq!(years, [if card == FULL_3 { "X-ANNIVERSARY:20110605" } else { "ANNIVERSARY:20110605" }]);
     }
 }
 
@@ -120,7 +121,8 @@ fn a_picture_is_written_as_its_version_has_it() {
     assert_eq!(four, ["PHOTO:data:image/png;base64,aGVsbG8="]);
 }
 
-/// What the fork used to lose on the way back: a second web page or IM address, a picture it
+/// What the fork used to lose on the way back: a second web page or IM address (read since), a
+/// picture it
 /// doesn't read (a link, one too big), a line saying nothing, a label-only address, a post office
 /// box apart from the street, `CLASS:PUBLIC`, and a 3.0 card's version.
 #[test]
@@ -133,7 +135,10 @@ TITLE:\r\nTEL:\r\nADR;LABEL=\"Somewhere\":;;;;;;\r\nADR:PO Box 7;Annex;1 Quay;Po
 X-SPOUSE:Ann\r\nX-SPOUSE:Bea\r\nEND:VCARD\r\n"
     );
     let c = parse(&card).remove(0);
-    assert_eq!((c.web.as_str(), c.im.as_str(), c.spouse.as_str(), c.version.as_str()), ("https://a.example", "a@chat.example", "Ann", "3.0"));
+    let values = |l: &[Typed]| l.iter().map(|t| t.value.clone()).collect::<Vec<_>>();
+    assert_eq!(values(&c.web_pages), ["https://a.example", "https://b.example"]);
+    assert_eq!(values(&c.ims), ["a@chat.example", "sip:b@voip.example"]);
+    assert_eq!((c.spouse.as_str(), c.version.as_str()), ("Ann", "3.0"));
     assert!(c.photo.is_none() && c.title.is_empty() && c.phones.is_empty() && !c.private);
     assert_eq!(c.addresses.len(), 1);
     assert_eq!(same_but(&card, &[], |_| {}), Vec::<String>::new());

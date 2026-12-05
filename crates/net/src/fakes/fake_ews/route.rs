@@ -308,8 +308,9 @@ impl Data {
                         out.push(ok(String::new()));
                         continue;
                     }
-                    // Exchange checks a new appointment's or task's fields against the schema's order.
-                    if (m.name == "CalendarItem" || m.name == "Task") && !in_schema_order(&m) {
+                    // Exchange checks a new appointment's, task's or contact's fields against the
+                    // schema's order.
+                    if matches!(m.name.as_str(), "CalendarItem" | "Task" | "Contact") && !in_schema_order(&m) {
                         out.push(err("ErrorSchemaValidation"));
                         continue;
                     }

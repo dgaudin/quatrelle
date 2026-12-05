@@ -7,6 +7,7 @@ use super::reading::MAX_INPUT;
 use super::written::quoted_printable;
 use super::*;
 
+mod details;
 mod round_trip;
 
 #[test]
@@ -23,8 +24,8 @@ PHOTO;ENCODING=b;TYPE=JPEG:aGVsbG8=\r\nEND:VCARD\r\n";
     assert_eq!(c.profession, "Storyteller");
     assert_eq!((c.office.as_str(), c.manager.as_str(), c.assistant.as_str()), ("Room 4", "Riley Kim", "Sam Lee"));
     assert_eq!(c.spouse, "Ann Park");
-    assert_eq!(c.web, "https://zoe.example");
-    assert_eq!(c.im, "zoe@chat.example", "the xmpp: prefix is dropped");
+    assert_eq!(c.web_pages, [Typed { value: "https://zoe.example".into(), kind: String::new() }]);
+    assert_eq!(c.ims, [Typed { value: "zoe@chat.example".into(), kind: String::new() }], "the xmpp: prefix is dropped");
     assert_eq!(c.nickname, "Z");
     assert_eq!(c.anniversary, "2018-06-02");
     let photo = c.photo.as_ref().unwrap();

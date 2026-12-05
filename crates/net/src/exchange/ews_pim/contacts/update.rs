@@ -173,13 +173,8 @@ fn updates(was: &Card, now: &Card, it: &El) -> Vec<String> {
             });
         }
     }
-    if was.im.trim() != now.im.trim() {
-        let uri = indexed("contacts:ImAddress", "ImAddress1");
-        out.push(if now.im.trim().is_empty() {
-            unset(&uri)
-        } else {
-            set(&uri, &format!("<t:ImAddresses><t:Entry Key=\"ImAddress1\">{}</t:Entry></t:ImAddresses>", esc(now.im.trim())))
-        });
+    if im_values(was) != im_values(now) {
+        out.extend(im_updates(now, it));
     }
     if was.emails != now.emails {
         out.extend(email_updates(now, it));
@@ -229,6 +224,28 @@ fn email_updates(now: &Card, it: &El) -> Vec<String> {
         }
     }
     out.extend(readable.iter().filter(|k| !used.contains(k)).map(|k| unset(&indexed("contacts:EmailAddress", k))));
+    out
+}
+
+/// The card's first three IM addresses into the item's three entries, in order: only an entry
+/// that changes is written, one left empty taken off.
+fn im_updates(now: &Card, it: &El) -> Vec<String> {
+    let has = entries(it, "ImAddresses");
+    let wanted = im_values(now);
+    let mut out = Vec::new();
+    for (i, key) in IM_KEYS.iter().enumerate() {
+        let was = has.iter().find(|(k, _)| k == key).map_or("", |(_, v)| v.trim());
+        let want = wanted.get(i).copied().unwrap_or_default();
+        if was == want {
+            continue;
+        }
+        let uri = indexed("contacts:ImAddress", key);
+        out.push(if want.is_empty() {
+            unset(&uri)
+        } else {
+            set(&uri, &format!("<t:ImAddresses><t:Entry Key=\"{key}\">{}</t:Entry></t:ImAddresses>", esc(want)))
+        });
+    }
     out
 }
 
@@ -308,8 +325,10 @@ mod tests {
             office: "B2".into(),
             manager: "Zoe".into(),
             assistant: "Léa".into(),
-            web: "https://contoso.example".into(),
-            im: "sip:ana@contoso.example".into(),
+            web_pages: vec![Typed { value: "https://contoso.example".into(), kind: "work".into() }],
+            ims: ["sip:ana@contoso.example", "ana@chat.example", "ana@talk.example", "ana@fourth.example"]
+                .map(|value| Typed { value: value.into(), kind: String::new() })
+                .to_vec(),
             spouse: "Paul".into(),
             birthday: "1990-07-12".into(),
             anniversary: "2015-06-20".into(),
@@ -357,7 +376,10 @@ mod tests {
         assert!(at.windows(2).all(|w| w[0] < w[1]), "{xml}");
         let back = card_of(parse(&xml.replace("<t:Contact>", "<t:Contact><t:ItemId Id=\"C1\"/>")).find("Contact").unwrap()).unwrap();
         let want = full();
-        assert_eq!((back.nickname, back.im, back.spouse, back.anniversary), (want.nickname, want.im, want.spouse, want.anniversary));
+        assert_eq!((back.nickname, back.spouse, back.anniversary), (want.nickname, want.spouse, want.anniversary));
+        // Exchange keeps three IM addresses and one web page (its kind its own).
+        assert_eq!(back.ims, want.ims[..3]);
+        assert_eq!(back.web_pages.iter().map(|t| t.value.as_str()).collect::<Vec<_>>(), ["https://contoso.example"]);
     }
 
     /// Nothing changed, nothing written; one field changed, that field alone.

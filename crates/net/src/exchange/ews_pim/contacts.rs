@@ -4,6 +4,7 @@
 //! EWS contacts and sticky notes: items read as cards and notes, and written back.
 
 use super::*;
+use quatrelle_model::vcard::plain_links;
 
 mod update;
 
@@ -25,7 +26,8 @@ fn plain_fields(c: &Card) -> ([(&'static str, String); 5], [(&'static str, Strin
         ],
         [
             ("AssistantName", c.assistant.clone()),
-            ("BusinessHomePage", c.web.clone()),
+            // Exchange keeps one web page: the first.
+            ("BusinessHomePage", c.web_pages.first().map(|t| t.value.clone()).unwrap_or_default()),
             ("Department", c.department.clone()),
             ("Generation", suffix),
             ("JobTitle", c.title.clone()),
@@ -152,8 +154,13 @@ pub(super) fn contact_xml(c: &Card) -> String {
     for (name, value) in early {
         put(&mut x, name, value);
     }
-    if !c.im.trim().is_empty() {
-        x.push_str(&format!("<t:ImAddresses><t:Entry Key=\"ImAddress1\">{}</t:Entry></t:ImAddresses>", esc(c.im.trim())));
+    let ims = im_values(c);
+    if !ims.is_empty() {
+        x.push_str("<t:ImAddresses>");
+        for (key, im) in IM_KEYS.iter().zip(&ims) {
+            x.push_str(&format!("<t:Entry Key=\"{key}\">{}</t:Entry>", esc(im)));
+        }
+        x.push_str("</t:ImAddresses>");
     }
     for (name, value) in late {
         put(&mut x, name, value);
@@ -163,6 +170,14 @@ pub(super) fn contact_xml(c: &Card) -> String {
     }
     x.push_str("</t:Contact>");
     x
+}
+
+/// Exchange's three IM address entries (`ImAddressDictionaryEntryType`'s keys).
+const IM_KEYS: [&str; 3] = ["ImAddress1", "ImAddress2", "ImAddress3"];
+
+/// The card's IM addresses Exchange keeps: the first three.
+fn im_values(c: &Card) -> Vec<&str> {
+    c.ims.iter().map(|t| t.value.trim()).filter(|v| !v.is_empty()).take(IM_KEYS.len()).collect()
 }
 
 /// The first of Exchange's phone entries free for a number of `kind` (one of a kind already full
@@ -314,8 +329,12 @@ pub fn card_of(it: &El) -> Option<Card> {
         office: text(it, "OfficeLocation"),
         manager: text(it, "Manager"),
         assistant: text(it, "AssistantName"),
-        web: text(it, "BusinessHomePage"),
-        im: it.child("ImAddresses").and_then(|x| x.children("Entry").map(|e| e.text.trim()).find(|v| !v.is_empty())).unwrap_or_default().to_string(),
+        web_pages: plain_links([text(it, "BusinessHomePage").as_str()]),
+        // In their keys' order, whichever the server gives first.
+        ims: {
+            let has = entries(it, "ImAddresses");
+            plain_links(IM_KEYS.iter().filter_map(|k| has.iter().find(|(key, _)| key == k)).map(|(_, v)| v.as_str()))
+        },
         nickname: text(it, "Nickname"),
         spouse: text(it, "SpouseName"),
         anniversary: day_of("WeddingAnniversary"),

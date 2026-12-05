@@ -5,8 +5,8 @@
 
 use super::reading::{list_values, photo_of};
 use super::written::{
-    address_key, after_components, im_of, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of, prop_of, separators, split_line,
-    text_of, written_again, written_key,
+    address_key, after_components, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of, prop_of, separators, split_line, text_of,
+    written_again, written_key,
 };
 use super::*;
 
@@ -103,16 +103,23 @@ pub fn write(c: &Card) -> String {
     let typed = |prop: &str, list: &[Typed], i: usize, t: &Typed| {
         let kind = t.kind.replace(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-', "");
         let nth = list.get(..i).unwrap_or_default().iter().filter(|x| x.value == t.value).count();
+        // A link's backslash escaped, as it's read ([`written::uri_of`]).
+        let value = t.value.replace(['\r', '\n'], "");
+        let value = if matches!(prop, "URL" | "IMPP") { value.replace('\\', "\\\\") } else { value };
         if let Some(line) = c.as_written.get(&nth_key(&written_key(prop, &t.value), nth)).and_then(|l| written_again(l, prop, &kind)) {
             line
         } else if kind.is_empty() {
-            format!("{prop}:{}", t.value.replace(['\r', '\n'], ""))
+            format!("{prop}:{value}")
         } else {
-            format!("{prop};TYPE={kind}:{}", t.value.replace(['\r', '\n'], ""))
+            format!("{prop};TYPE={kind}:{value}")
         }
     };
     lines.extend(c.emails.iter().enumerate().map(|(i, e)| typed("EMAIL", &c.emails, i, e)));
     lines.extend(c.phones.iter().enumerate().map(|(i, p)| typed("TEL", &c.phones, i, p)));
+    let links = |list: &[Typed]| list.iter().filter(|t| !t.value.trim().is_empty()).cloned().collect::<Vec<_>>();
+    let (pages, ims) = (links(&c.web_pages), links(&c.ims));
+    lines.extend(pages.iter().enumerate().map(|(i, t)| typed("URL", &pages, i, t)));
+    lines.extend(ims.iter().enumerate().map(|(i, t)| typed("IMPP", &ims, i, t)));
     if !c.org.is_empty() || !c.department.is_empty() {
         // The units as written while the department is what was read from them (two, say).
         let was = kept(c, "ORG").map(|(_, _, v)| v).filter(|v| org_of(v).1 == c.department);
@@ -130,12 +137,6 @@ pub fn write(c: &Card) -> String {
             lines.push(one_line(c, prop, prop, &esc(field), |v| text_of(v) == *field));
         }
     }
-    if !c.web.is_empty() {
-        lines.push(one_line(c, "URL", "URL", &c.web, |v| v.trim() == c.web));
-    }
-    if !c.im.is_empty() {
-        lines.push(one_line(c, "IMPP", "IMPP", &c.im, |v| im_of(v) == c.im));
-    }
     if !c.nickname.is_empty() {
         lines.push(one_line(c, "NICKNAME", "NICKNAME", &esc(&c.nickname), |v| nickname_of(v) == c.nickname));
     }
@@ -143,7 +144,9 @@ pub fn write(c: &Card) -> String {
         lines.push(one_line(c, "X-SPOUSE", "X-SPOUSE", &esc(&c.spouse), |v| text_of(v) == c.spouse));
     }
     if let Some(a) = birthday_of(&c.anniversary) {
-        lines.push(one_line(c, "ANNIVERSARY", "ANNIVERSARY", &date_value(&a), |v| birthday_of(v).as_deref() == Some(a.as_str())));
+        // 3.0 has no `ANNIVERSARY`: a new one goes as the `X-ANNIVERSARY` its clients read.
+        let fresh = if three { "X-ANNIVERSARY" } else { "ANNIVERSARY" };
+        lines.push(one_line(c, "ANNIVERSARY", fresh, &date_value(&a), |v| birthday_of(v).as_deref() == Some(a.as_str())));
     }
     if let Some(ph) = &c.photo {
         // As written while it's the same picture.

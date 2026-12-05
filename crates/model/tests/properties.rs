@@ -52,8 +52,11 @@ fn card() -> impl Strategy<Value = Card> {
         prop::sample::select(vec!["", "1990-04-01", "--12-31"]),
         // The rest of `N` as a server writes it: additional names, prefixes, suffixes.
         prop::sample::select(vec!["", "Marie;Dr.;Jr.", ";Dr.;", ";;Jr.", "Ann\\, Lee;;", "Marie;;"]),
+        // Web pages (a backslash, a semicolon and a comma in them) and IM addresses.
+        prop::collection::vec(typed(r"https://[a-z]{1,8}\.example/[a-z\\;,]{0,6}"), 0..3),
+        prop::collection::vec(typed(r"(sip:)?[a-z]{1,6}@[a-z]{1,6}\.example"), 0..3),
     )
-        .prop_map(|(uid, name, (given, family, org, title, note), emails, phones, addresses, birthday, name_rest)| Card {
+        .prop_map(|(uid, name, (given, family, org, title, note), emails, phones, addresses, birthday, name_rest, web_pages, ims)| Card {
             uid,
             name,
             given: given.replace('\n', " "),
@@ -79,6 +82,8 @@ fn card() -> impl Strategy<Value = Card> {
                 .filter(|a| !a.is_empty())
                 .collect(),
             birthday: birthday.to_string(),
+            web_pages,
+            ims,
             extra: Vec::new(),
             ..Default::default()
         })
@@ -114,7 +119,10 @@ fn server_line() -> impl Strategy<Value = String> {
         "item2.ADR",
         "URL",
         "URL;TYPE=work",
+        "item4.URL;TYPE=pref",
         "IMPP;PREF=1",
+        "IMPP;TYPE=home",
+        "X-ANNIVERSARY",
         "BDAY",
         "ANNIVERSARY",
         "CATEGORIES",
@@ -139,7 +147,7 @@ fn server_line() -> impl Strategy<Value = String> {
     (props, prop::collection::vec(part, 1..6), prop::sample::select(vec![";", ",", "\\,", "\\;", " "]), date, class, photo).prop_map(
         |(p, parts, sep, date, class, photo)| {
             let value = match p {
-                "BDAY" | "ANNIVERSARY" => date.to_string(),
+                "BDAY" | "ANNIVERSARY" | "X-ANNIVERSARY" => date.to_string(),
                 "TEL;VALUE=uri;TYPE=\"voice,work\"" => format!("tel:+1-{}", parts.len()),
                 "CLASS" => class.to_string(),
                 "PHOTO" => photo.to_string(),
@@ -266,7 +274,7 @@ proptest! {
     fn a_card_from_elsewhere_keeps_what_was_not_changed(
         lines in prop::collection::vec(server_line(), 0..14),
         three in any::<bool>(),
-        edit in 0usize..20,
+        edit in 0usize..24,
     ) {
         let version = if three { "3.0" } else { "4.0" };
         let card = format!("BEGIN:VCARD\r\nVERSION:{version}\r\nUID:x\r\nFN:Zoe\r\nN:Park;Zoe;;;\r\n{}\r\nEND:VCARD\r\n", lines.join("\r\n"));
@@ -289,13 +297,18 @@ proptest! {
             }
             11 => { c.profession = "Changed".into(); &["ROLE"] }
             12 => { c.nickname = "Changed".into(); &["NICKNAME"] }
-            13 => { c.web = "https://changed.example".into(); &["URL"] }
-            14 => { c.anniversary = "2001-02-03".into(); &["ANNIVERSARY"] }
+            13 => { c.web_pages.push(Typed { value: "https://changed.example".into(), kind: "work".into() }); &["URL"] }
+            14 => { c.anniversary = "2001-02-03".into(); &["ANNIVERSARY", "X-ANNIVERSARY"] }
             15 => { c.categories.push("Changed".into()); &["CATEGORIES"] }
             16 => { c.private = !c.private; &["CLASS"] }
             17 => { c.office = "Changed".into(); &["X-OFFICE"] }
             // What the contact form does to the lines kept: those of what it still shows stay.
             18 => { c.drop_unused_lines(); &[] }
+            19 => { c.ims.iter_mut().take(1).for_each(|t| t.value = "changed@x.example".into()); &["IMPP"] }
+            20 => { let [_, prefix, suffix] = c.name_extras(); c.set_name_extras("Changed", &prefix, &suffix); &["N"] }
+            // A name's parts set as they are: nothing changes.
+            21 => { let [middle, prefix, suffix] = c.name_extras(); c.set_name_extras(&middle, &prefix, &suffix); &[] }
+            22 => { c.web_pages.iter_mut().take(1).for_each(|t| t.kind = "home".into()); &["URL"] }
             _ => &[],
         };
         let out = vcard::write(&c);

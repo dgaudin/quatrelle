@@ -296,9 +296,18 @@ impl Session {
             None => Card::default(),
         };
         let c = &super::card_from(v, base)?;
-        let mut header = vec![(self.word("Company"), short(&c.org)), (self.word("Job title"), short(&c.title))];
+        // Outlook's contact form's details too (upstream #324), each that it has.
+        let mut header = vec![
+            (self.word("Nickname"), short(&c.nickname)),
+            (self.word("Company"), short(&c.org)),
+            (self.word("Department"), short(&c.department)),
+            (self.word("Job title"), short(&c.title)),
+            (self.word("Profession"), short(&c.profession)),
+        ];
         header.extend(c.emails.iter().take(MAX_ROWS).map(|e| (self.word("Email"), short(&e.value))));
         header.extend(c.phones.iter().take(MAX_ROWS).map(|ph| (self.phone_kind(&ph.kind), short(&ph.value))));
+        header.extend(c.web_pages.iter().take(MAX_ROWS).map(|u| (self.word("Web page"), short(&u.value))));
+        header.extend(c.ims.iter().take(MAX_ROWS).map(|u| (self.word("Instant messaging"), short(&u.value))));
         for a in c.addresses.iter().take(MAX_ROWS).filter(|a| !a.is_empty()) {
             let kind = self.word(match a.kind.as_str() {
                 "work" => "Business",
@@ -311,6 +320,8 @@ impl Session {
             header.push((kind, lines.join("\n")));
         }
         header.push((self.word("Birthday"), short(&dates::birthday(&c.birthday))));
+        header.push((self.word("Anniversary"), short(&dates::birthday(&c.anniversary))));
+        header.push((self.word("Categories"), short(&c.categories.join(", "))));
         Ok(self.print_doc(&c.display(), header, &c.note, Vec::new()))
     }
 

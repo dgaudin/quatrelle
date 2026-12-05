@@ -73,8 +73,9 @@ pub(super) fn account() -> Pim {
         office: "Floor 2".into(),
         manager: "Riley".into(),
         assistant: "Bea".into(),
-        web: "https://ana.example/".into(),
-        im: "ana@chat.example".into(),
+        // Outlook keeps one of each: the others, and the first's kind, go in the item's text.
+        web_pages: vec![typed("https://ana.example/", "work"), typed("https://blog.example/", "")],
+        ims: vec![typed("ana@chat.example", ""), typed("sip:ana@voice.example", "home")],
         nickname: "Bee".into(),
         spouse: "Rui".into(),
         anniversary: "2015-06-20".into(),

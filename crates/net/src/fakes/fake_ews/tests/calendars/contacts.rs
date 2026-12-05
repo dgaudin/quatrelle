@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A contact changed here, sent to Exchange: its whole name goes with it.
+//! A contact changed here, sent to Exchange: its whole name goes with it, its IM addresses and
+//! web page to their entries.
 
-use quatrelle_model::pim::{Pim, StoredCard};
-use quatrelle_model::vcard;
+use quatrelle_model::pim::{CardBase, Pim, StoredCard};
+use quatrelle_model::vcard::{self, Card, Typed};
 
 use super::*;
 
@@ -53,4 +54,96 @@ fn a_contact_changed_here_keeps_its_names_on_the_server() {
         .find(|p| p.find("ExtendedFieldURI").and_then(|f| f.attr("PropertyTag")).is_some_and(|t| t.eq_ignore_ascii_case("0x3A45")))
         .and_then(|p| p.text_of("Value"));
     assert_eq!(prefix, Some("Dr."), "the prefix has a property of its own");
+}
+
+/// Three IM addresses and a web page (upstream #324) go to Exchange's entries (`ImAddress1` to
+/// `ImAddress3`, `BusinessHomePage`) in the schema's order, which the server checks, and come
+/// back; a fourth address and a second page stay here. One address taken off moves the others
+/// up, and only those entries are written; a page changed, only it.
+#[test]
+fn ims_and_a_web_page_go_to_their_entries() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+    d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "zoe@contoso.example").unwrap();
+    let typed = |value: &str, kind: &str| Typed { value: value.into(), kind: kind.into() };
+    let card = Card {
+        uid: "ana-new".into(),
+        name: "Ana Lima".into(),
+        given: "Ana".into(),
+        family: "Lima".into(),
+        nickname: "Nana".into(),
+        web_pages: vec![typed("https://ana.example", "work"), typed("https://blog.example", "home")],
+        ims: vec![
+            typed("sip:ana@contoso.example", ""),
+            typed("ana@chat.example", ""),
+            typed("ana@talk.example", ""),
+            typed("ana@fourth.example", ""),
+        ],
+        ..Default::default()
+    };
+    let mut pim = Pim::default();
+    pim.cards.push(StoredCard { book: crate::ews_pim::CONTACTS.into(), href: String::new(), etag: String::new(), card, dirty: true });
+    let first = crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    assert!(first.errors.is_empty(), "{:?}", first.errors);
+    let ims_there = || {
+        let data = server.data.lock().unwrap();
+        let el = data.pim.iter().find(|(_, _, el)| el.name == "Contact").map(|x| x.2.clone()).expect("made");
+        let ims: Vec<(String, String)> = el
+            .child("ImAddresses")
+            .map(|l| l.children("Entry").map(|e| (e.attr("Key").unwrap_or("").to_string(), e.text.trim().to_string())).collect())
+            .unwrap_or_default();
+        (ims, el.text_of("BusinessHomePage").unwrap_or_default().to_string())
+    };
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let (ims, page) = ims_there();
+    assert_eq!(ims, [pair("ImAddress1", "sip:ana@contoso.example"), pair("ImAddress2", "ana@chat.example"), pair("ImAddress3", "ana@talk.example")]);
+    assert_eq!(page, "https://ana.example");
+    let href = first.pushed_cards.first().map(|k| k.href.clone()).expect("pushed");
+    let base = first.cards.iter().find(|k| k.href == href).cloned().expect("read back");
+    let values = |l: &[Typed]| l.iter().map(|t| t.value.clone()).collect::<Vec<_>>();
+    assert_eq!(values(&base.card.ims), ["sip:ana@contoso.example", "ana@chat.example", "ana@talk.example"]);
+    assert_eq!(values(&base.card.web_pages), ["https://ana.example"]);
+
+    // Changed here as the engine records it: the card, and how the server had it.
+    let changed = |edit: &dyn Fn(&mut Card)| {
+        let mut pim = Pim::default();
+        pim.card_bases.insert(base.href.clone(), CardBase { book: base.book.clone(), card: base.card.clone() });
+        let mut card = base.card.clone();
+        edit(&mut card);
+        pim.cards.push(StoredCard { card, dirty: true, ..base.clone() });
+        pim
+    };
+    let second = crate::ews_pim::sync(&c, &changed(&|c| drop(c.ims.remove(0))), 1_792_000_100).unwrap();
+    assert!(second.errors.is_empty(), "{:?}", second.errors);
+    let (ims, page) = ims_there();
+    assert_eq!(ims, [pair("ImAddress1", "ana@chat.example"), pair("ImAddress2", "ana@talk.example")]);
+    assert_eq!(page, "https://ana.example");
+    let update = server.data.lock().unwrap().updates.last().cloned().unwrap_or_default();
+    assert!(update.contains("FieldIndex=\"ImAddress3\"") && update.contains("DeleteItemField"), "{update}");
+    for untouched in ["BusinessHomePage", "GivenName", "Surname", "DisplayName", "Nickname"] {
+        assert!(!update.contains(untouched), "{untouched}: {update}");
+    }
+    let third = crate::ews_pim::sync(&c, &changed(&|c| c.web_pages[0].value = "https://lima.example".into()), 1_792_000_200).unwrap();
+    assert!(third.errors.is_empty(), "{:?}", third.errors);
+    assert_eq!(ims_there().1, "https://lima.example");
+    let update = server.data.lock().unwrap().updates.last().cloned().unwrap_or_default();
+    assert!(update.contains("BusinessHomePage") && !update.contains("ImAddress"), "{update}");
+}
+
+/// The fake refuses a new contact as Exchange does: a field out of the schema's order, an IM
+/// address under a key the schema hasn't, or one key twice.
+#[test]
+fn a_contact_out_of_the_schemas_order_is_refused() {
+    let order = |xml: &str| crate::fakes::fake_ews::route::in_schema_order(&parse(xml).kids[0]);
+    let ims = |entries: &str| {
+        format!("<t:Contact><t:DisplayName>A</t:DisplayName><t:ImAddresses>{entries}</t:ImAddresses><t:Surname>A</t:Surname></t:Contact>")
+    };
+    assert!(order(&ims(r#"<t:Entry Key="ImAddress1">a@x.example</t:Entry><t:Entry Key="ImAddress3">b@x.example</t:Entry>"#)));
+    assert!(!order(&ims(r#"<t:Entry Key="ImAddress4">a@x.example</t:Entry>"#)));
+    assert!(!order(&ims(r#"<t:Entry Key="ImAddress1">a@x.example</t:Entry><t:Entry Key="ImAddress1">b@x.example</t:Entry>"#)));
+    assert!(!order("<t:Contact><t:ImAddresses/><t:Department>Story</t:Department></t:Contact>"));
+    assert!(!order("<t:Contact><t:Surname>A</t:Surname><t:BusinessHomePage>https://a.example</t:BusinessHomePage></t:Contact>"));
 }

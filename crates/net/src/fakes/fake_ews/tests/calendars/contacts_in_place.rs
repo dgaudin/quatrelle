@@ -116,7 +116,7 @@ fn a_contact_marked_changed_and_moved_keeps_what_quatrelle_doesnt_read() {
         e.value = "ana@perso.example".into();
     }
     edited.nickname = "Nana".into();
-    edited.im = "sip:ana@contoso.example".into();
+    edited.ims = vec![Typed { value: "sip:ana@contoso.example".into(), kind: String::new() }];
     let third = crate::ews_pim::sync(&c, &changed(&was, edited, crate::ews_pim::CONTACTS), 1_792_000_200).unwrap();
     assert!(third.errors.is_empty(), "{:?}", third.errors);
     {
@@ -140,7 +140,8 @@ fn a_contact_marked_changed_and_moved_keeps_what_quatrelle_doesnt_read() {
         assert_eq!(el.text_of("Sensitivity"), Some("Private"), "what didn't change stays");
     }
     let read = third.cards.iter().find(|k| k.href == "contact:C1").expect("read back");
-    assert_eq!((read.card.nickname.as_str(), read.card.im.as_str()), ("Nana", "sip:ana@contoso.example"), "read back by their names");
+    let im = read.card.ims.first().map(|t| t.value.as_str());
+    assert_eq!((read.card.nickname.as_str(), im), ("Nana", Some("sip:ana@contoso.example")), "read back by their names");
 
     // Moved to Clients: the item itself goes there, under the id Exchange gives it; nothing in
     // Deleted Items, nothing made.

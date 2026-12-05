@@ -17,7 +17,7 @@ mod written;
 pub use reading::parse;
 use writing::esc;
 pub use writing::write;
-use written::{address_key, components, nth_key, written_key};
+use written::{address_key, after_components, components, nth_key, separators, written_key};
 
 /// A typed value (an address or number with its kind: `work`, `home`, `cell`…).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +25,22 @@ pub struct Typed {
     pub value: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+}
+
+/// A list of typed values, or one value alone as a cache written before there were lists keeps
+/// it (`"web": "https://…"`).
+fn one_or_more<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Typed>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMore {
+        One(String),
+        More(Vec<Typed>),
+    }
+    Ok(match OneOrMore::deserialize(d)? {
+        OneOrMore::One(v) if v.trim().is_empty() => Vec::new(),
+        OneOrMore::One(value) => vec![Typed { value, kind: String::new() }],
+        OneOrMore::More(list) => list,
+    })
 }
 
 /// A postal address with its kind (`work`, `home`, or empty for another), as vCard's `ADR`.
@@ -105,6 +121,23 @@ const MAX_NAME_REST: usize = 1024;
 pub const MAX_CARD_EMAILS: usize = 50;
 pub const MAX_CARD_PHONES: usize = 50;
 pub const MAX_CARD_ADDRESSES: usize = 20;
+/// The most web pages, and the most IM addresses, a card keeps (upstream issue #324), and the
+/// longest of each, in characters: a longer one is kept as written with the rest of its lines.
+pub const MAX_CARD_LINKS: usize = 50;
+pub const MAX_LINK_CHARS: usize = 4000;
+
+/// Web pages or IM addresses a server or a file gives as a card holds them: trimmed, on one
+/// line, the empty ones and those longer than [`MAX_LINK_CHARS`] left out, at most
+/// [`MAX_CARD_LINKS`].
+pub fn plain_links<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<Typed> {
+    values
+        .into_iter()
+        .map(|v| v.trim().replace(['\r', '\n'], ""))
+        .filter(|v| !v.is_empty() && v.chars().nth(MAX_LINK_CHARS).is_none())
+        .take(MAX_CARD_LINKS)
+        .map(|value| Typed { value, kind: String::new() })
+        .collect()
+}
 
 /// A person or organisation.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,12 +174,13 @@ pub struct Card {
     pub manager: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub assistant: String,
-    /// A web page (`URL`).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub web: String,
-    /// An instant-messaging address (`IMPP`).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub im: String,
+    /// Its web pages (`URL`), each with its kind (`work`, `home`, or none).
+    #[serde(default, alias = "web", deserialize_with = "one_or_more", skip_serializing_if = "Vec::is_empty")]
+    pub web_pages: Vec<Typed>,
+    /// Its instant-messaging addresses (`IMPP`, without the `xmpp:` most are written with), each
+    /// with its kind.
+    #[serde(default, alias = "im", deserialize_with = "one_or_more", skip_serializing_if = "Vec::is_empty")]
+    pub ims: Vec<Typed>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub nickname: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -332,7 +366,7 @@ impl Card {
     /// on the card.
     pub fn drop_unused_lines(&mut self) {
         let mut used = std::collections::BTreeSet::new();
-        for (prop, list) in [("EMAIL", &self.emails), ("TEL", &self.phones)] {
+        for (prop, list) in [("EMAIL", &self.emails), ("TEL", &self.phones), ("URL", &self.web_pages), ("IMPP", &self.ims)] {
             for (i, t) in list.iter().enumerate() {
                 let nth = list.get(..i).unwrap_or_default().iter().filter(|x| x.value == t.value).count();
                 used.insert(nth_key(&written_key(prop, &t.value), nth));
@@ -342,14 +376,55 @@ impl Card {
             let nth = self.addresses.get(..i).unwrap_or_default().iter().filter(|b| address_key(b) == address_key(a)).count();
             used.insert(nth_key(&address_key(a), nth));
         }
-        self.as_written.retain(|k, _| !["EMAIL:", "TEL:", "ADR:"].iter().any(|p| k.starts_with(p)) || used.contains(k));
+        let lists = ["EMAIL:", "TEL:", "ADR:", "URL:", "IMPP:"];
+        self.as_written.retain(|k, _| !lists.iter().any(|p| k.starts_with(p)) || used.contains(k));
     }
 
     /// Set the additional names, prefix and suffix (what Exchange and Graph keep in fields of
-    /// their own), as [`Card::name_rest`] writes them.
+    /// their own, the contact form's Middle name, Title and Suffix), as [`Card::name_rest`] writes
+    /// them: each unchanged stays as written (a list, `Marie,Anne`), and what `N` had past them (a
+    /// later vCard's parts) is kept (upstream issue #324).
     pub fn set_name_extras(&mut self, additional: &str, prefix: &str, suffix: &str) {
-        let parts = [additional, prefix, suffix].map(|p| esc(&p.trim().chars().take(MAX_NAME_REST / 3).collect::<String>()));
-        self.name_rest = if parts.iter().all(String::is_empty) { String::new() } else { parts.join(";") };
+        let now = [additional, prefix, suffix].map(str::trim);
+        let shown = self.name_extras();
+        if shown.iter().zip(now).all(|(a, b)| a.trim() == b) {
+            return;
+        }
+        let rest = self.name_rest.replace(['\r', '\n'], "");
+        let mut cuts = vec![0];
+        cuts.extend(separators(&rest).into_iter().map(|at| at + 1));
+        let written = |i: usize| -> &str {
+            let from = cuts.get(i).copied();
+            let to = cuts.get(i + 1).map_or(rest.len(), |c| c.saturating_sub(1));
+            from.and_then(|f| rest.get(f..to)).unwrap_or_default()
+        };
+        // A part typed: escaped, at most a third of the longest rest kept.
+        let typed = |p: &str| {
+            let mut out = String::new();
+            for ch in p.chars() {
+                let e = esc(ch.encode_utf8(&mut [0; 4]));
+                if out.len() + e.len() >= MAX_NAME_REST / 3 {
+                    break;
+                }
+                out.push_str(&e);
+            }
+            out
+        };
+        let parts: Vec<String> = (0..3)
+            .map(|i| match (shown.get(i), now.get(i)) {
+                (Some(was), Some(n)) if was.trim() == *n => written(i).to_string(),
+                (_, n) => typed(n.copied().unwrap_or_default()),
+            })
+            .collect();
+        let mut joined = parts.join(";");
+        if let Some(more) = after_components(&rest, 3) {
+            joined = format!("{joined};{more}");
+        }
+        // Too long to be read back (a part kept beside a long one typed): the parts alone.
+        if joined.len() > MAX_NAME_REST {
+            joined = now.map(typed).join(";");
+        }
+        self.name_rest = if joined.chars().all(|c| c == ';') { String::new() } else { joined };
     }
 
     /// Whether the card matches a search (name, organisation and department or any address,

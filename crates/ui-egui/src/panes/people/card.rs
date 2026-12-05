@@ -154,11 +154,11 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             if !c.assistant.is_empty() {
                 field(ui, &t, Icon::Person, &c.assistant, tl!("Assistant"));
             }
-            if !c.web.is_empty() {
-                field(ui, &t, Icon::Info, &c.web, tl!("Web page"));
+            for w in c.web_pages.iter().filter(|w| !w.value.is_empty()) {
+                field(ui, &t, Icon::Info, &w.value, tl!("Web page"));
             }
-            if !c.im.is_empty() {
-                field(ui, &t, Icon::Phone, &c.im, tl!("Instant messaging"));
+            for im in c.ims.iter().filter(|im| !im.value.is_empty()) {
+                field(ui, &t, Icon::Phone, &im.value, tl!("Instant messaging"));
             }
             if !c.nickname.is_empty() {
                 field(ui, &t, Icon::Tag, &c.nickname, tl!("Nickname"));

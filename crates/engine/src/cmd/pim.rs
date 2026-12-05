@@ -315,7 +315,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.create_card(p::str(v, "account"), c)
         })
         .params(
-            r#"{"name": string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "office"?: string, "title"?: string, "profession"?: string, "manager"?: string, "assistant"?: string, "web"?: string, "im"?: string, "nickname"?: string, "spouse"?: string, "anniversary"?: "YYYY-MM-DD" | "", "note"?: string, "account"?: string}"#,
+            r#"{"name": string, "given"?: string, "middle"?: string, "family"?: string, "prefix"?: string, "suffix"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "office"?: string, "title"?: string, "profession"?: string, "manager"?: string, "assistant"?: string, "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "web"?: string (the first web page), "im"?: string (the first IM address), "nickname"?: string, "spouse"?: string, "anniversary"?: "YYYY-MM-DD" | "", "note"?: string, "categories"?: [string] | "a, b", "account"?: string}"#,
         ),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();

@@ -72,6 +72,27 @@ fn a_contact_and_the_people_print() {
         assert!(has(&text, words), "{words}: {text}");
     }
     assert_eq!(pages, 1);
+    // Every detail the form has (upstream #324), each with its word.
+    let more = json!({"uid": uid, "nickname": "Ani", "department": "Story", "profession": "Writer", "webPages": ["https://ana.example"],
+        "ims": ["ana@chat.example"], "anniversary": "2010-06-05", "categories": ["Film", "VIP"]});
+    let (text, _, _) = printed(&mut s, "contact.exportPdf", more, "contact-more");
+    for words in [
+        "Nickname",
+        "Ani",
+        "Department",
+        "Story",
+        "Profession",
+        "Writer",
+        "Web page",
+        "https://ana.example",
+        "Instant messaging",
+        "ana@chat.example",
+        "Anniversary",
+        "Categories",
+        "Film, VIP",
+    ] {
+        assert!(has(&text, words), "{words}: {text}");
+    }
     let (text, pages, _) = printed(&mut s, "people.exportPdf", json!({"uids": [uid]}), "one");
     assert!(has(&text, "Ana Exemple") && has(&text, "Name") && has(&text, "Company"), "{text}");
     assert_eq!(pages, 1);

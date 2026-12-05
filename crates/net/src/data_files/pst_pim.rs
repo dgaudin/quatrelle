@@ -486,8 +486,8 @@ pub(crate) fn card_of(x: &Extra, body: &str, uid: String) -> Card {
         office: text(&x.office),
         manager: text(&x.manager),
         assistant: text(&x.assistant),
-        web: x.web.replace(['\r', '\n'], ""),
-        im: x.im.replace(['\r', '\n'], ""),
+        web_pages: quatrelle_model::vcard::plain_links([x.web.as_str()]),
+        ims: quatrelle_model::vcard::plain_links([x.im.as_str()]),
         nickname: text(&x.nickname),
         spouse: text(&x.spouse),
         anniversary: x.anniversary.map(day_of).unwrap_or_default(),
@@ -505,11 +505,13 @@ pub(crate) fn card_of(x: &Extra, body: &str, uid: String) -> Card {
         quatrelle_model::vcard::parse(&format!("BEGIN:VCARD\r\nVERSION:4.0\r\n{}\r\nEND:VCARD\r\n", rest.join("\r\n"))).pop()
     };
     if let Some(more) = more {
-        // An address's kind, which Outlook doesn't keep, beside the address it kept.
-        for e in more.emails {
-            match card.emails.iter_mut().find(|c| c.value == e.value && c.kind.is_empty()) {
-                Some(c) => c.kind = e.kind,
-                None => card.emails.push(e),
+        // An address's or a page's kind, which Outlook doesn't keep, beside the one it kept.
+        for (list, more) in [(&mut card.emails, more.emails), (&mut card.web_pages, more.web_pages), (&mut card.ims, more.ims)] {
+            for e in more {
+                match list.iter_mut().find(|c| c.value == e.value && c.kind.is_empty()) {
+                    Some(c) => c.kind = e.kind,
+                    None => list.push(e),
+                }
             }
         }
         card.phones.extend(more.phones);

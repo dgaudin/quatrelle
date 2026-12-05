@@ -233,10 +233,15 @@ pub(super) fn nickname_of(value: &str) -> String {
     components(value).join(", ")
 }
 
+/// A link (`URL`, `IMPP`): as written, but for the escapes some write in one (`http\\://`).
+pub(super) fn uri_of(value: &str) -> String {
+    components(value).join(";").trim().replace(['\r', '\n'], "")
+}
+
 /// An instant-messaging address, without the `xmpp:` most are written with.
 pub(super) fn im_of(value: &str) -> String {
-    let v = value.trim();
-    v.strip_prefix("xmpp:").unwrap_or(v).to_string()
+    let v = uri_of(value);
+    v.strip_prefix("xmpp:").map_or_else(|| v.clone(), |x| x.trim().to_string())
 }
 
 /// Whether a `CLASS` says the card is private.

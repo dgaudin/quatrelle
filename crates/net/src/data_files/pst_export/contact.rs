@@ -108,10 +108,11 @@ fn names(card: &Card, name: &str) -> Vec<(Key, Value)> {
             props.push(tag(id, Value::Text(v.clone())));
         }
     }
-    // PidLidHtml (the web page Outlook shows) and PidLidInstantMessagingAddress.
-    for (id, v) in [(0x802B, &card.web), (0x8062, &card.im)] {
-        if !v.trim().is_empty() {
-            props.push(lid(PSETID_ADDRESS, id, Value::Text(v.trim().to_string())));
+    // PidLidHtml (the web page Outlook shows) and PidLidInstantMessagingAddress: the first of
+    // each, the others in the rest ([`contact`]).
+    for (id, list) in [(0x802B, &card.web_pages), (0x8062, &card.ims)] {
+        if let Some(v) = list.first().map(|t| t.value.trim()).filter(|v| !v.is_empty()) {
+            props.push(lid(PSETID_ADDRESS, id, Value::Text(v.to_string())));
         }
     }
     props
@@ -175,6 +176,11 @@ fn contact(card: &Card, now: i64) -> Item {
     }
     if slot > 0 {
         props.push(lid(PSETID_ADDRESS, 0x8029, Value::Int((1 << slot) - 1)));
+    }
+    // The web pages and IM addresses past the first, and the first's kind.
+    for (all, rest) in [(&card.web_pages, &mut rest.web_pages), (&card.ims, &mut rest.ims)] {
+        let first = all.first().filter(|t| !t.value.trim().is_empty());
+        rest.extend(all.iter().enumerate().filter(|(i, t)| *i > 0 || first.is_none() || !t.kind.is_empty()).map(|(_, t)| t.clone()));
     }
     let mut used: Vec<u16> = Vec::new();
     for p in &card.phones {

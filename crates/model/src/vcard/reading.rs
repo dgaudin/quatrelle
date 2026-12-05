@@ -5,13 +5,13 @@
 
 use super::written::{
     address_key, address_of, charset_of, im_of, keep_written, kind, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of,
-    quoted_printable, quoted_printable_line, reread_head, split_line, text_of, written_key,
+    quoted_printable, quoted_printable_line, reread_head, split_line, text_of, uri_of, written_key,
 };
 use super::*;
 
 /// The properties read into one field each: the first of each that says something; another (a
 /// title in a second language) is kept as written with the rest ([`Card::extra`]).
-const ONE_EACH: [&str; 17] = [
+const ONE_EACH: [&str; 15] = [
     "FN",
     "N",
     "ORG",
@@ -25,8 +25,6 @@ const ONE_EACH: [&str; 17] = [
     "X-ASSISTANT",
     "X-SPOUSE",
     "ANNIVERSARY",
-    "URL",
-    "IMPP",
     "PHOTO",
     "CLASS",
 ];
@@ -35,8 +33,7 @@ const ONE_EACH: [&str; 17] = [
 /// that isn't a day, a link to a picture): it's kept with the rest, as a field it would be lost.
 fn says_nothing(prop: &str, value: &str, params: &[(String, String)]) -> bool {
     match prop {
-        "NOTE" | "URL" | "CLASS" => value.trim().is_empty(),
-        "IMPP" => im_of(value).is_empty(),
+        "NOTE" | "CLASS" => value.trim().is_empty(),
         "NICKNAME" => nickname_of(value).trim().is_empty(),
         "ORG" => org_of(value) == Default::default(),
         "BDAY" | "ANNIVERSARY" => birthday_of(value).is_none(),
@@ -154,8 +151,10 @@ pub fn parse(text: &str) -> Vec<Card> {
         } else {
             value
         };
-        // Properties may carry a group prefix (`item1.EMAIL`).
+        // Properties may carry a group prefix (`item1.EMAIL`); 3.0 has no `ANNIVERSARY`, and some
+        // write it `X-ANNIVERSARY`.
         let name = head.split(';').next().unwrap_or("").rsplit('.').next().unwrap_or("").trim().to_ascii_uppercase();
+        let name = if name == "X-ANNIVERSARY" { "ANNIVERSARY".to_string() } else { name };
         let params = params_of(head);
         match name.as_str() {
             "BEGIN" if value.trim().eq_ignore_ascii_case("VCARD") => {
@@ -196,8 +195,20 @@ pub fn parse(text: &str) -> Vec<Card> {
                     "ORG" if first => (c.org, c.department) = org_of(value),
                     "TITLE" if first => c.title = text_of(value),
                     "ROLE" if first => c.profession = text_of(value),
-                    "URL" if first => c.web = value.trim().to_string(),
-                    "IMPP" if first => c.im = im_of(value),
+                    // Web pages and IM addresses, each line kept as written as a number's is.
+                    "URL" | "IMPP" if !uri_of(value).is_empty() => {
+                        let (list, v) = if name == "URL" { (&c.web_pages, uri_of(value)) } else { (&c.ims, im_of(value)) };
+                        if list.len() >= MAX_CARD_LINKS || v.is_empty() || v.chars().nth(MAX_LINK_CHARS).is_some() {
+                            if c.extra.len() < 200 {
+                                c.extra.push(raw.clone());
+                            }
+                            continue;
+                        }
+                        let nth = list.iter().filter(|t| t.value == v).count();
+                        keep_written(c, &nth_key(&written_key(&name, &v), nth), &raw, &params);
+                        let t = Typed { value: v, kind: kind(&params) };
+                        if name == "URL" { c.web_pages.push(t) } else { c.ims.push(t) }
+                    }
                     "NICKNAME" if first => c.nickname = nickname_of(value),
                     "ANNIVERSARY" if first => c.anniversary = birthday_of(value).unwrap_or_default(),
                     "X-OFFICE" if first => c.office = text_of(value),

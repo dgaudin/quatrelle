@@ -39,7 +39,8 @@ fn a_contact_keeps_outlooks_fields() {
     assert_eq!((c.org.as_str(), c.department.as_str(), c.office.as_str()), ("Contoso", "Story", "Room 4"));
     assert_eq!((c.title.as_str(), c.profession.as_str()), ("Producer", "Storyteller"));
     assert_eq!((c.manager.as_str(), c.assistant.as_str()), ("Riley Kim", "Sam Lee"));
-    assert_eq!((c.web.as_str(), c.im.as_str()), ("https://ana.example", "ana@chat.example"));
+    let first = |l: &[quatrelle_model::vcard::Typed]| l.first().map(|t| t.value.clone()).unwrap_or_default();
+    assert_eq!((first(&c.web_pages), first(&c.ims)), ("https://ana.example".to_string(), "ana@chat.example".to_string()));
     assert_eq!((c.nickname.as_str(), c.spouse.as_str()), ("A", "Jo Lima"));
     assert_eq!((c.birthday.as_str(), c.anniversary.as_str()), ("1990-07-12", "2018-06-02"));
     // Changing one leaves the others; a wrong date is refused.
