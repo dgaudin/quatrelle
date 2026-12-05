@@ -65,7 +65,8 @@ x"
 }
 
 /// An IMAP account's rules go to its Sieve script: the rule as Sieve, the automatic replies
-/// it already held kept, and the id the script keeps for each rule coming back.
+/// it already held kept (answering the account's other address too, issue #330), and the id the
+/// script keeps for each rule coming back.
 #[test]
 fn rules_reach_an_imap_accounts_sieve_script() {
     let st = State::new();
@@ -88,6 +89,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         username: "me@studio.example".into(),
         imap: ServerConfig { host: "127.0.0.1".into(), port: imap_port, security: Security::None },
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
+        send_from: vec!["Studio <Hello@studio.example>".into()],
         ..Default::default()
     };
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
@@ -95,6 +97,12 @@ fn rules_reach_an_imap_accounts_sieve_script() {
     let away = quatrelle_model::job::Vacation { enabled: true, text: "Back soon".into(), ..Default::default() };
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
     until(&pool, "replies on", |e| matches!(e, Event::Vacation { vacation: Some(v), error: None, .. } if *v == away));
+    let addresses = r#"vacation :days 7 :addresses ["me@studio.example", "hello@studio.example"] "Back soon";"#;
+    {
+        let f = sieve.lock().unwrap();
+        let script = &f.scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).expect("our script is written").1;
+        assert!(script.contains(addresses), "{script}");
+    }
     use quatrelle_model::organize::{Condition, Rule, RuleAction};
     let rule = Rule {
         name: "Invoices".into(),
@@ -125,7 +133,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         assert!(script.contains("if header :contains \"subject\" \"invoice\" {"), "{script}");
         assert!(script.contains("fileinto \"Archive\";"), "{script}");
         assert!(script.contains("addflag \"\\\\Seen\";"), "{script}");
-        assert!(script.contains("vacation :days 1"), "the automatic replies it held are kept: {script}");
+        assert!(script.contains(addresses), "the automatic replies it held are kept, for every address: {script}");
         assert_eq!(f.active.as_deref(), Some(crate::sieve::SCRIPT));
     }
     // What the server keeps is read back: our rule by the id the script holds for it, and
@@ -151,7 +159,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         let f = sieve.lock().unwrap();
         let script = &f.scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).expect("our script stays").1;
         assert!(!script.contains("fileinto"), "the rule is gone: {script}");
-        assert!(script.contains("vacation :days 1"), "the replies stay: {script}");
+        assert!(script.contains(addresses), "the replies stay: {script}");
         assert_eq!(f.active.as_deref(), Some(crate::sieve::SCRIPT), "still ours, for the replies");
     }
     // A rule turned off here isn't written to the script, and its id still comes back (so
@@ -163,7 +171,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
     {
         let f = sieve.lock().unwrap();
         let script = &f.scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).expect("our script stays").1;
-        assert!(!script.contains("if "), "a rule that's off isn't in the script: {script}");
+        assert!(!script.contains("\"invoice\" {") && !script.contains("fileinto"), "a rule that's off isn't in the script: {script}");
     }
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());

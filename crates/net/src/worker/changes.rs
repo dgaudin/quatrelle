@@ -466,6 +466,7 @@ impl Worker {
             NetError::Io(_) => NetError::No("this server doesn't offer automatic replies (no ManageSieve)".into()),
             e => e,
         })?;
+        s.addresses = self.own_addresses();
         if self.acc.oauth.is_some() {
             s.login_xoauth2(&user, &secret)?;
         } else {
@@ -477,6 +478,13 @@ impl Worker {
         let v = s.vacation();
         s.logout();
         v
+    }
+
+    /// The account's addresses, its automatic replies answering mail to each (issue #330): its own
+    /// and the others mail was sent from through it. Junk is left out by the script.
+    pub(super) fn own_addresses(&self) -> Vec<String> {
+        let others = self.acc.send_from.iter().filter_map(|f| quatrelle_model::addr::parse_list(f).ok()).flatten().map(|a| a.email);
+        std::iter::once(self.acc.email.clone()).chain(others).collect()
     }
 
     pub(super) fn report_vacation(&self, r: Result<quatrelle_model::job::Vacation>, failed: Option<String>) {

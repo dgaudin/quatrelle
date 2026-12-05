@@ -3,8 +3,9 @@
 //! ManageSieve's answers (RFC 5804): capabilities, literals, `OK`/`NO`/`BYE` with their codes,
 //! the script read back (`GETSCRIPT`) with what Quatrelle keeps in its first lines, and the
 //! session over any `Read + Write`. And the script itself: its settings and rules read from the
-//! same bytes, written again, and read back the same. A line, a literal and one answer stay
-//! within their caps; a refusal is an `Err`.
+//! same bytes, written again (its automatic replies answering the addresses in those bytes) and
+//! read back the same. A line, a literal and one answer stay within their caps; a refusal is an
+//! `Err`.
 #![no_main]
 
 use std::io::{self, Read, Write};
@@ -58,11 +59,13 @@ fuzz_target!(|data: &[u8]| {
     assert!(rules.len() <= text.len() / 2 + 1, "{} rules", rules.len());
     if let Some(v) = vacation {
         let settings = Settings { vacation: v.clone(), rules: rules.clone(), categories: Vec::new() };
-        let written = sieve::script(&settings, Some("theirs"));
+        // The account's addresses, as hostile as the rest: each stays in its string.
+        let addresses: Vec<String> = text.split(['\n', ',']).take(300).map(str::to_string).collect();
+        let written = sieve::script(&settings, Some("theirs"), &addresses);
         assert_eq!(sieve::read_script(&written), Some(v), "the replies written and read back");
         assert_eq!(sieve::read_rules(&written), rules, "the rules written and read back");
         // A script that does nothing still names what it carries; nothing there is a panic.
-        let none = sieve::script(&Settings::default(), None);
+        let none = sieve::script(&Settings::default(), None, &[]);
         assert_eq!(sieve::read_script(&none), Some(Default::default()));
         assert!(sieve::read_rules(&none).is_empty());
     }

@@ -86,3 +86,25 @@ fn save_sends_the_times_and_the_html() {
     assert_eq!(p["text"], "Away until Monday");
     assert!(p["html"].as_str().is_some_and(|h| h.contains("<b>Away</b>")), "{p}");
 }
+
+/// A sender gets one reply, not one a day; Quatrelle's Sieve script (IMAP) says lists and bulk
+/// mail get none (issue #330), which Exchange's form doesn't claim.
+#[test]
+fn the_dialog_says_who_gets_a_reply() {
+    let once = "Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.";
+    let lists = "Mailing lists, bulk mail and mail sent automatically get no reply.";
+    let (words, mut a) = dialog("replies-who", &scheduled(), true, true);
+    assert!(words.iter().any(|w| w == once) && !words.iter().any(|w| w == lists), "{words:?}");
+    if let Some(Dialog::Vacation(f)) = &mut a.ui.dialog {
+        f.sieve = true;
+    }
+    let ctx = egui::Context::default();
+    let words: Vec<String> = frame_shapes(&ctx, &mut a, vec![], SIZE)
+        .iter()
+        .filter_map(|s| match s {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect();
+    assert!(words.iter().any(|w| w == once) && words.iter().any(|w| w == lists), "{words:?}");
+}

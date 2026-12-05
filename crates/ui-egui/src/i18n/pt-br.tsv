@@ -393,7 +393,6 @@
 	Checking with the server…	Consultando o servidor…
 	Compact list	Lista compacta
 	Don't send automatic replies	Não enviar respostas automáticas
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	Cada remetente recebe uma resposta por dia enquanto estiverem ativadas. Elas ficam no seu servidor de email e funcionam mesmo com este computador desligado.
 	Empty	Esvaziar
 	Empty Deleted Items…	Esvaziar Itens excluídos…
 	Empty Junk Email…	Esvaziar Lixo eletrônico…
@@ -3143,3 +3142,5 @@ presence	Offline	Offline
 	It says inside that it's from {claimed}, but no signature confirms that.	Internamente diz ser de {claimed}, mas nenhuma assinatura confirma isso.
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	É mostrada como do endereço do qual seu servidor de email a recebeu. Cuidado com o que ela pede.
 	Only between these times	Somente entre estes horários
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Cada remetente recebe uma resposta, não uma a cada mensagem. Elas ficam no seu servidor de email e funcionam mesmo com este computador desligado.
+	Mailing lists, bulk mail and mail sent automatically get no reply.	Listas de email, emails em massa e emails enviados automaticamente não recebem resposta.

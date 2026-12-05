@@ -36,6 +36,8 @@ impl Worker {
                         NetError::Io(_) => NetError::No("this server doesn't take inbox rules from Quatrelle (no ManageSieve)".into()),
                         e => e,
                     })?;
+                    // The script holds the automatic replies too: they answer every address.
+                    s.addresses = self.own_addresses();
                     if self.acc.oauth.is_some() {
                         s.login_xoauth2(&user, &secret)?;
                     } else {

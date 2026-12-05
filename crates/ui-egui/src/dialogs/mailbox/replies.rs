@@ -117,6 +117,8 @@ pub struct VacationForm {
     pub error: Option<String>,
     /// The server keeps HTML (Exchange, JMAP): the replies are edited formatted.
     pub rich: bool,
+    /// IMAP: Quatrelle's Sieve script sends them, never to a list or bulk mail (issue #330).
+    pub sieve: bool,
     /// The clock the times are shown in.
     pub clock: Clock,
     pub(crate) inside_edit: Option<Box<ReplyEdit>>,
@@ -208,11 +210,15 @@ pub(super) fn vacation(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut
     title(ui, t, "Automatic replies");
     ui.label(
         RichText::new(tl!(
-            "Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off."
+            "Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off."
         ))
         .color(t.dim)
         .small(),
     );
+    // Quatrelle's Sieve script answers no list (issue #330), whatever the server skips itself.
+    if f.sieve {
+        ui.label(RichText::new(tl!("Mailing lists, bulk mail and mail sent automatically get no reply.")).color(t.dim).small());
+    }
     ui.add_space(8.0);
     ui.radio_value(&mut f.enabled, false, tl!("Don't send automatic replies"));
     ui.radio_value(&mut f.enabled, true, tl!("Send automatic replies"));
@@ -345,6 +351,7 @@ impl Dialog {
             outside: if v.outside.is_empty() { "all".into() } else { v.outside.clone() },
             error: None,
             rich,
+            sieve: false,
             clock: *clock,
             inside_edit,
             outside_edit,

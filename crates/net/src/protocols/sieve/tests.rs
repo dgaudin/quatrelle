@@ -33,11 +33,11 @@ fn scripts() {
         until: None,
         ..Default::default()
     };
-    let s = script(&Settings { vacation: v.clone(), ..Default::default() }, Some("filters"));
+    let s = script(&Settings { vacation: v.clone(), ..Default::default() }, Some("filters"), &[]);
     assert!(s.starts_with(MARK));
     assert!(s.contains(r#"require ["vacation", "include", "date", "relational"];"#), "{s}");
     assert!(s.contains("include :personal \"filters\";"));
-    assert!(s.contains(r#"if allof(currentdate :value "ge" "date" "2026-10-15") {"#));
+    assert!(s.contains(r#"if allof(currentdate :value "ge" "date" "2026-10-15", not anyof(exists "list-id""#), "{s}");
     assert!(
         s.contains(
             r#":subject "Away \"now\"" "Back on Monday.
@@ -47,13 +47,13 @@ Zoe";"#
     );
     assert_eq!(read_script(&s), Some(v.clone()));
     assert_eq!(read_previous(&s).as_deref(), Some("filters"));
-    let off = script(&Settings { vacation: Vacation { enabled: false, ..v }, ..Default::default() }, None);
+    let off = script(&Settings { vacation: Vacation { enabled: false, ..v }, ..Default::default() }, None, &[]);
     assert!(!off.contains("vacation :days"), "off: no action");
     assert_eq!(read_script("require \"vacation\";"), None);
     // Settings never break out of the comment line.
     let evil = Vacation { enabled: true, subject: "x\r\nrequire \"fileinto\";".into(), text: "t".into(), ..Default::default() };
     assert_eq!(
-        script(&Settings { vacation: evil, ..Default::default() }, None).lines().next().unwrap().matches("require").count(),
+        script(&Settings { vacation: evil, ..Default::default() }, None, &[]).lines().next().unwrap().matches("require").count(),
         1,
         "still one comment line"
     );
@@ -79,7 +79,7 @@ fn rules_become_sieve() {
     let categories = vec![("Work".to_string(), "$label2".to_string())];
     // The script is written with CRLF; the blocks below are read as written.
     let crlf = |s: String| s.replace("\r\n", "\n");
-    let s = crlf(script(&Settings { rules: vec![rule.clone()], categories: categories.clone(), ..Default::default() }, None));
+    let s = crlf(script(&Settings { rules: vec![rule.clone()], categories: categories.clone(), ..Default::default() }, None, &[]));
     assert!(s.contains(r#"require ["fileinto", "imap4flags"];"#), "{s}");
     assert!(
         s.contains(
@@ -101,7 +101,7 @@ fn rules_become_sieve() {
         actions: vec![RuleAction::Flag, RuleAction::Pin],
         ..rule.clone()
     };
-    let s = crlf(script(&Settings { rules: vec![any], ..Default::default() }, None));
+    let s = crlf(script(&Settings { rules: vec![any], ..Default::default() }, None, &[]));
     assert!(
         s.contains(
             r#"if anyof(header :contains ["to", "cc"] "ann@x.example", header :contains ["subject", "from", "to", "cc"] "urgent") {
@@ -114,7 +114,7 @@ fn rules_become_sieve() {
     );
     // A rule with nothing to match (an empty text) would match every message: left out.
     let empty = Rule { conditions: vec![Condition::From("  ".into())], actions: vec![RuleAction::MarkRead], stop: false, ..rule.clone() };
-    let s = crlf(script(&Settings { rules: vec![empty], ..Default::default() }, None));
+    let s = crlf(script(&Settings { rules: vec![empty], ..Default::default() }, None, &[]));
     assert!(!s.contains("if "), "{s}");
     // What Sieve can't see (attachments, newsletters) is never sent.
     assert!(!Rule { conditions: vec![Condition::HasAttachment], actions: vec![], ..rule.clone() }.sieve_ready());
@@ -126,11 +126,11 @@ fn rules_become_sieve() {
     let list =
         Rule { conditions: vec![Condition::ListId("debian-devel.lists.debian.org".into())], actions: vec![RuleAction::MarkRead], ..rule.clone() };
     assert!(list.sieve_ready() && !list.server_ready());
-    let s = crlf(script(&Settings { rules: vec![list], ..Default::default() }, None));
+    let s = crlf(script(&Settings { rules: vec![list], ..Default::default() }, None, &[]));
     assert!(s.contains(r#"if header :contains "list-id" "debian-devel.lists.debian.org" {"#), "{s}");
     // The automatic replies and the rules live in the same script, both kept.
     let v = Vacation { enabled: true, text: "Away".into(), ..Default::default() };
-    let s = crlf(script(&Settings { vacation: v.clone(), rules: vec![rule.clone()], categories }, Some("filters")));
+    let s = crlf(script(&Settings { vacation: v.clone(), rules: vec![rule.clone()], categories }, Some("filters"), &[]));
     assert!(s.contains(r#"require ["vacation", "include", "fileinto", "imap4flags"];"#), "{s}");
     assert_eq!(read_script(&s), Some(v));
     assert_eq!(read_rules(&s), vec![rule]);
@@ -238,7 +238,7 @@ fn a_written_script_parses_back_to_the_same_rules() {
             ..base
         },
     ];
-    let s = script(&Settings { rules: rules.clone(), categories: categories.clone(), ..Default::default() }, None);
+    let s = script(&Settings { rules: rules.clone(), categories: categories.clone(), ..Default::default() }, None, &[]);
     let back = parse_rules("a1", SCRIPT, &s, true, &categories);
     assert_eq!(back.len(), 2, "{back:?}");
     for (b, r) in back.iter().zip(&rules) {

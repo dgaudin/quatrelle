@@ -206,7 +206,12 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
                     let exchange = a.config.ews.is_some() || a.config.graph.is_some();
                     // Exchange and JMAP keep the replies formatted (every server keeps their moments).
                     let rich = exchange || a.config.jmap.is_some();
-                    acts.push(Action::Dialog(Dialog::vacation(&id, &current, exchange, rich, clock)));
+                    let mut d = Dialog::vacation(&id, &current, exchange, rich, clock);
+                    // IMAP: Quatrelle's own Sieve script sends them.
+                    if let Dialog::Vacation(f) = &mut d {
+                        f.sieve = !exchange && a.config.jmap.is_none() && a.config.pop.is_none();
+                    }
+                    acts.push(Action::Dialog(d));
                 }
                 if matches!(a.vacation, VacationState::Loading) {
                     ui.spinner();

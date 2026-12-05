@@ -392,7 +392,6 @@
 	Checking with the server…	サーバーに確認しています…
 	Compact list	コンパクトな一覧
 	Don't send automatic replies	自動応答を送信しない
-	Each sender gets one reply a day while they're on. They're kept on your mail server, so they work while this computer is off.	オンの間、送信者ごとに 1 日 1 回返信します。メール サーバーに保存されるので、このコンピューターの電源が切れていても動作します。
 	Empty	空にする
 	Empty Deleted Items…	削除済みアイテムを空にする…
 	Empty Junk Email…	迷惑メールを空にする…
@@ -3140,3 +3139,5 @@ presence	Offline	オフライン
 	It says inside that it's from {claimed}, but no signature confirms that.	内部では {claimed} からのメッセージとされていますが、それを確認する署名はありません。
 	It's shown as from the address its mail server took it from. Be careful with what it asks.	メール サーバーが受け取った送信元のアドレスで表示しています。求められている内容には注意してください。
 	Only between these times	この期間のみ
+	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	送信者ごとに返信は 1 回で、メッセージごとではありません。メール サーバーに保存されるので、このコンピューターの電源が切れていても動作します。
+	Mailing lists, bulk mail and mail sent automatically get no reply.	メーリング リスト、一括送信メール、自動送信されたメールには返信しません。

@@ -83,6 +83,10 @@ struct Reply {
 pub struct Client<S: Read + Write> {
     io: BufReader<S>,
     caps: Vec<(String, String)>,
+    /// The account's addresses, all answered by its automatic replies (`:addresses`, issue #330:
+    /// mail to an alias got none). Set by whoever writes the script, so a script rewritten for the
+    /// rules keeps them.
+    pub addresses: Vec<String>,
 }
 
 /// A token of a response line: an atom, a string (quoted or literal), or either inside the
@@ -225,7 +229,7 @@ fn q(s: &str) -> String {
 impl<S: Read + Write> Client<S> {
     /// Read the greeting (the server's capabilities).
     pub fn from_stream(s: S) -> Result<Client<S>> {
-        let mut c = Client { io: BufReader::new(s), caps: Vec::new() };
+        let mut c = Client { io: BufReader::new(s), caps: Vec::new(), addresses: Vec::new() };
         c.read_caps()?;
         Ok(c)
     }
@@ -380,7 +384,7 @@ impl<S: Read + Write> Client<S> {
                 "another Sieve script runs your filters and this server can't combine scripts (include); turn it off first".into(),
             ));
         }
-        self.put(SCRIPT, &script(&s, theirs.as_deref()))?;
+        self.put(SCRIPT, &script(&s, theirs.as_deref(), &self.addresses))?;
         if s.any() {
             self.activate(SCRIPT)
         } else {
@@ -439,9 +443,10 @@ impl Settings {
     }
 }
 
-/// Our script for these settings. The settings themselves (and the user's own script, which it
-/// includes) are kept in the first lines.
-pub fn script(s: &Settings, include: Option<&str>) -> String {
+/// Our script for these settings, its automatic replies answering mail to any of `addresses`.
+/// The settings themselves (and the user's own script, which it includes) are kept in the first
+/// lines.
+pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> String {
     let v = &s.vacation;
     fn one_line<T: serde::Serialize>(v: &T) -> String {
         serde_json::to_string(v).unwrap_or_default().replace(['\r', '\n'], " ")
@@ -502,13 +507,11 @@ pub fn script(s: &Settings, include: Option<&str>) -> String {
             (None, Some(d)) => tests.push(format!("currentdate :value \"le\" \"date\" {}", sieve_str(d))),
             (None, None) => {}
         }
-        let subject = if v.subject.trim().is_empty() { String::new() } else { format!(":subject {} ", sieve_str(v.subject.trim())) };
-        let action = format!("vacation :days 1 {subject}{};\r\n", sieve_str(&v.text));
-        if tests.is_empty() {
-            out.push_str(&action);
-        } else {
-            out.push_str(&format!("if allof({}) {{\r\n    {action}}}\r\n", tests.join(", ")));
-        }
+        // Never to a mailing list, bulk mail or mail sent automatically (issue #330), whatever the
+        // server skips by itself.
+        tests.push(format!("not {}", reply::BULK));
+        let action = reply::action(v, addresses);
+        out.push_str(&format!("if allof({}) {{\r\n    {action}}}\r\n", tests.join(", ")));
     }
     out
 }
