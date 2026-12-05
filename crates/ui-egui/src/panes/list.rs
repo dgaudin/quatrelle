@@ -549,7 +549,7 @@ fn row_input(
             (Icon::Reply, tl!("Reply"), Action::Run("mail.reply", json!({}))),
             (Icon::ReplyAll, tl!("Reply all"), Action::Run("mail.replyAll", json!({}))),
             (Icon::Forward, tl!("Forward"), Action::Run("mail.forward", json!({}))),
-            (Icon::Print, tl!("Quick print"), Action::Print),
+            (Icon::Print, tl!("Quick print"), Action::QuickPrint),
         ] {
             if ui.add_enabled(!several, egui::Button::new((widgets::menu_icon(Some(icon)), label))).clicked() {
                 acts.push(act);

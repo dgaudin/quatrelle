@@ -5,8 +5,34 @@
 //! saved first. Where there's no print window (a desktop without the print portal, Windows,
 //! macOS), or it fails, the PDF is saved where asked and opened in the viewer to print from
 //! there, as Print did before, and the status bar says why.
+//!
+//! Quick print hands it to the default printer at once where the system has a way
+//! (`Services::print_now`), else asks as Print does. Calendar, People and Tasks print the same
+//! way (upstream issue #329): File › Print there (Ctrl+P) asks what, as Outlook's print page
+//! does (the calendar's style and days; the list, or the one picked), and the engine's print
+//! commands make the PDF. An event's or a contact's form prints what it holds, saved or not.
 
 use super::*;
+use crate::dialogs::PrintForm;
+use quatrelle_engine::CalStyle;
+
+/// Something of Calendar, People or Tasks to print.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PrintWhat {
+    /// The calendar's days `from` to `to` (`YYYY-MM-DD`, the last one printed too) in a style.
+    Calendar { from: String, to: String, style: CalStyle },
+    /// People as a list: these (uids), in this order.
+    People(Vec<String>),
+    /// A contact's details (its uid).
+    Contact(String),
+    /// A My Tasks list as it's shown: its id, its search, the completed ones too or not.
+    Tasks { list: String, query: String, completed: bool },
+    /// A task's details (its uid).
+    Task(String),
+    /// What an open form holds, saved or not, as Outlook prints an open form: the print command
+    /// (`event.exportPdf`, `contact.exportPdf`) with the fields its Save would send.
+    Form { name: String, id: &'static str, params: Value },
+}
 
 impl MailApp {
     /// Print the open message: its PDF to the system's print window, else [`Self::print_as_pdf`].
@@ -23,6 +49,106 @@ impl MailApp {
             self.ui.files.printing = Some(self.where_asked(Action::PrintAsPdf));
         } else {
             self.print_as_pdf();
+        }
+    }
+
+    /// Quick print: the open message at once on the default printer, where the system has a way
+    /// (else as Print). Refused there (no default printer, say), the print window asks.
+    pub(crate) fn quick_print(&mut self) {
+        if self.ui.files.printing.is_some() {
+            return;
+        }
+        let pdf = match self.session.message_pdf() {
+            Ok(pdf) => pdf,
+            Err(e) => return self.session.notice(e.to_string(), true),
+        };
+        if self.services.print_now(&self.message_file_name(), pdf) {
+            self.ui.files.printing = Some(self.where_asked(Action::Print));
+        } else {
+            self.print();
+        }
+    }
+
+    /// File › Print (Ctrl+P): in Calendar, People and Tasks the window that asks what to print;
+    /// in Mail the open message.
+    pub(crate) fn print_ask(&mut self) {
+        let s = &self.session;
+        let form = match s.module {
+            Module::Calendar => match s.calendar_print_of(&json!({})) {
+                Ok((from, to, style)) => PrintForm::calendar(from, to - 1, style),
+                Err(e) => return self.session.notice(e.to_string(), true),
+            },
+            Module::People => {
+                let listed = crate::panes::people::shown(s, &self.ui).iter().map(|p| p.card.uid.clone()).collect();
+                let picked = self.ui.person.clone().filter(|uid| s.find_person(uid).is_some());
+                PrintForm::people(listed, picked)
+            }
+            Module::Tasks => {
+                let t = &self.ui.tasks;
+                let picked = t.selected.clone().filter(|uid| s.find_task(uid).is_some());
+                PrintForm::tasks(&t.list, &t.query, t.completed, picked)
+            }
+            Module::Mail => return self.act(Action::Print),
+            _ => return,
+        };
+        self.ui.dialog = Some(Dialog::Print(Box::new(form)));
+    }
+
+    /// What `what` is printed as: its file's name, and the command that writes it, with its params.
+    fn print_command(&self, what: &PrintWhat) -> (String, &'static str, Value) {
+        let s = &self.session;
+        let (name, id, params) = match what {
+            PrintWhat::Calendar { from, to, style } => {
+                (tl!("Calendar").to_string(), "calendar.exportPdf", json!({"from": from, "to": to, "style": style.code()}))
+            }
+            PrintWhat::People(uids) => (tl!("Contacts").to_string(), "people.exportPdf", json!({"uids": uids})),
+            PrintWhat::Contact(uid) => {
+                let name = s.find_person(uid).map(|p| p.card.display()).unwrap_or_default();
+                (name, "contact.exportPdf", json!({"uid": uid}))
+            }
+            PrintWhat::Tasks { list, query, completed } => {
+                (tl!("Tasks").to_string(), "tasks.exportPdf", json!({"list": list, "query": query, "completed": completed}))
+            }
+            PrintWhat::Task(uid) => (s.find_task(uid).map(|t| t.task.subject).unwrap_or_default(), "task.exportPdf", json!({"uid": uid})),
+            PrintWhat::Form { name, id, params } => (name.clone(), *id, params.clone()),
+        };
+        let name = quatrelle_engine::mime::sanitize_filename(if name.trim().is_empty() { "Quatrelle" } else { &name });
+        (name.chars().take(80).collect(), id, params)
+    }
+
+    /// `what` printed through the system's print window, as Print prints a message (else saved
+    /// and opened in the viewer); in the browser, downloaded as a PDF.
+    pub(crate) fn print_item(&mut self, what: PrintWhat) {
+        if self.ui.files.printing.is_some() {
+            return;
+        }
+        let (name, id, params) = self.print_command(&what);
+        let pdf = match self.session.printout(id, &params).and_then(|doc| self.session.pdf_of(&doc)) {
+            Ok(pdf) => pdf,
+            Err(e) => return self.session.notice(e.to_string(), true),
+        };
+        if self.services.downloads() {
+            self.services.download(&format!("{name}.pdf"), &pdf);
+            return self.session.notice(tl!("Downloaded as a PDF: print it from the viewer"), false);
+        }
+        if self.services.print(&name, pdf) {
+            self.ui.files.printing = Some(Action::PrintItemAsPdf(what));
+        } else {
+            self.print_item_as_pdf(what);
+        }
+    }
+
+    /// `what` as a PDF, saved where asked, then opened to print from the viewer.
+    pub(crate) fn print_item_as_pdf(&mut self, what: PrintWhat) {
+        let (name, id, mut params) = self.print_command(&what);
+        let Some(path) = self.file_answer_one(FileAsk::Save(format!("{name}.pdf")), Action::PrintItemAsPdf(what)) else { return };
+        params["path"] = json!(path.to_string_lossy());
+        match self.session.run(id, &params) {
+            Ok(_) => match self.services.open_path(&path) {
+                Ok(()) => self.session.notice(tl!("The system's print window isn't available: opened as a PDF, print it from the viewer"), false),
+                Err(e) => self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true),
+            },
+            Err(e) => self.session.notice(e.to_string(), true),
         }
     }
 

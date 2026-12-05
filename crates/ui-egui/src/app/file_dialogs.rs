@@ -11,6 +11,8 @@ use crate::*;
 mod data_files;
 mod printing;
 
+pub use printing::PrintWhat;
+
 /// The file dialog open, and what asked for it; the print window too.
 #[derive(Default)]
 pub(crate) struct FileDialogs {
@@ -60,6 +62,7 @@ impl MailApp {
             | Action::SaveMessage
             | Action::ExportPdf
             | Action::Print
+            | Action::QuickPrint
             | Action::PrintAsPdf => match &self.session.reading {
                 Some(r) => Action::InWindow(r.key.clone(), Box::new(a)),
                 None => a,

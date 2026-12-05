@@ -3163,3 +3163,12 @@ presence	Offline	離線
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	由你在伺服器上的其他篩選器（「{name}」）傳送：請在建立它們的地方關閉
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	（郵件的其餘部分未能放入此文件。）
+# Printing Calendar, People and Tasks
+	Repeats	重複
+	{n}% complete	已完成 {n}%
+# File › Print in Calendar, People and Tasks
+	Style	樣式
+	Everyone listed	列出的所有連絡人
+	The selected contact only	僅所選連絡人
+	Every task listed, as shown	清單中的所有工作（依顯示）
+	The selected task only	僅所選工作

@@ -3156,3 +3156,12 @@ presence	Offline	לא מחובר
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	נשלח על ידי המסננים האחרים שלך בשרת („{name}”): יש לכבות אותם במקום שבו נוצרו
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(שאר ההודעה לא נכנס למסמך הזה.)
+# Printing Calendar, People and Tasks
+	Repeats	חוזרת
+	{n}% complete	{n}% הושלם
+# File › Print in Calendar, People and Tasks
+	Style	סגנון
+	Everyone listed	כל אנשי הקשר המוצגים
+	The selected contact only	רק איש הקשר שנבחר
+	Every task listed, as shown	כל המשימות ברשימה, כפי שהן מוצגות
+	The selected task only	רק המשימה שנבחרה

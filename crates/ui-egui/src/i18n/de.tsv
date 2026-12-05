@@ -3161,3 +3161,12 @@ presence	Offline	Offline
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	Gesendet von Ihren anderen Filtern auf dem Server („{name}“): schalten Sie sie dort aus, wo sie erstellt wurden
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(Der Rest der Nachricht passte nicht in dieses Dokument.)
+# Printing Calendar, People and Tasks
+	Repeats	Wiederholt sich
+	{n}% complete	{n} % erledigt
+# File › Print in Calendar, People and Tasks
+	Style	Stil
+	Everyone listed	Alle angezeigten Kontakte
+	The selected contact only	Nur der ausgewählte Kontakt
+	Every task listed, as shown	Alle Aufgaben der Liste, wie angezeigt
+	The selected task only	Nur die ausgewählte Aufgabe

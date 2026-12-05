@@ -111,6 +111,17 @@ pub enum Action {
     Print,
     /// The open message as a PDF opened in the viewer, to print there (no print window here).
     PrintAsPdf,
+    /// Print the open message at once on the default printer (Quick print), where the system
+    /// can; else as [`Action::Print`].
+    QuickPrint,
+    /// File › Print in Calendar, People and Tasks (Ctrl+P there): the window that asks what to
+    /// print (Calendar: its style and days); in Mail, [`Action::Print`].
+    PrintAsk,
+    /// Print an event, a contact, a task, or what Calendar, People or Tasks list (upstream issue
+    /// #329): the system's print window, else [`Action::PrintItemAsPdf`].
+    PrintItem(crate::PrintWhat),
+    /// That as a PDF saved where asked and opened in the viewer, to print there.
+    PrintItemAsPdf(crate::PrintWhat),
     /// Save the open message as a PDF, or as its `.eml` source.
     ExportPdf,
     SaveMessage,

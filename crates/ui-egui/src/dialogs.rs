@@ -45,7 +45,7 @@ pub use mailbox::*;
 pub use moving::MoveForm;
 pub use names::{AddressSearch, NamesForm};
 pub use organize::*;
-pub use other::FileHolds;
+pub use other::{FileHolds, PrintForm};
 pub use writing::*;
 
 #[derive(Clone, Debug)]
@@ -362,6 +362,8 @@ pub enum Dialog {
     Snooze(Box<crate::pim_dialogs::SnoozeForm>),
     /// Delete a meeting the user organizes (issue #235): the guests told, with a message, or not.
     CancelMeeting(Box<crate::pim_dialogs::CancelForm>),
+    /// File › Print in Calendar, People and Tasks: what to print (`other.rs`).
+    Print(Box<PrintForm>),
     /// View › Current view: the view as it is now saved under a name, the views managed, and
     /// what the view shown sets (`organize/views.rs`).
     SaveView(Box<SaveViewForm>),
@@ -733,7 +735,8 @@ fn body(
         | Dialog::Event(..)
         | Dialog::Contact(..)
         | Dialog::Snooze(..)
-        | Dialog::CancelMeeting(..) => other::draw(ui, d, s, pics, t, acts),
+        | Dialog::CancelMeeting(..)
+        | Dialog::Print(..) => other::draw(ui, d, s, pics, t, acts),
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),

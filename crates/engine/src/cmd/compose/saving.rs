@@ -64,10 +64,8 @@ impl Session {
         if !files.is_empty() {
             header.push((w.attachments.clone(), files.join(", ")));
         }
-        let doc = quatrelle_print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone() };
-        let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
-        let fonts = self.print_fonts.as_ref().map(|(r, b)| quatrelle_print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks });
-        quatrelle_print::pdf(&doc, fonts).map_err(CmdError::Failed)
+        let doc = quatrelle_print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone(), ..Default::default() };
+        self.pdf_of(&doc)
     }
 }
 

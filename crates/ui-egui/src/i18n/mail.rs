@@ -33,6 +33,9 @@ pub fn mail_words() -> MailWords {
             date: tl!("Date").into(),
             attachments: tl!("Attachments").into(),
             cut: tl!("(The rest of the message didn't fit in this document.)").into(),
+            // Calendar, People and Tasks' words, each in the catalogs (`PRINT_WORDS`).
+            word: |e| crate::i18n::t(e).to_string(),
+            months: quatrelle_engine::MONTH_NAMES.map(|m| crate::i18n::tc("month", m).to_string()),
         },
     }
 }

@@ -296,6 +296,8 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
         out.insert(c.name);
     }
     out.extend(labels::WORDS.iter().map(|s| s.to_string()));
+    // What Calendar, People and Tasks print with.
+    out.extend(quatrelle_engine::PRINT_WORDS.iter().map(|s| s.to_string()));
     // The names the engine hands up: People's views and columns, Quatrelle's saved views.
     out.extend(labels::engine_labels());
     out

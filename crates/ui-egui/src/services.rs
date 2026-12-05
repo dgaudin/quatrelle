@@ -207,6 +207,13 @@ pub trait Services {
     fn print(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
         false
     }
+    /// Print `pdf`, called `title`, at once on the default printer (Quick print), nothing asked
+    /// and nothing saved where the user sees it: how it went comes later, through
+    /// [`Services::take_printed`]. False when the system has no way here: the window asks as
+    /// Print does. The default has none.
+    fn print_now(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
+        false
+    }
     /// How the printing asked for went, once it's known (asked every frame meanwhile); `None`
     /// while the print window is open, or when nothing is being printed.
     fn take_printed(&mut self) -> Option<PrintOutcome> {

@@ -3157,3 +3157,12 @@ presence	Offline	Offline
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	Verstuurd door je andere filters op de server (‘{name}’): zet ze uit waar ze zijn gemaakt
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(De rest van het bericht paste niet in dit document.)
+# Printing Calendar, People and Tasks
+	Repeats	Terugkerend
+	{n}% complete	{n}% voltooid
+# File › Print in Calendar, People and Tasks
+	Style	Stijl
+	Everyone listed	Alle weergegeven contactpersonen
+	The selected contact only	Alleen de geselecteerde contactpersoon
+	Every task listed, as shown	Alle taken in de lijst, zoals weergegeven
+	The selected task only	Alleen de geselecteerde taak

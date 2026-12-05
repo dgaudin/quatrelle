@@ -192,6 +192,7 @@ impl MailApp {
                 | Action::SaveMessage
                 | Action::ExportPdf
                 | Action::Print
+                | Action::QuickPrint
                 | Action::PrintAsPdf
         ) && let Some(why) = self.session.reading.as_ref().filter(|r| r.text_first).map(crate::reading::still_coming)
         {
@@ -515,7 +516,7 @@ impl MailApp {
             Action::OpenShare(link) => self.open_share(&link),
             Action::AddFile(path) => self.add_file(&path),
             Action::SignInAgain(id) => self.sign_in_again(&id),
-            Action::Print | Action::PrintAsPdf | Action::ExportPdf if self.services.downloads() => {
+            Action::Print | Action::QuickPrint | Action::PrintAsPdf | Action::ExportPdf if self.services.downloads() => {
                 let name = format!("{}.pdf", self.message_file_name());
                 match self.session.message_pdf() {
                     Ok(b) => self.services.download(&name, &b),
@@ -537,7 +538,12 @@ impl MailApp {
             Action::AttachFiles if self.services.pick_later("attach") => {}
             // The system's print window, else the PDF opened in the viewer (`file_dialogs/printing.rs`).
             Action::Print => self.print(),
+            Action::QuickPrint => self.quick_print(),
             Action::PrintAsPdf => self.print_as_pdf(),
+            // Calendar, People and Tasks (`file_dialogs/printing.rs`).
+            Action::PrintAsk => self.print_ask(),
+            Action::PrintItem(what) => self.print_item(what),
+            Action::PrintItemAsPdf(what) => self.print_item_as_pdf(what),
             Action::ExportPdf | Action::SaveMessage => {
                 let pdf = matches!(a, Action::ExportPdf);
                 let (ext, id) = if pdf { ("pdf", "message.exportPdf") } else { ("eml", "message.saveAs") };

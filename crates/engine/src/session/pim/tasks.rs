@@ -93,7 +93,7 @@ impl Session {
         let account = self.pim_account(account)?;
         let today = quatrelle_model::dates::today(&self.clock);
         let mut task = Task { uid: self.new_uid(), modified: self.clock.now, ..Default::default() };
-        apply(&mut task, change, today);
+        apply_change(&mut task, change, today);
         let uid = task.uid.clone();
         let remote = self.tasks_sync(&account);
         let p = self.pim_mut(&account);
@@ -119,7 +119,7 @@ impl Session {
         let p = self.pim_mut(&account);
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let before = t.task.clone();
-        apply(&mut t.task, change, today);
+        apply_change(&mut t.task, change, today);
         if t.task == before {
             return Ok(serde_json::json!({"uid": uid, "changed": false}));
         }
@@ -173,7 +173,7 @@ impl Session {
 /// A change made to a task, as Outlook makes it: a start after the due date moves the due date
 /// with it (a due date before the start, the start), and its status and how far along it is
 /// stay in step.
-fn apply(t: &mut Task, c: TaskChange, today: i64) {
+pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
     if let Some(s) = c.subject {
         t.subject = s.trim().chars().take(MAX_SUBJECT).collect();
     }

@@ -3,7 +3,8 @@
 //! Printing the message read (R26): Ctrl+P, or ⋯ › Print, hands its PDF to the system's print
 //! window, nothing saved first; where there's no print window, or it fails, the PDF is saved and
 //! opened in the viewer, as before, and the status bar says why. A message being written keeps
-//! Ctrl+P as it was.
+//! Ctrl+P as it was. Quick print goes to the default printer at once where the desktop can;
+//! Calendar, People and Tasks ask what to print, then print the same way (upstream #329).
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -24,11 +25,15 @@ struct Asked {
     saved: Option<Vec<PathBuf>>,
     /// Files opened in the viewer.
     opened: Vec<PathBuf>,
+    /// Documents sent to the default printer at once (Quick print).
+    printed_now: Vec<(String, Vec<u8>)>,
 }
 
 /// A desktop with a print window (`print`) or without, whose Save dialog answers in `dir`.
 struct Printer {
     print: bool,
+    /// Whether it can print at once (Quick print).
+    now: bool,
     dir: PathBuf,
     asked: Rc<RefCell<Asked>>,
 }
@@ -42,6 +47,12 @@ impl crate::Services for Printer {
             self.asked.borrow_mut().printed.push((title.to_string(), pdf));
         }
         self.print
+    }
+    fn print_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
+        if self.now {
+            self.asked.borrow_mut().printed_now.push((title.to_string(), pdf));
+        }
+        self.now
     }
     fn take_printed(&mut self) -> Option<PrintOutcome> {
         self.asked.borrow_mut().answer.take()
@@ -68,7 +79,7 @@ fn reading(name: &str, print: bool) -> (MailApp, PathBuf, Rc<RefCell<Asked>>) {
     let asked = Rc::new(RefCell::new(Asked::default()));
     let saves = dir.join("saved");
     std::fs::create_dir_all(&saves).unwrap();
-    a.services = Box::new(Printer { print, dir: saves, asked: asked.clone() });
+    a.services = Box::new(Printer { print, now: false, dir: saves, asked: asked.clone() });
     let k = a.session.list[0].key.clone();
     a.run("list.open", json!({"key": k.to_id()}));
     (a, dir, asked)
@@ -157,7 +168,8 @@ fn ctrl_p_in_a_draft_or_elsewhere_prints_nothing() {
     a.run("view.module", json!({"name": "calendar"}));
     frame(&ctx, &mut a, vec![]);
     ctrl_p(&ctx, &mut a);
-    assert!(asked.borrow().printed.is_empty() && asked.borrow().saves.is_empty(), "nothing printed from the Calendar");
+    assert!(asked.borrow().printed.is_empty() && asked.borrow().saves.is_empty(), "nothing printed from the Calendar before it's asked what");
+    assert!(matches!(&a.ui.dialog, Some(crate::Dialog::Print(_))), "the Calendar asks what to print");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -263,4 +275,107 @@ fn what_the_pdfs_font_lacks_is_drawn_with_the_windows_fallbacks() {
     a.session.print_fallbacks.clear();
     open_saying(&mut a, 9985, "\u{1F4C5} Thursday");
     assert!(!fallback_in_pdf(&a));
+}
+
+/// Quick print sends the message read to the default printer at once, nothing asked; where the
+/// desktop can't, it asks as Print does; refused (no default printer), the print window asks.
+#[test]
+fn quick_print_goes_to_the_printer_at_once() {
+    let (mut a, dir, asked) = reading("print-quick", true);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::QuickPrint);
+    assert!(asked.borrow().printed_now.is_empty() && asked.borrow().printed.len() == 1, "no way at once: the print window");
+    asked.borrow_mut().answer = Some(PrintOutcome::Cancelled);
+    frame(&ctx, &mut a, vec![]);
+    let asked = Rc::new(RefCell::new(Asked::default()));
+    a.services = Box::new(Printer { print: true, now: true, dir: dir.clone(), asked: asked.clone() });
+    a.act(crate::Action::QuickPrint);
+    assert_eq!(asked.borrow().printed_now.len(), 1);
+    assert!(asked.borrow().printed_now[0].1.starts_with(b"%PDF") && asked.borrow().printed.is_empty());
+    asked.borrow_mut().answer = Some(PrintOutcome::Sent);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(last_notice(&a), Some(("Sent to the printer".to_string(), false)));
+    a.act(crate::Action::QuickPrint);
+    asked.borrow_mut().answer = Some(PrintOutcome::Failed("lp: Error - No default destination.".into()));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(asked.borrow().printed.len(), 1, "refused: the print window asks which printer");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// File › Print in Calendar, People and Tasks: asked what (the calendar's style and days, as the
+/// view shows them), then the PDF to the print window; without one, saved and opened.
+#[test]
+fn calendar_people_and_tasks_print_what_they_show() {
+    let (mut a, dir, asked) = reading("print-pim", true);
+    let ctx = egui::Context::default();
+    a.run("view.module", json!({"name": "calendar"}));
+    a.run("calendar.view", json!({"mode": "week"}));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::PrintAsk);
+    let Some(crate::Dialog::Print(form)) = a.ui.dialog.clone() else { panic!("the print window: {:?}", a.ui.dialog) };
+    assert_eq!(form.style, quatrelle_engine::CalStyle::Week, "as the view shows them");
+    let (from, to) = a.session.cal_days();
+    assert_eq!(form.from, quatrelle_engine::model::dates::day_string(from));
+    assert_eq!(form.to, quatrelle_engine::model::dates::day_string(to - 1));
+    frame(&ctx, &mut a, vec![]);
+    a.ui.dialog = None;
+    let style = quatrelle_engine::CalStyle::Week;
+    a.act(crate::Action::PrintItem(crate::PrintWhat::Calendar { from: form.from.clone(), to: form.to.clone(), style }));
+    {
+        let asked = asked.borrow();
+        assert_eq!(asked.printed.len(), 1);
+        let (title, pdf) = &asked.printed[0];
+        assert_eq!(title, "Calendar");
+        assert!(quatrelle_engine::print::text_of(pdf).contains("stand-up)"), "the week's events");
+    }
+    asked.borrow_mut().answer = Some(PrintOutcome::Sent);
+    frame(&ctx, &mut a, vec![]);
+    // People: everyone listed.
+    a.run("view.module", json!({"name": "people"}));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::PrintAsk);
+    let Some(crate::Dialog::Print(form)) = a.ui.dialog.clone() else { panic!("the print window") };
+    assert!(!form.listed.is_empty());
+    a.ui.dialog = None;
+    a.act(crate::Action::PrintItem(crate::PrintWhat::People(form.listed.clone())));
+    assert_eq!(asked.borrow().printed.len(), 2);
+    assert!(quatrelle_engine::print::text_of(&asked.borrow().printed[1].1).contains("(Name)"));
+    asked.borrow_mut().answer = Some(PrintOutcome::Sent);
+    frame(&ctx, &mut a, vec![]);
+    // Tasks, on a desktop without a print window: saved where asked, opened in the viewer.
+    let asked = Rc::new(RefCell::new(Asked::default()));
+    let saves = dir.join("saved");
+    a.services = Box::new(Printer { print: false, now: false, dir: saves.clone(), asked: asked.clone() });
+    a.run("task.create", json!({"subject": "Paint the fence"}));
+    a.run("view.module", json!({"name": "tasks"}));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::PrintItem(crate::PrintWhat::Tasks { list: String::new(), query: String::new(), completed: false }));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(asked.borrow().saves, vec!["Tasks.pdf".to_string()]);
+    let saved = std::fs::read(saves.join("Tasks.pdf")).unwrap();
+    assert!(quatrelle_engine::print::text_of(&saved).contains("(Paint the fence)"));
+    assert_eq!(asked.borrow().opened, vec![saves.join("Tasks.pdf")]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An event's form prints what it holds, unsaved, as Outlook prints an open form; nothing is
+/// saved by it.
+#[test]
+fn an_open_form_prints_what_it_holds() {
+    let (mut a, dir, asked) = reading("print-form", true);
+    let mut f = crate::dialogs::pim_dialogs::EventForm::new(&a.session, Some(NOW));
+    f.summary = "Plan the garden".into();
+    f.location = "Room 4".into();
+    let before = a.session.agenda(NOW - 86_400 * 30, NOW + 86_400 * 30).len();
+    a.act(crate::Action::PrintItem(crate::PrintWhat::Form { name: f.summary.clone(), id: "event.exportPdf", params: f.params() }));
+    {
+        let asked = asked.borrow();
+        assert_eq!(asked.printed.len(), 1);
+        assert_eq!(asked.printed[0].0, "Plan the garden");
+        let text = quatrelle_engine::print::text_of(&asked.printed[0].1);
+        assert!(text.contains("(Plan the garden)") && text.contains("(Room 4)"), "{text}");
+    }
+    assert_eq!(a.session.agenda(NOW - 86_400 * 30, NOW + 86_400 * 30).len(), before, "nothing saved");
+    let _ = std::fs::remove_dir_all(dir);
 }

@@ -178,6 +178,16 @@ impl MailApp {
                 self.act(Action::Print);
                 continue;
             }
+            // In Calendar, People and Tasks it asks what to print, as File › Print there.
+            if combo == "Mod+P"
+                && !own
+                && matches!(self.session.module, Module::Calendar | Module::People | Module::Tasks)
+                && self.ui.dialog.is_none()
+            {
+                ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::P));
+                self.act(Action::PrintAsk);
+                continue;
+            }
             if combo == "Escape" {
                 // The find bar shown under the message closes first (not from the search box).
                 if self.ui.find.pane.shown(ctx) && !self.ui.search_focused {

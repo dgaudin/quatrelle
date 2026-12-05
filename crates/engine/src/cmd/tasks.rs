@@ -150,7 +150,7 @@ fn task_json(r: &crate::TaskRef) -> Value {
 }
 
 /// What the params change (each one absent stays as it is).
-fn change_of(v: &Value, clock: &quatrelle_model::dates::Clock) -> Result<TaskChange, CmdError> {
+pub(super) fn change_of(v: &Value, clock: &quatrelle_model::dates::Clock) -> Result<TaskChange, CmdError> {
     // A day as Follow Up's presets name it too (as a flag's, `mail.flag`), or none.
     let date = |k: &str| -> Result<Option<Option<i64>>, CmdError> {
         match v.get(k) {

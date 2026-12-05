@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use egui::{Margin, RichText, Sense, Ui, vec2};
-use quatrelle_engine::{AccountState, ReadingPane, Session, VacationState};
+use quatrelle_engine::{AccountState, Module, ReadingPane, Session, VacationState};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
@@ -144,10 +144,13 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             ui.add_space(8.0);
             let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
             let attachments = open.is_some_and(|p| !p.attachments.is_empty());
+            // Print: in Calendar, People and Tasks what they show (asked first), else the message.
+            let pim = matches!(s.module, Module::Calendar | Module::People | Module::Tasks);
+            let print = if pim { Action::PrintAsk } else { Action::Print };
             for (icon, label, on, action) in [
                 (Icon::File, "Save As", open.is_some(), Action::SaveMessage),
                 (Icon::Attach, "Save Attachments", attachments, Action::SaveAll),
-                (Icon::Print, "Print", open.is_some(), Action::Print),
+                (Icon::Print, "Print", pim || open.is_some(), print),
                 (Icon::Info, "Message headers", open.is_some(), Action::Run("message.headers", json!({}))),
             ] {
                 let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;

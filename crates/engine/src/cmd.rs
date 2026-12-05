@@ -156,6 +156,7 @@ mod files;
 pub use crate::session::pim::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
 pub use files::is_message_file;
 pub(crate) use files::message_preview;
+pub use pim::CalStyle;
 mod home;
 mod kept_files;
 mod navigation;

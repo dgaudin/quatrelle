@@ -3157,3 +3157,12 @@ presence	Offline	オフライン
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	サーバー上のほかのフィルター（「{name}」）が送信：作成した場所でオフにしてください
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	（メッセージの残りはこのドキュメントに収まりませんでした。）
+# Printing Calendar, People and Tasks
+	Repeats	繰り返し
+	{n}% complete	{n}% 完了
+# File › Print in Calendar, People and Tasks
+	Style	スタイル
+	Everyone listed	表示されているすべての連絡先
+	The selected contact only	選択した連絡先のみ
+	Every task listed, as shown	一覧のすべてのタスク (表示どおり)
+	The selected task only	選択したタスクのみ

@@ -266,6 +266,10 @@ impl Services for Desktop {
     fn print(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         self.printing.start(title, pdf)
     }
+    /// Quick print: `lp`, or on Windows the PDF app's print command (`desktop/printing/direct.rs`).
+    fn print_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
+        self.printing.start_now(title, pdf)
+    }
     fn take_printed(&mut self) -> Option<quatrelle_ui_egui::PrintOutcome> {
         self.printing.take()
     }

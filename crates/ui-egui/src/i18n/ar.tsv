@@ -3156,3 +3156,12 @@ presence	Offline	غير متصل
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	ترسلها عوامل التصفية الأخرى لديك على الخادم («{name}»): أوقفها حيث أُنشئت
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(لم يتسع باقي الرسالة في هذا المستند.)
+# Printing Calendar, People and Tasks
+	Repeats	تتكرر
+	{n}% complete	مكتمل بنسبة {n}%
+# File › Print in Calendar, People and Tasks
+	Style	النمط
+	Everyone listed	كل جهات الاتصال المعروضة
+	The selected contact only	جهة الاتصال المحددة فقط
+	Every task listed, as shown	كل المهام في القائمة كما تظهر
+	The selected task only	المهمة المحددة فقط

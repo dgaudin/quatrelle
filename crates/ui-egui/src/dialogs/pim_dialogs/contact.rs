@@ -317,6 +317,11 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, t: &Tokens, acts: &mut Vec<Acti
         if ui.button(tl!("Cancel")).clicked() {
             keep = false;
         }
+        // What the form holds, saved or not (upstream issue #329).
+        if ui.button(tl!("Print")).clicked() {
+            let name = if f.name.trim().is_empty() { f.emails.first().cloned().unwrap_or_default() } else { f.name.trim().to_string() };
+            acts.push(Action::PrintItem(crate::PrintWhat::Form { name, id: "contact.exportPdf", params: f.params() }));
+        }
     });
     keep
 }

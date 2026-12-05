@@ -30,7 +30,8 @@ pub struct MailWords {
     pub print: PrintWords,
 }
 
-/// The words a printed message has of Quatrelle's own, in the window's language.
+/// The words a printed message, event, contact, task or list has of Quatrelle's own, in the
+/// window's language.
 #[derive(Clone, Debug)]
 pub struct PrintWords {
     pub from: String,
@@ -40,7 +41,77 @@ pub struct PrintWords {
     pub attachments: String,
     /// At the end of a message too long for the pages.
     pub cut: String,
+    /// One of [`PRINT_WORDS`] in the window's language (as it is, in English).
+    pub word: fn(&str) -> String,
+    /// The months' names, January first.
+    pub months: [String; 12],
 }
+
+/// The English words Calendar, People and Tasks print with, each translated by
+/// [`PrintWords::word`] (upstream issue #329).
+pub const PRINT_WORDS: &[&str] = &[
+    "(no title)",
+    "{n} more",
+    "Accepted",
+    "All day",
+    "Attendees: {names}",
+    "Birthday",
+    "Business",
+    "Calendar",
+    "Categories",
+    "Company",
+    "Completed",
+    "Contacts",
+    "Declined",
+    "Deferred",
+    "Due date",
+    "Email",
+    "Ends",
+    "Every day",
+    "Every month",
+    "Every week",
+    "Every year",
+    "Fax",
+    "High",
+    "Home",
+    "In Progress",
+    "Job title",
+    "Location",
+    "Low",
+    "Mobile",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+    "Name",
+    "No answer yet",
+    "Normal",
+    "Not Started",
+    "Organizer: {name}",
+    "Other",
+    "Pager",
+    "Phone",
+    "Priority",
+    "Reminder",
+    "Repeats",
+    "Start date",
+    "Starts",
+    "Status",
+    "Subject",
+    "Tasks",
+    "Tentative",
+    "Waiting on someone else",
+    "{month} {year}",
+    "{n}% complete",
+    "{weekday}, {day} {month} {year}",
+];
+
+/// The months' names in English.
+pub const MONTH_NAMES: [&str; 12] =
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 impl Default for PrintWords {
     fn default() -> Self {
@@ -52,6 +123,8 @@ impl Default for PrintWords {
             date: s("Date"),
             attachments: s("Attachments"),
             cut: s("(The rest of the message didn't fit in this document.)"),
+            word: same,
+            months: MONTH_NAMES.map(String::from),
         }
     }
 }

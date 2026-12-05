@@ -19,7 +19,7 @@ mod occurrences;
 mod tidy;
 mod words;
 
-pub use words::{MailWords, PrintWords};
+pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 
 /// The most occurrences one message can take out of a series.
 const MAX_EXDATES: usize = 1000;

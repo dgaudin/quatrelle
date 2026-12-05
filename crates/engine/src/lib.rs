@@ -27,6 +27,7 @@ pub use notice::{Notice, fill};
 pub use quatrelle_mime as mime;
 pub use quatrelle_model as model;
 pub use quatrelle_pgp as pgp;
+pub use quatrelle_print as print;
 pub use quatrelle_smime as smime;
 pub use quatrelle_store as store;
 pub use session::{
@@ -45,7 +46,7 @@ pub use session::{
     UnfinishedImport, UpdateCheck, VIEW_NAME_MAX, VIEWS_MAX, VacationState, View, ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX,
     WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, WindowScope, WorkKind, WorkLine, Written,
     attached_key, directory_people, fill_name, find_text_problem, group_entry,
-    invite::{Invite, InviteProblem, MailWords, PrintWords},
+    invite::{Invite, InviteProblem, MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords},
     is_profile_dir,
     junk::{JunkList, junk_entry},
     mail_tips_recipients, newer_release, parse_key, parse_time_of_day,
@@ -67,6 +68,8 @@ pub use session::{
     search_folders::SearchFolder,
     text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
+// Calendar, People and Tasks on paper (upstream issue #329).
+pub use cmd::CalStyle;
 // My templates (upstream issue #327).
 pub use session::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 

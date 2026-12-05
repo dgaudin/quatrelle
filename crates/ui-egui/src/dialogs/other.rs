@@ -365,6 +365,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         Dialog::Contact(f) => crate::pim_dialogs::contact(ui, f, t, acts),
         Dialog::Snooze(f) => crate::pim_dialogs::snooze(ui, f, s, t, acts),
         Dialog::CancelMeeting(f) => crate::pim_dialogs::cancel(ui, f, t, acts),
+        Dialog::Print(f) => print(ui, f, s, t, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }
@@ -453,4 +454,125 @@ impl Dialog {
         let warning = v.get("warning").and_then(|w| serde_json::from_value(w.clone()).ok());
         Dialog::Preview { title, header, text, warning }
     }
+}
+
+/// File › Print in Calendar, People and Tasks (Ctrl+P there), as Outlook's print page asks it:
+/// the calendar's style (a day, a week or a month to a page, or a list) and its first and last
+/// days; the people or tasks listed, or the one picked alone.
+#[derive(Clone, Debug)]
+pub struct PrintForm {
+    pub module: quatrelle_engine::Module,
+    pub style: quatrelle_engine::CalStyle,
+    /// The first and last days, `YYYY-MM-DD`.
+    pub from: String,
+    pub to: String,
+    /// The people listed (uids, in their order).
+    pub listed: Vec<String>,
+    /// The task list shown: its id, its search, the completed ones too.
+    pub list: (String, String, bool),
+    /// The one picked (a contact's or a task's uid), if any.
+    pub picked: Option<String>,
+    /// It alone, not the list.
+    pub only_picked: bool,
+    pub error: Option<String>,
+}
+
+impl PrintForm {
+    fn new(module: quatrelle_engine::Module) -> PrintForm {
+        PrintForm {
+            module,
+            style: quatrelle_engine::CalStyle::Day,
+            from: String::new(),
+            to: String::new(),
+            listed: Vec::new(),
+            list: Default::default(),
+            picked: None,
+            only_picked: false,
+            error: None,
+        }
+    }
+
+    /// The calendar's days `first` to `last` in a style.
+    pub fn calendar(first: i64, last: i64, style: quatrelle_engine::CalStyle) -> PrintForm {
+        let day = quatrelle_engine::model::dates::day_string;
+        PrintForm { style, from: day(first), to: day(last), ..PrintForm::new(quatrelle_engine::Module::Calendar) }
+    }
+
+    /// The people listed, or the one picked.
+    pub fn people(listed: Vec<String>, picked: Option<String>) -> PrintForm {
+        PrintForm { listed, picked, ..PrintForm::new(quatrelle_engine::Module::People) }
+    }
+
+    /// The tasks listed, or the one picked.
+    pub fn tasks(list: &str, query: &str, completed: bool, picked: Option<String>) -> PrintForm {
+        PrintForm { list: (list.to_string(), query.to_string(), completed), picked, ..PrintForm::new(quatrelle_engine::Module::Tasks) }
+    }
+
+    /// What it prints.
+    fn what(&self) -> crate::PrintWhat {
+        use crate::PrintWhat;
+        use quatrelle_engine::Module;
+        match (self.module, self.picked.clone().filter(|_| self.only_picked)) {
+            (Module::Calendar, _) => PrintWhat::Calendar { from: self.from.trim().into(), to: self.to.trim().into(), style: self.style },
+            (Module::People, Some(uid)) => PrintWhat::Contact(uid),
+            (Module::People, None) => PrintWhat::People(self.listed.clone()),
+            (_, Some(uid)) => PrintWhat::Task(uid),
+            (_, None) => PrintWhat::Tasks { list: self.list.0.clone(), query: self.list.1.clone(), completed: self.list.2 },
+        }
+    }
+}
+
+fn print(ui: &mut Ui, f: &mut PrintForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    use quatrelle_engine::{CalStyle, Module};
+    ui.set_width(400.0);
+    title(ui, t, "Print");
+    match f.module {
+        Module::Calendar => {
+            ui.label(RichText::new(tl!("Style")).color(t.dim));
+            ui.horizontal(|ui| {
+                for (style, label) in [(CalStyle::Day, "Day"), (CalStyle::Week, "Week"), (CalStyle::Month, "Month"), (CalStyle::List, "List")] {
+                    if ui.selectable_label(f.style == style, tl!(label)).clicked() {
+                        f.style = style;
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            let today = quatrelle_engine::model::dates::today(&s.clock);
+            egui::Grid::new("print-days").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                ui.label(tl!("From"));
+                crate::pim_dialogs::pickers::date(ui, t, "print-from", &mut f.from, today);
+                ui.end_row();
+                ui.label(tl!("To"));
+                crate::pim_dialogs::pickers::date(ui, t, "print-to", &mut f.to, today);
+                ui.end_row();
+            });
+        }
+        Module::People | Module::Tasks => {
+            let (all, one) = if f.module == Module::People {
+                ("Everyone listed", "The selected contact only")
+            } else {
+                ("Every task listed, as shown", "The selected task only")
+            };
+            ui.radio_value(&mut f.only_picked, false, tl!(all));
+            ui.add_enabled_ui(f.picked.is_some(), |ui| ui.radio_value(&mut f.only_picked, true, tl!(one)));
+        }
+        _ => {}
+    }
+    if let Some(e) = &f.error {
+        ui.label(RichText::new(e.as_str()).color(t.danger).small());
+    }
+    let (ok, cancel) = buttons(ui, t, "Print", true);
+    if ok {
+        let what = f.what();
+        // The days are checked first: what's wrong with them is said here, the window kept.
+        if let crate::PrintWhat::Calendar { from, to, style } = &what
+            && let Err(e) = s.calendar_print_of(&json!({"from": from, "to": to, "style": style.code()}))
+        {
+            f.error = Some(e.to_string());
+            return true;
+        }
+        acts.push(Action::PrintItem(what));
+        return false;
+    }
+    !cancel
 }

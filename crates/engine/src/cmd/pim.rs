@@ -8,11 +8,15 @@ use crate::session::pim::MAX_SECONDS;
 use quatrelle_model::addr::Accepts;
 
 mod contacts;
+mod printing;
 mod sharing;
+
+pub use printing::CalStyle;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = contacts::commands();
     all.extend(sharing::commands());
+    all.extend(printing::commands());
     all.extend(vec![
         // Accounts
         // Calendar and People

@@ -3161,3 +3161,12 @@ presence	Offline	Не в сети
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	Их отправляют ваши другие фильтры на сервере («{name}»): отключите их там, где они были созданы
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(Остальная часть сообщения не поместилась в этот документ.)
+# Printing Calendar, People and Tasks
+	Repeats	Повторяется
+	{n}% complete	Выполнено на {n}%
+# File › Print in Calendar, People and Tasks
+	Style	Стиль
+	Everyone listed	Все показанные контакты
+	The selected contact only	Только выбранный контакт
+	Every task listed, as shown	Все задачи списка, как показано
+	The selected task only	Только выбранная задача

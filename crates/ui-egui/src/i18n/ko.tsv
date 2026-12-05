@@ -3159,3 +3159,12 @@ presence	Offline	오프라인
 	Sent by your other filters on the server (“{name}”): turn them off where they were made	서버의 다른 필터(“{name}”)가 보냄: 만든 곳에서 끄세요
 # Printing: the words a text too long for the pages ends with.
 	(The rest of the message didn't fit in this document.)	(메시지의 나머지는 이 문서에 다 들어가지 않았습니다.)
+# Printing Calendar, People and Tasks
+	Repeats	반복
+	{n}% complete	{n}% 완료
+# File › Print in Calendar, People and Tasks
+	Style	스타일
+	Everyone listed	표시된 모든 연락처
+	The selected contact only	선택한 연락처만
+	Every task listed, as shown	목록의 모든 작업(표시된 대로)
+	The selected task only	선택한 작업만

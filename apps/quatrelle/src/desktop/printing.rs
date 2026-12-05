@@ -13,12 +13,16 @@
 //! - **Windows and macOS:** no print window here yet; the window falls back on the PDF opened
 //!   in the viewer.
 //!
+//! Quick print goes to the default printer at once, nothing asked (`printing/direct.rs`).
+//!
 //! The PDF is written to a temporary file only long enough to open it: the file is removed at
 //! once, and the open descriptor keeps its bytes for the portal to read.
 
 use std::sync::mpsc;
 
 use quatrelle_ui_egui::PrintOutcome;
+
+mod direct;
 
 /// The printing under way, if any: its outcome to come from the thread that waits on it.
 #[derive(Default)]
@@ -51,6 +55,28 @@ impl Printing {
     #[cfg(not(all(unix, not(target_os = "macos"))))]
     pub(crate) fn start(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
         false
+    }
+
+    /// Print `pdf`, called `title`, at once on the default printer (Quick print,
+    /// `printing/direct.rs`), on a thread of its own. False when there's no way here (no `lp`,
+    /// no print command for PDFs), or the thread couldn't start.
+    pub(crate) fn start_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
+        let Some(printer) = direct::Printer::find() else { return false };
+        let (tx, rx) = mpsc::channel();
+        let title = title.to_string();
+        let spawned = std::thread::Builder::new().name("print-now".into()).spawn(move || {
+            let _ = tx.send(printer.print(&title, &pdf));
+        });
+        match spawned {
+            Ok(_) => {
+                self.answer = Some(rx);
+                true
+            }
+            Err(e) => {
+                log::warn!("printing: no thread to print with: {e}");
+                false
+            }
+        }
     }
 
     /// The outcome, once the thread has it; a thread gone without one failed.

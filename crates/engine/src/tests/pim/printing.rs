@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: Calendar, People and Tasks on paper (upstream issue #329). The PDFs are
+//! written without fonts, so their text reads as it is (Helvetica's `(Location) Tj`).
+
+use super::*;
+use quatrelle_model::ical::CalEvent;
+use quatrelle_model::pim::{LOCAL, StoredEvent};
+
+/// A command's PDF: its text and its number of pages.
+fn printed(s: &mut Session, id: &str, mut v: Value, name: &str) -> (String, usize, usize) {
+    let path = std::env::temp_dir().join(format!("quatrelle-print-{name}-{}.pdf", std::process::id()));
+    v["path"] = json!(path.to_string_lossy());
+    s.run(id, &v).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+    let bytes = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let count = String::from_utf8_lossy(&bytes).split("/Count ").nth(1).and_then(|r| r.split_whitespace().next()?.parse().ok()).unwrap_or(0);
+    (quatrelle_print::text_of(&bytes), count, bytes.len())
+}
+
+/// Whether the text draws these words on their own (a header's name with its colon).
+fn has(text: &str, words: &str) -> bool {
+    text.contains(&format!("({words})")) || text.contains(&format!("({words}:)"))
+}
+
+#[test]
+fn an_event_prints_its_details_as_its_form_has_them() {
+    let mut s = sample_session("print-event");
+    let uid = s
+        .run(
+            "event.create",
+            &json!({"summary": "Colour grading", "start": "2026-12-08T10:00", "end": "2026-12-08T12:30", "location": "Suite B",
+                "attendees": "Zoe Park <zoe@studio.example>", "description": "Bring the reels."}),
+        )
+        .unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (text, pages, _) = printed(&mut s, "event.exportPdf", json!({"uid": uid}), "event");
+    for words in ["Colour grading", "Starts", "Ends", "Location", "Suite B", "Bring the reels."] {
+        assert!(has(&text, words), "{words}: {text}");
+    }
+    assert!(text.contains("Zoe Park <zoe@studio.example> \\267 No answer yet") || text.contains("Zoe Park <zoe@studio.example>"), "{text}");
+    assert_eq!(pages, 1);
+    // What the open form shows, unsaved, is what prints; the event stays as it was.
+    let (text, _, _) = printed(&mut s, "event.exportPdf", json!({"uid": uid, "summary": "Colour grading, take two"}), "event-form");
+    assert!(has(&text, "Colour grading, take two"), "{text}");
+    assert_eq!(s.find_event(&uid).unwrap().1.event.summary, "Colour grading");
+    // The words are the window's.
+    s.mail_words.print.word = |e| if e == "Location" { "Ort".into() } else { e.into() };
+    let (text, _, _) = printed(&mut s, "event.exportPdf", json!({"uid": uid}), "event-de");
+    assert!(has(&text, "Ort") && !has(&text, "Location"), "{text}");
+    assert!(s.run("event.exportPdf", &json!({"uid": "nobody", "path": "/nonexistent/x.pdf"})).is_err());
+    done(s);
+}
+
+#[test]
+fn a_contact_and_the_people_print() {
+    let mut s = sample_session("print-people");
+    let uid = s
+        .run(
+            "contact.create",
+            &json!({"name": "Ana Exemple", "emails": ["ana@studio.example"], "org": "Studio Exemple", "title": "Producer",
+                "phones": [{"value": "+1 555 0100", "kind": "cell"}]}),
+        )
+        .unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (text, pages, _) = printed(&mut s, "contact.exportPdf", json!({"uid": uid}), "contact");
+    for words in ["Ana Exemple", "Company", "Studio Exemple", "Job title", "Producer", "ana@studio.example", "Mobile", "+1 555 0100"] {
+        assert!(has(&text, words), "{words}: {text}");
+    }
+    assert_eq!(pages, 1);
+    let (text, pages, _) = printed(&mut s, "people.exportPdf", json!({"uids": [uid]}), "one");
+    assert!(has(&text, "Ana Exemple") && has(&text, "Name") && has(&text, "Company"), "{text}");
+    assert_eq!(pages, 1);
+    // Many people go on over pages, under the list's headings on each.
+    for i in 0..300 {
+        s.run("contact.create", &json!({"name": format!("Person {i:03}"), "emails": [format!("p{i}@studio.example")]})).unwrap();
+    }
+    let (text, pages, _) = printed(&mut s, "people.exportPdf", json!({}), "all");
+    assert!(pages > 3, "{pages}");
+    assert_eq!(text.matches("(Name)").count(), pages, "the headings on each page");
+    assert!(has(&text, "Person 000") && has(&text, "Person 299"));
+    done(s);
+}
+
+#[test]
+fn a_task_and_the_tasks_print() {
+    let mut s = sample_session("print-tasks");
+    let uid = s.run("task.create", &json!({"subject": "Paint the fence", "due": "2026-12-11", "importance": "high", "notes": "Two coats."})).unwrap()
+        ["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let done_uid = s.run("task.create", &json!({"subject": "Buy brushes"})).unwrap()["uid"].as_str().unwrap().to_string();
+    s.run("task.complete", &json!({"uid": done_uid})).unwrap();
+    let (text, pages, _) = printed(&mut s, "task.exportPdf", json!({"uid": uid}), "task");
+    for words in ["Paint the fence", "Due date", "Fri 2026-12-11", "Status", "Not Started", "Priority", "High", "Two coats."] {
+        assert!(has(&text, words), "{words}: {text}");
+    }
+    assert_eq!(pages, 1);
+    let (text, pages, _) = printed(&mut s, "tasks.exportPdf", json!({}), "tasks");
+    assert!(has(&text, "Tasks") && has(&text, "Subject") && has(&text, "Paint the fence"), "{text}");
+    assert!(!has(&text, "Buy brushes"), "the completed one only when asked: {text}");
+    assert_eq!(pages, 1);
+    let (text, _, _) = printed(&mut s, "tasks.exportPdf", json!({"completed": true}), "tasks-all");
+    assert!(has(&text, "Buy brushes") && has(&text, "Completed"), "{text}");
+    done(s);
+}
+
+#[test]
+fn the_calendar_prints_a_day_a_week_or_a_month_to_a_page() {
+    let mut s = sample_session("print-calendar");
+    s.run("event.create", &json!({"summary": "Edit review", "start": "2026-12-08T10:00", "end": "2026-12-08T11:00", "location": "Room 2"})).unwrap();
+    s.run("event.create", &json!({"summary": "Wrap party", "start": "2026-12-18", "allDay": true})).unwrap();
+    let print = |s: &mut Session, v: Value, name: &str| printed(s, "calendar.exportPdf", v, name);
+    let (text, pages, _) = print(&mut s, json!({"style": "day", "from": "2026-12-07", "to": "2026-12-09"}), "days");
+    assert_eq!(pages, 3, "a day to a page");
+    assert!(has(&text, "Tuesday, 8 December 2026") && has(&text, "10:00") && has(&text, "Edit review"), "{text}");
+    let (text, pages, _) = print(&mut s, json!({"style": "week", "from": "2026-12-07", "to": "2026-12-13"}), "week");
+    assert_eq!(pages, 1);
+    assert!(has(&text, "Tue") && has(&text, "2026-12-08") && has(&text, "Edit review"), "{text}");
+    let (_, pages, _) = print(&mut s, json!({"style": "week", "from": "2026-12-07", "to": "2026-12-20"}), "weeks");
+    assert_eq!(pages, 2, "a week to a page");
+    let (text, pages, _) = print(&mut s, json!({"style": "month", "from": "2026-12-01", "to": "2026-12-31"}), "month");
+    assert_eq!(pages, 1);
+    assert!(has(&text, "December 2026") && has(&text, "Edit review") && has(&text, "Wrap party"), "{text}");
+    let (text, pages, _) = print(&mut s, json!({"style": "month", "from": "2026-11-20", "to": "2026-12-10"}), "months");
+    assert_eq!(pages, 2, "each month touched, whole");
+    assert!(has(&text, "November 2026 \\226 December 2026") || has(&text, "November 2026"), "{text}");
+    let (text, pages, _) = print(&mut s, json!({"style": "list", "from": "2026-12-01", "to": "2026-12-31"}), "list");
+    assert!((1..=2).contains(&pages), "{pages}");
+    assert!(has(&text, "Tuesday, 8 December 2026") && has(&text, "Room 2") && has(&text, "All day"), "{text}");
+    // Without a style or days: the view's, its days.
+    s.run("calendar.view", &json!({"mode": "day"})).unwrap();
+    s.run("calendar.goto", &json!({"date": "2026-12-08"})).unwrap();
+    let (text, pages, _) = print(&mut s, json!({}), "view");
+    assert_eq!(pages, 1);
+    assert!(has(&text, "Tuesday, 8 December 2026") && has(&text, "Edit review"), "{text}");
+    for bad in [
+        json!({"from": "2026-12-09", "to": "2026-12-08"}),
+        json!({"from": "2026-01-01", "to": "2027-06-01"}),
+        json!({"style": "poster"}),
+        json!({"from": "tomorrow"}),
+    ] {
+        let mut v = bad.clone();
+        v["path"] = json!("/nonexistent/x.pdf");
+        assert!(matches!(s.run("calendar.exportPdf", &v), Err(CmdError::Params(_))), "{bad}");
+    }
+    done(s);
+}
+
+/// Ten thousand events on one day and ten thousand over the year print quickly, on a bounded
+/// number of pages: each box says how many it leaves out.
+#[test]
+fn ten_thousand_events_print_in_bounds() {
+    let mut s = sample_session("print-many");
+    let day = crate::parse_local("2026-12-08", &s.clock).map(|(t, _)| s.clock.utc(t)).unwrap();
+    let p = s.pim_mut("sample");
+    for i in 0..10_000i64 {
+        let start = day + 9 * 3600 + i % 600;
+        let e = CalEvent { uid: format!("same-day-{i}"), summary: format!("Busy {i}"), start, end: start + 1800, ..Default::default() };
+        p.events.push(StoredEvent { calendar: LOCAL.into(), event: e, ..Default::default() });
+        let start = day + (i - 5_000) * 3_000;
+        let e = CalEvent { uid: format!("year-{i}"), summary: "x".repeat(5_000), start, end: start + 600, ..Default::default() };
+        p.events.push(StoredEvent { calendar: LOCAL.into(), event: e, ..Default::default() });
+    }
+    let started = std::time::Instant::now();
+    let (text, pages, size) = printed(&mut s, "calendar.exportPdf", json!({"style": "day", "from": "2026-12-08", "to": "2026-12-08"}), "many-day");
+    assert_eq!(pages, 1);
+    assert!(text.contains(" more)"), "the box counts what it leaves out");
+    assert!(size < 2 << 20, "{size}");
+    let (_, pages, size) = printed(&mut s, "calendar.exportPdf", json!({"style": "month", "from": "2026-11-01", "to": "2026-12-31"}), "many-month");
+    assert_eq!(pages, 2);
+    assert!(size < 4 << 20, "{size}");
+    let (_, pages, size) = printed(&mut s, "calendar.exportPdf", json!({"style": "list", "from": "2026-06-01", "to": "2027-05-31"}), "many-list");
+    assert!(pages <= 500, "{pages}");
+    assert!(size < 64 << 20, "{size}");
+    let (_, pages, _) = printed(&mut s, "calendar.exportPdf", json!({"style": "week", "from": "2026-06-01", "to": "2027-05-31"}), "many-week");
+    assert!(pages <= 53, "{pages}");
+    assert!(started.elapsed().as_secs() < 120, "{:?}", started.elapsed());
+    done(s);
+}
