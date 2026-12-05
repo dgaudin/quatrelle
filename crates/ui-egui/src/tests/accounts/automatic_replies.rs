@@ -123,8 +123,9 @@ fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
         .collect()
 }
 
-/// While an account's replies are being sent, a bar over the panes says so with Turn off (issue
-/// #330); not before they start, once they've ended, or while they're off. Turn off saves them off,
+/// While the replies of the account on screen are being sent, a bar over the panes says so with
+/// Turn off (issue #330); not before they start, once they've ended, while they're off, or over
+/// another account. Turn off saves them off,
 /// their words and moments kept, no HTML (the server keeps its formatting).
 #[test]
 fn a_bar_says_while_replies_are_being_sent() {
@@ -133,6 +134,7 @@ fn a_bar_says_while_replies_are_being_sent() {
     let id =
         a.session.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     a.session.take_jobs();
+    a.session.view = quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() };
     let ctx = egui::Context::default();
     let set = |a: &mut MailApp, v: &Vacation| {
         a.session.apply(quatrelle_engine::model::Event::Vacation { account: id.clone(), vacation: Some(v.clone()), error: None });
@@ -153,6 +155,11 @@ fn a_bar_says_while_replies_are_being_sent() {
     let bar = "Automatic replies are on";
     let words = set(&mut a, &on);
     assert!(words.iter().any(|w| w == bar) && words.iter().any(|w| w == "zoe@studio.example: until 2026-10-19 07:30"), "{words:?}");
+    // As in Outlook, only for the account on screen: not over another account's folder.
+    let zoe = a.session.view.clone();
+    a.session.view = quatrelle_engine::View::Folder { account: "sample".into(), folder: "INBOX".into() };
+    assert!(!drawn(&ctx, &mut a).iter().any(|w| w == bar), "another account on screen");
+    a.session.view = zoe;
     for (why, v) in [
         ("not started", Vacation { starts: Some("2026-10-14T12:30:00Z".into()), ..on.clone() }),
         ("ended", Vacation { ends: Some("2026-10-14T11:59:59Z".into()), ..on.clone() }),

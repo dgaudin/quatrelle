@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Automatic replies being sent now (issue #330): a bar over the panes while they're on, as
-//! Outlook has, with Turn off. They're easily forgotten, and answer everyone till then.
+//! Outlook has, with Turn off. They're easily forgotten, and answer everyone till then. As in
+//! Outlook, for the account on screen (the first one in a view of every account).
 
 use crate::*;
 use quatrelle_engine::VacationState;
 
 impl MailApp {
-    /// The accounts whose automatic replies the server is sending now (on, inside their times),
-    /// as last read: an id, its address and when they stop, and the params turning them off.
+    /// The account on screen, if the server is sending its automatic replies now (on, inside
+    /// their times) as last read: its address and when they stop, and the params turning them off.
     pub(crate) fn replies_on(&self) -> Vec<(String, Option<String>, serde_json::Value)> {
         let clock = &self.session.clock;
         self.session
-            .accounts
-            .iter()
+            .current_account()
+            .into_iter()
             .filter_map(|a| match &a.vacation {
                 VacationState::Loaded(v) if crate::dialogs::replies_now(v, clock) => {
                     Some((a.config.email.clone(), crate::dialogs::shown_when(v, clock).1, crate::dialogs::off_params(&a.config.id, v)))
@@ -23,7 +24,7 @@ impl MailApp {
             .collect()
     }
 
-    /// The bar: a line for each account whose replies are going out, with Turn off.
+    /// The bar: a line for the account whose replies are going out, with Turn off.
     pub(crate) fn replies_bar(&self, ui: &mut Ui, on: Vec<(String, Option<String>, serde_json::Value)>, acts: &mut Vec<Action>) {
         let t = self.ui.tokens;
         for (account, until, off) in on {
