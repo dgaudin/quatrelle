@@ -22,6 +22,9 @@ use quatrelle_model::{AccountConfig, Event, Job, Security, ServerConfig, SyncSta
 
 use crate::worker::{MemoryCredentials, Pool};
 
+/// A received message's subject changed here, on every kind of account (issue #392).
+mod subject;
+
 /// `host:port user password [more…]` from the environment, or `None` (the test is skipped).
 fn server(var: &str) -> Option<(ServerConfig, String, String, Vec<String>)> {
     let v = std::env::var(var).ok()?;
