@@ -3145,3 +3145,7 @@ presence	Offline	Не в сети
 	Only between these times	Только в этот период
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Каждый отправитель получает один ответ, а не по ответу на каждое письмо. Они хранятся на почтовом сервере и работают, даже когда этот компьютер выключен.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Рассылки, массовые письма и письма, отправленные автоматически, ответа не получают.
+	Automatic replies are on	Автоответы включены
+	Turn off	Отключить
+	{account}: until {when}	{account}: до {when}
+	Ended {when}	Закончились {when}

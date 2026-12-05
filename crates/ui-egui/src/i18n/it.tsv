@@ -3143,3 +3143,7 @@ presence	Offline	Offline
 	Only between these times	Solo tra questi orari
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Ogni mittente riceve una risposta, non una per ogni messaggio. Restano sul server di posta, quindi funzionano anche a computer spento.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Le mailing list, la posta di massa e i messaggi inviati automaticamente non ricevono risposta.
+	Automatic replies are on	Le risposte automatiche sono attive
+	Turn off	Disattiva
+	{account}: until {when}	{account}: fino al {when}
+	Ended {when}	Terminate il {when}

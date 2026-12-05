@@ -3141,3 +3141,7 @@ presence	Offline	Offline
 	Only between these times	Alleen tussen deze tijden
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	Elke afzender krijgt één antwoord, niet één per bericht. Ze staan op je mailserver, dus ze werken ook als deze computer uit staat.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	Mailinglijsten, bulkmail en automatisch verstuurde mail krijgen geen antwoord.
+	Automatic replies are on	Automatische antwoorden staan aan
+	Turn off	Uitzetten
+	{account}: until {when}	{account}: tot {when}
+	Ended {when}	Afgelopen op {when}

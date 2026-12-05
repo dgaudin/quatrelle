@@ -3144,3 +3144,7 @@ presence	Offline	离线
 	Only between these times	仅在此时间段内
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位发件人只收到一次答复，而不是每封邮件都答复。答复保存在邮件服务器上，因此即使这台电脑关机也能工作。
 	Mailing lists, bulk mail and mail sent automatically get no reply.	邮件列表、群发邮件和自动发送的邮件不会收到答复。
+	Automatic replies are on	自动答复已开启
+	Turn off	关闭
+	{account}: until {when}	{account}：至 {when}
+	Ended {when}	已于 {when} 结束

@@ -3140,3 +3140,7 @@ presence	Offline	לא מחובר
 	Only between these times	רק בין המועדים האלה
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	כל שולח מקבל תשובה אחת, לא תשובה לכל הודעה. הן נשמרות בשרת הדואר שלך, כך שהן פועלות גם כשהמחשב כבוי.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	רשימות תפוצה, דואר המוני ודואר שנשלח אוטומטית אינם מקבלים תשובה.
+	Automatic replies are on	התשובות האוטומטיות פעילות
+	Turn off	כיבוי
+	{account}: until {when}	{account}: עד {when}
+	Ended {when}	הסתיימו ב-{when}

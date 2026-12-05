@@ -3140,3 +3140,7 @@ presence	Offline	غير متصل
 	Only between these times	بين هذين الوقتين فقط
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	يتلقى كل مرسل ردًا واحدًا، لا ردًا على كل رسالة. تُحفظ على خادم بريدك، فتعمل حتى عندما يكون هذا الكمبيوتر مطفأ.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	لا تتلقى القوائم البريدية والبريد الجماعي والبريد المرسل تلقائيًا أي رد.
+	Automatic replies are on	الردود التلقائية مفعّلة
+	Turn off	إيقاف
+	{account}: until {when}	{account}: حتى {when}
+	Ended {when}	انتهت {when}

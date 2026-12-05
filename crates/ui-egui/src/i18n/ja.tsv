@@ -3141,3 +3141,7 @@ presence	Offline	オフライン
 	Only between these times	この期間のみ
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	送信者ごとに返信は 1 回で、メッセージごとではありません。メール サーバーに保存されるので、このコンピューターの電源が切れていても動作します。
 	Mailing lists, bulk mail and mail sent automatically get no reply.	メーリング リスト、一括送信メール、自動送信されたメールには返信しません。
+	Automatic replies are on	自動応答がオンです
+	Turn off	オフにする
+	{account}: until {when}	{account}: {when} まで
+	Ended {when}	{when} に終了

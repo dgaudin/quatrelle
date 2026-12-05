@@ -140,3 +140,23 @@ fn info_says_the_moments_as_local_days_and_times() {
     let days = Vacation { starts: None, ends: None, until: None, ..v };
     assert_eq!(shown_when(&days, &paris()), (Some("2026-12-05".into()), None));
 }
+
+/// Being sent now: on, from their first moment (or day) to before their last; "Ended" past it.
+#[test]
+fn replies_are_sent_inside_their_moments_or_days() {
+    // 2026-12-04 12:00 UTC, 13:00 in Paris.
+    let clock = Clock::new(1_796_385_600, 3600).in_zone(Zone::named("Europe/Paris"));
+    let v = Vacation { enabled: true, text: "Away".into(), ..Default::default() };
+    assert!(replies_now(&v, &clock) && !replies_ended(&v, &clock), "on, no end");
+    let at = |starts: &str, ends: &str| Vacation { starts: Some(starts.into()), ends: Some(ends.into()), ..v.clone() };
+    assert!(replies_now(&at("2026-12-04T12:00:00Z", "2026-12-04T12:00:01Z"), &clock));
+    assert!(!replies_now(&at("2026-12-04T12:00:01Z", "2026-12-05T00:00:00Z"), &clock), "not started");
+    let ended = at("2026-12-01T00:00:00Z", "2026-12-04T12:00:00Z");
+    assert!(!replies_now(&ended, &clock) && replies_ended(&ended, &clock), "ended at its last second");
+    // Days alone: today in Paris is the 4th, its last day included.
+    let days = |from: Option<&str>, until: Option<&str>| Vacation { from: from.map(Into::into), until: until.map(Into::into), ..v.clone() };
+    assert!(replies_now(&days(Some("2026-12-04"), Some("2026-12-04")), &clock));
+    assert!(!replies_now(&days(Some("2026-12-05"), None), &clock));
+    assert!(replies_ended(&days(None, Some("2026-12-03")), &clock));
+    assert!(!replies_now(&Vacation { enabled: false, ..v }, &clock), "off");
+}

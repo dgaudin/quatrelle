@@ -134,6 +134,16 @@ impl Session {
                     self.resend_server_rules(&account);
                     self.refresh_server_rules(&account);
                 }
+                // Its automatic replies, once it's connected (issue #330): while they're on, the
+                // window says so, as Outlook does for Exchange. Exchange (on site or grommunio),
+                // Graph and JMAP: asked once, on the account's own connection. Not IMAP's
+                // ManageSieve at every start: a server that doesn't answer on its port would hold
+                // the quick jobs up behind it; its replies are said once read (File › Info) or set.
+                if online
+                    && self.account(&account).is_some_and(|a| matches!(a.vacation, VacationState::Unknown) && !a.is_local() && a.config.is_api())
+                {
+                    let _ = self.load_vacation(&account);
+                }
             }
             Event::Folders { account, mut folders } => {
                 // They're this account's, whatever name they were kept under.

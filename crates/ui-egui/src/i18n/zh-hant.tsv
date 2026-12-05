@@ -3147,3 +3147,7 @@ presence	Offline	離線
 	Only between these times	僅在此時間範圍內
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	每位寄件者只收到一次回覆，而不是每封郵件都回覆。回覆保存在郵件伺服器上，即使這台電腦關機也能運作。
 	Mailing lists, bulk mail and mail sent automatically get no reply.	郵寄清單、大量郵件和自動寄出的郵件不會收到回覆。
+	Automatic replies are on	自動回覆已開啟
+	Turn off	關閉
+	{account}: until {when}	{account}：至 {when}
+	Ended {when}	已於 {when} 結束

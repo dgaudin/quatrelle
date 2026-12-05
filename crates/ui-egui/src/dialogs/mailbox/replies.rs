@@ -8,7 +8,7 @@
 
 use super::*;
 use quatrelle_engine::mime::rich::{PICTURE, Styles};
-use quatrelle_engine::model::dates::Clock;
+use quatrelle_engine::model::dates::{self, Clock};
 use quatrelle_engine::model::job::{Vacation, clock_string, local_parts, moment};
 
 /// The longest HTML taken in from a server (it may have been set by anyone with access to the
@@ -305,6 +305,44 @@ pub(crate) fn shown_when(v: &Vacation, clock: &Clock) -> (Option<String>, Option
         None => day.as_deref().map(crate::i18n::date),
     };
     (one(&v.starts, &v.from, false), one(&v.ends, &v.until, true))
+}
+
+/// Whether the replies' last moment (or day) has gone by: the server sends no more, though
+/// they're on (issue #330).
+pub(crate) fn replies_ended(v: &Vacation, clock: &Clock) -> bool {
+    match (v.ends.as_deref().and_then(moment), v.until.as_deref()) {
+        (Some(t), _) => clock.now >= t,
+        (None, Some(d)) => dates::day_string(dates::today(clock)).as_str() > d,
+        (None, None) => false,
+    }
+}
+
+/// Whether the server is sending these replies now: on, and inside their times (or days).
+pub(crate) fn replies_now(v: &Vacation, clock: &Clock) -> bool {
+    let started = match (v.starts.as_deref().and_then(moment), v.from.as_deref()) {
+        (Some(t), _) => clock.now >= t,
+        (None, Some(d)) => dates::day_string(dates::today(clock)).as_str() >= d,
+        (None, None) => true,
+    };
+    v.enabled && started && !replies_ended(v, clock)
+}
+
+/// `account.setVacation`'s params turning `v` off: their words, days, moments and who outside gets
+/// one kept for next time. No HTML: unchanged words keep the formatting the server has
+/// (Exchange, Graph, JMAP), where the editor's copy could be cut or changed.
+pub(crate) fn off_params(account: &str, v: &Vacation) -> serde_json::Value {
+    serde_json::json!({
+        "account": account,
+        "enabled": false,
+        "subject": v.subject,
+        "text": v.text,
+        "from": v.from,
+        "until": v.until,
+        "starts": v.starts,
+        "ends": v.ends,
+        "external": v.external,
+        "outside": v.outside,
+    })
 }
 
 impl Dialog {

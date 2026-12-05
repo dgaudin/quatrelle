@@ -3143,3 +3143,7 @@ presence	Offline	오프라인
 	Only between these times	이 기간에만
 	Each sender gets one reply, not one for every message. They're kept on your mail server, so they work while this computer is off.	보낸 사람마다 메시지마다가 아니라 한 번 회신합니다. 메일 서버에 보관되므로 이 컴퓨터가 꺼져 있어도 작동합니다.
 	Mailing lists, bulk mail and mail sent automatically get no reply.	메일링 리스트, 대량 메일, 자동으로 보낸 메일에는 회신하지 않습니다.
+	Automatic replies are on	자동 회신이 켜져 있습니다
+	Turn off	끄기
+	{account}: until {when}	{account}: {when}까지
+	Ended {when}	{when}에 종료됨

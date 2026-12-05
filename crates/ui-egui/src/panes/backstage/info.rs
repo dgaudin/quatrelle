@@ -176,6 +176,10 @@ fn replies(t: &Tokens, ui: &mut Ui, a: &AccountState, clock: &quatrelle_engine::
         _ if a.is_data_file() => (t.faint, tl!("Not available: a data file has no server.").to_string()),
         _ if a.is_local() => (t.faint, tl!("Not available: the sample mailbox has no server.").to_string()),
         VacationState::Unknown | VacationState::Loading => (t.faint, tl!("Checking with the server…").to_string()),
+        // Past their last moment (issue #330): the server sends no more, though they're still on.
+        VacationState::Loaded(v) if v.enabled && crate::dialogs::replies_ended(v, clock) => {
+            (t.dim, tf!("Ended {when}", when = crate::dialogs::shown_when(v, clock).1.unwrap_or_default()))
+        }
         VacationState::Loaded(v) if v.enabled => (
             t.ok,
             // Their moments in this computer's zone, as the dialog shows them (issue #330).

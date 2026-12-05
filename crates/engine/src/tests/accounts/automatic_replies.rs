@@ -157,3 +157,30 @@ fn an_imap_servers_replies_get_moments_too() {
     }
     assert!(s.take_jobs().is_empty());
 }
+
+/// An Exchange account's replies are asked for once it's connected, once (issue #330: the window
+/// says while they're on, as Outlook does); an IMAP account's ManageSieve isn't asked at every
+/// start, nor the sample mailbox.
+#[test]
+fn the_replies_are_asked_for_once_an_account_is_connected() {
+    let mut s = Session::open(Some(temp("replies-at-start")), quatrelle_model::dates::Clock::new(NOW, 0));
+    let imap = s.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == id) {
+        a.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    s.take_jobs();
+    let online = || quatrelle_model::SyncStatus::Online { at: NOW };
+    s.apply(Event::Status { account: imap.clone(), status: online() });
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::GetVacation { .. })), "not IMAP's at start");
+    let asked = |jobs: &[Job]| jobs.iter().filter(|j| matches!(j, Job::GetVacation { account } if *account == id)).count();
+    s.apply(Event::Status { account: id.clone(), status: online() });
+    assert_eq!(asked(&s.take_jobs()), 1);
+    s.apply(Event::Status { account: id.clone(), status: online() });
+    assert_eq!(asked(&s.take_jobs()), 0, "asked once");
+    // Read, then the connection lost and back: not asked again (File › Info asks when opened).
+    s.apply(Event::Vacation { account: id.clone(), vacation: Some(Vacation::default()), error: None });
+    s.apply(Event::Status { account: id.clone(), status: quatrelle_model::SyncStatus::Offline });
+    s.apply(Event::Status { account: id.clone(), status: online() });
+    assert_eq!(asked(&s.take_jobs()), 0, "not at every connection");
+}
