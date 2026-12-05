@@ -449,7 +449,7 @@ pub(crate) fn serve(fake: Fake) -> (u16, Arc<Mutex<Fake>>) {
     (port, st)
 }
 
-fn connect(port: u16) -> Client<std::net::TcpStream> {
+pub(crate) fn connect(port: u16) -> Client<std::net::TcpStream> {
     let mut c = Client::from_stream(std::net::TcpStream::connect(("127.0.0.1", port)).unwrap()).unwrap();
     c.login("me@studio.example", "pw").unwrap();
     c

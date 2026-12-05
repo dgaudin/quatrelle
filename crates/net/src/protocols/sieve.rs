@@ -12,7 +12,8 @@
 //! of their other rules: ours `include`s it (RFC 6609) and becomes the active one; when ours does
 //! nothing any more (no replies, no rule) theirs becomes active again. A script Quatrelle didn't
 //! write is still read — as the rules it holds, in [`parse_rules`] — so what the server runs
-//! shows up listed; it is never changed from here.
+//! shows up listed; it is never changed from here. Its automatic reply is read too
+//! ([`vacation_in`]): shown as that program's, never doubled by ours (issue #243).
 //!
 //! Server input is hostile: a line, a literal and one whole answer (its bytes, its words, its
 //! time) are capped, from the greeting on, which is read before TLS.
@@ -312,13 +313,27 @@ impl<S: Read + Write> Client<S> {
         let _ = self.run("LOGOUT");
     }
 
-    /// The automatic replies this script holds (`None`: never set up here).
+    /// The automatic replies that run: ours (the default when never set up here), or, while ours
+    /// are off, those of another program's filters that run in place of ours or through ours
+    /// (issue #243: SOGo's showed as off). One of theirs that can't be read is taken for none.
     pub fn vacation(&mut self) -> Result<Vacation> {
         let (names, active) = self.list()?;
-        let (mut settings, _) = self.settings(&names, active.as_deref())?;
-        // Someone switched our script off elsewhere: the replies don't run.
-        settings.vacation.enabled &= active.as_deref() == Some(SCRIPT);
-        Ok(settings.vacation)
+        let (settings, previous) = self.settings(&names, active.as_deref())?;
+        // Someone switched our script off elsewhere: the replies don't run (`settings`).
+        let mut v = settings.vacation;
+        let ours_runs = active.as_deref() == Some(SCRIPT);
+        if names.iter().any(|n| n == SCRIPT) && !ours_runs {
+            v.instead = active.as_deref().map(clean);
+        }
+        // The other program's script that runs: the one ours includes, or the one in place of ours.
+        let other = if ours_runs { previous.filter(|p| names.contains(p)) } else { active };
+        if !v.enabled
+            && let Some(name) = other
+            && let Ok(Some((by, (subject, text)))) = self.their_reply(&name, &names, false)
+        {
+            v = Vacation { enabled: true, subject, text, sent_by: Some(by), instead: v.instead, ..Vacation::default() };
+        }
+        Ok(v)
     }
 
     /// Store the automatic replies and switch them on or off (the rules it holds are kept).
@@ -383,6 +398,17 @@ impl<S: Read + Write> Client<S> {
             return Err(NetError::No(
                 "another Sieve script runs your filters and this server can't combine scripts (include); turn it off first".into(),
             ));
+        }
+        // Theirs sends replies of its own (itself, or a script it includes): with ours too, the
+        // server would stop the script, and the mail would only be kept, no rule run (Pigeonhole:
+        // "duplicate vacation action not allowed"). Nothing is written while that can't be told.
+        if s.vacation.enabled
+            && let Some(t) = theirs.as_deref()
+            && let Some((by, _)) = self.their_reply(t, &names, true)?
+        {
+            return Err(NetError::No(format!(
+                "your other filters on the server (“{by}”) send automatic replies of their own, and the server sends one at a time: turn those off there first"
+            )));
         }
         self.put(SCRIPT, &script(&s, theirs.as_deref(), &self.addresses))?;
         if s.any() {
@@ -630,9 +656,11 @@ pub fn included_scripts(script: &str) -> Vec<String> {
 
 mod parse;
 mod reply;
+mod theirs;
 
 pub(crate) use parse::clean;
 pub use parse::parse_rules;
+pub use theirs::{Theirs, read_theirs, vacation_in};
 
 #[cfg(test)]
 pub(crate) mod tests;

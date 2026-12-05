@@ -179,6 +179,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?)
         })
         .params(r#"{"account": string, "id": string}"#),
+        CommandSpec::new("rules.server.resume", "Run my rules again", "File › Info", |s, v| s.resume_server_rules(p::req_str(v, "account")?))
+            .params(r#"{"account": string (an IMAP account whose rules another program's filters stopped)}"#),
         CommandSpec::new("rules.export", "Export rules", "Home › Rules › Options", |s, v| {
             let path = p::req_str(v, "path")?;
             let bytes = s.rules_file()?;

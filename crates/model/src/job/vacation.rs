@@ -45,6 +45,15 @@ pub struct Vacation {
     /// Exchange: the same for the reply to people outside the organisation, when it has its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_html: Option<String>,
+    /// IMAP (Sieve, issue #243): these are the replies another program's filters send (the name
+    /// of its script that holds them), not Quatrelle's: shown as they are, and changed in that
+    /// program. Never set from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_by: Option<String>,
+    /// IMAP (Sieve, issue #243): another program made its filters (this script) the ones that
+    /// run, in place of Quatrelle's: Quatrelle's replies and rules on the server don't run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead: Option<String>,
 }
 
 impl Vacation {

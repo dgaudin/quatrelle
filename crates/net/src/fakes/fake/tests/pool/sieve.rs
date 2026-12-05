@@ -426,3 +426,88 @@ fn foreign_rules_read_with_the_accounts_categories() {
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Issue #243, as on Mailcow: SOGo's "Manage everything in SOGo" made its own script the one
+/// that runs, its automatic reply on. The worker reads that reply as SOGo's, says Quatrelle's
+/// rules don't run, refuses a reply of Quatrelle's beside SOGo's (nothing written), and, asked,
+/// makes Quatrelle's rules run again with SOGo's filters included.
+#[test]
+fn another_programs_reply_is_shown_and_never_doubled() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction};
+    let st = State::new();
+    let imap_port = serve_tcp(&st);
+    let (sieve_port, sieve) =
+        crate::sieve::tests::serve(crate::sieve::tests::Fake { sieve: "fileinto imap4flags vacation include", ..Default::default() });
+    let store = store("sieve-theirs");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.sieve_port = sieve_port;
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "me@studio.example".into(),
+        username: "me@studio.example".into(),
+        imap: ServerConfig { host: "127.0.0.1".into(), port: imap_port, security: Security::None },
+        smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let rule = Rule {
+        name: "Shop".into(),
+        enabled: true,
+        account: Some("a1".into()),
+        conditions: vec![Condition::From("orders@shop.example".into())],
+        match_all: true,
+        actions: vec![RuleAction::MarkRead],
+        stop: false,
+        server: true,
+        remote_id: None,
+        priority: None,
+        refused: None,
+    };
+    let set = || Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new() };
+    pool.submit(set());
+    until(&pool, "ours run", |e| matches!(e, Event::RulesNotRunning { not_running: false, .. }));
+    // SOGo takes over.
+    {
+        let mut s = sieve.lock().unwrap();
+        let sogo = "require [\"vacation\"];\r\nvacation :days 7 :addresses [\"me@studio.example\"] :subject \"Away\" \"Back on Monday.\";\r\n";
+        s.scripts.push(("sogo".into(), sogo.into()));
+        s.active = Some("sogo".into());
+    }
+    let vacation = |pool: &mut crate::worker::Pool, job: Job| {
+        pool.submit(job);
+        let seen = until(pool, "the replies", |e| matches!(e, Event::Vacation { .. }));
+        match seen.into_iter().rev().find(|e| matches!(e, Event::Vacation { .. })) {
+            Some(Event::Vacation { vacation, error, .. }) => (vacation, error),
+            _ => (None, None),
+        }
+    };
+    let (v, error) = vacation(&mut pool, Job::GetVacation { account: "a1".into() });
+    let v = v.unwrap_or_else(|| panic!("{error:?}"));
+    assert_eq!((v.enabled, v.subject.as_str(), v.text.as_str()), (true, "Away", "Back on Monday."));
+    assert_eq!((v.sent_by.as_deref(), v.instead.as_deref()), (Some("sogo"), Some("sogo")));
+    pool.submit(Job::GetServerRules { account: "a1".into(), ours: vec!["sieve:Shop".into()], categories: Vec::new() });
+    until(&pool, "ours don't run", |e| matches!(e, Event::RulesNotRunning { not_running: true, .. }));
+
+    // A reply of Quatrelle's own beside SOGo's: refused, nothing changed.
+    let away = quatrelle_model::job::Vacation { enabled: true, text: "Out".into(), ..Default::default() };
+    let (_, error) = vacation(&mut pool, Job::SetVacation { account: "a1".into(), vacation: away });
+    assert!(error.as_deref().is_some_and(|e| e.contains("one at a time")), "{error:?}");
+    assert_eq!(sieve.lock().unwrap().active.as_deref(), Some("sogo"));
+
+    // Run again: ours runs, SOGo's included; its reply is still the one shown.
+    pool.submit(set());
+    until(&pool, "ours run again", |e| matches!(e, Event::RulesNotRunning { not_running: false, .. }));
+    {
+        let f = sieve.lock().unwrap();
+        let ours = f.scripts.iter().find(|(n, _)| n == crate::sieve::SCRIPT).map(|(_, s)| s.clone()).unwrap_or_default();
+        assert!(ours.contains("include :personal \"sogo\";") && !ours.contains("vacation :days"), "{ours}");
+        assert_eq!(f.active.as_deref(), Some(crate::sieve::SCRIPT));
+        assert!(f.scripts.iter().any(|(n, s)| n == "sogo" && s.contains("Back on Monday.")), "SOGo's script untouched");
+    }
+    let (v, _) = vacation(&mut pool, Job::GetVacation { account: "a1".into() });
+    let v = v.unwrap_or_default();
+    assert_eq!((v.enabled, v.sent_by.as_deref(), v.instead.as_deref()), (true, Some("sogo"), None));
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(store.root());
+}

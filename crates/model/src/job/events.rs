@@ -223,6 +223,14 @@ pub enum Event {
         account: String,
         kept: bool,
     },
+    /// Whether the rules Quatrelle keeps in an IMAP account's Sieve script don't run, as the last
+    /// read of the scripts said (issue #243): another program made its own script the one that
+    /// runs (SOGo's "Manage everything in SOGo"), or none runs. They run again when asked, the
+    /// other program's filters with them.
+    RulesNotRunning {
+        account: String,
+        not_running: bool,
+    },
     /// The watch's other signals, as the server gave them (each with its own error).
     SignalsFetched {
         account: String,

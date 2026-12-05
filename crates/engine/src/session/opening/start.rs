@@ -130,6 +130,7 @@ impl Session {
             envelope: Default::default(),
             rules: Vec::new(),
             foreign_rules: Vec::new(),
+            rules_not_running: BTreeSet::new(),
             snoozes: Vec::new(),
             mail_words: invite::MailWords::default(),
             focus_other: false,

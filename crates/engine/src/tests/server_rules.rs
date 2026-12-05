@@ -6,6 +6,7 @@
 use super::*;
 
 mod fraud;
+mod not_running;
 mod watch;
 
 /// A server's rule Quatrelle understands can be changed from here: only that rule goes, with

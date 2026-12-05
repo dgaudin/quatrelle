@@ -431,6 +431,10 @@ pub struct Session {
     /// server's web page, a Sieve script): listed, never changed from here. Read when an account
     /// connects, and after every change of ours.
     pub foreign_rules: Vec<quatrelle_model::organize::ForeignRule>,
+    /// The IMAP accounts whose rules on the server don't run, as the last read of their Sieve
+    /// scripts said (issue #243): another program made its own script the one that runs. They
+    /// run again when asked (`rules.server.resume`), never on their own.
+    pub rules_not_running: BTreeSet<String>,
     /// Snoozed messages and when they come back (`snoozes.json`).
     pub snoozes: Vec<quatrelle_model::organize::Snooze>,
     /// What the meeting mail Quatrelle writes says, in the window's language (issue #235).

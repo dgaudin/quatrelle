@@ -185,6 +185,23 @@ impl Session {
         self.jobs.push(Job::SetServerRules { account: account.to_string(), rules: pending, delete: Vec::new(), categories: self.rule_keywords() });
     }
 
+    /// Make Quatrelle's rules on an IMAP account's server run again (issue #243), after another
+    /// program made its own Sieve script the one that runs: Quatrelle's script is written again
+    /// and made the one that runs, the other program's included in it, so its filters (and its
+    /// automatic reply) still run, first. Nothing of the other program's is changed. Asked for
+    /// only: the other program may take over again, and that's for the user to settle.
+    pub fn resume_server_rules(&mut self, account: &str) -> CmdResult {
+        if !self.rules_not_running.contains(account) {
+            return Err(CmdError::Disabled("Quatrelle's rules on that server are running already".into()));
+        }
+        let wanted: Vec<Rule> = self.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(account)).cloned().collect();
+        if wanted.is_empty() {
+            return Err(CmdError::Disabled("Quatrelle keeps no rules on that server".into()));
+        }
+        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules: wanted, delete: Vec::new(), categories: self.rule_keywords() });
+        Ok(serde_json::json!({ "resumed": account }))
+    }
+
     /// The ids Quatrelle's own rules have on that account's server (what tells the server's
     /// rules apart from the ones it didn't make).
     pub(super) fn our_server_ids(&self, account: &str) -> Vec<String> {

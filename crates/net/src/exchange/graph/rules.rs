@@ -43,6 +43,8 @@ impl Client {
             formatted: crate::exchange::reply_formatted(inside) || crate::exchange::reply_formatted(outside_html),
             html: crate::exchange::reply_formatted(inside).then(|| inside.to_string()),
             external_html: (own && crate::exchange::reply_formatted(outside_html)).then(|| outside_html.to_string()),
+            // Another program's Sieve filters (issue #243): an IMAP account's, never Graph's.
+            ..Default::default()
         })
     }
 

@@ -310,6 +310,15 @@ impl Session {
             Event::SignalsFetched { account, signals } => {
                 self.rulewatch_signals_audit(&account, signals);
             }
+            Event::RulesNotRunning { account, not_running } => {
+                // Said only while Quatrelle has rules there that are on: none, nothing stopped.
+                let ours = self.rules.iter().any(|r| r.server && r.enabled && r.account.as_deref() == Some(account.as_str()));
+                if not_running && ours {
+                    self.rules_not_running.insert(account);
+                } else {
+                    self.rules_not_running.remove(&account);
+                }
+            }
             Event::OutlookRulesCopy { account, kept } => {
                 if kept {
                     self.outlook_rules_copy.insert(account);

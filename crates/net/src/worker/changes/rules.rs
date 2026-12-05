@@ -58,6 +58,7 @@ impl Worker {
                     };
                     let others = foreign_rules(&self.acc.id, &names, &bodies, is_on, &categories);
                     let watch = watch_scripts(&self.acc.id, &names, &bodies, own_body.as_deref(), is_on, &categories);
+                    self.tell_rules_not_running(own_body.as_deref(), active.as_deref());
                     return Ok((ids, others, watch));
                 }
                 // The folder each rule files mail into, by the id the server knows it by.
@@ -170,6 +171,7 @@ impl Worker {
                 |n: &str| active.as_deref() == Some(n) || (active.as_deref() == Some(crate::sieve::SCRIPT) && included.iter().any(|i| i == n));
             let others = foreign_rules(&self.acc.id, &names, &bodies, is_on, categories);
             let watch = watch_scripts(&self.acc.id, &names, &bodies, own_body.as_deref(), is_on, categories);
+            self.tell_rules_not_running(own_body.as_deref(), active.as_deref());
             return Ok((ids, others, cleared, watch));
         }
         // The watch reads every rule the server listed — Quatrelle's own and nameless ones
@@ -192,6 +194,15 @@ impl Worker {
         }
         self.name_rule_folders(&mut others, &mut watch);
         Ok((ids, others, cleared, watch))
+    }
+
+    /// Whether Quatrelle's rules in an IMAP account's Sieve script run, as the scripts just read
+    /// said (issue #243): another program can make its own script the one that runs (SOGo's
+    /// "Manage everything in SOGo"), and they stop without a word. Nothing is changed here: they
+    /// run again only when asked (`rules.server.resume`).
+    fn tell_rules_not_running(&self, own_body: Option<&str>, active: Option<&str>) {
+        let not_running = active != Some(crate::sieve::SCRIPT) && own_body.is_some_and(|b| crate::sieve::read_rules(b).iter().any(|r| r.enabled));
+        self.sink.emit(Event::RulesNotRunning { account: self.acc.id.clone(), not_running });
     }
 
     /// Whether Outlook keeps its own copy of the rules, as the read just done said (Exchange
