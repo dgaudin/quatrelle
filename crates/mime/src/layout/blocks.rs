@@ -355,7 +355,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 // `cellpadding`: its cells' padding. Their own styles win over both.
                 let (table_border, cell_border) = n.border_attr();
                 let cellpadding = n.cellpadding();
-                let rows: Vec<Vec<(Cell, usize)>> = inheriting(ctx, n, |ctx| {
+                let mut rows: Vec<Vec<(Cell, usize)>> = inheriting(ctx, n, |ctx| {
                     n.rows()
                         .into_iter()
                         .map(|(tr, row)| {
@@ -394,6 +394,20 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         })
                         .collect()
                 });
+                // The widths its `<col>`s give its columns: the first row's cells', where they set
+                // none (a width in one row is its column's). Google Sheets' (sent from Gmail) sets
+                // them there alone, its columns shrunk to their words (#393).
+                let cols = n.column_widths();
+                if let Some(first) = rows.first_mut() {
+                    let mut at = 0usize;
+                    for (c, _) in first.iter_mut() {
+                        let span = usize::from(c.span.max(1));
+                        if span == 1 && c.width.is_none() {
+                            c.width = cols.get(at).copied().flatten();
+                        }
+                        at = at.saturating_add(span);
+                    }
+                }
                 // A cell spanning rows beside them, as a browser lays it out.
                 let rows = row_spans::fold(rows, Some(n.cell_spacing()));
                 let mut rows = without_spacers(rows);

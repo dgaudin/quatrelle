@@ -1,0 +1,2 @@
+<p>Request details:</p><p><a href="https://desk.example/r/1">Request 1</a></p><p>Description:</p><html><head><meta charset="utf-8"><style>p { margin: 0 }</style><title>Ticket title</title></head><body><p>Hello,</p><table border="1" cellspacing="0"><tr><th>Item</th><th>Amount</th></tr><tr><td>A-1</td><td>100</td></tr></table><p>Thanks</p></body></html><p>Sent by the help desk</p>
+<html><head><title>Request</title>Request details:<br>Description:<body><p>Second body words</p></body><body><p>Another body</p></body></html>

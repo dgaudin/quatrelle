@@ -302,8 +302,16 @@ impl Body<'_> {
             d
         };
         let t = st.tokens;
+        // Copied a row to a line and a cell to a tab, side by side or stacked (#393).
+        text_selection::row(st);
         if stack {
-            for (i, c) in row.iter().enumerate().filter(|(_, c)| !c.blocks.is_empty()) {
+            for (i, c) in row.iter().enumerate() {
+                if i > 0 {
+                    text_selection::cell(st);
+                }
+                if c.blocks.is_empty() {
+                    continue;
+                }
                 let d = cell(self, st, ui, c, full, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), None);
                 d.finish(ui, d.rect.bottom(), page, &t);
             }
@@ -315,6 +323,9 @@ impl Body<'_> {
                     .zip(&widths)
                     .enumerate()
                     .map(|(i, (c, w))| {
+                        if i > 0 {
+                            text_selection::cell(st);
+                        }
                         let h = heights.get(i).copied().flatten();
                         cell(self, st, ui, c, *w, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), h)
                     })

@@ -1,0 +1,2 @@
+<table cellspacing="0" cellpadding="0" border="1" style="table-layout:fixed;width:0px;border-collapse:collapse"><colgroup><col width="100"><col style="width:80px"><colgroup span="2" width="50"></colgroup><col span="2" width="30"></colgroup><tbody><tr><td style="padding:2px 3px">a</td><td>b</td><td width="70">c</td><td>d</td><td>e</td><td>f</td></tr><tr><td colspan="2">ab</td><td>c</td></tr></tbody></table>
+<table><col span="99999999" width="5"><tr><td>x</td><td>y</td></tr></table>
