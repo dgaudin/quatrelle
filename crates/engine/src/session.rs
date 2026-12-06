@@ -366,6 +366,10 @@ pub struct Session {
     /// Flags owed to originals, keyed by the Outbox id of the reply or forward that earns them:
     /// set when the server accepts that message. Saved to disk so a restart keeps them.
     pending_marks: BTreeMap<u64, (MessageKey, Flag, bool)>,
+    /// The messages sent or discarded whose saves may still come into Drafts (account, the
+    /// `Message-ID` their copies go by): a copy of one listed there goes. Saved to disk, so a
+    /// draft kept offline and filed after a restart goes too.
+    pub(crate) drafts_done: Vec<(String, String)>,
     /// Mail sent with a follow-up flag, waiting for its copy in Sent, then for a reply.
     pub(crate) reply_watches: Vec<quatrelle_model::organize::sent_follow_up::ReplyWatch>,
     /// The follow-up flag each draft goes with, by the Message-ID its copies share.

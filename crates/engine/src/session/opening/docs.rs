@@ -23,6 +23,7 @@ impl Session {
         self.load_rules_and_snoozes();
         self.load_templates();
         self.load_follow_ups();
+        self.load_drafts_done();
         if let Some(store) = &self.store {
             self.contacts = Contacts::load(store);
             match store.load_doc_strict::<Vec<(u64, MessageKey, Flag)>>(PENDING_MARKS) {

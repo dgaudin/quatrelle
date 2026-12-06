@@ -13,6 +13,14 @@ use super::*;
 /// Most replies set aside at once: past that, the oldest stays in Drafts only.
 const MAX_SET_ASIDE: usize = 20;
 
+/// File for the messages sent or discarded whose saves may still come into Drafts
+/// ([`Session::drafts_done`]).
+pub(crate) const DRAFTS_DONE: &str = "drafts-done.json";
+
+/// Most messages kept in [`DRAFTS_DONE`]: the oldest go first (a save comes within a sync, or at
+/// the next connection).
+const MAX_DRAFTS_DONE: usize = 200;
+
 /// How long, in seconds, a save's copy not listed in Drafts yet keeps the next save from replacing
 /// any: after that the list is taken as it is (a Drafts read again only as changes, never told
 /// as read anew, kept every later save from replacing its copies).
@@ -24,6 +32,11 @@ impl Session {
     /// the `Message-ID` the copies go by.
     pub(super) fn file_draft(&mut self, c: &Compose, keep: bool) -> Result<(Option<MessageKey>, String), CmdError> {
         let (raw, folder, mid) = self.draft_bytes(c)?;
+        // Being written again: its copies are wanted.
+        if self.drafts_done.iter().any(|(_, m)| *m == mid) {
+            self.drafts_done.retain(|(_, m)| *m != mid);
+            self.save_drafts_done();
+        }
         let mut earlier = self.copies_to_replace(c);
         if self.account(&c.account).is_none_or(AccountState::is_local) {
             // The new copy first: the earlier ones go only once this one is kept.
@@ -73,7 +86,8 @@ impl Session {
         self.saved_copies(c)
     }
 
-    /// `c` is sent or discarded: its copies in Drafts go.
+    /// `c` is sent or discarded: its copies in Drafts go, those listed now and, on a server,
+    /// those its saves still on their way put there later ([`Session::drafts_done`]).
     pub(crate) fn remove_saved_copies(&mut self, c: &Compose) {
         // Its draft's follow-up goes with them (sent, it's watched under the id it went with).
         self.forget_draft_follow_up(&c.saved_id);
@@ -81,7 +95,65 @@ impl Session {
         if let Some(account) = keys.first().map(|k| k.account.clone()) {
             self.apply_op(&account, Op::Expunge { keys, tidy: true });
         }
+        // A save of its own may be behind a sync (sending goes on a connection of its own) or
+        // kept on this computer while offline: its copy comes after this.
+        let server = self.account(&c.account).is_some_and(|a| !a.is_local());
+        if server && !c.saved_id.is_empty() && !self.drafts_done.iter().any(|(_, m)| *m == c.saved_id) {
+            if self.drafts_done.len() >= MAX_DRAFTS_DONE {
+                self.drafts_done.remove(0);
+            }
+            self.drafts_done.push((c.account.clone(), c.saved_id.clone()));
+            self.save_drafts_done();
+        }
         self.note_drafts();
+    }
+
+    /// `account`'s `folder` written by the network side: in its Drafts, the copies of messages
+    /// sent or discarded that came after them go, as Quatrelle's own tidying. None that a message
+    /// being written goes by.
+    pub(crate) fn drop_drafts_done(&mut self, account: &str, folder: &str) {
+        if !self.drafts_done.iter().any(|(a, _)| a == account) {
+            return;
+        }
+        if !self.account(account).and_then(|a| a.folder(FolderRole::Drafts)).is_some_and(|f| f.path == folder) {
+            return;
+        }
+        let done: HashSet<String> =
+            self.drafts_done.iter().filter(|(a, m)| a == account && !self.all_composes().any(|c| c.saved_id == *m)).map(|(_, m)| m.clone()).collect();
+        let keys: Vec<MessageKey> =
+            self.folder_state(account, folder).messages.iter().filter(|m| done.contains(&m.message_id)).map(|m| m.key.clone()).collect();
+        if !keys.is_empty() {
+            log::info!("{account}: {} draft(s) of messages sent or discarded came into Drafts after them, and go", keys.len());
+            self.apply_op(account, Op::Expunge { keys, tidy: true });
+            self.note_drafts();
+        }
+    }
+
+    /// Reads [`DRAFTS_DONE`] as the session opens: a damaged one is set aside and read as none (a
+    /// late copy may then stay, as before); one that can't be read isn't saved over.
+    pub(in crate::session) fn load_drafts_done(&mut self) {
+        let Some(store) = &self.store else { return };
+        match store.load_doc_within::<Vec<(String, String)>>(DRAFTS_DONE, 256 << 10) {
+            Ok(mut list) => {
+                let over = list.len().saturating_sub(MAX_DRAFTS_DONE);
+                list.drain(..over);
+                self.drafts_done = list;
+            }
+            Err(e) => {
+                log::warn!("{DRAFTS_DONE}: {e}");
+                self.docs_unread.insert(DRAFTS_DONE);
+            }
+        }
+    }
+
+    fn save_drafts_done(&self) {
+        if self.docs_unread.contains(DRAFTS_DONE) {
+            return;
+        }
+        let Some(store) = &self.store else { return };
+        if let Err(e) = store.save_doc(DRAFTS_DONE, &self.drafts_done) {
+            log::warn!("{DRAFTS_DONE}: {e}");
+        }
     }
 
     /// The messages a reply waits for, from the replies set aside and every account's Drafts

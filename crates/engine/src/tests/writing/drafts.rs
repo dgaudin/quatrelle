@@ -608,3 +608,84 @@ fn a_draft_set_aside_after_a_quiet_save_says_where_it_went() {
     s.apply(Event::DraftNotice { account: id.clone(), message: notice.into() });
     assert_eq!(said(&s), vec!["Draft saved".to_string(), format!("zoe@example.org: {notice}")]);
 }
+
+/// A message sent, or discarded, while a save of its own was still on its way (behind a long
+/// sync, or kept on this computer while offline): its copy comes into Drafts after the message
+/// is done with, and goes then. It stayed: opened again and sent, the message went twice. Kept in
+/// mind through a restart (a draft kept offline is filed at the next connection).
+#[test]
+fn a_draft_saved_on_its_own_goes_when_it_comes_after_the_message_is_done() {
+    let (mut s, id) = server_session("draft-after-sent");
+    // Its copy listed in Drafts, as the server numbers it.
+    let listed = |s: &mut Session, uid: u32, mid: &str| {
+        let key = MessageKey { account: id.clone(), folder: "Drafts".into(), validity: 1, uid };
+        let mut st = s.store.as_ref().unwrap().load_folder(&id, "Drafts").unwrap_or_default();
+        st.validity = 1;
+        st.uid_next = uid + 1;
+        st.messages.push(Summary { key: key.clone(), message_id: mid.into(), subject: "Plans".into(), ..Default::default() });
+        s.store.as_ref().unwrap().save_folder(&id, "Drafts", &st).unwrap();
+        s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
+        key
+    };
+    // The copies the session takes out, taken out of the cache on disk as the pool does, which
+    // then says the folder changed.
+    let expunged = |s: &mut Session| -> Vec<MessageKey> {
+        let keys: Vec<MessageKey> = s
+            .take_jobs()
+            .iter()
+            .filter_map(|j| if let Job::Apply { op: Op::Expunge { keys, .. }, .. } = j { Some(keys.clone()) } else { None })
+            .flatten()
+            .collect();
+        if !keys.is_empty() {
+            let store = s.store.clone().unwrap();
+            let mut st = store.load_folder(&id, "Drafts").unwrap_or_default();
+            st.messages.retain(|m| !keys.contains(&m.key));
+            store.save_folder(&id, "Drafts", &st).unwrap();
+            s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
+        }
+        keys
+    };
+    let write = |s: &mut Session, body: &str| -> (u64, String) {
+        s.run("mail.new", &json!({})).unwrap();
+        s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Plans", "body": body})).unwrap();
+        s.tick();
+        later(s, 180);
+        assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SaveDraft { .. })), "saved on its own");
+        let c = s.compose.as_ref().unwrap();
+        (c.id, c.saved_id.clone())
+    };
+    // Sent on the second connection before the save, behind the sync, is done.
+    let (cid, sent) = write(&mut s, "One");
+    s.run("compose.send", &json!({})).unwrap();
+    s.take_jobs();
+    s.apply(Event::Sent { account: id.clone(), id: cid });
+    assert!(expunged(&mut s).is_empty(), "nothing in Drafts yet");
+    let late = listed(&mut s, 7, &sent);
+    assert_eq!(expunged(&mut s), [late], "the copy saved after the message went goes");
+    // Discarded the same way.
+    let (_, discarded) = write(&mut s, "Two");
+    s.run("compose.discard", &json!({})).unwrap();
+    s.take_jobs();
+    let late = listed(&mut s, 8, &discarded);
+    assert_eq!(expunged(&mut s), [late], "the copy of a message discarded goes");
+    // Sent offline (into the Outbox), Quatrelle closed, the draft kept here filed at the next
+    // connection: it goes too.
+    let (cid, queued) = write(&mut s, "Three");
+    s.run("compose.send", &json!({})).unwrap();
+    s.take_jobs();
+    s.apply(Event::Queued { account: id.clone(), id: cid, error: "offline".into() });
+    let store = s.store.clone().unwrap();
+    drop(s);
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW + 3600, 0));
+    // Connected again: its folders, then the draft kept here filed and listed.
+    let f = |p: &str, role| quatrelle_model::Folder { account: id.clone(), path: p.into(), role, selectable: true, ..Default::default() };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![f("INBOX", FolderRole::Inbox), f("Drafts", FolderRole::Drafts)] });
+    s.take_jobs();
+    let late = listed(&mut s, 9, &queued);
+    assert_eq!(expunged(&mut s), [late], "the copy filed after a restart goes");
+    // A draft still being written, its copy listed: it stays.
+    let (_, writing) = write(&mut s, "Four");
+    listed(&mut s, 10, &writing);
+    assert!(expunged(&mut s).is_empty(), "a draft being written keeps its copy");
+    let _ = std::fs::remove_dir_all(store.root());
+}

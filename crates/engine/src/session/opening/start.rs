@@ -95,6 +95,7 @@ impl Session {
             files_coming: Default::default(),
             aside_on_disk: HashSet::new(),
             pending_marks: BTreeMap::new(),
+            drafts_done: Vec::new(),
             reply_watches: Vec::new(),
             draft_follow_ups: Vec::new(),
             cache_limit: CACHE_MESSAGES,
