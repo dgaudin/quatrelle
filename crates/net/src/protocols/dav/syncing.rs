@@ -294,7 +294,21 @@ pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &P
             c.href.clone()
         };
         let etag = (!c.href.is_empty() && !moved).then_some(c.etag.as_str());
-        match dav.put(&url, "text/vcard; charset=utf-8", &vcard::write(&c.card), etag) {
+        // A picture too big to keep here stays the server's: read again from its card, it goes
+        // back with it. Not read, the card waits rather than lose it.
+        let mut card = std::borrow::Cow::Borrowed(&c.card);
+        if c.card.photo_left_out && c.card.photo.is_none() && !c.href.is_empty() {
+            let book = pim.card_bases.get(&c.href).map_or(c.book.as_str(), |b| b.book.as_str());
+            match dav.multiget(Kind::Contacts, book, std::slice::from_ref(&c.href)) {
+                Ok(got) => card.to_mut().extra.extend(got.iter().find_map(|(_, _, data)| vcard::photo_line(data))),
+                Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+                Err(e) => {
+                    out.errors.push(format!("{}: {e}", c.card.display()));
+                    continue;
+                }
+            }
+        }
+        match dav.put(&url, "text/vcard; charset=utf-8", &vcard::write(&card), etag) {
             Ok(new) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
             Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
             Err(e) => out.errors.push(format!("{}: {e}", c.card.display())),

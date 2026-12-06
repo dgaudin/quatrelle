@@ -692,4 +692,35 @@ mod tests {
         assert_eq!((again.book_changes_done.clone(), again.book_changes_refused.len()), (pim.book_changes.clone(), 0));
         assert_eq!(data.lock().unwrap().books.len(), 1, "made once");
     }
+
+    /// Review 1.8, Z3-3: a card whose picture is too big to keep here goes back to the server
+    /// with the server's picture, read again from its card: changed here, it doesn't lose it.
+    #[test]
+    fn a_picture_too_big_to_keep_stays_the_servers() {
+        let server = serve();
+        let data = server.data.clone();
+        let photo = vcard::base64_encode(&vec![7u8; vcard::MAX_PHOTO + 1]);
+        let card = format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:z\r\nFN:Zoe Park\r\nPHOTO;ENCODING=b;TYPE=JPEG:{photo}\r\nEND:VCARD\r\n");
+        data.lock().unwrap().put(&format!("{BOOK}z.vcf"), &card);
+        let dav = session(&server, PASSWORD);
+        let pim = Pim {
+            carddav_home: Some(format!("{}/dav/card/", server.base)),
+            caldav_home: Some(String::new()),
+            dav_checked: Some(100),
+            ..Default::default()
+        };
+        let first = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
+        let read = first.cards.iter().find(|c| c.card.uid == "z").unwrap().clone();
+        assert!(read.card.photo.is_none() && read.card.photo_left_out && read.card.extra.is_empty(), "{:?}", read.card.extra.len());
+        let mut changed = read.clone();
+        changed.card.name = "Zoe Park-Lee".into();
+        changed.dirty = true;
+        let pim = Pim { cards: vec![changed], books: first.books.clone().unwrap(), ..pim };
+        let second = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+        assert!(second.errors.is_empty() && second.pushed_cards.len() == 1, "{:?}", second.errors);
+        let d = data.lock().unwrap();
+        let stored = &d.items.get(&format!("{BOOK}z.vcf")).unwrap().1;
+        assert!(stored.contains("Zoe Park-Lee"), "{stored}");
+        assert_eq!(vcard::photo_line(stored).as_deref(), Some(format!("PHOTO;ENCODING=b;TYPE=JPEG:{photo}").as_str()), "the server's picture kept");
+    }
 }

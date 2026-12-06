@@ -122,15 +122,15 @@ fn a_picture_is_written_as_its_version_has_it() {
 }
 
 /// What the fork used to lose on the way back: a second web page or IM address (read since), a
-/// picture it
-/// doesn't read (a link, one too big), a line saying nothing, a label-only address, a post office
-/// box apart from the street, `CLASS:PUBLIC`, and a 3.0 card's version.
+/// picture it doesn't read (a link, one that isn't base64), a line saying nothing, a label-only
+/// address, a post office box apart from the street, `CLASS:PUBLIC`, and a 3.0 card's version.
+/// A picture too big isn't kept as written (`what_a_card_keeps_as_written_is_bounded`).
 #[test]
 fn what_was_lost_comes_back() {
-    let big = base64_encode(&vec![7u8; MAX_PHOTO + 1]);
+    let odd = "%%%%";
     let card = format!(
         "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x\r\nFN:Zoe\r\nN:Park;Zoe;;;\r\nURL:https://a.example\r\nURL:https://b.example\r\n\
-IMPP:xmpp:a@chat.example\r\nIMPP:sip:b@voip.example\r\nPHOTO;VALUE=uri:https://x.example/p.jpg\r\nPHOTO;ENCODING=b;TYPE=JPEG:{big}\r\n\
+IMPP:xmpp:a@chat.example\r\nIMPP:sip:b@voip.example\r\nPHOTO;VALUE=uri:https://x.example/p.jpg\r\nPHOTO;ENCODING=b;TYPE=JPEG:{odd}\r\n\
 TITLE:\r\nTEL:\r\nADR;LABEL=\"Somewhere\":;;;;;;\r\nADR:PO Box 7;Annex;1 Quay;Porto;;4000;Portugal\r\nCLASS:PUBLIC\r\n\
 X-SPOUSE:Ann\r\nX-SPOUSE:Bea\r\nEND:VCARD\r\n"
     );
@@ -157,4 +157,36 @@ EMAIL;TYPE=\"home\",\"pref\":zoe@home.example\r\nEND:VCARD\r\n";
     let c = parse(card).remove(0);
     assert_eq!((c.phones[0].kind.as_str(), c.emails[0].kind.as_str()), ("work", "home"));
     same_but(card, &[], |c| c.phones[0].kind = "work".into());
+}
+
+/// Review 1.8, Z3-3: what a card keeps as written is bounded. A picture too big to read isn't
+/// kept (the card says so, `photo_left_out`: the server's is kept when the card goes back), and
+/// the lines Quatrelle has no field for are kept up to 64 KiB in all, a short one past a long one
+/// still kept. A server's or a file's card of 14 MiB was kept whole, in memory and in `pim.json`.
+#[test]
+fn what_a_card_keeps_as_written_is_bounded() {
+    let photo = base64_encode(&vec![7u8; 6 << 20]);
+    let long = "x".repeat(60 << 10);
+    let mut card = format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x\r\nFN:Zoe\r\nPHOTO;ENCODING=b;TYPE=JPEG:{photo}\r\n");
+    for n in 0..100 {
+        card.push_str(&format!("X-LONG-{n}:{long}\r\n"));
+    }
+    // A file kept on the card, as a `.pst` import keeps one (up to 1 MiB a line): within its own bound.
+    let file = format!("X-QUATRELLE-ATTACH;X-FILENAME=\"cv.pdf\":data:application/pdf;base64,{}", base64_encode(&vec![1u8; 700_000]));
+    card.push_str(&format!("X-SHORT:kept\r\n{file}\r\nEND:VCARD\r\n"));
+    let c = parse(&card).remove(0);
+    assert!(c.extra.contains(&file), "the card's file kept");
+    let kept: usize = c.extra.iter().filter(|l| **l != file).map(String::len).sum();
+    assert!(kept <= MAX_EXTRA && MAX_EXTRA == 64 << 10, "{kept} bytes kept");
+    assert!(c.photo.is_none() && c.photo_left_out, "the picture left out, and said");
+    assert!(c.extra.iter().any(|l| l == "X-SHORT:kept"), "a short line past the long ones kept");
+    assert!(!write(&c).contains("PHOTO"));
+    // The picture the server's card has, found to go back with it.
+    let line = photo_line(&card.replace(&format!(":{photo}"), ":AAAA\r\n BBBB")).unwrap();
+    assert_eq!(line, "PHOTO;ENCODING=b;TYPE=JPEG:AAAABBBB");
+    assert_eq!(
+        photo_line("BEGIN:VCARD\r\nitem1.photo;VALUE=uri:https://x.example/p.jpg\r\nEND:VCARD\r\n").unwrap(),
+        "item1.photo;VALUE=uri:https://x.example/p.jpg"
+    );
+    assert_eq!(photo_line("BEGIN:VCARD\r\nFN:Zoe\r\nEND:VCARD\r\n"), None);
 }

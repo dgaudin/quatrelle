@@ -14,7 +14,7 @@ mod reading;
 mod writing;
 mod written;
 
-pub use reading::parse;
+pub use reading::{parse, photo_line};
 use writing::esc;
 pub use writing::write;
 use written::{address_key, after_components, components, nth_key, separators, written_key};
@@ -199,6 +199,11 @@ pub struct Card {
     /// Their picture (`PHOTO`), when the address book carries one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<Photo>,
+    /// The address book's card has a picture too big to keep here (past [`MAX_PHOTO`], or past
+    /// what's kept as written, [`MAX_EXTRA`]): it stays the server's, read again from its card
+    /// when this one is sent back, rather than lost.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub photo_left_out: bool,
     /// Its categories (`CATEGORIES`), as Categorize puts them on a contact: at most
     /// [`MAX_CARD_CATEGORIES`], each at most [`MAX_CATEGORY_CHARS`] characters.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -282,9 +287,20 @@ impl Photo {
     }
 }
 
-/// Largest photo kept from an address book, decoded (a card that carries more is read without
-/// its picture rather than growing the cache without bound).
+/// Largest photo kept from an address book, decoded. A card that carries more is read without
+/// its picture rather than growing the cache without bound: the line is kept as written only
+/// within [`MAX_EXTRA`], else left out ([`Card::photo_left_out`]).
 pub const MAX_PHOTO: usize = 512 * 1024;
+
+/// The most bytes of a card's lines kept as written with no field of their own ([`Card::extra`]),
+/// its files apart ([`MAX_CARD_FILES`]): every card is in memory, and in the file written again at
+/// each change of a contact or an appointment.
+pub const MAX_EXTRA: usize = 64 << 10;
+
+/// The most bytes of a card's files' lines kept (`X-QUATRELLE-ATTACH`,
+/// [`pim::files`](crate::pim::files)): what a `.pst` import keeps of files at most, so a card
+/// written with them reads back whole.
+pub const MAX_CARD_FILES: usize = 8 << 20;
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 

@@ -10,6 +10,8 @@ use quatrelle_model::vcard;
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
+    // The picture a card left out, found to go back with it.
+    let _ = vcard::photo_line(&text);
     for c in vcard::parse(&text).iter().take(16) {
         let _ = c.display();
         let _ = c.matches("a");

@@ -105,44 +105,36 @@ pub(super) fn photo_of(value: &str, params: &[(String, String)]) -> Option<Photo
     Some(Photo { media: if media.is_empty() { "image/jpeg".into() } else { media }, base64: base64_encode(&bytes) })
 }
 
+/// Keep `raw` with the lines read into no field ([`Card::extra`]): 200 at most, and `max` bytes
+/// of its kind (`kept` so far). Whether it was.
+fn keep_extra(c: &mut Card, raw: &str, kept: &mut usize, max: usize) -> bool {
+    let room = c.extra.len() < 200 && kept.saturating_add(raw.len()) <= max;
+    if room {
+        *kept = kept.saturating_add(raw.len());
+        c.extra.push(raw.to_string());
+    }
+    room
+}
+
+/// The first `PHOTO` line of a card's text, unfolded, as written: the picture a card left out
+/// ([`Card::photo_left_out`]) goes back with it.
+pub fn photo_line(text: &str) -> Option<String> {
+    unfold(text).into_iter().find(|raw| {
+        split_line(raw)
+            .is_some_and(|(head, _)| head.split(';').next().unwrap_or("").rsplit('.').next().unwrap_or("").trim().eq_ignore_ascii_case("PHOTO"))
+    })
+}
+
 /// Read every card in a text (one `.vcf` can hold many).
 pub fn parse(text: &str) -> Vec<Card> {
-    // At a character's start (a cut inside one would read the whole text).
-    let mut end = MAX_INPUT.min(text.len());
-    while !text.is_char_boundary(end) {
-        end = end.saturating_sub(1);
-    }
-    let text = text.get(..end).unwrap_or_default();
-    let mut unfolded: Vec<String> = Vec::new();
-    // Whether the last line's head says quoted-printable, and whether that head is still open
-    // (no colon yet, and short enough to be one): kept beside the line, so a line growing by
-    // continuations isn't rescanned at each one (1 MiB of `=` lines took seconds).
-    let (mut qp, mut head_open) = (false, false);
-    for l in text.split('\n') {
-        let l = l.strip_suffix('\r').unwrap_or(l);
-        match (l.strip_prefix(' ').or_else(|| l.strip_prefix('\t')), unfolded.last_mut()) {
-            // 2.1's quoted-printable values break lines with a trailing `=`, the next line as it is.
-            (_, Some(prev)) if prev.ends_with('=') && qp => {
-                prev.pop();
-                prev.push_str(l);
-                (qp, head_open) = reread_head(prev, qp, head_open);
-            }
-            (Some(rest), Some(prev)) => {
-                prev.push_str(rest);
-                (qp, head_open) = reread_head(prev, qp, head_open);
-            }
-            _ => {
-                (qp, head_open) = reread_head(l, false, true);
-                unfolded.push(l.to_string());
-            }
-        }
-    }
     let mut cards = Vec::new();
     let mut cur: Option<Card> = None;
     // Those of [`ONE_EACH`] read into the card's fields, and its `CATEGORIES` lines read.
     let mut read: Vec<&str> = Vec::new();
     let mut category_lines = 0;
-    for raw in unfolded {
+    // The bytes of the card's lines kept as written ([`keep_extra`]), and of its files'.
+    let (mut extra_bytes, mut file_bytes) = (0, 0);
+    for raw in unfold(text) {
         let Some((head, value)) = split_line(&raw) else { continue };
         let decoded;
         let value = if quoted_printable_line(head) {
@@ -161,6 +153,7 @@ pub fn parse(text: &str) -> Vec<Card> {
                 cur = Some(Card::default());
                 read.clear();
                 category_lines = 0;
+                (extra_bytes, file_bytes) = (0, 0);
             }
             "END" if value.trim().eq_ignore_ascii_case("VCARD") => {
                 if let Some(c) = cur.take()
@@ -199,9 +192,7 @@ pub fn parse(text: &str) -> Vec<Card> {
                     "URL" | "IMPP" if !uri_of(value).is_empty() => {
                         let (list, v) = if name == "URL" { (&c.web_pages, uri_of(value)) } else { (&c.ims, im_of(value)) };
                         if list.len() >= MAX_CARD_LINKS || v.is_empty() || v.chars().nth(MAX_LINK_CHARS).is_some() {
-                            if c.extra.len() < 200 {
-                                c.extra.push(raw.clone());
-                            }
+                            keep_extra(c, &raw, &mut extra_bytes, MAX_EXTRA);
                             continue;
                         }
                         let nth = list.iter().filter(|t| t.value == v).count();
@@ -235,10 +226,13 @@ pub fn parse(text: &str) -> Vec<Card> {
                         category_lines += 1;
                     }
                     "CLASS" if first => c.private = private_of(value),
-                    // And those past what the fields hold (a 51st number, a second title).
+                    // And those past what the fields hold (a 51st number, a second title), and
+                    // its files, within their own bound. A picture too big stays the server's.
                     _ => {
-                        if c.extra.len() < 200 {
-                            c.extra.push(raw.clone());
+                        let (kept, max) =
+                            if name == "X-QUATRELLE-ATTACH" { (&mut file_bytes, MAX_CARD_FILES) } else { (&mut extra_bytes, MAX_EXTRA) };
+                        if !keep_extra(c, &raw, kept, max) && name == "PHOTO" {
+                            c.photo_left_out = true;
                         }
                         continue;
                     }
@@ -251,4 +245,40 @@ pub fn parse(text: &str) -> Vec<Card> {
         }
     }
     cards
+}
+
+/// A text's content lines, unfolded (a line going on in the next ones, or a quoted-printable
+/// value broken at a trailing `=`), from its first [`MAX_INPUT`] bytes.
+fn unfold(text: &str) -> Vec<String> {
+    // At a character's start (a cut inside one would read the whole text).
+    let mut end = MAX_INPUT.min(text.len());
+    while !text.is_char_boundary(end) {
+        end = end.saturating_sub(1);
+    }
+    let text = text.get(..end).unwrap_or_default();
+    let mut unfolded: Vec<String> = Vec::new();
+    // Whether the last line's head says quoted-printable, and whether that head is still open
+    // (no colon yet, and short enough to be one): kept beside the line, so a line growing by
+    // continuations isn't rescanned at each one (1 MiB of `=` lines took seconds).
+    let (mut qp, mut head_open) = (false, false);
+    for l in text.split('\n') {
+        let l = l.strip_suffix('\r').unwrap_or(l);
+        match (l.strip_prefix(' ').or_else(|| l.strip_prefix('\t')), unfolded.last_mut()) {
+            // 2.1's quoted-printable values break lines with a trailing `=`, the next line as it is.
+            (_, Some(prev)) if prev.ends_with('=') && qp => {
+                prev.pop();
+                prev.push_str(l);
+                (qp, head_open) = reread_head(prev, qp, head_open);
+            }
+            (Some(rest), Some(prev)) => {
+                prev.push_str(rest);
+                (qp, head_open) = reread_head(prev, qp, head_open);
+            }
+            _ => {
+                (qp, head_open) = reread_head(l, false, true);
+                unfolded.push(l.to_string());
+            }
+        }
+    }
+    unfolded
 }
