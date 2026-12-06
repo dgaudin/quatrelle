@@ -120,6 +120,12 @@ fn report_type(m: &Message<'_>) -> Option<String> {
     Some(c.attribute("report-type").unwrap_or_default().trim().to_ascii_lowercase())
 }
 
+/// Whether the message is a report (RFC 6522: its own `Content-Type` is `multipart/report`), as
+/// its header alone says: a delivery report or a receipt, written by a machine.
+pub(crate) fn is_report(m: &Message<'_>) -> bool {
+    report_type(m).is_some()
+}
+
 /// What the header alone establishes: an automatic reply, unless the message is a report (which
 /// the source settles), else [`MessageKind::Unknown`].
 pub(crate) fn from_header(m: &Message<'_>) -> MessageKind {

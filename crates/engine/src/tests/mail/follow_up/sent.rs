@@ -308,3 +308,48 @@ fn on_exchange_the_sent_items_flag_is_the_servers() {
     assert!(s.reply_watches.is_empty());
     done(s);
 }
+
+/// A report or a receipt naming the message isn't a reply: a read receipt, a delivery report, a
+/// report that it couldn't be delivered (the message never came: its follow-up must stay), a
+/// recall. Exchange says so by the message's kind; on IMAP, a `multipart/report` whose header
+/// alone came is known as one too. A meeting answer from Sam still is a reply.
+#[test]
+fn a_report_or_a_receipt_is_not_a_reply() {
+    let (mut s, id) = account("follow-up-reports");
+    let mid = send(&mut s, &id, json!({"due": "tomorrow"}));
+    let copy = file_in(&mut s, mail(&id, "Sent", 1, "riley@studio.example", &mid, ""));
+    assert!(kept(&mut s, &copy).flags.flagged);
+    let kinds = [
+        MessageKind::ReadReceipt,
+        MessageKind::NotRead,
+        MessageKind::NotDelivered,
+        MessageKind::Delayed,
+        MessageKind::Delivered,
+        MessageKind::Recall,
+        MessageKind::RecallDone,
+        MessageKind::RecallFailed,
+    ];
+    for (uid, kind) in (1..).zip(kinds) {
+        let report = Summary { kind, ..mail(&id, "INBOX", uid, "sam@example.org", &format!("report-{uid}@example.org"), &mid) };
+        file_in(&mut s, report);
+        assert!(kept(&mut s, &copy).flags.flagged, "{kind:?} isn't a reply");
+        assert_eq!(s.reply_watches.len(), 1, "{kind:?}: still watched");
+    }
+    // On IMAP: the header of Sam's read receipt, without `Auto-Submitted`.
+    let head = format!(
+        "From: Sam <sam@example.org>\r\nTo: riley@studio.example\r\nSubject: Read: Budget\r\nMessage-ID: <mdn@example.org>\r\n\
+         In-Reply-To: <{mid}>\r\nReferences: <{mid}>\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/report; report-type=disposition-notification; boundary=\"b\"\r\n\r\n"
+    );
+    let key = MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 7, uid: 20 };
+    let mdn = quatrelle_mime::summary_from_header(head.as_bytes(), key, quatrelle_model::Flags::default(), 0, NOW);
+    assert_eq!(mdn.in_reply_to, mid, "it names the message");
+    file_in(&mut s, mdn);
+    assert!(kept(&mut s, &copy).flags.flagged, "an IMAP read receipt isn't a reply");
+    assert_eq!(s.reply_watches.len(), 1);
+    // Sam accepts a meeting in answer: a reply.
+    file_in(&mut s, Summary { kind: MessageKind::MeetingAccepted, ..mail(&id, "INBOX", 21, "sam@example.org", "yes@example.org", &mid) });
+    assert!(kept(&mut s, &copy).flags.follow_up_complete());
+    assert!(s.reply_watches.is_empty());
+    done(s);
+}

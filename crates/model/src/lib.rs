@@ -551,7 +551,8 @@ pub struct Summary {
     #[serde(default)]
     pub modseq: u64,
     /// Sent in bulk: a mailing list, newsletter or automatic message (`List-Id`,
-    /// `List-Unsubscribe`, `Precedence: bulk`, `Auto-Submitted`). Such mail goes to Other.
+    /// `List-Unsubscribe`, `Precedence: bulk`, `Auto-Submitted`, a `multipart/report`). Such mail
+    /// goes to Other.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bulk: bool,
     /// The message mentions the account's own address (`@…` as a `mailto:` link in its HTML

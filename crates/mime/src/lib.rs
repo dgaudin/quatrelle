@@ -232,7 +232,9 @@ pub(crate) fn importance(m: &Message<'_>) -> i8 {
 }
 
 /// Mail sent in bulk: lists, newsletters, notifications (RFC 2369 `List-*`, RFC 2919 `List-Id`,
-/// RFC 3834 `Auto-Submitted`, the de-facto `Precedence: bulk|list|junk`, and no-reply senders).
+/// RFC 3834 `Auto-Submitted`, the de-facto `Precedence: bulk|list|junk`, and no-reply senders),
+/// and reports (RFC 6522 `multipart/report`: delivery reports, receipts), automatic whether or not
+/// they say `Auto-Submitted`.
 fn is_bulk(m: &Message<'_>) -> bool {
     let has = |name: &str| header_raw(m.root(), name).is_some_and(|v| !v.trim().is_empty());
     let precedence = header_raw(m.root(), "Precedence").map(|v| v.trim().to_ascii_lowercase()).unwrap_or_default();
@@ -245,6 +247,7 @@ fn is_bulk(m: &Message<'_>) -> bool {
         || from.starts_with("noreply@")
         || from.starts_with("no-reply@")
         || from.starts_with("donotreply@")
+        || attachments::is_report(m)
 }
 
 /// A message ready for the reading pane.

@@ -228,6 +228,12 @@ fn bulk_mail_is_recognised() {
     assert!(s("Auto-Submitted: auto-generated\r\n").bulk);
     assert!(!s("Auto-Submitted: no\r\n").bulk);
     assert!(summary_from_header(b"From: noreply@shop.example\r\n\r\nx", key(), Flags::default(), 0, 0).bulk);
+    // A report (RFC 6522) is written by a machine, whether or not it says `Auto-Submitted`: a
+    // read receipt naming a message isn't someone's reply to it.
+    let mdn = s("In-Reply-To: <m1@x.example>\r\nContent-Type: multipart/report; report-type=disposition-notification; boundary=b\r\n");
+    assert!(mdn.bulk && mdn.in_reply_to == "m1@x.example", "{mdn:?}");
+    assert!(s("Content-Type: Multipart/Report; report-type=delivery-status; boundary=b\r\n").bulk);
+    assert!(!s("Content-Type: multipart/mixed; boundary=b\r\n").bulk);
 }
 
 /// Issue #288: the list a message came through is kept as its `List-Id` says, on one line, for

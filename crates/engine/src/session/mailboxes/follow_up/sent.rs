@@ -11,7 +11,8 @@
 //! after a restart); a reply among the mail a sync brings into any other folder mail is read in
 //! (not Drafts, Deleted Items or Junk), by its `In-Reply-To` or the last of its `References`
 //! ([`answered_ids`]), never by its subject. An automatic answer (an out-of-office, RFC 3834's
-//! `Auto-Submitted`, `Precedence: bulk`) or the user's own mail isn't a reply. Nothing reads the
+//! `Auto-Submitted`, `Precedence: bulk`), a report or a receipt (Exchange's message class, a
+//! `multipart/report`), or the user's own mail isn't a reply. Nothing reads the
 //! folders through for it: only what comes or changes is looked at.
 //!
 //! Exchange keeps the flag, its day and its reminder on the copy itself (as Follow Up does on any
@@ -162,7 +163,7 @@ impl Session {
         let watched: HashSet<&str> = self.reply_watches.iter().map(|w| w.message_id.as_str()).collect();
         let mut candidates: Vec<&Arc<Summary>> = messages
             .iter()
-            .filter(|m| m.received_at() >= oldest && !m.bulk && m.kind != quatrelle_model::MessageKind::AutoReply)
+            .filter(|m| m.received_at() >= oldest && !m.bulk && may_answer(m.kind))
             .filter(|m| answered_ids(&m.in_reply_to, &m.references).any(|id| watched.contains(id)))
             .collect();
         if candidates.is_empty() {
@@ -215,6 +216,14 @@ impl Session {
             log::warn!("{REPLY_WATCHES}: {e}");
         }
     }
+}
+
+/// Whether mail of this kind can be someone's reply: ordinary mail (or not said yet) and meeting
+/// messages. An automatic reply, a delivery report, a receipt or a recall names the message it's
+/// about without answering it.
+fn may_answer(kind: quatrelle_model::MessageKind) -> bool {
+    use quatrelle_model::MessageKind as K;
+    matches!(kind, K::Unknown | K::Plain | K::MeetingRequest | K::MeetingCanceled | K::MeetingAccepted | K::MeetingTentative | K::MeetingDeclined)
 }
 
 /// The Message-ID `raw` goes with, as it's kept ([`norm_id`]): read from its header alone (a
