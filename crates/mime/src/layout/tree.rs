@@ -40,6 +40,23 @@ impl Sink {
             Sink::close_to(stack, i);
         }
     }
+
+    /// A `<head>` left open ends at what isn't a head's: a tag ([`in_head`]) or words straight in
+    /// it (#389: a help desk's lines before the description's `<body>` were read as the head's,
+    /// and hidden with it). Only one open just there: words in its `<title>` or `<style>` are
+    /// theirs.
+    fn close_head(stack: &mut Vec<Node>) {
+        if stack.len() > 1 && stack.last().is_some_and(|n| n.tag == "head") {
+            Sink::close_to(stack, stack.len() - 1);
+        }
+    }
+}
+
+/// Elements a `<head>` holds (as HTML has them, and Office's settings: `<xml>`, `<o:…>`); any other
+/// ends one left open ([`Sink::close_head`]).
+fn in_head(tag: &str) -> bool {
+    matches!(tag, "meta" | "link" | "style" | "script" | "title" | "base" | "noscript" | "template" | "basefont" | "bgsound" | "xml" | "head")
+        || tag.contains(':')
 }
 
 impl TokenSink for Sink {
@@ -56,6 +73,10 @@ impl TokenSink for Sink {
                         *count += 1;
                         if *count > MAX_NODES {
                             return TokenSinkResult::Continue;
+                        }
+                        // What isn't a head's ends a head left open, as a browser reads it.
+                        if !in_head(&name) {
+                            Sink::close_head(&mut stack);
                         }
                         // What a new cell, row or table part implies: the open one ends.
                         match name.as_str() {
@@ -97,6 +118,10 @@ impl TokenSink for Sink {
                 }
             }
             Token::CharacterTokens(t) => {
+                // Words straight in a head left open end it, as a browser reads it.
+                if !t.trim().is_empty() {
+                    Sink::close_head(&mut stack);
+                }
                 if let Some(top) = stack.last_mut() {
                     match top.kids.last_mut() {
                         Some(Kid::Text(s)) => s.push_str(&t),
