@@ -38,21 +38,39 @@ pub(crate) fn decode_round(ctx: &egui::Context, name: &str, data: &[u8], max: u3
     decode_with(ctx, name, data, max, true)
 }
 
+/// The most bytes a picture's pixels may take once decoded, in [`decoded`].
+const MAX_DECODED: u64 = 256 << 20;
+
 /// A picture read, within limits: anything bigger than this is hostile, not a picture.
 fn decoded(data: &[u8]) -> Option<image::DynamicImage> {
+    decoded_within(data, MAX_DECODED)
+}
+
+/// [`decoded`], its pixels within `max_alloc` bytes.
+fn decoded_within(data: &[u8], max_alloc: u64) -> Option<image::DynamicImage> {
     if data.len() > 30 << 20 {
         return None;
     }
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(12_000);
     limits.max_image_height = Some(12_000);
-    limits.max_alloc = Some(256 << 20);
+    limits.max_alloc = Some(max_alloc);
     let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
     reader.limits(limits);
-    // The way up its camera says (a phone's photo, EXIF's orientation): decoded as stored, a photo
-    // taken upright would show on its side.
+    oriented(reader, max_alloc)
+}
+
+/// A picture decoded within its reader's limits and turned the way up its camera says (a phone's
+/// photo, EXIF's orientation): decoded as stored, a photo taken upright would show on its side.
+/// One whose pixels would take more than `max_alloc` bytes is refused before they are allocated:
+/// the reader's own `decode` checks that, but a decoder taken from it (to read the orientation)
+/// leaves it to its caller, its `max_alloc` then bounding only its own buffers.
+fn oriented<R: std::io::BufRead + std::io::Seek>(reader: image::ImageReader<R>, max_alloc: u64) -> Option<image::DynamicImage> {
     use image::ImageDecoder as _;
     let mut decoder = reader.into_decoder().ok()?;
+    if decoder.total_bytes() > max_alloc {
+        return None;
+    }
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
     let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
     decoded.apply_orientation(orientation);
@@ -76,13 +94,7 @@ pub(crate) fn decode_bounded(data: &[u8], max_pixels: u64, max_alloc: u64) -> Op
         limits.max_alloc = Some(max_alloc);
         let mut reader = reader()?;
         reader.limits(limits);
-        // Turned as its EXIF says, like [`decoded`] does.
-        use image::ImageDecoder as _;
-        let mut decoder = reader.into_decoder().ok()?;
-        let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
-        let mut decoded = image::DynamicImage::from_decoder(decoder).ok()?;
-        decoded.apply_orientation(orientation);
-        Some(decoded)
+        oriented(reader, max_alloc)
     })
     .ok()
     .flatten()
@@ -174,6 +186,28 @@ mod tests {
         assert_eq!(own, vec2(2.0, 4.0));
         let bounded = decode_bounded(&sideways_jpeg(), 512 * 4096, 256 << 20).unwrap();
         assert_eq!((bounded.width(), bounded.height()), (2, 4));
+    }
+
+    /// A plain picture of `w` by `h` pixels, as a PNG (four bytes a pixel once decoded).
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(w, h, image::Rgba([10, 20, 30, 255])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// A picture whose pixels take more than the bytes allowed is refused before they are
+    /// allocated: a few hundred kilobytes of PNG can say 12,000 by 12,000 pixels, more than half
+    /// a gigabyte once decoded. The check went when pictures came to be turned as their EXIF says.
+    #[test]
+    fn a_picture_bigger_once_decoded_than_allowed_is_refused() {
+        // 100 by 100 by 4 bytes: 40,000 bytes of pixels.
+        let picture = png(100, 100);
+        assert!(decoded_within(&picture, 20_000).is_none(), "40,000 bytes of pixels, 20,000 allowed");
+        assert!(decode_bounded(&picture, 1_000_000, 20_000).is_none(), "40,000 bytes of pixels, 20,000 allowed");
+        // Within the bytes allowed, it is read.
+        assert!(decoded_within(&picture, 40_000).is_some());
+        assert!(decode_bounded(&picture, 1_000_000, 40_000).is_some());
+        assert!(decode_pixels(&picture, 512, 4096).is_some());
     }
 
     /// A picture that isn't square is cut to its middle square before the circle: drawn in a
