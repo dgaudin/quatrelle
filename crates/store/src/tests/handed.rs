@@ -9,7 +9,7 @@
 use std::time::{Duration, SystemTime};
 
 use super::*;
-use crate::scratch::handed::clear_at;
+use crate::scratch::handed::{clear_at, lock_new};
 
 /// This Quatrelle's tag in these tests, and another's.
 const OWN: &str = "100-a1";
@@ -109,15 +109,17 @@ fn what_an_ended_quatrelle_left_goes_a_day_on_or_at_a_close() {
     written(&root.join("thumbs").join(OTHER).join("this morning.png"), Duration::from_secs(3 * 3600), now);
     written(&root.join("frames").join(OTHER).join("last week.png"), days(7), now);
 
+    clear(&root, OWN, JUST_HANDED, &[], now);
+    assert!(root.join("frames").join(OTHER).exists(), "a lock this new may be a Quatrelle starting");
+    dated(&lock, now.checked_sub(days(8)).unwrap());
+
     clear(&root, OWN, LEFT_OVER, &[], now);
     assert!(root.join("thumbs").join(OTHER).join("this morning.png").exists(), "younger than a day");
     assert!(!root.join("frames").join(OTHER).exists(), "a week old: gone, its folder with it");
+    assert!(lock.exists(), "its lock stays while a folder of it does");
 
     clear(&root, OWN, JUST_HANDED, &[], now);
     assert!(!root.join("thumbs").join(OTHER).exists(), "at a close, all of it");
-    assert!(lock.exists(), "a lock this new may be a Quatrelle starting");
-    dated(&lock, now.checked_sub(minutes(10)).unwrap());
-    clear(&root, OWN, JUST_HANDED, &[], now);
     assert!(!lock.exists(), "its lock goes with its last folder");
     let _ = fs::remove_dir_all(root);
 }
@@ -154,6 +156,7 @@ fn two_quatrelles_dont_clear_each_others_files() {
 
     written(&other, days(7), now);
     drop(held_other);
+    dated(&root.join("handed").join(format!("{OTHER}.lock")), now.checked_sub(days(7)).unwrap());
     clear(&root, OWN, Duration::ZERO, &[], now);
     assert!(!other.exists() && !root.join("open").join(OTHER).exists(), "ended: its files go");
     assert!(!pasted.exists(), "no other Quatrelle: the pictures pasted go with a portable copy");
@@ -269,5 +272,41 @@ fn a_file_handed_read_only_still_goes() {
     fs::set_permissions(&handed, perms).unwrap();
     assert_eq!(clear(&root, OWN, JUST_HANDED, &[], now), 1);
     assert!(!handed.exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Review 1.8, Z4-3: a Quatrelle starting that can't take its new lock (held elsewhere a while)
+/// removes the file: with no lock at all, its folders are another's whose lock is gone, cleared
+/// once a day old, not those of one that ended.
+#[test]
+fn a_lock_not_taken_leaves_no_file() {
+    let root = root("not-taken");
+    let path = root.join("handed").join(format!("{OTHER}.lock"));
+    let made = fs::File::create(&path).unwrap();
+    let elsewhere = fs::File::open(&path).unwrap();
+    elsewhere.lock().unwrap();
+    assert!(lock_new(made, &path, 3).is_none());
+    assert!(!path.exists(), "a lock not taken is removed, not left free");
+    drop(elsewhere);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Review 1.8, Z4-3: a lock made a moment ago may be a Quatrelle starting, about to take it. A
+/// clear leaves it alone (holding it would leave that one without) and keeps its files as a
+/// running one's, the pictures pasted in Teams too.
+#[test]
+fn a_lock_just_made_is_a_quatrelle_starting() {
+    let root = root("starting");
+    let now = SystemTime::now();
+    let lock = lock_of(&root, OTHER);
+    let handed = root.join("open").join(OTHER).join("report.pdf");
+    written(&handed, minutes(10), now);
+    let pasted = root.join("teams").join("pasted-1.png");
+    written(&pasted, days(1), now);
+    clear(&root, OWN, JUST_HANDED, &[], now);
+    assert!(handed.exists(), "its files stay");
+    clear(&root, OWN, Duration::ZERO, &[], now);
+    assert!(handed.exists() && pasted.exists(), "even for a copy leaving nothing behind");
+    assert!(lock.exists());
     let _ = fs::remove_dir_all(root);
 }

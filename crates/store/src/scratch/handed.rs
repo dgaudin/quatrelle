@@ -12,7 +12,7 @@
 //! the lock go however the process ends. A clear ([`clear_scratch`]) takes:
 //!
 //! - from this Quatrelle's own folders, what was handed `older_than` ago or longer;
-//! - from another's whose lock is held (it runs), nothing;
+//! - from another's whose lock is held (it runs) or was made a moment ago (it starts), nothing;
 //! - from another's whose lock is free (it ended, or crashed), what was handed `older_than` ago
 //!   or longer: two minutes as Quatrelle closes ([`JUST_HANDED`]), a day as it starts
 //!   ([`LEFT_OVER`]);
@@ -42,15 +42,15 @@ const DEPTH_MAX: usize = 4;
 const ENTRIES_MAX: usize = 100_000;
 /// The longest a tag is: a process id and a time, in hexadecimal.
 const TAG_MAX: usize = 40;
-/// How long a Quatrelle starting waits for its new lock (a clear elsewhere may hold it a moment,
-/// taking it for an ended one's): 200 tries 10 ms apart.
+/// How long a Quatrelle starting waits for its new lock (a clear by an older Quatrelle may hold it
+/// a moment, taking it for an ended one's): 200 tries 10 ms apart.
 const LOCK_TRIES: u32 = 200;
 
 /// This Quatrelle as the folders know it: its tag, and the lock it holds while it runs.
 pub(crate) struct Instance {
     pub(crate) tag: String,
-    /// Held until the process ends. `None` where it couldn't be taken: other Quatrelles then take
-    /// its folders for an older one's, cleared once a day old.
+    /// Held until the process ends. `None` where it couldn't be taken, its file removed: other
+    /// Quatrelles then take its folders for an older one's, cleared once a day old.
     _lock: Option<fs::File>,
 }
 
@@ -88,13 +88,22 @@ fn take_lock(path: &Path) -> Option<fs::File> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let file = options.open(path).ok()?;
-    for _ in 0..LOCK_TRIES {
+    lock_new(file, path, LOCK_TRIES)
+}
+
+/// The lock file just made at `path`, locked within `tries` tries 10 ms apart; removed when it
+/// can't be (left there free, it would make this Quatrelle one that ended, its files cleared
+/// within minutes while it runs).
+pub(crate) fn lock_new(file: fs::File, path: &Path, tries: u32) -> Option<fs::File> {
+    for _ in 0..tries {
         match file.try_lock() {
             Ok(()) => return Some(file),
             Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(10)),
-            Err(fs::TryLockError::Error(_)) => return None,
+            Err(fs::TryLockError::Error(_)) => break,
         }
     }
+    drop(file);
+    let _ = fs::remove_file(path);
     None
 }
 
@@ -147,8 +156,8 @@ struct Walk {
     removed: usize,
 }
 
-/// The other Quatrelles that have a lock: those running, and those that ended, whose locks this
-/// clear holds until it's done, with their paths.
+/// The other Quatrelles that have a lock: those running (or starting: a lock just made), and
+/// those that ended, whose locks this clear holds until it's done, with their paths.
 #[derive(Default)]
 struct Others {
     running: HashSet<String>,
@@ -210,12 +219,10 @@ impl Walk {
                 }
             }
         }
-        // An ended Quatrelle's lock goes with the last of its folders, once it's old enough not to
-        // be one starting (which makes the file a moment before it takes the lock).
-        // Their locks are let go as `others` goes, after.
+        // An ended Quatrelle's lock (never one just made, see `others`) goes with the last of its
+        // folders. Their locks are let go as `others` goes, after.
         for (tag, (_, path)) in &others.ended {
-            let old = fs::symlink_metadata(path).and_then(|m| m.modified()).is_ok_and(|at| aged(self.now, at, JUST_HANDED));
-            if !left.contains(tag) && old {
+            if !left.contains(tag) {
                 let _ = fs::remove_file(path);
             }
         }
@@ -234,6 +241,13 @@ impl Walk {
             let Some(tag) = name.strip_suffix(".lock").filter(|t| is_tag(t) && *t != own) else { continue };
             // A lock is a file of its own, never one reached through a link.
             if !e.file_type().is_ok_and(|t| t.is_file()) {
+                continue;
+            }
+            // One made a moment ago may be a Quatrelle starting, about to take it: left alone
+            // (held here, it would leave that one without), its folders kept as a running one's.
+            let made = fs::symlink_metadata(e.path()).and_then(|m| m.modified());
+            if made.map_or(true, |at| !aged(self.now, at, JUST_HANDED)) {
+                others.running.insert(tag.to_string());
                 continue;
             }
             let Ok(lock) = fs::File::open(e.path()) else { continue };
