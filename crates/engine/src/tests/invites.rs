@@ -141,6 +141,40 @@ fn weekly_series(s: &mut Session) -> CalEvent {
     master
 }
 
+/// Found in review: an invitation naming thousands of occurrences of a meeting (a stranger's file
+/// may hold 20 000) was answered one occurrence at a time: as many meetings kept to send, looked
+/// for one by one on the window's thread, and on Exchange as many requests at the next sync. Past
+/// a few dozen, the answer is refused, with why, and the calendar is left as it was.
+#[test]
+fn an_invitation_to_too_many_occurrences_is_refused() {
+    for exchange in [true, false] {
+        let mut s = sample_session(if exchange { "invite-many-ews" } else { "invite-many" });
+        if exchange && let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
+            a.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+        }
+        let master = weekly_series(&mut s);
+        let before = s.pim["sample"].events.clone();
+        s.take_jobs();
+        let many: Vec<CalEvent> = (1..=5_000)
+            .map(|n| CalEvent {
+                recurrence_id: Some(master.start + n * WEEK),
+                start: master.start + n * WEEK + 3600,
+                end: master.start + n * WEEK + 7200,
+                rrule: None,
+                sequence: 2,
+                attendees: vec![me("NEEDS-ACTION")],
+                ..master.clone()
+            })
+            .collect();
+        deliver(&mut s, 1, ANA, "REQUEST", &many, NOW);
+        let r = s.run("invite.respond", &json!({"answer": "accepted"}));
+        assert!(matches!(r, Err(CmdError::Disabled(_))), "answered (Exchange: {exchange}): {r:?}");
+        assert!(s.pim["sample"].events == before, "the calendar changed (Exchange: {exchange})");
+        assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. } | Job::Send { .. })), "something went");
+        done(s);
+    }
+}
+
 #[test]
 fn answering_one_occurrence_keeps_the_series() {
     let mut s = sample_session("invite-one");

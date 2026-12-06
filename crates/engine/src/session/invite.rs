@@ -23,6 +23,8 @@ pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 
 /// The most occurrences one message can take out of a series.
 const MAX_EXDATES: usize = 1000;
+/// The most occurrences (without their series) one answer to an invitation goes to.
+const MAX_OCCURRENCES_ANSWERED: usize = 50;
 
 /// An invitation (or an answer to one, or a cancellation) in the open message.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -250,6 +252,14 @@ impl Session {
         let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
         let mut events: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).collect();
+        // Occurrences without their series are each answered on their own (on Exchange, a
+        // request to the server each): a stranger's file naming thousands isn't answered.
+        if events.iter().all(|e| e.recurrence_id.is_some()) && events.len() > MAX_OCCURRENCES_ANSWERED {
+            return Err(CmdError::Disabled(format!(
+                "this invitation names {} occurrences of the meeting; more than {MAX_OCCURRENCES_ANSWERED} aren't answered at once",
+                events.len()
+            )));
+        }
         for e in &mut events {
             set_answer(e, &self.my_addresses(), &me, stat);
         }
