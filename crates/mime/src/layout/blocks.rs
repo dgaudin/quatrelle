@@ -171,10 +171,12 @@ pub(crate) fn laid_out(html: &str) -> (Vec<Block>, Vec<String>) {
         collect_css(&root, &mut css, 0);
         let mut ctx = Ctx { css, cells: 0, color: None, font: Default::default() };
         let body = find(&root, "body", 0).unwrap_or(&root);
-        // A body of a set width is a column of that width, as a box would be.
-        let out = if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {
-            let column = Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect() };
-            blocks(&[Kid::El(column)], &mut ctx, 0)
+        let out = if body.tag == "body" && strays(&root, body, 0) {
+            // Words outside the body as well (#389): everything, in the order it comes.
+            blocks(&opened(&root.kids, 0), &mut ctx, 0)
+        } else if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {
+            // A body of a set width is a column of that width, as a box would be.
+            blocks(&[Kid::El(column(body))], &mut ctx, 0)
         } else {
             blocks(&body.kids, &mut ctx, 0)
         };

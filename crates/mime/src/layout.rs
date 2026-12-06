@@ -632,6 +632,40 @@ fn find<'a>(n: &'a Node, tag: &str, depth: usize) -> Option<&'a Node> {
     n.kids.iter().find_map(|k| if let Kid::El(e) = k { find(e, tag, depth + 1) } else { None })
 }
 
+/// Whether `n` (the tree's root, or its `<html>`) shows something outside `body`, the body that
+/// was found: a help desk's lines before the `<html>` of the description it was sent (#389),
+/// between its `<head>` and `<body>`, after its `</html>`, or a second body.
+fn strays(n: &Node, body: &Node, depth: usize) -> bool {
+    depth <= MAX_DEPTH
+        && n.kids.iter().any(|k| match k {
+            Kid::Text(t) => !t.trim().is_empty(),
+            Kid::El(e) if std::ptr::eq(e, body) || e.hidden() => false,
+            Kid::El(e) if e.tag == "html" => strays(e, body, depth + 1),
+            Kid::El(e) => e.has_text(0) || e.has_picture(0),
+        })
+}
+
+/// `kids` with the `<html>` and `<body>` elements among them opened: what they hold in their
+/// place, everything in the order it comes, as a browser reads it into one body. A body of a set
+/// width stays a column of that width.
+fn opened(kids: &[Kid], depth: usize) -> Vec<Kid> {
+    let mut out = Vec::new();
+    for k in kids {
+        match k {
+            Kid::El(e) if e.tag == "html" && depth < MAX_DEPTH => out.extend(opened(&e.kids, depth + 1)),
+            Kid::El(e) if e.tag == "body" && matches!(e.width(), Some(Width::Px(_))) => out.push(Kid::El(column(e))),
+            Kid::El(e) if e.tag == "body" => out.extend(e.kids.iter().map(copy)),
+            k => out.push(copy(k)),
+        }
+    }
+    out
+}
+
+/// A body of a set width as a column of that width, as a box would be.
+fn column(body: &Node) -> Node {
+    Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect() }
+}
+
 fn collect_css(n: &Node, out: &mut String, depth: usize) {
     if depth > MAX_DEPTH * 4 || out.len() > 256 * 1024 {
         return;

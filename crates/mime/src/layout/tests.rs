@@ -765,6 +765,7 @@ fn measure_flatten() {
 }
 
 mod lines;
+mod outside_body;
 mod row_spans;
 
 /// Italics set on the box around the words, as bold is: a total Excel puts in italics by its
