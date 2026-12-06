@@ -29,7 +29,7 @@ fn command(id: &str) -> Option<&'static str> {
 }
 
 fn parse(text: &str) -> (Keymap, Vec<LeftOut>) {
-    keymap::parse(text, key_name, command).unwrap()
+    keymap::parse(text, key_name, command, &[]).unwrap()
 }
 
 fn left_out(out: &[LeftOut]) -> Vec<&str> {
@@ -123,7 +123,7 @@ fn a_file_with_a_byte_order_mark_is_read() {
     let (map, out) = parse("\u{feff}{\"j\": \"list.next\"}");
     assert_eq!((map.key("J"), out.len()), (Some(&Bound::Run { id: "list.next", params: None }), 0));
     for text in ["\u{feff}\u{feff}{}", "{\u{feff}}"] {
-        assert!(keymap::parse(text, key_name, command).is_err(), "{text:?}");
+        assert!(keymap::parse(text, key_name, command, &[]).is_err(), "{text:?}");
     }
 }
 
@@ -132,12 +132,12 @@ fn a_file_with_a_byte_order_mark_is_read() {
 #[test]
 fn a_file_that_isnt_keys_is_an_error() {
     for text in ["[1, 2]", "{\"j\": ", "", "null", "\"j\""] {
-        assert!(keymap::parse(text, key_name, command).is_err(), "{text:?}");
+        assert!(keymap::parse(text, key_name, command, &[]).is_err(), "{text:?}");
     }
     let large = format!("{{\"j\": \"list.next\"}}{}", " ".repeat(keymap::LARGEST));
-    assert!(keymap::parse(&large, key_name, command).is_err_and(|e| e.contains("64 KB")));
+    assert!(keymap::parse(&large, key_name, command, &[]).is_err_and(|e| e.contains("64 KB")));
     let deep = format!("{{\"j\": {{\"command\": \"mail.new\", \"params\": {}{}}}}}", "[".repeat(5000), "]".repeat(5000));
-    assert!(keymap::parse(&deep, key_name, command).is_err());
+    assert!(keymap::parse(&deep, key_name, command, &[]).is_err());
 }
 
 /// A hostile file: entries past the most read are left unread (and said), a long or strange
@@ -178,4 +178,16 @@ fn the_file_is_read_from_its_folder() {
     std::fs::create_dir(&file).unwrap();
     assert_eq!(keymap::read(&dir), Err("it isn't a file".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Review 1.8, Z5-4: the keys the system keeps from the window (Alt and a digit on Windows) are
+/// left out, alone or in two keys, with why; with Shift or Ctrl they're keys like any.
+#[test]
+fn the_keys_the_system_keeps_are_left_out() {
+    let text = r#"{"Alt+1": "folder.unified", "g Alt+1": "mail.new", "Alt+Shift+1": "mail.new", "Ctrl+1": "list.next"}"#;
+    let (map, out) = keymap::parse(text, key_name, command, keymap::WINDOWS_ALT_CODES).unwrap();
+    assert_eq!(left_out(&out), ["Alt+1", "g Alt+1"]);
+    assert!(out.iter().all(|l| l.why.contains("Alt and a digit")), "{out:?}");
+    assert_eq!(map.len(), 2);
+    assert!(map.key("Alt+Shift+1").is_some() && map.key("Mod+1").is_some());
 }

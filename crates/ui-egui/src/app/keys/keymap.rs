@@ -48,7 +48,14 @@ fn text_in(_: &Path) -> Result<Option<String>, String> {
 
 /// The keys a file's text binds, and what to say about it.
 pub(crate) fn from_text(text: &str, reg: &Registry) -> (Keymap, Option<String>) {
-    let (map, left_out) = match keymap::parse(text, key_name, |id| reg.get(id).map(|spec| spec.id)) {
+    from_text_on(text, reg, cfg!(windows))
+}
+
+/// [`from_text`], on Windows or not (`windows`): there Alt and a digit type a character by its
+/// code (`app/alt_code.rs`), never reaching the window as keys, so they're left out and said.
+fn from_text_on(text: &str, reg: &Registry, windows: bool) -> (Keymap, Option<String>) {
+    let system = if windows { keymap::WINDOWS_ALT_CODES } else { &[] };
+    let (map, left_out) = match keymap::parse(text, key_name, |id| reg.get(id).map(|spec| spec.id), system) {
         Ok(read) => read,
         Err(e) => return failed(e),
     };

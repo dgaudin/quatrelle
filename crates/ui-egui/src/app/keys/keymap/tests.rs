@@ -59,3 +59,20 @@ fn a_file_that_cant_be_read_keeps_quatrelles_keys() {
     assert!(map.is_empty() && said.is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Review 1.8, Z5-4: on Windows, Alt and a digit type a character by its code (`alt_code.rs`),
+/// so the window never sees them as keys: bound in the file, they're left out and named in the
+/// notice, not counted among the keys of one's own that never run. With Shift or Ctrl, or
+/// elsewhere, they're keys like any.
+#[test]
+fn alt_and_a_digit_are_windows_own() {
+    let reg = quatrelle_engine::cmd::registry();
+    let text = r#"{"Alt+1": "folder.unified", "g Alt+2": "mail.new", "Alt+Shift+3": "mail.new"}"#;
+    let (map, said) = from_text_on(text, &reg, true);
+    assert_eq!(map.len(), 1, "Alt+Shift+3 alone");
+    assert!(map.key("Alt+Shift+3").is_some());
+    let said = said.unwrap_or_default();
+    assert!(said.contains("Alt+1") && said.contains("g Alt+2"), "{said}");
+    let (map, said) = from_text_on(text, &reg, false);
+    assert_eq!((map.len(), said), (3, None), "elsewhere, keys like any");
+}

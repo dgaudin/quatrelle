@@ -32,7 +32,9 @@ that `quatrelle-cli commands` lists:
 
 Every key the file doesn't name keeps Quatrelle's shortcut; the log says each one the file takes.
 A single key without `Ctrl` or `Alt` still types in a text box, and Esc, Ctrl+E and Ctrl+F1 stay
-the window's.
+the window's. On Windows, `Alt` and a digit alone (`Alt+1`) type a character by its code, so they
+can't be bound there: such an entry is left out and named in the notice (with `Shift` or `Ctrl`
+added, it can).
 
 What Quatrelle asks about before doing it never runs from a key of your own: removing an account,
 emptying or deleting a folder, deleting a contact, a task, a calendar or an address book, deleting

@@ -50,6 +50,9 @@ pub const ASKED_FIRST: &[&str] = &[
 /// The keys the window keeps for itself, as the registry writes them: Esc puts away and clears,
 /// Ctrl+E goes to the search box, Ctrl+F1 folds the ribbon.
 pub const WINDOWS_OWN: &[&str] = &["Escape", "Mod+E", "Mod+F1"];
+/// The keys Windows keeps from the window: Alt and a digit type a character by its code there
+/// (Alt+0201 → É), so bound, they'd never run.
+pub const WINDOWS_ALT_CODES: &[&str] = &["Alt+0", "Alt+1", "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+6", "Alt+7", "Alt+8", "Alt+9"];
 
 /// What a key does by the file.
 #[derive(Clone, Debug, PartialEq)]
@@ -123,11 +126,13 @@ impl Keymap {
 /// The file's text: its keys, and the entries left out; an error when it's too large or isn't
 /// a JSON object of keys. `key_name` names a key as the registry writes it (`g` → `G`,
 /// `ArrowDown` → `Down`), `None` for one there isn't; `command` is a command's id as the
-/// registry has it, `None` for one there isn't.
+/// registry has it, `None` for one there isn't. `system` is the keys the system keeps from the
+/// window there ([`WINDOWS_ALT_CODES`] on Windows), left out too.
 pub fn parse(
     text: &str,
     key_name: impl Fn(&str) -> Option<&'static str>,
     command: impl Fn(&str) -> Option<&'static str>,
+    system: &[&str],
 ) -> Result<(Keymap, Vec<LeftOut>), String> {
     if text.len() > LARGEST {
         return Err(too_large());
@@ -154,6 +159,9 @@ pub fn parse(
         match combos.as_deref() {
             None => left_out.push(out("a key it doesn't know")),
             Some(c) if c.iter().any(|c| WINDOWS_OWN.contains(&c.as_str())) => left_out.push(out("the window keeps that key")),
+            Some(c) if c.iter().any(|c| system.contains(&c.as_str())) => {
+                left_out.push(out("the system keeps that key (on Windows, Alt and a digit type a character's code)"));
+            }
             Some([one]) => {
                 map.keys.insert(one.clone(), bound);
             }
