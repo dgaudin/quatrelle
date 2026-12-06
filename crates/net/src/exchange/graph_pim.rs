@@ -617,7 +617,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             match occurrences::push(c, pim, e) {
                 Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
                 Ok(occurrences::Pushed::Gone) => {
-                    out.refused_changes.push(e.event.uid.clone());
+                    out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
                     out.errors
                         .push(format!("{}: the series on the server no longer has that occurrence; the server's copy is kept", e.event.summary));
                 }

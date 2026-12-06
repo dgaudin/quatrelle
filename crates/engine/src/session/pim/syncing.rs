@@ -63,14 +63,16 @@ impl Session {
         // A change the server refused for good (a field it won't let be set, issue #312): not sent
         // again, and the server's copy, read in this sync, comes back in its place. A changed
         // occurrence made here that the server never stored has no copy to come back: it goes,
-        // else it stayed, as if stored, for good.
+        // else it stayed, as if stored, for good. Only the one refused: the series and its other
+        // occurrences share its UID, and a change of theirs that failed otherwise goes again.
         if !sync.refused_changes.is_empty() {
-            for e in p.events.iter_mut().filter(|e| sync.refused_changes.contains(&e.event.uid)) {
+            let refused = |e: &StoredEvent| sync.refused_changes.iter().any(|(uid, at)| e.event.uid == *uid && e.event.recurrence_id == *at);
+            for e in p.events.iter_mut().filter(|e| refused(e)) {
                 e.dirty = false;
                 e.notify = false;
             }
             p.events.retain(|e| {
-                !(sync.refused_changes.contains(&e.event.uid)
+                !(refused(e)
                     && e.href.is_empty()
                     && e.event.recurrence_id.is_some()
                     && e.calendar != quatrelle_model::pim::LOCAL

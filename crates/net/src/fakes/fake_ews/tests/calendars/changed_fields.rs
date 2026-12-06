@@ -56,7 +56,7 @@ fn a_change_goes_as_what_changed_and_one_refused_is_settled() {
     one.event.start += 3600;
     one.event.end += 3600;
     let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_200).unwrap();
-    assert_eq!(sync.refused_changes, std::slice::from_ref(&uid));
+    assert_eq!(sync.refused_changes, [(uid.clone(), None)]);
     assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
     let said = &sync.errors[0];
     assert!(said.starts_with("1-2-1: ") && said.contains("calendar:Start") && said.ends_with("the server's copy is kept"), "{said}");

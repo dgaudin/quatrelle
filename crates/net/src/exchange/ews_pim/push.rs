@@ -92,7 +92,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             // at every sync (issue #312). Said once, with the field the server names, and given
             // up: the server's copy, read in this sync, is kept.
             Err(x) if crate::ews::property_refused(&x) => {
-                out.refused_changes.push(e.event.uid.clone());
+                out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
                 out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
             }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),

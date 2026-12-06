@@ -582,10 +582,11 @@ pub struct DavSync {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_answers: Vec<(String, String)>,
     /// Appointments changed here whose change the server refused for good (a field it won't let
-    /// be set on that item, issue #312), by UID: said once, the change given up, the server's
-    /// copy read in the same sync kept.
+    /// be set on that item, issue #312), by UID and occurrence (`RECURRENCE-ID`; none for the
+    /// series or a single appointment), as a series and its changed occurrences share the UID:
+    /// said once, the change given up, the server's copy read in the same sync kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub refused_changes: Vec<String>,
+    pub refused_changes: Vec<(String, Option<i64>)>,
     /// Reminder answers the server took, or that can't apply there (the event is gone, or the
     /// server is older than Exchange 2013): no longer waiting. Whole, so an answer given again
     /// meanwhile (snoozed, then dismissed) still waits.

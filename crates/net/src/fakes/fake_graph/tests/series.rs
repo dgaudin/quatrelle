@@ -142,7 +142,7 @@ fn changed_occurrences_go_both_ways_through_graph() {
     let pim = Pim { events: vec![series, moved, lost], ..Default::default() };
     let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
     assert!(sync.errors.len() == 1 && sync.errors[0].contains("the server's copy is kept"), "said once: {:?}", sync.errors);
-    assert_eq!(sync.refused_changes, ["weekly-1"], "the lost one left to the server's copy");
+    assert_eq!(sync.refused_changes, [("weekly-1".to_string(), Some(FIRST + 4 * WEEK))], "the lost one left to the server's copy");
     {
         let d = server.data.lock().unwrap();
         assert!(!d.calls.iter().any(|c| c.starts_with("POST /me/calendars")), "no new event: {:?}", d.calls);
