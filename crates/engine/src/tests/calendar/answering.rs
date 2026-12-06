@@ -14,7 +14,11 @@ const MINE: &str = "ews:calendar";
 /// An Exchange account (`graph`: a Microsoft 365 one, through Graph) whose calendar holds Ana's
 /// meeting, unanswered, as the server keeps it.
 fn invited(graph: bool) -> (Session, String, StoredEvent) {
-    let mut s = Session::open(Some(temp("answering-then-choosing")), quatrelle_model::dates::Clock::new(NOW, 0));
+    // A folder of its own each time: the tests run side by side, and one sharing another's found
+    // its account already there (on Windows, a folder whose files are open isn't removed).
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut s = Session::open(Some(temp(&format!("answering-then-choosing-{n}"))), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s
         .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
         .unwrap()["account"]
