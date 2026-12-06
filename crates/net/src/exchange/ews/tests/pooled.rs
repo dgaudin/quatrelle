@@ -213,3 +213,74 @@ fn grommunio_through_a_pooling_proxy_signs_in() {
     assert!(failed.is_empty(), "{failed:?}");
     assert_eq!(refused(&server), 0);
 }
+
+/// Found in review: behind a proxy seen pooling its connections, the notifications' answer was
+/// asked for again on a new connection signed in each time (every minute when the answers are
+/// held, as a proxy that keeps them till their end does), each sign-in holding the server's other
+/// requests back until those out were answered: a long search out held them all up to 30 s. It's
+/// asked for again without a sign-in: the proxy passes it on over one of the server's connections
+/// signed in already (one not signed in says so, and the next is signed in).
+#[test]
+fn behind_a_pooling_proxy_the_notifications_are_asked_for_again_without_signing_in() {
+    let mut d = Data::default();
+    (d.streaming, d.stream_for) = (true, Duration::from_millis(1000));
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let proxy = Pooling::default().to(crate::http::Url::parse(&server.url).unwrap().port);
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    c.gate.pooling();
+    let mut ear = c.listen(None, &[]).unwrap();
+    let asked = || server.data.lock().unwrap().stream_timeouts.len();
+    let began = Instant::now();
+    while asked() < 1 {
+        ear.heard(&c, Duration::from_millis(20)).unwrap();
+    }
+    // A search the server takes long over (a big folder's sync), out on another connection.
+    server.data.lock().unwrap().sync_gate = Some(Duration::from_secs(8));
+    let syncing = {
+        let url = proxy.url();
+        std::thread::spawn(move || {
+            let other = Client::connect(&url, &user(), PASSWORD, "riley@contoso.example").unwrap();
+            let _ = other.call(
+                "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape>\
+                 <m:ParentFolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:ParentFolderIds></m:FindItem>",
+            );
+        })
+    };
+    while server.data.lock().unwrap().held_searches == 0 && began.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let signed = server.data.lock().unwrap().handshakes;
+    // Asked for again three times.
+    while asked() < 4 && began.elapsed() < Duration::from_secs(20) {
+        ear.heard(&c, Duration::from_millis(50)).unwrap();
+    }
+    let took = began.elapsed();
+    let again = server.data.lock().unwrap().handshakes - signed;
+    server.data.lock().unwrap().sync_gate = None;
+    syncing.join().unwrap();
+    assert_eq!(asked(), 4);
+    assert_eq!(again, 0, "signed in again to ask for the notifications");
+    assert!(took < Duration::from_secs(7), "waited for the search out: {took:?}");
+}
+
+/// The notifications' answer asked for without a sign-in, passed on over a connection of the
+/// server's not signed in (each client connection with its own): told to sign in, the next one
+/// signs in, and listening goes on; never taken for a refused password.
+#[test]
+fn notifications_asked_for_without_a_sign_in_sign_in_when_told_to() {
+    let mut d = Data::default();
+    (d.streaming, d.stream_for) = (true, Duration::from_millis(400));
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let proxy = Pooling { per_client: true, ..Default::default() }.to(crate::http::Url::parse(&server.url).unwrap().port);
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    c.gate.pooling();
+    let mut ear = c.listen(None, &[]).unwrap();
+    let began = Instant::now();
+    while server.data.lock().unwrap().stream_timeouts.len() < 3 && began.elapsed() < Duration::from_secs(10) {
+        ear.heard(&c, Duration::from_millis(50)).unwrap();
+    }
+    assert_eq!(server.data.lock().unwrap().stream_timeouts.len(), 3);
+    assert_eq!(refused(&server), 0);
+}

@@ -155,11 +155,12 @@ fn read_request(from: &mut BufReader<TcpStream>) -> Option<(String, Vec<u8>, boo
     Some((head, body, answer))
 }
 
-/// One answer off a server connection, whole (its length is in `Content-Length`), and whether it
-/// carries an NTLM challenge.
+/// One answer off a server connection, whole (its length is in `Content-Length`, or it comes in
+/// chunks: the notifications', passed on once it ends, as a proxy that holds answers till their
+/// end does), and whether it carries an NTLM challenge.
 fn read_answer(from: &mut BufReader<TcpStream>) -> Option<(Vec<u8>, bool)> {
     let mut out = Vec::new();
-    let (mut length, mut challenge) = (0usize, false);
+    let (mut length, mut challenge, mut chunked) = (0usize, false, false);
     loop {
         let mut line = String::new();
         if from.read_line(&mut line).ok()? == 0 {
@@ -175,9 +176,23 @@ fn read_answer(from: &mut BufReader<TcpStream>) -> Option<(Vec<u8>, bool)> {
             length = v.parse().ok()?;
         }
         challenge |= k.eq_ignore_ascii_case("www-authenticate") && v.len() > 5 && v.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm "));
+        chunked |= k.eq_ignore_ascii_case("transfer-encoding") && v.eq_ignore_ascii_case("chunked");
     }
     let mut body = vec![0u8; length];
     from.read_exact(&mut body).ok()?;
     out.extend_from_slice(&body);
+    while chunked {
+        let mut line = String::new();
+        if from.read_line(&mut line).ok()? == 0 {
+            return None;
+        }
+        out.extend_from_slice(line.as_bytes());
+        let size = usize::from_str_radix(line.trim(), 16).ok()?;
+        // The chunk and its CRLF; the last, empty, ends with the trailer's blank line.
+        let mut chunk = vec![0u8; size + 2];
+        from.read_exact(&mut chunk).ok()?;
+        out.extend_from_slice(&chunk);
+        chunked = size > 0;
+    }
     Some((out, challenge))
 }

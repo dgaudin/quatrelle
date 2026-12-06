@@ -265,6 +265,11 @@ impl Gate {
         }
     }
 
+    /// Whether a proxy in front of the server was seen pooling its connections ([`Gate::pooling`]).
+    pub(crate) fn pooled(&self) -> bool {
+        self.lock().pooled
+    }
+
     fn fingerprint(&self, user: &str, password: &str) -> u64 {
         self.keys.hash_one((user, password))
     }

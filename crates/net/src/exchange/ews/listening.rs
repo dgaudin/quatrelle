@@ -76,6 +76,11 @@ pub struct Listener {
     /// The answer asked for answered an NTLM challenge: its status says whether the server took
     /// the password.
     signed: bool,
+    /// The answer was asked for without the NTLM sign-in it could have had (behind a proxy that
+    /// pools its connections, [`Client::open_stream`]); told to sign in, the next one signs in
+    /// (`sign_next`).
+    unsigned: bool,
+    sign_next: bool,
     /// Its sign-in is one done again, once, for a password the server took
     /// ([`super::requests::Gate::retry`]); held until its status comes.
     retrying: Option<super::requests::Retry>,
@@ -148,6 +153,8 @@ impl Client {
             told: false,
             held: false,
             signed: false,
+            unsigned: false,
+            sign_next: false,
             retrying: None,
         })
     }
@@ -192,9 +199,13 @@ impl Client {
     }
 
     /// The answer carrying a subscription's notifications asked for, on a connection of its own,
-    /// signed in for it: its status and headers come later ([`answered`]); and whether it
-    /// answered an NTLM challenge.
-    fn open_stream(&self, l: &Listener) -> Result<(http::Opening, bool)> {
+    /// signed in for it unless `sign` is false: its status and headers come later ([`answered`]);
+    /// and whether it answered an NTLM challenge. Behind a proxy that pools its connections, the
+    /// proxy passes it on over one of the server's connections, most likely one the account's
+    /// requests signed in already: asked for without a sign-in, which would hold the server's
+    /// other requests back until those out are answered ([`super::requests::Gate::sign_in`]),
+    /// every minute when the answers are held till their end.
+    fn open_stream(&self, l: &Listener, sign: bool) -> Result<(http::Opening, bool)> {
         let body = envelope(&format!(
             "<m:GetStreamingEvents><m:SubscriptionIds><t:SubscriptionId>{}</t:SubscriptionId></m:SubscriptionIds>\
              <m:ConnectionTimeout>{}</m:ConnectionTimeout></m:GetStreamingEvents>",
@@ -212,23 +223,24 @@ impl Client {
             req = req.header("User-Agent", agent);
         }
         let scheme = *self.scheme.borrow();
+        // Opened first: a sign-in holds the others back from its first message only.
+        let mut conn = Conn::open(&self.url)?;
         // Its NTLM sign-in goes through the server's gate as a request's does
         // ([`super::requests::Gate`]), held until its answer to the challenge is sent: the
         // notifications' answer may wait for something to tell (grommunio sends nothing until it
         // ends), and holds nothing up meanwhile.
         let gate = self.gate.clone();
-        let signing = if matches!(scheme, Scheme::Ntlm(_)) {
+        let signing = if matches!(scheme, Scheme::Ntlm(_)) && sign {
             Some(gate.sign_in())
         } else {
             // Not out for a sign-in to wait for: the notifications' answer may last a minute.
             drop(gate.request());
             None
         };
-        let mut conn = Conn::open(&self.url)?;
         let mut signed = false;
         let req = match scheme {
             Scheme::Basic => req.header("Authorization", &self.basic()),
-            Scheme::Ntlm(name) => {
+            Scheme::Ntlm(name) if sign => {
                 let negotiate =
                     Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
                 let first = conn.send(&negotiate)?;
@@ -241,7 +253,7 @@ impl Client {
                     req
                 }
             }
-            Scheme::Unknown => req,
+            Scheme::Ntlm(_) | Scheme::Unknown => req,
         };
         let opening = conn.stream(&req);
         // Its verdict comes with the notifications' first answer, which may wait for something
@@ -274,9 +286,14 @@ impl Listener {
         }
         if self.body.is_none() && self.opening.is_none() {
             self.minutes = if c.learnt.streams_held() { HELD_MINUTES } else { STREAM_MINUTES };
-            let (opening, signed) = c.open_stream(self)?;
+            // Behind a proxy that pools its connections, without a sign-in unless told to sign in
+            // ([`Client::open_stream`]); a sign-in done again is one.
+            let unsigned =
+                matches!(*c.scheme.borrow(), Scheme::Ntlm(_)) && c.gate.pooled() && !std::mem::take(&mut self.sign_next) && self.retrying.is_none();
+            let (opening, signed) = c.open_stream(self, !unsigned)?;
             self.opening = Some(opening);
             self.signed = signed;
+            self.unsigned = unsigned;
             self.opened = Instant::now();
             self.last = self.opened;
             self.first = None;
@@ -301,6 +318,12 @@ impl Listener {
                         // challenge's). Else, or refused again, listening ends with the refusal:
                         // asked for again with the same password, each refusal would count
                         // toward locking the account.
+                        // Asked for without a sign-in, it reached a connection of the server's
+                        // not signed in: asked for again at the next look, signed in.
+                        Err(NetError::Auth(_)) if self.unsigned => {
+                            self.sign_next = true;
+                            return Ok(heard);
+                        }
                         Err(e @ NetError::Auth(_)) => {
                             if retrying.is_none()
                                 && self.signed

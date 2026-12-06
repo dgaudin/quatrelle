@@ -301,7 +301,8 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             continue;
         };
         // Changes told as they happen: the subscription (the server it lives on said in a
-        // cookie), and the answer kept open that carries them, the connection's last.
+        // cookie), and the answer kept open that carries them; once it ends, the connection
+        // takes the next request (still signed in), as Exchange's does.
         if op.name == "Subscribe" {
             let message = {
                 let mut d = shared.lock().unwrap();
@@ -318,7 +319,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         }
         if op.name == "GetStreamingEvents" {
             super::streaming::stream_events(&mut s, shared, &op, &cookie);
-            return;
+            continue;
         }
         // A search held until the test lets go (`sync_gate`), or its time is out.
         if op.name == "FindItem" {
