@@ -90,6 +90,15 @@ pub(super) fn without_mailto(value: &str) -> &str {
     if has_scheme { value.get(SCHEME.len()..).unwrap_or_default().trim() } else { value }
 }
 
+/// Whether the answer the server gave for `answered` (a meeting's UID, as the answer waited
+/// under it) is the one of the appointment `uid`: an appointment of its own (Exchange's
+/// `UID#start`, one occurrence the user alone was invited to) is answered alone, the series'
+/// other occurrences kept that way left as they are; an invitation's UID covers every copy of
+/// the meeting.
+fn answer_for(uid: &str, answered: &str) -> bool {
+    if answered.contains('#') { uid == answered } else { same_meeting(uid, answered) }
+}
+
 /// The message's version is older than the stored one.
 fn older(msg: &CalEvent, stored: &CalEvent) -> bool {
     msg.sequence < stored.sequence || (msg.sequence == stored.sequence && msg.dtstamp > 0 && stored.dtstamp > 0 && msg.dtstamp < stored.dtstamp)
@@ -354,8 +363,8 @@ impl Session {
         // alone, so the change goes now, as any change does.
         let mut changed_too = false;
         for (uid, stat) in &sync.responded {
-            p.events.retain(|e| !(same_meeting(&e.event.uid, uid) && (e.href.is_empty() || stat == "DECLINED")));
-            for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
+            p.events.retain(|e| !(answer_for(&e.event.uid, uid) && (e.href.is_empty() || stat == "DECLINED")));
+            for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid)) {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.clone();
                 e.respond = None;

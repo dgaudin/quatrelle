@@ -21,7 +21,23 @@ impl Session {
         let calendar = master.or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
         let mut answered = 0usize;
         for event in events.iter().filter(|e| e.recurrence_id.is_some()) {
-            if let Some(e) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id == event.recurrence_id) {
+            let this = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id == event.recurrence_id;
+            // Invited to that occurrence alone, the user has no series: Exchange placed it in their
+            // calendar as an appointment of its own (kept as `UID#start`), and the answer goes
+            // there. A copy kept waiting for a series that won't come goes.
+            let alone = |e: &StoredEvent| {
+                !e.href.is_empty()
+                    && e.event.recurrence_id.is_none()
+                    && e.event.rrule.is_none()
+                    && same_meeting(&e.event.uid, uid)
+                    && (e.event.start == event.start || Some(e.event.start) == event.recurrence_id)
+            };
+            let stored = |e: &StoredEvent| this(e) && !e.href.is_empty();
+            if !p.events.iter().any(stored) && p.events.iter().any(alone) {
+                p.events.retain(|e| !this(e));
+            }
+            let found = p.events.iter().position(stored).or_else(|| p.events.iter().position(alone)).or_else(|| p.events.iter().position(this));
+            if let Some(e) = found.and_then(|i| p.events.get_mut(i)) {
                 // A change made here before, not sent yet: it goes once the answer is given.
                 e.changed_too |= e.dirty && e.respond.is_none();
                 set_answer(&mut e.event, &mine, &me, stat);

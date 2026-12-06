@@ -136,3 +136,36 @@ fn occurrence_answered(graph: bool) {
     assert!(!s.pim[&id].events.iter().any(|e| e.event.recurrence_id == Some(at)), "{:?}", s.pim[&id].events);
     done(s);
 }
+
+/// An invitation to one occurrence of a series the user isn't in: Exchange places that occurrence
+/// in their calendar as an appointment of its own (`Single`, kept here as `UID#start`), with no
+/// series. The answer goes on that appointment, not on a copy waiting for a series that will
+/// never come (no answer was ever sent); once given, it settles that appointment alone, the
+/// series' other occurrences the user was invited to apart left as they are.
+#[test]
+fn an_occurrence_kept_alone_takes_its_answer() {
+    let (mut s, id, server) = invited(false);
+    let at = NOW + 7 * 86_400;
+    let alone = |at: i64, href: &str| StoredEvent {
+        href: href.into(),
+        event: CalEvent { uid: format!("mtg-1#{at}"), start: at, end: at + 3600, ..server.event.clone() },
+        ..server.clone()
+    };
+    let later = at + 7 * 86_400;
+    s.pim_mut(&id).events = vec![alone(at, "E1"), alone(later, "E2")];
+    let occurrence = CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..server.event.clone() };
+    s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED").unwrap();
+    let events = &s.pim[&id].events;
+    assert!(events.iter().all(|e| !e.href.is_empty()), "no copy waiting for a series: {events:?}");
+    let e1 = events.iter().find(|e| e.href == "E1").unwrap();
+    assert_eq!((e1.respond.as_deref(), e1.event.my_answer.as_str(), e1.dirty), (Some("DECLINED"), "DECLINED", true));
+    let e2 = events.iter().find(|e| e.href == "E2").unwrap();
+    assert!(e2.respond.is_none() && !e2.dirty, "the other occurrence isn't answered: {e2:?}");
+    // The server took it out of the calendar: that one goes, the other stays unanswered.
+    let sync = DavSync { responded: vec![(format!("mtg-1#{at}"), "DECLINED".into())], ..Default::default() };
+    s.apply_dav(&id, &sync);
+    let events = &s.pim[&id].events;
+    assert_eq!(events.iter().map(|e| e.href.as_str()).collect::<Vec<_>>(), ["E2"], "{events:?}");
+    assert_eq!(events[0].event.my_answer, "NEEDS-ACTION");
+    done(s);
+}

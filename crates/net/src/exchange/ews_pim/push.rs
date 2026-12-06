@@ -102,7 +102,8 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
 
 /// Answers to invitations whose meeting wasn't in the calendar here yet: found in the calendar
 /// just read, or kept as it was (by the invitation's UID, or Exchange's `UID#start` for a single one), and
-/// answered there. Not found yet: tried again at the next sync.
+/// answered there; an occurrence's too, when the user has it alone. Not found yet: tried again at
+/// the next sync.
 pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
     for e in pim.events.iter().filter(|e| e.dirty && e.href.is_empty() && e.event.recurrence_id.is_none()) {
         let Some(answer) = &e.respond else { continue };
@@ -113,6 +114,30 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
             .iter()
             .chain(kept)
             .find(|x| x.calendar == CALENDAR && x.event.recurrence_id.is_none() && quatrelle_model::pim::same_meeting(&x.event.uid, &e.event.uid))
+            .map(|x| x.href.clone());
+        if let Some(href) = found {
+            note_answer(out, e, answer, respond_item(c, &href, answer));
+        }
+    }
+    // An occurrence answered with no series here: the user invited to that occurrence alone, it
+    // has an appointment of its own (`Single`, the series' UID kept), answered there once read.
+    for e in pim.events.iter().filter(|e| e.dirty && e.href.is_empty()) {
+        let (Some(answer), Some(at)) = (&e.respond, e.event.recurrence_id) else { continue };
+        if series_of(pim, out, &e.event.uid).is_some() {
+            continue;
+        }
+        let kept = pim.events.iter().filter(|x| !x.href.is_empty() && out.kept.contains(&x.href));
+        let found = out
+            .events
+            .iter()
+            .chain(kept)
+            .find(|x| {
+                x.calendar == CALENDAR
+                    && x.event.recurrence_id.is_none()
+                    && x.event.rrule.is_none()
+                    && quatrelle_model::pim::same_meeting(&x.event.uid, &e.event.uid)
+                    && (x.event.start == e.event.start || x.event.start == at)
+            })
             .map(|x| x.href.clone());
         if let Some(href) = found {
             note_answer(out, e, answer, respond_item(c, &href, answer));

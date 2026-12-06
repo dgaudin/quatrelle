@@ -139,3 +139,49 @@ fn an_occurrence_at_its_place_is_checked_against_its_start() {
     let wrong = crate::ews_pim::events::occurrence_item_id(&c, "E1", &earlier, twelfth);
     assert!(wrong.is_err(), "the 19th taken for the 12th: {wrong:?}");
 }
+
+/// Invited to one occurrence of a series alone, the user has no series: Exchange places that
+/// occurrence in their calendar as an appointment of its own (`Single`, keeping the series' UID).
+/// An answer given before it was read waits for a series that never comes: it's given on that
+/// appointment once it's read. Before, nothing was ever sent, at any sync, and nothing said so.
+#[test]
+fn an_occurrence_kept_alone_is_answered_on_its_item() {
+    use quatrelle_model::ical::CalEvent;
+    use quatrelle_model::pim::StoredEvent;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+    d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+    let alone = parse(
+        "<t:CalendarItem><t:Subject>Stand-up</t:Subject><t:Start>2026-10-19T09:00:00Z</t:Start><t:End>2026-10-19T09:15:00Z</t:End>\
+         <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>standup-2</t:UID><t:CalendarItemType>Single</t:CalendarItemType>\
+         <t:Organizer><t:Mailbox><t:Name>Ana Lima</t:Name><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+         <t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox></t:Attendee></t:RequiredAttendees>\
+         </t:CalendarItem>",
+    )
+    .kids[0]
+        .clone();
+    d.pim.push(("E1".into(), cal, alone));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let third = quatrelle_jmap::utc_date("2026-10-19T09:00:00Z").unwrap();
+    let waiting = StoredEvent {
+        calendar: crate::ews_pim::CALENDAR.into(),
+        event: CalEvent {
+            uid: "standup-2".into(),
+            summary: "Stand-up".into(),
+            recurrence_id: Some(third),
+            start: third,
+            end: third + 900,
+            ..Default::default()
+        },
+        dirty: true,
+        respond: Some("ACCEPTED".into()),
+        ..Default::default()
+    };
+    let pim = Pim { events: vec![waiting], ..Default::default() };
+    let out = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(out.errors.is_empty() && out.refused_answers.is_empty(), "{:?} {:?}", out.errors, out.refused_answers);
+    assert_eq!(server.data.lock().unwrap().answers, [("E1".to_string(), "AcceptItem".to_string(), true)]);
+    assert_eq!(out.responded_at, [("standup-2".to_string(), third, "ACCEPTED".to_string())]);
+}
