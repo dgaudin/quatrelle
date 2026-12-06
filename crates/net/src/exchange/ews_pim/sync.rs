@@ -51,8 +51,8 @@ fn read_own_changes(c: &Client, pim: &Pim, now: i64, refused: &[Tombstone], out:
 /// A sync that failed after it sent what changed here: what it did is said all the same, the
 /// rest left as it is (`partial`, nothing read), so none of it is sent again — a contact or a book
 /// made twice. A deletion the server refused stays to delete (it's read back once it's refused
-/// again). Nothing done: the failure, as it was.
-fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Result<DavSync> {
+/// again). Nothing done: the failure, as it was. Graph's sync ends the same way.
+pub(crate) fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Result<DavSync> {
     let mut deleted = out.deleted;
     deleted.retain(|h| !refused.iter().any(|t| t.href == *h));
     let did = !(deleted.is_empty()

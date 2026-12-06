@@ -47,6 +47,10 @@ impl Data {
             ("DELETE", ["me", "events", id]) if self.delete_instance(id) => Some((204, Vec::new(), "text/plain")),
             // One event by its id: a series' master names the occurrences it has lost, and those
             // changed on their own, then alone.
+            ("GET", ["me", "events", _]) if query.contains("exceptionOccurrences") && self.series_refused.is_some() => {
+                let e = json!({"error": {"code": "ErrorInternalServerError", "message": "An internal server error occurred."}});
+                Some((self.series_refused.unwrap_or(500), e.to_string().into_bytes(), "application/json"))
+            }
             ("GET", ["me", "events", id]) => {
                 let Some(mut e) = self.events.iter().find(|e| own(e, id)).cloned() else {
                     // One occurrence of a series, by its own id.

@@ -155,3 +155,39 @@ fn changed_occurrences_go_both_ways_through_graph() {
     let back = sync.events.iter().find(|e| e.event.uid == "weekly-1" && e.event.recurrence_id == Some(second)).unwrap();
     assert_eq!((back.event.summary.as_str(), back.event.start), ("Stand-up (moved)", second + 1800));
 }
+
+/// Review 1.8, Z1-1: a series the server fails on (HTTP 500 to its master asked with its changed
+/// occurrences) is said and left as listed, the rest read; what the sync sent is said all the
+/// same, so an appointment made here isn't made twice. Failing once it sent (the contacts not
+/// read), what it did is said still, nothing read (`partial`); nothing done, the failure.
+#[test]
+fn a_series_the_server_fails_on_loses_nothing_sent() {
+    let mut d = weekly();
+    d.series_refused = Some(500);
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let new = |uid: &str, at: i64| StoredEvent {
+        calendar: "CAL1".into(),
+        dirty: true,
+        event: quatrelle_model::ical::CalEvent { uid: uid.into(), summary: "Review".into(), start: at, end: at + 3600, ..Default::default() },
+        ..Default::default()
+    };
+    let made = || server.data.lock().unwrap().calls.iter().filter(|c| c.starts_with("POST /me/calendars/")).count();
+    let pim = Pim { events: vec![new("made-here", FIRST + 3600)], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_400).unwrap();
+    assert_eq!(sync.pushed_events.len(), 1, "{:?}", sync.errors);
+    assert!(sync.errors.iter().any(|e| e.contains("Stand-up")), "the series said: {:?}", sync.errors);
+    assert!(!sync.partial && sync.events.iter().any(|e| e.href == "EV-weekly"), "the rest read");
+    // As the engine keeps it: sent, nothing made twice.
+    crate::graph_pim::sync(&c, &Pim { events: sync.pushed_events.clone(), ..Default::default() }, FIRST - 86_000).unwrap();
+    assert_eq!(made(), 1);
+    // Failing once it sent: what it sent is said, nothing read.
+    server.data.lock().unwrap().forbid.push("GET /me/contacts".into());
+    let pim = Pim { events: vec![new("made-later", FIRST + 7200)], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 85_000).unwrap();
+    assert!(sync.partial && sync.calendars.is_none() && sync.events.is_empty(), "nothing read");
+    assert_eq!((sync.pushed_events.len(), sync.errors.is_empty()), (1, false), "{:?}", sync.errors);
+    assert_eq!(made(), 2);
+    // Nothing sent: the failure, as it was.
+    assert!(crate::graph_pim::sync(&c, &Pim::default(), FIRST - 84_000).is_err());
+}

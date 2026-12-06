@@ -80,8 +80,9 @@ pub(super) fn take_out(c: &Client, calendar: &str, href: &str, e: &CalEvent) -> 
 /// The occurrences each series of `events` has lost on the server, read into it as taken out,
 /// and those changed there (moved, given a subject, guests or an answer of their own), read with
 /// it as its changed occurrences: its master asked for them (Graph says them of no listing), a
-/// few at a time.
-pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>) -> Result<()> {
+/// few at a time. One the server fails on (busy still, its own error, a kind it won't expand) is
+/// said in `errors` and left as listed, read again at the next sync: the others are read.
+pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>, errors: &mut Vec<String>) -> Result<()> {
     let series: Vec<usize> = (0..events.len())
         .filter(|&i| events.get(i).is_some_and(|e| e.event.rrule.is_some() && e.event.recurrence_id.is_none() && !e.href.is_empty()))
         .take(MAX_SERIES)
@@ -106,7 +107,10 @@ pub(super) fn read_series(c: &Client, events: &mut Vec<StoredEvent>) -> Result<(
         if matches!(status, 403 | 404) {
             continue;
         }
-        crate::graph::status_error_of(status, Some(&body))?;
+        if let Err(x) = crate::graph::status_error_of(status, Some(&body)) {
+            errors.push(format!("{}: {x}", events.get(i).map_or("a series", |e| e.event.summary.as_str())));
+            continue;
+        }
         if let Some(e) = events.get_mut(i) {
             let mut out = cancelled(&e.event, &body);
             out.retain(|at| !e.event.exdates.contains(at));

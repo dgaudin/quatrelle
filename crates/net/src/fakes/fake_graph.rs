@@ -158,6 +158,9 @@ pub struct Data {
     /// A series' occurrences it has lost (deleted), as its master names them when asked for it
     /// by its id (`cancelledOccurrences`): (series id, `OID.<series>.<day>`).
     pub cancelled: Vec<(String, String)>,
+    /// A series' master asked for with its changed occurrences (`$expand=exceptionOccurrences`)
+    /// is answered with this status, as a server failing on it (HTTP 500, 503).
+    pub series_refused: Option<u16>,
     /// Meetings answered on the server (`accept`, `tentativelyAccept` or `decline`, the event's
     /// or occurrence's id, the request's body).
     pub answered: Vec<(String, String, Value)>,

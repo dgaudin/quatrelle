@@ -528,6 +528,7 @@ pub(crate) use links::{create_calendar_group, delete_calendar_group, move_calend
 pub(crate) use push::item_gone_code;
 use push::{answer_pending, push_events};
 use sync::read_calendar;
+pub(crate) use sync::salvage;
 pub use sync::{sync, sync_calendars, sync_changes, sync_tasks};
 pub(crate) use task_folders::TASK_LIST;
 pub use task_folders::task_folders_listed;
