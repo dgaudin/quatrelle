@@ -113,7 +113,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
                         }
                     });
                     ui.add_space(10.0);
-                    button_row(ui, |ui| {
+                    // Right-aligned in the dialog's body, above Close: a `button_row` would take
+                    // the dialog's foot, under it.
+                    let row = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), ROW_H), row, |ui| {
                         if (widgets::primary_button(ui, "Change", t, f.chosen.is_some()).clicked() || (f.chosen.is_some() && enter(ui)))
                             && let Some(with) = f.chosen.clone()
                         {
@@ -142,8 +145,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
             } else {
                 ui.label(RichText::new(tl!("There's no message to check.")).color(t.dim));
             }
-            ui.add_space(10.0);
-            if ui.button(tl!("Close")).clicked() {
+            if !in_footer(ui) {
+                ui.add_space(10.0);
+            }
+            // In the dialog's foot, as every dialog's last row (not pressed by Enter: that's
+            // Change's).
+            if button_row(ui, |ui| ui.button(tl!("Close")).clicked()) {
                 keep = false;
             }
             keep

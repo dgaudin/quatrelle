@@ -2,12 +2,14 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Typing: Alt+numpad character codes (issue #23), the keys Quatrelle keeps from the browser,
-//! and Find and Replace in the text written (`typing/find.rs`).
+//! and Find and Replace in the text written (`typing/find.rs`); the spelling dialog
+//! (`typing/spelling.rs`).
 
 use super::*;
 
 mod find;
 mod mentions;
+mod spelling;
 mod templates;
 mod text_menu;
 
