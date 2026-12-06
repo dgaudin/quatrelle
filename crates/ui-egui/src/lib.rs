@@ -618,6 +618,7 @@ impl MailApp {
         self.send_index_work();
         self.send_fraud_work();
         self.send_link_work();
+        self.send_draft_work();
         for j in self.session.take_jobs() {
             self.backend.submit(j);
         }

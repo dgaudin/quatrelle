@@ -30,9 +30,7 @@ impl Session {
         let written = match &e {
             Event::FolderChanged { account, folder } | Event::FolderSynced { account, folder, .. } => {
                 self.disk_folder_changed(account, folder);
-                if matches!(&e, Event::FolderChanged { .. }) {
-                    self.drafts_listed(account, folder);
-                }
+                self.drafts_listed(account, folder, matches!(&e, Event::FolderChanged { .. }));
                 Some((account.clone(), folder.clone()))
             }
             _ => None,
@@ -468,7 +466,10 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::DraftReturned { account, raw, error } => self.draft_returned(&account, &raw, &error),
+            Event::DraftReturned { account, raw, error } => {
+                self.draft_word(&account);
+                self.draft_returned(&account, &raw, &error)
+            }
             Event::ArchiveTags { account, tags } => self.tags_told(account, tags),
             Event::ArchiveTagRead { key, tag, date, retention_tag, retention_date } => {
                 self.tag_read(key, (tag, date), (retention_tag, retention_date))
@@ -582,6 +583,7 @@ impl Session {
                 }
             }
             Event::DraftNotice { account, message } => {
+                self.draft_word(&account);
                 // After a draft saved on its own (#327): the message says it was saved.
                 if self.quiet_saves.contains(&account) {
                     log::info!("{account}: {message}");

@@ -10,6 +10,10 @@ use quatrelle_model::thread::norm_id;
 
 use super::*;
 
+mod building;
+pub(crate) use building::DraftBuilds;
+pub use building::DraftWork;
+
 /// The most minutes between saves, as Outlook's setting goes (1 to 99).
 pub const SAVE_DRAFTS_MAX: u32 = 99;
 
@@ -26,7 +30,24 @@ pub struct AutoSave {
     pub(crate) saved_fp: Option<u64>,
     /// A save of its own couldn't keep it, and that was said: said once, until a save keeps it.
     pub(crate) failed: bool,
+    /// When its last save was handed to the network, until word of it comes back (its Drafts
+    /// read again, or where the draft went said): the next waits until then, or [`on_way_for`].
+    pub(crate) on_way: Option<i64>,
+    /// When its copy began to be built on the window's lane ([`Session::take_draft_work`]): the
+    /// save that copy is for, filed once it's built.
+    pub(crate) building: Option<i64>,
 }
+
+/// How long, in seconds, a save of a message with `bytes` of files waits for word of the save
+/// before it, then goes all the same: ten minutes, and the time those bytes take at a megabit a
+/// second (a server that never lists the copy, or a worker gone, doesn't hold saves for ever).
+fn on_way_for(bytes: usize) -> i64 {
+    600 + i64::try_from(bytes / 125_000).unwrap_or(i64::MAX).min(3600)
+}
+
+/// How long, in seconds, a copy being built on the lane holds the next: one never built (the
+/// lane gone) is given up after that.
+const BUILD_WAIT: i64 = 300;
 
 impl PartialEq for AutoSave {
     fn eq(&self, _: &Self) -> bool {
@@ -45,6 +66,7 @@ impl Session {
     /// ([`Session::tick`]), cheap when none is due: the clock is the session's, set by the app,
     /// so the browser's build reads none of its own.
     pub(crate) fn save_drafts_due(&mut self) {
+        self.file_built_drafts();
         let every = i64::from(self.prefs.save_drafts_minutes.min(SAVE_DRAFTS_MAX)) * 60;
         // Off: turned on again, each is counted from then.
         if every == 0 {
@@ -76,20 +98,54 @@ impl Session {
     }
 
     /// The message being written `id`, when its time is come and it changed since its last save:
-    /// saved as a draft on its own, quietly (#327).
+    /// saved as a draft on its own, quietly (#327). Looked at in place: its files (tens of
+    /// megabytes, say) are copied only to be saved, and its copy is built on the window's lane
+    /// where it has one.
     fn save_compose_if_changed(&mut self, id: u64) {
-        let Some(c) = self.compose_by_id(id) else { return };
-        if c.sending || self.account(&c.account).is_none() || !self.written(&c) || c.untouched() {
+        let now = self.clock.now;
+        let Some(c) = self.all_composes().find(|c| c.id == id) else { return };
+        if c.sending || self.account(&c.account).is_none() || !self.written(c) || c.untouched() {
             return;
         }
-        if c.autosave.saved_fp == Some(c.fingerprint()) {
+        let fp = c.fingerprint();
+        if c.autosave.saved_fp == Some(fp) {
             return;
         }
-        if self.draft_save_in_flight(&c) {
+        // Its copy still being built, or its last save not back from the network: sent again
+        // behind it, the whole message (its files with it) went once more, and the copy the
+        // server hadn't listed yet stayed as a second draft. The next look saves what changed.
+        let size = c.attachments.iter().map(|a| a.data.len()).fold(0usize, usize::saturating_add);
+        if c.autosave.building.is_some_and(|at| now.saturating_sub(at) < BUILD_WAIT)
+            || c.autosave.on_way.is_some_and(|at| now.saturating_sub(at) < on_way_for(size))
+            || self.draft_save_in_flight(c)
+        {
             return;
         }
-        // A save that couldn't keep it is said once, inside ([`Session::save_compose_draft`]).
-        let _ = self.save_compose_draft(id, true);
+        if !self.drafts_built_aside() {
+            // A save that couldn't keep it is said once, inside ([`Session::save_compose_draft`]).
+            let _ = self.save_compose_draft(id, true);
+            return;
+        }
+        let files = c.attachments.clone();
+        let Some(c) = self.compose_without_files(id) else { return };
+        match self.draft_build(&c, files) {
+            Ok(mut b) => {
+                b.filing.fp = fp;
+                self.build_draft_aside(b);
+            }
+            Err(e) => self.quiet_save_failed(id, &c.account, &e),
+        }
+    }
+
+    /// A save on its own of the message being written `id` couldn't keep it: said once, until a
+    /// save keeps it.
+    pub(crate) fn quiet_save_failed(&mut self, id: u64, account: &str, e: &CmdError) {
+        let said = self.compose_mut(id).is_some_and(|cm| std::mem::replace(&mut cm.autosave.failed, true));
+        if said {
+            log::info!("{account}: a draft saved on its own wasn't kept: {e}");
+        } else {
+            self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
+        }
     }
 
     /// A save of `c`'s draft is still queued for the network layer: two saves of it at once
@@ -107,14 +163,26 @@ impl Session {
         })
     }
 
-    /// `account`'s `folder` read again ([`Event::FolderChanged`]): in its Drafts, the copies of
-    /// the messages being written whose saves are done are found in its list again.
-    pub(crate) fn drafts_listed(&mut self, account: &str, folder: &str) {
+    /// `account`'s `folder` read again (`whole`: [`Event::FolderChanged`]; else only its
+    /// changes, [`Event::FolderSynced`]): in its Drafts, the saves of the messages being written
+    /// are back from the network; read whole, their copies are found in its list again.
+    pub(crate) fn drafts_listed(&mut self, account: &str, folder: &str, whole: bool) {
         if !self.account(account).and_then(|a| a.folder(FolderRole::Drafts)).is_some_and(|f| f.path == folder) {
             return;
         }
         for c in self.all_composes_mut().filter(|c| c.account == account) {
-            c.unlisted = false;
+            c.autosave.on_way = None;
+            if whole {
+                c.unlisted = false;
+            }
+        }
+    }
+
+    /// Where `account`'s last draft went said by the network ([`Event::DraftNotice`],
+    /// [`Event::DraftReturned`]): its saves are back.
+    pub(crate) fn draft_word(&mut self, account: &str) {
+        for c in self.all_composes_mut().filter(|c| c.account == account) {
+            c.autosave.on_way = None;
         }
     }
 }

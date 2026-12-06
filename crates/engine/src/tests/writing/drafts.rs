@@ -689,3 +689,5 @@ fn a_draft_saved_on_its_own_goes_when_it_comes_after_the_message_is_done() {
     assert!(expunged(&mut s).is_empty(), "a draft being written keeps its copy");
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+mod autosave;

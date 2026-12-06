@@ -32,6 +32,21 @@ impl Session {
     /// the `Message-ID` the copies go by.
     pub(super) fn file_draft(&mut self, c: &Compose, keep: bool) -> Result<(Option<MessageKey>, String), CmdError> {
         let (raw, folder, mid) = self.draft_bytes(c)?;
+        self.file_draft_bytes(c, raw, folder, mid, keep)
+    }
+
+    /// [`Session::file_draft`] with its copy built ([`Session::draft_bytes`]): `raw` in `folder`,
+    /// under `mid`.
+    pub(crate) fn file_draft_bytes(
+        &mut self,
+        c: &Compose,
+        raw: Vec<u8>,
+        folder: String,
+        mid: String,
+        keep: bool,
+    ) -> Result<(Option<MessageKey>, String), CmdError> {
+        // Its follow-up kept with the draft, in Quatrelle's own data, never in the message.
+        self.keep_draft_follow_up(c, &mid);
         // Being written again: its copies are wanted.
         if self.drafts_done.iter().any(|(_, m)| *m == mid) {
             self.drafts_done.retain(|(_, m)| *m != mid);
@@ -303,43 +318,47 @@ impl Session {
     /// beside Save draft, and no notice is said for the save.
     pub(crate) fn save_compose_draft(&mut self, id: u64, quiet: bool) -> Result<(), CmdError> {
         let Some(c) = self.compose_by_id(id) else { return Err(CmdError::Disabled("nothing to save".into())) };
-        let (draft, mid) = match self.file_draft(&c, false) {
-            Ok(done) => done,
+        match self.file_draft(&c, false) {
+            Ok((draft, mid)) => {
+                self.draft_saved(id, &c.account, draft, mid, c.fingerprint(), quiet);
+                Ok(())
+            }
             Err(e) => {
                 if quiet {
-                    // Saved on its own every few minutes: said once, until a save keeps it.
-                    let said = self.compose_mut(id).is_some_and(|cm| std::mem::replace(&mut cm.autosave.failed, true));
-                    if said {
-                        log::info!("{}: a draft saved on its own wasn't kept: {e}", c.account);
-                    } else {
-                        self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
-                    }
+                    self.quiet_save_failed(id, &c.account, &e);
                 }
-                return Err(e);
+                Err(e)
             }
-        };
+        }
+    }
+
+    /// The message being written `id` saved in Drafts, under `mid` (`draft`: its copy, when its
+    /// key is known at once), holding what `fp` says; `quiet`: on its own.
+    pub(crate) fn draft_saved(&mut self, id: u64, account: &str, draft: Option<MessageKey>, mid: String, fp: u64, quiet: bool) {
         let now = self.clock.now;
-        let fp = c.fingerprint();
-        let server = self.account(&c.account).is_some_and(|a| !a.is_local());
+        let server = self.account(account).is_some_and(|a| !a.is_local());
         if let Some(cm) = self.compose_mut(id) {
             cm.draft = draft;
             cm.saved_id = mid;
             cm.saved_at = Some(now);
             cm.autosave.saved_fp = Some(fp);
             cm.autosave.failed = false;
+            // A copy of it still being built holds less than this one.
+            cm.autosave.building = None;
             if server {
                 // The server numbers the new copy: the list may still show one it replaced.
                 cm.unlisted = true;
+                // And it's on its way until the server's word comes back.
+                cm.autosave.on_way = Some(now);
             }
         }
         if quiet {
             // Where that draft goes ([`Event::DraftNotice`]) isn't said: the message says it.
-            self.quiet_saves.insert(c.account.clone());
+            self.quiet_saves.insert(account.to_string());
         } else {
-            self.quiet_saves.remove(&c.account);
+            self.quiet_saves.remove(account);
             self.notice("Draft saved", false);
         }
-        Ok(())
     }
 
     /// Every message being written with something in it, kept as a draft as Quatrelle closes:
@@ -375,46 +394,7 @@ impl Session {
     /// A message as a draft's source, the Drafts folder it goes in, and the `Message-ID` it goes
     /// by (the one its earlier copies went by, so that they're found).
     pub(crate) fn draft_bytes(&mut self, c: &Compose) -> Result<(Vec<u8>, String, String), CmdError> {
-        // Drafts may hold unfinished addresses: keep only the valid ones. A contact group not yet
-        // expanded (`Team <group:ID>`, which has no address) is one of them: the copy filed here
-        // or on the server carries the addresses alone, with no error, and the group stays only
-        // in the message being written. Expanding it at every save would make saving wait on the
-        // server; a draft reopened from Drafts has its addresses, and the group is typed again.
-        let lenient = addr::parse_valid;
-        let (body, html, inline) = c.bodies_with(&mut self.mention_ids());
-        let d = mime::Draft {
-            reply_to: lenient(&c.reply_to),
-            to: lenient(&c.to),
-            cc: lenient(&c.cc),
-            bcc: lenient(&c.bcc),
-            subject: c.subject.clone(),
-            body,
-            in_reply_to: c.in_reply_to.clone(),
-            references: c.references.clone(),
-            attachments: c.attachments.clone(),
-            html,
-            inline,
-            importance: c.importance,
-            read_receipt: c.read_receipt,
-            voting: String::new(),
-            seven_bit: false,
-        };
-        // A server account without one gets Drafts made where it's filed, as Outlook makes it
-        // (refused, the message was lost as Quatrelle closed).
-        let account = self.account(&c.account);
-        let folder = match account.and_then(|a| a.folder(FolderRole::Drafts)) {
-            Some(f) => f.path.clone(),
-            None if account.is_some_and(|a| !a.is_local()) => "Drafts".to_string(),
-            None => return Err(CmdError::Failed("this account has no Drafts folder".into())),
-        };
-        let earlier = Some(c.saved_id.as_str()).filter(|m| !m.is_empty());
-        let (raw, _, mid) = self.compose_bytes_as(c, &d, earlier)?;
-        // Its follow-up kept with the draft, in Quatrelle's own data, never in the message.
-        self.keep_draft_follow_up(c, &mid);
-        // Its copy keeps its Bcc and the message it answers, as Outlook's drafts do (opened
-        // again, it had neither).
-        let source = c.source.as_ref().zip(c.mode).map(|(k, m)| (m, k.to_id()));
-        let raw = mime::draft_copy(raw, &d.bcc, source.as_ref().map(|(m, k)| (*m, k.as_str())));
-        Ok((raw, folder, mid))
+        let (raw, filing) = self.draft_build(c, c.attachments.clone())?.build();
+        Ok((raw.map_err(CmdError::Failed)?, filing.folder, filing.mid))
     }
 }

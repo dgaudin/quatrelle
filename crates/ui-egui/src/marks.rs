@@ -5,8 +5,8 @@
 //! Down held. The session queues them; once a frame, the work writing them goes to the lane
 //! (one at a time), or is done here when no lane takes it. The folders' kept search indexes are
 //! taken back on the search lane the same way, the mail the cache gets is read for the fraud
-//! watch on the watching lane, and the folders' lists looked through for a task's message on the
-//! finding lane.
+//! watch on the watching lane, the folders' lists looked through for a task's message on the
+//! finding lane, and a message saved on its own has its copy built on the writing lane.
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -60,6 +60,23 @@ impl MailApp {
         let Some(work) = self.session.take_link_work() else { return };
         let run = Box::new(move || work.run());
         if let Err(work) = self.services.background(Lane::Finding, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
+        }
+    }
+
+    /// From now on, a message saved on its own has its copy built on the writing lane, where
+    /// there is one (a message with tens of megabytes attached took the window a frame and more).
+    pub fn defer_draft_building(&mut self) {
+        let on = self.services.has_background();
+        self.session.defer_draft_building(on);
+    }
+
+    /// The drafts' copies waiting go to the writing lane, or are built here when no lane takes
+    /// them (filed at the next frame).
+    pub(crate) fn send_draft_work(&mut self) {
+        let Some(work) = self.session.take_draft_work() else { return };
+        let run = Box::new(move || work.run());
+        if let Err(work) = self.services.background(Lane::Writing, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
             (work.run)();
         }
     }

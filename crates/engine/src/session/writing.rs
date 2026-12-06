@@ -24,7 +24,8 @@ mod signature_web;
 mod tables;
 mod vote;
 pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewriteProblem};
-pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
+pub(crate) use autosave::DraftBuilds;
+pub use autosave::{AutoSave, DraftWork, SAVE_DRAFTS_MAX};
 use compose::with_html_signature;
 pub use compose::{
     Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, add_pictures, signature_block,
@@ -467,17 +468,23 @@ impl Session {
 
     /// [`Session::compose_bytes`] under the `Message-ID` given (a new one without), and that id.
     fn compose_bytes_as(&mut self, c: &Compose, d: &mime::Draft, mid: Option<&str>) -> Result<(Vec<u8>, String, String), CmdError> {
+        let (from, email, mid) = self.sender_and_id(c, mid)?;
+        let raw = mime::build(d, &from, self.clock.now, &mid).map_err(CmdError::Failed)?;
+        Ok((raw, email, mid))
+    }
+
+    /// Who `c` is from, the account's own address (the envelope's sender), and the `Message-ID`
+    /// it goes under (`mid`, a new one without).
+    fn sender_and_id(&mut self, c: &Compose, mid: Option<&str>) -> Result<(EmailAddress, String, String), CmdError> {
         let acc = self.account(&c.account).ok_or_else(|| CmdError::Failed("the sending account is gone".into()))?;
         // The account signs in and hands it over (the envelope's sender), whoever it's from.
         let email = acc.config.email.clone();
         let from = self.compose_from(c);
-        let now = self.clock.now;
         let mid = match mid {
             Some(m) => m.to_string(),
-            None => mime::new_message_id(&email, now, self.random()),
+            None => mime::new_message_id(&email, self.clock.now, self.random()),
         };
-        let raw = mime::build(d, &from, now, &mid).map_err(CmdError::Failed)?;
-        Ok((raw, email, mid))
+        Ok((from, email, mid))
     }
 
     /// What to look at before `c` goes ([`SendCheck`]).

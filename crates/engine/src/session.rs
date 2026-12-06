@@ -85,6 +85,7 @@ pub use security::{
     SmimeSettings,
 };
 pub(crate) use writing::Answered;
+pub use writing::DraftWork;
 use writing::NameCheck;
 pub use writing::{
     AssistKind, Assistant, Compose, FIND_MAX, Filing, FindIn, Finding, Found, ItemChoice, ItemKind, LlmModels, MailTipsState, NAMES_NOT_FOUND,
@@ -288,6 +289,9 @@ pub struct Session {
     /// The accounts whose last draft save was one made on its own (issue #327): where that
     /// draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
     pub(crate) quiet_saves: HashSet<String>,
+    /// The copies of messages saved on their own, built on the window's lane
+    /// ([`Session::take_draft_work`]).
+    pub(crate) draft_builds: writing::DraftBuilds,
     /// Message files put into folders, for the window to say: what each drop did, taken as said
     /// ([`Session::take_filed`]).
     pub filed: Vec<Filed>,

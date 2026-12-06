@@ -143,7 +143,8 @@ pub enum Lane {
     Reading,
     /// Reading the sources of list rows that came without a preview or a kind.
     Previews,
-    /// Writing a local account's marks to its cache, in order.
+    /// Writing a local account's marks to its cache, in order; building the copy of a message
+    /// saved on its own.
     Writing,
     /// Taking the folders' kept search indexes back, ahead of the search that joins them.
     Searching,
