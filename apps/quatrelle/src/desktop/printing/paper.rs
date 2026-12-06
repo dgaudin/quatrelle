@@ -4,7 +4,7 @@
 //! The paper PDFs are laid out on (upstream issue #329: always A4, so on Letter in the US the
 //! printer scaled every page down): the system's default paper where it can be read without
 //! code outside Rust's safety, else its region's (Letter in CLDR's Letter countries, A4
-//! elsewhere). Asked once, as the window makes its first PDF.
+//! elsewhere). Read once, on a thread of its own as Quatrelle starts ([`Asked`]).
 //!
 //! - **Linux and the BSDs:** the default printer's paper in CUPS (`lpoptions`), else `PAPERSIZE`
 //!   or `/etc/papersize` (libpaper's), else the locale's region (`LC_ALL`, `LC_PAPER`, `LANG`,
@@ -18,6 +18,37 @@
 //! with fixed arguments, no shell, two seconds at most, and 64 KB of what they print read.
 
 use quatrelle_engine::Paper;
+
+/// The paper PDFs are laid out on, read on a thread of its own as Quatrelle starts: `lpoptions`
+/// asks CUPS, whose print server may be out of reach (a laptop away from the office), and the
+/// window that waited on it froze two seconds at the first PDF. Until it's known, PDFs are on A4.
+#[derive(Clone, Default)]
+pub(crate) struct Asked(std::sync::Arc<std::sync::OnceLock<Paper>>);
+
+impl Asked {
+    /// The system's paper, being read.
+    pub(crate) fn start() -> Asked {
+        Asked::start_with(paper)
+    }
+
+    /// The paper `read` says, being read.
+    fn start_with(read: impl FnOnce() -> Paper + Send + 'static) -> Asked {
+        let asked = Asked::default();
+        let slot = asked.0.clone();
+        let spawned = std::thread::Builder::new().name("paper".into()).spawn(move || {
+            let _ = slot.set(read());
+        });
+        if let Err(e) = spawned {
+            log::warn!("the system's paper won't be read: {e}");
+        }
+        asked
+    }
+
+    /// The paper, once it's known.
+    pub(crate) fn get(&self) -> Option<Paper> {
+        self.0.get().copied()
+    }
+}
 
 /// The paper PDFs are laid out on.
 pub(crate) fn paper() -> Paper {
@@ -175,6 +206,26 @@ mod tests {
         assert_eq!(region_of_env(env(&[])), None);
         assert_eq!(Paper::of_region(&region_of_env(env(&[("LANG", "es_MX.UTF-8")])).unwrap_or_default()), Paper::LETTER);
         assert_eq!(Paper::of_region(&region_of_env(env(&[("LANG", "C")])).unwrap_or_default()), Paper::A4);
+    }
+
+    /// Review 1.8, Z4-4: the window never waits for the paper. A CUPS that doesn't answer (its
+    /// print server out of reach), as an `lpoptions` sleeping three seconds: asking comes back at
+    /// once, nothing known yet; then the paper comes, the program given up after two seconds.
+    #[cfg(unix)]
+    #[test]
+    fn the_window_never_waits_for_the_paper() {
+        use std::time::{Duration, Instant};
+        let lpoptions = || output(std::path::Path::new("/bin/sh"), &["-c", "sleep 3; echo media=na_letter_8.5x11in"]);
+        let began = Instant::now();
+        let asked = Asked::start_with(move || lpoptions().as_deref().and_then(cups_media).unwrap_or(Paper::A4));
+        let first = asked.get();
+        let took = began.elapsed();
+        assert!(took < Duration::from_millis(50), "the window waited {took:?}");
+        assert_eq!(first, None, "not known yet");
+        while asked.get().is_none() && began.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(asked.get(), Some(Paper::A4), "given up after two seconds: the paper without it");
     }
 
     /// The paper this computer gives: one there is (A4, Letter or Legal).

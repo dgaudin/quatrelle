@@ -24,9 +24,9 @@ pub(crate) struct FileDialogs {
     /// While the system's print window is open: what runs if it fails (the PDF opened in the
     /// viewer, for the message it was asked for).
     printing: Option<Action>,
-    /// The system's paper has been asked for ([`crate::Services::paper`]), once, as the first
-    /// PDF is made.
-    paper_asked: bool,
+    /// The system's paper is known ([`crate::Services::paper`]): asked for as each PDF is made
+    /// until it is.
+    paper_known: bool,
 }
 
 /// How often, at most, the window looks for the answer while a dialog is open.

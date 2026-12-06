@@ -217,7 +217,8 @@ pub trait Services {
         false
     }
     /// The paper PDFs are laid out on: the system's default, else its region's (Letter in the
-    /// US, A4 in Germany); asked once, as the first PDF is made. The default: none known (A4).
+    /// US, A4 in Germany); `None` while it isn't known, asked for again at the next PDF. Never
+    /// waited for: the window asks. The default: none known (A4).
     fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
         None
     }

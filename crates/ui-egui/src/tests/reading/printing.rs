@@ -29,6 +29,8 @@ struct Asked {
     printed_now: Vec<(String, Vec<u8>)>,
     /// How many times the system's paper was asked for.
     papers: usize,
+    /// How many times it's asked for before it's known (it's read off the window's thread).
+    paper_late: usize,
 }
 
 /// A desktop with a print window (`print`) or without, whose Save dialog answers in `dir`.
@@ -46,8 +48,9 @@ impl crate::Services for Printer {
     }
     // A computer in the US.
     fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
-        self.asked.borrow_mut().papers += 1;
-        Some(quatrelle_engine::Paper::LETTER)
+        let mut asked = self.asked.borrow_mut();
+        asked.papers += 1;
+        (asked.papers > asked.paper_late).then_some(quatrelle_engine::Paper::LETTER)
     }
     fn print(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         if self.print {
@@ -128,6 +131,27 @@ fn ctrl_p_hands_the_message_read_to_the_print_window() {
     ctrl_p(&ctx, &mut a);
     assert_eq!(asked.borrow().printed.len(), 2);
     assert_eq!(asked.borrow().papers, 1, "the paper asked for once");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Review 1.8, Z4-4: the system's paper is read off the window's thread. Not known yet at the
+/// first PDF, that one is on A4 and it's asked for again at the next, then no more.
+#[test]
+fn a_paper_not_known_yet_is_asked_for_again() {
+    let (mut a, dir, asked) = reading("print-paper-late", true);
+    asked.borrow_mut().paper_late = 1;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    for _ in 0..3 {
+        ctrl_p(&ctx, &mut a);
+        asked.borrow_mut().answer = Some(PrintOutcome::Sent);
+        frame(&ctx, &mut a, vec![]);
+    }
+    let asked = asked.borrow();
+    let boxes: Vec<bool> = asked.printed.iter().map(|(_, pdf)| String::from_utf8_lossy(pdf).contains("/MediaBox [0 0 612.00 792.00]")).collect();
+    assert_eq!(boxes, [false, true, true], "A4 until the paper is known, then Letter");
+    assert_eq!(asked.papers, 2, "asked for until it's known");
+    drop(asked);
     let _ = std::fs::remove_dir_all(dir);
 }
 

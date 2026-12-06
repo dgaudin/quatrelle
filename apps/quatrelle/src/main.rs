@@ -620,6 +620,8 @@ fn run(
                         !native_wayland,
                     ),
                     own_title_bar,
+                    // Read off the window's thread, for the first PDF not to wait on CUPS.
+                    paper: desktop::PaperAsked::start(),
                     // Borderless, its title bar Quatrelle's own: kept so from the first frame
                     // (Windows; upstream issue #22).
                     frame_guard: desktop::window_frame::service(cc, own_title_bar),

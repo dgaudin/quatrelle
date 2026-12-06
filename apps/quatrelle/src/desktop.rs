@@ -27,6 +27,7 @@ pub(crate) mod memory;
 pub(crate) use tray::notified;
 pub(crate) mod opening;
 mod printing;
+pub(crate) use printing::paper::Asked as PaperAsked;
 pub(crate) mod profiles;
 mod shares;
 pub(crate) mod start;
@@ -83,6 +84,8 @@ pub(crate) struct Desktop {
     pub(crate) lanes: lanes::Lanes,
     /// The system's print window, while it's open (`desktop/printing.rs`).
     pub(crate) printing: printing::Printing,
+    /// The system's paper, read as Quatrelle starts (`desktop/printing/paper.rs`).
+    pub(crate) paper: PaperAsked,
     /// The window opened without the system's title bar, Quatrelle's top bar being it
     /// (`desktop/window_frame.rs`).
     pub(crate) own_title_bar: bool,
@@ -270,9 +273,9 @@ impl Services for Desktop {
     fn print_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         self.printing.start_now(title, pdf)
     }
-    /// The system's paper, else its region's (`desktop/printing/paper.rs`).
+    /// The system's paper, else its region's (`desktop/printing/paper.rs`), once it's read.
     fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
-        Some(printing::paper::paper())
+        self.paper.get()
     }
     fn take_printed(&mut self) -> Option<quatrelle_ui_egui::PrintOutcome> {
         self.printing.take()

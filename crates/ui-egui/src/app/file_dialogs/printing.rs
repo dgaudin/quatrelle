@@ -36,13 +36,13 @@ pub enum PrintWhat {
 
 impl MailApp {
     /// PDFs on the system's paper (upstream issue #329: always A4, Letter's users' pages scaled
-    /// down), asked for as the first is made.
+    /// down), asked for as each is made until it's known (it's read off the window's thread).
     pub(crate) fn paper_for_pdfs(&mut self) {
-        if !self.ui.files.paper_asked {
-            self.ui.files.paper_asked = true;
-            if let Some(p) = self.services.paper() {
-                self.session.print_paper = p;
-            }
+        if !self.ui.files.paper_known
+            && let Some(p) = self.services.paper()
+        {
+            self.ui.files.paper_known = true;
+            self.session.print_paper = p;
         }
     }
 
