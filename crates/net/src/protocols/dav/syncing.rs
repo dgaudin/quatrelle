@@ -187,9 +187,10 @@ const NAME_KEEP: usize = 100;
 /// A file name for a new item (one already on the server keeps the address it has). A short
 /// uid of plain characters is the name; any other keeps its readable start and adds `~` and a
 /// hash of the whole uid, so two uids alike in what's kept still get names of their own (a plain
-/// name never has a `~`).
+/// name never has a `~`). `@` is plain (an address's path may have it, RFC 3986): Quatrelle's own
+/// uids have one, and Zimbra takes an item only by its uid's name (#401).
 fn resource_name(uid: &str, ext: &str) -> String {
-    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
     if !uid.is_empty() && uid.len() <= NAME_KEEP && uid.chars().all(plain) {
         return format!("{uid}.{ext}");
     }
@@ -403,8 +404,12 @@ mod tests {
     #[test]
     fn item_names_dont_collide() {
         assert_eq!(resource_name("plain-uid_1.2", "ics"), "plain-uid_1.2.ics", "a plain uid is its own name");
+        // Issue #401: Quatrelle's own uids (`…@quatrelle`) too, as Zimbra has it: it sends any
+        // other name away (302, to the uid's own) and an item made here never reached it.
+        let ours = "77b039e448c87230-1796389125001@quatrelle";
+        assert_eq!(resource_name(ours, "ics"), format!("{ours}.ics"));
         let odd = resource_name("a/b c@x", "ics");
-        assert!(odd.starts_with("a-b-c-x~") && odd.ends_with(".ics"), "{odd}");
+        assert!(odd.starts_with("a-b-c@x~") && odd.ends_with(".ics"), "{odd}");
         assert_ne!(resource_name("a/b", "ics"), resource_name("a b", "ics"), "changed characters don't collide");
         assert_ne!(resource_name("a-b", "ics"), resource_name("a b", "ics"));
         let long = "z".repeat(200);
@@ -414,7 +419,7 @@ mod tests {
         assert_eq!(one, resource_name(&format!("{long}1"), "ics"), "stable");
         for uid in ["", "é", "../..", "a\r\nb", &"€".repeat(500), &long] {
             let n = resource_name(uid, "vcf");
-            assert!(n.len() <= NAME_KEEP + 21 && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c)), "{uid:?}: {n}");
+            assert!(n.len() <= NAME_KEEP + 21 && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~@".contains(c)), "{uid:?}: {n}");
         }
     }
 }

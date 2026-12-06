@@ -374,7 +374,7 @@ mod tests {
         assert_eq!(second.pushed_events.len(), 2);
         let new = second.pushed_events.iter().find(|e| e.event.uid == "b@x").unwrap();
         let name = new.href.rsplit('/').next().unwrap_or_default().to_string();
-        assert!(name.starts_with("b-x~") && name.ends_with(".ics") && !new.etag.is_empty(), "{new:?}");
+        assert!(name == "b@x.ics" && !new.etag.is_empty(), "named for its uid: {new:?}");
         {
             let d = data.lock().unwrap();
             assert!(d.items.get(&format!("{CAL}a.ics")).is_some_and(|(_, ics)| ics.contains("Review (moved)")));
