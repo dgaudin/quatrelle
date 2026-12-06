@@ -35,7 +35,7 @@ mod organize;
 mod outbox;
 mod pictures;
 pub use pictures::Picture;
-pub(crate) use pim::DiskScan;
+pub(crate) use pim::{DiskScan, LinkLook};
 pub mod pim;
 mod prefs;
 pub mod scheduling;
@@ -386,6 +386,9 @@ pub struct Session {
     /// time: filled off the interface thread, bounded, re-read when a change touches the
     /// folder ([`Session::disk_folder_changed`]).
     pub(crate) disk_lists: std::sync::Arc<std::sync::Mutex<DiskScan>>,
+    /// The looks for tasks' messages through the folders' lists on the disk, on the window's
+    /// lane ([`Session::take_link_work`]).
+    pub(crate) link_look: LinkLook,
     /// Each account's calendar groups as a move made here left them, and when: a read of the
     /// server still showing the order before the move is set aside until the move lands, or a
     /// while has passed ([`Session::take_calendar_groups`]).

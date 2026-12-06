@@ -4,8 +4,9 @@
 //! or a data file wrote its mark and its folder's count on the window's thread, 25 ms at each
 //! Down held. The session queues them; once a frame, the work writing them goes to the lane
 //! (one at a time), or is done here when no lane takes it. The folders' kept search indexes are
-//! taken back on the search lane the same way, and the mail the cache gets is read for the fraud
-//! watch on the watching lane.
+//! taken back on the search lane the same way, the mail the cache gets is read for the fraud
+//! watch on the watching lane, and the folders' lists looked through for a task's message on the
+//! finding lane.
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -49,6 +50,16 @@ impl MailApp {
         let Some(work) = self.session.take_fraud_work() else { return };
         let run = Box::new(move || work.run());
         if let Err(work) = self.services.background(Lane::Watching, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
+        }
+    }
+
+    /// The look for a task's message waiting goes to the finding lane, or is done here when no
+    /// lane takes it (what it found opens at the next frame).
+    pub(crate) fn send_link_work(&mut self) {
+        let Some(work) = self.session.take_link_work() else { return };
+        let run = Box::new(move || work.run());
+        if let Err(work) = self.services.background(Lane::Finding, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
             (work.run)();
         }
     }

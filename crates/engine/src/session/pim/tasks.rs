@@ -18,7 +18,8 @@ mod todo;
 pub use daily::{DAILY_TASKS_MAX, due_by_day};
 pub(crate) use disk_scan::DiskScan;
 pub use grouping::{CATEGORY_HEADINGS_MAX, TASK_FOLDS_MAX, TASK_HEADINGS, TaskHeading, TaskLine};
-pub use linked::TASK_MESSAGE_GONE;
+pub(crate) use linked::LinkLook;
+pub use linked::{LinkWork, TASK_MESSAGE_GONE};
 pub use lists::{TaskListRefusal, TaskListServer};
 pub use todo::{FlaggedMail, TaskList, TodoRef};
 

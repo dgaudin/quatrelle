@@ -577,5 +577,6 @@ fn favorite_people_read_from_disk_are_capped() {
 }
 
 mod grouping;
+mod linked;
 mod lists;
 mod todo_disk;

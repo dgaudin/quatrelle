@@ -263,6 +263,8 @@ impl Session {
         self.refresh_rooms_due();
         self.scam_tick();
         self.watch_tick();
+        // A task's message the lane found opens.
+        self.task_message_found();
         // A new day moves the list's date headings (before the snoozes' early return).
         self.follow_the_day();
         let now = self.clock.now;

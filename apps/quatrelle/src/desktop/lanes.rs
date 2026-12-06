@@ -145,6 +145,7 @@ fn spawn(lane: Lane, shared: &Arc<Shared>, id: u64) -> std::io::Result<()> {
         Lane::Writing => "mail-writing",
         Lane::Searching => "mail-searching",
         Lane::Watching => "mail-watching",
+        Lane::Finding => "mail-finding",
     };
     let shared = shared.clone();
     std::thread::Builder::new().name(name.into()).spawn(move || work_lane(&shared, id)).map(drop)

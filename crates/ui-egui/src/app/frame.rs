@@ -748,6 +748,10 @@ impl MailApp {
         if self.session.archive_scanning() {
             ctx.request_repaint();
         }
+        // A task's message looked for on its lane opens once it's found.
+        if self.session.task_message_looking() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         if std::mem::take(&mut self.ui.focus_main) {
             ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
         }
