@@ -8,6 +8,9 @@ use quatrelle_model::{FOLLOW_UP_COMPLETE, FieldChange};
 
 use super::*;
 
+mod drafts;
+mod sent;
+
 /// What a message's follow-up days are kept under (its Message-ID, the sample's all have one).
 fn id(m: &Summary) -> String {
     m.message_id.trim().to_string()

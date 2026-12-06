@@ -102,10 +102,10 @@ pub fn html_preview(s: &Session, st: &mut UiState, ui: &mut Ui, html: &str, pict
     }
 }
 
-pub(crate) use compose::delay_menu;
 #[cfg(test)]
 pub(crate) use compose::parse_local;
 use compose::*;
+pub(crate) use compose::{delay_menu, follow_up_about, follow_up_label, follow_up_menu};
 use people::*;
 use sender::*;
 

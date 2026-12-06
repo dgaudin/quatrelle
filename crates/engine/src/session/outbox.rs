@@ -207,6 +207,8 @@ impl Session {
         let (account, item) = self.outbox_entry(key).ok_or_else(|| CmdError::Params("not an Outbox message".into()))?;
         let store = self.store.clone().ok_or_else(|| CmdError::Failed("no mail cache".into()))?;
         let stored = store.outbox_raw(&account, item.id).ok_or_else(|| CmdError::Failed("the message is gone".into()))?;
+        // Watched for a reply under the Message-ID it waits with, whatever it's sealed in.
+        let waits_as = super::written_message_id(&stored);
         // What waits there is what goes: signed or encrypted already. It's changed as it was
         // written, so its signature comes off; one encrypted opens once it's been decrypted (it's
         // asked for as the message is shown). Opened as it stood, the text was the protection's
@@ -232,6 +234,8 @@ impl Session {
         c.encrypt = encrypted;
         // Out of the Outbox before it opens: left there, it would go as well as the changed one.
         store.outbox_remove(&account, item.id).map_err(|e| CmdError::Failed(format!("{NOT_TAKEN_BACK}: {e}")))?;
+        // Its follow-up comes with it; it's watched again under the Message-ID it goes with.
+        c.follow_up = self.take_watch(&waits_as);
         let id = c.id;
         self.open_compose(c);
         // Pulled back for editing: the owed flag moves onto the compose, for its delivery.

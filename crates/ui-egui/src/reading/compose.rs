@@ -13,6 +13,7 @@ use crate::dialogs::people_field::{COMPOSE_FIELDS, accepts_of};
 mod across;
 pub(crate) mod dragged;
 mod find;
+mod follow_up;
 mod quote;
 mod sending;
 mod subject;
@@ -24,6 +25,7 @@ pub(crate) use across::AcrossState;
 pub(crate) use find::{Ask as FindAsk, ComposeFinds, ask as ask_find};
 #[cfg(test)]
 pub(crate) use find::{Said as FindSaid, subject_id, text_id as find_text_id, with_id as find_with_id};
+pub(crate) use follow_up::{follow_up_about, follow_up_label, follow_up_menu};
 pub(crate) use quote::QuoteEditors;
 #[cfg(test)]
 pub(crate) use quote::cell_box;

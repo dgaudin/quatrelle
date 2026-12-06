@@ -105,6 +105,10 @@ pub struct Compose {
     /// Hold it in the Outbox until then (Unix seconds): Outlook's Delay Delivery.
     #[serde(default)]
     pub send_after: Option<i64>,
+    /// Flagged to follow up once sent (Follow Up while writing, as Outlook's): its copy in Sent
+    /// is flagged so, until a reply. Never written into the message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up: Option<quatrelle_model::organize::sent_follow_up::SentFollowUp>,
     /// The Replies to row is shown.
     #[serde(default)]
     pub show_reply_to: bool,
@@ -147,6 +151,11 @@ impl Compose {
         (&self.to, &self.cc, &self.bcc, &self.subject, &self.body, &self.tables).hash(&mut h);
         for a in &self.attachments {
             (&a.name, a.data.len()).hash(&mut h);
+        }
+        // The follow-up flag chosen for it (none hashes nothing: the digest of a message without
+        // one stays what it was).
+        if let Some(f) = self.follow_up {
+            f.hash(&mut h);
         }
         // What was changed in the original under it.
         if let Some(q) = &self.quote {

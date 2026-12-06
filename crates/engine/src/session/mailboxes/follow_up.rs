@@ -12,6 +12,10 @@ use quatrelle_model::FOLLOW_UP_COMPLETE;
 
 use super::*;
 
+mod drafts;
+mod sent;
+pub(crate) use sent::written_message_id;
+
 /// The most due or done days kept in the preferences.
 pub(crate) const MAX_FOLLOW_UP: usize = 10_000;
 

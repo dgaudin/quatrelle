@@ -88,7 +88,7 @@ pub(crate) fn compose_ribbon(ui: &mut Ui, tokens: &Tokens, ed: &mut Editor, c: &
                     groups.end(ui, &t, "Names");
                     include(ui, t, ed, c, &sel, input, acts);
                     groups.end(ui, &t, "Include");
-                    tags(ui, t, c);
+                    tags(ui, t, c, input, acts);
                     // In a window, Rewrite on the tab it opens on (in the reading pane it's on
                     // the bar above, beside Discard).
                     if input.assistant && input.in_window {
@@ -489,7 +489,13 @@ pub(crate) fn rewrite_choices(ui: &mut Ui, acts: &mut Vec<Action>, sel: Option<&
     asked
 }
 
-fn tags(ui: &mut Ui, t: Tokens, c: &mut Compose) {
+/// Outlook's Tags: Follow Up (the copy in Sent flagged once it's sent), then the importance.
+fn tags(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
+    let label = crate::reading::follow_up_label(c, input.clock);
+    let r = widgets::big_toggle(ui, Icon::Flag, &label, &t, c.follow_up.is_some()).on_hover_text(crate::reading::follow_up_about());
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| crate::reading::follow_up_menu(ui, &t, c, input.clock, acts));
     if widgets::big_toggle(ui, Icon::Important, "High importance", &t, c.importance > 0).clicked() {
         c.importance = if c.importance > 0 { 0 } else { 1 };
     }

@@ -3191,3 +3191,7 @@ kind	Home	Privat
 	For mail to	Für E-Mails an
 	A rule couldn't move mail into {folder}: not between these accounts yet	Eine Regel konnte keine E-Mails nach {folder} verschieben: zwischen diesen Konten noch nicht möglich
 	a rule on the server can't move mail into another account	eine Regel auf dem Server kann keine E-Mails in ein anderes Konto verschieben
+	Follow up · Due today	Nachverfolgung · Heute fällig
+	Follow up · Due {date}	Nachverfolgung · Fällig am {date}
+	Flag it in Sent Items to follow up: a reply to it marks it complete	In „Gesendete Elemente“ zur Nachverfolgung kennzeichnen: Eine Antwort darauf markiert sie als erledigt
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Die zur Nachverfolgung gesendeten E-Mails konnten nicht gelesen werden: Eine Antwort darauf markiert sie nicht als erledigt

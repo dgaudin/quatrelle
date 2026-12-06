@@ -604,6 +604,9 @@ impl Session {
         self.can_send(&c.account)?;
         let local = self.account(&c.account).is_some_and(AccountState::is_local);
         let sent_folder = self.account(&c.account).and_then(|a| a.folder(FolderRole::Sent)).map(|f| f.path.clone());
+        // Flagged to follow up: its copy in Sent looked for, then a reply to it.
+        let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
+        self.watch_for_reply(c, &raw, goes);
         // Delay Delivery: into the Outbox, sent once it's time (the app has to be running then).
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local) {
             let item = OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, attempts: 0, error: None, not_before: at };
@@ -620,6 +623,7 @@ impl Session {
             // Not kept in Sent: the message stays open, its draft too.
             if let Some(folder) = &sent_folder {
                 self.file_locally(&c.account, folder, &raw, true)?;
+                self.follow_up_reloaded(&c.account, folder);
             }
             self.finish_sent(c, true);
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));

@@ -520,7 +520,10 @@ macro_rules! kind_fields {
     };
 }
 const KIND_FIELDS: &str = kind_fields!();
-/// A message's details for the list, what it is with them ([`KIND_FIELDS`]).
+/// A message's details for the list, what it is with them ([`KIND_FIELDS`]). What it answers is
+/// asked by its MAPI properties (`PidTagInReplyToId` 0x1042, `PidTagInternetReferences` 0x1039,
+/// [MS-OXOMSG] 2.2.1.24, 2.2.1.26), which `FindItem` gives as well as `GetItem`: a reply to mail
+/// sent to follow up is found by them.
 const HEADER_FIELDS: &str = concat!(
     "<t:FieldURI FieldURI=\"item:Subject\"/><t:FieldURI FieldURI=\"message:From\"/>\
 <t:FieldURI FieldURI=\"message:ToRecipients\"/><t:FieldURI FieldURI=\"message:CcRecipients\"/>\
@@ -528,7 +531,8 @@ const HEADER_FIELDS: &str = concat!(
 <t:FieldURI FieldURI=\"item:DateTimeSent\"/><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
 <t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/>\
 <t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34080\" PropertyType=\"Binary\"/>\
-<t:ExtendedFieldURI PropertyTag=\"0x5D01\" PropertyType=\"String\"/>",
+<t:ExtendedFieldURI PropertyTag=\"0x5D01\" PropertyType=\"String\"/>\
+<t:ExtendedFieldURI PropertyTag=\"0x1042\" PropertyType=\"String\"/><t:ExtendedFieldURI PropertyTag=\"0x1039\" PropertyType=\"String\"/>",
     kind_fields!()
 );
 
@@ -663,6 +667,9 @@ fn sender(it: &El) -> Option<String> {
     Some(f)
 }
 
+/// The most characters of an item's `In-Reply-To` or `References` put in its header block.
+const REFERENCES_CHARS: usize = 16 * 1024;
+
 /// A header block for the list, from an item's details (its date is the received one).
 fn header_block(it: &El) -> Vec<u8> {
     let mut h = String::new();
@@ -681,6 +688,13 @@ fn header_block(it: &El) -> Vec<u8> {
     }
     if let Some(id) = it.text_of("InternetMessageId") {
         h.push_str(&format!("Message-ID: {}\r\n", clean(id)));
+    }
+    // What it answers, as far as a header goes: the server's value is read like any other.
+    for (tag, name) in [("0x1042", "In-Reply-To"), ("0x1039", "References")] {
+        let v: String = extended_text(it, tag).map(|v| clean(v).chars().take(REFERENCES_CHARS).collect()).unwrap_or_default();
+        if !v.trim().is_empty() {
+            h.push_str(&format!("{name}: {}\r\n", v.trim()));
+        }
     }
     h.push_str("\r\n");
     h.into_bytes()

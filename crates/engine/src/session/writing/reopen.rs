@@ -73,6 +73,8 @@ impl Session {
             importance,
             read_receipt,
             saved_id: p.message_id.clone(),
+            // The follow-up flag it was kept with (never in the message itself).
+            follow_up: self.draft_follow_up(&p.message_id),
             // Saved as HTML, it goes as HTML again, formatted or not (upstream issue #305).
             html: html.is_some(),
             ..Default::default()

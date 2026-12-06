@@ -214,6 +214,19 @@ after every full sync and on *Send now*, oldest first, stopping at the first fai
 clear up. A permanent refusal (5xx) keeps the message in the Outbox with the error until the user
 edits or deletes it.
 
+**Following up mail sent.** A message flagged while it's written (Message › Tags › Follow up) goes
+with nothing of it in its source. Its Message-ID is kept in `reply-watches.json` (at most 1000,
+read as hostile, 0600). Its copy is found among what a sync brings into the account's own Sent
+folder (`FolderSynced`'s upserts; a Sent folder read anew is looked through only while a copy is
+awaited), filed by Quatrelle or by the server, and flagged as it was written: on Exchange the
+flag, its day and its reminder go on the sent item (`SetFlag`, `SetFollowUp`), elsewhere the
+days are kept here. A reply is looked for only among what a sync brings into the other folders
+(never Drafts, Junk Email or Deleted Items, never a reading of the folders through): by its
+`In-Reply-To` and its last 100 `References`, from someone else, not automatic (RFC 3834
+`Auto-Submitted`, `Precedence: bulk|junk|list`). It marks the copy complete, off Undo. What's never
+answered is let go 60 days after it went or was due. EWS gives a message's `In-Reply-To` and
+`References` from its MAPI properties (`PidTagInReplyToId`, `PidTagInternetReferences`).
+
 ## JMAP accounts (`crates/jmap`)
 
 An account with a JMAP session address (`AccountConfig::jmap`, RFC 8620/8621) syncs over HTTPS

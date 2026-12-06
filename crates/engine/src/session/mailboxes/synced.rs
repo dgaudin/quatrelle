@@ -22,6 +22,8 @@ impl Session {
         }
         self.reload_folder(account, folder);
         self.after_folder_change(account, folder, None);
+        // Mail sent to follow up: its copy in Sent, or a reply to it.
+        self.follow_up_reloaded(account, folder);
     }
 
     /// What a sync changed in a folder's list: the folder in memory takes it, and the list on
@@ -59,7 +61,8 @@ impl Session {
         };
         if !held {
             log::info!("{account}: {folder}: what's in memory isn't the list with the sync's change: read again");
-            return self.folder_changed(account, folder);
+            self.folder_changed(account, folder);
+            return self.follow_up_arrived(account, folder, &upserts);
         }
         if self.showing_more.as_ref().is_some_and(|(a, f)| a == account && f == folder) {
             self.showing_more = None;
@@ -75,6 +78,8 @@ impl Session {
         }
         self.contacts_folder_changed(account, folder);
         self.after_folder_change(account, folder, Some((validity, &upserts, &removed)));
+        // Mail sent to follow up: its copy among what came into Sent, or a reply to it elsewhere.
+        self.follow_up_arrived(account, folder, &upserts);
     }
 
     /// What follows a folder's list changing: new mail noted, Drafts' marks, the list on screen

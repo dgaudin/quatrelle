@@ -22,6 +22,7 @@ impl Session {
         let mut damaged: Vec<(String, String, bool)> = Vec::new();
         self.load_rules_and_snoozes();
         self.load_templates();
+        self.load_follow_ups();
         if let Some(store) = &self.store {
             self.contacts = Contacts::load(store);
             match store.load_doc_strict::<Vec<(u64, MessageKey, Flag)>>(PENDING_MARKS) {

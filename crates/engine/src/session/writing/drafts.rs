@@ -75,6 +75,8 @@ impl Session {
 
     /// `c` is sent or discarded: its copies in Drafts go.
     pub(crate) fn remove_saved_copies(&mut self, c: &Compose) {
+        // Its draft's follow-up goes with them (sent, it's watched under the id it went with).
+        self.forget_draft_follow_up(&c.saved_id);
         let keys = self.saved_copies(c);
         if let Some(account) = keys.first().map(|k| k.account.clone()) {
             self.apply_op(&account, Op::Expunge { keys, tidy: true });
@@ -335,6 +337,8 @@ impl Session {
         };
         let earlier = Some(c.saved_id.as_str()).filter(|m| !m.is_empty());
         let (raw, _, mid) = self.compose_bytes_as(c, &d, earlier)?;
+        // Its follow-up kept with the draft, in Quatrelle's own data, never in the message.
+        self.keep_draft_follow_up(c, &mid);
         // Its copy keeps its Bcc and the message it answers, as Outlook's drafts do (opened
         // again, it had neither).
         let source = c.source.as_ref().zip(c.mode).map(|(k, m)| (m, k.to_id()));

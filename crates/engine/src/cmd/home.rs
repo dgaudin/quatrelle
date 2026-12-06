@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: the Home tab (new, delete, junk, respond, move, tags, categories, rules).
 
+use quatrelle_model::organize::sent_follow_up::SentFollowUp;
+
 use super::*;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
@@ -315,36 +317,8 @@ pub(super) fn flag(s: &mut Session, v: &Value) -> CmdResult {
     if p::bool(v, "complete") == Some(true) {
         return s.complete_for(&sel);
     }
-    // A day given (`none` or null: taken off); absent: left as it is.
-    let day = |key: &str| -> Result<Option<Option<i64>>, CmdError> {
-        match v.get(key) {
-            None => Ok(None),
-            Some(Value::Null) => Ok(Some(None)),
-            Some(Value::String(d)) if d.trim().eq_ignore_ascii_case("none") || d.trim().is_empty() => Ok(Some(None)),
-            Some(Value::String(d)) => match quatrelle_model::dates::FollowUp::from_code(d) {
-                Some(f) => Ok(Some(Some(f.due(&s.clock)))),
-                None if quatrelle_model::job::is_day(d) => {
-                    let num = |a: usize, z: usize| d.get(a..z).and_then(|x| x.parse::<u32>().ok()).unwrap_or(1);
-                    Ok(Some(Some(quatrelle_model::dates::days_from_civil(i64::from(num(0, 4)), num(5, 7), num(8, 10)))))
-                }
-                None => Err(CmdError::Params(format!("`{key}`: not today, tomorrow, thisWeek, nextWeek, none or a date: `{d}`"))),
-            },
-            Some(_) => Err(CmdError::Params(format!("`{key}` is a date (YYYY-MM-DD), or none"))),
-        }
-    };
-    // A reminder's time (`false`, `none` — any case — or null: taken off); absent: left as it is.
-    let reminder = match v.get("reminder") {
-        None => None,
-        Some(Value::Bool(false)) | Some(Value::Null) => Some(None),
-        Some(Value::String(x)) if x.trim().is_empty() || x.trim().eq_ignore_ascii_case("none") => Some(None),
-        Some(x) => {
-            let text = x.as_str().map(str::trim).map(|t| if t.len() == 10 { format!("{t}T08:00") } else { t.to_string() });
-            match text.as_deref().and_then(|t| crate::parse_local(t, &s.clock)).or_else(|| x.as_i64().map(|n| (n, false))) {
-                Some((t, false)) => Some(Some(t)),
-                _ => return Err(CmdError::Params("`reminder` is YYYY-MM-DDTHH:MM, Unix seconds, false or none".into())),
-            }
-        }
-    };
+    let day = |key: &str| follow_up_day(s, v, key);
+    let reminder = follow_up_reminder(s, v)?;
     // The flag's title (`false`, `none` — any case — or null: taken off); absent: left as it is.
     let title = match v.get("title") {
         None => None,
@@ -370,6 +344,63 @@ pub(super) fn flag(s: &mut Session, v: &Value) -> CmdResult {
         return s.follow_up_for(&sel, due.flatten());
     }
     s.follow_up_set_for(&sel, start, due, reminder, title)
+}
+
+/// A follow-up's day under `key` as `mail.flag` takes it: a Follow Up choice's code (`today`,
+/// `tomorrow`, `thisWeek`, `nextWeek`) or a date (`none` or null: taken off); absent: left as it is.
+pub(super) fn follow_up_day(s: &Session, v: &Value, key: &str) -> Result<Option<Option<i64>>, CmdError> {
+    match v.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(Value::String(d)) if d.trim().eq_ignore_ascii_case("none") || d.trim().is_empty() => Ok(Some(None)),
+        Some(Value::String(d)) => match quatrelle_model::dates::FollowUp::from_code(d) {
+            Some(f) => Ok(Some(Some(f.due(&s.clock)))),
+            None if quatrelle_model::job::is_day(d) => {
+                let num = |a: usize, z: usize| d.get(a..z).and_then(|x| x.parse::<u32>().ok()).unwrap_or(1);
+                Ok(Some(Some(quatrelle_model::dates::days_from_civil(i64::from(num(0, 4)), num(5, 7), num(8, 10)))))
+            }
+            None => Err(CmdError::Params(format!("`{key}`: not today, tomorrow, thisWeek, nextWeek, none or a date: `{d}`"))),
+        },
+        Some(_) => Err(CmdError::Params(format!("`{key}` is a date (YYYY-MM-DD), or none"))),
+    }
+}
+
+/// A follow-up's `reminder` as `mail.flag` takes it: a local date and time, a day alone (at eight
+/// in its morning) or Unix seconds (`false`, `none` — any case — or null: taken off); absent: left
+/// as it is.
+pub(super) fn follow_up_reminder(s: &Session, v: &Value) -> Result<Option<Option<i64>>, CmdError> {
+    match v.get("reminder") {
+        None => Ok(None),
+        Some(Value::Bool(false)) | Some(Value::Null) => Ok(Some(None)),
+        Some(Value::String(x)) if x.trim().is_empty() || x.trim().eq_ignore_ascii_case("none") => Ok(Some(None)),
+        Some(x) => {
+            let text = x.as_str().map(str::trim).map(|t| if t.len() == 10 { format!("{t}T08:00") } else { t.to_string() });
+            match text.as_deref().and_then(|t| crate::parse_local(t, &s.clock)).or_else(|| x.as_i64().map(|n| (n, false))) {
+                Some((t, false)) => Ok(Some(Some(t))),
+                _ => Err(CmdError::Params("`reminder` is YYYY-MM-DDTHH:MM, Unix seconds, false or none".into())),
+            }
+        }
+    }
+}
+
+/// `compose.update`'s `followUp`: the flag the message being written goes with once sent
+/// (`false` or null: none), its day and its reminder as `mail.flag` takes them (no day, or
+/// `none`: no date); absent: left as it is. Refused whole when a part can't be one.
+pub(super) fn sent_follow_up(s: &Session, v: &Value) -> Result<Option<Option<SentFollowUp>>, CmdError> {
+    match v.get("followUp") {
+        None => Ok(None),
+        Some(Value::Null | Value::Bool(false)) => Ok(Some(None)),
+        Some(f @ Value::Object(_)) => {
+            let due = follow_up_day(s, f, "due")?.flatten();
+            let reminder = follow_up_reminder(s, f)?.flatten();
+            let follow_up = SentFollowUp { due, reminder };
+            if !follow_up.sound() {
+                return Err(CmdError::Params("`followUp`: its day or its reminder is out of range".into()));
+            }
+            Ok(Some(Some(follow_up)))
+        }
+        Some(_) => Err(CmdError::Params(r#"`followUp` is {"due"?: …, "reminder"?: …}, or false"#.into())),
+    }
 }
 
 pub(super) fn mark_all_read(s: &mut Session, _: &Value) -> CmdResult {

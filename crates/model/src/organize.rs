@@ -10,6 +10,7 @@ use crate::dates::{Clock, civil_from_days};
 use crate::{FolderRole, Summary, keyword_for};
 
 pub mod rulewatch;
+pub mod sent_follow_up;
 
 /// A category: a name and colour shown on messages, stored on the server as a keyword so other
 /// clients (and other computers) see it too.

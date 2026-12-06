@@ -436,6 +436,20 @@ impl Data {
                 crate::imap::base64(&it.voting)
             ));
         }
+        // What it answers, as its MAPI properties (`PidTagInReplyToId`, `PidTagInternetReferences`),
+        // with the item's other extended properties: before the message's own fields, as the
+        // schema orders them.
+        let refs: Vec<String> = p.references.iter().map(|r| format!("<{r}>")).collect();
+        for (tag, v) in
+            [("0x1042", (!p.in_reply_to.is_empty()).then(|| format!("<{}>", p.in_reply_to))), ("0x1039", (!refs.is_empty()).then(|| refs.join(" ")))]
+        {
+            if let Some(v) = v {
+                x.push_str(&format!(
+                    "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"{tag}\" PropertyType=\"String\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
+                    esc(&v)
+                ));
+            }
+        }
         x.push_str(&format!("<t:ToRecipients>{}</t:ToRecipients>", p.to.iter().map(mb).collect::<String>()));
         if !p.cc.is_empty() {
             x.push_str(&format!("<t:CcRecipients>{}</t:CcRecipients>", p.cc.iter().map(mb).collect::<String>()));

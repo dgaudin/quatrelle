@@ -3195,3 +3195,7 @@ kind	Home	المنزل
 	For mail to	للبريد الوارد إلى
 	A rule couldn't move mail into {folder}: not between these accounts yet	تعذّر على قاعدة نقل البريد إلى {folder}: ليس بين هذين الحسابين بعد
 	a rule on the server can't move mail into another account	لا يمكن لقاعدة على الخادم نقل البريد إلى حساب آخر
+	Follow up · Due today	متابعة · مستحقة اليوم
+	Follow up · Due {date}	متابعة · مستحقة في {date}
+	Flag it in Sent Items to follow up: a reply to it marks it complete	وضع علامة عليها في العناصر المرسلة للمتابعة: يؤدي الرد عليها إلى وضع علامة مكتملة عليها
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	تعذّرت قراءة البريد المرسل للمتابعة: لن يؤدي الرد عليه إلى وضع علامة مكتملة عليه

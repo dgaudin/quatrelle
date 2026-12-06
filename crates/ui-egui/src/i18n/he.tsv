@@ -3186,3 +3186,7 @@ kind	Home	בית
 	For mail to	לדואר אל
 	A rule couldn't move mail into {folder}: not between these accounts yet	כלל לא הצליח להעביר דואר אל {folder}: עדיין לא בין החשבונות האלה
 	a rule on the server can't move mail into another account	כלל בשרת לא יכול להעביר דואר לחשבון אחר
+	Follow up · Due today	מעקב · היעד היום
+	Follow up · Due {date}	מעקב · היעד: {date}
+	Flag it in Sent Items to follow up: a reply to it marks it complete	סימון בפריטים שנשלחו למעקב: תשובה אליו מסמנת אותו כהושלם
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	לא ניתן היה לקרוא את הדואר שנשלח למעקב: תשובה אליו לא תסמן אותו כהושלם

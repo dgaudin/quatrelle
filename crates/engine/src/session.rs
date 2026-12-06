@@ -60,7 +60,7 @@ pub use mailboxes::{
     ShareNotice, SharedFolder, Sizes, Source, Suggestion, directory_people, fill_name,
 };
 use mailboxes::{Contacts, Folded, bare_name, directory_key};
-pub(crate) use mailboxes::{HEADING_CHARS, none_offered};
+pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
 pub use opening::SenderMarks;
 pub use opening::WindowScope;
 #[cfg(test)]
@@ -366,6 +366,10 @@ pub struct Session {
     /// Flags owed to originals, keyed by the Outbox id of the reply or forward that earns them:
     /// set when the server accepts that message. Saved to disk so a restart keeps them.
     pending_marks: BTreeMap<u64, (MessageKey, Flag, bool)>,
+    /// Mail sent with a follow-up flag, waiting for its copy in Sent, then for a reply.
+    pub(crate) reply_watches: Vec<quatrelle_model::organize::sent_follow_up::ReplyWatch>,
+    /// The follow-up flag each draft goes with, by the Message-ID its copies share.
+    pub(crate) draft_follow_ups: Vec<quatrelle_model::organize::sent_follow_up::DraftFollowUp>,
     /// Summaries kept cached at most ([`CACHE_MESSAGES`]; tests make it small).
     pub(crate) cache_limit: usize,
     /// Where the To-Do List's and the reminders' look through the folders kept on disk left

@@ -292,3 +292,45 @@ fn replies_made_before_this_version_get_their_arrow_once() {
     assert_eq!(asked(), 3, "never asked again");
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// What a message answers comes with it from Exchange (`PidTagInReplyToId`,
+/// `PidTagInternetReferences`), so a reply to mail sent to follow up is found by it; what the
+/// server says there is read as hostile: one line, bounded.
+#[test]
+fn what_a_message_answers_comes_with_it() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let reply = b"From: sam@example.org\r\nSubject: Re: Budget\r\nMessage-ID: <re@example.org>\r\nIn-Reply-To: <sent@studio.example>\r\nReferences: <first@example.org> <sent@studio.example>\r\n\r\nYes\r\n";
+    d.deliver(&inbox, reply, false, "2026-10-15T09:00:00Z");
+    d.deliver(&inbox, b"From: ana@example.org\r\nSubject: Plans\r\nMessage-ID: <plans@example.org>\r\n\r\nx\r\n", false, "2026-10-15T10:00:00Z");
+    let server = fake_ews::serve(d);
+    let dir = std::env::temp_dir().join(format!("quatrelle-ews-answers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
+    let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
+    let mut st = State::default();
+    list_folders(&c, &mut st, "a1").unwrap();
+    sync_folder(&c, &mut st, &store, "a1", "INBOX", &SyncOptions { prefetch: 0, ..Default::default() }).unwrap();
+    let msgs = store.load_folder("a1", "INBOX").unwrap().messages;
+    let m = msgs.iter().find(|m| m.subject == "Re: Budget").unwrap();
+    assert_eq!(m.in_reply_to, "sent@studio.example");
+    assert_eq!(m.references, ["first@example.org", "sent@studio.example"]);
+    let plain = msgs.iter().find(|m| m.subject == "Plans").unwrap();
+    assert!(plain.in_reply_to.is_empty() && plain.references.is_empty());
+
+    // Hostile: a line break can't start another header, and a long list is cut.
+    let long = (0..5000).map(|i| format!("&lt;r{i}@x.example&gt;")).collect::<Vec<_>>().join(" ");
+    let doc = parse(&format!(
+        "<m:Items><t:Message><t:Subject>s</t:Subject>\
+         <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x1042\" PropertyType=\"String\"/><t:Value>&lt;a@x.example&gt;&#13;&#10;Bcc: evil@x.example</t:Value></t:ExtendedProperty>\
+         <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x1039\" PropertyType=\"String\"/><t:Value>{long}</t:Value></t:ExtendedProperty>\
+         </t:Message></m:Items>"
+    ));
+    let it = doc.find("Message").unwrap();
+    let h = String::from_utf8(header_block(it)).unwrap();
+    assert!(!h.contains("\r\nBcc:"), "{h}");
+    let refs = h.lines().find(|l| l.starts_with("References: ")).unwrap();
+    assert!(refs.len() <= REFERENCES_CHARS + "References: ".len(), "{}", refs.len());
+    let _ = std::fs::remove_dir_all(store.root());
+}

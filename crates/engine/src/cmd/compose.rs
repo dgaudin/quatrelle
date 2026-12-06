@@ -31,7 +31,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update)
-            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (who it's from: a shared mailbox the account opens, or another address it may send from; empty: the account's own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "voting"?: string (voting buttons, `;`-separated: "Approve;Reject"; Exchange accounts)}"#)
+            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (who it's from: a shared mailbox the account opens, or another address it may send from; empty: the account's own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "voting"?: string (voting buttons, `;`-separated: "Approve;Reject"; Exchange accounts), "followUp"?: {"due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
         CommandSpec::new("compose.mailTips", "What the server says about the recipients", "Message", compose_mail_tips)
             .params(r#"{"refresh"?: bool (ask again, even if this set of recipients was asked about)}"#)
@@ -219,6 +219,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     {
         return Err(CmdError::Params(format!("no account `{a}`")));
     }
+    // Flagged to follow up once sent, as Follow Up › a day flags a message: read before anything
+    // changes.
+    let follow_up = super::home::sent_follow_up(s, v)?;
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
@@ -267,6 +270,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(at) = p::i64(v, "sendAfter") {
         c.send_after = (at > 0).then_some(at);
+    }
+    if let Some(f) = follow_up {
+        c.follow_up = f;
     }
     // Another account: from its own address, unless `from` says otherwise.
     if let Some(a) = &account {

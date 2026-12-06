@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Follow Up › Custom… and Add Reminder…: a flagged message's title, its start and due days
 //! and the time its reminder rings, as Outlook's small Follow Up window has them; or a task's
-//! start and due days and its reminder (Tasks › Follow Up › Custom…).
+//! start and due days and its reminder (Tasks › Follow Up › Custom…); or the due day and the
+//! reminder of the message being written, for its copy in Sent once it's sent (adapted from
+//! upstream d2f0df6).
 
 use quatrelle_engine::model::dates;
 use serde_json::Value;
@@ -31,6 +34,9 @@ pub struct FollowUpForm {
     /// A task's uid, when the form is for a task (`task.update`): no title then, the task's
     /// subject is its own.
     pub task: Option<String>,
+    /// For the message being written (`compose.update`'s `followUp`): its due day and its
+    /// reminder alone.
+    pub compose: bool,
 }
 
 impl FollowUpForm {
@@ -67,6 +73,30 @@ impl FollowUpForm {
             error: None,
             key: key.map(str::to_string),
             task: None,
+            compose: false,
+        }
+    }
+
+    /// Custom… (`dates`) or Add Reminder… for the message being written, as it's flagged. A
+    /// reminder not set yet is offered at eight in the morning of its day (today without one), or
+    /// at the next full hour once that's passed.
+    pub fn for_compose(c: &Compose, clock: &dates::Clock, dates: bool) -> FollowUpForm {
+        let f = c.follow_up.unwrap_or_default();
+        let today = dates::today(clock);
+        let at = f.reminder.unwrap_or_else(|| {
+            let eight = clock.utc(f.due.unwrap_or(today).saturating_mul(86_400).saturating_add(8 * 3600));
+            if eight > clock.now { eight } else { (clock.now.div_euclid(3600) + 1).saturating_mul(3600) }
+        });
+        let when = dates::civil(at, clock);
+        FollowUpForm {
+            due: f.due.map(pickers::text_of).unwrap_or_default(),
+            // Add Reminder… is for the reminder: it's on as the form opens.
+            remind: f.reminder.is_some() || !dates,
+            remind_day: format!("{:04}-{:02}-{:02}", when.year, when.month, when.day),
+            remind_time: format!("{:02}:{:02}", when.hour, when.minute),
+            dates,
+            compose: true,
+            ..Default::default()
         }
     }
 
@@ -98,6 +128,9 @@ impl FollowUpForm {
     /// The command the form's OK runs, with its params: `task.update` for a task, else
     /// `mail.flag` ([`Self::params`]).
     pub(crate) fn command(&self) -> (&'static str, Value) {
+        if self.compose {
+            return ("compose.update", json!({"followUp": self.follow_up()}));
+        }
         let Some(uid) = &self.task else { return ("mail.flag", self.params()) };
         let day = |text: &str| {
             let text = text.trim();
@@ -134,6 +167,14 @@ impl FollowUpForm {
             o.insert("key".into(), json!(k));
         }
         p
+    }
+
+    /// What `compose.update` is given as its `followUp`: the due day (`none` for an empty one) and
+    /// the reminder's time, or `none`.
+    fn follow_up(&self) -> Value {
+        let due = self.due.trim();
+        let reminder = if self.remind { json!(format!("{}T{}", self.remind_day.trim(), self.remind_time.trim())) } else { json!("none") };
+        json!({"due": if due.is_empty() { "none" } else { due }, "reminder": reminder})
     }
 
     /// Says what's wrong with the form, if anything: days as `YYYY-MM-DD`, a reminder's time as
@@ -176,7 +217,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     ui.set_width(380.0);
     title(ui, t, if f.dates { "Custom Follow Up" } else { "Add Reminder" });
     let today = dates::today(&s.clock);
-    if f.dates && f.task.is_none() {
+    if f.dates && f.task.is_none() && !f.compose {
         egui::Grid::new("follow-up-title").num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
             ui.label(RichText::new(tl!("Title")).color(t.dim));
             ui.add(egui::TextEdit::singleline(&mut f.title).desired_width(280.0).hint_text(tl!("Follow up")));
@@ -186,7 +227,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     if f.dates {
         ui.add_space(4.0);
         egui::Grid::new("follow-up-dates").num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
-            for (label, text, id) in [("Start date", &mut f.start, "follow-up-start"), ("Due date", &mut f.due, "follow-up-due")] {
+            let start = (!f.compose).then_some(("Start date", &mut f.start, "follow-up-start"));
+            for (label, text, id) in start.into_iter().chain([("Due date", &mut f.due, "follow-up-due")]) {
                 ui.label(RichText::new(tl!(label)).color(t.dim));
                 ui.horizontal(|ui| {
                     pickers::date(ui, t, id, text, today);

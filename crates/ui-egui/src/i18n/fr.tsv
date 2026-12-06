@@ -3191,3 +3191,7 @@ kind	Home	Domicile
 	For mail to	Pour le courrier de
 	A rule couldn't move mail into {folder}: not between these accounts yet	Une règle n’a pas pu déplacer de courrier dans {folder} : pas encore entre ces comptes
 	a rule on the server can't move mail into another account	une règle sur le serveur ne peut pas déplacer de courrier dans un autre compte
+	Follow up · Due today	Assurer un suivi · Échéance aujourd’hui
+	Follow up · Due {date}	Assurer un suivi · Échéance : {date}
+	Flag it in Sent Items to follow up: a reply to it marks it complete	L’indiquer dans Éléments envoyés pour en assurer le suivi : une réponse le marque comme terminé
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Le courrier envoyé à suivre n’a pas pu être lu : une réponse ne le marquera pas comme terminé

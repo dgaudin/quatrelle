@@ -3199,3 +3199,7 @@ kind	Home	住宅
 	For mail to	适用于发送到
 	A rule couldn't move mail into {folder}: not between these accounts yet	规则无法将邮件移到 {folder}: 这些帐户之间暂不支持
 	a rule on the server can't move mail into another account	服务器上的规则无法将邮件移到其他帐户
+	Follow up · Due today	后续标志 · 今天到期
+	Follow up · Due {date}	后续标志 · {date} 到期
+	Flag it in Sent Items to follow up: a reply to it marks it complete	在“已发送邮件”中标记以便后续处理：收到回复后将其标记为已完成
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	无法读取需后续处理的已发送邮件：收到回复也不会将其标记为已完成

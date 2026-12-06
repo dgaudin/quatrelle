@@ -95,6 +95,8 @@ impl Session {
             files_coming: Default::default(),
             aside_on_disk: HashSet::new(),
             pending_marks: BTreeMap::new(),
+            reply_watches: Vec::new(),
+            draft_follow_ups: Vec::new(),
             cache_limit: CACHE_MESSAGES,
             #[cfg(target_arch = "wasm32")]
             todo_scan: std::sync::atomic::AtomicUsize::new(0),

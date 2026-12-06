@@ -445,6 +445,7 @@ impl Dialog {
                 | Dialog::WordCount(..)
                 | Dialog::Templates(_)
         ) || matches!(self, Dialog::Signature(f) if f.insert)
+            || matches!(self, Dialog::FollowUp(f) if f.compose)
     }
 
     /// Show a refused submit's error on the dialog's own error line. False when it has none

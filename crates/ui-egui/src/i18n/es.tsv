@@ -3191,3 +3191,7 @@ kind	Home	Particular
 	For mail to	Para el correo de
 	A rule couldn't move mail into {folder}: not between these accounts yet	Una regla no pudo mover correo a {folder}: aún no entre estas cuentas
 	a rule on the server can't move mail into another account	una regla en el servidor no puede mover correo a otra cuenta
+	Follow up · Due today	Seguimiento · Vence hoy
+	Follow up · Due {date}	Seguimiento · Vence el {date}
+	Flag it in Sent Items to follow up: a reply to it marks it complete	Marcarlo en Elementos enviados para hacerle seguimiento: una respuesta lo marca como completado
+	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	No se pudo leer el correo enviado con seguimiento: una respuesta no lo marcará como completado

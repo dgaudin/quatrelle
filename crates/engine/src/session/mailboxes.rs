@@ -21,7 +21,7 @@ pub use directory::{DirectoryAnswer, directory_people, fill_name};
 mod folder_edits;
 pub(crate) use folder_edits::FolderCopy;
 mod follow_up;
-pub(crate) use follow_up::{FollowUpDays, MAX_FOLLOW_UP};
+pub(crate) use follow_up::{FollowUpDays, MAX_FOLLOW_UP, written_message_id};
 mod mailbox_settings;
 mod nav;
 pub(crate) use nav::ListNav;
