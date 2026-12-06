@@ -2,9 +2,13 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The store: where Quatrelle keeps its data, and the folders of its own for the files it hands
-//! to other apps (attachments opened, pictures and video frames made of them).
+//! to other apps (attachments opened, pictures and video frames made of them, messages printed
+//! at once), cleared as it closes ([`handed`]).
 
 use crate::*;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod handed;
 
 /// The app folder (the account list, the app's state): the per-user one
 /// ([`location::base_root`]); `QUATRELLE_DATA` overrides it. The accounts' data files are in
@@ -29,23 +33,44 @@ pub fn env_data_dir() -> Option<PathBuf> {
 /// could be made first by another user, who could then read the attachments put in it or plant
 /// links that a write would follow (PdfCraft and GridCraft found). There it is under
 /// `$XDG_RUNTIME_DIR` (the user's own, 0700) or the user's cache folder, owner-only. Windows' and
-/// macOS's temporary folders are the user's already. `None` in the browser, or when it can't be
-/// made.
+/// macOS's temporary folders are the user's already. For the kinds of files handed to other apps
+/// ([`HANDED`]) it is this Quatrelle's own folder inside, which it clears as it closes and no
+/// other Quatrelle running touches ([`handed`]). `None` in the browser, or when it can't be made.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn scratch_dir(name: &str) -> Option<PathBuf> {
-    let dir = if cfg!(all(unix, not(target_os = "macos"))) {
+    let dir = shared_dir(name)?;
+    if !HANDED.contains(&name) {
+        return Some(dir);
+    }
+    let own = dir.join(&handed::instance().tag);
+    fs::create_dir_all(&own).ok()?;
+    Some(own)
+}
+
+/// Where the user's folder `name` is ([`scratch_dir`]), whether it's there or not.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn scratch_path(name: &str) -> Option<PathBuf> {
+    if cfg!(all(unix, not(target_os = "macos"))) {
         let base = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(dirs::cache_dir)?;
-        let own = base.join("quatrelle");
-        fs::create_dir_all(&own).ok()?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&own, fs::Permissions::from_mode(0o700)).ok()?;
-        }
-        own.join(name)
+        Some(base.join("quatrelle").join(name))
     } else {
-        std::env::temp_dir().join(format!("quatrelle-{name}"))
-    };
+        Some(std::env::temp_dir().join(format!("quatrelle-{name}")))
+    }
+}
+
+/// The user's folder `name`, shared by every Quatrelle they run, made when missing (owner-only on
+/// Linux and the BSDs).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn shared_dir(name: &str) -> Option<PathBuf> {
+    let dir = scratch_path(name)?;
+    #[cfg(unix)]
+    if cfg!(not(target_os = "macos"))
+        && let Some(own) = dir.parent()
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::create_dir_all(own).ok()?;
+        fs::set_permissions(own, fs::Permissions::from_mode(0o700)).ok()?;
+    }
     fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -56,19 +81,21 @@ pub fn scratch_dir(_name: &str) -> Option<PathBuf> {
     None
 }
 
-/// The [`scratch_dir`]s Quatrelle puts mail in: attachments opened with other apps, and the
-/// pictures and video frames made of them; and the pictures pasted in a Teams conversation's box.
-pub const SCRATCH: [&str; 4] = ["open", "thumbs", "frames", "teams"];
+/// The kinds of files handed to other apps, each in a [`scratch_dir`] of this Quatrelle's own:
+/// attachments opened, the pictures and video frames made of them, and messages printed at once
+/// (the PDF the printing program reads).
+pub const HANDED: [&str; 4] = ["open", "thumbs", "frames", "print"];
 
-/// Remove what's in the [`SCRATCH`] folders (issue #4: nothing of an online-only account, or a
-/// portable copy, stays behind). A file another app still has open stays.
-pub fn clear_scratch() {
-    for name in SCRATCH {
-        if let Some(dir) = scratch_dir(name) {
-            let _ = fs::remove_dir_all(&dir);
-        }
-    }
-}
+/// As Quatrelle closes, a file handed to another app this long ago or less stays: that app may
+/// not have opened it yet. Quatrelle hands a file over and goes on (Windows' shell, `open` on a
+/// Mac, `xdg-open`, each started without waiting), and the app reads it once it has started,
+/// seconds later for a viewer, longer for Word or LibreOffice: removed meanwhile, it isn't
+/// found. It goes at the next close.
+pub const JUST_HANDED: std::time::Duration = std::time::Duration::from_secs(2 * 60);
+
+/// As Quatrelle starts, what a Quatrelle that has ended left (a crash, or a file an app held at
+/// its last close) goes once it's this old: an app may have it open still.
+pub const LEFT_OVER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 /// How long a picture pasted in a Teams conversation's box is kept in its [`scratch_dir`] past
 /// its last change, across restarts: a message still waiting in the outbox may name it (one too

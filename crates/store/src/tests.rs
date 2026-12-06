@@ -5,6 +5,7 @@ use quatrelle_model::{Flag, Flags};
 
 use super::*;
 
+mod handed;
 mod held;
 mod journal;
 mod keymap;

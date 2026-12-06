@@ -285,13 +285,12 @@ impl App {
         if let Some(w) = &mut self.settings {
             w.close();
         }
-        // Issue #4: attachments handed to other apps, and pictures made of them, go with
-        // Quatrelle when it's portable or keeps an account online only (one still open in an
-        // app stays until that app lets it go).
+        // Files this Quatrelle handed to other apps (attachments opened, pictures made of them,
+        // messages printed at once) go with it (issue #336); one an app still holds open stays,
+        // for later. Never another Quatrelle's still running, nor anything in the data folders.
         let s = &self.app.session;
-        if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) {
-            quatrelle_engine::store::clear_scratch();
-        }
+        let cleared = quatrelle_engine::store::clear_scratch(portable::handed_kept_on_close(s), &portable::data_folders(s.store.as_ref()));
+        log::info!("closing: {cleared} files handed to other apps cleared");
         // The lines logged are written on the log's thread: written before Quatrelle ends.
         log::logger().flush();
         // macOS: end here, before eframe tears the window down. AccessKit's macOS adapter
@@ -388,6 +387,16 @@ fn main() -> eframe::Result {
         log::info!("{} started; log at {}", args::version_line(), path.display());
     }
     logfile::log_panics();
+    // What Quatrelles that have ended handed to other apps (a crash, a file held at their last
+    // close) goes once it's a day old (issue #336), on a thread of its own; this one's lock is
+    // taken there. Not by a launch that handed over to the running window (it left above).
+    let data_folders: Vec<PathBuf> = [root.clone(), files.clone()].into_iter().flatten().collect();
+    if let Err(e) = std::thread::Builder::new()
+        .name("left-over".into())
+        .spawn(move || quatrelle_engine::store::clear_scratch(quatrelle_engine::store::LEFT_OVER, &data_folders))
+    {
+        log::warn!("what other apps were handed before stays: {e}");
+    }
     desktop::memory::give_back_freed_memory();
     if let Some(dir) = &portable.dir {
         log::info!("portable: everything is kept in {}", dir.display());

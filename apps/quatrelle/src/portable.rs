@@ -79,9 +79,36 @@ fn writable(dir: &Path) -> Result<(), String> {
     quatrelle_engine::store::check_writable(dir).map_err(|e| e.to_string())
 }
 
+/// How recently handed to another app a file is kept as Quatrelle closes: one handed a moment
+/// ago may not be open in its app yet ([`JUST_HANDED`](quatrelle_engine::store::JUST_HANDED)),
+/// unless Quatrelle is to leave nothing behind (issue #4: a portable copy, or an account kept
+/// online only), when everything it handed goes.
+pub fn handed_kept_on_close(s: &quatrelle_engine::Session) -> std::time::Duration {
+    if s.portable || s.accounts.iter().any(|a| a.config.keeps_online()) { std::time::Duration::ZERO } else { quatrelle_engine::store::JUST_HANDED }
+}
+
+/// The folders Quatrelle keeps its data in, which a clear of the files handed to other apps never
+/// touches: the data folder, and the folder of the accounts' data files.
+pub fn data_folders(store: Option<&quatrelle_engine::store::Store>) -> Vec<PathBuf> {
+    store.map(|s| [Some(s.root().to_path_buf()), s.data_files_dir()].into_iter().flatten().collect()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #336: closing clears what was handed to other apps for everyone, all but what was
+    /// handed a moment ago; a portable copy, or one keeping an account online only, leaves
+    /// nothing (issue #4). Only those cleared anything before.
+    #[test]
+    fn closing_clears_what_other_apps_were_handed() {
+        use quatrelle_engine::model::dates::Clock;
+        let mut s = quatrelle_engine::Session::open(None, Clock::new(0, 0));
+        assert_eq!(handed_kept_on_close(&s), quatrelle_engine::store::JUST_HANDED);
+        s.portable = true;
+        assert_eq!(handed_kept_on_close(&s), std::time::Duration::ZERO);
+        assert!(data_folders(None).is_empty());
+    }
 
     fn temp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("quatrelle-portable-{tag}-{}", std::process::id()));

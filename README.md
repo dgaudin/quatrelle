@@ -155,6 +155,17 @@ published or `site/` changes on `main`).
 The desktop app and the CLI share the cache (`%APPDATA%\Quatrelle`, `~/Library/Application Support/Quatrelle`
 or `~/.local/share/quatrelle`; override with `--data DIR` or `QUATRELLE_DATA`).
 
+An attachment opened in another app, a message printed at once, and the pictures and video
+frames made of attachments are handed over as files in a temporary folder of your own
+(`quatrelle-open`, `quatrelle-print`, `quatrelle-thumbs` and `quatrelle-frames` in your temporary
+folder on Windows and macOS; `quatrelle` in `$XDG_RUNTIME_DIR` or `~/.cache` on Linux), each
+running Quatrelle in a folder of its own there. Quatrelle clears its own when it closes, but for
+those handed over in the last two minutes, which their app may not have opened yet, and on
+Windows a file an app still has open; what's left goes at a later close, or at a start once it's
+a day old. Another Quatrelle still running keeps its files, and nothing in your data folders or
+saved elsewhere is touched. A portable copy, or one keeping an account online only, leaves
+nothing of its own there.
+
 ## Architecture
 
 | Layer | Crate | Job |

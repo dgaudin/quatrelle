@@ -701,8 +701,10 @@ pub use bodies::ARRIVALS_MAX;
 use files::{Files, Routed};
 pub use folders::{NOTED_MAX, NoteGuard, Noted};
 #[cfg(not(target_arch = "wasm32"))]
+pub use scratch::handed::clear_scratch;
+#[cfg(not(target_arch = "wasm32"))]
 pub use scratch::remove_older;
-pub use scratch::{PASTED_KEPT, SCRATCH, clear_scratch, default_root, env_data_dir, scratch_dir};
+pub use scratch::{HANDED, JUST_HANDED, LEFT_OVER, PASTED_KEPT, default_root, env_data_dir, scratch_dir};
 
 mod accounts;
 mod atomic;

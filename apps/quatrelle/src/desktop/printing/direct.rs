@@ -12,11 +12,12 @@
 //!   `shell\print\command`), as Explorer's Print runs it, the file in place of its `%1`. Run
 //!   only from a fixed drive (never from a network share, nor a path Windows would search),
 //!   and only an `.exe`. Edge, Windows' own PDF viewer, registers none: then there's no way
-//!   here. The app reads the file after it's started, so the file stays, and is removed at a
-//!   later print once it's an hour old.
+//!   here. The app reads the file after it's started, so the file stays, and goes as Quatrelle
+//!   closes once it's two minutes old, as an attachment opened does (`store::clear_scratch`).
 //!
 //! The PDF is written to a file of its own (read and written by the user alone, 0600 on Unix)
-//! in a folder Quatrelle makes for it (0700), under a name Quatrelle gives (the title made
+//! in a folder Quatrelle makes for it (0700) inside this Quatrelle's own folder of files handed
+//! to other apps (`store::scratch_dir("print")`), under a name Quatrelle gives (the title made
 //! safe): nothing a sender or a server chose decides where it goes.
 
 use std::path::{Path, PathBuf};
@@ -93,30 +94,17 @@ fn safe_name(title: &str) -> String {
     if name.is_empty() { "Quatrelle".to_string() } else { name.to_string() }
 }
 
-/// Where print jobs' folders go: the system's temporary folder on Unix (each job's folder
-/// made anew there, never one found), a folder of Quatrelle's in the user's own temporary
-/// folder on Windows (where old jobs are cleared from).
-fn jobs_root() -> PathBuf {
-    #[cfg(windows)]
-    {
-        std::env::temp_dir().join("Quatrelle print")
-    }
-    #[cfg(not(windows))]
-    {
-        std::env::temp_dir()
-    }
+/// Where print jobs' folders go: this Quatrelle's own folder of messages printed, the user's
+/// alone, which it clears as it closes and no other Quatrelle running touches.
+fn jobs_root() -> std::io::Result<PathBuf> {
+    quatrelle_engine::store::scratch_dir("print").ok_or_else(|| std::io::Error::other("no folder of the user's own to put it in"))
 }
 
 /// A new folder for one print job, made by this call (an existing one is never used), the
 /// user's alone.
 fn job_folder() -> std::io::Result<PathBuf> {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let root = jobs_root();
-    #[cfg(windows)]
-    {
-        std::fs::create_dir_all(&root)?;
-        clear_old_jobs(&root);
-    }
+    let root = jobs_root()?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
     let mut last = std::io::Error::other("no folder");
     for _ in 0..8 {
@@ -151,19 +139,6 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 fn remove_job(dir: &Path) {
     if let Err(e) = std::fs::remove_dir_all(dir) {
         log::warn!("printing: {} couldn't be removed: {e}", dir.display());
-    }
-}
-
-/// Jobs' folders an hour old or more removed: their app has read them by then.
-#[cfg(windows)]
-fn clear_old_jobs(root: &Path) {
-    let Ok(entries) = std::fs::read_dir(root) else { return };
-    for e in entries.flatten().take(1000) {
-        let old = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() >= 3600);
-        let ours = e.file_name().to_string_lossy().starts_with("quatrelle-print-");
-        if old && ours && e.file_type().is_ok_and(|t| t.is_dir()) {
-            remove_job(&e.path());
-        }
     }
 }
 
@@ -343,6 +318,20 @@ mod tests {
         assert_eq!(fill(r#"/p "%1""#, odd), format!(r#"/p "{odd}""#));
         assert_eq!(split(r#""C:\unterminated"#), None);
         assert_eq!(split("  "), None);
+    }
+
+    /// A print job's folder is made anew in this Quatrelle's own folder of messages printed,
+    /// which closing clears as it clears attachments opened (issue #336); every one stayed in the
+    /// temporary folder, an hour at least on Windows.
+    #[test]
+    fn a_print_job_goes_where_closing_clears() {
+        let dir = job_folder().unwrap();
+        assert_eq!(dir.parent(), quatrelle_engine::store::scratch_dir("print").as_deref());
+        assert!(quatrelle_engine::store::HANDED.contains(&"print"));
+        let next = job_folder().unwrap();
+        assert_ne!(next, dir, "each job a folder of its own");
+        remove_job(&dir);
+        remove_job(&next);
     }
 
     #[test]

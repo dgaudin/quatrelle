@@ -27,11 +27,21 @@ fn scratch_folders_are_the_users_own() {
     let _ = fs::remove_dir(&a);
 }
 
-/// What is cleared of those folders when Quatrelle goes takes in the pictures pasted in a Teams
-/// conversation's box.
+/// The files handed to other apps go in a folder of this Quatrelle's own inside the user's, by
+/// kind, messages printed at once among them; it holds its lock while it runs. The others' stay
+/// shared.
 #[test]
-fn the_scratch_folders_cleared_take_in_teams() {
-    assert!(SCRATCH.contains(&"teams"), "{SCRATCH:?}");
+fn handed_files_go_in_a_folder_of_this_quatrelles_own() {
+    assert_eq!(HANDED, ["open", "thumbs", "frames", "print"]);
+    let own = scratch_dir("open").unwrap();
+    let tag = own.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(crate::scratch::handed::is_tag(&tag), "{tag}");
+    assert_eq!(own.parent(), crate::scratch::scratch_path("open").as_deref());
+    assert_eq!(scratch_dir("print").unwrap().file_name(), own.file_name(), "one tag for every kind");
+    let lock = crate::scratch::scratch_path(crate::scratch::handed::LOCKS).unwrap().join(format!("{tag}.lock"));
+    let other = fs::File::open(&lock).unwrap();
+    assert!(matches!(other.try_lock(), Err(fs::TryLockError::WouldBlock)), "held while it runs");
+    assert_eq!(scratch_dir("teams"), crate::scratch::scratch_path("teams"), "pasted pictures stay shared, kept across starts");
 }
 
 /// Quatrelle starting lets go of the pictures pasted more than a week ago, and only of them: a
