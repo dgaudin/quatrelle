@@ -293,14 +293,13 @@ impl App {
         log::info!("closing: {cleared} files handed to other apps cleared");
         // The lines logged are written on the log's thread: written before Quatrelle ends.
         log::logger().flush();
-        // macOS: end here, before eframe tears the window down. AccessKit's macOS adapter
-        // subclasses the window's content view and puts its class back on teardown; AppKit's
-        // Touch Bar support observes that view, so in the next display cycle it throws ("not
-        // registered") and quitting ends in a crash report (DeckCraft and GridCraft found). Every
-        // way of quitting comes here, and nothing after it is needed: the window's state is
-        // saved, the log written and the data files keep what they committed.
-        #[cfg(target_os = "macos")]
-        std::process::exit(0);
+        // On a Mac, or once the graphics device was lost, end here, before eframe tears the
+        // window down (`graphics::ends_before_teardown`). Every way of quitting comes here, and
+        // nothing after it is needed: the window's state is saved, the log written and the data
+        // files keep what they committed.
+        if graphics::ends_before_teardown(cfg!(target_os = "macos"), self.lost.as_ref().is_some_and(graphics::LostWatch::lost)) {
+            std::process::exit(0);
+        }
     }
 }
 

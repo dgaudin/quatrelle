@@ -324,6 +324,18 @@ impl LostWatch {
     }
 }
 
+/// Whether Quatrelle ends as it closes, before eframe tears the window down:
+/// - on a Mac: AccessKit's macOS adapter subclasses the window's content view and puts its class
+///   back on teardown; AppKit's Touch Bar support observes that view, so in the next display cycle
+///   it throws ("not registered") and quitting ended in a crash report (DeckCraft and GridCraft
+///   found);
+/// - once the graphics device was lost ([`LostWatch`]): wgpu's Vulkan backend panics tearing down
+///   the swapchain of a lost device (gfx-rs/wgpu#9277), and the close that follows a driver reset
+///   ended in "the window couldn't open" (as VectorCraft found).
+pub fn ends_before_teardown(mac: bool, device_lost: bool) -> bool {
+    mac || device_lost
+}
+
 /// Whether this is a 32-bit build (the Windows x86 release).
 fn thirty_two_bit() -> bool {
     cfg!(target_pointer_width = "32")
@@ -387,6 +399,15 @@ mod tests {
             }
             std::thread::yield_now();
         }
+    }
+
+    /// Quatrelle ends before the window is torn down on a Mac, and anywhere once the graphics
+    /// device was lost; otherwise eframe closes it.
+    #[test]
+    fn it_ends_before_teardown_on_a_mac_or_a_lost_device() {
+        assert!(!ends_before_teardown(false, false));
+        assert!(ends_before_teardown(true, false));
+        assert!(ends_before_teardown(false, true), "a lost device's swapchain panics as it's torn down");
     }
 
     /// A real device, destroyed as a driver reset takes it: the watch sees it lost, and asking
