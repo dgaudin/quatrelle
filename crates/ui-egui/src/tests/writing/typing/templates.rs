@@ -165,3 +165,57 @@ fn a_click_inside_my_templates_choosing_nothing_keeps_it_open() {
     assert!(!drawn(&ctx, &mut a).iter().any(|s| s == "Directions"), "closed by a choice");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// What's typed in the templates' dialog, as the person would.
+fn typed(a: &mut MailApp, title: &str, text: &str) {
+    if let Some(crate::Dialog::Templates(f)) = a.ui.dialog.as_mut() {
+        (f.title, f.compose.body) = (title.into(), text.into());
+    }
+}
+
+/// The dialog's title and text, as they are.
+fn written(a: &MailApp) -> Option<(String, String)> {
+    match a.ui.dialog.as_ref() {
+        Some(crate::Dialog::Templates(f)) => Some((f.title.clone(), f.compose.body.clone())),
+        _ => None,
+    }
+}
+
+/// Review 1.8, Z5-2: a template the engine won't keep (as many as it keeps already) leaves the
+/// dialog open on what was written, saying why: on Save, and on switching to another one.
+#[test]
+fn a_template_refused_stays_written_and_says_why() {
+    let (mut a, ctx, dir) = writing("templates-refused");
+    for n in 2..quatrelle_engine::TEMPLATES_MAX {
+        a.run("templates.save", json!({"title": format!("Kept {n}"), "text": "x"}));
+    }
+    assert_eq!(a.session.templates().len(), quatrelle_engine::TEMPLATES_MAX);
+    a.act(crate::Action::Templates { new: true, text: None });
+    typed(&mut a, "Overflow", "Twenty lines of it");
+    let want = Some(("Overflow".to_string(), "Twenty lines of it".to_string()));
+    click_text(&ctx, &mut a, "Save");
+    assert_eq!(written(&a), want, "the dialog stays open on what was written");
+    assert!(drawn(&ctx, &mut a).iter().any(|s| s.contains("delete one first")), "why, said in it");
+    click_text(&ctx, &mut a, "New");
+    assert_eq!(written(&a), want, "not lost on switching either");
+    assert!(a.session.template("Overflow").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Review 1.8, Z5-2: Escape closes the templates' dialog as Cancel does, putting back what it
+/// changed (a template saved on switching).
+#[test]
+fn escape_puts_the_templates_back_as_cancel_does() {
+    let (mut a, ctx, dir) = writing("templates-escape");
+    a.act(crate::Action::Templates { new: true, text: None });
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    typed(&mut a, "Parking", "Behind the building.");
+    click_text(&ctx, &mut a, "New");
+    assert!(a.session.template("Parking").is_some(), "saved on switching to a new one");
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(a.ui.dialog.is_none(), "closed");
+    assert!(a.session.template("Parking").is_none(), "Escape took it back");
+    assert_eq!(a.session.templates().len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}

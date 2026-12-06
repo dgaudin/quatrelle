@@ -26,6 +26,8 @@ pub struct TemplatesForm {
     loaded: Value,
     /// The templates as the dialog opened: what Cancel puts back.
     before: Vec<Template>,
+    /// Why the engine refused to keep it, said above the buttons.
+    pub(crate) error: Option<String>,
 }
 
 impl TemplatesForm {
@@ -41,6 +43,7 @@ impl TemplatesForm {
             editor: SignatureEditor(crate::rich_edit::Editor::new(crate::rich_edit::TEMPLATE_ID)),
             loaded: Value::Null,
             before,
+            error: None,
         };
         let first = f.titles.first().cloned().filter(|_| !new && text.is_none());
         f.load(s, first.as_deref());
@@ -63,6 +66,7 @@ impl TemplatesForm {
         self.compose = Compose { id: crate::rich_edit::TEMPLATE_ID, body, styles, size: s.prefs.compose_size, ..Default::default() };
         self.editor = SignatureEditor(crate::rich_edit::Editor::new(crate::rich_edit::TEMPLATE_ID));
         self.loaded = self.params();
+        self.error = None;
     }
 
     /// The one being edited as `templates.save` takes it.
@@ -97,26 +101,33 @@ impl TemplatesForm {
         !self.title.trim().is_empty() && !self.compose.body.trim().is_empty() && self.title_problem().is_none()
     }
 
-    /// Save the one being edited, if it changed: the list then names it as saved.
-    fn save(&mut self, acts: &mut Vec<Action>) {
+    /// Save the one being edited, if it changed (whether it did); then close (`then` `None`) or
+    /// edit the one `then` names. Done once the engine has kept it ([`Self::saved`]).
+    fn save(&mut self, acts: &mut Vec<Action>, then: Option<Option<String>>) -> bool {
         let params = self.params();
         if params == self.loaded {
-            return;
+            return false;
         }
-        acts.push(Action::Run("templates.save", params));
+        self.error = None;
+        acts.push(Action::SaveTemplate { params, then });
+        true
+    }
+
+    /// The one being edited was kept: the list names it as saved; then template `next` is
+    /// edited (`None`: a new one).
+    pub(crate) fn saved(&mut self, s: &Session, next: Option<&str>) {
         let title = quatrelle_engine::template_title(&self.title).unwrap_or_default();
         if let Some(was) = self.editing.take() {
             self.titles.retain(|n| !quatrelle_engine::same_name(n, &was));
         }
         self.titles.retain(|n| !quatrelle_engine::same_name(n, &title));
         self.titles.push(title.clone());
-        self.editing = Some(title);
-        self.loaded = self.params();
+        self.load(s, next);
     }
 
     /// Put the templates back as they were when the dialog opened (Cancel): those made since go,
     /// those changed or deleted come back as they were.
-    fn put_back(&self, s: &Session, acts: &mut Vec<Action>) {
+    pub(crate) fn put_back(&self, s: &Session, acts: &mut Vec<Action>) {
         let now = s.templates();
         let had = |title: &str| self.before.iter().any(|b| quatrelle_engine::same_name(&b.title, title));
         for t in now.iter().filter(|t| !had(&t.title)) {
@@ -157,11 +168,11 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
             f.load(s, next.as_deref());
         }
     });
-    // Saved first; one that can't be (its title, its text) stays, to be put right.
-    if let Some(next) = pick.filter(|_| f.is_empty() || f.ready()) {
-        if !f.is_empty() {
-            f.save(acts);
-        }
+    // Saved first; one that can't be (its title, its text) stays, to be put right, as does one
+    // the engine refuses.
+    if let Some(next) = pick.filter(|_| f.is_empty() || f.ready())
+        && (f.is_empty() || !f.save(acts, Some(next.clone())))
+    {
         f.load(s, next.as_deref());
     }
     ui.add_space(6.0);
@@ -189,11 +200,12 @@ pub(super) fn draw(ui: &mut Ui, f: &mut TemplatesForm, s: &Session, t: &Tokens, 
             crate::rich_edit::link_dialog(ui, t, &mut editor.0, compose);
         });
     });
+    if let Some(e) = &f.error {
+        ui.label(RichText::new(e.as_str()).color(t.danger).small());
+    }
     let (ok, cancel) = buttons(ui, t, "Save", f.is_empty() || f.ready());
-    if ok {
-        if !f.is_empty() {
-            f.save(acts);
-        }
+    // Closed once it's kept.
+    if ok && (f.is_empty() || !f.save(acts, None)) {
         return false;
     }
     // Cancel: nothing changed, what was saved on switching or deleted here included.

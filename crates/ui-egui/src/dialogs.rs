@@ -475,6 +475,7 @@ impl Dialog {
             Dialog::SendCalendar(f) => f.error = Some(e),
             Dialog::CopyCalendar(f) => f.error = Some(e),
             Dialog::SaveView(f) => f.error = Some(e),
+            Dialog::Templates(f) => f.error = Some(e),
             Dialog::SubscribeCalendar { error, .. } | Dialog::OpenSharedMailbox { error, .. } => *error = Some(e),
             _ => return false,
         }
@@ -659,6 +660,15 @@ pub(crate) fn show(
     // Escape, or a click outside, is a no: the safe answer to a question about a password.
     if closing && let Dialog::TrustDomain { account, site } = d {
         acts.push(Action::Run("account.refuseDomain", json!({"account": account, "domain": site})));
+    }
+    // My templates: Escape is its Cancel, what it changed put back (not again after Cancel). In
+    // the main window Escape is taken before (`app/keys.rs`, which does the same); here, over a
+    // message's own window.
+    if closing
+        && keep
+        && let Dialog::Templates(f) = d
+    {
+        f.put_back(s, acts);
     }
     // The question about purging: Escape or a click outside is a no, back to the list.
     if closing && let Dialog::Recover(f) = d {

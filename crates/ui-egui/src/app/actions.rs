@@ -8,6 +8,7 @@ use crate::*;
 mod attachments;
 mod pictures;
 mod teams;
+mod templates;
 
 impl MailApp {
     /// New mail and Teams' new messages: desktop notifications, and the unread count in the window
@@ -576,6 +577,7 @@ impl MailApp {
             Action::Templates { new, text } => {
                 self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
             }
+            Action::SaveTemplate { params, then } => self.save_template(&params, then),
             Action::InsertSignature => {
                 let r = self.session.run("compose.insertSignature", &json!({"at": self.picture_at()}));
                 match r {

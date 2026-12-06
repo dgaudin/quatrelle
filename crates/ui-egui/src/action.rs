@@ -160,6 +160,13 @@ pub enum Action {
         new: bool,
         text: Option<Box<(String, quatrelle_engine::mime::rich::Styles)>>,
     },
+    /// My templates' one being edited, kept (`templates.save`'s params); then the dialog closes
+    /// (`then` `None`: Save) or edits another (`Some`: the one picked, `None` in it for a new one).
+    /// Refused, the dialog stays on what was written, saying why.
+    SaveTemplate {
+        params: Value,
+        then: Option<Option<String>>,
+    },
     /// Paste a picture from the clipboard, if there is one.
     PastePicture,
     /// Put a picture pasted (a screenshot: its PNG) in the message being written.
