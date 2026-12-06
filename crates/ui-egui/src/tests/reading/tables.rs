@@ -500,3 +500,40 @@ fn a_flexbox_row_that_wraps_puts_its_boxes_side_by_side() {
     assert!(before.y < at[0].y && after.y > at[5].y, "between the words before and after");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A help desk's table of values in the column of its notice (#389): four columns, a heading
+/// row and a row of values, inside the notice's 600-pixel table. In a pane too narrow for its
+/// words its columns stay side by side (scrolled), not one cell to a line.
+#[test]
+fn a_table_of_values_in_another_table_keeps_its_columns_in_a_narrow_pane() {
+    use egui::Shape;
+    let head = |w: u32, text: &str| format!("<th width={w}>{text}</th>");
+    let html = format!(
+        r#"<table width="600" align="center"><tr><td><p>Hello,</p><table border="1"><tr>{}{}{}{}</tr><tr><td>4815162342</td><td>7f3e9a2c-61b4</td><td>1 250,00</td><td>01.12.2026</td></tr></table></td></tr></table>"#,
+        head(110, "Article"),
+        head(450, "OMNI identifier"),
+        head(100, "Amount"),
+        head(120, "Date")
+    );
+    let (mut a, dir) = app_with_html("nested-values", "Request 1", &html);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let k = a.session.list.iter().find(|m| m.subject == "Request 1").map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    let pos = |shapes: &[Shape], text: &str| {
+        shapes.iter().find_map(|s| match s {
+            Shape::Text(t) if t.galley.text() == text => Some(t.pos),
+            _ => None,
+        })
+    };
+    // Narrow pane (900-point window): the nested table's headings on one row, side by side.
+    let mut shown = Vec::new();
+    for _ in 0..30 {
+        shown = frame_shapes(&ctx, &mut a, vec![], egui::vec2(900.0, 900.0));
+    }
+    let (p1, p2) = (pos(&shown, "Article"), pos(&shown, "OMNI identifier"));
+    let texts: Vec<String> =
+        shown.iter().filter_map(|s| if let Shape::Text(t) = s { Some(t.galley.text().chars().take(24).collect()) } else { None }).collect();
+    assert!(p1.zip(p2).is_some_and(|(a, b)| (a.y - b.y).abs() < 30.0 && (b.x - a.x) > 50.0), "side by side: {p1:?} {p2:?} in {texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
