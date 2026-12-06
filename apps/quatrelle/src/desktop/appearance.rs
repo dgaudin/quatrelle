@@ -18,6 +18,8 @@ use quatrelle_ui_egui::theme::SystemStyle;
 
 mod text_scale;
 pub(crate) use text_scale::SystemScale;
+#[cfg(all(unix, not(target_os = "macos")))]
+use text_scale::{GnomeSaid, GnomeText};
 
 /// How often the desktop's settings are read again.
 const EVERY: Duration = Duration::from_secs(3);
@@ -37,6 +39,13 @@ struct Read {
     scale: Option<f32>,
 }
 
+/// What a read keeps for the next.
+#[derive(Default)]
+struct Reading {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    gnome: GnomeText,
+}
+
 impl Watch {
     /// Start reading the desktop's style and text size; `changed` is called when one changes (to
     /// repaint).
@@ -44,7 +53,8 @@ impl Watch {
         let w = Watch::default();
         let shared = w.style.clone();
         let scale = w.scale.clone();
-        let first = read();
+        let mut reading = Reading::default();
+        let first = read(&mut reading);
         if let Ok(mut s) = shared.lock() {
             *s = first.style;
         }
@@ -53,7 +63,7 @@ impl Watch {
             let mut last = first;
             loop {
                 std::thread::sleep(EVERY);
-                let now = read();
+                let now = read(&mut reading);
                 if now != last {
                     last = now;
                     if let Ok(mut s) = shared.lock() {
@@ -81,12 +91,15 @@ impl Watch {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn read() -> Read {
-    Read { style: portal::read(), scale: desktop_text_scale() }
+fn read(reading: &mut Reading) -> Read {
+    let style = portal::read();
+    // A portal that didn't answer isn't asked GNOME's settings too (a start waits on it).
+    let answered = style.is_some();
+    Read { style: style.unwrap_or_default(), scale: desktop_text_scale(&mut reading.gnome, answered) }
 }
 
 #[cfg(target_os = "windows")]
-fn read() -> Read {
+fn read(_: &mut Reading) -> Read {
     // DWM's accent colour: 0xAABBGGRR.
     let accent = windows_registry::CURRENT_USER
         .open(r"Software\Microsoft\Windows\DWM")
@@ -101,7 +114,7 @@ fn read() -> Read {
 }
 
 #[cfg(target_os = "macos")]
-fn read() -> Read {
+fn read(_: &mut Reading) -> Read {
     // System Settings › Appearance › Accent colour: a number, or nothing for Multicolour
     // (which is blue in other apps' controls).
     let out = std::process::Command::new("defaults").args(["read", "-g", "AppleAccentColor"]).output().ok();
@@ -120,7 +133,7 @@ fn read() -> Read {
 }
 
 #[cfg(not(any(unix, target_os = "windows")))]
-fn read() -> Read {
+fn read(_: &mut Reading) -> Read {
     Read { style: SystemStyle::default(), scale: None }
 }
 
@@ -131,6 +144,8 @@ mod portal {
     use zbus::{OwnedVariant, Variant};
 
     const NS: &str = "org.freedesktop.appearance";
+    /// GNOME's own settings, which the portal of GNOME and of its relatives has too.
+    const GNOME_NS: &str = "org.gnome.desktop.interface";
 
     /// How long a call to the portal is waited for. The first read is on the window's thread
     /// as Quatrelle starts: a portal that took the call and never answered held the start for
@@ -143,9 +158,25 @@ mod portal {
     /// zbus 6 has no blocking calls: each read runs in `zbus::block_on`, on the thread that
     /// reads (the window's for the first, then the watcher's). The connection's own work in
     /// between is run by zbus's runtime, on a thread of its own while no read is under way.
-    pub fn read() -> SystemStyle {
-        let Some(bus) = BUS.get_or_init(|| zbus::block_on(connect(zbus::connection::Builder::session()))) else { return SystemStyle::default() };
-        zbus::block_on(read_from(bus))
+    /// The style; `None` without a bus, or when the portal didn't answer in time.
+    pub fn read() -> Option<SystemStyle> {
+        zbus::block_on(read_from(bus()?))
+    }
+
+    fn bus() -> Option<&'static zbus::Connection> {
+        BUS.get_or_init(|| zbus::block_on(connect(zbus::connection::Builder::session()))).as_ref()
+    }
+
+    /// GNOME's interface font and text scaling factor, where the portal has them: `None` where
+    /// it hasn't their font (or didn't answer).
+    pub fn gnome_text() -> Option<super::GnomeSaid> {
+        let bus = bus()?;
+        zbus::block_on(async {
+            let font = setting(bus, GNOME_NS, "font-name").await.ok()??;
+            let font = String::try_from(font).ok().map(|f| f.trim().to_string()).filter(|f| !f.is_empty())?;
+            let factor = setting(bus, GNOME_NS, "text-scaling-factor").await.ok().flatten().and_then(|v| f64::try_from(&v).ok());
+            Some((Some(font), factor))
+        })
     }
 
     /// The bus `builder` opens, each call on it given up after [`CALL_LIMIT`].
@@ -154,21 +185,21 @@ mod portal {
     }
 
     /// The style `bus`'s portal says. One that doesn't answer in time isn't asked the rest:
-    /// a read costs [`CALL_LIMIT`] once at most.
-    pub(super) async fn read_from(bus: &zbus::Connection) -> SystemStyle {
-        let dark = match setting(bus, "color-scheme").await {
+    /// a read costs [`CALL_LIMIT`] once at most, and gives `None`.
+    pub(super) async fn read_from(bus: &zbus::Connection) -> Option<SystemStyle> {
+        let dark = match setting(bus, NS, "color-scheme").await {
             Ok(v) => scheme(&v),
             Err(e) => {
                 log::debug!("colour scheme: the desktop's portal didn't answer: {e}");
-                return SystemStyle::default();
+                return None;
             }
         };
-        SystemStyle { dark, accent: setting(bus, "accent-color").await.ok().and_then(|v| accent(&v)) }
+        Some(SystemStyle { dark, accent: setting(bus, NS, "accent-color").await.ok().and_then(|v| accent(&v)) })
     }
 
     /// One setting: `ReadOne` (portal version 2), else the older `Read`, which wraps the value
     /// in one more variant. An error only when the portal didn't answer in time.
-    async fn setting(bus: &zbus::Connection, key: &str) -> zbus::Result<Option<OwnedVariant>> {
+    async fn setting(bus: &zbus::Connection, ns: &str, key: &str) -> zbus::Result<Option<OwnedVariant>> {
         let call = async |method: &str| -> zbus::Result<Option<OwnedVariant>> {
             let reply = bus
                 .call_method(
@@ -176,7 +207,7 @@ mod portal {
                     "/org/freedesktop/portal/desktop",
                     Some("org.freedesktop.portal.Settings"),
                     method,
-                    &(NS, key),
+                    &(ns, key),
                 )
                 .await;
             match reply {
@@ -322,7 +353,7 @@ mod portal {
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_file(&socket);
             let (style, took) = got.expect("the read never came back: Quatrelle's start would wait on it for good");
-            assert_eq!(style, SystemStyle::default());
+            assert_eq!(style, None);
             assert!(took < std::time::Duration::from_secs(5), "one call waited for, not every one: {took:?}");
         }
     }
@@ -341,13 +372,24 @@ pub fn desktop_font_files() -> Option<(std::path::PathBuf, std::path::PathBuf)> 
 
 /// The text size the desktop asks for (issue #306): GNOME's interface font size against 11
 /// points (its relatives' sizes aren't known), times its text scaling factor; KDE's general font
-/// size against 10.
+/// size against 10. GNOME's as `gnome` reads them (the portal, when it `answered`; else
+/// gsettings, now and then).
 #[cfg(all(unix, not(target_os = "macos")))]
-pub fn desktop_text_scale() -> Option<f32> {
+fn desktop_text_scale(gnome: &mut GnomeText, answered: bool) -> Option<f32> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
     let sized = text_scale::gnome_sized(&desktop);
-    let (_, scale) = text_scale::chosen(gnome_font_desc().as_deref(), sized, gnome_factor(), kde_font_value().as_deref());
+    let portal = || if answered { portal::gnome_text() } else { None };
+    let (font, factor) =
+        if gnome_like(&desktop) { gnome.read(portal, || (gnome_font_desc(), gnome_factor()), std::time::Instant::now()) } else { (None, None) };
+    let (_, scale) = text_scale::chosen(font.as_deref(), sized, factor, kde_font_value().as_deref());
     scale
+}
+
+/// Whether the desktop (`XDG_CURRENT_DESKTOP`, lowercased) is GNOME or one of its relatives, which
+/// keep their interface font in GNOME's setting.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn gnome_like(desktop: &str) -> bool {
+    ["gnome", "unity", "cinnamon", "mate", "budgie", "pantheon", "xfce"].iter().any(|d| desktop.contains(d))
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -358,8 +400,7 @@ fn gnome_font() -> Option<String> {
 /// GNOME's interface font description, as gsettings keeps it (`'Cantarell 11'`).
 #[cfg(all(unix, not(target_os = "macos")))]
 fn gnome_font_desc() -> Option<String> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
-    if !["gnome", "unity", "cinnamon", "mate", "budgie", "pantheon", "xfce"].iter().any(|d| desktop.contains(d)) {
+    if !gnome_like(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase()) {
         return None;
     }
     let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "font-name"]).output().ok()?;
@@ -371,8 +412,7 @@ fn gnome_font_desc() -> Option<String> {
 /// GNOME's text scaling factor.
 #[cfg(all(unix, not(target_os = "macos")))]
 fn gnome_factor() -> Option<f64> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
-    if !["gnome", "unity", "cinnamon", "mate", "budgie", "pantheon", "xfce"].iter().any(|d| desktop.contains(d)) {
+    if !gnome_like(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase()) {
         return None;
     }
     let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "text-scaling-factor"]).output().ok()?;

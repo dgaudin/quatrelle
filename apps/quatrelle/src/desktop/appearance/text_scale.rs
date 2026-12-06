@@ -117,9 +117,91 @@ pub(crate) fn chosen(gnome_font: Option<&str>, gnome_sized: bool, factor: Option
     (font.map(|(family, _)| family), Some(sized * factor))
 }
 
+/// GNOME's interface font (a Pango description, `Cantarell 11`) and its text scaling factor, as
+/// the desktop said them.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) type GnomeSaid = (Option<String>, Option<f64>);
+
+/// How often `gsettings` is run at most, where the portal doesn't have GNOME's settings.
+#[cfg(all(unix, not(target_os = "macos")))]
+const GSETTINGS_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Where GNOME's settings for the text size are read from, turn after turn: the desktop's portal,
+/// on the connection already open, where it has them (`org.gnome.desktop.interface`, as GTK reads
+/// them in a sandbox); else `gsettings`, two programs run, so once a minute at most (they ran every
+/// three seconds as long as Quatrelle did).
+#[cfg(all(unix, not(target_os = "macos")))]
+#[derive(Default)]
+pub(crate) struct GnomeText {
+    /// When `gsettings` was last run, and what it said.
+    ran: Option<(std::time::Instant, GnomeSaid)>,
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+impl GnomeText {
+    /// What the desktop says at `now`: `portal`'s answer; else `gsettings`', run again once
+    /// [`GSETTINGS_EVERY`] has gone by since it last was.
+    pub(crate) fn read(
+        &mut self,
+        portal: impl FnOnce() -> Option<GnomeSaid>,
+        gsettings: impl FnOnce() -> GnomeSaid,
+        now: std::time::Instant,
+    ) -> GnomeSaid {
+        if let Some(said) = portal() {
+            return said;
+        }
+        if let Some((at, said)) = &self.ran
+            && now.saturating_duration_since(*at) < GSETTINGS_EVERY
+        {
+            return said.clone();
+        }
+        let said = gsettings();
+        self.ran = Some((now, said.clone()));
+        said
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 1.8, Z4-2: following GNOME's text size runs no program turn after turn. The portal
+    /// has its settings: none at all; it hasn't: `gsettings` once a minute at most, not twice
+    /// every three seconds.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn gnome_text_runs_no_program_every_turn() {
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let turn = |n: u32| start + Duration::from_secs(3) * n;
+        let mut gnome = GnomeText::default();
+        let mut ran = 0;
+        for n in 0..10 {
+            let said = gnome.read(
+                || Some((Some("Cantarell 11".into()), Some(1.25))),
+                || {
+                    ran += 2;
+                    (None, None)
+                },
+                turn(n),
+            );
+            assert_eq!(said, (Some("Cantarell 11".into()), Some(1.25)));
+        }
+        assert_eq!(ran, 0, "the portal had them: no program run");
+        let mut gnome = GnomeText::default();
+        for n in 0..30 {
+            let said = gnome.read(
+                || None,
+                || {
+                    ran += 2;
+                    (Some("Cantarell 12".into()), None)
+                },
+                turn(n),
+            );
+            assert_eq!(said.0.as_deref(), Some("Cantarell 12"), "what gsettings said is kept between runs");
+        }
+        assert_eq!(ran, 4, "without the portal: gsettings at the start, then a minute on");
+    }
 
     /// Windows' Text size, as the registry keeps it: missing is 100 %, and only its own range counts.
     #[test]
