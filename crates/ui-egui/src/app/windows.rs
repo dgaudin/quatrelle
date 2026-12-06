@@ -111,8 +111,9 @@ impl MailApp {
         let subject = if c.subject.trim().is_empty() { tl!("Untitled").to_string() } else { c.subject.trim().to_string() };
         let id = egui::ViewportId::from_hash_of(("compose-window", c.id));
         let zoom = ctx.zoom_factor();
-        let mut builder =
-            crate::os_window().with_title(tf!("{subject} – Message", subject = subject)).with_min_inner_size(at_zoom([520.0, 420.0], zoom));
+        let mut builder = crate::os_window()
+            .with_title(crate::window_title(tf!("{subject} – Message", subject = subject)))
+            .with_min_inner_size(at_zoom([520.0, 420.0], zoom));
         // Where the last one was, and its size: at its opening only (see `first_frame`); each
         // further one a step down and right.
         if first_frame(ctx, id) {
@@ -245,7 +246,7 @@ impl MailApp {
             let title = if f.inviting { tf!("{subject} – Meeting", subject = title) } else { tf!("{subject} – Appointment", subject = title) };
             let id = egui::ViewportId::from_hash_of(("event-window", *wid));
             let zoom = ctx.zoom_factor();
-            let mut builder = crate::os_window().with_title(title).with_min_inner_size(at_zoom([640.0, 480.0], zoom));
+            let mut builder = crate::os_window().with_title(crate::window_title(title)).with_min_inner_size(at_zoom([640.0, 480.0], zoom));
             if first_frame(ctx, id) {
                 let step = 28.0 * ((n.min(open)) % 8) as f32;
                 builder = match self.ui.places.get("event") {
@@ -335,7 +336,7 @@ impl MailApp {
         };
         let subject =
             w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
-        let title = tf!("{subject} – Message", subject = subject);
+        let title = crate::window_title(tf!("{subject} – Message", subject = subject));
         if title != self.ui.title_shown {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;
@@ -362,8 +363,9 @@ impl MailApp {
                 w.parsed.as_ref().map(|p| p.subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| tl!("(no subject)").to_string());
             let id = egui::ViewportId::from_hash_of(("message-window", key.to_id()));
             let zoom = ctx.zoom_factor();
-            let mut builder =
-                crate::os_window().with_title(tf!("{subject} – Message", subject = subject)).with_min_inner_size(at_zoom([480.0, 360.0], zoom));
+            let mut builder = crate::os_window()
+                .with_title(crate::window_title(tf!("{subject} – Message", subject = subject)))
+                .with_min_inner_size(at_zoom([480.0, 360.0], zoom));
             // Where the last one was, and its size: at its opening only (see `first_frame`).
             if first_frame(ctx, id) {
                 builder = match self.ui.places.get("message") {

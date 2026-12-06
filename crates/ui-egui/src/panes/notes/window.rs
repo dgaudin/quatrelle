@@ -256,7 +256,7 @@ fn body(ui: &mut Ui, note: &Note, w: &mut NoteWindow, embedded: bool, t: &Tokens
 fn window_title(text: &str) -> String {
     let title = editor::title(text);
     let title = if title.is_empty() { tl!("Untitled").to_string() } else { title };
-    tf!("{title} – Note", title = title)
+    crate::window_title(tf!("{title} – Note", title = title))
 }
 
 /// Its size seen this frame: sent once it stays put (and repainted until then).

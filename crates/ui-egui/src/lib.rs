@@ -65,7 +65,7 @@ pub use dialogs::Dialog;
 use icons::Icon;
 pub use os_windows::APP_ID;
 pub use os_windows::trace_window;
-use os_windows::{first_frame, os_window};
+use os_windows::{first_frame, os_window, window_title};
 pub use services::{
     Backend, BrowserProfile, FileAsk, Lane, NullBackend, NullServices, PrintOutcome, ReminderAction, Services, TrayAction, TrayIcon, UpdateState,
     Work,

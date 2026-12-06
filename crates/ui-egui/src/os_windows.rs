@@ -17,6 +17,14 @@ pub(crate) fn os_window() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default().with_app_id(APP_ID)
 }
 
+/// A window's title as every system takes it: without NUL, which winit's X11 window passes on as
+/// a C string and panicked on (as WordCraft found). A subject can hold one (a message's
+/// `=?utf-8?q?a=00b?=`, or one pasted), and so can a folder's name from a server. Every title
+/// Quatrelle gives a window goes through here.
+pub(crate) fn window_title(text: impl AsRef<str>) -> String {
+    text.as_ref().replace('\0', "")
+}
+
 /// Whether this is the first frame of a window: its place is asked for once, at its opening, and
 /// left to the window manager from then on. A place handed in at every frame made a window the
 /// window manager had just placed jump between the two places, frame after frame (GNOME put a

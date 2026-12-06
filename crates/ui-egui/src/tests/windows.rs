@@ -277,6 +277,61 @@ fn a_window_with_no_known_place_keeps_its_size_and_maximized() {
     assert_eq!(inside, None);
 }
 
+/// A subject with a NUL in it (a message's `=?utf-8?q?a=00b?=`, or one pasted) titles its window
+/// without it: winit's X11 window takes a title as a C string and panicked on one (as WordCraft
+/// found). Every title given as the message's window opens, and the main window's.
+#[test]
+fn a_window_title_never_holds_a_nul() {
+    let (mut a, dir) = app("nul-title");
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({ "subject": "a\u{0}b" }));
+    // Run as the desktop runs them: its windows of their own as windows, each drawn in a pass of
+    // its own within the main window's, as eframe draws them (on this test's thread alone).
+    let titles = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let given = |out: &egui::FullOutput, titles: &mut Vec<String>| {
+        for v in out.viewport_output.values() {
+            titles.extend(v.builder.title.clone());
+            titles.extend(v.commands.iter().filter_map(|c| match c {
+                egui::ViewportCommand::Title(t) => Some(t.clone()),
+                _ => None,
+            }));
+        }
+    };
+    let seen = titles.clone();
+    egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
+        seen.borrow_mut().extend(viewport.builder.title.clone());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
+        let mut out = ctx.run_ui(
+            RawInput {
+                viewport_id: viewport.ids.this,
+                viewports: std::iter::once((viewport.ids.this, egui::ViewportInfo::default())).collect(),
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ui| {
+                (viewport.viewport_ui_cb)(ui);
+            },
+        );
+        out.textures_delta.clear();
+        given(&out, &mut seen.borrow_mut());
+    });
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    for _ in 0..3 {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+        });
+        out.textures_delta.clear();
+        given(&out, &mut titles.borrow_mut());
+    }
+    let titles = titles.borrow();
+    assert!(titles.iter().any(|t| t.starts_with("ab")), "the subject titles its window: {titles:?}");
+    assert!(titles.iter().all(|t| !t.contains('\0')), "{titles:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A window restored onto a monitor that went away is brought back, centred on the primary one;
 /// one on the monitor it was saved on stays put; a maximized one fills whichever monitor it gets.
 #[test]

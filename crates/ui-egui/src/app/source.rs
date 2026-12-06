@@ -26,7 +26,7 @@ impl MailApp {
             let id = egui::ViewportId::from_hash_of(("source-window", key.to_id()));
             let zoom = ctx.zoom_factor();
             let mut builder = crate::os_window()
-                .with_title(tf!("{subject} – Message source", subject = subject))
+                .with_title(crate::window_title(tf!("{subject} – Message source", subject = subject)))
                 .with_min_inner_size(super::windows::at_zoom([420.0, 300.0], zoom));
             // Where the last one was, and its size: at its opening only (see `first_frame`).
             if first_frame(ctx, id) {

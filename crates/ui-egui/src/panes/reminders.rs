@@ -143,7 +143,7 @@ pub(crate) fn show(ctx: &egui::Context, st: &mut State, s: &Session, t: &Tokens,
     if s.prefs.reminders_on_top && !ctx.embed_viewports() {
         let id = egui::ViewportId::from_hash_of("reminders-window");
         let builder = crate::os_window()
-            .with_title(title.clone())
+            .with_title(crate::window_title(&title))
             .with_inner_size([480.0, 330.0])
             .with_min_inner_size([360.0, 240.0])
             .with_always_on_top()
