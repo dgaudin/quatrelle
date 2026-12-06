@@ -44,6 +44,8 @@ pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_ne
 #[cfg(test)]
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, TeamsPictures, pixels};
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
+#[cfg(test)]
+pub(crate) use writing::{paste_into, pasted_dir};
 
 /// What a conversation's box asks of the window, which has the system's file dialog and writes
 /// files (`app/actions/teams.rs`): files to go with `chat`'s message, or a screenshot pasted in it

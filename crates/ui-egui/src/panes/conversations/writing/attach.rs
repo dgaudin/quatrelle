@@ -184,7 +184,7 @@ pub(crate) fn add_picture(d: &mut ChatDraft, png: &[u8]) {
 #[cfg(not(target_arch = "wasm32"))]
 fn pasted_file(png: &[u8]) -> Option<PathBuf> {
     use std::io::Write;
-    let dir = quatrelle_engine::store::scratch_dir("teams")?;
+    let dir = pasted_dir()?;
     for n in 1..=PASTED_MAX {
         let path = dir.join(format!("pasted-{n}.png"));
         let mut open = std::fs::OpenOptions::new();
@@ -208,6 +208,31 @@ fn pasted_file(png: &[u8]) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The tests' own folder for pictures pasted, each test's (its thread's): the user's is one
+    /// for the whole run, where a test's `pasted-1.png` let go could be another's made a moment
+    /// after, under the same name.
+    static PASTED_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Pictures pasted in the tests running on this thread go in `dir` ([`PASTED_DIR`]).
+#[cfg(test)]
+pub(crate) fn paste_into(dir: PathBuf) {
+    PASTED_DIR.with(|d| *d.borrow_mut() = Some(dir));
+}
+
+/// The user's own folder for pictures pasted (the test's in the tests), made when missing; none
+/// in the browser.
+pub(crate) fn pasted_dir() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = PASTED_DIR.with(|d| d.borrow().clone()) {
+        std::fs::create_dir_all(&dir).ok()?;
+        return Some(dir);
+    }
+    quatrelle_engine::store::scratch_dir("teams")
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -267,7 +292,7 @@ pub(super) fn pasted(events: &[egui::Event]) -> Vec<Vec<u8>> {
 /// file of a picture pasted is removed with it. Nothing else refers to that file: each paste
 /// writes a new one, and the parts of a message sent aren't let go (the worker reads them).
 pub(super) fn let_go(path: &Path) {
-    if quatrelle_engine::store::scratch_dir("teams").is_some_and(|dir| path.parent() == Some(dir.as_path())) {
+    if pasted_dir().is_some_and(|dir| path.parent() == Some(dir.as_path())) {
         let _ = std::fs::remove_file(path);
     }
 }

@@ -59,6 +59,8 @@ type Shared<T> = Rc<RefCell<Vec<T>>>;
 /// sends and the events it will be given.
 fn teams_app(name: &str, signed_in: bool) -> (MailApp, std::path::PathBuf, Shared<Job>, Shared<MailEvent>) {
     let (mut a, dir) = app(name);
+    // Pictures pasted go in this test's folder, gone with it, never another test's.
+    crate::conversations::paste_into(dir.join("pasted"));
     let (jobs, events) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
     a.backend = Box::new(Teams { jobs: jobs.clone(), events: events.clone() });
     let t = &mut a.session.prefs.teams;

@@ -58,6 +58,8 @@ mod mentions;
 mod params;
 
 pub(crate) use attach::{add_files, add_picture};
+#[cfg(test)]
+pub(crate) use attach::{paste_into, pasted_dir};
 
 use editing::{Editing, Words};
 pub(crate) use mentions::BoxMention;

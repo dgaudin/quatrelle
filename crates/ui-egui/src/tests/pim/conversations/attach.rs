@@ -147,9 +147,9 @@ fn shown_going(a: &mut MailApp, items: Vec<Outgoing>) {
     a.session.teams_apply(teams::Event::Outbox { chat: CHAT.into(), items, took: None });
 }
 
-/// The pasted pictures' files of the open chat's box, removed (they're in the user's own folder).
+/// The pasted pictures' files of the open chat's box, removed (they're in the test's own folder).
 fn remove_pasted(a: &MailApp) {
-    let folder = quatrelle_engine::store::scratch_dir("teams");
+    let folder = crate::conversations::pasted_dir();
     for p in a.ui.conversations.drafts.values().flat_map(|d| &d.parts) {
         if p.path.parent() == folder.as_deref() {
             let _ = std::fs::remove_file(&p.path);
@@ -224,7 +224,7 @@ fn enter_sends_text_files_and_pictures() {
         a.act(Action::Teams(t));
     }
     let pasted = part_path(&a, 1);
-    assert_eq!(pasted.parent(), quatrelle_engine::store::scratch_dir("teams").as_deref(), "in the user's own folder");
+    assert_eq!(pasted.parent(), crate::conversations::pasted_dir().as_deref(), "in the folder for pictures pasted");
     let name = pasted.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     assert!(name.starts_with("pasted-") && name.ends_with(".png"), "{name}");
     assert_eq!(std::fs::read(&pasted).ok(), Some(png), "the screenshot pasted");
@@ -372,6 +372,7 @@ fn a_pasted_picture_let_go_leaves_no_file() {
     // Its cross.
     add_picture(draft(&mut a.ui.conversations, CHAT), &png);
     let crossed = part_path(&a, 0);
+    assert!(crossed.starts_with(&dir), "in this test's folder, which no other test writes in: {}", crossed.display());
     let name = crossed.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     settled_at(&ctx, &mut a, SIZE);
     let cross = control(&ctx, &mut a, &format!("Remove: {name}")).expect("its cross");
