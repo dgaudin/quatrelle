@@ -116,7 +116,7 @@ pub(super) fn view(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts
     rows.extend(f.rooms.iter().map(|(name, email)| Row { name: name.clone(), email: email.clone(), kind: "Room" }));
     rows.truncate(MAX_ROWS);
     let everyone: Vec<String> = rows.iter().skip(1).map(|r| r.email.clone()).collect();
-    next_free(f, s, &account, &everyone);
+    next_free(f, s, &account, &everyone, acts);
     let Some(day) = day_bar(ui, f, s, t, Some((&account, &everyone, &mut *acts))) else { return };
     ui.add_space(4.0);
     grid(ui, f, s, t, acts, &rows, day, timeline_id(f.window));
@@ -201,14 +201,24 @@ fn day_bar(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, assistant: O
 
 /// Next free time, once pressed: what's known of everyone's times read each frame until it
 /// finds a time (the meeting moves there, the view to its day) or finds none.
-fn next_free(f: &mut EventForm, s: &Session, account: &str, everyone: &[String]) {
+fn next_free(f: &mut EventForm, s: &Session, account: &str, everyone: &[String], acts: &mut Vec<Action>) {
     let (Some(from), Some((start, end)), Some(_)) = (f.next_free, f.times(s), s.account(account)) else {
         f.next_free = None;
         return;
     };
     let except = f.uid.as_deref().map(|u| (u, f.occurrence.filter(|_| f.recurring)));
     match s.next_free_time(account, everyone, from, (end - start).max(SNAP), except) {
-        quatrelle_engine::NextFree::Waiting => {}
+        // Someone with nothing asked over the six weeks (a guest added since it was pressed, or
+        // what was asked let go since, the memory full): asked now, or it waits for good. What
+        // is on its way counts as no information once it's late.
+        quatrelle_engine::NextFree::Waiting => {
+            let (window_from, window_to) = s.next_free_window(from);
+            let missing: Vec<String> =
+                s.next_free_people(everyone).into_iter().filter(|e| s.availability_now(account, e, window_from, window_to).is_none()).collect();
+            if !missing.is_empty() {
+                acts.push(Action::Run("calendar.availability", json!({"account": account, "emails": missing, "from": window_from, "to": window_to})));
+            }
+        }
         quatrelle_engine::NextFree::At(at) => {
             f.next_free = None;
             f.set_times(s, at, at + (end - start).max(SNAP));

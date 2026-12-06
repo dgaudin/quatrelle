@@ -62,3 +62,61 @@ fn next_free_time_moves_the_meeting_past_whoever_is_taken() {
     assert_eq!(s1, hm(again));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Found in review: pressed, Next free time asked for everyone's six weeks once; a guest added
+/// while the answer was on its way was never asked for over them (the grid asks for the day on
+/// view alone), and the search waited for them for good, the button greyed, till the form was
+/// closed. Whoever it has nothing on is asked for then, and the search ends once they're in.
+#[test]
+fn next_free_time_asks_for_a_guest_added_while_it_waits() {
+    use quatrelle_engine::Fetched;
+    use quatrelle_engine::model::job::Event as Done;
+    use quatrelle_engine::model::scheduling::Availability;
+    let (mut a, dir) = app("next-free-added");
+    if let Some(acc) = a.session.accounts.iter_mut().find(|x| x.config.id == "sample") {
+        acc.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 900.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let start = NOW + 2 * 3600;
+    let mut d = Dialog::new_event(&a.session, Some(start));
+    if let Dialog::Event(f) = &mut d {
+        f.summary = "Foley review".into();
+        f.guests = "Zoe Park <zoe@studio.example>".into();
+        f.end = "15:00".into();
+        f.scheduling = true;
+    }
+    a.ui.dialog = Some(d);
+    let at = settled_text_at(&ctx, &mut a, crate::i18n::t("Next free time"), size).expect("Next free time is offered");
+    click_at(&ctx, &mut a, at, 1, size);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let (from, to) = a.session.next_free_window(start + 1);
+    let known = |a: &MailApp, who: &str| a.session.availability_now("sample", who, from, to).cloned();
+    assert!(matches!(known(&a, "zoe@studio.example"), Some(Fetched::Loading)), "Zoe's six weeks asked for");
+    // Sam added (Add Attendees…) while the answer is on its way; then it comes, for Zoe.
+    if let Some((_, f)) = a.ui.event_windows.first_mut() {
+        f.guests.push_str(", sam@studio.example");
+    }
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    let free = |who: &str| Done::Availability {
+        account: "sample".into(),
+        from,
+        to,
+        people: vec![Availability { email: who.into(), slots: Vec::new(), error: None }],
+        error: None,
+    };
+    a.session.apply(free("zoe@studio.example"));
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    assert!(matches!(known(&a, "sam@studio.example"), Some(Fetched::Loading)), "Sam's six weeks never asked for");
+    a.session.apply(free("sam@studio.example"));
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    assert!(a.ui.event_windows.first().is_some_and(|(_, f)| f.next_free.is_none()), "still looking");
+    let _ = std::fs::remove_dir_all(dir);
+}
