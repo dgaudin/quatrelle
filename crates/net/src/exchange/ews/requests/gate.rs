@@ -174,6 +174,22 @@ pub(crate) struct Retry {
     taken: u64,
 }
 
+impl Retry {
+    /// Its answer to the challenge is sent: another sign-in refused with the password is done
+    /// again too, without waiting for this one's verdict, which may come minutes later (the
+    /// notifications' answer's status, sent by grommunio with the answer's end). Refused, this
+    /// one still forgets the password once dropped.
+    pub(crate) fn sent(&self) {
+        let mut st = self.gate.lock();
+        let (f, taken) = (self.fingerprint, self.taken);
+        if let Some(t) = st.took.iter_mut().find(|t| t.fingerprint == f && t.taken == taken) {
+            t.retrying = false;
+        }
+        drop(st);
+        self.gate.verdict.notify_all();
+    }
+}
+
 impl Drop for Retry {
     fn drop(&mut self) {
         let mut st = self.gate.lock();
@@ -407,6 +423,33 @@ mod tests {
         let gate = gate();
         gate.took("CONTOSO\\riley", "pw");
         let first = gate.retry("CONTOSO\\riley", "pw").unwrap();
+        gate.took("CONTOSO\\riley", "pw");
+        drop(first);
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_some());
+    }
+
+    /// Found in review: a sign-in done again whose verdict comes late (the notifications'
+    /// answer's, whose status grommunio sends with its end, minutes later) kept every other
+    /// sign-in refused meanwhile waiting [`HOLD`], then took it for a wrong password. Once its
+    /// answer is sent, another refused with that password is done again too; refused, the first
+    /// still forgets the password, and taken, keeps it.
+    #[test]
+    fn a_retry_whose_answer_is_sent_lets_another_be_done_again() {
+        let gate = gate();
+        gate.took("CONTOSO\\riley", "pw");
+        let first = gate.retry("CONTOSO\\riley", "pw").unwrap();
+        first.sent();
+        let began = Instant::now();
+        let second = gate.retry("CONTOSO\\riley", "pw");
+        assert!(second.is_some(), "done again too");
+        assert!(began.elapsed() < Duration::from_secs(1), "waited {:?}", began.elapsed());
+        drop(second);
+        drop(first);
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_none(), "both refused: forgotten");
+        // Taken: kept.
+        gate.took("CONTOSO\\riley", "pw");
+        let first = gate.retry("CONTOSO\\riley", "pw").unwrap();
+        first.sent();
         gate.took("CONTOSO\\riley", "pw");
         drop(first);
         assert!(gate.retry("CONTOSO\\riley", "pw").is_some());

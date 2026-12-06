@@ -82,7 +82,8 @@ pub struct Listener {
     unsigned: bool,
     sign_next: bool,
     /// Its sign-in is one done again, once, for a password the server took
-    /// ([`super::requests::Gate::retry`]); held until its status comes.
+    /// ([`super::requests::Gate::retry`]); held until its status comes (another refused once its
+    /// answer is sent is done again too: [`super::requests::Retry::sent`]).
     retrying: Option<super::requests::Retry>,
 }
 
@@ -261,7 +262,13 @@ impl Client {
         if let Some(s) = signing {
             drop(s.sent());
         }
-        Ok((opening?, signed))
+        let opening = opening?;
+        // A sign-in done again: its verdict may come minutes later (grommunio sends the status
+        // with the answer's end), and another refused meanwhile isn't kept waiting for it.
+        if signed && let Some(again) = &l.retrying {
+            again.sent();
+        }
+        Ok((opening, signed))
     }
 }
 
@@ -484,6 +491,38 @@ fn told(doc: &El, heard: &mut Heard) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fakes::fake_ews::{self, DOMAIN, Data, PASSWORD, USER};
+
+    /// Found in review: the notifications' sign-in refused and done again (a proxy lost its
+    /// challenge), its verdict comes with the answer's status, which grommunio sends only when the
+    /// answer ends, minutes later. Another sign-in refused meanwhile waited for it 10 s, then was
+    /// taken for a wrong password, and the account asked for it. Once the notifications' answer
+    /// is sent, another is done again at once.
+    #[test]
+    fn another_refusal_while_the_notifications_sign_in_again_is_done_again() {
+        let mut d = Data::default();
+        (d.streaming, d.stream_head_held, d.stream_for) = (true, true, Duration::from_secs(3));
+        d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let server = fake_ews::serve(d);
+        let c = Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        let mut ear = c.listen(None, &[]).unwrap();
+        // The notifications' sign-in refused once (as when a proxy loses its challenge).
+        server.data.lock().unwrap().password_changed = true;
+        let began = Instant::now();
+        while ear.retrying.is_none() && began.elapsed() < Duration::from_secs(5) {
+            ear.heard(&c, Duration::from_millis(50)).unwrap();
+        }
+        assert!(ear.retrying.is_some(), "done again");
+        server.data.lock().unwrap().password_changed = false;
+        // Done again: its answer sent, its status held.
+        while server.data.lock().unwrap().stream_timeouts.is_empty() && began.elapsed() < Duration::from_secs(5) {
+            ear.heard(&c, Duration::from_millis(50)).unwrap();
+        }
+        let asked = Instant::now();
+        let again = c.retry_sign_in();
+        assert!(again.is_some(), "another refused meanwhile isn't done again: taken for a wrong password");
+        assert!(asked.elapsed() < Duration::from_secs(1), "waited {:?}", asked.elapsed());
+    }
 
     fn envelope_of(inner: &str) -> String {
         format!(
