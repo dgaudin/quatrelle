@@ -88,6 +88,9 @@ pub struct State {
     /// The next connection to wait in IDLE is cut this long after IDLE began, saying nothing: a
     /// connection lost on the way (the office's gateway changed over, 02/11).
     pub hang_up_idle: Option<std::time::Duration>,
+    /// The next command containing this text is never answered: the connection that sent it is
+    /// cut there (the network lost part way through a sync).
+    pub hang_up_on: Option<String>,
     /// Commands containing this text take this long (a big folder on a slow server): the
     /// connection that sent it waits, others don't.
     pub stall_on: Option<(String, std::time::Duration)>,
@@ -132,6 +135,7 @@ impl State {
             deliver_on: None,
             create_under: None,
             hang_up_idle: None,
+            hang_up_on: None,
             stall_on: None,
             hold_on: None,
             rate: 0,
@@ -423,6 +427,11 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
                     match sock.read(&mut buf) {
                         Ok(0) => return,
                         Ok(n) => {
+                            let said = String::from_utf8_lossy(&buf[..n]);
+                            let cut = st.lock().ok().and_then(|mut s| s.hang_up_on.take_if(|t| said.contains(t.as_str()))).is_some();
+                            if cut {
+                                return;
+                            }
                             let _ = fake.write(&buf[..n]);
                         }
                         Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {

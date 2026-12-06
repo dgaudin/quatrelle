@@ -653,6 +653,26 @@ fn the_wait_after_a_panic_grows_then_starts_over() {
     assert_eq!(p.wait(t + Duration::from_secs(3600)).as_secs(), 30);
 }
 
+/// Found in review: the connection lost while reading the first of the other folders the server
+/// told of, each folder left was read on no connection, and each failure doubled the wait before
+/// connecting again (5 s to 40 s here, 300 s after six folders). The reading stops at the cut:
+/// the wait is doubled once.
+#[test]
+fn a_cut_while_reading_the_folders_told_of_delays_the_next_connection_once() {
+    let st = crate::fake::State::new();
+    let port = crate::fake::serve_tcp(&st);
+    let store = crate::fake::tests_store("told-cut");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut w = read_errors::worker(read_errors::imap_account(port), "pw", &store, &pool);
+    w.connect().unwrap();
+    let before = w.backoff;
+    st.lock().unwrap().hang_up_on = Some("SELECT".into());
+    w.sync_told(vec!["Sent".into(), "Archive".into(), "Projects/Caf&AOk-".into()]);
+    assert!(w.conn.is_none(), "the cut is seen");
+    assert_eq!(w.backoff, before * 2, "the wait grew once per cut, not once per folder left");
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Teams' jobs go to a worker of their own, started with the first of them and kept from then
 /// on: nothing of Teams runs until asked, and switching off or signing out never makes a second.
 #[test]

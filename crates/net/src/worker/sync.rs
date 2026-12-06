@@ -180,11 +180,21 @@ impl Worker {
                 }
                 let known: Vec<String> =
                     others.into_iter().filter(|f| *f != inbox && self.folders.iter().any(|k| k.path == *f && k.selectable)).collect();
-                for f in known {
-                    self.sync_one(&f);
-                }
+                self.sync_told(known);
             }
             Err(e) => self.failed_waiting(e, waiting_since.elapsed()),
+        }
+    }
+
+    /// The other folders the server told of while waiting on the Inbox, read one after another,
+    /// till the connection is lost: each one read on no connection doubled the wait before
+    /// connecting again (5 min after six folders), as a full sync's pass stops there too.
+    pub(super) fn sync_told(&mut self, folders: Vec<String>) {
+        for f in folders {
+            if self.closed || self.conn.is_none() {
+                break;
+            }
+            self.sync_one(&f);
         }
     }
 
