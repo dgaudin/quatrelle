@@ -38,6 +38,11 @@
           Name="CurrentMajorVersionNumber" Type="raw" />
     </Property>
     <Launch Condition="Installed OR WINDOWS10ORLATER" Message="Quatrelle needs Windows 10 or later." />
+    <!-- The package writes HKLM and installs into Program Files: a per-user install
+         (`msiexec /i … ALLUSERS=""`) is refused before anything is written; maintenance of the
+         installed product (repair, removal) goes on. -->
+    <Launch Condition="Installed OR ALLUSERS = 1"
+        Message="Quatrelle is installed for everyone on this computer: run its installer as an administrator, without ALLUSERS set otherwise." />
 
     <Icon Id="QuatrelleIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="QuatrelleIcon.ico" />

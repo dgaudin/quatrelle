@@ -720,6 +720,15 @@ mod tests {
         assert!(script.contains("ExtractIconEx") && script.contains("has no embedded icon"), "package.ps1 doesn't refuse an exe without an icon");
     }
 
+    /// The MSI writes the machine's registry and Program Files: it refuses a per-user install
+    /// before writing anything, and leaves the installed product's repair and removal alone.
+    #[test]
+    fn the_windows_installer_refuses_a_per_user_install() {
+        let wxs = include_str!("../../../packaging/windows/quatrelle.wxs");
+        assert!(wxs.contains("Scope=\"perMachine\""));
+        assert!(wxs.contains("<Launch Condition=\"Installed OR ALLUSERS = 1\""), "a per-user install isn't refused");
+    }
+
     /// A window that can't open says why, in plain sentences (no gaps left from the source).
     #[test]
     fn a_window_that_cant_open_says_why() {
