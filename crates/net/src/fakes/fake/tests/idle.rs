@@ -383,3 +383,34 @@ fn a_look_without_notify_reads_no_folder_that_did_not_change() {
     crate::worker::POLL_FOR.lock().unwrap().retain(|(id, _)| id != ID);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// With NOTIFY on, a server tells of new mail in the selected folder as `* n FETCH (UID u)`, at
+/// any time: here in the middle of the answer to the headers asked for another message. That
+/// isn't the new message's header: it's left for the next sync to read, not kept as a row with
+/// no sender and no subject that nothing reads again.
+#[test]
+fn a_uid_told_by_notify_during_a_header_fetch_is_read_at_the_next_sync() {
+    let st = State::new();
+    {
+        let mut s = st.lock().unwrap();
+        s.caps = "IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE QUOTA IDLE NOTIFY";
+        s.add("INBOX", "First", &[]);
+    }
+    let store = store("notify-fetch-uid");
+    let opts = SyncOptions::default();
+    let mut c = login(&st);
+    sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
+    assert!(c.notify().unwrap());
+    {
+        let mut s = st.lock().unwrap();
+        s.add("INBOX", "Second", &[]);
+        // The third comes while the second's header is being read, and is told of then.
+        s.deliver_on = Some(("BODY.PEEK[HEADER]".into(), "Third".into()));
+    }
+    sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
+    assert!(st.lock().unwrap().deliver_on.is_none(), "delivered during the header fetch");
+    sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
+    let kept: Vec<(u32, String)> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| (m.key.uid, m.subject.clone())).collect();
+    assert_eq!(kept, [(3, "Third".to_string()), (2, "Second".to_string()), (1, "First".to_string())]);
+    let _ = std::fs::remove_dir_all(store.root());
+}

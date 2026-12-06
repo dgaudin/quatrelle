@@ -45,7 +45,9 @@ impl Fake {
             && rest.contains(on.as_str())
         {
             st.deliver_on = None;
-            st.add("INBOX", &subject, &[]);
+            let uid = st.add("INBOX", &subject, &[]);
+            let n = st.mailbox("INBOX").map_or(0, |b| b.msgs.len());
+            self.tell_new_mail("INBOX", n, uid);
         }
         if (upper == "EXPUNGE" || upper.starts_with("UID EXPUNGE")) && st.refuse_expunge > 0 {
             st.refuse_expunge -= 1;

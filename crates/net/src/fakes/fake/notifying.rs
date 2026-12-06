@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! NOTIFY (RFC 5465), as far as a client watching for new mail needs it: `NOTIFY SET` when the
 //! server says it has it (`State::caps`), then, while idling, an untagged `STATUS` for each other
-//! folder that got mail since (issue #232).
+//! folder that got mail since (issue #232); mail delivered into the selected folder is told at
+//! once, in the answer to whatever command is going.
 
 use std::collections::HashMap;
 
@@ -19,6 +20,17 @@ impl Fake {
         }
         self.notifying = Some(st.boxes.iter().map(|b| (b.name.clone(), b.uid_next)).collect::<HashMap<_, _>>());
         self.say(&format!("{tag} OK notifying"));
+    }
+
+    /// Mail `n`, `uid`, came into `folder` (`State::deliver_on`): with NOTIFY on and the folder
+    /// selected, told as `MessageNew (UID)` asks (RFC 5465 §5.2), its number and UID alone, in the
+    /// middle of whatever command is being answered.
+    pub(super) fn tell_new_mail(&mut self, folder: &str, n: usize, uid: u32) {
+        if self.notifying.is_none() || self.selected.as_deref() != Some(folder) {
+            return;
+        }
+        self.say(&format!("* {n} EXISTS"));
+        self.say(&format!("* {n} FETCH (UID {uid})"));
     }
 
     /// While idling with NOTIFY on: a `STATUS` for each folder but the selected one that has mail

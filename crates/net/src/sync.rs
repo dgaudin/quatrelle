@@ -511,7 +511,11 @@ fn new_mail<S: Read + Write>(
 }
 
 /// These messages' headers into the list, but for what the server received before `cutoff`
-/// (`SINCE` goes by the day: the cutoff's own day lists some a few hours older).
+/// (`SINCE` goes by the day: the cutoff's own day lists some a few hours older). Only what was
+/// asked for and came with its header: with NOTIFY on, the server tells of new mail as
+/// `* n FETCH (UID u)` at any time (RFC 5465 §5.2), here too; kept, that message would be a row
+/// with no sender and no subject that no sync reads again (its UID is under the next one asked).
+/// The next sync reads it.
 fn fetch_headers<S: Read + Write>(
     c: &mut Client<S>,
     st: &mut FolderState,
@@ -523,6 +527,9 @@ fn fetch_headers<S: Read + Write>(
 ) -> Result<()> {
     for chunk in uid_chunks(uids, 200) {
         for f in c.uid_fetch(&uid_set(&chunk), HEADER_ITEMS, "")? {
+            if (f.header.is_none() && f.body.is_none()) || !chunk.contains(&f.uid) {
+                continue;
+            }
             if st.find(f.uid).is_none() {
                 let m = summary(account, folder, st.validity, &f);
                 if cutoff.is_some_and(|t| m.received_at() < t) {
