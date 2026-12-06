@@ -3196,3 +3196,6 @@ kind	Home	住宅
 	Open the message	打开邮件
 	Other categories	其他类别
 	the message this task was made from isn't on this computer	创建此任务的邮件不在这台电脑上
+	For mail to	适用于发送到
+	A rule couldn't move mail into {folder}: not between these accounts yet	规则无法将邮件移到 {folder}: 这些帐户之间暂不支持
+	a rule on the server can't move mail into another account	服务器上的规则无法将邮件移到其他帐户

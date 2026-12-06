@@ -3183,3 +3183,6 @@ kind	Home	בית
 	Open the message	פתיחת ההודעה
 	Other categories	קטגוריות אחרות
 	the message this task was made from isn't on this computer	ההודעה שממנה נוצרה המשימה הזו אינה במחשב הזה
+	For mail to	לדואר אל
+	A rule couldn't move mail into {folder}: not between these accounts yet	כלל לא הצליח להעביר דואר אל {folder}: עדיין לא בין החשבונות האלה
+	a rule on the server can't move mail into another account	כלל בשרת לא יכול להעביר דואר לחשבון אחר

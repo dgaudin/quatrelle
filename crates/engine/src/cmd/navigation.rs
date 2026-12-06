@@ -380,7 +380,7 @@ pub(super) fn unified(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"messages": s.list.len()}))
 }
 
-pub(super) const QUICK_STEP_PARAMS: &str = r#"{"name": string, "actions": [{"do": "markRead"|"flag"|"pin"} | {"do": "categorize", "value": name} | {"do": "moveTo", "value": folder} | {"do": "moveToRole", "value": "archive"|"trash"|…} | {"do": "delete"}] (a move comes last; one at most), "complete"?: bool (follow-up done), "write"?: "reply"|"replyAll"|{"forward": {"to": addresses}}|{"newMessage": {"to": addresses}} (opens the message to finish; one message only)}"#;
+pub(super) const QUICK_STEP_PARAMS: &str = r#"{"name": string, "actions": [{"do": "markRead"|"flag"|"pin"} | {"do": "categorize", "value": name} | {"do": "moveTo", "value": folder} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (that account's folder) | {"do": "moveToRole", "value": "archive"|"trash"|…} | {"do": "delete"}] (a move comes last; one at most), "complete"?: bool (follow-up done), "write"?: "reply"|"replyAll"|{"forward": {"to": addresses}}|{"newMessage": {"to": addresses}} (opens the message to finish; one message only)}"#;
 
 /// A Quick Step's `complete` and `write`, when given (`write: null` takes it off).
 #[allow(clippy::type_complexity)]

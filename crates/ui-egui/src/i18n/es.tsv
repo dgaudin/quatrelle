@@ -3188,3 +3188,6 @@ kind	Home	Particular
 	Open the message	Abrir el mensaje
 	Other categories	Otras categorías
 	the message this task was made from isn't on this computer	el mensaje del que se creó esta tarea no está en este equipo
+	For mail to	Para el correo de
+	A rule couldn't move mail into {folder}: not between these accounts yet	Una regla no pudo mover correo a {folder}: aún no entre estas cuentas
+	a rule on the server can't move mail into another account	una regla en el servidor no puede mover correo a otra cuenta

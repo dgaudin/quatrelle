@@ -3186,3 +3186,6 @@ kind	Home	집
 	Open the message	메시지 열기
 	Other categories	기타 범주
 	the message this task was made from isn't on this computer	이 작업을 만든 메시지가 이 컴퓨터에 없습니다
+	For mail to	대상 계정
+	A rule couldn't move mail into {folder}: not between these accounts yet	규칙이 메일을 {folder}(으)로 옮기지 못했습니다: 아직 이 계정들 사이에서는 안 됩니다
+	a rule on the server can't move mail into another account	서버의 규칙은 메일을 다른 계정으로 옮길 수 없습니다

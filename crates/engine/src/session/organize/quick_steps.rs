@@ -80,7 +80,10 @@ impl Session {
             }
             *to = quatrelle_model::addr::format_field(&list);
         }
-        let moves = actions.iter().filter(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) | RuleAction::Delete)).count();
+        let moves = actions
+            .iter()
+            .filter(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToAccount { .. } | RuleAction::MoveToRole(_) | RuleAction::Delete))
+            .count();
         if moves > 1 {
             return Err(CmdError::Params("a Quick Step moves mail to one place at most".into()));
         }
@@ -92,6 +95,9 @@ impl Session {
                 }
                 RuleAction::MoveToRole(r) if !self.accounts.iter().any(|a| a.folder(*r).is_some()) => {
                     return Err(CmdError::Params("no account has that folder".into()));
+                }
+                RuleAction::MoveToAccount { account, folder } if !a.within_bounds() || self.folder(account, folder).is_none_or(|f| !f.selectable) => {
+                    return Err(CmdError::Params("no such folder in that account".into()));
                 }
                 _ => {}
             }
@@ -168,6 +174,17 @@ impl Session {
         if q.write.is_some() && self.selection.len() > 1 {
             return Err(CmdError::Disabled("a Quick Step that writes works on one message".into()));
         }
+        // Into another account's folder: refused before any mark when some of the mail can't go
+        // between its account and that one.
+        let across = q.actions.iter().find_map(|a| match a {
+            RuleAction::MoveToAccount { account, folder } => Some((account.clone(), folder.clone())),
+            _ => None,
+        });
+        if let Some((account, _)) = &across
+            && self.selection.iter().any(|k| k.account != *account && self.across(&k.account, account).is_none())
+        {
+            return Err(CmdError::Disabled(crate::session::mailboxes::NOT_YET.into()));
+        }
         let mut target: Option<MoveTarget> = None;
         for a in &q.actions {
             match a {
@@ -189,6 +206,7 @@ impl Session {
                 RuleAction::MoveTo(f) => target = Some(MoveTarget::Folder(f.clone())),
                 RuleAction::MoveToRole(r) => target = Some(MoveTarget::Role(*r)),
                 RuleAction::Delete => target = Some(MoveTarget::Role(FolderRole::Trash)),
+                RuleAction::MoveToAccount { .. } => {}
             }
         }
         if q.complete {
@@ -200,6 +218,9 @@ impl Session {
         }
         if let Some(t) = target {
             self.move_selection(t)?;
+        }
+        if let Some((account, folder)) = across {
+            self.move_selection_into(&account, &folder)?;
         }
         Ok(serde_json::json!({ "name": q.name, "messages": n }))
     }

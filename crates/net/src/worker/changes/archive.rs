@@ -58,15 +58,17 @@ impl Batch {
 /// each checked by reading it back. `fetch` brings a message's source from the server when the
 /// cache doesn't keep it whole. A copy that can't be made or doesn't read back the same stops the
 /// batch: that message and the rest are kept, those copied before it stay copied. Nothing here
-/// touches the server.
+/// touches the server. Each goes into the folder named after its account and its folder, or
+/// into `to_folder` of Archives when one is given (a rule's move into it).
 pub(crate) fn archive_batch(
     store: &Store,
     acc: &AccountConfig,
     keys: Vec<MessageKey>,
     to_account: &str,
+    to_folder: Option<&str>,
     fetch: &mut dyn FnMut(&MessageKey) -> Result<Vec<u8>>,
 ) -> Batch {
-    archive_batch_with(store, acc, keys, to_account, fetch, &|needed| room_for(store, needed))
+    archive_batch_with(store, acc, keys, (to_account, to_folder), fetch, &|needed| room_for(store, needed))
 }
 
 /// [`archive_batch`], `room` saying whether the disk holds a batch of that many bytes.
@@ -74,7 +76,7 @@ fn archive_batch_with(
     store: &Store,
     acc: &AccountConfig,
     mut keys: Vec<MessageKey>,
-    to_account: &str,
+    (to_account, to_folder): (&str, Option<&str>),
     fetch: &mut dyn FnMut(&MessageKey) -> Result<Vec<u8>>,
     room: &dyn Fn(u64) -> bool,
 ) -> Batch {
@@ -151,8 +153,13 @@ fn archive_batch_with(
                 continue;
             }
         };
-        let source_delimiter = delimiters.get(&key.folder).copied().flatten();
-        let folder = archive_folder(name, &quatrelle_model::utf7::decode(&key.folder), source_delimiter, DELIMITER);
+        let folder = match to_folder {
+            Some(f) => f.to_string(),
+            None => {
+                let source_delimiter = delimiters.get(&key.folder).copied().flatten();
+                archive_folder(name, &quatrelle_model::utf7::decode(&key.folder), source_delimiter, DELIMITER)
+            }
+        };
         match copy_checked(store, to_account, &folder, &raw, flags, received) {
             Ok(copy) => {
                 out.folders.insert(folder);
@@ -326,7 +333,7 @@ fn find_by_message_id<S: std::io::Read + std::io::Write>(c: &mut crate::imap::Cl
 
 impl Worker {
     /// [`Job::Archive`]: copy, check, then delete on the server through the journal.
-    pub(super) fn archive(&mut self, keys: Vec<MessageKey>, to_account: String) {
+    pub(super) fn archive(&mut self, keys: Vec<MessageKey>, to_account: String, to_folder: Option<String>) {
         let (store, acc) = (self.store.clone(), self.acc.clone());
         let mut fetch = |key: &MessageKey| -> Result<Vec<u8>> {
             if self.conn.is_none() {
@@ -334,7 +341,7 @@ impl Worker {
             }
             crate::sync::fetch_source(self.client()?, key)
         };
-        let batch = archive_batch(&store, &acc, keys, &to_account, &mut fetch);
+        let batch = archive_batch(&store, &acc, keys, &to_account, to_folder.as_deref(), &mut fetch);
         let gmail = match &self.conn {
             Some(Conn::Imap(c)) => c.has("X-GM-EXT-1"),
             _ => google_mailbox(&acc.imap.host, &acc.smtp.host),
@@ -385,9 +392,9 @@ impl Worker {
 /// [`Job::Archive`] for an account whose worker isn't running (working offline): the messages
 /// the cache keeps whole are copied, the deletions wait in the journal for the next connection,
 /// and the rest are kept. On the pool's edit-writing thread, after the changes before.
-pub(crate) fn archive_here(store: &Store, sink: &Sink, acc: &AccountConfig, keys: Vec<MessageKey>, to_account: &str) {
+pub(crate) fn archive_here(store: &Store, sink: &Sink, acc: &AccountConfig, keys: Vec<MessageKey>, to_account: &str, to_folder: Option<&str>) {
     let mut fetch = |_: &MessageKey| -> Result<Vec<u8>> { Err(NetError::No("it isn't kept on this computer and the account is offline".into())) };
-    let batch = archive_batch(store, acc, keys, to_account, &mut fetch);
+    let batch = archive_batch(store, acc, keys, to_account, to_folder, &mut fetch);
     let no_trash = google_mailbox(&acc.imap.host, &acc.smtp.host) && !has_trash(store, acc, &[]);
     let done = settle(store, sink, acc, to_account, batch, no_trash);
     sink.emit(done);
@@ -427,7 +434,7 @@ mod tests {
             Ok(Vec::new())
         };
         // A disk with no room: the whole batch is kept, with how much is needed; nothing is fetched or written.
-        let batch = archive_batch_with(&store, &acc, vec![key.clone()], "a9", &mut fetch, &|n| {
+        let batch = archive_batch_with(&store, &acc, vec![key.clone()], ("a9", None), &mut fetch, &|n| {
             assert_eq!(n, 1000);
             false
         });
@@ -454,7 +461,7 @@ mod tests {
         st.messages.push(quatrelle_model::Summary { key: key.clone(), size: 80, ..Default::default() });
         store.save_folder("a1", "INBOX", &st).unwrap();
         let pool = Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-        let batch = archive_batch(&store, &acc, vec![key], "a9", &mut |_| Ok(raw.clone()));
+        let batch = archive_batch(&store, &acc, vec![key], "a9", None, &mut |_| Ok(raw.clone()));
         assert_eq!(batch.moved.len(), 1, "{:?}", batch.kept);
         store.fail(Some("a9/folders.json"), None);
         let done = settle(&store, &pool.sink, &acc, "a9", batch, false);

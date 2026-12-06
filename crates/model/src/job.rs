@@ -267,8 +267,16 @@ pub enum Job {
     /// Move IMAP mail of `account` into the Archives account `to_account` on this computer: each
     /// message copied, read back from there and compared, and only then deleted on the server
     /// (through the account's journal, so a lost connection only delays it). At most 500 keys of
-    /// that one account; answered by [`Event::Archived`].
-    Archive { account: String, keys: Vec<MessageKey>, to_account: String },
+    /// that one account; answered by [`Event::Archived`]. Each goes into the folder of Archives
+    /// named after its account and its folder, or into `to_folder`, a folder of Archives (a
+    /// rule's move into it).
+    Archive {
+        account: String,
+        keys: Vec<MessageKey>,
+        to_account: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_folder: Option<String>,
+    },
     /// Put archived mail (`keys`, in the Archives account) back on `account`'s server, into its
     /// folder `to_folder`; each leaves Archives only once the server has it. Answered by
     /// [`Event::PutBack`].

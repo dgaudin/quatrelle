@@ -3188,3 +3188,6 @@ kind	Home	Privat
 	Open the message	Nachricht öffnen
 	Other categories	Weitere Kategorien
 	the message this task was made from isn't on this computer	die Nachricht, aus der diese Aufgabe erstellt wurde, ist nicht auf diesem Computer
+	For mail to	Für E-Mails an
+	A rule couldn't move mail into {folder}: not between these accounts yet	Eine Regel konnte keine E-Mails nach {folder} verschieben: zwischen diesen Konten noch nicht möglich
+	a rule on the server can't move mail into another account	eine Regel auf dem Server kann keine E-Mails in ein anderes Konto verschieben

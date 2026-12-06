@@ -41,6 +41,31 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
         ui.label(tl!("Name"));
         ui.add(egui::TextEdit::singleline(&mut f.name).desired_width(400.0));
     });
+    // Whose mail it's for, apart from where it moves mail: a rule moves one account's mail into
+    // another's folder too, as Outlook's can (the folder picked made it that account's rule, and
+    // the mail it was meant for never matched). A rule the server keeps is its account's.
+    if on_server.is_none() && s.accounts.len() > 1 {
+        ui.horizontal(|ui| {
+            let l = ui.label(tl!("For mail to"));
+            let said = |x: &Option<String>| match x {
+                None => tl!("Every account").to_string(),
+                Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone()),
+            };
+            egui::ComboBox::from_id_salt("rule-scope")
+                .width(300.0)
+                .selected_text(said(&f.account))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut f.account, None, said(&None));
+                    for a in &s.accounts {
+                        let id = Some(a.config.id.clone());
+                        let label = said(&id);
+                        ui.selectable_value(&mut f.account, id, label);
+                    }
+                })
+                .response
+                .labelled_by(l.id);
+        });
+    }
     ui.add_space(8.0);
     // What the rule looks at: as many tests as needed, all of them or any one.
     ui.label(RichText::new(tl!("When a message")).strong());
@@ -111,20 +136,26 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
     ui.add_space(8.0);
     // What it does: as many actions as needed.
     ui.label(RichText::new(tl!("Then")).strong());
-    let mut account = f.account.clone();
     let mut remove_act = None;
+    // A rule the server keeps files mail in its own account's folders alone.
+    let offered: Vec<&quatrelle_engine::AccountState> =
+        s.accounts.iter().filter(|acc| on_server.as_ref().is_none_or(|(id, _)| *id == acc.config.id)).collect();
+    let mut picked_in: Option<String> = None;
     for (i, a) in f.actions.iter_mut().enumerate() {
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt(("rule-do", i)).width(200.0).selected_text(a.action.label()).show_ui(ui, |ui| {
                 for x in RuleDo::ALL {
                     if ui.selectable_value(&mut a.action, x, x.label()).changed() {
                         a.target.clear();
+                        a.account = None;
                     }
                 }
             });
             match a.action {
                 RuleDo::MoveTo => {
-                    let shown = account
+                    // The folder's account: the one it was picked in, else the rule's own.
+                    let in_account = a.account.clone().or_else(|| f.account.clone());
+                    let shown = in_account
                         .as_deref()
                         .and_then(|id| s.folder(id, &a.target))
                         .map(|x| {
@@ -132,14 +163,15 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
                         })
                         .unwrap_or_else(|| tl!("Choose…").into());
                     egui::ComboBox::from_id_salt(("rule-folder", i)).width(240.0).selected_text(shown).show_ui(ui, |ui| {
-                        for acc in &s.accounts {
+                        for acc in &offered {
                             ui.label(RichText::new(&acc.config.email).small().color(t.faint));
                             for x in acc.folders.iter().filter(|x| x.selectable) {
-                                let on = account.as_deref() == Some(acc.config.id.as_str()) && a.target == x.path;
+                                let on = in_account.as_deref() == Some(acc.config.id.as_str()) && a.target == x.path;
                                 let label = format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x));
                                 if ui.selectable_label(on, label).clicked() {
-                                    account = Some(acc.config.id.clone());
+                                    a.account = Some(acc.config.id.clone());
                                     a.target = x.path.clone();
+                                    picked_in = Some(acc.config.id.clone());
                                 }
                             }
                         }
@@ -160,12 +192,19 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
             }
         });
     }
-    f.account = account;
+    // A rule for every account's mail moving it into a folder picked is that folder's account's,
+    // as before: it can be made every account's again above (it then moves every account's mail
+    // there).
+    if f.account.is_none()
+        && let Some(id) = picked_in
+    {
+        f.account = Some(id);
+    }
     if let Some(i) = remove_act {
         f.actions.remove(i);
     }
     if ui.button(tl!(if f.actions.is_empty() { "+ Add an action" } else { "+ Add another action" })).clicked() {
-        f.actions.push(RuleAct { action: RuleDo::MoveTo, target: String::new() });
+        f.actions.push(RuleAct { action: RuleDo::MoveTo, target: String::new(), account: None });
     }
     ui.add_space(6.0);
     ui.checkbox(&mut f.stop, tl!("Don't run later rules on mail this one matches"));
@@ -325,7 +364,9 @@ pub struct RuleForm {
     pub match_all: bool,
     pub conditions: Vec<RuleCond>,
     pub actions: Vec<RuleAct>,
-    /// The account whose folders `MoveTo` offers (and the only one it applies to).
+    /// The account whose mail the rule is for (`None`: every account's). Apart from the
+    /// account of the folder a move goes to ([`RuleAct::account`]): a rule moves mail into
+    /// another account's folder too, as Outlook's can.
     pub account: Option<String>,
     pub stop: bool,
     /// Run it on the server too (Exchange's inbox rules, an IMAP account's Sieve script), when
@@ -378,7 +419,7 @@ impl RuleForm {
         for a in &self.actions {
             actions.push(match a.action {
                 RuleDo::MoveTo if a.target.is_empty() => return Err(tl!("Pick a folder").into()),
-                RuleDo::MoveTo => RuleAction::MoveTo(a.target.clone()),
+                RuleDo::MoveTo => move_action(self.account.as_deref(), a.account.as_deref(), &a.target),
                 RuleDo::Archive => RuleAction::MoveToRole(FolderRole::Archive),
                 RuleDo::Delete => RuleAction::Delete,
                 RuleDo::Categorize if a.target.is_empty() => return Err(tl!("Pick a category").into()),
@@ -391,11 +432,11 @@ impl RuleForm {
         if actions.is_empty() {
             return Err(tl!("Add what the rule does").into());
         }
-        let moves = self.actions.iter().any(|a| a.action == RuleDo::MoveTo);
         Ok(Rule {
             name: self.name.trim().to_string(),
             enabled: self.enabled,
-            account: if moves || self.server || self.remote.is_some() { self.account.clone() } else { None },
+            // Whose mail it's for, as the form says.
+            account: self.account.clone(),
             conditions,
             match_all: self.match_all,
             actions,
@@ -462,7 +503,7 @@ impl RuleForm {
             enabled: r.enabled,
             match_all: r.match_all,
             conditions: r.conditions.iter().map(RuleCond::of).collect(),
-            actions: r.actions.iter().map(RuleAct::of).collect(),
+            actions: r.actions.iter().map(|a| RuleAct::of(a, r.account.as_deref())).collect(),
             account: r.account.clone(),
             stop: r.stop,
             server: r.server,
@@ -531,6 +572,12 @@ pub(crate) fn describe(s: &Session, r: &Rule) -> String {
         .iter()
         .map(|a| match a {
             RuleAction::MoveTo(f) => tf!("move to {folder}", folder = folder_path_label(s, f)),
+            RuleAction::MoveToAccount { account, folder } => {
+                // As a damaged file may have it, cut to a line's length.
+                let email = s.account(account).map_or(account.as_str(), |a| a.config.email.as_str());
+                let said: String = format!("{} ({email})", folder_path_label(s, folder)).chars().take(200).collect();
+                tf!("move to {folder}", folder = said)
+            }
             RuleAction::MoveToRole(role) => tf!("move to {folder}", folder = tl!(role.label().unwrap_or("folder"))),
             RuleAction::MarkRead => tl!("mark read").to_string(),
             RuleAction::Flag => tl!("flag").to_string(),
@@ -607,6 +654,9 @@ pub struct RuleAct {
     pub action: RuleDo,
     /// A folder path (`Move to folder`) or a category name (`Categorize`).
     pub target: String,
+    /// The account the folder of `Move to folder` is in (`None`: the rule's own, or for a rule
+    /// for every account, each message's own).
+    pub account: Option<String>,
 }
 
 impl RuleCond {
@@ -630,9 +680,15 @@ impl RuleCond {
 }
 
 impl RuleAct {
-    fn of(a: &RuleAction) -> RuleAct {
+    /// An action of a rule for `rule_account`'s mail, as the form shows it.
+    fn of(a: &RuleAction, rule_account: Option<&str>) -> RuleAct {
+        let account = match a {
+            RuleAction::MoveToAccount { account, .. } => Some(account.clone()),
+            RuleAction::MoveTo(_) => rule_account.map(str::to_string),
+            _ => None,
+        };
         let (action, target) = match a {
-            RuleAction::MoveTo(f) => (RuleDo::MoveTo, f.clone()),
+            RuleAction::MoveTo(f) | RuleAction::MoveToAccount { folder: f, .. } => (RuleDo::MoveTo, f.clone()),
             RuleAction::MoveToRole(FolderRole::Trash) | RuleAction::Delete => (RuleDo::Delete, String::new()),
             RuleAction::MoveToRole(_) => (RuleDo::Archive, String::new()),
             RuleAction::Categorize(c) => (RuleDo::Categorize, c.clone()),
@@ -640,13 +696,23 @@ impl RuleAct {
             RuleAction::Flag => (RuleDo::Flag, String::new()),
             RuleAction::Pin => (RuleDo::Pin, String::new()),
         };
-        RuleAct { action, target }
+        RuleAct { action, target, account }
+    }
+}
+
+/// A move into `path` of `folder_account`, for a rule for `rule_account`'s mail: named by its
+/// account when that isn't the rule's own (a move within it is written as ever).
+fn move_action(rule_account: Option<&str>, folder_account: Option<&str>, path: &str) -> RuleAction {
+    match folder_account {
+        Some(a) if rule_account != Some(a) => RuleAction::MoveToAccount { account: a.to_string(), folder: path.to_string() },
+        _ => RuleAction::MoveTo(path.to_string()),
     }
 }
 
 impl Dialog {
     /// A new rule for mail like this: from its sender, moved to a folder to choose, as Outlook's
-    /// Create Rule. Made from a message, it's that message's account's (whose folders it offers),
+    /// Create Rule. Made from a message, it's for that message's account's mail (into a folder
+    /// of that account or another's),
     /// and it runs on the server too when the server keeps rules (`server`): Exchange's rules work
     /// while Quatrelle is closed. (It used to belong to no account, filed into an Archive folder
     /// an Exchange mailbox may not have — the rule then did nothing.) Once saved it runs on the
@@ -660,7 +726,7 @@ impl Dialog {
             enabled: true,
             match_all: true,
             conditions: vec![RuleCond { test: RuleTest::From, text: sender.to_string() }],
-            actions: vec![RuleAct { action: if account.is_some() { RuleDo::MoveTo } else { RuleDo::Archive }, target: String::new() }],
+            actions: vec![RuleAct { action: if account.is_some() { RuleDo::MoveTo } else { RuleDo::Archive }, target: String::new(), account: None }],
             account: account.map(str::to_string),
             stop: false,
             server: server && account.is_some(),

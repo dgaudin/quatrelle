@@ -31,6 +31,9 @@ impl Session {
                 {
                     return Err(CmdError::Params(format!("rule {}: no category called {c}", r.name)));
                 }
+                if !a.within_bounds() {
+                    return Err(CmdError::Params(format!("rule {}: the account or the folder it moves mail into is too long", r.name)));
+                }
             }
         }
         let mut rules = rules;
@@ -254,6 +257,10 @@ impl Session {
         if !f.runnable {
             return Err(CmdError::Failed(format!("Quatrelle doesn't know every part of \"{}\" yet", f.name)));
         }
+        // The server files mail in its own mailbox alone: said, and nothing sent there.
+        if rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { .. })) {
+            return Err(CmdError::Disabled(quatrelle_model::organize::ACROSS_ON_SERVER.into()));
+        }
         if rule.name.trim().is_empty() {
             return Err(CmdError::Params("a rule needs a name".into()));
         }
@@ -296,6 +303,34 @@ impl Session {
         Ok(serde_json::json!({ "matched": n }))
     }
 
+    /// The rules' moves into other accounts' folders, once the rest of what they do is done:
+    /// each folder's mail sent there as *Move to* sends mail between accounts
+    /// ([`Session::file_across`]), copied and checked before it's taken from where it was. What
+    /// can't go between its account and that one stays where it is, said once a session for
+    /// each pair of accounts. Mail sent to Deleted Items or Junk isn't announced (`quiet`).
+    pub(crate) fn rules_move_across(&mut self, across: Vec<(String, String, Arc<Summary>)>, quiet: &mut Vec<MessageKey>) {
+        let mut by_folder: BTreeMap<(String, String), Vec<Arc<Summary>>> = BTreeMap::new();
+        for (account, folder, m) in across {
+            by_folder.entry((account, folder)).or_default().push(m);
+        }
+        for ((account, folder), mail) in by_folder {
+            let stays = self.file_across(&mail, &account, &folder);
+            let away = matches!(self.folder(&account, &folder).map(|f| f.role), Some(FolderRole::Trash | FolderRole::Junk));
+            if away {
+                quiet.extend(mail.iter().filter(|m| !stays.iter().any(|s| s.key == m.key)).map(|m| m.key.clone()));
+            }
+            let from: BTreeSet<String> = stays.iter().map(|m| m.key.account.clone()).collect();
+            for from in from {
+                if !self.rules_across_told.insert((from, account.clone())) {
+                    continue;
+                }
+                let email = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
+                let name = format!("{} ({email})", quatrelle_model::utf7::decode(&folder));
+                self.notice_with("A rule couldn't move mail into {folder}: not between these accounts yet", &[("folder", &name)], true);
+            }
+        }
+    }
+
     /// The rules as a file to keep or take to another computer (Outlook's Export Rules): each
     /// rule's account named by its address, which another computer knows it by.
     pub fn rules_file(&self) -> Result<Vec<u8>, CmdError> {
@@ -308,6 +343,13 @@ impl Session {
                     let email = self.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
                     o.insert("account".into(), serde_json::Value::Null);
                     o.insert("accountEmail".into(), serde_json::Value::String(email));
+                }
+                // A move into another account's folder names that account by its address too.
+                for to in moves_across(&mut v) {
+                    let id = to.get("account").and_then(serde_json::Value::as_str).unwrap_or_default();
+                    let email = self.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
+                    to.insert("account".into(), serde_json::Value::String(String::new()));
+                    to.insert("accountEmail".into(), serde_json::Value::String(email));
                 }
                 v
             })
@@ -334,8 +376,19 @@ impl Session {
         };
         let mut rules = if replace { Vec::new() } else { self.rules.clone() };
         let (mut added, mut off) = (0usize, 0usize);
-        for (i, v) in list.into_iter().take(500).enumerate() {
+        for (i, mut v) in list.into_iter().take(500).enumerate() {
             let email = v.get("accountEmail").and_then(serde_json::Value::as_str).map(str::to_string);
+            // A move into another account's folder: the account here with that address, never
+            // the id another computer gave its own (it may be another account here); none here,
+            // the rule comes in turned off, and its move names no account (it moves nothing).
+            let mut unknown = false;
+            for to in moves_across(&mut v) {
+                let email = to.get("accountEmail").and_then(serde_json::Value::as_str).unwrap_or_default();
+                let found = self.accounts.iter().find(|a| !email.is_empty() && a.config.email.eq_ignore_ascii_case(email));
+                unknown |= found.is_none();
+                let id = found.map(|a| a.config.id.clone()).unwrap_or_default();
+                to.insert("account".into(), serde_json::Value::String(id));
+            }
             let mut rule: Rule =
                 serde_json::from_value(v).map_err(|e| CmdError::Failed(format!("not a Quatrelle rules file: rule {}: {e}", i + 1)))?;
             rule.account = None;
@@ -348,6 +401,10 @@ impl Session {
                         off += 1;
                     }
                 }
+            }
+            if unknown && rule.enabled {
+                rule.enabled = false;
+                off += 1;
             }
             for a in &rule.actions {
                 if let RuleAction::Categorize(c) = a
@@ -364,6 +421,17 @@ impl Session {
         self.set_rules(rules)?;
         Ok(serde_json::json!({ "added": added, "turnedOff": off, "rules": self.rules.len() }))
     }
+}
+
+/// The values of a rule's moves into another account's folder (`{"account", "folder"}`), in a
+/// rule as a rules file has it.
+fn moves_across(rule: &mut serde_json::Value) -> impl Iterator<Item = &mut serde_json::Map<String, serde_json::Value>> {
+    rule.get_mut("actions")
+        .and_then(serde_json::Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter(|a| a.get("do").and_then(serde_json::Value::as_str) == Some("moveToAccount"))
+        .filter_map(|a| a.get_mut("value").and_then(serde_json::Value::as_object_mut))
 }
 
 /// A rule in an IMAP account's Sieve script (`sieve:…`): listed and runnable here, but managed

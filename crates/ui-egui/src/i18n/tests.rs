@@ -192,6 +192,7 @@ fn notice_wordings() -> BTreeSet<String> {
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());
     out.insert(quatrelle_engine::STILL_DOWNLOADING.to_string());
     out.insert(quatrelle_engine::TASK_MESSAGE_GONE.to_string());
+    out.insert(quatrelle_engine::model::organize::ACROSS_ON_SERVER.to_string());
     // The keychain's refusal, as the network layer puts it before what the system said.
     out.insert(format!("{}: {{error}}", quatrelle_engine::model::job::NO_KEYCHAIN));
     out

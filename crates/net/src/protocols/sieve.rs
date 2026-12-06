@@ -550,10 +550,11 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
     out
 }
 
-/// A rule as Sieve statements (`""` for one that can never match).
+/// A rule as Sieve statements (`""` for one that can never match, or that moves mail into
+/// another account: the server can't, and a rule without its move would do something else).
 fn rule_script(r: &Rule, categories: &[(String, String)]) -> String {
     let mut tests: Vec<String> = r.conditions.iter().filter_map(condition_test).collect();
-    if tests.is_empty() || r.actions.is_empty() {
+    if tests.is_empty() || r.actions.is_empty() || r.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { .. })) {
         return String::new();
     }
     let test = match tests.len() {
@@ -607,6 +608,8 @@ fn action_line(a: &RuleAction, categories: &[(String, String)]) -> Option<String
     Some(match a {
         RuleAction::MoveTo(path) => format!("fileinto {};", sieve_str(&utf7::decode(path))),
         RuleAction::MoveToRole(_) | RuleAction::Delete => return None,
+        // Never written: a server files mail in its own mailbox alone (`rule_script`).
+        RuleAction::MoveToAccount { .. } => return None,
         RuleAction::MarkRead => "addflag \"\\\\Seen\";".into(),
         RuleAction::Flag => "addflag \"\\\\Flagged\";".into(),
         RuleAction::Pin => format!("addflag {};", sieve_str(PINNED)),

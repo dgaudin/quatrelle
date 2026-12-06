@@ -3184,3 +3184,6 @@ kind	Home	自宅
 	Open the message	メッセージを開く
 	Other categories	その他のカテゴリ
 	the message this task was made from isn't on this computer	このタスクの作成元のメッセージはこのコンピューターにありません
+	For mail to	対象のアカウント
+	A rule couldn't move mail into {folder}: not between these accounts yet	ルールでメールを {folder} に移動できませんでした: これらのアカウント間ではまだできません
+	a rule on the server can't move mail into another account	サーバー上のルールはメールを別のアカウントに移動できません

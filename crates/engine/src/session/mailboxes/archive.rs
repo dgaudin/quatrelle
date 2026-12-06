@@ -34,7 +34,16 @@ pub(crate) struct Leaving {
 }
 
 /// The reply to a move between accounts that isn't archiving or putting back.
-const NOT_YET: &str = "not between these accounts yet";
+pub(crate) const NOT_YET: &str = "not between these accounts yet";
+
+/// How mail goes from one account into another's folder ([`Session::across`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Across {
+    /// IMAP mail into the Archives account: copied, read back, then deleted on the server.
+    Archive,
+    /// Archived mail onto an IMAP account's server: it leaves Archives once the server has it.
+    PutBack,
+}
 
 impl Session {
     /// The Archives account, when there is one: found by its mark, whatever it is called.
@@ -177,6 +186,12 @@ impl Session {
 
     /// The jobs that archive these messages, and the messages marked as on their way.
     pub(super) fn queue_archive(&mut self, sel: &[Arc<Summary>]) -> Result<(), CmdError> {
+        self.queue_archive_into(sel, None)
+    }
+
+    /// [`Session::queue_archive`], into `to_folder` of Archives when one is given (a rule's
+    /// move into it), else each into the folder named after its account and its folder.
+    fn queue_archive_into(&mut self, sel: &[Arc<Summary>], to_folder: Option<&str>) -> Result<(), CmdError> {
         let to = self.archives_account()?;
         let mut by_account: BTreeMap<String, Vec<MessageKey>> = BTreeMap::new();
         for m in sel {
@@ -189,7 +204,8 @@ impl Session {
                 self.note_local_removal(&k.account, &k.folder, k.uid);
             }
             for batch in keys.chunks(MAX_ARCHIVE_BATCH) {
-                self.jobs.push(Job::Archive { account: account.clone(), keys: batch.to_vec(), to_account: to.clone() });
+                let to_folder = to_folder.map(str::to_string);
+                self.jobs.push(Job::Archive { account: account.clone(), keys: batch.to_vec(), to_account: to.clone(), to_folder });
             }
         }
         Ok(())
@@ -201,6 +217,15 @@ impl Session {
             return Err(CmdError::Params(format!("no folder `{folder}`")));
         }
         let next = self.successor(&self.selection.clone());
+        self.queue_put_back(sel, account, folder);
+        self.refresh_list();
+        self.after_removal(next);
+        Ok(serde_json::json!({ "puttingBack": sel.len() }))
+    }
+
+    /// The jobs that put these archived messages back into `folder` of `account`, and the
+    /// messages marked as on their way.
+    fn queue_put_back(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str) {
         let keys: Vec<MessageKey> = sel.iter().map(|m| m.key.clone()).collect();
         for m in sel {
             self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: Some(folder.to_string()) });
@@ -208,9 +233,66 @@ impl Session {
         for batch in keys.chunks(MAX_ARCHIVE_BATCH) {
             self.jobs.push(Job::PutBack { account: account.to_string(), keys: batch.to_vec(), to_folder: folder.to_string() });
         }
-        self.refresh_list();
+    }
+
+    /// How mail of account `from` goes into a folder of account `to`, as *Move to* takes it
+    /// between accounts (`None`: not between these accounts yet).
+    pub(crate) fn across(&self, from: &str, to: &str) -> Option<Across> {
+        let archives = self.archives_id()?;
+        if to == archives && from != archives && self.is_imap(from) {
+            Some(Across::Archive)
+        } else if from == archives && to != archives && self.is_imap(to) {
+            Some(Across::PutBack)
+        } else {
+            None
+        }
+    }
+
+    /// File `mail`, of other accounts, into `folder` of `account` (a folder it has), as *Move
+    /// to* does between accounts: IMAP mail archived into that folder of Archives, archived mail
+    /// put back there; each copied and checked before it's taken from where it was, and a copy
+    /// that fails leaves it there. What can't go between its account and that one stays, and is
+    /// handed back; nothing of it is touched.
+    pub(crate) fn file_across(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> Vec<Arc<Summary>> {
+        let (mut archive, mut back, mut stays) = (Vec::new(), Vec::new(), Vec::new());
+        for m in mail {
+            match self.across(&m.key.account, account) {
+                Some(Across::Archive) => archive.push(m.clone()),
+                Some(Across::PutBack) => back.push(m.clone()),
+                None => stays.push(m.clone()),
+            }
+        }
+        if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder)).is_err() {
+            stays.append(&mut archive);
+        }
+        if !back.is_empty() {
+            self.queue_put_back(&back, account, folder);
+        }
+        if !archive.is_empty() || !back.is_empty() {
+            self.refresh_list();
+        }
+        stays
+    }
+
+    /// The selection into `folder` of `account` (a Quick Step's move into another account's
+    /// folder): the mail of that account moved there, the rest sent there as *Move to* sends it
+    /// between accounts ([`Session::file_across`]).
+    pub(crate) fn move_selection_into(&mut self, account: &str, folder: &str) -> CmdResult {
+        let sel = self.selected();
+        if sel.is_empty() {
+            return Err(CmdError::Disabled("no message selected".into()));
+        }
+        self.refuse_archive_selection()?;
+        self.refuse_archive_folder(account, folder)?;
+        if self.folder(account, folder).is_none_or(|f| !f.selectable) {
+            return Err(CmdError::Params(format!("no folder `{folder}`")));
+        }
+        let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
+        let next = self.successor(&self.selection.clone());
+        let moved = if here.is_empty() { 0 } else { self.move_messages(&here, &MoveTarget::Folder(folder.to_string()))? };
+        let stays = self.file_across(&elsewhere, account, folder);
         self.after_removal(next);
-        Ok(serde_json::json!({ "puttingBack": sel.len() }))
+        Ok(serde_json::json!({ "moved": moved, "sending": elsewhere.len().saturating_sub(stays.len()), "stayed": stays.len() }))
     }
 
     /// Say that some messages stayed where they were, and why (the first reason, in the
@@ -333,7 +415,7 @@ impl Session {
             self.note_local_removal(&k.account, &k.folder, k.uid);
         }
         for batch in keys.chunks(MAX_ARCHIVE_BATCH) {
-            self.jobs.push(Job::Archive { account: account.clone(), keys: batch.to_vec(), to_account: archives.clone() });
+            self.jobs.push(Job::Archive { account: account.clone(), keys: batch.to_vec(), to_account: archives.clone(), to_folder: None });
         }
         Ok(serde_json::json!({ "undone": "putBack", "count": n }))
     }

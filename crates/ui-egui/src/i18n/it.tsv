@@ -3186,3 +3186,6 @@ kind	Home	Casa
 	Open the message	Apri il messaggio
 	Other categories	Altre categorie
 	the message this task was made from isn't on this computer	il messaggio da cui è stata creata questa attività non è su questo computer
+	For mail to	Per la posta di
+	A rule couldn't move mail into {folder}: not between these accounts yet	Una regola non ha potuto spostare la posta in {folder}: non ancora tra questi account
+	a rule on the server can't move mail into another account	una regola sul server non può spostare la posta in un altro account

@@ -49,12 +49,15 @@ impl Session {
     /// archive, or the step files it in a folder of the archive. A step that only marks can.
     pub fn quick_step_refused(&self, actions: &[quatrelle_model::organize::RuleAction]) -> bool {
         use quatrelle_model::organize::RuleAction;
-        let moves = actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) | RuleAction::Delete));
+        let moves = actions
+            .iter()
+            .any(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToAccount { .. } | RuleAction::MoveToRole(_) | RuleAction::Delete));
         if !moves {
             return false;
         }
         let into = actions.iter().any(|a| match a {
             RuleAction::MoveTo(f) => self.selection.iter().any(|k| self.read_only_folder(&k.account, f)),
+            RuleAction::MoveToAccount { account, folder } => self.read_only_folder(account, folder),
             _ => false,
         });
         self.selection_read_only() || into

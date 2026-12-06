@@ -116,6 +116,13 @@ fn rules_become_sieve() {
     let empty = Rule { conditions: vec![Condition::From("  ".into())], actions: vec![RuleAction::MarkRead], stop: false, ..rule.clone() };
     let s = crlf(script(&Settings { rules: vec![empty], ..Default::default() }, None, &[]));
     assert!(!s.contains("if "), "{s}");
+    // A move into another account: the server can't, and the rule without it would do something
+    // else (marked read and left in the Inbox): not written at all.
+    let across = RuleAction::MoveToAccount { account: "a2".into(), folder: "INBOX/Invoices".into() };
+    let across = Rule { actions: vec![RuleAction::MarkRead, across], ..rule.clone() };
+    assert!(!across.sieve_ready() && !across.server_ready());
+    let s = crlf(script(&Settings { rules: vec![across], ..Default::default() }, None, &[]));
+    assert!(!s.contains("if ") && !s.contains("fileinto"), "{s}");
     // What Sieve can't see (attachments, newsletters) is never sent.
     assert!(!Rule { conditions: vec![Condition::HasAttachment], actions: vec![], ..rule.clone() }.sieve_ready());
     assert!(!Rule { conditions: vec![Condition::Bulk], actions: vec![], ..rule.clone() }.sieve_ready());

@@ -112,3 +112,38 @@ fn a_rule_to_a_folder_made_elsewhere_names_it() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A server rule changed to move mail into another account is refused before anything goes to
+/// the server: the server files mail in its own mailbox alone, and the rule written without its
+/// move would do something else.
+#[test]
+fn a_server_rule_into_another_account_is_never_sent() {
+    use quatrelle_model::organize::{ACROSS_ON_SERVER, Condition, Rule, RuleAction};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.rules = vec![("R1".into(), "From Ben".into())];
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-rule-across");
+    let mut pool = start_at(&server.url, &store);
+    let rule = Rule {
+        name: "From Ben".into(),
+        enabled: true,
+        account: Some("a1".into()),
+        conditions: vec![Condition::From("ben@contoso.example".into())],
+        match_all: true,
+        actions: vec![RuleAction::MoveToAccount { account: "a2".into(), folder: "INBOX".into() }],
+        stop: false,
+        server: true,
+        remote_id: Some("R1".into()),
+        priority: None,
+        refused: None,
+    };
+    pool.submit(Job::SetServerRule { account: "a1".into(), id: "R1".into(), rule, ours: Vec::new(), categories: Vec::new() });
+    let seen = until(&pool, "refused", |e| matches!(e, Event::ServerRules { error: Some(_), .. }));
+    let Some(Event::ServerRules { error: Some(why), .. }) = seen.last() else { panic!("{seen:?}") };
+    assert!(why.contains(ACROSS_ON_SERVER), "{why}");
+    assert!(server.data.lock().unwrap().rule_updates.is_empty(), "nothing asked of the server");
+    assert_eq!(server.data.lock().unwrap().rules, vec![("R1".to_string(), "From Ben".to_string())], "the rule as it was");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

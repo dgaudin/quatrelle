@@ -49,12 +49,15 @@ pub(super) fn draw(ui: &mut Ui, f: &mut QuickStepForm, s: &Session, t: &Tokens, 
     });
     ui.horizontal(|ui| {
         ui.label(tl!("Then move to"));
-        egui::ComboBox::from_id_salt("quick-step-move").width(220.0).selected_text(QuickStepForm::move_label(&f.move_to)).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("quick-step-move").width(220.0).selected_text(QuickStepForm::move_label(&f.move_to, s)).show_ui(ui, |ui| {
             let mut choices =
                 vec![StepMove::Stay, StepMove::Role(FolderRole::Archive), StepMove::Role(FolderRole::Trash), StepMove::Role(FolderRole::Junk)];
+            if matches!(f.move_to, StepMove::Account { .. }) {
+                choices.push(f.move_to.clone());
+            }
             choices.extend(f.folders.iter().map(|p| StepMove::Folder(p.clone())));
             for c in choices {
-                let label = QuickStepForm::move_label(&c);
+                let label = QuickStepForm::move_label(&c, s);
                 ui.selectable_value(&mut f.move_to, c, label);
             }
         });
@@ -114,6 +117,12 @@ pub enum StepMove {
     Stay,
     Role(FolderRole),
     Folder(String),
+    /// A folder (its path) of that account, whichever account the mail is in: kept as it is
+    /// (made by a command; the form offers folders by their paths).
+    Account {
+        account: String,
+        folder: String,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -173,6 +182,9 @@ impl QuickStepForm {
                 RuleAction::MoveTo(p) => f.move_to = StepMove::Folder(p.clone()),
                 RuleAction::MoveToRole(r) => f.move_to = StepMove::Role(*r),
                 RuleAction::Delete => f.move_to = StepMove::Role(FolderRole::Trash),
+                RuleAction::MoveToAccount { account, folder } => {
+                    f.move_to = StepMove::Account { account: account.clone(), folder: folder.clone() };
+                }
             }
         }
         f.complete = q.complete;
@@ -256,11 +268,12 @@ impl QuickStepForm {
             StepMove::Role(FolderRole::Trash) => v.push(json!({"do": "delete"})),
             StepMove::Role(r) => v.push(json!({"do": "moveToRole", "value": r.code()})),
             StepMove::Folder(p) => v.push(json!({"do": "moveTo", "value": p})),
+            StepMove::Account { account, folder } => v.push(json!({"do": "moveToAccount", "value": {"account": account, "folder": folder}})),
         }
         v
     }
 
-    pub(super) fn move_label(m: &StepMove) -> String {
+    pub(super) fn move_label(m: &StepMove, s: &Session) -> String {
         match m {
             StepMove::Stay => tl!("Don't move").to_string(),
             StepMove::Role(FolderRole::Archive) => tl!("Archive").to_string(),
@@ -268,6 +281,11 @@ impl QuickStepForm {
             StepMove::Role(FolderRole::Junk) => tl!("Junk Email").to_string(),
             StepMove::Role(r) => r.label().unwrap_or("").to_string(),
             StepMove::Folder(p) => p.clone(),
+            // By its path and its account, cut to a line's length (as a damaged file may have it).
+            StepMove::Account { account, folder } => {
+                let email = s.account(account).map_or(account.as_str(), |a| a.config.email.as_str());
+                format!("{} ({email})", quatrelle_engine::model::utf7::decode(folder)).chars().take(200).collect()
+            }
         }
     }
 }

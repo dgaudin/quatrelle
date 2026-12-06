@@ -214,7 +214,8 @@ fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize) -> Value {
             RuleAction::Delete => {
                 actions.insert("delete".into(), Value::Bool(true));
             }
-            RuleAction::Flag | RuleAction::Pin => {}
+            // Never sent: the rules sent are those the server can run (`Rule::server_ready`).
+            RuleAction::Flag | RuleAction::Pin | RuleAction::MoveToAccount { .. } => {}
         }
     }
     if r.stop {

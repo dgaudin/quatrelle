@@ -3184,3 +3184,6 @@ kind	Home	Privé
 	Open the message	Het bericht openen
 	Other categories	Overige categorieën
 	the message this task was made from isn't on this computer	het bericht waaruit deze taak is gemaakt, staat niet op deze computer
+	For mail to	Voor e-mail aan
+	A rule couldn't move mail into {folder}: not between these accounts yet	Een regel kon geen e-mail naar {folder} verplaatsen: nog niet tussen deze accounts
+	a rule on the server can't move mail into another account	een regel op de server kan geen e-mail naar een ander account verplaatsen

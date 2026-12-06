@@ -308,6 +308,11 @@ impl Worker {
     pub(crate) fn edit_server_rule(&mut self, id: &str, rule: &quatrelle_model::organize::Rule, ours: Vec<String>, categories: &[(String, String)]) {
         use quatrelle_model::organize::RuleAction;
         let r = (|| -> Result<()> {
+            // The server files mail in its own mailbox alone: said, and nothing sent (written
+            // without its move, the rule would do something else).
+            if rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { .. })) {
+                return Err(NetError::No(quatrelle_model::organize::ACROSS_ON_SERVER.into()));
+            }
             if self.conn.is_none() {
                 self.connect()?;
             }

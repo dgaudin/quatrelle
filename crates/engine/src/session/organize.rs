@@ -312,11 +312,22 @@ impl Session {
             RuleAction::MoveTo(f) if !(all && elsewhere(s, f)) => quatrelle_model::rebase_path(f, from, to, delimiter).map(RuleAction::MoveTo),
             _ => None,
         };
+        // A move into another account's folder names that account: whoever's mail the rule is
+        // for, it follows a folder of that account.
+        let across = |action: &RuleAction| match action {
+            RuleAction::MoveToAccount { account: theirs, folder } if theirs == account => {
+                quatrelle_model::rebase_path(folder, from, to, delimiter).map(|folder| RuleAction::MoveToAccount { account: theirs.clone(), folder })
+            }
+            _ => None,
+        };
         let mut rules = self.rules.clone();
         let mut changed = false;
-        for r in rules.iter_mut().filter(|r| r.account.as_deref().is_none_or(|a| a == account)) {
+        for r in rules.iter_mut() {
+            let mine = r.account.as_deref().is_none_or(|a| a == account);
+            let all = r.account.is_none();
             for a in r.actions.iter_mut() {
-                if let Some(new) = moved(self, a, r.account.is_none()) {
+                let new = if mine { moved(self, a, all) } else { None }.or_else(|| across(a));
+                if let Some(new) = new {
                     *a = new;
                     changed = true;
                 }
@@ -332,7 +343,7 @@ impl Session {
         }
         let mut steps = self.prefs.quick_steps.clone();
         for a in steps.iter_mut().flat_map(|q| q.actions.iter_mut()) {
-            if let Some(new) = moved(self, a, true) {
+            if let Some(new) = moved(self, a, true).or_else(|| across(a)) {
                 *a = new;
             }
         }
@@ -471,6 +482,8 @@ impl Session {
             return quiet;
         }
         let rules = self.rules.clone();
+        // Mail for another account's folder: sent there once the rest is done.
+        let mut across: Vec<(String, String, Arc<Summary>)> = Vec::new();
         for m in msgs.iter().map(M::borrow) {
             let actions = actions_for(&rules, m);
             if actions.is_empty() {
@@ -478,8 +491,11 @@ impl Session {
             }
             let a = m.key.account.clone();
             let keys = vec![m.key.clone()];
-            let mut dest: Option<String> = None;
+            // Where it goes: a folder of its own account, or of another, as Outlook's rules can.
+            let mut dest: Option<(String, String)> = None;
+            let own = |path: Option<String>| path.map(|p| (a.clone(), p));
             for act in actions {
+                let bounded = act.within_bounds();
                 match act {
                     RuleAction::MarkRead => {
                         self.apply_op(&a, Op::SetFlag { keys: keys.clone(), flag: Flag::Seen, on: true, all: false });
@@ -492,22 +508,36 @@ impl Session {
                             self.apply_op(&a, Op::SetKeyword { keys: keys.clone(), keyword: c.keyword, on: true, name: Some(c.name) });
                         }
                     }
-                    RuleAction::MoveTo(f) => dest = self.folder(&a, &f).map(|f| f.path.clone()).or(dest),
-                    RuleAction::MoveToRole(r) => dest = self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone()).or(dest),
-                    RuleAction::Delete => dest = self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone()).or(dest),
+                    RuleAction::MoveTo(f) => dest = own(self.folder(&a, &f).map(|f| f.path.clone())).or(dest),
+                    RuleAction::MoveToRole(r) => dest = own(self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone())).or(dest),
+                    RuleAction::Delete => dest = own(self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone())).or(dest),
+                    // A folder a damaged file names out of bounds, or one not here, moves nothing.
+                    RuleAction::MoveToAccount { account, folder } => {
+                        if bounded && self.folder(&account, &folder).is_some_and(|f| f.selectable) {
+                            dest = Some((account, folder));
+                        }
+                    }
                 }
             }
             // Moves last, so flags and categories are set on the message before it leaves. Mail
             // filed in a folder is still new mail (announced, as Outlook does); mail a rule sends
             // to Deleted Items or Junk isn't.
-            let to_archive = |to: &String| self.read_only_folder(&a, to) || self.read_only_folder(&a, &m.key.folder);
-            if let Some(to) = dest.filter(|to| *to != m.key.folder && !to_archive(to)) {
-                let role = self.folder(&a, &to).map(|f| f.role);
-                if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
-                    quiet.push(m.key.clone());
-                }
-                self.apply_op(&a, Op::Move { keys, to });
+            let Some((to_account, to)) = dest.filter(|(acc, to)| *acc != a || *to != m.key.folder) else { continue };
+            if self.read_only_folder(&to_account, &to) || self.read_only_folder(&a, &m.key.folder) {
+                continue;
             }
+            if to_account != a {
+                across.push((to_account, to, Arc::new(m.clone())));
+                continue;
+            }
+            let role = self.folder(&a, &to).map(|f| f.role);
+            if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
+                quiet.push(m.key.clone());
+            }
+            self.apply_op(&a, Op::Move { keys, to });
+        }
+        if !across.is_empty() {
+            self.rules_move_across(across, &mut quiet);
         }
         quiet
     }

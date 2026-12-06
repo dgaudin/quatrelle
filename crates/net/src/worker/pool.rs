@@ -19,8 +19,9 @@ pub(super) enum Edit {
     Apply(String, Op, Option<Sender<Job>>, u64),
     /// Message files to put into a folder of an account on this computer.
     File(String, String, Vec<String>),
-    /// IMAP mail to archive for an account whose worker isn't running.
-    Archive(Box<AccountConfig>, Vec<MessageKey>, String),
+    /// IMAP mail to archive for an account whose worker isn't running: into the Archives
+    /// account, and the folder of it given, if any.
+    Archive(Box<AccountConfig>, Vec<MessageKey>, String, Option<String>),
     /// Answered once every change handed over before it is in the cache ([`edits_written`]).
     Flush(Sender<()>),
 }
@@ -70,10 +71,9 @@ fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
                     log::error!("{account}: putting message files in a folder failed unexpectedly");
                 }
             }
-            Edit::Archive(account, keys, to_account) => {
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changes::archive_here(&store, &sink, &account, keys, &to_account)))
-                    .is_err()
-                {
+            Edit::Archive(account, keys, to_account, to_folder) => {
+                let archive = || changes::archive_here(&store, &sink, &account, keys, &to_account, to_folder.as_deref());
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(archive)).is_err() {
                     log::error!("{}: archiving failed unexpectedly", account.id);
                 }
             }
@@ -520,18 +520,18 @@ impl Pool {
                 self.sink.emit(Event::MailTips { account, ask, tips: Vec::new(), error: Some("the account is offline".into()) });
             }
             // Working offline: what the cache keeps whole is archived, the deletions wait in the journal.
-            Job::Archive { account, keys, to_account } if !self.workers.contains_key(&account) => {
+            Job::Archive { account, keys, to_account, to_folder } if !self.workers.contains_key(&account) => {
                 let Some(acc) = self.configs.get(&account).cloned() else {
                     let kept = keys.into_iter().map(|k| (k, "the account isn't known".to_string())).collect();
                     return self.sink.emit(Event::Archived { account, moved: Vec::new(), kept });
                 };
-                let edit = Edit::Archive(Box::new(acc), keys, to_account);
+                let edit = Edit::Archive(Box::new(acc), keys, to_account, to_folder);
                 let unsent = match &self.edits {
                     Some(tx) => tx.send(edit).err().map(|mpsc::SendError(e)| e),
                     None => Some(edit),
                 };
-                if let Some(Edit::Archive(acc, keys, to_account)) = unsent {
-                    changes::archive_here(&self.store, &self.sink, &acc, keys, &to_account);
+                if let Some(Edit::Archive(acc, keys, to_account, to_folder)) = unsent {
+                    changes::archive_here(&self.store, &self.sink, &acc, keys, &to_account, to_folder.as_deref());
                 }
             }
             Job::PutBack { account, keys, .. } if !self.workers.contains_key(&account) => {

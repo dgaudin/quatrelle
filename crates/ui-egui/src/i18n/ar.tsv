@@ -3192,3 +3192,6 @@ kind	Home	المنزل
 	Open the message	فتح الرسالة
 	Other categories	فئات أخرى
 	the message this task was made from isn't on this computer	الرسالة التي أُنشئت منها هذه المهمة ليست على هذا الكمبيوتر
+	For mail to	للبريد الوارد إلى
+	A rule couldn't move mail into {folder}: not between these accounts yet	تعذّر على قاعدة نقل البريد إلى {folder}: ليس بين هذين الحسابين بعد
+	a rule on the server can't move mail into another account	لا يمكن لقاعدة على الخادم نقل البريد إلى حساب آخر

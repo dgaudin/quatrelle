@@ -101,7 +101,7 @@ fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
 }
 
 fn archive(pool: &mut crate::worker::Pool, keys: Vec<MessageKey>) {
-    pool.submit(Job::Archive { account: "a1".into(), keys, to_account: ARCHIVES.into() });
+    pool.submit(Job::Archive { account: "a1".into(), keys, to_account: ARCHIVES.into(), to_folder: None });
 }
 
 fn originals(st: &Arc<Mutex<State>>, folder: &str) -> Vec<Vec<u8>> {
@@ -138,6 +138,27 @@ fn archived_mail_is_copied_checked_then_gone_from_the_server() {
     assert!(store.load_ops("a1").unwrap().is_empty(), "the journal is done");
     // The space is read again.
     until(&pool, "the quota read again", |e| matches!(e, Event::Quota { .. }));
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// A rule's move into a folder of Archives: the mail goes into that folder, not the one named
+/// after its account, copied and checked before it's deleted on the server, as any archiving.
+#[test]
+fn mail_archived_into_a_folder_of_archives_goes_there() {
+    let st = State::new();
+    for s in ["one", "two"] {
+        st.lock().unwrap().add("INBOX", s, &["\\Seen"]);
+    }
+    let store = store("archive-into");
+    let mut pool = online(&st, "into", store.clone());
+    let all = keys(&store, "INBOX");
+    pool.submit(Job::Archive { account: "a1".into(), keys: all[..1].to_vec(), to_account: ARCHIVES.into(), to_folder: Some("Projects".into()) });
+    let (moved, kept) = archived(&pool);
+    assert_eq!((moved.len(), kept.len()), (1, 0), "{kept:?}");
+    assert_eq!((moved[0].1.account.as_str(), moved[0].1.folder.as_str()), (ARCHIVES, "Projects"));
+    assert_eq!(store.load_folder(ARCHIVES, "Projects").unwrap().messages.len(), 1);
+    assert!(store.load_folder(ARCHIVES, "me@studio.example/INBOX").unwrap().messages.is_empty(), "not the account's own folder");
+    assert_eq!(count(&st, "INBOX"), 1, "deleted on the server once copied");
     pool.submit(Job::Remove { account: "a1".into() });
 }
 

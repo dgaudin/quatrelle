@@ -3199,3 +3199,6 @@ kind	Home	住家
 	Open the message	開啟郵件
 	Other categories	其他類別
 	the message this task was made from isn't on this computer	建立此工作的郵件不在這台電腦上
+	For mail to	適用於寄到
+	A rule couldn't move mail into {folder}: not between these accounts yet	規則無法將郵件移到 {folder}: 這些帳戶之間暫不支援
+	a rule on the server can't move mail into another account	伺服器上的規則無法將郵件移到其他帳戶

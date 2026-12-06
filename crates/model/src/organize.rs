@@ -126,6 +126,14 @@ impl Condition {
 pub enum RuleAction {
     /// Move to a folder (its path) of the same account.
     MoveTo(String),
+    /// Move to a folder (its path) of another account, as Outlook's rules can: a copy filed
+    /// there, then deleted where it came (`{"do": "moveToAccount", "value": {"account",
+    /// "folder"}}`). A move within the account stays a [`RuleAction::MoveTo`], so the rules
+    /// written before read and run as they did.
+    MoveToAccount {
+        account: String,
+        folder: String,
+    },
     /// Move to the folder with this role (Archive, Junk…).
     MoveToRole(FolderRole),
     MarkRead,
@@ -135,6 +143,34 @@ pub enum RuleAction {
     Categorize(String),
     /// Move to Deleted Items.
     Delete,
+}
+
+/// What a rule kept on a server says when it would move mail into another account: the server
+/// files mail in its own mailbox alone, so nothing is sent to it.
+pub const ACROSS_ON_SERVER: &str = "a rule on the server can't move mail into another account";
+
+/// The longest account id a rule's move into another account names, in bytes.
+pub const MAX_RULE_ACCOUNT: usize = 256;
+/// The longest folder path a rule's move into another account names, in bytes.
+pub const MAX_RULE_FOLDER: usize = 2048;
+
+impl RuleAction {
+    /// Whether what it names is within bounds: a move into another account names an account
+    /// and a folder no longer than [`MAX_RULE_ACCOUNT`] / [`MAX_RULE_FOLDER`] bytes (a damaged
+    /// rules file may say anything; one that names no account or folder there is moves
+    /// nothing). Any other action is.
+    pub fn within_bounds(&self) -> bool {
+        match self {
+            RuleAction::MoveToAccount { account, folder } => account.len() <= MAX_RULE_ACCOUNT && folder.len() <= MAX_RULE_FOLDER,
+            RuleAction::MoveTo(_)
+            | RuleAction::MoveToRole(_)
+            | RuleAction::MarkRead
+            | RuleAction::Flag
+            | RuleAction::Pin
+            | RuleAction::Categorize(_)
+            | RuleAction::Delete => true,
+        }
+    }
 }
 
 /// An inbox rule, run on mail as it arrives in an Inbox (the client applies it, like Outlook's
@@ -214,13 +250,19 @@ impl Rule {
                 | Condition::SubjectAny(_) => {}
             }
         }
-        if kind == ServerKind::Exchange {
-            for a in &self.actions {
-                match a {
-                    RuleAction::Flag => out.push("flagging"),
-                    RuleAction::Pin => out.push("pinning"),
-                    RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) | RuleAction::MarkRead | RuleAction::Categorize(_) | RuleAction::Delete => {}
-                }
+        for a in &self.actions {
+            match a {
+                // A server files mail in its own mailbox alone.
+                RuleAction::MoveToAccount { .. } => out.push("moving mail into another account"),
+                RuleAction::Flag if kind == ServerKind::Exchange => out.push("flagging"),
+                RuleAction::Pin if kind == ServerKind::Exchange => out.push("pinning"),
+                RuleAction::Flag
+                | RuleAction::Pin
+                | RuleAction::MoveTo(_)
+                | RuleAction::MoveToRole(_)
+                | RuleAction::MarkRead
+                | RuleAction::Categorize(_)
+                | RuleAction::Delete => {}
             }
         }
         out.sort_unstable();
@@ -491,6 +533,35 @@ mod tests {
         assert!(!Condition::ListId("debian-user".into()).matches(&listed));
         assert!(!Condition::ListId("debian".into()).matches(&m("x@y", "", true)));
         assert!(!Condition::ListId(" ".into()).matches(&listed), "nothing to look for");
+    }
+
+    /// A move into another account's folder is written apart (`moveToAccount`, the account and
+    /// the folder); a rule written before, moving mail within its account, reads and writes as
+    /// it did. No server runs one (each files mail in its own mailbox), and what it names is
+    /// bounded.
+    #[test]
+    fn a_move_into_another_account_is_written_apart() {
+        let before = r#"{"name":"Projects","enabled":true,"account":"a1","conditions":[{"if":"from","value":"dev@"}],"matchAll":true,"actions":[{"do":"moveTo","value":"Projects"}],"stop":false,"server":true}"#;
+        let old: Rule = serde_json::from_str(before).unwrap_or_else(|e| panic!("a rule written before reads: {e}"));
+        assert_eq!(old.actions, [RuleAction::MoveTo("Projects".into())]);
+        let again = serde_json::to_value(&old).unwrap_or_default();
+        assert_eq!(again, serde_json::from_str::<serde_json::Value>(before).unwrap_or_default(), "written back as it was");
+        assert!(old.server_ready() && old.sieve_ready());
+        let across = RuleAction::MoveToAccount { account: "a2".into(), folder: "Kept".into() };
+        let json = serde_json::to_value(&across).unwrap_or_default();
+        assert_eq!(json, serde_json::json!({"do": "moveToAccount", "value": {"account": "a2", "folder": "Kept"}}));
+        assert_eq!(serde_json::from_value::<RuleAction>(json).ok(), Some(across.clone()));
+        let r = Rule { actions: vec![RuleAction::MarkRead, across.clone()], ..old };
+        assert_eq!(r.server_blockers_for(ServerKind::Exchange), ["moving mail into another account"]);
+        assert_eq!(r.server_blockers_for(ServerKind::Sieve), ["moving mail into another account"]);
+        // Bounded: what a damaged file says is too long to be a folder's or an account's.
+        assert!(across.within_bounds());
+        assert!(RuleAction::MoveToAccount { account: String::new(), folder: String::new() }.within_bounds(), "names nothing: moves nothing");
+        assert!(!RuleAction::MoveToAccount { account: "a2".into(), folder: "x".repeat(MAX_RULE_FOLDER + 1) }.within_bounds());
+        assert!(!RuleAction::MoveToAccount { account: "a".repeat(MAX_RULE_ACCOUNT + 1), folder: "Kept".into() }.within_bounds());
+        // Not an object, or no folder: not a rule's action.
+        assert!(serde_json::from_str::<RuleAction>(r#"{"do":"moveToAccount","value":"Kept"}"#).is_err());
+        assert!(serde_json::from_str::<RuleAction>(r#"{"do":"moveToAccount","value":{"account":"a2"}}"#).is_err());
     }
 
     #[test]

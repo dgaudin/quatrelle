@@ -3188,3 +3188,6 @@ kind	Home	Домашний
 	Open the message	Открыть сообщение
 	Other categories	Другие категории
 	the message this task was made from isn't on this computer	сообщения, из которого создана эта задача, нет на этом компьютере
+	For mail to	Для почты на
+	A rule couldn't move mail into {folder}: not between these accounts yet	Правилу не удалось переместить почту в {folder}: между этими учётными записями пока нельзя
+	a rule on the server can't move mail into another account	правило на сервере не может перемещать почту в другую учётную запись

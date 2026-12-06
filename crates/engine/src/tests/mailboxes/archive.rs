@@ -6,6 +6,8 @@ use quatrelle_model::{AccountConfig, AccountRole, Folder, Security, ServerConfig
 
 use super::*;
 
+mod rules;
+
 fn imap(id: &str, name: &str, email: &str) -> AccountConfig {
     let server = ServerConfig { host: "imap.studio.example".into(), port: 993, security: Security::Tls };
     AccountConfig { id: id.into(), name: name.into(), email: email.into(), imap: server.clone(), smtp: server, ..Default::default() }
@@ -48,7 +50,7 @@ fn archives_of(s: &Session) -> Option<String> {
 fn archive_jobs(jobs: Vec<Job>) -> Vec<(String, Vec<MessageKey>, String)> {
     jobs.into_iter()
         .filter_map(|j| match j {
-            Job::Archive { account, keys, to_account } => Some((account, keys, to_account)),
+            Job::Archive { account, keys, to_account, .. } => Some((account, keys, to_account)),
             _ => None,
         })
         .collect()
