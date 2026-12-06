@@ -252,6 +252,17 @@ fn a_series_keeps_its_zone_across_the_winter_change() {
     // One known by its IANA name (made here) goes out by its Windows one.
     let made_here = CalEvent { tzid: "Europe/Paris".into(), ..e.clone() };
     assert!(event_fields(&made_here, "riley@contoso.example").iter().any(|(_, x)| x == "<t:EndTimeZone Id=\"Romance Standard Time\"/>"));
+    // One without a Windows name of its own (Amsterdam) goes out by one keeping its time: without
+    // one, the series moved an hour at every change of time. Read back, it repeats at 10:00 there.
+    let amsterdam = CalEvent { tzid: "Europe/Amsterdam".into(), ..e.clone() };
+    let sent = event_fields(&amsterdam, "riley@contoso.example");
+    let zone = sent.iter().find(|(u, _)| *u == "calendar:StartTimeZone").map(|(_, x)| x.clone());
+    let zone = zone.unwrap_or_else(|| panic!("no zone went out: {sent:?}"));
+    assert_eq!(
+        quatrelle_model::ical::starts(&read(&zone), at("2026-11-03T00:00:00Z")),
+        [at("2026-10-19T08:00:00Z"), at("2026-10-26T09:00:00Z"), at("2026-11-02T09:00:00Z")],
+        "{zone}"
+    );
     // No zone, a zone nobody knows, or an all-day event: none goes out, and none is read.
     assert_eq!(read("").tzid, "");
     assert_eq!(read("<t:StartTimeZone Id=\"Nowhere Standard Time\"/>").tzid, "");

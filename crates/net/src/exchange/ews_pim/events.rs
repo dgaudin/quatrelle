@@ -526,8 +526,9 @@ pub(crate) fn event_fields(e: &CalEvent, me: &str) -> Vec<(&'static str, String)
     if let Some(r) = e.rrule.as_deref().filter(|_| e.recurrence_id.is_none()).and_then(|r| recurrence_xml(r, first)) {
         f.push(("calendar:Recurrence", r));
     }
-    // After Recurrence in EWS's schema.
-    if let Some(id) = zone.and_then(|z| z.windows_name()) {
+    // After Recurrence in EWS's schema. A zone without a Windows name of its own (Amsterdam,
+    // Rome, Lisbon) goes by one keeping its time; a guest's copy never gets one (push.rs).
+    if let Some(id) = zone.and_then(|z| z.windows_like(e.start)) {
         f.push(("calendar:StartTimeZone", format!("<t:StartTimeZone Id=\"{}\"/>", esc(id))));
         f.push(("calendar:EndTimeZone", format!("<t:EndTimeZone Id=\"{}\"/>", esc(id))));
     }
