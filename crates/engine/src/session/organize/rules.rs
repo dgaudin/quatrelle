@@ -314,7 +314,7 @@ impl Session {
             by_folder.entry((account, folder)).or_default().push(m);
         }
         for ((account, folder), mail) in by_folder {
-            let stays = self.file_across(&mail, &account, &folder);
+            let stays = self.file_across(&mail, &account, &folder, true);
             let away = matches!(self.folder(&account, &folder).map(|f| f.role), Some(FolderRole::Trash | FolderRole::Junk));
             if away {
                 quiet.extend(mail.iter().filter(|m| !stays.iter().any(|s| s.key == m.key)).map(|m| m.key.clone()));

@@ -31,6 +31,8 @@ pub(crate) struct Leaving {
     pub id: String,
     /// Putting back: the folder of the server it goes to.
     pub to: Option<String>,
+    /// Sent by a rule, not by the user: not on Undo, and nothing said when it went well.
+    pub by_rule: bool,
 }
 
 /// The reply to a move between accounts that isn't archiving or putting back.
@@ -186,17 +188,18 @@ impl Session {
 
     /// The jobs that archive these messages, and the messages marked as on their way.
     pub(super) fn queue_archive(&mut self, sel: &[Arc<Summary>]) -> Result<(), CmdError> {
-        self.queue_archive_into(sel, None)
+        self.queue_archive_into(sel, None, false)
     }
 
-    /// [`Session::queue_archive`], into `to_folder` of Archives when one is given (a rule's
-    /// move into it), else each into the folder named after its account and its folder.
-    fn queue_archive_into(&mut self, sel: &[Arc<Summary>], to_folder: Option<&str>) -> Result<(), CmdError> {
+    /// [`Session::queue_archive`], into `to_folder` of Archives when one is given (a move into
+    /// it), else each into the folder named after its account and its folder; `by_rule` when a
+    /// rule sends it.
+    fn queue_archive_into(&mut self, sel: &[Arc<Summary>], to_folder: Option<&str>, by_rule: bool) -> Result<(), CmdError> {
         let to = self.archives_account()?;
         let mut by_account: BTreeMap<String, Vec<MessageKey>> = BTreeMap::new();
         for m in sel {
             by_account.entry(m.key.account.clone()).or_default().push(m.key.clone());
-            self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: None });
+            self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: None, by_rule });
         }
         for (account, keys) in by_account {
             // Taken from the server by this computer: not a vanishing (the fraud watch).
@@ -217,18 +220,18 @@ impl Session {
             return Err(CmdError::Params(format!("no folder `{folder}`")));
         }
         let next = self.successor(&self.selection.clone());
-        self.queue_put_back(sel, account, folder);
+        self.queue_put_back(sel, account, folder, false);
         self.refresh_list();
         self.after_removal(next);
         Ok(serde_json::json!({ "puttingBack": sel.len() }))
     }
 
     /// The jobs that put these archived messages back into `folder` of `account`, and the
-    /// messages marked as on their way.
-    fn queue_put_back(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str) {
+    /// messages marked as on their way (`by_rule` when a rule sends them).
+    fn queue_put_back(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str, by_rule: bool) {
         let keys: Vec<MessageKey> = sel.iter().map(|m| m.key.clone()).collect();
         for m in sel {
-            self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: Some(folder.to_string()) });
+            self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: Some(folder.to_string()), by_rule });
         }
         for batch in keys.chunks(MAX_ARCHIVE_BATCH) {
             self.jobs.push(Job::PutBack { account: account.to_string(), keys: batch.to_vec(), to_folder: folder.to_string() });
@@ -252,8 +255,9 @@ impl Session {
     /// to* does between accounts: IMAP mail archived into that folder of Archives, archived mail
     /// put back there; each copied and checked before it's taken from where it was, and a copy
     /// that fails leaves it there. What can't go between its account and that one stays, and is
-    /// handed back; nothing of it is touched.
-    pub(crate) fn file_across(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> Vec<Arc<Summary>> {
+    /// handed back; nothing of it is touched. `by_rule` when a rule sends it: not the user's
+    /// doing, so not on Undo and not announced once done.
+    pub(crate) fn file_across(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str, by_rule: bool) -> Vec<Arc<Summary>> {
         let (mut archive, mut back, mut stays) = (Vec::new(), Vec::new(), Vec::new());
         for m in mail {
             match self.across(&m.key.account, account) {
@@ -262,11 +266,11 @@ impl Session {
                 None => stays.push(m.clone()),
             }
         }
-        if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder)).is_err() {
+        if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder), by_rule).is_err() {
             stays.append(&mut archive);
         }
         if !back.is_empty() {
-            self.queue_put_back(&back, account, folder);
+            self.queue_put_back(&back, account, folder, by_rule);
         }
         if !archive.is_empty() || !back.is_empty() {
             self.refresh_list();
@@ -290,7 +294,7 @@ impl Session {
         let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
         let next = self.successor(&self.selection.clone());
         let moved = if here.is_empty() { 0 } else { self.move_messages(&here, &MoveTarget::Folder(folder.to_string()))? };
-        let stays = self.file_across(&elsewhere, account, folder);
+        let stays = self.file_across(&elsewhere, account, folder, false);
         self.after_removal(next);
         Ok(serde_json::json!({ "moved": moved, "sending": elsewhere.len().saturating_sub(stays.len()), "stayed": stays.len() }))
     }
@@ -304,12 +308,17 @@ impl Session {
     }
 
     /// The network layer archived some messages: `moved` pairs each with its copy in Archives,
-    /// `kept` stayed where they were.
+    /// `kept` stayed where they were. What a rule archived isn't on Undo nor announced: the
+    /// user didn't do it, and its entry would come above their own last move.
     pub(crate) fn archived(&mut self, account: &str, moved: Vec<(MessageKey, MessageKey)>, kept: Vec<(MessageKey, String)>) {
         self.age_progress(account, moved.len() + kept.len());
-        for (from, _) in &moved {
-            self.leaving.remove(from);
+        let mut by_user = Vec::with_capacity(moved.len());
+        for (from, copy) in moved {
+            if !self.leaving.remove(&from).is_some_and(|l| l.by_rule) {
+                by_user.push((from, copy));
+            }
         }
+        let moved = by_user;
         for (key, _) in &kept {
             self.leaving.remove(key);
         }
@@ -336,29 +345,35 @@ impl Session {
     }
 
     /// The network layer put some archived messages on the server: `back` pairs each with its UID
-    /// there, `kept` stayed in Archives.
+    /// there, `kept` stayed in Archives. What a rule put back isn't on Undo nor announced.
     pub(crate) fn put_back_done(&mut self, account: &str, back: Vec<(MessageKey, Option<u32>)>, kept: Vec<(MessageKey, String)>) {
         let mut to: Option<String> = None;
         let mut ids = Vec::new();
+        let mut by_user = 0usize;
         for (key, _) in &back {
-            if let Some(l) = self.leaving.remove(key) {
-                to = to.or(l.to);
-                if !l.id.is_empty() {
-                    ids.push(l.id);
+            match self.leaving.remove(key) {
+                Some(l) if l.by_rule => continue,
+                Some(l) => {
+                    to = to.or(l.to);
+                    if !l.id.is_empty() {
+                        ids.push(l.id);
+                    }
                 }
+                None => {}
             }
+            by_user += 1;
         }
         for (key, _) in &kept {
             self.leaving.remove(key);
         }
-        if !back.is_empty() {
+        if by_user > 0 {
             // Undo archives them again (moved by the user; one put back by Undo has no entry here).
             let mut remembered = false;
             if let (Some(to), false) = (to, ids.is_empty()) {
                 self.remember(Undo::PutBack { account: account.to_string(), to, ids });
                 remembered = true;
             }
-            let count = back.len().to_string();
+            let count = by_user.to_string();
             match kept.first() {
                 Some((_, why)) => {
                     let left = kept.len().to_string();

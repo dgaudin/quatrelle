@@ -305,3 +305,68 @@ fn a_quick_step_moves_mail_into_another_accounts_folder() {
     assert!(!s.list.iter().any(|m| m.subject == "Plans"));
     done(s);
 }
+
+/// Mail a rule files into Archives is Quatrelle's doing, not the user's: it doesn't go on Undo
+/// (Ctrl+Z still undoes the user's last move, never the rule's) and nothing is said when it went
+/// well; a message that stayed where it was is still told of.
+#[test]
+fn a_rules_archiving_is_not_on_undo_nor_announced() {
+    let mut s = three("rule-archive-not-undo");
+    s.run("rules.add", &rule("Plans", json!([{"do": "moveToAccount", "value": {"account": "a9", "folder": "Projects"}}]))).unwrap();
+    s.run("list.select", &key_of(&s, "Budget")).unwrap();
+    s.run("mail.move", &json!({"folder": "Projects"})).unwrap();
+    let before = s.undo.clone();
+    assert_eq!(before.len(), 1, "the user's move");
+    s.notices.clear();
+    s.take_jobs();
+    run_on_inbox(&mut s);
+    let archived = archived_into(&s.take_jobs());
+    assert_eq!(archived.len(), 1);
+    let key = archived[0].1[0].clone();
+    let copy = MessageKey { account: "a9".into(), folder: "Projects".into(), validity: 1, uid: 1 };
+    s.apply(Event::Archived { account: "a1".into(), moved: vec![(key, copy)], kept: Vec::new() });
+    assert_eq!(s.undo, before, "Undo still undoes the user's move");
+    assert!(s.notices.iter().all(|n| !n.undo && !n.text.contains("archived")), "{:?}", s.notices);
+    // One that stayed where it was is still said.
+    s.run("rules.add", &rule("Rushes", json!([{"do": "moveToAccount", "value": {"account": "a9", "folder": "Projects"}}]))).unwrap();
+    s.take_jobs();
+    run_on_inbox(&mut s);
+    let archived = archived_into(&s.take_jobs());
+    let key = archived[0].1[0].clone();
+    s.apply(Event::Archived { account: "a1".into(), moved: Vec::new(), kept: vec![(key, "the copy failed".into())] });
+    assert!(s.notices.iter().any(|n| n.error && n.text.contains("the copy failed")), "{:?}", s.notices);
+    assert_eq!(s.undo, before);
+    done(s);
+}
+
+/// The same for archived mail a rule puts back on the server: not on Undo, not announced.
+#[test]
+fn a_rules_put_back_is_not_on_undo_nor_announced() {
+    let store = temp("rule-put-back-not-undo");
+    let archives =
+        AccountConfig { id: "a9".into(), name: "Archives".into(), email: "Archives".into(), role: Some(AccountRole::Archives), ..Default::default() };
+    store.save_accounts(&[imap("a1", "Studio", "me@studio.example"), archives]).unwrap();
+    keep(&store, "a1", "INBOX", &[]);
+    keep(&store, "a9", "Old", &["Plans"]);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    let back = json!({"rule": {"name": "Back", "account": "a9", "conditions": [{"if": "subject", "value": "Plans"}],
+        "actions": [{"do": "moveToAccount", "value": {"account": "a1", "folder": "INBOX"}}]}});
+    s.run("rules.add", &back).unwrap();
+    s.take_jobs();
+    s.notices.clear();
+    s.run("rules.run", &json!({"account": "a9", "folder": "Old"})).unwrap();
+    let keys: Vec<MessageKey> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            Job::PutBack { keys, .. } => Some(keys),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(keys.len(), 1);
+    s.apply(Event::PutBack { account: "a1".into(), back: vec![(keys[0].clone(), Some(7))], kept: Vec::new() });
+    assert!(s.undo.is_empty(), "{:?}", s.undo);
+    assert!(s.notices.iter().all(|n| !n.undo && !n.text.contains("put back")), "{:?}", s.notices);
+    done(s);
+}
