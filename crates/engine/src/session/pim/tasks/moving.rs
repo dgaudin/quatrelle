@@ -74,6 +74,10 @@ impl Session {
         let mut task = was.task;
         task.uid.clone_from(&new_uid);
         task.modified = self.clock.now;
+        // Into an Exchange account, the link to the message it was made from isn't kept.
+        if !self.task_keeps_link(&account) {
+            task.message.clear();
+        }
         let p = self.pim_mut(&account);
         p.tasks.push(StoredTask { task, list, dirty: remote, ..Default::default() });
         self.after_pim_change(&src, src_remote);

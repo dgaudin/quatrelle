@@ -313,6 +313,11 @@ fn action_row(
             if let Some(day) = s.summary(&r.key).and_then(|m| s.follow_up_due(m)) {
                 params["due"] = json!(quatrelle_engine::model::dates::day_string(day));
             }
+            // Linked to the message by its Message-ID, where the account keeps the link: the
+            // task opens it again (Open the message).
+            if let Some(m) = s.summary(&r.key).filter(|m| !m.message_id.is_empty()) {
+                params["message"] = json!(m.message_id);
+            }
             acts.push(Action::TaskFromMessage(params));
             ui.close();
         }

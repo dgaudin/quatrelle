@@ -50,7 +50,7 @@ pub(crate) fn view(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         let headed = !headings.is_empty();
         let r = widgets::small_button(ui, Icon::ChevronDown, "Expand/Collapse", &t, headed);
         let r = if headed { r } else { r.on_disabled_hover_text(tl!("The list has no groups as it's arranged")) };
-        egui::Popup::menu(&r).show(|ui| expand_collapse_menu(ui, st, &headings, picked));
+        egui::Popup::menu(&r).show(|ui| expand_collapse_menu(ui, &list, picked, acts));
     });
     groups.end(ui, &t, "Arrangement");
     shared::layout(s, st, ui, acts);
@@ -59,28 +59,23 @@ pub(crate) fn view(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.last(ui, &t, "Window");
 }
 
-/// Expand/Collapse: the group of the row picked (`heading`), or every group of the list.
-fn expand_collapse_menu(ui: &mut Ui, st: &mut UiState, headings: &[String], heading: Option<String>) {
-    let folded = heading.as_ref().is_some_and(|h| st.tasks.collapsed.contains(h));
+/// Expand/Collapse: the group of the row picked (`heading`: its key, folded or not), or every
+/// group of the list, kept for its arrangement (`task.foldGroup`, `task.foldAll`).
+fn expand_collapse_menu(ui: &mut Ui, list: &str, heading: Option<crate::tasks::ShownHeading>, acts: &mut Vec<Action>) {
+    let folded = heading.as_ref().is_some_and(|(_, f)| *f);
     for (label, on) in [("Collapse the selected task's group", true), ("Expand the selected task's group", false)] {
         if ui.add_enabled(heading.is_some() && folded != on, egui::Button::new(tl!(label))).clicked()
-            && let Some(h) = &heading
+            && let Some((key, _)) = &heading
         {
-            if on {
-                st.tasks.collapsed.insert(h.clone());
-            } else {
-                st.tasks.collapsed.remove(h);
-            }
+            acts.push(Action::Run("task.foldGroup", json!({"list": list, "group": key, "folded": on})));
             ui.close();
         }
     }
     ui.separator();
-    if ui.button(tl!("Collapse every group")).clicked() {
-        st.tasks.collapsed.extend(headings.iter().cloned());
-        ui.close();
-    }
-    if ui.button(tl!("Expand every group")).clicked() {
-        st.tasks.collapsed.clear();
-        ui.close();
+    for (label, on) in [("Collapse every group", true), ("Expand every group", false)] {
+        if ui.button(tl!(label)).clicked() {
+            acts.push(Action::Run("task.foldAll", json!({"list": list, "folded": on})));
+            ui.close();
+        }
     }
 }

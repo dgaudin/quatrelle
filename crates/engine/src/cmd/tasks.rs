@@ -78,7 +78,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"query"?: string, "completed"?: bool (the completed ones too), "list"?: string (a task.lists id; default the To-Do List's tasks)}"#,
         ),
         CommandSpec::new("task.create", "New task", "Tasks", |s, v| {
-            let change = change_of(v, &s.clock)?;
+            let mut change = change_of(v, &s.clock)?;
+            change.message = match v.get("message") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(id)) => Some(id.clone()),
+                Some(_) => return Err(CmdError::Params("`message` is the Message-ID of the message it's made from".into())),
+            };
             let (account, own) = match p::str(v, "list") {
                 Some(id) => {
                     let list = s.task_list(id).ok_or_else(|| CmdError::Params(format!("no task list `{id}`")))?;
@@ -100,7 +105,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(concat!(
             r#"{"subject": string, "#,
             fields!(),
-            r#", "account"?: string, "list"?: string (a task.lists id; its account gets it)}"#
+            r#", "account"?: string, "list"?: string (a task.lists id; its account gets it), "message"?: string (the Message-ID of the message it's made from: kept as its link, except in an Exchange account)}"#
         )),
         CommandSpec::new("task.update", "Edit task", "Tasks", |s, v| {
             let change = change_of(v, &s.clock)?;
@@ -120,6 +125,50 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if s.find_task(uid).is_some() { s.categorize_task(uid, category, on) } else { s.categorize_message(uid, category, on) }
         })
         .params(r#"{"uid": string (a task's, or a flagged message's key as the To-Do List names it), "category": string (a message takes one of category.list), "on"?: bool (default: the other way from how it is)}"#),
+        CommandSpec::new("task.lines", "Task groups", "Tasks › View", |s, v| {
+            let list = p::str(v, "list").unwrap_or("todo").to_string();
+            if s.task_list(&list).is_none() {
+                return Err(CmdError::Params(format!("no task list `{list}`")));
+            }
+            let (view, arrange) = s.task_view(&list);
+            let rows = s.todo_view(&list, p::str(v, "query").unwrap_or(""), p::bool(v, "completed").unwrap_or(false), view, arrange);
+            let lines: Vec<Value> = s
+                .task_lines(&list, &rows)
+                .into_iter()
+                .filter_map(|l| match l {
+                    crate::TaskLine::Heading { heading, key, count, folded } => {
+                        let text = match heading {
+                            crate::TaskHeading::Fixed(w) => w.to_string(),
+                            crate::TaskHeading::Category(n) | crate::TaskHeading::Name(n) => n,
+                        };
+                        Some(json!({"heading": text, "group": key, "count": count, "folded": folded}))
+                    }
+                    crate::TaskLine::Row(i) => rows.get(i).map(|r| json!({"uid": r.uid(), "subject": r.subject(), "task": r.task().is_some()})),
+                })
+                .collect();
+            Ok(json!({"list": list, "lines": lines}))
+        })
+        .params(r#"{"list"?: string (a task.lists id; default the To-Do List), "query"?: string, "completed"?: bool (the completed ones too)} (the rows under their headings as the list is arranged, the done ones last; a folded heading's rows left out)"#),
+        CommandSpec::new("task.foldGroup", "Collapse group", "Tasks › View", |s, v| {
+            let folded = match v.get("folded") {
+                None => None,
+                Some(Value::Bool(b)) => Some(*b),
+                Some(_) => return Err(CmdError::Params("`folded` is true or false".into())),
+            };
+            s.fold_task_group(p::str(v, "list").unwrap_or("todo"), p::req_str(v, "group")?, folded)
+        })
+        .params(r#"{"list"?: string (a task.lists id; default the To-Do List), "group": string (a heading's key, as task.lines gives it), "folded"?: bool (default: the other way from how it is)} (kept for the arrangement, between runs)"#),
+        CommandSpec::new("task.foldAll", "Collapse all groups", "Tasks › View", |s, v| {
+            let folded = match v.get("folded") {
+                None => true,
+                Some(Value::Bool(b)) => *b,
+                Some(_) => return Err(CmdError::Params("`folded` is true or false".into())),
+            };
+            s.fold_task_groups(p::str(v, "list").unwrap_or("todo"), folded)
+        })
+        .params(r#"{"list"?: string (a task.lists id; default the To-Do List), "folded"?: bool (false: expand them all; default true)}"#),
+        CommandSpec::new("task.openMessage", "Open the message", "Tasks", |s, v| s.open_task_message(p::req_str(v, "uid")?))
+            .params(r#"{"uid": string} (the message the task was made from, found by its Message-ID among those on this computer and opened in its own window; never searched for on a server)"#),
         CommandSpec::new("taskList.create", "New task list", "Tasks › Folder", |s, v| {
             s.create_task_list(p::req_str(v, "account")?, p::req_str(v, "name")?)
         })
@@ -145,7 +194,7 @@ fn task_json(r: &crate::TaskRef) -> Value {
     json!({
         "uid": t.uid, "subject": t.subject, "notes": t.notes, "start": day(t.start), "due": day(t.due), "status": t.status.name(),
         "percent": t.percent, "completed": day(t.completed), "importance": t.importance, "reminder": t.reminder,
-        "categories": t.categories, "private": t.private, "account": r.account, "list": r.list,
+        "categories": t.categories, "private": t.private, "account": r.account, "list": r.list, "message": t.message_id(),
     })
 }
 
@@ -210,5 +259,7 @@ pub(super) fn change_of(v: &Value, clock: &quatrelle_model::dates::Clock) -> Res
         reminder,
         categories: super::pim::categories(v),
         private: p::bool(v, "private"),
+        // Only a new task is made from a message (task.create).
+        message: None,
     })
 }

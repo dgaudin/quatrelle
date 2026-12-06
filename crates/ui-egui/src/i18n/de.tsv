@@ -3185,3 +3185,6 @@ presence	Offline	Offline
 	Add web page	Webseite hinzufügen
 	Add IM address	Chat-Adresse hinzufügen
 kind	Home	Privat
+	Open the message	Nachricht öffnen
+	Other categories	Weitere Kategorien
+	the message this task was made from isn't on this computer	die Nachricht, aus der diese Aufgabe erstellt wurde, ist nicht auf diesem Computer

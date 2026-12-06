@@ -4,7 +4,7 @@
 //! A calendar file (an invitation, a CalDAV event) read, written back and read again (a guest's
 //! kind kept on its own line); and the WebDAV answers CalDAV and CardDAV servers send: the rooms
 //! and equipment among principals, each within its caps, and a booking turned down in the
-//! server's words.
+//! server's words; a task's link to its message (`mid:`) read and written back.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -39,6 +39,13 @@ fuzz_target!(|data: &[u8]| {
     let _ = ical::split_text_list(&text);
     // A link's shape for the log (the Teams pages the window opens).
     let _ = ical::link_shape(&text);
+    // A task's link to the message it was made from (`URL:mid:…`): an id at most a line long,
+    // without a control character, written back the same.
+    if let Some(id) = quatrelle_model::pim::tasks::mid_id(&text) {
+        assert!(!id.is_empty() && id.len() <= quatrelle_model::pim::tasks::MESSAGE_ID_MAX && !id.chars().any(char::is_control), "{id:?}");
+        let again = quatrelle_model::pim::tasks::mid_id(&quatrelle_model::pim::tasks::mid_url(&id));
+        assert_eq!(again.as_deref(), Some(id.as_str()));
+    }
     let items = dav::multistatus(&text);
     let rooms = dav::rooms_in(&items);
     assert!(rooms.len() <= quatrelle_model::scheduling::MAX_ROOMS);

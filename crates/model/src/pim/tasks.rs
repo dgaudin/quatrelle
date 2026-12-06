@@ -92,11 +92,44 @@ pub struct Task {
     pub rrule: Option<String>,
     /// When it was last changed (Unix seconds).
     pub modified: i64,
+    /// The message it was made from (Create task): its `Message-ID`, without its `<>`
+    /// ([`Task::set_message`]). Kept on this computer for an account whose tasks are kept here;
+    /// an Exchange account's tasks keep none (Outlook keeps the message in the task as a file,
+    /// which Quatrelle doesn't write). A task's calendar file says it as its `URL`, a `mid:`
+    /// address (RFC 2392).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub message: String,
 }
+
+/// The longest `Message-ID` a task's link to its message keeps (RFC 5322 §2.1.1's line).
+pub const MESSAGE_ID_MAX: usize = 998;
 
 impl Task {
     pub fn is_complete(&self) -> bool {
         self.status == TaskStatus::Completed
+    }
+
+    /// The `Message-ID` of the message it was made from, when its link reads as one (a damaged
+    /// file's is no link).
+    pub fn message_id(&self) -> Option<&str> {
+        let id = self.message.as_str();
+        (!id.is_empty() && id.len() <= MESSAGE_ID_MAX && !id.chars().any(|c| c.is_control() || c.is_whitespace())).then_some(id)
+    }
+
+    /// Link it to the message with this `Message-ID` (with or without its `<>`), as the message
+    /// list compares ids ([`crate::thread::norm_id`]). An id that's empty, too long or holds a
+    /// control character links nothing, and the link it had stays: whether it was linked.
+    pub fn set_message(&mut self, id: &str) -> bool {
+        let id = id.trim();
+        if id.len() > MESSAGE_ID_MAX || id.chars().any(char::is_control) {
+            return false;
+        }
+        let id = crate::thread::norm_id(id);
+        if id.is_empty() {
+            return false;
+        }
+        self.message = id;
+        true
     }
 
     /// Due before `today` and not done: Outlook shows it in red.
@@ -298,6 +331,36 @@ impl TaskArrange {
             TaskArrange::Type => "Type",
         }
     }
+}
+
+/// A `Message-ID` as a `mid:` address (RFC 2392): the characters a URL takes as they are
+/// (RFC 3986's unreserved ones, `@` and the sub-delimiters), any other byte as `%XX`.
+pub fn mid_url(id: &str) -> String {
+    let mut out = String::with_capacity(id.len().saturating_add(4));
+    out.push_str("mid:");
+    for b in id.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=@".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The `Message-ID` a `mid:` address names (a part of it, `mid:id/part`, names its message), as
+/// the message list compares ids; none for any other scheme, or an id that's empty or too long.
+/// Only ever looked for among the messages on this computer: a link names, it never fetches.
+pub fn mid_id(url: &str) -> Option<String> {
+    let url = url.trim();
+    // Read only so far: an id is at most a line, each byte at most three characters.
+    if url.len() > MESSAGE_ID_MAX.saturating_mul(3).saturating_add(4) {
+        return None;
+    }
+    let rest = url.get(..4).filter(|p| p.eq_ignore_ascii_case("mid:")).and_then(|_| url.get(4..))?;
+    let id = crate::mailto::percent_decode(rest.split('/').next().unwrap_or_default());
+    let mut t = Task::default();
+    t.set_message(&id).then_some(t.message)
 }
 
 /// The group a follow-up falls in on `today`: a task's, or a flagged message's due day.

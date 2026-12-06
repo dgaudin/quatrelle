@@ -10,11 +10,15 @@ use super::*;
 
 mod daily;
 mod disk_scan;
+mod grouping;
+mod linked;
 mod lists;
 mod moving;
 mod todo;
 pub use daily::{DAILY_TASKS_MAX, due_by_day};
 pub(crate) use disk_scan::DiskScan;
+pub use grouping::{CATEGORY_HEADINGS_MAX, TASK_FOLDS_MAX, TASK_HEADINGS, TaskHeading, TaskLine};
+pub use linked::TASK_MESSAGE_GONE;
 pub use lists::{TaskListRefusal, TaskListServer};
 pub use todo::{FlaggedMail, TaskList, TodoRef};
 
@@ -40,6 +44,10 @@ pub struct TaskChange {
     pub reminder: Option<Option<i64>>,
     pub categories: Option<Vec<String>>,
     pub private: Option<bool>,
+    /// A new task made from a message: the message's `Message-ID`, kept as the task's link
+    /// where the account's tasks are kept on this computer, never in an Exchange account's
+    /// ([`Session::task_keeps_link`]). A change leaves the link as it is.
+    pub message: Option<String>,
 }
 
 /// Most tasks an account keeps, most characters in a subject and in the notes.
@@ -85,6 +93,14 @@ impl Session {
         self.account(account).is_some_and(|a| !a.is_local() && a.config.ews.is_some())
     }
 
+    /// Whether a task in `account` keeps its link to the message it was made from: where its
+    /// tasks are kept on this computer, not in an Exchange account (Outlook keeps the message
+    /// in the task as a file, which Quatrelle doesn't write, and what Exchange sends back
+    /// replaces the task).
+    pub fn task_keeps_link(&self, account: &str) -> bool {
+        self.account(account).is_some() && !self.tasks_sync(account)
+    }
+
     /// A new task in `list` of `account` (empty: the account's own); returns its uid.
     pub fn create_task(&mut self, account: Option<&str>, list: &str, change: TaskChange) -> CmdResult {
         if change.subject.as_deref().is_none_or(|s| s.trim().is_empty()) {
@@ -93,9 +109,15 @@ impl Session {
         let account = self.pim_account(account)?;
         let today = quatrelle_model::dates::today(&self.clock);
         let mut task = Task { uid: self.new_uid(), modified: self.clock.now, ..Default::default() };
+        let message = change.message.clone();
         apply_change(&mut task, change, today);
         let uid = task.uid.clone();
         let remote = self.tasks_sync(&account);
+        // Made from a message: linked to it where the link is kept (an id that can't be one
+        // links nothing, and the task is made all the same).
+        if let Some(id) = message.filter(|_| self.task_keeps_link(&account)) {
+            task.set_message(&id);
+        }
         let p = self.pim_mut(&account);
         if p.tasks.len() >= MAX_TASKS {
             return Err(CmdError::Params(format!("an account keeps at most {MAX_TASKS} tasks")));

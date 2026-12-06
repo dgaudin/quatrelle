@@ -8,8 +8,8 @@
 
 use egui::{Margin, RichText, Sense, Ui, pos2, vec2};
 use quatrelle_engine::model::dates::{self, civil_from_days};
-use quatrelle_engine::model::pim::tasks::{DueGroup, TaskArrange, TaskView};
-use quatrelle_engine::{Session, TaskRef, TodoRef};
+use quatrelle_engine::model::pim::tasks::{TaskArrange, TaskView};
+use quatrelle_engine::{Session, TaskHeading, TaskLine, TaskRef, TodoRef};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
@@ -30,8 +30,8 @@ pub struct TodoMemo {
     /// A list's rows: `todo_for(list, query, completed)`.
     pub for_list: Option<(u64, i64, String, String, bool, Vec<TodoRef>)>,
     /// A list as its view shows it: `todo_view(list, query, completed, view, arrange)`, with
-    /// each row's heading (computed with it, not again at every image).
-    pub view: Option<(u64, i64, String, String, bool, TaskView, TaskArrange, Vec<TodoRef>, Vec<Option<(String, bool)>>)>,
+    /// its lines under their headings (`task_lines`, computed with it, not again at every image).
+    pub view: Option<(u64, i64, String, String, bool, TaskView, TaskArrange, Vec<TodoRef>, Vec<TaskLine>)>,
 }
 
 impl TodoMemo {
@@ -59,9 +59,9 @@ impl TodoMemo {
         }
     }
 
-    /// A list as its view shows it (`todo_view`) with each row's heading, same memoizing: the
-    /// rows and their headings are computed together, once per change, not walked again at every
-    /// image. (Reverse Sort is a `task.view`, which moves the stamp.)
+    /// A list as its view shows it (`todo_view`) with its lines under their headings, same
+    /// memoizing: computed together, once per change, not walked again at every image. (Reverse
+    /// Sort is a `task.view` and folding a heading a `task.foldGroup`: both move the stamp.)
     fn view_rows(
         &mut self,
         s: &Session,
@@ -71,17 +71,17 @@ impl TodoMemo {
         completed: bool,
         view: TaskView,
         arrange: TaskArrange,
-    ) -> (&[TodoRef], &[Option<(String, bool)>]) {
+    ) -> (&[TodoRef], &[TaskLine]) {
         let stamp = s.todo_stamp();
         if self.view.as_ref().is_none_or(|(st, d, l, q, c, v, a, _, _)| {
             *st != stamp || *d != today || l != list || q != query || *c != completed || *v != view || *a != arrange
         }) {
             let rows = s.todo_view(list, query, completed, view, arrange);
-            let headings = rows.iter().map(|r| heading_of(s, r, arrange, today)).collect();
-            self.view = Some((stamp, today, list.to_string(), query.to_string(), completed, view, arrange, rows, headings));
+            let lines = s.task_lines(list, &rows);
+            self.view = Some((stamp, today, list.to_string(), query.to_string(), completed, view, arrange, rows, lines));
         }
         match &self.view {
-            Some((_, _, _, _, _, _, _, rows, headings)) => (rows, headings),
+            Some((_, _, _, _, _, _, _, rows, lines)) => (rows, lines),
             None => (&[], &[]),
         }
     }
@@ -110,9 +110,6 @@ pub struct TasksUi {
     pub completed: bool,
     /// The picked one's form, as typed.
     form: Option<form::Form>,
-    /// The headings folded away (View › Expand/Collapse, or a click on one), by their text: their
-    /// rows aren't shown. Forgotten when another list is shown.
-    pub collapsed: std::collections::BTreeSet<String>,
 }
 
 impl TasksUi {
@@ -135,7 +132,6 @@ impl TasksUi {
         self.list = id.to_string();
         self.selected = None;
         self.form = None;
-        self.collapsed.clear();
     }
 }
 
@@ -145,23 +141,40 @@ pub(crate) fn picked(s: &Session, st: &mut UiState) -> Option<TodoRef> {
     shown(s, st).0.iter().find(|r| r.uid() == uid).cloned()
 }
 
-/// The headings of the list shown, each once, in order, and the one the row picked is under.
-pub(crate) fn shown_headings(s: &Session, st: &mut UiState) -> (Vec<String>, Option<String>) {
+/// A heading of the list shown: its key (`task.foldGroup`) and whether it's folded away.
+pub(crate) type ShownHeading = (String, bool);
+
+/// The headings of the list shown, in order, and the first the row picked is under (a heading
+/// folded away holds it too).
+pub(crate) fn shown_headings(s: &Session, st: &mut UiState) -> (Vec<ShownHeading>, Option<ShownHeading>) {
     let uid = st.tasks.selected.clone();
-    let (rows, headings) = shown(s, st);
-    let mut out: Vec<String> = Vec::new();
-    for (text, _) in headings.iter().flatten() {
-        if out.last() != Some(text) {
-            out.push(text.clone());
+    let list = list_of(&st.tasks).to_string();
+    let (rows, lines) = shown(s, st);
+    let at = uid.and_then(|u| rows.iter().position(|r| r.uid() == u));
+    let mut out: Vec<ShownHeading> = Vec::new();
+    let mut picked: Option<ShownHeading> = None;
+    for l in lines {
+        match l {
+            TaskLine::Heading { key, folded, .. } => out.push((key.clone(), *folded)),
+            TaskLine::Row(i) if picked.is_none() && Some(*i) == at => picked = out.last().cloned(),
+            TaskLine::Row(_) => {}
         }
     }
-    let at = uid.and_then(|u| rows.iter().position(|r| r.uid() == u));
-    let picked = at.and_then(|at| headings.get(at)).and_then(|h| h.as_ref()).map(|(text, _)| text.clone());
+    // Folded away, its row isn't listed: the heading it's under is found again.
+    if picked.is_none()
+        && let Some(r) = at.and_then(|at| rows.get(at))
+    {
+        let one = [r.clone()];
+        picked = s.task_lines(&list, &one).into_iter().find_map(|l| match l {
+            TaskLine::Heading { key, folded, .. } => Some((key, folded)),
+            TaskLine::Row(_) => None,
+        });
+    }
     (out, picked)
 }
 
-/// The rows of the list shown and their headings, as the list draws them (memoized).
-fn shown<'a>(s: &Session, st: &'a mut UiState) -> (&'a [TodoRef], &'a [Option<(String, bool)>]) {
+/// The rows of the list shown and its lines, as the list draws them (memoized).
+fn shown<'a>(s: &Session, st: &'a mut UiState) -> (&'a [TodoRef], &'a [TaskLine]) {
     let today = dates::today(&s.clock);
     let list = list_of(&st.tasks).to_string();
     let (view, arrange) = s.task_view(&list);
@@ -266,7 +279,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let list_ref = s.task_list(&list_id);
     let (view, arrange) = s.task_view(&list_id);
     let query = st.tasks.query.clone();
-    let (list, headings) = st.todo_memo.view_rows(s, today, &list_id, &query, st.tasks.completed, view, arrange);
+    let (list, lines) = st.todo_memo.view_rows(s, today, &list_id, &query, st.tasks.completed, view, arrange);
     // The one picked went (deleted, or done with the completed ones hidden): none is.
     let picked = st.tasks.selected.as_deref().and_then(|u| list.iter().find(|r| r.uid() == u)).cloned();
     if picked.is_none() {
@@ -292,7 +305,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             .show(ui, |ui| form::show(s, &mut st.tasks, &t, ui, p, today, acts));
     }
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-        list_pane(s, &mut st.tasks, &t, ui, list, headings, list_ref.as_ref(), view, today, acts);
+        list_pane(s, &mut st.tasks, &t, ui, (list, lines), (&list_id, list_ref.as_ref()), view, today, acts);
     });
 }
 
@@ -302,9 +315,8 @@ fn list_pane(
     tu: &mut TasksUi,
     t: &Tokens,
     ui: &mut Ui,
-    list: &[TodoRef],
-    headings: &[Option<(String, bool)>],
-    list_ref: Option<&quatrelle_engine::TaskList>,
+    (list, lines): (&[TodoRef], &[TaskLine]),
+    (list_id, list_ref): (&str, Option<&quatrelle_engine::TaskList>),
     view: TaskView,
     today: i64,
     acts: &mut Vec<Action>,
@@ -363,47 +375,23 @@ fn list_pane(
         if view == TaskView::Detailed {
             detail_header(ui, t);
         }
-        // Each heading's row count in one pass (not a scan of the whole list per group).
-        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
-        for h in headings.iter().flatten() {
-            *counts.entry(h.0.as_str()).or_default() += 1;
-        }
-        let mut group: Option<String> = None;
-        let mut folded = false;
-        for (r, heading) in list.iter().zip(headings) {
-            // Headings by what the list is arranged by (none by start date: the order says it); a
-            // click folds one away, or brings its rows back.
-            if let Some((label, danger)) = heading
-                && group.as_deref() != Some(label.as_str())
-            {
-                group = Some(label.clone());
-                folded = tu.collapsed.contains(label);
-                let n = counts.get(label.as_str()).copied().unwrap_or(0);
-                ui.add_space(8.0);
-                let row = ui.horizontal(|ui| {
-                    ui.add_space(8.0);
-                    let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                    icons::paint(ui.painter(), r, if folded { Icon::ChevronRight } else { Icon::ChevronDown }, t.dim);
-                    let color = if *danger { t.danger } else { t.dim };
-                    ui.label(RichText::new(format!("{label}  {n}")).font(theme::bold(12.5)).color(color));
-                });
-                let tip = if folded { "Expand this group" } else { "Collapse this group" };
-                if row.response.interact(Sense::click()).on_hover_text(tl!(tip)).clicked() {
-                    if folded {
-                        tu.collapsed.remove(label);
-                    } else {
-                        tu.collapsed.insert(label.clone());
-                    }
+        // The rows under their headings, as the list is arranged (none by start date but
+        // Completed: the order says it); a click folds a heading away or brings its rows back,
+        // kept for the arrangement. A row under two headings (two categories) is drawn twice:
+        // each line has an id of its own.
+        for (n, l) in lines.iter().enumerate() {
+            match l {
+                TaskLine::Heading { heading, key, count, folded } => heading_line(t, ui, list_id, (heading, key, *count, *folded), acts),
+                TaskLine::Row(i) => {
+                    let Some(r) = list.get(*i) else { continue };
+                    ui.push_id(("task-line", n), |ui| {
+                        if view == TaskView::Detailed {
+                            detail_row(s, tu, t, ui, r, today, acts);
+                        } else {
+                            row(s, tu, t, ui, r, today, acts);
+                        }
+                    });
                 }
-                ui.add_space(2.0);
-            }
-            if folded && heading.is_some() {
-                continue;
-            }
-            if view == TaskView::Detailed {
-                detail_row(s, tu, t, ui, r, today, acts);
-            } else {
-                row(s, tu, t, ui, r, today, acts);
             }
         }
         ui.add_space(12.0);
@@ -418,40 +406,50 @@ pub(crate) fn short_day(day: i64) -> String {
     tf!("{weekday} {day}/{month}", weekday = tl!(name), day = d, month = format!("{m:02}"))
 }
 
-/// The heading a row falls under, as the list is arranged (none by start date: the order says
-/// it), and whether it's the overdue one.
-fn heading_of(s: &Session, r: &TodoRef, arrange: TaskArrange, today: i64) -> Option<(String, bool)> {
-    match arrange {
-        TaskArrange::StartDate => None,
-        TaskArrange::DueDate => {
-            let g = r.group(today);
-            Some((tl!(g.label()).to_string(), g == DueGroup::Overdue))
-        }
-        TaskArrange::Importance => Some((
-            match r.importance() {
-                i if i > 0 => tl!("High Importance"),
-                i if i < 0 => tl!("Low Importance"),
-                _ => tl!("Normal"),
-            }
-            .to_string(),
-            false,
-        )),
-        TaskArrange::Categories => Some((
-            match r {
-                TodoRef::Task(t) => t.task.categories.first().cloned(),
-                TodoRef::Mail(m) => m.categories.first().cloned(),
-            }
-            .map(|c| crate::i18n::category(&c).to_string())
-            .unwrap_or_else(|| tl!("No category").to_string()),
-            false,
-        )),
-        TaskArrange::Folder => Some((
-            match r {
-                TodoRef::Task(t) => s.task_folder_name(t),
-                TodoRef::Mail(m) => m.key.folder.clone(),
-            },
-            false,
-        )),
-        TaskArrange::Type => Some((if r.mail().is_some() { tl!("Flagged messages") } else { tl!("Tasks") }.to_string(), false)),
+/// What a heading says: the window's own words translated, a category's name as the category
+/// list says it, a list's or a folder's as it is.
+fn heading_text(heading: &TaskHeading) -> String {
+    match heading {
+        TaskHeading::Fixed(w) => tl!(w).to_string(),
+        TaskHeading::Category(c) => crate::i18n::category(c).to_string(),
+        TaskHeading::Name(n) => n.clone(),
     }
+}
+
+/// A heading of the list: a chevron, what it says and how many rows it holds (Overdue in red).
+/// A click folds it away or brings its rows back; right-click does this one or every one, as
+/// Outlook's group headings do.
+fn heading_line(t: &Tokens, ui: &mut Ui, list: &str, (heading, key, count, folded): (&TaskHeading, &str, usize, bool), acts: &mut Vec<Action>) {
+    ui.add_space(8.0);
+    let row = ui.horizontal(|ui| {
+        ui.add_space(8.0);
+        let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+        icons::paint(ui.painter(), r, if folded { Icon::ChevronRight } else { Icon::ChevronDown }, t.dim);
+        let color = if key == "overdue" { t.danger } else { t.dim };
+        ui.label(RichText::new(format!("{}  {count}", heading_text(heading))).font(theme::bold(12.5)).color(color));
+    });
+    let fold = |on: bool| Action::Run("task.foldGroup", json!({"list": list, "group": key, "folded": on}));
+    let tip = if folded { "Expand this group" } else { "Collapse this group" };
+    let resp = ui.interact(row.response.rect, ui.scope_id().with(("task-heading", key)), Sense::click()).on_hover_text(tl!(tip));
+    if resp.clicked() {
+        acts.push(fold(!folded));
+    }
+    resp.context_menu(|ui| {
+        if ui.add_enabled(!folded, egui::Button::new(tl!("Collapse this group"))).clicked() {
+            acts.push(fold(true));
+            ui.close();
+        }
+        if ui.add_enabled(folded, egui::Button::new(tl!("Expand this group"))).clicked() {
+            acts.push(fold(false));
+            ui.close();
+        }
+        ui.separator();
+        for (label, on) in [("Collapse every group", true), ("Expand every group", false)] {
+            if ui.button(tl!(label)).clicked() {
+                acts.push(Action::Run("task.foldAll", json!({"list": list, "folded": on})));
+                ui.close();
+            }
+        }
+    });
+    ui.add_space(2.0);
 }

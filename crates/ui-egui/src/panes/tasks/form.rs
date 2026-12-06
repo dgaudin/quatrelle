@@ -201,6 +201,14 @@ pub(super) fn show(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &T
                 });
                 ui.end_row();
             }
+            // Made from a message: it opens from here, found on this computer.
+            if task.message_id().is_some() {
+                ui.label(RichText::new(tl!("Message")).color(t.dim));
+                if ui.link(tl!("Open the message")).clicked() {
+                    acts.push(Action::Run("task.openMessage", json!({"uid": task.uid})));
+                }
+                ui.end_row();
+            }
         });
         ui.add_space(12.0);
         let notes = ui.add(egui::TextEdit::multiline(&mut f.notes).hint_text(tl!("Notes")).desired_rows(10).desired_width(f32::INFINITY));

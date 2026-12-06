@@ -3185,3 +3185,6 @@ presence	Offline	Не в сети
 	Add web page	Добавить веб-страницу
 	Add IM address	Добавить адрес мессенджера
 kind	Home	Домашний
+	Open the message	Открыть сообщение
+	Other categories	Другие категории
+	the message this task was made from isn't on this computer	сообщения, из которого создана эта задача, нет на этом компьютере

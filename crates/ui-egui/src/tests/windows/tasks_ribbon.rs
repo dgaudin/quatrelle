@@ -50,14 +50,14 @@ fn has(drawn: &[String], text: &str) -> bool {
 /// task list (new, rename, delete), of a task deleted and of its Custom follow-up, each drawn
 /// once; back as before.
 pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
-    let (module, tab, list, collapsed) = (a.session.module, a.ui.tab, a.ui.tasks.list.clone(), a.ui.tasks.collapsed.clone());
+    let (module, tab, list, folded) = (a.session.module, a.ui.tab, a.ui.tasks.list.clone(), a.session.prefs.task_folded.clone());
     a.run("view.module", json!({"name": "tasks"}));
     a.ui.tasks.list = "todo".into();
     for arrange in ["categories", "start", "folder", "type", "importance", "due"] {
         a.run("task.view", json!({"list": "todo", "arrange": arrange}));
         frame(ctx, a, vec![]);
     }
-    a.ui.tasks.collapsed.insert(quatrelle_engine::model::pim::DueGroup::NoDate.label().to_string());
+    let _ = a.session.run("task.foldGroup", &json!({"list": "todo", "group": "no date", "folded": true}));
     frame(ctx, a, vec![]);
     let made = a.session.run("taskList.create", &json!({"account": "sample", "name": "Tour list"})).ok();
     let list_id = made.as_ref().and_then(|v| v["list"].as_str()).map(str::to_string);
@@ -75,7 +75,7 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
         a.ui.dialog = None;
         let _ = a.session.run("taskList.delete", &json!({"list": l.id}));
     }
-    (a.ui.tasks.list, a.ui.tasks.collapsed, a.ui.tab) = (list, collapsed, tab);
+    (a.ui.tasks.list, a.session.prefs.task_folded, a.ui.tab) = (list, folded, tab);
     a.session.module = module;
 }
 
@@ -256,11 +256,11 @@ fn tasks_view_tab_arranges_reverses_and_folds() {
     assert!(a.session.task_reversed("sample"));
     click_ribbon(&ctx, &mut a, "Expand/Collapse");
     click(&ctx, &mut a, "Collapse every group");
-    assert!(!a.ui.tasks.collapsed.is_empty());
+    assert!(!a.session.prefs.task_folded.is_empty(), "kept for the arrangement");
     assert!(!has(&texts(&ctx, &mut a), "Book the hall"), "folded away");
     click_ribbon(&ctx, &mut a, "Expand/Collapse");
     click(&ctx, &mut a, "Expand every group");
-    assert!(a.ui.tasks.collapsed.is_empty());
+    assert!(a.session.prefs.task_folded.is_empty());
     assert!(has(&texts(&ctx, &mut a), "Book the hall"), "back");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -279,5 +279,31 @@ fn the_tasks_tabs_fit_a_narrow_window() {
             assert!(f.overflow <= 0.5, "{tab:?} at {width} px: {} px past the window", f.overflow);
         }
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The list drawn under the headings the engine gives it: arranged by categories, a task in
+/// two is drawn under both; a click on a heading folds it away, kept with the settings, and
+/// brings it back. The task made from a message has Open the message in its form, which opens
+/// the message in a window of its own.
+#[test]
+fn the_task_list_is_drawn_under_its_headings() {
+    let (mut a, dir, ctx, _) = tasks("tasks-lines-ui", RibbonTab::Home);
+    a.run("task.create", json!({"subject": "Frame the prints", "list": "sample", "categories": "Gallery, Work"}));
+    a.run("task.view", json!({"list": "sample", "view": "simple", "arrange": "categories"}));
+    let drawn = texts(&ctx, &mut a);
+    assert_eq!(drawn.iter().filter(|t| *t == "Frame the prints").count(), 2, "under both: {drawn:?}");
+    assert!(has(&drawn, "Gallery  1") && has(&drawn, "Work  2") && drawn.iter().any(|t| t.starts_with("No category  ")), "{drawn:?}");
+    click(&ctx, &mut a, "Gallery  1");
+    assert_eq!(a.session.prefs.task_folded.len(), 1, "kept with the settings");
+    assert_eq!(texts(&ctx, &mut a).iter().filter(|t| *t == "Frame the prints").count(), 1, "folded away under Gallery");
+    click(&ctx, &mut a, "Gallery  1");
+    assert!(a.session.prefs.task_folded.is_empty());
+
+    a.ui.tasks.selected = Some("task-proof@sample.quatrelle".into());
+    let drawn = texts(&ctx, &mut a);
+    assert!(has(&drawn, "Open the message"), "in its form: {drawn:?}");
+    click(&ctx, &mut a, "Open the message");
+    assert_eq!(a.session.windows.len(), 1, "the print shop's message, in its own window");
     let _ = std::fs::remove_dir_all(dir);
 }

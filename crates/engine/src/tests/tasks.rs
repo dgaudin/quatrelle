@@ -576,5 +576,6 @@ fn favorite_people_read_from_disk_are_capped() {
     assert_eq!(p.favorite_people, vec!["ok@x.example".to_string()], "empty and over-long addresses left out");
 }
 
+mod grouping;
 mod lists;
 mod todo_disk;

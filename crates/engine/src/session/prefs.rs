@@ -101,6 +101,10 @@ pub struct Prefs {
     /// The My Tasks lists shown the other way round (View › Reverse Sort).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty", deserialize_with = "checked_lists")]
     pub task_reversed: BTreeSet<String>,
+    /// The Tasks list's headings folded away, each as its arrangement and key (`task.foldGroup`):
+    /// kept between runs, as Outlook keeps a view's groups.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty", deserialize_with = "checked_lists")]
+    pub task_folded: BTreeSet<String>,
     /// The people in the To-Do bar's People part (Outlook's favorite people): their addresses,
     /// in the order shown. Kept on this computer (the contacts themselves are in the books).
     #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "checked_people")]
@@ -446,6 +450,7 @@ impl Default for Prefs {
             task_views: BTreeMap::new(),
             task_arranges: BTreeMap::new(),
             task_reversed: Default::default(),
+            task_folded: BTreeSet::new(),
             favorite_people: Vec::new(),
             contact_flags: BTreeMap::new(),
             people_view: PeopleView::People,
@@ -642,7 +647,7 @@ fn checked_people<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>,
     Ok(read.into_iter().filter(|a| !a.trim().is_empty() && a.len() <= 254).take(200).collect())
 }
 
-/// The My Tasks lists shown the other way round, as saved: 500 at most, each id of at most 1,024
+/// The My Tasks lists shown the other way round, or the headings folded, as saved: 500 at most, each id of at most 1,024
 /// bytes (a damaged settings file may hold anything).
 fn checked_lists<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeSet<String>, D::Error> {
     let read = <Vec<String> as serde::Deserialize>::deserialize(d)?;

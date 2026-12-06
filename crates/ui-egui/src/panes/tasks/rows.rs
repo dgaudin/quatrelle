@@ -90,6 +90,10 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
                 acts.push(Action::Run("task.complete", json!({"uid": task.task.uid, "done": !done})));
                 ui.close();
             }
+            if task.task.message_id().is_some() && ui.button(tl!("Open the message")).clicked() {
+                acts.push(Action::Run("task.openMessage", json!({"uid": task.task.uid})));
+                ui.close();
+            }
             if ui.button(tl!("Delete")).clicked() {
                 acts.push(Action::Dialog(crate::Dialog::ConfirmDeleteTask { uid: task.task.uid.clone(), subject: task.task.subject.clone() }));
                 ui.close();
@@ -329,6 +333,11 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
         }
         if ui.button((widgets::menu_icon(Some(Icon::Complete)), tl!(if done { "Mark as not complete" } else { "Mark Complete" }))).clicked() {
             acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
+            ui.close();
+        }
+        // Made from a message: it opens, found on this computer.
+        if task.message_id().is_some() && ui.button((widgets::menu_icon(Some(Icon::Unread)), tl!("Open the message"))).clicked() {
+            acts.push(Action::Run("task.openMessage", json!({"uid": task.uid})));
             ui.close();
         }
         if ui.button((widgets::menu_icon(Some(Icon::Delete)), tl!("Delete"))).clicked() {

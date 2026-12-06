@@ -171,6 +171,8 @@ pub fn sample_pim(now: i64, offset: i64) -> quatrelle_model::pim::Pim {
     };
     let mut proof = task("task-proof", "Approve the poster proof", Some(today - 1));
     proof.task.importance = 1;
+    // Made from the print shop's message (Create task): Open the message finds it in the Inbox.
+    proof.task.message = "sample-2@studio.example".into();
     let mut budget = task("task-budget", "Send the budget to Zoe", Some(today));
     budget.task.categories = vec!["Work".into()];
     budget.task.reminder = Some(at(today, 16, 0));
