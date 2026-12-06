@@ -270,7 +270,10 @@ fn behind_a_pooling_proxy_the_notifications_are_asked_for_again_without_signing_
 #[test]
 fn notifications_asked_for_without_a_sign_in_sign_in_when_told_to() {
     let mut d = Data::default();
-    (d.streaming, d.stream_for) = (true, Duration::from_millis(400));
+    // Well past the shortest answer taken (300 ms here): the server's clock starts when the
+    // request comes, the listener's once it's sent, the proxy and a sign-in between (a slow
+    // runner took 400 ms for an answer ended at once).
+    (d.streaming, d.stream_for) = (true, Duration::from_millis(1000));
     d.folder("Inbox", None, Some("inbox"), "IPF.Note");
     let server = fake_ews::serve(d);
     let proxy = Pooling { per_client: true, ..Default::default() }.to(crate::http::Url::parse(&server.url).unwrap().port);
