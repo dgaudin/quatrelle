@@ -76,7 +76,7 @@ impl Client {
         let quota = match self.limits() {
             Ok(q) => q,
             // The sizes are worth having without the limits.
-            Err(e) if !e.is_fatal() && !matches!(e, NetError::Auth(_)) => {
+            Err(e) if !e.is_fatal() && !e.is_refused_sign_in() => {
                 log::info!("the mailbox's limits couldn't be read: {e}");
                 None
             }

@@ -3198,3 +3198,5 @@ kind	Home	Domicile
 	This rule's mail can't go into this account yet	Le courrier de cette règle ne peut pas encore aller dans ce compte
 	This rule's mail can't go into that folder's account yet	Le courrier de cette règle ne peut pas encore aller dans le compte de ce dossier
 	a rule can't move this account's mail into that account yet	une règle ne peut pas encore déplacer le courrier de ce compte dans cet autre compte
+	Sign-in split by the proxy	Connexion scindée par le proxy
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	le proxy placé devant Exchange envoie les deux moitiés d’une connexion à des serveurs différents, qui refusent alors le bon mot de passe ; il doit garder chaque connexion sur un seul serveur. Serveurs concernés : {error}

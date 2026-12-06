@@ -314,7 +314,7 @@ impl Worker {
             }
             Err(e) => {
                 log::info!("{}: calendars and contacts: {e}", self.acc.id);
-                if matches!(e, NetError::Auth(_)) {
+                if e.is_refused_sign_in() {
                     self.notice(format!("calendars and contacts: {e}"));
                 }
             }
@@ -345,7 +345,7 @@ impl Worker {
             Err(e) => {
                 let said = e.to_string();
                 // The connection lost or the sign-in refused is the account's, as for a picture.
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.failed(e);
                 }
                 (Vec::new(), Some(said))

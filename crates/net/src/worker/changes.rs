@@ -252,7 +252,7 @@ impl Worker {
                 // rules weren't changed" for a read nobody asked for was one more false alarm.
                 Err(e) => {
                     log::warn!("{}: the server's rules couldn't be read: {e}", self.id());
-                    if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                    if e.is_fatal() || e.is_refused_sign_in() {
                         self.failed(e);
                     }
                 }
@@ -300,7 +300,7 @@ impl Worker {
                         watch: Vec::new(),
                         read: true,
                     });
-                    if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                    if e.is_fatal() || e.is_refused_sign_in() {
                         self.failed(e);
                     }
                 }
@@ -407,7 +407,7 @@ impl Worker {
                 let said = e.to_string();
                 // The connection lost or the sign-in refused is the account's, as when a message
                 // is opened: left unsaid, "Connecting…" stayed up for good.
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.failed(e);
                 }
                 (String::new(), Vec::new(), Some(said))

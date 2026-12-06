@@ -116,6 +116,13 @@ pub enum NetError {
     /// Can't go on, for a reason said in full (what to do included): not a server's words.
     #[error("{0}")]
     Refused(String),
+    /// A proxy passed the two halves of an NTLM sign-in to two of the server's machines (issue
+    /// #372), which refuse it whatever the password: what to change there, in full
+    /// ([`quatrelle_model::PROXY_SPLIT`]). Not the password's fault, so it isn't asked for, and
+    /// not tried again by itself (each try sends the password); a message being sent stays in the
+    /// Outbox, to go once the account is asked to connect again.
+    #[error("{0}")]
+    Split(String),
     /// The item a change went to update isn't on the server any more (deleted there meanwhile),
     /// as its answer's code says: the server wins, the change made here goes.
     #[error("not on the server any more ({0})")]
@@ -137,11 +144,18 @@ impl NetError {
     }
 
     /// Whether sending may work later (keep the message in the Outbox rather than give up): a
-    /// refused sign-in is the account's problem, not the message's, and clears once signed in.
-    /// A message that may have gone already (`Unconfirmed`) never is: sent again unasked, it
-    /// arrives twice.
+    /// refused sign-in, or one a proxy split, is the account's problem, not the message's, and
+    /// clears once signed in. A message that may have gone already (`Unconfirmed`) never is: sent
+    /// again unasked, it arrives twice.
     pub fn is_retryable(&self) -> bool {
-        self.is_fatal() || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Untrusted { .. })
+        self.is_fatal() || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Split(_) | NetError::Untrusted { .. })
+    }
+
+    /// Whether the server won't sign the account in: a refused password (`Auth`), or a sign-in a
+    /// proxy split (`Split`). What was being done stops there, and the account's connection with
+    /// it: going on would send the password again for each thing.
+    pub fn is_refused_sign_in(&self) -> bool {
+        matches!(self, NetError::Auth(_) | NetError::Split(_))
     }
 }
 

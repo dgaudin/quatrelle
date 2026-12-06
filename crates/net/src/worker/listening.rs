@@ -425,7 +425,7 @@ impl Worker {
     /// password: a domain controller counts each refusal toward locking the account. The account
     /// asks for its password, as when a request is refused, and listens again once it has one.
     fn listen_stopped(&mut self, e: NetError) {
-        if matches!(e, NetError::Auth(_)) {
+        if e.is_refused_sign_in() {
             log::info!("{}: no longer told of changes: the sign-in was refused", self.acc.id);
             self.listen.ears.clear();
             self.listen.since = None;

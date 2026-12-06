@@ -76,6 +76,12 @@ pub struct Listener {
     /// The answer asked for answered an NTLM challenge: its status says whether the server took
     /// the password.
     signed: bool,
+    /// How the machine that gave that challenge named itself (its `X-FEServer` and `Server`
+    /// headers): a refusal from another is a proxy's doing (issue #372).
+    challenged_by: Vec<(String, String)>,
+    /// The notifications' sign-ins a proxy split between two of the server's machines in a row,
+    /// done again ([`super::requests::SPLIT_TRIES`] at most).
+    splits: usize,
     /// The answer was asked for without the NTLM sign-in it could have had (behind a proxy that
     /// pools its connections, [`Client::open_stream`]); told to sign in, the next one signs in
     /// (`sign_next`).
@@ -154,6 +160,8 @@ impl Client {
             told: false,
             held: false,
             signed: false,
+            challenged_by: Vec::new(),
+            splits: 0,
             unsigned: false,
             sign_next: false,
             retrying: None,
@@ -201,12 +209,13 @@ impl Client {
 
     /// The answer carrying a subscription's notifications asked for, on a connection of its own,
     /// signed in for it unless `sign` is false: its status and headers come later ([`answered`]);
-    /// and whether it answered an NTLM challenge. Behind a proxy that pools its connections, the
+    /// and, when it answered an NTLM challenge, how the machine that gave it named itself
+    /// (`X-FEServer`, `Server`). Behind a proxy that pools its connections, the
     /// proxy passes it on over one of the server's connections, most likely one the account's
     /// requests signed in already: asked for without a sign-in, which would hold the server's
     /// other requests back until those out are answered ([`super::requests::Gate::sign_in`]),
     /// every minute when the answers are held till their end.
-    fn open_stream(&self, l: &Listener, sign: bool) -> Result<(http::Opening, bool)> {
+    fn open_stream(&self, l: &Listener, sign: bool) -> Result<(http::Opening, Option<Vec<(String, String)>>)> {
         let body = envelope(&format!(
             "<m:GetStreamingEvents><m:SubscriptionIds><t:SubscriptionId>{}</t:SubscriptionId></m:SubscriptionIds>\
              <m:ConnectionTimeout>{}</m:ConnectionTimeout></m:GetStreamingEvents>",
@@ -238,7 +247,7 @@ impl Client {
             drop(gate.request());
             None
         };
-        let mut signed = false;
+        let mut signed = None;
         let req = match scheme {
             Scheme::Basic => req.header("Authorization", &self.basic()),
             Scheme::Ntlm(name) if sign => {
@@ -248,7 +257,8 @@ impl Client {
                 if first.status == 401 {
                     let binding = conn.channel_binding().map(|b| crate::stream::binding::ntlm_hash(&b));
                     let answer = self.ntlm_answer(&first, name, binding.as_ref())?;
-                    signed = true;
+                    let named = |k: &str| ["X-FEServer", "Server"].iter().any(|n| k.eq_ignore_ascii_case(n));
+                    signed = Some(first.headers.into_iter().filter(|(k, _)| named(k)).take(4).collect());
                     req.header("Authorization", &answer)
                 } else {
                     req
@@ -265,7 +275,9 @@ impl Client {
         let opening = opening?;
         // A sign-in done again: its verdict may come minutes later (grommunio sends the status
         // with the answer's end), and another refused meanwhile isn't kept waiting for it.
-        if signed && let Some(again) = &l.retrying {
+        if signed.is_some()
+            && let Some(again) = &l.retrying
+        {
             again.sent();
         }
         Ok((opening, signed))
@@ -297,9 +309,10 @@ impl Listener {
             // ([`Client::open_stream`]); a sign-in done again is one.
             let unsigned =
                 matches!(*c.scheme.borrow(), Scheme::Ntlm(_)) && c.gate.pooled() && !std::mem::take(&mut self.sign_next) && self.retrying.is_none();
-            let (opening, signed) = c.open_stream(self, !unsigned)?;
+            let (opening, challenged_by) = c.open_stream(self, !unsigned)?;
             self.opening = Some(opening);
-            self.signed = signed;
+            self.signed = challenged_by.is_some();
+            self.challenged_by = challenged_by.unwrap_or_default();
             self.unsigned = unsigned;
             self.opened = Instant::now();
             self.last = self.opened;
@@ -316,7 +329,26 @@ impl Listener {
                 Ok(None) => return Ok(heard),
                 Ok(Some(answer)) => {
                     self.opening = None;
-                    let retrying = self.retrying.take();
+                    let mut retrying = self.retrying.take();
+                    if self.signed && answer.status == 401 {
+                        log::warn!("{}", super::requests::refusal_note(&self.challenged_by, &answer.headers, true));
+                        // A proxy passed its sign-in's answer to another of the server's machines
+                        // than its challenge's, which refuses any (issue #372): not the password's
+                        // fault, which stays taken. Signed in again on a new connection at the
+                        // next look, as the account's requests are, then said.
+                        if let Some(said) = super::requests::split_sign_in(&self.challenged_by, &answer.headers) {
+                            if let Some(again) = retrying.take() {
+                                again.spare();
+                            }
+                            if self.splits < super::requests::SPLIT_TRIES {
+                                self.splits += 1;
+                                self.sign_next = true;
+                                log::info!("ews: a proxy passed the notifications' sign-in to another server than its challenge's; signing in again");
+                                return Ok(heard);
+                            }
+                            return Err(NetError::Split(said));
+                        }
+                    }
                     let body = match answered(answer) {
                         Ok(body) => body,
                         // Its sign-in refused: done again once, on a new connection at the next
@@ -348,6 +380,7 @@ impl Listener {
                     };
                     if self.signed {
                         c.took_sign_in();
+                        self.splits = 0;
                     }
                     drop(retrying);
                     self.body = Some(body);

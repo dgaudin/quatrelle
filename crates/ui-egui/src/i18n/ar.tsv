@@ -3202,3 +3202,5 @@ kind	Home	المنزل
 	This rule's mail can't go into this account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى هذا الحساب
 	This rule's mail can't go into that folder's account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى حساب ذلك المجلد
 	a rule can't move this account's mail into that account yet	لا يمكن لقاعدة بعد نقل بريد هذا الحساب إلى ذلك الحساب
+	Sign-in split by the proxy	الوكيل يقسم تسجيل الدخول
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	يرسل الوكيل الموجود أمام Exchange نصفي تسجيل الدخول إلى خوادم مختلفة، فترفض كلمة المرور الصحيحة؛ يجب أن يُبقي كل اتصال على خادم واحد. الخوادم المعنية: {error}

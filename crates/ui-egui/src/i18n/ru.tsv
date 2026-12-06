@@ -3198,3 +3198,5 @@ kind	Home	Домашний
 	This rule's mail can't go into this account yet	Почту этого правила пока нельзя переместить в эту учётную запись
 	This rule's mail can't go into that folder's account yet	Почту этого правила пока нельзя переместить в учётную запись этой папки
 	a rule can't move this account's mail into that account yet	правило пока не может перемещать почту этой учётной записи в ту учётную запись
+	Sign-in split by the proxy	Вход разделён прокси-сервером
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	прокси-сервер перед Exchange передаёт две половины входа разным серверам, и они отклоняют правильный пароль; он должен держать каждое соединение на одном сервере. Затронутые серверы: {error}

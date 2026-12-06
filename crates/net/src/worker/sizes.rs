@@ -29,7 +29,7 @@ impl Worker {
             }
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 self.sink.emit(Event::FolderSizes { account, server: true, folders: Vec::new(), quota: None, error: Some(said) });

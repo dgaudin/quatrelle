@@ -130,7 +130,7 @@ fn failure(e: &NetError) -> &'static str {
         NetError::Closed(_) => "connection closed",
         NetError::Later(_) => "server busy",
         NetError::Protocol(_) => "answer not understood",
-        NetError::Auth(_) => "sign-in",
+        NetError::Auth(_) | NetError::Split(_) => "sign-in",
         NetError::Store(_) => "cache",
         _ => "other",
     }

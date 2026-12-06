@@ -250,3 +250,27 @@ fn permissions_changed_since_read_is_translated() {
     set_current(Lang::EN);
     assert!(said.starts_with("les autorisations ont changé"), "{said}");
 }
+
+/// What an Exchange account says when a proxy splits its sign-ins (issue #372): the model's
+/// wording, then the two servers' names, which `i18n::error` leaves as they came.
+#[test]
+fn a_proxy_splitting_the_sign_in_has_a_line_in_every_catalog() {
+    let head = quatrelle_engine::model::PROXY_SPLIT;
+    assert!(!head.contains(": "), "the head must be free of ': ': `i18n::error` cuts at the first");
+    let key = format!("{head}: {{error}}");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        let line = lang.catalog().get(key.as_str()).unwrap_or_else(|| panic!("{}: no line for {key}", lang.code));
+        assert!(line.ends_with("{error}"), "{}: the value goes at the end: {line}", lang.code);
+    }
+}
+
+/// The proxy's doing is said in the interface's language, and the servers' names stay as they came.
+#[test]
+fn a_proxy_splitting_the_sign_in_is_translated() {
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(&format!("{}: EX01, EX02", quatrelle_engine::model::PROXY_SPLIT));
+    set_current(Lang::EN);
+    assert!(said.contains("proxy") && said.contains("mot de passe"), "{said}");
+    assert!(said.ends_with("EX01, EX02"), "the servers' names changed: {said}");
+    assert!(!said.contains("halves"), "left in English: {said}");
+}

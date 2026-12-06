@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The servers an account trusts: the three commands that record the user's answer, and the
-//! questions a server's proposal raises (one per account and site while Quatrelle runs).
+//! questions a server's proposal raises (one per account and site while Quatrelle runs); and a
+//! sign-in a proxy in front of the server splits, which is the server side's to change.
 
 use super::*;
 
@@ -428,4 +429,18 @@ fn servers_found_through_dns_alone_are_confirmed_before_an_account_is_added() {
     s.apply(discovered(true));
     s.apply(discovered(false));
     add(&mut s, json!({})).unwrap();
+}
+
+/// Issue #372: a proxy that splits an Exchange account's sign-ins between two servers is said
+/// once, as it comes, with what has to change; the password, which is right, isn't asked for.
+#[test]
+fn a_proxy_splitting_the_sign_in_is_said_once_and_asks_for_no_password() {
+    let (mut s, id) = with_account("proxy-split");
+    let error = format!("{}: EX01, EX02", quatrelle_model::PROXY_SPLIT);
+    let before = s.notices.len();
+    s.apply(Event::Status { account: id.clone(), status: SyncStatus::Error { error: error.clone() } });
+    s.apply(Event::Status { account: id.clone(), status: SyncStatus::Error { error } });
+    assert_eq!(s.notices.len(), before + 1, "said once");
+    assert!(s.notices.last().unwrap().text.contains("EX01, EX02"));
+    assert!(s.ask_password.is_empty(), "the password asked for");
 }

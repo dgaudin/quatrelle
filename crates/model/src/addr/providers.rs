@@ -86,6 +86,12 @@ pub const MICROSOFT_NO_PASSWORDS: &str = "Microsoft doesn't accept passwords fro
 /// with this, so the UI can offer what helps (signing in again, or Microsoft Graph).
 pub const MICROSOFT_IMAP_CLOSED: &str = "Microsoft signed you in, but its mail server won't open this mailbox over IMAP";
 
+/// Why an on-premises Exchange account can't sign in although its password is right: a proxy in
+/// front of Exchange passes the two halves of each NTLM sign-in to different servers (issue
+/// #372). The status starts with this, followed by `: ` and the two servers' names as they call
+/// themselves; free of `: ` itself, so the interface can say it in its language.
+pub const PROXY_SPLIT: &str = "the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved";
+
 /// An account that signs in to Microsoft's servers with a password rather than Microsoft
 /// sign-in, which those servers refuse.
 pub fn microsoft_password_account(a: &AccountConfig) -> bool {

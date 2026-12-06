@@ -15,7 +15,17 @@ pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
 pub(crate) use refusals::{operation, property_refused};
-pub(super) use split::refusal_note;
+pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
+
+/// What the server made of an NTLM sign-in's answer to its challenge.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    Took,
+    Refused,
+    /// Refused by another of the server's machines than the one that gave the challenge, which a
+    /// proxy passed it to ([`split_sign_in`]): what the account says.
+    Split(String),
+}
 
 impl Client {
     /// Connect and check the password (asks for the Inbox).
@@ -84,7 +94,7 @@ impl Client {
     }
 
     /// Sign the connection in with NTLM, sending `req` as its last step: the server's answer to
-    /// `req`, and whether it took the sign-in's answer to its challenge (`None`: none was sent,
+    /// `req`, and what it made of the sign-in's answer to its challenge (`None`: none was sent,
     /// the server had the connection signed in already). The first step goes
     /// without the body (the server only answers it with its challenge): a message being sent
     /// went up three times. A challenge that came on a connection closing with it (a proxy that
@@ -98,7 +108,7 @@ impl Client {
         name: &'static str,
         gate: &Gate,
         signing: &mut Option<SigningIn>,
-    ) -> std::result::Result<(Response, Option<bool>), (NetError, bool)> {
+    ) -> std::result::Result<(Response, Option<Verdict>), (NetError, bool)> {
         let negotiate = Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
         let mut first = self.send_on_conn(&negotiate, true)?;
         let open = || self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable());
@@ -122,18 +132,19 @@ impl Client {
         let resp = self.send_on_conn_then(&req.clone().header("Authorization", &answer), false, || {
             answering = signing.take().map(SigningIn::sent);
         })?;
-        let took = resp.status != 401;
-        if took {
+        let verdict = if resp.status != 401 {
             self.set_signed_in();
             gate.took(&self.user, &self.password);
+            Verdict::Took
         } else {
             // Which of the server's machines gave the challenge and which refused its answer: a
             // proxy that passes the two to different ones shows in the log (issue #372).
             let anchored = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("X-AnchorMailbox"));
             log::warn!("{}", refusal_note(&first.headers, &resp.headers, anchored));
-        }
+            split_sign_in(&first.headers, &resp.headers).map_or(Verdict::Refused, Verdict::Split)
+        };
         drop(answering);
-        Ok((resp, Some(took)))
+        Ok((resp, Some(verdict)))
     }
 
     /// The server took this client's NTLM sign-in made elsewhere (the notifications' answer's):
@@ -206,6 +217,10 @@ impl Client {
         // once ([`Gate::retry`]); held until this returns, when its verdict is known to the
         // others refused meanwhile, who wait for it.
         let mut again: Option<Retry> = None;
+        // The sign-ins a proxy split between two of the server's machines, done again
+        // ([`SPLIT_TRIES`]); not counted among the attempts, which keep the three rounds the
+        // other ways in have.
+        let mut splits = 0;
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
@@ -222,12 +237,12 @@ impl Client {
                 }
                 None
             };
-            // Whether the server took this sign-in's answer to its challenge, when one was sent.
+            // What the server made of this sign-in's answer to its challenge, when one was sent.
             let mut answered = None;
             let sent = match scheme {
                 Scheme::Basic => self.send_on_conn(&base.clone().header("Authorization", &self.basic()), true),
-                Scheme::Ntlm(name) if signing_in => self.ntlm(&base, name, &gate, &mut signing).map(|(resp, took)| {
-                    answered = took;
+                Scheme::Ntlm(name) if signing_in => self.ntlm(&base, name, &gate, &mut signing).map(|(resp, verdict)| {
+                    answered = verdict;
                     resp
                 }),
                 Scheme::Ntlm(_) | Scheme::Unknown => self.send_on_conn(&base, true),
@@ -241,6 +256,27 @@ impl Client {
                 }
                 Err((e, _)) => return Err(e),
             };
+            // The proxy passed the answer to another of the server's machines than its
+            // challenge's, which can't check it (issue #372): not the password's fault, and asking
+            // for it again wouldn't help. Signed in again on a new connection, which a proxy
+            // balancing each request may keep on one machine; then said to be the proxy's doing.
+            // Neither a sign-in done again for a password taken ([`Gate::retry`]) nor a proxy seen
+            // pooling its connections ([`Gate::pooling`]): the password the server took stays
+            // taken, one held for a sign-in done again too ([`Retry::spare`]).
+            if let Some(Verdict::Split(said)) = &answered {
+                if splits < SPLIT_TRIES {
+                    splits += 1;
+                    log::info!(
+                        "ews: a proxy passed the sign-in's answer to another server than its challenge's; signing in again on a new connection"
+                    );
+                    *self.conn.borrow_mut() = None;
+                    continue;
+                }
+                if let Some(retry) = again.take() {
+                    retry.spare();
+                }
+                return Err(NetError::Split(said.clone()));
+            }
             attempt += 1;
             if resp.status != 401 {
                 return Ok(resp);
@@ -274,7 +310,7 @@ impl Client {
             // between them). Signed in again once, on a new connection. A wrong password was never
             // taken, and is sent once; a password changed on the server since costs this one more
             // refusal in the whole run ([`Gate::retry`]).
-            if answered == Some(false)
+            if answered == Some(Verdict::Refused)
                 && again.is_none()
                 && next == scheme
                 && let Some(retry) = gate.retry(&self.user, &self.password)

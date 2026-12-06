@@ -7,8 +7,10 @@
 //! so what the server holds per connection (an NTLM sign-in, begun or done) serves whichever
 //! request comes next on it. Or, as Envoy can be set to, each client connection with its own;
 //! and either closing a connection after an NTLM challenge, as one that closes them after so
-//! many requests does. It counts the NTLM answers to challenges that go through it: what a
-//! domain controller counts toward locking an account when they're refused.
+//! many requests does; or passing an answer to another server than its challenge's, as one that
+//! balances each request across Exchange's servers does (issue #372). It counts the NTLM answers
+//! to challenges that go through it: what a domain controller counts toward locking an account
+//! when they're refused.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -33,6 +35,12 @@ pub(crate) struct Pooling {
     /// Each client connection has connections to the server of its own (Envoy's
     /// `connection_pool_per_downstream_connection`): what it signed in serves it alone.
     pub per_client: bool,
+    /// The NTLM answers to challenges (counted from 1, on any connection) the proxy passes to
+    /// another of the servers than the one that gave their challenge, as one balancing each
+    /// request across Exchange's servers does: on a connection of its own to the server, which
+    /// never gave it a challenge. Not empty, every answer names the server that gave it, as
+    /// Exchange's do (`X-FEServer`: `EX01`, the other `EX02`).
+    pub split_answers: Range<usize>,
 }
 
 /// The proxy started: its port, and the NTLM answers to challenges that went through it so far.
@@ -90,10 +98,9 @@ impl Pooling {
         let mut reader = BufReader::new(client.try_clone().unwrap());
         let mut client = client;
         while let Some((head, body, answer)) = read_request(&mut reader) {
-            if answer {
-                counts.answers.fetch_add(1, Ordering::SeqCst);
-            }
-            let taken = idle.lock().unwrap().pop();
+            let a = if answer { counts.answers.fetch_add(1, Ordering::SeqCst) + 1 } else { 0 };
+            let elsewhere = answer && self.split_answers.contains(&a);
+            let taken = if elsewhere { None } else { idle.lock().unwrap().pop() };
             let mut up = match taken {
                 Some(up) => up,
                 None => {
@@ -108,9 +115,16 @@ impl Pooling {
             std::thread::sleep(self.slow);
             let Some((mut answer, challenge)) = read_answer(&mut up.from) else { return };
             let n = if challenge { counts.challenges.fetch_add(1, Ordering::SeqCst) + 1 } else { 0 };
-            // Free again as soon as the server has answered, before the client has the answer.
-            if !challenge || !self.close_after_challenges.contains(&n) {
+            // Free again as soon as the server has answered, before the client has the answer; the
+            // other server's connection isn't kept.
+            if !elsewhere && (!challenge || !self.close_after_challenges.contains(&n)) {
                 idle.lock().unwrap().push(up);
+            }
+            if !self.split_answers.is_empty() {
+                let named = format!("X-FEServer: {}\r\n", if elsewhere { "EX02" } else { "EX01" });
+                if let Some(at) = answer.windows(4).position(|w| w == b"\r\n\r\n") {
+                    answer.splice(at + 2..at + 2, named.bytes());
+                }
             }
             let ending = challenge && self.close_client_after_challenges.contains(&n);
             if ending {

@@ -349,6 +349,15 @@ impl Worker {
                 self.auth_failed = true;
                 self.status(SyncStatus::NeedsPassword { error: m });
             }
+            // A proxy split the sign-in (issue #372): the password is right, so it isn't asked
+            // for. The account waits until asked to connect again, as after a refused password:
+            // each try sends the password, which a proxy that shares its connections may pass to
+            // a machine that counts it toward locking the account.
+            NetError::Split(m) => {
+                self.conn = None;
+                self.auth_failed = true;
+                self.status(SyncStatus::Error { error: m });
+            }
             e if e.is_fatal() => {
                 self.conn = None;
                 self.next_attempt = Instant::now() + self.backoff;
@@ -476,7 +485,7 @@ impl Worker {
     /// waits until asked, anything else for the backoff.
     pub(super) fn connect_failed(&mut self, e: NetError) {
         match e {
-            e @ NetError::Auth(_) => self.failed(e),
+            e @ (NetError::Auth(_) | NetError::Split(_)) => self.failed(e),
             // A server on a site the account doesn't trust: nothing went there. The user is
             // asked; the account waits for the answer (it starts again once allowed), with no
             // back-off: it isn't a failure to sign in, nor the network's.
@@ -658,7 +667,7 @@ pub(super) fn sync_folders(
 /// A reader connection's error that ends it (the main connection reads its folder instead): its
 /// connection is gone or its sign-in refused.
 pub(super) fn reader_stops(e: &NetError) -> bool {
-    e.is_fatal() || matches!(e, NetError::Auth(_))
+    e.is_fatal() || e.is_refused_sign_in()
 }
 
 /// Renewals go at once a few times, then no faster than three in ten minutes, however long the

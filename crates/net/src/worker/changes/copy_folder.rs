@@ -93,7 +93,7 @@ impl Worker {
             Err(e) => {
                 // The connection gone, the sign-in refused or the server busy: the step goes again
                 // once the account is back. A refusal stops the copy.
-                let lost = e.is_fatal() || matches!(e, NetError::Auth(_) | NetError::Later(_));
+                let lost = e.is_fatal() || matches!(e, NetError::Auth(_) | NetError::Split(_) | NetError::Later(_));
                 let error = Some(e.to_string());
                 if lost {
                     self.failed(e);

@@ -313,6 +313,10 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
         SyncStatus::Error { error } if error.starts_with(quatrelle_engine::model::MICROSOFT_IMAP_CLOSED) => {
             (t.danger, tl!("Mailbox won't open").to_string())
         }
+        // The password is right: the proxy in front of Exchange is what has to change (issue #372).
+        SyncStatus::Error { error } if error.starts_with(quatrelle_engine::model::PROXY_SPLIT) => {
+            (t.warn, tl!("Sign-in split by the proxy").to_string())
+        }
         SyncStatus::Online { at } => (t.ok, tf!("Updated {time}", time = i18n::date(&quatrelle_engine::model::dates::list_time(*at, &s.clock)))),
         SyncStatus::Syncing { .. } if a.is_data_file() => (t.accent, tf!("Opening {file}…", file = a.config.email)),
         SyncStatus::Syncing { folder } => {

@@ -574,7 +574,7 @@ impl Worker {
                 retention_tag: p.retention,
                 retention_date: p.retention_day,
             }),
-            Err(e) if matches!(e, NetError::Auth(_)) || e.is_fatal() => self.failed(e),
+            Err(e) if e.is_refused_sign_in() || e.is_fatal() => self.failed(e),
             Err(e) => log::info!("{}: the message's archive policy wasn't read: {e}", key.account),
         }
     }
@@ -608,7 +608,7 @@ impl Worker {
             }
             Err(e) => {
                 self.sink.emit(Event::Voted { key, choice, error: Some(e.to_string()) });
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.failed(e);
                 }
             }

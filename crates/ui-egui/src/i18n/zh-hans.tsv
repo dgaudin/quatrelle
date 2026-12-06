@@ -3206,3 +3206,5 @@ kind	Home	住宅
 	This rule's mail can't go into this account yet	此规则的邮件暂时还不能移到此帐户
 	This rule's mail can't go into that folder's account yet	此规则的邮件暂时还不能移到该文件夹所在的帐户
 	a rule can't move this account's mail into that account yet	规则暂时还不能将此帐户的邮件移到该帐户
+	Sign-in split by the proxy	代理拆分了登录
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 前面的代理将登录的两个步骤发送到不同的服务器，导致正确的密码被拒绝；代理必须让每个连接保持在同一台服务器上。涉及的服务器: {error}

@@ -29,7 +29,7 @@ impl Worker {
             Ok((lists, rooms)) => (lists, rooms, None),
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 (Vec::new(), Vec::new(), Some(said))
@@ -53,7 +53,7 @@ impl Worker {
             Ok((people, more)) => (people, more, None),
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 (Vec::new(), false, Some(said))
@@ -78,7 +78,7 @@ impl Worker {
             Ok((members, more, total)) => (members, more, total, None),
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 (Vec::new(), false, 0, Some(said))
@@ -104,7 +104,7 @@ impl Worker {
             Ok(found) => (found, None),
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 (Vec::new(), Some(said))
@@ -141,7 +141,7 @@ impl Worker {
             // anyone it wasn't asked about (two requests can be out for one window).
             Err(e) => {
                 let said = e.to_string();
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 let people = emails
@@ -180,7 +180,7 @@ impl Worker {
             Err(e) => {
                 let said = e.to_string();
                 log::warn!("MailTips: the question was refused: {said}");
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.conn = None;
                 }
                 (Vec::new(), Some(said))

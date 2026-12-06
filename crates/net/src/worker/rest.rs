@@ -230,7 +230,7 @@ fn work(queue: &Mutex<Queue>, stopped: &AtomicBool, store: &Store, sink: &Sink) 
             Ok(told) => (told, Vec::new()),
             Err((key, e)) => {
                 let error = e.to_string();
-                let left = if matches!(e, NetError::Auth(_)) { refused(queue, &key, &error) } else { Vec::new() };
+                let left = if e.is_refused_sign_in() { refused(queue, &key, &error) } else { Vec::new() };
                 (Event::BodyFailed { key, error }, left)
             }
         };
@@ -302,7 +302,7 @@ impl Worker {
     /// a connection lost) is the account's.
     fn body_failed(&mut self, key: MessageKey, e: NetError) {
         self.sink.emit(Event::BodyFailed { key, error: e.to_string() });
-        if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+        if e.is_fatal() || e.is_refused_sign_in() {
             self.failed(e);
         }
     }
@@ -362,7 +362,7 @@ impl Worker {
             // A refused sign-in is told as a failed connection is: `fetch` would ask the server
             // again, and a password changed meanwhile would cost two refused sign-ins for each
             // message. Any other error is the text's alone: the whole message may still come.
-            Err(e @ NetError::Auth(_)) => return self.body_failed(key, e),
+            Err(e @ (NetError::Auth(_) | NetError::Split(_))) => return self.body_failed(key, e),
             Err(e) => {
                 log::info!("{}: the message's text didn't come ({e}): it comes whole", named(&key));
                 return self.fetch(key);

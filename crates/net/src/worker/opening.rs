@@ -60,7 +60,7 @@ impl Worker {
             }
             Err(e) => {
                 self.sink.emit(Event::BodyFailed { key, error: e.to_string() });
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if e.is_fatal() || e.is_refused_sign_in() {
                     self.failed(e);
                 }
             }
@@ -399,7 +399,7 @@ impl Opened {
                 // A copy refused its sign-in, as a password changed in Active Directory does: no
                 // other is tried this session (each would cost a refused sign-in, and a few lock
                 // the account). The main connection, signed in before, brings them all.
-                Err((text, e @ NetError::Auth(_))) => {
+                Err((text, e @ (NetError::Auth(_) | NetError::Split(_)))) => {
                     self.rest.refuse(&key, &e.to_string());
                     if passed {
                         self.back(key, text);
@@ -453,7 +453,7 @@ impl Opened {
                             log::warn!("{}: the server refuses a message's text alone ({e}): messages come whole from now on", key.account);
                             self.rest.refuse_text();
                         }
-                        Err(e @ NetError::Auth(_)) => return Err((text, e)),
+                        Err(e @ (NetError::Auth(_) | NetError::Split(_))) => return Err((text, e)),
                         Err(e) => log::info!("{}: the message's text didn't come ({e}): it comes whole", named(key)),
                     }
                 }

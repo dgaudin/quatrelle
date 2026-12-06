@@ -3196,3 +3196,5 @@ kind	Home	집
 	This rule's mail can't go into this account yet	이 규칙의 메일은 아직 이 계정으로 옮길 수 없습니다
 	This rule's mail can't go into that folder's account yet	이 규칙의 메일은 아직 그 폴더의 계정으로 옮길 수 없습니다
 	a rule can't move this account's mail into that account yet	규칙은 아직 이 계정의 메일을 그 계정으로 옮길 수 없습니다
+	Sign-in split by the proxy	프록시가 로그인을 나누고 있음
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 앞의 프록시가 로그인의 두 단계를 서로 다른 서버로 보내므로 올바른 암호가 거부됩니다. 프록시는 각 연결을 한 서버에 유지해야 합니다. 관련 서버: {error}

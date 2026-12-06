@@ -67,7 +67,7 @@ impl AheadFailures {
     /// One failed: `Ok` to go on with the next, or the error to stop with.
     pub fn failed(&mut self, what: &str, e: NetError) -> Result<()> {
         self.running += 1;
-        if matches!(e, NetError::Auth(_)) || self.running >= 3 {
+        if e.is_refused_sign_in() || self.running >= 3 {
             return Err(e);
         }
         log::info!("{what}: left for when it's opened: {e}");

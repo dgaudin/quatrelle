@@ -3197,3 +3197,5 @@ kind	Home	Residencial
 	This rule's mail can't go into this account yet	Os emails desta regra ainda não podem ir para esta conta
 	This rule's mail can't go into that folder's account yet	Os emails desta regra ainda não podem ir para a conta dessa pasta
 	a rule can't move this account's mail into that account yet	uma regra ainda não pode mover os emails desta conta para aquela conta
+	Sign-in split by the proxy	Login dividido pelo proxy
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	o proxy na frente do Exchange envia as duas metades de um login para servidores diferentes, que recusam a senha correta; ele precisa manter cada conexão em um só servidor. Servidores envolvidos: {error}

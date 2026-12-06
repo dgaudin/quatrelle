@@ -58,9 +58,12 @@ impl Session {
                 {
                     self.showing_more = None;
                 }
-                // Refusals that need something done say so once, as they come.
+                // Refusals that need something done say so once, as they come: a proxy that splits
+                // the sign-in (issue #372) is for whoever runs it to change.
                 if let SyncStatus::Error { error } = &status
-                    && (error.starts_with(quatrelle_model::MICROSOFT_IMAP_CLOSED) || error.starts_with(quatrelle_model::MICROSOFT_NO_PASSWORDS))
+                    && (error.starts_with(quatrelle_model::MICROSOFT_IMAP_CLOSED)
+                        || error.starts_with(quatrelle_model::MICROSOFT_NO_PASSWORDS)
+                        || error.starts_with(quatrelle_model::PROXY_SPLIT))
                     && self.account(&account).is_some_and(|a| a.status != status)
                 {
                     let who = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();

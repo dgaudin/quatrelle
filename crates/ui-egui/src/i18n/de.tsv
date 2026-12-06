@@ -3198,3 +3198,5 @@ kind	Home	Privat
 	This rule's mail can't go into this account yet	Die E-Mails dieser Regel können noch nicht in dieses Konto verschoben werden
 	This rule's mail can't go into that folder's account yet	Die E-Mails dieser Regel können noch nicht in das Konto dieses Ordners verschoben werden
 	a rule can't move this account's mail into that account yet	eine Regel kann die E-Mails dieses Kontos noch nicht in jenes Konto verschieben
+	Sign-in split by the proxy	Anmeldung vom Proxy aufgeteilt
+	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	der Proxy vor Exchange leitet die beiden Hälften einer Anmeldung an verschiedene Server weiter, die dann das richtige Kennwort ablehnen; er muss jede Verbindung bei einem Server halten. Beteiligte Server: {error}

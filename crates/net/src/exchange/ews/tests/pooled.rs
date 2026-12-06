@@ -287,3 +287,92 @@ fn notifications_asked_for_without_a_sign_in_sign_in_when_told_to() {
     assert_eq!(server.data.lock().unwrap().stream_timeouts.len(), 3);
     assert_eq!(refused(&server), 0);
 }
+
+/// Issue #372: a proxy that passed a sign-in's answer to another of Exchange's servers than the
+/// one that gave its challenge (each names itself in `X-FEServer`) had it refused, and that was
+/// taken for a wrong password: the account asked for its password, which was right. Signed in
+/// again on a new connection, it goes through once the proxy keeps the two halves together; and
+/// the proxy isn't taken for one that pools its connections (a sign-in doesn't wait for the
+/// requests out from then on).
+#[test]
+fn ntlm_signs_in_again_when_a_proxy_split_the_sign_in() {
+    let (server, proxy) = behind(Pooling { split_answers: 1..3, ..Default::default() });
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    assert_eq!(c.mailboxes().unwrap().0.len(), 1);
+    assert_eq!((refused(&server), server.data.lock().unwrap().handshakes), (2, 1), "two answers split, then signed in");
+    assert_eq!(proxy.answers(), 3);
+    assert!(!c.gate.pooled(), "a split sign-in isn't a proxy pooling its connections");
+}
+
+/// Issue #372: a proxy that always splits a sign-in between two of Exchange's servers is said to,
+/// after two tries more, and the account doesn't ask for its password, which stays the one the
+/// server took. The account then waits until asked: tried again by itself, as a connection lost
+/// is, each round would be three answers more, which a proxy sharing its connections to the
+/// server may count against the password. A message sent meanwhile stays in the Outbox.
+#[test]
+fn a_proxy_that_always_splits_the_sign_in_is_said_to() {
+    let split = |e: &NetError| matches!(e, NetError::Split(m) if m.starts_with(quatrelle_model::PROXY_SPLIT) && m.ends_with(": EX01, EX02"));
+    let (server, proxy) = behind(Pooling { split_answers: 1..usize::MAX, ..Default::default() });
+    let e = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").err().unwrap();
+    assert!(split(&e), "{e}");
+    assert_eq!((proxy.answers(), refused(&server)), (3, 3), "the first answer and two more");
+
+    let store = crate::fake::tests_store("ews-pooled-split");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account =
+        AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), username: user(), ews: Some(proxy.url()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    // Past the first wait of an account tried again by itself (five seconds).
+    let mut seen = Vec::new();
+    let end = Instant::now() + Duration::from_secs(7);
+    while Instant::now() < end {
+        seen.extend(pool.wait(Duration::from_millis(100)));
+    }
+    let said = |e: &Event| matches!(e, Event::Status { status: SyncStatus::Error { error }, .. } if error.starts_with(quatrelle_model::PROXY_SPLIT));
+    assert!(seen.iter().any(said), "{seen:?}");
+    assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. })), "the password asked for: {seen:?}");
+    assert_eq!(refused(&server), 6, "one more round, the account's, and no other");
+    // A message sent meanwhile stays in the Outbox for the next sign-in: it isn't refused for good.
+    let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Rota\r\nMessage-ID: <r1@x>\r\n\r\nx\r\n".to_vec();
+    let recipients = vec!["zoe@contoso.example".to_string()];
+    pool.submit(Job::Send { account: "a1".into(), id: 7, raw, from: "riley@contoso.example".into(), recipients, sent_folder: None });
+    let end = Instant::now() + Duration::from_secs(20);
+    let fate = loop {
+        match pool.wait(Duration::from_millis(100)) {
+            Some(e @ (Event::Queued { id: 7, .. } | Event::SendFailed { id: 7, .. })) => break e,
+            _ if Instant::now() > end => panic!("the message's fate never told"),
+            _ => {}
+        }
+    };
+    assert!(matches!(&fate, Event::Queued { error, .. } if error.starts_with(quatrelle_model::PROXY_SPLIT)), "{fate:?}");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// Issue #372: the notifications' own sign-in, on a connection of its own, split by the proxy
+/// between two of Exchange's servers: signed in again twice, then said, never taken for a wrong
+/// password (which would ask for it); the password the server took stays taken, and the proxy
+/// isn't taken for one that pools its connections.
+#[test]
+fn the_notifications_sign_in_a_proxy_split_is_said_to() {
+    let mut d = Data::default();
+    (d.streaming, d.stream_for) = (true, Duration::from_millis(1000));
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    // The account's own sign-in goes through; every answer after it is split.
+    let proxy = Pooling { split_answers: 2..usize::MAX, ..Default::default() }.to(crate::http::Url::parse(&server.url).unwrap().port);
+    let c = Client::connect(&proxy.url(), &user(), PASSWORD, "riley@contoso.example").unwrap();
+    let mut ear = c.listen(None, &[]).unwrap();
+    let began = Instant::now();
+    let e = loop {
+        match ear.heard(&c, Duration::from_millis(50)) {
+            Ok(_) if began.elapsed() < Duration::from_secs(10) => {}
+            Ok(_) => panic!("never said"),
+            Err(e) => break e,
+        }
+    };
+    assert!(matches!(&e, NetError::Split(m) if m.starts_with(quatrelle_model::PROXY_SPLIT)), "{e}");
+    assert_eq!((proxy.answers(), refused(&server)), (4, 3), "the account's, then the notifications' and two more");
+    assert!(!c.gate.pooled());
+    assert!(c.retry_sign_in().is_some(), "the password the server took stays taken");
+}

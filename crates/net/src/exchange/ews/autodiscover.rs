@@ -228,7 +228,7 @@ pub fn autodiscover_as(email: &str, user: &str, password: &str, base: Option<&st
                     _ => {}
                 },
                 Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
-                Err(NetError::Auth(m)) => return Err(NetError::Auth(m)),
+                Err(e @ (NetError::Auth(_) | NetError::Split(_))) => return Err(e),
                 Err(e) => last = e,
             }
         }

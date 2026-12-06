@@ -172,6 +172,8 @@ pub(crate) struct Retry {
     gate: Arc<Gate>,
     fingerprint: u64,
     taken: u64,
+    /// Over without a verdict on the password ([`Retry::spare`]): it stays taken.
+    spared: bool,
 }
 
 impl Retry {
@@ -188,13 +190,26 @@ impl Retry {
         drop(st);
         self.gate.verdict.notify_all();
     }
+
+    /// Over without a verdict on the password: a proxy passed the sign-in's answer to another of
+    /// the server's machines than its challenge's (issue #372), which refuses any. The password
+    /// stays taken, and a sign-in refused with it is done again as before.
+    pub(crate) fn spare(mut self) {
+        self.spared = true;
+    }
 }
 
 impl Drop for Retry {
     fn drop(&mut self) {
         let mut st = self.gate.lock();
         let (f, taken) = (self.fingerprint, self.taken);
-        st.took.retain(|t| t.fingerprint != f || t.taken != taken);
+        if self.spared {
+            if let Some(t) = st.took.iter_mut().find(|t| t.fingerprint == f && t.taken == taken) {
+                t.retrying = false;
+            }
+        } else {
+            st.took.retain(|t| t.fingerprint != f || t.taken != taken);
+        }
         drop(st);
         self.gate.verdict.notify_all();
     }
@@ -330,7 +345,7 @@ impl Gate {
         let t = st.took.iter_mut().find(|t| t.fingerprint == fingerprint && !t.retrying)?;
         t.retrying = true;
         let taken = t.taken;
-        Some(Retry { gate: self.clone(), fingerprint, taken })
+        Some(Retry { gate: self.clone(), fingerprint, taken, spared: false })
     }
 }
 
@@ -453,6 +468,18 @@ mod tests {
         gate.took("CONTOSO\\riley", "pw");
         drop(first);
         assert!(gate.retry("CONTOSO\\riley", "pw").is_some());
+    }
+
+    /// A sign-in done again that a proxy split (issue #372) says nothing of the password: it stays
+    /// taken, and the next refused is done again too.
+    #[test]
+    fn a_retry_spared_keeps_the_password() {
+        let gate = gate();
+        gate.took("CONTOSO\\riley", "pw");
+        gate.retry("CONTOSO\\riley", "pw").unwrap().spare();
+        let began = Instant::now();
+        assert!(gate.retry("CONTOSO\\riley", "pw").is_some(), "kept");
+        assert!(began.elapsed() < Duration::from_secs(1), "waited {:?}", began.elapsed());
     }
 
     /// The gate keeps a bounded number of sign-ins.
