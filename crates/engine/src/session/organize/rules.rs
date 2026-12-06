@@ -17,6 +17,12 @@ fn server_shape(rules: &[Rule], kind: &impl Fn(&str) -> Option<ServerKind>) -> V
 }
 
 impl Session {
+    /// Whether a rule for `from`'s mail can move it into a folder of account `to`: its own, or
+    /// one the two accounts can send mail between ([`Session::across`]).
+    pub fn rule_can_move(&self, from: &str, to: &str) -> bool {
+        from == to || self.across(from, to).is_some()
+    }
+
     pub fn set_rules(&mut self, rules: Vec<Rule>) -> CmdResult {
         if rules.len() > 500 {
             return Err(CmdError::Params("at most 500 rules".into()));
@@ -34,6 +40,17 @@ impl Session {
                 if !a.within_bounds() {
                     return Err(CmdError::Params(format!("rule {}: the account or the folder it moves mail into is too long", r.name)));
                 }
+            }
+            // Into a folder of an account its mail can't go to: it would set its marks on the
+            // mail (read keeps it out of the new mail announced) and leave it where it is. Made,
+            // changed or turned on, it's refused; one kept as it was saved stays (the accounts
+            // changed since), and is said when it runs.
+            if let Some(from) = r.account.as_deref()
+                && r.enabled
+                && !self.rules.contains(r)
+                && r.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !self.rule_can_move(from, account)))
+            {
+                return Err(CmdError::Disabled(quatrelle_model::organize::RULE_ACROSS_NOT_YET.into()));
             }
         }
         let mut rules = rules;
@@ -403,6 +420,13 @@ impl Session {
                 }
             }
             if unknown && rule.enabled {
+                rule.enabled = false;
+                off += 1;
+            }
+            // Into an account its mail can't go to here (`set_rules` would refuse it): off too.
+            if let Some(from) = rule.account.as_deref().filter(|_| rule.enabled)
+                && rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !self.rule_can_move(from, account)))
+            {
                 rule.enabled = false;
                 off += 1;
             }

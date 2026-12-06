@@ -3195,3 +3195,6 @@ kind	Home	Privat
 	Follow up · Due {date}	Nachverfolgung · Fällig am {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	In „Gesendete Elemente“ zur Nachverfolgung kennzeichnen: Eine Antwort darauf markiert sie als erledigt
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Die zur Nachverfolgung gesendeten E-Mails konnten nicht gelesen werden: Eine Antwort darauf markiert sie nicht als erledigt
+	This rule's mail can't go into this account yet	Die E-Mails dieser Regel können noch nicht in dieses Konto verschoben werden
+	This rule's mail can't go into that folder's account yet	Die E-Mails dieser Regel können noch nicht in das Konto dieses Ordners verschoben werden
+	a rule can't move this account's mail into that account yet	eine Regel kann die E-Mails dieses Kontos noch nicht in jenes Konto verschieben

@@ -3193,3 +3193,6 @@ kind	Home	Casa
 	Follow up · Due {date}	Completamento · Scade il {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Contrassegnarlo in Posta inviata per il completamento: una risposta lo segna come completato
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Non è stato possibile leggere la posta inviata da completare: una risposta non la segnerà come completata
+	This rule's mail can't go into this account yet	La posta di questa regola non può ancora andare in questo account
+	This rule's mail can't go into that folder's account yet	La posta di questa regola non può ancora andare nell'account di quella cartella
+	a rule can't move this account's mail into that account yet	una regola non può ancora spostare la posta di questo account in quell'account

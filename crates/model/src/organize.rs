@@ -150,6 +150,10 @@ pub enum RuleAction {
 /// files mail in its own mailbox alone, so nothing is sent to it.
 pub const ACROSS_ON_SERVER: &str = "a rule on the server can't move mail into another account";
 
+/// What a rule says when it would move its account's mail into a folder of an account that mail
+/// can't go to yet (only IMAP mail into Archives, and archived mail back into an IMAP account).
+pub const RULE_ACROSS_NOT_YET: &str = "a rule can't move this account's mail into that account yet";
+
 /// The longest account id a rule's move into another account names, in bytes.
 pub const MAX_RULE_ACCOUNT: usize = 256;
 /// The longest folder path a rule's move into another account names, in bytes.

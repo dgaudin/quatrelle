@@ -3191,3 +3191,6 @@ kind	Home	Privé
 	Follow up · Due {date}	Opvolgen · Vervalt {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Markeren in Verzonden items om op te volgen: een antwoord erop markeert het als voltooid
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	De verzonden mail om op te volgen kon niet worden gelezen: een antwoord markeert die niet als voltooid
+	This rule's mail can't go into this account yet	De e-mail van deze regel kan nog niet naar dit account
+	This rule's mail can't go into that folder's account yet	De e-mail van deze regel kan nog niet naar het account van die map
+	a rule can't move this account's mail into that account yet	een regel kan de e-mail van dit account nog niet naar dat account verplaatsen

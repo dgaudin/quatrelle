@@ -3195,3 +3195,6 @@ kind	Home	Домашний
 	Follow up · Due {date}	К исполнению · Срок — {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Пометить в папке «Отправленные» к исполнению: ответ на него отметит его как выполненный
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Не удалось прочитать отправленную почту к исполнению: ответ на неё не отметит её как выполненную
+	This rule's mail can't go into this account yet	Почту этого правила пока нельзя переместить в эту учётную запись
+	This rule's mail can't go into that folder's account yet	Почту этого правила пока нельзя переместить в учётную запись этой папки
+	a rule can't move this account's mail into that account yet	правило пока не может перемещать почту этой учётной записи в ту учётную запись

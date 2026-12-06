@@ -3206,3 +3206,6 @@ kind	Home	住家
 	Follow up · Due {date}	待處理 · {date} 到期
 	Flag it in Sent Items to follow up: a reply to it marks it complete	在「寄件備份」中標示為待處理：收到回覆後即標示為已完成
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	無法讀取待處理的寄出郵件：收到回覆也不會將其標示為已完成
+	This rule's mail can't go into this account yet	此規則的郵件暫時還不能移到此帳戶
+	This rule's mail can't go into that folder's account yet	此規則的郵件暫時還不能移到該資料夾所在的帳戶
+	a rule can't move this account's mail into that account yet	規則暫時還不能將此帳戶的郵件移到該帳戶

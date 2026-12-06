@@ -3194,3 +3194,6 @@ kind	Home	Residencial
 	Follow up · Due {date}	Acompanhamento · Vence em {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Sinalizar em Itens enviados para acompanhamento: uma resposta a ele o marca como concluído
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Não foi possível ler os emails enviados para acompanhamento: uma resposta não os marcará como concluídos
+	This rule's mail can't go into this account yet	Os emails desta regra ainda não podem ir para esta conta
+	This rule's mail can't go into that folder's account yet	Os emails desta regra ainda não podem ir para a conta dessa pasta
+	a rule can't move this account's mail into that account yet	uma regra ainda não pode mover os emails desta conta para aquela conta

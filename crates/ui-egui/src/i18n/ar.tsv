@@ -3199,3 +3199,6 @@ kind	Home	المنزل
 	Follow up · Due {date}	متابعة · مستحقة في {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	وضع علامة عليها في العناصر المرسلة للمتابعة: يؤدي الرد عليها إلى وضع علامة مكتملة عليها
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	تعذّرت قراءة البريد المرسل للمتابعة: لن يؤدي الرد عليه إلى وضع علامة مكتملة عليه
+	This rule's mail can't go into this account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى هذا الحساب
+	This rule's mail can't go into that folder's account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى حساب ذلك المجلد
+	a rule can't move this account's mail into that account yet	لا يمكن لقاعدة بعد نقل بريد هذا الحساب إلى ذلك الحساب

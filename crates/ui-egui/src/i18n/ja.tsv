@@ -3191,3 +3191,6 @@ kind	Home	自宅
 	Follow up · Due {date}	フォローアップ · 期限は {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	送信済みアイテムでフラグを設定して管理します。返信が届くと完了になります
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	フォローアップ用に送信したメールを読み込めませんでした。返信が届いても完了になりません
+	This rule's mail can't go into this account yet	このルールのメールはまだこのアカウントに移動できません
+	This rule's mail can't go into that folder's account yet	このルールのメールはまだそのフォルダーのアカウントに移動できません
+	a rule can't move this account's mail into that account yet	ルールはまだこのアカウントのメールをそのアカウントに移動できません

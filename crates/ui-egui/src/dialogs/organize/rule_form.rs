@@ -165,6 +165,14 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
                     egui::ComboBox::from_id_salt(("rule-folder", i)).width(240.0).selected_text(shown).show_ui(ui, |ui| {
                         for acc in &offered {
                             ui.label(RichText::new(&acc.config.email).small().color(t.faint));
+                            // An account this rule's mail can't go to: its folders aren't offered,
+                            // and that's said.
+                            if let Some(from) = f.account.as_deref()
+                                && !s.rule_can_move(from, &acc.config.id)
+                            {
+                                ui.label(RichText::new(tl!("This rule's mail can't go into this account yet")).small().italics().color(t.faint));
+                                continue;
+                            }
                             for x in acc.folders.iter().filter(|x| x.selectable) {
                                 let on = in_account.as_deref() == Some(acc.config.id.as_str()) && a.target == x.path;
                                 let label = format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x));
@@ -465,6 +473,13 @@ impl RuleForm {
         // The server's own rule: only its parts go back, at the place it keeps.
         if let Some((account, id)) = &self.remote {
             return Ok(vec![Action::Submit("rules.server.save", json!({"account": account, "id": id, "rule": rule}))]);
+        }
+        // Into a folder of an account this rule's mail can't go to (whose mail it's for changed
+        // after the folder was picked): said here, nothing saved.
+        if let Some(from) = rule.account.as_deref().filter(|_| rule.enabled)
+            && rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !s.rule_can_move(from, account)))
+        {
+            return Err(tl!("This rule's mail can't go into that folder's account yet").into());
         }
         let mut rules = s.rules.clone();
         let at = match self.index.filter(|i| *i < rules.len()) {

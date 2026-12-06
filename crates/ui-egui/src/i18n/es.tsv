@@ -3195,3 +3195,6 @@ kind	Home	Particular
 	Follow up · Due {date}	Seguimiento · Vence el {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Marcarlo en Elementos enviados para hacerle seguimiento: una respuesta lo marca como completado
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	No se pudo leer el correo enviado con seguimiento: una respuesta no lo marcará como completado
+	This rule's mail can't go into this account yet	El correo de esta regla aún no puede ir a esta cuenta
+	This rule's mail can't go into that folder's account yet	El correo de esta regla aún no puede ir a la cuenta de esa carpeta
+	a rule can't move this account's mail into that account yet	una regla aún no puede mover el correo de esta cuenta a esa cuenta

@@ -4,7 +4,7 @@
 //! folder (archived into Archives, put back from it), and one within its own account, written
 //! and run as before.
 
-use quatrelle_model::organize::{ACROSS_ON_SERVER, Rule, RuleAction};
+use quatrelle_model::organize::{ACROSS_ON_SERVER, RULE_ACROSS_NOT_YET, Rule, RuleAction};
 
 use super::*;
 
@@ -136,12 +136,13 @@ fn a_rule_saved_before_moves_within_its_account_as_ever() {
 }
 
 /// Between two IMAP accounts the mail stays where it is (Quatrelle doesn't move mail between
-/// them yet), said once a session rather than on every message.
+/// them yet), said once a session rather than on every message, for a rule saved so (it's refused
+/// when made: the accounts changed since).
 #[test]
 fn a_rule_between_two_imap_accounts_leaves_the_mail_and_says_so_once() {
     let mut s = three("rule-not-between");
     let across = json!([{"do": "moveToAccount", "value": {"account": "a2", "folder": "INBOX"}}]);
-    s.run("rules.add", &rule("Plans", across)).unwrap();
+    s.rules = vec![serde_json::from_value(rule("Plans", across)["rule"].clone()).unwrap()];
     s.take_jobs();
     run_on_inbox(&mut s);
     run_on_inbox(&mut s);
@@ -150,6 +151,32 @@ fn a_rule_between_two_imap_accounts_leaves_the_mail_and_says_so_once() {
     let told = s.notices.iter().filter(|n| n.text.contains("not between these accounts yet")).count();
     assert_eq!(told, 1, "{:?}", s.notices);
     assert!(s.notices.iter().any(|n| n.text.contains("INBOX (me@home.example)")), "names the folder and its account");
+    done(s);
+}
+
+/// Found in review: a rule moving one account's mail into another account's folder was saved
+/// whatever the two accounts, though only IMAP mail into Archives, and archived mail back into an
+/// IMAP account, can go yet: from an Exchange account, or between two IMAP accounts, it set its
+/// marks on each message (read, which keeps it out of the new mail announced) and left it where it
+/// was, said once a session. Such a rule is refused when made, with why; one the two accounts can
+/// run is saved as before.
+#[test]
+fn a_rule_into_an_account_its_mail_cant_go_to_is_refused() {
+    let mut s = three("rule-across-refused");
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "a2") {
+        a.config.ews = Some("https://mail.home.example/EWS/Exchange.asmx".into());
+    }
+    let into = |account: &str, folder: &str| json!([{"do": "markRead"}, {"do": "moveToAccount", "value": {"account": account, "folder": folder}}]);
+    let of = |account: &str, actions: Value| json!({"rule": {"name": "Plans", "account": account, "conditions": [{"if": "subject", "value": "Plans"}], "actions": actions}});
+    for (from, to, folder) in [("a1", "a2", "INBOX"), ("a2", "a9", "Projects"), ("a9", "a2", "INBOX")] {
+        let r = s.run("rules.add", &of(from, into(to, folder)));
+        assert!(matches!(&r, Err(CmdError::Disabled(m)) if m == RULE_ACROSS_NOT_YET), "{from} into {to}: {r:?}");
+        assert!(s.rules.is_empty(), "{from} into {to}: saved");
+    }
+    // IMAP mail into Archives, and archived mail back into an IMAP account: saved.
+    s.run("rules.add", &of("a1", into("a9", "Projects"))).unwrap();
+    s.run("rules.add", &of("a9", into("a1", "Projects"))).unwrap();
+    assert_eq!(s.rules.len(), 2);
     done(s);
 }
 
@@ -213,18 +240,25 @@ fn the_folder_of_another_account_follows_its_rename() {
 #[test]
 fn exported_rules_name_the_other_account_by_its_address() {
     let mut s = three("rule-across-export");
-    s.run("rules.add", &rule("Plans", json!([{"do": "moveToAccount", "value": {"account": "a2", "folder": "INBOX"}}]))).unwrap();
+    s.run("rules.add", &rule("Plans", json!([{"do": "moveToAccount", "value": {"account": "a9", "folder": "Projects"}}]))).unwrap();
     let file = s.rules_file().unwrap();
     let doc: Value = serde_json::from_slice(&file).unwrap();
     let to = &doc["rules"][0]["actions"][0]["value"];
-    assert_eq!((to["account"].as_str(), to["accountEmail"].as_str()), (Some(""), Some("me@home.example")), "{doc}");
+    assert_eq!((to["account"].as_str(), to["accountEmail"].as_str()), (Some(""), Some("Archives")), "{doc}");
     // Elsewhere, the same address under another id.
+    let archives = |id: &str| AccountConfig {
+        id: id.into(),
+        name: "Archives".into(),
+        email: "Archives".into(),
+        role: Some(AccountRole::Archives),
+        ..Default::default()
+    };
     let store = temp("rule-across-import");
-    store.save_accounts(&[imap("b1", "Studio", "me@studio.example"), imap("b7", "Home", "me@home.example")]).unwrap();
+    store.save_accounts(&[imap("b1", "Studio", "me@studio.example"), archives("b7")]).unwrap();
     let mut other = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
     other.import_rules(&file, true).unwrap();
     assert_eq!(other.rules[0].account.as_deref(), Some("b1"));
-    assert_eq!(other.rules[0].actions, vec![RuleAction::MoveToAccount { account: "b7".into(), folder: "INBOX".into() }]);
+    assert_eq!(other.rules[0].actions, vec![RuleAction::MoveToAccount { account: "b7".into(), folder: "Projects".into() }]);
     assert!(other.rules[0].enabled);
     // No account with that address: off, and it names none.
     let store = temp("rule-across-import-none");
@@ -233,10 +267,19 @@ fn exported_rules_name_the_other_account_by_its_address() {
     let r = none.import_rules(&file, true).unwrap();
     assert_eq!(r["turnedOff"], 1);
     assert!(!none.rules[0].enabled);
-    assert_eq!(none.rules[0].actions, vec![RuleAction::MoveToAccount { account: String::new(), folder: "INBOX".into() }]);
+    assert_eq!(none.rules[0].actions, vec![RuleAction::MoveToAccount { account: String::new(), folder: "Projects".into() }]);
+    // The account here whose mail it's for can't send mail there (an Exchange one): off too.
+    let store = temp("rule-across-import-cant");
+    let exchange = AccountConfig { ews: Some("https://mail.studio.example/EWS/Exchange.asmx".into()), ..imap("b1", "Studio", "me@studio.example") };
+    store.save_accounts(&[exchange, archives("b7")]).unwrap();
+    let mut cant = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    let r = cant.import_rules(&file, true).unwrap();
+    assert_eq!(r["turnedOff"], 1);
+    assert!(!cant.rules[0].enabled);
     done(s);
     done(other);
     done(none);
+    done(cant);
 }
 
 /// A rule the server keeps can't move mail into another account: saving one that would says

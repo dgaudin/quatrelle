@@ -3190,3 +3190,6 @@ kind	Home	בית
 	Follow up · Due {date}	מעקב · היעד: {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	סימון בפריטים שנשלחו למעקב: תשובה אליו מסמנת אותו כהושלם
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	לא ניתן היה לקרוא את הדואר שנשלח למעקב: תשובה אליו לא תסמן אותו כהושלם
+	This rule's mail can't go into this account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון זה
+	This rule's mail can't go into that folder's account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון של תיקייה זו
+	a rule can't move this account's mail into that account yet	כלל עדיין לא יכול להעביר את הדואר של חשבון זה לחשבון ההוא

@@ -62,6 +62,25 @@ fn a_rule_from_one_accounts_mail_into_anothers_folder_stays_its() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Found in review: a rule into a folder of an account its mail can't go to yet (between two
+/// accounts other than IMAP and Archives) was saved, and then marked the mail and left it where
+/// it was. Such folders aren't offered; a rule that names one all the same (whose mail it's for
+/// changed after the folder was picked) isn't saved, and the dialog says why.
+#[test]
+fn a_rule_into_an_account_its_mail_cant_go_to_isnt_saved() {
+    let (a, dir) = with_second_account("rule-across-refused-form");
+    assert!(!a.session.rule_can_move("sample", "b2") && a.session.rule_can_move("sample", "sample"));
+    let mut f = rule_form(Dialog::rule_from("zoe@studio.example", Some("sample"), false, None));
+    f.name = "Zoe".into();
+    f.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()) }];
+    let r = f.save_actions(&a.session);
+    assert!(matches!(&r, Err(e) if e.contains("can't go into")), "saved");
+    // Into its own account's folder, it's saved as ever.
+    f.actions[0] = RuleAct { action: RuleDo::MoveTo, target: "Archive".into(), account: Some("sample".into()) };
+    assert!(f.save_actions(&a.session).is_ok());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// With two accounts the rule dialog says whose mail a rule is for, and the Rules dialog lists a
 /// move into another account's folder, even one a damaged file names at length.
 #[test]
