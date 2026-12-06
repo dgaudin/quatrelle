@@ -60,6 +60,14 @@ pub(super) fn start(sh: &Rcs, account: AccountConfig, password: Option<Secret>) 
 
 /// A failure: signing in again, reconnecting later, or just a notice.
 pub(super) fn failed(sh: &Rcs, id: &str, e: Error) {
+    if let Some(e) = account_failed(sh, id, e) {
+        notice(sh, id, e.to_string());
+    }
+}
+
+/// A failure's mark on the account (signing in again, reconnecting later): none for one that
+/// only a notice says, given back for the caller to say.
+pub(super) fn account_failed(sh: &Rcs, id: &str, e: Error) -> Option<Error> {
     log::warn!("{id}: {e}");
     match e {
         Error::Auth(m) => {
@@ -68,6 +76,7 @@ pub(super) fn failed(sh: &Rcs, id: &str, e: Error) {
                 a.password = None;
             }
             status(sh, id, SyncStatus::NeedsPassword { error: m });
+            None
         }
         // A site the account doesn't trust (its text names it) stops the account as a broken
         // connection does: Server settings' "Add" is how the browser allows it.
@@ -76,8 +85,9 @@ pub(super) fn failed(sh: &Rcs, id: &str, e: Error) {
                 a.client = None;
             }
             status(sh, id, SyncStatus::Error { error: e.to_string() });
+            None
         }
-        e => notice(sh, id, e.to_string()),
+        e => Some(e),
     }
 }
 

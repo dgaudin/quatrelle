@@ -562,7 +562,8 @@ fn a_message_saved_on_its_own_on_a_server_stays_one_draft_and_says_little() {
     assert_eq!(said(&s), ["Draft saved", "zoe@example.org: the draft is kept on this computer; it goes to Drafts when you're back online"]);
     s.notices.clear();
 
-    // Kept nowhere: said, once. A save that keeps it again: a failure after that is said again.
+    // Kept nowhere: said, once. A save the server keeps (its Drafts read again): a failure after
+    // that is said again.
     let cid = s.compose.as_ref().unwrap().id;
     s.compose.as_mut().unwrap().account = "gone".into();
     assert!(s.save_compose_draft(cid, true).is_err());
@@ -571,6 +572,8 @@ fn a_message_saved_on_its_own_on_a_server_stays_one_draft_and_says_little() {
     s.compose.as_mut().unwrap().account = id.clone();
     s.run("compose.update", &json!({"body": "Five"})).unwrap();
     s.save_compose_draft(cid, true).unwrap();
+    assert_eq!(failure_notices(&s), 1, "handed to the server, not kept yet");
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
     s.compose.as_mut().unwrap().account = "gone".into();
     assert!(s.save_compose_draft(cid, true).is_err());
     assert_eq!(failure_notices(&s), 2, "said again after a save kept it: {:?}", said(&s));

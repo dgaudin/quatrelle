@@ -28,8 +28,12 @@ pub struct AutoSave {
     /// What it held as it was last saved ([`Compose::fingerprint`]): saved again only once it
     /// changed since.
     pub(crate) saved_fp: Option<u64>,
-    /// A save of its own couldn't keep it, and that was said: said once, until a save keeps it.
+    /// A save of its own couldn't keep it, and that was said: said once, until a save keeps it
+    /// (on a server, once word comes back that it was kept).
     pub(crate) failed: bool,
+    /// When it was saved before its last save to a server: said again beside Save draft if that
+    /// save comes back unkept ([`Event::DraftReturned`]).
+    pub(crate) saved_before: Option<i64>,
     /// When its last save was handed to the network, until word of it comes back (its Drafts
     /// read again, or where the draft went said): the next waits until then, or [`on_way_for`].
     pub(crate) on_way: Option<i64>,
@@ -172,17 +176,21 @@ impl Session {
         }
         for c in self.all_composes_mut().filter(|c| c.account == account) {
             c.autosave.on_way = None;
+            c.autosave.failed = false;
             if whole {
                 c.unlisted = false;
             }
         }
     }
 
-    /// Where `account`'s last draft went said by the network ([`Event::DraftNotice`],
-    /// [`Event::DraftReturned`]): its saves are back.
-    pub(crate) fn draft_word(&mut self, account: &str) {
+    /// Where `account`'s last draft went said by the network: its saves are back, `kept` on this
+    /// computer ([`Event::DraftNotice`]) or not ([`Event::DraftReturned`]).
+    pub(crate) fn draft_word(&mut self, account: &str, kept: bool) {
         for c in self.all_composes_mut().filter(|c| c.account == account) {
             c.autosave.on_way = None;
+            if kept {
+                c.autosave.failed = false;
+            }
         }
     }
 }

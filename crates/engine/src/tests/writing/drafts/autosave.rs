@@ -87,3 +87,41 @@ fn a_message_saved_on_its_own_is_built_off_the_windows_thread() {
     assert_eq!(saves(&mut s), 0, "a message sent isn't saved after");
     let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
 }
+
+/// The draft a save on its own handed on, back unkept (the browser offline has nowhere to keep
+/// it): the message, still being written, doesn't say a time of saving nothing vouches for, its
+/// next look saves it again, and the failure is said once for two looks; the time of the save
+/// before, kept, is said again after one comes back unkept.
+#[test]
+fn a_draft_saved_on_its_own_back_unkept_is_not_said_saved() {
+    let (mut s, id) = server_session("autosave-returned");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Plans", "body": "One"})).unwrap();
+    s.tick();
+    let windows = s.all_composes().count();
+    let back = |s: &mut Session| {
+        let jobs = s.take_jobs();
+        let Some(Job::SaveDraft { raw, .. }) = jobs.into_iter().find(|j| matches!(j, Job::SaveDraft { .. })) else { panic!("no save") };
+        s.apply(Event::DraftReturned { account: id.clone(), raw, error: "the account is offline".into() });
+    };
+    later(&mut s, 180);
+    back(&mut s);
+    assert_eq!(s.compose.as_ref().unwrap().saved_at, None, "not said saved");
+    assert_eq!(s.all_composes().count(), windows, "no second copy opened");
+    later(&mut s, 180);
+    back(&mut s);
+    assert_eq!(s.compose.as_ref().unwrap().saved_at, None);
+    assert_eq!(s.notices.iter().filter(|n| n.error).count(), 1, "said once: {:?}", said(&s));
+    // Back online: saved, and kept (Drafts read again).
+    later(&mut s, 180);
+    assert_eq!(saves(&mut s), 1, "saved again, unchanged");
+    s.apply(Event::FolderSynced { account: id.clone(), folder: "Drafts".into(), change: Box::new(quatrelle_model::ListChange::default()) });
+    let kept = s.compose.as_ref().unwrap().saved_at;
+    assert_eq!(kept, Some(NOW + 540));
+    // Offline again: the time of the copy kept stays said.
+    s.run("compose.update", &json!({"body": "One two"})).unwrap();
+    later(&mut s, 180);
+    back(&mut s);
+    assert_eq!(s.compose.as_ref().unwrap().saved_at, kept, "the copy kept before");
+    let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+}

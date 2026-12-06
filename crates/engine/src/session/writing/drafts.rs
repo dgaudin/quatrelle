@@ -340,16 +340,18 @@ impl Session {
         if let Some(cm) = self.compose_mut(id) {
             cm.draft = draft;
             cm.saved_id = mid;
-            cm.saved_at = Some(now);
+            // The time of the save before, said again if this one comes back unkept.
+            cm.autosave.saved_before = cm.saved_at.replace(now);
             cm.autosave.saved_fp = Some(fp);
-            cm.autosave.failed = false;
             // A copy of it still being built holds less than this one.
             cm.autosave.building = None;
             if server {
                 // The server numbers the new copy: the list may still show one it replaced.
                 cm.unlisted = true;
-                // And it's on its way until the server's word comes back.
+                // And it's on its way, not kept, until the server's word comes back.
                 cm.autosave.on_way = Some(now);
+            } else {
+                cm.autosave.failed = false;
             }
         }
         if quiet {

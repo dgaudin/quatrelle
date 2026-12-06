@@ -21,7 +21,7 @@ mod accounts;
 mod pgp;
 mod smime;
 
-use accounts::{connect, failed, relist, sync_all, sync_one};
+use accounts::{account_failed, connect, relist, sync_all, sync_one};
 
 /// How often the Inbox is checked for new mail, and every how many checks everything is.
 const POLL_MS: i32 = 120_000;
@@ -351,9 +351,13 @@ async fn job(sh: &Rcs, id: &str, j: Job) {
                 Err(e) => emit(sh, Event::SendFailed { account: id.to_string(), id: msg, error: e.to_string(), unconfirmed: false }),
             }
         }
-        // The browser has no closing to keep a draft through: it's filed as any other.
+        // The browser has no closing to keep a draft through: it's filed as any other. Nor a disk
+        // to keep one the server didn't take: it goes back to the message being written, which
+        // isn't said saved then, says so (once, saved on its own) and saves it at its next look.
         Job::SaveDraft { raw, folder, replaces, .. } | Job::KeepDraft { raw, folder, replaces, .. } => {
-            let Some(c) = client(sh, id) else { return notice(sh, id, "the draft wasn't saved on the server: the account is offline".into()) };
+            let Some(c) = client(sh, id) else {
+                return emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: "the account is offline".into() });
+            };
             let st = state(sh, id);
             let r = async {
                 quatrelle_jmap::append(&c, &st, &folder, &raw, &["$draft", "$seen"]).await?;
@@ -365,7 +369,10 @@ async fn job(sh: &Rcs, id: &str, j: Job) {
             .await;
             match r {
                 Ok(()) => sync_one(sh, id, &folder).await,
-                Err(e) => failed(sh, id, e),
+                Err(e) => {
+                    emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: e.to_string() });
+                    let _ = account_failed(sh, id, e);
+                }
             }
         }
         Job::GetVacation { .. } | Job::SetVacation { .. } => {

@@ -9,13 +9,33 @@
 //! was changed in it; and the message it answers or forwards, which gets its flag once it's
 //! sent.
 
+use quatrelle_model::thread::norm_id;
+
 use super::*;
 
 impl Session {
     /// A draft nothing could keep (the server and the disk both refused it, [`Event::DraftReturned`])
     /// opens again in a window of its own, as it was written, the notice saying why: a draft is
     /// never gone without being on the server, on the disk or on the screen.
+    /// One still being written isn't opened again: its message says no time of saving that
+    /// nothing vouches for (the copy kept before, if any), its next look saves it again, and a
+    /// save on its own says so once (the browser offline gives back every one).
     pub(in crate::session) fn draft_returned(&mut self, account: &str, raw: &[u8], error: &str) {
+        let mid = written_message_id(raw);
+        let writing = self.all_composes().find(|c| !mid.is_empty() && norm_id(&c.saved_id) == mid).map(|c| c.id);
+        if let Some(id) = writing {
+            if let Some(c) = self.compose_mut(id) {
+                c.saved_at = c.autosave.saved_before.take();
+                c.autosave.saved_fp = None;
+            }
+            let e = CmdError::Failed(error.to_string());
+            if self.quiet_saves.contains(account) {
+                self.quiet_save_failed(id, account, &e);
+            } else {
+                self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
+            }
+            return;
+        }
         let key = MessageKey { account: account.to_string(), ..Default::default() };
         let mut c = self.compose_from_saved(account, &key, raw).unwrap_or_else(|_| {
             // A source that can't be read is still shown, as the text it holds.

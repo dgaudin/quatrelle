@@ -467,7 +467,7 @@ impl Session {
                 self.after_outbox_change();
             }
             Event::DraftReturned { account, raw, error } => {
-                self.draft_word(&account);
+                self.draft_word(&account, false);
                 self.draft_returned(&account, &raw, &error)
             }
             Event::ArchiveTags { account, tags } => self.tags_told(account, tags),
@@ -583,7 +583,7 @@ impl Session {
                 }
             }
             Event::DraftNotice { account, message } => {
-                self.draft_word(&account);
+                self.draft_word(&account, true);
                 // After a draft saved on its own (#327): the message says it was saved.
                 if self.quiet_saves.contains(&account) {
                     log::info!("{account}: {message}");
