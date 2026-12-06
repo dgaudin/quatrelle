@@ -92,8 +92,8 @@ fn save_loose_attachment(s: &mut Session, v: &Value) -> CmdResult {
         super::compose::refuse_runnable(path)?;
     }
     let data = s.loose_attachment(&key, index)?;
-    std::fs::write(path, &data).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-    super::compose::mark_from_internet(std::path::Path::new(path));
+    super::compose::write_file(std::path::Path::new(path), &data, p::bool(v, "open").unwrap_or(false))
+        .map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
     Ok(json!({"saved": path, "bytes": data.len()}))
 }
 

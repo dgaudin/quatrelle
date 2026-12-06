@@ -151,7 +151,7 @@ fn can_connect(s: &Session) -> Option<&'static str> {
 
 mod accounts;
 mod compose;
-pub(crate) use compose::mark_from_internet;
+pub(crate) use compose::write_file;
 mod files;
 pub use crate::session::pim::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
 pub use files::is_message_file;

@@ -91,7 +91,11 @@ fn fetch(
         Ok(Some(Out { file, disk: &disk, written: &written }))
     });
     match got {
-        Ok(head) if head.status == 200 => partial.0.take().map(|path| (path, written.get())).ok_or((FileWhy::Refused, None)),
+        Ok(head) if head.status == 200 => {
+            let path = partial.0.take().ok_or((FileWhy::Refused, None))?;
+            read_only(&path);
+            Ok((path, written.get()))
+        }
         Ok(head) => Err((FileWhy::Refused, Some(format!("HTTP {}", head.status)))),
         Err(e) => {
             let why = match &e {
@@ -147,6 +151,20 @@ fn mark_from_internet(path: &Path) {
         let mut stream = path.as_os_str().to_owned();
         stream.push(":Zone.Identifier");
         let _ = std::fs::write(stream, "[ZoneTransfer]\nZoneId=3\n");
+    }
+}
+
+/// A file saved made read-only, as an attachment opened is (review 1.8, Z4-1): changed in the app
+/// it's opened with, it's saved elsewhere, never in the folder Quatrelle clears of what it handed
+/// as it closes. Best effort.
+fn read_only(path: &Path) {
+    if let Ok(m) = std::fs::metadata(path) {
+        let mut perms = m.permissions();
+        #[cfg(unix)]
+        std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o400);
+        #[cfg(not(unix))]
+        perms.set_readonly(true);
+        let _ = std::fs::set_permissions(path, perms);
     }
 }
 

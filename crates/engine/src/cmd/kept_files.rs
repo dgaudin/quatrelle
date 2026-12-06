@@ -42,9 +42,9 @@ fn index(v: &Value) -> Result<usize, CmdError> {
 /// script or shortcut never is (it would run), as with a message's attachment.
 fn save(name: &str, data: &[u8], v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
-    runs_nothing(name, path, p::bool(v, "open").unwrap_or(false))?;
-    std::fs::write(path, data).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-    compose::mark_from_internet(std::path::Path::new(path));
+    let open = p::bool(v, "open").unwrap_or(false);
+    runs_nothing(name, path, open)?;
+    compose::write_file(std::path::Path::new(path), data, open).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
     Ok(json!({"saved": path, "bytes": data.len()}))
 }
 

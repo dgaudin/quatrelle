@@ -283,8 +283,24 @@ impl Walk {
     /// names. One the system won't let go (an app has it open, on Windows) stays.
     fn remove_if_old(&mut self, path: &Path, older: Duration) {
         let old = fs::symlink_metadata(path).and_then(|m| m.modified()).is_ok_and(|at| aged(self.now, at, older));
-        if old && fs::remove_file(path).is_ok() {
+        if old && (fs::remove_file(path).is_ok() || (cfg!(windows) && writable(path) && fs::remove_file(path).is_ok())) {
             self.removed = self.removed.saturating_add(1);
         }
     }
+}
+
+/// A read-only file (an attachment is handed over read-only) made writable, for Windows to remove
+/// it where it won't otherwise (a disk but NTFS's, a network share's); never through a link.
+/// Whether it was.
+fn writable(path: &Path) -> bool {
+    let Ok(m) = fs::symlink_metadata(path) else { return false };
+    if !m.is_file() || !m.permissions().readonly() {
+        return false;
+    }
+    let mut perms = m.permissions();
+    // Only on Windows, where it clears the file's read-only attribute (on Unix it would make the
+    // file everyone's to write).
+    #[allow(clippy::permissions_set_readonly_false)]
+    perms.set_readonly(false);
+    fs::set_permissions(path, perms).is_ok()
 }

@@ -253,3 +253,21 @@ fn a_file_an_app_holds_stays_for_later() {
     assert!(!held.exists());
     let _ = fs::remove_dir_all(root);
 }
+
+/// Review 1.8, Z4-1: an attachment is handed over read-only (changed in its app, it's saved
+/// elsewhere); a clear still removes it, on Windows too, where a read-only file is refused
+/// removal on a disk but NTFS's.
+#[test]
+fn a_file_handed_read_only_still_goes() {
+    let root = root("read-only");
+    let now = SystemTime::now();
+    let own = root.join("open").join(OWN);
+    let handed = own.join("report.docx");
+    written(&handed, minutes(10), now);
+    let mut perms = fs::metadata(&handed).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&handed, perms).unwrap();
+    assert_eq!(clear(&root, OWN, JUST_HANDED, &[], now), 1);
+    assert!(!handed.exists());
+    let _ = fs::remove_dir_all(root);
+}

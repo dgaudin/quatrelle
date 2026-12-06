@@ -150,11 +150,10 @@ impl Session {
             self.notice_with("{name} could not be downloaded: {error}", &[("name", &c.name), ("error", &e)], true);
             return;
         }
-        if let Err(e) = std::fs::write(&c.path, &data) {
+        if let Err(e) = crate::cmd::write_file(std::path::Path::new(&c.path), &data, c.open) {
             self.notice_with("{name} could not be downloaded: {error}", &[("name", &c.name), ("error", &e.to_string())], true);
             return;
         }
-        crate::cmd::mark_from_internet(std::path::Path::new(&c.path));
         self.files_coming.keep(c.key, data);
         if c.open {
             self.files_coming.to_open.push(c.path);

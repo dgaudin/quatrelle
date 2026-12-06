@@ -83,9 +83,38 @@ pub(crate) fn save_attachment(s: &mut Session, v: &Value) -> CmdResult {
         refuse_runnable(path)?;
     }
     let data = s.attachment_bytes(index)?;
-    std::fs::write(path, &data).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-    mark_from_internet(std::path::Path::new(path));
+    write_file(std::path::Path::new(path), &data, p::bool(v, "open").unwrap_or(false)).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
     Ok(json!({"saved": path, "bytes": data.len()}))
+}
+
+/// Write a file that came by mail or from a server, marked as come from the internet: where the
+/// user said, theirs to change; or to be opened by another app (`open`), read-only, as Outlook
+/// hands an attachment over. Changed there, it's saved elsewhere (the app asks where): written
+/// in place, the changes would go with the folder Quatrelle clears of what it handed as it
+/// closes. A copy handed before at `path` in that folder (opened again, or dragged out from there)
+/// is written over; a read-only file of the user's anywhere else never is.
+pub(crate) fn write_file(path: &std::path::Path, data: &[u8], open: bool) -> std::io::Result<()> {
+    let handed = path.parent().is_some_and(|dir| crate::store::scratch_dir("open").is_some_and(|own| own == dir));
+    if handed && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.permissions().readonly()) {
+        read_only(path, false)?;
+    }
+    std::fs::write(path, data)?;
+    mark_from_internet(path);
+    if open {
+        read_only(path, true)?;
+    }
+    Ok(())
+}
+
+/// `path` made read-only (`on`) or the user's to change again: on Unix, the user's to read
+/// alone, or to read and write.
+fn read_only(path: &std::path::Path, on: bool) -> std::io::Result<()> {
+    let mut perms = std::fs::metadata(path)?.permissions();
+    #[cfg(unix)]
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, if on { 0o400 } else { 0o600 });
+    #[cfg(not(unix))]
+    perms.set_readonly(on);
+    std::fs::set_permissions(path, perms)
 }
 
 /// A file saved at `path` to be opened by another app: refused when it could run a program (a

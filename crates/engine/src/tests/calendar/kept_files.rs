@@ -53,8 +53,11 @@ fn an_appointments_and_a_contacts_files_are_saved_where_asked() {
     let out = dir.join("a.pdf");
     s.run("event.saveFile", &json!({"uid": "kept-1", "occurrence": start, "index": 0, "path": out.to_string_lossy()})).unwrap();
     assert_eq!(std::fs::read(&out).unwrap(), b"%PDF-series");
-    s.run("event.saveFile", &json!({"uid": "kept-1", "occurrence": changed, "index": 0, "path": out.to_string_lossy(), "open": true})).unwrap();
-    assert_eq!(std::fs::read(&out).unwrap(), b"%PDF-own");
+    // To be opened: handed over read-only (review 1.8, Z4-1).
+    let opened = dir.join("opened.pdf");
+    s.run("event.saveFile", &json!({"uid": "kept-1", "occurrence": changed, "index": 0, "path": opened.to_string_lossy(), "open": true})).unwrap();
+    assert_eq!(std::fs::read(&opened).unwrap(), b"%PDF-own");
+    assert!(std::fs::metadata(&opened).unwrap().permissions().readonly());
     // A program is saved, never handed on to be opened (whatever the path it's written to).
     let exe = dir.join("setup.exe");
     let refused = s.run("event.saveFile", &json!({"uid": "kept-1", "index": 1, "path": dir.join("setup.txt").to_string_lossy(), "open": true}));

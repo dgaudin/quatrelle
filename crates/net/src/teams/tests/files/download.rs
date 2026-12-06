@@ -221,16 +221,21 @@ fn a_name_already_there_gets_a_number_and_nothing_is_written_over() {
     assert_eq!(std::fs::read(&outside).unwrap(), b"outside", "the link's target untouched");
 }
 
-/// H7: the file saved is readable by the user alone.
-#[cfg(unix)]
+/// H7: the file saved is readable by the user alone. Review 1.8, Z4-1: and read-only, as an
+/// attachment opened is: changed in its app, it's saved elsewhere, never in the folder Quatrelle
+/// clears of what it handed as it closes.
 #[test]
 fn a_saved_file_is_the_users_only() {
-    use std::os::unix::fs::PermissionsExt;
     let dir = Scratch::new("mode");
     let mut r = started(one("plan.pdf", b"bytes"), &dir);
     ask(&mut r, G);
     let path = saved(outcome(&mut r, G));
-    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    assert!(std::fs::metadata(&path).unwrap().permissions().readonly(), "handed over read-only");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o400);
+    }
 }
 
 /// Review 1.5, files 7: a file saved is marked as come from the internet (Windows' Zone.Identifier,
