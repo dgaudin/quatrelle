@@ -204,12 +204,17 @@ impl Client {
             let scheme = *self.scheme.borrow();
             let was_signed_in = matches!(scheme, Scheme::Ntlm(_)) && self.signed_in();
             let signing_in = matches!(scheme, Scheme::Ntlm(_)) && !was_signed_in;
-            if !signing_in && scheme != Scheme::Unknown {
+            // Out until this try's answer is read (dropped with the loop's turn): a sign-in waits
+            // for it (issue #372).
+            let _out = if !signing_in && scheme != Scheme::Unknown {
                 signing = None;
-                gate.request();
-            } else if signing.is_none() {
-                signing = Some(gate.sign_in());
-            }
+                Some(gate.request())
+            } else {
+                if signing.is_none() {
+                    signing = Some(gate.sign_in());
+                }
+                None
+            };
             // Whether the server took this sign-in's answer to its challenge, when one was sent.
             let mut answered = None;
             let sent = match scheme {
@@ -249,6 +254,9 @@ impl Client {
             // session expired) isn't a wrong password: sign in once more, on a new connection,
             // before telling the account to ask for it.
             if was_signed_in && next == scheme && !signed_again {
+                // Behind a proxy that pools its connections, the request reached one of the
+                // server's this connection didn't sign in.
+                gate.pooling();
                 signed_again = true;
                 *self.conn.borrow_mut() = None;
                 continue;
@@ -264,6 +272,7 @@ impl Client {
                 && next == scheme
                 && let Some(retry) = gate.retry(&self.user, &self.password)
             {
+                gate.pooling();
                 again = Some(retry);
                 log::info!("ews: a sign-in with the password the server took earlier was refused; signing in again once, on a new connection");
                 *self.conn.borrow_mut() = None;

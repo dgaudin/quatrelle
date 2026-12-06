@@ -220,7 +220,8 @@ impl Client {
         let signing = if matches!(scheme, Scheme::Ntlm(_)) {
             Some(gate.sign_in())
         } else {
-            gate.request();
+            // Not out for a sign-in to wait for: the notifications' answer may last a minute.
+            drop(gate.request());
             None
         };
         let mut conn = Conn::open(&self.url)?;

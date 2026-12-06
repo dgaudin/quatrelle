@@ -159,6 +159,13 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             if signed_in && std::mem::take(&mut shared.lock().unwrap().forget_sign_in) {
                 signed_in = false;
             }
+            // An NTLM sign-in on a connection signed in starts its sign-in again, as IIS does: an
+            // answer to another connection's challenge, handed to this one by a proxy (issue
+            // #372), isn't taken for this one's sign-in.
+            if signed_in && auth.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm ")) {
+                signed_in = false;
+                challenge = None;
+            }
             if !signed_in {
                 match auth.strip_prefix("NTLM ").and_then(unb64) {
                     Some(m) if m.get(8) == Some(&1) => {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! What the requests to one Exchange server go through ([`Gate`]): one NTLM sign-in at a time, and
-//! no request begun while one is under way, for a proxy that pools its connections to the server.
+//! What the requests to one Exchange server go through ([`Gate`]): one NTLM sign-in at a time, no
+//! request begun while one is under way, and, once a proxy is seen pooling its connections to the
+//! server, none out as one begins.
 
 use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, VecDeque};
@@ -29,16 +30,27 @@ pub(super) const HOLD: Duration = Duration::from_secs(10);
 /// proxy has it before a request sent after it, and passes it on first.
 pub(super) const GRACE: Duration = Duration::from_millis(50);
 
+/// How long a sign-in waits at most for the requests already out to be answered, behind a proxy
+/// that pools its connections (issue #372): one the server takes long over doesn't hold it up for
+/// good.
+pub(super) const OUT_WAIT: Duration = Duration::from_secs(30);
+
 /// What the requests to one server go through: one sign-in at a time, and no request begun while
 /// one is under way. NTLM signs in a connection in two requests, the second on the connection the
 /// first was answered on; a proxy that passes each request on over whichever of its own
 /// connections to the server is free (Envoy, by default) sent one connection's answer down
 /// another's when a request of another connection came between them, and the server refused it
 /// (issue #342): taken for a wrong password. With nothing begun between them, the
-/// proxy's connection freed last, the one the challenge came on, takes the answer too. Requests
-/// already out go on: a long download holds no sign-in up; and the others go on once the answer
-/// to the challenge is sent ([`SigningIn::sent`]), so a sign-in carrying a long download (its
-/// answer is the request itself) holds nothing up either.
+/// proxy's connection freed last, the one the challenge came on, takes the answer too. A request
+/// already out, answered between the challenge and its answer, freed its connection last, and the
+/// proxy handed the answer to that one (issue #372; IIS takes an NTLM answer on a connection
+/// signed in as a new sign-in's, and refuses it): so once such a proxy is seen ([`Gate::pooling`]),
+/// a sign-in first waits for the requests out to be answered ([`OUT_WAIT`] at most), none begun
+/// meanwhile; a sign-in's own answer to its challenge is out until the server answers it
+/// ([`Answering`]). Straight to the server, nothing waits for the requests out: a message opened
+/// while a folder syncs for minutes opens at once. The others go on once a sign-in's answer is
+/// sent ([`SigningIn::sent`]): a sign-in carrying a long download (its answer is the request
+/// itself) holds no request up.
 #[derive(Default)]
 pub(crate) struct Gate {
     state: Mutex<State>,
@@ -63,6 +75,14 @@ struct State {
     taken: u64,
     /// The sign-ins whose answer to their challenge is sent, their verdict not known yet.
     answering: usize,
+    /// The requests out, not answered yet, those answers included: a sign-in waits for them.
+    out: usize,
+    /// The sign-in holding the others back waits for the requests out: [`HOLD`] counts from when
+    /// that's over.
+    draining: bool,
+    /// A proxy in front of the server was seen passing requests on over its connections to the
+    /// server as they come free ([`Gate::pooling`]): a sign-in waits for the requests out.
+    pooled: bool,
 }
 
 /// A sign-in the server took.
@@ -91,9 +111,27 @@ impl SigningIn {
     pub(crate) fn sent(self) -> Answering {
         std::thread::sleep(GRACE);
         let gate = self.gate.clone();
-        gate.lock().answering += 1;
+        {
+            let mut st = gate.lock();
+            st.answering = st.answering.saturating_add(1);
+            st.out = st.out.saturating_add(1);
+        }
         drop(self);
         Answering { gate }
+    }
+}
+
+/// A request out at a [`Gate`] ([`Gate::request`]), answered once dropped: a sign-in waits for it.
+pub(crate) struct Out {
+    gate: Arc<Gate>,
+}
+
+impl Drop for Out {
+    fn drop(&mut self) {
+        let mut st = self.gate.lock();
+        st.out = st.out.saturating_sub(1);
+        drop(st);
+        self.gate.ended.notify_all();
     }
 }
 
@@ -108,8 +146,10 @@ impl Drop for Answering {
     fn drop(&mut self) {
         let mut st = self.gate.lock();
         st.answering = st.answering.saturating_sub(1);
+        st.out = st.out.saturating_sub(1);
         drop(st);
         self.gate.verdict.notify_all();
+        self.gate.ended.notify_all();
     }
 }
 
@@ -164,12 +204,14 @@ impl Gate {
         let mut st = self.lock();
         while let Some((_, since)) = st.holding {
             let held = since.elapsed();
-            if held >= HOLD {
+            // While it waits for the requests out, its own wait is the bound ([`OUT_WAIT`]).
+            if held >= HOLD && !st.draining {
                 log::info!("ews: a sign-in held the server's other requests back for {} s; they go on", HOLD.as_secs());
                 st.holding = None;
                 break;
             }
-            st = match self.ended.wait_timeout(st, HOLD.saturating_sub(held)) {
+            let wait = if st.draining { HOLD } else { HOLD.saturating_sub(held) };
+            st = match self.ended.wait_timeout(st, wait) {
                 Ok((st, _)) => st,
                 Err(e) => e.into_inner().0,
             };
@@ -177,18 +219,50 @@ impl Gate {
         st
     }
 
-    /// A request may begin: no sign-in holds the others back.
-    pub(crate) fn request(&self) {
-        drop(self.quiet());
+    /// A request begins, once no sign-in holds the others back; it's out until the [`Out`] is
+    /// dropped.
+    pub(crate) fn request(self: &Arc<Gate>) -> Out {
+        let mut st = self.quiet();
+        st.out = st.out.saturating_add(1);
+        Out { gate: self.clone() }
     }
 
-    /// A sign-in begins, once no other holds the server's requests back.
+    /// A sign-in begins, once no other holds the server's requests back and, behind a proxy that
+    /// pools its connections, the requests out are answered ([`OUT_WAIT`] at most); none begins
+    /// meanwhile.
     pub(crate) fn sign_in(self: &Arc<Gate>) -> SigningIn {
         let mut st = self.quiet();
         let number = st.next;
         st.next = st.next.wrapping_add(1);
         st.holding = Some((number, Instant::now()));
+        st.draining = st.pooled;
+        let until = Instant::now().checked_add(OUT_WAIT);
+        while st.pooled && st.out > 0 {
+            let left = until.map_or(Duration::ZERO, |u| u.saturating_duration_since(Instant::now()));
+            if left.is_zero() {
+                log::info!("ews: a sign-in waited {} s for requests out to be answered; it goes on", OUT_WAIT.as_secs());
+                break;
+            }
+            st = match self.ended.wait_timeout(st, left) {
+                Ok((st, _)) => st,
+                Err(e) => e.into_inner().0,
+            };
+        }
+        st.draining = false;
+        st.holding = Some((number, Instant::now()));
         SigningIn { gate: self.clone(), number }
+    }
+
+    /// A proxy in front of the server passes requests on over its connections to the server as
+    /// they come free: a connection signed in was told to sign in (the request reached another of
+    /// the server's), or a sign-in was refused with a password the server took. From now on, a
+    /// sign-in waits for the requests out (issue #372).
+    pub(crate) fn pooling(&self) {
+        let mut st = self.lock();
+        if !st.pooled {
+            st.pooled = true;
+            log::info!("ews: a proxy shares its connections to the server; a sign-in now waits for the requests out");
+        }
     }
 
     fn fingerprint(&self, user: &str, password: &str) -> u64 {
@@ -343,6 +417,53 @@ mod tests {
         assert_eq!(gate.lock().took.len(), TOOK_MAX);
         assert!(gate.retry("CONTOSO\\riley", &format!("pw{}", TOOK_MAX * 3 - 1)).is_some(), "the latest kept");
         assert!(gate.retry("CONTOSO\\riley", "pw0").is_none(), "the oldest let go");
+    }
+
+    /// Issue #372: a sign-in waits for the requests out, and for another's answer to its
+    /// challenge still out, to be answered; a request begun meanwhile waits for the sign-in.
+    #[test]
+    fn a_sign_in_waits_for_the_requests_out() {
+        let gate = gate();
+        gate.pooling();
+        let answer = gate.sign_in().sent();
+        let out = gate.request();
+        let signing = {
+            let gate = gate.clone();
+            std::thread::spawn(move || {
+                let signing = gate.sign_in();
+                let began = Instant::now();
+                let later = gate.clone();
+                let request = std::thread::spawn(move || {
+                    let began = Instant::now();
+                    drop(later.request());
+                    began.elapsed()
+                });
+                std::thread::sleep(Duration::from_millis(150));
+                drop(signing);
+                (began, request.join().unwrap())
+            })
+        };
+        std::thread::sleep(Duration::from_millis(150));
+        let dropped = Instant::now();
+        drop(out);
+        std::thread::sleep(Duration::from_millis(150));
+        let answered = Instant::now();
+        drop(answer);
+        let (began, waited) = signing.join().unwrap();
+        assert!(began >= answered && began >= dropped, "began once both were answered");
+        assert!(waited >= Duration::from_millis(100), "the request waited for the sign-in: {waited:?}");
+    }
+
+    /// Straight to the server (no proxy seen pooling its connections), a sign-in doesn't wait for
+    /// the requests out: a message opened during a long sync opens at once.
+    #[test]
+    fn straight_to_the_server_a_sign_in_doesnt_wait_for_the_requests_out() {
+        let gate = gate();
+        let out = gate.request();
+        let began = Instant::now();
+        drop(gate.sign_in());
+        assert!(began.elapsed() < Duration::from_secs(1), "waited {:?}", began.elapsed());
+        drop(out);
     }
 
     /// A request waits for a sign-in under way, and goes on once it ends; one stuck past
