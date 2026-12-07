@@ -693,4 +693,55 @@ fn a_draft_saved_on_its_own_goes_when_it_comes_after_the_message_is_done() {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
+/// Upstream #323: a draft opened again from Drafts keeps the fonts and sizes it was written in —
+/// the message's own size, and a word's own typeface and size — and goes out in them again, the
+/// message's own typeface not written again on every word. The fork already reads a saved
+/// message's HTML through `html_to_rich`/`from_rich`, which keep them (proven here); upstream
+/// needed `written_rich`/`from_written` because its `html_to_rich` strips sizes and typefaces.
+#[test]
+fn a_draft_opened_again_keeps_its_fonts() {
+    let mut s = sample_session("draft-fonts");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Fonts kept", "body": "Hello Anna"})).unwrap();
+    {
+        let c = s.compose.as_mut().unwrap();
+        c.size = Some(14);
+        c.styles.restyle(&c.body, 6..10, |st| quatrelle_mime::rich::Style { font: Some("Courier New".into()), size: Some(18), ..st.clone() });
+    }
+    let (_, written, _) = s.compose.clone().unwrap().bodies();
+    let written = written.unwrap_or_default();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    let key = draft_key(&mut s, "Fonts kept");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().expect("being written again");
+    assert_eq!(c.body, "Hello Anna");
+    let at = |i: usize| c.styles.style(i);
+    assert_eq!(at(0).size, Some(14), "the message's own size: {written:?}");
+    assert_eq!((at(7).font.as_deref(), at(7).size), (Some("Courier New"), Some(18)), "a word's own: {written:?}");
+    let (_, again, _) = c.bodies();
+    let again = again.unwrap_or_default();
+    assert!(again.contains("14pt") && again.contains("font-family:'Courier New',sans-serif; font-size:18pt"), "{again}");
+    assert_eq!(again.matches("font-family:'").count(), 1, "the message's own typeface isn't written on every word: {again}");
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // With a table in it: the text after the table too (it's read apart from what's before).
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@studio.example", "subject": "Prices kept", "body": "Prices below"})).unwrap();
+    s.compose.as_mut().unwrap().size = Some(14);
+    s.run("compose.pasteHtml", &json!({"html": "<table><tr><td>Paper</td><td>12.50</td></tr><tr><td>Ink</td><td>8.00</td></tr></table>"})).unwrap();
+    let n = s.compose.as_ref().unwrap().body.chars().count();
+    s.run("compose.pasteHtml", &json!({"html": "<p>Thanks</p>", "at": n})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    let key = draft_key(&mut s, "Prices kept");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    let c = s.compose.clone().expect("being written again");
+    let last = c.body.chars().count() - 1;
+    assert!(c.body.ends_with("Thanks"), "{:?}", c.body);
+    assert_eq!(c.styles.style(0).size, Some(14), "before the table");
+    assert_eq!(c.styles.style(last).size, Some(14), "after the table: {:?}", c.body);
+    let _ = std::fs::remove_dir_all(s.store.clone().unwrap().root());
+}
+
 mod autosave;
