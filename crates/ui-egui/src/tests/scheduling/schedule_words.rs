@@ -101,6 +101,40 @@ fn a_colleagues_times_show_whole_words_or_a_plain_block() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Upstream #382: one's own meeting whose box is too narrow for its first word shows as much of
+/// that word as fits, with "…", three letters at least (it was a plain block, and a Russian day's
+/// meetings were mostly blank); a ten-minute one, with no room for three letters, stays a plain
+/// block, as a colleague's time taken does.
+#[test]
+fn ones_own_meeting_shows_its_first_word_cut_short() {
+    let (mut a, dir) = app("schedule-cut-word");
+    let ctx = egui::Context::default();
+    a.run("view.module", json!({"name": "calendar"}));
+    a.run("calendar.view", json!({"mode": "schedule", "date": "today"}));
+    let date = quatrelle_engine::model::dates::day_string(NOW.div_euclid(86_400));
+    for (summary, start, end) in [("Синхронизация команды", "T10:00", "T11:00"), ("Обучение", "T12:00", "T12:10")] {
+        a.run("event.create", json!({"summary": summary, "start": format!("{date}{start}"), "end": format!("{date}{end}")}));
+    }
+    for _ in 0..4 {
+        texts(&ctx, &mut a, vec![]);
+    }
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let x = |h: &str| at(&drawn, h).min.x;
+    let in_hour = |r: &egui::Rect, from: &str, to: &str| r.min.x > x(from) && r.max.x < x(to);
+    // The hour-long meeting's title, cut: at least three letters of its first word, with "…".
+    let cut: Vec<&String> = drawn
+        .iter()
+        .filter(|(t, r)| in_hour(r, "10:00", "11:00") && t.ends_with('…') && "Синхронизация".starts_with(t.strip_suffix('…').unwrap_or(t)))
+        .map(|(t, _)| t)
+        .collect();
+    let [shown] = cut.as_slice() else { panic!("one cut title at 10:00: {:?}", drawn.iter().map(|(t, _)| t).collect::<Vec<_>>()) };
+    assert!(shown.strip_suffix('…').unwrap_or_default().chars().count() >= 3, "{shown}");
+    // Ten minutes: no room for three letters, a plain block.
+    let twelve: Vec<&String> = drawn.iter().filter(|(t, r)| in_hour(r, "12:00", "13:00") && t.starts_with("Об")).map(|(t, _)| t).collect();
+    assert!(twelve.is_empty(), "a plain block at 12:00: {twelve:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The Day and Schedule views' heading starts with a capital where the language writes a
 /// weekday small (Russian's read "понедельник, 30 ноября 2026"); the week's as it was.
 #[test]

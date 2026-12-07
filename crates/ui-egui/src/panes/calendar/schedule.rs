@@ -359,7 +359,13 @@ fn appointment(
         p.rect(rect, 3.0, fill, stroke, egui::StrokeKind::Inside);
         strip(&p, &t, Rect::from_min_size(rect.min, vec2(STRIP.min(rect.width()), rect.height())), c, kind_strip(kind));
         let text = if secret { tl!(busy_label(kind)).to_string() } else { title(item) };
-        let shown = whole_words(ui, &text, rect.width() - TEXT_X - 3.0);
+        let room = rect.width() - TEXT_X - 3.0;
+        // Where not even the first word fits, an event still shows as much of it as fits, cut
+        // with "…" (upstream #382); a colleague's time taken (busy(), below) stays a plain block.
+        let mut shown = whole_words(ui, &text, room);
+        if shown.is_empty() {
+            shown = cut_word(ui, &text, room).unwrap_or_default();
+        }
         if !shown.is_empty() {
             let galley = ui.painter().layout_no_wrap(shown, theme::regular(12.0), t.text);
             p.with_clip_rect(rect.intersect(seen)).galley(pos2(rect.min.x + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, t.text);
@@ -447,7 +453,8 @@ fn busy_at(across: &Across, slots: &[quatrelle_engine::model::scheduling::BusySl
 
 /// `text` on a line `width` wide in whole words, with "…" after them when more is left; nothing
 /// where not even its first word fits, the box then a plain block, its title and time on hover
-/// (upstream issue #206: a group's meetings were cut to a letter or two, "З…" for Занят).
+/// (upstream issue #206: a group's meetings were cut to a letter or two, "З…" for Занят). An
+/// event's box then falls back to [`cut_word`] (upstream #382).
 fn whole_words(ui: &Ui, text: &str, width: f32) -> String {
     if width < 4.0 {
         return String::new();
@@ -455,6 +462,34 @@ fn whole_words(ui: &Ui, text: &str, width: f32) -> String {
     let font = theme::regular(12.0);
     let fits = |line: &str| ui.painter().layout_no_wrap(line.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= width;
     quatrelle_engine::print::whole_words(text, 1, false, fits).into_iter().next().unwrap_or_default()
+}
+
+/// The fewest letters of a word cut short that are worth showing (upstream #382): fewer, as `З…`,
+/// told nothing (#206).
+const CUT_LETTERS: usize = 3;
+
+/// As much of `text`'s first word as fits on a line `width` wide, with "…" after it, when that's
+/// [`CUT_LETTERS`] letters at least; else nothing, the box staying a plain block. No more than
+/// 200 letters are tried: a word of a thousand marks of no width would be laid out a thousand
+/// times a frame.
+fn cut_word(ui: &Ui, text: &str, width: f32) -> Option<String> {
+    if width < 4.0 {
+        return None;
+    }
+    let word = text.split_whitespace().next()?;
+    let font = theme::regular(12.0);
+    let fits = |line: &str| ui.painter().layout_no_wrap(line.to_string(), font.clone(), Color32::PLACEHOLDER).size().x <= width;
+    let mut kept = String::new();
+    let mut letters = 0;
+    for c in word.chars().take(200) {
+        kept.push(c);
+        if !fits(&format!("{kept}…")) {
+            kept.pop();
+            break;
+        }
+        letters += 1;
+    }
+    (letters >= CUT_LETTERS).then(|| format!("{kept}…"))
 }
 
 /// A row with nothing to draw yet, or nothing at all: said across it (the reason under the
