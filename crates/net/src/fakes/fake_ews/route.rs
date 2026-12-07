@@ -210,6 +210,7 @@ impl Data {
                         if !fields.iter().any(|f| f.attr("FieldURI") == Some("calendar:StartTimeZone")) {
                             el.kids.retain(|k| k.name != "StartTimeZone" && k.name != "EndTimeZone");
                         }
+                        self.grommunio.as_given(&mut el, op.find("AdditionalProperties"));
                         if fields.iter().any(|f| f.attr("FieldURI") == Some("item:EffectiveRights")) {
                             let edit = self.may_change(&id);
                             let rights = parse(&format!(

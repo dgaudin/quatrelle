@@ -339,9 +339,13 @@ fn get_batches(c: &Client, batches: &[&[String]], shape: Shape) -> Result<Vec<El
 
 /// One batch of items by id, with all their properties or an appointment's fields read. A
 /// server that refuses those fields (one its schema doesn't know) is asked for all the
-/// properties, as before, for the rest of the session.
+/// properties, as before, for the rest of the session (a task's, a contact's or a note's own
+/// fields asked by name still are).
 fn get_batch(c: &Client, chunk: &[String], shape: Shape) -> Result<Vec<El>> {
-    let shape = if c.fields_refused() { Shape::All("") } else { shape };
+    let shape = match shape {
+        Shape::Appointment if c.fields_refused() => Shape::All(""),
+        shape => shape,
+    };
     match ask_batch(c, chunk, shape) {
         Err(NetError::No(e)) if matches!(shape, Shape::Appointment) => {
             log::info!("ews: an appointment's fields asked by name refused ({e}): all their properties asked");

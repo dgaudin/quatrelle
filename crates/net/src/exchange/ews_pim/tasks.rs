@@ -21,6 +21,19 @@ const TASK_COMPLETE: &str = "<t:ExtendedFieldURI DistinguishedPropertySetId=\"Ta
 /// The day a task was done (PidLidTaskDateCompleted, 2.2.2.2.9): taken off a task no longer done.
 const DATE_COMPLETED: &str = "<t:ExtendedFieldURI DistinguishedPropertySetId=\"Task\" PropertyId=\"33039\" PropertyType=\"SystemTime\"/>";
 
+/// What a task is read with, besides all its properties: its categories, importance, reminder and
+/// dates by name. A server may leave some out of `AllProperties` (grommunio gives neither the
+/// categories, nor the importance, nor the reminder), and a task written back from such a read
+/// took them off the server (every field is written). Exchange gives them either way.
+pub(super) const TASK_FIELDS: &str = concat!(
+    r#"<t:FieldURI FieldURI="item:Categories"/>"#,
+    r#"<t:FieldURI FieldURI="item:Importance"/>"#,
+    r#"<t:FieldURI FieldURI="item:ReminderIsSet"/>"#,
+    r#"<t:FieldURI FieldURI="item:ReminderDueBy"/>"#,
+    r#"<t:FieldURI FieldURI="task:StartDate"/>"#,
+    r#"<t:FieldURI FieldURI="task:CompleteDate"/>"#
+);
+
 /// The element that names a field in an update: EWS's own (`task:Status`), or a MAPI property.
 pub(super) fn path(uri: &str) -> String {
     if uri.starts_with('<') { uri.to_string() } else { format!("<t:FieldURI FieldURI=\"{uri}\"/>") }

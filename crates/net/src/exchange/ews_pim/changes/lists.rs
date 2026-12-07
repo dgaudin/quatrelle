@@ -8,7 +8,7 @@
 
 use quatrelle_model::pim::StoredTask;
 
-use super::super::tasks::task_of;
+use super::super::tasks::{TASK_FIELDS, task_of};
 use super::*;
 
 /// A list's folder (its element) read: by its changes when a state is kept and something it
@@ -74,7 +74,7 @@ pub(in crate::exchange::ews_pim) fn tasks_read_in(
     let mine = |t: &StoredTask| t.list == list;
     let here = pim.tasks.iter().any(|t| mine(t) && t.href.starts_with("task:"));
     let label = if list.is_empty() { "the tasks" } else { "a task list" };
-    let (found, touched, state) = read_list(c, element, label, kept, here, &ids(again, "task:"), Shape::All(""))?;
+    let (found, touched, state) = read_list(c, element, label, kept, here, &ids(again, "task:"), Shape::All(TASK_FIELDS))?;
     let mut out: Vec<StoredTask> = found
         .iter()
         .filter_map(task_of)
@@ -103,7 +103,7 @@ pub(in crate::exchange::ews_pim) fn others_tasks_read(c: &Client, pim: &Pim, out
     let mut all = Vec::new();
     for email in pim.shared_tasks.iter().take(quatrelle_model::pim::MAX_SHARED_FOLDERS) {
         let list = quatrelle_model::pim::shared_tasks_id(email);
-        match items_in(c, &super::others::folder_of(c, email, "tasks"), "", None) {
+        match items_in(c, &super::others::folder_of(c, email, "tasks"), TASK_FIELDS, None) {
             Ok(items) => {
                 let read = items.iter().filter_map(task_of).take(quatrelle_model::pim::MAX_OTHERS_TASKS);
                 all.extend(read.map(|t| StoredTask { list: list.clone(), dirty: false, ..t }));

@@ -45,6 +45,10 @@ pub struct Grommunio {
     /// A mailbox asked for by an address no one has is `ErrorCannotFindUser` (gromox's "cannot
     /// find user"), not Exchange's `ErrorNonExistentMailbox`.
     pub cannot_find_user: bool,
+    /// `GetItem`'s `AllProperties` leaves out an item's categories, importance and reminder
+    /// (`Categories`, `Importance`, `ReminderIsSet`, `ReminderDueBy`): they come only when named
+    /// (`item:Categories`…).
+    pub all_properties_partial: bool,
 }
 
 impl Grommunio {
@@ -64,7 +68,18 @@ impl Grommunio {
             oof_always_disabled: true,
             rooms_by_domain: true,
             cannot_find_user: true,
+            all_properties_partial: true,
             ..Default::default()
+        }
+    }
+
+    /// A calendar item, contact or task as `GetItem` gives it, `asked` its `AdditionalProperties`:
+    /// without what the server leaves out unless it's named.
+    pub(crate) fn as_given(&self, item: &mut crate::ews::El, asked: Option<&crate::ews::El>) {
+        let named = |uri: &str| asked.is_some_and(|a| a.kids.iter().any(|f| f.name == "FieldURI" && f.attr("FieldURI") == Some(uri)));
+        if self.all_properties_partial {
+            const UNLESS_NAMED: [&str; 4] = ["Categories", "Importance", "ReminderIsSet", "ReminderDueBy"];
+            item.kids.retain(|k| !UNLESS_NAMED.contains(&k.name.as_str()) || named(&format!("item:{}", k.name)));
         }
     }
 
