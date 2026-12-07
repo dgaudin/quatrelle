@@ -530,6 +530,7 @@ impl Session {
                 // What they made here isn't the server's: none is waited on as an echo, and the
                 // account's folders held in memory are read again.
                 self.forget_echoes(&account);
+                self.subjects_set_aside(&account);
                 let count = count.to_string();
                 self.notice_with(
                     "{count} changes made on this computer couldn't be read and weren't sent; they are kept aside, and what they changed may still show here",

@@ -314,6 +314,7 @@ impl Session {
         self.accounts.retain(|a| a.config.id != id);
         self.cache.retain(|(a, _), _| a != id);
         self.forget_echoes(id);
+        self.subjects_account_gone(id);
         self.pim.remove(id);
         self.importing.remove(id);
         self.unfinished_imports.remove(id);

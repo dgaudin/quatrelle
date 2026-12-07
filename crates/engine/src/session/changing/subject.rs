@@ -103,6 +103,19 @@ impl Subjects {
         self.awaited.retain(|a| a.key != *key);
     }
 
+    /// `account`'s changes waiting set aside, never sent: no copy is coming but of those whose
+    /// change is still queued (`queued`, made after).
+    fn set_aside(&mut self, account: &str, queued: &[MessageKey]) {
+        self.awaited.retain(|a| a.key.account != account || queued.contains(&a.key));
+    }
+
+    /// `account` gone: nothing of it is awaited, nor followed.
+    fn account_gone(&mut self, account: &str) {
+        self.awaited.retain(|a| a.key.account != account);
+        self.copies.retain(|k| k.account != account);
+        self.replaced.retain(|(from, _)| from.account != account);
+    }
+
     /// The server put message `from`'s copy under `to`: it's told by its key from then.
     fn copy_said(&mut self, from: &MessageKey, to: &MessageKey) {
         self.awaited.retain(|a| a.key != *from);
@@ -137,6 +150,20 @@ impl Subjects {
 }
 
 impl Session {
+    /// `account`'s changes waiting set aside ([`Event::OpsSetAside`]): no copy is coming of a
+    /// message whose subject change was among them. Those queued since are awaited still; the
+    /// journal unread, none is.
+    pub(crate) fn subjects_set_aside(&mut self, account: &str) {
+        let ops = self.store.as_ref().and_then(|s| s.load_ops(account).ok()).unwrap_or_default();
+        let queued: Vec<MessageKey> = ops.into_iter().filter_map(|op| if let Op::SetSubject { key, .. } = op { Some(key) } else { None }).collect();
+        self.subjects.set_aside(account, &queued);
+    }
+
+    /// `account` removed: nothing of it awaited.
+    pub(crate) fn subjects_account_gone(&mut self, account: &str) {
+        self.subjects.account_gone(account);
+    }
+
     /// A message as its folder's list keeps it: in the list on view, else its folder's.
     fn kept_summary(&mut self, key: &MessageKey) -> Option<Arc<Summary>> {
         if let Some(m) = self.index_of(key).and_then(|i| self.list.get(i)) {

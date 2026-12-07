@@ -254,6 +254,27 @@ fn where_no_copy_comes_none_is_awaited() {
     assert_eq!(s.new_mail.len(), 1, "{:?}", s.new_mail);
 }
 
+/// The changes waiting set aside (the journal damaged: they're never sent), or the account
+/// removed: no copy is coming, and mail with the message's Message-ID after is mail arriving. A
+/// change still queued after the set-aside has its copy awaited still.
+#[test]
+fn set_aside_or_the_account_gone_no_copy_is_awaited() {
+    let (mut s, account, key) = on_a_server("subject-set-aside");
+    s.run("mail.editSubject", &json!({"key": key.to_id(), "subject": "Paid"})).unwrap();
+    assert!(s.subjects.awaits(&key));
+    // Set aside by the account's thread before it reached the journal: none of it left.
+    s.take_jobs();
+    s.apply(Event::OpsSetAside { account: account.clone(), count: 1 });
+    assert!(!s.subjects.awaits(&key), "set aside");
+
+    s.run("mail.editSubject", &json!({"key": key.to_id(), "subject": "Done"})).unwrap();
+    kept_by_the_thread(&mut s);
+    s.apply(Event::OpsSetAside { account: account.clone(), count: 1 });
+    assert!(s.subjects.awaits(&key), "still queued");
+    s.remove_account(&account).unwrap();
+    assert!(!s.subjects.awaits(&key), "the account gone");
+}
+
 /// Microsoft 365 (Graph) changes it where it is, as Exchange does: asked of the server, no copy
 /// awaited (it keeps its key).
 #[test]
