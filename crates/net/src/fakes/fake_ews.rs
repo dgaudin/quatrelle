@@ -156,6 +156,16 @@ pub struct Data {
     pub flagged_hidden: Vec<String>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// Folders of another mailbox the account may not read (none of its rights, or "folder
+    /// visible" alone), by id: their rights say so (`Read` false), and reading them (their
+    /// items, their changes, the folder itself but for a mailbox's root) is refused
+    /// (`ErrorAccessDenied`), each refusal of their items or changes counted in `denied`. Exchange lists one only as a
+    /// step on the way to a folder the account may read; grommunio lists them all
+    /// ([`Grommunio::lists_unreadable_folders`]).
+    pub no_read: Vec<String>,
+    pub denied: usize,
+    /// Folders are listed without their rights (`EffectiveRights`), as some servers do.
+    pub rights_unsaid: bool,
     /// Appointments `GetItem` refuses (`ErrorAccessDenied`), by id: a colleague's occurrences
     /// Exchange wouldn't give, though their series came.
     pub refused: Vec<String>,
@@ -440,6 +450,9 @@ impl Default for Data {
             hold: None,
             flagged_hidden: Vec::new(),
             unreadable: Vec::new(),
+            no_read: Vec::new(),
+            denied: 0,
+            rights_unsaid: false,
             refused: Vec::new(),
             undeletable: Vec::new(),
             delete_busy: Vec::new(),

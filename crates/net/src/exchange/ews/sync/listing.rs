@@ -17,11 +17,14 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Listed>
     jmap::name_special(&mut found, &boxes);
     // A shared mailbox's folders say whose they are, and what each is there.
     let shared = c.shared_roles.borrow();
+    // One it may not read, a mere step on the way to one it may, is never read.
+    let unread = c.shared_unread.borrow();
     for (f, id) in &mut found {
         if let Some((address, role)) = shared.get(id.as_str()) {
             f.mailbox = Some(address.clone());
             f.mailbox_role = *role;
         }
+        f.selectable &= !unread.contains(id);
     }
     // The archive and retention policy tags a folder carries of its own.
     let tagged = c.folder_tags.borrow();

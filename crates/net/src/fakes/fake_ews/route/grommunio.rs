@@ -65,6 +65,9 @@ pub struct Grommunio {
     /// A message sent reaches its recipients without the header fields the server doesn't know
     /// (`Autocrypt:`, any `X-…`), taken off on the way; the copy kept in Sent has them still.
     pub strips_unknown_headers_on_delivery: bool,
+    /// Another mailbox's folders are all listed (`FindFolder` Deep), those the account may not
+    /// read too, said so by their rights (`Read` false); reading them is refused as on Exchange.
+    pub lists_unreadable_folders: bool,
 }
 
 impl Grommunio {
@@ -90,6 +93,7 @@ impl Grommunio {
             error_prefix: true,
             single_im_address: true,
             strips_unknown_headers_on_delivery: true,
+            lists_unreadable_folders: true,
             ..Default::default()
         }
     }

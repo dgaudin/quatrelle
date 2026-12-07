@@ -41,6 +41,11 @@ impl Data {
                 return (format!("{}Response", op.name), out);
             }
         }
+        // A folder of another mailbox the account may not read.
+        if self.reads_unreadable(op) {
+            out.push(err("ErrorAccessDenied"));
+            return (format!("{}Response", op.name), out);
+        }
         // A distribution list has no mailbox (issue #320).
         if self.names_a_list(op) {
             out.push(

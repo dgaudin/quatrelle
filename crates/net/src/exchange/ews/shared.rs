@@ -4,6 +4,8 @@
 //! EWS: other people's mailboxes (shared, found with Autodiscover) and public folders (walked in
 //! `public.rs`).
 
+use std::collections::HashSet;
+
 use super::*;
 
 mod policy;
@@ -52,6 +54,44 @@ pub(super) fn refusal_of(code: &str) -> SharedRefusal {
 /// [`check_message`] of an answer about another mailbox, the reason kept with the error.
 pub(super) fn check_opened(m: &El) -> std::result::Result<(), Unopened> {
     check_message(m).map_err(|error| Unopened { why: m.text_of("ResponseCode").map_or(SharedRefusal::Unknown, refusal_of), error })
+}
+
+/// A folder's rights, asked in another mailbox: whether the account may read it.
+const RIGHTS: &str = "<t:FieldURI FieldURI=\"folder:EffectiveRights\"/>";
+
+/// Whether the account may read a folder, as its rights say: one they don't name (a server
+/// that doesn't give them) is read, as before.
+fn readable(folder: &El) -> bool {
+    folder.find("EffectiveRights").and_then(|r| r.text_of("Read")).is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+}
+
+/// Out of another mailbox's folders, those it may not read (`unreadable`, by id) that no folder
+/// it may read is under (grommunio lists them all, each refused at every sync); the ids of those
+/// kept, as steps on the way to one it may.
+fn without_unreadable(out: &mut Vec<Mailbox>, unreadable: &HashSet<String>) -> Vec<String> {
+    if unreadable.is_empty() {
+        return Vec::new();
+    }
+    let mut steps: HashSet<String> = HashSet::new();
+    {
+        let parent: HashMap<&str, &str> = out.iter().filter_map(|m| Some((m.id.as_str(), m.parent.as_deref()?))).collect();
+        for m in out.iter().filter(|m| !unreadable.contains(&m.id)) {
+            // Up to the root, each step once (a tree whose parents loop ends too).
+            let mut at = m.parent.as_deref();
+            let mut walked = 0;
+            while let Some(p) = at
+                && walked < MAX_FOLDERS
+            {
+                if unreadable.contains(p) && !steps.insert(p.to_string()) {
+                    break;
+                }
+                at = parent.get(p).copied().filter(|up| *up != p);
+                walked += 1;
+            }
+        }
+    }
+    out.retain(|m| !unreadable.contains(&m.id) || steps.contains(&m.id));
+    out.iter().filter(|m| steps.contains(&m.id)).map(|m| m.id.clone()).collect()
 }
 
 /// Mailboxes remembered without a calendar, at most (other people's calendars are listed by the
@@ -247,12 +287,18 @@ impl Client {
         let mb = format!("<t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox>", esc(&sm.address));
         self.anchored_to(&sm.address, || {
             let doc = self.call(&format!(
-                "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape>\
-                 <m:FolderIds><t:DistinguishedFolderId Id=\"msgfolderroot\">{mb}</t:DistinguishedFolderId></m:FolderIds></m:GetFolder>"
+                "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{RIGHTS}</t:AdditionalProperties>\
+                 </m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"msgfolderroot\">{mb}</t:DistinguishedFolderId></m:FolderIds></m:GetFolder>"
             ))?;
             let root = messages(&doc).first().copied().ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
             check_opened(root)?;
             let Some(root_id) = root.find("FolderId").and_then(|f| f.attr("Id")).map(str::to_string) else { return Ok(Vec::new()) };
+            // What the account may not read there (the root itself, shared as "folder visible"
+            // alone, and the folders the list says so of).
+            let mut unreadable = HashSet::new();
+            if !readable(root) {
+                unreadable.insert(root_id.clone());
+            }
             // Its special folders, and its Outbox and the like, which stay out as the account's
             // own do; one it hasn't is an error in its place.
             let hidden = ["outbox", "conversationhistory", "syncissues"];
@@ -286,7 +332,12 @@ impl Client {
                     }
                 }
             }
-            let out = self.mail_tree(&distinguished("msgfolderroot", Some(&sm.address)), &root_id, top, &skip)?;
+            let mut out = self.mail_tree(&distinguished("msgfolderroot", Some(&sm.address)), &root_id, top, &skip, Some(&mut unreadable))?;
+            let steps = without_unreadable(&mut out, &unreadable);
+            if !steps.is_empty() {
+                log::info!("shared mailbox {}: {} folders it may not read kept as steps to others", sm.address, steps.len());
+            }
+            self.shared_unread.borrow_mut().extend(steps);
             let mut roles = self.shared_roles.borrow_mut();
             for m in &out {
                 roles.entry(m.id.clone()).or_insert_with(|| (sm.address.clone(), FolderRole::Other));
@@ -298,9 +349,18 @@ impl Client {
     /// The mail folders under a mailbox's root (`root`, the element naming it; `root_id`, its
     /// id), with a folder named `top` standing for the root: mail folders only (`IPF.Note` and
     /// containers), without the hidden ones nor those in `skip`, a page at a time, at most
-    /// [`MAX_FOLDERS`]; one whose parent isn't listed is left out. Refused, it says why
-    /// ([`Unopened`]).
-    fn mail_tree(&self, root: &str, root_id: &str, top: &str, skip: &[String]) -> std::result::Result<Vec<Mailbox>, Unopened> {
+    /// [`MAX_FOLDERS`]; one whose parent isn't listed is left out. With `unreadable` (another
+    /// mailbox's), each folder's rights are asked too, and those it may not read noted there.
+    /// Refused, it says why ([`Unopened`]).
+    fn mail_tree(
+        &self,
+        root: &str,
+        root_id: &str,
+        top: &str,
+        skip: &[String],
+        mut unreadable: Option<&mut HashSet<String>>,
+    ) -> std::result::Result<Vec<Mailbox>, Unopened> {
+        let rights = if unreadable.is_some() { RIGHTS } else { "" };
         let mut out = vec![Mailbox { id: root_id.to_string(), name: top.to_string(), parent: None, role: FolderRole::Other, total: 0, unread: 0 }];
         let mut offset = 0;
         loop {
@@ -308,7 +368,7 @@ impl Client {
                 "<m:FindFolder Traversal=\"Deep\"><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
                  <t:FieldURI FieldURI=\"folder:DisplayName\"/><t:FieldURI FieldURI=\"folder:ParentFolderId\"/>\
                  <t:FieldURI FieldURI=\"folder:TotalCount\"/><t:FieldURI FieldURI=\"folder:UnreadCount\"/>\
-                 <t:FieldURI FieldURI=\"folder:FolderClass\"/>{HIDDEN}</t:AdditionalProperties></m:FolderShape>\
+                 <t:FieldURI FieldURI=\"folder:FolderClass\"/>{HIDDEN}{rights}</t:AdditionalProperties></m:FolderShape>\
                  <m:IndexedPageFolderView MaxEntriesReturned=\"500\" Offset=\"{offset}\" BasePoint=\"Beginning\"/>\
                  <m:ParentFolderIds>{root}</m:ParentFolderIds></m:FindFolder>"
             ))?;
@@ -331,6 +391,11 @@ impl Client {
                 }
                 let parent = f.child("ParentFolderId").and_then(|p| p.attr("Id")).map(str::to_string).or_else(|| Some(root_id.to_string()));
                 let count = |k: &str| f.text_of(k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(0);
+                if let Some(set) = unreadable.as_deref_mut()
+                    && !readable(f)
+                {
+                    set.insert(id.clone());
+                }
                 out.push(Mailbox {
                     name: f.text_of("DisplayName").unwrap_or_default().chars().take(255).collect(),
                     parent,
@@ -381,7 +446,7 @@ impl Client {
                 .and_then(|m| m.find("FolderId"))
                 .and_then(|f| f.attr("Id"))
                 .map(str::to_string);
-            let mut out = self.mail_tree(&distinguished("archivemsgfolderroot", None), &root_id, top, &[]).map_err(|u| u.error)?;
+            let mut out = self.mail_tree(&distinguished("archivemsgfolderroot", None), &root_id, top, &[], None).map_err(|u| u.error)?;
             for m in out.iter_mut().skip(1) {
                 m.name = clean_name(&m.name);
             }

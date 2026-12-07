@@ -244,3 +244,57 @@ fn the_worker_says_which_shared_mailboxes_couldnt_be_opened() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Gap 13: another mailbox's folders the account may not read (not shared with it, or its root
+/// shared as "folder visible" alone) are left out of the list, those on the way to one it may
+/// read kept as mere steps, never read. grommunio lists them all: each was read at every sync
+/// and refused (some 230 refusals a sync on a real mailbox), and showed as empty folders. A
+/// server that doesn't give the rights keeps them all, as before.
+#[test]
+fn another_mailboxs_folders_it_may_not_read_are_left_out() {
+    const SUPPORT: &str = "support@contoso.example";
+    for grommunio in [Grommunio::default(), Grommunio::all()] {
+        let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+        d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let inbox = d.shared_mailbox(SharedBox { address: SUPPORT.into(), name: "Support".into(), automap: true, legacy: false, granted: true });
+        let root = d.folders.iter().find(|f| f.owner == SUPPORT && f.known.as_deref() == Some("msgfolderroot")).map(|f| f.id.clone()).unwrap();
+        let deleted = d.shared_folder(SUPPORT, "Deleted Items", &root);
+        if let Some(f) = d.folders.iter_mut().find(|f| f.id == deleted) {
+            f.known = Some("deleteditems".into());
+        }
+        let team = d.shared_folder(SUPPORT, "Team", &root);
+        let reports = d.shared_folder(SUPPORT, "Reports", &team);
+        let private = d.shared_folder(SUPPORT, "Private", &root);
+        let old = d.shared_folder(SUPPORT, "Old", &private);
+        d.deliver(&inbox, &mail("Ticket", "s1"), false, "2026-10-19T09:00:00Z");
+        d.deliver(&reports, &mail("Weekly", "s2"), false, "2026-10-19T09:30:00Z");
+        d.deliver(&old, &mail("Secret", "s3"), false, "2026-10-19T10:00:00Z");
+        d.no_read = vec![root, deleted, team, private, old];
+        let server = serve(d);
+        let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        let mut st = crate::jmap::State::default();
+        let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap().folders;
+        let theirs: Vec<(&str, bool)> =
+            folders.iter().filter(|f| f.mailbox.as_deref() == Some(SUPPORT)).map(|f| (f.path.as_str(), f.selectable)).collect();
+        let want = [("Support", false), ("Support/Inbox", true), ("Support/Team", false), ("Support/Team/Reports", true)];
+        let mut got = theirs.clone();
+        got.sort_unstable();
+        assert_eq!(got, want, "{grommunio:?}");
+        // Read as the worker reads them, the ones it may: nothing refused.
+        let store = crate::fake::tests_store(&format!("ews-unreadable-{}", grommunio.lists_unreadable_folders));
+        for (path, _) in theirs.iter().filter(|(_, read)| *read) {
+            crate::ews::sync_folder(&c, &mut st, &store, "a1", path, &crate::sync::SyncOptions::default()).unwrap();
+        }
+        assert_eq!(store.load_folder("a1", "Support/Team/Reports").unwrap().messages[0].subject, "Weekly");
+        assert_eq!(server.data.lock().unwrap().denied, 0, "{grommunio:?}: nothing asked that's refused");
+        let _ = std::fs::remove_dir_all(store.root());
+
+        // Without the rights said, all the server lists is kept, as before.
+        server.data.lock().unwrap().rights_unsaid = true;
+        let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap().folders;
+        let theirs: Vec<&quatrelle_model::Folder> = folders.iter().filter(|f| f.mailbox.as_deref() == Some(SUPPORT)).collect();
+        assert!(theirs.iter().all(|f| f.selectable), "{grommunio:?}");
+        let listed = theirs.iter().any(|f| f.path == "Support/Private/Old");
+        assert_eq!(listed, grommunio.lists_unreadable_folders, "{grommunio:?}: all the server lists");
+    }
+}

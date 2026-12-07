@@ -242,6 +242,7 @@ impl Client {
         // of the account's folders).
         let mut open = Vec::new();
         self.shared_roles.borrow_mut().clear();
+        self.shared_unread.borrow_mut().clear();
         let (boxes, untold) = self.shared_mailboxes_told();
         missed.shared_unknown = untold;
         // One added by hand that won't open is said, with why; one the server maps to the

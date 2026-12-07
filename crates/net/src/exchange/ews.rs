@@ -179,6 +179,9 @@ pub struct Client {
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
     /// role it has there (`Other` for its top folder and the folders that aren't special).
     shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
+    /// The folders of the shared mailboxes listed that the account may not read (their rights
+    /// say so), kept only as steps on the way to one it may: never read (`shared.rs`).
+    shared_unread: RefCell<Vec<String>>,
     /// The folders of the account's online archive, as last listed (`shared.rs`).
     archive: RefCell<shared::ArchiveListed>,
     /// The server's personal archive and retention tags, once asked (`shared/policy.rs`).
@@ -323,6 +326,7 @@ impl Client {
             shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
+            shared_unread: RefCell::new(Vec::new()),
             archive: RefCell::default(),
             tags: RefCell::new(None),
             folder_tags: RefCell::new(HashMap::new()),
@@ -368,6 +372,7 @@ impl Client {
             shared_refused: self.shared_refused.clone(),
             discovered: self.discovered.clone(),
             shared_roles: self.shared_roles.clone(),
+            shared_unread: self.shared_unread.clone(),
             archive: self.archive.clone(),
             tags: self.tags.clone(),
             folder_tags: self.folder_tags.clone(),

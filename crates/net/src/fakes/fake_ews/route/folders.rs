@@ -112,7 +112,7 @@ impl Data {
                         )));
                         continue;
                     }
-                    if matches!(self.shared_of(&f), Some(Err(()))) {
+                    if matches!(self.shared_of(&f), Some(Err(()))) || self.folder_unreadable(&f) {
                         out.push(err("ErrorAccessDenied"));
                         continue;
                     }
@@ -196,8 +196,11 @@ impl Data {
                 let asked: usize = view.and_then(|v| v.attr("MaxEntriesReturned")).and_then(|o| o.parse().ok()).unwrap_or(1000);
                 let max = asked.min(self.zones.shared_page.unwrap_or(usize::MAX)).max(1);
                 let emptied = names(&self.zones.emptied, &owner);
-                let all: Vec<&Fo> =
-                    self.folders.iter().filter(|f| !emptied && f.owner == owner && f.known.as_deref() != Some("msgfolderroot")).collect();
+                let all: Vec<&Fo> = self
+                    .folders
+                    .iter()
+                    .filter(|f| !emptied && f.owner == owner && f.known.as_deref() != Some("msgfolderroot") && self.listed_to_others(f))
+                    .collect();
                 let page: String = all.iter().skip(offset).take(max).map(|f| self.folder_xml(f)).collect();
                 let last = offset.saturating_add(max) >= all.len();
                 out.push(ok(format!("<m:RootFolder IncludesLastItemInRange=\"{last}\"><t:Folders>{page}</t:Folders></m:RootFolder>")));
@@ -395,6 +398,52 @@ impl Data {
 }
 
 impl Data {
+    /// Whether another mailbox's folder is listed to the account: one it may read, or (on
+    /// Exchange) one on the way to a folder it may; grommunio lists them all.
+    fn listed_to_others(&self, f: &Fo) -> bool {
+        if self.grommunio.lists_unreadable_folders || !self.no_read.contains(&f.id) {
+            return true;
+        }
+        let mut below: Vec<&str> = vec![f.id.as_str()];
+        let mut seen = 0;
+        while let Some(at) = below.pop() {
+            seen += 1;
+            if seen > self.folders.len() {
+                return false;
+            }
+            for k in self.folders.iter().filter(|k| k.parent == at && k.id != at) {
+                if !self.no_read.contains(&k.id) {
+                    return true;
+                }
+                below.push(&k.id);
+            }
+        }
+        false
+    }
+
+    /// A request reading a folder of another mailbox the account may not read ([`Data::no_read`]):
+    /// its items or its changes. Refused, and counted.
+    pub(in crate::fakes::fake_ews) fn reads_unreadable(&mut self, op: &El) -> bool {
+        let named = match op.name.as_str() {
+            "FindItem" => op.child("ParentFolderIds"),
+            "SyncFolderItems" => op.child("SyncFolderId"),
+            _ => None,
+        };
+        let refused = named.is_some_and(|n| n.kids.iter().filter_map(|f| self.folder_id(f)).any(|id| self.no_read.contains(&id)));
+        if refused {
+            self.denied = self.denied.saturating_add(1);
+        }
+        refused
+    }
+
+    /// A folder of another mailbox asked for itself, which the account may not read: refused,
+    /// but for the mailbox's root, which "folder visible" lets be seen. (Not counted: a mailbox's
+    /// special folders are asked for together, each refused in its place, once a listing.)
+    fn folder_unreadable(&self, f: &El) -> bool {
+        self.folder_id(f)
+            .is_some_and(|id| self.no_read.contains(&id) && self.folders.iter().any(|x| x.id == id && x.known.as_deref() != Some("msgfolderroot")))
+    }
+
     /// A folder as the server's answers give it: its counts, its size, the properties Quatrelle
     /// reads of it, in the element of its kind.
     pub(in crate::fakes::fake_ews) fn folder_xml(&self, f: &Fo) -> String {
@@ -456,6 +505,15 @@ impl Data {
             c if c.starts_with("IPF.Task") => "TasksFolder",
             _ => "Folder",
         };
+        // Another mailbox's folder: what the account may do there (read it, or not).
+        if !f.owner.is_empty() && !self.rights_unsaid {
+            let read = !self.no_read.contains(&f.id);
+            replica.push_str(&format!(
+                "<t:EffectiveRights><t:CreateAssociated>false</t:CreateAssociated><t:CreateContents>{read}</t:CreateContents>\
+                 <t:CreateHierarchy>false</t:CreateHierarchy><t:Delete>{read}</t:Delete><t:Modify>{read}</t:Modify><t:Read>{read}</t:Read>\
+                 </t:EffectiveRights>"
+            ));
+        }
         format!(
             "<t:{kind}><t:FolderId Id=\"{}\"/><t:ParentFolderId Id=\"{}\"/><t:FolderClass>{}</t:FolderClass><t:DisplayName>{}</t:DisplayName><t:TotalCount>{total}</t:TotalCount><t:ChildFolderCount>0</t:ChildFolderCount><t:UnreadCount>{unread}</t:UnreadCount>{replica}</t:{kind}>",
             f.id,
