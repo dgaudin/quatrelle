@@ -116,12 +116,12 @@ mod tests {
             entry("d\n@x", "Line in the name"),
             entry(&"m".repeat(MESSAGE_BYTES + 1), "Long name"),
             entry("e@x", "Sep\u{2028}arated"),
-            entry("\0INBOX\01:7", "No Message-ID"),
+            entry("\0INBOX\x001:7", "No Message-ID"),
             entry("a@x", "Again"),
         ];
         let kept = sound_edited(read);
         let names: Vec<(&str, &str)> = kept.iter().map(|e| (e.message.as_str(), e.subject.as_str())).collect();
-        assert_eq!(names, [("\0INBOX\01:7", "No Message-ID"), ("a@x", "Again")]);
+        assert_eq!(names, [("\0INBOX\x001:7", "No Message-ID"), ("a@x", "Again")]);
         let many: Vec<EditedSubject> = (0..EDITED_MAX + 10).map(|i| entry(&format!("{i}@x"), "S")).collect();
         let kept = sound_edited(many);
         assert_eq!(kept.len(), EDITED_MAX);

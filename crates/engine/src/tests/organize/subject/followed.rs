@@ -109,13 +109,13 @@ fn the_selection_and_the_message_open_follow_the_copy() {
     let copy = the_copy(&mut s, &key);
     s.pop_out(&key).unwrap();
     s.run("view.zoom", &json!({"key": key.to_id(), "percent": 150})).unwrap();
-    assert_eq!(s.selection, [key.clone()]);
+    assert_eq!(s.selection, std::slice::from_ref(&key));
     said(&mut s, &account, &key, &to, None);
-    assert_eq!(s.selection, [to.clone()]);
+    assert_eq!(s.selection, std::slice::from_ref(&to));
     assert_eq!(s.focus.as_ref(), Some(&to));
     let r = s.reading.as_ref().unwrap();
     assert_eq!((r.key.clone(), r.parsed.as_ref().map(|p| p.subject.clone())), (to.clone(), Some("Paid".into())));
-    assert_eq!(s.windows.iter().map(|w| w.key.clone()).collect::<Vec<_>>(), [to.clone()]);
+    assert_eq!(s.windows.iter().map(|w| w.key.clone()).collect::<Vec<_>>(), std::slice::from_ref(&to));
     assert_eq!(s.window_zoom(&to), 150);
     // The folder read again: the copy alone; still open.
     listed(&mut s, &account, 9, vec![copy]);
@@ -131,9 +131,9 @@ fn the_cache_has_the_copy_in_its_place() {
     let (mut s, account, key, to) = changed("subject-cache");
     said(&mut s, &account, &key, &to, None);
     let keys: Vec<MessageKey> = s.folder_state(&account, "INBOX").messages.iter().map(|m| m.key.clone()).collect();
-    assert_eq!(keys, [to.clone()]);
+    assert_eq!(keys, std::slice::from_ref(&to));
     assert_eq!(subjects(&s), ["Paid"]);
-    assert_eq!(s.list.iter().map(|m| m.key.clone()).collect::<Vec<_>>(), [to.clone()]);
+    assert_eq!(s.list.iter().map(|m| m.key.clone()).collect::<Vec<_>>(), std::slice::from_ref(&to));
     let raw = s.store.as_ref().unwrap().read_body(&to).unwrap();
     assert_eq!(quatrelle_mime::parse(&raw).unwrap().subject, "Paid");
 }
@@ -222,7 +222,7 @@ fn a_follow_up_follows_the_copy() {
 fn a_search_folder_open_has_the_copy() {
     let (mut s, account, key) = on_a_server("subject-search-folder");
     s.run("searchFolder.create", &json!({"name": "From Ana", "query": "from:ana"})).unwrap();
-    assert_eq!(s.list.iter().map(|m| m.key.clone()).collect::<Vec<_>>(), [key.clone()]);
+    assert_eq!(s.list.iter().map(|m| m.key.clone()).collect::<Vec<_>>(), std::slice::from_ref(&key));
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
     s.run("mail.editSubject", &json!({"subject": "Paid"})).unwrap();
     kept_by_the_thread(&mut s);
