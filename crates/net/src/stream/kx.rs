@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! TLS 1.3's hybrid key exchange X25519MLKEM768 (group `0x11EC`,
+//! draft-ietf-tls-ecdhe-mlkem): ML-KEM-768 (FIPS 203, RustCrypto's `ml-kem`, pure Rust) beside
+//! *ring*'s X25519, so a connection recorded today can't be read once quantum computers break
+//! X25519, and is never weaker than X25519 alone. The certificates and their checks don't change
+//! ([`super::trust`]).
+//!
+//! The layout is the draft's, as rustls lays it out in its own aws-lc-rs provider: ML-KEM first,
+//! X25519 second, in both shares and in the secret. The client's share is ML-KEM's encapsulation
+//! key (1184 bytes) then its X25519 key (32); the server's is ML-KEM's ciphertext (1088) then its
+//! X25519 key (32); the secret is ML-KEM's (32) then X25519's (32). The X25519 key is also offered
+//! on its own in the first ClientHello ([`ActiveKeyExchange::hybrid_component`]), so a server
+//! that doesn't know the hybrid picks X25519 without another round trip.
+//!
+//! Hostile here: the server's share. It has an exact length, or the handshake fails; a
+//! ciphertext that doesn't decapsulate gives ML-KEM's implicit rejection (a secret the server
+//! can't know, so the handshake fails at its Finished message), never a panic; an X25519 key of
+//! low order is refused by *ring*. The ephemeral ML-KEM key is wiped when dropped, and the
+//! secrets handed on are wiped by rustls.
+
+use std::convert::Infallible;
+
+use ml_kem::{Ciphertext, Decapsulate, Encapsulate, Generate, KeyExport, MlKem768, TryKeyInit};
+use rand_core::{TryCryptoRng, TryRng};
+use rustls::crypto::ring::kx_group::X25519;
+use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, SharedSecret, SupportedKxGroup};
+use rustls::ffdhe_groups::FfdheGroup;
+use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
+use zeroize::Zeroize;
+
+type DecapsulationKey = ml_kem::DecapsulationKey<MlKem768>;
+type EncapsulationKey = ml_kem::EncapsulationKey<MlKem768>;
+
+/// ML-KEM-768's encapsulation key: the client's share starts with it.
+pub const MLKEM768_KEY_LEN: usize = 1184;
+/// ML-KEM-768's ciphertext: the server's share starts with it.
+pub const MLKEM768_CIPHERTEXT_LEN: usize = 1088;
+/// An X25519 key: both shares end with one.
+pub const X25519_LEN: usize = 32;
+/// The client's share, exactly.
+pub const CLIENT_SHARE_LEN: usize = MLKEM768_KEY_LEN + X25519_LEN;
+/// The server's share, exactly.
+pub const SERVER_SHARE_LEN: usize = MLKEM768_CIPHERTEXT_LEN + X25519_LEN;
+
+/// X25519MLKEM768, for TLS 1.3 only.
+pub static X25519MLKEM768: &dyn SupportedKxGroup = &Hybrid;
+
+/// The hybrid group.
+#[derive(Debug)]
+struct Hybrid;
+
+impl SupportedKxGroup for Hybrid {
+    /// The client's side: a fresh ML-KEM-768 key pair and a fresh X25519 one.
+    fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
+        let x25519 = X25519.start()?;
+        let mlkem = <DecapsulationKey as Generate>::try_generate_from_rng(&mut getrandom::SysRng).map_err(|_| Error::FailedToGetRandomBytes)?;
+        let share = [mlkem.encapsulation_key().to_bytes().as_slice(), x25519.pub_key()].concat();
+        Ok(Box::new(Started { mlkem, x25519, share }))
+    }
+
+    /// The server's side (a test's server: Quatrelle is only ever the client), from the
+    /// client's share: an ML-KEM encapsulation to its key and an X25519 exchange with its key.
+    fn start_and_complete(&self, client_share: &[u8]) -> Result<CompletedKeyExchange, Error> {
+        let (key, x25519) = split(client_share, MLKEM768_KEY_LEN)?;
+        let key = EncapsulationKey::new_from_slice(key).map_err(|_| invalid_share())?;
+        let classical = X25519.start_and_complete(x25519)?;
+        let mut rng = Noted::default();
+        let (ciphertext, mut secret) = key.encapsulate_with_rng(&mut rng);
+        if rng.failed {
+            secret.zeroize();
+            return Err(Error::FailedToGetRandomBytes);
+        }
+        let combined = [secret.as_slice(), classical.secret.secret_bytes()].concat();
+        secret.zeroize();
+        Ok(CompletedKeyExchange {
+            group: NamedGroup::X25519MLKEM768,
+            pub_key: [ciphertext.as_slice(), &classical.pub_key].concat(),
+            secret: SharedSecret::from(combined),
+        })
+    }
+
+    fn ffdhe_group(&self) -> Option<FfdheGroup<'static>> {
+        None
+    }
+
+    fn name(&self) -> NamedGroup {
+        NamedGroup::X25519MLKEM768
+    }
+
+    /// TLS 1.3 only: TLS 1.2's key exchange has no room for a KEM.
+    fn usable_for_version(&self, version: ProtocolVersion) -> bool {
+        version == ProtocolVersion::TLSv1_3
+    }
+}
+
+/// The client's exchange, its share sent and the server's awaited.
+struct Started {
+    mlkem: DecapsulationKey,
+    x25519: Box<dyn ActiveKeyExchange>,
+    /// What was sent: ML-KEM's encapsulation key, then the X25519 key.
+    share: Vec<u8>,
+}
+
+impl ActiveKeyExchange for Started {
+    /// The server took the hybrid: its share is ML-KEM's ciphertext and its X25519 key.
+    fn complete(self: Box<Self>, peer_pub_key: &[u8]) -> Result<SharedSecret, Error> {
+        let (ciphertext, x25519) = split(peer_pub_key, MLKEM768_CIPHERTEXT_LEN)?;
+        let ciphertext = Ciphertext::<MlKem768>::try_from(ciphertext).map_err(|_| invalid_share())?;
+        let Started { mlkem, x25519: classical, .. } = *self;
+        let classical = classical.complete(x25519)?;
+        // Never an error: a ciphertext that isn't the server's honest one gives a secret derived
+        // from it and the key's own random value instead (FIPS 203's implicit rejection).
+        let mut secret = mlkem.decapsulate(&ciphertext);
+        let combined = [secret.as_slice(), classical.secret_bytes()].concat();
+        secret.zeroize();
+        Ok(SharedSecret::from(combined))
+    }
+
+    /// The X25519 key, offered on its own as well.
+    fn hybrid_component(&self) -> Option<(NamedGroup, &[u8])> {
+        Some((X25519.name(), self.x25519.pub_key()))
+    }
+
+    /// The server took X25519 alone: the ML-KEM key goes unused (and is wiped).
+    fn complete_hybrid_component(self: Box<Self>, peer_pub_key: &[u8]) -> Result<SharedSecret, Error> {
+        self.x25519.complete(peer_pub_key)
+    }
+
+    fn pub_key(&self) -> &[u8] {
+        &self.share
+    }
+
+    fn ffdhe_group(&self) -> Option<FfdheGroup<'static>> {
+        None
+    }
+
+    fn group(&self) -> NamedGroup {
+        NamedGroup::X25519MLKEM768
+    }
+}
+
+/// A share's ML-KEM part (its first `mlkem_len` bytes) and its X25519 part, refused unless it
+/// has exactly their length.
+fn split(share: &[u8], mlkem_len: usize) -> Result<(&[u8], &[u8]), Error> {
+    if share.len() != mlkem_len.saturating_add(X25519_LEN) {
+        return Err(invalid_share());
+    }
+    share.split_at_checked(mlkem_len).ok_or_else(invalid_share)
+}
+
+fn invalid_share() -> Error {
+    Error::PeerMisbehaved(PeerMisbehaved::InvalidKeyShare)
+}
+
+/// The system's randomness for ML-KEM's encapsulation, whose interface takes no failure: a
+/// failure is noted (the bytes asked for left zero), and the caller throws the result away.
+#[derive(Default)]
+struct Noted {
+    failed: bool,
+}
+
+impl TryRng for Noted {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+        let mut b = [0u8; 4];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u32::from_le_bytes(b))
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+        let mut b = [0u8; 8];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u64::from_le_bytes(b))
+    }
+
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
+        if getrandom::fill(dst).is_err() {
+            dst.fill(0);
+            self.failed = true;
+        }
+        Ok(())
+    }
+}
+
+impl TryCryptoRng for Noted {}
+
+#[cfg(test)]
+mod tests;

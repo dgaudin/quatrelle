@@ -30,6 +30,11 @@ imap-proto = { workspace = true }
 lettre = { workspace = true }
 rustls = { workspace = true }
 webpki-roots = { workspace = true }
+# ML-KEM-768 (FIPS 203) for TLS's hybrid key exchange X25519MLKEM768, beside *ring*'s X25519
+# (RustCrypto, pure Rust, Apache-2.0 / MIT; its keys wiped when dropped). `zeroize` wipes the
+# secrets it hands back (already here through rustls and the S/MIME crates).
+ml-kem = { version = "0.3.4", features = ["zeroize"] }
+zeroize = "1"
 # SHA-256 and randomness for OAuth's PKCE (already rustls's crypto provider).
 ring = "0.17"
 # SHA-256 for the Teams copy's keys: chats by their id's hash, pictures by their bytes'
