@@ -68,9 +68,10 @@ pub fn subject_try(store: &Store, key: &MessageKey, subject: &str) -> Option<Sub
     tries(store, &key.account).into_iter().find(|t| t.key == *key && t.subject == subject)
 }
 
-/// A try noted, before its copy is put, over one of the same message and subject. Not written (a
-/// disk error): said in the log, and the copy put all the same; a try after puts one more, and
-/// never takes another message for it.
+/// A try noted, before its copy is put, over one of the same message and subject; the oldest
+/// make room, so the document is read back whole. Not written (a disk error): said in the log,
+/// and the copy put all the same; a try after puts one more, and never takes another message for
+/// it.
 pub fn note_subject_try(store: &Store, noted: SubjectTry) {
     let account = noted.key.account.clone();
     let mut list = tries(store, &account);
@@ -78,6 +79,15 @@ pub fn note_subject_try(store: &Store, noted: SubjectTry) {
     list.push(noted);
     let excess = list.len().saturating_sub(TRIES_MAX);
     list.drain(..excess);
+    // Each as written, with the comma after it; the brackets around.
+    let sizes: Vec<u64> = list.iter().map(|t| serde_json::to_vec(t).map_or(u64::MAX, |v| u64::try_from(v.len()).unwrap_or(u64::MAX))).collect();
+    let mut total = sizes.iter().fold(2u64, |n, s| n.saturating_add(s.saturating_add(1)));
+    let mut oldest = 0;
+    while total > TRIES_BYTES && oldest + 1 < list.len() {
+        total = total.saturating_sub(sizes.get(oldest).map_or(0, |s| s.saturating_add(1)));
+        oldest += 1;
+    }
+    list.drain(..oldest);
     if let Err(e) = store.save_account_doc(&account, SUBJECT_TRIES, &list) {
         log::warn!("{SUBJECT_TRIES}: {e}");
     }

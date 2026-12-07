@@ -522,3 +522,23 @@ fn only_a_change_not_answered_is_tried_again() {
         assert!(!e.is_retried(), "{e}");
     }
 }
+
+/// A subject change's try noted beside others filling the document nearly to its cap (it's read
+/// as the hostile file it may be): the oldest make room, and the one noted is found after,
+/// rather than the document going past its cap and none read back.
+#[test]
+fn a_try_noted_by_tries_near_the_cap_is_found_after() {
+    let padded = |n: usize| {
+        let key = MessageKey { account: "x".repeat(n), folder: "INBOX".into(), validity: 1, uid: 1 };
+        serde_json::to_vec(&vec![SubjectTry { key, subject: "Old".into(), message_id: "old@studio.example".into(), since: 2, before: Vec::new() }])
+            .unwrap()
+    };
+    // Ten bytes short of the cap.
+    let bytes = padded((1 << 20) - 10 - (padded(0).len()));
+    assert_eq!(bytes.len(), (1 << 20) - 10, "read as it is");
+    let store = Store::memory_from(vec![(format!("a1/{SUBJECT_TRIES}"), bytes)]);
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 7 };
+    let noted = SubjectTry { key: key.clone(), subject: "Paid".into(), message_id: "m@studio.example".into(), since: 3, before: Vec::new() };
+    note_subject_try(&store, noted.clone());
+    assert_eq!(subject_try(&store, &key, "Paid"), Some(noted));
+}
