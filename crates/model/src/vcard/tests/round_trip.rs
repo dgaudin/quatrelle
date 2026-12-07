@@ -118,7 +118,9 @@ fn a_picture_is_written_as_its_version_has_it() {
     let three = same_but(FULL_3, &["PHOTO"], |c| c.photo.clone_from(&photo));
     assert_eq!(three, ["PHOTO;ENCODING=b;TYPE=PNG:aGVsbG8="]);
     let four = same_but(FULL_4, &["PHOTO"], |c| c.photo.clone_from(&photo));
-    assert_eq!(four, ["PHOTO:data:image/png;base64,aGVsbG8="]);
+    // The comma escaped, as every 4.0 value's (RFC 6350 erratum 3845): unescaped, a server
+    // reading the value as a list keeps only `data:image/…`.
+    assert_eq!(four, ["PHOTO:data:image/png;base64\\,aGVsbG8="]);
 }
 
 /// What the fork used to lose on the way back: a second web page or IM address (read since), a

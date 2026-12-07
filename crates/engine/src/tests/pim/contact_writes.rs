@@ -353,3 +353,72 @@ fn a_contacts_addresses_its_server_left_out_go_and_are_said() {
     assert_eq!((s.notices.len(), card(&s, &id, "C1").card.ims.len()), (notices, 1));
     done(s);
 }
+
+/// Upstream issue #307: a contact's picture added, changed and taken away, as `contact.create`
+/// and `contact.update` take it (a picture as a `data:` URI; `""`, to take it away). One `PHOTO`
+/// at a time, in the card's own vCard form (3.0's `ENCODING=b`, else a `data:` URI with its comma
+/// escaped, as RFC 6350's erratum 3845 writes it). Not a picture, not base64, or too big:
+/// refused, the card left as it was. An Exchange account's contacts don't keep one: refused,
+/// rather than shown until the next sync takes it away; taking one away still works.
+#[test]
+fn a_contacts_picture_is_added_changed_and_taken_away() {
+    let mut s = sample_session("contact-picture");
+    let png: &[u8] = b"\x89PNG-picture";
+    let png_b64 = quatrelle_model::vcard::base64_encode(png);
+    let uri = |kind: &str, b64: &str| format!("data:image/{kind};base64,{b64}");
+    let made = s.run("contact.create", &json!({"name": "Pat Lee", "emails": ["pat@x.example"], "photo": uri("png", &png_b64)})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let photo = |s: &Session| s.find_person(&uid).unwrap().card.photo.clone();
+    let lines = |s: &Session| -> Vec<String> {
+        quatrelle_model::vcard::write(&s.find_person(&uid).unwrap().card)
+            .replace("\r\n ", "")
+            .lines()
+            .filter(|l| l.to_ascii_uppercase().starts_with("PHOTO"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(photo(&s).and_then(|p| p.bytes(1 << 20)).as_deref(), Some(png));
+    assert_eq!(lines(&s), [format!("PHOTO:data:image/png;base64\\,{png_b64}")]);
+
+    // Changed: the new one in its place, never two.
+    let jpeg: &[u8] = b"\xff\xd8\xff\xe0 another";
+    let jpeg_b64 = quatrelle_model::vcard::base64_encode(jpeg);
+    s.run("contact.update", &json!({"uid": uid, "photo": uri("jpeg", &jpeg_b64)})).unwrap();
+    assert_eq!(photo(&s).and_then(|p| p.bytes(1 << 20)).as_deref(), Some(jpeg));
+    assert_eq!(lines(&s).len(), 1);
+    // Taken away.
+    s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
+    assert!(photo(&s).is_none() && lines(&s).is_empty());
+
+    // A vCard 3.0 card (as Google's CardDAV keeps them) takes 3.0's form.
+    s.pim_mut("sample").cards.iter_mut().find(|c| c.card.uid == uid).unwrap().card.version = "3.0".into();
+    s.run("contact.update", &json!({"uid": uid, "photo": uri("png", &png_b64)})).unwrap();
+    assert_eq!(lines(&s), [format!("PHOTO;ENCODING=b;TYPE=PNG:{png_b64}")]);
+    assert_eq!(photo(&s).and_then(|p| p.bytes(1 << 20)).as_deref(), Some(png));
+
+    // Refused, and the card left as it was.
+    let big = quatrelle_model::vcard::base64_encode(&vec![0u8; 600 * 1024]);
+    for bad in
+        [uri("svg+xml", &png_b64), "data:text/plain;base64,aGk=".into(), uri("png", "@@@"), uri("png", &big), "https://pics.example/p.jpg".into()]
+    {
+        let e = s.run("contact.update", &json!({"uid": uid, "photo": bad})).unwrap_err().to_string();
+        assert!(e.contains("picture"), "{e}");
+    }
+    assert_eq!(lines(&s), [format!("PHOTO;ENCODING=b;TYPE=PNG:{png_b64}")]);
+
+    // An Exchange account's contacts (sent to Graph and EWS field by field) don't keep one.
+    assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
+    let p = s.pim_mut("sample");
+    p.carddav_home = Some("graph".into());
+    if let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) {
+        c.book = "contacts".into();
+    }
+    assert!(!s.keeps_contact_picture(None, Some(&uid)) && !s.keeps_contact_picture(Some("sample"), None));
+    let e = s.run("contact.update", &json!({"uid": uid, "photo": uri("png", &png_b64)})).unwrap_err().to_string();
+    assert!(e.contains("Exchange"), "{e}");
+    let e = s.run("contact.create", &json!({"name": "Sam", "photo": uri("png", &png_b64)})).unwrap_err().to_string();
+    assert!(e.contains("Exchange"), "{e}");
+    s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
+    assert!(lines(&s).is_empty());
+    done(s);
+}

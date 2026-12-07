@@ -73,7 +73,10 @@ pub(super) fn list_values(v: &str) -> Vec<String> {
 /// A `PHOTO` property's value and parameters, when it carries the picture itself (a link to one
 /// isn't fetched: Quatrelle never loads remote content on its own).
 pub(super) fn photo_of(value: &str, params: &[(String, String)]) -> Option<Photo> {
-    let value = value.trim();
+    // A 4.0 value's escapes undone (`base64\,`, as RFC 6350's erratum 3845 writes it, and `\;`,
+    // as Radicale writes it back): the comma left escaped, the value would be read with the
+    // backslash in its media type, and a semicolon escaped the head would not say `base64`.
+    let value = value.trim().replace("\\,", ",").replace("\\;", ";");
     let (media, b64) = match value.strip_prefix("data:") {
         // vCard 4: `data:image/jpeg;base64,…`
         Some(rest) => {

@@ -82,7 +82,9 @@ fn photo_line(ph: &Photo, three: bool) -> String {
         let kind = media.strip_prefix("image/").unwrap_or("jpeg").to_ascii_uppercase();
         format!("PHOTO;ENCODING=b;TYPE={kind}:{}", ph.base64)
     } else {
-        format!("PHOTO:data:{media};base64,{}", ph.base64)
+        // The comma escaped, as every 4.0 value's (RFC 6350 erratum 3845): unescaped, a server
+        // reading the value as a list (Radicale's vobject) keeps only `data:image/…`.
+        format!("PHOTO:data:{media};base64\\,{}", ph.base64)
     }
 }
 

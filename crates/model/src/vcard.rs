@@ -396,6 +396,19 @@ impl Card {
         self.as_written.retain(|k, _| !lists.iter().any(|p| k.starts_with(p)) || used.contains(k));
     }
 
+    /// The card's picture set to `data`, a picture of `kind` (`png`, `jpeg`, `gif`, `webp`), or
+    /// taken away (`None`; upstream issue #307). The card then has that one `PHOTO`, any it had
+    /// (inline or at a web address) gone, written in its own version's form: 4.0's `data:` URI
+    /// (its comma escaped, as a 4.0 value's are), 3.0's `ENCODING=b`. The kind isn't checked
+    /// here: the command does that.
+    pub fn set_photo(&mut self, photo: Option<(&str, &[u8])>) {
+        self.photo = photo.map(|(kind, data)| {
+            let kind: String = kind.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '+' | '.')).collect();
+            let media = if kind.is_empty() { "image/jpeg".to_string() } else { format!("image/{}", kind.to_ascii_lowercase()) };
+            Photo { media, base64: base64_encode(data) }
+        });
+    }
+
     /// Set the additional names, prefix and suffix (what Exchange and Graph keep in fields of
     /// their own, the contact form's Middle name, Title and Suffix), as [`Card::name_rest`] writes
     /// them: each unchanged stays as written (a list, `Marie,Anne`), and what `N` had past them (a

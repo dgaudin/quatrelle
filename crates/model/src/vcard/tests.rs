@@ -38,6 +38,19 @@ PHOTO;ENCODING=b;TYPE=JPEG:aGVsbG8=\r\nEND:VCARD\r\n";
     let v4 = parse("BEGIN:VCARD\nVERSION:4.0\nFN:A\nPHOTO:data:image/png;base64,aGVsbG8=\nEND:VCARD\n")[0].clone();
     assert_eq!(v4.photo.as_ref().unwrap().media, "image/png");
     assert_eq!(v4.photo.as_ref().unwrap().bytes(1024).unwrap(), b"hello");
+    // A 4.0 value's escapes, as RFC 6350's erratum 3845 writes them and Radicale writes them
+    // back: the comma and the semicolon escaped.
+    let escaped = parse("BEGIN:VCARD\nVERSION:4.0\nFN:E\nPHOTO:data:image/png\\;base64\\,aGVsbG8=\nEND:VCARD\n")[0].clone();
+    assert_eq!(escaped.photo.as_ref().unwrap().media, "image/png");
+    assert_eq!(escaped.photo.as_ref().unwrap().bytes(1024).unwrap(), b"hello");
+    // Set by a command: written as a 4.0 value (the comma escaped), and read back the same.
+    let mut set = Card { name: "F".into(), ..Default::default() };
+    set.set_photo(Some(("png", b"hello")));
+    let w = write(&set);
+    assert!(w.contains("PHOTO:data:image/png;base64\\,aGVsbG8="), "{w}");
+    assert_eq!(parse(&w)[0].photo, set.photo);
+    set.set_photo(None);
+    assert!(set.photo.is_none() && !write(&set).contains("PHOTO"));
     let big = format!("BEGIN:VCARD\nVERSION:4.0\nFN:B\nPHOTO:data:image/jpeg;base64,{}\nEND:VCARD\n", base64_encode(&vec![0u8; MAX_PHOTO + 1]));
     assert!(parse(&big)[0].photo.is_none(), "too big: read without its picture");
     // A link to a picture isn't fetched (no remote content without asking).

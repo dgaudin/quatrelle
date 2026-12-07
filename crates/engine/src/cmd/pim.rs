@@ -13,6 +13,7 @@ mod printing;
 mod sharing;
 
 pub(super) use card::card_from;
+use card::picture_kept;
 
 pub use printing::CalStyle;
 
@@ -312,14 +313,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"source": "all" | "people" | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
+            picture_kept(s, p::str(v, "account"), None, v)?;
             let c = card_from(v, quatrelle_model::vcard::Card::default())?;
             s.create_card(p::str(v, "account"), c)
         })
         .params(
-            r#"{"name": string, "given"?: string, "middle"?: string, "family"?: string, "prefix"?: string, "suffix"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "office"?: string, "title"?: string, "profession"?: string, "manager"?: string, "assistant"?: string, "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "web"?: string (the first web page), "im"?: string (the first IM address), "nickname"?: string, "spouse"?: string, "anniversary"?: "YYYY-MM-DD" | "", "note"?: string, "categories"?: [string] | "a, b", "account"?: string}"#,
+            r#"{"name": string, "given"?: string, "middle"?: string, "family"?: string, "prefix"?: string, "suffix"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "office"?: string, "title"?: string, "profession"?: string, "manager"?: string, "assistant"?: string, "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "web"?: string (the first web page), "im"?: string (the first IM address), "nickname"?: string, "spouse"?: string, "anniversary"?: "YYYY-MM-DD" | "", "note"?: string, "categories"?: [string] | "a, b", "photo"?: "data:image/png;base64,…" | "", "account"?: string}"#,
         ),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
+            picture_kept(s, None, Some(&uid), v)?;
             let current = s.find_person(&uid).map(|x| x.card).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
             let c = card_from(v, current)?;
             s.update_card(&uid, |x| *x = c)
