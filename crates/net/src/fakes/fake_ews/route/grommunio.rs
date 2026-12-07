@@ -56,6 +56,9 @@ pub struct Grommunio {
     /// A task made (`CreateItem`) keeps its `ReminderIsSet` but not its `ReminderDueBy`, which an
     /// `UpdateItem` sets.
     pub ignores_reminder_due_by_on_create: bool,
+    /// Each refusal's words (`MessageText`) begin with the server's own error number
+    /// (`E-3186: `), as gromox numbers its messages.
+    pub error_prefix: bool,
 }
 
 impl Grommunio {
@@ -78,8 +81,44 @@ impl Grommunio {
             all_properties_partial: true,
             addresses_by_index_only: true,
             ignores_reminder_due_by_on_create: true,
+            error_prefix: true,
             ..Default::default()
         }
+    }
+
+    /// An answer's refusals as the server words them: with `error_prefix`, each `MessageText`
+    /// begun with an error number, by the response code of its message (those seen: 3136 a
+    /// refusal of rights, 3186 a move between mailboxes, 3331 an unknown user, 3392 something
+    /// not found, 3499 the rest).
+    pub(crate) fn worded(&self, xml: String) -> String {
+        const OPEN: &str = "<m:MessageText>";
+        if !self.error_prefix || !xml.contains(OPEN) {
+            return xml;
+        }
+        let mut out = String::with_capacity(xml.len() + 64);
+        let mut rest = xml.as_str();
+        while let Some(at) = rest.find(OPEN) {
+            let (before, after) = rest.split_at(at.saturating_add(OPEN.len()));
+            // Its message's code: the next one before another message's words, else the last
+            // one before them.
+            let up_to_next = after.find(OPEN).and_then(|n| after.get(..n)).unwrap_or(after);
+            let code = match up_to_next.split_once("<m:ResponseCode>") {
+                Some((_, c)) => c.split('<').next(),
+                None => before.rsplit_once("<m:ResponseCode>").and_then(|(_, c)| c.split('<').next()),
+            };
+            let number = match code.map(str::trim) {
+                Some("ErrorAccessDenied") => 3136,
+                Some("ErrorCrossMailboxMoveCopy") => 3186,
+                Some("ErrorCannotFindUser") => 3331,
+                Some("ErrorItemNotFound") => 3392,
+                _ => 3499,
+            };
+            out.push_str(before);
+            out.push_str(&format!("E-{number}: "));
+            rest = after;
+        }
+        out.push_str(rest);
+        out
     }
 
     /// A calendar item, contact or task as `GetItem` gives it, `asked` its `AdditionalProperties`:

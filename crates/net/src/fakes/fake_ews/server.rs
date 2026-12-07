@@ -492,6 +492,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             return;
         }
         let header = d.version_header();
+        let grommunio = d.grommunio.clone();
         drop(d);
         // Operations Exchange answers in the response element itself, not in a list of
         // response messages: automatic replies, room lists and rooms, free/busy.
@@ -520,9 +521,9 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                 parts.concat().replace("<m:R ", &format!("<m:{tag} ")).replace("</m:R>", &format!("</m:{tag}>"))
             )
         };
-        let xml = format!(
+        let xml = grommunio.worded(format!(
             "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">{header}<s:Body><m:{name} xmlns:m=\"m\" xmlns:t=\"t\">{inner}</m:{name}></s:Body></s:Envelope>"
-        );
+        ));
         respond(&mut s, chunked, 200, &[], xml.as_bytes());
     }
 }

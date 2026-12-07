@@ -111,6 +111,26 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
 }
 
+/// A refusal's words as they're shown: without the error number a server may put before them
+/// (grommunio's `E-3499: `, `E-` and four digits and a colon), which only its makers can read;
+/// said in the log as the server gave them.
+pub(crate) fn plain_words(said: &str) -> &str {
+    let rest = said
+        .trim_start()
+        .strip_prefix("E-")
+        .and_then(|r| r.get(..4).filter(|n| n.bytes().all(|b| b.is_ascii_digit())).and_then(|_| r.get(4..)))
+        .and_then(|r| r.strip_prefix(':'))
+        .map(str::trim_start)
+        .filter(|r| !r.trim().is_empty());
+    match rest {
+        Some(words) => {
+            log::info!("ews: the server's words: {}", said.trim().chars().take(300).collect::<String>());
+            words
+        }
+        None => said,
+    }
+}
+
 /// What a `…ResponseMessage` said: a refusal in the server's words, with the fields it named
 /// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say). It
 /// reads the server's answer, hostile like any: public for the fuzz target.
@@ -118,7 +138,7 @@ pub fn check_message(m: &El) -> Result<()> {
     match m.attr("ResponseClass") {
         Some("Error") => {
             let code = m.text_of("ResponseCode").unwrap_or("");
-            let said = m.text_of("MessageText").unwrap_or(code);
+            let said = plain_words(m.text_of("MessageText").unwrap_or(code));
             let names = fields_named(m).join(", ");
             let text = match code.trim() {
                 _ if names.is_empty() => said.to_string(),

@@ -205,7 +205,7 @@ pub(crate) fn item_gone_code(code: &str) -> bool {
 fn gone(m: &El) -> Result<()> {
     let code = m.text_of("ResponseCode").unwrap_or_default();
     if m.attr("ResponseClass") == Some("Error") && item_gone_code(code) {
-        let text = m.text_of("MessageText").unwrap_or_default().trim();
+        let text = crate::ews::plain_words(m.text_of("MessageText").unwrap_or_default()).trim();
         return Err(NetError::Gone(if text.is_empty() { code.trim() } else { text }.to_string()));
     }
     Ok(())
@@ -318,7 +318,7 @@ fn refuses_recipients(code: &str, text: &str) -> bool {
 fn call_sending(c: &Client, body: &str, sending: bool) -> Result<std::result::Result<El, String>> {
     let doc = c.call(body)?;
     let m = crate::ews::messages(&doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
-    let (code, text) = (m.text_of("ResponseCode").unwrap_or_default(), m.text_of("MessageText").unwrap_or_default());
+    let (code, text) = (m.text_of("ResponseCode").unwrap_or_default(), crate::ews::plain_words(m.text_of("MessageText").unwrap_or_default()));
     gone(&m)?;
     if sending && m.attr("ResponseClass") == Some("Error") && refuses_recipients(code, text) {
         return Ok(Err(if text.trim().is_empty() { code } else { text }.trim().to_string()));
