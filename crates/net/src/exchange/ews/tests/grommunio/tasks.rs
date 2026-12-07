@@ -65,3 +65,27 @@ fn a_task_changed_here_keeps_its_categories_reminder_and_importance() {
         assert_eq!((kept.text_of("Importance"), kept.text_of("ReminderIsSet")), (Some("High"), Some("false")), "grommunio {grommunio}");
     }
 }
+
+/// A task made here with a reminder: on the server with its reminder's time, also where the
+/// server keeps only that it has one when the task is made (grommunio), and reads back so.
+#[test]
+fn a_task_made_here_keeps_its_reminders_time() {
+    use quatrelle_model::pim::{StoredTask, Task};
+    for grommunio in [false, true] {
+        let server = served(grommunio, with_report);
+        let c = signed_in(&server);
+        let at = quatrelle_jmap::utc_date("2026-12-11T07:30:00Z");
+        let new = Task { uid: "t-new".into(), subject: "Appeler le fournisseur".into(), reminder: at, ..Default::default() };
+        let pim = Pim { tasks: vec![StoredTask { task: new, dirty: true, ..Default::default() }], ..Default::default() };
+        let sync = crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let made = sync.pushed_tasks.first().map(|s| s.href.clone()).unwrap_or_default();
+        let id = made.strip_prefix("task:").unwrap_or_default().to_string();
+        let kept = server.data.lock().unwrap().pim.iter().find(|(i, _, _)| *i == id).map(|(_, _, el)| el.clone());
+        let kept = kept.unwrap_or_else(|| panic!("grommunio {grommunio}: {made} made"));
+        assert_eq!(kept.text_of("ReminderIsSet"), Some("true"), "grommunio {grommunio}");
+        assert_eq!(kept.text_of("ReminderDueBy"), Some("2026-12-11T07:30:00Z"), "grommunio {grommunio}: its reminder's time kept");
+        let read = sync.tasks.unwrap().into_iter().find(|s| s.href == made).map(|s| s.task.reminder);
+        assert_eq!(read, Some(at), "grommunio {grommunio}: read back with it");
+    }
+}

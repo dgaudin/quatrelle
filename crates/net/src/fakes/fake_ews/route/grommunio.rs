@@ -53,6 +53,9 @@ pub struct Grommunio {
     /// only the parts named one by one (`IndexedFieldURI contacts:PhysicalAddress:<part>` and its
     /// entry, `Business`, `Home` or `Other`).
     pub addresses_by_index_only: bool,
+    /// A task made (`CreateItem`) keeps its `ReminderIsSet` but not its `ReminderDueBy`, which an
+    /// `UpdateItem` sets.
+    pub ignores_reminder_due_by_on_create: bool,
 }
 
 impl Grommunio {
@@ -74,6 +77,7 @@ impl Grommunio {
             cannot_find_user: true,
             all_properties_partial: true,
             addresses_by_index_only: true,
+            ignores_reminder_due_by_on_create: true,
             ..Default::default()
         }
     }

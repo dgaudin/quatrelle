@@ -135,14 +135,36 @@ pub(super) fn task_fields(t: &Task) -> (Vec<(&'static str, String)>, Vec<&'stati
     (f, absent)
 }
 
-/// A new task in the folder `folder` names (the mailbox's Tasks, or another list's).
+/// A new task in the folder `folder` names (the mailbox's Tasks, or another list's). Its
+/// reminder's time is set again once it's made: a server may keep only that it has one when a
+/// task is made (grommunio), and keeps the time an update sets; Exchange keeps it either way.
 fn create_task(c: &Client, t: &Task, folder: &str) -> Result<(String, String)> {
     let body: String = task_fields(t).0.iter().map(|(_, x)| x.as_str()).collect();
-    c.call_one(&format!(
-        "<m:CreateItem><m:SavedItemFolderId>{folder}</m:SavedItemFolderId>\
-         <m:Items><t:Task>{body}</t:Task></m:Items></m:CreateItem>"
-    ))
-    .map(|m| new_id(&m))
+    let (id, key) = c
+        .call_one(&format!(
+            "<m:CreateItem><m:SavedItemFolderId>{folder}</m:SavedItemFolderId>\
+             <m:Items><t:Task>{body}</t:Task></m:Items></m:CreateItem>"
+        ))
+        .map(|m| new_id(&m))?;
+    let Some(at) = t.reminder.filter(|_| !id.is_empty()) else { return Ok((id, key)) };
+    let set = format!(
+        "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange><t:ItemId Id=\"{}\"/><t:Updates>\
+         <t:SetItemField>{}<t:Task><t:ReminderDueBy>{}</t:ReminderDueBy></t:Task></t:SetItemField></t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+        esc(&id),
+        path("item:ReminderDueBy"),
+        utc(at)
+    );
+    // The task is made: a time not set again is said, not a reason to make it twice.
+    match c.call_one(&set) {
+        Ok(m) => {
+            let (new, newer) = new_id(&m);
+            Ok((if new.is_empty() { id } else { new }, if newer.is_empty() { key } else { newer }))
+        }
+        Err(e) => {
+            log::info!("{}: its reminder's time wasn't set again ({e})", t.subject);
+            Ok((id, key))
+        }
+    }
 }
 
 /// A task changed field by field, over whatever the server has (as an appointment is when no

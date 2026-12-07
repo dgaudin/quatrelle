@@ -322,6 +322,9 @@ impl Data {
                     if m.name == "CalendarItem" || m.name == "Contact" || m.name == "Task" || sticky {
                         if m.name == "Task" {
                             super::tasks::after_create(&mut m);
+                            if self.grommunio.ignores_reminder_due_by_on_create {
+                                m.kids.retain(|k| k.name != "ReminderDueBy");
+                            }
                         }
                         let id = self.id("P");
                         out.push(ok(format!("<m:Items><t:{0}><t:ItemId Id=\"{id}\" ChangeKey=\"ck\"/></t:{0}></m:Items>", m.name)));
