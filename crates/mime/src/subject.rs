@@ -144,7 +144,7 @@ pub fn same_but_subject(a: &[u8], b: &[u8]) -> bool {
 /// `subject` (issue #392): `put` byte for byte but for its `Subject:` fields, and its subject
 /// reads as the one given. What's checked before the message it replaces is ever deleted.
 pub fn is_copy_of(put: &[u8], read: &[u8], subject: &str) -> bool {
-    let head = &read[..header_end(read).map_or(read.len(), |blank| blank.start)];
+    let (head, _) = split_header(read);
     let said = crate::summary_from_header(head, quatrelle_model::MessageKey::default(), quatrelle_model::Flags::default(), 0, 0).subject;
     same_but_subject(put, read) && said.trim() == clean_subject(subject)
 }

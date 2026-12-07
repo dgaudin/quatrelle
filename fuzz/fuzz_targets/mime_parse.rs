@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! A message source as it comes from a server or a file: parsed for reading, for the message
 //! list and for search, and its attachments taken out; told signed or encrypted from its header
 //! alone, never wrongly told it isn't; its protected header fields and the sender named inside
 //! taken from an entity; told a report, meeting mail or automatic reply from its
-//! source; and as an export to a data file takes it.
+//! source; given a new subject, and told the copy of another or not (issue #392); and as an
+//! export to a data file takes it.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -36,6 +38,15 @@ fuzz_target!(|raw: &[u8]| {
         let _ = mime::attachments_data(raw, &[0, 1, 5, usize::MAX], 1 << 20, 4 << 20);
         let _ = mime::with_date(raw, 0);
     }
+    // A subject changed (issue #392): the source given one, and a source read back from a server
+    // told the copy put or not, whichever way round, the input split in two too.
+    let changed = mime::with_subject(raw, "Paid \r\n[x]\u{2028}");
+    let _ = mime::same_but_subject(raw, &changed);
+    let _ = mime::same_source(raw, &changed);
+    let _ = mime::written_message_id(raw);
+    let _ = mime::is_copy_of(&changed, raw, "Paid");
+    let _ = mime::is_copy_of(raw, &changed, "Paid");
+    let _ = mime::is_copy_of(outer, entity, "Paid");
     // As an export to a data file reads it: S/MIME, a report's status, attached messages.
     let _ = quatrelle_net::pst_export::message_class(raw);
 });
