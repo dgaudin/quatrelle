@@ -262,6 +262,7 @@ impl Worker {
             if let Some(c) = &self.creds
                 && let Err(e) = c.set(&self.acc, &r)
             {
+                log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", self.acc.id);
                 self.sink
                     .emit(Event::Notice { account: self.acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
             }

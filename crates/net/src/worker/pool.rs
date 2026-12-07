@@ -362,6 +362,8 @@ impl Pool {
                 if let Some(p) = &password
                     && let Err(e) = self.creds.set(&account, &p.0)
                 {
+                    // In the log too: a notice alone was gone by the time the next start asked again (#260).
+                    log::warn!("{}: the password could not be saved in the keychain: {e}", account.id);
                     self.sink.emit(Event::Notice {
                         account: account.id.clone(),
                         message: format!("the password could not be saved in the keychain: {e}"),
@@ -373,6 +375,7 @@ impl Pool {
             Job::Start { account, password } => self.start(account, password),
             Job::SmtpPassword { account, password } => {
                 if let Err(e) = self.creds.set_smtp(&account, &password.0) {
+                    log::warn!("{}: the outgoing server's password could not be saved in the keychain: {e}", account.id);
                     self.sink.emit(Event::Notice {
                         account: account.id.clone(),
                         message: format!("the outgoing server's password could not be saved in the keychain: {e}"),
