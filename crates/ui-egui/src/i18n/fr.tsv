@@ -2119,6 +2119,7 @@ menu	View	Afficher
 	Sign and decrypt with this key again; the one in use is kept to decrypt	Signer et déchiffrer de nouveau avec cette clé ; celle en usage est gardée pour déchiffrer
 	Send my public key with my messages	Envoyer ma clé publique avec mes messages
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	Leurs logiciels de messagerie peuvent alors vérifier votre signature et chiffrer leurs réponses (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	Leurs logiciels de messagerie peuvent alors vérifier votre signature et chiffrer leurs réponses (Autocrypt). Depuis ce compte Exchange, elle est aussi jointe à votre premier message à chaque personne (un fichier .asc) : le serveur peut la retirer du message en chemin.
 	Export public key…	Exporter la clé publique…
 	A file to give those who'll write to you	Un fichier à donner à ceux qui vous écriront
 	Save a backup…	Enregistrer une sauvegarde…

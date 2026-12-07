@@ -2114,6 +2114,7 @@ folder	Conflicts	التعارضات
 	Sign and decrypt with this key again; the one in use is kept to decrypt	التوقيع وفك التشفير بهذا المفتاح من جديد؛ ويُحفظ المفتاح المستخدم لفك التشفير
 	Send my public key with my messages	إرسال مفتاحي العام مع رسائلي
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	تستطيع برامج بريدهم عندئذ التحقق من توقيعك وتشفير ردودهم إليك (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	تستطيع برامج بريدهم عندئذ التحقق من توقيعك وتشفير ردودهم إليك (Autocrypt). ومن حساب Exchange هذا، يُرفق المفتاح أيضًا برسالتك الأولى إلى كل شخص (ملف .asc): فقد يزيله الخادم من الرسالة في طريقها.
 	Export public key…	تصدير المفتاح العام…
 	A file to give those who'll write to you	ملف تعطيه لمن سيراسلك
 	Save a backup…	حفظ نسخة احتياطية…

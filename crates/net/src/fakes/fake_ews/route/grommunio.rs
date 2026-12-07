@@ -62,6 +62,9 @@ pub struct Grommunio {
     /// A contact keeps its first instant-messaging address (`ImAddress1`) only: the others given
     /// it, made or changed, are let go without a word.
     pub single_im_address: bool,
+    /// A message sent reaches its recipients without the header fields the server doesn't know
+    /// (`Autocrypt:`, any `X-…`), taken off on the way; the copy kept in Sent has them still.
+    pub strips_unknown_headers_on_delivery: bool,
 }
 
 impl Grommunio {
@@ -86,6 +89,7 @@ impl Grommunio {
             ignores_reminder_due_by_on_create: true,
             error_prefix: true,
             single_im_address: true,
+            strips_unknown_headers_on_delivery: true,
             ..Default::default()
         }
     }
@@ -100,6 +104,34 @@ impl Grommunio {
             list.kids.retain(|e| e.attr("Key") == Some("ImAddress1"));
         }
         contact.kids.retain(|k| k.name != "ImAddresses" || !k.kids.is_empty());
+    }
+
+    /// A message sent as its recipients receive it: with `strips_unknown_headers_on_delivery`,
+    /// without its `Autocrypt:` and `X-…` header fields (their folded lines too); its parts as
+    /// they were.
+    pub(crate) fn delivered(&self, raw: &[u8]) -> Vec<u8> {
+        if !self.strips_unknown_headers_on_delivery {
+            return raw.to_vec();
+        }
+        let mut out = Vec::with_capacity(raw.len());
+        let (mut rest, mut dropping) = (raw, false);
+        while !rest.is_empty() {
+            let end = rest.windows(2).position(|w| w == b"\r\n").map_or(rest.len(), |at| at.saturating_add(2));
+            let (line, after) = rest.split_at(end);
+            if line == b"\r\n" {
+                out.extend_from_slice(rest);
+                break;
+            }
+            if !line.starts_with(b" ") && !line.starts_with(b"\t") {
+                let name = line.split(|b| *b == b':').next().unwrap_or_default().to_ascii_lowercase();
+                dropping = name == b"autocrypt" || name.starts_with(b"x-");
+            }
+            if !dropping {
+                out.extend_from_slice(line);
+            }
+            rest = after;
+        }
+        out
     }
 
     /// An answer's refusals as the server words them: with `error_prefix`, each `MessageText`

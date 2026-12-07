@@ -580,6 +580,9 @@ impl Session {
         if c.sign || c.encrypt {
             d.seven_bit = true;
         }
+        // An Exchange account's OpenPGP key goes attached too, to whoever hasn't had it: its server
+        // may take the Autocrypt header off on the way.
+        self.with_key_attached(&c, &mut d);
         let (raw, from) = self.compose_bytes(&c, &d)?;
         // The account's OpenPGP key goes along, for answers to be encrypted (Autocrypt).
         let raw = self.with_autocrypt(&c, raw);

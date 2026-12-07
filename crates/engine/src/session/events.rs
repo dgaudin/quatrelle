@@ -442,6 +442,7 @@ impl Session {
                 self.scam_body(&key, None);
             }
             Event::Sent { id, .. } => {
+                self.key_attached_sent(id);
                 if let Some(c) = self.compose_by_id(id) {
                     self.finish_sent(&c, true);
                 } else {

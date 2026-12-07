@@ -2118,6 +2118,7 @@ menu	View	Просмотр
 	Sign and decrypt with this key again; the one in use is kept to decrypt	Снова подписывать и расшифровывать этим ключом; текущий сохраняется для расшифровки
 	Send my public key with my messages	Отправлять мой открытый ключ с моими письмами
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	Тогда их почтовые программы смогут проверить вашу подпись и зашифровать ответы вам (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	Тогда их почтовые программы смогут проверить вашу подпись и зашифровать ответы вам (Autocrypt). С этой учётной записи Exchange он также прикладывается к вашему первому письму каждому человеку (файл .asc): сервер может убрать его из письма по пути.
 	Export public key…	Экспортировать открытый ключ…
 	A file to give those who'll write to you	Файл для тех, кто будет вам писать
 	Save a backup…	Сохранить резервную копию…

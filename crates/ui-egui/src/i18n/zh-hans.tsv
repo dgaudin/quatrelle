@@ -2116,6 +2116,7 @@ menu	View	查看
 	Sign and decrypt with this key again; the one in use is kept to decrypt	重新用此密钥签名和解密；正在使用的密钥保留用于解密
 	Send my public key with my messages	随我的邮件发送我的公钥
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	这样对方的邮件程序就能验证你的签名，并加密给你的回复（Autocrypt）。
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	这样对方的邮件程序就能验证你的签名，并加密给你的回复（Autocrypt）。从这个 Exchange 帐户发出时，它还会作为附件（.asc 文件）随你发给每个人的第一封邮件一起发送：服务器可能会在途中把它从邮件中去掉。
 	Export public key…	导出公钥…
 	A file to give those who'll write to you	一个交给将给你写信的人的文件
 	Save a backup…	保存备份…

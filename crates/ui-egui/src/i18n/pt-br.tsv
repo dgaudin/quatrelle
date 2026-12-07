@@ -2118,6 +2118,7 @@ folder	Conflicts	Conflitos
 	Sign and decrypt with this key again; the one in use is kept to decrypt	Assinar e descriptografar de novo com esta chave; a que está em uso é guardada para descriptografar
 	Send my public key with my messages	Enviar minha chave pública com minhas mensagens
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	Os programas de e-mail delas poderão verificar sua assinatura e criptografar as respostas para você (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	Os programas de e-mail delas poderão verificar sua assinatura e criptografar as respostas para você (Autocrypt). Desta conta do Exchange, ela também vai anexada à sua primeira mensagem para cada pessoa (um arquivo .asc): o servidor pode retirá-la da mensagem no caminho.
 	Export public key…	Exportar chave pública…
 	A file to give those who'll write to you	Um arquivo para dar a quem vai escrever para você
 	Save a backup…	Salvar um backup…

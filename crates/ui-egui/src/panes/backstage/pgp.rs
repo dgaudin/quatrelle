@@ -157,19 +157,21 @@ pub(super) fn pgp(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: 
             });
         }
         if c.keys.iter().any(|k| k.in_use) {
-            setting_row(
-                ui,
-                t,
-                false,
-                name(t, tl!("Send my public key with my messages")),
-                Some(note(t, tl!("Their mail programs can then check your signature and encrypt their answers to you (Autocrypt)."))),
-                |ui| {
-                    let mut on = c.autocrypt;
-                    if widgets::switch(ui, t, &mut on, tl!("Send my public key with my messages")).changed() {
-                        acts.push(Action::Run("pgp.options", json!({"account": id, "autocrypt": on})));
-                    }
-                },
-            );
+            // From an Exchange account, the key goes attached too (its server may take the
+            // header off): said where the option is.
+            let said = if a.config.ews.is_some() {
+                tl!(
+                    "Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way."
+                )
+            } else {
+                tl!("Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).")
+            };
+            setting_row(ui, t, false, name(t, tl!("Send my public key with my messages")), Some(note(t, said)), |ui| {
+                let mut on = c.autocrypt;
+                if widgets::switch(ui, t, &mut on, tl!("Send my public key with my messages")).changed() {
+                    acts.push(Action::Run("pgp.options", json!({"account": id, "autocrypt": on})));
+                }
+            });
         }
         people(s, t, ui, &id, &c, acts);
     });

@@ -33,11 +33,37 @@ pub struct AccountPgp {
     pub keys: Vec<OwnKey>,
     /// Its mail carries the public key in an `Autocrypt:` header (on once a key is made).
     pub autocrypt: bool,
+    /// Who an Exchange account's public key went to attached ([`Session::with_key_attached`]).
+    #[serde(skip_serializing_if = "KeySent::is_empty")]
+    pub key_sent: KeySent,
 }
 
 impl Default for AccountPgp {
     fn default() -> AccountPgp {
-        AccountPgp { keys: Vec::new(), autocrypt: true }
+        AccountPgp { keys: Vec::new(), autocrypt: true, key_sent: KeySent::default() }
+    }
+}
+
+/// At most this many correspondents are kept as having had the key attached: past that, the
+/// first ones are let go (and get it again).
+pub const KEY_SENT_MAX: usize = 5000;
+
+/// At most this many messages with the key attached are waiting to be sent: past that, what
+/// was waiting is let go (its recipients get the key again).
+const KEY_GOING_MAX: usize = 256;
+
+/// The correspondents a key went to attached: the key's fingerprint, then their addresses (in
+/// lower case), in the order they had it. Another key in use, and the list starts again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct KeySent {
+    pub fingerprint: String,
+    pub to: Vec<String>,
+}
+
+impl KeySent {
+    pub fn is_empty(&self) -> bool {
+        self.to.is_empty()
     }
 }
 
@@ -84,6 +110,9 @@ pub(crate) struct PgpState {
     /// Whether the message being written can go encrypted to everyone, and what that was
     /// worked out from (a digest).
     reach: Option<(u64, Reach)>,
+    /// Messages on their way with an Exchange account's key attached, by message being written:
+    /// the account, the key's fingerprint and who had it, kept once the message is sent.
+    key_going: HashMap<u64, (String, String, Vec<String>)>,
 }
 
 impl PgpState {
@@ -158,7 +187,13 @@ impl Session {
 
     /// What the OpenPGP card shows of `account`.
     pub fn pgp_card(&self, account: &str) -> PgpCard {
-        let p = self.pgp_settings(account);
+        // Its keys and options only: not the (long) list of who had the key attached.
+        let p = self
+            .pgp
+            .accounts
+            .get(account)
+            .map(|p| AccountPgp { keys: p.keys.clone(), autocrypt: p.autocrypt, ..AccountPgp::default() })
+            .unwrap_or_default();
         let now = self.clock.now;
         let expires_soon =
             p.keys.iter().find(|k| k.in_use).and_then(|k| k.info.expires).filter(|end| end.saturating_sub(now) <= openpgp::EXPIRY_WARNING_SECS);

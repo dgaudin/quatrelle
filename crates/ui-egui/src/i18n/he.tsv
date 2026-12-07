@@ -2114,6 +2114,7 @@ folder	Conflicts	התנגשויות
 	Sign and decrypt with this key again; the one in use is kept to decrypt	לחתום ולפענח שוב עם המפתח הזה; המפתח שבשימוש נשמר לפענוח
 	Send my public key with my messages	שליחת המפתח הציבורי שלי עם ההודעות שלי
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	תוכנות הדואר שלהם יוכלו אז לבדוק את החתימה שלכם ולהצפין אליכם את התשובות (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	תוכנות הדואר שלהם יוכלו אז לבדוק את החתימה שלכם ולהצפין אליכם את התשובות (Autocrypt). מחשבון Exchange זה, המפתח גם מצורף להודעה הראשונה שלכם לכל אדם (קובץ .asc): השרת עלול להסיר אותו מההודעה בדרך.
 	Export public key…	ייצוא המפתח הציבורי…
 	A file to give those who'll write to you	קובץ לתת למי שיכתבו לכם
 	Save a backup…	שמירת גיבוי…

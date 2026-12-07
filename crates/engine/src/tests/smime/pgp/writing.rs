@@ -402,3 +402,66 @@ Content-Type: text/plain; charset=utf-8\r\n\r\n{}\r\n",
     assert!(c.body.contains("BEGIN PGP MESSAGE") && !c.encrypt, "{}", c.body);
     done(s);
 }
+
+/// An Exchange account's public key goes attached as well, to whoever hasn't had it from it: its
+/// server may take the `Autocrypt:` header off on the way (grommunio does), which the sender
+/// can't see. Once to each correspondent, again once the key changes; not with the option off,
+/// and not from an account whose server keeps the header (IMAP's).
+#[test]
+fn an_exchange_accounts_key_goes_attached_once_to_each() {
+    let mut s = sample_session("pgp-ews-key-attached");
+    let ews = json!({"email": "riley@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"});
+    let id = s.run("account.add", &ews).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("pgp.create", &json!({"account": id})).unwrap();
+    let riley = answer_make(&mut s);
+    let send = |s: &mut Session, account: &str, to: &str| -> Vec<u8> {
+        s.run("mail.new", &json!({"account": account, "to": to})).unwrap();
+        s.run("compose.update", &json!({"subject": "Hello", "body": "Hi."})).unwrap();
+        s.run("compose.send", &json!({})).unwrap();
+        let jobs = s.take_jobs();
+        let raw = jobs.into_iter().find_map(|j| match j {
+            Job::Send { raw, .. } => Some(raw),
+            _ => None,
+        });
+        // Sent: the window closes, for the next one.
+        if let Some(c) = s.compose.as_ref().map(|c| c.id) {
+            s.apply(Event::Sent { account: account.to_string(), id: c });
+        }
+        raw.unwrap_or_else(|| panic!("sent to {to}"))
+    };
+    let keys = |raw: &[u8]| quatrelle_mime::pgp::key_parts(raw).len();
+    let first = send(&mut s, &id, "Bo <bo@studio.example>");
+    assert_eq!(keys(&first), 1, "attached to Bo's first");
+    assert_eq!(autocrypt_of(&first), [("riley@contoso.example".to_string(), riley.info.fingerprint.clone())], "and in the header");
+    let text = String::from_utf8_lossy(&first);
+    assert!(text.contains("filename=\"riley@contoso.example.asc\""), "{text}");
+    assert_eq!(keys(&send(&mut s, &id, "bo@studio.example")), 0, "Bo has it");
+    assert_eq!(keys(&send(&mut s, &id, "bo@studio.example, Ana <ana@studio.example>")), 1, "Ana hasn't");
+    // Not sent: Dan gets it with the message sent again.
+    s.run("mail.new", &json!({"account": id, "to": "dan@studio.example"})).unwrap();
+    s.run("compose.update", &json!({"subject": "Hello", "body": "Hi."})).unwrap();
+    s.run("compose.send", &json!({})).unwrap();
+    let written = s.compose.as_ref().unwrap().id;
+    s.take_jobs();
+    s.apply(Event::SendFailed { account: id.clone(), id: written, error: "timeout".into(), unconfirmed: false });
+    s.run("compose.send", &json!({})).unwrap();
+    let again = s.take_jobs().into_iter().find_map(|j| match j {
+        Job::Send { raw, .. } => Some(raw),
+        _ => None,
+    });
+    assert_eq!(keys(&again.unwrap()), 1, "Dan never had it");
+    s.apply(Event::Sent { account: id.clone(), id: written });
+    assert_eq!(keys(&send(&mut s, &id, "dan@studio.example")), 0, "now he has");
+    // Kept: Quatrelle opened again, Bo and Ana have it still.
+    let store = s.store.clone().unwrap();
+    drop(s);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.take_jobs();
+    assert_eq!(keys(&send(&mut s, &id, "ana@studio.example")), 0, "kept");
+    // The option off: neither header nor file.
+    s.run("pgp.options", &json!({"account": id, "autocrypt": false})).unwrap();
+    let off = send(&mut s, &id, "eve@studio.example");
+    assert_eq!((keys(&off), autocrypt_of(&off).len()), (0, 0));
+    done(s);
+}

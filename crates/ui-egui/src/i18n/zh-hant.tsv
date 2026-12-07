@@ -2119,6 +2119,7 @@ folder	Conflicts	衝突
 	Sign and decrypt with this key again; the one in use is kept to decrypt	重新用此金鑰簽署和解密；正在使用的金鑰保留用於解密
 	Send my public key with my messages	隨我的郵件寄送我的公開金鑰
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	這樣對方的郵件程式就能驗證你的簽章，並加密給你的回覆（Autocrypt）。
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	這樣對方的郵件程式就能驗證你的簽章，並加密給你的回覆（Autocrypt）。從這個 Exchange 帳戶寄出時，它還會作為附件（.asc 檔案）隨你寄給每個人的第一封郵件一起寄出：伺服器可能會在途中把它從郵件中移除。
 	Export public key…	匯出公開金鑰…
 	A file to give those who'll write to you	一個交給將寫信給你的人的檔案
 	Save a backup…	儲存備份…

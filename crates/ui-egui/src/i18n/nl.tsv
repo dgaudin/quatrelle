@@ -2115,6 +2115,7 @@ menu	View	Weergeven
 	Sign and decrypt with this key again; the one in use is kept to decrypt	Weer met deze sleutel ondertekenen en ontsleutelen; de gebruikte wordt bewaard om te ontsleutelen
 	Send my public key with my messages	Mijn openbare sleutel met mijn berichten meesturen
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	Hun e-mailprogramma's kunnen dan uw handtekening controleren en hun antwoorden aan u versleutelen (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	Hun e-mailprogramma's kunnen dan uw handtekening controleren en hun antwoorden aan u versleutelen (Autocrypt). Vanaf dit Exchange-account wordt hij ook bijgevoegd bij uw eerste bericht aan elke persoon (een .asc-bestand): de server kan hem onderweg uit het bericht halen.
 	Export public key…	Openbare sleutel exporteren…
 	A file to give those who'll write to you	Een bestand voor wie u gaat schrijven
 	Save a backup…	Een back-up opslaan…

@@ -2115,6 +2115,7 @@ folder	Conflicts	競合
 	Sign and decrypt with this key again; the one in use is kept to decrypt	このキーでもう一度署名と復号を行います。使用中のキーは復号用に保持されます
 	Send my public key with my messages	自分の公開鍵をメッセージに添える
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	相手のメールソフトがあなたの署名を確認し、返信を暗号化できるようになります (Autocrypt)。
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	相手のメールソフトがあなたの署名を確認し、返信を暗号化できるようになります (Autocrypt)。この Exchange アカウントからは、各相手への最初のメッセージにも添付されます (.asc ファイル)。サーバーが途中でメッセージから取り除くことがあるためです。
 	Export public key…	公開鍵をエクスポート…
 	A file to give those who'll write to you	あなたにメールを送る人に渡すファイル
 	Save a backup…	バックアップを保存…

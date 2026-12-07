@@ -388,6 +388,7 @@ impl Data {
                     }
                     let id = self.id("I");
                     if send {
+                        self.delivered.push(self.grommunio.delivered(&raw));
                         self.sent.push(raw.clone());
                         self.sent_from.push(author);
                     }
@@ -421,6 +422,8 @@ impl Data {
                             it.draft = false;
                             let subject = quatrelle_mime::parse(&it.raw).map(|p| p.subject).unwrap_or_default();
                             let (raw, vote) = (it.raw.clone(), it.vote.clone());
+                            let delivered = self.grommunio.delivered(&raw);
+                            self.delivered.push(delivered);
                             self.sent.push(raw);
                             self.votes.push((subject, vote));
                             out.push(ok(String::new()));

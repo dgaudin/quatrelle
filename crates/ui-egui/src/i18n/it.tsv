@@ -2117,6 +2117,7 @@ folder	Conflicts	Conflitti
 	Sign and decrypt with this key again; the one in use is kept to decrypt	Firma e decrittografa di nuovo con questa chiave; quella in uso viene conservata per decrittografare
 	Send my public key with my messages	Invia la mia chiave pubblica con i miei messaggi
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	I loro programmi di posta potranno così verificare la tua firma e crittografare le risposte per te (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	I loro programmi di posta potranno così verificare la tua firma e crittografare le risposte per te (Autocrypt). Da questo account Exchange viene anche allegata al tuo primo messaggio a ogni persona (un file .asc): il server può toglierla dal messaggio lungo il percorso.
 	Export public key…	Esporta chiave pubblica…
 	A file to give those who'll write to you	Un file da dare a chi ti scriverà
 	Save a backup…	Salva un backup…

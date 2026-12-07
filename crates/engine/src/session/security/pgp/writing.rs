@@ -196,7 +196,7 @@ impl Session {
     /// that can be encrypted to, sends it along (`pgp.options`), and the message is from the
     /// account's own address (Autocrypt's key is for the From address).
     pub(crate) fn with_autocrypt(&self, c: &Compose, raw: Vec<u8>) -> Vec<u8> {
-        if !self.pgp_active(&c.account) || !self.pgp_settings(&c.account).autocrypt {
+        if !self.pgp_active(&c.account) || !self.pgp.accounts.get(&c.account).is_some_and(|p| p.autocrypt) {
             return raw;
         }
         let (Some(own), Some(a)) = (self.pgp_key(&c.account), self.account(&c.account)) else { return raw };
@@ -207,6 +207,67 @@ impl Session {
         }
         let Ok(small) = openpgp::minimal(&own.public, &email) else { return raw };
         [openpgp::autocrypt::header(&email, &small, false).as_bytes(), &raw].concat()
+    }
+
+    /// An Exchange account's public key, attached as well as said in the `Autocrypt:` header
+    /// ([`Session::with_autocrypt`], same conditions), when the message goes to someone who
+    /// hasn't had it from the account: a server may take the header off on the way (grommunio
+    /// does, keeping it in the copy in Sent), and the sender can't tell. Each correspondent gets
+    /// it once the message is sent (one that fails takes it again), then again once the key
+    /// changes; a message carrying it already (`compose.attachPublicKey`) gets no second copy.
+    /// Other accounts' servers keep the header.
+    pub(crate) fn with_key_attached(&mut self, c: &Compose, d: &mut mime::Draft) {
+        self.pgp.key_going.remove(&c.id);
+        let Some(a) = self.account(&c.account).filter(|a| a.config.ews.is_some()) else { return };
+        let email = a.config.email.trim().to_string();
+        if email.is_empty() || !self.pgp_active(&c.account) || !self.pgp.accounts.get(&c.account).is_some_and(|p| p.autocrypt) {
+            return;
+        }
+        let Some(own) = self.pgp_key(&c.account).filter(|k| k.info.encryptable(self.clock.now).is_ok()) else { return };
+        let (public, fingerprint) = (own.public.clone(), own.info.fingerprint.clone());
+        if !self.compose_from(c).email.trim().eq_ignore_ascii_case(&email) {
+            return;
+        }
+        let me = email.to_ascii_lowercase();
+        let had = |who: &str| {
+            self.pgp.accounts.get(&c.account).is_some_and(|p| p.key_sent.fingerprint == fingerprint && p.key_sent.to.iter().any(|t| t == who))
+        };
+        let mut new: Vec<String> = Vec::new();
+        for r in d.recipients() {
+            let r = r.trim().to_ascii_lowercase();
+            if !r.is_empty() && r != me && !had(&r) && !new.contains(&r) {
+                new.push(r);
+            }
+        }
+        if new.is_empty() {
+            return;
+        }
+        let Ok(armored) = openpgp::armored_public(&public) else { return };
+        let name = format!("{email}.asc");
+        if !d.attachments.iter().any(|x| x.mime == PGP_KEYS && x.name.eq_ignore_ascii_case(&name)) {
+            d.attachments.push(OutAttachment { name, mime: PGP_KEYS.into(), data: armored.into_bytes(), ..Default::default() });
+        }
+        if self.pgp.key_going.len() >= KEY_GOING_MAX {
+            self.pgp.key_going.clear();
+        }
+        self.pgp.key_going.insert(c.id, (c.account.clone(), fingerprint, new));
+    }
+
+    /// A message sent (`id`, the one written): who had the account's key attached in it is kept.
+    pub(crate) fn key_attached_sent(&mut self, id: u64) {
+        let Some((account, fingerprint, to)) = self.pgp.key_going.remove(&id) else { return };
+        let Some(p) = self.pgp.accounts.get_mut(&account) else { return };
+        if p.key_sent.fingerprint != fingerprint {
+            p.key_sent = KeySent { fingerprint, to: Vec::new() };
+        }
+        for who in to {
+            if !p.key_sent.to.contains(&who) {
+                p.key_sent.to.push(who);
+            }
+        }
+        let over = p.key_sent.to.len().saturating_sub(KEY_SENT_MAX);
+        p.key_sent.to.drain(..over);
+        self.save_pgp(&account);
     }
 
     /// The account's public key attached to the message being written, once (`<address>.asc`,

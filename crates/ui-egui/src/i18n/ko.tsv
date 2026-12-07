@@ -2117,6 +2117,7 @@ folder	Conflicts	충돌
 	Sign and decrypt with this key again; the one in use is kept to decrypt	이 키로 다시 서명하고 해독합니다. 사용 중인 키는 해독용으로 보관됩니다
 	Send my public key with my messages	내 메시지에 공개 키 함께 보내기
 	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt).	상대의 메일 프로그램이 내 서명을 확인하고 답장을 암호화할 수 있습니다 (Autocrypt).
+	Their mail programs can then check your signature and encrypt their answers to you (Autocrypt). From this Exchange account, it's also attached to your first message to each person (a .asc file): the server may take it out of the message on the way.	상대의 메일 프로그램이 내 서명을 확인하고 답장을 암호화할 수 있습니다 (Autocrypt). 이 Exchange 계정에서는 각 상대에게 보내는 첫 메시지에도 첨부됩니다 (.asc 파일): 서버가 전달 중에 메시지에서 제거할 수 있습니다.
 	Export public key…	공개 키 내보내기…
 	A file to give those who'll write to you	나에게 메일을 보낼 사람에게 줄 파일
 	Save a backup…	백업 저장…

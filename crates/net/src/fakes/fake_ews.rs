@@ -73,6 +73,8 @@ pub struct Data {
     pub pim: Vec<(String, String, El)>,
     /// MIME sources sent.
     pub sent: Vec<Vec<u8>>,
+    /// The same as their recipients receive them (a server may take header fields off).
+    pub delivered: Vec<Vec<u8>>,
     /// Votes sent: (subject, choice).
     pub votes: Vec<(String, String)>,
     /// (state, start, end, message)
@@ -402,6 +404,7 @@ impl Default for Data {
             items: Vec::new(),
             pim: Vec::new(),
             sent: Vec::new(),
+            delivered: Vec::new(),
             votes: Vec::new(),
             oof: ("Disabled".into(), String::new(), String::new(), String::new(), String::new(), "All".into()),
             basic: false,
