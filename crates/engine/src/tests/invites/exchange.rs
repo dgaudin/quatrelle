@@ -211,3 +211,61 @@ fn an_answer_refused_while_the_servers_copy_has_it_is_given() {
         done(s);
     }
 }
+
+/// Gap 11: Exchange's single appointment is kept here as `UID#start`, while a guest's answer and
+/// the organizer's cancellation name the meeting by its UID alone. Neither found it: an answer
+/// was "the event isn't in your calendar", and a cancellation left the appointment on the server
+/// and its message in the Inbox. Now each finds it, told from another single item of that UID
+/// (a series sent as separate items) by its start; a stranger still can't cancel it.
+#[test]
+fn an_answer_or_a_cancellation_finds_a_single_appointment_kept_by_its_start() {
+    let mut s = on_exchange("exchange-single-by-start", false);
+    let zoe =
+        |partstat: &str| Attendee { email: "zoe@contoso.example".into(), name: "Zoe Park".into(), partstat: partstat.into(), ..Default::default() };
+    // The user's own meeting, Zoe its guest; Ana's, the user hers, on two days (two items).
+    let trailer = CalEvent {
+        uid: "trailer@studio.example".into(),
+        summary: "Trailer review".into(),
+        start: NOW + 2 * 86_400,
+        end: NOW + 2 * 86_400 + 3600,
+        organizer: Some(Attendee { email: "riley@studio.example".into(), name: "Riley".into(), ..Default::default() }),
+        attendees: vec![zoe("NEEDS-ACTION")],
+        ..Default::default()
+    };
+    let grade = grade_review();
+    let later = CalEvent { start: grade.start + WEEK, end: grade.end + WEEK, ..grade.clone() };
+    let kept = |e: &CalEvent, href: &str| StoredEvent { href: href.into(), ..servers_copy(e, false) };
+    let all = vec![kept(&trailer, "S1"), kept(&grade, "S2"), kept(&later, "S3")];
+    s.apply_dav("sample", &DavSync { events: all, ..read(&kept(&trailer, "S1")) });
+    assert_eq!(s.pim["sample"].events.len(), 3);
+
+    // Zoe's answer is recorded on the user's meeting.
+    deliver(&mut s, 1, ("Zoe Park", "zoe@contoso.example"), "REPLY", &[CalEvent { attendees: vec![zoe("ACCEPTED")], ..trailer.clone() }], NOW);
+    assert_eq!(s.run("invite.apply", &json!({})).unwrap()["recorded"], "ACCEPTED");
+    let mine = copies(&s, &trailer.uid);
+    let [one] = &mine[..] else { panic!("{mine:?}") };
+    assert_eq!(one.event.attendees.iter().find(|a| a.email == "zoe@contoso.example").map(|a| a.partstat.as_str()), Some("ACCEPTED"));
+
+    // A stranger's cancellation of Ana's meeting changes nothing.
+    let cancelled = |e: &CalEvent| CalEvent { status: "CANCELLED".into(), sequence: 1, ..e.clone() };
+    deliver(&mut s, 2, ("Mallory", "mallory@evil.example"), "CANCEL", &[cancelled(&later)], NOW);
+    assert!(s.run("invite.apply", &json!({})).is_err());
+    assert_eq!(copies(&s, &grade.uid).len(), 2, "not cancelled by a stranger");
+
+    // Ana cancels the later day: that item goes from the server, the other stays, and the
+    // cancellation leaves the Inbox.
+    deliver(&mut s, 3, ANA, "CANCEL", &[cancelled(&later)], NOW);
+    let out = s.run("invite.apply", &json!({})).unwrap();
+    assert_eq!(out["removed"], true, "{out}");
+    assert!(out["moved"].as_u64().unwrap_or(0) >= 1, "the cancellation is put away: {out}");
+    let hrefs: Vec<&str> = s.pim["sample"].deleted.iter().map(|t| t.href.as_str()).collect();
+    assert_eq!(hrefs, ["S3"]);
+    let left = copies(&s, &grade.uid);
+    let [first] = &left[..] else { panic!("{left:?}") };
+    assert_eq!(first.href, "S2");
+    // The one left is found even moved since (its start no longer the one cancelled).
+    deliver(&mut s, 4, ANA, "CANCEL", &[CalEvent { start: grade.start + 3600, end: grade.end + 3600, ..cancelled(&grade) }], NOW);
+    assert_eq!(s.run("invite.apply", &json!({})).unwrap()["removed"], true);
+    assert!(copies(&s, &grade.uid).is_empty());
+    done(s);
+}

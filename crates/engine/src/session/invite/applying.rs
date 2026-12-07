@@ -13,7 +13,10 @@ impl Session {
         let (cal, sender) = self.message_invitation(&key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         let inv = self.invite().ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         let uid = inv.event.uid.clone();
-        let Some(account) = self.stored_parts(&uid).map(|(a, _)| a.to_string()) else {
+        // The UID it's kept under here: Exchange keeps a single appointment as `UID#start`, which
+        // then stands alone for whatever of the meeting the message names.
+        let found = self.kept_uid(&uid, named_start(&inv.event)).and_then(|kept| Some((self.stored_parts(&kept)?.0.to_string(), kept)));
+        let Some((account, kept)) = found else {
             return match inv.method.as_str() {
                 "CANCEL" => Ok(serde_json::json!({"removed": false})),
                 "REPLY" => Err(CmdError::Disabled("the event isn't in your calendar".into())),
@@ -23,6 +26,7 @@ impl Session {
         if let Some(p) = self.invite_problem(&cal, &sender) {
             return Err(CmdError::Disabled(p.reason().into()));
         }
+        let single = kept != uid;
         match inv.method.as_str() {
             "CANCEL" => {
                 // Cancelled by the organizer: no answer is sent. The whole series, or the
@@ -31,10 +35,10 @@ impl Session {
                 let cancelled: Vec<Option<i64>> = cancelled_parts.iter().map(|e| e.recurrence_id).collect();
                 let p = self.pim_mut(&account);
                 let mut remote = false;
-                if cancelled.iter().any(Option::is_none) {
-                    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid).cloned().collect();
+                if single || cancelled.iter().any(Option::is_none) {
+                    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == kept).cloned().collect();
                     remote |= delete_items(p, &gone);
-                    p.events.retain(|e| e.event.uid != uid);
+                    p.events.retain(|e| e.event.uid != kept);
                 } else {
                     for at in cancelled.into_iter().flatten() {
                         remote |= drop_occurrence(p, &uid, at);
@@ -51,7 +55,7 @@ impl Session {
                 let who = inv.replier.ok_or_else(|| CmdError::Disabled("the answer names no one".into()))?;
                 let p = self.pim_mut(&account);
                 let mut remote = false;
-                for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == inv.event.recurrence_id) {
+                for e in p.events.iter_mut().filter(|e| e.event.uid == kept && (single || e.event.recurrence_id == inv.event.recurrence_id)) {
                     match e.event.attendees.iter_mut().find(|a| a.email.eq_ignore_ascii_case(&who.email)) {
                         Some(a) => a.partstat = who.partstat.clone(),
                         None => e.event.attendees.push(Attendee { rsvp: false, ..who.clone() }),

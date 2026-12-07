@@ -103,6 +103,11 @@ fn answer_for(uid: &str, answered: &str) -> bool {
     if answered.contains('#') { uid == answered } else { same_meeting(uid, answered) }
 }
 
+/// Where a message's part of a meeting is: the occurrence it names, else its start.
+fn named_start(e: &CalEvent) -> i64 {
+    e.recurrence_id.unwrap_or(e.start)
+}
+
 /// The message's version is older than the stored one.
 fn older(msg: &CalEvent, stored: &CalEvent) -> bool {
     msg.sequence < stored.sequence || (msg.sequence == stored.sequence && msg.dtstamp > 0 && stored.dtstamp > 0 && msg.dtstamp < stored.dtstamp)
@@ -164,6 +169,36 @@ impl Session {
         })
     }
 
+    /// The UID a meeting a message names (`uid`, at `at`: its start, or the occurrence it names)
+    /// is kept under here: `uid` itself, else an Exchange single appointment's `UID#start` — the
+    /// one starting at `at` where several share the UID (a series sent as separate items), else
+    /// the only one. An answer or a cancellation names the meeting by its UID alone, and found
+    /// nothing kept so.
+    fn kept_uid(&self, uid: &str, at: i64) -> Option<String> {
+        let all = || self.pim.values().flat_map(|p| p.events.iter());
+        if uid.is_empty() {
+            return None;
+        }
+        if all().any(|e| e.event.uid == uid) {
+            return Some(uid.to_string());
+        }
+        let mut singles: Vec<(&str, bool)> = all()
+            .filter_map(|e| {
+                let start = e.event.uid.strip_prefix(uid)?.strip_prefix('#')?.parse::<i64>().ok()?;
+                Some((e.event.uid.as_str(), start == at || e.event.start == at))
+            })
+            .collect();
+        singles.sort_unstable();
+        singles.dedup();
+        if let [(one, _)] = singles.as_slice() {
+            return Some(one.to_string());
+        }
+        match singles.iter().filter(|(_, starts)| *starts).collect::<Vec<_>>().as_slice() {
+            [(one, _)] => Some(one.to_string()),
+            _ => None,
+        }
+    }
+
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.
     fn invite_problem(&self, cal: &ICalendar, sender: &str) -> Option<InviteProblem> {
         let uid = cal.events.first().map(|e| e.uid.as_str())?;
@@ -173,12 +208,17 @@ impl Session {
             Some("REQUEST" | "CANCEL") => {
                 // A new invitation can come from anyone; what's in the calendar changes only
                 // from its organizer, and only for something newer.
-                let (_, parts) = self.stored_parts(uid)?;
+                // A cancellation finds an appointment kept by its start too (`kept_uid`).
+                let at = msg.iter().find(|e| e.recurrence_id.is_none()).or_else(|| msg.first()).map(|e| named_start(e))?;
+                let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(uid, at)? } else { uid.to_string() };
+                let (_, parts) = self.stored_parts(&kept)?;
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
                 if !master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender)) {
                     return Some(InviteProblem::NotFromOrganizer);
                 }
-                let stale = msg.iter().any(|m| parts.iter().any(|s| s.event.recurrence_id == m.recurrence_id && older(m, &s.event)));
+                // An appointment of its own stands for whatever of the meeting the message names.
+                let single = kept != uid;
+                let stale = msg.iter().any(|m| parts.iter().any(|s| (single || s.event.recurrence_id == m.recurrence_id) && older(m, &s.event)));
                 stale.then_some(InviteProblem::OutOfDate)
             }
             _ => None,
@@ -196,7 +236,9 @@ impl Session {
         }
         let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
         let mine = self.my_addresses();
-        let parts = self.stored_parts(&event.uid).map(|(_, p)| p).unwrap_or_default();
+        // An answer or a cancellation finds an appointment kept by its start too.
+        let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(&event.uid, named_start(&event)) };
+        let parts = kept.and_then(|k| self.stored_parts(&k).map(|(_, p)| p)).unwrap_or_default();
         let kept =
             parts.iter().find(|e| e.event.recurrence_id == event.recurrence_id).or_else(|| parts.iter().find(|e| e.event.recurrence_id.is_none()));
         let stored = kept.map(|e| e.event.clone());
