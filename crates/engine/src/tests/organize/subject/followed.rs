@@ -83,6 +83,35 @@ fn the_copy_coming_in_is_not_new_mail() {
     assert!(flagged_by_a_rule(&s.take_jobs(), 9), "the rule ran on it");
 }
 
+/// While the copy is awaited, mail coming in with the message's Message-ID but another subject (a
+/// second delivery, or a sender who knows the Message-ID) is new mail: announced, and the rule
+/// runs on it. One with the subject asked is the copy, and only one: a second is new mail.
+#[test]
+fn mail_with_the_message_id_is_the_copy_only_with_the_subject_asked() {
+    let (mut s, account, key, _) = changed("subject-same-id-other");
+    flag_anas_mail(&mut s);
+    let copy = the_copy(&mut s, &key);
+    let stranger = Summary { received: NOW, ..copy_of(MAIL, &key, 9, "Invoice 42 again", Flags::default()) };
+    listed(&mut s, &account, 10, vec![copy.clone(), stranger.clone()]);
+    assert_eq!(s.new_mail.iter().map(|m| m.key.uid).collect::<Vec<_>>(), [9], "the copy isn't announced; the other one is");
+    let jobs = s.take_jobs();
+    assert!(!flagged_by_a_rule(&jobs, 8) && flagged_by_a_rule(&jobs, 9), "{jobs:?}");
+    // The rule's change kept by the account's thread, and told back.
+    let store = s.store.clone().unwrap();
+    for j in jobs {
+        if let Job::Apply { account, op } = j {
+            store.add_op(&account, op.clone()).unwrap();
+            for folder in store.apply_op(&account, &op).unwrap() {
+                s.apply(Event::FolderChanged { account: account.clone(), folder });
+            }
+        }
+    }
+    let twin = Summary { received: NOW, ..copy_of(MAIL, &key, 10, "Paid", Flags::default()) };
+    listed(&mut s, &account, 11, vec![copy, stranger, twin]);
+    assert!(s.new_mail.iter().any(|m| m.key.uid == 10), "a second one with the subject asked is announced: {:?}", s.new_mail);
+    assert!(flagged_by_a_rule(&s.take_jobs(), 10), "the rule ran on it");
+}
+
 /// The copy listed (by the server's push) before the server's word: not new mail either, and the
 /// message open follows it rather than closing; the word coming after changes nothing more.
 #[test]

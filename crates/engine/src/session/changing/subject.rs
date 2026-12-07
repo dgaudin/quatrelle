@@ -34,13 +34,40 @@ fn key_tag(key: &MessageKey) -> String {
     format!("\0{}\0{}:{}", key.folder, key.validity, key.uid)
 }
 
+/// A message whose copy is awaited: what tells the copy as it comes in.
+#[derive(Debug)]
+struct Awaited {
+    key: MessageKey,
+    /// Its Message-ID, the copy's.
+    id: String,
+    /// The subject asked, the copy's.
+    subject: String,
+    /// The one taken for its copy: only one is.
+    taken: Option<MessageKey>,
+}
+
+impl Awaited {
+    /// Whether `m` is (or may be) this message's copy: in its folder, not itself, with its
+    /// Message-ID and the subject asked; the one taken already, or the first.
+    fn told(&self, m: &Summary) -> bool {
+        self.key.account == m.key.account
+            && self.key.folder == m.key.folder
+            && self.key.uid != m.key.uid
+            && self.id == m.message_id
+            && quatrelle_mime::clean_subject(&m.subject) == quatrelle_mime::clean_subject(&self.subject)
+            && self.taken.as_ref().is_none_or(|t| *t == m.key)
+    }
+}
+
 /// What the session keeps of the subjects changed here that make a copy on the server (IMAP,
 /// JMAP), so the copy is followed and never taken for mail arriving. Bounded throughout.
 #[derive(Debug, Default)]
 pub(crate) struct Subjects {
-    /// Messages whose copy is awaited, each with its Message-ID: until the server says where the
-    /// copy went ([`Event::Replaced`]), refuses the change, or makes it with none.
-    awaited: VecDeque<(MessageKey, String)>,
+    /// Messages whose copy is awaited: until the server says where the copy went
+    /// ([`Event::Replaced`]), refuses the change, or makes it with none. Told by its Message-ID,
+    /// which a sender chooses, and the subject asked: mail with the one and not the other is
+    /// mail arriving.
+    awaited: VecDeque<Awaited>,
     /// Copies the server said it put, until each is seen coming in.
     copies: VecDeque<MessageKey>,
     /// Messages replaced, as they were and as they are, until the window has followed them
@@ -49,35 +76,36 @@ pub(crate) struct Subjects {
 }
 
 impl Subjects {
-    /// Message `key`'s copy is awaited in its folder, found by its Message-ID `id`.
-    fn awaiting(&mut self, key: &MessageKey, id: &str) {
-        self.awaited.retain(|(k, _)| k != key);
+    /// Message `key`'s copy is awaited in its folder, found by its Message-ID `id` and the
+    /// subject asked, `subject`.
+    fn awaiting(&mut self, key: &MessageKey, id: &str, subject: &str) {
+        self.awaited.retain(|a| a.key != *key);
         if self.awaited.len() >= AWAITED_MAX {
             self.awaited.pop_front();
         }
-        self.awaited.push_back((key.clone(), id.to_string()));
+        self.awaited.push_back(Awaited { key: key.clone(), id: id.to_string(), subject: subject.to_string(), taken: None });
     }
 
-    /// The Message-ID message `key`'s copy is awaited by.
-    fn awaited_id(&self, key: &MessageKey) -> Option<&str> {
-        self.awaited.iter().find(|(k, _)| k == key).map(|(_, id)| id.as_str())
+    /// What message `key`'s copy is awaited by.
+    fn awaited(&self, key: &MessageKey) -> Option<&Awaited> {
+        self.awaited.iter().find(|a| a.key == *key)
     }
 
     /// Whether message `key`'s copy is awaited (tests).
     #[cfg(test)]
     pub(crate) fn awaits(&self, key: &MessageKey) -> bool {
-        self.awaited_id(key).is_some()
+        self.awaited(key).is_some()
     }
 
     /// No copy of message `key` is coming (refused, or made with none): mail coming in with its
     /// Message-ID is mail arriving again.
     fn no_copy(&mut self, key: &MessageKey) {
-        self.awaited.retain(|(k, _)| k != key);
+        self.awaited.retain(|a| a.key != *key);
     }
 
     /// The server put message `from`'s copy under `to`: it's told by its key from then.
     fn copy_said(&mut self, from: &MessageKey, to: &MessageKey) {
-        self.awaited.retain(|(k, _)| k != from);
+        self.awaited.retain(|a| a.key != *from);
         if !self.copies.contains(to) {
             if self.copies.len() >= AWAITED_MAX {
                 self.copies.pop_front();
@@ -91,15 +119,20 @@ impl Subjects {
     }
 
     /// Whether `m`, come into its folder, is the copy of a message whose subject was changed here:
-    /// one the server said (taken off then), or one awaited, by its Message-ID (awaited until the
-    /// server's word comes: the message open follows it when it's listed first).
+    /// one the server said (taken off then), or one awaited, by its Message-ID and the subject
+    /// asked, the first such only (awaited until the server's word comes: the message open
+    /// follows it when it's listed first).
     pub(crate) fn is_copy(&mut self, m: &Summary) -> bool {
         if let Some(i) = self.copies.iter().position(|k| *k == m.key) {
             self.copies.remove(i);
             return true;
         }
-        !m.message_id.is_empty()
-            && self.awaited.iter().any(|(k, id)| k.account == m.key.account && k.folder == m.key.folder && k.uid != m.key.uid && *id == m.message_id)
+        if m.message_id.is_empty() {
+            return false;
+        }
+        let Some(a) = self.awaited.iter_mut().find(|a| a.told(m)) else { return false };
+        a.taken = Some(m.key.clone());
+        true
     }
 }
 
@@ -172,7 +205,7 @@ impl Session {
             Ok(()) => {
                 self.subject_shown(&key, &subject);
                 if self.makes_copy(&account) && !message_id.is_empty() {
-                    self.subjects.awaiting(&key, &message_id);
+                    self.subjects.awaiting(&key, &message_id, &subject);
                 }
                 Ok(())
             }
@@ -346,15 +379,15 @@ impl Session {
     }
 
     /// The message open, gone from `list`, and its copy listed in its place before the server's
-    /// word ([`Event::Replaced`]): only one whose copy is awaited, by its Message-ID in the same
-    /// folder.
+    /// word ([`Event::Replaced`]): only one whose copy is awaited, by its Message-ID and the
+    /// subject asked in the same folder.
     pub(crate) fn copy_listed_in(&self, list: &[Arc<Summary>]) -> Option<(MessageKey, MessageKey)> {
         let from = &self.reading.as_ref().filter(|_| self.search.is_none())?.key;
-        let id = self.subjects.awaited_id(from)?;
+        let awaited = self.subjects.awaited(from)?;
         if list.iter().any(|m| m.key == *from) {
             return None;
         }
-        let copy = list.iter().find(|m| m.key.account == from.account && m.key.folder == from.folder && m.key != *from && m.message_id == id)?;
+        let copy = list.iter().find(|m| awaited.told(m))?;
         Some((from.clone(), copy.key.clone()))
     }
 
