@@ -404,15 +404,41 @@ pub const RECENT_SEARCHES: usize = 10;
 /// Whether a search asks for mail waiting for a reply (`Some(true)`), or for mail that isn't
 /// (`Some(false)`, `-is:awaiting`), as one of the terms that must all match.
 pub(super) fn awaiting_wanted(q: &str) -> Option<bool> {
-    Query::parse(q).clauses.iter().find(|c| c.term == quatrelle_model::search::Term::Awaiting).map(|c| !c.negated)
+    Query::parse(q).clauses.iter().find(|c| asks_awaiting(&c.term)).map(|c| !c.negated)
 }
 
-/// Whether a search term asks for mail waiting for a reply (on its own or among others).
+/// Whether a search term asks for mail waiting for a reply (on its own, in a list or in a
+/// group).
 fn asks_awaiting(t: &quatrelle_model::search::Term) -> bool {
     use quatrelle_model::search::Term;
     match t {
         Term::Awaiting => true,
         Term::AnyOf(any) => any.iter().any(asks_awaiting),
+        Term::All(all) => all.iter().any(|c| asks_awaiting(&c.term)),
+        _ => false,
+    }
+}
+
+/// Whether a search term looks for words a server was surely asked: a word or phrase anywhere or
+/// in the senders, recipients or subject, alone or as a list of them (IMAP's OR, JMAP's) when
+/// `lists` says the server is asked a list — not Exchange, which never is; a group is never
+/// asked.
+pub(super) fn asks_field_words(t: &quatrelle_model::search::Term, lists: bool) -> bool {
+    use quatrelle_model::search::{Field, Term};
+    let field = |f: &Field| matches!(f, Field::Any | Field::From | Field::To | Field::Subject | Field::Body);
+    match t {
+        Term::Words(f, _) | Term::Phrase(f, _) => field(f),
+        // As `net::sync::imap_criteria` asks one: each a word or a phrase, sixteen at most.
+        Term::AnyOf(any) => {
+            lists
+                && !any.is_empty()
+                && any.len() <= 16
+                && any.iter().all(|t| match t {
+                    Term::Words(f, w) => w.len() == 1 && field(f),
+                    Term::Phrase(f, p) => !p.is_empty() && field(f),
+                    _ => false,
+                })
+        }
         _ => false,
     }
 }

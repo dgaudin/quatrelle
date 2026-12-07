@@ -55,3 +55,72 @@ fn server_finds_are_checked_against_the_dates() {
     }
     done(s);
 }
+
+/// A list of words in From, or an `OR` of them, is asked of an IMAP server as its OR and trusted
+/// there; Exchange is never asked a list or a group, so what it finds for one is checked here
+/// (upstream #300).
+#[test]
+fn server_finds_for_a_list_or_an_or_are_trusted_on_imap_and_checked_on_exchange() {
+    let mut s = sample_session("server-list-or");
+    let now = s.clock.now;
+    let found = |uid: u32, subject: &str, date: i64| Summary {
+        key: MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid },
+        subject: subject.into(),
+        from: EmailAddress::new("Oana Quill", "oana@studio.example"),
+        date,
+        ..Default::default()
+    };
+    // The sample account's server is asked the list: its find is trusted.
+    for q in ["from:oana,quill needle", "from:oana OR subject:quill"] {
+        s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+        s.apply(Event::Found {
+            account: "sample".into(),
+            query: q.into(),
+            items: vec![found(9_101, "Quill old", 86_400), found(9_102, "Quill new", now)],
+            error: None,
+        });
+        let shown: Vec<&str> = s.list.iter().map(|m| m.subject.as_str()).collect();
+        assert_eq!(shown.len(), 2, "{q}: the server's finds are trusted: {shown:?}");
+    }
+    // An Exchange account: a list is never asked, what it found for one is checked here.
+    let p = json!({"email": "riley@contoso.example", "password": "pw", "ews": "https://ews.contoso.example/EWS/Exchange.asmx"});
+    let x = s.run("account.add", &p).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::Folders {
+        account: x.clone(),
+        folders: vec![quatrelle_model::Folder {
+            account: x.clone(),
+            path: "INBOX".into(),
+            role: FolderRole::Inbox,
+            selectable: true,
+            ..Default::default()
+        }],
+    });
+    let xkey = |uid: u32| MessageKey { account: x.clone(), folder: "INBOX".into(), validity: 1, uid };
+    let mut st = s.store.as_ref().unwrap().load_folder(&x, "INBOX").unwrap();
+    st.validity = 1;
+    st.messages = vec![Summary {
+        key: xkey(7),
+        subject: "Old figures".into(),
+        from: EmailAddress::new("Joana Smith", "j.smith@corp.example"),
+        date: 86_400,
+        ..Default::default()
+    }];
+    s.store.as_ref().unwrap().save_folder(&x, "INBOX", &st).unwrap();
+    s.apply(Event::FolderChanged { account: x.clone(), folder: "INBOX".into() });
+    s.run("search.run", &json!({"query": "from:oana,quill figures", "scope": "all"})).unwrap();
+    s.apply(Event::Found {
+        account: x.clone(),
+        query: "from:oana,quill figures".into(),
+        items: vec![Summary {
+            key: xkey(7),
+            subject: "Old figures".into(),
+            from: EmailAddress::new("Joana Smith", "j.smith@corp.example"),
+            date: 86_400,
+            ..Default::default()
+        }],
+        error: None,
+    });
+    let shown: Vec<&str> = s.list.iter().map(|m| m.subject.as_str()).collect();
+    assert!(!shown.contains(&"Old figures"), "Exchange's find for a list it wasn't asked is checked here: {shown:?}");
+    done(s);
+}

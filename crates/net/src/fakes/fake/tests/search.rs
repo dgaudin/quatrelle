@@ -35,6 +35,16 @@ fn a_query_becomes_imap_search_keys() {
     // list (NOT of both would need an OR).
     assert_eq!(imap_criteria("is:complete"), Some(vec![a("KEYWORD"), a("$FollowUpComplete"), a("UNFLAGGED")]));
     assert_eq!(imap_criteria("-is:complete"), None);
+    // `OR` across fields is IMAP's OR; a plain group is spread out as its terms, one holding an
+    // `OR` or negated is left to the list, which checks what comes back (PR #300).
+    assert_eq!(imap_criteria("from:ana OR subject:plan"), Some(vec![a("OR"), a("FROM"), st("ana"), a("SUBJECT"), st("plan")]));
+    assert_eq!(imap_criteria("(from:ana is:unread) OR subject:plan budget"), Some(vec![a("TEXT"), st("budget")]));
+    assert_eq!(imap_criteria("(from:ana is:unread)"), Some(vec![a("FROM"), st("ana"), a("UNSEEN")]));
+    assert_eq!(imap_criteria("-(from:ana is:unread)"), None);
+    assert_eq!(
+        quatrelle_jmap::search_filter("from:ana OR subject:plan"),
+        Some(serde_json::json!({"operator": "AND", "conditions": [{"operator": "OR", "conditions": [{"from": "ana"}, {"subject": "plan"}]}]}))
+    );
     assert_eq!(
         quatrelle_jmap::search_filter("is:complete"),
         Some(serde_json::json!({"operator": "AND", "conditions": [{"hasKeyword": "$FollowUpComplete"}, {"notKeyword": "$flagged"}]}))

@@ -11,13 +11,21 @@ impl Query {
     /// The words the index can narrow by: words of positive text clauses, [folded](fold_word)
     /// as the index holds them.
     pub fn index_words(&self) -> Vec<String> {
-        let mut v = Vec::new();
-        for c in self.clauses.iter().filter(|c| !c.negated) {
-            match &c.term {
+        fn words_of(t: &Term, negated: bool, v: &mut Vec<String>) {
+            if negated {
+                return;
+            }
+            match t {
                 Term::Words(_, w) => v.extend(w.iter().map(|w| fold_word(w).into_owned()).filter(|w| !w.is_empty())),
                 Term::Phrase(_, p) => v.extend(tokens(p).map(Cow::into_owned)),
+                Term::AnyOf(ts) => ts.iter().for_each(|t| words_of(t, negated, v)),
+                Term::All(cs) => cs.iter().for_each(|c| words_of(&c.term, c.negated, v)),
                 _ => {}
             }
+        }
+        let mut v = Vec::new();
+        for c in &self.clauses {
+            words_of(&c.term, c.negated, &mut v);
         }
         v
     }
@@ -26,10 +34,15 @@ impl Query {
     /// [resolved](Query::resolve)); a query without any holds for every message. What a server
     /// found for the query's words is checked by this, as the servers aren't asked the dates.
     pub fn dates_hold(&self, m: &Summary) -> bool {
-        self.clauses.iter().all(|c| match &c.term {
-            Term::Date(spec) => spec.holds(if spec.sent { m.date } else { m.received_at() }).unwrap_or(false) != c.negated,
-            _ => true,
-        })
+        fn holds(t: &Term, negated: bool, m: &Summary) -> bool {
+            match t {
+                Term::Date(spec) => spec.holds(if spec.sent { m.date } else { m.received_at() }).unwrap_or(false) != negated,
+                Term::AnyOf(ts) => ts.iter().any(|t| holds(t, negated, m)),
+                Term::All(cs) => cs.iter().all(|c| holds(&c.term, negated != c.negated, m)),
+                _ => true,
+            }
+        }
+        self.clauses.iter().all(|c| holds(&c.term, c.negated, m))
     }
 
     pub fn matches(&self, doc: &Doc<'_>) -> bool {
@@ -40,11 +53,16 @@ impl Query {
     /// body alone, words that must be missing, or addresses (matched inside words). Plain words
     /// looked for anywhere are settled by the index.
     pub fn needs_body(&self) -> bool {
-        self.clauses.iter().any(|c| match &c.term {
-            Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Body, _) => true,
-            Term::Words(Field::Any, ws) => c.negated || ws.iter().any(|w| w.contains(['@', '.'])),
-            _ => false,
-        })
+        fn needs(t: &Term, negated: bool) -> bool {
+            match t {
+                Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Body, _) => true,
+                Term::Words(Field::Any, ws) => negated || ws.iter().any(|w| w.contains(['@', '.'])),
+                Term::AnyOf(ts) => ts.iter().any(|t| needs(t, negated)),
+                Term::All(cs) => cs.iter().any(|c| needs(&c.term, negated != c.negated)),
+                _ => false,
+            }
+        }
+        self.clauses.iter().any(|c| needs(&c.term, c.negated))
     }
 }
 
@@ -90,6 +108,7 @@ fn clause_matches(term: &Term, doc: &Doc<'_>) -> bool {
         Term::Size(true, b) => u64::from(m.size) > *b,
         Term::Size(false, b) => u64::from(m.size) < *b,
         Term::AnyOf(ts) => ts.iter().any(|t| clause_matches(t, doc)),
+        Term::All(cs) => cs.iter().all(|c| clause_matches(&c.term, doc) != c.negated),
         // Folded a letter at a time on both sides, white space as one space: the phrase's signs
         // stay as typed, and a line break in the text is a space.
         Term::Phrase(f, p) => fold_spaced(&field_text(f, doc)).contains(fold_spaced(p).as_str()),

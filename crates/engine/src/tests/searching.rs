@@ -579,3 +579,21 @@ fn the_assistant_summarizes_in_the_interface_language() {
     assert!(system.contains("Write in the language the email is written in"), "{system}");
     done(s);
 }
+
+/// `OR` and brackets in a search (upstream #300): `a OR b` finds either, a group joins its
+/// terms, `-( … )` negates them, and `OR` binds closer than the terms around it.
+#[test]
+fn a_search_takes_or_and_brackets() {
+    let mut s = sample_session("search-or-brackets");
+    let all = |s: &mut Session, q: &str| s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap()["results"].as_u64().unwrap() as usize;
+    let plain = all(&mut s, "deepseek");
+    let or = all(&mut s, "deepseek OR zidane");
+    assert!(or >= plain, "OR finds at least what one side does");
+    let grouped = all(&mut s, "(deepseek OR zidane) is:read");
+    assert!(grouped <= or, "a group joins its terms: {grouped} <= {or}");
+    let neg = all(&mut s, "deepseek -(is:unread)");
+    assert!(neg <= plain, "a negated group narrows: {neg} <= {plain}");
+    // A group that never closed reads as its terms.
+    assert_eq!(all(&mut s, "(deepseek is:read"), all(&mut s, "deepseek is:read"));
+    done(s);
+}

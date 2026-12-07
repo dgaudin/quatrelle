@@ -379,10 +379,15 @@ impl Session {
             // The servers can't tell what's waiting for a reply: checked here.
             let awaiting = super::searching::awaiting_wanted(&q).map(|on| (on, self.awaiting_now()));
             let hits = hits.into_iter().filter(|k| awaiting.as_ref().is_none_or(|(on, set)| set.contains(k) == *on));
-            let dated = self.search_query(&q);
+            // As each kind of server was asked it: an Exchange account's lists and groups are
+            // checked here (its search leaves them out), an IMAP or JMAP server's word lists are
+            // trusted (asked as its OR).
+            let (full, asked_lists, not_asked) = self.server_check(&q);
             for key in hits.filter(|k| !have.contains(k)) {
+                let exchange = self.account(&key.account).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
+                let recheck = if exchange { &not_asked } else { &asked_lists };
                 if let Some(m) = self.summary_where(&key)
-                    && dated.dates_hold(&m)
+                    && Self::server_find_holds(&full, recheck, &m, awaiting.as_ref().is_some_and(|(_, set)| set.contains(&key)))
                 {
                     found.push(m);
                 }
@@ -408,13 +413,19 @@ impl Session {
         }
         // The server's own findings, after the local ones (Outlook merges them so): a message
         // whose body is here shows once, from the index.
-        if let Some((q, _)) = &self.search
-            && let Some((found_for, found)) = &self.found
+        if let (Some((q, _)), Some((found_for, found))) = (self.search.clone(), self.found.clone())
             && found_for == q
         {
-            // The servers aren't asked the dates: what they found outside them isn't listed.
-            let dated = self.search_query(q);
-            for m in found.iter().filter(|m| dated.dates_hold(m)) {
+            // The servers aren't asked the dates, and Exchange no list or group either: what
+            // they found outside what they were surely asked isn't listed.
+            let (full, asked_lists, not_asked) = self.server_check(&q);
+            let awaiting = super::searching::awaiting_wanted(&q).map(|on| (on, self.awaiting_now()));
+            for m in &found {
+                let exchange = self.account(&m.key.account).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
+                let recheck = if exchange { &not_asked } else { &asked_lists };
+                if !Self::server_find_holds(&full, recheck, m, awaiting.as_ref().is_some_and(|(_, set)| set.contains(&m.key))) {
+                    continue;
+                }
                 let known = list.iter().any(|x| x.key == m.key || (!x.message_id.is_empty() && x.message_id == m.message_id));
                 if !known {
                     list.push(Arc::new(m.clone()));

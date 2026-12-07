@@ -99,6 +99,7 @@ fn summaries_answer(q: &Query) -> bool {
         match t {
             Term::Words(f, _) | Term::Phrase(f, _) => matches!(f, Field::From | Field::To | Field::Subject),
             Term::AnyOf(ts) => ts.iter().all(on_summary),
+            Term::All(cs) => cs.iter().all(|c| on_summary(&c.term)),
             _ => true,
         }
     }
@@ -155,21 +156,43 @@ impl Session {
         let mut query = Query::parse(q);
         use quatrelle_model::search::Term;
         let both = |c: &quatrelle_model::organize::Category| [c.keyword.clone(), quatrelle_model::keyword_for(&c.name)];
-        for c in &mut query.clauses {
-            if let Term::Keyword(k) = &c.term
+        // Inside groups and `OR`s too.
+        query.each_term_mut(|t| {
+            if let Term::Keyword(k) = t
                 && let Some(cat) = self.category(k)
             {
-                c.term = Term::Categorized(both(cat).to_vec());
+                *t = Term::Categorized(both(cat).to_vec());
             }
-            if let Term::Categorized(ks) = &mut c.term
+            if let Term::Categorized(ks) = t
                 && ks.is_empty()
             {
                 *ks = self.prefs.categories.iter().flat_map(both).collect();
             }
-        }
+        });
         // `received:2024` is the year where the user is.
         query.resolve(&self.clock);
         query
+    }
+
+    /// The query as the index reads it, and the parts of it a server's finds are checked against
+    /// here: [`Self::search_query`] whole, what was surely asked of an IMAP or JMAP server (a word
+    /// list as its OR is), and what was asked of an Exchange one (never a list or a group, its
+    /// search leaves them out).
+    pub(crate) fn server_check(&self, q: &str) -> (Query, Query, Query) {
+        let full = self.search_query(q);
+        let trusting = |lists: bool| {
+            let mut query = full.clone();
+            query.clauses.retain(|c| c.negated || !super::asks_field_words(&c.term, lists));
+            query
+        };
+        (full.clone(), trusting(true), trusting(false))
+    }
+
+    /// Whether a server's find for the query holds here: the dates, and the parts the server
+    /// wasn't surely asked (checked against the summary; words looked for anywhere are known to
+    /// be there, as the index says).
+    pub(crate) fn server_find_holds(full: &Query, recheck: &Query, m: &Summary, awaiting: bool) -> bool {
+        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, indexed: true, awaiting })
     }
 
     /// A slice more of the search's index (whatever is left, for a search asked for at once), and

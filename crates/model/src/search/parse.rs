@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Reading what's typed in the search box into a [`Query`].
 
+use super::grouping;
 use super::*;
 
 pub(super) fn split_tokens(input: &str) -> Vec<String> {
@@ -62,9 +63,10 @@ const FIELDS: &[&str] = &[
     "before",
 ];
 
-/// True for a bare `field:` (optionally negated) still missing its value.
+/// True for a bare `field:` (optionally negated, or opening a group: `(from:`) still missing its
+/// value.
 fn field_waiting(tok: &str) -> bool {
-    let name = tok.strip_prefix('-').unwrap_or(tok);
+    let name = tok.trim_start_matches(['(', '-']);
     name.strip_suffix(':').is_some_and(|k| FIELDS.iter().any(|f| f.eq_ignore_ascii_case(k)) || dates::field(k).is_some())
 }
 
@@ -77,16 +79,23 @@ fn yes_no(v: &str) -> Option<bool> {
 }
 
 /// `larger:2 MB` as one word: a unit after a space belongs to the size before it (it was a
-/// size of 2 bytes and the word "mb").
+/// size of 2 bytes and the word "mb"). In a group too: `(larger:10 KB)`, the unit carrying the
+/// brackets that close groups open (`grouping::pieces` takes them off).
 fn size_units_joined(tokens: Vec<String>) -> Vec<String> {
     let bare_size = |tok: &str| {
-        let t = tok.strip_prefix('-').unwrap_or(tok).to_ascii_lowercase();
+        let t = tok.trim_start_matches(['(', '-']).to_ascii_lowercase();
         let v = t.strip_prefix("larger:").or_else(|| t.strip_prefix("smaller:"));
         v.is_some_and(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
     };
     let mut out: Vec<String> = Vec::with_capacity(tokens.len());
+    // Groups open, so a `)` counts only while one is.
+    let mut open = 0usize;
     for t in tokens {
-        let unit = matches!(t.to_ascii_lowercase().as_str(), "b" | "k" | "kb" | "m" | "mb" | "g" | "gb");
+        let body = t.trim_start_matches(['(', '-']);
+        open = open.saturating_add(t.get(..t.len() - body.len()).unwrap_or_default().matches('(').count()).min(grouping::MAX_DEPTH);
+        let closes = (t.len() - t.trim_end_matches(')').len()).min(open);
+        open -= closes;
+        let unit = t.get(..t.len() - closes).is_some_and(|u| matches!(u.to_ascii_lowercase().as_str(), "b" | "k" | "kb" | "m" | "mb" | "g" | "gb"));
         match out.last_mut() {
             Some(prev) if unit && bare_size(prev) => prev.push_str(&t),
             _ => out.push(t),
@@ -198,52 +207,56 @@ fn date_term(spec: Option<DateSpec>, value: &str, tok: &str, problems: &mut Vec<
 
 impl Query {
     pub fn parse(input: &str) -> Query {
-        let mut clauses = Vec::new();
         let mut problems = Vec::new();
-        for tok in size_units_joined(split_tokens(input)).into_iter().take(64) {
-            let (negated, tok) = match tok.strip_prefix('-') {
-                Some(rest) if !rest.is_empty() => (true, rest.to_string()),
-                _ => (false, tok),
-            };
-            let term = match tok.split_once(':') {
-                Some((k, v)) if !v.is_empty() && !k.starts_with('"') => {
-                    match dates::field(k).map_or_else(|| k.to_ascii_lowercase(), str::to_string).as_str() {
-                        "received" => date_term(dates::period(v), v, &tok, &mut problems),
-                        "sent" | "date" => date_term(dates::period(v).map(|s| DateSpec { sent: true, ..s }), v, &tok, &mut problems),
-                        "after" => date_term(dates::after(v), v, &tok, &mut problems),
-                        "before" => date_term(dates::before(v), v, &tok, &mut problems),
-                        "from" => list_term(Field::From, v),
-                        "to" | "cc" => list_term(Field::To, v),
-                        "larger" => size(v).map(|b| Term::Size(true, b)),
-                        "smaller" => size(v).map(|b| Term::Size(false, b)),
-                        "subject" => text_term(Field::Subject, v),
-                        "body" => text_term(Field::Body, v),
-                        "has" if v.eq_ignore_ascii_case("attachment") || v.eq_ignore_ascii_case("attachments") => Some(Term::HasAttachment(true)),
-                        "hasattachment" | "hasattachments" => yes_no(v).map(Term::HasAttachment),
-                        "is" => match v.to_ascii_lowercase().as_str() {
-                            "unread" => Some(Term::Unread(true)),
-                            "read" => Some(Term::Unread(false)),
-                            "flagged" => Some(Term::Flagged(true)),
-                            "unflagged" => Some(Term::Flagged(false)),
-                            "pinned" => Some(Term::Keyword(crate::PINNED.to_string())),
-                            "complete" | "completed" => Some(Term::Complete),
-                            "important" => Some(Term::Important),
-                            "categorized" | "categorised" => Some(Term::Categorized(Vec::new())),
-                            "awaiting" | "awaitingreply" | "unanswered" => Some(Term::Awaiting),
-                            _ => text_term(Field::Any, &tok),
-                        },
-                        "isread" => yes_no(v).map(|b| Term::Unread(!b)),
-                        "isflagged" => yes_no(v).map(Term::Flagged),
-                        "keyword" | "category" | "label" | "tag" => Some(Term::Keyword(v.trim_matches('"').to_string())),
-                        _ => text_term(Field::Any, &tok),
-                    }
-                }
-                _ => text_term(Field::Any, &tok),
-            };
-            if let Some(term) = term {
-                clauses.push(Clause { term, negated });
-            }
-        }
+        let tokens = size_units_joined(split_tokens(input));
+        let pieces = grouping::pieces(tokens.into_iter().take(64));
+        let clauses = grouping::build(pieces, &mut |tok| term_of(tok, &mut problems));
         Query { clauses, problems }
     }
+}
+
+/// One term as typed (`-from:ana`, `is:unread`, a word, the brackets peeled off by
+/// [`grouping::pieces`]), or nothing when it was left out (a date that isn't one, said in
+/// `problems`).
+fn term_of(tok: String, problems: &mut Vec<Problem>) -> Option<Clause> {
+    let (negated, tok) = match tok.strip_prefix('-') {
+        Some(rest) if !rest.is_empty() => (true, rest.to_string()),
+        _ => (false, tok),
+    };
+    let term = match tok.split_once(':') {
+        Some((k, v)) if !v.is_empty() && !k.starts_with('"') => {
+            match dates::field(k).map_or_else(|| k.to_ascii_lowercase(), str::to_string).as_str() {
+                "received" => date_term(dates::period(v), v, &tok, problems),
+                "sent" | "date" => date_term(dates::period(v).map(|s| DateSpec { sent: true, ..s }), v, &tok, problems),
+                "after" => date_term(dates::after(v), v, &tok, problems),
+                "before" => date_term(dates::before(v), v, &tok, problems),
+                "from" => list_term(Field::From, v),
+                "to" | "cc" => list_term(Field::To, v),
+                "larger" => size(v).map(|b| Term::Size(true, b)),
+                "smaller" => size(v).map(|b| Term::Size(false, b)),
+                "subject" => text_term(Field::Subject, v),
+                "body" => text_term(Field::Body, v),
+                "has" if v.eq_ignore_ascii_case("attachment") || v.eq_ignore_ascii_case("attachments") => Some(Term::HasAttachment(true)),
+                "hasattachment" | "hasattachments" => yes_no(v).map(Term::HasAttachment),
+                "is" => match v.to_ascii_lowercase().as_str() {
+                    "unread" => Some(Term::Unread(true)),
+                    "read" => Some(Term::Unread(false)),
+                    "flagged" => Some(Term::Flagged(true)),
+                    "unflagged" => Some(Term::Flagged(false)),
+                    "pinned" => Some(Term::Keyword(crate::PINNED.to_string())),
+                    "complete" | "completed" => Some(Term::Complete),
+                    "important" => Some(Term::Important),
+                    "categorized" | "categorised" => Some(Term::Categorized(Vec::new())),
+                    "awaiting" | "awaitingreply" | "unanswered" => Some(Term::Awaiting),
+                    _ => text_term(Field::Any, &tok),
+                },
+                "isread" => yes_no(v).map(|b| Term::Unread(!b)),
+                "isflagged" => yes_no(v).map(Term::Flagged),
+                "keyword" | "category" | "label" | "tag" => Some(Term::Keyword(v.trim_matches('"').to_string())),
+                _ => text_term(Field::Any, &tok),
+            }
+        }
+        _ => text_term(Field::Any, &tok),
+    };
+    term.map(|term| Clause { term, negated })
 }
