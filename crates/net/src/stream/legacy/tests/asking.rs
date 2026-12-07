@@ -72,13 +72,17 @@ fn a_mute_a_garbled_or_a_trickling_answer_holds_nothing_up() {
             x.to_le_bytes()[0]
         })
         .collect();
-    // DHE's hello, then a certificate that never ends, one byte every 20 ms.
-    let slow = records(&[server_hello(0x0303, 0x0039), certificate(60_000)].concat(), 16384);
+    // DHE's hello a byte at a time, then a certificate that never ends, one byte every 20 ms. The
+    // hello comes without pauses: a byte every 20 ms is 1.6 s for it, and a busy machine's sleeps
+    // took it past the tests' 3 s (macOS on GitHub).
+    let hello = server_hello(0x0303, 0x0039);
+    let quick = 5 + hello.len();
+    let slow = records(&[hello, certificate(60_000)].concat(), 16384);
     for second in [
         Second::Mute,
         Second::Says(junk.clone()),
         Second::Says([&[0x16, 3, 3][..], &junk].concat()),
-        Second::Trickles(slow, Duration::from_millis(20)),
+        Second::Trickles(slow, quick, Duration::from_millis(20)),
     ] {
         let what = format!("{second:?}").chars().take(40).collect::<String>();
         let (port, server) = old_server(second);

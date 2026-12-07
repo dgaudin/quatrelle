@@ -20,8 +20,9 @@ pub(crate) enum Second {
     Says(Vec<u8>),
     /// With nothing: it listens.
     Mute,
-    /// With these bytes one at a time, one every so often, for as long as the client listens.
-    Trickles(Vec<u8>, Duration),
+    /// With these bytes one at a time: the first so many without a pause, the others one every
+    /// so often, for as long as the client listens.
+    Trickles(Vec<u8>, usize, Duration),
 }
 
 /// What the server heard.
@@ -54,12 +55,14 @@ pub(crate) fn old_server(second: Second) -> (u16, JoinHandle<Heard>) {
                 let _ = s.write_all(&bytes);
             }
             Second::Mute => {}
-            Second::Trickles(bytes, every) => {
-                for b in bytes {
+            Second::Trickles(bytes, quick, every) => {
+                for (i, b) in bytes.into_iter().enumerate() {
                     if s.write_all(&[b]).is_err() {
                         return heard;
                     }
-                    std::thread::sleep(every);
+                    if i >= quick {
+                        std::thread::sleep(every);
+                    }
                 }
             }
         }
