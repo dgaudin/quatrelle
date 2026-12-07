@@ -91,6 +91,22 @@ fn the_message_is_replaced_by_its_checked_copy() {
     assert!(append < read_back && read_back < deleted, "{log:?}");
 }
 
+/// The source kept here isn't the server's (a damaged file still read, an old write): the copy is
+/// made from the server's, the message the delete takes, never from the one kept here.
+#[test]
+fn the_copy_is_made_from_the_servers_source() {
+    let st = server();
+    let store = store("subject-server-source");
+    let raw = st.lock().unwrap().mailbox("INBOX").unwrap().msgs[0].raw.clone();
+    store.write_body(&inbox(1), raw.get(..raw.len().saturating_sub(10)).unwrap()).unwrap();
+    let mut c = login(&st);
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().unwrap();
+    assert_eq!(r.to, inbox(3));
+    let copy = st.lock().unwrap().mailbox("INBOX").unwrap().msgs.iter().find(|m| m.uid == 3).map(|m| m.raw.clone()).unwrap();
+    assert!(quatrelle_mime::same_but_subject(&raw, &copy), "the server's source: {}", String::from_utf8_lossy(&copy));
+    assert_eq!(store.read_body(&r.to), Some(copy));
+}
+
 /// Asked again after an answer that never came (the copy put, the message still there: a stop
 /// between the copy and the delete): the copy is found, not put twice, and the message deleted.
 /// Asked once more (deleted, no answer): nothing more is done.

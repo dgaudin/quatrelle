@@ -7,6 +7,9 @@
 //! (RFC 4315) or found among those numbered since; it's read back and checked; and only then is
 //! the message deleted. There's at least one copy on the server at every step:
 //!
+//! - the copy is made from the message's source as the server has it, the one the delete takes,
+//!   never from the one kept here (a damaged file still read, an old write): that one only finds
+//!   the copy of a message a try before deleted;
 //! - the copy is checked before anything is deleted: found by its Message-ID, and its whole
 //!   source, read back, the one appended byte for byte but for its `Subject:` field
 //!   ([`quatrelle_mime::is_copy_of`]); and its marks: one marked `\Deleted` (another program, a
@@ -82,15 +85,19 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
     }
     let uid = key.uid.to_string();
     let was = c.uid_fetch(&uid, "UID FLAGS INTERNALDATE", "")?.into_iter().find(|f| f.uid == key.uid);
-    let raw = match (store.read_body(key), &was) {
-        (Some(raw), _) => raw,
-        (None, Some(_)) => c
+    // The source the copy is made from and checked against: the server's, the message the delete
+    // takes. The one kept here only when it's gone, to find its copy.
+    let raw = match &was {
+        Some(_) => c
             .uid_fetch(&uid, "UID BODY.PEEK[]", "")?
             .into_iter()
             .find(|f| f.uid == key.uid)
             .and_then(|f| f.body)
             .ok_or_else(|| NetError::No("the message is no longer on the server".into()))?,
-        (None, None) => return Ok(None),
+        None => match store.read_body(key) {
+            Some(raw) => raw,
+            None => return Ok(None),
+        },
     };
     let base = crlf(&raw);
     let new = crlf(&quatrelle_mime::with_subject(&base, subject));

@@ -82,6 +82,22 @@ fn the_message_is_replaced_by_its_checked_copy() {
     assert_eq!(quatrelle_mime::parse(&store.read_body(&r.to).unwrap()).unwrap().subject, "[Paid] Invoice");
 }
 
+/// The source kept here isn't the server's (a damaged file still read, an old write): the copy is
+/// made from the server's, the message destroyed, never from the one kept here.
+#[test]
+fn the_copy_is_made_from_the_servers_source() {
+    let (server, c, mut st, store, key, _) = invoice("jmap-subject-server-source", |_| {});
+    let raw = mail("Invoice", "i1");
+    store.write_body(&key, raw.get(..raw.len().saturating_sub(10)).unwrap()).unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let copy = {
+        let d = server.data.lock().unwrap();
+        d.emails.iter().find(|e| st.id(r.to.uid).as_deref() == Some(e.id.as_str())).and_then(|e| d.blobs.get(&e.blob).cloned()).unwrap()
+    };
+    assert!(quatrelle_mime::same_but_subject(&raw, &copy), "the server's source: {}", String::from_utf8_lossy(&copy));
+    assert_eq!(subjects(&server), ["Other", "Paid"]);
+}
+
 /// Asked again after an answer that never came: the copy found, none imported twice.
 #[test]
 fn asked_again_it_imports_no_second_copy() {

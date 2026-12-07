@@ -38,16 +38,23 @@ pub struct Replacement {
 const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on the server, so the message was kept as it was";
 
 /// Give message `key` the subject `subject`: its copy with it imported and checked, then the
-/// message destroyed. `None`: it's gone from the server, nothing done. Its source is the one
-/// kept here, or the server's.
+/// message destroyed. `None`: it's gone from the server, nothing done. The copy is made from the
+/// message's source as the server has it, the one destroyed, never from the one kept here (a
+/// damaged file still read, an old write): that one only finds the copy of a message a try
+/// before destroyed.
 pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
     let Some(id) = st.id(key.uid).filter(|_| key.validity == VALIDITY) else { return Ok(None) };
     let mailbox = st.mailbox(&key.folder)?.to_string();
     let was = c.emails(std::slice::from_ref(&id), PROPERTIES).await?.into_iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id.as_str()));
-    let raw = match (store.read_body(key), was.as_ref().and_then(|e| e.get("blobId")).and_then(Value::as_str)) {
-        (Some(raw), _) => raw,
-        (None, Some(blob)) => c.download(blob).await?,
-        (None, None) => return Ok(None),
+    let raw = match &was {
+        Some(e) => match e.get("blobId").and_then(Value::as_str) {
+            Some(blob) => c.download(blob).await?,
+            None => return Err(Error::No("the server didn't say where the message's source is, so its subject wasn't changed".into())),
+        },
+        None => match store.read_body(key) {
+            Some(raw) => raw,
+            None => return Ok(None),
+        },
     };
     let new = mime::with_subject(&raw, subject);
     // Without a Message-ID the copy can't be found again and told from another message alike.
