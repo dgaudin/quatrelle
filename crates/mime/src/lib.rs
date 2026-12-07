@@ -44,6 +44,7 @@ pub mod smime;
 mod subject;
 pub use smime::pgp;
 mod trackers;
+pub use attachments::uuencode::{UuFile, files as uuencoded_files};
 pub use attachments::{
     AttachmentInfo, AttachmentKind, HtmlRefs, IndexDoc, MAX_INDEX_CHARS, MAX_WANTED, MOST_PENDING_FILES, PendingFile, Tnef, TnefBody, TnefFile,
     attachment_data, attachment_data_moved, attachment_out, attachment_text, attachments_data, attachments_moved, byte_code_page, craft_app_for,
@@ -160,7 +161,8 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
     let html_only = m.text_body().next().is_some_and(|p| is_html(&p));
     let preview = match body_html(m.root(), 0).filter(|_| html_only) {
         Some(h) => html::html_preview(&h),
-        None => preview(&body_text(m.root(), 0).unwrap_or_default()),
+        // Files written into it (uuencode) aren't its words.
+        None => preview(&attachments::uuencode::without(&body_text(m.root(), 0).unwrap_or_default())),
     };
     Summary {
         key,
@@ -411,9 +413,9 @@ fn parse_as(raw: &[u8], read: fn(Option<AddressList<'_>>) -> Vec<EmailAddress>) 
         _ if let Some(h) = tnef_html => (html_to_text(h), true),
         // Prefer the HTML version when the text part is an auto-generated stub.
         (_, Some(t), Some(h)) if t.trim().is_empty() => (html_to_text(&h), true),
-        (true, Some(t), _) if !m.text_body().next().is_some_and(|p| is_html(&p)) => (tidy_text(&t), real_html),
-        (_, _, Some(h)) => (html_to_text(&h), true),
-        (_, Some(t), None) => (tidy_text(&t), false),
+        (true, Some(t), _) if !m.text_body().next().is_some_and(|p| is_html(&p)) => (tidy_text(&attachments::uuencode::without(&t)), real_html),
+        (_, _, Some(h)) => (attachments::uuencode::without(&html_to_text(&h)).into_owned(), true),
+        (_, Some(t), None) => (tidy_text(&attachments::uuencode::without(&t)), false),
         _ => (String::new(), false),
     };
     // Plain text Outlook wrapped, when the message has none of its own.

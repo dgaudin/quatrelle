@@ -59,6 +59,7 @@ libFuzzer. `.github/workflows/fuzz.yml` runs every target weekly on Linux.
 | `text_first` | Exchange's `GetItem` answer (XML), Graph's message (JSON) or an IMAP server's answers to a text first (`BODYSTRUCTURE`, then the header and text parts), picked by the first byte, built into a message's text and read back with `parse_text_first` and `parse`; each of Exchange's response messages read as a refusal (`check_message`, the fields its `MessageXml` names); the same bytes read as an Autodiscover answer naming the online archive (`archive_named`: its name and address bounded); Exchange's and Graph's MailTips answers (`mail_tips_read`: at most the cap, each for an address, texts bounded) |
 | `data_file` | an account's data file as a version before R3 may have left it, damaged any way (files whole and in pieces, raw or compressed, `META` and its cursor): `META` read, compressed again as Compact Now does (stopped after a batch, gone on with, then once more), and every file that read back before reads back the same |
 | `tnef` | Outlook's `winmail.dat`: its files, body and attached messages, compressed RTF and the HTML or text in it, and as a message's attachment |
+| `uuencode` | Files written into a message's text with uuencode, alone and as a message's text |
 
 ## Running
 

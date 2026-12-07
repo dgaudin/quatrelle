@@ -185,7 +185,11 @@ impl Walk {
                     self.push_text(&html_to_text(&text));
                     push_capped(&mut scope.html, &text);
                 } else {
-                    self.push_text(&text);
+                    // Files written into it (uuencode): files, by their names, not its text.
+                    for (_, f) in super::uuencode::blocks(&text) {
+                        self.file(Some(f.name.chars().take(MAX_NAME).collect()));
+                    }
+                    self.push_text(&super::uuencode::without(&text));
                 }
             } else if html && part.is_some() {
                 scope.html_raw.push(whole);

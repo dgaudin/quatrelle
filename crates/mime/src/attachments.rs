@@ -19,6 +19,7 @@ mod parts;
 mod server_html;
 mod text_first;
 mod tnef;
+pub(crate) mod uuencode;
 pub use index_text::{IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
@@ -124,7 +125,23 @@ pub(super) fn attached<'a>(m: &'a Message<'_>) -> (Vec<Attached<'a>>, TnefBody) 
         };
         out.push(Attached { info, data, part: Some(p) });
     }
+    // Files written into the text itself (uuencode), after the MIME parts' own.
+    for text in plain_parts(m) {
+        for f in uuencode::files(&text) {
+            let index = out.len();
+            let mime = files::mime_from_name(&f.name).to_string();
+            let name = attachment_name(Some(&f.name), &mime, &f.data, index);
+            let info = AttachmentInfo { index, name, mime, size: f.data.len(), inline: false, content_id: None, content_location: None };
+            out.push(Attached { info, data: Cow::Owned(f.data), part: None });
+        }
+    }
     (out, body)
+}
+
+/// The text of a message's plain text bodies, as sent (before soft-wrapped lines are joined):
+/// where files written into the text with uuencode are looked for.
+fn plain_parts<'m>(m: &'m Message<'m>) -> impl Iterator<Item = Cow<'m, str>> {
+    m.text_body().filter(|p| p.is_text() && !matches!(p.kind(), PartKind::Html)).filter_map(part_text)
 }
 
 /// Whether a message carries a file: the paperclip, "Has files" and `has:attachment`, which agree
@@ -145,7 +162,7 @@ pub(super) fn has_real_attachments(m: &Message<'_>) -> bool {
         let tnef = is_tnef(&part_mime(p), p.attachment_name());
         let data = if tnef { contents(p) } else { Cow::Borrowed(&[][..]) };
         !is_smime(p) && carries_file(tnef, &data, &shown, &mut budget)
-    })
+    }) || plain_parts(m).any(|t| uuencode::has_file(&t))
 }
 
 /// Whether one of a message's non-text parts that isn't S/MIME's own is a file it carries: a

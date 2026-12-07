@@ -51,6 +51,7 @@ bin = [
     { name = "keymap", bench = false, test = false, doc = false, path = "fuzz_targets/settings/keymap.rs" }, # the user's own keyboard shortcuts, within their caps, nothing asked about first bound
     { name = "text_first", bench = false, test = false, doc = false, path = "fuzz_targets/text_first.rs" }, # Exchange's and Graph's answers, read as a message's text
     { name = "tnef", bench = false, test = false, doc = false, path = "fuzz_targets/tnef.rs" }, # Outlook's winmail.dat and compressed RTF
+    { name = "uuencode", bench = false, test = false, doc = false, path = "fuzz_targets/text/uuencode.rs" }, # files written into a message's text with uuencode
     { name = "markdown", bench = false, test = false, doc = false, path = "fuzz_targets/notes/markdown.rs" }, # a note's Markdown, and the edits its window makes
     { name = "markdown_paste", bench = false, test = false, doc = false, path = "fuzz_targets/markdown/paste.rs" }, # text pasted into a message read as Markdown, and the HTML written of it
     { name = "markdown_from_html", bench = false, test = false, doc = false, path = "fuzz_targets/markdown/from_html.rs" }, # a received HTML body written as Markdown for the reading pane
