@@ -3128,6 +3128,8 @@ presence	Offline	Не в сети
 	Select this message	Выбрать это сообщение
 	Select none	Снять выделение
 	Always send messages as HTML	Всегда отправлять сообщения в HTML
+	Remind me of attachments I mention	Напоминать о вложениях, которые я упоминаю
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Сообщение, в котором упомянуто вложение, например «см. вложение», спрашивает перед отправкой, если ничего не вложено.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Даже без форматирования, чтобы подпись, которую добавляет почтовый сервер, сохраняла свой вид.
 	My templates	Мои шаблоны
 	No templates yet	Шаблонов пока нет

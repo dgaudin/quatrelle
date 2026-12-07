@@ -3124,6 +3124,8 @@ presence	Offline	オフライン
 	Select this message	このメッセージを選択
 	Select none	選択を解除
 	Always send messages as HTML	メッセージを常に HTML で送信する
+	Remind me of attachments I mention	本文で触れた添付ファイルを確認する
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	「添付をご覧ください」のように添付に触れたメッセージに何も添付されていないときは、送信前に確認します。
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	書式がなくても HTML で送るため、メール サーバーが追加する署名の見た目が保たれます。
 	My templates	マイ テンプレート
 	No templates yet	テンプレートはまだありません

@@ -512,7 +512,7 @@ impl Session {
         }
         // Something said to be attached, and nothing is: the words the user wrote alone, not the
         // signature, nor a reply's subject as it came, nor the original under it.
-        if d.attachments.is_empty() {
+        if d.attachments.is_empty() && self.prefs.attachment_reminder {
             let (own, subject) = reminder::own_words(c, &self.quote_words);
             if reminder::mentions_attachment(subject, &own) {
                 found.push(SendCheck::MissingAttachment);

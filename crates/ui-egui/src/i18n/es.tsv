@@ -3128,6 +3128,8 @@ presence	Offline	Desconectado
 	Select this message	Seleccionar este mensaje
 	Select none	No seleccionar nada
 	Always send messages as HTML	Enviar siempre los mensajes en HTML
+	Remind me of attachments I mention	Recordarme los adjuntos que menciono
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mensaje que dice llevar algo adjunto, como «te envío adjunto», pregunta antes de enviarse sin nada adjunto.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Incluso sin formato, para que una firma que añada su servidor de correo conserve su aspecto.
 	My templates	Mis plantillas
 	No templates yet	Aún no hay plantillas

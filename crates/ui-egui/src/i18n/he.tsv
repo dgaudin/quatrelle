@@ -3123,6 +3123,8 @@ presence	Offline	לא מחובר
 	Select this message	בחר הודעה זו
 	Select none	בטל את כל הבחירות
 	Always send messages as HTML	לשלוח הודעות תמיד כ-HTML
+	Remind me of attachments I mention	הזכר לי קבצים מצורפים שאני מזכיר
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	הודעה שאומרת שמשהו מצורף, כמו „ראה קובץ מצורף”, שואלת לפני שהיא נשלחת בלי שום דבר מצורף.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	גם ללא עיצוב, כדי שחתימה ששרת הדואר מוסיף תשמור על המראה שלה.
 	My templates	התבניות שלי
 	No templates yet	אין עדיין תבניות

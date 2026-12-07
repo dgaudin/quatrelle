@@ -146,6 +146,16 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 o.switch(ui, s.prefs.compose_html, tl!("Always send messages as HTML"), "options.composeHtml", acts);
             },
         );
+        // Upstream issue #406: held before sending when the text says a file goes and none does.
+        o.setting(
+            ui,
+            false,
+            tl!("Remind me of attachments I mention"),
+            Some(tl!("A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.")),
+            &mut |ui| {
+                o.switch(ui, s.prefs.attachment_reminder, tl!("Remind me of attachments I mention"), "options.attachmentReminder", acts);
+            },
+        );
         o.setting(ui, false, tl!("Write new messages in a window of their own"), None, &mut |ui| {
             o.switch(ui, s.prefs.new_mail_window, tl!("Write new messages in a window of their own"), "view.newMailWindow", acts);
         });

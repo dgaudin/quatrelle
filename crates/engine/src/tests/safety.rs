@@ -156,6 +156,17 @@ fn sending_holds_when_something_is_said_to_be_attached_and_nothing_is() {
     s.run("mail.new", &json!({})).unwrap();
     s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Plan", "body": "The plan stays unattached to the timeline."})).unwrap();
     assert!(send(&mut s, json!({})).get("check").is_none());
+    // Off in File › Options › Mail (upstream #406's switch), nothing is held.
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Budget", "body": "Please find attached the numbers."})).unwrap();
+    s.run("options.attachmentReminder", &json!({"on": false})).unwrap();
+    assert!(send(&mut s, json!({})).get("check").is_none(), "the reminder is off");
+    assert!(s.compose.is_none(), "sent without asking");
+    // On again: held again.
+    s.run("options.attachmentReminder", &json!({"on": true})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Budget", "body": "Please find attached the numbers."})).unwrap();
+    assert_eq!(send(&mut s, json!({}))["check"], json!([{"kind": "missingAttachment"}]));
     done(s);
 }
 

@@ -3123,6 +3123,8 @@ presence	Offline	غير متصل
 	Select this message	تحديد هذه الرسالة
 	Select none	إلغاء تحديد الكل
 	Always send messages as HTML	إرسال الرسائل دائمًا بتنسيق HTML
+	Remind me of attachments I mention	ذكّرني بالمرفقات التي أذكرها
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	الرسالة التي تقول إن شيئًا مرفق، مثل «انظر المرفق»، تسأل قبل إرسالها دون أي مرفق.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	حتى دون أي تنسيق، كي يحتفظ التوقيع الذي يضيفه خادم البريد بمظهره.
 	My templates	قوالبي
 	No templates yet	لا توجد قوالب بعد

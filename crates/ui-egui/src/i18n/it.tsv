@@ -3126,6 +3126,8 @@ presence	Offline	Offline
 	Select this message	Seleziona questo messaggio
 	Select none	Deseleziona tutto
 	Always send messages as HTML	Invia sempre i messaggi in HTML
+	Remind me of attachments I mention	Ricordami gli allegati che cito
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un messaggio che dice di avere qualcosa in allegato, come «vedi allegato», chiede prima di essere inviato senza allegati.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Anche senza formattazione, così una firma aggiunta dal server di posta mantiene il suo aspetto.
 	My templates	I miei modelli
 	No templates yet	Ancora nessun modello

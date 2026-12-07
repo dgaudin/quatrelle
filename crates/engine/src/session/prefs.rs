@@ -228,6 +228,11 @@ pub struct Prefs {
     /// in HTML) is then added as HTML, not flattened to plain text. Off: a message with nothing
     /// formatted goes as plain text alone. One set to Plain text always goes as text.
     pub compose_html: bool,
+    /// A message whose text says something is attached ("see attached") but that has nothing
+    /// attached is held before it's sent, to look at, as Outlook's attachment reminder. On by
+    /// default; saved only when turned off.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub attachment_reminder: bool,
     /// What Ctrl+Enter does in a message being written.
     pub ctrl_enter: CtrlEnter,
     /// The folder pane shows Favorites at its top (issue #11: it could only be collapsed).
@@ -488,6 +493,7 @@ impl Default for Prefs {
             text_size: NORMAL_TEXT,
             compose_size: None,
             compose_html: true,
+            attachment_reminder: true,
             ctrl_enter: CtrlEnter::Ask,
             show_favorites: true,
             folders_a_to_z: false,

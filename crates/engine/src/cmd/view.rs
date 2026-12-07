@@ -51,6 +51,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.compose_html}))
         })
         .params(r#"{"on"?: bool (new messages, replies and forwards go as HTML even with nothing formatted; off: as plain text until something is)}"#),
+        // Upstream issue #406: the attachment reminder, as Outlook's, on at first.
+        CommandSpec::new("options.attachmentReminder", "Remind me of attachments I mention", "File › Options › Mail", |s, v| {
+            s.prefs.attachment_reminder = p::bool(v, "on").unwrap_or(!s.prefs.attachment_reminder);
+            Ok(json!({"on": s.prefs.attachment_reminder}))
+        })
+        .params(r#"{"on"?: bool (a message that says something is attached but has nothing attached is held before it's sent)}"#),
         // Issue #327: a message being written saved in Drafts every so often while it changes.
         CommandSpec::new("options.saveDrafts", "Save drafts as you write", "File › Options › Mail", |s, v| {
             if let Some(n) = v.get("minutes") {

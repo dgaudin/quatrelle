@@ -3128,6 +3128,8 @@ presence	Offline	Offline
 	Select this message	Diese Nachricht auswählen
 	Select none	Keine auswählen
 	Always send messages as HTML	Nachrichten immer als HTML senden
+	Remind me of attachments I mention	An erwähnte Anhänge erinnern
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Eine Nachricht, die etwas Angehängtes erwähnt, etwa „siehe Anhang“, fragt vor dem Senden nach, wenn nichts angehängt ist.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Auch ohne Formatierung, damit eine Signatur, die Ihr Mailserver hinzufügt, ihr Aussehen behält.
 	My templates	Meine Vorlagen
 	No templates yet	Noch keine Vorlagen

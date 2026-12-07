@@ -3130,6 +3130,8 @@ presence	Offline	離線
 	Select this message	選取此郵件
 	Select none	全部不選
 	Always send messages as HTML	一律以 HTML 格式傳送郵件
+	Remind me of attachments I mention	提醒我提到的附件
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	即使沒有任何格式也是如此，讓郵件伺服器加入的簽名保持原本的樣式。
 	My templates	我的範本
 	No templates yet	還沒有範本

@@ -3124,6 +3124,8 @@ presence	Offline	Offline
 	Select this message	Dit bericht selecteren
 	Select none	Niets selecteren
 	Always send messages as HTML	Berichten altijd als HTML verzenden
+	Remind me of attachments I mention	Herinner me aan bijlagen die ik noem
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Een bericht dat iets bijgevoegds noemt, zoals “zie bijlage”, vraagt het eerst als er niets is bijgevoegd.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Ook zonder opmaak, zodat een handtekening die uw mailserver toevoegt haar opmaak behoudt.
 	My templates	Mijn sjablonen
 	No templates yet	Nog geen sjablonen

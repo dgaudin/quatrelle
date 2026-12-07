@@ -3128,6 +3128,8 @@ presence	Offline	Hors ligne
 	Select this message	Sélectionner ce message
 	Select none	Ne rien sélectionner
 	Always send messages as HTML	Toujours envoyer les messages en HTML
+	Remind me of attachments I mention	Me rappeler les pièces jointes que je mentionne
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un message qui annonce une pièce jointe, comme « voir ci-joint », demande avant de partir sans rien de joint.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Même sans mise en forme, pour qu'une signature ajoutée par votre serveur de messagerie garde son apparence.
 	My templates	Mes modèles
 	No templates yet	Aucun modèle pour l'instant
