@@ -670,3 +670,56 @@ fn expanding_a_list_in_an_untouched_reply_keeps_it_as_a_draft() {
     assert_eq!(a.session.folder_state(sample::SAMPLE_ACCOUNT, &drafts).messages.len(), before + 1, "kept as a draft");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Upstream #377: Esc closes a message being written in the main window, as closing its window
+/// does — at once with nothing written, else asking whether to save it. With people suggested
+/// under To, Esc puts them away first and the message stays (the box keeps the keyboard); a
+/// second Esc, the list gone, closes it.
+#[test]
+fn escape_closes_the_message_being_written_unless_its_box_takes_it() {
+    let (mut a, dir) = app("esc-compose");
+    let ctx = egui::Context::default();
+    a.session.prefs.new_mail_window = false;
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.session.compose.is_some());
+    // Nothing written: Esc closes it at once.
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_none(), "closed at once");
+    // Written in: Esc asks first.
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"body": "Still being written."}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_some(), "kept until answered");
+    assert!(matches!(a.ui.dialog, Some(crate::Dialog::SaveChanges)), "asked: {:?}", a.ui.dialog);
+    a.ui.dialog = None;
+    a.run("compose.close", json!({"save": false}));
+    // With people suggested under To, Esc puts them away first; the message stays, and a second
+    // Esc — the list gone — closes it.
+    a.run("mail.new", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    focus_field(&ctx, field(&a, "to"));
+    frame(&ctx, &mut a, vec![Event::Text("zo".into())]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.people.open_field(), Some(field(&a, "to")));
+    assert!(a.ui.people.holds_escape(), "the list is up");
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.compose.is_some(), "the box took Esc: the message stays");
+    assert!(!a.ui.people.holds_escape(), "the list is gone");
+    frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    // "zo" was typed in To, so something is written: the second Esc asks first, as closing does.
+    assert!(matches!(a.ui.dialog, Some(crate::Dialog::SaveChanges)), "the second Esc closes it, asking: {:?}", a.ui.dialog);
+    let _ = std::fs::remove_dir_all(dir);
+}

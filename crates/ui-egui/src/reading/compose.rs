@@ -119,17 +119,21 @@ fn people_row(
     drawn.book
 }
 
-/// The message being written, in a window of its own.
-pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
-    compose(s, st, ui, acts, true);
+/// The message being written, in a window of its own. Whether Esc was pressed to close it
+/// (upstream #377): the window's to do, as its title bar's close.
+pub fn compose_window(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) -> bool {
+    compose(s, st, ui, acts, true)
 }
 
-pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) {
+/// Whether Esc was pressed to close it, in a window of its own ([`escape`]); in the main window
+/// it's closed here, as there's no window to close.
+pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, in_window: bool) -> bool {
     let t = st.tokens;
+    let area = ui.max_rect();
     // Where this message is drawn, for the keys that send it (its own, not those of a box beside
     // it): only the one in the window, never one in a window of its own.
     if !in_window {
-        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), ui.max_rect()));
+        st.compose_area = Some((ui.ctx().cumulative_pass_nr(), area));
     }
     attach_dropped(ui, &t, acts);
     dragged::onto_message(ui, &t, acts);
@@ -163,6 +167,9 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         st.people.choice_dialog(ui.ctx(), &t, s, id, &CHOICE_FIELDS, acts);
         choosing = s.name_choice_for(other_field(id)).is_some();
     }
+    // What in the message takes Esc (upstream #377), now the fields' suggestions are made for
+    // what's typed: people suggested, a chip selected, a card, a mention's list.
+    let held = st.people.holds_escape() || st.editor.as_ref().is_some_and(|e| e.mentions.showing());
     // A list's card offers Expand only where there's a directory to ask (an Exchange account).
     let can_expand = s.compose.as_ref().is_some_and(|c| s.directory_account(Some(&c.account)).is_some());
     let clock = s.clock;
@@ -186,7 +193,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     // Out of the session while its form is drawn, so that the original under a reply can be
     // drawn from the session as the reading pane draws a message; put back after, on every way
     // out of this.
-    let Some(mut taken) = s.compose.take() else { return };
+    let Some(mut taken) = s.compose.take() else { return false };
     // The editor's state belongs to one message.
     let mut ed = match st.editor.take() {
         Some(e) if e.id == taken.id => e,
@@ -624,7 +631,38 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     {
         st.caught.keep(payload);
     }
+    // Whether Esc was pressed to close this message (upstream #377), once nothing in it takes
+    // it first (held, from the frame's start).
+    let escaped = escape(ui, st, ed.id, in_window, area, held);
     st.editor = Some(ed);
+    // In the main window, closed as its window would be: asked about first once written in.
+    if escaped && !in_window {
+        acts.push(if s.compose_written() {
+            Action::Dialog(crate::Dialog::SaveChanges)
+        } else {
+            Action::Run("compose.close", json!({"save": false}))
+        });
+    }
+    escaped
+}
+
+/// Whether Esc was pressed to close the message being written, as Outlook's does (upstream
+/// #377): pressed in its window, or in the main window while the keyboard is in it. Not while it
+/// has something else to do there, as of the frame before (egui lets go of the keyboard as Esc
+/// comes, before anything is drawn): people suggested, a chip selected, a card, a list or menu
+/// open, a dialog over it, a mention's people. `area`: where the message is drawn; `held`: what
+/// in it takes Esc. Whether it was pressed to close it.
+fn escape(ui: &Ui, st: &UiState, id: u64, in_window: bool, area: egui::Rect, held: bool) -> bool {
+    let ctx = ui.ctx();
+    let ready_id = egui::Id::unique(("compose-escape", id));
+    let ready = ctx.data(|d| d.get_temp::<bool>(ready_id)).unwrap_or(false);
+    let pressed = ready && !held && st.dialog.is_none() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Whether the keyboard is in it (a text box's visible part, which a long text scrolls past).
+    let keys_here =
+        in_window || ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f)).is_some_and(|r| area.contains(r.interact_rect.center()));
+    let ready = keys_here && !held && st.dialog.is_none() && !egui::Popup::is_any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(ready_id, ready));
+    pressed
 }
 
 /// Whether `key` was pressed with `modifiers` and no others, taken from the input if so. egui's

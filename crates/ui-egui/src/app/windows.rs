@@ -136,17 +136,22 @@ impl MailApp {
                     st.places.insert("compose".into(), p);
                 }
                 let mut mine_acts: Vec<Action> = Vec::new();
-                let mut closing = ui.input(|i| i.viewport().close_requested());
+                let requested = ui.input(|i| i.viewport().close_requested());
+                let escaped = egui::CentralPanel::default()
+                    .frame(egui::Frame::new().fill(t.surface))
+                    .show(ui, |ui| reading::compose_window(session, st, ui, &mut mine_acts))
+                    .inner;
+                // Esc there closes it as its title bar's close does (upstream #377).
+                let mut closing = requested || escaped;
                 // Something written: ask first, as Outlook does.
                 if closing && session.compose_written() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    if requested {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    }
                     st.dialog = Some(Dialog::SaveChanges);
                     st.dialog_for = Some(mine);
                     closing = false;
                 }
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
-                    reading::compose_window(session, st, ui, &mut mine_acts);
-                });
                 // A dialog for a message shows in that message's window only.
                 let here = st.dialog_for.is_none_or(|f| f == mine);
                 if let Some(mut d) = st.dialog.take() {

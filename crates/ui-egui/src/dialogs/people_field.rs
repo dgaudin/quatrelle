@@ -356,6 +356,17 @@ impl PeopleFields {
         self.open
     }
 
+    /// Whether any field holds Esc next — its suggestion list showing, a card open, a chip
+    /// selected — so the message being written doesn't close on it (upstream #377).
+    pub(crate) fn holds_escape(&self) -> bool {
+        self.fields.values().any(|f| {
+            let st = &f.st;
+            let suggesting =
+                st.open && !st.input.trim().is_empty() && st.dismissed_for.as_deref() != Some(st.input.as_str()) && !f.suggestions.is_empty();
+            suggesting || st.card.is_some() || st.selected.is_some()
+        })
+    }
+
     pub(crate) fn pieces(&self, field: FieldId) -> &[Piece] {
         self.fields.get(&field).map_or(&[], |f| f.st.pieces.as_slice())
     }
