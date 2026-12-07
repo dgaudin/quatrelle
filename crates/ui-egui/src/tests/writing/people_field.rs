@@ -376,6 +376,34 @@ fn a_chip_is_a_named_widget_with_its_kind_and_a_refused_one_is_red() {
     assert_eq!(seen, vec![PeopleEvent::Expand(0)]);
     assert_eq!(st.card, None, "the card closes");
     assert!(ctx.memory(|m| m.has_focus(input_id(input.id))), "the field keeps the keyboard");
+    // Upstream #321: the + at a group chip's start expands it in one click, without opening its
+    // card; on hover it says "Expand". The + sits EXPAND_W + ICON + 5 left of the name.
+    st.card = None;
+    let can = FieldInput { can_expand: true, ..field("rooms", &[]) };
+    let d = draw_in(&ctx, &mut st, &can, vec![], 600.0);
+    let name = drawn_at(&d.shapes, "Design team").expect("the list's chip");
+    let expand_id = can.id.with(("people-chip", 0)).with("expand");
+    let plus = ctx.read_response(expand_id).map(|r| r.rect.center()).unwrap_or_else(|| egui::pos2(name.left() - 27.0, name.center().y));
+    draw(&ctx, &mut st, &can, vec![Event::PointerMoved(plus)]);
+    let mut d = draw_in(&ctx, &mut st, &can, vec![], 600.0);
+    for _ in 0..60 {
+        d = draw_in(&ctx, &mut st, &can, vec![], 600.0);
+    }
+    assert!(drawn_at(&d.shapes, "Expand").is_some(), "the + says Expand on hover");
+    let mut seen = draw(&ctx, &mut st, &can, vec![press(plus, true)]);
+    seen.extend(draw(&ctx, &mut st, &can, vec![press(plus, false)]));
+    assert_eq!(seen, vec![PeopleEvent::Expand(0)], "the + asks for the expansion in one click");
+    assert_eq!(st.card, None, "the card doesn't open");
+    assert!(ctx.memory(|m| m.has_focus(input_id(can.id))), "the field keeps the keyboard");
+    // A person's chip has no +: a click where it would be selects the chip instead.
+    st.pieces[0] = Piece::chip(Addressee::new("Ana Exemple", "ana@contoso.example", AddresseeKind::Person));
+    st.card = None;
+    let d = draw_in(&ctx, &mut st, &can, vec![], 600.0);
+    let name = drawn_at(&d.shapes, "Ana Exemple").expect("the person's chip");
+    let at = egui::pos2(name.left() - 10.0, name.center().y);
+    let mut seen = draw(&ctx, &mut st, &can, vec![Event::PointerMoved(at), press(at, true)]);
+    seen.extend(draw(&ctx, &mut st, &can, vec![press(at, false)]));
+    assert!(seen.is_empty() && st.card == Some(0), "no + on a person's chip: {seen:?}");
     assert_eq!(kind_name(AddresseeKind::Unknown), "Address");
     assert_eq!(source_name(Source::Directory), "Directory (cached)");
 }

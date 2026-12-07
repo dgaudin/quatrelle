@@ -18,6 +18,8 @@ const GAP: f32 = 4.0;
 const ICON: f32 = 14.0;
 const PAD_LEFT: f32 = 6.0;
 const PAD_RIGHT: f32 = 9.0;
+/// Room for a group's + before its kind's icon, which expands it in one click (#321).
+const EXPAND_W: f32 = 16.0;
 
 /// The body as it was laid out.
 pub(super) struct Laid {
@@ -29,6 +31,8 @@ pub(super) struct Laid {
     pub(super) rects: Vec<egui::Rect>,
     /// A piece was clicked: the input takes the focus back.
     pub(super) refocus: bool,
+    /// A group's + was clicked: expand that piece.
+    pub(super) expand: Option<usize>,
 }
 
 /// The body; `named_by` names the input to a screen reader: the book button, or the form's label.
@@ -37,6 +41,7 @@ pub(super) fn body(ui: &mut Ui, t: &Tokens, st: &mut FieldState, input: &FieldIn
     let card_open = card.is_some();
     let mut rects = Vec::with_capacity(pieces.len());
     let mut clicked = None;
+    let mut expand_at = None;
     let out = egui::ScrollArea::vertical()
         .id_salt(input.id.with("people-lines"))
         .max_height(MAX_LINES as f32 * CHIP_ROW_H)
@@ -47,13 +52,18 @@ pub(super) fn body(ui: &mut Ui, t: &Tokens, st: &mut FieldState, input: &FieldIn
                 ui.spacing_mut().item_spacing = vec2(GAP, GAP);
                 for (i, piece) in pieces.iter().enumerate() {
                     let on = *selected == Some(i);
-                    let resp = match piece {
-                        Piece::Chip { who, refused } => chip(ui, t, who, refused.as_deref(), input.id.with(("people-chip", i)), on, card_open),
+                    let (resp, expand) = match piece {
+                        Piece::Chip { who, refused } => {
+                            chip(ui, t, who, refused.as_deref(), input.id.with(("people-chip", i)), on, card_open, input.can_expand)
+                        }
                         Piece::Text { text, error } => {
-                            text_piece(ui, t, text, error.as_ref(), input.accepts.as_typed, input.id.with(("people-text", i)), on)
+                            (text_piece(ui, t, text, error.as_ref(), input.accepts.as_typed, input.id.with(("people-text", i)), on), None)
                         }
                     };
-                    if resp.clicked() {
+                    // A group's + expands it; the chip's own click (elsewhere on it) selects it.
+                    if expand.as_ref().is_some_and(|e| e.clicked()) {
+                        expand_at = Some(i);
+                    } else if resp.clicked() {
                         clicked = Some(i);
                     }
                     rects.push(resp.rect);
@@ -94,7 +104,7 @@ pub(super) fn body(ui: &mut Ui, t: &Tokens, st: &mut FieldState, input: &FieldIn
             _ => None,
         };
     }
-    Laid { edit, view, rects, refocus: clicked.is_some() }
+    Laid { edit, view, rects, refocus: clicked.is_some() || expand_at.is_some(), expand: expand_at }
 }
 
 /// A slot for a piece whose text is `w` wide, and its response. It takes clicks but isn't a Tab
@@ -120,10 +130,25 @@ fn text_width(ui: &Ui, text: &str) -> f32 {
 
 /// A chip: a pill with the kind's icon and the name; the address shows on hover (not while a card
 /// is open: one at a time). A refused one is red, and says why on hover and to a screen reader.
-fn chip(ui: &mut Ui, t: &Tokens, a: &Addressee, refused: Option<&str>, id: Id, selected: bool, card_open: bool) -> Response {
+/// A group the account can expand has a + at its start, which puts its people in its place in
+/// one click (upstream #321; the card's Expand does the same); the + and its response are
+/// returned beside the chip's own.
+fn chip(
+    ui: &mut Ui,
+    t: &Tokens,
+    a: &Addressee,
+    refused: Option<&str>,
+    id: Id,
+    selected: bool,
+    card_open: bool,
+    can_expand: bool,
+) -> (Response, Option<Response>) {
     let name = a.display();
-    let text_w = text_width(ui, name).min(MAX_CHIP_W - PAD_LEFT - ICON - 5.0 - PAD_RIGHT);
-    let (rect, resp) = slot(ui, id, PAD_LEFT + ICON + 5.0 + text_w + PAD_RIGHT);
+    // As the card's Expand: a refused list is only removed.
+    let expand = a.kind.is_list() && can_expand && refused.is_none();
+    let lead = if expand { EXPAND_W } else { 0.0 };
+    let text_w = text_width(ui, name).min(MAX_CHIP_W - PAD_LEFT - lead - ICON - 5.0 - PAD_RIGHT);
+    let (rect, resp) = slot(ui, id, PAD_LEFT + lead + ICON + 5.0 + text_w + PAD_RIGHT);
     let kind = kind_name(a.kind);
     let said = match refused {
         Some(why) => tf!("{name}, {kind}, {why}, remove with Delete", name = name, kind = kind, why = why),
@@ -132,7 +157,7 @@ fn chip(ui: &mut Ui, t: &Tokens, a: &Addressee, refused: Option<&str>, id: Id, s
     widgets::named(ui, &resp, &said, true, Some(selected));
     // A field holds up to 500: those scrolled out of its lines take their place and aren't drawn.
     if !ui.is_rect_visible(rect) {
-        return resp;
+        return (resp, None);
     }
     let pill = rect.shrink2(vec2(0.0, 2.0));
     let fill = if selected {
@@ -153,7 +178,21 @@ fn chip(ui: &mut Ui, t: &Tokens, a: &Addressee, refused: Option<&str>, id: Id, s
             (t.accent, t.text)
         }
     };
-    let icon = egui::Rect::from_center_size(pos2(pill.left() + PAD_LEFT + ICON / 2.0, pill.center().y), vec2(ICON, ICON));
+    // A group's + at the chip's start, then its kind's icon, then its name.
+    let mut x = pill.left() + PAD_LEFT;
+    let mut expand_resp = None;
+    if expand {
+        let r = egui::Rect::from_center_size(pos2(x + EXPAND_W / 2.0, pill.center().y), vec2(ICON, ICON));
+        let e = ui.interact(r, id.with("expand"), Sense::click()).on_hover_text(tl!("Expand"));
+        widgets::named(ui, &e, &format!("{}: {name}", tl!("Expand")), true, None);
+        if e.hovered() {
+            ui.painter().rect_filled(r, 3.0, t.hover_row);
+        }
+        icons::paint(ui.painter(), r, Icon::Expand, ink);
+        expand_resp = Some(e);
+        x += EXPAND_W;
+    }
+    let icon = egui::Rect::from_center_size(pos2(x + ICON / 2.0, pill.center().y), vec2(ICON, ICON));
     icons::paint(ui.painter(), icon, kind_icon(a.kind), ink);
     let text = egui::Rect::from_min_max(pos2(icon.right() + 5.0, pill.top()), pos2(pill.right() - PAD_RIGHT, pill.bottom()));
     name_in(ui, text, name, text_color);
@@ -162,7 +201,8 @@ fn chip(ui: &mut Ui, t: &Tokens, a: &Addressee, refused: Option<&str>, id: Id, s
         None if a.address.is_empty() => kind,
         None => a.address.as_str(),
     };
-    if card_open { resp } else { resp.on_hover_text(tip) }
+    let resp = if card_open { resp } else { resp.on_hover_text(tip) };
+    (resp, expand_resp)
 }
 
 /// Text not recognised: as typed, red-underlined with its reason on hover when it has an error;

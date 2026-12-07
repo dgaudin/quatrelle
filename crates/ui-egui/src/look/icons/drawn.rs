@@ -196,6 +196,11 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(8.0, 2.5), (8.0, 13.5)]);
             pen.line(&[(2.5, 8.0), (13.5, 8.0)]);
         }
+        Icon::Expand => {
+            pen.rect(2.0, 2.0, 14.0, 14.0);
+            pen.line(&[(8.0, 5.0), (8.0, 11.0)]);
+            pen.line(&[(5.0, 8.0), (11.0, 8.0)]);
+        }
         Icon::Layout => {
             pen.rect(1.5, 2.5, 14.5, 13.5);
             pen.line(&[(6.0, 2.5), (6.0, 13.5)]);

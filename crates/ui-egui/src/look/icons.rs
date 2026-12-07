@@ -181,6 +181,8 @@ pub enum Icon {
     MeetingDeclined,
     /// A calendar with an alert sign (meeting canceled).
     MeetingCanceled,
+    /// A plus in a small square, as a tree's (a group's chip expands into its people, #321).
+    Expand,
     /// The window's own buttons on Quatrelle's title bar: a line (Minimize), a square (Maximize)
     /// and two squares, one behind the other (Restore). Close is [`Icon::Close`].
     Minimize,
@@ -323,6 +325,7 @@ fn svg(icon: Icon) -> &'static str {
         Icon::Minimize => f!("subtract"),
         Icon::Maximize => f!("maximize"),
         Icon::Restore => f!("square_multiple"),
+        Icon::Expand => f!("add_square"),
     }
 }
 
@@ -502,6 +505,7 @@ mod tests {
             MeetingTentative,
             MeetingDeclined,
             MeetingCanceled,
+            Expand,
             Minimize,
             Maximize,
             Restore,

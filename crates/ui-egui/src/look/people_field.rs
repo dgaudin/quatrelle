@@ -335,6 +335,12 @@ pub fn people_field(ui: &mut Ui, t: &Tokens, st: &mut FieldState, input: &FieldI
     });
     let Some(laid) = laid else { return ev };
     refocus |= laid.refocus;
+    // A group's + on its chip: its people in its place, as the card's Expand asks (upstream #321).
+    if let Some(i) = laid.expand {
+        ev.push(PeopleEvent::Expand(i));
+        st.card = None;
+        st.selected = None;
+    }
     typed(st, &typed_from, &mut ev);
 
     // The list under the input (inside the lines shown, when the input is scrolled out of them).
