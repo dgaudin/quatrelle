@@ -340,15 +340,19 @@ impl Worker {
     }
 
     /// The server replaced message `from` by its checked copy: the numbering kept (JMAP), the
-    /// copy remembered for a change still to come named as it was, and the window told.
+    /// copy remembered for a change still to come named as it was, and the window told. Kept
+    /// beside its copy, the message stays itself: a change naming it after (deleted, moved) acts
+    /// on it, never on its copy.
     pub(super) fn followed(&mut self, from: MessageKey, r: Replacement) {
         if matches!(self.conn, Some(Conn::Jmap(_))) {
             self.save_jstate();
         }
-        if self.replaced.len() >= REPLACED_KEPT {
-            self.replaced.remove(0);
+        if r.kept.is_none() {
+            if self.replaced.len() >= REPLACED_KEPT {
+                self.replaced.remove(0);
+            }
+            self.replaced.push((from.clone(), r.to.clone()));
         }
-        self.replaced.push((from.clone(), r.to.clone()));
         self.sink.emit(Event::Replaced { from, to: r.to, kept: r.kept });
     }
 

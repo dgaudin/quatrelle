@@ -313,6 +313,24 @@ fn set_subject(key: &MessageKey, subject: &str, was: &str) -> Job {
     Job::Apply { account: "a1".into(), op: Op::SetSubject { key: key.clone(), subject: subject.into(), was: was.into() } }
 }
 
+/// The message can't be deleted after its copy (refused): both stay, and the message stays
+/// itself. Deleted after by the user, it's the message that goes, never its copy.
+#[test]
+fn both_kept_a_change_naming_the_message_acts_on_it() {
+    let st = server();
+    let store = store("subject-kept-worker");
+    let (mut pool, key) = started(&st, &store);
+    st.lock().unwrap().refuse_expunge(1);
+    pool.submit(set_subject(&key, "Paid", "Invoice"));
+    let seen = until(&pool, "replaced", |e| matches!(e, Event::Replaced { from, .. } if *from == key));
+    assert!(seen.iter().any(|e| matches!(e, Event::Replaced { kept: Some(_), .. })), "both kept: {seen:?}");
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Expunge { keys: vec![key.clone()], tidy: false } });
+    eventually("the message deleted", || subjects(&st).len() == 2);
+    assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "the message went, not its copy");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Through the account's worker: the window is told where the message went, the copy is listed
 /// in its place, and a change queued after it naming the message (flag cleared) is made on the
 /// copy.
