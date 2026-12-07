@@ -215,7 +215,7 @@ fn a_server_taking_only_the_hybrid_gets_it() {
     let played = play(client(), server_taking(vec![X25519MLKEM768], &[&TLS13]), |_| {}).unwrap();
     assert_eq!(group(&played.client), Some(NamedGroup::X25519MLKEM768));
     assert_eq!(group(&played.server), Some(NamedGroup::X25519MLKEM768));
-    assert_eq!(played.client.protocol_version(), Some(ProtocolVersion::TLSv1_3));
+    assert_eq!(negotiated(&played.client), "TLS 1.3, X25519MLKEM768");
     assert!(!asked_again(&played.first_answer));
     assert_eq!(played.client_flights, 2);
 }
@@ -227,12 +227,28 @@ fn a_server_without_the_hybrid_takes_x25519_without_asking_again() {
     let played = play(client(), server_taking(vec![X25519], &[&TLS13]), |_| {}).unwrap();
     assert_eq!(group(&played.client), Some(NamedGroup::X25519));
     assert_eq!(group(&played.server), Some(NamedGroup::X25519));
+    assert_eq!(negotiated(&played.client), "TLS 1.3, X25519");
     assert!(!asked_again(&played.first_answer));
     assert_eq!(played.client_flights, 2);
 
     let played = play(client(), server_taking(vec![X25519], &[&TLS12]), |_| {}).unwrap();
-    assert_eq!(played.client.protocol_version(), Some(ProtocolVersion::TLSv1_2));
-    assert_eq!(group(&played.client), Some(NamedGroup::X25519));
+    assert_eq!(negotiated(&played.client), "TLS 1.2, X25519");
+}
+
+/// The log names each server and what it negotiated once, and at most so many servers: a
+/// message naming thousands of picture hosts doesn't grow the list.
+#[test]
+fn each_server_is_logged_once_and_only_so_many() {
+    let mut noted = std::collections::BTreeSet::new();
+    assert!(first_time(&mut noted, "mail.corp.test", "TLS 1.3, X25519MLKEM768"));
+    assert!(!first_time(&mut noted, "mail.corp.test", "TLS 1.3, X25519MLKEM768"));
+    assert!(first_time(&mut noted, "mail.corp.test", "TLS 1.3, X25519"));
+    assert!(first_time(&mut noted, "ews.corp.test", "TLS 1.3, X25519"));
+    for i in 0..1000 {
+        first_time(&mut noted, &format!("picture-{i}.example"), "TLS 1.3, X25519");
+    }
+    assert_eq!(noted.len(), NOTED_MAX);
+    assert!(!first_time(&mut noted, "late.example", "TLS 1.3, X25519"));
 }
 
 /// What the two tests above rule out, seen: a server that takes neither share asks for another

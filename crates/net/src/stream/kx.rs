@@ -23,15 +23,16 @@
 //! JMAP, DAV) through [`super::trust::client_config`], SMTP through lettre, which takes the
 //! process's default provider, this one. The hybrid is offered first and never required.
 
+use std::collections::BTreeSet;
 use std::convert::Infallible;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use ml_kem::{Ciphertext, Decapsulate, Encapsulate, Generate, KeyExport, MlKem768, TryKeyInit};
 use rand_core::{TryCryptoRng, TryRng};
 use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1, X25519};
 use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup};
 use rustls::ffdhe_groups::FfdheGroup;
-use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
+use rustls::{CommonState, Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
 use zeroize::Zeroize;
 
 type DecapsulationKey = ml_kem::DecapsulationKey<MlKem768>;
@@ -74,6 +75,43 @@ pub fn provider() -> Arc<CryptoProvider> {
         }
         Arc::new(ours)
     }))
+}
+
+/// What a connection negotiated, for the log: its version and its key exchange, such as
+/// `TLS 1.3, X25519MLKEM768` (or `TLS 1.3, X25519` with a server without the hybrid).
+pub fn negotiated(conn: &CommonState) -> String {
+    let version = match conn.protocol_version() {
+        Some(ProtocolVersion::TLSv1_3) => "TLS 1.3".to_string(),
+        Some(ProtocolVersion::TLSv1_2) => "TLS 1.2".to_string(),
+        Some(other) => format!("{other:?}"),
+        None => "TLS".to_string(),
+    };
+    match conn.negotiated_key_exchange_group() {
+        Some(group) => format!("{version}, {:?}", group.name()),
+        None => version,
+    }
+}
+
+/// How many servers' connections [`note`] logs at the Info level in a run: past that (picture
+/// hosts a message names), Debug.
+const NOTED_MAX: usize = 256;
+
+/// Logs what the connection to `host` negotiated ([`negotiated`]): each server and outcome once
+/// a run at the Info level, so the log says which servers took the hybrid without a line for
+/// each of Exchange's or Graph's requests; the rest at the Debug level.
+pub(crate) fn note(host: &str, conn: &CommonState) {
+    static NOTED: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+    let what = negotiated(conn);
+    if first_time(&mut NOTED.lock().unwrap_or_else(PoisonError::into_inner), host, &what) {
+        log::info!("{host}: {what}");
+    } else {
+        log::debug!("{host}: {what}");
+    }
+}
+
+/// Whether `host` and `what` are new to `noted`, which keeps them, up to [`NOTED_MAX`].
+fn first_time(noted: &mut BTreeSet<(String, String)>, host: &str, what: &str) -> bool {
+    noted.len() < NOTED_MAX && noted.insert((host.to_string(), what.to_string()))
 }
 
 /// The hybrid group.

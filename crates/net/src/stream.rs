@@ -358,6 +358,7 @@ pub fn tls(sock: TcpStream, host: &str) -> Result<Stream> {
     while s.conn.is_handshaking() {
         s.conn.complete_io(&mut s.sock).map_err(|e| NetError::Tls(e.to_string()))?;
     }
+    kx::note(host, &s.conn);
     Ok(Stream::Tls(Box::new(s)))
 }
 
@@ -380,6 +381,7 @@ pub fn tls_within(sock: TcpStream, host: &str, until: Instant) -> Result<Stream>
             });
         }
     }
+    kx::note(host, &s.conn);
     Ok(Stream::TlsWithin(Box::new(s)))
 }
 
