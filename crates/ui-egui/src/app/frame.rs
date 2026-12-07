@@ -15,6 +15,14 @@ pub(crate) use guard::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use guard::{PanicAt, panic_if};
 
+/// How far one notch of a mouse wheel scrolls, in points: three rows of a pane (the message
+/// list's 26-point row, so 78), as the desktop's lists scroll three lines a notch (#392). egui's
+/// own 40 points, about a row and a half, took dozens of notches through a long folder list. A
+/// touchpad gives points, not notches, and isn't changed. Windows and Linux only: a Mac's wheel
+/// gives its accelerated lines of a few points each, which egui's 40 outruns already, and the
+/// browser's page reads its own units.
+pub(crate) const WHEEL_NOTCH: f32 = 3.0 * 26.0;
+
 impl MailApp {
     /// Every wake, the window shown or not. eframe runs no `ui` while the window is minimized,
     /// hidden or covered, only this: the workers' news is taken in, new mail and reminders are
@@ -359,6 +367,11 @@ impl MailApp {
         // preferences, its keys Quatrelle's commands rather than egui's own, which kept nothing.
         if ctx.options(|o| o.zoom_with_keyboard) {
             ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        }
+        // A wheel notch scrolls three rows, as the desktop's lists do (#392); a touchpad gives
+        // points, not notches, and a Mac's wheel a few points a line, both left as egui reads them.
+        if !cfg!(any(target_os = "macos", target_arch = "wasm32")) && ctx.options(|o| o.input_options.line_scroll_speed < WHEEL_NOTCH) {
+            ctx.options_mut(|o| o.input_options.line_scroll_speed = WHEEL_NOTCH);
         }
         let zoom = zoom_for(self.session.prefs.text_size, self.services.text_scale());
         if ctx.zoom_factor() != zoom {

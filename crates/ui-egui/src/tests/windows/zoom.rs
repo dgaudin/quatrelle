@@ -103,3 +103,19 @@ fn the_system_text_size_scales_the_window_too() {
     assert_eq!(crate::app::frame_zoom(200, 3.0), 4.0, "6 would be too much to lay out");
     assert_eq!(crate::app::frame_zoom(50, 0.5), 0.5, "kept within 0.5 to 4");
 }
+
+/// One notch of a mouse wheel scrolls a pane three rows, as the desktop's lists do (#392):
+/// egui's own 40 points, a row and a half, made a long folder list slow to get through. A
+/// touchpad scrolls as before (it gives points, not notches).
+#[test]
+fn a_wheel_notch_scrolls_three_rows() {
+    let (mut a, _) = app("wheel-notch");
+    let ctx = egui::Context::default();
+    // The first frame installs the fonts and draws nothing.
+    for _ in 0..2 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    // A Mac keeps egui's own: its wheel's lines are a few points each.
+    let want = if cfg!(target_os = "macos") { egui::InputOptions::default().line_scroll_speed } else { crate::app::WHEEL_NOTCH };
+    assert_eq!(ctx.options(|o| o.input_options.line_scroll_speed), want);
+}
