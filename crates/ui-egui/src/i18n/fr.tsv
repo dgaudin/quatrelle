@@ -773,7 +773,6 @@
 	The sheet is empty.	La feuille est vide.
 	There's no preview for this file.	Aucun aperçu pour ce fichier.
 	{n} people	{n} personnes
-	1 person	1 personne
 	Cards	Cartes
 	Phone list	Liste téléphonique
 	Full name	Nom complet
@@ -3128,8 +3127,6 @@ presence	Offline	Hors ligne
 	Select this message	Sélectionner ce message
 	Select none	Ne rien sélectionner
 	Always send messages as HTML	Toujours envoyer les messages en HTML
-	Remind me of attachments I mention	Me rappeler les pièces jointes que je mentionne
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un message qui annonce une pièce jointe, comme « voir ci-joint », demande avant de partir sans rien de joint.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Même sans mise en forme, pour qu'une signature ajoutée par votre serveur de messagerie garde son apparence.
 	My templates	Mes modèles
 	No templates yet	Aucun modèle pour l'instant
@@ -3204,7 +3201,6 @@ kind	Home	Domicile
 	This rule's mail can't go into this account yet	Le courrier de cette règle ne peut pas encore aller dans ce compte
 	This rule's mail can't go into that folder's account yet	Le courrier de cette règle ne peut pas encore aller dans le compte de ce dossier
 	a rule can't move this account's mail into that account yet	une règle ne peut pas encore déplacer le courrier de ce compte dans cet autre compte
-HEAD
 	Sign-in split by the proxy	Connexion scindée par le proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	le proxy placé devant Exchange envoie les deux moitiés d’une connexion à des serveurs différents, qui refusent alors le bon mot de passe ; il doit garder chaque connexion sur un seul serveur. Serveurs concernés : {error}
 	Certificate to check	Certificat à vérifier
@@ -3244,3 +3240,19 @@ HEAD
 	this account's import is running	l'importation de ce compte est en cours
 	the message isn't here any more, so its subject can't be put back	le message n'est plus ici, son objet ne peut donc pas être rétabli
 	Edit subject	Modifier l’objet
+	1 person	1 personne
+	Remind me of attachments I mention	Me rappeler les pièces jointes que je mentionne
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un message qui annonce une pièce jointe, comme « voir ci-joint », demande avant de partir sans rien de joint.
+	Add picture…	Ajouter une image…
+	Change picture…	Changer l’image…
+	Remove picture	Supprimer l’image
+	Next message	Message suivant
+	Previous message	Message précédent
+	Downloaded as a PDF: look it over in the viewer	Téléchargé en PDF : vérifiez-le dans la visionneuse
+	Guests	Invités
+	Navigate	Naviguer
+	Print preview	Aperçu avant impression
+	Quatrelle data file	Fichier de données Quatrelle
+	There's no folder to put the print preview in	Il n’y a pas de dossier où mettre l’aperçu avant impression
+	{answer}: {n}	{answer} : {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} ne peut pas être la photo du contact : ce n’est pas une image que Quatrelle sait lire

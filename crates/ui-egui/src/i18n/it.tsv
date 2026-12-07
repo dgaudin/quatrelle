@@ -772,7 +772,6 @@
 	The sheet is empty.	Il foglio è vuoto.
 	There's no preview for this file.	Nessuna anteprima per questo file.
 	{n} people	{n} persone
-	1 person	1 persona
 	Cards	Biglietti
 	Phone list	Elenco telefonico
 	Full name	Nome completo
@@ -3126,8 +3125,6 @@ presence	Offline	Offline
 	Select this message	Seleziona questo messaggio
 	Select none	Deseleziona tutto
 	Always send messages as HTML	Invia sempre i messaggi in HTML
-	Remind me of attachments I mention	Ricordami gli allegati che cito
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un messaggio che dice di avere qualcosa in allegato, come «vedi allegato», chiede prima di essere inviato senza allegati.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Anche senza formattazione, così una firma aggiunta dal server di posta mantiene il suo aspetto.
 	My templates	I miei modelli
 	No templates yet	Ancora nessun modello
@@ -3202,7 +3199,6 @@ kind	Home	Casa
 	This rule's mail can't go into this account yet	La posta di questa regola non può ancora andare in questo account
 	This rule's mail can't go into that folder's account yet	La posta di questa regola non può ancora andare nell'account di quella cartella
 	a rule can't move this account's mail into that account yet	una regola non può ancora spostare la posta di questo account in quell'account
-HEAD
 	Sign-in split by the proxy	Accesso diviso dal proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	il proxy davanti a Exchange invia le due metà di un accesso a server diversi, che rifiutano la password corretta; deve mantenere ogni connessione su un solo server. Server coinvolti: {error}
 	Certificate to check	Certificato da verificare
@@ -3242,3 +3238,19 @@ HEAD
 	this account's import is running	l'importazione di questo account è in corso
 	the message isn't here any more, so its subject can't be put back	il messaggio non è più qui, quindi il suo oggetto non può essere ripristinato
 	Edit subject	Modifica oggetto
+	1 person	1 persona
+	Remind me of attachments I mention	Ricordami gli allegati che cito
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un messaggio che dice di avere qualcosa in allegato, come «vedi allegato», chiede prima di essere inviato senza allegati.
+	Add picture…	Aggiungi immagine…
+	Change picture…	Cambia immagine…
+	Remove picture	Rimuovi immagine
+	Next message	Messaggio successivo
+	Previous message	Messaggio precedente
+	Downloaded as a PDF: look it over in the viewer	Scaricato come PDF: controllalo nel visualizzatore
+	Guests	Invitati
+	Navigate	Naviga
+	Print preview	Anteprima di stampa
+	Quatrelle data file	File di dati Quatrelle
+	There's no folder to put the print preview in	Non c’è una cartella in cui mettere l’anteprima di stampa
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} non può essere l’immagine del contatto: non è un’immagine che Quatrelle può leggere

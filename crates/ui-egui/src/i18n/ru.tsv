@@ -772,7 +772,6 @@
 	The sheet is empty.	Лист пуст.
 	There's no preview for this file.	Для этого файла нет предварительного просмотра.
 	{n} people	Людей: {n}
-	1 person	Людей: 1
 	Cards	Карточки
 	Phone list	Список телефонов
 	Full name	Полное имя
@@ -3128,8 +3127,6 @@ presence	Offline	Не в сети
 	Select this message	Выбрать это сообщение
 	Select none	Снять выделение
 	Always send messages as HTML	Всегда отправлять сообщения в HTML
-	Remind me of attachments I mention	Напоминать о вложениях, которые я упоминаю
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Сообщение, в котором упомянуто вложение, например «см. вложение», спрашивает перед отправкой, если ничего не вложено.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Даже без форматирования, чтобы подпись, которую добавляет почтовый сервер, сохраняла свой вид.
 	My templates	Мои шаблоны
 	No templates yet	Шаблонов пока нет
@@ -3204,7 +3201,6 @@ kind	Home	Домашний
 	This rule's mail can't go into this account yet	Почту этого правила пока нельзя переместить в эту учётную запись
 	This rule's mail can't go into that folder's account yet	Почту этого правила пока нельзя переместить в учётную запись этой папки
 	a rule can't move this account's mail into that account yet	правило пока не может перемещать почту этой учётной записи в ту учётную запись
-HEAD
 	Sign-in split by the proxy	Вход разделён прокси-сервером
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	прокси-сервер перед Exchange передаёт две половины входа разным серверам, и они отклоняют правильный пароль; он должен держать каждое соединение на одном сервере. Затронутые серверы: {error}
 	Certificate to check	Сертификат нужно проверить
@@ -3244,3 +3240,19 @@ HEAD
 	this account's import is running	идёт импорт этой учётной записи
 	the message isn't here any more, so its subject can't be put back	сообщения здесь больше нет, поэтому его тему нельзя вернуть
 	Edit subject	Изменить тему
+	1 person	Людей: 1
+	Remind me of attachments I mention	Напоминать о вложениях, которые я упоминаю
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Сообщение, в котором упомянуто вложение, например «см. вложение», спрашивает перед отправкой, если ничего не вложено.
+	Add picture…	Добавить изображение…
+	Change picture…	Изменить изображение…
+	Remove picture	Удалить изображение
+	Next message	Следующее сообщение
+	Previous message	Предыдущее сообщение
+	Downloaded as a PDF: look it over in the viewer	Скачано как PDF: проверьте в средстве просмотра
+	Guests	Гости
+	Navigate	Навигация
+	Print preview	Предварительный просмотр печати
+	Quatrelle data file	Файл данных Quatrelle
+	There's no folder to put the print preview in	Нет папки, куда поместить предварительный просмотр печати
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} не может быть фотографией контакта: Quatrelle не читает такие изображения

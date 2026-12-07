@@ -774,7 +774,6 @@ month	May	מאי
 	The sheet is empty.	הגיליון ריק.
 	There's no preview for this file.	אין תצוגה מקדימה לקובץ זה.
 	{n} people	{n} אנשים
-	1 person	אדם אחד
 	Cards	כרטיסים
 	Phone list	רשימת טלפונים
 	Full name	שם מלא
@@ -3123,8 +3122,6 @@ presence	Offline	לא מחובר
 	Select this message	בחר הודעה זו
 	Select none	בטל את כל הבחירות
 	Always send messages as HTML	לשלוח הודעות תמיד כ-HTML
-	Remind me of attachments I mention	הזכר לי קבצים מצורפים שאני מזכיר
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	הודעה שאומרת שמשהו מצורף, כמו „ראה קובץ מצורף”, שואלת לפני שהיא נשלחת בלי שום דבר מצורף.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	גם ללא עיצוב, כדי שחתימה ששרת הדואר מוסיף תשמור על המראה שלה.
 	My templates	התבניות שלי
 	No templates yet	אין עדיין תבניות
@@ -3199,7 +3196,6 @@ kind	Home	בית
 	This rule's mail can't go into this account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון זה
 	This rule's mail can't go into that folder's account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון של תיקייה זו
 	a rule can't move this account's mail into that account yet	כלל עדיין לא יכול להעביר את הדואר של חשבון זה לחשבון ההוא
-HEAD
 	Sign-in split by the proxy	השרת המתווך מפצל את הכניסה
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	השרת המתווך שלפני Exchange שולח את שני חלקי הכניסה לשרתים שונים, והם דוחים את הסיסמה הנכונה; עליו לשמור כל חיבור על שרת אחד. השרתים המעורבים: {error}
 	Certificate to check	תעודה שיש לבדוק
@@ -3239,3 +3235,19 @@ HEAD
 	this account's import is running	הייבוא של חשבון זה פועל
 	the message isn't here any more, so its subject can't be put back	ההודעה כבר לא כאן, ולכן לא ניתן להחזיר את הנושא שלה
 	Edit subject	עריכת הנושא
+	1 person	אדם אחד
+	Remind me of attachments I mention	הזכר לי קבצים מצורפים שאני מזכיר
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	הודעה שאומרת שמשהו מצורף, כמו „ראה קובץ מצורף”, שואלת לפני שהיא נשלחת בלי שום דבר מצורף.
+	Add picture…	הוספת תמונה…
+	Change picture…	שינוי תמונה…
+	Remove picture	הסרת תמונה
+	Next message	ההודעה הבאה
+	Previous message	ההודעה הקודמת
+	Downloaded as a PDF: look it over in the viewer	ה로드 כקובץ PDF: עיינו בו במציג
+	Guests	אורחים
+	Navigate	ניווט
+	Print preview	תצוגה מקדימה להדפסה
+	Quatrelle data file	קובץ נתוני Quatrelle
+	There's no folder to put the print preview in	אין תיקייה לשים בה את התצוגה המקדימה להדפסה
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} לא יכול להיות התמונה של איש הקשר: זו לא תמונה ש-Quatrelle יכול לקרוא

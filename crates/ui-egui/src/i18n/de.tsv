@@ -773,7 +773,6 @@
 	The sheet is empty.	Das Blatt ist leer.
 	There's no preview for this file.	Für diese Datei gibt es keine Vorschau.
 	{n} people	{n} Personen
-	1 person	1 Person
 	Cards	Karten
 	Phone list	Telefonliste
 	Full name	Vollständiger Name
@@ -3128,8 +3127,6 @@ presence	Offline	Offline
 	Select this message	Diese Nachricht auswählen
 	Select none	Keine auswählen
 	Always send messages as HTML	Nachrichten immer als HTML senden
-	Remind me of attachments I mention	An erwähnte Anhänge erinnern
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Eine Nachricht, die etwas Angehängtes erwähnt, etwa „siehe Anhang“, fragt vor dem Senden nach, wenn nichts angehängt ist.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Auch ohne Formatierung, damit eine Signatur, die Ihr Mailserver hinzufügt, ihr Aussehen behält.
 	My templates	Meine Vorlagen
 	No templates yet	Noch keine Vorlagen
@@ -3204,7 +3201,6 @@ kind	Home	Privat
 	This rule's mail can't go into this account yet	Die E-Mails dieser Regel können noch nicht in dieses Konto verschoben werden
 	This rule's mail can't go into that folder's account yet	Die E-Mails dieser Regel können noch nicht in das Konto dieses Ordners verschoben werden
 	a rule can't move this account's mail into that account yet	eine Regel kann die E-Mails dieses Kontos noch nicht in jenes Konto verschieben
-HEAD
 	Sign-in split by the proxy	Anmeldung vom Proxy aufgeteilt
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	der Proxy vor Exchange leitet die beiden Hälften einer Anmeldung an verschiedene Server weiter, die dann das richtige Kennwort ablehnen; er muss jede Verbindung bei einem Server halten. Beteiligte Server: {error}
 	Certificate to check	Zu prüfendes Zertifikat
@@ -3244,3 +3240,19 @@ HEAD
 	this account's import is running	der Import dieses Kontos läuft
 	the message isn't here any more, so its subject can't be put back	die Nachricht ist nicht mehr hier, daher kann ihr Betreff nicht wiederhergestellt werden
 	Edit subject	Betreff bearbeiten
+	1 person	1 Person
+	Remind me of attachments I mention	An erwähnte Anhänge erinnern
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Eine Nachricht, die etwas Angehängtes erwähnt, etwa „siehe Anhang“, fragt vor dem Senden nach, wenn nichts angehängt ist.
+	Add picture…	Bild hinzufügen…
+	Change picture…	Bild ändern…
+	Remove picture	Bild entfernen
+	Next message	Nächste Nachricht
+	Previous message	Vorherige Nachricht
+	Downloaded as a PDF: look it over in the viewer	Als PDF heruntergeladen: bitte in der Ansicht prüfen
+	Guests	Gäste
+	Navigate	Navigieren
+	Print preview	Druckvorschau
+	Quatrelle data file	Quatrelle-Datendatei
+	There's no folder to put the print preview in	Es gibt keinen Ordner für die Druckvorschau
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} kann nicht das Kontaktbild sein: Quatrelle kann dieses Bild nicht lesen

@@ -775,7 +775,6 @@ month	May	5月
 	The sheet is empty.	シートは空です。
 	There's no preview for this file.	このファイルのプレビューはありません。
 	{n} people	{n} 人
-	1 person	1 人
 	Cards	カード
 	Phone list	電話番号リスト
 	Full name	氏名
@@ -3124,8 +3123,6 @@ presence	Offline	オフライン
 	Select this message	このメッセージを選択
 	Select none	選択を解除
 	Always send messages as HTML	メッセージを常に HTML で送信する
-	Remind me of attachments I mention	本文で触れた添付ファイルを確認する
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	「添付をご覧ください」のように添付に触れたメッセージに何も添付されていないときは、送信前に確認します。
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	書式がなくても HTML で送るため、メール サーバーが追加する署名の見た目が保たれます。
 	My templates	マイ テンプレート
 	No templates yet	テンプレートはまだありません
@@ -3200,7 +3197,6 @@ kind	Home	自宅
 	This rule's mail can't go into this account yet	このルールのメールはまだこのアカウントに移動できません
 	This rule's mail can't go into that folder's account yet	このルールのメールはまだそのフォルダーのアカウントに移動できません
 	a rule can't move this account's mail into that account yet	ルールはまだこのアカウントのメールをそのアカウントに移動できません
-HEAD
 	Sign-in split by the proxy	プロキシがサインインを分割しています
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange の前にあるプロキシがサインインの 2 つの段階を別々のサーバーに送るため、正しいパスワードが拒否されます。プロキシは各接続を 1 台のサーバーに固定する必要があります。関係するサーバー: {error}
 	Certificate to check	確認が必要な証明書
@@ -3240,3 +3236,19 @@ HEAD
 	this account's import is running	このアカウントのインポートを実行中です
 	the message isn't here any more, so its subject can't be put back	メッセージはもうここにないため、件名を元に戻せません
 	Edit subject	件名を編集
+	1 person	1 人
+	Remind me of attachments I mention	本文で触れた添付ファイルを確認する
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	「添付をご覧ください」のように添付に触れたメッセージに何も添付されていないときは、送信前に確認します。
+	Add picture…	画像を追加…
+	Change picture…	画像を変更…
+	Remove picture	画像を削除
+	Next message	次のメッセージ
+	Previous message	前のメッセージ
+	Downloaded as a PDF: look it over in the viewer	PDFとしてダウンロードしました。ビューアーでご確認ください
+	Guests	ゲスト
+	Navigate	ナビゲート
+	Print preview	印刷プレビュー
+	Quatrelle data file	Quatrelle データファイル
+	There's no folder to put the print preview in	印刷プレビューを保存するフォルダーがありません
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} は連絡先の画像にできません。Quatrelle が読めない画像です

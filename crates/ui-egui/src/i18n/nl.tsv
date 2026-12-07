@@ -772,7 +772,6 @@
 	The sheet is empty.	Het werkblad is leeg.
 	There's no preview for this file.	Er is geen voorbeeld voor dit bestand.
 	{n} people	{n} personen
-	1 person	1 persoon
 	Cards	Kaarten
 	Phone list	Telefoonlijst
 	Full name	Volledige naam
@@ -3124,8 +3123,6 @@ presence	Offline	Offline
 	Select this message	Dit bericht selecteren
 	Select none	Niets selecteren
 	Always send messages as HTML	Berichten altijd als HTML verzenden
-	Remind me of attachments I mention	Herinner me aan bijlagen die ik noem
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Een bericht dat iets bijgevoegds noemt, zoals “zie bijlage”, vraagt het eerst als er niets is bijgevoegd.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Ook zonder opmaak, zodat een handtekening die uw mailserver toevoegt haar opmaak behoudt.
 	My templates	Mijn sjablonen
 	No templates yet	Nog geen sjablonen
@@ -3200,7 +3197,6 @@ kind	Home	Privé
 	This rule's mail can't go into this account yet	De e-mail van deze regel kan nog niet naar dit account
 	This rule's mail can't go into that folder's account yet	De e-mail van deze regel kan nog niet naar het account van die map
 	a rule can't move this account's mail into that account yet	een regel kan de e-mail van dit account nog niet naar dat account verplaatsen
-HEAD
 	Sign-in split by the proxy	Aanmelding gesplitst door de proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	de proxy vóór Exchange stuurt de twee helften van een aanmelding naar verschillende servers, die het juiste wachtwoord dan weigeren; hij moet elke verbinding bij één server houden. Betrokken servers: {error}
 	Certificate to check	Te controleren certificaat
@@ -3240,3 +3236,19 @@ HEAD
 	this account's import is running	de import van dit account loopt
 	the message isn't here any more, so its subject can't be put back	het bericht is hier niet meer, dus het onderwerp kan niet worden teruggezet
 	Edit subject	Onderwerp bewerken
+	1 person	1 persoon
+	Remind me of attachments I mention	Herinner me aan bijlagen die ik noem
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Een bericht dat iets bijgevoegds noemt, zoals “zie bijlage”, vraagt het eerst als er niets is bijgevoegd.
+	Add picture…	Afbeelding toevoegen…
+	Change picture…	Afbeelding wijzigen…
+	Remove picture	Afbeelding verwijderen
+	Next message	Volgend bericht
+	Previous message	Vorig bericht
+	Downloaded as a PDF: look it over in the viewer	Gedownload als PDF: bekijk het in de viewer
+	Guests	Gasten
+	Navigate	Navigeren
+	Print preview	Afdrukvoorbeeld
+	Quatrelle data file	Quatrelle-gegevensbestand
+	There's no folder to put the print preview in	Er is geen map om het afdrukvoorbeeld in te plaatsen
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} kan niet de foto van het contact zijn: het is geen afbeelding die Quatrelle kan lezen

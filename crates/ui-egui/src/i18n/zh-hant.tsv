@@ -772,7 +772,6 @@
 	The sheet is empty.	工作表是空的。
 	There's no preview for this file.	此檔案沒有預覽。
 	{n} people	{n} 人
-	1 person	1 人
 	Cards	名片
 	Phone list	電話清單
 	Full name	全名
@@ -3130,8 +3129,6 @@ presence	Offline	離線
 	Select this message	選取此郵件
 	Select none	全部不選
 	Always send messages as HTML	一律以 HTML 格式傳送郵件
-	Remind me of attachments I mention	提醒我提到的附件
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	即使沒有任何格式也是如此，讓郵件伺服器加入的簽名保持原本的樣式。
 	My templates	我的範本
 	No templates yet	還沒有範本
@@ -3215,7 +3212,6 @@ kind	Home	住家
 	This rule's mail can't go into this account yet	此規則的郵件暫時還不能移到此帳戶
 	This rule's mail can't go into that folder's account yet	此規則的郵件暫時還不能移到該資料夾所在的帳戶
 	a rule can't move this account's mail into that account yet	規則暫時還不能將此帳戶的郵件移到該帳戶
-HEAD
 	Sign-in split by the proxy	代理伺服器拆分了登入
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 前方的代理伺服器將登入的兩個步驟傳送到不同的伺服器，導致正確的密碼遭到拒絕；代理伺服器必須讓每個連線維持在同一台伺服器上。相關的伺服器: {error}
 	Certificate to check	需要核實的憑證
@@ -3255,3 +3251,19 @@ HEAD
 	this account's import is running	此帳戶正在匯入
 	the message isn't here any more, so its subject can't be put back	郵件已不在此處，因此無法還原其主旨
 	Edit subject	編輯主旨
+	1 person	1 人
+	Remind me of attachments I mention	提醒我提到的附件
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	郵件中提到附件（例如「請見附件」）但沒有加入任何附件時，傳送前會先詢問。
+	Add picture…	新增圖片…
+	Change picture…	變更圖片…
+	Remove picture	刪除圖片
+	Next message	下一封訊息
+	Previous message	上一封訊息
+	Downloaded as a PDF: look it over in the viewer	已下載為 PDF：請在檢視器中查看
+	Guests	來賓
+	Navigate	瀏覽
+	Print preview	列印預覽
+	Quatrelle data file	Quatrelle 資料檔案
+	There's no folder to put the print preview in	沒有可放置列印預覽的資料夾
+	{answer}: {n}	{answer}：{n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} 不能作為聯絡人的圖片：Quatrelle 無法讀取該圖片

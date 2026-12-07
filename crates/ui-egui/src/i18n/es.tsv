@@ -773,7 +773,6 @@
 	The sheet is empty.	La hoja está vacía.
 	There's no preview for this file.	No hay vista previa para este archivo.
 	{n} people	{n} personas
-	1 person	1 persona
 	Cards	Tarjetas
 	Phone list	Lista de teléfonos
 	Full name	Nombre completo
@@ -3128,8 +3127,6 @@ presence	Offline	Desconectado
 	Select this message	Seleccionar este mensaje
 	Select none	No seleccionar nada
 	Always send messages as HTML	Enviar siempre los mensajes en HTML
-	Remind me of attachments I mention	Recordarme los adjuntos que menciono
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mensaje que dice llevar algo adjunto, como «te envío adjunto», pregunta antes de enviarse sin nada adjunto.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	Incluso sin formato, para que una firma que añada su servidor de correo conserve su aspecto.
 	My templates	Mis plantillas
 	No templates yet	Aún no hay plantillas
@@ -3204,7 +3201,6 @@ kind	Home	Particular
 	This rule's mail can't go into this account yet	El correo de esta regla aún no puede ir a esta cuenta
 	This rule's mail can't go into that folder's account yet	El correo de esta regla aún no puede ir a la cuenta de esa carpeta
 	a rule can't move this account's mail into that account yet	una regla aún no puede mover el correo de esta cuenta a esa cuenta
-HEAD
 	Sign-in split by the proxy	Inicio de sesión dividido por el proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	el proxy situado delante de Exchange envía las dos mitades de un inicio de sesión a servidores distintos, que rechazan la contraseña correcta; debe mantener cada conexión en un solo servidor. Servidores implicados: {error}
 	Certificate to check	Certificado que hay que comprobar
@@ -3244,3 +3240,19 @@ HEAD
 	this account's import is running	la importación de esta cuenta está en curso
 	the message isn't here any more, so its subject can't be put back	el mensaje ya no está aquí, así que no se puede restaurar su asunto
 	Edit subject	Editar asunto
+	1 person	1 persona
+	Remind me of attachments I mention	Recordarme los adjuntos que menciono
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	Un mensaje que dice llevar algo adjunto, como «te envío adjunto», pregunta antes de enviarse sin nada adjunto.
+	Add picture…	Añadir imagen…
+	Change picture…	Cambiar imagen…
+	Remove picture	Quitar imagen
+	Next message	Mensaje siguiente
+	Previous message	Mensaje anterior
+	Downloaded as a PDF: look it over in the viewer	Descargado como PDF: revíselo en el visor
+	Guests	Invitados
+	Navigate	Navegar
+	Print preview	Vista previa de impresión
+	Quatrelle data file	Archivo de datos de Quatrelle
+	There's no folder to put the print preview in	No hay carpeta donde guardar la vista previa de impresión
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} no puede ser la imagen del contacto: no es una imagen que Quatrelle pueda leer

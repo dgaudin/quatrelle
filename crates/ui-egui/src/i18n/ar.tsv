@@ -774,7 +774,6 @@ month	May	مايو
 	The sheet is empty.	الورقة فارغة.
 	There's no preview for this file.	لا تتوفر معاينة لهذا الملف.
 	{n} people	{n} شخص
-	1 person	شخص واحد
 	Cards	بطاقات
 	Phone list	قائمة الهاتف
 	Full name	الاسم الكامل
@@ -3123,8 +3122,6 @@ presence	Offline	غير متصل
 	Select this message	تحديد هذه الرسالة
 	Select none	إلغاء تحديد الكل
 	Always send messages as HTML	إرسال الرسائل دائمًا بتنسيق HTML
-	Remind me of attachments I mention	ذكّرني بالمرفقات التي أذكرها
-	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	الرسالة التي تقول إن شيئًا مرفق، مثل «انظر المرفق»، تسأل قبل إرسالها دون أي مرفق.
 	Even with nothing formatted, so that a signature your mail server adds keeps its look.	حتى دون أي تنسيق، كي يحتفظ التوقيع الذي يضيفه خادم البريد بمظهره.
 	My templates	قوالبي
 	No templates yet	لا توجد قوالب بعد
@@ -3208,7 +3205,6 @@ kind	Home	المنزل
 	This rule's mail can't go into this account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى هذا الحساب
 	This rule's mail can't go into that folder's account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى حساب ذلك المجلد
 	a rule can't move this account's mail into that account yet	لا يمكن لقاعدة بعد نقل بريد هذا الحساب إلى ذلك الحساب
-HEAD
 	Sign-in split by the proxy	الوكيل يقسم تسجيل الدخول
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	يرسل الوكيل الموجود أمام Exchange نصفي تسجيل الدخول إلى خوادم مختلفة، فترفض كلمة المرور الصحيحة؛ يجب أن يُبقي كل اتصال على خادم واحد. الخوادم المعنية: {error}
 	Certificate to check	شهادة يجب التحقق منها
@@ -3248,3 +3244,19 @@ HEAD
 	this account's import is running	استيراد هذا الحساب جارٍ
 	the message isn't here any more, so its subject can't be put back	لم تعد الرسالة هنا، لذا لا يمكن استعادة موضوعها
 	Edit subject	تحرير الموضوع
+	1 person	شخص واحد
+	Remind me of attachments I mention	ذكّرني بالمرفقات التي أذكرها
+	A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.	الرسالة التي تقول إن شيئًا مرفق، مثل «انظر المرفق»، تسأل قبل إرسالها دون أي مرفق.
+	Add picture…	إضافة صورة…
+	Change picture…	تغيير الصورة…
+	Remove picture	إزالة الصورة
+	Next message	الرسالة التالية
+	Previous message	الرسالة السابقة
+	Downloaded as a PDF: look it over in the viewer	تم تنزيله كملف PDF: راجعه في العارض
+	Guests	الضيوف
+	Navigate	تنقل
+	Print preview	معاينة الطباعة
+	Quatrelle data file	ملف بيانات Quatrelle
+	There's no folder to put the print preview in	لا يوجد مجلد لوضع aperçu الطباعة فيه
+	{answer}: {n}	{answer}: {n}
+	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	لا يمكن أن يكون {name} صورة جهة الاتصال: ليست صورة يمكن لـ Quatrelle قراءتها
