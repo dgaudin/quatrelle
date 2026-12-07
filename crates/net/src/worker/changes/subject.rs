@@ -9,7 +9,11 @@
 //!
 //! - the copy is checked before anything is deleted: found by its Message-ID, and its whole
 //!   source, read back, the one appended byte for byte but for its `Subject:` field
-//!   ([`quatrelle_mime::is_copy_of`]);
+//!   ([`quatrelle_mime::is_copy_of`]); and its marks: one marked `\Deleted` (another program, a
+//!   try cut while taking a copy away) would go with the next expunge, so the mark is taken off
+//!   and seen off first, or the message stays;
+//! - without UIDPLUS an EXPUNGE takes every message marked `\Deleted` in the folder: it's sent
+//!   only when the one to delete is the only one marked ([`expunge_alone`]);
 //! - not found, not the same, or the server answering with the message's own number: the copy
 //!   appended goes again (only one this try numbered, never a message that was there before),
 //!   the message stays, the change is refused;
@@ -131,7 +135,11 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
     if made == key.uid {
         return Err(NetError::No("this server keeps one copy of a message, so its subject can't change".into()));
     }
-    if !checked(c, &message_id, made, &new, subject)? {
+    let check = checked(c, &message_id, made, &new, subject)?;
+    if matches!(check, Check::Copy { deleted: true }) && !unmarked(c, made)? {
+        return Err(NetError::No(STAYS_MARKED.into()));
+    }
+    if check == Check::Other {
         // Taken away again only when this try numbered it, as a copy of this message.
         if fresh && made >= info.uid_next && written_id(c, made)? == message_id {
             let copy = MessageKey { uid: made, ..key.clone() };
@@ -157,7 +165,7 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
 /// it stays beside its copy (refused, or let go by), its `\Deleted` taken off again so another
 /// program's expunge doesn't take it later. No answer is an error: tried again, the copy's found.
 fn delete_after_copy<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, trash: Option<&str>) -> Result<Option<String>> {
-    let said = match expunge_keys(c, std::slice::from_ref(key), trash) {
+    let said = match expunge_alone(c, key, trash) {
         Ok(()) => None,
         Err(e @ (NetError::No(_) | NetError::Bad(_))) => Some(e.to_string()),
         Err(e) => return Err(e),
@@ -177,6 +185,60 @@ fn delete_after_copy<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, trash
     Ok(Some(said.unwrap_or_else(|| "the server didn't delete it".into())))
 }
 
+/// Message `key` deleted, and nothing else. With UIDPLUS (or on Gmail, through its Trash) as any
+/// message is; without it an EXPUNGE takes every message marked `\Deleted` in the folder (RFC
+/// 3501 §6.4.3), so it's marked, and the EXPUNGE sent only when it's the only one marked: one
+/// another program marked (and may yet unmark), or a copy, is never taken with it. Else refused,
+/// the mark left for the caller to take off.
+fn expunge_alone<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, trash: Option<&str>) -> Result<()> {
+    if c.has("UIDPLUS") || (trash.is_some() && c.has("X-GM-EXT-1")) {
+        return expunge_keys(c, std::slice::from_ref(key), trash);
+    }
+    let info = c.select(&key.folder, false)?;
+    if info.validity != key.validity {
+        return Ok(());
+    }
+    let uid = key.uid.to_string();
+    c.uid_store(&uid, true, Flag::Deleted.imap())?;
+    let marked = c.uid_search("DELETED")?;
+    if marked.iter().any(|u| *u != key.uid) {
+        return Err(NetError::No(OTHERS_MARKED.into()));
+    }
+    c.expunge(&uid)
+}
+
+/// Why a message stays when, without UIDPLUS, others in its folder are marked deleted.
+const OTHERS_MARKED: &str = "other messages in its folder are marked deleted, and this server can only delete them all at once";
+
+/// Why a change is refused when the copy found stays marked deleted: the message stays.
+const STAYS_MARKED: &str =
+    "the copy with the new subject is marked deleted and the server didn't take the mark off, so the message was kept as it was";
+
+/// Message `uid` of the folder selected unmarked `\Deleted`, and seen unmarked: whether it is.
+fn unmarked<S: Read + Write>(c: &mut Client<S>, uid: u32) -> Result<bool> {
+    match c.uid_store(&uid.to_string(), false, Flag::Deleted.imap()) {
+        Ok(()) => {}
+        Err(NetError::No(_) | NetError::Bad(_)) => return Ok(false),
+        Err(e) => return Err(e),
+    }
+    let flags = c.uid_fetch(&uid.to_string(), "UID FLAGS", "")?.into_iter().find(|f| f.uid == uid).and_then(|f| f.flags);
+    Ok(flags.is_some_and(|f| !marked_deleted(&f)))
+}
+
+/// Whether flags read from a server have `\Deleted`.
+fn marked_deleted(flags: &[String]) -> bool {
+    flags.iter().any(|f| f.eq_ignore_ascii_case("\\Deleted"))
+}
+
+/// What a message found in its folder is, read back for its copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Check {
+    /// The copy put, byte for byte; `deleted`: marked `\Deleted`.
+    Copy { deleted: bool },
+    /// Not it (or not found).
+    Other,
+}
+
 /// Whether message `key` is still in its folder (selected again to see).
 fn still_in_folder<S: Read + Write>(c: &mut Client<S>, key: &MessageKey) -> Result<bool> {
     c.select(&key.folder, false)?;
@@ -184,14 +246,21 @@ fn still_in_folder<S: Read + Write>(c: &mut Client<S>, key: &MessageKey) -> Resu
 }
 
 /// Whether `made`, in the folder selected, is the copy put: found by its Message-ID, its source
-/// read back `new` byte for byte but for its subject, which reads as `subject`.
-fn checked<S: Read + Write>(c: &mut Client<S>, message_id: &str, made: u32, new: &[u8], subject: &str) -> Result<bool> {
+/// read back `new` byte for byte but for its subject, which reads as `subject`; and whether it's
+/// marked `\Deleted`.
+fn checked<S: Read + Write>(c: &mut Client<S>, message_id: &str, made: u32, new: &[u8], subject: &str) -> Result<Check> {
     let found = c.uid_search_args(&[SearchArg::Atom("HEADER Message-ID".into()), SearchArg::Str(message_id.to_string())])?;
     if !found.contains(&made) {
-        return Ok(false);
+        return Ok(Check::Other);
     }
-    let read = c.uid_fetch(&made.to_string(), "UID BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == made).and_then(|f| f.body);
-    Ok(read.is_some_and(|read| quatrelle_mime::is_copy_of(new, &read, subject)))
+    let Some(read) = c.uid_fetch(&made.to_string(), "UID FLAGS BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == made) else {
+        return Ok(Check::Other);
+    };
+    if !read.body.as_deref().is_some_and(|body| quatrelle_mime::is_copy_of(new, body, subject)) {
+        return Ok(Check::Other);
+    }
+    // Marks not said: taken for marked, and so unmarked and read again.
+    Ok(Check::Copy { deleted: read.flags.as_deref().is_none_or(marked_deleted) })
 }
 
 /// The Message-ID message `uid` of the folder selected was written with (empty: none, or gone).

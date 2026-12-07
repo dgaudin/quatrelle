@@ -11,6 +11,8 @@ use super::*;
 use crate::NetError;
 use crate::worker::imap_set_subject;
 
+mod resumed;
+
 fn inbox(uid: u32) -> MessageKey {
     MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 100, uid }
 }
@@ -68,7 +70,7 @@ fn the_message_is_replaced_by_its_checked_copy() {
     let log = st.lock().unwrap().log.clone();
     // Dated as the server kept it, read back before anything was deleted.
     let append = log.iter().position(|l| l.contains("APPEND") && l.contains("14-Oct-2026")).expect("appended with its date");
-    let read_back = log.iter().position(|l| l.contains("UID FETCH 3 (UID BODY.PEEK[])")).expect("read back");
+    let read_back = log.iter().position(|l| l.contains("UID FETCH 3 (UID FLAGS BODY.PEEK[])")).expect("read back");
     let deleted = log.iter().position(|l| l.contains("UID STORE 1 +FLAGS")).expect("deleted");
     assert!(append < read_back && read_back < deleted, "{log:?}");
 }
