@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use crate::*;
 
-/// The window message `key` is shown in: the one it was opened in, followed to its copy, or
-/// one of its own.
+/// The window message `key` is shown in: the one it was opened in, gone on to it from another
+/// message (issue #391), followed to its copy, or one of its own.
 pub(super) fn message_viewport(window_of: &HashMap<String, egui::ViewportId>, key: &MessageKey) -> egui::ViewportId {
     let id = key.to_id();
     window_of.get(&id).copied().unwrap_or_else(|| egui::ViewportId::from_hash_of(("message-window", id)))

@@ -3200,6 +3200,7 @@ kind	Home	Privé
 	This rule's mail can't go into this account yet	De e-mail van deze regel kan nog niet naar dit account
 	This rule's mail can't go into that folder's account yet	De e-mail van deze regel kan nog niet naar het account van die map
 	a rule can't move this account's mail into that account yet	een regel kan de e-mail van dit account nog niet naar dat account verplaatsen
+HEAD
 	Sign-in split by the proxy	Aanmelding gesplitst door de proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	de proxy vóór Exchange stuurt de twee helften van een aanmelding naar verschillende servers, die het juiste wachtwoord dan weigeren; hij moet elke verbinding bij één server houden. Betrokken servers: {error}
 	Certificate to check	Te controleren certificaat

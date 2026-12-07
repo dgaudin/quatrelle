@@ -3200,6 +3200,7 @@ kind	Home	自宅
 	This rule's mail can't go into this account yet	このルールのメールはまだこのアカウントに移動できません
 	This rule's mail can't go into that folder's account yet	このルールのメールはまだそのフォルダーのアカウントに移動できません
 	a rule can't move this account's mail into that account yet	ルールはまだこのアカウントのメールをそのアカウントに移動できません
+HEAD
 	Sign-in split by the proxy	プロキシがサインインを分割しています
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange の前にあるプロキシがサインインの 2 つの段階を別々のサーバーに送るため、正しいパスワードが拒否されます。プロキシは各接続を 1 台のサーバーに固定する必要があります。関係するサーバー: {error}
 	Certificate to check	確認が必要な証明書

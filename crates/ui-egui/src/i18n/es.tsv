@@ -3204,6 +3204,7 @@ kind	Home	Particular
 	This rule's mail can't go into this account yet	El correo de esta regla aún no puede ir a esta cuenta
 	This rule's mail can't go into that folder's account yet	El correo de esta regla aún no puede ir a la cuenta de esa carpeta
 	a rule can't move this account's mail into that account yet	una regla aún no puede mover el correo de esta cuenta a esa cuenta
+HEAD
 	Sign-in split by the proxy	Inicio de sesión dividido por el proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	el proxy situado delante de Exchange envía las dos mitades de un inicio de sesión a servidores distintos, que rechazan la contraseña correcta; debe mantener cada conexión en un solo servidor. Servidores implicados: {error}
 	Certificate to check	Certificado que hay que comprobar

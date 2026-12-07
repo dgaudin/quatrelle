@@ -77,6 +77,15 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
     let on = |id: &str| s.registry().get(id).is_some_and(|c| (c.enabled)(s).is_none());
     let mut groups = widgets::Groups::new(ui);
 
+    // The message before or after this one in the list (issue #391), as Outlook's message window's
+    // arrows: the one with nothing to go to is dimmed.
+    for (by, icon, label) in [(-1, Icon::ChevronUp, "Previous message"), (1, Icon::ChevronDown, "Next message")] {
+        if widgets::tool_button(ui, icon, label, &t, s.window_neighbour(key, by).is_some()).clicked() {
+            acts.push(Action::StepWindow(key.clone(), by));
+        }
+    }
+    groups.end(ui, &t, "Navigate");
+
     let ignored = s.summary(key).is_some_and(|m| s.is_ignored(m));
     let tip = if ignored { tl!("Stop ignoring the conversation") } else { tl!("Its messages, and replies that arrive later, go to Deleted Items") };
     if widgets::big_button(ui, Icon::Ignore, "Ignore", &t, on("mail.ignore")).on_hover_text(tip).clicked() {

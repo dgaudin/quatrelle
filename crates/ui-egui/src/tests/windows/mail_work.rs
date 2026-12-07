@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the ribbon's last small pieces. Mail's Home makes a meeting about the message
 //! selected (Respond's Meeting, small beside Forward, More holding Forward as attachment); Folder
@@ -133,5 +134,77 @@ fn send_receive_shows_progress_and_cancels_all() {
     assert!(shown.iter().any(|t| t == "Searching the servers for “storyboard” — cancelled, what was done is kept"), "{shown:?}");
     click(&ctx, &mut a, "Close");
     assert!(a.ui.progress.is_none(), "closed");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn popped(name: &str) -> (MailApp, std::path::PathBuf, Vec<MessageKey>) {
+    let (mut a, dir) = app(name);
+    let rows = a.session.row_keys();
+    a.run("message.popOut", json!({"key": rows[0].to_id()}));
+    (a, dir, rows)
+}
+
+/// What the message windows show now.
+fn shown(a: &MailApp) -> Vec<MessageKey> {
+    a.session.windows.iter().map(|w| w.key.clone()).collect()
+}
+
+/// Ctrl+. shows the next message in the same window, Ctrl+, the one before; the window's ribbon
+/// has both arrows, the one with nothing to go to dimmed (its click does nothing).
+#[test]
+fn a_message_window_goes_on_to_the_next_message_and_back() {
+    let (mut a, dir, rows) = popped("message-window-step");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    // Both arrows in the window's ribbon.
+    assert!(settled_text_at(&ctx, &mut a, "Previous message", size()).is_some(), "the previous arrow");
+    assert!(settled_text_at(&ctx, &mut a, "Next message", size()).is_some(), "the next arrow");
+    // Ctrl+. : the next message, in the same window.
+    frame(&ctx, &mut a, vec![key(Key::Period, Modifiers::COMMAND)]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a), [rows[1].clone()], "the next message");
+    let own = egui::ViewportId::from_hash_of(("message-window", rows[0].to_id()));
+    assert_eq!(a.ui.window_of.get(&rows[1].to_id()), Some(&own), "the same window, not a new one");
+    // The ribbon's Next arrow goes on as the key does.
+    let next = settled_text_at(&ctx, &mut a, "Next message", size()).expect("the next arrow");
+    click_at(&ctx, &mut a, next, 1, size());
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a), [rows[2].clone()], "the arrow goes on too");
+    // Ctrl+, back to the first; there, the dimmed arrow and the key do nothing, and say nothing.
+    frame(&ctx, &mut a, vec![key(Key::Comma, Modifiers::COMMAND)]);
+    frame(&ctx, &mut a, vec![key(Key::Comma, Modifiers::COMMAND)]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a), [rows[0].clone()], "and back to the first");
+    let prev = settled_text_at(&ctx, &mut a, "Previous message", size()).expect("the previous arrow");
+    click_at(&ctx, &mut a, prev, 1, size());
+    frame(&ctx, &mut a, vec![key(Key::Comma, Modifiers::COMMAND)]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a), [rows[0].clone()], "nothing before the first: the dimmed arrow and the key do nothing");
+    assert!(a.ui.toasts.is_empty(), "and nothing said: {:?}", a.ui.toasts);
+    // Gone on to the next, and the first opened again from the list: two windows, not one drawn
+    // twice (the first's own window was the one that went on).
+    frame(&ctx, &mut a, vec![key(Key::Period, Modifiers::COMMAND)]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a), [rows[1].clone()]);
+    a.run("message.popOut", json!({"key": rows[0].to_id()}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(shown(&a).len(), 2, "two windows open");
+    let ids: std::collections::HashSet<egui::ViewportId> = a.ui.window_of.values().copied().collect();
+    assert_eq!(ids.len(), 2, "two windows drawn, not one twice: {ids:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

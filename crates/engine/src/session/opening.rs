@@ -214,21 +214,7 @@ impl Session {
                 let oldest = self.windows.remove(0);
                 self.window_closed(&oldest.key);
             }
-            let cached = self.cached_source(key);
-            // Not kept here and shown in the reading pane: the window holds its source too.
-            let held = self.held_source(key).cloned();
-            let mut w =
-                Reading { key: key.clone(), parsed: None, error: None, thread: Vec::new(), warning: None, security: None, text_first: false, held };
-            match cached {
-                Some(raw) => {
-                    let (shown, security) = self.unwrap(key, &raw);
-                    w.parsed = self.parse_for_reading(key, &shown);
-                    w.error = w.parsed.is_none().then(|| "this message could not be read".to_string());
-                    w.warning = w.parsed.as_ref().and_then(|p| self.message_warning(key, p));
-                    w.security = security;
-                }
-                None => self.jobs.push(self.fetch_job(key)),
-            }
+            let w = self.window_reading(key);
             self.windows.push(w);
             // Its subject changed here, waiting for the server or over the one protected inside.
             self.show_subject_waiting(key);
@@ -237,6 +223,61 @@ impl Session {
             self.window_opened(key);
         }
         Ok(serde_json::json!({"key": key.to_id(), "windows": self.windows.len()}))
+    }
+
+    /// Message `key` as its window shows it: read from the cache, or asked for.
+    fn window_reading(&mut self, key: &MessageKey) -> Reading {
+        let cached = self.cached_source(key);
+        // Not kept here and shown in the reading pane: the window holds its source too.
+        let held = self.held_source(key).cloned();
+        let mut w =
+            Reading { key: key.clone(), parsed: None, error: None, thread: Vec::new(), warning: None, security: None, text_first: false, held };
+        match cached {
+            Some(raw) => {
+                let (shown, security) = self.unwrap(key, &raw);
+                w.parsed = self.parse_for_reading(key, &shown);
+                w.error = w.parsed.is_none().then(|| "this message could not be read".to_string());
+                w.warning = w.parsed.as_ref().and_then(|p| self.message_warning(key, p));
+                w.security = security;
+            }
+            None => self.jobs.push(self.fetch_job(key)),
+        }
+        w
+    }
+
+    /// The message `by` rows from `key` in the list, in the order it shows them: where the window
+    /// showing `key` goes on to (issue #391). `None` past either end, or for a message not in the
+    /// list.
+    pub fn window_neighbour(&self, key: &MessageKey, by: i64) -> Option<MessageKey> {
+        let at = i64::try_from(self.msg_row_of(key)?).ok()?;
+        let to = usize::try_from(at.checked_add(by)?).ok()?;
+        self.row_key(to).filter(|k| *k != key).cloned()
+    }
+
+    /// The window showing `key` shows the message `by` rows from it in the list instead
+    /// ([`Session::window_neighbour`]), read as a message opened in its window is; one open in
+    /// another window already is shown here, that window closed.
+    pub fn step_window(&mut self, key: &MessageKey, by: i64) -> CmdResult {
+        let at = self.windows.iter().position(|w| &w.key == key).ok_or_else(|| CmdError::Params(format!("`{}` is not open", key.to_id())))?;
+        let to = self.window_neighbour(key, by).ok_or_else(|| CmdError::Disabled("there's no message there in the list".into()))?;
+        let w = self.window_reading(&to);
+        let at = match self.windows.iter().position(|w| w.key == to) {
+            Some(other) => {
+                let removed = self.windows.remove(other);
+                self.window_closed(&removed.key);
+                if other < at { at.saturating_sub(1) } else { at }
+            }
+            None => at,
+        };
+        let old = self.windows.get(at).map(|w| w.key.clone());
+        if let Some(slot) = self.windows.get_mut(at) {
+            *slot = w;
+        }
+        if let Some(old) = old {
+            self.window_stepped(&old, &to);
+        }
+        self.mark_seen(&to);
+        Ok(serde_json::json!({"key": to.to_id()}))
     }
 
     /// How a message not on this computer is brought: kept as it comes, its text ahead when it's

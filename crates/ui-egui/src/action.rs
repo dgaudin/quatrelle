@@ -225,6 +225,9 @@ pub enum Action {
     /// An action from a message's own window, on that message (its ribbon's and header's buttons,
     /// its attachments, Save As, Print), whatever the main window has selected.
     InWindow(MessageKey, Box<Action>),
+    /// The window of a message goes on so many messages in the list (issue #391): the next, or
+    /// with -1 the one before.
+    StepWindow(MessageKey, i64),
     /// Choose where to write an account's mail as an Outlook data file (a new one, by Save as).
     ExportDataFile(String),
     /// Choose an Outlook data file already there to add an account's mail to (by Open).

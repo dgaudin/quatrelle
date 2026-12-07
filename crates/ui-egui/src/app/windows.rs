@@ -348,6 +348,8 @@ impl MailApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.ui.title_shown = title;
         }
+        // Ctrl+. and Ctrl+, go on to the next message in the list, or back (issue #391).
+        step_keys(ui, &self.session, key, acts);
         let mut mine: Vec<Action> = Vec::new();
         message_content(ui, &mut self.session, &mut self.ui, &w, &mut mine);
         acts.extend(mine.into_iter().map(|a| for_window(key, a)));
@@ -364,6 +366,24 @@ impl MailApp {
             }
         }
         let mut caught = None;
+        // Windows gone on to another message ([`MailApp::step_window`]) keep their window: the map
+        // says which window shows which message now.
+        let shown: Vec<MessageKey> = self.session.windows.iter().map(|w| w.key.clone()).collect();
+        self.ui.window_of.retain(|k, _| shown.iter().any(|s| s.to_id() == *k));
+        // A message opened again whose own window went on to another: a window of its own, not
+        // that one drawn twice.
+        for k in &shown {
+            let own = egui::ViewportId::from_hash_of(("message-window", k.to_id()));
+            if !self.ui.window_of.contains_key(&k.to_id()) && self.ui.window_of.values().any(|v| *v == own) {
+                // As many tries as there can be windows (eight), and more: one is always free.
+                let free = (1..=16u32)
+                    .map(|n| egui::ViewportId::from_hash_of(("message-window", k.to_id(), n)))
+                    .find(|id| !self.ui.window_of.values().any(|v| v == id));
+                if let Some(id) = free {
+                    self.ui.window_of.insert(k.to_id(), id);
+                }
+            }
+        }
         for w in self.session.windows.clone() {
             let key = w.key.clone();
             let subject =
@@ -408,6 +428,8 @@ impl MailApp {
                     if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::P)) {
                         mine.push(Action::Print);
                     }
+                    // Ctrl+. and Ctrl+, go on to the next message in the list, or back (issue #391).
+                    step_keys(ui, session, &key, &mut mine);
                     // Delete, and Shift+Delete for good, delete this window's message. Only in a
                     // window of its own: drawn inside the main one, its keys are the main window's.
                     if ui.ctx().viewport_id() != egui::ViewportId::ROOT && !ui.ctx().text_edit_focused() {
@@ -803,4 +825,38 @@ pub(crate) fn at_zoom(size: [f32; 2], zoom: f32) -> [f32; 2] {
 /// A closed window opens afresh next time ([`after_open`]).
 pub(crate) fn forget_open(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.data_mut(|d| d.remove::<Option<WindowPlace>>(egui::Id::unique(("after-open", viewport))));
+}
+
+impl MailApp {
+    /// The window of message `key` goes on `by` messages in the list (issue #391), staying the
+    /// same window: where it is, as big, its title the new message's.
+    pub(crate) fn step_window(&mut self, key: &MessageKey, by: i64) {
+        let id = message_viewport(&self.ui.window_of, key);
+        let cmd = if by < 0 { "message.windowPrevious" } else { "message.windowNext" };
+        let Ok(answer) = self.session.run(cmd, &json!({"key": key.to_id()})) else { return };
+        let Some(to) = answer["key"].as_str().and_then(MessageKey::from_id) else { return };
+        self.ui.window_of.remove(&key.to_id());
+        self.ui.window_of.insert(to.to_id(), id);
+        if self.ui.page_message.as_ref() == Some(key) {
+            self.ui.page_message = Some(to);
+        }
+    }
+}
+
+/// Ctrl+. and Ctrl+, in a message's window: the next message in the list, or the one before
+/// (issue #391), as Outlook's message window has them. With none there (the list's end, an opened
+/// file's window), nothing happens, as its arrow is dimmed.
+fn step_keys(ui: &Ui, s: &Session, key: &MessageKey, acts: &mut Vec<Action>) {
+    let command = egui::Modifiers::COMMAND;
+    let (next, previous) = ui.input_mut(|i| (i.consume_key(command, Key::Period), i.consume_key(command, Key::Comma)));
+    let by = if next {
+        1
+    } else if previous {
+        -1
+    } else {
+        return;
+    };
+    if s.window_neighbour(key, by).is_some() {
+        acts.push(Action::StepWindow(key.clone(), by));
+    }
 }

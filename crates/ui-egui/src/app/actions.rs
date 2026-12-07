@@ -346,6 +346,7 @@ impl MailApp {
                 self.ui.focus_main = true;
             }
             Action::InWindow(key, inner) => self.act_in_window(key, *inner),
+            Action::StepWindow(key, by) => self.step_window(&key, by),
             Action::PickAccountDataFile => {
                 if let Some(path) = self.file_answer_one(FileAsk::DataFile, Action::PickAccountDataFile)
                     && let Some(dialogs::Dialog::AddAccount(f)) = self.ui.dialog.as_mut()

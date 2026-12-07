@@ -3215,6 +3215,7 @@ kind	Home	住家
 	This rule's mail can't go into this account yet	此規則的郵件暫時還不能移到此帳戶
 	This rule's mail can't go into that folder's account yet	此規則的郵件暫時還不能移到該資料夾所在的帳戶
 	a rule can't move this account's mail into that account yet	規則暫時還不能將此帳戶的郵件移到該帳戶
+HEAD
 	Sign-in split by the proxy	代理伺服器拆分了登入
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 前方的代理伺服器將登入的兩個步驟傳送到不同的伺服器，導致正確的密碼遭到拒絕；代理伺服器必須讓每個連線維持在同一台伺服器上。相關的伺服器: {error}
 	Certificate to check	需要核實的憑證

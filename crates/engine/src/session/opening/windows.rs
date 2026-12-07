@@ -273,6 +273,17 @@ impl Session {
         self.own_windows.zoom.remove(key);
     }
 
+    /// A window went on from `from` to `to` (issue #391): it keeps its zoom, and what it kept of
+    /// `from` goes, `to`'s noted as the window shows it.
+    pub(super) fn window_stepped(&mut self, from: &MessageKey, to: &MessageKey) {
+        let zoom = self.own_windows.zoom.remove(from);
+        self.window_closed(from);
+        self.window_opened(to);
+        if let Some(z) = zoom {
+            self.own_windows.zoom.insert(to.clone(), z);
+        }
+    }
+
     /// Whether the folder `key` is in still holds it, as far as its cached list says (a list
     /// narrowed by a filter can lose a message that stays in its folder).
     fn folder_holds(&self, key: &MessageKey) -> bool {

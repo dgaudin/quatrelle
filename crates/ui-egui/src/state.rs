@@ -225,8 +225,9 @@ pub struct UiState {
     pub title_base: String,
     /// This page is a message's own window (the browser): only that message is shown.
     pub page_message: Option<MessageKey>,
-    /// The windows that followed their message to the server's copy of it (its subject changed,
-    /// issue #392), by the message they show: each stays the window it was opened as.
+    /// The window a message is shown in, by the message's key, where it isn't the window it was
+    /// opened in: one gone on to the next message (issue #391), or that followed its message to
+    /// the server's copy of it (its subject changed, issue #392), stays the same window.
     pub(crate) window_of: HashMap<String, egui::ViewportId>,
     pub(crate) title_shown: String,
     /// What the icon in the notification area was last shown as.

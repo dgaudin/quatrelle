@@ -3199,6 +3199,7 @@ kind	Home	בית
 	This rule's mail can't go into this account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון זה
 	This rule's mail can't go into that folder's account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון של תיקייה זו
 	a rule can't move this account's mail into that account yet	כלל עדיין לא יכול להעביר את הדואר של חשבון זה לחשבון ההוא
+HEAD
 	Sign-in split by the proxy	השרת המתווך מפצל את הכניסה
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	השרת המתווך שלפני Exchange שולח את שני חלקי הכניסה לשרתים שונים, והם דוחים את הסיסמה הנכונה; עליו לשמור כל חיבור על שרת אחד. השרתים המעורבים: {error}
 	Certificate to check	תעודה שיש לבדוק
