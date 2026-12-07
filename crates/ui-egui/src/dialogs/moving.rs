@@ -44,7 +44,16 @@ impl MoveForm {
 
 /// The questions, one after the other; whether the dialog stays open.
 pub(super) fn draw(ui: &mut Ui, f: &mut MoveForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(440.0);
+    // As wide as its buttons need in the language shown (upstream #376: in Russian the series'
+    // word was cut off), 440 at least.
+    let mut need = widgets::plain_button_w(ui, "Cancel") + widgets::plain_button_w(ui, "The whole series") + 2.0 * ui.spacing().item_spacing.x;
+    if f.recurring && f.this_occurrence.is_none() {
+        need = need.max(widgets::primary_button_w(ui, "This occurrence") + ui.spacing().item_spacing.x);
+    } else {
+        need =
+            need.max(widgets::plain_button_w(ui, "Send update") + widgets::plain_button_w(ui, "Save without sending") + ui.spacing().item_spacing.x);
+    }
+    ui.set_width(need.ceil().max(440.0));
     let mut keep = true;
     if f.recurring && f.this_occurrence.is_none() {
         title(ui, t, "Move this occurrence or the whole series?");

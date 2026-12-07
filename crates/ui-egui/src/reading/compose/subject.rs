@@ -36,7 +36,7 @@ pub(super) fn row(
     let popup = m.showing() || quatrelle_engine::mime::rich::mention::at_token(&c.subject, cursor(c)).is_some();
     let r = ui
         .horizontal(|ui| {
-            let l = ui.add_sized(vec2(LABEL_W, ROW_H), egui::Label::new(RichText::new(tl!("Subject")).color(t.dim)));
+            let l = ui.add_sized(vec2(label_w(ui), ROW_H), egui::Label::new(RichText::new(tl!("Subject")).color(t.dim)));
             // Named by its label, for a screen reader (it read "edit", nothing more).
             underlined_spelling(ui, t, id, &mut c.subject, "Add a subject", check, lit, popup).labelled_by(l.id)
         })

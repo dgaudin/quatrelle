@@ -94,3 +94,80 @@ fn the_line_under_to_runs_under_its_chips() {
     assert!((to_line.2 - subject_line.2).abs() <= 1.0, "ends where Subject's does: {to_line:?} {subject_line:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Upstream #376: in every language, Send holds its word inside its button, and each label (To,
+/// Cc, Bcc, Subject) ends before its field's line starts. In Russian "Отправить" ran past Send's
+/// edge and "Скрытая копия" ran into its field.
+#[test]
+fn send_and_the_labels_fit_their_words_in_every_language() {
+    use crate::i18n::Lang;
+    let (mut a, dir) = app("form-languages");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    a.run("mail.new", json!({}));
+    if let Some(c) = a.session.compose.as_mut() {
+        c.show_cc = true;
+    }
+    let lines_of = |shapes: &[egui::Shape]| -> Vec<(f32, f32, f32)> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 => Some((p.y, p.x.min(q.x), p.x.max(q.x))),
+                _ => None,
+            })
+            .collect()
+    };
+    for lang in Lang::all() {
+        let code = lang.code();
+        a.ui.language = code.into();
+        for _ in 0..3 {
+            frame_sized(&ctx, &mut a, vec![], size);
+        }
+        let shapes = frame_shapes(&ctx, &mut a, vec![], size);
+        let texts = drawn_texts(&shapes);
+        let lines = lines_of(&shapes);
+        // Send: its word inside its button (the filled rect around the word), with room to spare.
+        let send_word =
+            texts.iter().find(|(t, _)| t.as_str() == crate::i18n::tr(lang, "Send")).map(|(_, r)| *r).unwrap_or_else(|| panic!("{code}: Send's word"));
+        let send_rect = shapes
+            .iter()
+            .find_map(|s| match s {
+                egui::Shape::Rect(r) if r.fill.a() > 0 && r.rect.contains(send_word.center()) => Some(r.rect),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{code}: Send's button"));
+        assert!(
+            send_word.left() >= send_rect.left() + 4.0 && send_word.right() <= send_rect.right() - 4.0,
+            "{code}: {send_word:?} inside {send_rect:?}"
+        );
+        // Each label clear of its field: the line under its row starts after the label; and every
+        // field starts at the same column (the widest label's, not "Cc"'s alone).
+        let mut field_starts = Vec::new();
+        for key in ["To", "Cc", "Bcc", "Subject"] {
+            let name = crate::i18n::tr(lang, key);
+            let label = texts
+                .iter()
+                .filter(|(t, _)| t.as_str() == name)
+                .map(|(_, r)| *r)
+                .min_by(|a, b| a.left().total_cmp(&b.left()))
+                .unwrap_or_else(|| panic!("{code}: {name}"));
+            let line = lines
+                .iter()
+                .copied()
+                .filter(|(y, ..)| *y > label.bottom() && *y < label.bottom() + 14.0)
+                .max_by(|x, y| (x.2 - x.1).total_cmp(&(y.2 - y.1)))
+                .unwrap_or_else(|| panic!("{code}: a line under {name}"));
+            assert!(line.1 >= label.right() - 1.0, "{code}: {name} {label:?} clear of its field's line {line:?}");
+            field_starts.push(line.1);
+        }
+        // (The Subject row's line starts 8 points left of the people fields': its label is a
+        // plain one, the fields' a button with its gap — as it always was.)
+        assert!(
+            field_starts.iter().max_by(|a, b| a.total_cmp(b)).unwrap() - field_starts.iter().min_by(|a, b| a.total_cmp(b)).unwrap() <= 9.0,
+            "{code}: the fields don't start at one column: {field_starts:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -32,7 +32,7 @@ pub(crate) use quote::cell_box;
 pub(crate) use sending::{delay_menu, send_block_text};
 #[cfg(test)]
 pub(crate) use sending::{parse_local, send_block_lines};
-use sending::{send_block_bar, send_button};
+use sending::{send_block_bar, send_button, send_col};
 
 /// The fields a choice dialog may ask about: the message's own, and From's other address (whose
 /// name Send never waits on: it isn't one of [`COMPOSE_FIELDS`]).
@@ -41,8 +41,12 @@ const CHOICE_FIELDS: [&str; 5] = [COMPOSE_FIELDS[0], COMPOSE_FIELDS[1], COMPOSE_
 /// Height of an attachment chip.
 pub(super) const CHIP_H: f32 = 42.0;
 
-/// Width of the labels and label buttons left of the message's fields.
-pub(super) const LABEL_W: f32 = crate::widgets::FIELD_LABEL_W;
+/// The labels' column: as wide as the widest label button in the language shown, plus the gap
+/// after it (upstream #376: in Russian "Скрытая копия" ran into its field, the column as wide as
+/// "Копия").
+pub(super) fn label_w(ui: &Ui) -> f32 {
+    ["From", "To", "Cc", "Bcc", "Replies to", "Subject"].iter().map(|l| widgets::field_button_w(ui, l, *l == "From")).fold(0.0, f32::max) + 8.0
+}
 
 pub(super) const ROW_H: f32 = crate::widgets::FIELD_ROW_H;
 
@@ -400,6 +404,11 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                 // Send beside the address rows (From, To, Cc and Bcc when shown).
                 let rows = if c.show_cc { 4.0 } else { 3.0 };
                 let height = rows * ROW_H + (rows - 1.0) * 6.0;
+                // The labels' column as wide as its widest label in the language shown, for
+                // every row of the form (upstream #376). Measured before the write, which
+                // field_button_w reads.
+                let column = label_w(ui);
+                ui.data_mut(|d| d.insert_temp(widgets::label_column_id(), column));
                 ui.horizontal_top(|ui| {
                     if send_button(ui, &t, height, c.sending, blocked_text.as_deref()).clicked() {
                         send(c, &mut st.compose_alert, acts);
@@ -424,16 +433,17 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         }
                     });
                 });
+                ui.data_mut(|d| d.remove::<f32>(widgets::label_column_id()));
                 if c.show_reply_to || !c.reply_to.is_empty() {
                     ui.horizontal(|ui| {
-                        ui.add_space(76.0);
+                        ui.add_space(send_col(ui));
                         ui.vertical(|ui| {
                             people_row(ui, st, c, "replyTo", "Replies to", "Where replies go instead of to you", false, can_expand, acts);
                         });
                     });
                 }
                 ui.horizontal(|ui| {
-                    ui.add_space(76.0);
+                    ui.add_space(send_col(ui));
                     // `@` and a letter open the To field's people, as in the text.
                     let lit = st.compose_find.subject_lit(ui.ctx(), c.id);
                     ui.vertical(|ui| subject::row(ui, s, &t, c, &subject_check, lit));
@@ -441,13 +451,13 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                 // With an OpenPGP key: whether everyone in it can receive it encrypted, and who can't.
                 if let Some(r) = reach.as_ref().filter(|r| has_pgp && r.recipients > 0) {
                     ui.horizontal(|ui| {
-                        ui.add_space(76.0 + LABEL_W);
+                        ui.add_space(send_col(ui) + label_w(ui));
                         encryption_line(ui, &t, r, c.encrypt);
                     });
                 }
                 if !c.attachments.is_empty() {
                     ui.horizontal(|ui| {
-                        ui.add_space(76.0 + LABEL_W);
+                        ui.add_space(send_col(ui) + label_w(ui));
                         let mut remove = None;
                         ui.vertical(|ui| {
                             // Wrapped into rows, scrolling past two, as Outlook's are.

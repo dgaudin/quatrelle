@@ -180,6 +180,19 @@ pub fn accent_button(ui: &mut Ui, icon: Icon, label: &str, t: &Tokens, enabled: 
     resp
 }
 
+/// How wide [`primary_button`] draws `label` (translated here), in the language shown: for a
+/// dialog made as wide as its row of buttons needs (upstream #376).
+pub(crate) fn primary_button_w(ui: &Ui, label: &str) -> f32 {
+    (ui.painter().layout_no_wrap(tl!(label).to_string(), theme::bold(13.0), Color32::PLACEHOLDER).size().x + 28.0).max(76.0)
+}
+
+/// How wide `ui.button(tl!(label))` draws `label`, in the language shown (its padding included).
+pub(crate) fn plain_button_w(ui: &Ui, label: &str) -> f32 {
+    let style = ui.style();
+    let font = style.text_styles.get(&egui::TextStyle::Button).cloned().unwrap_or_default();
+    ui.painter().layout_no_wrap(tl!(label).to_string(), font, Color32::PLACEHOLDER).size().x + 2.0 * style.spacing.button_padding.x
+}
+
 /// A dialog's main button (OK, Connect, Remove…): filled in the app colour, words only.
 pub fn primary_button(ui: &mut Ui, label: &str, t: &Tokens, enabled: bool) -> Response {
     let label = tl!(label);
@@ -207,13 +220,20 @@ pub(crate) const FIELD_ROW_H: f32 = 30.0;
 /// Margin left and right of a field button's label.
 const FIELD_BUTTON_MARGIN: f32 = 8.0;
 
-/// Width of the button [`field_button`] draws for `label` (translated here): [`FIELD_LABEL_W`]
-/// less its gap, or wider when the label as it reads in the language shown needs it
-/// ("Calendrier ->").
+/// The id under which a form sets the width of its labels' column (button and its gap;
+/// [`FIELD_LABEL_W`] when none does): the message's fields all start after the same column.
+pub(crate) fn label_column_id() -> egui::Id {
+    egui::Id::unique("field-label-column")
+}
+
+/// Width of the button [`field_button`] draws for `label` (translated here): the form's labels'
+/// column ([`label_column_id`], [`FIELD_LABEL_W`] when none set) less its gap, or wider when the
+/// label as it reads in the language shown needs it ("Calendrier ->").
 pub(crate) fn field_button_w(ui: &Ui, label: &str, menu: bool) -> f32 {
     let text = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::regular(13.0), egui::Color32::PLACEHOLDER).size().x;
     let chevron = if menu { 14.0 } else { 0.0 };
-    (text + chevron + 2.0 * FIELD_BUTTON_MARGIN).max(FIELD_LABEL_W - 8.0)
+    let column = ui.data(|d| d.get_temp::<f32>(label_column_id())).unwrap_or(FIELD_LABEL_W);
+    (text + chevron + 2.0 * FIELD_BUTTON_MARGIN).max(column - 8.0)
 }
 
 /// A small framed button naming a field (To, Cc…), as in Outlook's message window; with `menu`, a

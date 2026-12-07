@@ -152,7 +152,13 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         }
         // Delete on an appointment of a series, as Outlook asks: this one, or all of them?
         Dialog::DeleteOccurrence { uid, occurrence, name } => {
-            ui.set_width(380.0);
+            // As wide as its buttons need in the language shown (upstream #376: in Russian the
+            // series' word was cut off), 380 at least.
+            let need = widgets::primary_button_w(ui, "Cancel")
+                + widgets::plain_button_w(ui, "Delete the series")
+                + widgets::plain_button_w(ui, "Delete this occurrence")
+                + 2.0 * ui.spacing().item_spacing.x;
+            ui.set_width(need.ceil().max(380.0));
             title(ui, t, &tf!("Delete “{name}”?", name = name));
             ui.add_space(10.0);
             // A meeting the user organizes with guests: how they're told is asked first (issue

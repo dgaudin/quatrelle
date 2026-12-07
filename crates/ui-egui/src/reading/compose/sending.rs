@@ -75,10 +75,25 @@ pub(crate) fn parse_local(day: &str, time: &str) -> Option<(i64, i64)> {
     ((0..24).contains(&h) && (0..60).contains(&m)).then_some((days, h * 60 + m))
 }
 
+/// Send's width: as its word needs in the language shown, at least 66 (upstream #376: in Russian
+/// "Отправить" ran past its right edge, its icon stood out on the left).
+fn send_w(ui: &Ui) -> f32 {
+    let widest = [tl!("Send"), tl!("Sending…")]
+        .into_iter()
+        .map(|l| ui.painter().layout_no_wrap(l.to_string(), theme::regular(12.5), egui::Color32::PLACEHOLDER).size().x)
+        .fold(0.0, f32::max);
+    (widest.ceil() + 16.0).max(66.0)
+}
+
+/// Where the rows under Send start: past it and its gap.
+pub(super) fn send_col(ui: &Ui) -> f32 {
+    send_w(ui) + 10.0
+}
+
 /// Outlook's tall Send button beside the address rows. `blocked`: why the message can't go from
 /// its account; it's drawn off, and a click says why.
 pub(super) fn send_button(ui: &mut Ui, t: &Tokens, height: f32, sending: bool, blocked: Option<&str>) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(66.0, height), if sending { Sense::hover() } else { Sense::click() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(send_w(ui), height), if sending { Sense::hover() } else { Sense::click() });
     let on = !sending && blocked.is_none();
     crate::widgets::named(ui, &resp, if sending { tl!("Sending…") } else { tl!("Send") }, on, None);
     let fill = if resp.hovered() && on { t.hover } else { t.surface };

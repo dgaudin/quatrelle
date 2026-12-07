@@ -213,3 +213,59 @@ fn delete_on_a_meeting_with_guests_asks_how_they_are_told() {
     assert!(a.session.find_event(&lunch.uid).is_none(), "deleted at once");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Upstream #376: the question for an occurrence of a series shows its three buttons whole, side
+/// by side, in every language (in Russian "Удалить всю серию" was cut off at 380 points, Cancel
+/// drawn over it).
+#[test]
+fn an_occurrences_delete_question_shows_its_buttons_whole_in_every_language() {
+    use crate::i18n::Lang;
+    let (mut a, dir) = app("occurrence-delete-languages");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let day = quatrelle_engine::model::dates::day_string(NOW.div_euclid(86_400));
+    a.run("event.create", json!({"summary": "Stand-up", "start": format!("{day}T09:00"), "end": format!("{day}T09:15"), "repeat": "weekly"}));
+    let second = a.session.agenda(NOW - 86_400, NOW + 30 * 86_400).into_iter().filter(|i| i.summary == "Stand-up").nth(1).expect("an occurrence");
+    let texts_of = |shapes: &[egui::Shape]| -> Vec<(String, egui::Rect)> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+                _ => None,
+            })
+            .collect()
+    };
+    for lang in Lang::all() {
+        let code = lang.code();
+        a.ui.language = code.into();
+        a.ui.dialog = Some(Dialog::DeleteOccurrence { uid: second.uid.clone(), occurrence: second.occurrence, name: second.summary.clone() });
+        for _ in 0..3 {
+            frame_sized(&ctx, &mut a, vec![], size);
+        }
+        let shapes = frame_shapes(&ctx, &mut a, vec![], size);
+        let texts = texts_of(&shapes);
+        let mut buttons = Vec::new();
+        for key in ["Cancel", "Delete the series", "Delete this occurrence"] {
+            let name = crate::i18n::tr(lang, key);
+            let word = texts.iter().find(|(t, _)| t.as_str() == name).map(|(_, r)| *r).unwrap_or_else(|| panic!("{code}: {name}"));
+            // The button is the smallest rect around its word (the dialog's frame is bigger).
+            let rect = shapes
+                .iter()
+                .filter_map(|s| match s {
+                    egui::Shape::Rect(r) if r.rect.contains(word.center()) && r.rect.height() < 60.0 => Some(r.rect),
+                    _ => None,
+                })
+                .min_by(|a, b| a.area().total_cmp(&b.area()))
+                .unwrap_or_else(|| panic!("{code}: {name}'s button"));
+            assert!(rect.contains_rect(word.shrink(1.0)), "{code}: {name} whole in {rect:?}: {word:?}");
+            buttons.push(rect);
+        }
+        for (i, b) in buttons.iter().enumerate() {
+            for c in buttons.iter().skip(i + 1) {
+                assert!(!b.intersects(c.shrink(0.5)), "{code}: buttons over each other: {buttons:?}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
