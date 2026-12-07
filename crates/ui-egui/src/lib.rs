@@ -605,6 +605,8 @@ impl MailApp {
             } else if purpose == "picture" {
                 let size = rich_edit::own_size(&data);
                 self.insert_picture(json!({"name": name, "data": data}), size);
+            } else if purpose == "contact-picture" {
+                self.contact_picture_picked(&name, &data);
             } else {
                 self.run("compose.attach", json!({"name": name, "data": data}));
             }

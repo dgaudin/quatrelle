@@ -9,6 +9,7 @@ use egui::{Pos2, Rect, Shape, vec2};
 
 mod bench;
 mod bodies;
+mod contact;
 mod inline;
 mod reading;
 mod threads;

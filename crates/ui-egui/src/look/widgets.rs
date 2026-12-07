@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Small shared widgets: toolbar buttons, avatars, the welcome screen.
 
-use egui::{Color32, CornerRadius, Response, RichText, Sense, Stroke, Ui, vec2};
+use egui::{Color32, CornerRadius, Rect, Response, RichText, Sense, Stroke, TextureHandle, Ui, pos2, vec2};
 
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
@@ -403,6 +403,21 @@ pub fn group_sep(ui: &mut Ui, t: &Tokens) {
 pub fn avatar(ui: &Ui, center: egui::Pos2, radius: f32, initials: &str, color: Color32) {
     ui.painter().circle_filled(center, radius, color);
     ui.painter().text(center, egui::Align2::CENTER_CENTER, initials, theme::bold(radius * 0.8), Color32::WHITE);
+}
+
+/// A round avatar with a photo in it: the middle of a photo that isn't square, as much as fills
+/// the circle.
+pub fn photo_round(ui: &Ui, tex: &TextureHandle, center: egui::Pos2, radius: f32) {
+    let rect = Rect::from_center_size(center, vec2(radius * 2.0, radius * 2.0));
+    let [w, h] = tex.size().map(|v| v.max(1) as f32);
+    let uv = if w > h {
+        let cut = (1.0 - h / w) / 2.0;
+        Rect::from_min_max(pos2(cut, 0.0), pos2(1.0 - cut, 1.0))
+    } else {
+        let cut = (1.0 - w / h) / 2.0;
+        Rect::from_min_max(pos2(0.0, cut), pos2(1.0, 1.0 - cut))
+    };
+    egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(radius).paint_at(ui, rect);
 }
 
 /// How full something is, as a bar on its track (red past nine tenths): the mailbox on its

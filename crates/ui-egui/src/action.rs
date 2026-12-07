@@ -155,6 +155,8 @@ pub enum Action {
     SignInAgain(String),
     /// Insert a picture at the cursor of the message being written (from a file).
     InsertPicture,
+    /// Choose a picture for the contact being edited (upstream issue #307), from a file.
+    ContactPicture,
     /// A picture into the signature being made (a logo), from a file.
     SignaturePicture,
     /// The account's signature at the cursor of the message being written.

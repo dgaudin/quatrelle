@@ -294,7 +294,7 @@ impl Services for WebServices {
     }
     fn pick_later(&mut self, purpose: &str) -> bool {
         let (picked, ctx, purpose) = (self.picked.clone(), self.ctx.clone(), purpose.to_string());
-        let dialog = if purpose == "picture" {
+        let dialog = if purpose == "picture" || purpose == "contact-picture" {
             rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
         } else if purpose.starts_with("certificate:") {
             rfd::AsyncFileDialog::new().add_filter("Certificate with its key", &["p12", "pfx"])

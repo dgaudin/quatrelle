@@ -368,7 +368,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             !cancel
         }
         Dialog::Event(f) => crate::pim_dialogs::event(ui, f, s, t, acts),
-        Dialog::Contact(f) => crate::pim_dialogs::contact(ui, f, t, acts),
+        // A picture only where the card keeps one (upstream issue #307).
+        Dialog::Contact(f) => {
+            let pictures = s.keeps_contact_picture(None, f.uid.as_deref());
+            crate::pim_dialogs::contact(ui, f, pictures, t, acts)
+        }
         Dialog::Snooze(f) => crate::pim_dialogs::snooze(ui, f, s, t, acts),
         Dialog::CancelMeeting(f) => crate::pim_dialogs::cancel(ui, f, t, acts),
         Dialog::Print(f) => print(ui, f, s, t, acts),

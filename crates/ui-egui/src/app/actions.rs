@@ -7,9 +7,12 @@ use crate::*;
 
 mod asking;
 mod attachments;
+mod contact_picture;
 mod pictures;
 mod teams;
 mod templates;
+
+use contact_picture::read_capped;
 
 impl MailApp {
     /// New mail and Teams' new messages: desktop notifications, and the unread count in the window
@@ -533,6 +536,9 @@ impl MailApp {
             }
             Action::InsertPicture if self.services.pick_later("picture") => {}
             Action::AttachFiles if self.services.pick_later("attach") => {}
+            // The browser's picker answers later (with the file's bytes).
+            Action::ContactPicture if !matches!(self.ui.dialog, Some(Dialog::Contact(_))) => {}
+            Action::ContactPicture if self.services.pick_later("contact-picture") => {}
             // The system's print window, else the PDF opened in the viewer (`file_dialogs/printing.rs`).
             Action::Print => self.print(),
             Action::QuickPrint => self.quick_print(),
@@ -609,6 +615,14 @@ impl MailApp {
                 for p in self.file_answer(FileAsk::Pictures, Action::InsertPicture).unwrap_or_default() {
                     let size = rich_edit::own_size_of(&p);
                     self.insert_picture(json!({"path": p.to_string_lossy()}), size);
+                }
+            }
+            Action::ContactPicture => {
+                if let Some(p) = self.file_answer_one(FileAsk::Pictures, Action::ContactPicture) {
+                    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    // Larger than a picture is read, or not read at all: refused as it's decoded.
+                    let data = read_capped(&p, (30 << 20) + 1).unwrap_or_default();
+                    self.contact_picture_picked(&name, &data);
                 }
             }
             Action::PastePicture => {

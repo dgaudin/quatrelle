@@ -48,6 +48,7 @@ pub use collections::TaskListAsk;
 pub use collections::TaskListForm;
 pub(crate) use collections::{draw_book_change, draw_book_properties};
 pub(crate) use collections::{draw_delete_task, draw_task_list_change};
+pub(crate) use contact::picture_for_contact;
 pub use contact::{ContactForm, contact};
 pub(crate) use event::TeamsPrompt;
 pub use event::{EventForm, event};
@@ -164,6 +165,18 @@ pub(super) fn form_header(ui: &mut Ui, t: &Tokens, badge: Result<Icon, String>, 
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, initials, theme::bold(15.0), t.accent);
             }
         }
+        ui.add_space(6.0);
+        ui.label(RichText::new(tl!(title)).font(theme::bold(19.0)).color(t.text));
+    });
+    ui.add_space(12.0);
+}
+
+/// [`form_header`] with a person's picture where the initials' badge would be (upstream issue
+/// #307).
+pub(super) fn form_header_photo(ui: &mut Ui, t: &Tokens, photo: &egui::TextureHandle, title: &str) {
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
+        crate::look::widgets::photo_round(ui, photo, r.center(), 20.0);
         ui.add_space(6.0);
         ui.label(RichText::new(tl!(title)).font(theme::bold(19.0)).color(t.text));
     });
