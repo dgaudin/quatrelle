@@ -362,9 +362,10 @@ impl Client {
         // changed is written over what it was (issue #214).
         let listed = self.inbox_rule_elements()?;
         let before: Vec<String> = listed.iter().map(rule_id).collect();
+        let adopted = adopted_rules(wanted, &listed);
         let mut ops = String::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
-            let known = r.remote_id.as_deref().filter(|id| !id.is_empty());
+            let known = r.remote_id.as_deref().filter(|id| !id.is_empty()).or(adopted.get(i).and_then(Option::as_deref));
             let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
                 Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was),
                 None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
@@ -394,8 +395,8 @@ impl Client {
         // rule that appeared, under that name.
         let after = self.inbox_rule_ids()?;
         let mut out = Vec::new();
-        for (r, _) in wanted {
-            let id = match r.remote_id.as_deref().filter(|id| !id.is_empty()) {
+        for (i, (r, _)) in wanted.iter().enumerate() {
+            let id = match r.remote_id.as_deref().filter(|id| !id.is_empty()).or(adopted.get(i).and_then(Option::as_deref)) {
                 Some(id) => Some(id.to_string()),
                 None => after.iter().find(|(name, id)| name == &r.name && !before.contains(id)).map(|(_, id)| id.clone()),
             };
@@ -406,6 +407,39 @@ impl Client {
         }
         Ok(out)
     }
+}
+
+/// For each rule to send with no id on the server, the server's own rule it is, if any: one of the
+/// same name with the same conditions, that no other rule sent claims. It is the rule made there
+/// by an earlier send whose id never came back here (Quatrelle, or the CLI, closed before the list
+/// was read back): written over, not made again — made again, the server kept one more copy at
+/// each connection.
+fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[El]) -> Vec<Option<String>> {
+    let new = |r: &Rule| r.remote_id.as_deref().is_none_or(str::is_empty);
+    if !wanted.iter().any(|(r, _)| new(r)) {
+        return Vec::new();
+    }
+    let theirs: Vec<quatrelle_model::organize::ForeignRule> = listed.iter().map(server_rule).filter(|t| !t.id.is_empty()).collect();
+    let mut claimed: Vec<&str> = wanted.iter().filter_map(|(r, _)| r.remote_id.as_deref()).filter(|id| !id.is_empty()).collect();
+    let mut out: Vec<Option<String>> = Vec::with_capacity(wanted.len());
+    for (r, _) in wanted {
+        let found = theirs.iter().filter(|_| new(r)).find(|t| {
+            !claimed.contains(&t.id.as_str())
+                && t.name == r.name.trim()
+                && t.rule.as_ref().is_some_and(|t| same_conditions(&t.conditions, &r.conditions))
+        });
+        if let Some(t) = found {
+            log::info!("the rule {} is on the server already ({}): written over, not made again", r.name, t.id);
+            claimed.push(&t.id);
+        }
+        out.push(found.map(|t| t.id.clone()));
+    }
+    out
+}
+
+/// The same conditions, in whichever order.
+fn same_conditions(a: &[quatrelle_model::organize::Condition], b: &[quatrelle_model::organize::Condition]) -> bool {
+    a.len() == b.len() && a.iter().all(|c| b.contains(c)) && b.iter().all(|c| a.contains(c))
 }
 
 /// The rules a `GetInboxRules` answer lists, as the server keeps them, at most [`MAX_RULES`]. For

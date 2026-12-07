@@ -142,4 +142,5 @@ fn an_automatic_reply_is_read_however_the_tip_says_it() {
 
 mod contacts;
 mod refusals;
+mod rules;
 mod tasks;

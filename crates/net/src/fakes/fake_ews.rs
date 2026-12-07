@@ -200,6 +200,9 @@ pub struct Data {
     pub pf_hierarchy: Option<String>,
     /// The Inbox rules Exchange keeps, as (id, name).
     pub rules: Vec<(String, String)>,
+    /// The conditions of the rules made or set through `UpdateInboxRules`, by id, as written
+    /// (`<t:Conditions>…</t:Conditions>`): listed with them.
+    pub rule_conditions: Vec<(String, String)>,
     /// Whole rule elements, emitted as-is by GetInboxRules when any (tests of the raw parse).
     pub rules_raw: Vec<String>,
     /// GetInboxRules is refused with this message (EWS disabled, server down…).
@@ -452,6 +455,7 @@ impl Default for Data {
             pf_mailbox: None,
             pf_hierarchy: None,
             rules: Vec::new(),
+            rule_conditions: Vec::new(),
             rules_raw: Vec::new(),
             refuse_rules: None,
             delegates: Vec::new(),

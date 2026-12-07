@@ -24,8 +24,9 @@ impl Data {
                         .iter()
                         .enumerate()
                         .map(|(i, (id, name))| {
+                            let conditions = self.rule_conditions.iter().find(|(r, _)| r == id).map_or("", |(_, c)| c.as_str());
                             format!(
-                                "<t:Rule><t:RuleId Id=\"{}\"/><t:DisplayName>{}</t:DisplayName><t:Priority>{}</t:Priority><t:IsEnabled>true</t:IsEnabled></t:Rule>",
+                                "<t:Rule><t:RuleId Id=\"{}\"/><t:DisplayName>{}</t:DisplayName><t:Priority>{}</t:Priority><t:IsEnabled>true</t:IsEnabled>{conditions}</t:Rule>",
                                 esc(id),
                                 esc(name),
                                 i + 1
@@ -50,6 +51,7 @@ impl Data {
                                 let Some(rule) = o.child("Rule") else { continue };
                                 let name = rule.text_of("DisplayName").unwrap_or_default().to_string();
                                 let id = self.id("R");
+                                self.keep_conditions(&id, rule);
                                 self.rules.push((id, name));
                             }
                             "SetRuleOperation" => {
@@ -60,10 +62,14 @@ impl Data {
                                     Some(r) => r.1 = name,
                                     None => problem = Some("ErrorRuleNotFound"),
                                 }
+                                if problem.is_none() {
+                                    self.keep_conditions(&id, rule);
+                                }
                             }
                             "DeleteRuleOperation" => {
                                 let id = o.child("RuleId").and_then(|r| r.attr("Id")).unwrap_or_default().to_string();
                                 self.rules.retain(|(i, _)| *i != id);
+                                self.rule_conditions.retain(|(i, _)| *i != id);
                             }
                             _ => {}
                         }
@@ -77,5 +83,13 @@ impl Data {
             _ => return None,
         }
         Some(out)
+    }
+
+    /// A rule's conditions as written, listed with it from now on.
+    fn keep_conditions(&mut self, id: &str, rule: &El) {
+        self.rule_conditions.retain(|(i, _)| i != id);
+        if let Some(c) = rule.child("Conditions") {
+            self.rule_conditions.push((id.to_string(), xml(c)));
+        }
     }
 }

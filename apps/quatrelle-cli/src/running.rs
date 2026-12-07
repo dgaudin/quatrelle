@@ -275,15 +275,21 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::GetVacation { account } | Job::SetVacation { account, .. }, Event::Vacation { account: a, error, .. }) if a == account => {
             Some(said(error))
         }
+        // A read is answered by any list of the account's rules. A change, by the list read back
+        // after it (`read: false`), never by a read on connecting or the rule watch's: those may
+        // come before the change went, and the CLI quit then, the id of the rule made there never
+        // kept. A read that failed ends the wait too (the read back after a change that went
+        // through says so): the server isn't answering for its rules.
+        (Job::GetServerRules { account, .. } | Job::AuditRules { account, .. }, Event::ServerRules { account: a, error, .. }) if a == account => {
+            Some(said(error))
+        }
         (
             Job::SetServerRules { account, .. }
-            | Job::GetServerRules { account, .. }
-            | Job::AuditRules { account, .. }
             | Job::SetServerRuleEnabled { account, .. }
             | Job::SetServerRule { account, .. }
             | Job::DeleteServerRule { account, .. },
-            Event::ServerRules { account: a, error, .. },
-        ) if a == account => Some(said(error)),
+            Event::ServerRules { account: a, error, read, .. },
+        ) if a == account && (!read || error.is_some()) => Some(said(error)),
         // Each signal carries its own error: the read itself is answered.
         (Job::AuditSignals { account, .. }, Event::SignalsFetched { account: a, .. }) if a == account => Some(Ok(())),
         (Job::FolderPermissions { account, ask, .. }, Event::FolderPermissions { account: a, ask: k, error, .. }) if a == account && k == ask => {
@@ -662,6 +668,37 @@ mod tests {
         assert!(
             matches!(answer(&send, &Event::Queued { account: "a1".into(), id: 7, error: "offline".into() }), Some(Err(e)) if e.contains("Outbox"))
         );
+    }
+
+    /// A change to the server's rules is answered by the list read back after it (`read: false`),
+    /// not by a read on connecting or the rule watch's, which may come before it went: the CLI
+    /// quit then, and the id of the rule made there was never kept. A read is answered by any.
+    #[test]
+    fn a_rules_change_is_answered_by_its_own_read_back() {
+        let listed = |account: &str, read: bool, error: Option<&str>| Event::ServerRules {
+            account: account.into(),
+            ids: Vec::new(),
+            others: Vec::new(),
+            cleared: Vec::new(),
+            error: error.map(str::to_string),
+            watch: Vec::new(),
+            read,
+        };
+        let changes = [
+            Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new() },
+            Job::SetServerRuleEnabled { account: "a1".into(), id: "R1".into(), enabled: false, ours: Vec::new(), categories: Vec::new() },
+            Job::DeleteServerRule { account: "a1".into(), id: "R1".into(), ours: Vec::new(), categories: Vec::new() },
+        ];
+        for job in &changes {
+            assert_eq!(answer(job, &listed("a1", true, None)), None, "{job:?}: a read isn't its answer");
+            assert_eq!(answer(job, &listed("a2", false, None)), None, "{job:?}");
+            assert_eq!(answer(job, &listed("a1", false, None)), Some(Ok(())), "{job:?}");
+            assert_eq!(answer(job, &listed("a1", false, Some("refused"))), Some(Err("refused".into())), "{job:?}");
+            assert_eq!(answer(job, &listed("a1", true, Some("unreadable"))), Some(Err("unreadable".into())), "{job:?}");
+        }
+        let read = Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() };
+        assert_eq!(answer(&read, &listed("a1", true, None)), Some(Ok(())));
+        assert_eq!(answer(&read, &listed("a1", false, None)), Some(Ok(())));
     }
 
     /// A change made with `run` waits for `sync` instead of being dropped.
