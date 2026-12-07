@@ -8,13 +8,13 @@
 use quatrelle_engine::model::ical::{Conference, is_webex_link};
 use quatrelle_engine::{WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WebexRoom};
 
-use super::*;
+use super::super::*;
 
 /// The rooms in the Webex Meeting button's open menu, each by its name (its link on hover), then
 /// Add a room…, which asks for a new one in the menu. Greyed while the appointment has its
 /// scheduled Webex meeting or a Teams meeting, Add a room… also once there are as many rooms as
 /// are kept. `true` once a room is in the appointment: the menu closes.
-pub(super) fn rooms_menu(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, acts: &mut Vec<Action>) -> bool {
+pub(crate) fn rooms_menu(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, acts: &mut Vec<Action>) -> bool {
     let rooms = &s.prefs.webex_rooms;
     if asking_now(ui, f.window) {
         let Some(room) = asking(ui, t, f.window, rooms) else { return false };
@@ -48,7 +48,7 @@ pub(super) fn rooms_menu(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session
 }
 
 /// Why Webex is greyed in an appointment with a Teams meeting.
-pub(super) fn teams_holds_it() -> &'static str {
+pub(crate) fn teams_holds_it() -> &'static str {
     tl!("This appointment has a Teams meeting: remove it first")
 }
 
@@ -58,12 +58,12 @@ fn asking_id(window: u64) -> egui::Id {
 }
 
 /// Whether window `window`'s menu is asking for a new room (in place of the rooms).
-pub(super) fn asking_now(ui: &Ui, window: u64) -> bool {
+pub(crate) fn asking_now(ui: &Ui, window: u64) -> bool {
     ui.data(|d| d.get_temp(asking_id(window))).unwrap_or(false)
 }
 
 /// Window `window`'s menu closed: opened again, it lists the rooms (what was typed stays).
-pub(super) fn stop_asking(ui: &Ui, window: u64) {
+pub(crate) fn stop_asking(ui: &Ui, window: u64) {
     ui.data_mut(|d| d.remove::<bool>(asking_id(window)));
 }
 
@@ -162,7 +162,7 @@ pub(crate) fn add_room(f: &mut EventForm, room: &WebexRoom, rooms: &[WebexRoom])
 /// taken out first; `link` as the place when that's empty or a room's link (one typed is kept);
 /// Join; and the conference it's saved with, which the window now shows. A link that can't be a
 /// conference leaves the one before: a room's, its link gone, is then taken out on save.
-pub(super) fn put_block(f: &mut EventForm, block: &[String], link: &str, rooms: &[WebexRoom]) {
+pub(crate) fn put_block(f: &mut EventForm, block: &[String], link: &str, rooms: &[WebexRoom]) {
     let notes = without_room_block(&f.description, rooms);
     let notes = notes.trim_end();
     let gap = if notes.is_empty() { "" } else { "\n\n" };
@@ -196,7 +196,7 @@ pub(crate) fn without_room_block(notes: &str, rooms: &[WebexRoom]) -> String {
 /// lines it's given, when one starts there): a room's, a Teams meeting's. The blank lines left
 /// doubled where a block was go, and those at the end of the notes; notes with no block come back
 /// as they were.
-pub(super) fn without_blocks(notes: &str, block_at: impl Fn(&[&str]) -> Option<usize>) -> String {
+pub(crate) fn without_blocks(notes: &str, block_at: impl Fn(&[&str]) -> Option<usize>) -> String {
     let lines: Vec<&str> = notes.split('\n').collect();
     let mut kept: Vec<&str> = Vec::with_capacity(lines.len());
     let mut taken = false;
@@ -251,7 +251,7 @@ mod tests {
     use quatrelle_engine::model::WebexMeeting;
     use quatrelle_engine::model::job::Secret;
 
-    use super::super::webex::take_meeting;
+    use super::super::take_meeting;
     use super::*;
 
     const ANA: &str = "https://acme.webex.com/meet/ana";

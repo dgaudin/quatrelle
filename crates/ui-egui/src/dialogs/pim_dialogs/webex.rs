@@ -6,6 +6,8 @@
 use quatrelle_engine::model::{WebexError, WebexMeeting};
 use quatrelle_engine::{WebexRoom, fill};
 
+pub(crate) mod webex_rooms;
+
 use super::*;
 
 /// New Webex meeting, the button's click or its menu's: a title and a start first, then Options

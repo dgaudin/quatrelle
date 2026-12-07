@@ -38,8 +38,8 @@ pub struct EventForm {
     /// `""` (never), `daily`, `weekly`, `monthly`, `yearly`, or a rule kept as it was.
     pub repeat: String,
     pub organizer: Option<String>,
-    /// (who, their answer).
-    pub attendees: Vec<(String, String)>,
+    /// Its guests and their answers, as it was opened.
+    pub attendees: Vec<Guest>,
     /// The guests, as typed (`Name <address>, …`): editable on the user's own events.
     pub guests: String,
     /// The rooms booked for it (name, address): resource attendees, which book themselves
@@ -237,7 +237,12 @@ impl EventForm {
                 },
             },
             organizer: e.organizer.as_ref().map(|o| if o.name.is_empty() { o.email.clone() } else { format!("{} <{}>", o.name, o.email) }),
-            attendees: e.attendees.iter().filter(|a| !a.is_resource()).map(|a| (shown(a), a.partstat.clone())).collect(),
+            attendees: e
+                .attendees
+                .iter()
+                .filter(|a| !a.is_resource())
+                .map(|a| Guest { name: shown(a), email: a.email.clone(), answer: a.partstat.clone() })
+                .collect(),
             needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             guests: guest_list(&e.attendees, false),
             optional: guest_list(&e.attendees, true),
@@ -572,6 +577,9 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         }
         ui.add_space(8.0);
     }
+    // Its guests by their answers, above the notes (issue #384): read, so not dimmed with the
+    // fields of a calendar that can't be changed.
+    super::guests::answers(ui, s, t, f);
     ui.add_enabled_ui(!f.read_only, |ui| {
         let w = ui.available_width();
         ui.add(
@@ -713,13 +721,10 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         ui.add_space(4.0);
         ui.label(RichText::new(tl!("Changes apply to every occurrence.")).color(t.faint).small());
     }
-    if let Some(o) = &f.organizer {
+    // With guests, the organizer heads their list above (issue #384).
+    if let Some(o) = f.organizer.as_ref().filter(|_| f.attendees.is_empty()) {
         ui.add_space(4.0);
         ui.label(RichText::new(tf!("Organizer: {name}", name = o)).color(t.dim).small());
-    }
-    if !f.attendees.is_empty() {
-        let list: Vec<String> = f.attendees.iter().map(|(who, p)| format!("{who} ({})", tl!(partstat_label(p)))).collect();
-        ui.label(RichText::new(tf!("Attendees: {names}", names = list.join(", "))).color(t.dim).small());
     }
     // Someone else's meeting: its rooms, read.
     if !f.can_invite && !f.rooms.is_empty() {

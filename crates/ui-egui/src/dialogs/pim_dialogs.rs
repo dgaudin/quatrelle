@@ -25,6 +25,7 @@ mod collections;
 mod contact;
 mod event;
 pub(crate) mod files;
+mod guests;
 mod meeting;
 pub(crate) mod pickers;
 pub(crate) mod recurrence;
@@ -35,7 +36,7 @@ pub(crate) mod teams_meeting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod webex;
-pub(crate) mod webex_rooms;
+pub(crate) use webex::webex_rooms;
 
 pub use attendees::{AttendeesUi, Line, line_button_id};
 pub use cancelling::{CancelForm, cancel};
@@ -51,6 +52,7 @@ pub use contact::{ContactForm, contact};
 pub(crate) use event::TeamsPrompt;
 pub use event::{EventForm, event};
 pub use files::{FilesOf, ItemFile};
+pub use guests::Guest;
 pub use meeting::meeting;
 pub(crate) use meeting::{prepare, show_as_label};
 pub use rooms::RoomFinderUi;

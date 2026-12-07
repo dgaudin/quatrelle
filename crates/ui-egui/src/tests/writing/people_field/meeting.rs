@@ -369,3 +369,84 @@ fn a_reopened_meetings_last_guest_is_a_chip() {
     assert!(mf.guests.is_empty() || mf.guests.ends_with("; "), "{}", mf.guests);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// What is drawn, with where: its text and rect.
+fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
+    fn flat(s: egui::Shape, out: &mut Vec<egui::Shape>) {
+        match s {
+            egui::Shape::Vec(v) => v.into_iter().for_each(|s| flat(s, out)),
+            s => out.push(s),
+        }
+    }
+    let mut shapes = Vec::new();
+    for s in &frame_shapes(ctx, a, vec![], SIZE) {
+        flat(s.clone(), &mut shapes);
+    }
+    shapes
+        .iter()
+        .filter_map(|s| match s {
+            egui::Shape::Text(t) => Some((t.galley.text().to_string(), egui::Rect::from_min_size(t.pos, t.galley.size()))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Issue #384: a meeting lists its guests by their answers, above its notes: the organizer
+/// first (once, though Exchange lists them among the guests too), then those who accepted, said
+/// maybe, declined and haven't answered, each group with how many, each guest by name with
+/// their photo or initials. They were one line of text under the notes.
+#[test]
+fn a_meetings_guests_are_listed_by_their_answers() {
+    let (mut a, dir) = app("guest-answers");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let made = a.session.run(
+        "event.create",
+        &json!({"summary": "Grading", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "description": "Bring the reels.",
+            "attendees": "riley@studio.example"}),
+    );
+    let uid = made.ok().and_then(|r| r["uid"].as_str().map(str::to_string)).expect("made");
+    let guest = |name: &str, email: &str, partstat: &str| quatrelle_engine::model::ical::Attendee {
+        name: name.into(),
+        email: email.into(),
+        partstat: partstat.into(),
+        ..Default::default()
+    };
+    for e in a.session.pim.get_mut("sample").expect("its calendar").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(guest("Ann Lowe", "ann@x.example", ""));
+        e.event.attendees = vec![
+            guest("Ann Lowe", "ann@x.example", "ACCEPTED"),
+            guest("Zoe Park", "zoe@studio.example", "ACCEPTED"),
+            guest("Riley Moreno", "riley@studio.example", "ACCEPTED"),
+            guest("Kim Bo", "kim@x.example", "TENTATIVE"),
+            guest("", "ops@x.example", "NEEDS-ACTION"),
+        ];
+    }
+    let start = a.session.find_event(&uid).map(|(_, e)| e.event.start).expect("kept");
+    a.ui.dialog = Some(Dialog::open_event(&a.session, &uid, start).expect("opened"));
+    frames(&ctx, &mut a, 3);
+    let texts = drawn(&ctx, &mut a);
+    let y = |w: &str| texts.iter().find(|d| d.0 == w).map(|d| d.1.center().y).unwrap_or_else(|| panic!("no {w:?}"));
+    let x = |w: &str| texts.iter().find(|d| d.0 == w).map(|d| d.1).unwrap_or_else(|| panic!("no {w:?}"));
+    // A guest's name can be drawn twice (a chip in the Invite line too): the list's, the highest.
+    let x_top =
+        |w: &str| texts.iter().filter(|d| d.0 == w).map(|d| d.1).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap_or_else(|| panic!("no {w:?}"));
+    assert!((y("Organizer") - y("Guests")).abs() < 12.0, "on the Guests row");
+    for w in ["Organizer", "Ann Lowe", "Accepted: 2", "Zoe Park", "Riley Moreno", "Tentative: 1", "Kim Bo", "No answer yet: 1", "ops@x.example"] {
+        let _ = y(w);
+    }
+    assert!(y("Accepted: 2") < y("Tentative: 1") && y("Tentative: 1") < y("No answer yet: 1"), "the groups in their order");
+    // Each guest after its group's heading.
+    let head = x("Accepted: 2");
+    assert!((x_top("Zoe Park").center().y - head.center().y).abs() < 6.0 && x_top("Zoe Park").left() > head.right(), "after the heading");
+    assert!((x_top("Riley Moreno").center().y - x_top("Zoe Park").center().y).abs() < 4.0, "side by side");
+    let th = x("Tentative: 1");
+    assert!(x_top("Kim Bo").left() > th.right() || x_top("Kim Bo").top() >= th.bottom() - 2.0, "with its group's heading");
+    assert_eq!(texts.iter().filter(|d| d.0 == "Ann Lowe").count(), 1, "the organizer once");
+    // Their initials where there's no photo; one with no name, their address's first letter.
+    assert!(["AL", "KB", "O"].iter().all(|i| texts.iter().any(|d| d.0 == *i)) && !texts.iter().any(|d| d.0 == "OE"));
+    assert!(!texts.iter().any(|d| d.0.starts_with("Declined")), "no group for no one");
+    assert!(y("No answer yet: 1") < y("Bring the reels."), "above the notes");
+    assert!(!texts.iter().any(|d| d.0.starts_with("Attendees:") || d.0.starts_with("Organizer:")), "not a line of text any more");
+    let _ = std::fs::remove_dir_all(dir);
+}

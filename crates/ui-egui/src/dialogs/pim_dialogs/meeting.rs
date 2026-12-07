@@ -502,6 +502,8 @@ fn header(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, people: &mut 
     let tip = tl!("Choose from the address book");
     let id = |line| super::line_button_id(f.window, line);
     let (required, optional, rooms) = (id(super::Line::Required), id(super::Line::Optional), id(super::Line::Resources));
+    // Its guests by their answers, above the fields and the notes (issue #384).
+    super::guests::answers(ui, s, t, f);
     ui.add_enabled_ui(!f.read_only, |ui| {
         form_row(ui, t, false, None, "Title", |ui| {
             field(ui, &mut f.summary, tl!("Add a title"), f32::INFINITY);
@@ -575,12 +577,9 @@ fn header(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, people: &mut 
     if f.recurring {
         ui.label(RichText::new(tl!("Changes apply to every occurrence.")).color(t.faint).small());
     }
-    if let Some(o) = &f.organizer {
+    // With guests, the organizer heads their list above (issue #384).
+    if let Some(o) = f.organizer.as_ref().filter(|_| f.attendees.is_empty()) {
         ui.label(RichText::new(tf!("Organizer: {name}", name = o)).color(t.dim).small());
-    }
-    if !f.attendees.is_empty() {
-        let list: Vec<String> = f.attendees.iter().map(|(who, p)| format!("{who} ({})", tl!(partstat_label(p)))).collect();
-        ui.label(RichText::new(tf!("Attendees: {names}", names = list.join(", "))).color(t.dim).small());
     }
     if !f.can_invite && !f.rooms.is_empty() {
         ui.label(RichText::new(tf!("Rooms: {names}", names = f.rooms_text())).color(t.dim).small());
