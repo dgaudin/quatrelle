@@ -64,7 +64,8 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
                 }
                 Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::Expunge { .. } | Op::SetArchiveTag { .. } => {}
                 // Refused by JMAP: never here.
-                Op::CreateCalendar { .. }
+                Op::MoveToDeletedItems { .. }
+                | Op::CreateCalendar { .. }
                 | Op::RenameCalendar { .. }
                 | Op::DeleteCalendar { .. }
                 | Op::CreateCalendarGroup { .. }

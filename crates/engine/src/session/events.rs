@@ -512,7 +512,15 @@ impl Session {
                         (folder.unread, folder.total) = (unread, total);
                     }
                 }
-                self.notice_with("A change wasn't kept: {error}", &[("error", &error)], true);
+                // Mail of another mailbox its server wouldn't put in that mailbox's Deleted Items:
+                // it comes back (its folder read again), and the window asks whether to delete it
+                // for good, which is the question that says what happened.
+                if let Op::MoveToDeletedItems { keys } = &op {
+                    log::info!("{account}: the server wouldn't put {} message(s) in Deleted Items: {error}", keys.len());
+                    self.trash_refused(&account, keys);
+                } else {
+                    self.notice_with("A change wasn't kept: {error}", &[("error", &error)], true);
+                }
             }
             Event::OpsSetAside { account, count } => {
                 // What they made here isn't the server's: none is waited on as an echo, and the

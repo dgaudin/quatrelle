@@ -451,7 +451,7 @@ fn question<'a>(s: &Session, keys: impl Iterator<Item = &'a MessageKey>, count: 
         all_exchange &= !outbox && exchange(k);
     }
     let asks = s.prefs.confirm_permanent_delete && any && if for_good { !all_outbox } else { all_in_trash };
-    asks.then_some(Dialog::ConfirmDelete { count, exchange: all_exchange })
+    asks.then_some(Dialog::ConfirmDelete { count, exchange: all_exchange, keys: Vec::new() })
 }
 
 /// Delete (or, `for_good`, Shift+Delete) on the message of a window of its own, or of the

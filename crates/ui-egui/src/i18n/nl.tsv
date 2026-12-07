@@ -3217,3 +3217,5 @@ kind	Home	Privé
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	de aanmelding bij Microsoft staat het openen van postvakken van anderen nog niet toe; meld u opnieuw aan om het toe te staan
 	the server knows no mailbox at this address; check how it's written	de server kent geen postvak op dit adres; controleer hoe het geschreven is
 	the server didn't open it; it's tried again at each sync	de server heeft het niet geopend; het wordt bij elke synchronisatie opnieuw geprobeerd
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	De server wilde dit bericht niet in de Verwijderde items van zijn postvak zetten, dus het staat er nog.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	De server wilde deze {n} berichten niet in de Verwijderde items van hun postvak zetten, dus ze staan er nog.

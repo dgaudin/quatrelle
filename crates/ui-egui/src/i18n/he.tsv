@@ -3216,3 +3216,5 @@ kind	Home	בית
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	הכניסה ל-Microsoft עדיין לא התירה לפתוח תיבות דואר של אנשים אחרים; היכנסו שוב כדי להתיר זאת
 	the server knows no mailbox at this address; check how it's written	השרת אינו מכיר תיבת דואר בכתובת הזו; בדקו איך היא כתובה
 	the server didn't open it; it's tried again at each sync	השרת לא פתח אותה; הניסיון חוזר בכל סנכרון
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	השרת לא הסכים להעביר הודעה זו לפריטים שנמחקו של תיבת הדואר שלה, ולכן היא עדיין שם.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	השרת לא הסכים להעביר את {n} ההודעות האלה לפריטים שנמחקו של תיבת הדואר שלהן, ולכן הן עדיין שם.

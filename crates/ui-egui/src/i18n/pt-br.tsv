@@ -3220,3 +3220,5 @@ kind	Home	Residencial
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	o login da Microsoft ainda não permitiu abrir as caixas de correio de outras pessoas; entre novamente para permitir
 	the server knows no mailbox at this address; check how it's written	o servidor não conhece nenhuma caixa de correio neste endereço; verifique como está escrito
 	the server didn't open it; it's tried again at each sync	o servidor não a abriu; ela é tentada de novo a cada sincronização
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	O servidor não aceitou colocar esta mensagem nos Itens excluídos da caixa dela, então ela continua lá.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	O servidor não aceitou colocar estas {n} mensagens nos Itens excluídos da caixa delas, então elas continuam lá.

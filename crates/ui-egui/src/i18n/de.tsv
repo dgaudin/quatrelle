@@ -3221,3 +3221,5 @@ kind	Home	Privat
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	die Microsoft-Anmeldung hat das Öffnen der Postfächer anderer Personen noch nicht erlaubt; melden Sie sich erneut an, um es zu erlauben
 	the server knows no mailbox at this address; check how it's written	der Server kennt kein Postfach unter dieser Adresse; prüfen Sie die Schreibweise
 	the server didn't open it; it's tried again at each sync	der Server hat es nicht geöffnet; es wird bei jeder Synchronisierung erneut versucht
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Der Server hat diese Nachricht nicht in den Ordner „Gelöschte Elemente“ ihres Postfachs verschoben; sie ist noch dort.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Der Server hat diese {n} Nachrichten nicht in den Ordner „Gelöschte Elemente“ ihres Postfachs verschoben; sie sind noch dort.

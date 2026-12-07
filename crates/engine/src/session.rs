@@ -172,6 +172,10 @@ pub struct Session {
     /// the filter or folder changes, as in Outlook — marked read as it opened, it used to vanish
     /// from under the pointer, the reading pane emptied with it.
     pub(crate) filter_keep: Option<MessageKey>,
+    /// Mail of other mailboxes whose server wouldn't put it in their own Deleted Items
+    /// ([`Op::MoveToDeletedItems`]): back where it was, the window asks whether to delete it for
+    /// good ([`Session::take_refused_delete`]).
+    pub(crate) refused_deletes: Vec<MessageKey>,
     /// The message list's headings collapsed (View › Expand/Collapse), their mail hidden.
     pub(crate) folded: Folded,
     /// The active search (query text and scope).

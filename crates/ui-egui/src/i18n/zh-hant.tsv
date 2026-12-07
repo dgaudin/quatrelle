@@ -3232,3 +3232,5 @@ kind	Home	住家
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	Microsoft 登入尚未允許開啟其他人的信箱；請重新登入以允許
 	the server knows no mailbox at this address; check how it's written	伺服器上沒有此地址的信箱；請檢查拼寫
 	the server didn't open it; it's tried again at each sync	伺服器未開啟它；每次同步時都會重試
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	伺服器未將此郵件放入其信箱的「刪除的郵件」，因此它仍在原處。
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	伺服器未將這 {n} 封郵件放入其信箱的「刪除的郵件」，因此它們仍在原處。

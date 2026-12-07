@@ -42,7 +42,7 @@ impl Session {
         // A move or expunge by the user is remembered, so the sync that reports the message gone
         // isn't read as a vanishing (the fraud watch).
         match &op {
-            Op::Move { keys, .. } | Op::Expunge { keys, .. } => {
+            Op::Move { keys, .. } | Op::Expunge { keys, .. } | Op::MoveToDeletedItems { keys } => {
                 for k in keys {
                     if k.account == account {
                         self.note_local_removal(account, &k.folder, k.uid);
@@ -80,6 +80,7 @@ impl Session {
             }
             Op::Move { keys, to } => Op::Move { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), to },
             Op::Expunge { keys, tidy } => Op::Expunge { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), tidy },
+            Op::MoveToDeletedItems { keys } => Op::MoveToDeletedItems { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect() },
             other => other,
         };
         if !op.is_folder_op() && !matches!(op, Op::EmptyFolder { .. }) && op.keys().is_empty() {
@@ -187,7 +188,7 @@ impl Session {
                     }
                 }
                 Op::Move { to, .. } if to == f => {}
-                Op::Move { .. } | Op::Expunge { .. } => {
+                Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => {
                     let unread = st.messages.iter().filter(|m| mine.contains(&m.key.uid) && !m.flags.seen).count();
                     *unread_delta.entry(f.clone()).or_default() -= i64::try_from(unread).unwrap_or(0);
                     st.messages.retain(|m| !mine.contains(&m.key.uid));
@@ -358,6 +359,7 @@ impl Session {
                 | Op::SetFollowUp { .. }
                 | Op::Move { .. }
                 | Op::Expunge { .. }
+                | Op::MoveToDeletedItems { .. }
                 | Op::EmptyFolder { .. }
                 | Op::SetArchiveTag { .. }
                 | Op::CreateCalendar { .. }
@@ -416,6 +418,7 @@ impl Session {
             | Op::SetFollowUp { .. }
             | Op::Move { .. }
             | Op::Expunge { .. }
+            | Op::MoveToDeletedItems { .. }
             | Op::EmptyFolder { .. }
             | Op::SetArchiveTag { .. }
             | Op::CreateCalendar { .. }

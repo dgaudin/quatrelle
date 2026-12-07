@@ -3217,3 +3217,5 @@ kind	Home	自宅
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	Microsoft のサインインで、ほかのユーザーのメールボックスを開くことがまだ許可されていません。もう一度サインインして許可してください
 	the server knows no mailbox at this address; check how it's written	サーバーはこのアドレスのメールボックスを知りません。綴りを確認してください
 	the server didn't open it; it's tried again at each sync	サーバーが開きませんでした。同期のたびに再試行されます
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	サーバーがこのメッセージをそのメールボックスの削除済みアイテムに移さなかったため、メッセージはまだそこにあります。
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	サーバーがこれら {n} 件のメッセージをそのメールボックスの削除済みアイテムに移さなかったため、メッセージはまだそこにあります。

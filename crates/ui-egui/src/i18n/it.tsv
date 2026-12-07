@@ -3219,3 +3219,5 @@ kind	Home	Casa
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	l'accesso Microsoft non ha ancora consentito di aprire le cassette postali di altre persone; accedi di nuovo per consentirlo
 	the server knows no mailbox at this address; check how it's written	il server non conosce alcuna cassetta postale a questo indirizzo; controlla come è scritto
 	the server didn't open it; it's tried again at each sync	il server non l'ha aperta; viene ritentata a ogni sincronizzazione
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Il server non ha voluto mettere questo messaggio nella Posta eliminata della sua casella, quindi è ancora lì.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Il server non ha voluto mettere questi {n} messaggi nella Posta eliminata della loro casella, quindi sono ancora lì.

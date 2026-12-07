@@ -209,7 +209,7 @@ impl Session {
         }
         let removed: Vec<&MessageKey> = match op {
             Op::Move { keys, to } => keys.iter().filter(|k| &k.folder != to).collect(),
-            Op::Expunge { keys, .. } => keys.iter().collect(),
+            Op::Expunge { keys, .. } | Op::MoveToDeletedItems { keys } => keys.iter().collect(),
             _ => return,
         };
         for k in removed {

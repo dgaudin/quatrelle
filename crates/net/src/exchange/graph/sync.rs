@@ -405,6 +405,9 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         }
         // `DELETE` leaves it recoverable, Quatrelle's own tidying of drafts too (`tidy`): where
         // EWS purges that, Graph's `permanentDelete` would, but it isn't used yet.
+        // Not asked of Graph (its mail deleted in another mailbox goes as it always has): nothing
+        // goes, and the engine asks before deleting it for good.
+        Op::MoveToDeletedItems { .. } => Err(NetError::No("only Exchange puts mail in another mailbox's Deleted Items".into())),
         Op::Expunge { keys, .. } => {
             let reqs: Vec<(&str, String, Option<Value>)> =
                 ids(keys).into_iter().map(|(id, f)| ("DELETE", format!("{}/messages/{}", at(&f), seg(&id)), None)).collect();

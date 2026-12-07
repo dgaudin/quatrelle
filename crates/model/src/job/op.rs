@@ -83,6 +83,11 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         tidy: bool,
     },
+    /// Delete to Deleted Items in the messages' own mailbox, which the server finds (EWS
+    /// `MoveToDeletedItems`): mail of another mailbox opened here whose Deleted Items isn't listed
+    /// (not shared with the account). Refused, nothing goes: the user is asked before it's
+    /// deleted for good ([`Op::Expunge`]). Exchange only (EWS); other servers refuse it.
+    MoveToDeletedItems { keys: Vec<MessageKey> },
     /// Create a folder (`CREATE`, then `SUBSCRIBE`). `path` is the server's name for it.
     CreateFolder { path: String },
     /// Rename or move a folder; folders inside it move with it (`RENAME`).
@@ -143,6 +148,7 @@ impl Op {
             | Op::SetFollowUp { keys, .. }
             | Op::Move { keys, .. }
             | Op::Expunge { keys, .. }
+            | Op::MoveToDeletedItems { keys }
             | Op::SetArchiveTag { keys, .. } => keys,
             Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } => &[],
             Op::CreateCalendar { .. } | Op::RenameCalendar { .. } | Op::DeleteCalendar { .. } => &[],
@@ -179,6 +185,7 @@ impl Op {
             Op::SetFollowUp { .. } => ("SetFollowUp", None),
             Op::Move { .. } => ("Move", None),
             Op::Expunge { .. } => ("Expunge", None),
+            Op::MoveToDeletedItems { .. } => ("MoveToDeletedItems", None),
             Op::CreateFolder { path } => ("CreateFolder", Some(path.as_str())),
             Op::RenameFolder { from, .. } => ("RenameFolder", Some(from.as_str())),
             Op::DeleteFolder { path } => ("DeleteFolder", Some(path.as_str())),

@@ -3221,3 +3221,5 @@ kind	Home	Domicile
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	la connexion Microsoft n'a pas encore autorisé l'ouverture des boîtes aux lettres d'autres personnes ; reconnectez-vous pour l'autoriser
 	the server knows no mailbox at this address; check how it's written	le serveur ne connaît aucune boîte aux lettres à cette adresse ; vérifiez son orthographe
 	the server didn't open it; it's tried again at each sync	le serveur ne l'a pas ouverte ; elle est réessayée à chaque synchronisation
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Le serveur n'a pas voulu mettre ce message dans les Éléments supprimés de sa boîte : il y est toujours.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Le serveur n'a pas voulu mettre ces {n} messages dans les Éléments supprimés de leur boîte : ils y sont toujours.

@@ -88,6 +88,7 @@ impl Session {
             quota: None,
             vacation: VacationState::Unknown,
             shared_refused: Vec::new(),
+            trash_refused: Vec::new(),
         });
         self.save_accounts()?;
         self.move_to_sending_account();
@@ -140,6 +141,7 @@ impl Session {
             quota: None,
             vacation: VacationState::Unknown,
             shared_refused: Vec::new(),
+            trash_refused: Vec::new(),
         });
         self.save_accounts()?;
         self.begin_import(&id, false, 0, None);
@@ -598,6 +600,10 @@ pub struct AccountState {
     /// The shared mailboxes added to it that its last folder listing couldn't open, and why
     /// (Exchange and Microsoft 365): said in Account settings till a listing opens them.
     pub shared_refused: Vec<(String, quatrelle_model::job::SharedRefusal)>,
+    /// The other mailboxes opened here whose server wouldn't put their mail in their own Deleted
+    /// Items ([`Op::MoveToDeletedItems`]), by address: Delete there is for good, asked first.
+    /// Known for this session (tried again after a restart).
+    pub trash_refused: Vec<String>,
 }
 
 /// What is known of an account's automatic replies.
@@ -644,13 +650,22 @@ impl AccountState {
     }
 
     /// Whether Delete in the folder `path` is for good: it's the Deleted Items of its mailbox (the
-    /// account's, or another's opened here), or it's in another mailbox opened here that has
-    /// none (its Inbox alone shared, say), where Outlook deletes for good, having asked first.
+    /// account's, or another's opened here), or it's in another mailbox opened here whose Deleted
+    /// Items isn't listed (its Inbox alone shared, say) and whose server won't put the mail there
+    /// ([`AccountState::server_trashes`]), where Outlook deletes for good, having asked first.
     pub fn deletes_for_good(&self, path: &str) -> bool {
         match self.folder_beside(path, FolderRole::Trash) {
             Some(trash) => trash.path == path,
-            None => self.folder_mailbox(path).is_some(),
+            None => self.folder_mailbox(path).is_some_and(|owner| !self.server_trashes(&owner)),
         }
+    }
+
+    /// Whether mail deleted in another mailbox opened here (`owner`), whose Deleted Items isn't
+    /// listed, is first given to the server to put there ([`Op::MoveToDeletedItems`]): Exchange
+    /// and grommunio (EWS) do, the account needing no right on that folder, unless this mailbox's
+    /// refused it already.
+    pub fn server_trashes(&self, owner: &str) -> bool {
+        self.config.ews.is_some() && !self.trash_refused.iter().any(|m| m.eq_ignore_ascii_case(owner))
     }
 
     /// A local-only account (the sample mailbox): no server, changes apply to the cache alone.

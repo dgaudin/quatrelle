@@ -87,13 +87,15 @@ fn a_shared_mailbox_that_cant_be_opened_is_said_in_account_settings() {
     assert!(!texts.iter().any(|(t, _)| t == "sales@contoso.example"), "{texts:?}");
 }
 
-/// Delete in a shared mailbox that has no Deleted Items (its Inbox alone listed) asks first, as
-/// for good, as Outlook does; in one that has its own, the mail goes there at once. It went on
-/// without a word, and was refused (the account's Deleted Items aren't that mailbox's).
+/// Delete in a shared mailbox whose Deleted Items isn't listed (its Inbox alone shared) asks
+/// nothing at first: the server is asked to put the mail in that mailbox's own (gap 16). Only
+/// when it refuses, the message back, the window asks, as for good, saying why; yes deletes that
+/// message for good, wherever the list is. In one that has its own, the mail goes there at once.
 #[test]
-fn delete_in_a_shared_mailbox_without_deleted_items_asks_first() {
-    use quatrelle_engine::model::{Folder, FolderRole, MessageKey, Summary};
+fn delete_in_a_shared_mailbox_without_deleted_items_asks_once_the_server_refused() {
+    use quatrelle_engine::model::{Folder, FolderRole, Job, MessageKey, Op, Summary};
     let (mut a, _) = app("shared-mailbox-delete");
+    a.session.prefs.animations = false;
     let added = a
         .session
         .run("account.add", &json!({"email": "riley@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}));
@@ -140,6 +142,47 @@ fn delete_in_a_shared_mailbox_without_deleted_items_asks_first() {
     delete_in(&mut a, "Help/Inbox");
     assert!(a.ui.dialog.is_none(), "to Help's Deleted Items at once: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant));
     delete_in(&mut a, "Support/Inbox");
-    assert!(matches!(a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, exchange: true })), "asked first, as for good");
-    assert!(!a.session.take_jobs().iter().any(|j| matches!(j, quatrelle_engine::model::Job::Apply { .. })), "nothing done before the answer");
+    assert!(a.ui.dialog.is_none(), "nothing asked before the server says: {:?}", a.ui.dialog.as_ref().map(std::mem::discriminant));
+    let refused: Vec<MessageKey> = a
+        .session
+        .take_jobs()
+        .into_iter()
+        .find_map(|j| match j {
+            Job::Apply { op: Op::MoveToDeletedItems { keys }, .. } => Some(keys),
+            _ => None,
+        })
+        .expect("given to the server");
+    // Refused: back in its folder once read again, then asked.
+    a.session.apply(MailEvent::OpFailed {
+        account: id.clone(),
+        op: Op::MoveToDeletedItems { keys: refused.clone() },
+        error: "ErrorAccessDenied".into(),
+    });
+    let ctx = egui::Context::default();
+    a.announce(&ctx);
+    assert!(a.ui.dialog.is_none(), "not before it's back");
+    let back = vec![Summary { key: refused[0].clone(), subject: "In Support/Inbox".into(), date: NOW - 60, ..Default::default() }];
+    let st = quatrelle_engine::store::FolderState { validity: 9, uid_next: 2, highest_modseq: 0, messages: back, window: 0 };
+    a.session.store.as_ref().unwrap().save_folder(&id, "Support/Inbox", &st).unwrap();
+    a.session.apply(MailEvent::FolderChanged { account: id.clone(), folder: "Support/Inbox".into() });
+    a.run("folder.open", json!({"account": id, "folder": "INBOX"}));
+    a.announce(&ctx);
+    let ids = vec![refused[0].to_id()];
+    assert!(matches!(&a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, exchange: true, keys }) if *keys == ids), "asked, as for good");
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let said: Vec<String> = drawn_coloured(&ctx, &mut a).into_iter().map(|(t, _)| t).collect();
+    assert!(said.iter().any(|t| t.contains("wouldn't put this message in its mailbox's Deleted Items")), "{said:?}");
+    // Yes: that message, for good, though another folder is open (the frames hand the change
+    // to the pool: it's seen gone from memory; the engine test sees the change itself).
+    assert!(a.session.message_by_id(&ids[0]).is_some());
+    let at = settled_text_at(&ctx, &mut a, "Delete", SIZE).expect("Delete");
+    click_at(&ctx, &mut a, at, 1, SIZE);
+    assert!(a.ui.dialog.is_none());
+    assert!(a.session.message_by_id(&ids[0]).is_none(), "deleted");
+    // From then on, Delete there asks first, as for good.
+    a.ui.dialog = None;
+    a.announce(&ctx);
+    assert!(a.ui.dialog.is_none(), "asked once");
 }

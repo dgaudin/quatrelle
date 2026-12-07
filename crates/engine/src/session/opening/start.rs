@@ -16,6 +16,7 @@ impl Session {
             view: View::Empty,
             filter: ListFilter::All,
             filter_keep: None,
+            refused_deletes: Vec::new(),
             folded: Folded::default(),
             search: None,
             search_pending: false,

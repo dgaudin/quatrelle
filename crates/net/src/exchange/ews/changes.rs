@@ -328,6 +328,17 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             }
             Ok(())
         }
+        // Delete in another mailbox opened here whose Deleted Items isn't listed: the server puts
+        // it in that mailbox's own (Exchange and grommunio both do, without the account having any
+        // right there), as Outlook deletes there. Refused, nothing goes; the engine asks before
+        // deleting it for good.
+        Op::MoveToDeletedItems { keys } => {
+            let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
+            for chunk in gone.chunks(BATCH) {
+                c.call_all(&format!("<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(chunk)))?;
+            }
+            Ok(())
+        }
         // An archive or retention policy tag: set on messages or on a folder, or taken off. A
         // message the server no longer has under that id (it moved it into the archive
         // meanwhile) is an error, not a change made here only: the engine says so and puts the

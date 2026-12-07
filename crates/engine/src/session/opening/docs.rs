@@ -104,6 +104,7 @@ impl Session {
                     quota: None,
                     vacation: VacationState::Unknown,
                     shared_refused: Vec::new(),
+                    trash_refused: Vec::new(),
                 });
             }
         }

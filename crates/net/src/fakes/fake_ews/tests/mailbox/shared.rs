@@ -298,3 +298,72 @@ fn another_mailboxs_folders_it_may_not_read_are_left_out() {
         assert_eq!(listed, grommunio.lists_unreadable_folders, "{grommunio:?}: all the server lists");
     }
 }
+
+/// Gap 16: Delete in another mailbox whose Deleted Items isn't shared with the account gives the
+/// mail to the server to put in that mailbox's own Deleted Items (`MoveToDeletedItems`), where its
+/// owner can have it back; neither the account's Deleted Items nor deleted for good. A server
+/// that refuses leaves it where it was: the change fails, and the message is read back under the
+/// same key, for the window to ask.
+#[test]
+fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
+    const SUPPORT: &str = "support@contoso.example";
+    for grommunio in [Grommunio::default(), Grommunio::all()] {
+        let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+        d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let own_trash = d.folder("Deleted Items", None, Some("deleteditems"), "IPF.Note");
+        let inbox = d.shared_mailbox(SharedBox { address: SUPPORT.into(), name: "Support".into(), automap: false, legacy: false, granted: true });
+        let root = d.folders.iter().find(|f| f.owner == SUPPORT && f.known.as_deref() == Some("msgfolderroot")).map(|f| f.id.clone()).unwrap();
+        let trash = d.shared_folder(SUPPORT, "Deleted Items", &root);
+        if let Some(f) = d.folders.iter_mut().find(|f| f.id == trash) {
+            f.known = Some("deleteditems".into());
+        }
+        d.no_read = vec![root, trash.clone()];
+        d.deliver(&inbox, &mail("Ticket 1", "s1"), false, "2026-10-19T09:00:00Z");
+        d.deliver(&inbox, &mail("Ticket 2", "s2"), false, "2026-10-19T09:30:00Z");
+        let server = serve(d);
+        let data = server.data.clone();
+        let store = crate::fake::tests_store(&format!("ews-shared-trash-{}", grommunio.error_prefix));
+        let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+        let account = AccountConfig {
+            id: "a1".into(),
+            email: "riley@contoso.example".into(),
+            username: format!("{DOMAIN}\\{USER}"),
+            ews: Some(server.url.clone()),
+            shared_mailboxes: vec![SUPPORT.into()],
+            ..Default::default()
+        };
+        pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+        let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+        let listed = seen.iter().rev().find_map(|e| match e {
+            Event::Folders { folders, .. } => Some(folders.iter().map(|f| f.path.clone()).collect::<Vec<_>>()),
+            _ => None,
+        });
+        assert!(
+            listed.as_ref().is_some_and(|l| l.iter().any(|p| p == "Support/Inbox") && !l.iter().any(|p| p == "Support/Deleted Items")),
+            "{listed:?}"
+        );
+        let key_of =
+            |subject: &str| store.load_folder("a1", "Support/Inbox").ok()?.messages.iter().find(|m| m.subject == subject).map(|m| m.key.clone());
+        let (first, second) = (key_of("Ticket 1").unwrap(), key_of("Ticket 2").unwrap());
+        let subject_in = |folder: &str, subject: &str| {
+            let d = data.lock().unwrap();
+            d.items.iter().any(|i| i.folder == folder && String::from_utf8_lossy(&i.raw).contains(&format!("Subject: {subject}\r\n")))
+        };
+
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::MoveToDeletedItems { keys: vec![first.clone()] } });
+        eventually("in Support's own Deleted Items", || subject_in(&trash, "Ticket 1"));
+        assert!(!subject_in(&own_trash, "Ticket 1") && !subject_in(&inbox, "Ticket 1"), "{grommunio:?}");
+        assert!(data.lock().unwrap().recoverable.is_empty() && data.lock().unwrap().purged.is_empty(), "{grommunio:?}: not for good");
+        assert!(key_of("Ticket 1").is_none(), "gone from here");
+
+        // Refused: it stays, the change fails, it's read back under its key.
+        data.lock().unwrap().trash_refused = vec![SUPPORT.into()];
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::MoveToDeletedItems { keys: vec![second.clone()] } });
+        let seen = until(&pool, "refused", |e| matches!(e, Event::OpFailed { .. }));
+        assert!(matches!(seen.last(), Some(Event::OpFailed { op: Op::MoveToDeletedItems { keys }, .. }) if *keys == [second.clone()]), "{seen:?}");
+        assert!(subject_in(&inbox, "Ticket 2"), "{grommunio:?}: it stays");
+        eventually("read back", || key_of("Ticket 2").as_ref() == Some(&second));
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}

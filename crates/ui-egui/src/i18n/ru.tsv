@@ -3221,3 +3221,5 @@ kind	Home	Домашний
 	Microsoft's sign-in hasn't yet allowed opening other people's mailboxes; sign in again to allow it	вход в Microsoft ещё не разрешил открывать почтовые ящики других людей; войдите снова, чтобы разрешить это
 	the server knows no mailbox at this address; check how it's written	сервер не знает почтового ящика с этим адресом; проверьте, как он написан
 	the server didn't open it; it's tried again at each sync	сервер не открыл его; попытка повторяется при каждой синхронизации
+	The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.	Сервер не переместил это сообщение в папку «Удалённые» его почтового ящика, поэтому оно всё ещё там.
+	The server wouldn't put these {n} messages in their mailbox's Deleted Items, so they're still there.	Сервер не переместил эти сообщения ({n}) в папку «Удалённые» их почтового ящика, поэтому они всё ещё там.

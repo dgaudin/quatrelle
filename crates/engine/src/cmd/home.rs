@@ -16,6 +16,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_account),
         // Home › Delete
         CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).when(can_change_mail),
+        // The mail another mailbox's server wouldn't put in its Deleted Items, deleted for good
+        // once the window asked, wherever the list is (by their keys, not the selection).
+        CommandSpec::new("mail.deleteRefused", "Delete for good", "Home › Delete", delete_refused).params(r#"{"keys": [string]}"#),
         // Shift+Delete: past Deleted Items (in the Outbox, as Delete: the message isn't sent).
         CommandSpec::new("mail.deleteForGood", "Delete for good", "Home › Delete", |s, _| delete(s, &json!({"permanent": true})))
             .key("Shift+Delete")
@@ -221,6 +224,23 @@ pub(super) fn new_mail(s: &mut Session, v: &Value) -> CmdResult {
         c.to = quatrelle_model::addr::format_field(&to);
     }
     Ok(json!({"compose": c.id}))
+}
+
+/// Most messages `mail.delete` takes by their keys.
+const MAX_KEYS: usize = 1000;
+
+/// `mail.deleteRefused`: these messages for good, by their keys (those another mailbox's server
+/// wouldn't put in its Deleted Items, which the window asked about once they were back).
+fn delete_refused(s: &mut Session, v: &Value) -> CmdResult {
+    let list = v.get("keys").and_then(Value::as_array).ok_or_else(|| CmdError::Params("`keys` is a list of message keys".into()))?;
+    if list.len() > MAX_KEYS {
+        return Err(CmdError::Params(format!("at most {MAX_KEYS} messages at once")));
+    }
+    let keys: Vec<quatrelle_model::MessageKey> = list
+        .iter()
+        .map(|k| k.as_str().and_then(quatrelle_model::MessageKey::from_id).ok_or_else(|| CmdError::Params(format!("not a message key: {k}"))))
+        .collect::<Result<_, _>>()?;
+    s.delete_keys_for_good(&keys)
 }
 
 pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {

@@ -277,7 +277,11 @@ impl Store {
             .unwrap_or_default()
             .into_iter()
             .filter(|op| match op {
-                Op::SetFlag { keys, .. } | Op::SetKeyword { keys, .. } | Op::SetFollowUp { keys, .. } | Op::Expunge { keys, .. } => touches(keys),
+                Op::SetFlag { keys, .. }
+                | Op::SetKeyword { keys, .. }
+                | Op::SetFollowUp { keys, .. }
+                | Op::Expunge { keys, .. }
+                | Op::MoveToDeletedItems { keys } => touches(keys),
                 Op::Move { keys, to } => to != folder && touches(keys),
                 _ => false,
             })
@@ -409,7 +413,7 @@ impl Store {
                     let uids: HashSet<u32> = keys.iter().filter(|k| in_folder(k)).map(|k| k.uid).collect();
                     st.messages.retain(|m| !uids.contains(&m.key.uid));
                 }
-                Op::Expunge { keys, .. } => {
+                Op::Expunge { keys, .. } | Op::MoveToDeletedItems { keys } => {
                     sources_gone = keys.iter().filter(|k| in_folder(k)).collect();
                     let uids: HashSet<u32> = sources_gone.iter().map(|k| k.uid).collect();
                     st.messages.retain(|m| !uids.contains(&m.key.uid));
@@ -491,6 +495,7 @@ impl Store {
             | Op::SetFollowUp { .. }
             | Op::Move { .. }
             | Op::Expunge { .. }
+            | Op::MoveToDeletedItems { .. }
             | Op::EmptyFolder { .. }
             | Op::SetArchiveTag { .. }
             | Op::CreateCalendar { .. }
@@ -537,7 +542,7 @@ pub(crate) fn reapply<'a>(
             Op::SetFlag { flag, on, all, .. } => Effect::Flag(flag, *on, *all),
             Op::SetKeyword { keyword, on, name, .. } => Effect::Category(keyword, name.as_deref(), *on),
             Op::SetFollowUp { start, due, reminder, .. } => Effect::FollowUp(*start, *due, *reminder),
-            Op::Move { .. } | Op::Expunge { .. } => Effect::Gone,
+            Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => Effect::Gone,
             _ => continue,
         };
         // Each message once an edit (a key named twice is changed once).

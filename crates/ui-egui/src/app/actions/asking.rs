@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! What the engine waits to ask about (a password, another domain, a data file changed,
-//! Microsoft Graph for mail SMTP won't take), asked one at a time, once nothing else is open.
+//! Microsoft Graph for mail SMTP won't take, mail another mailbox's server wouldn't put in its
+//! Deleted Items), asked one at a time, once nothing else is open.
 
 use crate::*;
 
@@ -42,6 +43,20 @@ impl MailApp {
             if let Some(email) = self.session.account(&id).filter(|_| self.session.can_use_graph(&id)).map(|a| a.config.email.clone()) {
                 let error = quatrelle_engine::model::MICROSOFT_SMTP_CLOSED.to_string();
                 self.ui.dialog = Some(Dialog::MailboxClosed { account: id, email, error, sending: true });
+            }
+        }
+        // Deleted in another mailbox whose server wouldn't put it in that mailbox's Deleted Items:
+        // back in its folder, asked whether to delete it for good, as Outlook asks there first
+        // (not asked, as the option says, it goes).
+        if self.ui.dialog.is_none()
+            && self.ui.backstage.is_none()
+            && let Some(keys) = self.session.take_refused_delete()
+        {
+            let ids: Vec<String> = keys.iter().map(quatrelle_engine::model::MessageKey::to_id).collect();
+            if self.session.prefs.confirm_permanent_delete {
+                self.ui.dialog = Some(Dialog::ConfirmDelete { count: ids.len(), exchange: true, keys: ids });
+            } else {
+                self.run("mail.deleteRefused", serde_json::json!({"keys": ids}));
             }
         }
     }

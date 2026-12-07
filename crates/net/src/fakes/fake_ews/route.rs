@@ -485,7 +485,8 @@ impl Data {
                         out.push(ok(String::new()));
                         continue;
                     }
-                    if !self.may_change(&id) || self.undeletable.contains(&id) {
+                    let to_trash = op.attr("DeleteType") == Some("MoveToDeletedItems");
+                    if !self.may_change(&id) || self.undeletable.contains(&id) || (to_trash && self.trash_refused_for(&id)) {
                         out.push(err("ErrorAccessDenied"));
                         continue;
                     }

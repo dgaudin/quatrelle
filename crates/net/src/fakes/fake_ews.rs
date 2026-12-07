@@ -171,6 +171,9 @@ pub struct Data {
     pub refused: Vec<String>,
     /// Items `DeleteItem` refuses (`ErrorAccessDenied`), by id: they stay.
     pub undeletable: Vec<String>,
+    /// Other mailboxes whose items `DeleteItem` won't put in their Deleted Items
+    /// (`MoveToDeletedItems` refused, `ErrorAccessDenied`), by address; deleted for good, they go.
+    pub trash_refused: Vec<String>,
     /// Items `DeleteItem` can't do now (`ErrorServerBusy`), by id, for as long as they are listed.
     pub delete_busy: Vec<String>,
     /// Mail deleted with `SoftDelete` (`deleting.rs`): in Recoverable Items, where Recover Deleted
@@ -455,6 +458,7 @@ impl Default for Data {
             rights_unsaid: false,
             refused: Vec::new(),
             undeletable: Vec::new(),
+            trash_refused: Vec::new(),
             delete_busy: Vec::new(),
             recoverable: Vec::new(),
             purged: Vec::new(),

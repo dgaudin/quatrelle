@@ -65,19 +65,52 @@ fn deleted(s: &mut Session, id: &str, folder: &str) -> Result<Vec<Op>, CmdError>
 }
 
 /// Delete in a mailbox opened beside the account's own goes to that mailbox's Deleted Items; in
-/// those it's for good, as in the account's own. In one that has none (its Inbox alone shared,
-/// say) it's for good too, as Outlook does, the window having asked first: it was refused ("this
-/// account has no Deleted Items folder"), and in another mailbox's Deleted Items it did nothing
-/// (the message was "moved" to where it was).
+/// those it's for good, as in the account's own. In one whose Deleted Items isn't listed (its
+/// Inbox alone shared, say), the server is asked to put the mail in that mailbox's own (gap 16:
+/// Exchange and grommunio do, whatever the account's rights there): it was deleted for good, the
+/// window having asked first, though the owner could have had it back from Deleted Items.
 #[test]
 fn delete_in_another_mailbox_goes_to_its_deleted_items_or_is_for_good() {
     let (mut s, id) = session("shared-deleting");
     let ops = deleted(&mut s, &id, "Help/Inbox").unwrap();
     assert!(matches!(ops.as_slice(), [Op::Move { to, .. }] if to == "Help/Deleted Items"), "{ops:?}");
-    for folder in ["Help/Deleted Items", "Support/Inbox"] {
-        let ops = deleted(&mut s, &id, folder).unwrap_or_else(|e| panic!("{folder}: {e}"));
-        assert!(matches!(ops.as_slice(), [Op::Expunge { .. }]), "{folder}: {ops:?}");
-        assert!(s.list.is_empty(), "{folder}");
-    }
+    let ops = deleted(&mut s, &id, "Help/Deleted Items").unwrap();
+    assert!(matches!(ops.as_slice(), [Op::Expunge { .. }]), "{ops:?}");
+    assert!(!s.account(&id).unwrap().deletes_for_good("Support/Inbox"), "the server is asked first: nothing to ask");
+    let ops = deleted(&mut s, &id, "Support/Inbox").unwrap();
+    assert!(matches!(ops.as_slice(), [Op::MoveToDeletedItems { keys }] if keys.len() == 1 && keys[0].folder == "Support/Inbox"), "{ops:?}");
+    assert!(s.list.is_empty());
+    assert_eq!(s.take_refused_delete(), None, "nothing refused, nothing to ask");
+    done(s);
+}
+
+/// Gap 16, refused: the message stays on the server and comes back here; once it's back, the
+/// window is handed it (once) to ask whether to delete it for good, which `mail.deleteRefused`
+/// does by its key, whatever is selected; Delete in that mailbox is for good from then on (asked first by the window).
+#[test]
+fn a_refusal_to_put_mail_in_deleted_items_leaves_the_question_to_the_window() {
+    let (mut s, id) = session("shared-deleting-refused");
+    let ops = deleted(&mut s, &id, "Support/Inbox").unwrap();
+    let [Op::MoveToDeletedItems { keys }] = ops.as_slice() else { panic!("{ops:?}") };
+    let keys = keys.clone();
+    s.apply(Event::OpFailed { account: id.clone(), op: Op::MoveToDeletedItems { keys: keys.clone() }, error: "ErrorAccessDenied".into() });
+    assert!(s.account(&id).unwrap().deletes_for_good("Support/Inbox"), "for good from now on");
+    assert!(!s.account(&id).unwrap().deletes_for_good("Help/Inbox"), "another mailbox isn't");
+    assert_eq!(s.take_refused_delete(), None, "not before it's back");
+    // The worker reads the folder again: it's back, under the same key.
+    let back = vec![quatrelle_model::Summary { key: keys[0].clone(), subject: "In Support/Inbox".into(), date: NOW - 60, ..Default::default() }];
+    let st = quatrelle_store::FolderState { validity: 9, uid_next: 2, highest_modseq: 0, messages: back, window: 0 };
+    s.store.as_ref().unwrap().save_folder(&id, "Support/Inbox", &st).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Support/Inbox".into() });
+    assert_eq!(s.take_refused_delete(), Some(keys.clone()), "handed to the window to ask");
+    assert_eq!(s.take_refused_delete(), None, "once");
+    // Answered yes: deleted for good, by its key, whatever is selected.
+    let ids: Vec<String> = keys.iter().map(MessageKey::to_id).collect();
+    s.run("mail.deleteRefused", &json!({"keys": ids})).unwrap();
+    let jobs = s.take_jobs();
+    let gone = jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Expunge { keys: k, tidy: false }, .. } if *k == keys));
+    assert!(gone, "{jobs:?}");
+    assert!(s.run("mail.deleteRefused", &json!({"keys": ids})).is_err(), "no longer here");
+    assert!(s.run("mail.deleteRefused", &json!({"keys": ["not a key"]})).is_err());
     done(s);
 }

@@ -6,6 +6,7 @@
 use super::*;
 
 mod copy;
+mod trash_refused;
 pub(crate) use copy::FolderCopy;
 
 impl Session {
@@ -396,7 +397,7 @@ impl Session {
             groups.entry((m.key.account.clone(), owner)).or_default().push(m);
         }
         let mut moved = 0usize;
-        for ((a, _), group) in groups {
+        for ((a, owner), group) in groups {
             let dest = match target {
                 MoveTarget::Folder(f) => Some(f.clone()),
                 MoveTarget::Role(r) => {
@@ -405,6 +406,18 @@ impl Session {
                 }
             };
             let Some(dest) = dest else {
+                // Deleted in another mailbox whose Deleted Items isn't listed: its server puts the
+                // mail there (Exchange), as Outlook deletes in it; refused, the window asks.
+                if matches!(target, MoveTarget::Role(FolderRole::Trash))
+                    && let Some(owner) = &owner
+                    && self.account(&a).is_some_and(|acc| acc.server_trashes(owner))
+                {
+                    let keys: Vec<MessageKey> = group.iter().map(|m| m.key.clone()).collect();
+                    moved = moved.saturating_add(keys.len());
+                    self.apply_op_checked(&a, Op::MoveToDeletedItems { keys })
+                        .map_err(|e| CmdError::Failed(format!("Your mail couldn't be deleted, so it stays where it was: {e}")))?;
+                    continue;
+                }
                 let what = match target {
                     MoveTarget::Role(r) => r.label().unwrap_or("that folder"),
                     MoveTarget::Folder(_) => "that folder",

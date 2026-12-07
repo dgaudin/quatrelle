@@ -682,7 +682,12 @@ impl Worker {
                         }
                         Op::CreateFolder { .. } | Op::DeleteFolder { .. } => relist = true,
                         Op::EmptyFolder { path } => destinations.push(path.clone()),
-                        Op::SetFlag { .. } | Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::Expunge { .. } | Op::SetArchiveTag { .. } => {}
+                        Op::SetFlag { .. }
+                        | Op::SetKeyword { .. }
+                        | Op::SetFollowUp { .. }
+                        | Op::Expunge { .. }
+                        | Op::MoveToDeletedItems { .. }
+                        | Op::SetArchiveTag { .. } => {}
                         Op::CreateCalendar { .. } | Op::RenameCalendar { .. } | Op::DeleteCalendar { .. } => calendars = true,
                         Op::CreateCalendarGroup { .. }
                         | Op::RenameCalendarGroup { .. }
