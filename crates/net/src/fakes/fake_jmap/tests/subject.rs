@@ -104,6 +104,12 @@ fn asked_again_it_imports_no_second_copy() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-again", |_| {});
     let raw = mail("Invoice", "i1");
     store.write_body(&key, &raw).unwrap();
+    // The try noted, then its copy imported.
+    let message_id = quatrelle_mime::written_message_id(&raw);
+    quatrelle_jmap::note_subject_try(
+        &store,
+        quatrelle_jmap::SubjectTry { key: key.clone(), subject: "Paid".into(), message_id, since: 0, before: Vec::new() },
+    );
     let inbox = server.data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
     let copy = server.data.lock().unwrap().deliver(&inbox, &quatrelle_mime::with_subject(&raw, "Paid"), &["$seen"], "2024-05-06T09:00:00Z");
     let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
@@ -112,6 +118,44 @@ fn asked_again_it_imports_no_second_copy() {
     assert_eq!(subjects(&server), ["Other", "Paid"]);
     // Once more, the message gone: the copy found, nothing more done.
     assert_eq!(crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().map(|r| r.to), Some(r.to));
+    assert_eq!(subjects(&server), ["Other", "Paid"]);
+}
+
+/// Two copies of one message, byte for byte (imported twice), each given the same subject, one
+/// after the other: the first one's copy isn't taken for the second's, so two stay.
+#[test]
+fn two_copies_of_a_message_each_get_their_own_copy() {
+    let (server, c, mut st, store, key, _) = invoice("jmap-subject-twins", |d| {
+        let inbox = d.by_name("Inbox").unwrap().id.clone();
+        d.deliver(&inbox, &mail("Invoice", "i1"), &["$flagged"], "2024-05-06T09:00:00Z");
+    });
+    let twin = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice" && m.key != key).unwrap().key.clone();
+    let first = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let second = crate::jmap::set_subject(&c, &mut st, &store, &twin, "Paid").unwrap().unwrap();
+    assert_ne!(first.to, second.to, "a copy of its own");
+    assert_eq!(subjects(&server), ["Other", "Paid", "Paid"]);
+}
+
+/// A try cut once the message was destroyed, its source taken away from here after: asked again,
+/// its copy is found by what the try noted.
+#[test]
+fn the_message_gone_and_its_source_its_copy_is_found_by_the_try() {
+    let (server, c, mut st, store, key, id) = invoice("jmap-subject-noted", |_| {});
+    let message_id = quatrelle_mime::written_message_id(&mail("Invoice", "i1"));
+    quatrelle_jmap::note_subject_try(
+        &store,
+        quatrelle_jmap::SubjectTry { key: key.clone(), subject: "Paid".into(), message_id, since: 0, before: Vec::new() },
+    );
+    let copy = {
+        let mut d = server.data.lock().unwrap();
+        let inbox = d.by_name("Inbox").unwrap().id.clone();
+        let copy = d.deliver(&inbox, &quatrelle_mime::with_subject(&mail("Invoice", "i1"), "Paid"), &["$seen"], "2024-05-06T09:00:00Z");
+        d.emails.retain(|e| e.id != id);
+        copy
+    };
+    store.remove_body(&key);
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    assert_eq!(st.id(r.to.uid), Some(copy));
     assert_eq!(subjects(&server), ["Other", "Paid"]);
 }
 

@@ -91,3 +91,49 @@ fn without_uidplus_another_message_marked_deleted_is_never_expunged() {
     assert!(!is_marked(&st, 1) && is_marked(&st, 2) && !is_marked(&st, 3), "{:?}", held(&st));
     assert!(!st.lock().unwrap().log.iter().any(|l| l == "EXPUNGE"), "no EXPUNGE sent");
 }
+
+/// Two copies of one message, byte for byte (imported twice), each given the same subject, one
+/// after the other: the first one's copy isn't taken for the second's, so two stay, each with
+/// its own marks.
+#[test]
+fn two_copies_of_a_message_each_get_their_own_copy() {
+    let st = State::new();
+    let raw = b"From: Zoe <zoe@studio.example>\r\nSubject: Invoice\r\nMessage-ID: <twice@studio.example>\r\n\r\nBody.\r\n".to_vec();
+    {
+        let mut s = st.lock().unwrap();
+        let a = s.add_raw("INBOX", raw.clone());
+        s.set_flags("INBOX", a, &["\\Seen"]);
+        let b = s.add_raw("INBOX", raw);
+        s.set_flags("INBOX", b, &["\\Flagged"]);
+    }
+    let store = store("subject-twins");
+    let mut c = login(&st);
+    assert_eq!(imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().map(|r| r.to), Some(inbox(3)));
+    assert_eq!(imap_set_subject(&mut c, &store, &inbox(2), "Paid", None).unwrap().map(|r| r.to), Some(inbox(4)), "a copy of its own");
+    let held = held(&st);
+    assert_eq!(held.iter().map(|(u, s, _)| (*u, s.as_str())).collect::<Vec<_>>(), [(3, "Paid"), (4, "Paid")]);
+    assert_eq!(held.iter().map(|(_, _, f)| f.clone()).collect::<Vec<_>>(), [vec!["\\Seen".to_string()], vec!["\\Flagged".to_string()]]);
+}
+
+/// A change cut once the message was deleted, before its answer; a sync after takes the message's
+/// source away from here with it. Taken up again, its copy is found by what the try noted, and a
+/// change queued after it naming the message is made on the copy.
+#[test]
+fn a_change_cut_after_the_delete_finds_its_copy_without_the_source() {
+    let st = server();
+    let store = store("subject-cut-after-delete");
+    let (mut pool, key) = started(&st, &store);
+    st.lock().unwrap().hang_up_on = Some("SEARCH UID 1".into());
+    pool.submit(set_subject(&key, "Paid", "Invoice"));
+    eventually("cut after the delete", || st.lock().unwrap().hang_up_on.is_none());
+    drop(pool);
+    assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "the message deleted");
+    store.remove_body(&key);
+    store.add_op("a1", Op::SetFlag { keys: vec![key.clone()], flag: Flag::Flagged, on: false, all: false }).unwrap();
+    let pool = restarted(&st, &store);
+    let seen = until(&pool, "replaced", |e| matches!(e, Event::Replaced { from, .. } if *from == key));
+    assert!(seen.iter().any(|e| matches!(e, Event::Replaced { to, .. } if *to == inbox(3))), "the copy followed: {seen:?}");
+    eventually("the flag cleared on the copy", || held(&st).iter().any(|(u, _, f)| *u == 3 && !f.iter().any(|f| f == "\\Flagged")));
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

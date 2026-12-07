@@ -118,6 +118,12 @@ fn asked_again_it_puts_no_second_copy() {
     let mut c = login(&st);
     let raw = st.lock().unwrap().mailbox("INBOX").unwrap().msgs[0].raw.clone();
     store.write_body(&inbox(1), &raw).unwrap();
+    // The try noted, then its copy put.
+    let message_id = quatrelle_mime::written_message_id(&raw);
+    quatrelle_jmap::note_subject_try(
+        &store,
+        quatrelle_jmap::SubjectTry { key: inbox(1), subject: "Paid".into(), message_id, since: 3, before: Vec::new() },
+    );
     let copy = quatrelle_mime::with_subject(&raw, "Paid");
     c.append("INBOX", "\\Seen", &copy).unwrap();
     let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().unwrap();

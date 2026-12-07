@@ -26,7 +26,10 @@
 //! - the message not deleted after its copy was checked (or not given its labels): both stay
 //!   (one too many, never none), and that's said ([`Replacement::kept`]);
 //! - an answer that never came: tried again from the start, the copy put before is found by its
-//!   Message-ID and its source, and none is put twice.
+//!   Message-ID and its source, and none is put twice; only one numbered since that try noted it
+//!   ([`SubjectTry`]), never a message alike there before (two copies of one message, one
+//!   changed after the other). The message gone and its source not kept here, its copy is found
+//!   by what the try noted, to follow it (nothing is deleted then).
 //!
 //! Exchange and Microsoft 365 change it in place; a POP account's message and a data file's are
 //! rewritten here ([`subject_locally`]).
@@ -34,6 +37,7 @@
 use super::*;
 use crate::sync::SearchArg;
 pub(crate) use quatrelle_jmap::Replacement;
+use quatrelle_jmap::{SubjectTry, forget_subject_try, note_subject_try, subject_try};
 use std::io::{Read, Write};
 
 /// The most messages looked at for a copy put before.
@@ -68,7 +72,8 @@ fn append_flags(flags: &[String]) -> String {
 
 /// Give message `key` the subject `subject` on an IMAP server: its copy now, `None` when it's gone
 /// from the server (nothing done then). Deleted with the account's `trash`, as any message is
-/// (Gmail's).
+/// (Gmail's). The try noted is let go once the change is made or refused; kept for one after
+/// when the answer didn't come.
 pub(crate) fn imap_set_subject<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -76,6 +81,22 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
     subject: &str,
     trash: Option<&str>,
 ) -> Result<Option<Replacement>> {
+    let done = replaced_by_copy(c, store, key, subject, trash);
+    if matches!(done, Ok(_) | Err(NetError::No(_) | NetError::Bad(_))) {
+        forget_subject_try(store, key, subject);
+    }
+    done
+}
+
+/// [`imap_set_subject`], the try noted kept as it is.
+fn replaced_by_copy<S: Read + Write>(
+    c: &mut Client<S>,
+    store: &Store,
+    key: &MessageKey,
+    subject: &str,
+    trash: Option<&str>,
+) -> Result<Option<Replacement>> {
+    let tried = subject_try(store, key, subject);
     let info = c.select(&key.folder, false)?;
     // Numbered anew: the message as it was known is gone.
     if info.validity != key.validity {
@@ -99,7 +120,9 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
             .ok_or_else(|| NetError::No("the message is no longer on the server".into()))?,
         None => match store.read_body(key) {
             Some(raw) => raw,
-            None => return Ok(None),
+            // Its source gone from here too (a sync took it away with the message): its copy,
+            // if a try put one, found by what the try noted.
+            None => return Ok(noted_copy(c, key, subject, tried.as_ref())?.map(|to| Replacement { to, kept: None })),
         },
     };
     let base = crlf(&raw);
@@ -118,15 +141,35 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
         Some(_) if c.has("X-GM-EXT-1") => labels_to_give(c, key)?,
         _ => Vec::new(),
     };
-    // A copy put by a try whose answer never came.
-    let alike = c.uid_search_args(&[
-        SearchArg::Atom(format!("NOT UID {}", key.uid)),
-        SearchArg::Atom("HEADER Message-ID".into()),
-        SearchArg::Str(message_id.clone()),
-    ])?;
+    // A copy put by a try whose answer never came: numbered since the try noted it. None noted
+    // and the message there: none was put (a message alike is another copy of it, not this one's).
+    let alike = match (&tried, &was) {
+        (None, Some(_)) => Vec::new(),
+        (tried, _) => {
+            let since = tried.as_ref().map_or(1, |t| t.since.max(1));
+            let found = c.uid_search_args(&[
+                SearchArg::Atom(format!("NOT UID {}", key.uid)),
+                SearchArg::Atom(format!("UID {since}:*")),
+                SearchArg::Atom("HEADER Message-ID".into()),
+                SearchArg::Str(message_id.clone()),
+            ])?;
+            // `n:*` holds the folder's last message even when it's below n (RFC 3501 §6.4.8).
+            found.into_iter().filter(|u| *u >= since).collect()
+        }
+    };
     let (made, fresh) = match (copy_among(c, key.uid, alike, &new, subject)?, &was) {
         (Some(copy), _) => (copy, false),
         (None, Some(was)) => {
+            if tried.is_none() {
+                let noted = SubjectTry {
+                    key: key.clone(),
+                    subject: subject.to_string(),
+                    message_id: message_id.clone(),
+                    since: info.uid_next,
+                    before: Vec::new(),
+                };
+                note_subject_try(store, noted);
+            }
             let flags = append_flags(was.flags.as_deref().unwrap_or_default());
             match c.append_dated(&key.folder, &flags, was.internal_date, &new)? {
                 Some(u) => (u, true),
@@ -335,12 +378,24 @@ fn written_id<S: Read + Write>(c: &mut Client<S>, uid: u32) -> Result<String> {
 /// Which of `uids`, in the folder selected, is the copy with source `new` and subject `subject`
 /// (not message `uid` itself): the newest whose subject is that and whose source is `new` byte for
 /// byte, line ends aside. Sizes aren't asked: some servers give them roughly.
-fn copy_among<S: Read + Write>(c: &mut Client<S>, uid: u32, mut uids: Vec<u32>, new: &[u8], subject: &str) -> Result<Option<u32>> {
+fn copy_among<S: Read + Write>(c: &mut Client<S>, uid: u32, uids: Vec<u32>, new: &[u8], subject: &str) -> Result<Option<u32>> {
+    for u in named_alike(c, uid, uids, subject)?.into_iter().take(SOURCES_MAX) {
+        let body = c.uid_fetch(&u.to_string(), "UID BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == u).and_then(|f| f.body);
+        if body.is_some_and(|b| quatrelle_mime::same_source(&b, new)) {
+            return Ok(Some(u));
+        }
+    }
+    Ok(None)
+}
+
+/// Which of `uids`, in the folder selected (not message `uid` itself), have the subject `subject`:
+/// the newest first, of the newest [`COPIES_MAX`].
+fn named_alike<S: Read + Write>(c: &mut Client<S>, uid: u32, mut uids: Vec<u32>, subject: &str) -> Result<Vec<u32>> {
     uids.retain(|u| *u != uid);
     uids.sort_unstable_by(|a, b| b.cmp(a));
     uids.truncate(COPIES_MAX);
     if uids.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let want = quatrelle_mime::clean_subject(subject);
     let mut named: Vec<u32> = c
@@ -353,13 +408,22 @@ fn copy_among<S: Read + Write>(c: &mut Client<S>, uid: u32, mut uids: Vec<u32>, 
         .map(|f| f.uid)
         .collect();
     named.sort_unstable_by(|a, b| b.cmp(a));
-    for u in named.into_iter().take(SOURCES_MAX) {
-        let body = c.uid_fetch(&u.to_string(), "UID BODY.PEEK[]", "")?.into_iter().find(|f| f.uid == u).and_then(|f| f.body);
-        if body.is_some_and(|b| quatrelle_mime::same_source(&b, new)) {
-            return Ok(Some(u));
-        }
-    }
-    Ok(None)
+    Ok(named)
+}
+
+/// The copy a try noted (`tried`) put of message `key`, gone from the server and its source from
+/// here: the newest numbered since, with the Message-ID noted and the subject asked. Only to
+/// follow it: nothing is deleted, so its source needn't be read.
+fn noted_copy<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, subject: &str, tried: Option<&SubjectTry>) -> Result<Option<MessageKey>> {
+    let Some(t) = tried else { return Ok(None) };
+    let since = t.since.max(1);
+    let found = c.uid_search_args(&[
+        SearchArg::Atom(format!("UID {since}:*")),
+        SearchArg::Atom("HEADER Message-ID".into()),
+        SearchArg::Str(t.message_id.clone()),
+    ])?;
+    let found = found.into_iter().filter(|u| *u >= since).collect();
+    Ok(named_alike(c, key.uid, found, subject)?.first().map(|u| MessageKey { uid: *u, ..key.clone() }))
 }
 
 /// The most messages replaced by a copy an account's worker keeps, to make a change named as one

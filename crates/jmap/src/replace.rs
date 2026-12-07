@@ -13,8 +13,16 @@
 //! itself: the copy imported is destroyed again, the message stays, and the change is refused.
 //! The message not destroyed after its copy was checked: both stay (one too many, never none),
 //! and that's said ([`Replacement::kept`]).
+//!
+//! A copy put by a try whose answer never came is found again only when that try noted it
+//! ([`SubjectTry`]): not one of the messages alike there before (two copies of one message, one
+//! changed after the other, are never taken for each other). The message gone and its source not
+//! kept here, its copy is found by what the try noted, to follow it (nothing is destroyed then).
 
 use super::*;
+
+mod tries;
+pub use tries::{SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, subject_try};
 
 /// The most messages looked at for a copy put before.
 const COPIES_MAX: usize = 50;
@@ -42,7 +50,19 @@ const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on 
 /// message's source as the server has it, the one destroyed, never from the one kept here (a
 /// damaged file still read, an old write): that one only finds the copy of a message a try
 /// before destroyed.
+/// The try noted is let go once the change is made or refused; kept for one after when the
+/// answer didn't come.
 pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
+    let done = replaced_by_copy(c, st, store, key, subject).await;
+    if matches!(done, Ok(_) | Err(Error::No(_) | Error::Bad(_))) {
+        forget_subject_try(store, key, subject);
+    }
+    done
+}
+
+/// [`set_subject`], the try noted kept as it is.
+async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
+    let tried = subject_try(store, key, subject);
     let Some(id) = st.id(key.uid).filter(|_| key.validity == VALIDITY) else { return Ok(None) };
     let mailbox = st.mailbox(&key.folder)?.to_string();
     let was = c.emails(std::slice::from_ref(&id), PROPERTIES).await?.into_iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id.as_str()));
@@ -53,7 +73,12 @@ pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, 
         },
         None => match store.read_body(key) {
             Some(raw) => raw,
-            None => return Ok(None),
+            // Its source gone from here too: its copy, if a try put one, found by what it noted.
+            None => {
+                let Some(copy) = noted_copy(c, &mailbox, &id, subject, tried.as_ref()).await? else { return Ok(None) };
+                let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&copy) };
+                return Ok(Some(Replacement { to, kept: None }));
+            }
         },
     };
     let new = mime::with_subject(&raw, subject);
@@ -65,10 +90,24 @@ pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, 
     if mime::same_source(&raw, &new) {
         return Ok(None);
     }
-    // A copy put by a try whose answer never came: the same message with the new subject.
-    let (made, fresh) = match (copy_put(c, &mailbox, &id, &new, subject).await?, &was) {
+    // A copy put by a try whose answer never came: the same message with the new subject, not one
+    // of those there before the try noted it. None noted and the message there: none was put.
+    let message_id = mime::written_message_id(&new);
+    let found: Vec<String> =
+        c.search(&mailbox, &json!({"header": ["Message-ID", message_id]}), COPIES_MAX).await?.into_iter().filter(|f| *f != id).collect();
+    let alike: Vec<String> = match (&tried, &was) {
+        (None, Some(_)) => Vec::new(),
+        (tried, _) => found.iter().filter(|f| tried.as_ref().is_none_or(|t| !t.before.contains(f))).cloned().collect(),
+    };
+    let (made, fresh) = match (copy_put(c, &alike, &new, subject).await?, &was) {
         (Some(copy), _) => (copy, false),
-        (None, Some(was)) => c.import_as(&new, was).await?,
+        (None, Some(was)) => {
+            if tried.is_none() {
+                let noted = SubjectTry { key: key.clone(), subject: subject.to_string(), message_id, since: 0, before: found };
+                note_subject_try(store, noted);
+            }
+            c.import_as(&new, was).await?
+        }
         // Gone from the server, by another program: nothing to change.
         (None, None) => return Ok(None),
     };
@@ -121,30 +160,43 @@ async fn checked<H: Http>(c: &Client<H>, mailbox: &str, made: &str, new: &[u8], 
     Ok(mime::is_copy_of(new, &c.download(blob).await?, subject))
 }
 
-/// The copy of message `id` with source `new` and subject `subject` already in `mailbox`: one with
-/// the message's Message-ID and the subject given whose source is `new` byte for byte (line ends
-/// aside), not the message itself.
-async fn copy_put<H: Http>(c: &Client<H>, mailbox: &str, id: &str, new: &[u8], subject: &str) -> Result<Option<String>> {
-    let message_id = mime::written_message_id(new);
-    let filter = json!({"header": ["Message-ID", message_id]});
-    let found: Vec<String> = c.search(mailbox, &filter, COPIES_MAX).await?.into_iter().filter(|f| f != id).collect();
-    if found.is_empty() {
-        return Ok(None);
-    }
-    let want = mime::clean_subject(subject);
-    let named: Vec<(String, String)> = c
-        .emails(&found, &["id", "subject", "blobId"])
-        .await?
-        .into_iter()
-        .filter(|e| e.get("subject").and_then(Value::as_str).unwrap_or_default().trim() == want)
-        .filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string())))
-        .collect();
-    for (copy, blob) in named.into_iter().take(SOURCES_MAX) {
+/// The copy with source `new` and subject `subject` among `alike` (messages with its Message-ID):
+/// one with the subject given whose source is `new` byte for byte (line ends aside).
+async fn copy_put<H: Http>(c: &Client<H>, alike: &[String], new: &[u8], subject: &str) -> Result<Option<String>> {
+    for (copy, blob) in named_alike(c, alike, subject).await?.into_iter().take(SOURCES_MAX) {
         if mime::same_source(&c.download(&blob).await?, new) {
             return Ok(Some(copy));
         }
     }
     Ok(None)
+}
+
+/// Which of `ids` have the subject `subject`: each with its source's blob.
+async fn named_alike<H: Http>(c: &Client<H>, ids: &[String], subject: &str) -> Result<Vec<(String, String)>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let want = mime::clean_subject(subject);
+    Ok(c.emails(ids, &["id", "subject", "blobId"])
+        .await?
+        .into_iter()
+        .filter(|e| e.get("subject").and_then(Value::as_str).unwrap_or_default().trim() == want)
+        .filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), e.get("blobId")?.as_str()?.to_string())))
+        .collect())
+}
+
+/// The copy a try noted (`tried`) imported of message `id` into `mailbox`, the message gone from
+/// the server and its source from here: one with the Message-ID noted and the subject asked, not
+/// among those there before. Only to follow it: nothing is destroyed, so its source isn't read.
+async fn noted_copy<H: Http>(c: &Client<H>, mailbox: &str, id: &str, subject: &str, tried: Option<&SubjectTry>) -> Result<Option<String>> {
+    let Some(t) = tried else { return Ok(None) };
+    let found: Vec<String> = c
+        .search(mailbox, &json!({"header": ["Message-ID", t.message_id]}), COPIES_MAX)
+        .await?
+        .into_iter()
+        .filter(|f| f != id && !t.before.contains(f))
+        .collect();
+    Ok(named_alike(c, &found, subject).await?.into_iter().next().map(|(copy, _)| copy))
 }
 
 impl<H: Http> Client<H> {
