@@ -175,6 +175,24 @@ in the app folder points at it, and a move asked for (`move-pending.json`) is ca
 next start, before anything opens the files, every file checked before the old ones go. The
 sample mailbox and the browser keep plain files and memory.
 
+### TLS
+
+Every connection (IMAP, POP, SMTP, ManageSieve, and HTTPS for EWS, Graph, JMAP and DAV) takes
+one rustls provider (`net/src/stream/kx.rs`): *ring*'s cipher suites and signature checks, and
+the key exchanges X25519MLKEM768, X25519, P-256 and P-384, in that order. X25519MLKEM768
+(draft-ietf-tls-ecdhe-mlkem, TLS 1.3 only) joins ML-KEM-768 (FIPS 203, RustCrypto's `ml-kem`,
+pure Rust) to X25519: a connection recorded today can't be read later by a quantum computer, and
+is never weaker than X25519 alone. The first ClientHello carries the hybrid's share and X25519's
+alone, so a server without the hybrid takes X25519 with no extra round trip; one that takes only
+P-256 or P-384 asks for its share (HelloRetryRequest).
+
+The hybrid is offered, never required: many servers don't know it yet, and refusing them would
+cut off accounts for a threat that is not here yet. The certificates and their checks
+(`stream/trust.rs`) don't change: a server still proves who it is with a classical signature,
+which only matters during the connection itself. The log says, once per server, what each
+negotiated (`mail.example.com: TLS 1.3, X25519MLKEM768`); SMTP goes through lettre, which takes
+the process's default provider, this one, but doesn't say what it negotiated.
+
 ## The browser (`apps/quatrelle-web`)
 
 The same `MailApp` runs in eframe's web runner. The store is `Store::memory()`, loaded from
