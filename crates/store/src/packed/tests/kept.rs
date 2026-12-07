@@ -29,7 +29,7 @@ x"
     let dir = s.body_path(&key(1)).parent().unwrap().to_path_buf();
     // Sizes are what the files take (compressed: this test's bytes repeat), not the notes'.
     let kept = s.files.size(&dir);
-    assert!(kept > 1_000 && kept <= (big.len() + edge.len() + small.len()) as u64, "{kept}");
+    assert!(kept > 1_000 && kept <= (big.len() + edge.len() + super::super::pack(&small).len()) as u64, "{kept}");
     // Overwritten smaller: no pieces left behind; and bigger again.
     s.write_body(&key(1), &small).unwrap();
     assert_eq!(s.read_body(&key(1)).unwrap(), small);
@@ -158,7 +158,8 @@ fn text_is_kept_compressed() {
     assert!(s.files.size(&dir) * 20 < text.len() as u64, "kept in {} bytes", s.files.size(&dir));
     let random = noise(5000, 3);
     assert_eq!(super::super::pack(&random).as_ref(), random.as_slice(), "not compressed when it doesn't help");
-    assert_eq!(super::super::pack(b"short").as_ref(), b"short");
+    assert!(super::super::pack(b"short").starts_with(super::super::DEFLATED), "a small file isn't kept as it came");
+    assert_eq!(super::super::unpack(super::super::pack(b"short").into_owned()).unwrap(), b"short");
     assert_eq!(super::super::unpack(b"plain old bytes".to_vec()).unwrap(), b"plain old bytes", "from before compression");
     // A crafted value: a deflate stream of more than the cap.
     let bomb = {
@@ -354,5 +355,50 @@ fn a_message_starting_with_the_data_files_markers_reads_back_as_it_came() {
     s.recompress_data_file("a1", &AtomicBool::new(false), &mut |_| {}).unwrap().unwrap();
     check(&s, "compressed again");
     drop(s);
+    let _ = std::fs::remove_dir_all(t);
+}
+
+/// A message too short to be worth compressing isn't kept as its own bytes either: mail kept on
+/// disk isn't there to be read as it came by any program that reads the file, a scanner taking
+/// a script in one message for the whole data file's. It's kept as a deflate stream of fixed
+/// codes, which every build reads back as it reads a compressed file.
+#[test]
+fn a_small_message_is_not_kept_as_its_own_bytes() {
+    use redb::ReadableTable;
+    use std::io::Read;
+    let html = b"Subject: hi\r\nContent-Type: text/html\r\n\r\n<html><script>document.write('hi')</script></html>\r\n".to_vec();
+    let seen = |kept: &[u8], what: &[u8]| kept.windows(what.len()).any(|w| w == what);
+    let all: Vec<u8> = (0..=255u8).collect();
+    for file in [html.clone(), all, Vec::new(), b"a".to_vec(), vec![b'x'; super::super::DEFLATE_MIN - 1]] {
+        let kept = super::super::pack(&file).into_owned();
+        assert!(kept.starts_with(super::super::DEFLATED), "{} bytes kept as they came", file.len());
+        // As any build reads a compressed file: a raw deflate stream after the marker.
+        let mut back = Vec::new();
+        flate2::read::DeflateDecoder::new(kept.get(super::super::DEFLATED.len()..).unwrap()).read_to_end(&mut back).unwrap();
+        assert_eq!(back, file);
+        assert_eq!(super::super::unpack(kept).unwrap(), file);
+    }
+    let kept = super::super::pack(&html).into_owned();
+    for what in [&b"<script"[..], b"document.write", b"Subject: hi"] {
+        assert!(!seen(&kept, what), "{}", String::from_utf8_lossy(what));
+    }
+    // Written through the store too: nothing in the data file holds it as it came.
+    let t = temp("kept-small");
+    let s = Store::open_packed(t.join("app"), t.join("Files")).unwrap();
+    s.save_accounts(&[account("a1", "zoe@studio.example")]).unwrap();
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    s.write_body(&key, &html).unwrap();
+    assert_eq!(s.read_body(&key).unwrap(), html);
+    let file = s.data_file("a1").unwrap();
+    drop(s);
+    {
+        let db = redb::Database::open(file).unwrap();
+        let tx = redb::ReadableDatabase::begin_read(&db).unwrap();
+        let files = tx.open_table(super::super::FILES).unwrap();
+        for entry in files.iter().unwrap() {
+            let (k, v) = entry.unwrap();
+            assert!(!seen(v.value(), b"<script"), "{} holds it as it came", k.value());
+        }
+    }
     let _ = std::fs::remove_dir_all(t);
 }

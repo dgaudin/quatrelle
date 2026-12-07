@@ -26,7 +26,7 @@ pub(super) const DEFLATED: &[u8] = b"\0Quatrelle:deflate\0";
 
 /// The same, as the fork wrote it before it took its name (see `legacy`): read too.
 const DEFLATED_OLD: &[u8] = crate::legacy::OLD_DEFLATED;
-/// Files smaller than this aren't worth compressing.
+/// Files smaller than this aren't worth compressing: they're kept as fixed codes ([`fixed`]).
 pub(super) const DEFLATE_MIN: usize = 1024;
 /// The most a compressed file may come to (a crafted data file can't fill the memory).
 pub(super) const INFLATE_MAX: u64 = 1 << 30;
@@ -41,7 +41,8 @@ thread_local! {
 }
 
 /// A file as kept: compressed (fast deflate) when that saves a tenth or more — always, for one
-/// that starts as a compressed file or a note does.
+/// that starts as a compressed file or a note does; a small one as fixed codes ([`fixed`]),
+/// never as its own bytes.
 ///
 /// miniz_oxide is called directly rather than through flate2: in the app, another crate turns
 /// flate2's zlib-rs backend on for everyone, and its fastest level (static Huffman tables) kept
@@ -60,7 +61,7 @@ pub(super) fn pack(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
         return out.into();
     }
     if bytes.len() < DEFLATE_MIN {
-        return bytes.into();
+        return fixed(bytes).into();
     }
     let stream = miniz_oxide::deflate::compress_to_vec(bytes, 1);
     let kept = DEFLATED.len().saturating_add(stream.len());
@@ -71,6 +72,42 @@ pub(super) fn pack(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     out.extend_from_slice(DEFLATED);
     out.extend_from_slice(&stream);
     out.into()
+}
+
+/// A small file as kept: [`DEFLATED`], then one deflate block of fixed codes (RFC 1951, 3.2.6),
+/// each byte its literal's code. Mail kept on disk isn't there to be read as it came by another
+/// program reading the data file, a scanner taking one message's script for the whole file:
+/// compressed, a small message would come out as a stored block, its own bytes again (no deflate
+/// setting rules those out), so it's written here. Every build reads it as a compressed file.
+/// It comes to at most an eighth more, and a few bytes.
+fn fixed(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(DEFLATED.len() + bytes.len() + bytes.len() / 8 + 3);
+    out.extend_from_slice(DEFLATED);
+    // Bits go from each byte's lowest; under 8 wait in `held`, never more than 16 with a code.
+    let (mut held, mut count) = (0u32, 0u32);
+    let mut put = |out: &mut Vec<u8>, bits: u32, len: u32| {
+        held |= bits << count;
+        count += len;
+        while count >= 8 {
+            out.push(held.to_le_bytes()[0]);
+            held >>= 8;
+            count -= 8;
+        }
+    };
+    // The last block (1), of fixed codes (01).
+    put(&mut out, 0b011, 3);
+    for &b in bytes {
+        // Literals 0 to 143 have 8-bit codes from 0x30, the rest 9-bit codes from 0x190; a
+        // Huffman code goes from its highest bit.
+        let (code, len) = if b < 144 { (0x30 + u32::from(b), 8) } else { (0x190 + u32::from(b) - 144, 9) };
+        put(&mut out, code.reverse_bits() >> (32 - len), len);
+    }
+    // The block's end: code 256, seven zero bits.
+    put(&mut out, 0, 7);
+    if count > 0 {
+        out.push(held.to_le_bytes()[0]);
+    }
+    out
 }
 
 /// Whether a file as kept (or its first piece) is compressed: it says so in its first bytes.
