@@ -11,6 +11,7 @@ use super::*;
 use crate::NetError;
 use crate::worker::imap_set_subject;
 
+mod gmail;
 mod resumed;
 
 fn inbox(uid: u32) -> MessageKey {

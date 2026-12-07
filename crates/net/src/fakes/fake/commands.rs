@@ -268,6 +268,10 @@ impl Fake {
             let mut copied_from = 0;
             let mut everywhere: Vec<Vec<u8>> = Vec::new();
             let mut copyuid = String::new();
+            // Gmail's labels: a message's are the folders holding its source (Inbox as `\Inbox`);
+            // labels added put it in theirs.
+            let held_by = if labels && upper.contains("X-GM-LABELS") { gmail_labels(&st.boxes) } else { Vec::new() };
+            let mut labelled: Vec<(String, Msg)> = Vec::new();
             {
                 let Some(b) = st.boxes.iter_mut().find(|b| b.name == sel) else {
                     if upper == "NOOP" || upper == "LOGOUT" {
@@ -315,6 +319,10 @@ impl Fake {
                         if upper.contains("INTERNALDATE") {
                             item.extend(format!(" INTERNALDATE \"{}\"", internal_date(m.received)).as_bytes());
                         }
+                        if labels && upper.contains("X-GM-LABELS") {
+                            let names: Vec<&str> = held_by.iter().filter(|(raw, _)| *raw == m.raw).map(|(_, l)| l.as_str()).collect();
+                            item.extend(format!(" X-GM-LABELS ({})", names.join(" ")).as_bytes());
+                        }
                         // The fields asked for, each line as the message has it.
                         if let Some(names) = upper.split("BODY.PEEK[HEADER.FIELDS (").nth(1).and_then(|r| r.split(")]").next()) {
                             let names: Vec<String> = names.split_whitespace().map(|n| format!("{}:", n.to_ascii_lowercase())).collect();
@@ -355,6 +363,13 @@ impl Fake {
                         }
                         item.push(b')');
                         lines.push(item);
+                    }
+                } else if verb == "STORE" && labels && upper.contains("+X-GM-LABELS") {
+                    let set = words.get(2).copied().unwrap_or("");
+                    for m in b.msgs.iter().filter(|m| in_set(m.uid, set, max)) {
+                        for l in label_args(rest) {
+                            labelled.push((l, Msg { uid: 0, flags: m.flags.clone(), raw: m.raw.clone(), modseq: 0, received: m.received }));
+                        }
                     }
                 } else if verb == "STORE" {
                     let set = words.get(2).copied().unwrap_or("");
@@ -412,6 +427,19 @@ impl Fake {
                     extra = "BAD".into();
                 }
             }
+            for (label, mut m) in labelled {
+                let name = if label.eq_ignore_ascii_case("\\Inbox") { "INBOX".to_string() } else { label };
+                st.modseq += 1;
+                let ms = st.modseq;
+                if let Some(d) = st.mailbox(&name)
+                    && !d.msgs.iter().any(|x| x.raw == m.raw)
+                {
+                    m.uid = d.uid_next;
+                    d.uid_next += 1;
+                    m.modseq = ms;
+                    d.msgs.push(m);
+                }
+            }
             if !everywhere.is_empty()
                 && let Some(all) = st.mailbox("[Gmail]/All Mail")
             {
@@ -457,6 +485,50 @@ impl Fake {
 
 fn quoted_arg(s: &str) -> String {
     s.split('"').nth(1).unwrap_or_default().to_string()
+}
+
+/// Each message source held in a label's folder (not All Mail, Trash or Spam), with the label as
+/// Gmail writes it: `\Inbox`, or the folder's name quoted.
+fn gmail_labels(boxes: &[Mailbox]) -> Vec<(Vec<u8>, String)> {
+    let mut out = Vec::new();
+    for b in boxes.iter().filter(|b| !matches!(b.attr, "\\All" | "\\Trash" | "\\Junk")) {
+        let label = if b.name == "INBOX" { "\\Inbox".to_string() } else { format!("\"{}\"", b.name) };
+        out.extend(b.msgs.iter().map(|m| (m.raw.clone(), label.clone())));
+    }
+    out
+}
+
+/// The labels in a `STORE … X-GM-LABELS (…)`: each `\System` one or quoted name, unquoted.
+fn label_args(s: &str) -> Vec<String> {
+    let Some(open) = s.find('(') else { return Vec::new() };
+    let inside = s.get(open + 1..).unwrap_or_default();
+    let inside = inside.rsplit_once(')').map_or(inside, |(l, _)| l);
+    let mut out = Vec::new();
+    let mut chars = inside.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            ' ' => {}
+            '"' => {
+                let mut l = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '\\' => l.extend(chars.next()),
+                        '"' => break,
+                        c => l.push(c),
+                    }
+                }
+                out.push(l);
+            }
+            c => {
+                let mut l = c.to_string();
+                while let Some(c) = chars.next_if(|c| *c != ' ') {
+                    l.push(c);
+                }
+                out.push(l);
+            }
+        }
+    }
+    out
 }
 
 fn paren_arg(s: &str) -> Vec<String> {

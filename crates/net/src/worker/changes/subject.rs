@@ -20,8 +20,11 @@
 //! - not found, not the same, or the server answering with the message's own number: the copy
 //!   appended goes again (only one this try numbered, never a message that was there before),
 //!   the message stays, the change is refused;
-//! - the message not deleted after its copy was checked: both stay (one too many, never none),
-//!   and that's said ([`Replacement::kept`]);
+//! - on Gmail (`X-GM-EXT-1`) the message is under labels its move to Trash takes it off: they're
+//!   read first (none read, or one that can't be sent back as read: refused, nothing done), and
+//!   the copy is given them, and read again under them, before the message goes;
+//! - the message not deleted after its copy was checked (or not given its labels): both stay
+//!   (one too many, never none), and that's said ([`Replacement::kept`]);
 //! - an answer that never came: tried again from the start, the copy put before is found by its
 //!   Message-ID and its source, and none is put twice.
 //!
@@ -110,6 +113,11 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
     if quatrelle_mime::same_source(&base, &new) {
         return Ok(None);
     }
+    // Gmail: the labels the copy is to be given, read before anything is put.
+    let labels = match &was {
+        Some(_) if c.has("X-GM-EXT-1") => labels_to_give(c, key)?,
+        _ => Vec::new(),
+    };
     // A copy put by a try whose answer never came.
     let alike = c.uid_search_args(&[
         SearchArg::Atom(format!("NOT UID {}", key.uid)),
@@ -160,7 +168,11 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
     }
     let to = MessageKey { uid: made, ..key.clone() };
     let kept = match was {
-        Some(_) => delete_after_copy(c, key, trash)?,
+        Some(_) => match labels_given(c, made, &labels)? {
+            None => delete_after_copy(c, key, trash)?,
+            // Its labels not given to its copy: the message stays beside it, under them.
+            said => said,
+        },
         // Gone already: deleted by the try whose answer never came.
         None => None,
     };
@@ -222,6 +234,48 @@ const OTHERS_MARKED: &str = "other messages in its folder are marked deleted, an
 /// Why a change is refused when the copy found stays marked deleted: the message stays.
 const STAYS_MARKED: &str =
     "the copy with the new subject is marked deleted and the server didn't take the mark off, so the message was kept as it was";
+
+/// Gmail labels a copy isn't given: those its marks carry (`\Draft`, `\Starred`), and those a
+/// folder decides (Trash, Spam), where it's put as the message is.
+const LABELS_NOT_GIVEN: [&str; 4] = ["\\Draft", "\\Starred", "\\Trash", "\\Spam"];
+
+/// Why a change is refused when the message's labels can't be read, or given back as read.
+const LABELS_UNREAD: &str = "this message's labels couldn't all be read from the server, so its subject wasn't changed";
+
+/// Why the message stays beside its copy when the copy isn't given its labels.
+const LABELS_KEPT: &str = "the copy with the new subject couldn't be given the message's labels, so the message was kept beside it";
+
+/// Message `key`'s Gmail labels its copy is to be given (`X-GM-LABELS`): all but its folder's
+/// own (the copy is put there) and [`LABELS_NOT_GIVEN`]. Refused when the server doesn't say
+/// them, says too many, or one can't be sent back as it was read: nothing is put then.
+fn labels_to_give<S: Read + Write>(c: &mut Client<S>, key: &MessageKey) -> Result<Vec<String>> {
+    let Some(all) = c.uid_labels(key.uid)? else { return Err(NetError::No(LABELS_UNREAD.into())) };
+    if all.len() > crate::imap::LABELS_MAX {
+        return Err(NetError::No(LABELS_UNREAD.into()));
+    }
+    let own = |l: &String| *l == key.folder || (key.folder.eq_ignore_ascii_case("INBOX") && l.eq_ignore_ascii_case("\\Inbox"));
+    let give: Vec<String> = all.into_iter().filter(|l| !own(l) && !LABELS_NOT_GIVEN.iter().any(|n| l.eq_ignore_ascii_case(n))).collect();
+    if give.iter().any(|l| crate::imap::label_arg(l).is_none()) {
+        return Err(NetError::No(LABELS_UNREAD.into()));
+    }
+    Ok(give)
+}
+
+/// Copy `made` of the folder selected given `labels`, and read again under them: `None` when it
+/// is, else why the message is kept beside it.
+fn labels_given<S: Read + Write>(c: &mut Client<S>, made: u32, labels: &[String]) -> Result<Option<String>> {
+    if labels.is_empty() {
+        return Ok(None);
+    }
+    match c.uid_add_labels(made, labels) {
+        Ok(()) => {}
+        Err(NetError::No(e) | NetError::Bad(e)) => return Ok(Some(format!("{LABELS_KEPT}: {e}"))),
+        Err(e) => return Err(e),
+    }
+    let now = c.uid_labels(made)?.unwrap_or_default();
+    let given = labels.iter().all(|l| now.iter().any(|n| n.eq_ignore_ascii_case(l)));
+    Ok((!given).then(|| LABELS_KEPT.to_string()))
+}
 
 /// Message `uid` of the folder selected unmarked `\Deleted`, and seen unmarked: whether it is.
 fn unmarked<S: Read + Write>(c: &mut Client<S>, uid: u32) -> Result<bool> {
