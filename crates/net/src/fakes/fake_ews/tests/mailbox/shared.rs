@@ -367,3 +367,58 @@ fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
         let _ = std::fs::remove_dir_all(store.root());
     }
 }
+
+/// Gap 15: a mailbox whose root the account may not see, its Inbox alone shared (no "folder
+/// visible" right on the root): Exchange and grommunio refuse its root, and the whole mailbox
+/// was left out. Its Inbox is opened by its name, with the folders under it shared too, under a
+/// folder named for the mailbox that isn't read; its other folders, not shared, stay out, and
+/// it isn't said refused. One whose folders are all refused still is.
+#[test]
+fn a_mailbox_whose_inbox_alone_is_shared_opens_its_inbox() {
+    const SUPPORT: &str = "support@contoso.example";
+    for grommunio in [Grommunio::default(), Grommunio::all()] {
+        let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+        d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let inbox = d.shared_mailbox(SharedBox { address: SUPPORT.into(), name: "Support".into(), automap: false, legacy: false, granted: true });
+        let root = d.folders.iter().find(|f| f.owner == SUPPORT && f.known.as_deref() == Some("msgfolderroot")).map(|f| f.id.clone()).unwrap();
+        let sent = d.shared_folder(SUPPORT, "Sent Items", &root);
+        if let Some(f) = d.folders.iter_mut().find(|f| f.id == sent) {
+            f.known = Some("sentitems".into());
+        }
+        let tickets = d.shared_folder(SUPPORT, "Tickets", &inbox);
+        d.no_read = vec![root, sent.clone()];
+        d.zones.shared_codes = vec![(SUPPORT.into(), "ErrorAccessDenied".into())];
+        d.deliver(&inbox, &mail("Ticket", "s1"), false, "2026-10-19T09:00:00Z");
+        d.deliver(&tickets, &mail("Old ticket", "s2"), false, "2026-10-19T09:30:00Z");
+        d.deliver(&sent, &mail("Reply", "s3"), false, "2026-10-19T10:00:00Z");
+        let server = serve(d);
+        let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        c.set_shared(&[SUPPORT.to_string()]);
+        let mut st = crate::jmap::State::default();
+        let listed = crate::ews::list_folders(&c, &mut st, "a1").unwrap();
+        let mut theirs: Vec<(&str, bool, quatrelle_model::FolderRole)> = listed
+            .folders
+            .iter()
+            .filter(|f| f.mailbox.as_deref() == Some(SUPPORT))
+            .map(|f| (f.path.as_str(), f.selectable, f.mailbox_role))
+            .collect();
+        theirs.sort_unstable_by_key(|t| t.0);
+        use quatrelle_model::FolderRole::{Inbox, Other};
+        assert_eq!(theirs, [("Support", false, Other), ("Support/Inbox", true, Inbox), ("Support/Inbox/Tickets", true, Other)], "{grommunio:?}");
+        assert!(listed.refused.is_empty() && listed.missed.shared.is_empty(), "{grommunio:?}: {:?}", listed.refused);
+        let store = crate::fake::tests_store(&format!("ews-inbox-alone-{}", grommunio.error_prefix));
+        for (path, subject) in [("Support/Inbox", "Ticket"), ("Support/Inbox/Tickets", "Old ticket")] {
+            crate::ews::sync_folder(&c, &mut st, &store, "a1", path, &crate::sync::SyncOptions::default()).unwrap();
+            assert_eq!(store.load_folder("a1", path).unwrap().messages.iter().map(|m| m.subject.as_str()).collect::<Vec<_>>(), [subject]);
+        }
+        assert_eq!(server.data.lock().unwrap().denied, 0, "{grommunio:?}: nothing asked that's refused");
+        let _ = std::fs::remove_dir_all(store.root());
+
+        // Its Inbox no longer shared either: refused, and said so.
+        server.data.lock().unwrap().no_read.push(inbox.clone());
+        server.data.lock().unwrap().no_read.push(tickets.clone());
+        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+        assert!(!listed.folders.iter().any(|f| f.mailbox.as_deref() == Some(SUPPORT)), "{grommunio:?}");
+        assert_eq!(listed.refused, [(SUPPORT.to_string(), quatrelle_model::job::SharedRefusal::NoAccess)], "{grommunio:?}");
+    }
+}

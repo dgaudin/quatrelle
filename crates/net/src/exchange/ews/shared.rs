@@ -10,6 +10,7 @@ use super::*;
 
 mod policy;
 mod public;
+mod special_only;
 pub(super) use policy::own_tag;
 #[cfg(test)]
 pub(crate) use policy::tags_read;
@@ -281,8 +282,9 @@ impl Client {
 
     /// A shared mailbox's mail folders, under a folder named for it (`top`): asked for in that
     /// mailbox (its root named with the `Mailbox` element), routed there. Its special folders'
-    /// roles there are noted (`shared_roles`), for their icons and places. Refused, it says why
-    /// ([`Unopened`]).
+    /// roles there are noted (`shared_roles`), for their icons and places. Its root refused, its
+    /// special folders the account may read are opened one at a time ([`Client::special_folders_only`]).
+    /// Refused, it says why ([`Unopened`]).
     pub(super) fn shared_folders(&self, sm: &SharedMailbox, top: &str) -> std::result::Result<Vec<Mailbox>, Unopened> {
         let mb = format!("<t:Mailbox><t:EmailAddress>{}</t:EmailAddress></t:Mailbox>", esc(&sm.address));
         self.anchored_to(&sm.address, || {
@@ -291,7 +293,14 @@ impl Client {
                  </m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"msgfolderroot\">{mb}</t:DistinguishedFolderId></m:FolderIds></m:GetFolder>"
             ))?;
             let root = messages(&doc).first().copied().ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
-            check_opened(root)?;
+            if let Err(refused) = check_opened(root) {
+                // No right to see its root (its Inbox alone shared, say): its folders shared are
+                // asked for by their names; none answering, it's refused.
+                return match refused.why {
+                    SharedRefusal::NoAccess => self.special_folders_only(sm, top).ok_or(refused),
+                    _ => Err(refused),
+                };
+            }
             let Some(root_id) = root.find("FolderId").and_then(|f| f.attr("Id")).map(str::to_string) else { return Ok(Vec::new()) };
             // What the account may not read there (the root itself, shared as "folder visible"
             // alone, and the folders the list says so of).
