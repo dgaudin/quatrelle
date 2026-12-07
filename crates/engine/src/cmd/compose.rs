@@ -135,6 +135,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"plain"?: bool}"#)
         .when(has_compose),
         CommandSpec::new("compose.removeAttachment", "Remove attachment", "Message › Insert", remove_attachment).params(r#"{"index": number}"#).when(has_compose),
+        CommandSpec::new("compose.saveAttachment", "Save attachment", "Message › Insert", save_compose_attachment)
+            .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
+            .when(has_compose),
         CommandSpec::new("compose.send", "Send", "Message", |s, v| {
             s.send_compose(p::bool(v, "allowEmptySubject").unwrap_or(false), p::bool(v, "checked").unwrap_or(false))
         })
@@ -562,6 +565,21 @@ pub fn insert_picture_at(c: &mut crate::session::Compose, at: usize, cid: &str, 
     styles.edit_at(&old, &c.body, &Style::default(), Some(at + 1));
     styles.restyle(&c.body, at..at + 1, |s| Style { picture: Some(cid.to_string()), picture_width: width, ..s.clone() });
     c.styles = styles;
+}
+
+/// A file of the message being written saved at `path`: to be opened by another app (`open`), as
+/// one of a message read is ([`save_loose_attachment`]), never one that could run a program.
+pub(super) fn save_compose_attachment(s: &mut Session, v: &Value) -> CmdResult {
+    let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
+    let path = p::req_str(v, "path")?;
+    let open = p::bool(v, "open").unwrap_or(false);
+    if open {
+        refuse_runnable(path)?;
+    }
+    let c = s.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+    let a = c.attachments.get(index).ok_or_else(|| CmdError::Params(format!("no attachment {index}")))?;
+    write_file(std::path::Path::new(path), &a.data, open).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    Ok(json!({ "saved": path, "bytes": a.data.len() }))
 }
 
 pub(super) fn remove_attachment(s: &mut Session, v: &Value) -> CmdResult {

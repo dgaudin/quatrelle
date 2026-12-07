@@ -443,6 +443,7 @@ impl MailApp {
             | Action::SaveAttachment(_)
             | Action::OpenAttachment(_)
             | Action::OpenAttachmentNow(_)
+            | Action::OpenComposeAttachment(_)
             | Action::OpenAttachedMessage(_)
             | Action::OpenLooseAttachment { .. }
             | Action::SaveLooseAttachment { .. }

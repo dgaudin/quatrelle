@@ -471,7 +471,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                             let n = c.attachments.len();
                             widgets::chip_grid(ui, egui::Id::unique(("compose-attachments", c.id)), n, 220.0, 320.0, 28.0, 2, |ui, i, w| {
                                 let Some(a) = c.attachments.get(i) else { return };
-                                let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
+                                let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::click());
                                 let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 15.0, rect.center().y), vec2(22.0, 22.0));
                                 let x = ui.interact(x_rect, resp.id.with("remove"), Sense::click()).on_hover_text(tl!("Remove"));
                                 widgets::named(ui, &x, &format!("{}: {}", tl!("Remove"), a.name), true, None);
@@ -492,7 +492,21 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                                 let text = format!("{} ({})", a.name, widgets::human_size(a.data.len()));
                                 let g = widgets::one_line(ui, &text, theme::regular(12.0), t.text, x_rect.left() - 4.0 - (ir.right() + 6.0));
                                 p.galley(egui::pos2(ir.right() + 6.0, rect.center().y - g.size().y / 2.0), g, t.text);
-                                resp.on_hover_text(a.name.clone());
+                                // A double-click, or Open in its right-click menu, opens the file as
+                                // one in a message read does (upstream #77ad7279f).
+                                if resp.double_clicked() && !x.hovered() {
+                                    acts.push(Action::OpenComposeAttachment(i));
+                                }
+                                resp.on_hover_text(a.name.clone()).context_menu(|ui| {
+                                    if ui.button(tl!("Open")).clicked() {
+                                        acts.push(Action::OpenComposeAttachment(i));
+                                        ui.close();
+                                    }
+                                    if ui.button(tl!("Remove")).clicked() {
+                                        remove = Some(i);
+                                        ui.close();
+                                    }
+                                });
                                 if x.clicked() {
                                     remove = Some(i);
                                 }

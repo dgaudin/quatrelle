@@ -45,6 +45,8 @@ pub enum Action {
     OpenAttachment(usize),
     /// Open an attachment whose page or macros `Action::OpenAttachment` asked about first.
     OpenAttachmentNow(usize),
+    /// A file of the message being written, opened in another app as an attachment read is.
+    OpenComposeAttachment(usize),
     /// Open the email attached to the message read as its file `index` in a window of its own,
     /// as Outlook opens one.
     OpenAttachedMessage(usize),

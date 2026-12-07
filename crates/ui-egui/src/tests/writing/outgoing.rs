@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod files;
 mod follow_up;
 mod fonts;
 mod tables;

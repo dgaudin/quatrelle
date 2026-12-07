@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod files;
 mod fonts;
 mod mentions;
 mod sending;

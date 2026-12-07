@@ -81,6 +81,15 @@ impl MailApp {
                 let name = quatrelle_engine::mime::sanitize_filename(&self.attachment_name(i));
                 self.open_attachment(i, &name);
             }
+            Action::OpenComposeAttachment(i) => {
+                if self.services.downloads() {
+                    if let Some(a) = self.session.compose.as_ref().and_then(|c| c.attachments.get(i)) {
+                        self.services.download(&quatrelle_engine::mime::sanitize_filename(&a.name), &a.data);
+                    }
+                    return;
+                }
+                self.open_compose_attachment(i);
+            }
             Action::OpenAttachedMessage(i) => self.open_attached_message(i),
             Action::OpenLooseAttachment { key, index } => self.open_loose_attachment(&key, index),
             Action::SaveLooseAttachment { key, index } => {
@@ -172,6 +181,27 @@ impl MailApp {
                 self.session.notice(e.to_string(), true);
                 None
             }
+        }
+    }
+
+    /// A file of the message being written, opened in another app as one in a message read is:
+    /// written to the temporary folder first (never one that runs code: the engine refuses,
+    /// upstream #77ad7279f), or downloaded in the browser.
+    fn open_compose_attachment(&mut self, i: usize) {
+        let Some(a) = self.session.compose.as_ref().and_then(|c| c.attachments.get(i)).cloned() else { return };
+        let name = quatrelle_engine::mime::sanitize_filename(&a.name);
+        if !self.ui.has_files {
+            return;
+        }
+        let Some(dir) = quatrelle_engine::store::scratch_dir("open") else {
+            self.session.notice(tl!("There's no folder to put the attachment in for another app"), true);
+            return;
+        };
+        let path = dir.join(&name);
+        let saved = self.session.run("compose.saveAttachment", &json!({"index": i, "path": path.to_string_lossy(), "open": true}));
+        let opened = saved.map_err(|e| e.to_string()).and_then(|_| self.services.open_path(&path));
+        if let Err(e) = opened {
+            self.session.notice(tf!("{name} could not be opened: {error}", name = name, error = e), true);
         }
     }
 
