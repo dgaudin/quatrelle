@@ -47,6 +47,7 @@ bin = [
     { name = "sieve_foreign", bench = false, test = false, doc = false, path = "fuzz_targets/net/sieve_foreign.rs" }, # another program's Sieve script, read for its reply
     { name = "templates", bench = false, test = false, doc = false, path = "fuzz_targets/writing/templates.rs" }, # My templates' file, read back within its caps, each one as it goes into a message
     { name = "follow_ups", bench = false, test = false, doc = false, path = "fuzz_targets/writing/follow_ups.rs" }, # the follow-ups of mail sent and of drafts, read back within their caps; the ids a reply names
+    { name = "edited_subjects", bench = false, test = false, doc = false, path = "fuzz_targets/organize/edited_subjects.rs" }, # the subjects changed here, read back within their caps, each on one line
     { name = "keymap", bench = false, test = false, doc = false, path = "fuzz_targets/settings/keymap.rs" }, # the user's own keyboard shortcuts, within their caps, nothing asked about first bound
     { name = "text_first", bench = false, test = false, doc = false, path = "fuzz_targets/text_first.rs" }, # Exchange's and Graph's answers, read as a message's text
     { name = "tnef", bench = false, test = false, doc = false, path = "fuzz_targets/tnef.rs" }, # Outlook's winmail.dat and compressed RTF

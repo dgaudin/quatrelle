@@ -12,34 +12,24 @@
 //!
 //! An encrypted message's subject outside is what's changed. One whose header fields are
 //! protected (RFC 9788) shows the subject inside instead, which a subject written outside by
-//! anyone on the way mustn't replace: what was changed here is remembered ([`EDITED`]), and shown
-//! while the subject outside is still it.
+//! anyone on the way mustn't replace: what was changed here is remembered
+//! ([`EDITED_SUBJECTS`], read as the hostile file it may be), and shown while the subject outside
+//! is still it.
 
 use std::collections::VecDeque;
 
+use quatrelle_model::organize::edited_subjects::{EDITED_BYTES, EDITED_SUBJECTS, EditedSubject, fitting, sound_edited};
+
 use super::*;
 
-/// The subjects changed here, by message, with the one each had before (an account's document).
-const EDITED: &str = "edited-subjects.json";
-/// How many are remembered: the oldest go first.
-const EDITED_MAX: usize = 2000;
 /// How many messages have their copy awaited at once, and how many copies said by the server
 /// wait to come in: the oldest go first.
 const AWAITED_MAX: usize = 256;
 /// How many replaced messages wait for the window to follow them.
 const REPLACED_MAX: usize = 256;
 
-/// A subject changed here: the message (its Message-ID, else [`key_tag`]), the subject given it
-/// and the one it had before the first change.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-struct Edited {
-    message: String,
-    subject: String,
-    before: String,
-}
-
-/// How a message without a Message-ID is named in [`EDITED`]: a NUL first, which no Message-ID
-/// has, then where it is.
+/// How a message without a Message-ID is named in [`EDITED_SUBJECTS`]: a NUL first, which no
+/// Message-ID has, then where it is.
 fn key_tag(key: &MessageKey) -> String {
     format!("\0{}\0{}:{}", key.folder, key.validity, key.uid)
 }
@@ -198,23 +188,31 @@ impl Session {
 
     /// Message `key` given the subject `subject` here, where it had `was`: remembered with the one
     /// it had before the first change. Not remembered when the account's document can't be read
-    /// (a damaged one is never written over).
+    /// (a disk error); a damaged or overlong one is set aside, and this one written in its place.
     pub(crate) fn note_edited(&mut self, key: &MessageKey, subject: &str, was: &str) {
         let Some(m) = self.kept_summary(key) else { return };
-        let Some(store) = self.store.clone() else { return };
         let message = if m.message_id.is_empty() { key_tag(key) } else { m.message_id.clone() };
-        let mut list: Vec<Edited> = match store.load_account_doc(&key.account, EDITED) {
-            Ok(list) => list,
-            Err(e) => return log::warn!("{EDITED}: {e}"),
-        };
+        let Some(mut list) = self.edited_list(&key.account) else { return };
         let before = list.iter().find(|e| e.message == message).map_or_else(|| was.to_string(), |e| e.before.clone());
         list.retain(|e| e.message != message);
-        list.push(Edited { message, subject: subject.to_string(), before });
-        if let Some(over) = list.len().checked_sub(EDITED_MAX) {
-            list.drain(..over);
+        list.push(EditedSubject { message, subject: subject.to_string(), before });
+        let list = fitting(sound_edited(list));
+        if let Some(store) = self.store.as_ref()
+            && let Err(e) = store.save_account_doc(&key.account, EDITED_SUBJECTS, &list)
+        {
+            log::warn!("{EDITED_SUBJECTS}: {e}");
         }
-        if let Err(e) = store.save_account_doc(&key.account, EDITED, &list) {
-            log::warn!("{EDITED}: {e}");
+    }
+
+    /// `account`'s subjects changed here, read as the hostile file they may be: no further than
+    /// its cap, what can't be one left out. `None`: it couldn't be read (a disk error).
+    fn edited_list(&self, account: &str) -> Option<Vec<EditedSubject>> {
+        match self.store.as_ref()?.load_account_doc_within::<Vec<EditedSubject>>(account, EDITED_SUBJECTS, EDITED_BYTES) {
+            Ok(list) => Some(sound_edited(list)),
+            Err(e) => {
+                log::warn!("{EDITED_SUBJECTS}: {e}");
+                None
+            }
         }
     }
 
@@ -222,7 +220,7 @@ impl Session {
     fn edited(&mut self, key: &MessageKey) -> Option<(String, String)> {
         let m = self.kept_summary(key)?;
         let message = if m.message_id.is_empty() { key_tag(key) } else { m.message_id.clone() };
-        let list: Vec<Edited> = self.store.as_ref()?.load_account_doc(&key.account, EDITED).ok()?;
+        let list = self.edited_list(&key.account)?;
         list.into_iter().find(|e| e.message == message).map(|e| (e.subject, e.before))
     }
 

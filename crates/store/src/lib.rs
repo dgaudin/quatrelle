@@ -620,6 +620,12 @@ impl Store {
         self.read_json_strict(&self.account_dir(account).join(safe_doc(name)))
     }
 
+    /// As [`Store::load_account_doc`], no further than `max` bytes: a longer document is set aside
+    /// unread, as a damaged one is.
+    pub fn load_account_doc_within<T: DeserializeOwned + Default>(&self, account: &str, name: &str, max: u64) -> Result<T> {
+        self.read_json_within(&self.account_dir(account).join(safe_doc(name)), Some(max))
+    }
+
     pub fn save_account_doc<T: Serialize + ?Sized>(&self, account: &str, name: &str, value: &T) -> Result<()> {
         self.write_json(&self.account_dir(account).join(safe_doc(name)), value)
     }

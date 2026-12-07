@@ -10,6 +10,7 @@ use quatrelle_model::{Flags, MessageKey, Summary};
 
 use super::*;
 
+mod edited;
 mod followed;
 
 const MAIL: &[u8] = b"From: Ana <ana@x.example>\r\nTo: zoe@example.org\r\nSubject: Invoice 42\r\nMessage-ID: <42@x.example>\r\nDate: Mon, 2 Nov 2026 10:00:00 +0000\r\n\r\nPlease pay.\r\n";

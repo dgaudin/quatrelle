@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::dates::{Clock, civil_from_days};
 use crate::{FolderRole, Summary, keyword_for};
 
+pub mod edited_subjects;
 pub mod rulewatch;
 pub mod sent_follow_up;
 
