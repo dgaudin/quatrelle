@@ -140,10 +140,12 @@ pub(crate) fn imap_set_subject<S: Read + Write>(
         return Err(NetError::No(STAYS_MARKED.into()));
     }
     if check == Check::Other {
-        // Taken away again only when this try numbered it, as a copy of this message.
+        // Taken away again only when this try numbered it, as a copy of this message; never with
+        // another message marked deleted (without UIDPLUS: the message itself, marked by another
+        // program), so the copy may be left marked, to go with the next expunge.
         if fresh && made >= info.uid_next && written_id(c, made)? == message_id {
             let copy = MessageKey { uid: made, ..key.clone() };
-            if let Err(e) = expunge_keys(c, std::slice::from_ref(&copy), trash) {
+            if let Err(e) = expunge_alone(c, &copy, trash) {
                 log::warn!("{}: the copy that couldn't be checked stays beside the message: {e}", key.account);
             }
         }

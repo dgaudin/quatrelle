@@ -52,6 +52,22 @@ fn one_at_least(st: &Arc<Mutex<State>>) -> bool {
     st.lock().unwrap().mailbox("INBOX").unwrap().msgs.iter().any(|m| quatrelle_mime::written_message_id(&m.raw) == "Invoice-1@studio.example")
 }
 
+/// Message `uid` of the Inbox marked deleted, as another program marks it (without expunging).
+fn marked_deleted(st: &Arc<Mutex<State>>, uid: u32) {
+    let mut s = st.lock().unwrap();
+    s.modseq += 1;
+    let ms = s.modseq;
+    if let Some(m) = s.mailbox("INBOX").and_then(|b| b.msgs.iter_mut().find(|m| m.uid == uid)) {
+        m.flags.push("\\Deleted".into());
+        m.modseq = ms;
+    }
+}
+
+/// Whether message `uid` of the Inbox is marked deleted.
+fn is_marked(st: &Arc<Mutex<State>>, uid: u32) -> bool {
+    held(st).iter().any(|(u, _, f)| *u == uid && f.iter().any(|f| f == "\\Deleted"))
+}
+
 /// The copy is the message with the new subject, marked and dated as it was; the message is gone,
 /// the other one untouched, and the copy's source kept here under its key.
 #[test]
@@ -132,6 +148,24 @@ fn a_copy_kept_otherwise_is_taken_away_and_the_message_kept() {
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("couldn't be checked")), "{r:?}");
     assert_eq!(subjects(&st), untouched());
     assert!(one_at_least(&st));
+}
+
+/// Without UIDPLUS, the copy that couldn't be checked (not found by its Message-ID: a server
+/// whose search is behind) is taken away by an EXPUNGE, which takes every message marked
+/// deleted: with the message marked by another program, the copy is left marked rather than
+/// expunged, and the message stays as it was.
+#[test]
+fn without_uidplus_a_copy_taken_away_never_takes_the_message() {
+    let st = server();
+    st.lock().unwrap().caps = "IMAP4rev1 MOVE";
+    st.lock().unwrap().ignore_command("UID SEARCH HEADER", 1);
+    marked_deleted(&st, 1);
+    let mut c = login(&st);
+    let r = imap_set_subject(&mut c, &store("subject-stamped-no-uidplus"), &inbox(1), "Paid", None);
+    assert!(matches!(&r, Err(NetError::No(m)) if m.contains("couldn't be checked")), "{r:?}");
+    assert!(one_at_least(&st), "{:?}", held(&st));
+    assert!(is_marked(&st, 1), "the message as it was, marked by the other program: {:?}", held(&st));
+    assert!(!st.lock().unwrap().log.iter().any(|l| l == "EXPUNGE"), "no EXPUNGE sent");
 }
 
 /// A server that keeps one message of a Message-ID answers with the message's own number:

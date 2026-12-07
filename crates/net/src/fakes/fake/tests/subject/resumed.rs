@@ -5,17 +5,6 @@
 
 use super::*;
 
-/// Message `uid` of the Inbox marked deleted, as another program marks it (without expunging).
-fn marked_deleted(st: &Arc<Mutex<State>>, uid: u32) {
-    let mut s = st.lock().unwrap();
-    s.modseq += 1;
-    let ms = s.modseq;
-    if let Some(m) = s.mailbox("INBOX").and_then(|b| b.msgs.iter_mut().find(|m| m.uid == uid)) {
-        m.flags.push("\\Deleted".into());
-        m.modseq = ms;
-    }
-}
-
 /// Another program's EXPUNGE: every message of the Inbox marked deleted goes.
 fn others_expunge(st: &Arc<Mutex<State>>) {
     let mut s = st.lock().unwrap();
@@ -23,11 +12,6 @@ fn others_expunge(st: &Arc<Mutex<State>>) {
     for uid in gone {
         s.expunge("INBOX", uid);
     }
-}
-
-/// Whether message `uid` of the Inbox is marked deleted.
-fn is_marked(st: &Arc<Mutex<State>>, uid: u32) -> bool {
-    held(st).iter().any(|(u, _, f)| *u == uid && f.iter().any(|f| f == "\\Deleted"))
 }
 
 /// A change cut before the message's delete, on a server with `caps`: both on the server (the
