@@ -185,3 +185,52 @@ fn an_occurrence_kept_alone_is_answered_on_its_item() {
     assert_eq!(server.data.lock().unwrap().answers, [("E1".to_string(), "AcceptItem".to_string(), true)]);
     assert_eq!(out.responded_at, [("standup-2".to_string(), third, "ACCEPTED".to_string())]);
 }
+
+/// Gap 12: one occurrence of the user's own series cancelled with its guests told: the server
+/// deletes that occurrence and sends the cancellation itself, as Outlook's Send Cancellation
+/// (one mailed from here was a message with a file, which grommunio's guests' calendars never
+/// took in); another day taken out without telling anyone tells no one. Refused, the occurrence
+/// stays on the server, it's said, and it isn't deleted the quiet way instead: nobody hears of it
+/// twice, nor without being told.
+#[test]
+fn an_occurrence_cancelled_here_is_cancelled_by_the_server() {
+    for grommunio in [crate::fakes::fake_ews::Grommunio::default(), crate::fakes::fake_ews::Grommunio::all()] {
+        for refuse in [false, true] {
+            let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+            d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+            let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+            d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+            d.pim.push(("E1".into(), cal, standup()));
+            if refuse {
+                d.undeletable.push("E1:occ3".into());
+            }
+            let server = serve(d);
+            let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+            let third = quatrelle_jmap::utc_date("2026-10-19T09:00:00Z").unwrap();
+            let fourth = third + 7 * 86_400;
+            let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+            let mut pim = Pim { events: first.events.clone(), cancel_occurrences: vec![("standup-2".into(), third)], ..Default::default() };
+            for e in pim.events.iter_mut().filter(|e| e.event.uid == "standup-2") {
+                e.event.exdates.extend([third, fourth]);
+                e.dirty = true;
+            }
+            let second = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+            let master = second.events.iter().find(|e| e.event.uid == "standup-2").map(|e| e.event.exdates.clone()).unwrap();
+            let mut sent = server.data.lock().unwrap().cancellations.clone();
+            sent.sort();
+            let quiet = ("E1:occ4".to_string(), "SendToNone".to_string());
+            if refuse {
+                assert_eq!(sent, [quiet], "{grommunio:?}: the refused one not deleted another way");
+                assert_eq!(second.errors.len(), 1, "{:?}", second.errors);
+                assert!(second.errors[0].contains("couldn't be cancelled on the server; it stays"), "{:?}", second.errors);
+                assert_eq!(master, [fourth], "{grommunio:?}: the occurrence stays on the server");
+            } else {
+                assert!(second.errors.is_empty(), "{:?}", second.errors);
+                assert_eq!(sent, [("E1:occ3".to_string(), "SendToAllAndSaveCopy".to_string()), quiet], "{grommunio:?}");
+                let mut out = master.clone();
+                out.sort_unstable();
+                assert_eq!(out, [third, fourth]);
+            }
+        }
+    }
+}

@@ -313,13 +313,21 @@ fn occurrence_deleted_while_it_went_up(server: Server, name: &str) {
     let (syncs, m) = asked(&mut s, &id);
     mailed.extend(m);
     assert!(syncs >= 1, "{server:?}: the change goes to the server's series");
-    // Graph cancels that occurrence itself, as it deletes its instance.
+    // Exchange cancels that occurrence itself as it deletes it: Graph its instance, EWS (gap 12)
+    // the occurrence's item, asked to with the series' change. Mailed from here, the
+    // cancellation reached grommunio's guests as a message with a file.
     let expected: &[&str] = match server {
         Server::CalDav => &["REQUEST", "CANCEL"],
-        Server::Ews => &["CANCEL"],
-        Server::Graph => &[],
+        Server::Ews | Server::Graph => &[],
     };
     assert_eq!(mailed, expected, "{server:?}");
+    let told = |s: &Session| as_saved(s, &id).cancel_occurrences;
+    let by_server = if server == Server::CalDav { Vec::new() } else { vec![(uid.clone(), first + 7 * 86_400)] };
+    assert_eq!(told(&s), by_server, "{server:?}: the server to cancel it with the series' change");
+    // The series' change on the server: done, let go.
+    let master = StoredEvent { dirty: false, notify: false, ..s.find_event(&uid).unwrap().1.clone() };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(result(server, "state-3", Vec::new(), vec![master], Vec::new())) });
+    assert!(told(&s).is_empty(), "{server:?}");
     done(s);
 }
 
@@ -361,6 +369,27 @@ fn deleted_on_the_server_its_guests_are_told_by_it(server: Server, name: &str) {
     let deleted: Vec<(String, bool)> = as_saved(&s, &id).deleted.iter().map(|t| (t.href.clone(), t.notify)).collect();
     assert_eq!(deleted, [(href, by_server)], "{server:?}: the server to tell the guests");
     done(s);
+}
+
+/// "Delete without sending" a meeting the user organizes on Exchange: the server is asked to
+/// tell no one, as it's asked to tell them otherwise (it told them all the same before).
+#[test]
+fn a_meeting_deleted_on_exchange_without_sending_tells_no_one() {
+    for server in [Server::Ews, Server::Graph] {
+        let (mut s, id) = session(&format!("cancel-quiet-{server:?}"), server);
+        meeting(&mut s, &id, None);
+        let (made, read) = made(server, &as_saved(&s, &id));
+        s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(result(server, "state-2", read, made.clone(), Vec::new())) });
+        asked(&mut s, &id);
+        let href = made.first().map(|e| e.href.clone()).unwrap();
+        let uid = s.pim[&id].events.iter().find(|e| e.href == href).map(|e| e.event.uid.clone()).unwrap();
+        s.run("event.delete", &json!({"uid": uid, "notify": false})).unwrap();
+        let (_, mailed) = asked(&mut s, &id);
+        assert!(mailed.is_empty(), "{server:?}");
+        let deleted: Vec<(String, bool)> = as_saved(&s, &id).deleted.iter().map(|t| (t.href.clone(), t.notify)).collect();
+        assert_eq!(deleted, [(href, false)], "{server:?}: the server to tell no one");
+        done(s);
+    }
 }
 
 #[test]
@@ -427,14 +456,14 @@ fn a_moved_occurrence_and_its_series_are_deleted_on_the_server_once_each() {
     let (mut s, id) = session("deleting-moved-own-item", Server::Ews);
     let (events, at) = series("AAMkSeries=", "AAMkMoved=");
     s.pim_mut(&id).events = events;
-    s.delete_event("S1", Some(at)).unwrap();
+    s.delete_event("S1", Some(at), true).unwrap();
     let hrefs: Vec<String> = s.pim[&id].deleted.iter().map(|t| t.href.clone()).collect();
     assert_eq!(hrefs, ["AAMkMoved="], "the moved occurrence's own item goes");
     // One item for both (as CalDAV keeps a series): deleted once with the series.
     let (mut s, id) = session("deleting-series-one-item", Server::Ews);
     let (events, _) = series("AAMkSeries=", "AAMkSeries=");
     s.pim_mut(&id).events = events;
-    s.delete_event("S1", None).unwrap();
+    s.delete_event("S1", None, true).unwrap();
     let hrefs: Vec<String> = s.pim[&id].deleted.iter().map(|t| t.href.clone()).collect();
     assert_eq!(hrefs, ["AAMkSeries="], "once");
     done(s);

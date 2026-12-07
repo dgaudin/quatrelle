@@ -12,8 +12,10 @@ impl Session {
     /// Delete an event, or one occurrence of a recurring one (`occurrence`: its start), in the
     /// calendar it's in: the copies of a meeting in colleagues' calendars stay theirs (all
     /// those under its UID went, and were deleted from the server where the user may change
-    /// them). An occurrence changed on its own whose series is gone goes alone.
-    pub fn delete_event(&mut self, uid: &str, occurrence: Option<i64>) -> CmdResult {
+    /// them). An occurrence changed on its own whose series is gone goes alone. `notify`: a
+    /// meeting the user organizes is cancelled with its guests, by its server where it does
+    /// that (Exchange), else not at all here (the caller mails the cancellation).
+    pub fn delete_event(&mut self, uid: &str, occurrence: Option<i64>, notify: bool) -> CmdResult {
         let found = self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.uid.clone()));
         let (account, calendar, real) = match (found, occurrence) {
             (Some(f), _) => f,
@@ -25,8 +27,9 @@ impl Session {
         }
         let others = self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
         // A meeting the user organizes, on Exchange: the server tells its guests it's off as it
-        // deletes it, under the meeting's own UID (`event.delete` mails nothing then).
-        let tell = self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(_, e)| self.organizes(&e.event));
+        // deletes it, under the meeting's own UID (`event.delete` mails nothing then); asked to
+        // tell no one, it doesn't.
+        let tell = notify && self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(_, e)| self.organizes(&e.event));
         let synced = self.account(&account).is_some_and(|a| !a.is_local());
         let p = self.pim_mut(&account);
         let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;
@@ -59,6 +62,15 @@ impl Session {
                     }
                     remote = m.calendar != LOCAL;
                     m.changed_here(remote);
+                    // Its guests told by the server as it deletes the occurrence, once the
+                    // series' change goes: a cancellation mailed from here was a message with a
+                    // file their calendars didn't take in.
+                    if tell && remote && !p.cancel_occurrences.iter().any(|(u, t)| *u == real && *t == at) {
+                        if p.cancel_occurrences.len() >= MAX_HELD {
+                            p.cancel_occurrences.remove(0);
+                        }
+                        p.cancel_occurrences.push((real.clone(), at));
+                    }
                 }
             }
             _ => {

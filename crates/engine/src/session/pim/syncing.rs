@@ -106,6 +106,13 @@ impl Session {
                 e.teams_meeting_taken_off &= x.event.teams_meeting_id.is_some();
             }
         }
+        // Occurrences to cancel with their series' change: done once the series is on the server
+        // (one the server refused stays there, and was said); the series gone, nothing to do.
+        if !p.cancel_occurrences.is_empty() {
+            let waiting: HashSet<String> =
+                p.events.iter().filter(|e| e.dirty && e.event.recurrence_id.is_none()).map(|e| e.event.uid.clone()).collect();
+            p.cancel_occurrences.retain(|(uid, _)| waiting.contains(uid));
+        }
         // Notes stored on the server: their item there, and no longer to send. One whose size
         // the server refused has the server's size back (none).
         let buried_notes =

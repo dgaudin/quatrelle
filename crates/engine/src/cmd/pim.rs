@@ -237,14 +237,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone()));
             let occurrence = p::i64(v, "occurrence");
-            let r = s.delete_event(&uid, occurrence)?;
+            // The guests told unless asked not to (issue #235: as Outlook, the window asks first),
+            // with the user's own words when they wrote some.
+            let notify = p::bool(v, "notify") != Some(false);
+            let r = s.delete_event(&uid, occurrence, notify)?;
             if let Some((_, e)) = &before {
                 s.webex_gone(e, occurrence);
                 s.teams_meeting_gone(e, occurrence);
             }
-            // The guests told unless asked not to (issue #235: as Outlook, the window asks first),
-            // with the user's own words when they wrote some.
-            let notify = p::bool(v, "notify") != Some(false);
             if let Some((account, mut e)) = before
                 && organized_by_me(s, &e)
                 && notify
@@ -259,8 +259,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 if one.is_none() && s.server_tells_guests(&account) {
                     return Ok(r);
                 }
-                // One occurrence, on Microsoft 365: Graph deletes that occurrence (its instance)
-                // and cancels it itself, as the whole meeting; a second one from here made two.
+                // One occurrence, on Exchange: the server cancels it as it deletes that
+                // occurrence, as the whole meeting; a second one from here made two (and one
+                // mailed from here reached grommunio's guests as a message with a file).
                 if one.is_some() && s.server_cancels_occurrences(&account) {
                     return Ok(r);
                 }
@@ -277,7 +278,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange, through Graph, tells them itself), "message"?: string (said in the cancellation)}"#),
+        .params(r#"{"uid": string, "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
             .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
             .when(has_reading),

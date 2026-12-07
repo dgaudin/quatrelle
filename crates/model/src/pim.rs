@@ -360,6 +360,12 @@ pub struct Pim {
     pub moves_out: Vec<CardMoveOut>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deleted: Vec<Tombstone>,
+    /// Occurrences of the user's own series taken out here whose guests the server is to tell
+    /// (Exchange cancels one occurrence as it deletes it, as Outlook's Send Cancellation does),
+    /// by the series' UID and the occurrence's start: deleted so with the series' change, then
+    /// let go. The series' other days taken out go telling no one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cancel_occurrences: Vec<(String, i64)>,
     /// Appointments, tasks, notes and contacts deleted here that the server hadn't stored yet as
     /// far as this computer knew: a sync that read one still new may be making it there. Deleted
     /// there once a sync's result says where it was made (it then joins `deleted`), never brought

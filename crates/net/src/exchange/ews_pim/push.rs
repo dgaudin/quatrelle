@@ -70,11 +70,20 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     out.errors.push(format!("{}: saved, but the server wouldn't tell the guests ({}): {why}", e.event.summary, some_names(&guests)));
                 }
                 // The days taken out of a series: its fields say nothing of them, each occurrence
-                // is deleted. One that couldn't be comes back at the next read, and is said.
-                if e.event.recurrence_id.is_none()
-                    && let Err(x) = delete_days_out(c, &href, &e.event)
-                {
-                    out.errors.push(format!("{}: a day taken out of it couldn't be deleted on the server: {x}", e.event.summary));
+                // is deleted, those the user cancelled with their guests told by the server. One
+                // that couldn't be comes back at the next read, and is said.
+                if e.event.recurrence_id.is_none() {
+                    let told: Vec<i64> = pim.cancel_occurrences.iter().filter(|(uid, _)| *uid == e.event.uid).map(|(_, at)| *at).collect();
+                    let r = delete_days_out(c, &href, &e.event, &told);
+                    if let Some(x) = r.told {
+                        out.errors.push(format!(
+                            "{}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {x}",
+                            e.event.summary
+                        ));
+                    }
+                    if let Some(x) = r.others {
+                        out.errors.push(format!("{}: a day taken out of it couldn't be deleted on the server: {x}", e.event.summary));
+                    }
                 }
                 out.pushed_events.push(StoredEvent {
                     calendar: if owner.is_some() || own.is_some() { e.calendar.clone() } else { CALENDAR.into() },
@@ -227,49 +236,80 @@ const DAYS_OUT_MAX: usize = 200;
 /// What the server answers for an occurrence it took out of its series already.
 const DELETED_ALREADY: &str = "ErrorCalendarOccurrenceIsDeletedFromRecurrence";
 
+/// What the server refused of a series' days taken out: of those cancelled with their guests
+/// told (each stays, nobody told), and of the others.
+#[derive(Default)]
+struct DaysRefused {
+    told: Option<NetError>,
+    others: Option<NetError>,
+}
+
 /// The days taken out of series `master` (its item `id`) deleted on the server, each occurrence
 /// asked for by its place in the series (days taken out counted, as for [`occurrence_item_id`]):
-/// one the server took out already is done. Its guests aren't told by the server here (the
-/// cancellation of one occurrence is mailed from here). The first refusal, once the others went.
-fn delete_days_out(c: &Client, id: &str, master: &CalEvent) -> Result<()> {
-    let Some(last) = master.exdates.iter().max().filter(|_| master.rrule.is_some()) else { return Ok(()) };
+/// one the server took out already is done. Those in `told` are cancelled as they're deleted,
+/// the server telling their guests (as Outlook's Send Cancellation: one mailed from here was a
+/// message with a file, which grommunio's guests' calendars never took in); the others go
+/// telling no one. One refused stays, never tried the other way. The first refusal of each.
+fn delete_days_out(c: &Client, id: &str, master: &CalEvent, told: &[i64]) -> DaysRefused {
+    let mut refused = DaysRefused::default();
+    let Some(last) = master.exdates.iter().max().filter(|_| master.rrule.is_some()) else { return refused };
     let starts = quatrelle_model::ical::starts(master, last.saturating_add(1));
     let mut days: Vec<i64> = master.exdates.clone();
     days.sort_unstable_by(|a, b| b.cmp(a));
     days.dedup();
-    let places: String = days
-        .iter()
-        .filter_map(|at| starts.iter().position(|s| s == at))
-        .take(DAYS_OUT_MAX)
-        .map(|i| format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{}\"/>", esc(id), i.saturating_add(1)))
-        .collect();
-    if places.is_empty() {
-        return Ok(());
+    let asked: Vec<(bool, usize)> =
+        days.iter().filter_map(|at| Some((told.contains(at), starts.iter().position(|s| s == at)?))).take(DAYS_OUT_MAX).collect();
+    if asked.is_empty() {
+        return refused;
     }
-    let doc =
-        c.call(&format!("<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds>{places}</m:ItemIds></m:GetItem>"))?;
-    let mut items = String::new();
-    let mut refused = None;
-    for m in crate::ews::messages(&doc) {
+    let places: String = asked
+        .iter()
+        .map(|(_, i)| format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"{}\"/>", esc(id), i.saturating_add(1)))
+        .collect();
+    let doc = match c
+        .call(&format!("<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds>{places}</m:ItemIds></m:GetItem>"))
+    {
+        Ok(doc) => doc,
+        Err(e) => {
+            // Not asked: none deleted, none told.
+            if told.is_empty() {
+                refused.others = Some(e);
+            } else {
+                refused.told = Some(e);
+            }
+            return refused;
+        }
+    };
+    // The server answers in the order asked.
+    let (mut loud, mut quiet) = (String::new(), String::new());
+    for (m, (tell, _)) in crate::ews::messages(&doc).into_iter().zip(&asked) {
         if m.text_of("ResponseCode").is_some_and(|code| code.trim() == DELETED_ALREADY) {
             continue;
         }
+        let slot = if *tell { &mut refused.told } else { &mut refused.others };
         match crate::ews::check_message(m) {
             Ok(()) => match new_id(m) {
-                (occurrence, _) if !occurrence.is_empty() => items.push_str(&format!("<t:ItemId Id=\"{}\"/>", esc(&occurrence))),
+                (occurrence, _) if !occurrence.is_empty() => {
+                    (if *tell { &mut loud } else { &mut quiet }).push_str(&format!("<t:ItemId Id=\"{}\"/>", esc(&occurrence)));
+                }
                 _ => {}
             },
             Err(e) => {
-                refused.get_or_insert(e);
+                slot.get_or_insert(e);
             }
         }
     }
-    if !items.is_empty() {
-        c.call_all_present(&format!(
-            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"SendToNone\"><m:ItemIds>{items}</m:ItemIds></m:DeleteItem>"
-        ))?;
+    for (items, send, slot) in [(loud, "SendToAllAndSaveCopy", &mut refused.told), (quiet, "SendToNone", &mut refused.others)] {
+        if items.is_empty() {
+            continue;
+        }
+        if let Err(e) = c.call_all_present(&format!(
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" SendMeetingCancellations=\"{send}\"><m:ItemIds>{items}</m:ItemIds></m:DeleteItem>"
+        )) {
+            slot.get_or_insert(e);
+        }
     }
-    refused.map_or(Ok(()), Err)
+    refused
 }
 
 /// A series' item on the server and the series itself: as kept here, or as just created.
