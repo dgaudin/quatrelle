@@ -66,6 +66,17 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
             }
             // Gone from the server, or the subject it has already: no copy is coming.
             Ok(None) => emit(sh, Event::Replaced { from: key.clone(), to: key.clone(), kept: None }),
+            // Not answered (the connection lost, a sign-in asked): first in line again, tried once
+            // connected, when the copy it may have put is found; the account said disconnected.
+            Err(e) if e.is_retried() => {
+                if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
+                    a.ops.insert(0, op.clone());
+                }
+                if let Some(e) = account_failed(sh, id, e) {
+                    log::warn!("{id}: {e}");
+                }
+                return;
+            }
             // Refused: the subject the server has back in the list here; the message as it was.
             Err(e) => {
                 let back = Op::SetSubject { key: key.clone(), subject: was.clone(), was: subject.clone() };

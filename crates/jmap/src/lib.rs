@@ -101,6 +101,17 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+impl Error {
+    /// Whether a change met with it is tried again once the account is connected again: the
+    /// network or the secure connection failed, a sign-in is asked, a site isn't allowed. It may
+    /// have been made in part (a subject's copy put), and a try after finds what it left. Any
+    /// other is the change refused, or one that can't be made: tried again it would fail the same
+    /// way, and hold up the changes after it.
+    pub fn is_retried(&self) -> bool {
+        matches!(self, Error::Io(_) | Error::Closed(_) | Error::Tls(_) | Error::Auth(_) | Error::Untrusted { .. })
+    }
+}
+
 impl<H: Http> Client<H> {
     /// Run a batch of method calls; the results in order. A method error fails the batch.
     async fn call(&self, using: &[&str], calls: Vec<(&str, Value)>) -> Result<Vec<Value>> {

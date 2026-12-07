@@ -505,3 +505,20 @@ fn the_kinds_count_reads_before_and_is_read_before() {
     let inbox = BeforeTicks { done: false, folders: ["INBOX".to_string()].into() };
     assert_eq!((read.ticks, read.replies, read.kinds), (inbox.clone(), inbox.clone(), inbox));
 }
+
+/// A change met with a lost connection, a secure connection that failed, a sign-in asked or a
+/// site not allowed is tried again once connected (a subject's copy may be on the server, and is
+/// found then); one refused, or that can't be made, isn't (tried again it would fail the same
+/// way, and hold up the changes after it).
+#[test]
+fn only_a_change_not_answered_is_tried_again() {
+    for e in [Error::Io("cut".into()), Error::Closed("bye".into()), Error::Tls("x".into()), Error::Auth("x".into())] {
+        assert!(e.is_retried(), "{e}");
+    }
+    assert!(Error::Untrusted { site: "x.example".into() }.is_retried());
+    for e in
+        [Error::No("notFound".into()), Error::Bad("x".into()), Error::Protocol("x".into()), Error::Send("x".into()), Error::Unconfirmed("x".into())]
+    {
+        assert!(!e.is_retried(), "{e}");
+    }
+}
