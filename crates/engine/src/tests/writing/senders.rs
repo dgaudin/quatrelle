@@ -44,3 +44,35 @@ fn a_reply_in_a_shared_mailbox_goes_from_it() {
     assert!(s.senders().iter().any(|x| x.from == "Bookings <bookings@studio.example>"), "offered next time");
     done(s);
 }
+
+/// An address is the account's other address or a mailbox it opens, never both, in From: one
+/// sent from before the mailbox was opened (in another case, with a name) is offered once, as
+/// the mailbox; sending from it then doesn't keep it as another address; the mailbox closed, it
+/// is offered as the other address it was.
+#[test]
+fn an_address_is_another_address_or_a_mailbox_opened_never_both() {
+    let mut s = sample_session("send-from-once");
+    for a in s.accounts.iter_mut().filter(|a| a.config.id == "sample") {
+        a.config.send_from = vec!["Support Team <SUPPORT@studio.example>".into(), "bookings@studio.example".into()];
+    }
+    let offered = |s: &Session| -> Vec<String> {
+        s.senders().iter().filter(|x| x.account == "sample").map(|x| x.email.to_ascii_lowercase()).filter(|e| e.starts_with("support@")).collect()
+    };
+    assert_eq!(offered(&s), ["support@studio.example"], "another address");
+    for f in s.accounts.iter_mut().flat_map(|a| a.folders.iter_mut()).filter(|f| f.path == "INBOX") {
+        f.mailbox = Some("support@studio.example".into());
+    }
+    assert_eq!(offered(&s), ["support@studio.example"], "once, as the mailbox opened");
+    let mailbox = s.senders().into_iter().find(|x| x.email.eq_ignore_ascii_case("support@studio.example")).unwrap();
+    assert_eq!(mailbox.from, "support@studio.example", "the mailbox's own entry, not the other address's");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"from": "support@studio.example", "to": "zoe@example.org", "subject": "Hours"})).unwrap();
+    s.run("compose.send", &json!({})).unwrap();
+    let kept = s.account("sample").unwrap().config.send_from.clone();
+    assert_eq!(kept, ["Support Team <SUPPORT@studio.example>", "bookings@studio.example"], "not kept again as another address");
+    for f in s.accounts.iter_mut().flat_map(|a| a.folders.iter_mut()).filter(|f| f.path == "INBOX") {
+        f.mailbox = None;
+    }
+    assert_eq!(offered(&s), ["support@studio.example"], "closed: the other address it was");
+    done(s);
+}
