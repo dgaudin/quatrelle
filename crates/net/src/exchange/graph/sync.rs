@@ -391,14 +391,17 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             // and a follow-up's reminder has nowhere to go (it stays here).
             None => Ok(()),
         },
+        // Within one mailbox, Graph moves it; into another, it's copied there and then removed.
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
-            let reqs: Vec<(&str, String, Option<Value>)> = ids(keys)
+            let (within, between): (Vec<_>, Vec<_>) =
+                ids(keys).into_iter().filter(|(_, from)| from != to).partition(|(_, from)| between::one_mailbox(st.owner(from), st.owner(to)));
+            let reqs: Vec<(&str, String, Option<Value>)> = within
                 .into_iter()
-                .filter(|(_, from)| from != to)
                 .map(|(id, f)| ("POST", format!("{}/messages/{}/move", at(&f), seg(&id)), Some(json!({"destinationId": dest}))))
                 .collect();
-            c.batch_ok(&reqs)
+            c.batch_ok(&reqs)?;
+            between::move_between(c, st, &between, to)
         }
         // `DELETE` leaves it recoverable, Quatrelle's own tidying of drafts too (`tidy`): where
         // EWS purges that, Graph's `permanentDelete` would, but it isn't used yet.
