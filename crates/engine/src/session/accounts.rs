@@ -643,6 +643,16 @@ impl AccountState {
         self.folder(role)
     }
 
+    /// Whether Delete in the folder `path` is for good: it's the Deleted Items of its mailbox (the
+    /// account's, or another's opened here), or it's in another mailbox opened here that has
+    /// none (its Inbox alone shared, say), where Outlook deletes for good, having asked first.
+    pub fn deletes_for_good(&self, path: &str) -> bool {
+        match self.folder_beside(path, FolderRole::Trash) {
+            Some(trash) => trash.path == path,
+            None => self.folder_mailbox(path).is_some(),
+        }
+    }
+
     /// A local-only account (the sample mailbox): no server, changes apply to the cache alone.
     pub fn is_local(&self) -> bool {
         self.config.is_local()

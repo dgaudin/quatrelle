@@ -427,12 +427,12 @@ impl MailApp {
 }
 
 /// What deleting these `count` messages asks first, as the option says (on unless turned off):
-/// Delete for good (Shift+Delete) does, and Delete when all of them are in Deleted Items, where
-/// it's for good too. Not in the Outbox: deleting there only keeps a message from being sent.
-/// None: they go at once. The question says when Exchange keeps them all a while.
+/// Delete for good (Shift+Delete) does, and Delete when all of them are in Deleted Items (their
+/// mailbox's own), or in another mailbox opened here that has none, where it's for good too. Not
+/// in the Outbox: deleting there only keeps a message from being sent. None: they go at once.
+/// The question says when Exchange keeps them all a while.
 fn question<'a>(s: &Session, keys: impl Iterator<Item = &'a MessageKey>, count: usize, for_good: bool) -> Option<Dialog> {
-    let in_trash =
-        |k: &MessageKey| s.account(&k.account).and_then(|a| a.folder(quatrelle_engine::model::FolderRole::Trash)).is_some_and(|t| t.path == k.folder);
+    let in_trash = |k: &MessageKey| s.account(&k.account).is_some_and(|a| a.deletes_for_good(&k.folder));
     let exchange = |k: &MessageKey| s.account(&k.account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some());
     let mut any = false;
     let mut all_in_trash = true;

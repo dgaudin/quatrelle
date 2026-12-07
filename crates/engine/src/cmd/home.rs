@@ -236,9 +236,10 @@ pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
         return s.delete_outbox_selection();
     }
     let in_trash = !window && s.view_role() == Some(FolderRole::Trash) && s.search.is_none();
-    let all_in_trash =
-        s.selected().iter().all(|m| s.account(&m.key.account).and_then(|a| a.folder(FolderRole::Trash)).is_some_and(|t| t.path == m.key.folder));
-    if p::bool(v, "permanent").unwrap_or(false) || in_trash || all_in_trash {
+    // In Deleted Items (its mailbox's own, for another mailbox opened here), or in another
+    // mailbox that has none: for good (the window asked first).
+    let all_for_good = s.selected().iter().all(|m| s.account(&m.key.account).is_some_and(|a| a.deletes_for_good(&m.key.folder)));
+    if p::bool(v, "permanent").unwrap_or(false) || in_trash || all_for_good {
         return s.expunge_selection();
     }
     s.move_selection(MoveTarget::Role(FolderRole::Trash))

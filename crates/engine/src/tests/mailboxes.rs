@@ -15,6 +15,7 @@ mod not_kept;
 mod notified;
 mod online_archive;
 mod previews;
+mod shared_deleting;
 mod work;
 
 #[test]
