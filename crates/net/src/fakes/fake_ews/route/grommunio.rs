@@ -49,6 +49,10 @@ pub struct Grommunio {
     /// (`Categories`, `Importance`, `ReminderIsSet`, `ReminderDueBy`): they come only when named
     /// (`item:Categories`…).
     pub all_properties_partial: bool,
+    /// A contact's postal addresses never come whole (`contacts:PhysicalAddresses`, even named):
+    /// only the parts named one by one (`IndexedFieldURI contacts:PhysicalAddress:<part>` and its
+    /// entry, `Business`, `Home` or `Other`).
+    pub addresses_by_index_only: bool,
 }
 
 impl Grommunio {
@@ -69,6 +73,7 @@ impl Grommunio {
             rooms_by_domain: true,
             cannot_find_user: true,
             all_properties_partial: true,
+            addresses_by_index_only: true,
             ..Default::default()
         }
     }
@@ -80,6 +85,33 @@ impl Grommunio {
         if self.all_properties_partial {
             const UNLESS_NAMED: [&str; 4] = ["Categories", "Importance", "ReminderIsSet", "ReminderDueBy"];
             item.kids.retain(|k| !UNLESS_NAMED.contains(&k.name.as_str()) || named(&format!("item:{}", k.name)));
+        }
+        if self.addresses_by_index_only
+            && let Some(at) = item.kids.iter().position(|k| k.name == "PhysicalAddresses")
+        {
+            let whole = item.kids.remove(at);
+            // The parts named, each with its entry.
+            let parts: Vec<(&str, &str)> = asked
+                .map(|a| {
+                    a.kids
+                        .iter()
+                        .filter(|f| f.name == "IndexedFieldURI")
+                        .filter_map(|f| Some((f.attr("FieldURI")?.strip_prefix("contacts:PhysicalAddress:")?, f.attr("FieldIndex")?)))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let entries: Vec<crate::ews::El> = whole
+                .kids
+                .iter()
+                .filter_map(|e| {
+                    let key = e.attr("Key")?;
+                    let kids: Vec<crate::ews::El> = e.kids.iter().filter(|p| parts.contains(&(p.name.as_str(), key))).cloned().collect();
+                    (!kids.is_empty()).then(|| crate::ews::El { kids, ..e.clone() })
+                })
+                .collect();
+            if !entries.is_empty() {
+                item.kids.insert(at, crate::ews::El { kids: entries, ..whole });
+            }
         }
     }
 

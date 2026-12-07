@@ -477,15 +477,15 @@ fn item_may_change(it: &El) -> bool {
 /// A public folder's items. On Exchange 2013 and later its content is kept in a public folder
 /// mailbox, and reading it is routed there (asked for by the GUID the folder names); a server
 /// that answers without that (older ones, a single public folder mailbox) is asked plainly
-/// first.
-fn public_items(c: &Client, id: &str, replica: Option<&str>, total: u32, since: Option<i64>) -> Result<Vec<El>> {
+/// first. `extra`: the fields asked by name besides all the properties ([`items_in`]).
+fn public_items(c: &Client, id: &str, replica: Option<&str>, total: u32, extra: &str, since: Option<i64>) -> Result<Vec<El>> {
     let folder = format!("<t:FolderId Id=\"{}\"/>", esc(id));
-    let plain = items_in(c, &folder, "", since);
+    let plain = items_in(c, &folder, extra, since);
     let Some(guid) = replica else { return plain };
     match plain {
         Ok(list) if !list.is_empty() || total == 0 => Ok(list),
         plain => match c.public_folder_mailbox(guid) {
-            Ok(mailbox) => c.routed_to(&mailbox, || items_in(c, &folder, "", since)),
+            Ok(mailbox) => c.routed_to(&mailbox, || items_in(c, &folder, extra, since)),
             Err(e) => {
                 log::info!("public folder mailbox {guid}: {e}");
                 plain

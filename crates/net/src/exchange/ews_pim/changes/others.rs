@@ -104,7 +104,7 @@ pub(in crate::exchange::ews_pim) fn public_calendar(c: &Client, pim: &Pim, p: &P
         }
         None => {
             let state = routed(c, p, || state_now(c, &folder, p.name))?.unwrap_or_default();
-            (routed(c, p, || public_items(c, p.id, p.replica, p.total, Some(since)))?, state)
+            (routed(c, p, || public_items(c, p.id, p.replica, p.total, "", Some(since)))?, state)
         }
     };
     // Their files listed, fetched when opened (R25).
@@ -141,7 +141,7 @@ pub(in crate::exchange::ews_pim) fn public_contacts(c: &Client, pim: &Pim, p: &P
     let folder = format!("<t:FolderId Id=\"{}\"/>", esc(p.id));
     let kept = pim.books.iter().find(|k| k.id == key).map(|k| k.ctag.as_str()).unwrap_or("");
     let here = pim.cards.iter().any(|k| k.book == key && !k.href.is_empty());
-    let read = routed(c, p, || read_changes(c, &folder, p.name, if here { kept } else { "" }, &[], Shape::All("")))?;
+    let read = routed(c, p, || read_changes(c, &folder, p.name, if here { kept } else { "" }, &[], Shape::All(CONTACT_FIELDS)))?;
     let (found, state) = match read {
         Some(read) => {
             let touched: HashSet<String> = read.touched.iter().map(|id| format!("public:{id}")).collect();
@@ -152,7 +152,7 @@ pub(in crate::exchange::ews_pim) fn public_contacts(c: &Client, pim: &Pim, p: &P
         }
         None => {
             let state = routed(c, p, || state_now(c, &folder, p.name))?.unwrap_or_default();
-            (routed(c, p, || public_items(c, p.id, p.replica, p.total, None))?, state)
+            (routed(c, p, || public_items(c, p.id, p.replica, p.total, CONTACT_FIELDS, None))?, state)
         }
     };
     for it in found {

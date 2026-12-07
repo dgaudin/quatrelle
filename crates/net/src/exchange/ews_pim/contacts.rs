@@ -214,10 +214,30 @@ const FOLLOWUP_ICON: &str = r#"<t:ExtendedFieldURI PropertyTag="0x1095" Property
 const TASK_START: &str = r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33028" PropertyType="SystemTime"/>"#;
 const TASK_DUE: &str = r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33029" PropertyType="SystemTime"/>"#;
 
-/// What a contact is read with, besides all its properties: its flag and the day it's due.
+/// What a contact is read with, besides all its properties: its flag and the day it's due, its
+/// categories, and its postal addresses part by part, in each of the three entries. A server may
+/// leave the categories out of `AllProperties`, and give the addresses only so, never whole
+/// (grommunio): a contact read without them lost the server's categories when one was added
+/// here, and kept there an address taken off here. Exchange gives them either way.
 pub(super) const CONTACT_FIELDS: &str = concat!(
     r#"<t:ExtendedFieldURI PropertyTag="0x1090" PropertyType="Integer"/>"#,
-    r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33029" PropertyType="SystemTime"/>"#
+    r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33029" PropertyType="SystemTime"/>"#,
+    r#"<t:FieldURI FieldURI="item:Categories"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:Street" FieldIndex="Business"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:City" FieldIndex="Business"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:State" FieldIndex="Business"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:PostalCode" FieldIndex="Business"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:CountryOrRegion" FieldIndex="Business"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:Street" FieldIndex="Home"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:City" FieldIndex="Home"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:State" FieldIndex="Home"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:PostalCode" FieldIndex="Home"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:CountryOrRegion" FieldIndex="Home"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:Street" FieldIndex="Other"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:City" FieldIndex="Other"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:State" FieldIndex="Other"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:PostalCode" FieldIndex="Other"/>"#,
+    r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:CountryOrRegion" FieldIndex="Other"/>"#
 );
 
 /// A contact's flag as the item carries it (a status other than flagged or done is none).
