@@ -265,6 +265,31 @@ fn patched(root: &Path) -> Result<(), String> {
     }
 }
 
+/// Each fuzz target has its dictionary: the weekly run passes `-dict=dicts/<target>.dict` to every
+/// one, and libFuzzer stops at once when the file is missing (the run then fails, every week).
+fn fuzz_dicts(root: &Path) -> Result<(), String> {
+    let manifest = std::fs::read_to_string(root.join("fuzz/Cargo.toml")).map_err(|e| format!("fuzz/Cargo.toml: {e}"))?;
+    let has = |name: &str| std::fs::metadata(root.join(format!("fuzz/dicts/{name}.dict"))).is_ok_and(|m| m.len() > 0);
+    let missing = undictionaried(&manifest, has);
+    if missing.is_empty() {
+        println!("fuzz: every target has its dictionary");
+        Ok(())
+    } else {
+        Err(format!("fuzz targets without fuzz/dicts/<target>.dict: {}", missing.join(", ")))
+    }
+}
+
+/// The targets of a fuzz manifest (its `bin = [ { name = "…", … }, … ]` lines) that `has` says
+/// have no dictionary.
+fn undictionaried(manifest: &str, has: impl Fn(&str) -> bool) -> Vec<String> {
+    manifest
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("{ name = \"")?.split('"').next())
+        .filter(|name| !has(name))
+        .map(str::to_string)
+        .collect()
+}
+
 /// Where the `[patch.crates-io]` of the manifest in folder `dir` (from the repository root)
 /// takes `name` from: `<git>@<rev>` for a fork, `path:<folder>` (from the root) for a copy.
 fn pin(manifest: &str, dir: &str, name: &str) -> Option<String> {
@@ -308,6 +333,7 @@ fn cmd_ci() -> Result<(), String> {
     test.args(["test", "--workspace"]);
     run(test, "cargo test")?;
     patched(&root())?;
+    fuzz_dicts(&root())?;
     cmd_layers()?;
     cmd_assets()?;
     cmd_wasm()
@@ -367,6 +393,15 @@ mod tests {
         let elsewhere = "[dependencies]\noutlook-pst-rw = { git = \"https://f.git\", rev = \"1a\" }\n[patch.crates-io]\negui = \"1\"\n";
         assert_eq!(pin(elsewhere, "", "outlook-pst-rw"), None, "only [patch.crates-io] counts");
         assert!(patched(&root()).is_ok(), "{:?}", patched(&root()));
+    }
+
+    #[test]
+    fn every_fuzz_target_has_its_dictionary() {
+        let manifest =
+            "bin = [\n    { name = \"a\", path = \"a.rs\" }, # one\n    { name = \"b\", path = \"b.rs\" },\n]\n# { name = \"c\" } in a comment\n";
+        assert_eq!(undictionaried(manifest, |n| n == "a"), ["b"]);
+        assert!(undictionaried(manifest, |_| true).is_empty());
+        assert!(fuzz_dicts(&root()).is_ok(), "{:?}", fuzz_dicts(&root()));
     }
 
     #[test]
