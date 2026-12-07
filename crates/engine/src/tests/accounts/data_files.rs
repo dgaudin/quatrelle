@@ -261,3 +261,69 @@ fn a_copy_whose_folder_list_cant_be_read_back_isnt_imported_again() {
     assert!(!n.text.contains("Import the file again") && !n.text.contains("could not be saved"), "{n:?}");
     assert!(n.text.contains("4 messages imported") && n.text.contains("folder list"), "{n:?}");
 }
+
+/// Upstream issue #360: a data file made from nothing, as Outlook's New Outlook Data File: a
+/// mailbox of its own on this computer, with no server, its file where it was asked for and
+/// Deleted Items in it. Mail moved there from another mailbox stays there, Quatrelle opened
+/// again finds it, and removing the mailbox leaves the file. A name that isn't a Quatrelle data
+/// file's, a file there already, or a folder that isn't there: refused, and nothing made.
+#[test]
+fn a_new_data_file_is_a_mailbox_kept_on_this_computer() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-engine-new-data-file-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_packed(dir.join("app"), dir.join("Quatrelle Files")).unwrap();
+    assert!(sample::seed_if_empty(&store, NOW).unwrap());
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.take_jobs();
+    std::fs::create_dir_all(dir.join("Archives")).unwrap();
+    let file = dir.join("Archives").join("Old mail.quatrelle");
+    let path = file.to_string_lossy().into_owned();
+    let made = s.run("account.newDataFile", &json!({"path": path})).unwrap();
+    let id = made["account"].as_str().unwrap().to_string();
+    assert!(s.take_jobs().iter().all(|j| !matches!(j, Job::Start { .. })), "no server to connect to");
+    let a = s.account(&id).unwrap();
+    assert!(a.is_local() && a.is_data_file(), "{:?}", a.config);
+    assert_eq!(a.config.name, "Old mail");
+    assert_eq!(a.folders.iter().map(|f| (f.path.as_str(), f.role)).collect::<Vec<_>>(), [("Deleted Items", FolderRole::Trash)]);
+    assert_eq!(store.data_file(&id).as_deref(), Some(file.as_path()), "its mail is kept where it was asked for");
+    assert!(file.is_file());
+
+    // A folder of its own, and a message written into it (a move from another account isn't
+    // possible yet in the fork: the general move between accounts isn't one of my lots).
+    s.run("folder.create", &json!({"account": id, "name": "Kept"})).unwrap();
+    let raw = "From: Studio Shop <shop@studio.example>\r\nTo: Riley Moreno <riley@studio.example>\r\nSubject: Old invoice\r\n\
+               Date: Wed, 22 Oct 2026 10:00:00 +0200\r\nMessage-ID: <old-invoice@studio.example>\r\nMIME-Version: 1.0\r\n\
+               Content-Type: text/plain; charset=utf-8\r\n\r\nAn old invoice, kept.";
+    let key = quatrelle_model::MessageKey { account: id.clone(), folder: "Kept".into(), validity: 1, uid: 1 };
+    store.write_body(&key, raw.as_bytes()).unwrap();
+    let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
+    let msg = crate::mime::summary_from_full(raw.as_bytes(), key, flags, raw.len() as u32, NOW);
+    store.save_folder(&id, "Kept", &quatrelle_store::FolderState { validity: 1, uid_next: 2, messages: vec![msg], ..Default::default() }).unwrap();
+    let kept =
+        |s: &Session| s.store.as_ref().unwrap().load_folder(&id, "Kept").unwrap().messages.iter().map(|m| m.subject.clone()).collect::<Vec<_>>();
+    assert_eq!(kept(&s), ["Old invoice"]);
+
+    // Quatrelle opened again: the mailbox, its folders and its mail are there.
+    drop(s);
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let a = s.account(&id).unwrap();
+    assert!(a.folders.iter().any(|f| f.path == "Kept") && a.folders.iter().any(|f| f.role == FolderRole::Trash));
+    assert_eq!(kept(&s), ["Old invoice"]);
+    // Removed: the file stays where it is.
+    let removed = s.run("account.remove", &json!({"account": id})).unwrap();
+    assert_eq!(removed["dataFile"].as_str(), Some(path.as_str()));
+    assert!(file.is_file());
+
+    // Refused, and nothing made: a file there already, another kind of file, no such folder.
+    let accounts = s.accounts.len();
+    for (bad, why) in [
+        (path.clone(), "there already"),
+        (dir.join("Archives").join("Old mail.pst").to_string_lossy().into_owned(), ".quatrelle"),
+        (dir.join("Not here").join("New.quatrelle").to_string_lossy().into_owned(), "folder"),
+    ] {
+        let e = s.run("account.newDataFile", &json!({"path": bad})).unwrap_err().to_string();
+        assert!(e.contains(why), "{bad}: {e}");
+    }
+    assert_eq!(s.accounts.len(), accounts);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -27,6 +27,21 @@ pub(super) fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts
     if r.clicked() {
         acts.push(Action::OpenDataFile);
     }
+    // Only where Quatrelle keeps its mail in data files (not the sample mailbox's cache).
+    if s.store.as_ref().is_some_and(|st| st.data_files_dir().is_some()) {
+        let r = tile(
+            ui,
+            t,
+            Icon::Storage,
+            "Make a data file",
+            "New data file…",
+            "An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.",
+            |_ui| {},
+        );
+        if r.clicked() {
+            acts.push(Action::NewDataFile);
+        }
+    }
     // Outlook's Other User's Folder: another mailbox opened in an Exchange account (a shared
     // one, or someone's who made this account a delegate), its calendar beside it.
     let exchange: Vec<&AccountState> = s.accounts.iter().filter(|a| a.config.graph.is_some() || a.config.ews.is_some()).collect();

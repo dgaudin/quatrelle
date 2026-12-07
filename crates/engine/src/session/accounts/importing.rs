@@ -8,6 +8,8 @@ use super::*;
 use quatrelle_model::job::IMPORT_FOLDERS_UNREAD;
 use quatrelle_model::{IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal};
 
+mod new_file;
+
 /// An import running now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportState {

@@ -140,6 +140,28 @@ impl Store {
         }
     }
 
+    /// `account`'s data file is a new, empty one at `source` (Outlook's New Outlook Data File,
+    /// upstream issue #360): made there as it's first written, and the user's own, never removed
+    /// by Quatrelle. Why not, in plain words, when it can't be.
+    pub fn new_in_place(&self, account: &str, source: &Path) -> std::result::Result<PathBuf, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Files::Packed(x) = &self.files.main {
+            if self.data_file(account).is_some() {
+                return Err("the account has a data file already".into());
+            }
+            return x.name_new_in_place(&safe_segment(account), source);
+        }
+        let _ = (account, source);
+        Err("Quatrelle keeps no data files here".into())
+    }
+
+    /// The new data file named by [`Store::new_in_place`] made this account's: noted in the file
+    /// itself (which makes it there, as it's first written), so it's known as the user's own,
+    /// kept where it is.
+    pub fn take_on_in_place(&self, account: &str) -> Result<()> {
+        self.save_account_doc(account, "in-place.json", &true)
+    }
+
     /// Keep an account online only (issue #4): its mail, folder lists, changes waiting for the
     /// server, Outbox, calendars and contacts are held in memory and never written anywhere, so
     /// nothing of it is left on this computer once Quatrelle closes. Turned on, what was kept on

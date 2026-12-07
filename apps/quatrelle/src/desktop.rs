@@ -110,6 +110,7 @@ impl Desktop {
         if let Some((_, ext)) = suggested.rsplit_once('.').filter(|(_, e)| !e.is_empty() && e.len() <= 8) {
             let kind = match ext.to_ascii_lowercase().as_str() {
                 "pst" => tl!("Outlook data file").to_string(),
+                "quatrelle" => tl!("Quatrelle data file").to_string(),
                 "eml" => tl!("Email message").to_string(),
                 "pdf" => tl!("PDF document").to_string(),
                 "ics" => tl!("Calendar").to_string(),

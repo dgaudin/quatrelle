@@ -376,6 +376,7 @@ impl MailApp {
                     }
                 }
             }
+            Action::NewDataFile => self.new_data_file(),
             Action::ResumeImport(account) => self.resume_import(account),
             Action::ExportDataFile(account) => self.export_data_file(account, false),
             Action::AddToDataFile(account) => self.export_data_file(account, true),

@@ -4,7 +4,9 @@
 //! account's menu, and the question when the file has changed.
 
 use super::*;
+use crate::{Action, FileAsk};
 use quatrelle_engine::model::{IMPORT_DOC, IMPORT_FILE_CHANGED, ImportJournal, Job};
+use std::path::PathBuf;
 
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
@@ -198,5 +200,62 @@ fn a_changed_file_is_asked_about() {
     let yes = settled_text_at(&ctx, &mut a, "Yes", SIZE).expect("the Yes button");
     click_at(&ctx, &mut a, yes, 1, SIZE);
     assert!(handed.borrow().iter().any(|j| matches!(j, Job::ResumeImport { allow_changed: true, .. })));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Services whose Save as dialog hands over one path.
+struct SavesAs(std::rc::Rc<std::cell::RefCell<Option<std::path::PathBuf>>>);
+
+impl crate::Services for SavesAs {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Err("not available".into())
+    }
+    fn ask_file(&mut self, ask: FileAsk) -> bool {
+        assert!(matches!(ask, FileAsk::Save(_)), "{ask:?}");
+        true
+    }
+    fn take_file_answer(&mut self) -> Option<Vec<PathBuf>> {
+        self.0.borrow_mut().take().map(|p| vec![p])
+    }
+}
+
+/// Upstream issue #360: File › Open & Export's New data file makes an empty data file where
+/// it's saved, a name given without its ending taking `.quatrelle`: a mailbox of its own on this
+/// computer, in the folder pane at once, the File page closed.
+#[test]
+fn a_new_data_file_is_made_where_its_saved() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-ui-new-data-file-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_packed(dir.join("app"), dir.join("Quatrelle Files")).unwrap();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let answer = std::rc::Rc::new(std::cell::RefCell::new(Some(dir.join("Kept mail"))));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(SavesAs(answer)));
+    let ctx = egui::Context::default();
+    a.act(Action::Backstage(crate::panes::backstage::Page::Open));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    let texts: Vec<String> = shapes
+        .iter()
+        .filter_map(|s| match s {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect();
+    let has = |w: &str| texts.iter().any(|t| t.contains(w));
+    assert!(has("Make a data file") && has("New data file…"), "{texts:?}");
+    a.act(Action::NewDataFile);
+    frame(&ctx, &mut a, vec![]);
+    assert!(dir.join("Kept mail.quatrelle").is_file(), "made where it was saved, its ending added: {:?}", a.session.notices);
+    assert!(a.ui.backstage.is_none(), "the File page closes");
+    assert!(a.session.accounts.iter().any(|x| x.config.name == "Kept mail" && x.is_data_file()));
+    frame(&ctx, &mut a, vec![]);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    assert!(shapes.iter().any(|s| matches!(s, egui::Shape::Text(t) if t.galley.text().contains("Kept mail"))), "in the folder pane");
     let _ = std::fs::remove_dir_all(dir);
 }

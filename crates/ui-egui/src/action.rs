@@ -222,6 +222,9 @@ pub enum Action {
     DragOut(usize),
     /// Choose an Outlook data file and open it.
     OpenDataFile,
+    /// Save a new, empty data file where the user picks (upstream issue #360): a mailbox of its
+    /// own on this computer.
+    NewDataFile,
     /// Go on with an account's unfinished import (the file dialog asks where the file is when it
     /// isn't where it was).
     ResumeImport(String),

@@ -45,6 +45,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.import_pst(&path)
         })
         .params(r#"{"path": string (a .pst or .quatrelle data file; its mail goes into a new account on this computer)}"#),
+        CommandSpec::new("account.newDataFile", "New data file", "File › Open & Export", |s, v| {
+            s.new_data_file(p::req_str(v, "path")?)
+        })
+        .params(
+            r#"{"path": string (a new .quatrelle file, there not yet, in a folder that is)} (a mailbox of its own on this computer, as Outlook's New Outlook Data File: named after the file, Deleted Items in it, its mail kept in that file; removed, the file stays)"#,
+        ),
         CommandSpec::new("account.stopImport", "Stop the import", "Account", |s, v| {
             let account = s.import_account(p::str(v, "account"), true)?;
             s.stop_import(&account)

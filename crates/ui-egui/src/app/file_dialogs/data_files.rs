@@ -13,6 +13,21 @@
 use crate::*;
 
 impl MailApp {
+    /// A new, empty data file (upstream issue #360), as Outlook's New Outlook Data File, where
+    /// the user saves it: a mailbox of its own on this computer, in the folder pane at once. A
+    /// name given without its ending gets `.quatrelle`.
+    pub(crate) fn new_data_file(&mut self) {
+        let suggested = format!("{}.quatrelle", crate::i18n::tc("folder", "Archive"));
+        let Some(mut path) = self.file_answer_one(FileAsk::Save(suggested), Action::NewDataFile) else { return };
+        if path.extension().is_none() {
+            path.set_extension("quatrelle");
+        }
+        match self.session.run("account.newDataFile", &json!({"path": path.to_string_lossy().trim()})) {
+            Ok(_) => self.ui.backstage = None,
+            Err(e) => self.session.notice(e.to_string(), true),
+        }
+    }
+
     /// Go on with `account`'s unfinished import; where its file is, when it isn't where it was,
     /// is asked with the system's file dialog.
     pub(crate) fn resume_import(&mut self, account: String) {

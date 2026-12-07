@@ -24,6 +24,7 @@ use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition};
 
 use crate::{Result, StoreError, io_err, write_atomic};
 
+mod in_place;
 mod kept;
 mod meta;
 mod names;
@@ -542,12 +543,13 @@ impl Packs {
 
     pub(crate) fn remove_dir_all(&self, p: &Path) -> io::Result<()> {
         match self.place(p) {
-            // The account goes: its data file with it.
+            // The account goes: its data file with it — unless the user put it where they chose
+            // (named by its whole path), which is theirs and stays there.
             Place::Account(a) => {
                 let (had, name) = self.close_and_forget(&a);
                 names::save(&self.root, &Packs::lock(&self.names));
                 let legacy = fs::remove_dir_all(p).is_ok();
-                match name.map(|n| fs::remove_file(self.dir.join(n))) {
+                match name.filter(|n| !Path::new(n).is_absolute()).map(|n| fs::remove_file(self.dir.join(n))) {
                     Some(r) => r.or(Ok(())),
                     None if had || legacy => Ok(()),
                     None => Err(io::Error::from(io::ErrorKind::NotFound)),
