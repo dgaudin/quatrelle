@@ -633,6 +633,10 @@ fn a_copy_refused_after_a_password_change_is_paid_once() {
     let server = serve(d);
     let store = crate::fake::tests_store("ews-text-first-copy-refused");
     let mut pool = start(&server, &store);
+    // Online comes before the account's calendars are synced and it subscribes to its changes: one
+    // of those refused on a connection of its own would ask for the password before the first
+    // message is opened, and its text would never come.
+    eventually("the account at rest", || server.data.lock().unwrap().calls.iter().any(|c| c == "Subscribe"));
     let keys: Vec<MessageKey> = (0..3).map(|i| key_of(&store, &format!("M{i}"))).collect();
     {
         let mut d = server.data.lock().unwrap();
