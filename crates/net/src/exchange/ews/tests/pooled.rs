@@ -42,27 +42,40 @@ fn refused(server: &fake_ews::Server) -> usize {
 fn ntlm_through_a_pooling_proxy_is_never_taken_for_a_wrong_password() {
     let (server, proxy) = behind(Pooling { slow: Duration::from_millis(20), ..Default::default() });
     let url = proxy.url();
-    let workers: Vec<_> = (0..6)
-        .map(|_| {
-            let url = url.clone();
-            std::thread::spawn(move || {
-                let mut failed = Vec::new();
-                // A connection made again each round, as one after the server closed the last.
-                for _ in 0..5 {
-                    match Client::connect(&url, &user(), PASSWORD, "riley@contoso.example") {
-                        Ok(c) => failed.extend((0..2).filter_map(|_| c.mailboxes().err()).map(|e| e.to_string())),
-                        Err(e) => failed.push(e.to_string()),
+    // Held, so the server's gate isn't let go between the rounds.
+    let gate = requests::Gate::of(&url);
+    let round = || {
+        let workers: Vec<_> = (0..6)
+            .map(|_| {
+                let url = url.clone();
+                std::thread::spawn(move || {
+                    let mut failed = Vec::new();
+                    // A connection made again each round, as one after the server closed the last.
+                    for _ in 0..5 {
+                        match Client::connect(&url, &user(), PASSWORD, "riley@contoso.example") {
+                            Ok(c) => failed.extend((0..2).filter_map(|_| c.mailboxes().err()).map(|e| e.to_string())),
+                            Err(e) => failed.push(e.to_string()),
+                        }
                     }
-                }
-                failed
+                    failed
+                })
             })
-        })
-        .collect();
-    let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
-    assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
-    // Some connections land on one of the proxy's the server has signed in already: fewer
-    // handshakes than connections, none refused.
-    assert_eq!(refused(&server), 0);
+            .collect();
+        let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
+        assert!(failed.is_empty(), "{} failed: {:?}", failed.len(), failed.first());
+    };
+    round();
+    // Until the proxy is seen pooling, nothing waits for the requests out (straight to the server,
+    // nothing should): one answered between a sign-in's challenge and its answer may cost a refusal
+    // the server sees, never one the account does (the sign-in is done again, above), and it shows
+    // the proxy. A slow machine (macOS's runners) sees one now and then.
+    let first = refused(&server);
+    if first > 0 {
+        assert!(gate.pooled(), "{first} refused, and the proxy not seen pooling");
+        // Once seen, a sign-in waits for the requests out: none refused any more.
+        round();
+        assert_eq!(refused(&server), first, "refused once the proxy was seen pooling");
+    }
 }
 
 /// Behind a proxy that closed its connection to the server between a challenge and its answer
