@@ -1,0 +1,1 @@
+[{"account":"imap:1","message_id":"a1b2c3@studio.example","follow_up":{"due":1796515200,"reminder":1796547600},"flagged":true,"since":1796428800},{"account":"ews:2","message_id":"x@y","since":1796428800}]

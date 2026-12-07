@@ -1,0 +1,2 @@
+<first@studio.example> <second@studio.example>
+	<third@studio.example>
