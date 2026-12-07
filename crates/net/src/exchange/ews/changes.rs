@@ -5,6 +5,10 @@
 
 use super::*;
 
+mod between;
+
+pub use between::{COPIES_LOOKED_AT, CopySource, copies_listed, copy_source_read};
+
 fn item_ids(ids: &[String]) -> String {
     ids.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect()
 }
@@ -303,17 +307,16 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // Exchange keeps the last thing done, which the next one replaces (the engine takes one
         // arrow off before it puts the other on); other keywords (`$Pinned`) are this computer's.
         Op::SetFlag { .. } | Op::SetKeyword { .. } => Ok(()),
+        // Moved by the server; into another mailbox, where it won't move them, by a checked
+        // copy ([`between::move_items`]).
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
-            let moving: Vec<String> = ids(keys).into_iter().filter(|(_, from)| from != to).map(|(id, _)| id).collect();
-            for chunk in moving.chunks(BATCH) {
-                c.call_all_present(&format!(
-                    "<m:MoveItem><m:ToFolderId>{}</m:ToFolderId><m:ItemIds>{}</m:ItemIds></m:MoveItem>",
-                    folder_ref(Some(&dest)),
-                    item_ids(chunk)
-                ))?;
-            }
-            Ok(())
+            let moving: Vec<(String, String)> = ids(keys)
+                .into_iter()
+                .filter(|(_, from)| from != to)
+                .map(|(id, from)| (id, st.mailbox(&from).map(str::to_string).unwrap_or_default()))
+                .collect();
+            between::move_items(c, &moving, &dest)
         }
         // Deleted for good as Outlook in Cached Exchange Mode deletes (Shift+Delete, Delete in
         // Deleted Items, emptying a folder): into Recoverable Items, where Recover Deleted Items

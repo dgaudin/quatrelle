@@ -7,6 +7,7 @@
 
 use super::*;
 
+mod moved_across;
 mod opened;
 mod permissions;
 pub use opened::SharedFolder;

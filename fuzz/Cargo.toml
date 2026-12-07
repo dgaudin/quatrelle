@@ -14,6 +14,7 @@ bin = [
     { name = "ews", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews.rs" }, # Exchange's folder list, changes, directory, rules and answers
     { name = "ews_pim", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_pim.rs" }, # Exchange's appointments, contacts, notes, calendar shortcuts and rooms
     { name = "ews_permissions", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_permissions.rs" }, # a folder's permissions on Exchange, read and written back
+    { name = "ews_between", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_between.rs" }, # a move between two mailboxes: the message read to be copied, the copies found
     { name = "ical", bench = false, test = false, doc = false, path = "fuzz_targets/ical.rs" }, # calendar files and WebDAV replies, rooms among them
     { name = "http", bench = false, test = false, doc = false, path = "fuzz_targets/http.rs" }, # HTTP answers, downloads' ranges, GitHub's release list
     { name = "imap", bench = false, test = false, doc = false, path = "fuzz_targets/imap.rs" }, # a whole IMAP session from the server side

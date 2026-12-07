@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! EWS: mail moved between two mailboxes (the account's own and one opened here, or two opened
+//! here) when the server won't move it there itself: grommunio never does ("move/copy between
+//! stores is not supported"), and an Exchange server may refuse too (`ErrorCrossMailboxMoveCopy`).
+//! Each message is then read where it is, filed in the other mailbox as mail received, found
+//! there and checked, and only then removed where it was: at every moment one of them at least
+//! is on the server. A copy that can't be checked is taken away again and the message stays
+//! where it was; an original that can't be removed leaves both (one too many, never none).
+
+use super::*;
+
+/// The most copies of one message (by its Message-ID) a folder is looked through for.
+pub const COPIES_LOOKED_AT: usize = 100;
+
+/// Whether a `MoveItem` answer for one item is the server's refusal to move it into another mailbox.
+fn crosses(m: &El) -> bool {
+    m.attr("ResponseClass") == Some("Error") && m.text_of("ResponseCode").map(str::trim) == Some("ErrorCrossMailboxMoveCopy")
+}
+
+/// Whether a `MoveItem` answer for one item says it's gone already (a rule, another client).
+fn gone(m: &El) -> bool {
+    m.attr("ResponseClass") == Some("Error") && m.text_of("ResponseCode").map(str::trim) == Some("ErrorItemNotFound")
+}
+
+/// Move the items `moving` (each its id and its folder's id) into the folder `dest`: by
+/// `MoveItem`, a batch at a time; those the server won't move into another mailbox, one at a
+/// time by a checked copy ([`move_across`]). One already gone is passed over.
+pub(super) fn move_items(c: &Client, moving: &[(String, String)], dest: &str) -> Result<()> {
+    for chunk in moving.chunks(BATCH) {
+        let wanted: Vec<String> = chunk.iter().map(|(id, _)| id.clone()).collect();
+        let doc = c.call(&format!(
+            "<m:MoveItem><m:ToFolderId>{}</m:ToFolderId><m:ItemIds>{}</m:ItemIds></m:MoveItem>",
+            folder_ref(Some(dest)),
+            item_ids(&wanted)
+        ))?;
+        let answers = messages(&doc);
+        let mut across: Vec<&(String, String)> = Vec::new();
+        if answers.len() == chunk.len() {
+            for (item, m) in chunk.iter().zip(&answers) {
+                if crosses(m) {
+                    across.push(item);
+                } else if !gone(m) {
+                    check_message(m)?;
+                }
+            }
+        } else if answers.iter().any(|m| crosses(m)) {
+            // Which ones it refused can't be told: each asked alone (one moved already is gone).
+            for item in chunk {
+                let m = c.call(&format!(
+                    "<m:MoveItem><m:ToFolderId>{}</m:ToFolderId><m:ItemIds>{}</m:ItemIds></m:MoveItem>",
+                    folder_ref(Some(dest)),
+                    item_ids(std::slice::from_ref(&item.0))
+                ))?;
+                match messages(&m).first() {
+                    Some(m) if crosses(m) => across.push(item),
+                    Some(m) if !gone(m) => check_message(m)?,
+                    _ => {}
+                }
+            }
+        } else {
+            for m in answers.iter().filter(|m| !gone(m)) {
+                check_message(m)?;
+            }
+        }
+        for (id, from) in across {
+            move_across(c, id, from, dest)?;
+        }
+    }
+    Ok(())
+}
+
+/// What a message's copy in another mailbox needs from it: its source, whether it was read,
+/// when it was received and its Message-ID (both as the server writes them, within their
+/// limits), each when the server gives it.
+#[derive(Debug)]
+pub struct CopySource {
+    pub raw: Vec<u8>,
+    pub read: bool,
+    pub received: Option<String>,
+    pub message_id: Option<String>,
+}
+
+/// The mailbox a folder of another mailbox opened here is in (`None`: the account's own, or
+/// not known), for its requests to be anchored there.
+fn mailbox_of(c: &Client, folder: &str) -> Option<String> {
+    c.shared_roles.borrow().get(folder).map(|(address, _)| address.clone())
+}
+
+/// `f` anchored to `mailbox` when it's another's.
+fn at<T>(c: &Client, mailbox: Option<&str>, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    match mailbox {
+        Some(m) => c.anchored_to(m, f),
+        None => f(),
+    }
+}
+
+/// One message (`id`, in the folder `from`) moved into `dest`, in another mailbox, by a checked
+/// copy: read, filed there, found and checked there, and only then removed here. Once a copy may
+/// have been filed, a failure is said as final ([`NetError::Refused`]): the change isn't tried
+/// again, which would file another.
+fn move_across(c: &Client, id: &str, from: &str, dest: &str) -> Result<()> {
+    let (here, there) = (mailbox_of(c, from), mailbox_of(c, dest));
+    let original = at(c, here.as_deref(), || read_original(c, id)).map_err(|e| {
+        e.reworded(|why| format!("the message couldn't be read to be copied into the other mailbox, so it stays where it was: {why}"))
+    })?;
+    // What the folder has already of that message (a copy filed before): the new one is told
+    // apart from those when the server's answer is lost.
+    let before = match &original.message_id {
+        Some(mid) => at(c, there.as_deref(), || copies_in(c, dest, mid))?,
+        None => Vec::new(),
+    };
+    let made = at(c, there.as_deref(), || file_copy(c, &original, dest))
+        .map_err(|e| e.reworded(|why| format!("no copy of the message could be filed in the other mailbox, so it stays where it was: {why}")))?;
+    if let Err(e) = at(c, there.as_deref(), || checked_copy(c, &original, dest, made.as_ref(), &before)) {
+        return Err(NetError::Refused(format!("{}, so the message stays where it was", plain(&e))));
+    }
+    // The copy is there, as it should be: only now does the original go, as Delete puts it in
+    // its mailbox's Deleted Items (another's too: the server puts it in that mailbox's own).
+    match at(c, here.as_deref(), || {
+        c.call_all_present(&format!(
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+            item_ids(&[id.to_string()])
+        ))
+    }) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(NetError::Refused(format!(
+            "the message was copied into the other mailbox, but the original couldn't be removed, so it's in both: {}",
+            plain(&e)
+        ))),
+    }
+}
+
+/// An error's words alone (its kind aside).
+fn plain(e: &NetError) -> String {
+    match e {
+        NetError::No(s) | NetError::Later(s) | NetError::Protocol(s) | NetError::Gone(s) | NetError::Refused(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// An error said again in other words.
+trait Reworded {
+    /// For later when it was for later, else a refusal: its words made by `f` from the old ones.
+    fn reworded(self, f: impl FnOnce(String) -> String) -> NetError;
+}
+
+impl Reworded for NetError {
+    fn reworded(self, f: impl FnOnce(String) -> String) -> NetError {
+        match self {
+            NetError::Later(s) => NetError::Later(f(s)),
+            other => {
+                let words = plain(&other);
+                NetError::No(f(words))
+            }
+        }
+    }
+}
+
+/// Whether a date as the server writes it can go back to it as it is (`2026-10-19T09:00:00Z`).
+fn plain_time(t: &str) -> bool {
+    !t.is_empty() && t.len() <= 40 && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ':' | 'T' | 'Z' | '.' | '+'))
+}
+
+/// Whether a Message-ID as the server gives it can be looked for as it is (an empty one, `<>`,
+/// says the message has none).
+fn plain_message_id(m: &str) -> bool {
+    !m.trim_matches(['<', '>']).trim().is_empty() && m.len() <= 998 && !m.chars().any(char::is_control)
+}
+
+/// The message `id` read: its source and what its copy keeps of it.
+fn read_original(c: &Client, id: &str) -> Result<CopySource> {
+    let m = c.call_one(&format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:IncludeMimeContent>true</t:IncludeMimeContent>\
+         <t:AdditionalProperties><t:FieldURI FieldURI=\"message:IsRead\"/><t:FieldURI FieldURI=\"item:DateTimeReceived\"/>\
+         <t:FieldURI FieldURI=\"message:InternetMessageId\"/></t:AdditionalProperties></m:ItemShape>\
+         <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    ))?;
+    copy_source_read(&m)
+}
+
+/// A `GetItem` answer's message (its response message, `m`) read to be copied: its source,
+/// read state, date of arrival and Message-ID. Without a source or a read state, an error.
+pub fn copy_source_read(m: &El) -> Result<CopySource> {
+    let it = m.find("Items").and_then(|i| i.kids.first()).ok_or_else(|| NetError::Protocol("the server didn't give the message".into()))?;
+    let mime = it.child("MimeContent").ok_or_else(|| NetError::Protocol("the message has no source".into()))?;
+    let raw = unb64(&mime.text).filter(|r| !r.is_empty()).ok_or_else(|| NetError::Protocol("a damaged message source".into()))?;
+    let read = match it.text_of("IsRead").map(str::trim) {
+        Some("true") => true,
+        Some("false") => false,
+        _ => return Err(NetError::Protocol("the server didn't say whether the message was read".into())),
+    };
+    let received = it.text_of("DateTimeReceived").map(str::trim).filter(|t| plain_time(t)).map(str::to_string);
+    let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m)).map(str::to_string);
+    Ok(CopySource { raw, read, received, message_id })
+}
+
+/// The messages of the folder `dest` with the Message-ID `mid`: each its id and whether it's read.
+fn copies_in(c: &Client, dest: &str, mid: &str) -> Result<Vec<(String, bool)>> {
+    let m = c.call_one(&format!(
+        "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+         <t:FieldURI FieldURI=\"message:IsRead\"/></t:AdditionalProperties></m:ItemShape>\
+         <m:IndexedPageItemView MaxEntriesReturned=\"{COPIES_LOOKED_AT}\" Offset=\"0\" BasePoint=\"Beginning\"/>\
+         <m:Restriction><t:IsEqualTo><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
+         <t:FieldURIOrConstant><t:Constant Value=\"{}\"/></t:FieldURIOrConstant></t:IsEqualTo></m:Restriction>\
+         <m:ParentFolderIds><t:FolderId Id=\"{}\"/></m:ParentFolderIds></m:FindItem>",
+        esc(mid),
+        esc(dest)
+    ))?;
+    Ok(copies_listed(&m))
+}
+
+/// The messages a `FindItem` answer's response message (`m`) lists: each its id and whether
+/// it's read, [`COPIES_LOOKED_AT`] at most.
+pub fn copies_listed(m: &El) -> Vec<(String, bool)> {
+    let items = m.find("Items").map(|i| i.kids.as_slice()).unwrap_or_default();
+    items
+        .iter()
+        .take(COPIES_LOOKED_AT)
+        .filter_map(|it| {
+            let id = it.child("ItemId").and_then(|i| i.attr("Id")).filter(|i| !i.is_empty())?;
+            Some((id.to_string(), it.text_of("IsRead").map(str::trim) == Some("true")))
+        })
+        .collect()
+}
+
+/// What filing a copy gave: its id, when the server's answer said it; `None` when the answer
+/// was lost on the way (it may have been filed).
+type Made = Option<String>;
+
+/// The copy filed in `dest` as mail received (never a draft), read or not as the original and
+/// with its date of arrival: on a connection of its own, and never asked again once it went out
+/// whole (with no answer, it may have been filed).
+fn file_copy(c: &Client, original: &CopySource, dest: &str) -> Result<Made> {
+    let flags = if original.read { 1 } else { 0 };
+    let received = original
+        .received
+        .as_deref()
+        .map(|t| {
+            format!(
+                "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x0E06\" PropertyType=\"SystemTime\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
+                esc(t)
+            )
+        })
+        .unwrap_or_default();
+    *c.conn.borrow_mut() = None;
+    c.once.set(true);
+    let answer = c.call_one(&format!(
+        "<m:CreateItem MessageDisposition=\"SaveOnly\"><m:SavedItemFolderId><t:FolderId Id=\"{}\"/></m:SavedItemFolderId>\
+         <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>\
+         <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x0E07\" PropertyType=\"Integer\"/><t:Value>{flags}</t:Value></t:ExtendedProperty>\
+         {received}</t:Message></m:Items></m:CreateItem>",
+        esc(dest),
+        b64(&original.raw)
+    ));
+    c.once.set(false);
+    let lost = c.lost.get();
+    match answer {
+        Ok(m) => Ok(Some(m.find("ItemId").and_then(|i| i.attr("Id")).filter(|i| !i.is_empty()).map(str::to_string).unwrap_or_default())),
+        Err(e) if lost => {
+            log::info!("ews: a copy filed in another mailbox had its answer lost ({}); looked for there", plain(&e));
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The copy found in `dest` (by the id its filing gave, else as the one message with the
+/// original's Message-ID that wasn't there `before`) and given the original's read state. Not
+/// found, or its state not taken, it's taken away again (into the Recoverable Items of the
+/// mailbox, out of sight); an error says what.
+fn checked_copy(c: &Client, original: &CopySource, dest: &str, made: Option<&String>, before: &[(String, bool)]) -> Result<()> {
+    let given = made.filter(|m| !m.is_empty());
+    let Some(mid) = original.message_id.as_deref() else {
+        // Without a Message-ID, only the id its filing gave finds it.
+        let Some(copy) = given else {
+            return Err(NetError::No("the other mailbox's answer was lost, and its copy can't be told apart (a copy may be there too)".into()));
+        };
+        return match read_state(c, copy).and_then(|read| set_read(c, copy, read, original.read)) {
+            Ok(()) => Ok(()),
+            Err(e) => Err(retired(c, copy, &format!("the message's copy in the other mailbox couldn't be checked ({})", plain(&e)))),
+        };
+    };
+    let found = match copies_in(c, dest, mid) {
+        Ok(found) => found,
+        Err(e) => {
+            let why = format!("the message's copy in the other mailbox couldn't be looked for ({})", plain(&e));
+            return Err(match given {
+                Some(copy) => retired(c, copy, &why),
+                None => NetError::No(format!("{why} (a copy may be there too)")),
+            });
+        }
+    };
+    let new: Vec<&(String, bool)> = found.iter().filter(|(id, _)| !before.iter().any(|(b, _)| b == id)).collect();
+    let copy = match given.and_then(|g| found.iter().find(|(id, _)| id == g)) {
+        Some(copy) => copy,
+        None => match new.as_slice() {
+            [one] => *one,
+            [] => {
+                let why = "the message's copy wasn't found in the other mailbox";
+                return Err(match given {
+                    Some(copy) => retired(c, copy, why),
+                    None => NetError::No(why.into()),
+                });
+            }
+            _ => {
+                return Err(NetError::No(
+                    "the message's copy in the other mailbox can't be told apart from others there (a copy may be there too)".into(),
+                ));
+            }
+        },
+    };
+    if let Err(e) = set_read(c, &copy.0, copy.1, original.read) {
+        return Err(retired(c, &copy.0, &format!("the message's copy in the other mailbox couldn't be given its read state ({})", plain(&e))));
+    }
+    Ok(())
+}
+
+/// Whether the message `id` is read, as the server says.
+fn read_state(c: &Client, id: &str) -> Result<bool> {
+    let m = c.call_one(&format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"message:IsRead\"/>\
+         </t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    ))?;
+    match m.find("IsRead").map(|r| r.text.trim()) {
+        Some("true") => Ok(true),
+        Some("false") => Ok(false),
+        _ => Err(NetError::Protocol("the server didn't say whether the copy was read".into())),
+    }
+}
+
+/// The copy `id`, read or not as `is`, made read or not as `wanted`, and seen so.
+fn set_read(c: &Client, id: &str, is: bool, wanted: bool) -> Result<()> {
+    if is == wanted {
+        return Ok(());
+    }
+    c.call_all(&format!(
+        "<m:UpdateItem MessageDisposition=\"SaveOnly\" ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange>\
+         <t:ItemId Id=\"{}\"/><t:Updates><t:SetItemField><t:FieldURI FieldURI=\"message:IsRead\"/><t:Message><t:IsRead>{wanted}</t:IsRead>\
+         </t:Message></t:SetItemField></t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+        esc(id)
+    ))?;
+    if read_state(c, id)? != wanted {
+        return Err(NetError::No("the server didn't keep it".into()));
+    }
+    Ok(())
+}
+
+/// The copy `id` taken away again (`why` it is), into its mailbox's Recoverable Items: the
+/// error to give, which says when it couldn't be.
+fn retired(c: &Client, id: &str, why: &str) -> NetError {
+    match c
+        .call_all_present(&format!("<m:DeleteItem DeleteType=\"SoftDelete\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(&[id.to_string()])))
+    {
+        Ok(_) => NetError::No(why.to_string()),
+        Err(e) => {
+            log::warn!("ews: a copy filed in another mailbox couldn't be taken away again: {}", quatrelle_model::job::refusal_for_log(&plain(&e)));
+            NetError::No(format!("{why}, and that copy couldn't be taken away again ({})", plain(&e)))
+        }
+    }
+}

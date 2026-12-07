@@ -392,6 +392,14 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   it (`Job::SyncFolder`), and it's listed only (`SyncOptions::list_only`: its newest 500, Show
   more for more, nothing downloaded ahead, no state asked for). What an earlier pass kept of
   one beyond that is let go at the next full pass, and its numbers with it.
+- **Mail moved between mailboxes** (EWS, `exchange/ews/changes/between.rs`; Graph,
+  `exchange/graph/between.rs`): the server's own move is tried first. One that refuses it
+  (`ErrorCrossMailboxMoveCopy`) gets a checked copy: the message read whole, filed in the other
+  mailbox's folder with its read state and date of arrival (never as a draft), found there again
+  and checked, and only then the original put in its own mailbox's Deleted Items. A copy that
+  fails or can't be checked is taken back and the original stays; an original that can't be
+  removed leaves both, and that is said; a filing whose answer was lost is never sent again. The
+  copy, under its Message-ID, isn't announced as new mail where it arrives (`Session::moved_across`).
 - **The online archive** (`Folder::archive`; Exchange's archive mailbox, Outlook's "Online
   Archive"): read on the server, never synced, nothing of it kept, as Outlook's Cached Exchange
   Mode never caches it. Autodiscover names it (`AlternativeMailbox` of type `Archive`,

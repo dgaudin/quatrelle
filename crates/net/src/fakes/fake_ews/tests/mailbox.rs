@@ -7,6 +7,7 @@
 use super::*;
 
 mod archive;
+mod between;
 mod permissions;
 mod public_pages;
 mod rules;

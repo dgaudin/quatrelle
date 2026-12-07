@@ -744,7 +744,7 @@ use autodiscover::{
     alternative_mailboxes, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp, autodiscover_urls, clean_name,
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as};
-pub use changes::{append, apply_remote, copy_folder, send, vote};
+pub use changes::{COPIES_LOOKED_AT, CopySource, append, apply_remote, copies_listed, copy_folder, copy_source_read, send, vote};
 pub use listening::{Heard, LATE_AFTER_SECS, Listener};
 pub use marks::marks_listed;
 use marks::{Found, flags, kind_of, take_marks};

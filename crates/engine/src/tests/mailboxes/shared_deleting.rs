@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: Delete in another mailbox opened in an Exchange account. Mail goes to that
 //! mailbox's own Deleted Items; in those, or in a mailbox that has none, it's deleted for good,
-//! as Outlook does (the window asks first).
+//! as Outlook does (the window asks first). Mail moved between that mailbox and the account's
+//! isn't new mail where it arrives.
 
 use super::*;
 use quatrelle_model::{Folder, MessageKey, Op};
@@ -112,5 +113,46 @@ fn a_refusal_to_put_mail_in_deleted_items_leaves_the_question_to_the_window() {
     assert!(gone, "{jobs:?}");
     assert!(s.run("mail.deleteRefused", &json!({"keys": ids})).is_err(), "no longer here");
     assert!(s.run("mail.deleteRefused", &json!({"keys": ["not a key"]})).is_err());
+    done(s);
+}
+
+/// Gap 4: mail moved from Support's Inbox into the account's arrives there as a new message (a
+/// new key, its Message-ID kept): the server filed it, or Quatrelle filed a copy and removed the
+/// original. It isn't announced as new mail, whatever its date and read state; mail that really
+/// arrives then still is.
+#[test]
+fn mail_moved_in_from_another_mailbox_isnt_announced_when_it_arrives() {
+    let (mut s, id) = session("shared-moving");
+    let store = s.store.clone().unwrap();
+    let message = |folder: &str, uid: u32, subject: &str, mid: &str| quatrelle_model::Summary {
+        key: MessageKey { account: id.clone(), folder: folder.into(), validity: 9, uid },
+        subject: subject.into(),
+        message_id: mid.into(),
+        date: NOW - 60,
+        received: NOW - 60,
+        ..Default::default()
+    };
+    let listed = |s: &mut Session, folder: &str, messages: Vec<quatrelle_model::Summary>| {
+        let uid_next = messages.iter().map(|m| m.key.uid).max().unwrap_or(0) + 1;
+        store.save_folder(&id, folder, &quatrelle_store::FolderState { validity: 9, uid_next, highest_modseq: 0, messages, window: 0 }).unwrap();
+        s.apply(Event::FolderChanged { account: id.clone(), folder: folder.into() });
+    };
+    listed(&mut s, "INBOX", vec![message("INBOX", 1, "Earlier", "earlier@x")]);
+    listed(&mut s, "Support/Inbox", vec![message("Support/Inbox", 1, "Ticket 7", "ticket7@x")]);
+    s.run("folder.open", &json!({"account": id, "folder": "Support/Inbox"})).unwrap();
+    let key = s.list.first().map(|m| m.key.to_id()).unwrap();
+    s.run("list.select", &json!({"key": key})).unwrap();
+    s.run("mail.move", &json!({"folder": "INBOX"})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::Move { to, .. }, .. } if to == "INBOX")), "{jobs:?}");
+    // The worker reads the account's Inbox: the ticket under a new key.
+    listed(&mut s, "INBOX", vec![message("INBOX", 2, "Ticket 7", "ticket7@x"), message("INBOX", 1, "Earlier", "earlier@x")]);
+    assert!(s.take_new_mail().is_empty(), "moved in, not new mail");
+    listed(
+        &mut s,
+        "INBOX",
+        vec![message("INBOX", 3, "Just in", "new@x"), message("INBOX", 2, "Ticket 7", "ticket7@x"), message("INBOX", 1, "Earlier", "earlier@x")],
+    );
+    assert_eq!(s.take_new_mail().iter().map(|m| m.subject.as_str()).collect::<Vec<_>>(), ["Just in"]);
     done(s);
 }

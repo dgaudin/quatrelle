@@ -6,6 +6,7 @@
 use super::*;
 
 mod availability;
+pub(super) mod between;
 mod finding;
 pub(super) mod folders;
 mod grommunio;
@@ -378,6 +379,13 @@ impl Data {
                         continue;
                     }
                     let draft = m.children("ExtendedProperty").any(|p| p.text_of("Value") == Some("8"));
+                    // Read or not, and received when, as its properties say (a copy filed in
+                    // another mailbox); or not kept at all, or kept wrong, as a test asks.
+                    let (mut read, received) = between::filed_state(&m);
+                    if !send && self.between.create_refused.contains(&folder) {
+                        out.push(err("ErrorAccessDenied"));
+                        continue;
+                    }
                     // Voting buttons sent with it (the verb stream, PidLidVerbStream).
                     let verbs = m
                         .children("ExtendedProperty")
@@ -392,6 +400,14 @@ impl Data {
                         continue;
                     }
                     let id = self.id("I");
+                    if !send && self.between.creates_dropped {
+                        out.push(ok(format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>")));
+                        continue;
+                    }
+                    if !send && self.between.creates_wrong_read {
+                        read = !read;
+                        self.between.stuck_read.push(id.clone());
+                    }
                     if send {
                         self.delivered.push(self.grommunio.delivered(&raw));
                         self.sent.push(raw.clone());
@@ -401,14 +417,14 @@ impl Data {
                         id: id.clone(),
                         folder: folder.clone(),
                         raw,
-                        read: true,
+                        read,
                         flagged: false,
                         complete: false,
                         complete_time: None,
                         follow_up: Default::default(),
                         verb: super::Verb::default(),
                         draft,
-                        received: "2026-10-15T12:00:00Z".into(),
+                        received: received.unwrap_or_else(|| "2026-10-15T12:00:00Z".into()),
                         voting: verbs,
                         vote: String::new(),
                         categories: Vec::new(),
@@ -440,6 +456,10 @@ impl Data {
             "MoveItem" => {
                 let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
                 for id in ids(op.child("ItemIds")) {
+                    if self.refuses_move_between(&id, &to) {
+                        out.push(err("ErrorCrossMailboxMoveCopy").replace("</m:R>", "<m:Items/></m:R>"));
+                        continue;
+                    }
                     if let Some(new) = self.move_pim_item(&id, &to) {
                         out.push(ok(format!("<m:Items><t:Item><t:ItemId Id=\"{new}\" ChangeKey=\"ck\"/></t:Item></m:Items>")));
                         continue;

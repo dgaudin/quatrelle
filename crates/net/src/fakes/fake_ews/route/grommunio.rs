@@ -68,6 +68,10 @@ pub struct Grommunio {
     /// Another mailbox's folders are all listed (`FindFolder` Deep), those the account may not
     /// read too, said so by their rights (`Read` false); reading them is refused as on Exchange.
     pub lists_unreadable_folders: bool,
+    /// `MoveItem` into another mailbox's folder is refused (`E-3186` `ErrorCrossMailboxMoveCopy`,
+    /// "move/copy between stores is not supported", `<m:Items/>`); filing a copy there
+    /// (`CreateItem`) and deleting the original are taken.
+    pub refuses_moves_between_mailboxes: bool,
 }
 
 impl Grommunio {
@@ -94,6 +98,7 @@ impl Grommunio {
             single_im_address: true,
             strips_unknown_headers_on_delivery: true,
             lists_unreadable_folders: true,
+            refuses_moves_between_mailboxes: true,
             ..Default::default()
         }
     }

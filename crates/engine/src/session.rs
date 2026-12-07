@@ -176,6 +176,9 @@ pub struct Session {
     /// ([`Op::MoveToDeletedItems`]): back where it was, the window asks whether to delete it for
     /// good ([`Session::take_refused_delete`]).
     pub(crate) refused_deletes: Vec<MessageKey>,
+    /// Mail moved into another mailbox than its own, by Message-ID (when, the account): its copy
+    /// there isn't new mail ([`Session::not_moved_across`]).
+    pub(crate) moved_across: std::collections::VecDeque<(i64, String, String)>,
     /// The message list's headings collapsed (View › Expand/Collapse), their mail hidden.
     pub(crate) folded: Folded,
     /// The active search (query text and scope).

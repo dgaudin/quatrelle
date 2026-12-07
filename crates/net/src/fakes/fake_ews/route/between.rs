@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The fake EWS server's moves between two mailboxes (the account's and another's, or two
+//! others'): refused as grommunio refuses them (`ErrorCrossMailboxMoveCopy`, "move/copy between
+//! stores is not supported"), as an Exchange server may too; and the ways the copy a client
+//! files in their place can go wrong, for its tests.
+
+use super::*;
+
+/// How the fake takes mail moved between mailboxes, and the copies filed in their place.
+#[derive(Clone, Debug, Default)]
+pub struct Between {
+    /// `MoveItem` into another mailbox's folder is refused (`ErrorCrossMailboxMoveCopy`), as an
+    /// Exchange server may refuse it; grommunio always does ([`Grommunio::refuses_moves_between_mailboxes`]).
+    pub refused: bool,
+    /// Folders `CreateItem` won't file a message in (`ErrorAccessDenied`), by id.
+    pub create_refused: Vec<String>,
+    /// `CreateItem` says a message is filed, and keeps nothing.
+    pub creates_dropped: bool,
+    /// A message filed is kept read when asked unread and unread when asked read, and the
+    /// `UpdateItem`s of its read state are let go.
+    pub creates_wrong_read: bool,
+    /// The messages filed so ([`Between::creates_wrong_read`]), by id.
+    pub stuck_read: Vec<String>,
+    /// The next messages filed (`CreateItem` `SaveOnly`) are filed, then the connection closed
+    /// before the answer (a laptop asleep, a VPN gone), this many times.
+    pub creates_cut: usize,
+}
+
+impl Data {
+    /// The mailbox a folder is in: its owner's address, empty for the account's own.
+    fn mailbox_of(&self, folder: &str) -> &str {
+        self.folders.iter().find(|f| f.id == folder).map(|f| f.owner.as_str()).unwrap_or_default()
+    }
+
+    /// Whether `MoveItem` of the item `id` into the folder `to` is refused: it would go into
+    /// another mailbox than its own.
+    pub(super) fn refuses_move_between(&self, id: &str, to: &str) -> bool {
+        if !self.between.refused && !self.grommunio.refuses_moves_between_mailboxes {
+            return false;
+        }
+        let Some(from) = self.items.iter().find(|i| i.id == id).map(|i| i.folder.as_str()) else { return false };
+        !self.mailbox_of(from).eq_ignore_ascii_case(self.mailbox_of(to))
+    }
+}
+
+/// A message's state as `CreateItem` files it: read unless its flags (`PidTagMessageFlags`,
+/// 0x0E07) say unread (a draft is kept read, as the fake always kept it), and received when
+/// `PidTagMessageDeliveryTime` (0x0E06) says.
+pub(super) fn filed_state(m: &El) -> (bool, Option<String>) {
+    let prop = |tag: &str| {
+        m.children("ExtendedProperty")
+            .find(|p| p.child("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(|t| t.eq_ignore_ascii_case(tag)))
+            .and_then(|p| p.text_of("Value"))
+            .map(str::trim)
+    };
+    let flags = prop("0x0E07").and_then(|v| v.parse::<i64>().ok());
+    let read = flags.is_none_or(|f| f & 1 != 0 || f & 8 != 0);
+    (read, prop("0x0E06").filter(|v| !v.is_empty()).map(str::to_string))
+}

@@ -271,6 +271,8 @@ impl Session {
             None => Vec::new(),
         };
         self.seen_uid.insert(k, max);
+        // Moved here from another mailbox (its copy, under a new key): not new mail.
+        let arrived = self.not_moved_across(account, arrived);
         // Junk from safe senders goes back to the Inbox (and is seen arriving there).
         if role == Some(FolderRole::Junk) {
             self.rescue_arrived(&arrived);

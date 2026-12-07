@@ -150,12 +150,15 @@ impl Data {
                 out.push(ok(format!("<m:Items><t:CalendarItem><t:ItemId Id=\"{id}\" ChangeKey=\"ck2\"/></t:CalendarItem></m:Items>")));
                 continue;
             }
+            let stuck = self.between.stuck_read.contains(&id);
             let Some(it) = self.items.iter_mut().find(|i| i.id == id) else {
                 out.push(err("ErrorItemNotFound"));
                 continue;
             };
             for u in ch.child("Updates").map(|u| u.kids.clone()).unwrap_or_default() {
-                if let Some(r) = u.find("IsRead") {
+                if let Some(r) = u.find("IsRead")
+                    && !stuck
+                {
                     it.read = r.text == "true";
                 }
                 super::take_flag_update(it, &u);

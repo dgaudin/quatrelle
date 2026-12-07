@@ -720,8 +720,9 @@ impl Worker {
                 }
                 // A folder the change names may be one the last listing missed (one just renamed
                 // or made, after a listing that failed): listed again, the change is tried once
-                // more before it counts as refused, rather than dropped for want of its id.
-                Err(_) if !retried && op_names_folder(&op) && self.relist() => retried = true,
+                // more before it counts as refused, rather than dropped for want of its id. Not one
+                // that said it's final (a move between mailboxes that filed a copy already).
+                Err(e) if !matches!(e, NetError::Refused(_)) && !retried && op_names_folder(&op) && self.relist() => retried = true,
                 Err(e) => {
                     retried = false;
                     self.waiting = None;
