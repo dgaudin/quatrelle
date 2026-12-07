@@ -550,14 +550,15 @@ fn line_of(entries: impl Iterator<Item = String>) -> String {
     if entries.is_empty() { String::new() } else { format!("{}; ", entries.join("; ")) }
 }
 
-/// The required (or optional) guests, as the lines show them: `Name <address>, …`.
+/// The required (or optional) guests, as the lines show them: `Name <address>; …; `, a separator
+/// after the last too, so each is a chip and none reads as still being typed (issue #378).
 fn guest_list(attendees: &[quatrelle_engine::model::ical::Attendee], optional: bool) -> String {
-    attendees
-        .iter()
-        .filter(|a| !a.is_resource() && a.is_optional() == optional)
-        .map(|a| if a.name.is_empty() { a.email.clone() } else { format!("{} <{}>", a.name, a.email) })
-        .collect::<Vec<_>>()
-        .join(", ")
+    line_of(
+        attendees
+            .iter()
+            .filter(|a| !a.is_resource() && a.is_optional() == optional)
+            .map(|a| if a.name.is_empty() { a.email.clone() } else { format!("{} <{}>", a.name, a.email) }),
+    )
 }
 
 pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {

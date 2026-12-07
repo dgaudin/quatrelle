@@ -147,7 +147,10 @@ fn meeting_with(s: &Session, who: Option<&quatrelle_engine::Person>) -> Dialog {
     if let Dialog::Event(f) = &mut d {
         f.inviting = true;
         if let Some(e) = who.and_then(|p| p.card.emails.first()) {
-            f.guests = quatrelle_engine::model::EmailAddress::new(who.map(|p| p.card.display()).unwrap_or_default(), e.value.trim()).to_string();
+            f.guests = quatrelle_engine::model::addr::format_field(&[quatrelle_engine::model::EmailAddress::new(
+                who.map(|p| p.card.display()).unwrap_or_default(),
+                e.value.trim(),
+            )]);
         }
     }
     d

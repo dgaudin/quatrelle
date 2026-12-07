@@ -331,3 +331,41 @@ fn a_lists_members_are_checked_as_any_entry() {
     assert!(moved.len() == 1 && moved[0].address == "room.seine@contoso.example", "{moved:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Issue #378: a saved meeting opened again shows every guest in Required as a chip — the last
+/// was text, `Name <address>` on a line of its own, the form having been filled with no separator
+/// after it. Reply with meeting fills it the same way.
+#[test]
+fn a_reopened_meetings_last_guest_is_a_chip() {
+    let (mut a, dir) = app("guest-chips-reopened");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let made = a.session.run(
+        "event.create",
+        &json!({"summary": "Stand-up", "start": "2026-10-20T10:00", "end": "2026-10-20T10:30",
+            "attendees": "Zoe Park <zoe@studio.example>, \"Lee, Ann\" <ann@x.example>, Kim Bo <kim@x.example>"}),
+    );
+    assert!(made.is_ok(), "{made:?}");
+    let e = a.session.agenda(NOW, NOW + 60 * 86_400).into_iter().find(|i| i.summary == "Stand-up").expect("made");
+    // As the form is filled, before any frame: a separator after the last, so each is a chip.
+    let raw = EventForm::open(&a.session, &e.uid, e.occurrence).expect("opened");
+    assert!(raw.guests.ends_with("; "), "a separator after the last: {}", raw.guests);
+    a.ui.dialog = Some(Dialog::Event(Box::new(raw)));
+    frames(&ctx, &mut a, 3);
+    let f = form(&a);
+    let field = meeting_field(f.window, "required");
+    let pieces = a.ui.people.pieces(field);
+    let chips = pieces.iter().filter(|p| matches!(p, Piece::Chip { .. })).count();
+    let texts = pieces.iter().filter(|p| matches!(p, Piece::Text { .. })).count();
+    assert_eq!((chips, texts), (3, 0), "every guest a chip, none still being typed: {}", f.guests);
+    // Saved again as it is: the same three guests.
+    let sent = f.params()["attendees"].as_str().unwrap_or_default().to_string();
+    assert_eq!(quatrelle_engine::model::addr::parse_list(&sent).map(|l| l.len()), Ok(3), "{sent}");
+    // Reply with meeting: the people the message went to, each a chip too.
+    let k = a.session.list.first().map(|m| m.key.clone()).expect("a message");
+    a.run("list.open", json!({"key": k.to_id()}));
+    let parsed = a.session.reading.as_ref().and_then(|r| r.parsed.clone()).expect("read");
+    let Dialog::Event(mf) = Dialog::meeting_from(&a.session, &parsed) else { panic!("not the event form") };
+    assert!(mf.guests.is_empty() || mf.guests.ends_with("; "), "{}", mf.guests);
+    let _ = std::fs::remove_dir_all(dir);
+}

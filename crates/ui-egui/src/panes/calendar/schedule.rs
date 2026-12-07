@@ -642,7 +642,7 @@ pub(super) fn meeting(s: &Session, pick: &Pick) -> Option<Action> {
                 f.add_room(&row_name(&row), &row.email);
             } else {
                 let guest = quatrelle_engine::model::EmailAddress { name: row_name(&row), email: row.email.clone() };
-                f.guests = quatrelle_engine::model::addr::format_list(&[guest]);
+                f.guests = quatrelle_engine::model::addr::format_field(&[guest]);
             }
         }
     }

@@ -93,9 +93,14 @@ impl AttendeesUi {
             self.error = Some(tf!("Not an address: {what}", what = bad));
             return false;
         }
-        let tidy = |line: &str| line.trim().trim_end_matches([';', ',']).trim().to_string();
-        f.guests = tidy(&self.required);
-        f.optional = tidy(&self.optional);
+        // A separator after the last, as after the others: each is a chip, none still being
+        // typed (issue #378).
+        let field_line = |line: &str| {
+            let to = line.trim().trim_end_matches([';', ',']).trim_end();
+            if to.is_empty() { String::new() } else { format!("{to}; ") }
+        };
+        f.guests = field_line(&self.required);
+        f.optional = field_line(&self.optional);
         f.book_only(&people.addressees(meeting_field(f.window, Line::Resources.row())));
         true
     }
