@@ -5,6 +5,7 @@
 
 use crate::*;
 
+mod asking;
 mod attachments;
 mod pictures;
 mod teams;
@@ -14,31 +15,7 @@ impl MailApp {
     /// New mail and Teams' new messages: desktop notifications, and the unread count in the window
     /// title.
     pub(crate) fn announce(&mut self, ctx: &egui::Context) {
-        // An account with no password kept (a portable copy's, at each start) asks for it, one
-        // at a time, when nothing else is open.
-        if self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_password.is_empty() {
-            let id = self.session.ask_password.remove(0);
-            if let Some(a) = self.session.account(&id).filter(|a| matches!(a.status, quatrelle_engine::model::SyncStatus::NeedsPassword { .. })) {
-                self.ui.dialog = Some(Dialog::password(&a.config));
-            }
-        }
-        // A server proposed another domain: asked one at a time, when nothing else is open. Unlike
-        // the password, whatever the account's status says: a question from the calendars' or
-        // contacts' discovery comes while its mail is online.
-        // One whose account went or whose site was allowed meanwhile has nothing to ask.
-        while self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_trust.is_empty() {
-            let (account, site) = self.session.ask_trust.remove(0);
-            if self.session.account(&account).is_some_and(|a| !a.config.trusted_domains.contains(&site)) {
-                self.ui.dialog = Some(Dialog::trust_domain(&account, &site));
-            }
-        }
-        // A data file changed while its import was stopped: asked once, when nothing else is open.
-        while self.ui.dialog.is_none() && self.ui.backstage.is_none() && !self.session.ask_import.is_empty() {
-            let account = self.session.ask_import.remove(0);
-            if self.session.account(&account).is_some() {
-                self.ui.dialog = Some(Dialog::ImportChanged { account });
-            }
-        }
+        self.ask_waiting();
         self.open_files_come();
         let news = self.session.take_new_mail();
         if !news.is_empty() {
