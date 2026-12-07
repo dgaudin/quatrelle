@@ -1895,6 +1895,7 @@ month	May	مايو
 	the password is wrong, or it isn't a certificate file	كلمة المرور خاطئة، أو أن الملف ليس ملف شهادة
 	the public folders to keep in sync couldn't be saved: {error}	تعذّر حفظ المجلدات العامة المطلوب مزامنتها: {error}
 	the rules couldn't be saved: {error}	تعذّر حفظ القواعد: {error}
+	{name}: the server kept only the first IM address	{name}: احتفظ الخادم بعنوان الدردشة الأول فقط
 	the server asked to try again later: {error}	طلب الخادم المحاولة لاحقًا: {error}
 	the server closed the connection: {error}	أغلق الخادم الاتصال: {error}
 	the server refused: {error}	رفض الخادم: {error}

@@ -154,6 +154,13 @@ impl Session {
             if buried_cards.contains(&at) {
                 continue;
             }
+            // Its server kept only its first instant-messaging address: the card holds what it
+            // kept, not to send again (unless they were changed here since).
+            if sync.ims_kept_first.contains(&x.card.uid) {
+                for c in p.cards.iter_mut().filter(|c| c.card.uid == x.card.uid && c.card.ims.starts_with(&x.card.ims)) {
+                    c.card.ims.clone_from(&x.card.ims);
+                }
+            }
             pushed_card(p, x);
         }
         let mut refiled = 0;
@@ -270,6 +277,10 @@ impl Session {
         self.drop_lone_occurrences(account);
         for e in sync.errors.iter().take(3) {
             self.notice_with("calendars and contacts: {error}", &[("error", e)], true);
+        }
+        let left_out = sync.pushed_cards.iter().filter(|x| sync.ims_kept_first.contains(&x.card.uid));
+        for x in left_out.take(3) {
+            self.notice_with("{name}: the server kept only the first IM address", &[("name", &x.card.display())], true);
         }
         for d in gone {
             self.keep_conflict(account, d);

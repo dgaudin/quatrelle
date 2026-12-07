@@ -1895,6 +1895,7 @@ month	May	mei
 	the password is wrong, or it isn't a certificate file	het wachtwoord is onjuist, of het is geen certificaatbestand
 	the public folders to keep in sync couldn't be saved: {error}	De openbare mappen om te synchroniseren konden niet worden opgeslagen: {error}
 	the rules couldn't be saved: {error}	De regels konden niet worden opgeslagen: {error}
+	{name}: the server kept only the first IM address	{name}: de server heeft alleen het eerste chatadres bewaard
 	the server asked to try again later: {error}	de server vraagt het later opnieuw te proberen: {error}
 	the server closed the connection: {error}	de server heeft de verbinding verbroken: {error}
 	the server refused: {error}	de server weigerde: {error}

@@ -31,9 +31,37 @@ pub(in crate::exchange::ews_pim) fn push_cards(c: &Client, pim: &Pim, out: &mut 
             None => create(c, k),
         };
         match result {
-            Ok(stored) => out.pushed_cards.push(stored),
+            Ok(mut stored) => {
+                kept_ims(c, &mut stored, out);
+                out.pushed_cards.push(stored);
+            }
             Err(e) => out.errors.push(format!("{}: {e}", k.card.display())),
         }
+    }
+}
+
+/// A contact sent with more than one instant-messaging address, read back: a server may keep
+/// only the first, without a word (grommunio; Exchange keeps three). The card sent then holds
+/// what the server kept, and [`DavSync::ims_kept_first`] says so.
+fn kept_ims(c: &Client, stored: &mut StoredCard, out: &mut DavSync) {
+    let sent = im_values(&stored.card).len();
+    if sent < 2 {
+        return;
+    }
+    let Some(id) = stored.href.strip_prefix("contact:").filter(|id| !id.is_empty()) else {
+        return;
+    };
+    let theirs = match item(c, id) {
+        Ok(it) => card_of(&it).map(|k| k.ims).unwrap_or_default(),
+        Err(e) => {
+            log::info!("{}: its instant-messaging addresses not read back ({e})", stored.card.display());
+            return;
+        }
+    };
+    if theirs.len() < sent {
+        log::info!("{}: the server kept {} of its {sent} instant-messaging addresses", stored.card.display(), theirs.len());
+        stored.card.ims = theirs;
+        out.ims_kept_first.push(stored.card.uid.clone());
     }
 }
 
@@ -175,6 +203,16 @@ fn updates(was: &Card, now: &Card, it: &El) -> Vec<String> {
     }
     if im_values(was) != im_values(now) {
         out.extend(im_updates(now, it));
+    }
+    // The second web page against what the item holds (the first is a field of its own, above).
+    let has = crate::ews::extended_text(it, "0x3A50").map_or("", str::trim);
+    if was.web_pages != now.web_pages && has != second_page(now) {
+        let personal = second_page(now);
+        out.push(if personal.is_empty() {
+            unset(PERSONAL_HOME_PAGE)
+        } else {
+            set(PERSONAL_HOME_PAGE, &format!("<t:ExtendedProperty>{PERSONAL_HOME_PAGE}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(personal)))
+        });
     }
     if was.emails != now.emails {
         out.extend(email_updates(now, it));

@@ -534,6 +534,10 @@ pub struct DavSync {
     /// uid: their size goes back to the server's (none), as said in [`DavSync::errors`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes_size_refused: Vec<String>,
+    /// Contacts sent with more than one instant-messaging address whose server kept only the
+    /// first, by uid: their card, as sent ([`DavSync::pushed_cards`]), holds what it kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ims_kept_first: Vec<String>,
     /// The server's tasks, read in full (`None`: it keeps none, so tasks stay on this
     /// computer), and the tasks stored there this time.
     #[serde(default)]

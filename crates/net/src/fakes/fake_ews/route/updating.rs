@@ -102,6 +102,7 @@ impl Data {
                 if matches!(el.name.as_str(), "Contact" | "DistributionList") {
                     match contact_updates(el, &updates) {
                         Ok(()) => {
+                            self.grommunio.kept_ims(el);
                             if let Some(slot) = self.pim.get_mut(pos) {
                                 slot.2 = item;
                             }

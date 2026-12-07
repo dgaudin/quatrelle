@@ -1898,6 +1898,7 @@ month	May	Май
 	the password is wrong, or it isn't a certificate file	неверный пароль, или это не файл сертификата
 	the public folders to keep in sync couldn't be saved: {error}	Не удалось сохранить список общедоступных папок для синхронизации: {error}
 	the rules couldn't be saved: {error}	Не удалось сохранить правила: {error}
+	{name}: the server kept only the first IM address	{name}: сервер сохранил только первый адрес мессенджера
 	the server asked to try again later: {error}	сервер просит повторить попытку позже: {error}
 	the server closed the connection: {error}	сервер закрыл соединение: {error}
 	the server refused: {error}	сервер отказал: {error}

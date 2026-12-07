@@ -1899,6 +1899,7 @@ month	May	mai
 	the password is wrong, or it isn't a certificate file	le mot de passe est incorrect, ou ce n’est pas un fichier de certificat
 	the public folders to keep in sync couldn't be saved: {error}	Les dossiers publics à synchroniser n’ont pas pu être enregistrés : {error}
 	the rules couldn't be saved: {error}	Les règles n’ont pas pu être enregistrées : {error}
+	{name}: the server kept only the first IM address	{name} : le serveur n’a gardé que la première adresse de chat
 	the server asked to try again later: {error}	le serveur demande de réessayer plus tard : {error}
 	the server closed the connection: {error}	le serveur a fermé la connexion : {error}
 	the server refused: {error}	le serveur a refusé : {error}

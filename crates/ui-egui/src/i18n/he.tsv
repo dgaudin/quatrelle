@@ -1895,6 +1895,7 @@ month	May	מאי
 	the password is wrong, or it isn't a certificate file	הסיסמה שגויה, או שזה לא קובץ אישור
 	the public folders to keep in sync couldn't be saved: {error}	לא ניתן היה לשמור את התיקיות הציבוריות לסנכרון: {error}
 	the rules couldn't be saved: {error}	לא ניתן היה לשמור את הכללים: {error}
+	{name}: the server kept only the first IM address	{name}: השרת שמר רק את כתובת הצ'אט הראשונה
 	the server asked to try again later: {error}	השרת ביקש לנסות שוב מאוחר יותר: {error}
 	the server closed the connection: {error}	השרת סגר את החיבור: {error}
 	the server refused: {error}	השרת סירב: {error}

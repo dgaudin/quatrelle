@@ -598,7 +598,7 @@ pub(crate) fn extended(it: &El, tag: &str) -> Option<i64> {
 }
 
 /// An extended property's value as text.
-fn extended_text<'a>(it: &'a El, tag: &str) -> Option<&'a str> {
+pub(crate) fn extended_text<'a>(it: &'a El, tag: &str) -> Option<&'a str> {
     it.children("ExtendedProperty")
         .find(|p| p.child("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(|t| is_tag(t, tag)))
         .and_then(|p| p.text_of("Value"))

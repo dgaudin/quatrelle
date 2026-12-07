@@ -58,8 +58,9 @@ fn a_contact_changed_here_keeps_its_names_on_the_server() {
 
 /// Three IM addresses and a web page (upstream #324) go to Exchange's entries (`ImAddress1` to
 /// `ImAddress3`, `BusinessHomePage`) in the schema's order, which the server checks, and come
-/// back; a fourth address and a second page stay here. One address taken off moves the others
-/// up, and only those entries are written; a page changed, only it.
+/// back; a second page goes to the contact's personal home page (`0x3A50`), and a fourth address
+/// stays here. One address taken off moves the others up, and only those entries are written; a
+/// page changed, only it.
 #[test]
 fn ims_and_a_web_page_go_to_their_entries() {
     let mut d = Data::default();
@@ -105,7 +106,7 @@ fn ims_and_a_web_page_go_to_their_entries() {
     let base = first.cards.iter().find(|k| k.href == href).cloned().expect("read back");
     let values = |l: &[Typed]| l.iter().map(|t| t.value.clone()).collect::<Vec<_>>();
     assert_eq!(values(&base.card.ims), ["sip:ana@contoso.example", "ana@chat.example", "ana@talk.example"]);
-    assert_eq!(values(&base.card.web_pages), ["https://ana.example"]);
+    assert_eq!(values(&base.card.web_pages), ["https://ana.example", "https://blog.example"]);
 
     // Changed here as the engine records it: the card, and how the server had it.
     let changed = |edit: &dyn Fn(&mut Card)| {
@@ -130,7 +131,7 @@ fn ims_and_a_web_page_go_to_their_entries() {
     assert!(third.errors.is_empty(), "{:?}", third.errors);
     assert_eq!(ims_there().1, "https://lima.example");
     let update = server.data.lock().unwrap().updates.last().cloned().unwrap_or_default();
-    assert!(update.contains("BusinessHomePage") && !update.contains("ImAddress"), "{update}");
+    assert!(update.contains("BusinessHomePage") && !update.contains("ImAddress") && !update.contains("0x3A50"), "{update}");
 }
 
 /// The fake refuses a new contact as Exchange does: a field out of the schema's order, an IM

@@ -1898,6 +1898,7 @@ month	May	5月
 	the password is wrong, or it isn't a certificate file	密碼錯誤，或這不是憑證檔
 	the public folders to keep in sync couldn't be saved: {error}	無法儲存要同步的公用資料夾: {error}
 	the rules couldn't be saved: {error}	無法儲存規則: {error}
+	{name}: the server kept only the first IM address	{name}: 伺服器只保留了第一個即時通訊地址
 	the server asked to try again later: {error}	伺服器要求稍後再試: {error}
 	the server closed the connection: {error}	伺服器關閉了連線: {error}
 	the server refused: {error}	伺服器拒絕: {error}

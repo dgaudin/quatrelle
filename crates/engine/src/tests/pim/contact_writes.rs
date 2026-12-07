@@ -329,3 +329,27 @@ fn a_card_moved_to_another_account_is_deleted_where_it_was_only_once_made_there(
     assert!(s.pim[&zoe].cards.iter().any(|c| c.card.uid == "cy"), "back where it was");
     done(s);
 }
+
+/// A server that kept only the first of a contact's instant-messaging addresses: the card holds
+/// that one, is no longer to send, and a notice names it.
+#[test]
+fn a_contacts_addresses_its_server_left_out_go_and_are_said() {
+    let (mut s, id) = exchange("contact-ims-kept");
+    let ims = quatrelle_model::vcard::plain_links(["sip:zoe@contoso.example", "xmpp:zoe@chat.contoso.example"]);
+    if let Some(c) = s.pim_mut(&id).cards.iter_mut().find(|c| c.card.uid == "C1") {
+        c.card.ims.clone_from(&ims);
+        c.dirty = true;
+    }
+    let sent = card(&s, &id, "C1").clone();
+    let theirs = StoredCard { dirty: false, card: Card { ims: ims[..1].to_vec(), ..sent.card.clone() }, ..sent };
+    let sync = DavSync { carddav_home: Some("ews".into()), pushed_cards: vec![theirs], ims_kept_first: vec!["C1".into()], ..Default::default() };
+    s.apply_dav(&id, &sync);
+    let k = card(&s, &id, "C1");
+    assert_eq!((&k.card.ims[..], k.dirty), (&ims[..1], false));
+    assert!(s.notices.iter().any(|n| n.text == "Zoe Park: the server kept only the first IM address"), "{:?}", s.notices);
+    // Another sync saying nothing of it: no notice again, the card as it is.
+    let notices = s.notices.len();
+    s.apply_dav(&id, &DavSync { carddav_home: Some("ews".into()), ..Default::default() });
+    assert_eq!((s.notices.len(), card(&s, &id, "C1").card.ims.len()), (notices, 1));
+    done(s);
+}

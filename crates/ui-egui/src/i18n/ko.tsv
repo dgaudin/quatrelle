@@ -1898,6 +1898,7 @@ month	May	5월
 	the password is wrong, or it isn't a certificate file	암호가 틀렸거나 인증서 파일이 아닙니다
 	the public folders to keep in sync couldn't be saved: {error}	동기화할 공용 폴더를 저장하지 못했습니다: {error}
 	the rules couldn't be saved: {error}	규칙을 저장하지 못했습니다: {error}
+	{name}: the server kept only the first IM address	{name}: 서버에 첫 번째 메신저 주소만 저장되었습니다
 	the server asked to try again later: {error}	서버가 나중에 다시 시도하라고 했습니다: {error}
 	the server closed the connection: {error}	서버가 연결을 닫았습니다: {error}
 	the server refused: {error}	서버가 거부했습니다: {error}

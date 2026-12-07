@@ -5,7 +5,8 @@
 //! read with them, the account's own and a public address book's, and changed from what the
 //! server has.
 
-use quatrelle_model::pim::Pim;
+use quatrelle_model::pim::{Pim, StoredCard};
+use quatrelle_model::vcard::{Card, plain_links};
 
 use super::*;
 
@@ -66,5 +67,43 @@ fn a_contacts_categories_and_addresses_are_read_and_changed_from_the_servers() {
         let keys: Vec<&str> =
             kept.child("PhysicalAddresses").map(|l| l.children("Entry").filter_map(|e| e.attr("Key")).collect()).unwrap_or_default();
         assert_eq!(keys, ["Business"], "grommunio {grommunio}: the home address taken off there");
+    }
+}
+
+/// A contact given two web pages and three instant-messaging addresses, changed here and made
+/// here: both pages kept there (the second as its personal home page), on either server; one
+/// that keeps only the first address has the card sent hold that one, and says so.
+#[test]
+fn a_contacts_second_web_page_is_kept_and_the_addresses_left_out_are_said() {
+    let pages = ["https://contoso.example/camille", "https://camille.example"];
+    let ims = ["sip:camille@contoso.example", "xmpp:camille@chat.contoso.example", "camille.martin"];
+    for grommunio in [false, true] {
+        let server = served(grommunio, with_camille);
+        let c = signed_in(&server);
+        let sync = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+        let mut changed = sync.cards.iter().find(|k| k.href == "contact:C1").cloned().unwrap();
+        changed.card.web_pages = plain_links(pages);
+        changed.card.ims = plain_links(ims);
+        changed.dirty = true;
+        let card = Card { uid: "new-1".into(), name: "Alix Bernard".into(), ..changed.card.clone() };
+        let made = StoredCard { href: String::new(), etag: String::new(), card, ..changed.clone() };
+        let sync = crate::ews_pim::sync(&c, &Pim { cards: vec![changed, made], ..Default::default() }, 1_792_000_000).unwrap();
+        assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+        let kept = if grommunio { 1 } else { 3 };
+        for uid in ["C1", "new-1"] {
+            let sent = sync.pushed_cards.iter().find(|k| k.card.uid == uid).unwrap_or_else(|| panic!("{uid} sent: {:?}", sync.pushed_cards));
+            assert_eq!(sent.card.ims.len(), kept, "grommunio {grommunio}: {uid}'s addresses as the server kept them");
+        }
+        let said: &[&str] = if grommunio { &["C1", "new-1"] } else { &[] };
+        assert_eq!(sync.ims_kept_first, said, "grommunio {grommunio}: the addresses left out said");
+        // Read again: both pages, and the addresses the server kept.
+        let again = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+        let ours: Vec<_> = again.cards.iter().filter(|k| k.href.starts_with("contact:")).collect();
+        assert_eq!(ours.len(), 2, "{ours:?}");
+        for k in ours {
+            let read: Vec<&str> = k.card.web_pages.iter().map(|t| t.value.as_str()).collect();
+            assert_eq!(read, pages, "grommunio {grommunio}: {}'s web pages kept", k.card.name);
+            assert_eq!(k.card.ims.len(), kept, "grommunio {grommunio}: {}'s addresses", k.card.name);
+        }
     }
 }

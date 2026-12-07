@@ -326,6 +326,9 @@ impl Data {
                                 m.kids.retain(|k| k.name != "ReminderDueBy");
                             }
                         }
+                        if m.name == "Contact" {
+                            self.grommunio.kept_ims(&mut m);
+                        }
                         let id = self.id("P");
                         out.push(ok(format!("<m:Items><t:{0}><t:ItemId Id=\"{id}\" ChangeKey=\"ck\"/></t:{0}></m:Items>", m.name)));
                         self.pim.push((id, folder.clone(), m));

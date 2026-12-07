@@ -1898,6 +1898,7 @@ month	May	maggio
 	the password is wrong, or it isn't a certificate file	la password è errata, oppure non è un file di certificato
 	the public folders to keep in sync couldn't be saved: {error}	Non è stato possibile salvare le cartelle pubbliche da sincronizzare: {error}
 	the rules couldn't be saved: {error}	Non è stato possibile salvare le regole: {error}
+	{name}: the server kept only the first IM address	{name}: il server ha conservato solo il primo indirizzo chat
 	the server asked to try again later: {error}	il server chiede di riprovare più tardi: {error}
 	the server closed the connection: {error}	il server ha chiuso la connessione: {error}
 	the server refused: {error}	il server ha rifiutato: {error}

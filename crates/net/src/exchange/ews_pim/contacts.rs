@@ -26,7 +26,8 @@ fn plain_fields(c: &Card) -> ([(&'static str, String); 5], [(&'static str, Strin
         ],
         [
             ("AssistantName", c.assistant.clone()),
-            // Exchange keeps one web page: the first.
+            // Exchange has a field for one web page, the first; the second is its personal home
+            // page ([`PERSONAL_HOME_PAGE`]).
             ("BusinessHomePage", c.web_pages.first().map(|t| t.value.clone()).unwrap_or_default()),
             ("Department", c.department.clone()),
             ("Generation", suffix),
@@ -103,6 +104,10 @@ pub(super) fn contact_xml(c: &Card) -> String {
     // is its MAPI property, as Outlook keeps it.
     if !prefix.is_empty() {
         x.push_str(&format!("<t:ExtendedProperty>{NAME_PREFIX}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(&prefix)));
+    }
+    let personal = second_page(c);
+    if !personal.is_empty() {
+        x.push_str(&format!("<t:ExtendedProperty>{PERSONAL_HOME_PAGE}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(personal)));
     }
     let (before, after) = plain_fields(c);
     let put = |x: &mut String, name: &str, value: &str| {
@@ -215,13 +220,15 @@ const TASK_START: &str = r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task
 const TASK_DUE: &str = r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33029" PropertyType="SystemTime"/>"#;
 
 /// What a contact is read with, besides all its properties: its flag and the day it's due, its
-/// categories, and its postal addresses part by part, in each of the three entries. A server may
+/// second web page, its categories, and its postal addresses part by part, in each of the three
+/// entries. A server may
 /// leave the categories out of `AllProperties`, and give the addresses only so, never whole
 /// (grommunio): a contact read without them lost the server's categories when one was added
 /// here, and kept there an address taken off here. Exchange gives them either way.
 pub(super) const CONTACT_FIELDS: &str = concat!(
     r#"<t:ExtendedFieldURI PropertyTag="0x1090" PropertyType="Integer"/>"#,
     r#"<t:ExtendedFieldURI DistinguishedPropertySetId="Task" PropertyId="33029" PropertyType="SystemTime"/>"#,
+    r#"<t:ExtendedFieldURI PropertyTag="0x3A50" PropertyType="String"/>"#,
     r#"<t:FieldURI FieldURI="item:Categories"/>"#,
     r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:Street" FieldIndex="Business"/>"#,
     r#"<t:IndexedFieldURI FieldURI="contacts:PhysicalAddress:City" FieldIndex="Business"/>"#,
@@ -259,6 +266,15 @@ fn flag_of(it: &El) -> Option<ContactFlag> {
 
 /// PidTagDisplayNamePrefix (a contact's `Dr.`), which EWS has no field to set.
 const NAME_PREFIX: &str = r#"<t:ExtendedFieldURI PropertyTag="0x3A45" PropertyType="String"/>"#;
+
+/// PidTagPersonalHomePage: a contact's second web page, which EWS has no field for (its one,
+/// `BusinessHomePage`, holds the first).
+const PERSONAL_HOME_PAGE: &str = r#"<t:ExtendedFieldURI PropertyTag="0x3A50" PropertyType="String"/>"#;
+
+/// A card's second web page, kept as its personal home page.
+fn second_page(c: &Card) -> &str {
+    c.web_pages.get(1).map_or("", |t| t.value.trim())
+}
 
 /// The entries of one of a contact's lists (`EmailAddresses`, `PhoneNumbers`): each one's key and
 /// text.
@@ -349,7 +365,7 @@ pub fn card_of(it: &El) -> Option<Card> {
         office: text(it, "OfficeLocation"),
         manager: text(it, "Manager"),
         assistant: text(it, "AssistantName"),
-        web_pages: plain_links([text(it, "BusinessHomePage").as_str()]),
+        web_pages: plain_links([text(it, "BusinessHomePage").as_str(), crate::ews::extended_text(it, "0x3A50").unwrap_or("")]),
         // In their keys' order, whichever the server gives first.
         ims: {
             let has = entries(it, "ImAddresses");

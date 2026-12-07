@@ -59,6 +59,9 @@ pub struct Grommunio {
     /// Each refusal's words (`MessageText`) begin with the server's own error number
     /// (`E-3186: `), as gromox numbers its messages.
     pub error_prefix: bool,
+    /// A contact keeps its first instant-messaging address (`ImAddress1`) only: the others given
+    /// it, made or changed, are let go without a word.
+    pub single_im_address: bool,
 }
 
 impl Grommunio {
@@ -82,8 +85,21 @@ impl Grommunio {
             addresses_by_index_only: true,
             ignores_reminder_due_by_on_create: true,
             error_prefix: true,
+            single_im_address: true,
             ..Default::default()
         }
+    }
+
+    /// A contact as the server keeps it once made or changed: with `single_im_address`, its first
+    /// instant-messaging address only.
+    pub(crate) fn kept_ims(&self, contact: &mut crate::ews::El) {
+        if !self.single_im_address {
+            return;
+        }
+        if let Some(list) = contact.kids.iter_mut().find(|k| k.name == "ImAddresses") {
+            list.kids.retain(|e| e.attr("Key") == Some("ImAddress1"));
+        }
+        contact.kids.retain(|k| k.name != "ImAddresses" || !k.kids.is_empty());
     }
 
     /// An answer's refusals as the server words them: with `error_prefix`, each `MessageText`
