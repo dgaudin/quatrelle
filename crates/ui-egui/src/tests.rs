@@ -169,361 +169,6 @@ fn key(k: Key, modifiers: Modifiers) -> Event {
     Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers }
 }
 
-/// Every pane layout, state and dialog, in light and dark (also run in the pseudo-language by
-/// the translation tests).
-pub(crate) fn tour() {
-    static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let (mut a, dir) = app(&format!("states-{n}"));
-    let ctx = egui::Context::default();
-    for dark in [Some(false), Some(true)] {
-        a.ui.dark = dark;
-        frame(&ctx, &mut a, vec![]);
-        let k = a.session.list.first().map(|m| m.key.clone()).unwrap();
-        a.run("list.open", json!({"key": k.to_id()}));
-        frame(&ctx, &mut a, vec![]);
-        for pane in [ReadingPane::Bottom, ReadingPane::Off, ReadingPane::Right] {
-            a.session.prefs.reading_pane = pane;
-            frame(&ctx, &mut a, vec![]);
-        }
-        a.run("view.conversations", json!({}));
-        a.run("view.compact", json!({}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("view.compact", json!({}));
-        a.run("mail.reply", json!({}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("compose.attach", json!({"name": "a.txt", "data": [1, 2]}));
-        a.session.prefs.reading_pane = ReadingPane::Off;
-        frame(&ctx, &mut a, vec![]);
-        a.session.prefs.reading_pane = ReadingPane::Right;
-        a.run("compose.discard", json!({}));
-        a.run("message.popOut", json!({"key": k.to_id()}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("message.closeWindow", json!({"key": k.to_id()}));
-        // Written from a data file, which can't send: the bar over the form, and Send's alert.
-        let file = a.session.run("account.importPst", &json!({"path": "Archive.pst"})).unwrap()["account"].as_str().unwrap().to_string();
-        a.run("mail.new", json!({"account": file}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("compose.send", json!({}));
-        frame(&ctx, &mut a, vec![]);
-        a.ui.compose_alert = None;
-        a.run("compose.discard", json!({}));
-        a.session.accounts.retain(|x| x.config.id != file);
-        a.session.take_jobs();
-        // Several selected (issue #26).
-        // A message's source, whole and its header only (issue #27); several selected (#26).
-        a.act(crate::Action::Run("message.source", json!({"key": k.to_id()})));
-        frame(&ctx, &mut a, vec![]);
-        a.ui.source_headers.insert(k.clone());
-        frame(&ctx, &mut a, vec![]);
-        a.run("message.closeSource", json!({"key": k.to_id()}));
-        a.run("list.extendNext", json!({}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("list.open", json!({"key": k.to_id()}));
-        backstage_tour(&mut a, &ctx);
-        pim_tour(&mut a, &ctx);
-        windows::main_ribbon::tour(&mut a, &ctx);
-        updates::tour(&mut a, &ctx);
-        accounts::checking::tour(&mut a, &ctx);
-        let projects = a.session.folder("sample", "Projects").cloned().unwrap();
-        a.session.oauth_available = vec!["google".into()];
-        for d in [
-            Dialog::add_account(),
-            Dialog::move_to(),
-            Dialog::ConfirmDelete { count: 2, exchange: false },
-            Dialog::ConfirmDelete { count: 1, exchange: true },
-            Dialog::ConfirmDelete { count: 2, exchange: true },
-            Dialog::LostOnClose { unsent: 2, changes: 1, sending: 1 },
-            Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
-            Dialog::DeleteOccurrence { uid: "standup".into(), occurrence: 0, name: "Team stand-up".into() },
-            Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "page.html".into(), risk: quatrelle_engine::mime::OpenRisk::WebPage },
-            Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "budget.docm".into(), risk: quatrelle_engine::mime::OpenRisk::Macros },
-            Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "facture".into(), risk: quatrelle_engine::mime::OpenRisk::Unknown },
-            Dialog::RiskyItemFile {
-                item: crate::pim_dialogs::ItemFile {
-                    of: crate::pim_dialogs::FilesOf::Event { uid: "standup".into(), occurrence: None },
-                    index: 0,
-                    name: "agenda.html".into(),
-                    mime: "text/html".into(),
-                },
-                risk: quatrelle_engine::mime::OpenRisk::WebPage,
-            },
-            Dialog::EmptySubject,
-            Dialog::NoAttachment,
-            Dialog::SendCheck(vec![
-                quatrelle_engine::SendCheck::Lookalike { address: "orders@printsh0p.example".into(), like: "printshop.example".into() },
-                quatrelle_engine::SendCheck::Exposed { count: 12 },
-                quatrelle_engine::SendCheck::MissingAttachment,
-            ]),
-            Dialog::edit_account(&a.session.accounts[0].config),
-            {
-                // Server settings with other servers allowed (the list is the account's).
-                a.session.accounts[0].config.trusted_domains = vec!["icloud.com".into(), "fastmailusercontent.com".into()];
-                Dialog::edit_account(&a.session.accounts[0].config)
-            },
-            Dialog::vacation(
-                "sample",
-                &quatrelle_engine::model::job::Vacation {
-                    enabled: true,
-                    subject: "Away".into(),
-                    text: "Back soon".into(),
-                    from: Some("2026-10-15".into()),
-                    until: None,
-                    ..Default::default()
-                },
-                false,
-                false,
-                &quatrelle_engine::model::dates::Clock::default(),
-            ),
-            Dialog::vacation(
-                "sample",
-                &quatrelle_engine::model::job::Vacation {
-                    enabled: true,
-                    text: "Back soon".into(),
-                    external: Some("Out of office".into()),
-                    outside: "known".into(),
-                    html: Some("<div><b>Back</b> soon</div>".into()),
-                    starts: Some("2026-10-15T15:00:00Z".into()),
-                    ends: Some("2026-10-16T16:00:00Z".into()),
-                    from: Some("2026-10-15".into()),
-                    until: Some("2026-10-16".into()),
-                    ..Default::default()
-                },
-                true,
-                true,
-                &quatrelle_engine::model::dates::Clock::new(1_791_979_200, 7200),
-            ),
-            Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true, exchange: false },
-            Dialog::ConfirmEmpty { account: "sample".into(), folder: "Trash".into(), name: "Deleted Items".into(), for_good: true, exchange: true },
-            Dialog::ConfirmEmpty { account: "sample".into(), folder: "INBOX".into(), name: "Inbox".into(), for_good: false, exchange: false },
-            Dialog::folder_size(&a.session, "sample"),
-            Dialog::ReplaceOutlookRules { account: "sample".into(), email: "riley@studio.example".into(), then: None, back: true },
-            Dialog::ReplaceOutlookRules {
-                account: "sample".into(),
-                email: "riley@studio.example".into(),
-                then: Some(crate::dialogs::RuleChange::Run("rules.server.enabled", json!({"account": "sample", "id": "R1", "enabled": false}))),
-                back: true,
-            },
-            Dialog::ConfirmDeleteServerRule { account: "sample".into(), id: "R1".into(), name: "Cleanup".into(), back: true, replace_copy: true },
-            Dialog::FolderProperties {
-                name: "Inbox".into(),
-                id: "sample".into(),
-                account: "riley@studio.example".into(),
-                location: "INBOX".into(),
-                total: 7,
-                unread: 3,
-                size: 20_480,
-            },
-            {
-                let mut d = Dialog::open_calendars();
-                d.set_error("no access".into());
-                d
-            },
-            Dialog::SubscribeCalendar { url: "webcal://holidays.example/de.ics".into(), name: String::new(), error: Some("HTTP 404".into()) },
-            Dialog::new_calendar("sample"),
-            Dialog::rename_calendar(
-                "sample",
-                &quatrelle_engine::model::pim::CalendarInfo {
-                    id: "AAMkTrips=".into(),
-                    name: "Trips\u{202E} and\nvisits".into(),
-                    ..Default::default()
-                },
-            ),
-            Dialog::delete_calendar(
-                "sample",
-                &quatrelle_engine::model::pim::CalendarInfo {
-                    id: "AAMkTrips=".into(),
-                    name: "Trips\u{202E} and\nvisits".into(),
-                    ..Default::default()
-                },
-            ),
-            Dialog::AddFromFile(Box::new(crate::dialogs::FileHolds {
-                path: "/tmp/harvest.ics".into(),
-                name: "harvest.ics".into(),
-                calendar: true,
-                count: 2,
-                titles: vec!["Harvest day".into(), "Seed order".into()],
-                already: 1,
-                unreadable: 1,
-                more: 3,
-                into: "Calendar".into(),
-                account: "riley@studio.example".into(),
-            })),
-            Dialog::OpenSharedMailbox {
-                account: "a1".into(),
-                email: "support@contoso.example".into(),
-                calendar: true,
-                error: Some("no access".into()),
-            },
-            Dialog::RemoveAccount { account: "sample".into(), email: "x".into() },
-            Dialog::MailboxClosed {
-                account: "sample".into(),
-                email: "zoe@hotmail.com".into(),
-                error: format!("{}. Turn on IMAP on Outlook.com.", quatrelle_engine::model::MICROSOFT_IMAP_CLOSED),
-                sending: false,
-            },
-            Dialog::MailboxClosed {
-                account: "sample".into(),
-                email: "zoe@studio.example".into(),
-                error: quatrelle_engine::model::MICROSOFT_SMTP_CLOSED.into(),
-                sending: true,
-            },
-            Dialog::add_account_with("zoe@hotmail.com", true),
-            Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false))),
-            Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", true))),
-            // My templates (upstream issue #327): a new one from what was selected in a message.
-            Dialog::Templates(Box::new(crate::dialogs::TemplatesForm::new(
-                &a.session,
-                true,
-                Some(("Our bank: Studio Lantern, IBAN on request.".into(), quatrelle_engine::mime::rich::Styles::default())),
-            ))),
-            Dialog::Password { account: "sample".into(), email: "x".into(), password: String::new() },
-            Dialog::trust_domain("sample", "fastmailusercontent.com"),
-            Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() },
-            Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: String::new() },
-            Dialog::SmartCard { account: "sample".into(), module: "/usr/lib/opensc-pkcs11.so".into(), pin: "1234".into() },
-            Dialog::PgpKey { account: "sample".into(), path: "riley-secret.asc".into(), passphrase: Default::default() },
-            Dialog::PgpBackup {
-                account: "sample".into(),
-                fingerprint: "AB".into(),
-                path: "riley-openpgp-backup.asc".into(),
-                passphrase: quatrelle_engine::model::Secret("a".into()),
-                again: quatrelle_engine::model::Secret("b".into()),
-            },
-            Dialog::PgpForget { account: "sample".into(), fingerprint: "AB".into(), who: "riley@studio.example".into(), backed_up: false },
-            Dialog::PgpForget { account: "sample".into(), fingerprint: "AB".into(), who: "riley@studio.example".into(), backed_up: true },
-            Dialog::new_folder("sample", Some("Projects")),
-            Dialog::new_folder("sample", None),
-            Dialog::rename_folder(&projects),
-            Dialog::move_folder(&projects),
-            Dialog::delete_folder(&a.session, &projects),
-            Dialog::NewCategory { name: "Clients".into(), color: 3, error: Some("taken".into()) },
-            Dialog::Rules,
-            Dialog::rule_from("zoe@studio.example", Some("sample"), true, Some("Archive")),
-            Dialog::spelling(),
-            Dialog::add_account_with("zoe@gmail.com", true),
-            jmap_form(),
-            graph_form(),
-            pop_form(),
-            Dialog::Preview {
-                title: "notes.txt".into(),
-                header: vec![("From".into(), "Zoe".into())],
-                text: "line one
-line two"
-                    .into(),
-                warning: Some(quatrelle_engine::model::lookalike::SenderWarning::Lookalike {
-                    domain: "printsh0p.example".into(),
-                    like: "printshop.example".into(),
-                }),
-            },
-            Dialog::MoveEvent(Box::new(crate::dialogs::MoveForm {
-                uid: "weekly".into(),
-                summary: "Stand-up".into(),
-                recurring: true,
-                occurrence_allowed: false,
-                meeting: true,
-                quiet_allowed: false,
-                ..Default::default()
-            })),
-            Dialog::MoveEvent(Box::new(crate::dialogs::MoveForm {
-                uid: "review".into(),
-                summary: "Review".into(),
-                meeting: true,
-                quiet_allowed: true,
-                error: Some("refused".into()),
-                ..Default::default()
-            })),
-        ] {
-            a.ui.dialog = Some(d);
-            frame(&ctx, &mut a, vec![]);
-            frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
-            assert!(a.ui.dialog.is_none(), "Escape closes dialogs");
-        }
-        a.ui.search_text = "storyboard".into();
-        a.run("search.run", json!({"query": "storyboard"}));
-        frame(&ctx, &mut a, vec![]);
-        // The Search tab, and the classic ribbon's (their labels are looked up only there).
-        a.ui.tab = crate::RibbonTab::Search;
-        frame(&ctx, &mut a, vec![]);
-        a.run("view.classicRibbon", json!({"on": true}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("view.classicRibbon", json!({"on": false}));
-        a.ui.tab = crate::RibbonTab::Home;
-        a.run("search.run", json!({"query": "zzzz-nothing"}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("search.clear", json!({}));
-        a.run("folder.open", json!({"account": "sample", "folder": "Sent"}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("folder.open", json!({"account": "sample", "folder": "Trash"}));
-        frame(&ctx, &mut a, vec![]);
-        a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
-    }
-    // The Outbox: its folder row, list and reading pane.
-    let store = a.session.store.clone().unwrap();
-    let item = quatrelle_engine::store::OutboxItem {
-        id: 5,
-        from: "riley@studio.example".into(),
-        recipients: vec!["ann@x.example".into()],
-        queued: NOW,
-        error: Some("network: refused".into()),
-        ..Default::default()
-    };
-    store.outbox_add("sample", &item, b"From: riley@studio.example\r\nTo: ann@x.example\r\nSubject: Waiting\r\n\r\nLater.\r\n").unwrap();
-    a.session.refresh_outbox();
-    frame(&ctx, &mut a, vec![]);
-    a.run("folder.outbox", json!({}));
-    let k = a.session.list.first().map(|m| m.key.clone()).unwrap();
-    a.run("list.open", json!({"key": k.to_id()}));
-    frame(&ctx, &mut a, vec![]);
-    assert_eq!(a.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.subject.as_str()), Some("Waiting"));
-    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
-    // Statuses and a notice toast.
-    for st in [
-        SyncStatus::Connecting,
-        SyncStatus::NeedsPassword { error: "refused".into() },
-        SyncStatus::NeedsTrust { site: "office365.com".into() },
-        SyncStatus::Error { error: "x".repeat(300) },
-        SyncStatus::Online { at: NOW },
-    ] {
-        a.session.apply(MailEvent::Status { account: "sample".into(), status: st });
-        frame(&ctx, &mut a, vec![]);
-    }
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-fn jmap_form() -> Dialog {
-    let mut d = Dialog::add_account_with("zoe@fastmail.example", true);
-    if let Dialog::AddAccount(f) = &mut d {
-        f.jmap = true;
-        f.jmap_url = " https://api.fastmail.example/jmap/session".into();
-        f.password = "pw".into();
-    }
-    d
-}
-
-fn pop_form() -> Dialog {
-    let mut d = Dialog::add_account_with("ana@example.org", true);
-    if let Dialog::AddAccount(f) = &mut d {
-        f.imap_host = "imap.example.org".into();
-        f.smtp_host = "smtp.example.org".into();
-        f.pop = true;
-        f.pop_host = "pop.example.org".into();
-        f.pop_port = "995".into();
-        f.pop_security = quatrelle_engine::model::Security::Tls;
-        f.pst = "C:/Mail/old.pst".into();
-        f.password = "pw".into();
-    }
-    d
-}
-
-fn graph_form() -> Dialog {
-    let mut d = Dialog::add_account_with("ana@contoso.example", true);
-    if let Dialog::AddAccount(f) = &mut d {
-        f.graph = true;
-    }
-    d
-}
-
 /// The browser's services: a popped-out message goes to a browser window of its own.
 struct PageServices(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
@@ -543,119 +188,6 @@ impl crate::Services for PageServices {
     }
 }
 
-/// The File page at one of the sections of Info or Options (`backstage/sections.rs`).
-pub(crate) fn open_at(a: &mut MailApp, page: crate::backstage::Page, section: &str) {
-    a.ui.backstage = Some(crate::backstage::Backstage::at(page, section));
-}
-
-/// The File page: every page, in the tour's languages and themes, and every section of Info
-/// and Options.
-pub(crate) fn backstage_tour(a: &mut MailApp, ctx: &egui::Context) {
-    for page in [crate::backstage::Page::Info, crate::backstage::Page::Open, crate::backstage::Page::Options, crate::backstage::Page::About] {
-        a.act(crate::Action::Backstage(page));
-        frame(ctx, a, vec![]);
-    }
-    for (page, sections) in [
-        (crate::backstage::Page::Info, ["account", "replies", "mailbox", "rules", "security"].as_slice()),
-        (crate::backstage::Page::Options, ["general", "mail", "calendar", "teams", "assistant", "junk", "security", "data"].as_slice()),
-    ] {
-        for section in sections {
-            open_at(a, page, section);
-            frame(ctx, a, vec![]);
-        }
-    }
-    // Compact Now: the page while attachments are made smaller, the window while it's compacted
-    // in place, and the page with its sizes after.
-    if let Some(id) = a.session.accounts.first().map(|x| x.config.id.clone()) {
-        a.act(crate::Action::Backstage(crate::backstage::Page::Info));
-        a.session.compacting = Some(id.clone());
-        a.session.compact_phase = quatrelle_engine::CompactPhase::Recompressing { done: 1_200, total: 4_000 };
-        frame(ctx, a, vec![]);
-        a.session.compact_phase = quatrelle_engine::CompactPhase::InPlace;
-        frame(ctx, a, vec![]);
-        a.session.compacting = None;
-        a.session.compact_phase = quatrelle_engine::CompactPhase::Starting;
-        a.session.compacted =
-            Some(quatrelle_engine::Compacted { account: id, before: 40_000_000_000, after: 12_000_000_000, recompressed: 9_000_000_000 });
-        frame(ctx, a, vec![]);
-        a.session.compacted = None;
-    }
-    a.ui.backstage = None;
-}
-
-/// Calendar (each view, an event open) and People (someone picked, the form open).
-pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
-    a.run("view.module", json!({"name": "calendar"}));
-    for mode in ["day", "workWeek", "week", "sevenDays", "month"] {
-        a.run("calendar.view", json!({"mode": mode}));
-        frame(ctx, a, vec![]);
-    }
-    pim::calendar_hours::tour(a, ctx);
-    let item =
-        a.session.agenda(a.session.local_midnight(a.session.cal_days().0), a.session.local_midnight(a.session.cal_days().1)).into_iter().next();
-    if let Some(it) = item {
-        a.ui.dialog = Dialog::open_event(&a.session, &it.uid, it.occurrence);
-        frame(ctx, a, vec![]);
-    }
-    a.ui.dialog = Some(Dialog::new_event(&a.session, None));
-    frame(ctx, a, vec![]);
-    // A meeting with guests and a room, its Room Finder open and its Scheduling Assistant
-    // showing everyone's hours (the rooms and hours still being read too).
-    let mut d = Dialog::new_event(&a.session, None);
-    if let Dialog::Event(f) = &mut d {
-        f.guests = "Zoe Park <zoe@studio.example>".into();
-        f.add_room("Sound Lab", "sound.lab@studio.example");
-        f.finder = Some(crate::pim_dialogs::RoomFinderUi::default());
-        f.scheduling = true;
-    }
-    a.ui.dialog = Some(d);
-    frame(ctx, a, vec![]);
-    frame(ctx, a, vec![]);
-    a.session.rooms.insert("sample".into(), quatrelle_engine::Fetched::Loading);
-    a.session.free_busy.clear();
-    frame(ctx, a, vec![]);
-    a.session.rooms.insert("sample".into(), quatrelle_engine::Fetched::Failed("no directory".into()));
-    frame(ctx, a, vec![]);
-    a.ui.dialog = None;
-    // The calendar's search: what it finds, each switch, and nothing found.
-    for (q, when) in [
-        ("a", quatrelle_engine::EventWhen::All),
-        ("stand-up", quatrelle_engine::EventWhen::Past),
-        ("review", quatrelle_engine::EventWhen::Upcoming),
-        ("nothing-like-it", quatrelle_engine::EventWhen::Upcoming),
-    ] {
-        a.ui.cal_search.query = q.into();
-        a.ui.cal_search.when = when;
-        frame(ctx, a, vec![]);
-    }
-    a.ui.cal_search = Default::default();
-    a.run("view.module", json!({"name": "people"}));
-    frame(ctx, a, vec![]);
-    a.ui.person = a.session.people("").first().map(|p| p.card.uid.clone());
-    frame(ctx, a, vec![]);
-    if let Some(p) = a.session.people("").first() {
-        a.ui.dialog = Some(Dialog::edit_contact(&p.card));
-        frame(ctx, a, vec![]);
-    }
-    a.ui.dialog = None;
-    a.ui.people_query = "nobody-at-all".into();
-    frame(ctx, a, vec![]);
-    a.ui.people_query.clear();
-    // Notes: the grid, and a note open in its window (its bar and its ⋯).
-    a.run("view.module", json!({"name": "notes"}));
-    frame(ctx, a, vec![]);
-    if let Some(n) = a.session.notes("").first() {
-        crate::notes::open(&mut a.ui, &n.note);
-        for _ in 0..3 {
-            frame(ctx, a, vec![]);
-        }
-        a.ui.note_windows.clear();
-    }
-    a.run("view.module", json!({"name": "mail"}));
-    frame(ctx, a, vec![]);
-}
-
-/// Services that remember the notifications shown.
 struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>>);
 
 impl crate::Services for Recorder {
@@ -749,7 +281,6 @@ impl crate::Services for Ticking {
 
 mod access;
 mod accounts;
-mod inserting;
 mod list;
 mod meetings;
 mod organize;
@@ -759,10 +290,14 @@ mod reading;
 mod rtl;
 mod scheduling;
 mod soak;
+mod tour;
 mod tray;
 mod updates;
 mod windows;
 mod writing;
+
+pub(crate) use tour::{backstage_tour, open_at, pim_tour, tour};
+use tour::{graph_form, jmap_form, pop_form};
 
 /// The card the calendar shows when the pointer rests on an appointment, as Outlook's: when,
 /// where, and the calendar it's in.
@@ -835,5 +370,34 @@ fn the_spelling_dialog_offers_a_correction() {
     assert!(crate::spellcheck::misspelt("Le servveur").is_empty());
     drop(held);
     assert!(a.session.prefs.spelling.iter().any(|w| w == "servveur"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Insert › Emoji puts the emoji clicked at the cursor, in colour as the rest of the text draws
+/// them, keeps the picker open for the next one, and the Recent row starts with it (the owner
+/// found no way to put one in, 29/10).
+#[test]
+fn an_emoji_is_put_in_at_the_cursor() {
+    let (mut a, dir) = app("emoji");
+    let ctx = egui::Context::default();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@x.example", "subject": "Hi", "body": "Hello"}));
+    let size = egui::vec2(1280.0, 800.0);
+    let tab = settled_text_at(&ctx, &mut a, "Insert", size).expect("the ribbon's Insert tab");
+    click_at(&ctx, &mut a, tab, 1, size);
+    let button = settled_text_at(&ctx, &mut a, "Emoji", size).expect("Insert › Emoji");
+    click_at(&ctx, &mut a, button, 1, size);
+    let first = settled_text_at(&ctx, &mut a, "😀", size).expect("the picker's smileys");
+    click_at(&ctx, &mut a, first, 1, size);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let body = |a: &MailApp| a.session.compose.as_ref().map(|c| c.body.clone()).unwrap_or_default();
+    assert!(body(&a).contains('😀'), "{:?}", body(&a));
+    assert_eq!(a.session.prefs.recent_emoji.first().map(String::as_str), Some("😀"));
+    // Still open: the next goes in after it.
+    let next = settled_text_at(&ctx, &mut a, "😃", size).expect("the picker, still open");
+    click_at(&ctx, &mut a, next, 1, size);
+    frame_sized(&ctx, &mut a, vec![], size);
+    assert!(body(&a).contains("😀😃"), "{:?}", body(&a));
+    assert_eq!(a.session.prefs.recent_emoji, vec!["😃".to_string(), "😀".to_string()]);
     let _ = std::fs::remove_dir_all(dir);
 }
