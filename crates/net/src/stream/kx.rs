@@ -18,13 +18,18 @@
 //! can't know, so the handshake fails at its Finished message), never a panic; an X25519 key of
 //! low order is refused by *ring*. The ephemeral ML-KEM key is wiped when dropped, and the
 //! secrets handed on are wiped by rustls.
+//!
+//! Every connection takes [`provider`]: IMAP, POP, ManageSieve and HTTPS (Exchange, Graph,
+//! JMAP, DAV) through [`super::trust::client_config`], SMTP through lettre, which takes the
+//! process's default provider, this one. The hybrid is offered first and never required.
 
 use std::convert::Infallible;
+use std::sync::{Arc, OnceLock};
 
 use ml_kem::{Ciphertext, Decapsulate, Encapsulate, Generate, KeyExport, MlKem768, TryKeyInit};
 use rand_core::{TryCryptoRng, TryRng};
-use rustls::crypto::ring::kx_group::X25519;
-use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, SharedSecret, SupportedKxGroup};
+use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1, X25519};
+use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup};
 use rustls::ffdhe_groups::FfdheGroup;
 use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
 use zeroize::Zeroize;
@@ -45,6 +50,31 @@ pub const SERVER_SHARE_LEN: usize = MLKEM768_CIPHERTEXT_LEN + X25519_LEN;
 
 /// X25519MLKEM768, for TLS 1.3 only.
 pub static X25519MLKEM768: &dyn SupportedKxGroup = &Hybrid;
+
+/// Quatrelle's TLS provider: *ring*'s cipher suites, signatures and randomness, and the key
+/// exchanges [`X25519MLKEM768`], X25519, P-256 and P-384, in that order (*ring*'s own list
+/// puts P-384 first since rustls 0.23.48; X25519 comes right after the hybrid here, being its
+/// half and the share sent beside it). The first ClientHello carries the hybrid's share and
+/// X25519's: a server that takes neither (P-256 or P-384 only) asks for another share, one
+/// round trip more. Made once, and made the process's default for lettre:
+/// should another default have been set first, SMTP goes on without the hybrid, which the log
+/// says.
+pub fn provider() -> Arc<CryptoProvider> {
+    static PROVIDER: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
+    Arc::clone(PROVIDER.get_or_init(|| {
+        // *ring*'s, deprecated since rustls 0.23.48 for lacking a post-quantum key exchange:
+        // the one added here.
+        #[allow(deprecated)]
+        let ring = rustls::crypto::ring::default_provider();
+        let ours = CryptoProvider { kx_groups: vec![X25519MLKEM768, X25519, SECP256R1, SECP384R1], ..ring };
+        if let Err(other) = ours.clone().install_default()
+            && other.kx_groups.first().map(|g| g.name()) != Some(NamedGroup::X25519MLKEM768)
+        {
+            log::warn!("TLS: another provider is the process's default; SMTP connections won't offer X25519MLKEM768");
+        }
+        Arc::new(ours)
+    }))
+}
 
 /// The hybrid group.
 #[derive(Debug)]

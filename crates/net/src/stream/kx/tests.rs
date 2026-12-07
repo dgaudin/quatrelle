@@ -3,14 +3,15 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1};
+use rustls::crypto::ring::kx_group::SECP256R1;
 use rustls::crypto::{CryptoProvider, SupportedKxGroup};
 use rustls::pki_types::ServerName;
 use rustls::version::{TLS12, TLS13};
-use rustls::{ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, SupportedProtocolVersion};
+use rustls::{ClientConfig, ClientConnection, ServerConfig, ServerConnection, SupportedProtocolVersion};
 
 use super::*;
 use crate::stream::trust::test_certs::{internal_ca, server, server_key};
+use crate::stream::trust::{self, Distrusted};
 
 /// *ring*'s provider with only `groups`.
 fn ring_with(groups: Vec<&'static dyn SupportedKxGroup>) -> Arc<CryptoProvider> {
@@ -31,18 +32,11 @@ fn server_taking(groups: Vec<&'static dyn SupportedKxGroup>, versions: &[&'stati
     Arc::new(config)
 }
 
-/// A client trusting the internal CA, offering the hybrid first.
+/// The configuration every connection takes ([`trust::client_config`]), the internal CA
+/// trusted as if the system trusted it.
 fn client() -> Arc<ClientConfig> {
-    let mut roots = RootCertStore::empty();
-    roots.add(internal_ca()).unwrap();
-    let provider = ring_with(vec![X25519MLKEM768, X25519, SECP256R1, SECP384R1]);
-    Arc::new(
-        ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .unwrap()
-            .with_root_certificates(roots)
-            .with_no_client_auth(),
-    )
+    let none = Distrusted::new();
+    trust::client_config(trust::root_store(&[internal_ca()], &none), Arc::new(none)).unwrap()
 }
 
 /// A handshake played in memory, flight by flight.
@@ -202,6 +196,17 @@ fn an_altered_ciphertext_gives_another_secret_and_never_a_panic() {
 fn the_hybrid_is_for_tls_1_3_only() {
     assert!(X25519MLKEM768.usable_for_version(ProtocolVersion::TLSv1_3));
     assert!(!X25519MLKEM768.usable_for_version(ProtocolVersion::TLSv1_2));
+}
+
+/// Every connection's provider offers the hybrid first, then *ring*'s X25519, P-256 and P-384,
+/// and it is the process's default, which lettre takes for SMTP.
+#[test]
+fn connections_offer_the_hybrid_first() {
+    let names = |p: &CryptoProvider| p.kx_groups.iter().map(|g| g.name()).collect::<Vec<_>>();
+    let ours = [NamedGroup::X25519MLKEM768, NamedGroup::X25519, NamedGroup::secp256r1, NamedGroup::secp384r1];
+    assert_eq!(names(&provider()), ours);
+    assert_eq!(names(&super::super::tls_config().unwrap().crypto_provider().clone()), ours);
+    assert_eq!(CryptoProvider::get_default().map(|p| names(p)), Some(ours.to_vec()));
 }
 
 /// A server that takes only the hybrid gets it, in one round trip.

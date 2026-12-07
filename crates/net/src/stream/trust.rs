@@ -83,10 +83,9 @@ pub(super) fn root_store(extra: &[CertificateDer<'static>], distrusted: &Distrus
 /// A client configuration trusting `roots` that refuses a server whose chain holds a
 /// certificate in `distrusted`.
 pub(super) fn client_config(roots: RootCertStore, distrusted: Arc<Distrusted>) -> Result<Arc<ClientConfig>, String> {
-    // *ring*'s provider, deprecated since rustls 0.23.48 as *ring* has no post-quantum key
-    // exchange: moving to aws-lc-rs (C and assembly to build on every system) is its own step.
-    #[allow(deprecated)]
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // *ring*'s provider with the post-quantum hybrid X25519MLKEM768 offered first
+    // ([`super::kx`]); the certificates' checks are *ring*'s as before.
+    let provider = super::kx::provider();
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| e.to_string())?;
     let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
     let verifier = Arc::new(Distrusting { inner, distrusted });

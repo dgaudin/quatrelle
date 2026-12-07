@@ -273,6 +273,44 @@ fn an_unreadable_root_in_the_store_does_not_stop_sending() {
     assert!(tls_parameters("mail.studio.example", &store).is_err());
 }
 
+/// SMTP's TLS (lettre's) offers what IMAP's does, the post-quantum hybrid first: a server on
+/// 465 that takes only X25519MLKEM768 gets it.
+#[test]
+fn smtp_offers_the_post_quantum_hybrid_too() {
+    use crate::stream::kx::X25519MLKEM768;
+    use crate::stream::trust::test_certs::{internal_ca, server, server_key};
+    // First, as sending does: nothing else has set the process's provider yet when run alone.
+    let tls = tls_parameters("mail.corp.test", &[internal_ca()]).unwrap();
+    #[allow(deprecated)]
+    let ring = rustls::crypto::ring::default_provider();
+    let only_hybrid = rustls::crypto::CryptoProvider { kx_groups: vec![X25519MLKEM768], ..ring };
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(only_hybrid))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![server()], server_key())
+        .unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = std::thread::spawn(move || {
+        let (sock, _) = l.accept().unwrap();
+        let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(Arc::new(config)).unwrap(), sock);
+        tls.write_all(b"220 mail.corp.test ESMTP\r\n").unwrap();
+        let mut ehlo = String::new();
+        BufReader::new(&mut tls).read_line(&mut ehlo).unwrap();
+        tls.write_all(b"250 mail.corp.test\r\n").unwrap();
+        let group = tls.conn.negotiated_key_exchange_group().map(|g| g.name());
+        // Until the client hangs up, so it reads the answer whole.
+        let _ = std::io::copy(&mut tls, &mut std::io::sink());
+        group
+    });
+    let hello = ClientId::Domain("client.test".into());
+    let conn = SmtpConnection::connect(("127.0.0.1", port), Some(TIMEOUT), &hello, Some(&tls), None).unwrap();
+    assert!(conn.is_encrypted());
+    drop(conn);
+    assert_eq!(h.join().unwrap(), Some(rustls::NamedGroup::X25519MLKEM768));
+}
+
 /// The server takes the whole message and the connection drops before it answers: the
 /// message may have gone, so it isn't one to send again unasked (it was, and arrived twice).
 /// Dropped before the message is handed over, nothing has gone, and it's tried again.

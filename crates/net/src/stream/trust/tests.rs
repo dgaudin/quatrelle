@@ -11,7 +11,8 @@ use super::{Distrusted, client_config, root_store, usable_roots};
 /// A TLS handshake, in memory, between `client` and `mail.corp.test` (signed by the internal CA).
 /// The client's verdict on the server's certificate, as the error it gives.
 fn handshake(client: Arc<ClientConfig>) -> Result<(), String> {
-    // The client's provider (deprecated since rustls 0.23.48: no post-quantum key exchange).
+    // *ring*'s own provider for the server (deprecated since rustls 0.23.48: no post-quantum key
+    // exchange), so the client's X25519 is taken.
     #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = ServerConfig::builder_with_provider(provider)

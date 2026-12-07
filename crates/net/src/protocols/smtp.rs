@@ -194,7 +194,10 @@ fn hello_for(host: &str, port: u16) -> ClientId {
 /// only usable ones, the system's distrusted ones already left out
 /// ([`crate::stream::system_roots`]). lettre takes no verifier of ours, so unlike IMAP it can't
 /// also refuse a server or intermediate certificate the system distrusts (`docs/gaps.md`).
+/// Its key exchanges are IMAP's: lettre takes the process's default provider, which
+/// [`crate::stream::kx::provider`] sets (the post-quantum hybrid first).
 fn tls_parameters(host: &str, roots: &[CertificateDer<'static>]) -> Result<TlsParameters> {
+    crate::stream::kx::provider();
     let mut p = TlsParameters::builder(host.to_string());
     for der in roots {
         if let Ok(c) = Certificate::from_der(der.to_vec()) {
