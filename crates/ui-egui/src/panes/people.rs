@@ -300,8 +300,12 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     if people.is_empty() {
         ui.label(RichText::new(tl!(if st.people_query.trim().is_empty() { "No contacts yet." } else { "No one matches." })).color(t.faint));
     }
+    // How many are shown (the book chosen, the search typed), in every layout: each card of a
+    // person in two books counts, as each is listed.
+    let n = people.len();
+    let count = if n == 1 { tl!("1 person").to_string() } else { tf!("{n} people", n = widgets::count_text(u64::try_from(n).unwrap_or(u64::MAX))) };
+    ui.label(RichText::new(count).color(t.faint).small());
     if s.prefs.people_view != PeopleView::People {
-        ui.label(RichText::new(tf!("{n} people", n = people.len())).color(t.faint).small());
         return;
     }
     // Outlook's A–Z index beside the list: a letter jumps to the first name under it.

@@ -152,6 +152,40 @@ fn people_lay_out_as_a_list_cards_or_a_phone_list() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// How many contacts are shown is written above the list in every layout (the People one too),
+/// for the book chosen and the search typed; one contact reads "1 person", not "1 people".
+#[test]
+fn every_people_layout_says_how_many_are_shown() {
+    use quatrelle_engine::model::pim::{BookInfo, StoredCard};
+    let (mut a, dir) = app("people-count");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("view.module", json!({"name": "people"}));
+    {
+        let pim = a.session.pim_mut("sample");
+        pim.books.push(BookInfo { id: "club".into(), name: "Club".into(), ..Default::default() });
+        let card = quatrelle_engine::model::vcard::Card { uid: "quill".into(), name: "Quill Ostrander".into(), ..Default::default() };
+        pim.cards.push(StoredCard { book: "club".into(), card, ..Default::default() });
+    }
+    a.session.pim_revision += 1;
+    let everyone = a.session.people("").len();
+    assert!(everyone > 1, "{everyone} contacts in the sample");
+    let size = egui::vec2(1280.0, 800.0);
+    let says = |a: &mut MailApp, text: &str| text_at(&frame_shapes(&ctx, a, vec![], size), text).is_some();
+    for v in crate::people::PeopleView::ALL {
+        a.session.prefs.people_view = v;
+        a.ui.people_book = None;
+        a.ui.people_query.clear();
+        assert!(says(&mut a, &format!("{everyone} people")), "{v:?}: everyone shown");
+        a.ui.people_book = Some(("sample".into(), "club".into()));
+        assert!(says(&mut a, "1 person"), "{v:?}: one book");
+        a.ui.people_book = None;
+        a.ui.people_query = "ostrander".into();
+        assert!(says(&mut a, "1 person"), "{v:?}: a search");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The To-Do Bar's three parts, stacked in View › To-Do Bar's order: the calendar (as before),
 /// People (a favorite contact, opened by a click) and the To-Do List small (a task, a flagged
 /// message with its follow-up's title, opened by a double click).
