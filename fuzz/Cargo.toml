@@ -22,6 +22,7 @@ bin = [
     { name = "jmap", bench = false, test = false, doc = false, path = "fuzz_targets/jmap.rs" }, # JMAP replies, push events and URLs
     { name = "mime_parse", bench = false, test = false, doc = false, path = "fuzz_targets/mime_parse.rs" }, # raw message sources
     { name = "ntlm", bench = false, test = false, doc = false, path = "fuzz_targets/net/ntlm.rs" }, # a server's NTLMv2 challenge and the answer to it
+    { name = "tls_kx", bench = false, test = false, doc = false, path = "fuzz_targets/net/tls_kx.rs" }, # TLS's hybrid key exchange: a server's share, X25519's alone, a client's
     { name = "oauth", bench = false, test = false, doc = false, path = "fuzz_targets/net/oauth.rs" }, # a token endpoint's answer and the redirect's query string
     { name = "pgp", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp.rs" }, # OpenPGP keys, messages, signatures, Autocrypt
     { name = "pgp_mime", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp_mime.rs" }, # PGP/MIME, inline PGP, a message's keys; written for sending
