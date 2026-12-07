@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! What each job does in the browser: over JMAP, or an answer that it needs the desktop app.
+
+use super::*;
+
+pub(super) fn sent_folder(sh: &Rcs, id: &str, given: Option<String>) -> Option<String> {
+    given.or_else(|| sh.borrow().accounts.get(id).and_then(|a| a.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone())))
+}
+
+/// What S/MIME can't do in the browser: smart cards and the system's keychain.
+pub(super) const BROWSER_SMIME: &str = "smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser";
+/// Revocation servers don't let a web page ask them.
+/// The local archive is the desktop app's: JMAP accounts aren't archived yet.
+pub(super) const BROWSER_ARCHIVE: &str = "archiving mail on this computer is done by the Quatrelle desktop app, not in the browser";
+pub(super) const BROWSER_REVOCATION: &str = "the browser can't ask a certificate's authority";
+/// Copying a folder on its server and a folder's permissions are IMAP's and Exchange's; the
+/// browser's accounts are JMAP, so the engine doesn't ask, but an answer keeps nothing waiting.
+pub(super) const BROWSER_FOLDERS: &str = "this is done by the Quatrelle desktop app, not in the browser";
+
+/// The answer to a job on Exchange's rules, which need the desktop app: to a read (`read`) or a
+/// change.
+pub(super) fn desktop_only_rules(account: String, read: bool) -> Event {
+    Event::ServerRules {
+        account,
+        ids: Vec::new(),
+        others: Vec::new(),
+        cleared: Vec::new(),
+        error: Some("rules can only be put on Exchange from the desktop app".into()),
+        watch: Vec::new(),
+        read,
+    }
+}
+
+pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
+    let store = store(sh);
+    match j {
+        Job::CopyFolder { account, ask, from, to, validity, mark, made, .. } => {
+            let error = Some(BROWSER_FOLDERS.to_string());
+            emit(sh, Event::FolderCopied { account, ask, from, to, copied: 0, last: 0, validity, made, more: false, error, lost: false, mark });
+        }
+        Job::FolderPermissions { account, ask, .. } => {
+            emit(sh, Event::FolderPermissions { account, ask, read: None, wrote: false, error: Some(BROWSER_FOLDERS.to_string()) });
+        }
+        Job::SyncAll { .. } => {
+            if client(sh, id).is_some() {
+                sync_all(sh, id).await;
+            } else {
+                connect(sh, id).await;
+            }
+        }
+        Job::SyncFolder { folder, .. } => sync_one(sh, id, &folder).await,
+        Job::FetchBody { key } | Job::FetchTextFirst { key } => {
+            let r = match client(sh, id) {
+                Some(c) => quatrelle_jmap::fetch_body(&c, &state(sh, id), &store, &key).await,
+                None => {
+                    store.read_body(&key).map(|raw| (raw, None)).ok_or_else(|| Error::No("not downloaded yet, and the account is offline".into()))
+                }
+            };
+            match r {
+                Ok((raw, filled)) => {
+                    emit(sh, Event::Body { key, raw });
+                    if let Some(summary) = filled {
+                        emit(sh, Event::Filled { summary: Box::new(summary) });
+                    }
+                }
+                Err(e) => emit(sh, Event::BodyFailed { key, error: e.to_string() }),
+            }
+        }
+        Job::Apply { op, .. } => {
+            // The cache first, so the change shows at once.
+            match store.apply_op(id, &op) {
+                Ok(changed) => {
+                    if op.is_folder_op() {
+                        let folders = store.load_folders(id).unwrap_or_default();
+                        if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
+                            a.folders = folders.clone();
+                        }
+                        emit(sh, Event::Folders { account: id.to_string(), folders });
+                    }
+                    for folder in changed {
+                        emit(sh, Event::FolderChanged { account: id.to_string(), folder });
+                    }
+                }
+                Err(e) => notice(sh, id, e.to_string()),
+            }
+            remote(sh, id, op).await;
+        }
+        Job::Send { id: msg, raw, from, recipients, sent_folder: sent, .. } => {
+            let Some(c) = client(sh, id) else {
+                return emit(sh, Event::SendFailed { account: id.to_string(), id: msg, error: "the account is offline".into(), unconfirmed: false });
+            };
+            let sent = sent_folder(sh, id, sent);
+            match quatrelle_jmap::send(&c, &state(sh, id), sent.as_deref(), &raw, &from, &recipients).await {
+                Ok(()) => {
+                    emit(sh, Event::Sent { account: id.to_string(), id: msg });
+                    if let Some(f) = sent {
+                        sync_one(sh, id, &f).await;
+                    }
+                }
+                Err(e) => emit(sh, Event::SendFailed { account: id.to_string(), id: msg, error: e.to_string(), unconfirmed: false }),
+            }
+        }
+        // The browser has no closing to keep a draft through: it's filed as any other. Nor a disk
+        // to keep one the server didn't take: it goes back to the message being written, which
+        // isn't said saved then, says so (once, saved on its own) and saves it at its next look.
+        Job::SaveDraft { raw, folder, replaces, .. } | Job::KeepDraft { raw, folder, replaces, .. } => {
+            let Some(c) = client(sh, id) else {
+                return emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: "the account is offline".into() });
+            };
+            let st = state(sh, id);
+            let r = async {
+                quatrelle_jmap::append(&c, &st, &folder, &raw, &["$draft", "$seen"]).await?;
+                if let Some(old) = replaces {
+                    quatrelle_jmap::apply_remote(&c, &st, &Op::Expunge { keys: vec![old], tidy: true }).await?;
+                }
+                Ok::<(), Error>(())
+            }
+            .await;
+            match r {
+                Ok(()) => sync_one(sh, id, &folder).await,
+                Err(e) => {
+                    emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: e.to_string() });
+                    let _ = account_failed(sh, id, e);
+                }
+            }
+        }
+        Job::GetVacation { .. } | Job::SetVacation { .. } => {
+            let Some(c) = client(sh, id) else {
+                return emit(sh, Event::Vacation { account: id.to_string(), vacation: None, error: Some("the account is offline".into()) });
+            };
+            let mut failed_change = None;
+            if let Job::SetVacation { vacation, .. } = &j
+                && let Err(e) = c.set_vacation(vacation).await
+            {
+                failed_change = Some(e.to_string());
+            }
+            let (vacation, error) = match c.vacation().await {
+                Ok(v) => (Some(v), failed_change),
+                Err(e) => (None, Some(failed_change.unwrap_or_else(|| e.to_string()))),
+            };
+            emit(sh, Event::Vacation { account: id.to_string(), vacation, error });
+        }
+        // Rules on Exchange's server need the desktop app (the browser reaches JMAP accounts).
+        // A read (the rule watch's, the one on connecting) changed nothing: said as such, it isn't
+        // told as a change refused.
+        Job::GetServerRules { account, .. } | Job::AuditRules { account, .. } | Job::AuditSignals { account, .. } => {
+            emit(sh, desktop_only_rules(account, true))
+        }
+        Job::SetServerRules { account, .. }
+        | Job::SetServerRule { account, .. }
+        | Job::SetServerRuleEnabled { account, .. }
+        | Job::DeleteServerRule { account, .. } => emit(sh, desktop_only_rules(account, false)),
+        // A directory picture comes from Exchange, which the browser doesn't reach.
+        Job::FetchPhoto { email, .. } => emit(
+            sh,
+            Event::Photo {
+                email: email.clone(),
+                media: String::new(),
+                data: Vec::new(),
+                error: Some("pictures come from Exchange, which the browser doesn't reach".into()),
+            },
+        ),
+        // An appointment's file left on Exchange, which the browser doesn't reach (R25).
+        Job::FetchEventFile { ask, .. } => emit(
+            sh,
+            Event::EventFile {
+                ask,
+                data: Vec::new(),
+                error: Some("appointments' files come from Exchange, which the browser doesn't reach".into()),
+            },
+        ),
+        // An archive policy is Exchange's, which the browser doesn't reach.
+        Job::ReadArchiveTag { .. } => {}
+        // Voting buttons come with Exchange accounts, which the browser doesn't reach.
+        Job::Vote { key, choice } => {
+            let error = Some("voting buttons can only be answered on Exchange and Microsoft 365 accounts".to_string());
+            emit(sh, Event::Voted { key, choice, error });
+        }
+        // Rooms and free/busy come from Exchange, which the browser doesn't reach.
+        Job::GetRooms { account } => {
+            let error = Some("rooms are offered by Exchange and Microsoft 365 accounts, which the browser doesn't reach".into());
+            emit(sh, Event::Rooms { account, lists: Vec::new(), rooms: Vec::new(), error });
+        }
+        Job::GetAvailability { account, emails, from, to } => {
+            let error = "availability comes from Exchange and Microsoft 365 accounts, which the browser doesn't reach".to_string();
+            let people = emails
+                .into_iter()
+                .map(|email| quatrelle_engine::model::scheduling::Availability { email, slots: Vec::new(), error: Some(error.clone()) })
+                .collect();
+            emit(sh, Event::Availability { account, from, to, people, error: Some(error) });
+        }
+        // MailTips too: the browser doesn't reach Exchange or Microsoft 365.
+        Job::GetMailTips { account, ask, .. } => {
+            let error = Some("MailTips come from Exchange and Microsoft 365 accounts, which the browser doesn't reach".to_string());
+            emit(sh, Event::MailTips { account, ask, tips: Vec::new(), error });
+        }
+        // Nothing to do in the browser: no Outbox (sending needs the server), no CalDAV.
+        Job::FlushOutbox { .. } | Job::SyncDav { .. } | Job::SyncCalendars { .. } => {}
+        // Mail past what's kept (issue #4).
+        Job::SearchServer { folders, query, search, .. } => search_server(sh, id, &folders, query, search).await,
+        Job::MoreMail { folder, more, .. } => {
+            let windows = {
+                let mut s = sh.borrow_mut();
+                let (store, base) = (s.store.clone(), s.opts.window);
+                let Some(a) = s.accounts.get_mut(id) else { return };
+                let kept = store.load_folder(id, &folder).map(|f| f.messages.len()).unwrap_or(0);
+                let now = a.windows.get(&folder).copied().unwrap_or(0).max(base).max(kept);
+                a.windows.insert(folder.clone(), now.saturating_add(more as usize).min(1_000_000));
+                a.windows.clone()
+            };
+            if let Err(e) = store.save_account_doc(id, WINDOWS, &windows) {
+                log::warn!("{id}: {WINDOWS}: {e}");
+            }
+            sync_one(sh, id, &folder).await;
+        }
+        j @ (Job::ImportIdentity { .. }
+        | Job::ForgetIdentity { .. }
+        | Job::ForgetOlderIdentity { .. }
+        | Job::UseOlderIdentity { .. }
+        | Job::Protect { .. }
+        | Job::Decrypt { .. }
+        | Job::SealDraft { .. }) => smime::job(sh, id, j),
+        // OpenPGP with the account's own keys isn't in the browser yet: answered so.
+        Job::Pgp { work, .. } => pgp::job(sh, id, work),
+        Job::CheckRevocation { chain } => emit(
+            sh,
+            Event::Revocation {
+                cert: chain.into_iter().next().unwrap_or_default(),
+                status: quatrelle_engine::model::Revocation::Unknown { why: BROWSER_REVOCATION.into() },
+            },
+        ),
+        Job::FindHeldKeys { .. } => emit(sh, Event::HeldKeys { keys: Vec::new(), error: Some(BROWSER_SMIME.into()) }),
+        Job::UseHeldKey { .. } => emit(
+            sh,
+            Event::Identity { account: id.to_string(), chain: Vec::new(), older: Vec::new(), for_reading: false, error: Some(BROWSER_SMIME.into()) },
+        ),
+        Job::Start { .. }
+        | Job::SmtpPassword { .. }
+        | Job::CheckUpdates
+        | Job::StopSearch
+        | Job::Remove { .. }
+        | Job::HandOverOutbox { .. }
+        | Job::FetchUrl { .. }
+        | Job::FetchCalendar { .. }
+        | Job::Discover { .. }
+        | Job::CheckAccount { .. }
+        | Job::SignIn { .. }
+        | Job::ImportPst { .. }
+        | Job::StopImport { .. }
+        | Job::ResumeImport { .. }
+        | Job::FileMessages { .. }
+        | Job::Archive { .. }
+        | Job::PutBack { .. }
+        | Job::ReadMessageFile { .. }
+        | Job::CompactDataFile { .. }
+        | Job::LocalFolderSizes { .. }
+        | Job::ServerFolderSizes { .. }
+        | Job::ListRecoverable { .. }
+        | Job::RestoreRecoverable { .. }
+        | Job::FindCertificates { .. }
+        | Job::SearchDirectory { .. }
+        | Job::ExpandList { .. }
+        | Job::ReplaceOutlookRules { .. }
+        | Job::AskLlm { .. }
+        | Job::ListLlmModels { .. }
+        | Job::SetLlmKey { .. }
+        | Job::WebexSignIn { .. }
+        | Job::WebexSignOut
+        | Job::SetWebexSecret { .. }
+        | Job::WebexCreate { .. }
+        | Job::WebexUpdate { .. }
+        | Job::WebexDelete { .. }
+        | Job::Teams { .. }
+        | Job::ExportPst { .. }
+        | Job::WorkOffline { .. }
+        | Job::SetSync { .. }
+        // Older mail read online is Exchange's; the browser's accounts keep more instead.
+        | Job::Older { .. }
+        | Job::ReadOnline { .. }
+        | Job::Search { .. } => {}
+    }
+}
