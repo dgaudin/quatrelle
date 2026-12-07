@@ -40,6 +40,7 @@ pub(super) fn start(sh: &Rcs, account: AccountConfig, password: Option<Secret>) 
             Account {
                 state,
                 folders: store.load_folders(&id).unwrap_or_default(),
+                broken: old.as_ref().and_then(|a| a.broken.clone()),
                 ops: old.map(|a| a.ops).unwrap_or_default(),
                 config: account,
                 password,

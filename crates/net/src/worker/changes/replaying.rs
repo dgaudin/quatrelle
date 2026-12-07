@@ -164,6 +164,8 @@ impl Worker {
             for (from, to) in &self.replaced {
                 op.rekey(from, to);
             }
+            // A connection lost on a change counts toward giving it up only when it was there.
+            let connected = self.conn.is_some();
             // A message the server replaced by a checked copy with its new subject.
             let mut replaced: Option<subject::Replacement> = None;
             let r = if let Op::SetSubject { key, subject, .. } = &op {
@@ -191,6 +193,7 @@ impl Worker {
             match r {
                 Ok(()) => {
                     self.waiting = None;
+                    self.broken = None;
                     retried = false;
                     match &op {
                         Op::Move { to, .. } => destinations.push(to.clone()),
@@ -245,6 +248,11 @@ impl Worker {
                     }
                 }
                 Err(e) if e.is_fatal() => {
+                    // Lost each time this change is sent: given up as refused, so those after it go.
+                    if connected && self.broke_again(&stored) {
+                        let said = format!("the connection was lost each time this change was sent, so it was given up ({e})");
+                        self.refused(&stored, &op, said);
+                    }
                     self.failed(e);
                     return;
                 }
@@ -265,20 +273,9 @@ impl Worker {
                 Err(e) => {
                     retried = false;
                     self.waiting = None;
-                    // The server refused: drop the change and resync so the cache matches the
-                    // server again (forcing a full flag check).
-                    // A subject changed again after it is changed from the one the server has.
-                    if let Err(e) = self.store.remove_op_then(&self.acc.id, &stored, |later| later.after_refused(&op)) {
-                        self.notice(e.to_string());
-                        break;
-                    }
-                    self.subject_refused(&op);
-                    let mut folders: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
-                    folders.dedup();
-                    self.mark_to_read_in_full(&folders);
+                    let Some(folders) = self.refused(&stored, &op, e.to_string()) else { break };
                     relist |= op.is_folder_op();
                     calendars |= op.is_calendar_op();
-                    self.sink.emit(Event::OpFailed { account: self.id(), op, error: e.to_string() });
                     destinations.extend(folders);
                 }
             }
@@ -299,6 +296,37 @@ impl Worker {
                 self.sync_one(&d);
             }
         }
+    }
+}
+
+impl Worker {
+    /// The server refused `op` (or it was given up): taken off the queue (`stored`, as queued),
+    /// and the cache read again so it matches the server (a full flag check); a subject changed
+    /// again after it is changed from the one the server has, and its own put back here. Said.
+    /// The folders it touched; `None` when the queue couldn't be written.
+    fn refused(&mut self, stored: &Op, op: &Op, error: String) -> Option<Vec<String>> {
+        self.broken = None;
+        if let Err(e) = self.store.remove_op_then(&self.acc.id, stored, |later| later.after_refused(op)) {
+            self.notice(e.to_string());
+            return None;
+        }
+        self.subject_refused(op);
+        let mut folders: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
+        folders.dedup();
+        self.mark_to_read_in_full(&folders);
+        self.sink.emit(Event::OpFailed { account: self.id(), op: op.clone(), error });
+        Some(folders)
+    }
+
+    /// The connection lost once more on `op` at the head of the queue: whether that's
+    /// [`BROKEN_TRIES`] times in a row, and it's to be given up.
+    fn broke_again(&mut self, op: &Op) -> bool {
+        let n = match &self.broken {
+            Some((o, n)) if o == op => n.saturating_add(1),
+            _ => 1,
+        };
+        self.broken = (n < BROKEN_TRIES).then(|| (op.clone(), n));
+        n >= BROKEN_TRIES
     }
 }
 

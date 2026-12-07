@@ -5,6 +5,23 @@
 
 use super::*;
 
+/// How many times in a row a subject change may go unanswered before it's given up as refused:
+/// tried again it would fail the same way (a site the page can't reach), and hold up the changes
+/// after it.
+const BROKEN_TRIES: u8 = 3;
+
+/// Change `op` unanswered once more: whether that's [`BROKEN_TRIES`] times in a row.
+fn broke_again(sh: &Rcs, id: &str, op: &Op) -> bool {
+    let mut s = sh.borrow_mut();
+    let Some(a) = s.accounts.get_mut(id) else { return true };
+    let n = match &a.broken {
+        Some((o, n)) if o == op => n.saturating_add(1),
+        _ => 1,
+    };
+    a.broken = (n < BROKEN_TRIES).then(|| (op.clone(), n));
+    n >= BROKEN_TRIES
+}
+
 /// Search folders on the server (issue #4): JMAP's `Email/query`, the messages found brought
 /// into their folders' lists and sent a folder at a time; stops when the search is no longer
 /// wanted (a newer one, or the search box cleared).
@@ -57,6 +74,11 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
         let mut st = state(sh, id);
         let made = quatrelle_jmap::set_subject(&c, &mut st, &store(sh), key, subject).await;
         put_state(sh, id, st);
+        if made.is_ok()
+            && let Some(a) = sh.borrow_mut().accounts.get_mut(id)
+        {
+            a.broken = None;
+        }
         match made {
             Ok(Some(r)) => {
                 if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
@@ -68,7 +90,8 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
             Ok(None) => emit(sh, Event::Replaced { from: key.clone(), to: key.clone(), kept: None }),
             // Not answered (the connection lost, a sign-in asked): first in line again, tried once
             // connected, when the copy it may have put is found; the account said disconnected.
-            Err(e) if e.is_retried() => {
+            // Unanswered each time: given up as refused.
+            Err(e) if e.is_retried() && !broke_again(sh, id, &op) => {
                 if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
                     a.ops.insert(0, op.clone());
                 }

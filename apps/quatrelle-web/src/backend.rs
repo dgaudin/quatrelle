@@ -59,6 +59,8 @@ struct Account {
     folders: Vec<Folder>,
     /// Changes made while signed out, replayed on connecting.
     ops: Vec<Op>,
+    /// The subject change not answered, and how many times in a row (see `remote::BROKEN_TRIES`).
+    broken: Option<(Op, u8)>,
     queue: VecDeque<Task>,
     running: bool,
     /// Bumped on every start, so an old poller stops.

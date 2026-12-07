@@ -54,6 +54,10 @@ impl Fake {
             self.say(&format!("{tag} NO [CANNOT] the server won't delete that"));
             return;
         }
+        if st.huge_on.as_ref().is_some_and(|h| upper.contains(h.as_str())) {
+            self.say("* 1 FETCH (UID 1 BODY[] {999999999999}");
+            return;
+        }
         if let Some(i) = st.refuse_on.iter().position(|(c, _, n)| *n > 0 && upper.starts_with(c.as_str())) {
             st.refuse_on[i].2 -= 1;
             let answer = st.refuse_on[i].1.clone();
@@ -265,6 +269,7 @@ impl Fake {
             // and archives the message into "[Gmail]/All Mail".
             let labels = st.caps.contains("X-GM-EXT-1");
             let keywords = st.keywords;
+            let size_said = st.size_said;
             let mut copied_from = 0;
             let mut everywhere: Vec<Vec<u8>> = Vec::new();
             let mut copyuid = String::new();
@@ -314,7 +319,7 @@ impl Fake {
                         }
                         let mut item = format!("* {} FETCH (UID {} FLAGS ({}) MODSEQ ({})", i + 1, m.uid, m.flags.join(" "), m.modseq).into_bytes();
                         if upper.contains("RFC822.SIZE") {
-                            item.extend(format!(" RFC822.SIZE {}", m.raw.len()).as_bytes());
+                            item.extend(format!(" RFC822.SIZE {}", size_said.unwrap_or(u32::try_from(m.raw.len()).unwrap_or(u32::MAX))).as_bytes());
                         }
                         if upper.contains("INTERNALDATE") {
                             item.extend(format!(" INTERNALDATE \"{}\"", internal_date(m.received)).as_bytes());

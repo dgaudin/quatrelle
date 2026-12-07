@@ -80,6 +80,8 @@ pub struct Data {
     /// One message for each Message-ID: an import of one already there is `alreadyExists`,
     /// naming it (RFC 8621 §4.8).
     pub one_per_message_id: bool,
+    /// The size every email is said to be (`size`), whatever its source's.
+    pub size_said: Option<usize>,
     next: u32,
 }
 
@@ -193,7 +195,7 @@ impl Data {
             "blobId": e.blob,
             "mailboxIds": e.mailboxes.iter().map(|m| (m.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
             "keywords": e.keywords.iter().map(|k| (k.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
-            "size": raw.len(),
+            "size": self.size_said.unwrap_or(raw.len()),
             "receivedAt": e.received,
             "subject": quatrelle_mime::summary_from_header(&raw, Default::default(), Default::default(), 0, 0).subject,
             "preview": body.chars().take(60).collect::<String>(),

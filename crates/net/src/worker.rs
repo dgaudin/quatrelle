@@ -483,6 +483,9 @@ struct Worker {
     look_from: usize,
     /// The IMAP change the server refused for now, tried again at its time (see `changes::Waiting`).
     waiting: Option<changes::Waiting>,
+    /// The change at the head of the journal the connection was lost on, and how many times in a
+    /// row (see `changes::BROKEN_TRIES`). In memory only.
+    broken: Option<(Op, u8)>,
     /// Big messages whose text came first, on their way whole. Shared with [`Worker::opened`].
     rest: Arc<rest::Rest>,
     /// The main connection's: messages opened while it's at work go to a copy of it.
@@ -617,6 +620,7 @@ impl Worker {
             folders_told: HashMap::new(),
             look_from: 0,
             waiting: None,
+            broken: None,
             listen: listening::Listening::default(),
             rest,
             opened: None,

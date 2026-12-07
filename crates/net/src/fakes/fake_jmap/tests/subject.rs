@@ -241,6 +241,17 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
     assert_eq!(subjects(&server), ["Backup"]);
 }
 
+/// A message the server says is bigger than a source Quatrelle downloads at most: refused before
+/// anything is imported (its copy couldn't be downloaded again to be checked), the message kept.
+#[test]
+fn a_message_too_big_to_be_read_back_is_refused_before_anything_is_imported() {
+    let (server, c, mut st, store, key, _) = invoice("jmap-subject-too-big", |d| d.size_said = Some(64 << 20));
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    assert!(e.to_string().contains("too big"), "{e}");
+    assert_eq!(subjects(&server), ["Invoice", "Other"]);
+    assert!(!server.data.lock().unwrap().calls.iter().any(|m| m == "Email/import"), "nothing imported");
+}
+
 /// A subject with line breaks, controls and a field after it is one line on the server.
 #[test]
 fn a_hostile_subject_is_one_line_on_the_server() {

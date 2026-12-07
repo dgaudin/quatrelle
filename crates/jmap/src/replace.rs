@@ -31,7 +31,14 @@ const COPIES_MAX: usize = 50;
 const SOURCES_MAX: usize = 8;
 
 /// What a message is as [`set_subject`] reads it from the server.
-const PROPERTIES: &[&str] = &["id", "blobId", "mailboxIds", "keywords", "receivedAt"];
+const PROPERTIES: &[&str] = &["id", "blobId", "mailboxIds", "keywords", "receivedAt", "size"];
+
+/// The biggest copy imported: it's downloaded again whole to be checked, which a source past
+/// [`MAX_BLOB`] can't be (room left for the server counting it otherwise).
+const SOURCE_MAX: usize = MAX_BLOB - (1 << 20);
+
+/// Why a message bigger than that keeps its subject.
+const TOO_BIG: &str = "this message is too big for a copy of it to be read back and checked, so its subject wasn't changed";
 
 /// A message replaced on its server by a copy with its new subject (issue #392).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,6 +73,10 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
     let Some(id) = st.id(key.uid).filter(|_| key.validity == VALIDITY) else { return Ok(None) };
     let mailbox = st.mailbox(&key.folder)?.to_string();
     let was = c.emails(std::slice::from_ref(&id), PROPERTIES).await?.into_iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id.as_str()));
+    // Too big to be downloaded, or its copy downloaded again: refused before anything is read.
+    if was.as_ref().and_then(|e| e.get("size")).and_then(Value::as_u64).is_some_and(|n| usize::try_from(n).unwrap_or(usize::MAX) > SOURCE_MAX) {
+        return Err(Error::No(TOO_BIG.into()));
+    }
     let raw = match &was {
         Some(e) => match e.get("blobId").and_then(Value::as_str) {
             Some(blob) => c.download(blob).await?,
@@ -82,6 +93,9 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
         },
     };
     let new = mime::with_subject(&raw, subject);
+    if new.len() > SOURCE_MAX {
+        return Err(Error::No(TOO_BIG.into()));
+    }
     // Without a Message-ID the copy can't be found again and told from another message alike.
     if mime::written_message_id(&new).is_empty() || !mime::same_but_subject(&raw, &new) {
         return Err(Error::No("this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed".into()));

@@ -19,6 +19,10 @@ mod subject;
 /// How many times in all an IMAP change is tried when the server keeps refusing it for now
 /// (Gmail's "System Error", RFC 5530's `UNAVAILABLE`): the third refusal drops it, as a final one.
 const LATER_TRIES: u8 = 3;
+/// How many times in a row running a change may lose the connection before it's given up as one
+/// that can't be made (a server breaking on it): tried again it would lose it the same way, and
+/// hold up the changes after it. The connection lost elsewhere counts nothing.
+const BROKEN_TRIES: u8 = 3;
 /// How long before a change refused for now is tried again.
 const LATER_EVERY: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(30) };
 

@@ -46,6 +46,13 @@ const COPIES_MAX: usize = 50;
 /// The most of those, with the subject given, whose whole source is read to tell the copy.
 const SOURCES_MAX: usize = 8;
 
+/// The biggest copy put: it's read back whole to be checked, which a source past
+/// [`crate::imap::MAX_LITERAL`] can't be (room left for the server counting it otherwise).
+const SOURCE_MAX: usize = crate::imap::MAX_LITERAL - (1 << 20);
+
+/// Why a message bigger than that keeps its subject.
+pub(crate) const TOO_BIG: &str = "this message is too big for a copy of it to be read back and checked, so its subject wasn't changed";
+
 /// Why a change is refused when the copy put isn't the one checked: the message stays.
 const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on the server, so the message was kept as it was";
 
@@ -108,7 +115,12 @@ fn replaced_by_copy<S: Read + Write>(
         return Err(NetError::No("this folder can only be read".into()));
     }
     let uid = key.uid.to_string();
-    let was = c.uid_fetch(&uid, "UID FLAGS INTERNALDATE", "")?.into_iter().find(|f| f.uid == key.uid);
+    let was = c.uid_fetch(&uid, "UID FLAGS INTERNALDATE RFC822.SIZE", "")?.into_iter().find(|f| f.uid == key.uid);
+    // Too big to be read, or its copy read back: refused before anything is read or put, rather
+    // than cutting the connection each time it's tried.
+    if was.as_ref().is_some_and(|w| usize::try_from(w.size).unwrap_or(usize::MAX) > SOURCE_MAX) {
+        return Err(NetError::No(TOO_BIG.into()));
+    }
     // The source the copy is made from and checked against: the server's, the message the delete
     // takes. The one kept here only when it's gone, to find its copy.
     let raw = match &was {
@@ -127,6 +139,9 @@ fn replaced_by_copy<S: Read + Write>(
     };
     let base = crlf(&raw);
     let new = crlf(&quatrelle_mime::with_subject(&base, subject));
+    if new.len() > SOURCE_MAX {
+        return Err(NetError::No(TOO_BIG.into()));
+    }
     let message_id = quatrelle_mime::written_message_id(&new);
     // Without a Message-ID the copy can't be found again and told from another message alike.
     if message_id.is_empty() || !quatrelle_mime::same_but_subject(&base, &new) {
