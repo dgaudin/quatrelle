@@ -102,14 +102,23 @@ pub(crate) fn gnome_sized(desktop: &str) -> bool {
 
 /// The desktop's interface font family and text scale, from what it said (`None` where it said
 /// nothing): KDE's font against KDE's own size; else GNOME's against GNOME's where its size is
-/// known (`gnome_sized`), times its text scaling factor.
+/// known (`gnome_sized`), times its text scaling factor — but in an X11 window (`x11`): GNOME's
+/// and Cinnamon's settings daemons put the factor in `Xft.dpi`, which winit makes an X11
+/// window's scale of, so the text was made larger twice (#287: magnified on Linux Mint's
+/// Cinnamon, right at 80 to 90 %).
 #[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn chosen(gnome_font: Option<&str>, gnome_sized: bool, factor: Option<f64>, kde: Option<&str>) -> (Option<String>, Option<f32>) {
+pub(crate) fn chosen(
+    gnome_font: Option<&str>,
+    gnome_sized: bool,
+    factor: Option<f64>,
+    kde: Option<&str>,
+    x11: bool,
+) -> (Option<String>, Option<f32>) {
     let (font, base) = match kde.and_then(kde_font) {
         Some(font) => (Some(font), Some(KDE_POINTS)),
         None => (gnome_font.and_then(pango_font), gnome_sized.then_some(GNOME_POINTS)),
     };
-    let factor = factor.filter(|f| f.is_finite()).map_or(1.0, |f| f as f32);
+    let factor = factor.filter(|f| f.is_finite() && !x11).map_or(1.0, |f| f as f32);
     let sized = match (&font, base) {
         (Some((_, points)), Some(base)) => points / base,
         _ => 1.0,
@@ -254,15 +263,30 @@ mod tests {
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn the_desktops_font_and_size_are_chosen() {
-        assert_eq!(chosen(Some("Cantarell 11"), true, Some(1.0), None), (Some("Cantarell".into()), Some(1.0)));
-        assert_eq!(chosen(Some("Inter 13.75"), true, Some(1.2), None), (Some("Inter".into()), Some(1.5)));
-        assert_eq!(chosen(None, true, Some(1.25), None), (None, Some(1.25)), "the factor alone");
-        assert_eq!(chosen(Some("Cantarell 11"), true, None, Some("Noto Sans,12,-1,5,400")), (Some("Noto Sans".into()), Some(1.2)), "KDE's first");
-        assert_eq!(chosen(Some("Cantarell 11"), true, Some(f64::NAN), None), (Some("Cantarell".into()), Some(1.0)));
-        assert_eq!(chosen(None, true, None, None), (None, Some(1.0)));
+        assert_eq!(chosen(Some("Cantarell 11"), true, Some(1.0), None, false), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(Some("Inter 13.75"), true, Some(1.2), None, false), (Some("Inter".into()), Some(1.5)));
+        assert_eq!(chosen(None, true, Some(1.25), None, false), (None, Some(1.25)), "the factor alone");
+        assert_eq!(
+            chosen(Some("Cantarell 11"), true, None, Some("Noto Sans,12,-1,5,400"), false),
+            (Some("Noto Sans".into()), Some(1.2)),
+            "KDE's first"
+        );
+        assert_eq!(chosen(Some("Cantarell 11"), true, Some(f64::NAN), None, false), (Some("Cantarell".into()), Some(1.0)));
+        assert_eq!(chosen(None, true, None, None, false), (None, Some(1.0)));
         // A relative of GNOME's: its font as it came, not against GNOME's 11 points.
-        assert_eq!(chosen(Some("Noto Sans 10"), false, Some(1.0), None), (Some("Noto Sans".into()), Some(1.0)), "Cinnamon");
-        assert_eq!(chosen(Some("Inter 9"), false, Some(1.25), None), (Some("Inter".into()), Some(1.25)), "Pantheon, its factor");
+        assert_eq!(chosen(Some("Noto Sans 10"), false, Some(1.0), None, false), (Some("Noto Sans".into()), Some(1.0)), "Cinnamon");
+        assert_eq!(chosen(Some("Inter 9"), false, Some(1.25), None, false), (Some("Inter".into()), Some(1.25)), "Pantheon, its factor");
+    }
+
+    /// Issue #287: on Linux Mint's Cinnamon (X11) text was made larger twice, magnified until set
+    /// to 80 or 90 %: the text scaling factor is in `Xft.dpi`, so in the window's scale already.
+    /// An X11 window takes the font's size alone; a Wayland one the factor too.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn an_x11_windows_scale_has_the_factor_already() {
+        assert_eq!(chosen(None, true, Some(1.25), None, true), (None, Some(1.0)), "the factor alone: in the window's scale");
+        assert_eq!(chosen(Some("Inter 13.75"), true, Some(1.2), None, true), (Some("Inter".into()), Some(1.25)), "the font's size alone");
+        assert_eq!(chosen(Some("Inter 13.75"), true, Some(1.2), None, false), (Some("Inter".into()), Some(1.5)), "on Wayland both");
     }
 
     /// GNOME's own desktops, told from its relatives that keep their font in the same setting.

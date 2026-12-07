@@ -579,7 +579,13 @@ fn run(
                 None => Box::new(quatrelle_ui_egui::NullBackend),
             };
             let ctx = cc.egui_ctx.clone();
-            let style = appearance::Watch::start(move || ctx.request_repaint());
+            #[cfg(all(unix, not(target_os = "macos")))]
+            let x11 = display::choose_from_env() == display::Choice::X11;
+            let style = appearance::Watch::start(
+                move || ctx.request_repaint(),
+                #[cfg(all(unix, not(target_os = "macos")))]
+                x11,
+            );
             // The updater wakes the window as the update downloads and is ready.
             if let Some(u) = &updater {
                 let ctx = cc.egui_ctx.clone();

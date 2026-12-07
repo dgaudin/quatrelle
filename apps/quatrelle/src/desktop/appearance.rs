@@ -30,6 +30,9 @@ pub struct Watch {
     style: Arc<Mutex<SystemStyle>>,
     /// The text size the system asks for (issue #306), read with the style.
     scale: SystemScale,
+    /// The window is drawn through X11, whose scale has the desktop's text factor already (#287).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    x11: bool,
 }
 
 /// What one read of the desktop's settings gave.
@@ -48,12 +51,19 @@ struct Reading {
 
 impl Watch {
     /// Start reading the desktop's style and text size; `changed` is called when one changes (to
-    /// repaint).
-    pub fn start(changed: impl Fn() + Send + 'static) -> Watch {
-        let w = Watch::default();
+    /// repaint). `x11`: the window is drawn through X11.
+    pub fn start(changed: impl Fn() + Send + 'static, #[cfg(all(unix, not(target_os = "macos")))] x11: bool) -> Watch {
+        let w = Watch {
+            #[cfg(all(unix, not(target_os = "macos")))]
+            x11,
+            ..Watch::default()
+        };
         let shared = w.style.clone();
         let scale = w.scale.clone();
         let mut reading = Reading::default();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let first = read(&mut reading, w.x11);
+        #[cfg(not(all(unix, not(target_os = "macos"))))]
         let first = read(&mut reading);
         if let Ok(mut s) = shared.lock() {
             *s = first.style;
@@ -63,6 +73,9 @@ impl Watch {
             let mut last = first;
             loop {
                 std::thread::sleep(EVERY);
+                #[cfg(all(unix, not(target_os = "macos")))]
+                let now = read(&mut reading, w.x11);
+                #[cfg(not(all(unix, not(target_os = "macos"))))]
                 let now = read(&mut reading);
                 if now != last {
                     last = now;
@@ -91,11 +104,11 @@ impl Watch {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn read(reading: &mut Reading) -> Read {
+fn read(reading: &mut Reading, x11: bool) -> Read {
     let style = portal::read();
     // A portal that didn't answer isn't asked GNOME's settings too (a start waits on it).
     let answered = style.is_some();
-    Read { style: style.unwrap_or_default(), scale: desktop_text_scale(&mut reading.gnome, answered) }
+    Read { style: style.unwrap_or_default(), scale: desktop_text_scale(&mut reading.gnome, answered, x11) }
 }
 
 #[cfg(target_os = "windows")]
@@ -375,13 +388,13 @@ pub fn desktop_font_files() -> Option<(std::path::PathBuf, std::path::PathBuf)> 
 /// size against 10. GNOME's as `gnome` reads them (the portal, when it `answered`; else
 /// gsettings, now and then).
 #[cfg(all(unix, not(target_os = "macos")))]
-fn desktop_text_scale(gnome: &mut GnomeText, answered: bool) -> Option<f32> {
+fn desktop_text_scale(gnome: &mut GnomeText, answered: bool, x11: bool) -> Option<f32> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
     let sized = text_scale::gnome_sized(&desktop);
     let portal = || if answered { portal::gnome_text() } else { None };
     let (font, factor) =
         if gnome_like(&desktop) { gnome.read(portal, || (gnome_font_desc(), gnome_factor()), std::time::Instant::now()) } else { (None, None) };
-    let (_, scale) = text_scale::chosen(font.as_deref(), sized, factor, kde_font_value().as_deref());
+    let (_, scale) = text_scale::chosen(font.as_deref(), sized, factor, kde_font_value().as_deref(), x11);
     scale
 }
 
