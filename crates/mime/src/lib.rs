@@ -16,7 +16,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod css;
-mod fonts;
+use html::fonts;
 pub mod layout;
 use html::links;
 pub use layout::{Pasted, PastedTable, TABLE_CLASS, TABLE_CODE_MAX, pasted_tables};

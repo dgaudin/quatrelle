@@ -11,6 +11,7 @@ mod deep;
 pub(crate) use deep::{attributes, tag_end, tags, void};
 mod entities;
 pub(crate) use entities::{Refs, decode_refs};
+pub(crate) mod fonts;
 mod footers;
 pub(crate) use footers::footers_last;
 pub(crate) mod links;
