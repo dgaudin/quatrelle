@@ -179,8 +179,16 @@ impl MailApp {
             self.session.notice(why, true);
             return;
         }
-        if matches!(a, Action::ExportPdf | Action::Print | Action::QuickPrint | Action::PrintAsPdf | Action::PrintItem(_) | Action::PrintItemAsPdf(_))
-        {
+        if matches!(
+            a,
+            Action::ExportPdf
+                | Action::Print
+                | Action::QuickPrint
+                | Action::PrintPreview
+                | Action::PrintAsPdf
+                | Action::PrintItem(_)
+                | Action::PrintItemAsPdf(_)
+        ) {
             self.paper_for_pdfs();
         }
         match a {
@@ -528,6 +536,7 @@ impl MailApp {
             // The system's print window, else the PDF opened in the viewer (`file_dialogs/printing.rs`).
             Action::Print => self.print(),
             Action::QuickPrint => self.quick_print(),
+            Action::PrintPreview => self.print_preview(),
             Action::PrintAsPdf => self.print_as_pdf(),
             // Calendar, People and Tasks (`file_dialogs/printing.rs`).
             Action::PrintAsk => self.print_ask(),

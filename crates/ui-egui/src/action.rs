@@ -116,6 +116,9 @@ pub enum Action {
     /// Print the open message at once on the default printer (Quick print), where the system
     /// can; else as [`Action::Print`].
     QuickPrint,
+    /// The open message as it prints, opened in the PDF viewer to look over and print from
+    /// there (issue #323: the system's print dialog shows no pages).
+    PrintPreview,
     /// File › Print in Calendar, People and Tasks (Ctrl+P there): the window that asks what to
     /// print (Calendar: its style and days); in Mail, [`Action::Print`].
     PrintAsk,

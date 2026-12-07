@@ -412,3 +412,33 @@ fn an_open_form_prints_what_it_holds() {
     assert_eq!(a.session.agenda(NOW - 86_400 * 30, NOW + 86_400 * 30).len(), before, "nothing saved");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Issue #323: with Print going to the system's print dialog, which shows no pages, Print
+/// preview opens the message as it prints in the PDF viewer, whatever the system's printing
+/// can do; it's beside Print in the message's ⋯ menu, and nothing is handed to the printer.
+#[test]
+fn print_preview_opens_it_as_it_prints_in_the_viewer() {
+    let (mut a, dir, asked) = reading("print-preview", true);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.act(crate::Action::PrintPreview);
+    {
+        let asked = asked.borrow();
+        assert!(asked.printed.is_empty() && asked.printed_now.is_empty(), "not handed to the printer");
+        assert!(asked.saves.is_empty(), "nowhere asked to save");
+        let shown = asked.opened.last().cloned().expect("opened in the viewer");
+        assert!(std::fs::read(&shown).unwrap().starts_with(b"%PDF-"), "{shown:?}");
+    }
+    // Offered beside Print, in the message's ⋯ menu.
+    let more = nodes(&ctx, &mut a).into_iter().find(|(l, _)| l == "More actions").map(|(_, r)| r.center()).expect("⋯");
+    press(&ctx, &mut a, more);
+    assert!(nodes(&ctx, &mut a).iter().any(|(l, _)| l == "Print preview"), "in the ⋯ menu");
+    // And translated.
+    crate::i18n::set_current(crate::i18n::Lang::from_code("de").unwrap());
+    assert_ne!(crate::i18n::t("Print preview"), "Print preview");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    let _ = std::fs::remove_dir_all(dir);
+}

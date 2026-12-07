@@ -16,6 +16,10 @@ use super::*;
 use crate::dialogs::PrintForm;
 use quatrelle_engine::CalStyle;
 
+/// Most numbered folders a print preview is tried in, while the viewer still has the last one
+/// open (Windows won't write over it).
+const PRINT_COPIES: usize = 20;
+
 /// Something of Calendar, People or Tasks to print.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PrintWhat {
@@ -159,6 +163,43 @@ impl MailApp {
                 Ok(()) => self.session.notice(tl!("The system's print window isn't available: opened as a PDF, print it from the viewer"), false),
                 Err(e) => self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true),
             },
+            Err(e) => self.session.notice(e.to_string(), true),
+        }
+    }
+
+    /// Print preview (issue #323): the open message as it prints, opened in the PDF viewer to
+    /// look over and print from there, whatever the system's printing can do. Its PDF goes to
+    /// the scratch folder, never asked where to save; in the browser, downloaded.
+    pub(crate) fn print_preview(&mut self) {
+        if self.services.downloads() {
+            let pdf = match self.session.message_pdf() {
+                Ok(pdf) => pdf,
+                Err(e) => return self.session.notice(e.to_string(), true),
+            };
+            self.services.download(&format!("{}.pdf", self.message_file_name()), &pdf);
+            return self.session.notice(tl!("Downloaded as a PDF: look it over in the viewer"), false);
+        }
+        let name = quatrelle_engine::mime::sanitize_filename(&format!("{}.pdf", self.message_file_name()));
+        let Some(dir) = quatrelle_engine::store::scratch_dir("print") else {
+            return self.session.notice(tl!("There's no folder to put the print preview in"), true);
+        };
+        // The viewer may still have the last preview open (Windows won't write over it): a
+        // numbered folder beside it, under the same name, as an attachment opened again does.
+        let mut path = dir.join(&name);
+        let mut written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()}));
+        for n in 1..PRINT_COPIES {
+            if written.is_ok() {
+                break;
+            }
+            path = dir.join(n.to_string()).join(&name);
+            written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()}));
+        }
+        match written {
+            Ok(_) => {
+                if let Err(e) = self.services.open_path(&path) {
+                    self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true);
+                }
+            }
             Err(e) => self.session.notice(e.to_string(), true),
         }
     }
