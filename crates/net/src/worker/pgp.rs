@@ -20,6 +20,9 @@ const LIST: &str = "pgp";
 /// The most keys kept for an account.
 pub(super) const KEYS_MAX: usize = 16;
 
+/// What a job is answered when its work panicked (rPGP on a hostile key, the system's keychain).
+const STOPPED: &str = "OpenPGP stopped unexpectedly";
+
 /// Held while the entries change (each job runs on a thread of its own).
 static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -304,7 +307,8 @@ impl Pool {
         // A draft is sealed at once (it may be the last thing before Quatrelle closes), then
         // saved; without the key it's saved as it is, and the user is told.
         if let PgpWork::SealDraft { raw, folder, replaces, keep } = job {
-            let raw = match seal(self.creds.as_ref(), &account, &raw.0) {
+            let sealed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| seal(self.creds.as_ref(), &account, &raw.0)));
+            let raw = match sealed.unwrap_or_else(|_| Err(STOPPED.to_string())) {
                 Ok(sealed) => sealed,
                 Err(e) => {
                     self.sink.emit(Event::Notice {
@@ -321,8 +325,15 @@ impl Pool {
         let creds = self.creds.clone();
         let sink = self.sink.clone();
         let spawned = std::thread::Builder::new().name("mail-pgp".into()).spawn(move || {
-            if let Some(e) = work(creds.as_ref(), &account, job) {
-                sink.emit(e);
+            // A panic is still an answer, an error: nothing waits for one that never comes.
+            let if_it_panics = job.failed(&account.id, STOPPED);
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(creds.as_ref(), &account, job))) {
+                Ok(Some(e)) => sink.emit(e),
+                Ok(None) => {}
+                Err(_) => {
+                    log::error!("{}: {STOPPED}", account.id);
+                    sink.emit(if_it_panics);
+                }
             }
         });
         if let Err(e) = spawned {

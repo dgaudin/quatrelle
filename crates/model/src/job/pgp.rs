@@ -78,31 +78,36 @@ pub enum Unavailable {
 }
 
 impl PgpWork {
+    /// The answer that says `account`'s work couldn't be done, `why` (in the user's words): an
+    /// error to each job; to a draft to seal, the notice that it's saved as it is.
+    pub fn failed(&self, account: &str, why: &str) -> super::Event {
+        use super::Event;
+        let (account, error) = (account.to_string(), Some(why.to_string()));
+        match self {
+            PgpWork::Import { .. } | PgpWork::Make { .. } | PgpWork::Extend { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => {
+                Event::PgpKeys { account, keys: Vec::new(), changed: None, error }
+            }
+            PgpWork::Backup { fingerprint, .. } => Event::PgpBackedUp { account, fingerprint: fingerprint.clone(), error },
+            PgpWork::Decrypt { key, ask, .. } => {
+                Event::PgpDecrypted { key: key.clone(), ask: *ask, content: None, signature: None, keys: Vec::new(), error }
+            }
+            PgpWork::Protect { id, .. } => Event::Protected { account, id: *id, raw: None, error },
+            PgpWork::SealDraft { .. } => {
+                Event::Notice { account, message: format!("the draft couldn't be encrypted, so it's saved as it is: {why}") }
+            }
+        }
+    }
+
     /// What `account`'s work comes to where OpenPGP can't be done, `why` (in the user's words):
     /// every job is answered with it, as an error, so nothing waits for an answer that won't come
     /// and nothing goes unprotected; a draft is saved as it is, and the user told.
     pub fn unavailable(self, account: &str, why: &str) -> Unavailable {
-        use super::Event;
-        let (account, error) = (account.to_string(), Some(why.to_string()));
-        Unavailable::Answer(match self {
-            PgpWork::Import { .. } | PgpWork::Make { .. } | PgpWork::Extend { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => {
-                Event::PgpKeys { account, keys: Vec::new(), changed: None, error }
-            }
-            PgpWork::Backup { fingerprint, .. } => Event::PgpBackedUp { account, fingerprint, error },
-            PgpWork::Decrypt { key, ask, .. } => Event::PgpDecrypted { key, ask, content: None, signature: None, keys: Vec::new(), error },
-            PgpWork::Protect { id, .. } => Event::Protected { account, id, raw: None, error },
-            PgpWork::SealDraft { raw, folder, replaces, keep } => {
-                let notice =
-                    Event::Notice { account: account.clone(), message: format!("the draft couldn't be encrypted, so it's saved as it is: {why}") };
-                let raw = raw.0;
-                let job = if keep {
-                    super::Job::KeepDraft { account, raw, folder, replaces }
-                } else {
-                    super::Job::SaveDraft { account, raw, folder, replaces }
-                };
-                return Unavailable::Saved(Box::new(job), notice);
-            }
-        })
+        let answer = self.failed(account, why);
+        let PgpWork::SealDraft { raw, folder, replaces, keep } = self else { return Unavailable::Answer(answer) };
+        let (account, raw) = (account.to_string(), raw.0);
+        let job =
+            if keep { super::Job::KeepDraft { account, raw, folder, replaces } } else { super::Job::SaveDraft { account, raw, folder, replaces } };
+        Unavailable::Saved(Box::new(job), answer)
     }
 }
 

@@ -93,8 +93,7 @@ pub fn generate(name: &str, email: &str, now: i64, rng: &mut impl rand_core::Cry
 /// from then: the same key (fingerprint and key material), its end moved.
 pub fn extend(key: &Unlocked, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Unlocked, Error> {
     let rng = &mut Compat(rng);
-    let k = secret(&key.secret)?;
-    guard(Error::Failed("the key can't be extended".into()), || unlocked(&resign(k, now, rng)?))
+    guard(Error::Failed("the key can't be extended".into()), || unlocked(&resign(secret(&key.secret)?, now, rng)?))
 }
 
 /// When signatures were made.
@@ -212,8 +211,8 @@ pub fn backup(key: &Unlocked, passphrase: &str, rng: &mut impl rand_core::Crypto
     if passphrase.is_empty() {
         return Err(Error::Failed("a backup needs a passphrase".into()));
     }
-    let mut k = secret(&key.secret)?;
     guard(Error::Failed("the backup can't be made".into()), || {
+        let mut k = secret(&key.secret)?;
         let fail = |_| Error::Failed("the backup can't be made".into());
         let pw = Password::from(passphrase);
         k.primary_key.set_password_with_s2k(&pw, s2k(rng)).map_err(fail)?;

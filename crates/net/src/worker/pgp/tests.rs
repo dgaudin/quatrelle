@@ -422,3 +422,82 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
     assert!(String::from_utf8_lossy(&pgp::decrypt(&data, &[&ana.secret], &[]).unwrap().data).contains("The plan for Tuesday"));
     assert!(seal(creds.as_ref(), &none, raw).is_err());
 }
+
+/// A keychain that panics when an entry of the account `broken` is asked for, and keeps the
+/// others: something on the OpenPGP thread that panics (as rPGP may on a hostile key).
+#[derive(Default)]
+struct Panicking {
+    held: MemoryCredentials,
+}
+
+impl Credentials for Panicking {
+    fn get(&self, a: &AccountConfig) -> Option<String> {
+        self.held.get(a)
+    }
+    fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
+        self.held.set(a, p)
+    }
+    fn delete(&self, a: &AccountConfig) {
+        self.held.delete(a)
+    }
+    fn get_smtp(&self, a: &AccountConfig) -> Option<String> {
+        self.held.get_smtp(a)
+    }
+    fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
+        self.held.set_smtp(a, p)
+    }
+    fn delete_smtp(&self, a: &AccountConfig) {
+        self.held.delete_smtp(a)
+    }
+    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<String> {
+        assert!(a.id != "broken", "the keychain broke");
+        self.held.get_secret(a, what)
+    }
+    fn set_secret(&self, a: &AccountConfig, what: &str, secret: &str) -> std::result::Result<(), String> {
+        self.held.set_secret(a, what, secret)
+    }
+    fn delete_secret(&self, a: &AccountConfig, what: &str) {
+        self.held.delete_secret(a, what)
+    }
+}
+
+/// A panic while OpenPGP works is an answer, an error, to what was asked: nothing waits for one
+/// that never comes, and the jobs after it are served. A draft to seal, on the pool's own
+/// thread, is saved as it is, and said.
+#[test]
+fn a_panic_on_the_openpgp_thread_is_answered_and_the_next_job_served() {
+    let store = crate::fake::tests_store("pgp-panic");
+    let mut p = Pool::new(store, Arc::new(Panicking::default()));
+    let broken = AccountConfig { id: "broken".into(), email: "broken@example.org".into(), ..Default::default() };
+    let key = quatrelle_model::MessageKey { account: "broken".into(), folder: "INBOX".into(), validity: 1, uid: 9 };
+    let work = PgpWork::Decrypt { key: key.clone(), data: b"x".to_vec(), inline: false, charset: String::new(), verify_with: Vec::new(), ask: 7 };
+    p.submit(Job::Pgp { account: broken.clone(), work });
+    let Event::PgpDecrypted { key: said, ask, content, error, .. } = answer(&p, |e| matches!(e, Event::PgpDecrypted { .. })) else {
+        panic!("another answer")
+    };
+    assert_eq!((said, ask), (key, 7));
+    assert!(content.is_none() && error.is_some_and(|e| e.contains("unexpectedly")));
+    let raw = Private(b"Subject: Plan\r\n\r\nThe plan\r\n".to_vec());
+    let work = PgpWork::Protect { id: 3, raw: raw.clone(), sign: true, encrypt_to: Vec::new(), hide_subject: false };
+    p.submit(Job::Pgp { account: broken.clone(), work });
+    let Event::Protected { id, raw: sent, error, .. } = answer(&p, |e| matches!(e, Event::Protected { .. })) else { panic!("another answer") };
+    assert!(id == 3 && sent.is_none() && error.is_some());
+    let work = PgpWork::Backup { fingerprint: "AB".repeat(20), passphrase: Secret("pw".into()), path: "key.asc".into() };
+    p.submit(Job::Pgp { account: broken.clone(), work });
+    let Event::PgpBackedUp { fingerprint, error, .. } = answer(&p, |e| matches!(e, Event::PgpBackedUp { .. })) else { panic!("another answer") };
+    assert!(fingerprint == "AB".repeat(20) && error.is_some());
+    p.submit(Job::Pgp { account: broken.clone(), work: PgpWork::Use { fingerprint: "AB".repeat(20) } });
+    let Event::PgpKeys { keys, error, .. } = answer(&p, |e| matches!(e, Event::PgpKeys { .. })) else { panic!("another answer") };
+    assert!(keys.is_empty() && error.is_some());
+    // The next job, for an account whose keychain works, is done.
+    let ana = AccountConfig { id: "ana".into(), email: "ana@example.org".into(), ..Default::default() };
+    p.submit(Job::Pgp { account: ana, work: PgpWork::Make { name: "Ana".into(), email: "ana@example.org".into(), now: NOW } });
+    let Event::PgpKeys { keys, error, .. } = answer(&p, |e| matches!(e, Event::PgpKeys { account, .. } if account == "ana")) else {
+        panic!("another answer")
+    };
+    assert!(keys.len() == 1 && error.is_none(), "{error:?}");
+    // A draft to seal: saved as it is, the user told.
+    p.submit(Job::Pgp { account: broken, work: PgpWork::SealDraft { raw, folder: "Drafts".into(), replaces: None, keep: false } });
+    let Event::Notice { message, .. } = answer(&p, |e| matches!(e, Event::Notice { .. })) else { panic!("another answer") };
+    assert!(message.contains("saved as it is"), "{message}");
+}

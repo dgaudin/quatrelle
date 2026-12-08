@@ -198,3 +198,87 @@ fn a_block_is_opened_within_what_its_reader_takes() {
     assert_eq!(open_within(&block, &[], 4 << 20).unwrap_err(), Error::TooBig);
     assert_eq!(open(&block, &[]).unwrap().data.len(), 6 << 20);
 }
+
+/// An MPI: its length in bits, then its bytes, none leading with zero.
+fn mpi(n: u128) -> Vec<u8> {
+    let bytes = n.to_be_bytes();
+    let from = bytes.iter().position(|b| *b != 0).unwrap_or(bytes.len());
+    let mut out = u16::try_from(128 - n.leading_zeros()).unwrap().to_be_bytes().to_vec();
+    out.extend_from_slice(&bytes[from..]);
+    out
+}
+
+/// An RSA secret key (version 4, not locked) whose two primes are the same one: the rsa crate
+/// takes it (p·q is n, d·e is 1 modulo p − 1), and rPGP panics reading it, as it works out the
+/// key's checksum (p has no inverse modulo itself: `mod_inverse(…).expect(…)`). What a keychain's
+/// entry could hold, or a key file someone imports.
+fn one_prime_twice() -> Vec<u8> {
+    // The largest prime under 2³², and the usual exponent (not a factor of p − 1).
+    let (p, e) = (4_294_967_291_i128, 65_537_i128);
+    // d: e's inverse modulo p − 1.
+    let (mut r, mut r1, mut t, mut t1) = (p - 1, e, 0_i128, 1_i128);
+    while r1 != 0 {
+        let q = r / r1;
+        (r, r1) = (r1, r - q * r1);
+        (t, t1) = (t1, t - q * t1);
+    }
+    assert_eq!(r, 1);
+    let d = t.rem_euclid(p - 1);
+    let n = |v: i128| mpi(u128::try_from(v).unwrap());
+    let mut body = vec![4];
+    body.extend_from_slice(&u32::try_from(NOW).unwrap().to_be_bytes());
+    body.push(1);
+    body.extend(n(p * p));
+    body.extend(n(e));
+    // Not locked: d, p, q (p again), u, then a checksum.
+    body.push(0);
+    for v in [d, p, p, 1] {
+        body.extend(n(v));
+    }
+    body.extend_from_slice(&[0, 0]);
+    packet(5, &body)
+}
+
+/// A secret key that makes rPGP panic as it's read ([`one_prime_twice`]): signing, encrypting,
+/// extending or backing up with it is an error, never a panic.
+#[test]
+fn a_secret_key_rpgp_panics_on_is_an_error() {
+    let hostile = one_prime_twice();
+    let read = std::panic::catch_unwind(|| <pgp::composed::SignedSecretKey as pgp::composed::Deserializable>::from_bytes(&hostile[..]));
+    assert!(read.is_err(), "rPGP no longer panics on it: the probe needs another input");
+    let kept = Unlocked { secret: hostile.clone(), public: Vec::new(), info: KeyInfo::default() };
+    let bo = unlocked("Bo <bo@example.org>");
+    assert!(sign(b"text", &hostile, NOW, &mut rng()).is_err());
+    assert!(encrypt(b"text", &[&bo.public], Some(&hostile), NOW, &mut rng()).is_err());
+    assert!(extend(&kept, NOW, &mut rng()).is_err());
+    assert!(backup(&kept, "pass phrase", &mut rng()).is_err());
+    assert!(read_secret_key(&hostile, "").is_err());
+}
+
+/// A generator that can't give numbers panics, as Quatrelle's (`UnwrapErr` over the system's)
+/// does when the system's fails.
+struct NoNumbers;
+
+impl rand_core::TryRng for NoNumbers {
+    type Error = std::convert::Infallible;
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        panic!("no random numbers")
+    }
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        panic!("no random numbers")
+    }
+    fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), Self::Error> {
+        panic!("no random numbers")
+    }
+}
+
+impl rand_core::TryCryptoRng for NoNumbers {}
+
+/// rPGP panicking inside, whatever the cause (here the generator it's handed): an error.
+#[test]
+fn a_panic_inside_rpgp_is_an_error() {
+    let bo = unlocked("Bo <bo@example.org>");
+    assert!(encrypt(b"text", &[&bo.public], None, NOW, &mut NoNumbers).is_err());
+    assert!(generate("Bo", "bo@example.org", NOW, &mut NoNumbers).is_err());
+    assert!(backup(&bo, "pass phrase", &mut NoNumbers).is_err());
+}
