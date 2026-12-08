@@ -7,6 +7,10 @@
 //! digest is one of them. A signature without signed attributes is refused, and so is one whose
 //! content-type attribute doesn't match the content, since a signature over attributes could
 //! otherwise be passed off as one over some other content (Kopp et al. 2023).
+//!
+//! ML-DSA signs the attributes as they are, without a digest of its own (RFC 9882 §3.3): the
+//! content's digest is one it's strong enough for (SHA-2 or SHAKE256), and an
+//! algorithm-protection attribute, when there's one, names the algorithms the signer did use.
 
 use cms::cert::{CertificateChoices, IssuerAndSerialNumber};
 use cms::content_info::{CmsVersion, ContentInfo};
@@ -19,6 +23,7 @@ use x509_cert::Certificate;
 use x509_cert::attr::Attribute;
 
 use crate::cert::{self, Hash};
+use crate::mldsa;
 use crate::{Error, Identity, der_of, oids};
 
 /// The most signers a signature may name (mail has one, seldom two), and the most certificates
@@ -56,6 +61,71 @@ impl Signed {
     pub fn reads_gcm(&self) -> bool {
         self.reads.iter().any(|o| *o == oids::AES256_GCM || *o == oids::AES128_GCM)
     }
+}
+
+/// What a signer's content is hashed with: SHA-1 to SHA-512, or SHAKE256 (512 bits) under
+/// ML-DSA (RFC 8702 §3.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Digest {
+    Sha(Hash),
+    Shake256,
+}
+
+impl Digest {
+    /// The digest `oid` names, for a signer whose key is ML-DSA of `level` (`None`: RSA or EC):
+    /// one strong enough for it.
+    fn of(oid: &ObjectIdentifier, level: Option<mldsa::Level>) -> Option<Digest> {
+        match level {
+            None => Hash::from_oid(oid).map(Digest::Sha),
+            Some(l) if !l.suits(oid) => None,
+            Some(_) if *oid == oids::SHAKE256 => Some(Digest::Shake256),
+            Some(_) => Hash::from_oid(oid).map(Digest::Sha),
+        }
+    }
+
+    fn digest(self, data: &[u8]) -> Vec<u8> {
+        use shake::{ExtendableOutput as _, Update as _, XofReader as _};
+        match self {
+            Digest::Sha(h) => h.digest(data),
+            Digest::Shake256 => {
+                let mut h = shake::Shake256::default();
+                h.update(data);
+                let mut out = vec![0u8; 64];
+                h.finalize_xof().read(&mut out);
+                out
+            }
+        }
+    }
+
+    /// The digest an RSA or ECDSA signature names (they're never over SHAKE256 here).
+    fn sha(self) -> Option<Hash> {
+        match self {
+            Digest::Sha(h) => Some(h),
+            Digest::Shake256 => None,
+        }
+    }
+}
+
+/// RFC 6211 §2: the algorithms a signer used, among the attributes it signs.
+#[derive(Clone, Debug, Eq, PartialEq, der::Sequence)]
+struct AlgorithmProtection {
+    digest_algorithm: AlgorithmIdentifierOwned,
+    #[asn1(context_specific = "1", tag_mode = "IMPLICIT", optional = "true")]
+    signature_algorithm: Option<AlgorithmIdentifierOwned>,
+    #[asn1(context_specific = "2", tag_mode = "IMPLICIT", optional = "true")]
+    mac_algorithm: Option<AlgorithmIdentifierOwned>,
+}
+
+/// Whether `si`'s algorithms are those its signed attributes `attrs` name, when they name them
+/// (RFC 6211 §3.1): one attribute, one value, the same digest and signature algorithms.
+fn protected(attrs: &SetOfVec<Attribute>, si: &SignerInfo) -> bool {
+    if !attrs.iter().any(|a| a.oid == oids::CMS_ALGORITHM_PROTECTION) {
+        return true;
+    }
+    let Some(p) = single(attrs, oids::CMS_ALGORITHM_PROTECTION).and_then(|v| v.decode_as::<AlgorithmProtection>().ok()) else { return false };
+    p.mac_algorithm.is_none()
+        && p.digest_algorithm.oid == si.digest_alg.oid
+        && p.signature_algorithm.is_some_and(|a| a.oid == si.signature_algorithm.oid)
 }
 
 fn any(v: &impl Encode) -> Result<Any, Error> {
@@ -233,7 +303,7 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
     // A signer whose RSA key is too short to prove anything.
     let mut too_short = false;
     // The content's digest, made once for each algorithm the signers name.
-    let mut digests: Vec<(Hash, Vec<u8>)> = Vec::new();
+    let mut digests: Vec<(Digest, Vec<u8>)> = Vec::new();
     for si in sd.signer_infos.0.iter() {
         let Some((signer_der, signer)) = certs.iter().find(|(_, c)| identifies(&si.sid, c)) else { continue };
         seen_signer = true;
@@ -243,7 +313,11 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
             continue;
         }
         let Some(attrs) = &si.signed_attrs else { continue };
-        let Some(hash) = Hash::from_oid(&si.digest_alg.oid) else { continue };
+        let level = mldsa::Level::of(&signer.tbs_certificate().subject_public_key_info().algorithm.oid);
+        let Some(hash) = Digest::of(&si.digest_alg.oid, level) else { continue };
+        if level.is_some() && !protected(attrs, si) {
+            continue;
+        }
         let type_ok =
             single(attrs, oids::CONTENT_TYPE).and_then(|v| v.decode_as::<ObjectIdentifier>().ok()) == Some(sd.encap_content_info.econtent_type);
         if !digests.iter().any(|(h, _)| *h == hash) {
@@ -258,7 +332,7 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
         if !cert::signature_holds(
             signer.tbs_certificate().subject_public_key_info(),
             &si.signature_algorithm,
-            Some(hash),
+            hash.sha(),
             &signed_bytes,
             si.signature.as_bytes(),
         ) {
@@ -273,7 +347,7 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
             .map(|v| v.into_iter().map(|a| a.oid).collect())
             .unwrap_or_default();
         let mut weak = Vec::new();
-        if hash == Hash::Sha1 {
+        if hash == Digest::Sha(Hash::Sha1) {
             weak.push(Weakness::Sha1);
         }
         if let Some(b) = bits.filter(|b| *b < cert::RSA_MIN_BITS) {

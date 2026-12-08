@@ -42,7 +42,7 @@ pub struct CertInfo {
     pub not_after: i64,
     /// SHA-256 of the certificate, as hex pairs (`AB:CD:…`).
     pub fingerprint: String,
-    /// `RSA 2048`, `EC P-256`…
+    /// `RSA 2048`, `EC P-256`, `ML-DSA-65`…
     pub key: String,
 }
 
@@ -155,6 +155,9 @@ fn key_description(c: &Certificate) -> String {
             _ => "EC".into(),
         };
     }
+    if let Some(level) = crate::mldsa::Level::of(&spki.algorithm.oid) {
+        return level.name().into();
+    }
     spki.algorithm.oid.to_string()
 }
 
@@ -215,7 +218,8 @@ impl Hash {
 
 /// Whether `signature` over `message` holds for the key in `spki`, made with the signature
 /// algorithm `alg` (its OID and parameters); `digest` is the digest algorithm to use when `alg`
-/// names only the key's kind (CMS writes `rsaEncryption` or `id-ecPublicKey` there).
+/// names only the key's kind (CMS writes `rsaEncryption` or `id-ecPublicKey` there). ML-DSA signs
+/// `message` itself, whatever `digest` is.
 pub(crate) fn signature_holds(
     spki: &spki::SubjectPublicKeyInfoOwned,
     alg: &spki::AlgorithmIdentifierOwned,
@@ -223,6 +227,9 @@ pub(crate) fn signature_holds(
     message: &[u8],
     signature: &[u8],
 ) -> bool {
+    if crate::mldsa::Level::of(&alg.oid).is_some() {
+        return crate::mldsa::holds(spki, alg, message, signature);
+    }
     let named = match alg.oid {
         oids::SHA1_WITH_RSA | oids::ECDSA_WITH_SHA1 => Some(Hash::Sha1),
         oids::SHA256_WITH_RSA | oids::ECDSA_WITH_SHA256 => Some(Hash::Sha256),

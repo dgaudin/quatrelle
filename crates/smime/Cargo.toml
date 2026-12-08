@@ -37,6 +37,11 @@ thiserror = { workspace = true }
 signature = "3"
 rand_core = "0.10"
 
+# Post-quantum signatures (FIPS 204), pure Rust, the same generation: ML-DSA to check and sign
+# with (RFC 9881, RFC 9882), and SHAKE256, a digest CMS signs with it (RFC 8702).
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc", "rand_core", "zeroize"] }
+shake = "0.1"
+
 # .p12 / .pfx files: PBES2 (PBKDF2, AES) and the older 3DES and RC2-40 ones.
 p12-keystore = "0.4.1"
 

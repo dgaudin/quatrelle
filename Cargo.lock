@@ -4144,6 +4144,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ml-dsa"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6f6d49c3f3f0e10e18ca975ffda66f8da0ec36521c1d911adcbc521bf0743f5c"
+dependencies = [
+ "crypto-common 0.2.2",
+ "ctutils",
+ "hybrid-array",
+ "module-lattice",
+ "pkcs8 0.11.0",
+ "shake",
+ "signature 3.0.0",
+ "zeroize",
+]
+
+[[package]]
 name = "ml-kem"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5983,6 +5999,7 @@ dependencies = [
  "der 0.8.3",
  "des 0.9.0",
  "getrandom 0.4.3",
+ "ml-dsa",
  "p12-keystore",
  "p256 0.14.0",
  "p384 0.14.0",
@@ -5993,6 +6010,7 @@ dependencies = [
  "rsa 0.9.10",
  "sha1 0.11.0",
  "sha2 0.11.3",
+ "shake",
  "signature 3.0.0",
  "spki 0.8.1",
  "thiserror 2.0.21",
@@ -7241,6 +7259,9 @@ name = "sponge-cursor"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
+dependencies = [
+ "zeroize",
+]
 
 [[package]]
 name = "stable_deref_trait"

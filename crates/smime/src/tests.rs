@@ -6,6 +6,7 @@
 use super::*;
 
 mod hostile;
+mod ml_dsa;
 mod short_rsa;
 
 /// The fixtures were made on 2026-10-24; their certificates run for two years.

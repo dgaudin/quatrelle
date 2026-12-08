@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! Quatrelle S/MIME (RFC 8551): the cryptography under signed and encrypted mail, with the MIME
 //! around it left to `quatrelle-mime`.
 //!
@@ -7,7 +8,7 @@
 //!   ones Windows and Firefox still write) into an [`Identity`]: the private key and its chain.
 //! * [`sign`] makes a detached `SignedData` (SHA-256; RSA PKCS #1 v1.5 or ECDSA) with the
 //!   attributes RFC 8551 §2.5 asks for; [`verify`] checks one, detached or with its content, and
-//!   says who signed and what they can read ([`Signed`]).
+//!   says who signed and what they can read ([`Signed`]), RSA, ECDSA or ML-DSA.
 //! * [`encrypt`] makes `EnvelopedData` (AES-256-CBC, what every mail program reads) or
 //!   `AuthEnvelopedData` (AES-256-GCM, authenticated: for recipients who said they read it), to
 //!   RSA certificates; [`decrypt`] opens both, with AES-CBC/GCM or 3DES, PKCS #1 v1.5 or OAEP.
@@ -17,8 +18,9 @@
 //!   sender (chain to a root, in date, for email, for that address).
 //!
 //! Everything read is hostile: BER is rewritten as DER first ([`ber`]) with every size bounded,
-//! and nothing here panics. A failure to decrypt is one error whatever its cause, so a reply
-//! can't tell an attacker which step failed. Nothing here reads the clock or makes random
+//! and nothing here panics (the post-quantum crates, which might, are called behind a guard that
+//! catches a panic). A failure to decrypt is one error whatever its cause, so a reply can't tell
+//! an attacker which step failed. Nothing here reads the clock or makes random
 //! numbers itself: the caller passes the time and a cryptographic random number generator.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -27,6 +29,7 @@ pub mod cert;
 mod envelope;
 mod kari;
 pub mod key;
+mod mldsa;
 pub mod oids;
 pub mod own;
 mod p12;
@@ -89,6 +92,12 @@ impl Identity {
     pub fn certificate(&self) -> &[u8] {
         self.chain.first().map(Vec::as_slice).unwrap_or_default()
     }
+}
+
+/// `f`'s answer, or `fallback` if it panics: a third-party crate given hostile bytes may (the
+/// engine checks signatures on its own thread, not a job's, whose panics are caught too).
+pub(crate) fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(fallback)
 }
 
 /// DER of `input` (BER or DER), within [`CMS_MAX`].
