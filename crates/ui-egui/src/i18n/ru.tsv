@@ -1412,6 +1412,8 @@ month	May	Май
 	The browser keeps the file, locked with its password; the password itself isn't kept.	Браузер хранит файл, закрытый паролем; сам пароль не хранится.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Введите пароль снова, чтобы подписывать и расшифровывать на этой странице (он открывает все сертификаты с этим паролем)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	сертификат заблокирован в этом браузере: разблокируйте его паролем (Файл › Сведения › Безопасность)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	ваш сертификат служит только для расшифровки: импортируйте подписывающий в Файл › Сведения › Безопасность или отправьте без подписи
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	ваш сертификат служит только для подписи: импортируйте расшифровывающий в Файл › Сведения › Безопасность или отправьте без шифрования
 	there's no certificate kept in this browser: import its .p12 file	в этом браузере нет сохранённого сертификата: импортируйте его файл .p12
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	смарт-карты и связка ключей системы используются в настольном приложении Quatrelle, а не в браузере
 	the browser can't ask a certificate's authority	браузер не может обратиться к центру сертификации
@@ -1857,11 +1859,13 @@ month	May	Май
 	Rules ran on the mail there now: {n} messages matched	Правила применены к имеющейся там почте, подошло писем: {n}
 	The certificate couldn't be kept: {error}	Не удалось сохранить сертификат: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	Сертификат для {who} (действителен до {until}) старше используемого, поэтому он сохранён для чтения зашифрованной им почты
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	Сертификат для {who} (действителен до {until}) служит только для расшифровки: он сохранён рядом с подписывающим, для чтения зашифрованной им почты
 	The data file could not be compacted: {error}	Не удалось сжать файл данных: {error}
 	The rule ran on the mail there now: 1 message matched	Правило применено к имеющейся там почте: подошло 1 письмо
 	The rule ran on the mail there now: {n} messages matched	Правило применено к имеющейся там почте, подошло писем: {n}
 	A change wasn't kept: {error}	Изменение не сохранено: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	Ваш сертификат для {who} готов: теперь письма подписываются и шифруются
+	Your certificate for {who} is ready: it decrypts mail sent to it	Ваш сертификат для {who} готов: он расшифровывает почту, отправленную на него
 	Your certificate for {who} is ready: new messages are signed	Ваш сертификат для {who} готов: новые письма подписываются
 	Your vote was sent: {choice}	Ваш голос отправлен: {choice}
 	Your vote wasn't sent: {error}	Ваш голос не отправлен: {error}

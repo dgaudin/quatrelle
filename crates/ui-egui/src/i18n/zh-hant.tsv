@@ -1412,6 +1412,8 @@ month	May	5月
 	The browser keeps the file, locked with its password; the password itself isn't kept.	瀏覽器會保存該檔案（以其密碼鎖定）；密碼本身不會保存。
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	再次輸入密碼，以便在此頁面中簽署和解密（會開啟使用此密碼的所有憑證）
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	你的憑證在此瀏覽器中已鎖定：請以其密碼解鎖（檔案 › 資訊 › 安全性）
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	你的憑證僅用於解密：請在 檔案 › 資訊 › 安全性 中匯入一個用於簽署的憑證，或不簽署傳送
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	你的憑證僅用於簽署：請在 檔案 › 資訊 › 安全性 中匯入用於解密的憑證，或不加密傳送
 	there's no certificate kept in this browser: import its .p12 file	此瀏覽器中沒有保存憑證：請匯入其 .p12 檔案
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	智慧卡和系統鑰匙圈由 Quatrelle 桌面應用程式使用，瀏覽器中無法使用
 	the browser can't ask a certificate's authority	瀏覽器無法詢問憑證的發行機構
@@ -1857,11 +1859,13 @@ month	May	5月
 	Rules ran on the mail there now: {n} messages matched	規則已套用至現有郵件: 有 {n} 封郵件符合
 	The certificate couldn't be kept: {error}	無法保留憑證: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	{who} 的憑證（有效期限至 {until}）比使用中的憑證舊，因此保留它以閱讀用它加密的郵件
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	{who} 的憑證（有效期限至 {until}）僅用於解密：它保留在用於簽署的憑證旁邊，用來閱讀用它加密的郵件
 	The data file could not be compacted: {error}	無法壓縮資料檔: {error}
 	The rule ran on the mail there now: 1 message matched	此規則已套用至現有郵件: 有 1 封郵件符合
 	The rule ran on the mail there now: {n} messages matched	此規則已套用至現有郵件: 有 {n} 封郵件符合
 	A change wasn't kept: {error}	有一項變更未保留: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	你的 {who} 憑證已就緒: 從現在起會簽署並加密
+	Your certificate for {who} is ready: it decrypts mail sent to it	你的 {who} 憑證已就緒: 它會解密傳送給它的郵件
 	Your certificate for {who} is ready: new messages are signed	你的 {who} 憑證已就緒: 新郵件會簽署
 	Your vote was sent: {choice}	你的投票已傳送: {choice}
 	Your vote wasn't sent: {error}	你的投票未傳送: {error}

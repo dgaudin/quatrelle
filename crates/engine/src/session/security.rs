@@ -541,10 +541,24 @@ impl Session {
         let s = self.smime.get(account)?;
         // The account's own address: its own certificate.
         if self.account(account).is_some_and(|a| a.config.email.trim().eq_ignore_ascii_case(&email)) {
-            return s.chain.first().map(|c| (c.clone(), true));
+            return self.own_encryption_cert(account).map(|c| (c, true));
         }
         let k = s.known.get(&email)?;
         self.still_good(k, &email).then(|| (k.cert.clone(), k.gcm))
+    }
+
+    /// The account's own certificate mail is encrypted to (its Sent copy, mail to oneself): the
+    /// one in use when it can be, else the newest kept beside it that can, in date. Post-quantum
+    /// keys come one per use: ML-DSA's signs, ML-KEM's decrypts.
+    pub(super) fn own_encryption_cert(&self, account: &str) -> Option<Vec<u8>> {
+        let s = self.smime.get(account)?;
+        let now = self.clock.now;
+        let current = s.chain.first()?;
+        if smime::cert::encrypts_to(current) {
+            return Some(current.clone());
+        }
+        let in_date = |c: &[u8]| smime::cert::info(c).is_ok_and(|i| i.not_before <= now && now <= i.not_after);
+        s.older.iter().find(|c| smime::cert::encrypts_to(c) && in_date(c)).cloned()
     }
 
     /// Whether `k`, kept for `email`, can still be encrypted to: not withdrawn, and the address
@@ -610,14 +624,16 @@ impl Session {
                     let s = self.smime.entry(account.clone()).or_default();
                     // The one just kept for reading is put first among the older ones.
                     let reading = older.first().filter(|_| for_reading).cloned();
-                    let had = !s.chain.is_empty();
+                    let signed_before = s.chain.first().map(|c| smime::cert::signs(c));
                     s.older = older;
                     if !chain.is_empty() {
                         s.chain = chain;
                     }
-                    // A first certificate is imported to be used: new messages are signed from
-                    // now on. A renewal or a swap keeps what the user chose.
-                    if !had && reading.is_none() {
+                    let signs = s.chain.first().is_some_and(|c| smime::cert::signs(c));
+                    // A first certificate that signs (or one after one that only decrypted) is
+                    // imported to be used: new messages are signed from now on. A renewal or a
+                    // swap keeps what the user chose.
+                    if signed_before != Some(true) && signs && reading.is_none() {
                         s.sign = true;
                     }
                     let signing = s.sign;
@@ -628,7 +644,17 @@ impl Session {
                         self.show_again(&k);
                     }
                     let who = |i: smime::CertInfo| i.emails.first().cloned().unwrap_or(i.name);
+                    let decrypts_only = reading.as_ref().is_some_and(|c| !smime::cert::signs(c));
                     match reading.and_then(|c| smime::cert::info(&c).ok()) {
+                        // A key per use: the one that decrypts beside the one that signs.
+                        Some(beside) if decrypts_only => {
+                            let until = quatrelle_model::dates::full_time(beside.not_after, &self.clock);
+                            self.notice_with(
+                                "The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it",
+                                &[("who", &who(beside)), ("until", &until)],
+                                false,
+                            );
+                        }
                         Some(old) => {
                             let until = quatrelle_model::dates::full_time(old.not_after, &self.clock);
                             self.notice_with(
@@ -639,7 +665,9 @@ impl Session {
                         }
                         None => {
                             let who = self.identity(&account).map(who).unwrap_or_default();
-                            if signing {
+                            if !signs {
+                                self.notice_with("Your certificate for {who} is ready: it decrypts mail sent to it", &[("who", &who)], false);
+                            } else if signing {
                                 self.notice_with("Your certificate for {who} is ready: new messages are signed", &[("who", &who)], false);
                             } else {
                                 self.notice_with("Your certificate for {who} is ready: it signs and encrypts from now on", &[("who", &who)], false);

@@ -1413,6 +1413,8 @@ month	May	mai
 	The browser keeps the file, locked with its password; the password itself isn't kept.	Le navigateur garde le fichier, verrouillé par son mot de passe ; le mot de passe lui-même n'est pas gardé.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Redonnez son mot de passe pour signer et déchiffrer dans cette page (il ouvre chaque certificat dont c’est le mot de passe)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	votre certificat est verrouillé dans ce navigateur : déverrouillez-le avec son mot de passe (Fichier › Informations › Sécurité)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	votre certificat sert seulement à déchiffrer : importez-en un qui signe dans Fichier › Informations › Sécurité, ou envoyez sans signer
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	votre certificat sert seulement à signer : importez celui qui déchiffre dans Fichier › Informations › Sécurité, ou envoyez sans chiffrer
 	there's no certificate kept in this browser: import its .p12 file	aucun certificat n'est gardé dans ce navigateur : importez son fichier .p12
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	les cartes à puce et le trousseau du système servent dans l'application de bureau Quatrelle, pas dans le navigateur
 	the browser can't ask a certificate's authority	le navigateur ne peut pas interroger l'autorité d'un certificat
@@ -1858,11 +1860,13 @@ month	May	mai
 	Rules ran on the mail there now: {n} messages matched	Les règles ont été appliquées au courrier qui s’y trouve : {n} messages correspondent
 	The certificate couldn't be kept: {error}	Le certificat n’a pas pu être conservé : {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	Le certificat pour {who} (valable jusqu’au {until}) est plus ancien que celui utilisé : il est conservé pour lire le courrier chiffré avec lui
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	Le certificat pour {who} (valable jusqu’au {until}) sert seulement à déchiffrer : il est conservé à côté de celui qui signe, pour lire le courrier chiffré avec lui
 	The data file could not be compacted: {error}	Le fichier de données n’a pas pu être compacté : {error}
 	The rule ran on the mail there now: 1 message matched	La règle a été appliquée au courrier qui s’y trouve : 1 message correspond
 	The rule ran on the mail there now: {n} messages matched	La règle a été appliquée au courrier qui s’y trouve : {n} messages correspondent
 	A change wasn't kept: {error}	Une modification n'a pas été conservée : {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	Votre certificat pour {who} est prêt : il signe et chiffre désormais
+	Your certificate for {who} is ready: it decrypts mail sent to it	Votre certificat pour {who} est prêt : il déchiffre le courrier qui lui est envoyé
 	Your certificate for {who} is ready: new messages are signed	Votre certificat pour {who} est prêt : les nouveaux messages sont signés
 	Your vote was sent: {choice}	Votre vote a été envoyé : {choice}
 	Your vote wasn't sent: {error}	Votre vote n’a pas été envoyé : {error}

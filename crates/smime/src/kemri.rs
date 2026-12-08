@@ -24,7 +24,7 @@ use cms::enveloped_data::{OtherRecipientInfo, RecipientIdentifier};
 use cms::kemri::{CmsOriForKemOtherInfo, KemRecipientInfo};
 use der::asn1::{ObjectIdentifier as Oid, OctetString};
 use der::{Any, Decode as _, Encode as _};
-use ml_kem::{Decapsulate as _, Encapsulate as _, ExpandedKeyEncoding as _};
+use ml_kem::{Decapsulate as _, Encapsulate as _, ExpandedKeyEncoding as _, KeyExport as _};
 use spki::AlgorithmIdentifierOwned;
 use x509_cert::Certificate;
 
@@ -148,11 +148,28 @@ macro_rules! encapsulated {
     }};
 }
 
+/// The parameter set and private key forms of `key` (PKCS #8 DER), when it's an ML-KEM one.
+fn private(key: &[u8]) -> Option<(Level, PqPrivate<'_>)> {
+    let info = pkcs8::PrivateKeyInfoRef::from_der(key).ok()?;
+    let level = Level::of(&info.algorithm.oid).filter(|_| info.algorithm.parameters.is_none())?;
+    Some((level, crate::key::pq_private(info.private_key.as_bytes(), SEED_LEN, level.expanded_len())?))
+}
+
+/// The public key (its parameter set's identifier and its bytes) of the ML-KEM private key `key`
+/// (PKCS #8 DER): `None` when it can't be read or doesn't hold together.
+pub(crate) fn public_of(key: &[u8]) -> Option<(Oid, Vec<u8>)> {
+    let (level, form) = private(key)?;
+    let public = crate::guard(None, || match level {
+        Level::L512 => private_key!(ml_kem::MlKem512, &form).map(|k| k.encapsulation_key().to_bytes().to_vec()),
+        Level::L768 => private_key!(ml_kem::MlKem768, &form).map(|k| k.encapsulation_key().to_bytes().to_vec()),
+        Level::L1024 => private_key!(ml_kem::MlKem1024, &form).map(|k| k.encapsulation_key().to_bytes().to_vec()),
+    })?;
+    Some((level.oid(), public))
+}
+
 /// The secret `ciphertext` decapsulates to with the ML-KEM private key `key` (PKCS #8 DER).
 pub(crate) fn decapsulate(key: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
-    let info = pkcs8::PrivateKeyInfoRef::from_der(key).map_err(|_| Error::Decrypt)?;
-    let level = Level::of(&info.algorithm.oid).filter(|_| info.algorithm.parameters.is_none()).ok_or(Error::Decrypt)?;
-    let form = crate::key::pq_private(info.private_key.as_bytes(), SEED_LEN, level.expanded_len()).ok_or(Error::Decrypt)?;
+    let (level, form) = private(key).ok_or(Error::Decrypt)?;
     if ciphertext.len() != level.ciphertext_len() {
         return Err(Error::Decrypt);
     }

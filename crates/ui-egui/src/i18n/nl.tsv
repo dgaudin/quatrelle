@@ -1409,6 +1409,8 @@ month	May	mei
 	The browser keeps the file, locked with its password; the password itself isn't kept.	De browser bewaart het bestand, vergrendeld met het wachtwoord; het wachtwoord zelf wordt niet bewaard.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Geef het wachtwoord opnieuw om in deze pagina te ondertekenen en te ontsleutelen (het opent elk certificaat waarvan het het wachtwoord is)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	uw certificaat is in deze browser vergrendeld: ontgrendel het met het wachtwoord (Bestand › Info › Beveiliging)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	uw certificaat ontsleutelt alleen: importeer er een dat ondertekent via Bestand › Info › Beveiliging, of verstuur zonder ondertekening
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	uw certificaat ondertekent alleen: importeer het certificaat dat ontsleutelt via Bestand › Info › Beveiliging, of verstuur zonder versleuteling
 	there's no certificate kept in this browser: import its .p12 file	er is geen certificaat in deze browser bewaard: importeer het .p12-bestand
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	smartcards en de sleutelhanger van het systeem worden door de Quatrelle-desktopapp gebruikt, niet in de browser
 	the browser can't ask a certificate's authority	de browser kan de uitgever van een certificaat niets vragen
@@ -1854,11 +1856,13 @@ month	May	mei
 	Rules ran on the mail there now: {n} messages matched	De regels zijn toegepast op de mail die er nu staat: {n} berichten kwamen overeen
 	The certificate couldn't be kept: {error}	Het certificaat kon niet worden bewaard: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	Het certificaat voor {who} (geldig tot {until}) is ouder dan het certificaat dat in gebruik is, dus het wordt bewaard om mail te lezen die ermee is versleuteld
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	Het certificaat voor {who} (geldig tot {until}) ontsleutelt alleen: het wordt bewaard naast het certificaat dat ondertekent, om mail te lezen die ermee is versleuteld
 	The data file could not be compacted: {error}	Het gegevensbestand kon niet worden gecomprimeerd: {error}
 	The rule ran on the mail there now: 1 message matched	De regel is toegepast op de mail die er nu staat: 1 bericht kwam overeen
 	The rule ran on the mail there now: {n} messages matched	De regel is toegepast op de mail die er nu staat: {n} berichten kwamen overeen
 	A change wasn't kept: {error}	Een wijziging is niet behouden: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	Je certificaat voor {who} is klaar: vanaf nu wordt er ondertekend en versleuteld
+	Your certificate for {who} is ready: it decrypts mail sent to it	Je certificaat voor {who} is klaar: het ontsleutelt mail die ernaar is verstuurd
 	Your certificate for {who} is ready: new messages are signed	Je certificaat voor {who} is klaar: nieuwe berichten worden ondertekend
 	Your vote was sent: {choice}	Je stem is verzonden: {choice}
 	Your vote wasn't sent: {error}	Je stem is niet verzonden: {error}

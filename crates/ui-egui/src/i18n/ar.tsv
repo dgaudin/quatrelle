@@ -1409,6 +1409,8 @@ month	May	مايو
 	The browser keeps the file, locked with its password; the password itself isn't kept.	يحتفظ المتصفح بالملف مقفلًا بكلمة مروره، ولا تُحفظ كلمة المرور نفسها.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	أدخل كلمة مرورها مرة أخرى للتوقيع وفك التشفير في هذه الصفحة (تفتح كل شهادة تكون هذه كلمة مرورها)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	شهادتك مقفلة في هذا المتصفح: افتح قفلها بكلمة مرورها (ملف › معلومات › الأمان)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	شهادتك تفك التشفير فقط: استورد شهادة توقّع في ملف › معلومات › الأمان، أو أرسل دون توقيع
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	شهادتك توقّع فقط: استورد الشهادة التي تفك التشفير في ملف › معلومات › الأمان، أو أرسل دون تشفير
 	there's no certificate kept in this browser: import its .p12 file	لا توجد شهادة محفوظة في هذا المتصفح: استورد ملف ‎.p12 الخاص بها
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	تُستخدم البطاقات الذكية وسلسلة مفاتيح النظام في تطبيق Quatrelle لسطح المكتب، لا في المتصفح
 	the browser can't ask a certificate's authority	لا يستطيع المتصفح سؤال الجهة المصدرة للشهادة
@@ -1854,11 +1856,13 @@ month	May	مايو
 	Rules ran on the mail there now: {n} messages matched	طُبّقت القواعد على البريد الموجود هناك، وعدد الرسائل المطابقة: {n}
 	The certificate couldn't be kept: {error}	تعذّر الاحتفاظ بالشهادة: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	شهادة {who} (صالحة حتى {until}) أقدم من الشهادة المستخدمة، لذا يُحتفظ بها لقراءة البريد المشفّر بها
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	شهادة {who} (صالحة حتى {until}) تفك التشفير فقط: يُحتفظ بها بجانب الشهادة التي توقّع، لقراءة البريد المشفّر بها
 	The data file could not be compacted: {error}	تعذّر ضغط ملف البيانات: {error}
 	The rule ran on the mail there now: 1 message matched	طُبّقت القاعدة على البريد الموجود هناك: طابقتها رسالة واحدة
 	The rule ran on the mail there now: {n} messages matched	طُبّقت القاعدة على البريد الموجود هناك، وعدد الرسائل المطابقة: {n}
 	A change wasn't kept: {error}	لم يُحفظ تغيير: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	شهادتك لـ {who} جاهزة: ستوقّع وتشفّر من الآن
+	Your certificate for {who} is ready: it decrypts mail sent to it	شهادتك لـ {who} جاهزة: تفك تشفير البريد المرسل إليها
 	Your certificate for {who} is ready: new messages are signed	شهادتك لـ {who} جاهزة: تُوقَّع الرسائل الجديدة
 	Your vote was sent: {choice}	أُرسل تصويتك: {choice}
 	Your vote wasn't sent: {error}	لم يُرسل تصويتك: {error}

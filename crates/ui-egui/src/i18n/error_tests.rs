@@ -318,3 +318,30 @@ fn older_encryption_has_a_line_in_every_catalog() {
     assert!(said.ends_with(chose), "the server's choice changed: {said}");
     assert!(!said.contains("older encryption"), "left in English: {said}");
 }
+
+/// What sending refuses when the account's certificate does one thing only, as post-quantum
+/// ones do (`engine/src/session/security/protect.rs`): its wording is the code's, and every
+/// catalog has a line for it.
+const ONE_USE_REFUSALS: [&str; 2] = [
+    "your certificate only decrypts: import one that signs in File › Info › Security, or send without signing",
+    "your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption",
+];
+
+#[test]
+fn a_certificate_for_one_use_only_is_said_translated() {
+    let engine = include_str!("../../../engine/src/session/security/protect.rs");
+    for whole in ONE_USE_REFUSALS {
+        assert!(engine.contains(&format!("\"{whole}\"")), "not in the engine any more: {whole}");
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said: Vec<String> = ONE_USE_REFUSALS.iter().map(|t| error(t)).collect();
+    set_current(Lang::EN);
+    for s in &said {
+        assert!(s.starts_with("votre certificat sert seulement") && s.contains("Fichier › Informations"), "{s}");
+    }
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in ONE_USE_REFUSALS {
+            assert!(lang.catalog().get(key).is_some(), "{}: no line for {key}", lang.code);
+        }
+    }
+}

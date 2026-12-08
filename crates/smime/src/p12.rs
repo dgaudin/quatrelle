@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! `.p12` / `.pfx` files (PKCS #12, RFC 7292): the private key and the certificates with it.
 //! Read by `p12-keystore`, which checks the file's MAC with the password and opens PBES2 (PBKDF2
 //! with AES, what OpenSSL 3 and newer Firefox write) and the older SHA-1 3DES and RC2-40 bags
@@ -24,16 +25,24 @@ pub fn read_p12(bytes: &[u8], password: &str) -> Result<Identity, Error> {
     // out), as p12-keystore 0.1 read them.
     let store = p12_keystore::KeyStore::from_pkcs12(bytes, password, p12_keystore::Pkcs12ImportPolicy::Strict).map_err(|_| Error::Password)?;
     let mut found: Vec<Identity> = Vec::new();
+    // Why a key wasn't taken, when it's of a kind Quatrelle doesn't use: said rather than that
+    // the file has none.
+    let mut unused = None;
     for (_, entry) in store.entries() {
         let p12_keystore::KeyStoreEntry::PrivateKeyChain(c) = entry else { continue };
         let certs: Vec<Vec<u8>> = c.certs().iter().map(|x| x.as_der().to_vec()).collect();
         let key = c.key().as_der();
-        let Some(leaf) = certs.iter().find(|d| matches_key(d, key)) else { continue };
+        let Some(leaf) = certs.iter().find(|d| matches_key(d, key)) else {
+            if let Err(e @ Error::Unsupported(_)) = public_of(key) {
+                unused.get_or_insert(e);
+            }
+            continue;
+        };
         found.push(Identity { key: key.to_vec(), chain: ordered(leaf, &certs) });
     }
     // The one for email first, when there are several.
     found.sort_by_key(|id| !cert::parse(id.certificate()).is_ok_and(|c| !cert::emails(&c).is_empty()));
-    found.into_iter().next().ok_or(Error::NoKey)
+    found.into_iter().next().ok_or(unused.unwrap_or(Error::NoKey))
 }
 
 /// Whether the certificate `cert` (DER) is the public half of `key` (PKCS #8 DER).
@@ -61,10 +70,27 @@ pub(crate) fn public_of(key: &[u8]) -> Result<Vec<u8>, Error> {
                 p384::SecretKey::from_pkcs8_der(key).map_err(|_| Error::Unsupported("this kind of key".into()))?.public_key().to_public_key_der()
             }
         }
+    } else if crate::mldsa::Level::of(&alg).is_some() {
+        let (oid, key) = crate::mldsa::public_of(key)?;
+        return pq_spki(oid, &key);
+    } else if crate::kemri::Level::of(&alg).is_some() {
+        let (oid, key) = crate::kemri::public_of(key).ok_or(Error::Malformed("the private key can't be read"))?;
+        return pq_spki(oid, &key);
     } else {
         return Err(Error::Unsupported(format!("a {alg} key")));
     };
     doc.map(|d| d.as_bytes().to_vec()).map_err(|_| Error::Malformed("the private key can't be read"))
+}
+
+/// A post-quantum public key's SubjectPublicKeyInfo (DER): its identifier without parameters
+/// (RFC 9881 §4, RFC 9935 §4), its bytes as they are.
+fn pq_spki(oid: der::asn1::ObjectIdentifier, key: &[u8]) -> Result<Vec<u8>, Error> {
+    let written = |_| Error::Malformed("the private key can't be read");
+    let spki = spki::SubjectPublicKeyInfoOwned {
+        algorithm: spki::AlgorithmIdentifierOwned { oid, parameters: None },
+        subject_public_key: der::asn1::BitString::from_bytes(key).map_err(written)?,
+    };
+    spki.to_der().map_err(written)
 }
 
 /// `leaf` and then its issuers from `all`, each found by name, up the chain.

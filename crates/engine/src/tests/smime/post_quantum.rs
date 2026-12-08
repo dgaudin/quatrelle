@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: post-quantum S/MIME (RFC 9881/9882 ML-DSA signatures, RFC 9936 ML-KEM keys).
 //! Pat signs with an ML-DSA key and is encrypted to through an ML-KEM one, two certificates from
-//! the same test authority (`pq-ca.pem`): the signing one is never taken for encrypting.
+//! the same test authority (`pq-ca.pem`): the signing one is never taken for encrypting, by
+//! correspondents or by Pat for their own copies.
 
 use super::*;
 
@@ -53,4 +54,60 @@ fn an_ml_dsa_signer_is_trusted_and_encrypted_to_through_their_ml_kem_key() {
     let sent = s.run("compose.send", &json!({})).unwrap();
     assert!(sent.get("protecting").is_some(), "{sent}");
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::Protect { encrypt_to, .. } if encrypt_to.contains(&kem) && encrypt_to.len() == 2)));
+}
+
+/// The network layer's answer to importing Pat's `.p12` files: `chain` in use, `older` kept.
+fn kept(s: &mut Session, chain: &[&str], older: &[&str], for_reading: bool) {
+    let certs = |names: &[&str]| names.iter().map(|n| pem(n)).collect::<Vec<_>>();
+    s.apply(Event::Identity { account: "sample".into(), chain: certs(chain), older: certs(older), for_reading, error: None });
+}
+
+/// A message to Ana, signed and encrypted as asked: the job, or the reason it can't go.
+fn to_ana(s: &mut Session, sign: bool, encrypt: bool) -> Result<Job, String> {
+    s.take_jobs();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ana@posteo.example", "subject": "Plan"})).unwrap();
+    s.run("compose.security", &json!({"sign": sign, "encrypt": encrypt})).unwrap();
+    s.run("compose.send", &json!({})).map_err(|e| e.to_string())?;
+    Ok(s.take_jobs().into_iter().find(|j| matches!(j, Job::Protect { .. })).unwrap())
+}
+
+/// One's own ML-DSA certificate signs and one's ML-KEM certificate, kept beside it, decrypts:
+/// the Sent copy is encrypted to the ML-KEM one. Either alone says what it can't do.
+#[test]
+fn ones_own_ml_dsa_certificate_signs_and_ml_kem_one_decrypts() {
+    let mut s = sample_session("pq-own");
+    s.clock.now = PQ_NOW;
+    let ana = pem("ana.pem");
+    s.apply(Event::DirectoryCertificates { account: "sample".into(), found: vec![("ana@posteo.example".into(), vec![ana.clone()])], error: None });
+    let said = |s: &Session, text: &str| s.notices.iter().any(|n| n.text.contains(text));
+    // The ML-DSA one first: it signs from now on; it can't be encrypted to.
+    kept(&mut s, &["pq-pat.pem", "pq-ca.pem"], &[], false);
+    assert!(s.smime_settings("sample").sign && said(&s, "new messages are signed"));
+    let err = to_ana(&mut s, true, true).unwrap_err();
+    assert!(err.contains("only signs"), "{err}");
+    assert!(matches!(to_ana(&mut s, true, false), Ok(Job::Protect { sign: true, encrypt_to, .. }) if encrypt_to.is_empty()));
+    // The ML-KEM one beside it: kept for reading, said so; the Sent copy is encrypted to it.
+    kept(&mut s, &["pq-pat.pem", "pq-ca.pem"], &["pq-pat-kem.pem"], true);
+    assert!(said(&s, "only decrypts"), "{:?}", s.notices);
+    assert_eq!(s.identity("sample").unwrap().key, "ML-DSA-44");
+    let job = to_ana(&mut s, true, true).unwrap();
+    assert!(matches!(job, Job::Protect { sign: true, encrypt_to, .. } if encrypt_to == [ana.clone(), pem("pq-pat-kem.pem")]));
+    done(s);
+
+    // The ML-KEM one alone: it decrypts; signing isn't turned on, and asked for, it's refused.
+    let mut s = sample_session("pq-own-kem");
+    s.clock.now = PQ_NOW;
+    s.apply(Event::DirectoryCertificates { account: "sample".into(), found: vec![("ana@posteo.example".into(), vec![ana.clone()])], error: None });
+    kept(&mut s, &["pq-pat-kem.pem", "pq-ca.pem"], &[], false);
+    assert!(!s.smime_settings("sample").sign && said(&s, "it decrypts mail sent to it"));
+    let err = to_ana(&mut s, true, true).unwrap_err();
+    assert!(err.contains("only decrypts"), "{err}");
+    assert!(
+        matches!(to_ana(&mut s, false, true), Ok(Job::Protect { sign: false, encrypt_to, .. }) if encrypt_to == [ana.clone(), pem("pq-pat-kem.pem")])
+    );
+    // The ML-DSA one after it: it signs, and signing is turned on.
+    kept(&mut s, &["pq-pat.pem", "pq-ca.pem"], &["pq-pat-kem.pem"], false);
+    assert!(s.smime_settings("sample").sign);
+    done(s);
 }

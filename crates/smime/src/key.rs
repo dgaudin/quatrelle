@@ -27,6 +27,10 @@ pub trait PrivateKey {
     fn decapsulate(&mut self, _ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
         Err(Error::Decrypt)
     }
+    /// An ML-DSA key's signature over the whole `message` (pure ML-DSA, an empty context).
+    fn sign_message(&mut self, _message: &[u8]) -> Result<Vec<u8>, Error> {
+        Err(Error::Unsupported("signing with this kind of key".into()))
+    }
 }
 
 /// A key held in memory (PKCS #8 DER), with the random numbers RSA's blinding and ECDSA use.
@@ -87,6 +91,10 @@ impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
 
     fn decapsulate(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
         crate::kemri::decapsulate(self.key, ciphertext)
+    }
+
+    fn sign_message(&mut self, message: &[u8]) -> Result<Vec<u8>, Error> {
+        crate::mldsa::sign(self.key, message, self.rng)
     }
 }
 

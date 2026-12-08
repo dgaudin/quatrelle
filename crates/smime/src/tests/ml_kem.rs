@@ -20,7 +20,7 @@ use x509_cert::ext::pkix::{KeyUsage, KeyUsages, SubjectKeyIdentifier};
 const AUTHORITY: &str = "CN=PQ Test Authority";
 
 /// DER: a tag, its length, its content.
-fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
+pub(super) fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
     let n = content.len();
     let mut out = vec![tag];
     match n {
@@ -41,7 +41,7 @@ fn alg(oid: ObjectIdentifier) -> AlgorithmIdentifierOwned {
 }
 
 /// A PKCS #8 private key of the kind `oid`, its `privateKey` `private_key`.
-fn pkcs8(oid: ObjectIdentifier, private_key: &[u8]) -> Vec<u8> {
+pub(super) fn pkcs8(oid: ObjectIdentifier, private_key: &[u8]) -> Vec<u8> {
     tlv(0x30, &[vec![2, 1, 0], alg(oid).to_der().unwrap(), tlv(0x04, private_key)].concat())
 }
 

@@ -1409,6 +1409,8 @@ month	May	מאי
 	The browser keeps the file, locked with its password; the password itself isn't kept.	הדפדפן שומר את הקובץ, נעול בסיסמה שלו; הסיסמה עצמה לא נשמרת.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	הזן שוב את הסיסמה כדי לחתום ולפענח בדף הזה (היא פותחת כל אישור שזו הסיסמה שלו)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	התעודה שלך נעולה בדפדפן הזה: בטל את הנעילה עם הסיסמה שלה (קובץ › מידע › אבטחה)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	התעודה שלך משמשת רק לפענוח: ייבא תעודה שחותמת בקובץ › מידע › אבטחה, או שלח בלי חתימה
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	התעודה שלך משמשת רק לחתימה: ייבא את התעודה שמפענחת בקובץ › מידע › אבטחה, או שלח בלי הצפנה
 	there's no certificate kept in this browser: import its .p12 file	אין תעודה שמורה בדפדפן הזה: ייבא את קובץ ה־‎.p12 שלה
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	כרטיסים חכמים ומחזיק המפתחות של המערכת משמשים באפליקציית Quatrelle לשולחן העבודה, לא בדפדפן
 	the browser can't ask a certificate's authority	הדפדפן אינו יכול לשאול את הרשות של תעודה
@@ -1854,11 +1856,13 @@ month	May	מאי
 	Rules ran on the mail there now: {n} messages matched	הכללים הופעלו על הדואר שנמצא שם: {n} הודעות תאמו
 	The certificate couldn't be kept: {error}	לא ניתן היה לשמור את האישור: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	האישור של {who} (בתוקף עד {until}) ישן מזה שבשימוש, ולכן הוא נשמר לקריאת דואר שהוצפן בו
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	האישור של {who} (בתוקף עד {until}) משמש רק לפענוח: הוא נשמר לצד האישור שחותם, לקריאת דואר שהוצפן בו
 	The data file could not be compacted: {error}	לא ניתן היה לדחוס את קובץ הנתונים: {error}
 	The rule ran on the mail there now: 1 message matched	הכלל הופעל על הדואר שנמצא שם: הודעה אחת תאמה
 	The rule ran on the mail there now: {n} messages matched	הכלל הופעל על הדואר שנמצא שם: {n} הודעות תאמו
 	A change wasn't kept: {error}	שינוי לא נשמר: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	האישור שלך עבור {who} מוכן: מעכשיו ההודעות נחתמות ומוצפנות
+	Your certificate for {who} is ready: it decrypts mail sent to it	האישור שלך עבור {who} מוכן: הוא מפענח דואר שנשלח אליו
 	Your certificate for {who} is ready: new messages are signed	האישור שלך עבור {who} מוכן: הודעות חדשות נחתמות
 	Your vote was sent: {choice}	ההצבעה שלך נשלחה: {choice}
 	Your vote wasn't sent: {error}	ההצבעה שלך לא נשלחה: {error}

@@ -33,6 +33,12 @@ impl Session {
                 quatrelle_model::dates::full_time(info.not_after, &self.clock)
             )));
         }
+        // One that only decrypts (ML-KEM's) signs nothing.
+        if c.sign && !smime::cert::signs(&own) {
+            return Err(CmdError::Params(
+                "your certificate only decrypts: import one that signs in File › Info › Security, or send without signing".into(),
+            ));
+        }
         let mut encrypt_to = Vec::new();
         let mut gcm = true;
         if c.encrypt {
@@ -71,7 +77,12 @@ impl Session {
                     missing.join(", ")
                 )));
             }
-            // The Sent copy reads too.
+            // The Sent copy reads too, with the certificate that decrypts.
+            let Some(own) = self.own_encryption_cert(&c.account) else {
+                return Err(CmdError::Params(
+                    "your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption".into(),
+                ));
+            };
             if let Some(bits) = pgp::short_certificate(&own) {
                 return Err(CmdError::Params(format!(
                     "your certificate's key is {bits} bits, too short to keep the message private: replace it in File › Info › Security, or send without encryption"

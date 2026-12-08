@@ -1410,6 +1410,8 @@ month	May	5月
 	The browser keeps the file, locked with its password; the password itself isn't kept.	ブラウザーはパスワードでロックされたファイルを保管します。パスワード自体は保管されません。
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	このページで署名と復号をするには、パスワードをもう一度入力します（このパスワードのすべての証明書が開きます）
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	このブラウザーでは証明書がロックされています。パスワードでロックを解除してください (ファイル › 情報 › セキュリティ)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	この証明書は復号専用です: 署名用の証明書をインポートする (ファイル › 情報 › セキュリティ) か、署名せずに送信してください
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	この証明書は署名専用です: 復号用の証明書をインポートする (ファイル › 情報 › セキュリティ) か、暗号化せずに送信してください
 	there's no certificate kept in this browser: import its .p12 file	このブラウザーには証明書が保管されていません。.p12 ファイルをインポートしてください
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	スマートカードとシステムのキーチェーンは、ブラウザーではなく Quatrelle デスクトップ アプリで使います
 	the browser can't ask a certificate's authority	ブラウザーは証明書の発行機関に問い合わせできません
@@ -1855,11 +1857,13 @@ month	May	5月
 	Rules ran on the mail there now: {n} messages matched	現在のメールにルールを適用しました: {n} 件のメッセージが一致しました
 	The certificate couldn't be kept: {error}	証明書を保持できませんでした: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	{who} の証明書 ({until} まで有効) は使用中のものより古いため、その証明書で暗号化されたメールを読むために保持されます
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	{who} の証明書 ({until} まで有効) は復号専用です: 署名用の証明書と並べて保持し、その証明書で暗号化されたメールを読むために使います
 	The data file could not be compacted: {error}	データ ファイルを圧縮できませんでした: {error}
 	The rule ran on the mail there now: 1 message matched	現在のメールにこのルールを適用しました: 1 件のメッセージが一致しました
 	The rule ran on the mail there now: {n} messages matched	現在のメールにこのルールを適用しました: {n} 件のメッセージが一致しました
 	A change wasn't kept: {error}	変更が保持されませんでした: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	{who} の証明書の準備ができました: 今後は署名と暗号化を行います
+	Your certificate for {who} is ready: it decrypts mail sent to it	{who} の証明書の準備ができました: この証明書宛てのメールを復号します
 	Your certificate for {who} is ready: new messages are signed	{who} の証明書の準備ができました: 新しいメッセージに署名します
 	Your vote was sent: {choice}	投票を送信しました: {choice}
 	Your vote wasn't sent: {error}	投票を送信できませんでした: {error}

@@ -341,12 +341,21 @@ fn header(b: &[u8]) -> Option<(usize, usize)> {
     Some((len, 2 + n))
 }
 
-/// Which of two of one's own certificates (DER) signs and encrypts: one in date before one that
-/// isn't, then the one issued later (a renewal), then the one that runs longer. The other is kept
-/// to read mail sent to it.
+/// Which of two of one's own certificates (DER) signs and encrypts: one that can sign before one
+/// that only decrypts (ML-KEM's: post-quantum keys come one per use), then one in date before one
+/// that isn't, then the one issued later (a renewal), then the one that runs longer. The other is
+/// kept to read mail sent to it.
 pub fn newer(a: &[u8], b: &[u8], now: i64) -> bool {
-    let rank = |c: &[u8]| info(c).ok().map(|i| (i.not_before <= now && now <= i.not_after, i.not_before, i.not_after));
+    let rank = |c: &[u8]| info(c).ok().map(|i| (signs(c), i.not_before <= now && now <= i.not_after, i.not_before, i.not_after));
     rank(a) > rank(b)
+}
+
+/// Whether the certificate `cert` (DER) can sign: its key RSA, EC or ML-DSA. An ML-KEM key only
+/// decrypts.
+pub fn signs(cert: &[u8]) -> bool {
+    let Ok(c) = parse(cert) else { return false };
+    let kind = &c.tbs_certificate().subject_public_key_info().algorithm.oid;
+    *kind == oids::RSA_ENCRYPTION || *kind == oids::EC_PUBLIC_KEY || crate::mldsa::Level::of(kind).is_some()
 }
 
 /// Whether a certificate (DER) is a root: issued by itself.

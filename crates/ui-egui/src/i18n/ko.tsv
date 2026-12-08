@@ -1412,6 +1412,8 @@ month	May	5월
 	The browser keeps the file, locked with its password; the password itself isn't kept.	브라우저는 암호로 잠긴 파일을 보관하며, 암호 자체는 보관하지 않습니다.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	이 페이지에서 서명하고 복호화하려면 암호를 다시 입력하세요 (이 암호를 쓰는 모든 인증서가 열립니다)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	이 브라우저에서 인증서가 잠겨 있습니다: 암호로 잠금을 해제하세요 (파일 › 정보 › 보안)
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	인증서가 복호화 전용입니다: 파일 › 정보 › 보안에서 서명하는 인증서를 가져오거나 서명 없이 보내세요
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	인증서가 서명 전용입니다: 파일 › 정보 › 보안에서 복호화하는 인증서를 가져오거나 암호화 없이 보내세요
 	there's no certificate kept in this browser: import its .p12 file	이 브라우저에 보관된 인증서가 없습니다: .p12 파일을 가져오세요
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	스마트 카드와 시스템 키체인은 브라우저가 아닌 Quatrelle 데스크톱 앱에서 사용됩니다
 	the browser can't ask a certificate's authority	브라우저는 인증서 발급 기관에 문의할 수 없습니다
@@ -1857,11 +1859,13 @@ month	May	5월
 	Rules ran on the mail there now: {n} messages matched	지금 있는 메일에 규칙을 적용했습니다: 메시지 {n}개가 일치했습니다
 	The certificate couldn't be kept: {error}	인증서를 보관하지 못했습니다: {error}
 	The certificate for {who} (valid until {until}) is older than the one in use, so it's kept to read mail encrypted to it	{who}의 인증서({until}까지 유효)는 사용 중인 인증서보다 오래되어, 그 인증서로 암호화된 메일을 읽기 위해 보관됩니다
+	The certificate for {who} (valid until {until}) only decrypts: it's kept beside the one that signs, to read mail encrypted to it	{who}의 인증서({until}까지 유효)는 복호화 전용입니다: 서명하는 인증서 옆에 보관되어 그 인증서로 암호화된 메일을 읽는 데 쓰입니다
 	The data file could not be compacted: {error}	데이터 파일을 압축하지 못했습니다: {error}
 	The rule ran on the mail there now: 1 message matched	지금 있는 메일에 이 규칙을 적용했습니다: 메시지 1개가 일치했습니다
 	The rule ran on the mail there now: {n} messages matched	지금 있는 메일에 이 규칙을 적용했습니다: 메시지 {n}개가 일치했습니다
 	A change wasn't kept: {error}	변경 사항이 유지되지 않았습니다: {error}
 	Your certificate for {who} is ready: it signs and encrypts from now on	{who}의 인증서가 준비되었습니다: 이제부터 서명하고 암호화합니다
+	Your certificate for {who} is ready: it decrypts mail sent to it	{who}의 인증서가 준비되었습니다: 이 인증서로 보낸 메일을 복호화합니다
 	Your certificate for {who} is ready: new messages are signed	{who}의 인증서가 준비되었습니다: 새 메시지에 서명합니다
 	Your vote was sent: {choice}	투표를 보냈습니다: {choice}
 	Your vote wasn't sent: {error}	투표를 보내지 못했습니다: {error}

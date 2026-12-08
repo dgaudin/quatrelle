@@ -172,39 +172,60 @@ pub fn sign(content: &[u8], id: &Identity, now: i64, rng: &mut impl rand_core::C
 /// certificate first, then the ones that issued it.
 pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::PrivateKey, now: i64) -> Result<Vec<u8>, Error> {
     let leaf = cert::parse(chain.first().map(Vec::as_slice).unwrap_or_default())?;
-    let digest = Hash::Sha256.digest(content);
+    let spki = leaf.tbs_certificate().subject_public_key_info();
+    let kind = spki.algorithm.oid;
+    // ML-DSA: SHA-512, which every parameter set takes and every reader has (RFC 9882 §3.3).
+    let level = mldsa::Level::of(&kind);
+    let (hash, digest_oid) = if level.is_some() { (Hash::Sha512, oids::SHA512) } else { (Hash::Sha256, oids::SHA256) };
+    let digest = hash.digest(content);
     let mut attrs = SetOfVec::new();
     let put = |set: &mut SetOfVec<Attribute>, a: Attribute| set.insert(a).map_err(|_| Error::Malformed("can't be written"));
     put(&mut attrs, attribute(oids::CONTENT_TYPE, any(&oids::DATA)?)?)?;
     put(&mut attrs, attribute(oids::SIGNING_TIME, signing_time(now)?)?)?;
     put(&mut attrs, attribute(oids::MESSAGE_DIGEST, any(&OctetString::new(digest).map_err(|_| Error::Malformed("can't be written"))?)?)?)?;
     put(&mut attrs, attribute(oids::SMIME_CAPABILITIES, any(&capabilities())?)?)?;
+    if let Some(level) = level {
+        // What was used, signed with it (RFC 9882 §4: SHOULD, RFC 6211).
+        let named =
+            AlgorithmProtection { digest_algorithm: algorithm(digest_oid), signature_algorithm: Some(algorithm(level.oid())), mac_algorithm: None };
+        put(&mut attrs, attribute(oids::CMS_ALGORITHM_PROTECTION, any(&named)?)?)?;
+    }
     let signed_bytes = attrs.to_der().map_err(|_| Error::Malformed("can't be written"))?;
-    let to_sign = Hash::Sha256.digest(&signed_bytes);
-    let kind = leaf.tbs_certificate().subject_public_key_info().algorithm.oid;
-    let signature_alg = if kind == oids::RSA_ENCRYPTION {
-        // `rsaEncryption` with NULL parameters: what every reader expects in CMS.
-        AlgorithmIdentifierOwned { oid: oids::RSA_ENCRYPTION, parameters: Some(Any::null()) }
-    } else if kind == oids::EC_PUBLIC_KEY {
-        algorithm(oids::ECDSA_WITH_SHA256)
+    let (signature_alg, signature) = if let Some(level) = level {
+        // Over the signed attributes themselves, and checked before it goes: a key that isn't
+        // the certificate's signs nothing anyone could check.
+        let alg = algorithm(level.oid());
+        let signature = key.sign_message(&signed_bytes)?;
+        if !mldsa::holds(spki, &alg, &signed_bytes, &signature) {
+            return Err(Error::Malformed("the private key doesn't go with the certificate"));
+        }
+        (alg, signature)
     } else {
-        return Err(Error::Unsupported("signing with this kind of key".into()));
+        let to_sign = Hash::Sha256.digest(&signed_bytes);
+        let alg = if kind == oids::RSA_ENCRYPTION {
+            // `rsaEncryption` with NULL parameters: what every reader expects in CMS.
+            AlgorithmIdentifierOwned { oid: oids::RSA_ENCRYPTION, parameters: Some(Any::null()) }
+        } else if kind == oids::EC_PUBLIC_KEY {
+            algorithm(oids::ECDSA_WITH_SHA256)
+        } else {
+            return Err(Error::Unsupported("signing with this kind of key".into()));
+        };
+        (alg, key.sign_sha256(&to_sign)?)
     };
-    let signature = key.sign_sha256(&to_sign)?;
     let signer = SignerInfo {
         version: CmsVersion::V1,
         sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
             issuer: leaf.tbs_certificate().issuer().clone(),
             serial_number: leaf.tbs_certificate().serial_number().clone(),
         }),
-        digest_alg: algorithm(oids::SHA256),
+        digest_alg: algorithm(digest_oid),
         signed_attrs: Some(attrs),
         signature_algorithm: signature_alg,
         signature: OctetString::new(signature).map_err(|_| Error::Malformed("can't be written"))?,
         unsigned_attrs: None,
     };
     let mut digests = SetOfVec::new();
-    digests.insert(algorithm(oids::SHA256)).map_err(|_| Error::Malformed("can't be written"))?;
+    digests.insert(algorithm(digest_oid)).map_err(|_| Error::Malformed("can't be written"))?;
     // Each certificate as it was kept, the bytes its issuer signed: decoded and written again,
     // some aren't those ([`carried_certs`]).
     let mut certs: Vec<&[u8]> = Vec::new();

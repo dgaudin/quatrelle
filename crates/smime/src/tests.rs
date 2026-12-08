@@ -8,6 +8,7 @@ use super::*;
 mod hostile;
 mod ml_dsa;
 mod ml_kem;
+mod pq_own;
 mod short_rsa;
 
 /// The fixtures were made on 2026-10-24; their certificates run for two years.
@@ -513,6 +514,9 @@ fn write_for_openssl() {
     std::fs::write(dir.join("mc-body.txt"), BODY).unwrap();
     std::fs::write(dir.join("mc-sig-rsa.der"), sign(BODY, &riley, NOW, &mut rng()).unwrap()).unwrap();
     std::fs::write(dir.join("mc-sig-ec.der"), sign(BODY, &zoe, NOW, &mut rng()).unwrap()).unwrap();
+    // ML-DSA (OpenSSL 3.5 and later), at a time Pat's certificate is valid.
+    let pat = read_p12(&data("pq-pat.p12"), "secret").unwrap();
+    std::fs::write(dir.join("mc-sig-ml-dsa.der"), sign(BODY, &pat, 1_797_000_000, &mut rng()).unwrap()).unwrap();
     std::fs::write(dir.join("mc-enc-cbc.der"), encrypt(BODY, &[riley.chain[0].clone()], Cipher::Aes256Cbc, &mut rng()).unwrap()).unwrap();
     std::fs::write(dir.join("mc-enc-gcm.der"), encrypt(BODY, &[riley.chain[0].clone()], Cipher::Aes256Gcm, &mut rng()).unwrap()).unwrap();
     std::fs::write(dir.join("mc-enc-ec.der"), encrypt(BODY, &[zoe.chain[0].clone()], Cipher::Aes256Cbc, &mut rng()).unwrap()).unwrap();

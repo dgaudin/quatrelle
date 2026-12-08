@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! S/MIME's MIME (RFC 8551 §3): finding what protects a message, taking out exactly what was
 //! signed or the encrypted content, putting a message back together around what was inside, and
 //! writing `multipart/signed` and `application/pkcs7-mime` for sending. The cryptography is
@@ -552,13 +553,49 @@ fn base64_lines(data: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The DER element at the start of `b`: its tag, its content, and what follows it.
+fn element(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, rest) = b.split_first()?;
+    let (&first, rest) = rest.split_first()?;
+    let (len, rest) = match first {
+        0..=0x7f => (usize::from(first), rest),
+        0x81..=0x83 => {
+            let n = usize::from(first & 0x7f);
+            (rest.get(..n)?.iter().fold(0usize, |len, &b| (len << 8) | usize::from(b)), rest.get(n..)?)
+        }
+        _ => return None,
+    };
+    Some((tag, rest.get(..len)?, rest.get(len..)?))
+}
+
+/// A signature's `micalg` (RFC 8551 §3.5.3.2): the name of the digest its `SignedData` names
+/// first (SHA-512 for an ML-DSA signature, SHA-256 for the others Quatrelle makes).
+fn micalg(signature: &[u8]) -> &'static str {
+    let first = || {
+        let (_, content_info, _) = element(signature)?;
+        let (_, _, after_type) = element(content_info)?;
+        let (_, explicit, _) = element(after_type)?;
+        let (_, signed_data, _) = element(explicit)?;
+        let (_, _, after_version) = element(signed_data)?;
+        let (_, digests, _) = element(after_version)?;
+        let (_, algorithm, _) = element(digests)?;
+        element(algorithm).map(|(_, oid, _)| oid)
+    };
+    match first() {
+        Some([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02]) => "sha-384",
+        Some([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03]) => "sha-512",
+        _ => "sha-256",
+    }
+}
+
 /// A signed message: `outer` header fields, then `multipart/signed` with `entity` exactly as
-/// signed and `signature` (DER `SignedData`) as `smime.p7s`.
+/// signed and `signature` (DER `SignedData`) as `smime.p7s`, its `micalg` the signature's digest.
 pub fn signed_message(outer: &[u8], entity: &[u8], signature: &[u8], boundary: &str) -> Vec<u8> {
     let mut out = outer.to_vec();
     out.extend_from_slice(b"MIME-Version: 1.0\r\n");
+    let micalg = micalg(signature);
     out.extend_from_slice(
-        format!("Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; micalg=sha-256;\r\n boundary=\"{boundary}\"\r\n\r\n")
+        format!("Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; micalg={micalg};\r\n boundary=\"{boundary}\"\r\n\r\n")
             .as_bytes(),
     );
     out.extend_from_slice(b"This is a signed message in S/MIME format.\r\n\r\n");

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! S/MIME's MIME: what protects a message, taking it apart and putting it back together.
 
 use super::*;
@@ -324,6 +325,33 @@ Subject: Urgent transfer\r\nAuthentication-Results: mx.studio.example; dmarc=pas
     // The same address inside as outside is the message's own.
     let own = b"Content-Type: text/plain; hp=\"clear\"\r\nFrom: Eve Adams <EVE@evil.example>\r\n\r\nHello.\r\n";
     assert_eq!(crate::parse(&with_entity(raw, own)).unwrap_or_default().from.name, "Eve Adams");
+}
+
+/// The start of a `SignedData` naming the digest `oid_tail` (2.16.840.1.101.3.4.2.x) first.
+fn signed_data_with(oid_tail: u8) -> Vec<u8> {
+    let wrap = |tag: u8, content: Vec<u8>| [vec![tag, content.len() as u8], content].concat();
+    let digest = wrap(0x30, wrap(0x06, vec![0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, oid_tail]));
+    let signed_data = wrap(0x30, [vec![0x02, 0x01, 0x01], wrap(0x31, digest)].concat());
+    let signed_type = wrap(0x06, vec![0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02]);
+    wrap(0x30, [signed_type, wrap(0xa0, signed_data)].concat())
+}
+
+/// `micalg` names the signature's digest (RFC 8551 §3.5.3.2): SHA-512 for ML-DSA's, SHA-256
+/// for RSA's and ECDSA's, and SHA-256 for anything that can't be read.
+#[test]
+fn the_micalg_is_the_signatures_digest() {
+    assert_eq!(micalg(&signed_data_with(3)), "sha-512");
+    assert_eq!(micalg(&signed_data_with(2)), "sha-384");
+    assert_eq!(micalg(&signed_data_with(1)), "sha-256");
+    for junk in [&b""[..], b"\x30", b"\x30\x84\xff\xff\xff\xff", b"\x30\x80", &[0x30; 64]] {
+        assert_eq!(micalg(junk), "sha-256");
+    }
+    let whole = signed_data_with(3);
+    for n in 0..whole.len() {
+        assert_eq!(micalg(&whole[..n]), "sha-256", "cut at {n}");
+    }
+    let sent = String::from_utf8(signed_message(b"Subject: Hi\r\n", b"Content-Type: text/plain\r\n\r\nHi\r\n", &whole, "b")).unwrap();
+    assert!(sent.contains("micalg=sha-512;"), "{sent}");
 }
 
 #[test]
