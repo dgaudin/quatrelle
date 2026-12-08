@@ -34,8 +34,20 @@ const INLINE_MAX: usize = 4 << 20;
 /// What a check says, as the network layer passes it.
 fn as_signature(c: openpgp::Check) -> PgpSignature {
     match c {
-        openpgp::Check::Good { key, at, weak, until } => PgpSignature::Good { key, at, weak, until },
+        openpgp::Check::Good { key, at, weak, until } => PgpSignature::Good {
+            key,
+            at,
+            weak: weak
+                .into_iter()
+                .map(|w| match w {
+                    openpgp::Weakness::Sha1 => Weakness::Sha1,
+                    openpgp::Weakness::ShortKey(bits) => Weakness::ShortKey(bits),
+                })
+                .collect(),
+            until,
+        },
         openpgp::Check::Bad => PgpSignature::Bad,
+        openpgp::Check::ShortKey(bits) => PgpSignature::ShortKey { bits },
         openpgp::Check::Unknown(key_id) => PgpSignature::Unknown { key_id },
     }
 }
@@ -86,7 +98,7 @@ impl Session {
                             openpgp::Problem::Revoked(t) => smime::Problem::Revoked(t),
                             openpgp::Problem::Expired(t) => smime::Problem::Expired(t),
                             openpgp::Problem::NotYetValid(t) => smime::Problem::NotYetValid(t),
-                            openpgp::Problem::NoEncryption => continue,
+                            openpgp::Problem::NoEncryption | openpgp::Problem::ShortKey(_) => continue,
                         });
                     }
                     // The part of the key that signed (a subkey of its own end), or the
@@ -107,17 +119,10 @@ impl Session {
                     Some(how) if !how.vouched() => Seal::Unverified,
                     _ => Seal::Trusted,
                 };
-                SignedBy {
-                    seal,
-                    cert: None,
-                    key: info,
-                    learnt,
-                    at: *at,
-                    weak: if *weak { vec![Weakness::Sha1] } else { Vec::new() },
-                    revocation: None,
-                }
+                SignedBy { seal, cert: None, key: info, learnt, at: *at, weak: weak.clone(), revocation: None }
             }
             PgpSignature::Bad => broken("the message was changed after it was signed, or the signature isn't the sender's".into()),
+            PgpSignature::ShortKey { .. } => broken(SHORT_KEY_SIGNATURE.into()),
             PgpSignature::Unknown { key_id } => {
                 SignedBy { seal: Seal::UnknownKey(key_id.clone()), cert: None, key: None, learnt: None, at: None, weak: Vec::new(), revocation: None }
             }

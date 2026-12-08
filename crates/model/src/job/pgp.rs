@@ -110,17 +110,21 @@ impl PgpWork {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "seal", rename_all = "camelCase")]
 pub enum PgpSignature {
-    /// It holds, by the `key`th of the keys given, made at `at`; `weak`: over SHA-1 or older;
-    /// `until`: when the part of the key that made it (or the signature itself) runs out.
+    /// It holds, by the `key`th of the keys given, made at `at`; `weak`: why it no longer proves
+    /// much (empty: it does); `until`: when the part of the key that made it (or the signature
+    /// itself) runs out.
     Good {
         key: usize,
         at: Option<i64>,
-        weak: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        weak: Vec<Weakness>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until: Option<i64>,
     },
     /// It doesn't hold.
     Bad,
+    /// It was made with an RSA key of `bits`, too short to prove anything: it isn't accepted.
+    ShortKey { bits: usize },
     /// It was made by a key not given (its key ID).
     Unknown { key_id: String },
 }

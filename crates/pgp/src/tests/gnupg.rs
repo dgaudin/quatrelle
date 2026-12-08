@@ -180,7 +180,7 @@ fn a_signature_says_when_its_key_part_runs_out() {
     let kim = public("kim.asc");
     assert_eq!(info(&kim).unwrap().expires, None);
     let said = verify(&testdata("part.txt"), &testdata("kim-part.sig"), &[&kim]).unwrap();
-    assert_eq!(said, Check::Good { key: 0, at: Some(1_780_315_200), weak: false, until: Some(1_780_358_400) });
+    assert_eq!(said, Check::Good { key: 0, at: Some(1_780_315_200), weak: Vec::new(), until: Some(1_780_358_400) });
     // A signature that runs out an hour after it was made.
     let ana = super::unlocked("Ana <ana@posteo.example>");
     let key = crate::message::secret(&ana.secret).unwrap();
@@ -193,5 +193,5 @@ fn a_signature_says_when_its_key_part_runs_out() {
     let made = config.sign(&key.primary_key, &pgp::types::Password::empty(), &b"part"[..]).unwrap();
     let signature = pgp::composed::DetachedSignature::new(made).to_armored_bytes(Default::default()).unwrap();
     let said = verify(b"part", &signature, &[&ana.public]).unwrap();
-    assert_eq!(said, Check::Good { key: 0, at: Some(NOW), weak: false, until: Some(NOW + 3600) });
+    assert_eq!(said, Check::Good { key: 0, at: Some(NOW), weak: Vec::new(), until: Some(NOW + 3600) });
 }

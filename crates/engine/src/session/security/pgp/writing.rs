@@ -44,8 +44,8 @@ pub struct Reach {
     /// What it would be encrypted with ([`Scheme::Smime`] or [`Scheme::Pgp`]).
     pub scheme: Scheme,
     /// Its recipients who can't receive it so: no certificate or key known for them that can be
-    /// encrypted to now (an OpenPGP key run out or withdrawn doesn't count, nor a certificate whose
-    /// RSA key is too short to keep mail private).
+    /// encrypted to now (an OpenPGP key run out or withdrawn doesn't count, nor an RSA key too
+    /// short to keep mail private).
     pub missing: Vec<String>,
     /// Of those, the ones whose key is RSA too short (under 2048 bits), with its length in bits.
     pub short: Vec<(String, usize)>,
@@ -118,12 +118,21 @@ impl Session {
     /// Of `missing` (recipients that can't receive mail encrypted with `scheme`), those whose
     /// key is RSA too short to keep mail private, with its length in bits.
     fn too_short(&self, account: &str, missing: &[String], scheme: Scheme) -> Vec<(String, usize)> {
+        let now = self.clock.now;
         missing
             .iter()
             .filter_map(|r| {
                 let bits = match scheme {
                     Scheme::Smime => self.cert_for(account, r).and_then(|(cert, _)| short_certificate(&cert)),
-                    Scheme::Pgp | Scheme::Auto => None,
+                    Scheme::Pgp => {
+                        let own = self.account(account).is_some_and(|a| a.config.email.trim().eq_ignore_ascii_case(r.trim()));
+                        let info = if own { self.pgp_key(account).map(|k| &k.info) } else { self.person_key(account, r).map(|k| &k.info) };
+                        match info.map(|i| i.encryptable(now)) {
+                            Some(Err(openpgp::Problem::ShortKey(bits))) => Some(bits),
+                            _ => None,
+                        }
+                    }
+                    Scheme::Auto => None,
                 };
                 bits.map(|b| (r.clone(), b))
             })
@@ -178,7 +187,7 @@ impl Session {
                 openpgp::Problem::Revoked(_) => "was withdrawn".to_string(),
                 openpgp::Problem::Expired(at) => format!("ran out {}", quatrelle_model::dates::full_time(at, &self.clock)),
                 openpgp::Problem::NotYetValid(at) => format!("isn't valid until {}", quatrelle_model::dates::full_time(at, &self.clock)),
-                openpgp::Problem::NoEncryption => String::new(),
+                openpgp::Problem::NoEncryption | openpgp::Problem::ShortKey(_) => String::new(),
             };
             return Err(CmdError::Params(format!(
                 "your OpenPGP key {why}: extend or replace it in File › Info › Security, or send without signing or encryption"
@@ -190,6 +199,9 @@ impl Session {
         let mut encrypt_to: Vec<Vec<u8>> = Vec::new();
         if c.encrypt {
             let missing = self.unreachable(&c.account, recipients, Scheme::Pgp);
+            if let Some((who, bits)) = self.too_short(&c.account, &missing, Scheme::Pgp).into_iter().next() {
+                return Err(CmdError::Params(openpgp::Error::ShortKey { who, bits }.to_string()));
+            }
             if !missing.is_empty() {
                 return Err(CmdError::Disabled(format!("{NO_KEY_TO_ENCRYPT}: {}", missing.join(", "))));
             }

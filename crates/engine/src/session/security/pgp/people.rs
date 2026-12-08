@@ -126,6 +126,19 @@ impl PeopleKeys {
         self
     }
 
+    /// Each RSA key kept from before Quatrelle looked at RSA keys' lengths, read again: one too
+    /// short to keep mail private is then no longer encrypted to. Whether any was.
+    pub(super) fn read_again(&mut self) -> bool {
+        let mut any = false;
+        for k in self.keys.values_mut().filter(|k| k.info.algorithm == "RSA" && k.info.rsa_bits.is_none()) {
+            if let Ok(info) = openpgp::info(&k.public) {
+                k.info = info;
+                any = true;
+            }
+        }
+        any
+    }
+
     pub fn len(&self) -> usize {
         self.keys.len()
     }
@@ -303,8 +316,12 @@ pub(crate) fn offered(raw: &[u8]) -> Vec<OfferedKey> {
 impl Session {
     pub(super) fn load_people(&mut self, account: &str) {
         let Some(store) = self.store.clone() else { return };
-        let p: PeopleKeys = store.load_account_doc(account, PEOPLE_DOC).unwrap_or_default();
-        self.pgp.people.insert(account.to_string(), p.checked());
+        let mut p = store.load_account_doc::<PeopleKeys>(account, PEOPLE_DOC).unwrap_or_default().checked();
+        let again = p.read_again();
+        self.pgp.people.insert(account.to_string(), p);
+        if again {
+            self.save_people(account);
+        }
     }
 
     pub(super) fn save_people(&mut self, account: &str) {

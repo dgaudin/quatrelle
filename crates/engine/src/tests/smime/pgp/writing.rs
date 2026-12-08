@@ -465,3 +465,47 @@ fn an_exchange_accounts_key_goes_attached_once_to_each() {
     assert_eq!((keys(&off), autocrypt_of(&off).len()), (0, 0));
     done(s);
 }
+
+/// Sam's key, RSA of 1024 bits (made for a made-up person).
+fn sam_key() -> Vec<u8> {
+    let file = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/sam-1024.asc")).unwrap();
+    pgp::public_keys(&file).unwrap().remove(0)
+}
+
+/// An OpenPGP key whose only encryption key is RSA under 2048 bits isn't encrypted to: the
+/// refusal says whose it is and how long.
+#[test]
+fn nothing_goes_encrypted_to_a_short_openpgp_key() {
+    let (mut s, _) = with_key("pgp-short-rsa");
+    s.run("pgp.importPublic", &json!({"data": sam_key()})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "Sam <sam@short.example>", "subject": "Plan"})).unwrap();
+    s.run("compose.security", &json!({"encrypt": true})).unwrap();
+    let reach = s.run("compose.encryption", &json!({})).unwrap();
+    assert_eq!((reach["can"].clone(), reach["missing"].clone()), (json!(false), json!(["sam@short.example"])), "{reach}");
+    assert_eq!(reach["short"], json!([{"email": "sam@short.example", "bits": 1024}]));
+    let err = s.run("compose.send", &json!({})).unwrap_err().to_string();
+    assert!(err.contains("sam@short.example's key is 1024 bits, too short to keep the message private: ask them for a new key"), "{err}");
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Pgp { work: PgpWork::Protect { .. }, .. })), "nothing is encrypted");
+    done(s);
+}
+
+/// A key kept from before Quatrelle looked at RSA keys' lengths (said to encrypt) is read again
+/// when the account's people's keys are: no longer encrypted to, and written so.
+#[test]
+fn an_rsa_key_kept_from_before_is_read_again() {
+    let (mut s, _) = with_key("pgp-short-kept");
+    s.run("pgp.importPublic", &json!({"data": sam_key()})).unwrap();
+    let store = s.store.clone().unwrap();
+    let mut people: crate::PeopleKeys = store.load_account_doc("sample", crate::PEOPLE_DOC).unwrap();
+    let k = people.keys.get_mut("sam@short.example").unwrap();
+    (k.info.encrypts, k.info.short_rsa, k.info.rsa_bits) = (true, None, None);
+    store.save_account_doc("sample", crate::PEOPLE_DOC, &people).unwrap();
+    drop(s);
+    let s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let info = &s.person_key("sample", "sam@short.example").unwrap().info;
+    assert_eq!((info.encrypts, info.short_rsa, info.rsa_bits), (false, Some(1024), Some(1024)));
+    let people: crate::PeopleKeys = store.load_account_doc("sample", crate::PEOPLE_DOC).unwrap();
+    assert_eq!(people.keys["sam@short.example"].info.rsa_bits, Some(1024), "written so: read once");
+    done(s);
+}

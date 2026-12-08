@@ -10,7 +10,7 @@
 //! key leaves nothing behind, and says so ([`NO_KEYCHAIN`]).
 
 use quatrelle_model::Private;
-use quatrelle_model::job::{NO_KEYCHAIN, NOT_FOR_YOU, PgpChange, PgpSignature, PgpWork};
+use quatrelle_model::job::{NO_KEYCHAIN, NOT_FOR_YOU, PgpChange, PgpSignature, PgpWork, Weakness};
 use quatrelle_pgp as pgp;
 
 use super::*;
@@ -159,6 +159,14 @@ const INSIDE_LOOKED_MAX: usize = 2 << 20;
 /// for inline PGP), what a signature in it says, and the public keys attached inside it.
 type Opened = (Vec<u8>, Option<PgpSignature>, Vec<Vec<u8>>);
 
+/// Why a signature is weak, as the model says it.
+fn weakness(w: pgp::Weakness) -> Weakness {
+    match w {
+        pgp::Weakness::Sha1 => Weakness::Sha1,
+        pgp::Weakness::ShortKey(bits) => Weakness::ShortKey(bits),
+    }
+}
+
 /// `data` decrypted with the account's keys: the MIME entity inside (a text made one, for inline
 /// PGP), what a signature in it says, and the keys attached inside it (found here, off the
 /// window's thread, for the engine to learn as those of a message that isn't encrypted). Kept in
@@ -190,8 +198,9 @@ pub(crate) fn decrypt(
         other => other.to_string(),
     })?;
     let signature = d.check.map(|c| match c {
-        pgp::Check::Good { key, at, weak, until } => PgpSignature::Good { key, at, weak, until },
+        pgp::Check::Good { key, at, weak, until } => PgpSignature::Good { key, at, weak: weak.into_iter().map(weakness).collect(), until },
         pgp::Check::Bad => PgpSignature::Bad,
+        pgp::Check::ShortKey(bits) => PgpSignature::ShortKey { bits },
         pgp::Check::Unknown(key_id) => PgpSignature::Unknown { key_id },
     });
     let entity = if inline { quatrelle_mime::pgp::text_entity(&d.data, charset) } else { d.data };

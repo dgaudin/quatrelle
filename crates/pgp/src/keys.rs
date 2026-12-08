@@ -8,13 +8,21 @@ use pgp::composed::{PublicOrSecret, SignedPublicKey, SignedPublicSubKey};
 use pgp::crypto::public_key::PublicKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType};
 use pgp::ser::Serialize as _;
-use pgp::types::{KeyDetails, Password, Tag};
+use pgp::types::{KeyDetails, Password, PublicParams, Tag};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, KEYS_MAX, MAX, guard};
 
 /// The most user IDs and subkeys looked at in one key.
 const PARTS_MAX: usize = 64;
+
+/// The shortest RSA key relied on, in bits: no part of a key shorter than this is encrypted to,
+/// and a signature made with one is weak. TLS connections already refuse shorter keys.
+pub const RSA_MIN_BITS: usize = 2048;
+
+/// Under this many bits, an RSA key proves nothing: a signature made with it isn't accepted.
+/// RSA-896 was factored in 2026, and RSA-1024 is within reach of large GPU farms.
+pub const RSA_BROKEN_BELOW_BITS: usize = 1024;
 
 /// What a key is, as its self-signatures say.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,6 +50,13 @@ pub struct KeyInfo {
     pub signs: bool,
     /// `RSA`, `Ed25519`…
     pub algorithm: String,
+    /// The primary key's length in bits, when it's RSA.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rsa_bits: Option<usize>,
+    /// It can't be encrypted to only because its parts that would are RSA keys under
+    /// [`RSA_MIN_BITS`]: the longest of them, in bits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub short_rsa: Option<usize>,
 }
 
 /// Why a key can't be used now.
@@ -55,6 +70,9 @@ pub enum Problem {
     NotYetValid(i64),
     /// It has no key that can be encrypted to.
     NoEncryption,
+    /// Its only keys that would be encrypted to are RSA keys of this many bits (the longest),
+    /// under [`RSA_MIN_BITS`]: too short to keep mail private.
+    ShortKey(usize),
 }
 
 impl KeyInfo {
@@ -79,7 +97,7 @@ impl KeyInfo {
             return Err(p);
         }
         if !self.encrypts {
-            return Err(Problem::NoEncryption);
+            return Err(self.short_rsa.map_or(Problem::NoEncryption, Problem::ShortKey));
         }
         match self.encrypt_until {
             Some(at) if at <= now => Err(Problem::Expired(at)),
@@ -324,6 +342,20 @@ fn name_of(uid: &str) -> String {
     }
 }
 
+/// The length in bits of a key part that is RSA (its modulus, as the packet writes it): `None`
+/// when it isn't one.
+pub(crate) fn rsa_bits(params: &PublicParams) -> Option<usize> {
+    let PublicParams::RSA(p) = params else { return None };
+    let written = p.to_bytes().ok()?;
+    Some(usize::from(u16::from_be_bytes([*written.first()?, *written.get(1)?])))
+}
+
+/// Of a part that would be encrypted to, its length in bits when it's an RSA key too short to
+/// keep mail private (under [`RSA_MIN_BITS`]): it isn't encrypted to.
+fn too_short_to_encrypt(params: &PublicParams) -> Option<usize> {
+    rsa_bits(params).filter(|bits| *bits < RSA_MIN_BITS)
+}
+
 /// The key read from its self-signatures, each checked.
 pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
     let primary = &key.primary_key;
@@ -335,7 +367,7 @@ pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
         PublicKeyAlgorithm::EdDSALegacy | PublicKeyAlgorithm::Ed25519 => "Ed25519".to_string(),
         other => format!("{other:?}"),
     };
-    let mut info = KeyInfo { fingerprint, key_id, created: made, algorithm, ..Default::default() };
+    let mut info = KeyInfo { fingerprint, key_id, created: made, algorithm, rsa_bits: rsa_bits(primary.public_params()), ..Default::default() };
     // The user IDs, and the self-signature that speaks for the key (the primary user ID's newest).
     let mut speaks: Option<(bool, &Signature)> = None;
     for u in key.details.users.iter().take(PARTS_MAX) {
@@ -378,6 +410,8 @@ pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
     info.expires = speaking.and_then(|s| end(made, s)).or_else(|| direct.and_then(|s| end(made, s)));
     let mut encrypt = Vec::new();
     let mut sign = Vec::new();
+    // The longest part left out of `encrypt` for being RSA too short.
+    let mut short = None;
     if let Some(s) = speaking {
         let flags = s.key_flags();
         let any = flags.sign() || flags.certify() || flags.encrypt_comms() || flags.encrypt_storage() || flags.authentication();
@@ -387,20 +421,25 @@ pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
         if (flags.encrypt_comms() || flags.encrypt_storage() || (!any && primary.algorithm() == PublicKeyAlgorithm::RSA))
             && can_encrypt_alg(primary.algorithm())
         {
-            encrypt.push((Part::Primary, made, info.expires));
+            match too_short_to_encrypt(primary.public_params()) {
+                Some(bits) => short = short.max(Some(bits)),
+                None => encrypt.push((Part::Primary, made, info.expires)),
+            }
         }
     }
     for (n, sub) in key.public_subkeys.iter().enumerate().take(PARTS_MAX) {
-        subkey(key, n, sub, info.expires, &mut encrypt, &mut sign);
+        subkey(key, n, sub, info.expires, &mut encrypt, &mut sign, &mut short);
     }
     info.encrypts = !encrypt.is_empty();
+    info.short_rsa = if encrypt.is_empty() { short } else { None };
     info.encrypt_until = if encrypt.iter().any(|(_, _, until)| until.is_none()) { None } else { encrypt.iter().filter_map(|(_, _, u)| *u).max() };
     info.signs = !sign.is_empty();
     Analysis { info, encrypt, sign }
 }
 
 /// Subkey `n`, when it's bound to the key and not withdrawn: what it does, until when (never past
-/// `key_end`, the primary key's).
+/// `key_end`, the primary key's). One that would encrypt but is RSA too short isn't put in
+/// `encrypt`: `short` keeps the longest such.
 fn subkey(
     key: &SignedPublicKey,
     n: usize,
@@ -408,6 +447,7 @@ fn subkey(
     key_end: Option<i64>,
     encrypt: &mut Vec<(Part, i64, Option<i64>)>,
     sign: &mut Vec<(Part, i64, Option<i64>)>,
+    short: &mut Option<usize>,
 ) {
     let primary = &key.primary_key;
     let made = i64::from(sub.key.created_at().as_secs());
@@ -424,7 +464,10 @@ fn subkey(
     let any = flags.sign() || flags.certify() || flags.encrypt_comms() || flags.encrypt_storage() || flags.authentication();
     let alg = sub.key.algorithm();
     if (flags.encrypt_comms() || flags.encrypt_storage() || !any) && can_encrypt_alg(alg) {
-        encrypt.push((Part::Sub(n), made, until));
+        match too_short_to_encrypt(sub.key.public_params()) {
+            Some(bits) => *short = (*short).max(Some(bits)),
+            None => encrypt.push((Part::Sub(n), made, until)),
+        }
     }
     // A signing subkey counts only with its own signature back over the primary key: else
     // anyone could claim someone else's signing key as theirs.

@@ -11,20 +11,23 @@ use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType, Subpacket, SubpacketData};
 use pgp::types::{KeyDetails, Password, SigningKey, VerifyingKey};
 
-use crate::keys::{Part, analyse, parse_public};
+use crate::keys::{Part, Problem, analyse, parse_public, rsa_bits};
 use crate::rng::Compat;
-use crate::{Error, MAX, guard, stamp};
+use crate::{Error, MAX, RSA_BROKEN_BELOW_BITS, RSA_MIN_BITS, guard, stamp};
 
 /// What a signature says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Check {
-    /// It holds, made by `keys[key]` (of the keys given to check it with) at `at`; `weak`: over
-    /// SHA-1 or older, which no longer proves much. `until`: when it stops counting, the caller's
-    /// to compare with the time: the end of the part of the key that made it (a signing subkey
-    /// runs out on its own), or the signature's own when it has one and that's sooner.
-    Good { key: usize, at: Option<i64>, weak: bool, until: Option<i64> },
+    /// It holds, made by `keys[key]` (of the keys given to check it with) at `at`; `weak`: why it
+    /// no longer proves much (empty: it does). `until`: when it stops counting, the caller's to
+    /// compare with the time: the end of the part of the key that made it (a signing subkey runs
+    /// out on its own), or the signature's own when it has one and that's sooner.
+    Good { key: usize, at: Option<i64>, weak: Vec<Weakness>, until: Option<i64> },
     /// It was made by one of the keys given, and it doesn't hold: what it covers was changed.
     Bad,
+    /// It was made by one of the keys given, with an RSA key of this many bits, under
+    /// [`crate::RSA_BROKEN_BELOW_BITS`]: it proves nothing, whatever it covers.
+    ShortKey(usize),
     /// It was made by a key not given (its key ID, hex).
     Unknown(String),
 }
@@ -47,8 +50,21 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02X}")).collect()
 }
 
-fn weak(s: &Signature) -> bool {
-    matches!(s.hash_alg(), Some(HashAlgorithm::Sha1 | HashAlgorithm::Md5 | HashAlgorithm::Ripemd160))
+/// Why a signature that holds no longer proves much.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Weakness {
+    /// Its digest is SHA-1, or older (MD5, RIPEMD-160).
+    Sha1,
+    /// It was made with an RSA key of this many bits, under [`crate::RSA_MIN_BITS`].
+    ShortKey(usize),
+}
+
+fn weak(s: &Signature) -> Vec<Weakness> {
+    let mut out = Vec::new();
+    if matches!(s.hash_alg(), Some(HashAlgorithm::Sha1 | HashAlgorithm::Md5 | HashAlgorithm::Ripemd160)) {
+        out.push(Weakness::Sha1);
+    }
+    out
 }
 
 fn when(s: &Signature) -> Option<i64> {
@@ -116,9 +132,11 @@ fn names(s: &Signature, part: &dyn VerifyingKey) -> bool {
     s.issuer_fingerprint().iter().any(|f| **f == fp) || s.issuer_key_id().iter().any(|k| **k == id)
 }
 
-/// `s` checked by `verify` with each of `keys` (binary public keys) that could have made it.
+/// `s` checked by `verify` with each of `keys` (binary public keys) that could have made it. One
+/// made with an RSA key too short to prove anything isn't checked at all.
 fn check(s: &Signature, keys: &[&[u8]], verify: &dyn Fn(Component<'_>) -> bool) -> Check {
     let mut named = false;
+    let mut short = None;
     for (i, data) in keys.iter().enumerate() {
         let Ok(key) = parse_public(data) else { continue };
         for (part, _, until) in analyse(&key).sign {
@@ -133,12 +151,25 @@ fn check(s: &Signature, keys: &[&[u8]], verify: &dyn Fn(Component<'_>) -> bool) 
                 continue;
             }
             named = true;
+            let bits = rsa_bits(c.as_dyn().public_params());
+            if let Some(b) = bits.filter(|b| *b < RSA_BROKEN_BELOW_BITS) {
+                short = Some(b);
+                continue;
+            }
             if over_a_message(s) && verify(c) {
-                return Check::Good { key: i, at: when(s), weak: weak(s), until: sooner(until, runs_out(s)) };
+                let mut weak = weak(s);
+                if let Some(b) = bits.filter(|b| *b < RSA_MIN_BITS) {
+                    weak.push(Weakness::ShortKey(b));
+                }
+                return Check::Good { key: i, at: when(s), weak, until: sooner(until, runs_out(s)) };
             }
         }
     }
-    if named { Check::Bad } else { Check::Unknown(issuer(s)) }
+    match short {
+        Some(bits) => Check::ShortKey(bits),
+        None if named => Check::Bad,
+        None => Check::Unknown(issuer(s)),
+    }
 }
 
 fn detached(signature: &[u8]) -> Result<DetachedSignature, Error> {
@@ -360,7 +391,7 @@ pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoR
 /// `data` encrypted (AES-256, integrity protected, armored) to each of `recipients` (binary public
 /// keys: each one's newest key that encrypts and is valid at `now`), signed inside with `signer`
 /// (a binary secret key, unlocked) when given. A recipient whose key can't be encrypted to is an
-/// error that names them.
+/// error that names them (and says how long their key is, when it's RSA too short).
 pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
     let mut rng = Compat(rng);
     let fail = |_| Error::Failed("it can't be encrypted".into());
@@ -373,8 +404,10 @@ pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now
     for key in &keys {
         let a = analyse(key);
         let who = || a.info.emails.first().cloned().unwrap_or_else(|| a.info.key_id.clone());
-        if a.info.encryptable(now).is_err() {
-            return Err(Error::CantEncrypt(who()));
+        match a.info.encryptable(now) {
+            Ok(()) => {}
+            Err(Problem::ShortKey(bits)) => return Err(Error::ShortKey { who: who(), bits }),
+            Err(_) => return Err(Error::CantEncrypt(who())),
         }
         let usable = a.encrypt.iter().filter(|(_, made, until)| *made <= now.saturating_add(86_400) && until.is_none_or(|u| u > now));
         let Some((part, _, _)) = usable.max_by_key(|(_, made, _)| *made) else { return Err(Error::CantEncrypt(who())) };

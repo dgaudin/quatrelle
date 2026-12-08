@@ -33,9 +33,11 @@ mod message;
 mod rng;
 
 pub use armor::{Inline, inline};
-pub use keys::{KeyInfo, Problem, Unlocked, armored_public, info, minimal, public_keys, read_secret_key, same_key};
+pub use keys::{
+    KeyInfo, Problem, RSA_BROKEN_BELOW_BITS, RSA_MIN_BITS, Unlocked, armored_public, info, minimal, public_keys, read_secret_key, same_key,
+};
 pub use make::{EXPIRY_WARNING_SECS, VALID_FOR_SECS, backup, extend, generate};
-pub use message::{Check, Decrypted, decrypt, encrypt, is_encrypted, open, open_within, recipients, sign, verify, verify_cleartext};
+pub use message::{Check, Decrypted, Weakness, decrypt, encrypt, is_encrypted, open, open_within, recipients, sign, verify, verify_cleartext};
 
 /// Larger OpenPGP input than this isn't read, and nothing decrypts or decompresses to more.
 pub const MAX: usize = 64 << 20;
@@ -56,6 +58,9 @@ pub enum Error {
     NoKey,
     #[error("the key for {0} can't be used for encryption")]
     CantEncrypt(String),
+    /// `who`'s key encrypts only with RSA keys under [`RSA_MIN_BITS`] (the longest: `bits`).
+    #[error("{who}'s key is {bits} bits, too short to keep the message private: ask them for a new key, or send without encryption")]
+    ShortKey { who: String, bits: usize },
     #[error("the key can't sign")]
     CantSign,
     /// One error for every way decrypting can fail.

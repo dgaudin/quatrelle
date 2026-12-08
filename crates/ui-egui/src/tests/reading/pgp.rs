@@ -9,7 +9,7 @@
 use super::super::list::follow_up::{Textures, frame_with};
 use super::*;
 use quatrelle_engine::model::Private;
-use quatrelle_engine::model::job::{PgpChange, PgpSignature, PgpWork};
+use quatrelle_engine::model::job::{PgpChange, PgpSignature, PgpWork, Weakness};
 use quatrelle_engine::pgp;
 
 /// After GnuPG made the test keys.
@@ -72,7 +72,17 @@ fn answer_decrypt(a: &mut MailApp) {
         let keys: Vec<&[u8]> = verify_with.iter().map(Vec::as_slice).collect();
         let d = pgp::decrypt(&data, &[&riley.secret], &keys).unwrap();
         let signature = d.check.map(|c| match c {
-            pgp::Check::Good { key, at, weak, until } => PgpSignature::Good { key, at, weak, until },
+            pgp::Check::Good { key, at, weak, until } => {
+                let weak = weak
+                    .into_iter()
+                    .map(|w| match w {
+                        pgp::Weakness::Sha1 => Weakness::Sha1,
+                        pgp::Weakness::ShortKey(b) => Weakness::ShortKey(b),
+                    })
+                    .collect();
+                PgpSignature::Good { key, at, weak, until }
+            }
+            pgp::Check::ShortKey(bits) => PgpSignature::ShortKey { bits },
             pgp::Check::Bad => PgpSignature::Bad,
             pgp::Check::Unknown(key_id) => PgpSignature::Unknown { key_id },
         });
@@ -208,5 +218,42 @@ Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\
     assert!(has(&t, "It says inside that it's from director@studio.example, but no signature confirms that."), "{t:?}");
     assert!(has(&t, "It's shown as from the address its mail server took it from."), "{t:?}");
     assert!(has(&t, "mallory@evil.example") || has(&t, "Mallory"), "{t:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Sam's mail (a made-up person), signed with his RSA key of `bits`, which its `Autocrypt:`
+/// header brings.
+fn signed_by_sam(bits: u32) -> Vec<u8> {
+    let key = pgp::public_keys(&pgpdata(&format!("sam-{bits}.asc"))).unwrap().remove(0);
+    let body = format!(
+        "--sig\r\n{}\r\n--sig\r\nContent-Type: application/pgp-signature; name=\"signature.asc\"\r\n\r\n{}\r\n--sig--\r\n",
+        String::from_utf8_lossy(&pgpdata("ana-part.txt")),
+        String::from_utf8_lossy(&pgpdata(&format!("sam-{bits}-part.sig")))
+    );
+    let raw = from_ana(None, "multipart/signed; micalg=pgp-sha256; protocol=\"application/pgp-signature\"; boundary=\"sig\"", &body);
+    let autocrypt = pgp::autocrypt::header("sam@short.example", &key, false);
+    String::from_utf8(raw)
+        .unwrap()
+        .replace("From: Ana L. <ana@posteo.example>\r\n", "From: Sam Short <sam@short.example>\r\n")
+        .replace("Subject: Proof\r\n", &format!("Subject: Proof\r\n{autocrypt}"))
+        .into_bytes()
+}
+
+/// A signature made with an RSA key of 1024 to 2047 bits holds, and the bar says why it proves
+/// little; one under 1024 bits doesn't hold, and the bar says why.
+#[test]
+fn the_security_bar_says_an_rsa_key_is_too_short() {
+    let (mut a, dir) = app_later("pgp-short-rsa");
+    let ctx = egui::Context::default();
+    let mut tex = Textures::default();
+    frame_with(&ctx, &mut a, &mut tex, vec![], None);
+    open(&mut a, &signed_by_sam(1024));
+    let t = drawn(&ctx, &mut a, &mut tex, "short-1024");
+    assert!(has(&t, "Signed by Sam Short <sam@short.example>: the signature holds"), "{t:?}");
+    assert!(has(&t, "Signed with an RSA key of 1024 bits, which no longer proves much."), "{t:?}");
+    assert!(!has(&t, "SHA-1"), "the reason it's weak, not another: {t:?}");
+    open(&mut a, &signed_by_sam(768));
+    let t = drawn(&ctx, &mut a, &mut tex, "short-768");
+    assert!(has(&t, "The signature doesn't hold: it was made with an RSA key too short to prove who signed it."), "{t:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

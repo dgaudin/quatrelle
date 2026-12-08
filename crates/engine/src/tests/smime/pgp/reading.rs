@@ -10,7 +10,7 @@
 
 use super::*;
 use quatrelle_model::Private;
-use quatrelle_model::job::{NOT_FOR_YOU, PgpSignature};
+use quatrelle_model::job::{NOT_FOR_YOU, PgpSignature, Weakness};
 
 /// After GnuPG made the test keys.
 const PGP_NOW: i64 = 1_800_000_000;
@@ -101,7 +101,17 @@ fn answer_decrypt(s: &mut Session) -> usize {
                     ask,
                     content: Some(Private(entity)),
                     signature: d.check.map(|c| match c {
-                        pgp::Check::Good { key, at, weak, until } => PgpSignature::Good { key, at, weak, until },
+                        pgp::Check::Good { key, at, weak, until } => {
+                            let weak = weak
+                                .into_iter()
+                                .map(|w| match w {
+                                    pgp::Weakness::Sha1 => Weakness::Sha1,
+                                    pgp::Weakness::ShortKey(b) => Weakness::ShortKey(b),
+                                })
+                                .collect();
+                            PgpSignature::Good { key, at, weak, until }
+                        }
+                        pgp::Check::ShortKey(bits) => PgpSignature::ShortKey { bits },
                         pgp::Check::Bad => PgpSignature::Bad,
                         pgp::Check::Unknown(key_id) => PgpSignature::Unknown { key_id },
                     }),

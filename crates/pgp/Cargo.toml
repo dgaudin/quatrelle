@@ -28,3 +28,5 @@ pgp = { version = "0.21", default-features = false, features = ["wasm"] }
 [dev-dependencies]
 proptest = "1"
 getrandom = { version = "0.4", features = ["sys_rng"] }
+# Short RSA keys made the same every run, for the tests (rPGP takes rand_core 0.6 generators).
+rand_chacha = "0.3"
