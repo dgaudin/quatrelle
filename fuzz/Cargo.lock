@@ -2573,6 +2573,7 @@ dependencies = [
  "quatrelle-model",
  "quatrelle-net",
  "quatrelle-pgp",
+ "quatrelle-smime",
  "quatrelle-store",
  "rand_core 0.10.1",
  "serde_json",

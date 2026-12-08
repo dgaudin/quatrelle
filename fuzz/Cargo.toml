@@ -28,6 +28,7 @@ bin = [
     { name = "oauth", bench = false, test = false, doc = false, path = "fuzz_targets/net/oauth.rs" }, # a token endpoint's answer and the redirect's query string
     { name = "pgp", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp.rs" }, # OpenPGP keys, messages, signatures, Autocrypt
     { name = "pgp_mime", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/pgp_mime.rs" }, # PGP/MIME, inline PGP, a message's keys; written for sending
+    { name = "smime", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/smime.rs" }, # S/MIME signatures, encrypted mail (ML-DSA, ML-KEM among them), certificates, .p12 files and their keys
     { name = "pop", bench = false, test = false, doc = false, path = "fuzz_targets/net/pop.rs" }, # a whole POP3 session from the server side
     { name = "webex", bench = false, test = false, doc = false, path = "fuzz_targets/net/webex.rs" }, # Webex's meeting answers and refusals
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
@@ -72,6 +73,7 @@ quatrelle-mime.path = "../crates/mime" # MIME, HTML and markup
 quatrelle-model.path = "../crates/model" # iCalendar, vCard, search
 quatrelle-net.path = "../crates/net" # IMAP, WebDAV, .pst
 quatrelle-pgp.path = "../crates/pgp" # OpenPGP
+quatrelle-smime.path = "../crates/smime" # S/MIME
 rand_core = "0.10" # the numbers a key's new signatures take
 quatrelle-store.path = "../crates/store" # the in-memory cache syncs write to; data files
 outlook-pst-rw = "1.2.14" # the .pst reader and writer, from the fixed copy below (`pst_append`)
