@@ -184,6 +184,30 @@ fn a_panes_scroll_bars_keep_their_own_strip() {
     assert_eq!(scroll.bar_outer_margin, outer, "the margin from the window's edge is kept");
 }
 
+/// A ribbon's scroll bar (and a note's, a meeting's box's) floats over what it scrolls, but looks
+/// as the others do: as wide, in the same grey, not egui's floating one drawn in the text's colour
+/// (a black bar over a message's ribbon); still unseen until the pointer comes over it.
+#[test]
+fn a_ribbons_floating_scroll_bar_looks_as_the_others_do() {
+    let ctx = egui::Context::default();
+    let mut outer = 0.0;
+    let mut style = None;
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ui.spacing_mut().scroll.bar_outer_margin = 7.0;
+        outer = ui.spacing().scroll.bar_outer_margin;
+        crate::widgets::floating_scroll_bars(ui);
+        style = Some(ui.spacing().scroll);
+    });
+    out.textures_delta.clear();
+    let scroll = style.expect("drawn");
+    let solid = egui::style::ScrollStyle::solid();
+    assert!(scroll.floating, "it floats over the ribbon's buttons: {scroll:?}");
+    assert!(!scroll.foreground_color, "drawn in the bars' grey, not the text's colour: {scroll:?}");
+    assert_eq!(scroll.bar_width, solid.bar_width, "as wide as the others");
+    assert_eq!(scroll.dormant_handle_opacity, 0.0, "unseen until the pointer comes over it");
+    assert_eq!(scroll.bar_outer_margin, outer, "the margin from the window's edge is kept");
+}
+
 /// The To-Do bar's parts, several ticked, each take a share of its height with a line between
 /// two: dragged down, the calendar grows, and its share is kept (`view.todoBarShares`).
 #[test]
