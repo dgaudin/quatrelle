@@ -11,6 +11,7 @@ mod gnupg;
 mod hostile;
 mod make;
 mod short_rsa;
+mod v6;
 
 const NOW: i64 = 1_800_000_000;
 

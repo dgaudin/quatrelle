@@ -8,7 +8,7 @@ use pgp::composed::{PublicOrSecret, SignedPublicKey, SignedPublicSubKey};
 use pgp::crypto::public_key::PublicKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType};
 use pgp::ser::Serialize as _;
-use pgp::types::{KeyDetails, Password, PublicParams, Tag};
+use pgp::types::{Fingerprint, KeyDetails, KeyId, KeyVersion, Password, PublicParams, Tag};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, KEYS_MAX, MAX, guard};
@@ -30,7 +30,8 @@ pub const RSA_BROKEN_BELOW_BITS: usize = 1024;
 pub struct KeyInfo {
     /// The primary key's fingerprint, upper-case hex.
     pub fingerprint: String,
-    /// Its last 16 hex digits.
+    /// Its key ID, upper-case hex: a version 4 key's fingerprint's last 16 digits, a version 6
+    /// key's first (RFC 9580 § 5.5.4).
     pub key_id: String,
     /// Whose it is: the first user ID's name, else its address.
     pub name: String,
@@ -356,12 +357,39 @@ fn too_short_to_encrypt(params: &PublicParams) -> Option<usize> {
     rsa_bits(params).filter(|bits| *bits < RSA_MIN_BITS)
 }
 
+/// `b` in upper-case hex.
+pub(crate) fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02X}")).collect()
+}
+
+/// The key ID of the key whose fingerprint is `fp` (RFC 9580 § 5.5.4): a version 4 key's last 64
+/// bits, a version 6 (or 5) key's first. `None` for older keys, whose ID isn't in their
+/// fingerprint, and unknown versions.
+pub(crate) fn id_of(fp: &Fingerprint) -> Option<KeyId> {
+    match fp {
+        Fingerprint::V4(b) => b.last_chunk::<8>().map(|id| KeyId::from(*id)),
+        Fingerprint::V5(b) | Fingerprint::V6(b) => b.first_chunk::<8>().map(|id| KeyId::from(*id)),
+        _ => None,
+    }
+}
+
+/// A key part's ID: a version 4 key's fingerprint's last 64 bits, a version 6 key's first, a
+/// version 3 key's RSA modulus's lowest. `None` for a version 5 key or an unknown one, for which
+/// rPGP has none (it panics asked for one, though it reads neither).
+pub(crate) fn key_id(part: &(impl KeyDetails + ?Sized)) -> Option<KeyId> {
+    match part.version() {
+        KeyVersion::V2 | KeyVersion::V3 => Some(part.legacy_key_id()),
+        KeyVersion::V4 | KeyVersion::V6 => id_of(&part.fingerprint()),
+        _ => None,
+    }
+}
+
 /// The key read from its self-signatures, each checked.
 pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
     let primary = &key.primary_key;
     let made = i64::from(primary.created_at().as_secs());
     let fingerprint = format!("{:X}", primary.fingerprint());
-    let key_id = fingerprint.get(fingerprint.len().saturating_sub(16)..).unwrap_or_default().to_string();
+    let key_id = key_id(primary).map(|id| hex(id.as_ref())).unwrap_or_default();
     let algorithm = match primary.algorithm() {
         PublicKeyAlgorithm::RSA | PublicKeyAlgorithm::RSASign | PublicKeyAlgorithm::RSAEncrypt => "RSA".to_string(),
         PublicKeyAlgorithm::EdDSALegacy | PublicKeyAlgorithm::Ed25519 => "Ed25519".to_string(),

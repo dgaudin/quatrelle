@@ -126,11 +126,16 @@ impl PeopleKeys {
         self
     }
 
-    /// Each RSA key kept from before Quatrelle looked at RSA keys' lengths, read again: one too
-    /// short to keep mail private is then no longer encrypted to. Whether any was.
+    /// Each key kept from before Quatrelle read keys as it does, read again: an RSA key from before
+    /// it looked at their lengths (one too short to keep mail private is then no longer encrypted
+    /// to), a version 6 key (64 hex digits of fingerprint) from before its ID was its
+    /// fingerprint's head (a signature naming it by its ID then finds it). Whether any was.
     pub(super) fn read_again(&mut self) -> bool {
+        let stale = |i: &openpgp::KeyInfo| {
+            (i.algorithm == "RSA" && i.rsa_bits.is_none()) || (i.fingerprint.len() == 64 && !i.fingerprint.starts_with(&i.key_id))
+        };
         let mut any = false;
-        for k in self.keys.values_mut().filter(|k| k.info.algorithm == "RSA" && k.info.rsa_bits.is_none()) {
+        for k in self.keys.values_mut().filter(|k| stale(&k.info)) {
             if let Ok(info) = openpgp::info(&k.public) {
                 k.info = info;
                 any = true;

@@ -509,3 +509,26 @@ fn an_rsa_key_kept_from_before_is_read_again() {
     assert_eq!(people.keys["sam@short.example"].info.rsa_bits, Some(1024), "written so: read once");
     done(s);
 }
+
+/// A version 6 key kept while its ID was its fingerprint's last 16 hex digits (a version 4 key's)
+/// is read again when the account's people's keys are: its ID is then the first 16, the one a
+/// signature by it names, and it's written so.
+#[test]
+fn a_version_6_key_kept_from_before_is_read_again() {
+    let (mut s, _) = with_key("pgp-v6-kept");
+    let file = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/vera-v6.asc")).unwrap();
+    s.run("pgp.importPublic", &json!({"data": pgp::public_keys(&file).unwrap().remove(0)})).unwrap();
+    let store = s.store.clone().unwrap();
+    let mut people: crate::PeopleKeys = store.load_account_doc("sample", crate::PEOPLE_DOC).unwrap();
+    let k = people.keys.get_mut("vera@example.org").unwrap();
+    let fingerprint = k.info.fingerprint.clone();
+    assert_eq!(k.info.key_id, fingerprint[..16]);
+    k.info.key_id = fingerprint[48..].to_string();
+    store.save_account_doc("sample", crate::PEOPLE_DOC, &people).unwrap();
+    drop(s);
+    let s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    assert_eq!(s.person_key("sample", "vera@example.org").unwrap().info.key_id, fingerprint[..16]);
+    let people: crate::PeopleKeys = store.load_account_doc("sample", crate::PEOPLE_DOC).unwrap();
+    assert_eq!(people.keys["vera@example.org"].info.key_id, fingerprint[..16], "written so: read once");
+    done(s);
+}

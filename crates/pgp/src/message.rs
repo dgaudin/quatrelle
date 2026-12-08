@@ -9,9 +9,9 @@ use pgp::composed::{
 use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType, Subpacket, SubpacketData};
-use pgp::types::{KeyDetails, Password, SigningKey, VerifyingKey};
+use pgp::types::{KeyDetails, KeyVersion, Password, SigningKey, VerifyingKey};
 
-use crate::keys::{Part, Problem, analyse, parse_public, rsa_bits};
+use crate::keys::{Part, Problem, analyse, hex, id_of, key_id, parse_public, rsa_bits};
 use crate::rng::Compat;
 use crate::{Error, MAX, RSA_BROKEN_BELOW_BITS, RSA_MIN_BITS, guard, stamp};
 
@@ -44,10 +44,6 @@ impl std::fmt::Debug for Decrypted {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Decrypted").field("data", &self.data.len()).field("check", &self.check).finish()
     }
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02X}")).collect()
 }
 
 /// Why a signature that holds no longer proves much.
@@ -92,13 +88,11 @@ fn sooner(a: Option<i64>, b: Option<i64>) -> Option<i64> {
     }
 }
 
-/// The key ID a signature names as its maker.
+/// The key ID a signature names as its maker: from its fingerprint (a version 6 key's first 64
+/// bits, a version 4 key's last), else as it says it.
 fn issuer(s: &Signature) -> String {
-    if let Some(fp) = s.issuer_fingerprint().first() {
-        let h = hex(fp.as_bytes());
-        return h.get(h.len().saturating_sub(16)..).unwrap_or_default().to_string();
-    }
-    s.issuer_key_id().first().map(|id| hex(id.as_ref())).unwrap_or_default()
+    let id = s.issuer_fingerprint().iter().find_map(|fp| id_of(fp)).or_else(|| s.issuer_key_id().first().map(|id| **id));
+    id.map(|id| hex(id.as_ref())).unwrap_or_default()
 }
 
 /// A part of a key that may have signed: the primary key or a subkey.
@@ -128,8 +122,7 @@ impl Component<'_> {
 /// Whether `part` is the key `s` names as its maker.
 fn names(s: &Signature, part: &dyn VerifyingKey) -> bool {
     let fp = part.fingerprint();
-    let id = part.legacy_key_id();
-    s.issuer_fingerprint().iter().any(|f| **f == fp) || s.issuer_key_id().iter().any(|k| **k == id)
+    s.issuer_fingerprint().iter().any(|f| **f == fp) || key_id(part).is_some_and(|id| s.issuer_key_id().iter().any(|k| **k == id))
 }
 
 /// `s` checked by `verify` with each of `keys` (binary public keys) that could have made it. One
@@ -348,7 +341,11 @@ fn subpackets(key: &dyn SigningKey, now: i64) -> Result<SubpacketConfig, Error> 
         Subpacket::regular(SubpacketData::IssuerFingerprint(key.fingerprint())).map_err(fail)?,
         Subpacket::regular(SubpacketData::SignatureCreationTime(stamp(now))).map_err(fail)?,
     ];
-    let unhashed = vec![Subpacket::regular(SubpacketData::IssuerKeyId(key.legacy_key_id())).map_err(fail)?];
+    // A version 6 signature names its maker by fingerprint only (RFC 9580 § 5.2.3.12).
+    let mut unhashed = Vec::new();
+    if key.version() == KeyVersion::V4 {
+        unhashed.push(Subpacket::regular(SubpacketData::IssuerKeyId(key.legacy_key_id())).map_err(fail)?);
+    }
     Ok(SubpacketConfig::UserDefined { hashed, unhashed })
 }
 
