@@ -17,11 +17,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// Files beside the executable that switch on portable mode (any one; contents are ignored). The
-/// first two remain from the fork this app grew out of, so an old stick keeps working.
-pub const MARKERS: [&str; 3] = ["portable.txt", "Quatrelle.portable", quatrelle_engine::store::legacy::OLD_PORTABLE_MARKER];
-/// The data folder created beside the executable in portable mode.
-pub const DATA_DIR: &str = "QuatrelleData";
+/// Files beside the executable that switch on portable mode (any one; contents are ignored), and
+/// the data folder made beside it: the store's, which the command line reads too.
+pub use quatrelle_engine::store::location::{PORTABLE_DATA as DATA_DIR, PORTABLE_MARKERS as MARKERS};
 
 /// The outcome of looking for a portable marker.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,7 +42,7 @@ pub fn current() -> &'static Portable {
 /// Look for a marker beside the executable in `exe_dir` and, when one is there, make its data
 /// folder.
 pub fn resolve(exe_dir: Option<&Path>) -> Portable {
-    let Some(base) = exe_dir.map(|d| bundle_parent(d).unwrap_or(d)) else { return Portable::default() };
+    let Some(base) = exe_dir.map(quatrelle_engine::store::location::portable_base) else { return Portable::default() };
     let Some(marker) = MARKERS.iter().map(|m| base.join(m)).find(|p| p.is_file()) else { return Portable::default() };
     // A folder from the fork's days is taken over, with the account list and data files in it.
     let folder = quatrelle_engine::store::legacy::take_over(base, DATA_DIR, quatrelle_engine::store::legacy::OLD_PORTABLE_DIR);
@@ -59,16 +57,6 @@ pub fn resolve(exe_dir: Option<&Path>) -> Portable {
             )),
         },
     }
-}
-
-/// On macOS the executable is in `X.app/Contents/MacOS`: the folder the bundle is in.
-fn bundle_parent(exe_dir: &Path) -> Option<&Path> {
-    if !cfg!(target_os = "macos") || exe_dir.file_name()? != "MacOS" {
-        return None;
-    }
-    let contents = exe_dir.parent()?;
-    let bundle = contents.parent()?;
-    (contents.file_name()? == "Contents" && bundle.extension()? == "app").then_some(bundle.parent()?)
 }
 
 /// Make `dir` and prove a file can be written in it (a folder can exist yet be read-only). The

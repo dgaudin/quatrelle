@@ -25,6 +25,7 @@ fn every_command_survives_junk_params() {
         json!({"value": "sideways", "index": -1, "path": "", "data": [999, -4]}),
         json!({"query": "\"unterminated from: -", "scope": 3}),
         json!({"email": "@", "password": "", "imapPort": 99_999_999}),
+        json!({"keys": ["x", 5, null, {"a": []}], "uid": "x"}),
         json!({"account": "sample", "password": 5, "smtpUsername": [], "smtpPassword": {}, "ews": true, "jmap": null}),
         json!({"index": 1e300, "limit": -5, "on": "yes", "width": 1e300, "height": -3}),
         json!({"width": "wide", "height": 120.5, "uid": "x"}),

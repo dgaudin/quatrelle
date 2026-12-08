@@ -26,21 +26,21 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"account"?: string, "to"?: string (who it's to, "Name <address>")}"#)
             .when(has_account),
         // Home › Delete
-        CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).when(can_change_mail),
+        CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).on_selection(can_change_mail),
         // The mail another mailbox's server wouldn't put in its Deleted Items, deleted for good
         // once the window asked, wherever the list is (by their keys, not the selection).
         CommandSpec::new("mail.deleteRefused", "Delete for good", "Home › Delete", delete_refused).params(r#"{"keys": [string]}"#),
         // Shift+Delete: past Deleted Items (in the Outbox, as Delete: the message isn't sent).
         CommandSpec::new("mail.deleteForGood", "Delete for good", "Home › Delete", |s, _| delete(s, &json!({"permanent": true})))
             .key("Shift+Delete")
-            .when(can_change_mail),
+            .on_selection(can_change_mail),
         CommandSpec::new("list.rowAction", "A message's own button in the list", "Message list › row", row_action)
             .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin"} (that message alone, what's selected and open kept)"#)
-            .when(can_change_mail),
+            .on_selection(can_change_mail),
         CommandSpec::new("mail.archive", "Archive", "Home › Delete", |s, _| s.archive_selection())
             .key("Backspace")
-            .when(can_change_mail),
-        CommandSpec::new("mail.ignore", "Ignore conversation", "Home › Delete", |s, _| s.ignore_selection()).when(can_change_mail),
+            .on_selection(can_change_mail),
+        CommandSpec::new("mail.ignore", "Ignore conversation", "Home › Delete", |s, _| s.ignore_selection()).on_selection(can_change_mail),
         CommandSpec::new("mail.cleanUp", "Clean up conversation", "Home › Delete › Clean Up", |s, _| {
             let sel = s.selected();
             let keys: Vec<quatrelle_model::MessageKey> = sel.iter().map(|m| m.key.clone()).collect();
@@ -49,7 +49,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             folders.dedup();
             s.clean_up(&folders, Some(&keys))
         })
-        .when(can_change_mail),
+        .on_selection(can_change_mail),
         CommandSpec::new("folder.cleanUp", "Clean up folder", "Home › Delete › Clean Up", |s, v| {
             let folders = match p::str(v, "folder") {
                 Some(f) => {
@@ -68,7 +68,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.clean_up(&folders, None)
         })
         .params(r#"{"account"?: string, "folder"?: string (none: the folder on screen)}"#),
-        CommandSpec::new("mail.junk", "Report junk", "Home › Delete", |s, _| s.move_selection(MoveTarget::Role(FolderRole::Junk))).when(can_change_mail),
+        CommandSpec::new("mail.junk", "Report junk", "Home › Delete", |s, _| s.move_selection(MoveTarget::Role(FolderRole::Junk))).on_selection(can_change_mail),
         CommandSpec::new("mail.notJunk", "Not junk", "Home › Delete", |s, v| {
             // "Always trust mail from this sender", as Outlook asks.
             if p::bool(v, "always").unwrap_or(false) {
@@ -78,16 +78,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.move_selection(MoveTarget::Role(FolderRole::Inbox))
         })
         .params(r#"{"always"?: bool}"#)
-        .when(can_change_mail),
+        .on_selection(can_change_mail),
         // Home › Delete › Junk
         CommandSpec::new("junk.blockSender", "Block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Blocked, false))
-            .when(can_change_mail),
+            .on_selection(can_change_mail),
         CommandSpec::new("junk.neverBlockSender", "Never block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Safe, false))
-            .when(has_selection),
+            .on_selection(has_selection),
         CommandSpec::new("junk.neverBlockDomain", "Never block sender's domain", "Home › Delete › Junk", |s, _| {
             s.junk_list_selection(JunkList::Safe, true)
         })
-        .when(has_selection),
+        .on_selection(has_selection),
         CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| {
             Ok(json!({"blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
         }),
@@ -115,25 +115,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Home › Move
         CommandSpec::new("mail.move", "Move to", "Home › Move", move_to).key("Mod+Shift+V").params(
             r#"{"folder": string, "account"?: string (another account's folder: from an IMAP account into the Archives account ("archives" makes it on first use) it archives the mail on this computer, checked before it is deleted on the server; from the Archives account to a folder of an IMAP account it puts the mail back; other pairs are refused)}"#,
-        ).when(can_change_mail),
+        ).on_selection(can_change_mail),
         // Home › Tags
-        CommandSpec::new("mail.markRead", "Mark as read", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(true))).key("Mod+Q").when(has_selection),
-        CommandSpec::new("mail.markUnread", "Mark as unread", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(false))).key("Mod+U").when(has_selection),
-        CommandSpec::new("mail.toggleRead", "Read / Unread", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, None)).when(has_selection),
+        CommandSpec::new("mail.markRead", "Mark as read", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(true))).key("Mod+Q").on_selection(has_selection),
+        CommandSpec::new("mail.markUnread", "Mark as unread", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(false))).key("Mod+U").on_selection(has_selection),
+        CommandSpec::new("mail.toggleRead", "Read / Unread", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, None)).on_selection(has_selection),
         CommandSpec::new("mail.flag", "Flag / Unflag", "Home › Tags", flag)
             .key("Insert")
             .params(r#"{"key"?: string (that message, from the To-Do List), "on"?: bool, "due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD" (Follow Up: flag, due then), "start"?: "YYYY-MM-DD"|"none" (the follow-up's start), "reminder"?: "YYYY-MM-DDTHH:MM"|unix seconds|false|"none"|null (when it rings), "title"?: string|false|"none"|null (the flag's title, the task's PidLidToDoTitle on Exchange); "none" in any case takes it off, "complete"?: true (Mark Complete: unflag, mark it done today; flagging again or "on": false clears that)}"#),
         CommandSpec::new("mail.markAllRead", "Mark all as read", "Folder", mark_all_read).when(has_account),
         CommandSpec::new("mail.categorize", "Categorize", "Home › Tags", |s, v| s.categorize_selection(p::req_str(v, "category")?, p::bool(v, "on")))
             .params(r#"{"category": string, "on"?: bool}"#)
-            .when(has_selection),
-        CommandSpec::new("mail.pin", "Pin / Unpin", "Home › Tags", |s, v| s.pin_selection(p::bool(v, "on"))).params(r#"{"on"?: bool}"#).when(has_selection),
+            .on_selection(has_selection),
+        CommandSpec::new("mail.pin", "Pin / Unpin", "Home › Tags", |s, v| s.pin_selection(p::bool(v, "on"))).params(r#"{"on"?: bool}"#).on_selection(has_selection),
         CommandSpec::new("mail.snooze", "Snooze", "Home › Tags", snooze)
             .params(r#"{"preset": "later"|"tomorrow"|"weekend"|"nextWeek"} | {"at": "YYYY-MM-DDTHH:MM" (local; a day alone: 8:00)} | {"until": unix seconds}"#)
-            .when(can_change_mail),
-        CommandSpec::new("mail.unsnooze", "Unsnooze", "Home › Tags", |s, _| s.unsnooze_selection()).when(has_selection),
-        CommandSpec::new("mail.moveToFocused", "Move to Focused", "Home › Move", |s, _| s.set_focus_for_selection(true)).when(has_selection),
-        CommandSpec::new("mail.moveToOther", "Move to Other", "Home › Move", |s, _| s.set_focus_for_selection(false)).when(has_selection),
+            .on_selection(can_change_mail),
+        CommandSpec::new("mail.unsnooze", "Unsnooze", "Home › Tags", |s, _| s.unsnooze_selection()).on_selection(has_selection),
+        CommandSpec::new("mail.moveToFocused", "Move to Focused", "Home › Move", |s, _| s.set_focus_for_selection(true)).on_selection(has_selection),
+        CommandSpec::new("mail.moveToOther", "Move to Other", "Home › Move", |s, _| s.set_focus_for_selection(false)).on_selection(has_selection),
         // Categories
         CommandSpec::new("category.list", "Categories", "Home › Tags › Categorize", |s, _| {
             Ok(json!(s.prefs.categories.iter().map(|c| json!({"name": c.name, "keyword": c.keyword, "color": c.color})).collect::<Vec<_>>()))

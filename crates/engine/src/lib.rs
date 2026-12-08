@@ -114,6 +114,9 @@ pub struct CommandSpec {
     /// `None` = enabled; `Some(reason)` = disabled.
     pub enabled: fn(&Session) -> Option<&'static str>,
     pub run: fn(&mut Session, &Value) -> CmdResult,
+    /// It acts on the selected messages: `keys` (messages in the list shown) selects them first,
+    /// as clicks would (issue #255: an agent couldn't name the messages to delete).
+    pub on_selection: bool,
 }
 
 fn always(_: &Session) -> Option<&'static str> {
@@ -122,7 +125,7 @@ fn always(_: &Session) -> Option<&'static str> {
 
 impl CommandSpec {
     pub const fn new(id: &'static str, label: &'static str, location: &'static str, run: fn(&mut Session, &Value) -> CmdResult) -> Self {
-        CommandSpec { id, label, location, shortcut: "", params: "{}", enabled: always, run }
+        CommandSpec { id, label, location, shortcut: "", params: "{}", enabled: always, run, on_selection: false }
     }
     pub const fn key(mut self, s: &'static str) -> Self {
         self.shortcut = s;
@@ -134,6 +137,12 @@ impl CommandSpec {
     }
     pub const fn when(mut self, f: fn(&Session) -> Option<&'static str>) -> Self {
         self.enabled = f;
+        self
+    }
+    /// It acts on the selected messages ([`CommandSpec::on_selection`]), enabled as `f` says.
+    pub const fn on_selection(mut self, f: fn(&Session) -> Option<&'static str>) -> Self {
+        self.enabled = f;
+        self.on_selection = true;
         self
     }
 }
@@ -160,7 +169,13 @@ impl Registry {
         Value::Array(
             self.specs
                 .iter()
-                .map(|s| serde_json::json!({"id": s.id, "label": s.label, "location": s.location, "shortcut": s.shortcut, "params": s.params}))
+                .map(|s| {
+                    let mut d = serde_json::json!({"id": s.id, "label": s.label, "location": s.location, "shortcut": s.shortcut, "params": s.params});
+                    if s.on_selection {
+                        d["keys"] = serde_json::json!("the messages it acts on, in the list shown: [key]; else those selected");
+                    }
+                    d
+                })
                 .collect(),
         )
     }

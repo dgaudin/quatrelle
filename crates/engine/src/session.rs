@@ -613,6 +613,18 @@ impl Session {
     /// Run a command by id. Disabled commands fail with [`CmdError::Disabled`]. A panic inside a
     /// command is caught and reported as an error rather than taking the app down.
     pub fn run(&mut self, id: &str, params: &Value) -> CmdResult {
+        // The messages it acts on named (issue #255): selected first, as clicks would, from the
+        // list shown, as a click can.
+        if let Some(spec) = self.registry.get(id)
+            && spec.on_selection
+            && let Some(keys) = params.get("keys").and_then(Value::as_array)
+        {
+            let keys: Vec<MessageKey> = keys.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
+            if keys.is_empty() || keys.iter().any(|k| self.list.iter().all(|m| &m.key != k)) {
+                return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
+            }
+            self.selection = keys;
+        }
         // Only a command that can change the mail or the tasks moves the stamp the To-Do List
         // and the reminders are memoized on: selecting, looking and searching leave it alone.
         if crate::cmd::changes_mail(id) {

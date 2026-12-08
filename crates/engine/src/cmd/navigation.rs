@@ -289,7 +289,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_quick_step(p::str(v, "name"), index)
         })
         .params(r#"{"name"?: string, "index"?: number (from 0)}"#)
-        .when(has_selection),
+        .on_selection(has_selection),
         CommandSpec::new("quickStep.1", "Quick Step 1", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(0)))
             .key("Mod+Shift+1")
             .when(step_enabled::<0>),

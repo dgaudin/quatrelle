@@ -327,12 +327,23 @@ fn run() -> Result<(), String> {
     if cmd == "rules" && args.positional(1).as_deref() != Some("audit") {
         return Err(RULES_USAGE.into());
     }
-    let root =
-        args.opt("--data").map(std::path::PathBuf::from).or_else(quatrelle_engine::store::default_root).ok_or("no data folder: pass --data DIR")?;
+    let env_data = quatrelle_engine::store::env_data_dir();
+    // A portable copy's own folder, beside it, as the app beside it keeps (issue #255: its MCP
+    // server looked in the user's folder, and found no window); a folder chosen comes first.
+    let portable = (args.opt("--data").is_none() && env_data.is_none())
+        .then(std::env::current_exe)
+        .and_then(Result::ok)
+        .and_then(|exe| exe.parent().and_then(quatrelle_engine::store::location::portable_data));
+    let root = args
+        .opt("--data")
+        .map(std::path::PathBuf::from)
+        .or_else(|| portable.clone())
+        .or_else(quatrelle_engine::store::default_root)
+        .ok_or("no data folder: pass --data DIR")?;
     // The same data files as the app: in Documents\Quatrelle Files (or where they were moved),
-    // or beside a folder given with --data.
-    let files = match (args.opt("--data"), quatrelle_engine::store::env_data_dir()) {
-        (None, None) => quatrelle_engine::store::location::files_dir(&root),
+    // or beside a folder given with --data, or a portable copy's.
+    let files = match (args.opt("--data"), env_data, portable) {
+        (None, None, None) => quatrelle_engine::store::location::files_dir(&root),
         _ => root.join(quatrelle_engine::store::location::FILES_FOLDER),
     };
     // Quatrelle's MCP server (upstream #255): the open window's, else this data folder read here;
