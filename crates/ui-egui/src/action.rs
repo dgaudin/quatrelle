@@ -96,6 +96,13 @@ pub enum Action {
     /// A task in a window of its own (a double click in Tasks); where windows aren't drawn apart,
     /// nothing more (it's picked, its form beside the list).
     TaskWindow(String),
+    /// Someone in a window of their own: their contact's form, or the card of one only read (an
+    /// organisation's address book). Where windows aren't drawn apart, shown in People when
+    /// `people`, otherwise nothing more.
+    PersonWindow {
+        uid: String,
+        people: bool,
+    },
     /// A task made from a message (⋯ › Create task, `task.create`'s parameters), then shown in
     /// Tasks. (A task typed in the To-Do bar is `task.create` alone: the view stays where it is.)
     TaskFromMessage(Value),

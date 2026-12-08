@@ -328,6 +328,10 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
     if resp.clicked() {
         tu.selected = Some(task.uid.clone());
     }
+    // A double click opens it in a window of its own, as Outlook's.
+    if resp.double_clicked() && !theirs {
+        acts.push(Action::TaskWindow(task.uid.clone()));
+    }
     resp.context_menu(|ui| {
         if theirs {
             ui.label(tl!("Read-only: someone else's task"));

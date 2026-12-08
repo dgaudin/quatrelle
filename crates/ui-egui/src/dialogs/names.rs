@@ -260,7 +260,7 @@ pub(super) fn address_book(ui: &mut Ui, f: &mut AddressSearch, s: &Session, t: &
         let label = if contact.is_some() || picked.is_none() { "Open contact" } else { "Add to contacts" };
         if ui.add_enabled(picked.is_some(), egui::Button::new(tl!(label))).clicked() || (chosen && picked.is_some()) {
             match (&contact, &picked) {
-                (Some(uid), _) => acts.push(Action::OpenPerson { uid: uid.clone(), cards: false }),
+                (Some(uid), _) => acts.push(Action::PersonWindow { uid: uid.clone(), people: true }),
                 (None, Some(a)) => acts.push(Action::Dialog(Dialog::contact_from(a))),
                 (None, None) => {}
             }

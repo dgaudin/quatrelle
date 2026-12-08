@@ -25,6 +25,12 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         });
         return;
     };
+    person(s, &t, ui, &p, acts);
+}
+
+/// Someone's card: their picture, name, buttons and details (in People, or in a window of its own).
+pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: &quatrelle_engine::Person, acts: &mut Vec<Action>) {
+    let t = *t;
     let c = &p.card;
     let name = c.display();
     // A contact group kept on an Exchange server: its members, and written to as itself.

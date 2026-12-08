@@ -376,8 +376,12 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                     if resp.clicked() {
                         st.person = Some(p.card.uid.clone());
                     }
-                    if resp.double_clicked() && !s.person_read_only(&p.card.uid) {
-                        acts.push(Action::Dialog(Dialog::edit_contact(&p.card)));
+                    // Someone only read opens as their card in a window of its own, as Outlook's.
+                    if resp.double_clicked() {
+                        match s.person_read_only(&p.card.uid) {
+                            true => acts.push(Action::PersonWindow { uid: p.card.uid.clone(), people: false }),
+                            false => acts.push(Action::Dialog(Dialog::edit_contact(&p.card))),
+                        }
                     }
                 }
             });

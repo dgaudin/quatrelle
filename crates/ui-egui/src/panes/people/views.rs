@@ -96,8 +96,12 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         if resp.clicked() {
                             st.person = Some(c.uid.clone());
                         }
-                        if resp.double_clicked() && !s.person_read_only(&c.uid) {
-                            acts.push(Action::Dialog(Dialog::edit_contact(c)));
+                        // Someone only read opens as their card in a window of its own, as Outlook's.
+                        if resp.double_clicked() {
+                            match s.person_read_only(&c.uid) {
+                                true => acts.push(Action::PersonWindow { uid: c.uid.clone(), people: false }),
+                                false => acts.push(Action::Dialog(Dialog::edit_contact(c))),
+                            }
                         }
                         resp.context_menu(|ui| {
                             if let Some(e) = c.emails.first() {
@@ -207,8 +211,12 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                 if resp.clicked() {
                     st.person = Some(c.uid.clone());
                 }
-                if resp.double_clicked() && !s.person_read_only(&c.uid) {
-                    acts.push(Action::Dialog(Dialog::edit_contact(c)));
+                // Someone only read opens as their card in a window of its own, as Outlook's.
+                if resp.double_clicked() {
+                    match s.person_read_only(&c.uid) {
+                        true => acts.push(Action::PersonWindow { uid: c.uid.clone(), people: false }),
+                        false => acts.push(Action::Dialog(Dialog::edit_contact(c))),
+                    }
                 }
                 resp.context_menu(|ui| {
                     if let Some(e) = c.emails.first() {

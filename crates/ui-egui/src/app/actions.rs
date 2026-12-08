@@ -332,6 +332,7 @@ impl MailApp {
             Action::TaskWindow(uid) => {
                 self.task_window(&uid);
             }
+            Action::PersonWindow { uid, people } => self.person_window(uid, people),
             Action::OpenTask(uid) => {
                 self.session.module = Module::Tasks;
                 self.ui.tasks.query.clear();

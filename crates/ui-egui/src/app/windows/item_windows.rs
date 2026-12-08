@@ -21,6 +21,8 @@ pub(crate) enum WindowItem {
     /// A task, written on in place as the Tasks pane's form is (a choice saved as it's made, text
     /// once it's left): its form as typed, filled in from the task once drawn.
     Task { uid: String, form: Option<Box<crate::tasks::TaskForm>> },
+    /// Someone's card, only read (an organisation's address book): their number.
+    Person(String),
 }
 
 /// A window of its own: its number (its viewport's), what it holds, and whether it's to come
@@ -115,6 +117,30 @@ impl MailApp {
         true
     }
 
+    /// Someone in a window of their own ([`Action::PersonWindow`]): their contact's form, or their
+    /// card when it isn't changed here (an address book only read, an Exchange contact group),
+    /// the window that has it open already coming forward. Where windows aren't drawn apart,
+    /// shown in People when `people`.
+    pub(crate) fn person_window(&mut self, uid: String, people: bool) {
+        let found = self.session.find_person(&uid).filter(|_| self.ui.own_windows);
+        let Some(p) = found else {
+            if people {
+                self.act(Action::OpenPerson { uid, cards: false });
+            }
+            return;
+        };
+        if !self.session.person_read_only(&uid) && self.session.card_change_refused(&uid).is_none() {
+            self.contact_window(Box::new(pim_dialogs::ContactForm::edit(&p.card)));
+            return;
+        }
+        match self.ui.item_windows.iter_mut().find(|w| matches!(&w.item, WindowItem::Person(u) if *u == uid)) {
+            Some(w) => w.forward = true,
+            None => {
+                self.item_window(WindowItem::Person(uid));
+            }
+        }
+    }
+
     /// The windows of their own, each frame: a contact's form put in the main window's dialog goes
     /// to one; a dialog they asked for is shown once the main window's is closed; each is drawn,
     /// its actions done as its own ([`Action::ForItem`]), and closed when done.
@@ -147,6 +173,10 @@ impl MailApp {
                 WindowItem::Task { uid, form } => {
                     let subject = form.as_ref().map(|f| f.subject.clone()).or_else(|| self.session.find_task(uid).map(|r| r.task.subject));
                     (named(&subject.unwrap_or_default(), |name| tf!("{name} – Task", name = name)), "task", [560.0, 640.0])
+                }
+                WindowItem::Person(uid) => {
+                    let name = self.session.find_person(uid).map(|p| p.card.display()).unwrap_or_default();
+                    (named(&name, |name| tf!("{name} – Contact", name = name)), "person", [560.0, 640.0])
                 }
             };
             let id = viewport(w.id);
@@ -188,6 +218,11 @@ impl MailApp {
                                     *form = kept.map(Box::new);
                                 }
                                 None => deleted_task(ui, &t, form.as_deref()),
+                            },
+                            // Gone from its address book (a sync): nothing left to show.
+                            WindowItem::Person(uid) => match session.find_person(uid) {
+                                Some(p) => crate::people::card::person(session, &t, ui, &p, &mut mine),
+                                None => keep = false,
                             },
                         });
                         (keep, ui.input(|i| i.viewport().close_requested()))

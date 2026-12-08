@@ -459,8 +459,8 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
         frame(ctx, a, vec![]);
     }
     a.ui.dialog = None;
-    // Contacts and tasks in windows of their own, drawn apart as on a desktop (egui draws them in
-    // the page without a renderer): two contacts at once, a new one untitled.
+    // Contacts, tasks and someone's card in windows of their own, drawn apart as on a desktop
+    // (egui draws them in the page without a renderer): two contacts at once, a new one untitled.
     ctx.set_embed_viewports(false);
     frame(ctx, a, vec![]);
     let cards: Vec<_> = a.session.people("").into_iter().filter(|p| !a.session.person_read_only(&p.card.uid)).take(2).map(|p| p.card).collect();
@@ -476,6 +476,16 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
             a.act(crate::Action::TaskWindow(uid.to_string()));
         }
     }
+    // Someone's card, in an address book only read, in its window.
+    {
+        use quatrelle_engine::model::pim::{BookInfo, StoredCard};
+        let p = a.session.pim_mut("sample");
+        p.books.push(BookInfo { id: "tour-directory".into(), name: "Tour directory".into(), read_only: true, ..Default::default() });
+        let card =
+            quatrelle_engine::model::vcard::Card { uid: "tour-card".into(), given: "Tour".into(), family: "Card".into(), ..Default::default() };
+        p.cards.push(StoredCard { book: "tour-directory".into(), card, ..Default::default() });
+    }
+    a.act(crate::Action::PersonWindow { uid: "tour-card".into(), people: false });
     for _ in 0..2 {
         frame(ctx, a, vec![]);
     }
@@ -486,6 +496,9 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
         frame(ctx, a, vec![]);
     }
     a.ui.item_windows.clear();
+    let p = a.session.pim_mut("sample");
+    p.cards.retain(|c| c.book != "tour-directory");
+    p.books.retain(|b| b.id != "tour-directory");
     ctx.set_embed_viewports(true);
     frame(ctx, a, vec![]);
     a.ui.people_query = "nobody-at-all".into();

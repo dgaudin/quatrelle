@@ -399,3 +399,109 @@ fn a_task_deleted_while_its_window_is_open_says_so() {
     assert!(a.session.find_task(&uid).is_none(), "not made again");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Mara Quinn in an address book only read (an organisation's directory), as a sync brings her.
+fn directory(a: &mut MailApp) -> String {
+    use quatrelle_engine::model::pim::{BookInfo, StoredCard};
+    use quatrelle_engine::model::vcard::{Card, Typed};
+    let p = a.session.pim_mut("sample");
+    p.books.push(BookInfo { id: "directory".into(), name: "Studio directory".into(), read_only: true, ..Default::default() });
+    let card = Card {
+        uid: "directory-mara".into(),
+        given: "Mara".into(),
+        family: "Quinn".into(),
+        title: "Producer".into(),
+        emails: vec![Typed { value: "mara.quinn@studio.example".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    p.cards.push(StoredCard { book: "directory".into(), card, ..Default::default() });
+    assert!(a.session.person_read_only("directory-mara"));
+    "directory-mara".into()
+}
+
+/// Someone in an address book only read opens as their card in a window of its own (a double
+/// click in People, Open contact in the address book), as Outlook shows a directory's entry:
+/// titled "Name – Contact", with their details and Email; opened again, the same window. One whose
+/// contact can be changed opens as their contact's form instead. Gone from the book (a sync), the
+/// card's window closes. Inside the main window, Open contact shows them in People as before, and
+/// a double click opens nothing more.
+#[test]
+fn someones_card_opens_in_a_window_of_its_own() {
+    let (mut a, dir) = app("item-windows-person");
+    let zoe = directory(&mut a);
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let module = a.session.module;
+    a.act(Action::PersonWindow { uid: zoe.clone(), people: true });
+    a.act(Action::PersonWindow { uid: zoe.clone(), people: false });
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(&a.ui.item_windows[..], [w] if matches!(&w.item, WindowItem::Person(u) if *u == zoe)), "one card's window");
+    assert_eq!(a.session.module, module, "the main window stays where it is");
+    let (titles, texts) = drawn_apart(&mut a, 2, false);
+    assert!(titles.iter().any(|t| t == "Mara Quinn – Contact"), "{titles:?}");
+    for said in ["Mara Quinn", "Producer", "mara.quinn@studio.example", "In a shared address book: read-only"] {
+        assert!(texts.iter().any(|t| t == said), "{said}: {texts:?}");
+    }
+    let c = editable(&a, 1).remove(0);
+    a.act(Action::PersonWindow { uid: c.uid.clone(), people: true });
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid.as_deref() == Some(c.uid.as_str()))), "a contact's form");
+    a.session.pim_mut("sample").cards.retain(|s| s.card.uid != zoe);
+    drawn_apart(&mut a, 2, false);
+    assert!(!a.ui.item_windows.iter().any(|w| matches!(w.item, WindowItem::Person(_))), "gone, its window closed");
+
+    // Inside the main window: People, as before; a double click, nothing more.
+    let (mut b, dir_b) = app("item-windows-person-page");
+    let zoe = directory(&mut b);
+    let page = egui::Context::default();
+    frame(&page, &mut b, vec![]);
+    let module = b.session.module;
+    b.act(Action::PersonWindow { uid: zoe.clone(), people: false });
+    assert_eq!(b.session.module, module);
+    b.act(Action::PersonWindow { uid: zoe.clone(), people: true });
+    frame(&page, &mut b, vec![]);
+    assert!(b.ui.item_windows.is_empty());
+    assert_eq!((b.session.module, b.ui.person.as_deref()), (quatrelle_engine::Module::People, Some(zoe.as_str())));
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(dir_b);
+}
+
+/// A double click at `at`, a frame drawn between its two clicks as the app draws one after the
+/// first (the task picked shows its form beside the list).
+fn double_click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2, size: egui::Vec2) {
+    let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    for _ in 0..20 {
+        crate::tests::frame_sized(ctx, a, vec![], size);
+    }
+    crate::tests::frame_sized(ctx, a, vec![egui::Event::PointerMoved(at)], size);
+    for n in 0..2 {
+        crate::tests::frame_sized(ctx, a, vec![press(true)], size);
+        crate::tests::frame_sized(ctx, a, vec![press(false)], size);
+        if n == 0 {
+            crate::tests::frame_sized(ctx, a, vec![], size);
+        }
+    }
+    crate::tests::frame_sized(ctx, a, vec![], size);
+}
+
+/// In Tasks and People, a double click opens the task, or someone only read, in a window of its
+/// own (before, it did nothing for either).
+#[test]
+fn a_double_click_opens_a_task_or_someone_only_read_in_its_window() {
+    let (mut a, dir) = app("item-windows-double-click");
+    let mara = directory(&mut a);
+    let ctx = desktop();
+    let size = egui::vec2(1400.0, 900.0);
+    let uid = task(&mut a, "Water the plants");
+    a.run("view.module", json!({ "name": "tasks" }));
+    let at = crate::tests::settled_text_at(&ctx, &mut a, "Water the plants", size).expect("the task listed");
+    double_click(&ctx, &mut a, at, size);
+    assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Task { uid: u, .. } if *u == uid)), "the task's window");
+    // Closed, not to lie over the list (without a renderer, egui draws it in the main window).
+    a.ui.item_windows.clear();
+    a.run("view.module", json!({ "name": "people" }));
+    let at = crate::tests::settled_text_at(&ctx, &mut a, "Mara Quinn", size).expect("Mara listed");
+    double_click(&ctx, &mut a, at, size);
+    assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if *u == mara)), "her card's window");
+    let _ = std::fs::remove_dir_all(dir);
+}
