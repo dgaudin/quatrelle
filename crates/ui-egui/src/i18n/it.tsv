@@ -3303,3 +3303,10 @@ kind	Home	Casa
 	Accounts AI agents read	Account letti dagli agenti IA
 	One turned off is left out of all they read, and they can't take pictures of the window	Un account disattivato resta escluso da tutto ciò che leggono, e non possono fare immagini della finestra
 	… and {n} more characters	… e altri {n} caratteri
+	Account: {email}	Account: {email}
+	Details	Dettagli
+	Event: “{name}”, {when}	Evento: «{name}», {when}
+	Message: “{subject}”, from {from}	Messaggio: «{subject}», da {from}
+	Task: “{name}”	Attività: «{name}»
+	This occurrence: {when}	Questa ricorrenza: {when}
+	To: {who}	A: {who}

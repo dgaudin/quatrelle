@@ -3303,3 +3303,10 @@ kind	Home	집
 	Accounts AI agents read	AI 에이전트가 읽는 계정
 	One turned off is left out of all they read, and they can't take pictures of the window	끈 계정은 읽는 모든 것에서 빠지며, 창의 사진도 찍을 수 없습니다
 	… and {n} more characters	… 그리고 {n}자 더
+	Account: {email}	계정: {email}
+	Details	자세히
+	Event: “{name}”, {when}	일정: “{name}”, {when}
+	Message: “{subject}”, from {from}	메시지: “{subject}”, 보낸 사람 {from}
+	Task: “{name}”	작업: “{name}”
+	This occurrence: {when}	이 일정: {when}
+	To: {who}	받는 사람: {who}

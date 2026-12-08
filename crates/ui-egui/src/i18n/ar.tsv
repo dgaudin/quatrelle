@@ -3309,3 +3309,10 @@ kind	Home	المنزل
 	Accounts AI agents read	الحسابات التي يقرؤها وكلاء الذكاء الاصطناعي
 	One turned off is left out of all they read, and they can't take pictures of the window	الحساب الموقوف يُستبعد من كل ما يقرؤونه، ولا يمكنهم التقاط صور للنافذة
 	… and {n} more characters	… و{n} حرفًا آخر
+	Account: {email}	الحساب: {email}
+	Details	التفاصيل
+	Event: “{name}”, {when}	الحدث: «{name}»، {when}
+	Message: “{subject}”, from {from}	الرسالة: «{subject}»، من {from}
+	Task: “{name}”	المهمة: «{name}»
+	This occurrence: {when}	هذا التكرار: {when}
+	To: {who}	إلى: {who}

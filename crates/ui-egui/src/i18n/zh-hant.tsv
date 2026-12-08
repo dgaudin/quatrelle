@@ -3316,3 +3316,10 @@ kind	Home	住家
 	Accounts AI agents read	AI 代理程式讀取的帳戶
 	One turned off is left out of all they read, and they can't take pictures of the window	關閉的帳戶不在它們讀取的任何內容中，它們也無法擷取視窗的圖片
 	… and {n} more characters	……還有 {n} 個字元
+	Account: {email}	帳戶: {email}
+	Details	詳細資料
+	Event: “{name}”, {when}	事件: 「{name}」，{when}
+	Message: “{subject}”, from {from}	郵件: 「{subject}」，寄件者 {from}
+	Task: “{name}”	工作: 「{name}」
+	This occurrence: {when}	這一次: {when}
+	To: {who}	收件者: {who}

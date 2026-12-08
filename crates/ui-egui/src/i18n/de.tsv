@@ -3305,3 +3305,10 @@ kind	Home	Privat
 	Accounts AI agents read	Konten, die KI-Agenten lesen
 	One turned off is left out of all they read, and they can't take pictures of the window	Ein ausgeschaltetes Konto bleibt bei allem, was sie lesen, außen vor, und sie können keine Bilder des Fensters aufnehmen
 	… and {n} more characters	… und {n} weitere Zeichen
+	Account: {email}	Konto: {email}
+	Details	Details
+	Event: “{name}”, {when}	Termin: „{name}“, {when}
+	Message: “{subject}”, from {from}	Nachricht: „{subject}“, von {from}
+	Task: “{name}”	Aufgabe: „{name}“
+	This occurrence: {when}	Dieser Termin: {when}
+	To: {who}	An: {who}

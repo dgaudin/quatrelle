@@ -3300,3 +3300,10 @@ kind	Home	בית
 	Accounts AI agents read	חשבונות שסוכני בינה מלאכותית קוראים
 	One turned off is left out of all they read, and they can't take pictures of the window	חשבון כבוי מושמט מכל מה שהם קוראים, והם לא יכולים לצלם את החלון
 	… and {n} more characters	… ועוד {n} תווים
+	Account: {email}	חשבון: {email}
+	Details	פרטים
+	Event: “{name}”, {when}	אירוע: „{name}”, {when}
+	Message: “{subject}”, from {from}	הודעה: „{subject}”, מאת {from}
+	Task: “{name}”	משימה: „{name}”
+	This occurrence: {when}	המופע הזה: {when}
+	To: {who}	אל: {who}

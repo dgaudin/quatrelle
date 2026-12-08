@@ -3313,3 +3313,10 @@ kind	Home	住宅
 	Accounts AI agents read	AI 代理读取的帐户
 	One turned off is left out of all they read, and they can't take pictures of the window	关闭的帐户不在它们读取的任何内容中，它们也不能截取窗口的图片
 	… and {n} more characters	……还有 {n} 个字符
+	Account: {email}	账户: {email}
+	Details	详细信息
+	Event: “{name}”, {when}	事件: “{name}”，{when}
+	Message: “{subject}”, from {from}	邮件: “{subject}”，发件人 {from}
+	Task: “{name}”	任务: “{name}”
+	This occurrence: {when}	这一次: {when}
+	To: {who}	收件人: {who}

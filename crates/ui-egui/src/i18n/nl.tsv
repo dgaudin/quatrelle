@@ -3301,3 +3301,10 @@ kind	Home	Privé
 	Accounts AI agents read	Accounts die AI-agents lezen
 	One turned off is left out of all they read, and they can't take pictures of the window	Een uitgezet account blijft buiten alles wat ze lezen, en ze kunnen geen afbeeldingen van het venster maken
 	… and {n} more characters	… en nog {n} tekens
+	Account: {email}	Account: {email}
+	Details	Details
+	Event: “{name}”, {when}	Afspraak: ‘{name}’, {when}
+	Message: “{subject}”, from {from}	Bericht: ‘{subject}’, van {from}
+	Task: “{name}”	Taak: ‘{name}’
+	This occurrence: {when}	Deze keer: {when}
+	To: {who}	Aan: {who}

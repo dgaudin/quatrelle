@@ -3305,3 +3305,10 @@ kind	Home	Particular
 	Accounts AI agents read	Cuentas que leen los agentes de IA
 	One turned off is left out of all they read, and they can't take pictures of the window	Una cuenta desactivada queda fuera de todo lo que leen, y no pueden hacer capturas de la ventana
 	… and {n} more characters	… y {n} caracteres más
+	Account: {email}	Cuenta: {email}
+	Details	Detalles
+	Event: “{name}”, {when}	Evento: «{name}», {when}
+	Message: “{subject}”, from {from}	Mensaje: «{subject}», de {from}
+	Task: “{name}”	Tarea: «{name}»
+	This occurrence: {when}	Esta repetición: {when}
+	To: {who}	Para: {who}

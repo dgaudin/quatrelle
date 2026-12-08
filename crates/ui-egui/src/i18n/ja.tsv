@@ -3301,3 +3301,10 @@ kind	Home	自宅
 	Accounts AI agents read	AI エージェントが読むアカウント
 	One turned off is left out of all they read, and they can't take pictures of the window	オフにしたアカウントは読む対象から外れ、ウィンドウの画像も撮れません
 	… and {n} more characters	… ほか {n} 文字
+	Account: {email}	アカウント: {email}
+	Details	詳細
+	Event: “{name}”, {when}	予定: 「{name}」、{when}
+	Message: “{subject}”, from {from}	メッセージ: 「{subject}」、差出人 {from}
+	Task: “{name}”	タスク: 「{name}」
+	This occurrence: {when}	この回: {when}
+	To: {who}	宛先: {who}
