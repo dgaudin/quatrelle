@@ -152,6 +152,8 @@ pub struct MailApp {
     picture_req: u64,
     /// Told to stop when the contact form closes.
     picture_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// The contact form's header picture being made on the pictures lane, from the form's bytes.
+    header_photo: Option<pim_dialogs::HeaderPhotoAsk>,
 }
 
 impl MailApp {
@@ -344,6 +346,7 @@ impl MailApp {
             picture_in: None,
             picture_req: 0,
             picture_cancel: None,
+            header_photo: None,
         };
         app.ui.craft_apps = craft_apps;
         app.ui.can_drag_out = app.services.can_drag_out();

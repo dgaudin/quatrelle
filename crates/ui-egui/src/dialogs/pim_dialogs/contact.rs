@@ -6,7 +6,7 @@
 
 mod picture;
 
-pub(crate) use picture::picture_for_contact;
+pub(crate) use picture::{HeaderPhotoAsk, forget_header_photo, header_photo_made, header_pixels, keep_header_photo, picture_for_contact};
 
 use quatrelle_engine::model::vcard::Typed;
 

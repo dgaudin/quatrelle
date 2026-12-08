@@ -53,6 +53,8 @@ impl MailApp {
         }
         // Teams' pictures decoded become textures, whatever the module.
         self.ui.teams_queue.pictures.made(ctx);
+        // The contact form's header picture, made on the pictures lane (a card's may be hostile).
+        self.contact_header_photo(ctx);
         // The open message's body, back from the reading lane.
         self.take_body();
         self.take_previews();

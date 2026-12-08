@@ -174,6 +174,14 @@ fn a_contacts_picture_is_decoded_on_the_pictures_lane() {
     let kept = f.photo.clone().expect("the picture arrived");
     let size = image::load_from_memory(&kept).unwrap();
     assert_eq!((size.width(), size.height()), (256, 128), "shrunk to 256 across, its shape kept");
+    // The header's picture of it is made on the lane too.
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    assert_eq!(work.len(), 1, "the header's picture, asked");
+    for (_, w) in work {
+        (w.run)();
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(header_textures(&ctx).len(), 1, "shown in the header");
 
     // Asked again, the form closed while the work waits: the work is stopped, the answer dropped.
     a.contact_picture_picked("other.png", &png_big(40, 40, false));
@@ -200,4 +208,93 @@ fn a_contacts_picture_is_decoded_on_the_pictures_lane() {
     frame(&ctx, &mut a, vec![]);
     assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.photo.is_none()), "over 30 Mo refused");
     assert!(a.session.notices.iter().any(|n| n.text.contains("huge.png") && n.text.contains("picture")), "{:?}", a.session.notices);
+}
+
+/// The textures made for the contact form's header picture, alive now.
+fn header_textures(ctx: &egui::Context) -> Vec<(egui::TextureId, [usize; 2])> {
+    let mut ids: Vec<_> = ctx.tex_manager().read().allocated().filter(|(_, m)| m.name == "contact-form-photo").map(|(id, m)| (*id, m.size)).collect();
+    ids.sort_by_key(|(id, _)| format!("{id:?}"));
+    ids
+}
+
+/// A card's picture (from its server, or a `.vcf` from anyone: up to 512 Ko that may say a
+/// huge picture) is decoded on the pictures lane too, never in the window as the form is drawn:
+/// the initials show until the work has run, then the picture, shrunk to what the header shows.
+/// The work is asked for once, not again at each frame; the form closed, its picture goes.
+#[test]
+fn a_cards_picture_is_decoded_on_the_pictures_lane() {
+    use super::threads::Held;
+    let (mut a, _dir) = app("contact-card-picture-lane");
+    let ctx = egui::Context::default();
+    let held = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    a.services = Box::new(Held(held.clone()));
+    let photo = quatrelle_engine::model::vcard::Photo {
+        media: "image/png".into(),
+        base64: quatrelle_engine::model::vcard::base64_encode(&png_big(1200, 600, false)),
+    };
+    let card = quatrelle_engine::model::vcard::Card { uid: "mira".into(), given: "Mira".into(), photo: Some(photo), ..Default::default() };
+    a.ui.dialog = Some(Dialog::Contact(Box::new(crate::pim_dialogs::ContactForm::edit(&card))));
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    {
+        let held = held.lock().unwrap();
+        assert_eq!(held.len(), 1, "one piece of work, asked once");
+        assert_eq!(held[0].0, crate::Lane::Pictures, "on the pictures lane");
+        assert!(held[0].1.first, "a form opened goes first");
+    }
+    assert!(header_textures(&ctx).is_empty(), "nothing decoded in the window");
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    for (_, w) in work {
+        (w.run)();
+    }
+    frame(&ctx, &mut a, vec![]);
+    let shown = header_textures(&ctx);
+    assert_eq!(shown.len(), 1, "the picture shown: {shown:?}");
+    assert!(shown[0].1[0] <= 256 && shown[0].1[1] <= 256, "shrunk: {shown:?}");
+    assert!(held.lock().unwrap().is_empty(), "not asked again once shown");
+    // The form closed: its picture goes with it.
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    assert!(header_textures(&ctx).is_empty(), "let go with the form");
+}
+
+/// A uniform picture of `colour`, `len` bytes long (a PNG's reader stops at its end).
+fn png_sized(colour: [u8; 3], len: usize) -> Vec<u8> {
+    let img = image::RgbImage::from_pixel(40, 40, image::Rgb(colour));
+    let mut out = Vec::new();
+    image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+    assert!(out.len() <= len);
+    out.resize(len, 0);
+    out
+}
+
+/// The header picture is kept by what it is, not by where its bytes are: a form opened after
+/// another, whose picture is as long and at the same place in memory but another picture,
+/// shows its own.
+#[test]
+fn a_contact_forms_picture_is_kept_by_its_content() {
+    let (mut a, _dir) = app("contact-picture-content");
+    let ctx = egui::Context::default();
+    let photo: std::sync::Arc<[u8]> = std::sync::Arc::from(png_sized([200, 0, 0], 1024));
+    a.ui.dialog =
+        Some(Dialog::Contact(Box::new(crate::pim_dialogs::ContactForm { name: "Mira Chen".into(), photo: Some(photo), ..Default::default() })));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let first = header_textures(&ctx);
+    assert_eq!(first.len(), 1, "the first picture shown: {first:?}");
+    let Some(Dialog::Contact(f)) = a.ui.dialog.take() else { panic!("the form") };
+    frame(&ctx, &mut a, vec![]);
+    let mut photo = f.photo.expect("its picture");
+    // The same place, another picture in it (as another card's may be given).
+    std::sync::Arc::get_mut(&mut photo).expect("nothing else holds it").copy_from_slice(&png_sized([0, 0, 200], 1024));
+    a.ui.dialog =
+        Some(Dialog::Contact(Box::new(crate::pim_dialogs::ContactForm { name: "Zoe Park".into(), photo: Some(photo), ..Default::default() })));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let second = header_textures(&ctx);
+    assert_eq!(second.len(), 1, "one picture shown: {second:?}");
+    assert_ne!(first, second, "its own picture, not the one before");
 }

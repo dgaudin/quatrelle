@@ -56,20 +56,58 @@ pub(super) fn data_uri(data: &[u8]) -> String {
     format!("data:image/{kind};base64,{}", quatrelle_engine::model::vcard::base64_encode(data))
 }
 
-/// The picture as one to draw, made once for the bytes it's given; `None` when there's none, or
-/// it can't be read.
+/// What a form's picture is decoded to for its header: its pixels and how they're drawn.
+pub(crate) type HeaderPixels = Option<(egui::ColorImage, egui::TextureOptions)>;
+
+/// The header's picture being made on the pictures lane: the bytes it's made from (held, so it's
+/// known by what it is), the work's answer, and its stop flag.
+pub(crate) struct HeaderPhotoAsk {
+    pub(crate) bytes: Arc<[u8]>,
+    pub(crate) answer: std::sync::mpsc::Receiver<HeaderPixels>,
+    pub(crate) cancelled: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// The header's picture made, kept in the context with the bytes it was made from: found by what
+/// the picture is, never by where its bytes are (another card's may come to the same place). One
+/// form is open at a time, so one is kept, let go when the form closes or its picture goes.
+#[derive(Clone)]
+struct HeaderPhoto {
+    bytes: Arc<[u8]>,
+    texture: Option<egui::TextureHandle>,
+}
+
+fn header_id() -> egui::Id {
+    egui::Id::unique("contact-form-photo")
+}
+
+/// The header picture's pixels from a form's bytes: decoded within limits and behind
+/// `catch_unwind` (a card's picture comes from its server, or a file from anyone), shrunk to
+/// [`SIDE`]. Pure: it runs on the pictures lane, never in the window.
+pub(crate) fn header_pixels(photo: &[u8], limit: u32) -> HeaderPixels {
+    crate::reading::decode_pixels_bounded(photo, SIDE, limit).map(|(image, options, _)| (image, options))
+}
+
+/// Whether the header's picture for `photo` is made already.
+pub(crate) fn header_photo_made(ctx: &egui::Context, photo: &Arc<[u8]>) -> bool {
+    ctx.data(|d| d.get_temp::<HeaderPhoto>(header_id())).is_some_and(|h| h.bytes == *photo)
+}
+
+/// Keep `texture` as the header's picture for `photo`, in place of the one before.
+pub(crate) fn keep_header_photo(ctx: &egui::Context, photo: Arc<[u8]>, texture: Option<egui::TextureHandle>) {
+    ctx.data_mut(|d| d.insert_temp(header_id(), HeaderPhoto { bytes: photo, texture }));
+}
+
+/// The header's picture let go: the form closed, or its picture was taken away.
+pub(crate) fn forget_header_photo(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<HeaderPhoto>(header_id()));
+}
+
+/// The header's picture for `photo` once it's made off the window's thread
+/// (`MailApp::contact_header_photo`); `None` meanwhile (the initials show), or when there's none
+/// or it can't be read.
 pub(super) fn texture(ui: &Ui, photo: Option<&Arc<[u8]>>) -> Option<egui::TextureHandle> {
     let photo = photo?;
-    let id = egui::Id::unique(("contact-form-photo", (Arc::as_ptr(photo) as *const u8) as usize, photo.len()));
-    if let Some(t) = ui.ctx().data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
-        return t;
-    }
-    let limit = ui.ctx().input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
-    // Bounded and behind `catch_unwind`: a card's picture may come from a server.
-    let tex = crate::reading::decode_pixels_bounded(photo, SIDE, limit)
-        .map(|(image, options, _)| ui.ctx().load_texture("contact-form-photo", image, options));
-    ui.ctx().data_mut(|d| d.insert_temp(id, tex.clone()));
-    tex
+    ui.ctx().data(|d| d.get_temp::<HeaderPhoto>(header_id())).filter(|h| h.bytes == *photo)?.texture
 }
 
 /// The row that adds the picture, or changes or takes away the one there is.

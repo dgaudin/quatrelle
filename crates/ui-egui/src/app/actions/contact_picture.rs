@@ -5,10 +5,13 @@
 //! keeps; the browser's picker answers later, with the file's bytes. The picture is hostile
 //! input: it is read and decoded off the window's thread, within limits and behind
 //! `catch_unwind`, and its answer is applied only while the form it was asked for is still open.
+//! The form's header shows its picture (a card's own too, from its server or a file) made the
+//! same way, once for each picture.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::TryRecvError;
 
 use super::*;
 
@@ -91,6 +94,69 @@ impl MailApp {
                 }
                 None => self.session.notice(tf!("{name} can't be a contact's picture: it isn't a picture Quatrelle can read", name = name), true),
             }
+        }
+    }
+}
+
+impl MailApp {
+    /// The contact form's header picture, made on the pictures lane from the form's bytes (a
+    /// card's come from its server or a file, and may say a huge picture): asked for once for
+    /// each picture, its answer taken when it comes, and let go when the form closes or its
+    /// picture goes. Without a thread (the browser, a lane that couldn't start), the work runs in
+    /// line, through the same bounded decoder. Every frame.
+    pub(crate) fn contact_header_photo(&mut self, ctx: &egui::Context) {
+        let photo = match self.ui.dialog.as_ref() {
+            Some(Dialog::Contact(f)) => f.photo.clone(),
+            _ => None,
+        };
+        let Some(photo) = photo else {
+            self.stop_header_photo();
+            crate::pim_dialogs::forget_header_photo(ctx);
+            return;
+        };
+        if crate::pim_dialogs::header_photo_made(ctx, &photo) {
+            return;
+        }
+        if self.header_photo.as_ref().is_none_or(|ask| ask.bytes != photo) {
+            self.stop_header_photo();
+            self.ask_header_photo(ctx, photo.clone());
+        }
+        let Some(ask) = self.header_photo.as_ref() else { return };
+        let pixels = match ask.answer.try_recv() {
+            Ok(pixels) => pixels,
+            Err(TryRecvError::Empty) => return,
+            // The work ended without an answer: the initials stay.
+            Err(TryRecvError::Disconnected) => None,
+        };
+        let texture = pixels.map(|(image, options)| ctx.load_texture("contact-form-photo", image, options));
+        crate::pim_dialogs::keep_header_photo(ctx, photo, texture);
+        self.header_photo = None;
+    }
+
+    /// Have the header's picture made from `photo` on the pictures lane (first: the form is in
+    /// front of the user), or in line without one.
+    fn ask_header_photo(&mut self, ctx: &egui::Context, photo: Arc<[u8]>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
+        let bytes = photo.clone();
+        let work = crate::Work {
+            run: Box::new(move || {
+                let _ = tx.send(crate::pim_dialogs::header_pixels(&bytes, limit));
+            }),
+            cancelled: cancelled.clone(),
+            first: true,
+        };
+        self.header_photo = Some(crate::pim_dialogs::HeaderPhotoAsk { bytes: photo, answer: rx, cancelled });
+        if let Err(work) = self.services.background(crate::Lane::Pictures, work) {
+            (work.run)();
+        }
+    }
+
+    /// The header picture's work, if any, told to stop: its answer is no longer wanted.
+    fn stop_header_photo(&mut self) {
+        if let Some(ask) = self.header_photo.take() {
+            ask.cancelled.store(true, Ordering::Relaxed);
         }
     }
 }
