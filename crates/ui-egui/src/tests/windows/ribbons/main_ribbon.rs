@@ -153,7 +153,7 @@ fn every_module_draws_each_of_its_tabs() {
 /// buttons drawn again.
 #[test]
 fn the_calendars_view_tab_no_longer_shows_home() {
-    let (mut a, dir) = app("ribbon-calendar-view");
+    let (mut a, dir) = app("ribbon-main-calendar-view");
     let ctx = egui::Context::default();
     a.run("view.module", json!({"name": "calendar"}));
     a.ui.tab = RibbonTab::Home;
