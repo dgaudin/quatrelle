@@ -4,14 +4,15 @@
 //! The contact form's picture (upstream issue #307): chosen from a file, shrunk to what a card
 //! keeps; the browser's picker answers later, with the file's bytes. The picture is hostile
 //! input: it is read and decoded off the window's thread, within limits and behind
-//! `catch_unwind`, and its answer is applied only while the form it was asked for is still open.
-//! The form's header shows its picture (a card's own too, from its server or a file) made the
-//! same way, once for each picture.
+//! `catch_unwind`, and its answer is applied only while the form it was asked for is still open
+//! (the main window's dialog, or one of the contacts' windows: several can be open). A form's
+//! header shows its picture (a card's own too, from its server or a file) made the same way, once
+//! for each picture.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::TryRecvError;
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use super::*;
 
@@ -23,29 +24,50 @@ enum PictureSource {
     Bytes(Arc<[u8]>),
 }
 
+/// A picture asked for a contact's form, made on the pictures lane: the form it's for (the main window's dialog, or the contact's window `Some(number)`), the work's
+/// answer (the file's name, the picture Quatrelle made of it or `None`) and its stop flag.
+pub(crate) struct PictureAsk {
+    window: Option<u64>,
+    answer: Receiver<(String, Option<Vec<u8>>)>,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl PictureAsk {
+    fn stop(&self) {
+        self.cancelled.store(true, Ordering::Relaxed);
+    }
+}
+
 impl MailApp {
-    /// The browser picker's `data` as the contact being edited's picture.
+    /// The browser picker's `data` as the contact being edited's picture (the browser draws one
+    /// window: the form is the main window's dialog).
     pub(crate) fn contact_picture_picked(&mut self, name: &str, data: &[u8]) {
-        self.ask_contact_picture(name.to_string(), PictureSource::Bytes(Arc::from(data)));
+        self.ask_contact_picture(name.to_string(), PictureSource::Bytes(Arc::from(data)), None);
     }
 
-    /// The file `path` chosen as the contact being edited's picture.
-    pub(crate) fn contact_picture_file(&mut self, path: PathBuf) {
+    /// The file `path` chosen as the picture of the contact in the main window's dialog, or in
+    /// the window `window`.
+    pub(crate) fn contact_picture_file(&mut self, path: PathBuf, window: Option<u64>) {
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        self.ask_contact_picture(name, PictureSource::File(path));
+        self.ask_contact_picture(name, PictureSource::File(path), window);
     }
 
-    /// Have `src` made into the contact being edited's picture: the work goes to the pictures
-    /// lane, which reads the file (capped) and decodes within limits and behind `catch_unwind`;
-    /// its answer comes back through `picture_in`. Without a thread (the browser, a lane that
-    /// couldn't start), the work runs in line — still through the same bounded decoder.
-    fn ask_contact_picture(&mut self, name: String, src: PictureSource) {
+    /// Have `src` made into the picture of the contact form `window` (`None`: the main window's
+    /// dialog): the work goes to the pictures lane, which reads the file (capped) and decodes
+    /// within limits and behind `catch_unwind`; its answer comes back with the request. A newer
+    /// one for the same form takes its place. Without a thread (the browser, a lane that couldn't
+    /// start), the work runs in line — still through the same bounded decoder.
+    fn ask_contact_picture(&mut self, name: String, src: PictureSource, window: Option<u64>) {
+        self.picture_asks.retain(|a| {
+            let same = a.window == window;
+            if same {
+                a.stop();
+            }
+            !same
+        });
         let (tx, rx) = std::sync::mpsc::channel();
-        self.picture_in = Some(rx);
-        self.picture_req += 1;
-        let req = self.picture_req;
         let cancelled = Arc::new(AtomicBool::new(false));
-        self.picture_cancel = Some(cancelled.clone());
+        self.picture_asks.push(PictureAsk { window, answer: rx, cancelled: cancelled.clone() });
         let work = crate::Work {
             run: Box::new(move || {
                 let data: Option<Arc<[u8]>> = match &src {
@@ -53,7 +75,7 @@ impl MailApp {
                     PictureSource::Bytes(b) => (b.len() <= 30 << 20).then(|| b.clone()),
                 };
                 let picture = data.and_then(|d| crate::pim_dialogs::picture_for_contact(&d));
-                let _ = tx.send((req, name, picture));
+                let _ = tx.send((name, picture));
             }),
             cancelled,
             first: true,
@@ -63,31 +85,35 @@ impl MailApp {
         }
     }
 
-    /// The pictures lane's answers, applied to the contact form while it is still the one asked
-    /// (the same request): a form closed or replaced between the asking and the answer gets
-    /// nothing, and the work still waiting is told to stop.
+    /// The contact form put in the main window's dialog moved to the window `w`: what it asked
+    /// for goes there with it.
+    pub(crate) fn contact_picture_moved(&mut self, w: u64) {
+        for a in self.picture_asks.iter_mut().filter(|a| a.window.is_none()) {
+            a.window = Some(w);
+        }
+    }
+
+    /// The pictures lane's answers, each applied to the contact form it was asked for while that
+    /// form is still open: a form closed between the asking and the answer gets nothing (another
+    /// opened in its place neither), and the work still waiting is told to stop.
     pub(crate) fn take_picture_in(&mut self) {
-        let Some(rx) = self.picture_in.take() else { return };
-        let mut answers = Vec::new();
-        while let Ok(answer) = rx.try_recv() {
-            answers.push(answer);
-        }
-        self.picture_in = Some(rx);
-        if !matches!(self.ui.dialog.as_ref(), Some(Dialog::Contact(_))) {
-            // The form closed while its picture was being read: the work stops, its answers drop.
-            if let Some(cancelled) = self.picture_cancel.take() {
-                cancelled.store(true, Ordering::Relaxed);
-            }
-            self.picture_req += 1;
-            return;
-        }
-        for (req, name, picture) in answers {
-            if req != self.picture_req {
+        for ask in std::mem::take(&mut self.picture_asks) {
+            if self.contact_form_mut(ask.window).is_none() {
+                // The form closed while its picture was being read: the work stops, its answer drops.
+                ask.stop();
                 continue;
             }
+            let (name, picture) = match ask.answer.try_recv() {
+                Ok(answer) => answer,
+                Err(TryRecvError::Empty) => {
+                    self.picture_asks.push(ask);
+                    continue;
+                }
+                Err(TryRecvError::Disconnected) => continue,
+            };
             match picture {
                 Some(p) => {
-                    if let Some(Dialog::Contact(f)) = self.ui.dialog.as_mut() {
+                    if let Some(f) = self.contact_form_mut(ask.window) {
                         f.photo = Some(p.into());
                         f.photo_changed = true;
                     }
@@ -96,41 +122,65 @@ impl MailApp {
             }
         }
     }
+
+    /// The contact form in the main window's dialog (`None`), or in the window `Some(w)`.
+    pub(crate) fn contact_form_mut(&mut self, window: Option<u64>) -> Option<&mut crate::pim_dialogs::ContactForm> {
+        match window {
+            None => match self.ui.dialog.as_mut() {
+                Some(Dialog::Contact(f)) => Some(f),
+                _ => None,
+            },
+            Some(w) => self.ui.item_windows.iter_mut().find(|x| x.id == w).and_then(|x| x.contact_mut()),
+        }
+    }
 }
 
 impl MailApp {
-    /// The contact form's header picture, made on the pictures lane from the form's bytes (a
-    /// card's come from its server or a file, and may say a huge picture): asked for once for
-    /// each picture, its answer taken when it comes, and let go when the form closes or its
-    /// picture goes. Without a thread (the browser, a lane that couldn't start), the work runs in
-    /// line, through the same bounded decoder. Every frame.
+    /// The header pictures of the contact forms open (the main window's dialog, the contacts'
+    /// windows), made on the pictures lane from each form's bytes (a card's come from its server
+    /// or a file, and may say a huge picture): asked for once for each picture, its answer taken
+    /// when it comes, and let go once no form open shows it. Without a thread (the browser, a
+    /// lane that couldn't start), the work runs in line, through the same bounded decoder. Every
+    /// frame.
     pub(crate) fn contact_header_photo(&mut self, ctx: &egui::Context) {
-        let photo = match self.ui.dialog.as_ref() {
+        let main = match self.ui.dialog.as_ref() {
             Some(Dialog::Contact(f)) => f.photo.clone(),
             _ => None,
         };
-        let Some(photo) = photo else {
-            self.stop_header_photo();
-            crate::pim_dialogs::forget_header_photo(ctx);
-            return;
-        };
-        if crate::pim_dialogs::header_photo_made(ctx, &photo) {
-            return;
+        let mut wanted: Vec<Arc<[u8]>> = Vec::new();
+        for photo in main.into_iter().chain(self.ui.item_windows.iter().filter_map(|w| w.contact().and_then(|f| f.photo.clone()))) {
+            if !wanted.contains(&photo) {
+                wanted.push(photo);
+            }
         }
-        if self.header_photo.as_ref().is_none_or(|ask| ask.bytes != photo) {
-            self.stop_header_photo();
-            self.ask_header_photo(ctx, photo.clone());
+        crate::pim_dialogs::keep_header_photos(ctx, &wanted);
+        self.header_photos.retain(|ask| {
+            let keep = wanted.contains(&ask.bytes);
+            if !keep {
+                ask.cancelled.store(true, Ordering::Relaxed);
+            }
+            keep
+        });
+        for photo in wanted {
+            if !crate::pim_dialogs::header_photo_made(ctx, &photo) && !self.header_photos.iter().any(|ask| ask.bytes == photo) {
+                self.ask_header_photo(ctx, photo);
+            }
         }
-        let Some(ask) = self.header_photo.as_ref() else { return };
-        let pixels = match ask.answer.try_recv() {
-            Ok(pixels) => pixels,
-            Err(TryRecvError::Empty) => return,
-            // The work ended without an answer: the initials stay.
-            Err(TryRecvError::Disconnected) => None,
-        };
-        let texture = pixels.map(|(image, options)| ctx.load_texture("contact-form-photo", image, options));
-        crate::pim_dialogs::keep_header_photo(ctx, photo, texture);
-        self.header_photo = None;
+        let mut i = 0;
+        while let Some(ask) = self.header_photos.get(i) {
+            let pixels = match ask.answer.try_recv() {
+                Ok(pixels) => pixels,
+                Err(TryRecvError::Empty) => {
+                    i += 1;
+                    continue;
+                }
+                // The work ended without an answer: the initials stay.
+                Err(TryRecvError::Disconnected) => None,
+            };
+            let ask = self.header_photos.remove(i);
+            let texture = pixels.map(|(image, options)| ctx.load_texture("contact-form-photo", image, options));
+            crate::pim_dialogs::keep_header_photo(ctx, ask.bytes, texture);
+        }
     }
 
     /// Have the header's picture made from `photo` on the pictures lane (first: the form is in
@@ -147,16 +197,9 @@ impl MailApp {
             cancelled: cancelled.clone(),
             first: true,
         };
-        self.header_photo = Some(crate::pim_dialogs::HeaderPhotoAsk { bytes: photo, answer: rx, cancelled });
+        self.header_photos.push(crate::pim_dialogs::HeaderPhotoAsk { bytes: photo, answer: rx, cancelled });
         if let Err(work) = self.services.background(crate::Lane::Pictures, work) {
             (work.run)();
-        }
-    }
-
-    /// The header picture's work, if any, told to stop: its answer is no longer wanted.
-    fn stop_header_photo(&mut self) {
-        if let Some(ask) = self.header_photo.take() {
-            ask.cancelled.store(true, Ordering::Relaxed);
         }
     }
 }

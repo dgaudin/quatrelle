@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: contacts, tasks and people's cards in windows of their own, as Outlook opens them:
+//! several at once, the same one brought forward, titled by what they hold; Save saying when the
+//! item was changed or deleted elsewhere instead of putting it back; a contact's picture going to
+//! the form that asked; the dialogs they ask for waiting for the main window's; and where windows
+//! are drawn inside the main one (the browser), the dialog or the pane as before.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+use super::*;
+use crate::Action;
+use crate::app::WindowItem;
+use crate::pim_dialogs::ContactForm;
+
+/// A context that gives the windows of their own a window each, as the app on a desktop does.
+fn desktop() -> egui::Context {
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    ctx
+}
+
+/// The first `n` contacts of the sample that can be changed.
+fn editable(a: &MailApp, n: usize) -> Vec<quatrelle_engine::model::vcard::Card> {
+    let cards: Vec<_> = a.session.people("").into_iter().filter(|p| !a.session.person_read_only(&p.card.uid)).map(|p| p.card).take(n).collect();
+    assert_eq!(cards.len(), n, "the sample has {n} contacts to change");
+    cards
+}
+
+/// The contact's form in the window `w`.
+fn form(a: &mut MailApp, w: u64) -> &mut ContactForm {
+    match a.ui.item_windows.iter_mut().find(|x| x.id == w).map(|x| &mut x.item) {
+        Some(WindowItem::Contact(f)) => f,
+        _ => panic!("window {w} holds a contact"),
+    }
+}
+
+/// The windows' numbers, in order.
+fn windows(a: &MailApp) -> Vec<u64> {
+    a.ui.item_windows.iter().map(|w| w.id).collect()
+}
+
+/// Frames run as on a desktop, each window of its own drawn by a renderer as the app's: the
+/// titles the windows were given.
+fn titles_drawn(a: &mut MailApp, frames: usize) -> Vec<String> {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let kept = seen.clone();
+    egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
+        kept.borrow_mut().extend(viewport.builder.title.clone());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
+        let mut out = ctx.run_ui(
+            RawInput {
+                viewport_id: viewport.ids.this,
+                viewports: std::iter::once((viewport.ids.this, egui::ViewportInfo::default())).collect(),
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ui| {
+                (viewport.viewport_ui_cb)(ui);
+            },
+        );
+        out.textures_delta.clear();
+    });
+    let ctx = desktop();
+    for _ in 0..frames {
+        frame(&ctx, a, vec![]);
+    }
+    seen.take()
+}
+
+/// Outlook opens each contact in a window of its own: two opened give two windows, the main
+/// window's dialog left as it was; the same contact opened again brings its window forward (no
+/// second one, what's typed there kept); a form put in the main window's dialog directly goes to a
+/// window too. Each window is titled by the contact's name. Where windows are drawn inside the
+/// main one (the browser), the form stays the main window's dialog.
+#[test]
+fn contacts_open_in_windows_of_their_own_several_at_once() {
+    let (mut a, dir) = app("item-windows-contacts");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let cards = editable(&a, 2);
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@studio.example", false));
+    for c in &cards {
+        a.act(Action::Dialog(Dialog::edit_contact(c)));
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.item_windows.len(), 2, "a window each");
+    assert!(matches!(a.ui.dialog, Some(Dialog::AddAccount(_))), "the main window's dialog stays");
+    let first = windows(&a)[0];
+    form(&mut a, first).note = "typed here".into();
+    a.act(Action::Dialog(Dialog::edit_contact(&cards[0])));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(windows(&a).len(), 2, "the same contact's window, not a second one");
+    assert_eq!(form(&mut a, first).note, "typed here", "what was typed there kept");
+    a.ui.dialog = Some(Dialog::new_contact());
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.item_windows.len(), 3, "a new contact in its window");
+    assert!(a.ui.dialog.is_none());
+
+    let names: Vec<String> = cards.iter().map(|c| c.display()).collect();
+    let titles = titles_drawn(&mut a, 2);
+    for name in &names {
+        assert!(titles.iter().any(|t| *t == format!("{name} – Contact")), "{name}'s window titled: {titles:?}");
+    }
+    assert!(titles.iter().any(|t| t == "Untitled – Contact"), "{titles:?}");
+
+    // Inside the main window: the main window's dialog, as before.
+    let (mut b, dir_b) = app("item-windows-contacts-page");
+    let page = egui::Context::default();
+    frame(&page, &mut b, vec![]);
+    b.act(Action::Dialog(Dialog::edit_contact(&cards[0])));
+    frame(&page, &mut b, vec![]);
+    assert!(matches!(b.ui.dialog, Some(Dialog::Contact(_))), "a dialog in the page");
+    assert!(b.ui.item_windows.is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(dir_b);
+}
+
+/// Save in a contact's window writes the card and closes the window; refused, it says why and
+/// stays. A card changed elsewhere since the window opened (a sync) isn't put back as it was:
+/// Save says so once, and Save again keeps what's in the window. One deleted meanwhile isn't
+/// made again: Save says it was deleted, the window stays to copy from. The main window's
+/// dialog (the browser's) says the same.
+#[test]
+fn save_in_a_contacts_window_says_what_changed_elsewhere() {
+    let (mut a, dir) = app("item-windows-save");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let cards = editable(&a, 3);
+    for c in &cards {
+        a.act(Action::Dialog(Dialog::edit_contact(c)));
+    }
+    frame(&ctx, &mut a, vec![]);
+    let [saved, changed, deleted] = windows(&a)[..] else { panic!("three windows") };
+    let card = |a: &MailApp, uid: &str| a.session.find_person(uid).map(|p| p.card);
+
+    // Saved: written, its window closed, the others left open.
+    form(&mut a, saved).org = "Saved Ltd".into();
+    let p = form(&mut a, saved).params();
+    a.act(Action::ForItem(saved, Box::new(Action::Submit("contact.update", p))));
+    assert_eq!(card(&a, &cards[0].uid).map(|c| c.org), Some("Saved Ltd".into()));
+    assert_eq!(windows(&a), vec![changed, deleted], "its window closed");
+
+    // Changed elsewhere: said, not put back; Save again keeps the window's.
+    let mut elsewhere = ContactForm::edit(&cards[1]);
+    elsewhere.org = "Changed elsewhere".into();
+    a.run("contact.update", elsewhere.params());
+    form(&mut a, changed).title = "Typed in the window".into();
+    let p = form(&mut a, changed).params();
+    a.act(Action::ForItem(changed, Box::new(Action::Submit("contact.update", p.clone()))));
+    assert_eq!(card(&a, &cards[1].uid).map(|c| c.org), Some("Changed elsewhere".into()), "not put back");
+    assert_eq!(form(&mut a, changed).error.as_deref(), Some("It was changed since you opened it. Save again to keep what's here instead."));
+    assert!(windows(&a).contains(&changed), "the window stays");
+    a.act(Action::ForItem(changed, Box::new(Action::Submit("contact.update", p))));
+    let now = card(&a, &cards[1].uid).expect("the card");
+    assert_eq!((now.title.as_str(), now.org.as_str()), ("Typed in the window", cards[1].org.as_str()), "the window's kept");
+    assert!(!windows(&a).contains(&changed));
+
+    // Deleted elsewhere: said, not made again, the window open.
+    a.run("contact.delete", json!({"uid": cards[2].uid}));
+    let p = form(&mut a, deleted).params();
+    a.act(Action::ForItem(deleted, Box::new(Action::Submit("contact.update", p.clone()))));
+    a.act(Action::ForItem(deleted, Box::new(Action::Submit("contact.update", p))));
+    assert!(card(&a, &cards[2].uid).is_none(), "not made again");
+    assert_eq!(form(&mut a, deleted).error.as_deref(), Some("It was deleted since you opened it. Copy what you need, then close it."));
+
+    // The main window's dialog says the same.
+    let (mut b, dir_b) = app("item-windows-save-page");
+    let page = egui::Context::default();
+    frame(&page, &mut b, vec![]);
+    b.act(Action::Dialog(Dialog::edit_contact(&cards[1])));
+    let mut elsewhere = ContactForm::edit(&cards[1]);
+    elsewhere.org = "Changed elsewhere".into();
+    b.run("contact.update", elsewhere.params());
+    let Some(Dialog::Contact(f)) = b.ui.dialog.as_ref() else { panic!("the dialog") };
+    let p = f.params();
+    b.act(Action::Submit("contact.update", p));
+    assert_eq!(b.session.find_person(&cards[1].uid).map(|p| p.card.org), Some("Changed elsewhere".into()), "not put back");
+    assert!(matches!(&b.ui.dialog, Some(Dialog::Contact(f)) if f.error.as_deref().is_some_and(|e| e.starts_with("It was changed"))));
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(dir_b);
+}
+
+/// Services that answer the system's file dialog with `file`, and hold the pictures lane's work.
+struct PicksFile {
+    file: PathBuf,
+    asked: bool,
+    held: Arc<Mutex<Vec<crate::Work>>>,
+}
+
+impl crate::Services for PicksFile {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn ask_file(&mut self, ask: crate::FileAsk) -> bool {
+        self.asked = matches!(ask, crate::FileAsk::Pictures);
+        self.asked
+    }
+    fn take_file_answer(&mut self) -> Option<Vec<PathBuf>> {
+        std::mem::take(&mut self.asked).then(|| vec![self.file.clone()])
+    }
+    fn background(&mut self, lane: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
+        if lane != crate::Lane::Pictures {
+            return Err(work);
+        }
+        self.held.lock().unwrap().push(work);
+        Ok(())
+    }
+    fn has_background(&self) -> bool {
+        true
+    }
+}
+
+/// The work held, run as the lane's thread would.
+fn run_held(held: &Mutex<Vec<crate::Work>>) -> usize {
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    let n = work.len();
+    for w in work {
+        (w.run)();
+    }
+    n
+}
+
+/// A picture chosen in one contact's window goes to that window's form, with another contact's
+/// window open beside it (and its header shows it); a window closed while its picture is read
+/// stops the work, and no other form gets the answer.
+#[test]
+fn a_contacts_picture_goes_to_the_window_that_asked() {
+    let (mut a, dir) = app("item-windows-picture");
+    let file = dir.join("photo.png");
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(64, 32, image::Rgb([200, 80, 40])))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    std::fs::write(&file, &png).unwrap();
+    let held = Arc::new(Mutex::new(Vec::new()));
+    a.services = Box::new(PicksFile { file, asked: false, held: held.clone() });
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    for c in editable(&a, 2) {
+        a.act(Action::Dialog(Dialog::edit_contact(&c)));
+    }
+    frame(&ctx, &mut a, vec![]);
+    run_held(&held);
+    let [left, right] = windows(&a)[..] else { panic!("two windows") };
+    let had = |a: &mut MailApp, w: u64| form(a, w).photo.clone();
+    let (left_had, right_had) = (had(&mut a, left), had(&mut a, right));
+
+    // Asked in the right one: the file dialog answers, the work runs, the right form gets it.
+    a.act(Action::ForItem(right, Box::new(Action::ContactPicture)));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(run_held(&held), 1, "read and decoded on the pictures lane");
+    frame(&ctx, &mut a, vec![]);
+    assert!(form(&mut a, right).photo_changed && form(&mut a, right).photo != right_had, "the window that asked has it");
+    assert_eq!(had(&mut a, left), left_had, "not the other one");
+    assert!(!form(&mut a, left).photo_changed);
+
+    // Asked in the left one, which closes while the work waits: stopped, and nobody gets it.
+    let right_now = had(&mut a, right);
+    a.act(Action::ForItem(left, Box::new(Action::ContactPicture)));
+    frame(&ctx, &mut a, vec![]);
+    a.ui.item_windows.retain(|w| w.id != left);
+    frame(&ctx, &mut a, vec![]);
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    assert!(work.iter().any(|w| w.cancelled.load(std::sync::atomic::Ordering::Relaxed)), "stopped with its window");
+    for w in work {
+        (w.run)();
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(had(&mut a, right), right_now, "the other window doesn't get it");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A dialog asked for from a contact's window, while the main window has one open, waits for it
+/// to close instead of taking its place; then it's shown, the contact's window still open with
+/// what was typed in it.
+#[test]
+fn a_dialog_asked_from_an_items_window_waits_its_turn() {
+    let (mut a, dir) = app("item-windows-waiting");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let c = editable(&a, 1).remove(0);
+    a.act(Action::Dialog(Dialog::edit_contact(&c)));
+    frame(&ctx, &mut a, vec![]);
+    let w = windows(&a)[0];
+    form(&mut a, w).note = "typed here".into();
+    a.ui.dialog = Some(Dialog::add_account_with("zoe@studio.example", false));
+    a.act(Action::ForItem(w, Box::new(Action::Dialog(Dialog::ConfirmDeleteContact { uid: c.uid.clone(), name: c.display() }))));
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::AddAccount(_))), "the main window's dialog stays");
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::ConfirmDeleteContact { .. })), "then it's shown");
+    assert_eq!(form(&mut a, w).note, "typed here", "the window left as it was");
+    let _ = std::fs::remove_dir_all(dir);
+}

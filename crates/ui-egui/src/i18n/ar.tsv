@@ -3261,3 +3261,7 @@ kind	Home	المنزل
 	There's no folder to put the print preview in	لا يوجد مجلد لوضع aperçu الطباعة فيه
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	لا يمكن أن يكون {name} صورة جهة الاتصال: ليست صورة يمكن لـ Quatrelle قراءتها
+	{name} – Contact	{name} – جهة اتصال
+	It was deleted since you opened it. Copy what you need, then close it.	حُذف منذ أن فتحته. انسخ ما تحتاج إليه، ثم أغلقه.
+	It was changed since you opened it. Save again to keep what's here instead.	تغيّر منذ أن فتحته. احفظ مرة أخرى للإبقاء على ما هنا بدلًا منه.
+	Finish or close the dialog open in the main window first.	أكمل مربع الحوار المفتوح في النافذة الرئيسية أو أغلقه أولًا.

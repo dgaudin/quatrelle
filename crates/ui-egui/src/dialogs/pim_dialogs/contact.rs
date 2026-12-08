@@ -6,7 +6,7 @@
 
 mod picture;
 
-pub(crate) use picture::{HeaderPhotoAsk, forget_header_photo, header_photo_made, header_pixels, keep_header_photo, picture_for_contact};
+pub(crate) use picture::{HeaderPhotoAsk, header_photo_made, header_pixels, keep_header_photo, keep_header_photos, picture_for_contact};
 
 use quatrelle_engine::model::vcard::Typed;
 
@@ -81,6 +81,10 @@ pub struct ContactForm {
     pub photo: Option<std::sync::Arc<[u8]>>,
     pub photo_changed: bool,
     pub error: Option<String>,
+    /// What the card said as the form opened ([`ContactForm::stamp`]): Save compares it with what
+    /// the card says then, so a card changed or deleted meanwhile (by a sync, in another window)
+    /// isn't put back as it was. `None` for a new contact.
+    pub was: Option<u64>,
 }
 
 /// Whether an address is still the one it was: something of it, a street, a city, a postcode or
@@ -165,7 +169,18 @@ impl ContactForm {
         }
         f.address_shown = f.addresses.iter().position(|a| !a.is_empty()).unwrap_or(0);
         f.made = f.composed();
+        f.was = Some(f.stamp());
         f
+    }
+
+    /// What the form says, as a number: a card opened twice as it stands gives the same one, a
+    /// card changed meanwhile (its picture too) another.
+    pub(crate) fn stamp(&self) -> u64 {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::hash::DefaultHasher::new();
+        self.params().to_string().hash(&mut h);
+        self.photo.as_deref().hash(&mut h);
+        h.finish()
     }
 
     pub(crate) fn params(&self) -> Value {
@@ -349,9 +364,13 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
 }
 
 /// `pictures`: the contact keeps a picture where it's saved (not in an Exchange account's
-/// contacts), so one can be added.
-pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(560.0);
+/// contacts), so one can be added. `own_window`: the form fills a window of its own, not a dialog.
+pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    if own_window {
+        ui.set_width(ui.available_width());
+    } else {
+        ui.set_width(560.0);
+    }
     // The person's initials once a name is typed, as the people list shows them.
     let initials: String = f.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
     let badge = if initials.is_empty() { Ok(Icon::Person) } else { Err(initials) };
@@ -363,13 +382,14 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, act
     if pictures {
         picture::row(ui, t, f, acts);
     }
-    let tall = ui.ctx().content_rect().height() * 0.62;
+    // In its window, the fields take what the buttons leave.
+    let tall = if own_window { ui.available_height() - 64.0 } else { ui.ctx().content_rect().height() * 0.62 };
     egui::ScrollArea::vertical().max_height(tall.max(260.0)).auto_shrink([false, true]).show(ui, |ui| {
         // Room on the right for the scroll bar, so it doesn't run over the fields.
         ui.set_max_width((ui.available_width() - 14.0).max(120.0));
         // Outlook's Full Name: a button beside it shows the name's parts.
         let was = f.name.clone();
-        let parts = button_row(ui, t, egui::Id::unique("contact-full-name"), "Full name", tl!("Add name details"), |ui| {
+        let parts = button_row(ui, t, ui.make_persistent_id("contact-full-name"), "Full name", tl!("Add name details"), |ui| {
             field(ui, &mut f.name, tl!("First and last name"), f32::INFINITY);
         });
         if parts {

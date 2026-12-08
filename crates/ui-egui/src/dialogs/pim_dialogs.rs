@@ -49,7 +49,7 @@ pub use collections::TaskListForm;
 pub(crate) use collections::{draw_book_change, draw_book_properties};
 pub(crate) use collections::{draw_delete_task, draw_task_list_change};
 pub use contact::{ContactForm, contact};
-pub(crate) use contact::{HeaderPhotoAsk, forget_header_photo, header_photo_made, header_pixels, keep_header_photo, picture_for_contact};
+pub(crate) use contact::{HeaderPhotoAsk, header_photo_made, header_pixels, keep_header_photo, keep_header_photos, picture_for_contact};
 pub(crate) use event::TeamsPrompt;
 pub use event::{EventForm, event};
 pub use files::{FilesOf, ItemFile};

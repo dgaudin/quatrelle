@@ -3265,3 +3265,7 @@ kind	Home	住宅
 	There's no folder to put the print preview in	没有可存放打印预览的文件夹
 	{answer}: {n}	{answer}：{n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} 不能作为联系人的图片：Quatrelle 无法读取该图片
+	{name} – Contact	{name} – 联系人
+	It was deleted since you opened it. Copy what you need, then close it.	打开后它已被删除。请复制所需内容，然后关闭它。
+	It was changed since you opened it. Save again to keep what's here instead.	打开后它已被更改。再次保存以保留这里的内容。
+	Finish or close the dialog open in the main window first.	请先完成或关闭主窗口中打开的对话框。

@@ -19,6 +19,7 @@ mod updates;
 mod webex;
 mod windows;
 
+pub(crate) use actions::PictureAsk;
 pub(crate) use actions::cleaned_on_written_host;
 pub use alt_code::alt_codes;
 pub use chrome::MIN_WINDOW_SIZE;
@@ -48,5 +49,7 @@ pub(crate) use keys::text_box_menu;
 #[cfg(test)]
 pub(crate) use meetings::{PageOutcome, ProfileKind, page_line};
 pub(crate) use meetings::{meeting_browser, meeting_profile};
+#[cfg(test)]
+pub(crate) use windows::WindowItem;
+pub(crate) use windows::{ItemWindow, at_zoom, forget_open, title_bars_in};
 pub use windows::{WindowPlace, after_open};
-pub(crate) use windows::{at_zoom, forget_open, title_bars_in};

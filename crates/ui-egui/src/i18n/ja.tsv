@@ -3253,3 +3253,7 @@ kind	Home	自宅
 	There's no folder to put the print preview in	印刷プレビューを保存するフォルダーがありません
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} は連絡先の画像にできません。Quatrelle が読めない画像です
+	{name} – Contact	{name} – 連絡先
+	It was deleted since you opened it. Copy what you need, then close it.	開いた後に削除されました。必要な内容をコピーしてから閉じてください。
+	It was changed since you opened it. Save again to keep what's here instead.	開いた後に変更されました。ここにある内容を残すには、もう一度保存してください。
+	Finish or close the dialog open in the main window first.	先にメイン ウィンドウで開いているダイアログを完了するか閉じてください。

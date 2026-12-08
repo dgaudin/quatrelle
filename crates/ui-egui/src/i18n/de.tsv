@@ -3257,3 +3257,7 @@ kind	Home	Privat
 	There's no folder to put the print preview in	Es gibt keinen Ordner für die Druckvorschau
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} kann nicht das Kontaktbild sein: Quatrelle kann dieses Bild nicht lesen
+	{name} – Contact	{name} – Kontakt
+	It was deleted since you opened it. Copy what you need, then close it.	Es wurde gelöscht, seit Sie es geöffnet haben. Kopieren Sie, was Sie brauchen, dann schließen Sie es.
+	It was changed since you opened it. Save again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Speichern Sie erneut, um den Stand hier zu behalten.
+	Finish or close the dialog open in the main window first.	Schließen Sie zuerst den im Hauptfenster geöffneten Dialog ab oder schließen Sie ihn.

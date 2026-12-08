@@ -459,6 +459,21 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
         frame(ctx, a, vec![]);
     }
     a.ui.dialog = None;
+    // Contacts in windows of their own, drawn apart as on a desktop (egui draws them in the page
+    // without a renderer): two at once, a new one untitled.
+    ctx.set_embed_viewports(false);
+    frame(ctx, a, vec![]);
+    let cards: Vec<_> = a.session.people("").into_iter().filter(|p| !a.session.person_read_only(&p.card.uid)).take(2).map(|p| p.card).collect();
+    for c in &cards {
+        a.act(crate::Action::Dialog(Dialog::edit_contact(c)));
+    }
+    a.act(crate::Action::Dialog(Dialog::new_contact()));
+    for _ in 0..3 {
+        frame(ctx, a, vec![]);
+    }
+    a.ui.item_windows.clear();
+    ctx.set_embed_viewports(true);
+    frame(ctx, a, vec![]);
     a.ui.people_query = "nobody-at-all".into();
     frame(ctx, a, vec![]);
     a.ui.people_query.clear();

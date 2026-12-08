@@ -3255,3 +3255,7 @@ kind	Home	집
 	There's no folder to put the print preview in	인쇄 미리 보기를 넣을 폴더가 없습니다
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name}은(는) 대화 상대의 사진일 수 없습니다. Quatrelle이 읽을 수 없는 그림입니다
+	{name} – Contact	{name} – 연락처
+	It was deleted since you opened it. Copy what you need, then close it.	연 후에 삭제되었습니다. 필요한 내용을 복사한 다음 닫으세요.
+	It was changed since you opened it. Save again to keep what's here instead.	연 후에 변경되었습니다. 여기에 있는 내용을 유지하려면 다시 저장하세요.
+	Finish or close the dialog open in the main window first.	먼저 기본 창에 열려 있는 대화 상자를 완료하거나 닫으세요.

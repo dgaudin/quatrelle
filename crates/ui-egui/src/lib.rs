@@ -143,17 +143,12 @@ pub struct MailApp {
     pub backend: Box<dyn Backend>,
     pub services: Box<dyn Services>,
     pub ui: UiState,
-    /// A contact's picture being read and decoded off the window's thread: its answers come
-    /// back here ((request, file name, the picture Quatrelle made of it, or `None`), and are
-    /// applied in [`MailApp::pump`] while the form they are for is still open. Not in `UiState`,
-    /// which is saved.
-    picture_in: Option<std::sync::mpsc::Receiver<(u64, String, Option<Vec<u8>>)>>,
-    /// The request being waited on: answers to an older one are dropped.
-    picture_req: u64,
-    /// Told to stop when the contact form closes.
-    picture_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
-    /// The contact form's header picture being made on the pictures lane, from the form's bytes.
-    header_photo: Option<pim_dialogs::HeaderPhotoAsk>,
+    /// The contacts' pictures being read and decoded off the window's thread, one for each form
+    /// that asked (the main window's dialog, a contact's window): each answer is applied in
+    /// [`MailApp::pump`] while the form it is for is still open. Not in `UiState`, which is saved.
+    picture_asks: Vec<app::PictureAsk>,
+    /// The contact forms' header pictures being made on the pictures lane, from their bytes.
+    header_photos: Vec<pim_dialogs::HeaderPhotoAsk>,
 }
 
 impl MailApp {
@@ -280,6 +275,10 @@ impl MailApp {
                 files: Default::default(),
                 event_windows: Vec::new(),
                 event_window_ids: 0,
+                item_windows: Vec::new(),
+                item_window_ids: 0,
+                dialogs_waiting: Default::default(),
+                own_windows: false,
                 editor: None,
                 quote_editors: Default::default(),
                 quote_focus: None,
@@ -343,10 +342,8 @@ impl MailApp {
                 conversations: Default::default(),
                 teams_queue: Default::default(),
             },
-            picture_in: None,
-            picture_req: 0,
-            picture_cancel: None,
-            header_photo: None,
+            picture_asks: Vec::new(),
+            header_photos: Vec::new(),
         };
         app.ui.craft_apps = craft_apps;
         app.ui.can_drag_out = app.services.can_drag_out();

@@ -3252,3 +3252,7 @@ kind	Home	בית
 	There's no folder to put the print preview in	אין תיקייה לשים בה את התצוגה המקדימה להדפסה
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} לא יכול להיות התמונה של איש הקשר: זו לא תמונה ש-Quatrelle יכול לקרוא
+	{name} – Contact	{name} – איש קשר
+	It was deleted since you opened it. Copy what you need, then close it.	הפריט נמחק מאז שפתחת אותו. העתק את מה שאתה צריך, ואז סגור אותו.
+	It was changed since you opened it. Save again to keep what's here instead.	הפריט השתנה מאז שפתחת אותו. שמור שוב כדי לשמור את מה שכאן במקום זאת.
+	Finish or close the dialog open in the main window first.	סיים או סגור קודם את תיבת הדו-שיח הפתוחה בחלון הראשי.

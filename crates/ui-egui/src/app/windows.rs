@@ -11,7 +11,11 @@ use crate::*;
 
 mod file_page;
 mod followed;
+mod item_windows;
 use followed::message_viewport;
+pub(crate) use item_windows::ItemWindow;
+#[cfg(test)]
+pub(crate) use item_windows::WindowItem;
 mod ribbon;
 mod teams_meeting;
 

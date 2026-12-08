@@ -8,6 +8,7 @@ use crate::*;
 mod asking;
 mod attachments;
 mod contact_picture;
+pub(crate) use contact_picture::PictureAsk;
 mod pictures;
 mod teams;
 mod templates;
@@ -294,8 +295,11 @@ impl MailApp {
             // window a dialog before it was for: a question for one message must never be
             // answered for another.
             Action::Dialog(d) => {
-                self.ui.dialog_for = None;
-                self.ui.dialog = Some(d);
+                // A contact's form has a window of its own, the main window's dialog left as it is.
+                if let Some(d) = self.window_of_its_own(d) {
+                    self.ui.dialog_for = None;
+                    self.ui.dialog = Some(d);
+                }
             }
             Action::DeleteMail { for_good } => self.delete_mail(for_good),
             Action::Refuse(why) => self.session.notice(why, true),
@@ -464,6 +468,7 @@ impl MailApp {
             | Action::SaveAll
             | Action::SaveAttachments(_)) => self.attachment_act(a),
             Action::ForEvent(w, id, p) => self.for_event(w, id, p),
+            Action::ForItem(w, a) => self.for_item(w, *a),
             Action::ForWebex(w, p) => self.for_webex(w, p),
             Action::ForTeamsMeeting(w, p) => self.for_teams_meeting(w, p),
             Action::DialogOk => self.dialog_ok(),
@@ -476,6 +481,8 @@ impl MailApp {
                 }
                 Err(e) => self.refused(&e.to_string()),
             },
+            // A contact changed or deleted elsewhere since its form opened: said, not put back.
+            Action::Submit("contact.update", _) if self.contact_dialog_moved_on() => {}
             Action::Submit(id, p) => match self.session.run(id, &p) {
                 Ok(v) => {
                     // A ready-made Quick Step set up: it runs on the selection now.
@@ -621,7 +628,7 @@ impl MailApp {
                 if let Some(p) = self.file_answer_one(FileAsk::Pictures, Action::ContactPicture) {
                     // Read and decoded off the window's thread; larger than a picture is read,
                     // or not read at all, is refused as it's decoded.
-                    self.contact_picture_file(p);
+                    self.contact_picture_file(p, None);
                 }
             }
             Action::PastePicture => {

@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Contacts, tasks and people's cards in windows of their own, as Outlook opens each item: several
+//! at once, moved and sized apart, the main window usable beside them (an address copied from a
+//! message into a contact's form). Drawn the way the appointments' windows are. Where the system
+//! draws one window only (the browser, a system egui embeds the windows in), a contact stays the
+//! main window's dialog, a task the Tasks pane's form and a card the People pane's.
+//!
+//! What's hostile here: nothing new comes in (the items are the session's), but an item can be
+//! changed or deleted elsewhere (a sync, another window) while its window is open: Save then says
+//! so instead of putting back what the window opened with, and a task deleted keeps what was
+//! typed in its window, to copy.
+
+use super::*;
+
+/// What a window of its own holds.
+pub(crate) enum WindowItem {
+    /// A contact's form: Save writes it.
+    Contact(Box<pim_dialogs::ContactForm>),
+}
+
+/// A window of its own: its number (its viewport's), what it holds, and whether it's to come
+/// forward (opened again while open).
+pub(crate) struct ItemWindow {
+    pub(crate) id: u64,
+    pub(crate) item: WindowItem,
+    forward: bool,
+}
+
+impl ItemWindow {
+    /// The contact's form it holds.
+    pub(crate) fn contact(&self) -> Option<&pim_dialogs::ContactForm> {
+        match &self.item {
+            WindowItem::Contact(f) => Some(f),
+        }
+    }
+
+    pub(crate) fn contact_mut(&mut self) -> Option<&mut pim_dialogs::ContactForm> {
+        match &mut self.item {
+            WindowItem::Contact(f) => Some(f),
+        }
+    }
+}
+
+/// The most dialogs left waiting for the main window's: more are said instead of kept.
+const WAITING: usize = 8;
+
+/// What happened to a contact since its form opened.
+enum Moved {
+    Deleted,
+    /// Changed: what it says now ([`pim_dialogs::ContactForm::stamp`]).
+    Changed(u64),
+}
+
+/// A window of its own's viewport.
+fn viewport(w: u64) -> egui::ViewportId {
+    egui::ViewportId::from_hash_of(("item-window", w))
+}
+
+impl MailApp {
+    /// A dialog that has a window of its own opened there, when the system draws windows apart:
+    /// given back otherwise, for the main window.
+    pub(crate) fn window_of_its_own(&mut self, d: Dialog) -> Option<Dialog> {
+        match d {
+            Dialog::Contact(f) if self.ui.own_windows => {
+                self.contact_window(f);
+                None
+            }
+            d => Some(d),
+        }
+    }
+
+    /// The contact's form `f` in a window of its own: the window that has the same contact open
+    /// already comes forward instead, as typed there. Its number.
+    fn contact_window(&mut self, f: Box<pim_dialogs::ContactForm>) -> u64 {
+        let open =
+            f.uid.as_deref().and_then(|uid| self.ui.item_windows.iter_mut().find(|w| w.contact().is_some_and(|g| g.uid.as_deref() == Some(uid))));
+        if let Some(w) = open {
+            w.forward = true;
+            return w.id;
+        }
+        self.item_window(WindowItem::Contact(f))
+    }
+
+    /// `item` in a new window of its own: its number.
+    fn item_window(&mut self, item: WindowItem) -> u64 {
+        self.ui.item_window_ids = self.ui.item_window_ids.wrapping_add(1);
+        let id = self.ui.item_window_ids;
+        self.ui.item_windows.push(ItemWindow { id, item, forward: false });
+        id
+    }
+
+    /// The windows of their own, each frame: a contact's form put in the main window's dialog goes
+    /// to one; a dialog they asked for is shown once the main window's is closed; each is drawn,
+    /// its actions done as its own ([`Action::ForItem`]), and closed when done.
+    pub(crate) fn item_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
+        if self.ui.own_windows
+            && matches!(self.ui.dialog, Some(Dialog::Contact(_)))
+            && let Some(Dialog::Contact(f)) = self.ui.dialog.take()
+        {
+            self.ui.dialog_for = None;
+            let w = self.contact_window(f);
+            self.contact_picture_moved(w);
+        }
+        if self.ui.dialog.is_none()
+            && let Some(d) = self.ui.dialogs_waiting.pop_front()
+        {
+            self.ui.dialog = Some(d);
+            self.ui.focus_main = true;
+        }
+        let t = self.ui.tokens;
+        let mut windows = std::mem::take(&mut self.ui.item_windows);
+        let open = windows.len().saturating_sub(1);
+        let mut closed: Vec<u64> = Vec::new();
+        // A panic in a window is kept here and said at the end; the windows are put back whatever
+        // happens (they hold what is being typed).
+        let mut caught = None;
+        for (n, w) in windows.iter_mut().enumerate() {
+            let (title, place_key, size) = match &w.item {
+                WindowItem::Contact(f) => (named(&f.name, |name| tf!("{name} – Contact", name = name)), "contact", [640.0, 760.0]),
+            };
+            let id = viewport(w.id);
+            let zoom = ctx.zoom_factor();
+            let mut builder = crate::os_window().with_title(crate::window_title(title)).with_min_inner_size(at_zoom([420.0, 360.0], zoom));
+            if first_frame(ctx, id) {
+                let step = 28.0 * ((n.min(open)) % 8) as f32;
+                builder = match self.ui.places.get(place_key) {
+                    Some(p) => WindowPlace { x: p.x + step, y: p.y + step, ..*p }.apply(builder, zoom),
+                    None => builder.with_inner_size(at_zoom(size, zoom)),
+                };
+            }
+            if std::mem::take(&mut w.forward) {
+                ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
+            }
+            let (session, places) = (&self.session, &mut self.ui.places);
+            let mut mine: Vec<Action> = Vec::new();
+            let (keep, close) = ctx
+                .show_viewport_immediate(id, builder, |ui, _| {
+                    guarded_window(&mut caught, &ui.ctx().clone(), || {
+                        let mut place = places.get(place_key).copied();
+                        after_open(ui, place);
+                        trace_window(ui, place_key);
+                        WindowPlace::note(&mut place, ui);
+                        if let Some(p) = place {
+                            places.insert(place_key.into(), p);
+                        }
+                        let mut keep = true;
+                        let frame = egui::Frame::new().fill(t.surface).inner_margin(egui::Margin::symmetric(16, 12));
+                        egui::CentralPanel::default().frame(frame).show(ui, |ui| match &mut w.item {
+                            WindowItem::Contact(f) => {
+                                let pictures = session.keeps_contact_picture(None, f.uid.as_deref());
+                                keep = pim_dialogs::contact(ui, f, pictures, true, &t, &mut mine);
+                            }
+                        });
+                        (keep, ui.input(|i| i.viewport().close_requested()))
+                    })
+                })
+                // Panicked: the window stays open, what's typed in it kept.
+                .unwrap_or((true, false));
+            acts.extend(mine.into_iter().map(|a| Action::ForItem(w.id, Box::new(a))));
+            if !keep || close {
+                forget_open(ctx, id);
+                closed.push(w.id);
+            }
+        }
+        windows.retain(|w| !closed.contains(&w.id));
+        // A window opened meanwhile (from an action of this frame) is kept too.
+        windows.append(&mut self.ui.item_windows);
+        self.ui.item_windows = windows;
+        self.window_drawn(ctx, caught);
+    }
+
+    /// An action from the window `w`: Save done for it, a picture chosen for its form, anything
+    /// else as the main window does it, a dialog it asks for waiting for the main window's.
+    pub(crate) fn for_item(&mut self, w: u64, a: Action) {
+        match a {
+            Action::Submit(id, p) => self.item_submit(w, id, p),
+            Action::ContactPicture => {
+                if self.contact_form_mut(Some(w)).is_none() {
+                    return;
+                }
+                if let Some(p) = self.file_answer_one(FileAsk::Pictures, Action::ForItem(w, Box::new(Action::ContactPicture))) {
+                    self.contact_picture_file(p, Some(w));
+                }
+            }
+            a => self.act_beside(a),
+        }
+    }
+
+    /// `a`, asked from a window of its own: done as the main window does it, but a dialog it
+    /// opens doesn't take the place of the one open there (a question about another message, a
+    /// form half typed): it waits its turn.
+    fn act_beside(&mut self, a: Action) {
+        let main = self.ui.dialog.take();
+        let main_for = self.ui.dialog_for.take();
+        self.act(a);
+        let asked = self.ui.dialog.take();
+        let asked_for = self.ui.dialog_for.take();
+        let Some(main) = main else {
+            self.ui.focus_main |= asked.is_some();
+            self.ui.dialog = asked;
+            self.ui.dialog_for = asked_for;
+            return;
+        };
+        self.ui.dialog = Some(main);
+        self.ui.dialog_for = main_for;
+        if let Some(d) = asked {
+            if self.ui.dialogs_waiting.len() < WAITING {
+                self.ui.dialogs_waiting.push_back(d);
+            } else {
+                self.session.notice(tl!("Finish or close the dialog open in the main window first."), true);
+            }
+        }
+    }
+
+    /// Save in the window `w`: done, the window closes; refused, it says why. A contact changed or
+    /// deleted elsewhere since the window opened isn't put back as it was: said instead, and a
+    /// contact changed is saved as the window has it at the next Save.
+    fn item_submit(&mut self, w: u64, id: &'static str, p: Value) {
+        if let Some(said) = self.contact_window_moved_on(w) {
+            if let Some(f) = self.contact_form_mut(Some(w)) {
+                f.error = Some(said);
+            }
+            return;
+        }
+        match self.session.run(id, &p) {
+            Ok(v) => {
+                if id == "contact.create" {
+                    self.ui.person = v.get("uid").and_then(Value::as_str).map(str::to_string);
+                }
+                self.ui.item_windows.retain(|x| x.id != w);
+            }
+            Err(e) => {
+                let said = crate::i18n::error(e.to_string().trim_start_matches("bad parameters: "));
+                match self.contact_form_mut(Some(w)) {
+                    Some(f) => f.error = Some(said),
+                    None => self.session.notice(said, true),
+                }
+            }
+        }
+    }
+
+    /// What the contact's window `w` is to say on Save, its card changed or deleted since it
+    /// opened (what it says now kept: Save again writes the window's).
+    fn contact_window_moved_on(&mut self, w: u64) -> Option<String> {
+        let moved = moved_on(&self.session, self.ui.item_windows.iter().find(|x| x.id == w)?.contact()?)?;
+        Some(self.contact_moved(Some(w), moved))
+    }
+
+    /// Whether Save in the main window's contact dialog is held, its card changed or deleted since
+    /// it opened: said in the dialog.
+    pub(crate) fn contact_dialog_moved_on(&mut self) -> bool {
+        let Some(Dialog::Contact(f)) = self.ui.dialog.as_ref() else { return false };
+        let Some(moved) = moved_on(&self.session, f) else { return false };
+        let said = self.contact_moved(None, moved);
+        if let Some(Dialog::Contact(f)) = self.ui.dialog.as_mut() {
+            f.error = Some(said);
+        }
+        true
+    }
+
+    /// What's said of a contact `moved` since its form (in the window `w`, or the main window's
+    /// dialog) opened; a change taken in, so the next Save keeps the form's.
+    fn contact_moved(&mut self, w: Option<u64>, moved: Moved) -> String {
+        match moved {
+            Moved::Deleted => tl!("It was deleted since you opened it. Copy what you need, then close it.").to_string(),
+            Moved::Changed(now) => {
+                if let Some(f) = self.contact_form_mut(w) {
+                    f.was = Some(now);
+                }
+                tl!("It was changed since you opened it. Save again to keep what's here instead.").to_string()
+            }
+        }
+    }
+}
+
+/// What became of the card form `f` opened from: deleted, changed, or `None` (as it was, or a new
+/// contact).
+fn moved_on(s: &Session, f: &pim_dialogs::ContactForm) -> Option<Moved> {
+    let (uid, was) = (f.uid.as_deref()?, f.was?);
+    match s.find_person(uid) {
+        None => Some(Moved::Deleted),
+        Some(p) => {
+            let now = pim_dialogs::ContactForm::edit(&p.card).stamp();
+            (now != was).then_some(Moved::Changed(now))
+        }
+    }
+}
+
+/// A window's title: `name`, or Untitled, said by `with`.
+fn named(name: &str, with: impl Fn(&str) -> String) -> String {
+    let name = name.trim();
+    with(if name.is_empty() { tl!("Untitled") } else { name })
+}

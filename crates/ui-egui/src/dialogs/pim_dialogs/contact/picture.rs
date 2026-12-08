@@ -67,9 +67,10 @@ pub(crate) struct HeaderPhotoAsk {
     pub(crate) cancelled: Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// The header's picture made, kept in the context with the bytes it was made from: found by what
+/// A header's picture made, kept in the context with the bytes it was made from: found by what
 /// the picture is, never by where its bytes are (another card's may come to the same place). One
-/// form is open at a time, so one is kept, let go when the form closes or its picture goes.
+/// is kept for each picture the contact forms open show (several can be open, each in its
+/// window), let go once none shows it.
 #[derive(Clone)]
 struct HeaderPhoto {
     bytes: Arc<[u8]>,
@@ -89,17 +90,28 @@ pub(crate) fn header_pixels(photo: &[u8], limit: u32) -> HeaderPixels {
 
 /// Whether the header's picture for `photo` is made already.
 pub(crate) fn header_photo_made(ctx: &egui::Context, photo: &Arc<[u8]>) -> bool {
-    ctx.data(|d| d.get_temp::<HeaderPhoto>(header_id())).is_some_and(|h| h.bytes == *photo)
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).iter().any(|h| h.bytes == *photo))
 }
 
-/// Keep `texture` as the header's picture for `photo`, in place of the one before.
+/// Keep `texture` as the header's picture for `photo`, in place of one made before from the same.
 pub(crate) fn keep_header_photo(ctx: &egui::Context, photo: Arc<[u8]>, texture: Option<egui::TextureHandle>) {
-    ctx.data_mut(|d| d.insert_temp(header_id(), HeaderPhoto { bytes: photo, texture }));
+    ctx.data_mut(|d| {
+        let kept = d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id());
+        kept.retain(|h| h.bytes != photo);
+        kept.push(HeaderPhoto { bytes: photo, texture });
+    });
 }
 
-/// The header's picture let go: the form closed, or its picture was taken away.
-pub(crate) fn forget_header_photo(ctx: &egui::Context) {
-    ctx.data_mut(|d| d.remove::<HeaderPhoto>(header_id()));
+/// The headers' pictures no form open shows let go (`wanted`: the ones they show): a form closed,
+/// or its picture taken away.
+pub(crate) fn keep_header_photos(ctx: &egui::Context, wanted: &[Arc<[u8]>]) {
+    ctx.data_mut(|d| {
+        if wanted.is_empty() {
+            d.remove::<Vec<HeaderPhoto>>(header_id());
+        } else {
+            d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).retain(|h| wanted.contains(&h.bytes));
+        }
+    });
 }
 
 /// The header's picture for `photo` once it's made off the window's thread
@@ -107,7 +119,8 @@ pub(crate) fn forget_header_photo(ctx: &egui::Context) {
 /// or it can't be read.
 pub(super) fn texture(ui: &Ui, photo: Option<&Arc<[u8]>>) -> Option<egui::TextureHandle> {
     let photo = photo?;
-    ui.ctx().data(|d| d.get_temp::<HeaderPhoto>(header_id())).filter(|h| h.bytes == *photo)?.texture
+    ui.ctx()
+        .data_mut(|d| d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).iter().find(|h| h.bytes == *photo).and_then(|h| h.texture.clone()))
 }
 
 /// The row that adds the picture, or changes or takes away the one there is.

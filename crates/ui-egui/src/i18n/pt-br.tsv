@@ -3256,3 +3256,7 @@ kind	Home	Residencial
 	There's no folder to put the print preview in	Não há pasta para colocar a pré-visualização de impressão
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} não pode ser a foto do contato: não é uma imagem que o Quatrelle consegue ler
+	{name} – Contact	{name} – Contato
+	It was deleted since you opened it. Copy what you need, then close it.	Foi excluído depois que você o abriu. Copie o que precisar e depois feche.
+	It was changed since you opened it. Save again to keep what's here instead.	Foi alterado depois que você o abriu. Salve de novo para manter o que está aqui.
+	Finish or close the dialog open in the main window first.	Conclua ou feche primeiro a caixa de diálogo aberta na janela principal.

@@ -3257,3 +3257,7 @@ kind	Home	Домашний
 	There's no folder to put the print preview in	Нет папки, куда поместить предварительный просмотр печати
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} не может быть фотографией контакта: Quatrelle не читает такие изображения
+	{name} – Contact	{name} – Контакт
+	It was deleted since you opened it. Copy what you need, then close it.	Это удалено после того, как вы это открыли. Скопируйте нужное, затем закройте.
+	It was changed since you opened it. Save again to keep what's here instead.	Это изменено после того, как вы это открыли. Сохраните ещё раз, чтобы оставить то, что здесь.
+	Finish or close the dialog open in the main window first.	Сначала завершите или закройте диалог, открытый в главном окне.

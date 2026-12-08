@@ -312,6 +312,8 @@ impl MailApp {
         // The switch in Options, wherever it was changed from (a command, another window).
         spellcheck::set_on(self.session.prefs.spell_check);
         let ctx = ui.ctx().clone();
+        // Windows of their own drawn apart, or inside this one (the browser): known from the first.
+        self.ui.own_windows = !ctx.embed_viewports();
         // Typefaces a message being written asked for (Arial, Calibri…), from the system.
         for name in std::mem::take(&mut self.ui.load_typefaces) {
             crate::look::typefaces::load(&ctx, &mut *self.services, &name);
@@ -641,6 +643,7 @@ impl MailApp {
         self.attached_windows(&ctx, &mut acts);
         self.compose_windows(&ctx, &mut acts);
         self.event_windows(&ctx, &mut acts);
+        self.item_windows(&ctx, &mut acts);
         let mut caught = None;
         notes::windows(&ctx, &self.session, &mut self.ui, &mut caught, &mut acts);
         self.window_drawn(&ctx, caught);

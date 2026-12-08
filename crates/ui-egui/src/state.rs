@@ -189,6 +189,16 @@ pub struct UiState {
     /// the last number given.
     pub(crate) event_windows: Vec<(u64, Box<pim_dialogs::EventForm>)>,
     pub(crate) event_window_ids: u64,
+    /// The contacts, tasks and people's cards open in windows of their own, each with its number,
+    /// and the last number given (`app/windows/item_windows.rs`).
+    pub(crate) item_windows: Vec<app::ItemWindow>,
+    pub(crate) item_window_ids: u64,
+    /// The dialogs those windows asked for while the main window had one open: each shown there
+    /// in turn, once the one before is closed, the form that asked left as it is.
+    pub(crate) dialogs_waiting: std::collections::VecDeque<Dialog>,
+    /// Windows of their own are drawn apart, not inside the main one (the browser, a system that
+    /// draws one window): as the last frame found.
+    pub(crate) own_windows: bool,
     /// The body's cursor (characters), where pictures go.
     /// The message editor's state (selection, undo, what's typed next).
     pub(crate) editor: Option<rich_edit::Editor>,

@@ -3253,3 +3253,7 @@ kind	Home	Privé
 	There's no folder to put the print preview in	Er is geen map om het afdrukvoorbeeld in te plaatsen
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} kan niet de foto van het contact zijn: het is geen afbeelding die Quatrelle kan lezen
+	{name} – Contact	{name} – Contactpersoon
+	It was deleted since you opened it. Copy what you need, then close it.	Het is verwijderd sinds u het opende. Kopieer wat u nodig hebt en sluit het daarna.
+	It was changed since you opened it. Save again to keep what's here instead.	Het is gewijzigd sinds u het opende. Sla opnieuw op om te houden wat hier staat.
+	Finish or close the dialog open in the main window first.	Rond eerst het dialoogvenster af dat in het hoofdvenster openstaat, of sluit het.

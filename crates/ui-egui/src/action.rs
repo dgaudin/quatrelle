@@ -35,6 +35,10 @@ pub enum Action {
     /// A command from an appointment's window (its number): the window closes once it's done,
     /// or says why it couldn't be.
     ForEvent(u64, &'static str, Value),
+    /// An action from the window of its own of a contact, a task or someone's card (its number):
+    /// Save is done there (the window closes, or says why it couldn't), and a dialog it asks for
+    /// is shown in the main window once the one open there is closed.
+    ForItem(u64, Box<Action>),
     /// A Webex meeting asked for from an appointment's window (its number), with
     /// `webex.createMeeting`'s params: the window waits for the answer, or says why not.
     ForWebex(u64, Value),

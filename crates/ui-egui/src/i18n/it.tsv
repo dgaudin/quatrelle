@@ -3255,3 +3255,7 @@ kind	Home	Casa
 	There's no folder to put the print preview in	Non c’è una cartella in cui mettere l’anteprima di stampa
 	{answer}: {n}	{answer}: {n}
 	{name} can't be a contact's picture: it isn't a picture Quatrelle can read	{name} non può essere l’immagine del contatto: non è un’immagine che Quatrelle può leggere
+	{name} – Contact	{name} – Contatto
+	It was deleted since you opened it. Copy what you need, then close it.	È stato eliminato da quando l'hai aperto. Copia ciò che ti serve, poi chiudilo.
+	It was changed since you opened it. Save again to keep what's here instead.	È stato modificato da quando l'hai aperto. Salva di nuovo per mantenere ciò che c'è qui.
+	Finish or close the dialog open in the main window first.	Completa o chiudi prima la finestra di dialogo aperta nella finestra principale.

@@ -8,6 +8,7 @@ use super::*;
 mod dialog_keys;
 mod greyed_reasons;
 mod guard;
+mod item_windows;
 mod mail_work;
 mod reminder_buttons;
 mod ribbons;
