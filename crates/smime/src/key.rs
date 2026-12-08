@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
-//! A private key as signing and decrypting use it: three operations, so a key Quatrelle can't
+// Copyright (c) 2026 Didier Gaudin
+//! A private key as signing and decrypting use it: a few operations, so a key Quatrelle can't
 //! read (on a smart card, in the system's keychain) does them where it is. [`Software`] is a key
 //! held here, as a `.p12` file brings it (PKCS #8).
 
@@ -10,7 +11,8 @@ use pkcs8::DecodePrivateKey as _;
 use crate::cert::Hash;
 use crate::{Error, oids};
 
-/// What a private key does for S/MIME. The kind of key (RSA or EC) is its certificate's.
+/// What a private key does for S/MIME. The kind of key (RSA, EC, ML-KEM…) is its certificate's.
+/// Each post-quantum operation has a default answer, for keys that can't do it.
 pub trait PrivateKey {
     /// A signature over a SHA-256 `digest`: RSA PKCS #1 v1.5 (the DigestInfo is the key's to
     /// add), or ECDSA as DER (`SEQUENCE { r, s }`).
@@ -20,6 +22,11 @@ pub trait PrivateKey {
     fn rsa_decrypt(&mut self, wrapped: &[u8], oaep: Option<Hash>) -> Result<Vec<u8>, Error>;
     /// An EC key's Diffie-Hellman secret with the public `point` (SEC 1): the shared point's x.
     fn ecdh(&mut self, point: &[u8]) -> Result<Vec<u8>, Error>;
+    /// An ML-KEM key's shared secret for `ciphertext` (FIPS 203 ML-KEM.Decaps). A ciphertext
+    /// that isn't the key's gives a secret that opens nothing (implicit rejection), not an error.
+    fn decapsulate(&mut self, _ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
+        Err(Error::Decrypt)
+    }
 }
 
 /// A key held in memory (PKCS #8 DER), with the random numbers RSA's blinding and ECDSA use.
@@ -76,6 +83,43 @@ impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
             return Ok(p384::ecdh::diffie_hellman(k.to_nonzero_scalar(), them.as_affine()).raw_secret_bytes().to_vec());
         }
         Err(Error::Decrypt)
+    }
+
+    fn decapsulate(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
+        crate::kemri::decapsulate(self.key, ciphertext)
+    }
+}
+
+/// A post-quantum private key as PKCS #8 holds it (RFC 9881 §6 for ML-DSA, RFC 9935 §6 for
+/// ML-KEM): its seed, its expanded form, or both.
+pub(crate) struct PqPrivate<'a> {
+    pub(crate) seed: Option<&'a [u8]>,
+    pub(crate) expanded: Option<&'a [u8]>,
+}
+
+/// The `privateKey` of a post-quantum PKCS #8 key, read: `seed [0] OCTET STRING`, `expandedKey
+/// OCTET STRING`, or `both SEQUENCE { seed, expandedKey }`, each exactly `seed_len` and
+/// `expanded_len` long. `None`: none of those.
+pub(crate) fn pq_private(bytes: &[u8], seed_len: usize, expanded_len: usize) -> Option<PqPrivate<'_>> {
+    use der::{AnyRef, Reader as _, Tag, TagNumber, Tagged as _};
+    let mut r = der::SliceReader::new(bytes).ok()?;
+    let one: AnyRef<'_> = r.decode().ok()?;
+    r.finish().ok()?;
+    let value = one.value();
+    match one.tag() {
+        Tag::ContextSpecific { constructed: false, number: TagNumber(0) } if value.len() == seed_len => {
+            Some(PqPrivate { seed: Some(value), expanded: None })
+        }
+        Tag::OctetString if value.len() == expanded_len => Some(PqPrivate { seed: None, expanded: Some(value) }),
+        Tag::Sequence => {
+            let mut r = der::SliceReader::new(value).ok()?;
+            let (seed, expanded): (AnyRef<'_>, AnyRef<'_>) = (r.decode().ok()?, r.decode().ok()?);
+            r.finish().ok()?;
+            let fits = seed.tag() == Tag::OctetString && expanded.tag() == Tag::OctetString;
+            (fits && seed.value().len() == seed_len && expanded.value().len() == expanded_len)
+                .then(|| PqPrivate { seed: Some(seed.value()), expanded: Some(expanded.value()) })
+        }
+        _ => None,
     }
 }
 

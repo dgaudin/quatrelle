@@ -39,6 +39,10 @@ pub const P384: Oid = Oid::new_unwrap("1.3.132.0.34");
 pub const ML_DSA_44: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.3.17");
 pub const ML_DSA_65: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.3.18");
 pub const ML_DSA_87: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.3.19");
+/// id-alg-ml-kem-512, -768 and -1024: ML-KEM keys (RFC 9935 §3, in CMS RFC 9936 §3).
+pub const ML_KEM_512: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.4.1");
+pub const ML_KEM_768: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.4.2");
+pub const ML_KEM_1024: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.4.3");
 
 // Digests.
 pub const SHA1: Oid = Oid::new_unwrap("1.3.14.3.2.26");
@@ -56,6 +60,18 @@ pub const AES128_GCM: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.6");
 pub const AES192_GCM: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.26");
 pub const AES256_GCM: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.46");
 pub const DES_EDE3_CBC: Oid = Oid::new_unwrap("1.2.840.113549.3.7");
+
+// Content keys encrypted to KEM keys.
+/// id-ori-kem: a KEMRecipientInfo in an OtherRecipientInfo (RFC 9629 §3).
+pub const ORI_KEM: Oid = Oid::new_unwrap("1.2.840.113549.1.9.16.13.3");
+/// id-alg-hkdf-with-sha256, -sha384, -sha512 (RFC 8619 §2; RFC 9936 §2.2.1 for ML-KEM).
+pub const HKDF_SHA256: Oid = Oid::new_unwrap("1.2.840.113549.1.9.16.3.28");
+pub const HKDF_SHA384: Oid = Oid::new_unwrap("1.2.840.113549.1.9.16.3.29");
+pub const HKDF_SHA512: Oid = Oid::new_unwrap("1.2.840.113549.1.9.16.3.30");
+/// id-aes128-wrap, -192, -256: AES key wrap (RFC 3565 §2.3.2, RFC 3394).
+pub const AES128_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.5");
+pub const AES192_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.25");
+pub const AES256_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.45");
 
 // Names and extensions.
 pub const COMMON_NAME: Oid = Oid::new_unwrap("2.5.4.3");

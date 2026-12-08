@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! Encryption to and from EC keys: `KeyAgreeRecipientInfo` with ephemeral-static ECDH (RFC 5753,
 //! RFC 5652 §6.2.2). The sender makes a key pair for the message, agrees a secret with the
 //! recipient's P-256 or P-384 key, derives a key-encryption key from it (ANSI X9.63, over the
@@ -22,6 +23,7 @@ use spki::AlgorithmIdentifierOwned;
 use x509_cert::Certificate;
 
 use crate::cert::Hash;
+use crate::oids::{AES128_WRAP, AES192_WRAP, AES256_WRAP};
 use crate::{Error, oids};
 
 const SHA1_KDF: Oid = Oid::new_unwrap("1.3.133.16.840.63.0.2");
@@ -34,9 +36,6 @@ const COFACTOR_SHA224_KDF: Oid = Oid::new_unwrap("1.3.132.1.14.0");
 const COFACTOR_SHA256_KDF: Oid = Oid::new_unwrap("1.3.132.1.14.1");
 const COFACTOR_SHA384_KDF: Oid = Oid::new_unwrap("1.3.132.1.14.2");
 const COFACTOR_SHA512_KDF: Oid = Oid::new_unwrap("1.3.132.1.14.3");
-const AES128_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.5");
-const AES192_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.25");
-const AES256_WRAP: Oid = Oid::new_unwrap("2.16.840.1.101.3.4.1.45");
 
 /// RFC 5753 §7.2.
 #[derive(Clone, Debug, Eq, PartialEq, Sequence)]
@@ -60,7 +59,8 @@ fn kdf_hash(oid: &Oid) -> Option<Hash> {
     }
 }
 
-fn wrap_len(oid: &Oid) -> Option<usize> {
+/// The length of the key-encryption key an AES key wrap identifier names.
+pub(crate) fn wrap_len(oid: &Oid) -> Option<usize> {
     match *oid {
         AES128_WRAP => Some(16),
         AES192_WRAP => Some(24),
@@ -94,7 +94,8 @@ fn kek(hash: Hash, z: &[u8], key_info: AlgorithmIdentifierOwned, ukm: Option<&Oc
     Ok(x963(hash, z, &der, len))
 }
 
-fn wrap(kek: &[u8], cek: &[u8]) -> Result<Vec<u8>, Error> {
+/// `cek` wrapped with `kek` (AES key wrap, RFC 3394; the key size is `kek`'s).
+pub(crate) fn wrap(kek: &[u8], cek: &[u8]) -> Result<Vec<u8>, Error> {
     use aes_kw::KeyInit as _;
     let mut out = vec![0u8; cek.len() + 8];
     let done = match kek.len() {
@@ -105,7 +106,8 @@ fn wrap(kek: &[u8], cek: &[u8]) -> Result<Vec<u8>, Error> {
     done.map(|_| out).ok_or(Error::Malformed("the key can't be wrapped"))
 }
 
-fn unwrap(kek: &[u8], wrapped: &[u8]) -> Option<Vec<u8>> {
+/// `wrapped` unwrapped with `kek`: `None` when its integrity check fails (a wrong key).
+pub(crate) fn unwrap(kek: &[u8], wrapped: &[u8]) -> Option<Vec<u8>> {
     use aes_kw::KeyInit as _;
     let mut out = vec![0u8; wrapped.len().checked_sub(8)?];
     let ok = match kek.len() {

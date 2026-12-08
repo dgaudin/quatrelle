@@ -86,7 +86,9 @@ pub(super) fn issue(
     let alg = AlgorithmIdentifierOwned { oid: by.oid(), parameters: None };
     let id = cert::Hash::Sha256.digest(&spki.to_der().unwrap());
     let ext = |extn_id, critical, value: Vec<u8>| x509_cert::ext::Extension { extn_id, critical, extn_value: OctetString::new(value).unwrap() };
-    let mut extensions = vec![ext(oids::SUBJECT_KEY_ID, false, SubjectKeyIdentifier(OctetString::new(&id[..20]).unwrap()).to_der().unwrap())];
+    // The key identifier as RFC 5280 §4.2.1.2 (1) has it: the SHA-1 of the key's bits.
+    let key_id = cert::Hash::Sha1.digest(spki.subject_public_key.raw_bytes());
+    let mut extensions = vec![ext(oids::SUBJECT_KEY_ID, false, SubjectKeyIdentifier(OctetString::new(key_id).unwrap()).to_der().unwrap())];
     if ca {
         extensions.push(ext(oids::BASIC_CONSTRAINTS, true, BasicConstraints { ca: true, path_len_constraint: None }.to_der().unwrap()));
     }

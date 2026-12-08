@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
 //! Encryption: `EnvelopedData` (RFC 5652 §6) and `AuthEnvelopedData` (RFC 5083, AES-GCM by
 //! RFC 5084), each recipient's copy of the content key encrypted to their RSA key
-//! (`KeyTransRecipientInfo`).
+//! (`KeyTransRecipientInfo`), agreed with their EC key ([`crate::kari`]) or encapsulated to their
+//! ML-KEM key ([`crate::kemri`]), each recipient as their certificate has it.
 //!
 //! Sent: AES-256-CBC by default, since Thunderbird before 154 and older Outlook read nothing
 //! else; AES-256-GCM, which can't be changed undetected (EFAIL), when every recipient said they
@@ -78,17 +80,27 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
         seen.push(r);
         let c = cert::parse(r)?;
         let spki = c.tbs_certificate().subject_public_key_info();
+        let name = || cert::info(r).map(|i| i.name).unwrap_or_default();
+        // An ML-KEM key: the content key wrapped with one from a secret encapsulated to it
+        // (RFC 9629), when its certificate is for encryption.
+        if crate::kemri::Level::of(&spki.algorithm.oid).is_some() {
+            if !cert::encrypts_to(r) {
+                return Err(Error::Unsupported(format!("encrypting to {}'s kind of key", name())));
+            }
+            written(infos.insert(RecipientInfo::Ori(crate::kemri::recipient(&c, &key, rng)?)))?;
+            continue;
+        }
         // An EC key: the content key wrapped with one agreed by ECDH (RFC 5753).
         if spki.algorithm.oid == oids::EC_PUBLIC_KEY {
             written(infos.insert(RecipientInfo::Kari(crate::kari::recipient(&c, &key, rng)?)))?;
             continue;
         }
         if spki.algorithm.oid != oids::RSA_ENCRYPTION {
-            return Err(Error::Unsupported(format!("encrypting to {}'s kind of key", cert::info(r).map(|i| i.name).unwrap_or_default())));
+            return Err(Error::Unsupported(format!("encrypting to {}'s kind of key", name())));
         }
         // A key too short could be broken, and the message read by whoever did.
         if let Some(bits) = cert::rsa_bits(spki).filter(|b| *b < cert::RSA_MIN_BITS) {
-            return Err(Error::ShortKey { who: cert::info(r).map(|i| i.name).unwrap_or_default(), bits });
+            return Err(Error::ShortKey { who: name(), bits });
         }
         let public = cert::public_rsa(spki).ok_or(Error::Malformed("a recipient's key can't be read"))?;
         let wrapped = public.encrypt(rng, rsa::Pkcs1v15Encrypt, &key).map_err(|_| Error::Malformed("the key can't be encrypted"))?;
@@ -103,8 +115,15 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
         };
         written(infos.insert(RecipientInfo::Ktri(ktri)))?;
     }
-    // Version 0 when every recipient is RSA by issuer and serial, else 2 (RFC 5652 §6.1).
-    let version = if infos.iter().all(|r| matches!(r, RecipientInfo::Ktri(_))) { CmsVersion::V0 } else { CmsVersion::V2 };
+    // Version 0 when every recipient is RSA by issuer and serial, 3 when one is another kind
+    // (ML-KEM's), else 2 (RFC 5652 §6.1).
+    let version = if infos.iter().all(|r| matches!(r, RecipientInfo::Ktri(_))) {
+        CmsVersion::V0
+    } else if infos.iter().any(|r| matches!(r, RecipientInfo::Ori(_))) {
+        CmsVersion::V3
+    } else {
+        CmsVersion::V2
+    };
     let (content_type, body) = match cipher {
         Cipher::Aes256Cbc => {
             use aes::cipher::{BlockModeEncrypt as _, KeyIvInit as _, block_padding::Pkcs7};
@@ -209,12 +228,21 @@ pub fn addressed_to(cms: &[u8], cert: &[u8]) -> bool {
             cms::enveloped_data::KeyAgreeRecipientIdentifier::IssuerAndSerialNumber(i) => names(&i.issuer, &i.serial_number),
             cms::enveloped_data::KeyAgreeRecipientIdentifier::RKeyId(k) => key_id(k.subject_key_identifier.0.as_bytes()),
         }),
+        RecipientInfo::Ori(o) => crate::kemri::addressed_to(o, &me),
         _ => false,
     })
 }
 
 /// The content key from the recipient info that names `me`.
 fn content_key(infos: &RecipientInfos, me: &Certificate, id: &mut dyn crate::PrivateKey) -> Result<Vec<u8>, Error> {
+    // An ML-KEM key: the copy wrapped for it from an encapsulated secret; a few tries at most.
+    if crate::kemri::Level::of(&me.tbs_certificate().subject_public_key_info().algorithm.oid).is_some() {
+        let mine = infos.0.iter().filter_map(|r| match r {
+            RecipientInfo::Ori(o) => crate::kemri::content_key(o, me, id),
+            _ => None,
+        });
+        return mine.take(crate::kemri::TRIED_MAX).find_map(Result::ok).ok_or(Error::Decrypt);
+    }
     // An EC key: the copy wrapped for it by key agreement.
     if me.tbs_certificate().subject_public_key_info().algorithm.oid == oids::EC_PUBLIC_KEY {
         for r in infos.0.iter() {

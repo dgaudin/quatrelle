@@ -42,7 +42,7 @@ pub struct CertInfo {
     pub not_after: i64,
     /// SHA-256 of the certificate, as hex pairs (`AB:CD:…`).
     pub fingerprint: String,
-    /// `RSA 2048`, `EC P-256`, `ML-DSA-65`…
+    /// `RSA 2048`, `EC P-256`, `ML-DSA-65`, `ML-KEM-768`…
     pub key: String,
 }
 
@@ -158,7 +158,23 @@ fn key_description(c: &Certificate) -> String {
     if let Some(level) = crate::mldsa::Level::of(&spki.algorithm.oid) {
         return level.name().into();
     }
+    if let Some(level) = crate::kemri::Level::of(&spki.algorithm.oid) {
+        return level.name().into();
+    }
     spki.algorithm.oid.to_string()
+}
+
+/// Whether mail can be encrypted to the certificate `cert` (DER): its key RSA, EC or ML-KEM, an
+/// ML-KEM one only when its key usage, if it says one, is to encrypt keys (RFC 9629 §3). A key
+/// made only to sign (ML-DSA's…) can't be encrypted to.
+pub fn encrypts_to(cert: &[u8]) -> bool {
+    let Ok(c) = parse(cert) else { return false };
+    let kind = &c.tbs_certificate().subject_public_key_info().algorithm.oid;
+    if *kind == oids::RSA_ENCRYPTION || *kind == oids::EC_PUBLIC_KEY {
+        return true;
+    }
+    crate::kemri::Level::of(kind).is_some()
+        && extension::<KeyUsage>(&c, oids::KEY_USAGE).is_none_or(|KeyUsage(u)| u.contains(KeyUsages::KeyEncipherment))
 }
 
 /// The length in bits of the RSA key in `spki` (its modulus, as written, leading zeros left

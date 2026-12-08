@@ -507,8 +507,12 @@ impl Session {
     /// The certificate `signed` came with is the one to encrypt to `from` with, unless the one
     /// kept for them is newer and still good to encrypt to: an old message read again (signed
     /// with the certificate they had before) put that one back, and the next message to them
-    /// was encrypted to it.
+    /// was encrypted to it. A certificate only for signing (ML-DSA's) isn't one to encrypt to:
+    /// the one kept, if any, stays.
     fn remember_cert(&mut self, account: &str, from: &str, signed: &smime::Signed, issuers: &[Vec<u8>]) {
+        if !smime::cert::encrypts_to(&signed.signer) {
+            return;
+        }
         let now = self.clock.now;
         let since = |cert: &[u8]| smime::cert::info(cert).map_or(i64::MIN, |i| i.not_before);
         let kept = self.smime.get(account).and_then(|s| s.known.get(from)).filter(|k| k.cert != signed.signer);
@@ -559,7 +563,8 @@ impl Session {
     }
 
     /// The address book's answer: for each address, its certificate for now (made out to that
-    /// address, valid today, the last to run out) is kept as one from a signed message would be.
+    /// address, valid today, one that can be encrypted to, the last to run out) is kept as one
+    /// from a signed message would be.
     fn directory_certificates(&mut self, account: &str, found: Vec<(String, Vec<Vec<u8>>)>, error: Option<String>) {
         let now = self.clock.now;
         let s = self.smime.entry(account.to_string()).or_default();
@@ -576,7 +581,7 @@ impl Session {
             let best = certs
                 .into_iter()
                 .filter_map(|c| smime::cert::info(&c).ok().map(|i| (c, i)))
-                .filter(|(_, i)| i.emails.contains(&email) && i.not_before <= now && now <= i.not_after)
+                .filter(|(c, i)| i.emails.contains(&email) && i.not_before <= now && now <= i.not_after && smime::cert::encrypts_to(c))
                 .max_by_key(|(_, i)| i.not_after);
             s.looked_up.insert(email.clone(), false);
             match best {

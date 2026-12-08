@@ -11,7 +11,8 @@
 //!   says who signed and what they can read ([`Signed`]), RSA, ECDSA or ML-DSA.
 //! * [`encrypt`] makes `EnvelopedData` (AES-256-CBC, what every mail program reads) or
 //!   `AuthEnvelopedData` (AES-256-GCM, authenticated: for recipients who said they read it), to
-//!   RSA certificates; [`decrypt`] opens both, with AES-CBC/GCM or 3DES, PKCS #1 v1.5 or OAEP.
+//!   RSA, EC and ML-KEM certificates; [`decrypt`] opens both, with AES-CBC/GCM or 3DES, PKCS #1
+//!   v1.5 or OAEP, ECDH or ML-KEM.
 //! * A key Quatrelle can't read (a smart card's, the system keychain's) signs and decrypts through
 //!   [`PrivateKey`] ([`sign_with`], [`decrypt_with`]).
 //! * [`cert::info`] says what a certificate is, and [`cert::check`] whether to trust it for a
@@ -28,6 +29,7 @@ pub mod ber;
 pub mod cert;
 mod envelope;
 mod kari;
+mod kemri;
 pub mod key;
 mod mldsa;
 pub mod oids;

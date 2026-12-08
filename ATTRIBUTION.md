@@ -62,6 +62,7 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `crates/smime/testdata/signed-encrypted.eml` | Quatrelle contributors | Made with `openssl cms` from Quatrelle's own test certificates (S/MIME tests) | MIT OR Apache-2.0 |
 | `crates/smime/testdata/signed-opaque.eml` | Quatrelle contributors | Made with `openssl cms` from Quatrelle's own test certificates (S/MIME tests) | MIT OR Apache-2.0 |
 | `crates/smime/testdata/signed-tampered.eml` | Quatrelle contributors | Made with `openssl cms` from Quatrelle's own test certificates (S/MIME tests) | MIT OR Apache-2.0 |
+| `crates/smime/testdata/kem-rfc9936.der` | IETF Trust and the authors of RFC 9936 | The ML-KEM-512 example of [RFC 9936](https://www.rfc-editor.org/rfc/rfc9936) Appendix C, unchanged (S/MIME tests) | Revised BSD (IETF Trust code components) |
 | `assets/app-icon/quatrelle.icns` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/quatrelle.ico` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/dictionaries/LICENSE.txt` | Quatrelle contributors | What the dictionaries below are licensed under, and where they come from | MIT OR Apache-2.0 |
