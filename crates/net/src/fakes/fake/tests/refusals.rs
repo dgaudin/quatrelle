@@ -52,7 +52,9 @@ fn make(pool: &mut crate::worker::Pool, op: Op) {
     pool.submit(Job::Apply { account: "a1".into(), op });
 }
 
-/// Events seen until `done` holds (the journal empty and the server's state as wanted).
+/// Events seen until `done` holds (the journal empty and the server's state as wanted). A read of
+/// the journal refused as the worker takes a change out of it (Windows won't open a file being
+/// deleted) is no answer yet: `done` reads it again.
 fn settle(pool: &crate::worker::Pool, what: &str, mut done: impl FnMut() -> bool) -> Vec<Event> {
     let end = Instant::now() + Duration::from_secs(20);
     let mut seen = Vec::new();
@@ -86,7 +88,7 @@ fn a_system_error_once_leaves_the_delete_waiting_then_done() {
         st.lock().unwrap().refuse_command("UID MOVE", answer, 1);
         let first = inbox_keys(&store).remove(0);
         make(&mut pool, Op::Move { keys: vec![first], to: TRASH.into() });
-        let seen = settle(&pool, "the message in the Trash", || count(&st, TRASH) == 1 && store.load_ops("a1").unwrap().is_empty());
+        let seen = settle(&pool, "the message in the Trash", || count(&st, TRASH) == 1 && store.load_ops("a1").is_ok_and(|o| o.is_empty()));
         assert_eq!(failed(&seen), 0, "{name}: no OpFailed: {seen:?}");
         assert_eq!((count(&st, "INBOX"), moves(&st)), (1, 2), "{name}: refused once, then done");
         assert_eq!(inbox_keys(&store).len(), 1, "{name}: the message stays deleted here");
@@ -105,7 +107,7 @@ fn three_passing_refusals_drop_the_change_and_the_next_one_goes_through() {
     make(&mut pool, Op::Move { keys: vec![keys[0].clone()], to: TRASH.into() });
     make(&mut pool, Op::SetFlag { keys: vec![keys[1].clone()], flag: Flag::Seen, on: true, all: false });
     let seen = settle(&pool, "the flag set", || {
-        store.load_ops("a1").unwrap().is_empty()
+        store.load_ops("a1").is_ok_and(|o| o.is_empty())
             && st.lock().unwrap().mailbox("INBOX").is_some_and(|m| m.msgs.iter().any(|m| m.flags.iter().any(|f| f == "\\Seen")))
     });
     assert_eq!(failed(&seen), 1, "one OpFailed: {seen:?}");
@@ -124,7 +126,7 @@ fn a_refusal_with_no_perm_is_dropped_at_once() {
     let first = inbox_keys(&store).remove(0);
     make(&mut pool, Op::SetFlag { keys: vec![first], flag: Flag::Seen, on: true, all: false });
     let stores = |st: &Arc<Mutex<State>>| st.lock().unwrap().log.iter().filter(|l| l.to_ascii_uppercase().starts_with("UID STORE")).count();
-    let seen = settle(&pool, "the change dropped", || store.load_ops("a1").unwrap().is_empty() && stores(&st) >= 1);
+    let seen = settle(&pool, "the change dropped", || store.load_ops("a1").is_ok_and(|o| o.is_empty()) && stores(&st) >= 1);
     assert_eq!(failed(&seen), 1, "{seen:?}");
     assert_eq!(stores(&st), 1);
     pool.submit(Job::Remove { account: "a1".into() });

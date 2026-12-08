@@ -208,7 +208,7 @@ fn a_lost_connection_after_the_copy_deletes_at_the_next_connection_once() {
     // The next connection carries it out, once.
     pool.submit(Job::WorkOffline { on: false });
     wait_for("the deletion", || count(&st, "INBOX") == 0);
-    wait_for("the journal done", || store.load_ops("a1").unwrap().is_empty());
+    wait_for("the journal done", || store.load_ops("a1").is_ok_and(|o| o.is_empty()));
     let expunges = st.lock().unwrap().log.iter().filter(|l| l.contains("EXPUNGE")).count();
     assert_eq!(expunges, 1);
     assert_eq!(store.load_folder(ARCHIVES, "me@studio.example/INBOX").unwrap().messages.len(), 1);
@@ -287,7 +287,7 @@ fn archiving_twice_copies_once() {
     let (moved, _) = archived(&pool);
     assert_eq!(moved.len(), 1);
     wait_for("the refused deletion given up and the list read again", || {
-        count(&st, "INBOX") == 1 && store.load_ops("a1").unwrap().is_empty() && keys(&store, "INBOX") == vec![key.clone()]
+        count(&st, "INBOX") == 1 && store.load_ops("a1").is_ok_and(|o| o.is_empty()) && keys(&store, "INBOX") == vec![key.clone()]
     });
     // Archived again: the copy is found, not made again, and the deletion goes through.
     archive(&mut pool, vec![key.clone()]);
