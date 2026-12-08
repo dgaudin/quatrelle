@@ -1,0 +1,1 @@
+(from:ana OR subject:plan) -(body:x)

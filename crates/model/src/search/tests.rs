@@ -8,6 +8,8 @@ mod date_terms;
 
 use std::collections::BTreeSet;
 
+use proptest::strategy::Strategy as _;
+
 use crate::{EmailAddress, Flags, MessageKey};
 
 fn sample() -> Summary {
@@ -556,5 +558,41 @@ proptest::proptest! {
         proptest::prop_assert_eq!(from.len(), folded.len());
         proptest::prop_assert!(from.windows(2).all(|w| w[0] <= w[1]));
         proptest::prop_assert!(from.iter().all(|f| text.is_char_boundary(*f as usize) && (*f as usize) < text.len()));
+    }
+}
+
+proptest::proptest! {
+    /// Any text typed in the search box: the parser reads all of it without a panic, the groups
+    /// stay at most `MAX_DEPTH` deep, and the tokens joined back with spaces give the same query,
+    /// so the same answers on the same messages.
+    #[test]
+    fn a_query_parses_whole_and_round_trips_through_its_tokens(
+        text in proptest::collection::vec(
+            proptest::sample::select(vec![
+                "OR", "(", ")", "-(", "-", "from:ana", "to:ana,jun", "subject:plan", "body:x",
+                "\"q3 plan\"", "\"unclosed", "is:unread", "is:flagged", "has:attachment", "larger:1MB",
+                "received:2024-03-15", "after:last week", "category:Work", "plan", "zoe", "x))", "(from:ana",
+            ]),
+            0..40,
+        ).prop_map(|toks| toks.join(" ")),
+    ) {
+        fn depth(t: &Term) -> usize {
+            match t {
+                Term::All(cs) => 1 + cs.iter().map(|c| depth(&c.term)).max().unwrap_or(0),
+                Term::AnyOf(ts) => 1 + ts.iter().map(depth).max().unwrap_or(0),
+                _ => 0,
+            }
+        }
+        let q = Query::parse(&text);
+        for c in &q.clauses {
+            proptest::prop_assert!(depth(&c.term) <= grouping::MAX_DEPTH, "too deep: {:?}", text);
+        }
+        let again = Query::parse(&parse::split_tokens(&text).join(" "));
+        proptest::prop_assert_eq!(&q, &again, "tokens joined back: {:?}", text);
+        let m = sample();
+        for body in [None, Some("the q3 plan with zoe at studio")] {
+            let d = Doc { summary: &m, body, indexed: false, awaiting: false };
+            proptest::prop_assert_eq!(q.matches(&d), again.matches(&d));
+        }
     }
 }
