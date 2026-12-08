@@ -10,6 +10,8 @@ use quatrelle_engine::model::{Addressee, EmailAddress, addr};
 
 use super::*;
 
+mod stamp;
+
 /// An event being added or edited.
 #[derive(Clone, Debug, Default)]
 pub struct EventForm {
@@ -149,6 +151,9 @@ pub struct EventForm {
     pub(crate) conference_opened: Option<Conference>,
     /// The files kept with it (a `.pst` import's, a calendar's inline ones), shown as chips.
     pub files: Vec<quatrelle_engine::model::pim::files::KeptFile>,
+    /// What it said as it opened ([`EventForm::stamp_of`]): Save compares it with what it says
+    /// then. `None` for a new one.
+    pub(crate) was: Option<u64>,
 }
 
 /// What an appointment's window asks before Teams can make its meeting (`pub`, as the form's
@@ -276,6 +281,7 @@ impl EventForm {
             conference_shown: e.conference.as_ref().is_some_and(|c| link_shown(&c.url, &e.location, &e.description)),
             conference_opened: e.conference.clone(),
             files: s.event_files(uid, Some(occurrence)),
+            was: EventForm::stamp_of(s, uid, Some(occurrence)),
             ..Default::default()
         })
     }

@@ -83,6 +83,10 @@ impl MailApp {
     /// way: it would go without it. It waits for the Teams meeting of File › Options › Calendar's
     /// option, on its way or asked for as it goes.
     pub(crate) fn for_event(&mut self, w: u64, id: &'static str, p: Value) {
+        // Changed or deleted since the window opened: said there, before its names are asked about.
+        if self.event_window_held(w, id) {
+            return;
+        }
         let invites = matches!(id, "event.create" | "event.update");
         let creating = |f: &EventForm| f.webex_wait.is_some() || (f.teams_wait.is_some() && !option_creating(f));
         if invites && self.ui.event_windows.iter().any(|(x, f)| *x == w && creating(f)) {
@@ -179,6 +183,11 @@ impl MailApp {
     /// Run a command of window `w`'s: done, the window closes (taking a Webex or Teams meeting it
     /// didn't save with it, unless the command saved it); refused, it says why.
     pub(super) fn event_command(&mut self, w: u64, id: &'static str, p: Value) {
+        // Its names settled, or its Teams meeting made, while its event changed elsewhere.
+        if self.event_window_held(w, id) {
+            return;
+        }
+        let unmoved = self.event_window_unmoved(w);
         match self.session.run(id, &p) {
             Ok(v) => {
                 if id == "event.move" {
@@ -191,9 +200,15 @@ impl MailApp {
                 self.ui.event_windows.retain(|(x, _)| *x != w);
             }
             Err(e) => {
-                if let Some((_, f)) = self.ui.event_windows.iter_mut().find(|(x, _)| *x == w) {
-                    f.error = Some(e.to_string().trim_start_matches("bad parameters: ").to_string());
+                let said = e.to_string().trim_start_matches("bad parameters: ").to_string();
+                match self.ui.event_windows.iter_mut().find(|(x, _)| *x == w) {
+                    Some((_, f)) => f.error = Some(said),
+                    // Closed meanwhile (a cancellation it asked for): said in the main window.
+                    None => self.session.notice(crate::i18n::error(&said), true),
                 }
+                // What it changed before it was refused (an answer whose mail couldn't be kept)
+                // is the window's own, not a change from elsewhere.
+                self.event_window_ran(w, unmoved);
             }
         }
     }

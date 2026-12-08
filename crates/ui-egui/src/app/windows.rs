@@ -9,6 +9,7 @@ use super::{Caught, guarded_window};
 use crate::dialogs::people_field::{MEETING_WINDOWS, places};
 use crate::*;
 
+mod event_changed;
 mod file_page;
 mod followed;
 mod item_windows;
@@ -298,6 +299,11 @@ impl MailApp {
             for a in mine {
                 acts.push(match a {
                     Action::Submit(cmd, p) => Action::ForEvent(wid, cmd, p),
+                    // Its cancellation, asked in the main window, is its own command still.
+                    Action::Dialog(Dialog::CancelMeeting(mut c)) => {
+                        c.window = wid;
+                        Action::Dialog(Dialog::CancelMeeting(c))
+                    }
                     other => other,
                 });
             }

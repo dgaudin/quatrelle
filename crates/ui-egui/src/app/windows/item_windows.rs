@@ -53,11 +53,22 @@ impl ItemWindow {
 /// The most dialogs left waiting for the main window's: more are said instead of kept.
 const WAITING: usize = 8;
 
-/// What happened to a contact since its form opened.
-enum Moved {
+/// What happened to a contact (or an appointment, `event_changed.rs`) since its form opened.
+pub(super) enum Moved {
     Deleted,
-    /// Changed: what it says now ([`pim_dialogs::ContactForm::stamp`]).
+    /// Changed: what it says now ([`pim_dialogs::ContactForm::stamp`],
+    /// [`pim_dialogs::EventForm::stamp_of`]).
     Changed(u64),
+}
+
+impl Moved {
+    /// What its form says of it on Save.
+    pub(super) fn said(&self) -> String {
+        match self {
+            Moved::Deleted => tl!("It was deleted since you opened it. Copy what you need, then close it.").to_string(),
+            Moved::Changed(_) => tl!("It was changed since you opened it. Save again to keep what's here instead.").to_string(),
+        }
+    }
 }
 
 /// A window of its own's viewport.
@@ -342,15 +353,12 @@ impl MailApp {
     /// What's said of a contact `moved` since its form (in the window `w`, or the main window's
     /// dialog) opened; a change taken in, so the next Save keeps the form's.
     fn contact_moved(&mut self, w: Option<u64>, moved: Moved) -> String {
-        match moved {
-            Moved::Deleted => tl!("It was deleted since you opened it. Copy what you need, then close it.").to_string(),
-            Moved::Changed(now) => {
-                if let Some(f) = self.contact_form_mut(w) {
-                    f.was = Some(now);
-                }
-                tl!("It was changed since you opened it. Save again to keep what's here instead.").to_string()
-            }
+        if let Moved::Changed(now) = moved
+            && let Some(f) = self.contact_form_mut(w)
+        {
+            f.was = Some(now);
         }
+        moved.said()
     }
 }
 

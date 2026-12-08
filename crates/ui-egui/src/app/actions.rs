@@ -488,6 +488,7 @@ impl MailApp {
             },
             // A contact changed or deleted elsewhere since its form opened: said, not put back.
             Action::Submit("contact.update", _) if self.contact_dialog_moved_on() => {}
+            Action::Submit(id @ ("event.update" | "event.respond" | "event.delete"), p) if self.event_dialog_held(id, &p) => {}
             Action::Submit(id, p) => match self.session.run(id, &p) {
                 Ok(v) => {
                     // A ready-made Quick Step set up: it runs on the selection now.

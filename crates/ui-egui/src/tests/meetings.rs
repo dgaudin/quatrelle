@@ -627,6 +627,9 @@ fn deleting_a_meeting_asks_how_its_guests_are_told() {
         frame(&ctx, a, vec![]);
         assert!(a.ui.dialog.is_none(), "done: {:?}", a.ui.dialog);
         assert!(a.session.find_event(uid).is_none(), "deleted");
+        // Its window closes, as its own Delete closes it: it doesn't stay to say the meeting
+        // was deleted since it opened.
+        assert!(a.ui.event_windows.iter().all(|(_, f)| f.uid.as_deref() != Some(uid)), "its window closed");
     };
     let sent = |a: &MailApp, subject: &str| {
         let st = a.session.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();

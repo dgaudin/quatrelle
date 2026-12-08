@@ -6,6 +6,7 @@
 use super::*;
 
 mod dialog_keys;
+mod event_changed;
 mod greyed_reasons;
 mod guard;
 mod item_windows;
