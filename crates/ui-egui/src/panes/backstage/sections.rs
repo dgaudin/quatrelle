@@ -12,6 +12,8 @@ use super::*;
 pub(super) struct Section {
     pub(super) id: &'static str,
     pub(super) title: &'static str,
+    /// Its icon in the column, when it has one (AI agents has the Fluent sparkle).
+    pub(super) icon: Option<Icon>,
 }
 
 /// The section shown: the wanted one when the page has it, else the first.
@@ -35,7 +37,14 @@ pub(super) fn column(ui: &mut Ui, t: &Tokens, list: &[Section], at: Option<&str>
             ui.painter().rect_filled(egui::Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, t.accent);
         }
         let font = if on { theme::bold(14.0) } else { theme::regular(14.0) };
-        ui.painter().text(r.left_center() + vec2(20.0, 0.0), egui::Align2::LEFT_CENTER, s.title, font, t.text);
+        let text_at = if let Some(icon) = s.icon {
+            let ir = crate::look::icons::centered(egui::Rect::from_center_size(r.left_center() + vec2(10.0, 0.0), vec2(16.0, 16.0)), 16.0);
+            crate::look::icons::paint(ui.painter(), ir, icon, t.text);
+            30.0
+        } else {
+            20.0
+        };
+        ui.painter().text(r.left_center() + vec2(text_at, 0.0), egui::Align2::LEFT_CENTER, s.title, font, t.text);
         if resp.clicked() {
             clicked = Some(s.id);
         }

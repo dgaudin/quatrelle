@@ -28,19 +28,19 @@ pub(crate) use teams::{forget_sign_out, sign_out_asked};
 /// computer, so it has no section in the web app.
 pub(super) fn sections() -> Vec<Section> {
     let mut out = vec![
-        Section { id: "general", title: tl!("General") },
-        Section { id: "mail", title: tl!("Mail") },
-        Section { id: "calendar", title: tl!("Calendar") },
+        Section { id: "general", title: tl!("General"), icon: None },
+        Section { id: "mail", title: tl!("Mail"), icon: None },
+        Section { id: "calendar", title: tl!("Calendar"), icon: None },
     ];
     if !cfg!(target_arch = "wasm32") {
-        out.push(Section { id: "teams", title: tl!("Teams") });
+        out.push(Section { id: "teams", title: tl!("Teams"), icon: None });
     }
     out.extend([
-        Section { id: "assistant", title: tl!("Assistant") },
-        Section { id: "junk", title: tl!("Junk Email") },
-        Section { id: "security", title: tl!("Security and privacy") },
-        Section { id: "agents", title: tl!("AI agents") },
-        Section { id: "data", title: tl!("Data") },
+        Section { id: "assistant", title: tl!("Assistant"), icon: None },
+        Section { id: "junk", title: tl!("Junk Email"), icon: None },
+        Section { id: "security", title: tl!("Security and privacy"), icon: None },
+        Section { id: "agents", title: tl!("AI agents"), icon: Some(Icon::Sparkle) },
+        Section { id: "data", title: tl!("Data"), icon: None },
     ]);
     out
 }

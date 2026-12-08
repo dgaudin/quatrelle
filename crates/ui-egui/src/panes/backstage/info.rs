@@ -12,13 +12,13 @@ use quatrelle_engine::model::job::{ServerTls, SharedRefusal};
 pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
     let Some(a) = shown(s, b) else { return Vec::new() };
     let mut out = vec![
-        Section { id: "account", title: tl!("Account") },
-        Section { id: "replies", title: tl!("Automatic replies") },
-        Section { id: "mailbox", title: tl!("Mailbox") },
-        Section { id: "rules", title: tl!("Rules") },
+        Section { id: "account", title: tl!("Account"), icon: None },
+        Section { id: "replies", title: tl!("Automatic replies"), icon: None },
+        Section { id: "mailbox", title: tl!("Mailbox"), icon: None },
+        Section { id: "rules", title: tl!("Rules"), icon: None },
     ];
     if !a.is_data_file() {
-        out.push(Section { id: "security", title: tl!("Security") });
+        out.push(Section { id: "security", title: tl!("Security"), icon: None });
     }
     out
 }
