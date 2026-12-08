@@ -9,7 +9,7 @@ use pgp::composed::{
 use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType, Subpacket, SubpacketData};
-use pgp::types::{KeyDetails, KeyVersion, Password, SigningKey, VerifyingKey};
+use pgp::types::{EcdsaPublicParams, KeyDetails, KeyVersion, Password, PublicParams, SigningKey, VerifyingKey};
 
 use crate::keys::{Part, Problem, analyse, hex, id_of, key_id, parse_public, rsa_bits};
 use crate::rng::Compat;
@@ -349,6 +349,16 @@ fn subpackets(key: &dyn SigningKey, now: i64) -> Result<SubpacketConfig, Error> 
     Ok(SubpacketConfig::UserDefined { hashed, unhashed })
 }
 
+/// The digest a signature by `key` is made with: SHA-256, unless its algorithm needs a longer one
+/// (RFC 9580 § 5.2.3): Ed448 at least 512 bits, ECDSA as long as its curve, P-521 512 bits.
+fn digest_for(key: &dyn SigningKey) -> HashAlgorithm {
+    match key.public_params() {
+        PublicParams::Ed448(_) | PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => HashAlgorithm::Sha512,
+        PublicParams::ECDSA(EcdsaPublicParams::P384 { .. }) => HashAlgorithm::Sha384,
+        _ => HashAlgorithm::Sha256,
+    }
+}
+
 /// The part of `key` that signs (the newest that may), as rPGP signs with it.
 enum Signer<'a> {
     Primary(&'a pgp::packet::SecretKey),
@@ -370,7 +380,8 @@ fn signer(key: &SignedSecretKey, now: i64) -> Result<Signer<'_>, Error> {
 }
 
 /// A detached signature (armored) over `data`, made at `now` with `key` (a binary secret key,
-/// unlocked): SHA-256, binary, as PGP/MIME signs the part exactly as sent.
+/// unlocked): binary, as PGP/MIME signs the part exactly as sent, with the digest the key needs
+/// (SHA-256 for most).
 pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
     guard(Error::Failed("the signature can't be made".into()), || {
         let mut rng = Compat(rng);
@@ -378,10 +389,10 @@ pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoR
         let fail = |_| Error::Failed("the signature can't be made".into());
         let sig = match signer(&key, now)? {
             Signer::Primary(k) => {
-                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
+                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
             }
             Signer::Sub(k) => {
-                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), HashAlgorithm::Sha256, data, subpackets(k, now)?)
+                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
             }
         }
         .map_err(fail)?;
@@ -420,8 +431,8 @@ pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now
         }
         if let Some(key) = &signing {
             match signer(key, now)? {
-                Signer::Primary(k) => builder.sign_with_subpackets(k, Password::empty(), HashAlgorithm::Sha256, subpackets(k, now)?),
-                Signer::Sub(k) => builder.sign_with_subpackets(k, Password::empty(), HashAlgorithm::Sha256, subpackets(k, now)?),
+                Signer::Primary(k) => builder.sign_with_subpackets(k, Password::empty(), digest_for(k), subpackets(k, now)?),
+                Signer::Sub(k) => builder.sign_with_subpackets(k, Password::empty(), digest_for(k), subpackets(k, now)?),
             };
         }
         builder.to_armored_string(&mut rng, ArmorOptions::default()).map_err(fail)

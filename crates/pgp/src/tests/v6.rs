@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! RFC 9580's version 6 keys, which can come with mail already: known by their fingerprint's
 //! first 64 bits (§ 5.5.4.3), signing with signatures that name them by fingerprint only
-//! (§ 5.2.3.12). A version 5 key (LibrePGP's) is refused as one that can't be read.
+//! (§ 5.2.3.12). A version 5 key (LibrePGP's) is refused as one that can't be read. Its curves,
+//! and NIST's, sign with the digest each needs.
 
 use pgp::composed::{Deserializable as _, DetachedSignature};
+use pgp::crypto::hash::HashAlgorithm;
 use pgp::packet::SignatureVersion;
 use pgp::types::KeyVersion;
 
@@ -101,4 +103,43 @@ fn a_version_5_key_is_refused() {
     key.extend_from_slice(&body);
     assert!(public_keys(&key).unwrap_or_default().is_empty());
     assert!(info(&key).is_err());
+}
+
+/// An Ed448 key signs with SHA-512, the digest it needs (at least 512 bits), alone and inside mail
+/// it encrypts; an ECDSA key with one as long as its curve (SHA-384 for P-384, SHA-512 for P-521).
+/// Ed25519 keys, version 4 or 6, keep SHA-256. Before, none of the first three could sign.
+#[test]
+fn each_key_signs_with_the_digest_it_needs() {
+    let digest = |sig: &str| DetachedSignature::from_string(sig).unwrap().0.signature.hash_alg();
+    let tess = v6("Tess Huit <tess@example.org>", KeyType::Ed448, KeyType::X448);
+    let sig = sign(b"hello", &tess.secret, NOW, &mut rng()).unwrap();
+    assert_eq!(digest(&sig), Some(HashAlgorithm::Sha512));
+    let good = verify(b"hello", sig.as_bytes(), &[&tess.public]).unwrap();
+    assert!(matches!(good, Check::Good { key: 0, .. }), "{good:?}");
+    let sealed = encrypt(b"hello", &[&tess.public], Some(&tess.secret), NOW, &mut rng()).unwrap();
+    let got = decrypt(sealed.as_bytes(), &[&tess.secret], &[&tess.public]).unwrap();
+    assert!(matches!(got.check, Some(Check::Good { key: 0, .. })), "{:?}", got.check);
+    let ecdsa = |curve| {
+        let params = SecretKeyParamsBuilder::default()
+            .key_type(KeyType::ECDSA(curve))
+            .can_certify(true)
+            .can_sign(true)
+            .primary_user_id("Nia Est <nia@example.org>".into())
+            .build()
+            .unwrap();
+        read_secret_key(&params.generate(rng06()).unwrap().to_bytes().unwrap(), "").unwrap()
+    };
+    let keys = [
+        (ecdsa(ECCCurve::P384), HashAlgorithm::Sha384),
+        (ecdsa(ECCCurve::P521), HashAlgorithm::Sha512),
+        (ecdsa(ECCCurve::P256), HashAlgorithm::Sha256),
+        (vera(), HashAlgorithm::Sha256),
+        (unlocked("Ana <ana@example.org>"), HashAlgorithm::Sha256),
+    ];
+    for (key, want) in keys {
+        let sig = sign(b"hello", &key.secret, NOW, &mut rng()).unwrap_or_else(|e| panic!("{}: {e:?}", key.info.algorithm));
+        assert_eq!(digest(&sig), Some(want), "{}", key.info.algorithm);
+        let good = verify(b"hello", sig.as_bytes(), &[&key.public]).unwrap();
+        assert!(matches!(good, Check::Good { key: 0, .. }), "{}: {good:?}", key.info.algorithm);
+    }
 }
