@@ -518,6 +518,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-jsonrpc"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=b24eba64758f1b9135e7a3afab1af88260f9323b#b24eba64758f1b9135e7a3afab1af88260f9323b"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "craft-mcp-server"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=b24eba64758f1b9135e7a3afab1af88260f9323b#b24eba64758f1b9135e7a3afab1af88260f9323b"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "crc24"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2566,6 +2582,8 @@ dependencies = [
 name = "quatrelle-fuzz"
 version = "0.0.0"
 dependencies = [
+ "craft-jsonrpc",
+ "craft-mcp-server",
  "libfuzzer-sys",
  "outlook-pst-rw",
  "quatrelle-jmap",

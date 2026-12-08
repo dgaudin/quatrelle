@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":null,"method":"x"}
+not json
+{"id":9,"method":"agents.read","params":{"tool":"list_accounts","args":{}}}

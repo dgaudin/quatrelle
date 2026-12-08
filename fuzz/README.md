@@ -6,6 +6,7 @@ libFuzzer. `.github/workflows/fuzz.yml` runs every target weekly on Linux.
 
 | Target | What it reads |
 |---|---|
+| `mcp_jsonrpc` | the JSON-RPC lines `quatrelle-cli mcp` reads on stdin and the control lines the open window serves on its loopback port, and the MCP server's own message reader: line length, envelope, batch and nesting caps, hostile bytes answered with an error, never a crash |
 | `mime_parse` | a message source: parse, list summary, search text, HTML body, attachments; told signed or encrypted from its header alone, never wrongly told it isn't (an `application/pkcs7-mime` that doesn't say which, by its CMS's content type) |
 | `index_text` | a message source read for search: boundaries found, text parts decoded, files counted and named but never decoded, pictures the HTML shows told from files |
 | `html` | an HTML body: text (a MailTip's short piece too), formatted lines, columns, CSS, links and pictures; a mention of the reader looked for outside what it quotes, and mentions written out as they go; Quatrelle's markup |
