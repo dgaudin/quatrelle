@@ -81,14 +81,14 @@ impl MailApp {
                 let name = quatrelle_engine::mime::sanitize_filename(&self.attachment_name(i));
                 self.open_attachment(i, &name);
             }
-            Action::OpenComposeAttachment(i) => {
+            Action::OpenComposeAttachment(i) | Action::OpenComposeAttachmentNow(i) => {
                 if self.services.downloads() {
                     if let Some(a) = self.session.compose.as_ref().and_then(|c| c.attachments.get(i)) {
                         self.services.download(&quatrelle_engine::mime::sanitize_filename(&a.name), &a.data);
                     }
                     return;
                 }
-                self.open_compose_attachment(i);
+                self.open_compose_attachment(i, matches!(a, Action::OpenComposeAttachmentNow(_)));
             }
             Action::OpenAttachedMessage(i) => self.open_attached_message(i),
             Action::OpenLooseAttachment { key, index } => self.open_loose_attachment(&key, index),
@@ -186,11 +186,21 @@ impl MailApp {
 
     /// A file of the message being written, opened in another app as one in a message read is:
     /// written to the temporary folder first (never one that runs code: the engine refuses,
-    /// upstream #77ad7279f), or downloaded in the browser.
-    fn open_compose_attachment(&mut self, i: usize) {
-        let Some(a) = self.session.compose.as_ref().and_then(|c| c.attachments.get(i)).cloned() else { return };
+    /// upstream #77ad7279f), or downloaded in the browser. A page, a document with macros or a
+    /// file whose name says nothing asks first (unless `asked`): a forward's files come from
+    /// their sender.
+    fn open_compose_attachment(&mut self, i: usize, asked: bool) {
+        let Some(c) = self.session.compose.as_ref() else { return };
+        let Some(a) = c.attachments.get(i) else { return };
+        let compose = c.id;
         let name = quatrelle_engine::mime::sanitize_filename(&a.name);
         if !self.ui.has_files {
+            return;
+        }
+        if !asked && let Some(risk) = quatrelle_engine::mime::open_risk(&name, &a.mime) {
+            // Asked where the message is written (its own window when it has one).
+            self.ui.dialog = Some(Dialog::RiskyComposeAttachment { compose, index: i, name, risk });
+            self.ui.dialog_for = Some(compose);
             return;
         }
         let Some(dir) = quatrelle_engine::store::scratch_dir("open") else {

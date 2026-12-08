@@ -455,6 +455,7 @@ impl MailApp {
             | Action::OpenAttachment(_)
             | Action::OpenAttachmentNow(_)
             | Action::OpenComposeAttachment(_)
+            | Action::OpenComposeAttachmentNow(_)
             | Action::OpenAttachedMessage(_)
             | Action::OpenLooseAttachment { .. }
             | Action::SaveLooseAttachment { .. }

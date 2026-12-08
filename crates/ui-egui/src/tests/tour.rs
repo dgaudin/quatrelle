@@ -78,6 +78,7 @@ pub(crate) fn tour() {
             Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "page.html".into(), risk: quatrelle_engine::mime::OpenRisk::WebPage },
             Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "budget.docm".into(), risk: quatrelle_engine::mime::OpenRisk::Macros },
             Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "facture".into(), risk: quatrelle_engine::mime::OpenRisk::Unknown },
+            Dialog::RiskyComposeAttachment { compose: 1, index: 0, name: "page.html".into(), risk: quatrelle_engine::mime::OpenRisk::WebPage },
             Dialog::RiskyItemFile {
                 item: crate::pim_dialogs::ItemFile {
                     of: crate::pim_dialogs::FilesOf::Event { uid: "standup".into(), occurrence: None },

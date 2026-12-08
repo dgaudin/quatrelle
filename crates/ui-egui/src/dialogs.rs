@@ -141,6 +141,14 @@ pub enum Dialog {
         name: String,
         risk: OpenRisk,
     },
+    /// The same for a file of the message being written (`compose`: its number; a forward's
+    /// files come from their sender), then opened (`Action::OpenComposeAttachmentNow`).
+    RiskyComposeAttachment {
+        compose: u64,
+        index: usize,
+        name: String,
+        risk: OpenRisk,
+    },
     /// The same for one of an appointment's or a contact's files (an invitation's, say), then
     /// opened (`Action::OpenItemFileNow`).
     RiskyItemFile {
@@ -410,6 +418,7 @@ impl Dialog {
                     | Dialog::SaveChanges
                     | Dialog::SendCheck(_)
                     | Dialog::RiskyAttachment { .. }
+                    | Dialog::RiskyComposeAttachment { .. }
                     | Dialog::RiskyItemFile { .. }
             )
     }
@@ -452,6 +461,7 @@ impl Dialog {
                 | Dialog::Spelling(_)
                 | Dialog::WordCount(..)
                 | Dialog::Templates(_)
+                | Dialog::RiskyComposeAttachment { .. }
         ) || matches!(self, Dialog::Signature(f) if f.insert)
             || matches!(self, Dialog::FollowUp(f) if f.compose)
     }
@@ -751,6 +761,7 @@ fn body(
         | Dialog::DeleteOccurrence { .. }
         | Dialog::OpenShare { .. }
         | Dialog::RiskyAttachment { .. }
+        | Dialog::RiskyComposeAttachment { .. }
         | Dialog::RiskyItemFile { .. }
         | Dialog::AddFromFile(_)
         | Dialog::PicturePreview { .. }

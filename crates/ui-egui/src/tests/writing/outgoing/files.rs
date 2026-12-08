@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: a file of the message being written opens, as one in a message read does.
+//! UI tests: a file of the message being written opens, as one in a message read does (asked
+//! first when it can act by itself).
 
 use super::*;
 
@@ -63,5 +64,52 @@ fn a_file_of_the_message_written_opens() {
     let open = text_at(&shapes, tl!("Open")).expect("Open in the menu");
     click_at(&ctx, &mut a, open, 1, size);
     assert_eq!(opened.borrow().len(), 2, "opened from the menu too");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A page, a document with macros or a file whose name says nothing, among the files of the
+/// message being written (a forward's, from its sender), asks first, as one in a message read
+/// does: nothing is handed to another program before the question's Open. A text file opens
+/// straight away.
+#[test]
+fn a_risky_file_of_the_message_written_asks_before_it_opens() {
+    use quatrelle_engine::mime::OpenRisk;
+    let (mut a, dir) = app("compose-file-risky");
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    a.services = Box::new(Opened(opened.clone()));
+    a.ui.has_files = true;
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    a.run("mail.new", json!({}));
+    for name in ["page.html", "budget.docm", "lisezmoi", "notes.txt"] {
+        a.run("compose.attach", json!({"name": name, "data": b"<script>alert(1)</script>".to_vec()}));
+    }
+    let id = a.session.compose.as_ref().map(|c| c.id).expect("a message being written");
+    for (i, file, why) in [(0, "page.html", OpenRisk::WebPage), (1, "budget.docm", OpenRisk::Macros), (2, "lisezmoi", OpenRisk::Unknown)] {
+        a.ui.dialog = None;
+        a.act(crate::Action::ForCompose(id, Box::new(crate::Action::OpenComposeAttachment(i))));
+        assert!(opened.borrow().is_empty(), "{file} handed over unasked: {:?}", opened.borrow());
+        match &a.ui.dialog {
+            Some(Dialog::RiskyComposeAttachment { compose, index, name, risk }) => {
+                assert_eq!((*compose, *index, name.as_str(), *risk), (id, i, file, why));
+            }
+            other => panic!("{file} asked: {other:?}"),
+        }
+    }
+    // The question's Open: the file asked about goes to its program.
+    let at = settled_text_at(&ctx, &mut a, "Open", size).expect("the question's Open");
+    click_at(&ctx, &mut a, at, 1, size);
+    assert!(a.ui.dialog.is_none(), "answered: {:?}", a.ui.dialog);
+    {
+        let handed = opened.borrow();
+        assert_eq!(handed.len(), 1, "the file asked about, handed over: {handed:?}");
+        assert!(handed[0].file_name().is_some_and(|n| n == "lisezmoi"), "{:?}", handed[0]);
+    }
+    // A text file is no risk: no question.
+    a.act(crate::Action::ForCompose(id, Box::new(crate::Action::OpenComposeAttachment(3))));
+    assert!(a.ui.dialog.is_none(), "no question for a text file: {:?}", a.ui.dialog);
+    assert!(opened.borrow().last().is_some_and(|p| p.ends_with("notes.txt")), "{:?}", opened.borrow());
     let _ = std::fs::remove_dir_all(dir);
 }

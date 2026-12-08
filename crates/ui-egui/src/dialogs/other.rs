@@ -226,6 +226,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             !cancel
         }
+        Dialog::RiskyComposeAttachment { compose, index, name, risk } => {
+            let (ok, cancel) = risky_question(ui, t, name, *risk);
+            if ok {
+                acts.push(Action::ForCompose(*compose, Box::new(Action::OpenComposeAttachmentNow(*index))));
+                return false;
+            }
+            !cancel
+        }
         Dialog::RiskyItemFile { item, risk } => {
             let (ok, cancel) = risky_question(ui, t, &item.file_name(), *risk);
             if ok {
