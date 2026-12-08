@@ -63,7 +63,6 @@ fn the_mcp_server_reads_the_data_folder_without_quatrelle_open() {
     // Arguments a tool doesn't have: refused before anything runs.
     let wrong = ask(call(8, "search_mail", json!({"query": "x", "nonsense": 1})));
     assert!(wrong.get("error").is_some() || text(&wrong).1, "{wrong}");
-    drop(ask);
     let _ = std::fs::remove_dir_all(&root);
 }
 
