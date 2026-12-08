@@ -22,7 +22,7 @@ fn ana() -> pgp::Unlocked {
 }
 
 /// The pool's events until one `done` says it's the answer (ten seconds at most).
-fn answer(p: &Pool, done: impl Fn(&Event) -> bool) -> Event {
+pub(crate) fn answer(p: &Pool, done: impl Fn(&Event) -> bool) -> Event {
     let end = Instant::now() + Duration::from_secs(10);
     while Instant::now() < end {
         if let Some(e) = p.wait(Duration::from_millis(100))
@@ -426,7 +426,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
 /// A keychain that panics when an entry of the account `broken` is asked for, and keeps the
 /// others: something on the OpenPGP thread that panics (as rPGP may on a hostile key).
 #[derive(Default)]
-struct Panicking {
+pub(crate) struct Panicking {
     held: MemoryCredentials,
 }
 

@@ -149,6 +149,28 @@ pub(crate) fn protect(
     quatrelle_mime::smime::protect(raw, signer, encrypter, gcm, hide_subject, &boundary)
 }
 
+/// What a job is answered when its work panicked (a parser on a hostile certificate, message or
+/// `.p12`, the system's keychain).
+const STOPPED: &str = "S/MIME stopped unexpectedly";
+
+/// The answer a job gets when its work panicked: an error, so nothing waits for one that never
+/// comes. A job that answers nothing answers nothing then either.
+fn stopped(job: &Job) -> Option<Event> {
+    let e = || STOPPED.to_string();
+    Some(match job {
+        Job::ImportIdentity { account, .. } | Job::UseOlderIdentity { account, .. } | Job::UseHeldKey { account, .. } => {
+            identity(account.id.clone(), Err(e()))
+        }
+        Job::Protect { account, id, .. } => Event::Protected { account: account.id.clone(), id: *id, raw: None, error: Some(e()) },
+        Job::Decrypt { key, ask, .. } => Event::Decrypted { key: key.clone(), ask: *ask, content: None, authenticated: false, error: Some(e()) },
+        Job::FindHeldKeys { .. } => Event::HeldKeys { keys: Vec::new(), error: Some(e()) },
+        Job::CheckRevocation { chain } => {
+            Event::Revocation { cert: chain.first().cloned().unwrap_or_default(), status: Revocation::Unknown { why: e() } }
+        }
+        _ => return None,
+    })
+}
+
 /// What the account has now, or why a certificate couldn't be kept.
 fn identity(account: String, done: std::result::Result<kept::Has, String>) -> Event {
     match done {
@@ -161,10 +183,13 @@ impl Pool {
     /// A draft encrypted to the account's own certificate, at once (it may be the last thing
     /// before Quatrelle closes). Without the key it stays as it is, and the user is told.
     pub(super) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Vec<u8> {
-        let sealed = kept(self.creds.as_ref(), account).and_then(|me| {
-            let own = me.chain.first().cloned().ok_or_else(|| "the certificate is missing".to_string())?;
-            protect(&raw, &me, false, &[own], true, false)
-        });
+        let sealed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            kept(self.creds.as_ref(), account).and_then(|me| {
+                let own = me.chain.first().cloned().ok_or_else(|| "the certificate is missing".to_string())?;
+                protect(&raw, &me, false, &[own], true, false)
+            })
+        }))
+        .unwrap_or_else(|_| Err(STOPPED.to_string()));
         forget_wrong_pin(self.creds.as_ref(), account, None, &sealed);
         match sealed {
             Ok(s) => s,
@@ -181,62 +206,74 @@ impl Pool {
     pub(super) fn smime(&mut self, job: Job) {
         let creds = self.creds.clone();
         let sink = self.sink.clone();
-        let spawned = std::thread::Builder::new().name("mail-smime".into()).spawn(move || match job {
-            Job::ImportIdentity { account, data, password } => {
-                let done = smime::read_p12(&data, &password.0)
-                    .map_err(|e| e.to_string())
-                    .and_then(|id| kept::take(creds.as_ref(), &account, &Me::from(id), now()));
-                sink.emit(identity(account.id, done));
+        let spawned = std::thread::Builder::new().name("mail-smime".into()).spawn(move || {
+            // A panic is still an answer, an error: nothing waits for one that never comes.
+            let if_it_panics = stopped(&job);
+            let worked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| smime_work(creds.as_ref(), &sink, job)));
+            if worked.is_err() {
+                log::error!("{STOPPED}");
+                if let Some(e) = if_it_panics {
+                    sink.emit(e);
+                }
             }
-            Job::ForgetIdentity { account } => kept::forget_current(creds.as_ref(), &account),
-            Job::ForgetOlderIdentity { account, fingerprint } => kept::forget_older(creds.as_ref(), &account, &fingerprint),
-            Job::UseOlderIdentity { account, fingerprint } => {
-                sink.emit(identity(account.id.clone(), kept::use_older(creds.as_ref(), &account, &fingerprint)))
-            }
-            Job::Protect { account, id, raw, sign, encrypt_to, gcm, hide_subject } => {
-                let done = kept(creds.as_ref(), &account).and_then(|me| protect(&raw.0, &me, sign, &encrypt_to, gcm, hide_subject));
-                forget_wrong_pin(creds.as_ref(), &account, None, &done);
-                let (raw, error) = match done {
-                    Ok(r) => (Some(Private(r)), None),
-                    Err(e) => (None, Some(e)),
-                };
-                sink.emit(Event::Protected { account: account.id, id, raw, error });
-            }
-            Job::Decrypt { account, key, cms, ask } => {
-                let done = kept::decrypt(creds.as_ref(), &account, &cms);
-                let event = match done {
-                    Ok((content, authenticated)) => Event::Decrypted { key, ask, content: Some(Private(content)), authenticated, error: None },
-                    Err(e) => Event::Decrypted { key, ask, content: None, authenticated: false, error: Some(e) },
-                };
-                sink.emit(event);
-            }
-            Job::FindHeldKeys { module, pin } => {
-                let (keys, error) = match find_held(module.as_deref(), pin.as_ref().map(|p| p.0.as_str())) {
-                    Ok(k) => (k, None),
-                    Err(e) => (Vec::new(), Some(e)),
-                };
-                sink.emit(Event::HeldKeys { keys, error });
-            }
-            Job::UseHeldKey { account, at, cert, pin } => {
-                let done = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
-                    let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(|p| p.0) } };
-                    // It's used once here, so a wrong PIN or a card taken out says so now (the PIN
-                    // was just typed: the user's to try).
-                    let MyKey::Held { at, pin } = &me.key else { return Err("the key can't be found again".to_string()) };
-                    with_held(at, pin.as_deref(), quatrelle_keys::pkcs11::PinFrom::Typed, |k| smime::sign_with(b"Quatrelle", &me.chain, k, now()))?;
-                    kept::take(creds.as_ref(), &account, &me, now())
-                });
-                sink.emit(identity(account.id, done));
-            }
-            Job::CheckRevocation { chain } => {
-                let status = revocation(&chain, now(), &|r| crate::http::send_public(r).ok().filter(|a| a.ok()).map(|a| a.body));
-                sink.emit(Event::Revocation { cert: chain.first().cloned().unwrap_or_default(), status });
-            }
-            _ => {}
         });
         if let Err(e) = spawned {
             log::warn!("S/MIME: {e}");
         }
+    }
+}
+
+/// A job's work, on a thread of its own.
+fn smime_work(creds: &dyn Credentials, sink: &Sink, job: Job) {
+    match job {
+        Job::ImportIdentity { account, data, password } => {
+            let done =
+                smime::read_p12(&data, &password.0).map_err(|e| e.to_string()).and_then(|id| kept::take(creds, &account, &Me::from(id), now()));
+            sink.emit(identity(account.id, done));
+        }
+        Job::ForgetIdentity { account } => kept::forget_current(creds, &account),
+        Job::ForgetOlderIdentity { account, fingerprint } => kept::forget_older(creds, &account, &fingerprint),
+        Job::UseOlderIdentity { account, fingerprint } => sink.emit(identity(account.id.clone(), kept::use_older(creds, &account, &fingerprint))),
+        Job::Protect { account, id, raw, sign, encrypt_to, gcm, hide_subject } => {
+            let done = kept(creds, &account).and_then(|me| protect(&raw.0, &me, sign, &encrypt_to, gcm, hide_subject));
+            forget_wrong_pin(creds, &account, None, &done);
+            let (raw, error) = match done {
+                Ok(r) => (Some(Private(r)), None),
+                Err(e) => (None, Some(e)),
+            };
+            sink.emit(Event::Protected { account: account.id, id, raw, error });
+        }
+        Job::Decrypt { account, key, cms, ask } => {
+            let done = kept::decrypt(creds, &account, &cms);
+            let event = match done {
+                Ok((content, authenticated)) => Event::Decrypted { key, ask, content: Some(Private(content)), authenticated, error: None },
+                Err(e) => Event::Decrypted { key, ask, content: None, authenticated: false, error: Some(e) },
+            };
+            sink.emit(event);
+        }
+        Job::FindHeldKeys { module, pin } => {
+            let (keys, error) = match find_held(module.as_deref(), pin.as_ref().map(|p| p.0.as_str())) {
+                Ok(k) => (k, None),
+                Err(e) => (Vec::new(), Some(e)),
+            };
+            sink.emit(Event::HeldKeys { keys, error });
+        }
+        Job::UseHeldKey { account, at, cert, pin } => {
+            let done = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
+                let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(|p| p.0) } };
+                // It's used once here, so a wrong PIN or a card taken out says so now (the PIN
+                // was just typed: the user's to try).
+                let MyKey::Held { at, pin } = &me.key else { return Err("the key can't be found again".to_string()) };
+                with_held(at, pin.as_deref(), quatrelle_keys::pkcs11::PinFrom::Typed, |k| smime::sign_with(b"Quatrelle", &me.chain, k, now()))?;
+                kept::take(creds, &account, &me, now())
+            });
+            sink.emit(identity(account.id, done));
+        }
+        Job::CheckRevocation { chain } => {
+            let status = revocation(&chain, now(), &|r| crate::http::send_public(r).ok().filter(|a| a.ok()).map(|a| a.body));
+            sink.emit(Event::Revocation { cert: chain.first().cloned().unwrap_or_default(), status });
+        }
+        _ => {}
     }
 }
 
@@ -295,7 +332,46 @@ fn status_of(cert: &[u8], issuer: &[u8], now: i64, fetch: &dyn Fn(&crate::http::
 
 #[cfg(test)]
 mod tests {
+    use super::super::pgp::tests::{Panicking, answer};
     use super::*;
+
+    /// A panic while S/MIME works is an answer, an error, to what was asked: nothing waits for
+    /// one that never comes, and the jobs after it are served. A draft to seal, on the pool's own
+    /// thread, is saved as it is, and said.
+    #[test]
+    fn a_panic_on_the_smime_thread_is_answered_and_the_next_job_served() {
+        let store = crate::fake::tests_store("smime-panic");
+        let mut p = Pool::new(store, Arc::new(Panicking::default()));
+        let broken = AccountConfig { id: "broken".into(), email: "broken@example.org".into(), ..Default::default() };
+        let key = quatrelle_model::MessageKey { account: "broken".into(), folder: "INBOX".into(), validity: 1, uid: 9 };
+        p.submit(Job::Decrypt { account: broken.clone(), key: key.clone(), cms: b"x".to_vec(), ask: 7 });
+        let Event::Decrypted { key: said, ask, content, error, .. } = answer(&p, |e| matches!(e, Event::Decrypted { .. })) else {
+            panic!("another answer")
+        };
+        assert_eq!((said, ask), (key, 7));
+        assert!(content.is_none() && error.is_some_and(|e| e.contains("unexpectedly")));
+        let raw = Private(b"Subject: Plan\r\n\r\nThe plan\r\n".to_vec());
+        let protect =
+            Job::Protect { account: broken.clone(), id: 3, raw: raw.clone(), sign: true, encrypt_to: Vec::new(), gcm: true, hide_subject: false };
+        p.submit(protect);
+        let Event::Protected { id, raw: sent, error, .. } = answer(&p, |e| matches!(e, Event::Protected { .. })) else { panic!("another answer") };
+        assert!(id == 3 && sent.is_none() && error.is_some_and(|e| e.contains("unexpectedly")));
+        p.submit(Job::UseOlderIdentity { account: broken.clone(), fingerprint: "AB".repeat(32) });
+        let Event::Identity { account, error, .. } = answer(&p, |e| matches!(e, Event::Identity { .. })) else { panic!("another answer") };
+        assert!(account == "broken" && error.is_some());
+        // The next job, for an account whose keychain works, is done: it has no certificate.
+        let ana = AccountConfig { id: "ana".into(), email: "ana@example.org".into(), ..Default::default() };
+        let other = quatrelle_model::MessageKey { account: "ana".into(), folder: "INBOX".into(), validity: 1, uid: 4 };
+        p.submit(Job::Decrypt { account: ana, key: other.clone(), cms: b"x".to_vec(), ask: 8 });
+        let Event::Decrypted { key: said, error, .. } = answer(&p, |e| matches!(e, Event::Decrypted { ask: 8, .. })) else {
+            panic!("another answer")
+        };
+        assert!(said == other && error.is_some_and(|e| !e.contains("unexpectedly")));
+        // A draft to seal: saved as it is, the user told.
+        p.submit(Job::SealDraft { account: broken, raw, folder: "Drafts".into(), replaces: None, keep: false });
+        let Event::Notice { message, .. } = answer(&p, |e| matches!(e, Event::Notice { .. })) else { panic!("another answer") };
+        assert!(message.contains("saved as it is"), "{message}");
+    }
 
     fn pem(name: &str) -> Vec<u8> {
         der::pem::decode_vec(&testdata(name)).unwrap().1
