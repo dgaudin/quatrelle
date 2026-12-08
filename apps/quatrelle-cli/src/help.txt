@@ -14,6 +14,9 @@ quatrelle-cli [--data DIR] <command>
   send --to ADDR --subject S --body TEXT [--account ID] [--attach FILE] [--checked]
       [--checked]            (send even if a check holds it: a lookalike address, many
                               strangers, something said attached and nothing attached)
+  mcp                            Quatrelle's MCP server for AI assistants, on stdin and stdout:
+                                 the open Quatrelle's window when it lets AI agents in (File ›
+                                 Options › AI agents), else this data folder read here
   commands                       every engine command, as JSON
   run [--online ACCOUNT] ID [JSON] [ID [JSON]]… [--timeout SECS]
                                  run engine commands against the cache, in turn (their

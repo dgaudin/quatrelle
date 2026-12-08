@@ -130,6 +130,8 @@ struct App {
     frames: u32,
     /// Answering later launches on the same data folder (`single_instance.rs`).
     instance: Option<single_instance::Server>,
+    /// AI agents' control channel, while the user lets them in (upstream #255).
+    agents: desktop::agents::Channel,
     /// Documents macOS sent over since the last frame (`apple_events.rs`).
     #[cfg(target_os = "macos")]
     finder: fmv_macos_events::Inbox,
@@ -226,6 +228,8 @@ impl App {
         // minimized or hidden, and a close from the taskbar or the Dock then is asked about here,
         // as `ui` doesn't run.
         self.app.logic(ctx);
+        // AI agents' requests (upstream #255): answered, minimized or hidden too.
+        self.agents.follow(&mut self.app, ctx);
         // On a Mac a close nothing held open quits through AppKit (`apple_events::quit`); last, so
         // it sees whether a question held the window.
         #[cfg(target_os = "macos")]
@@ -271,6 +275,8 @@ impl App {
         if let Some(server) = &self.instance {
             server.close();
         }
+        // Agents' connection file and token go: nothing listens any more.
+        self.agents.stop();
         // What the notes' windows hold; the address book's latest changes (it's written a minute
         // at most after each), and the local accounts' marks still waiting on their thread.
         self.app.save_open_notes();
@@ -600,7 +606,7 @@ fn run(
                 session,
                 backend,
                 Box::new(Desktop {
-                    data: desktop_data,
+                    data: desktop_data.clone(),
                     base,
                     moved,
                     style,
@@ -676,6 +682,7 @@ fn run(
                 gpu,
                 frames: 0,
                 instance,
+                agents: desktop::agents::Channel::new(desktop_data.clone()),
                 #[cfg(target_os = "macos")]
                 finder: {
                     apple_events::repaint_on_arrival(&finder, &cc.egui_ctx);

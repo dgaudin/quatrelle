@@ -728,6 +728,8 @@ impl MailApp {
         // Cut, Copy, Paste and Select all on a right-click in the window's text boxes, its
         // dialogs' too (each window of its own's pass has it, in `guarded_window`).
         super::keys::text_box_menu(&ctx);
+        // Commands AI agents asked to run, waiting for the user (upstream #255).
+        self.agents_asking_window(&ctx);
         // Calendar reminders' window (the desktop is told in `logic`).
         let mut caught = None;
         reminders::show(&ctx, &mut self.ui.reminders, &self.session, &t, &mut caught, &mut acts);

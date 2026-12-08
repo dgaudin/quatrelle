@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Search for AI agents (upstream #255, their `search_mail`): the query as the search box reads
+//! it, over the folders' lists and the text of the messages downloaded, apart from the search
+//! box's own search: the window's list, selection, reading pane and search stay as they are.
+//! What a message's summary settles is settled from it; what needs its words is read from its
+//! text, the newest first, as many as [`TEXTS_READ`].
+
+use std::cmp::Reverse;
+use std::sync::Arc;
+
+use quatrelle_model::Summary;
+use quatrelle_model::search::{Doc, Query};
+
+use super::*;
+
+/// The most messages whose text one search reads: in the open window, it reads them on the
+/// window's own thread.
+pub(crate) const TEXTS_READ: usize = 1_000;
+
+/// What a search for agents found.
+pub(crate) struct AgentFound {
+    /// The newest first.
+    pub hits: Vec<Arc<Summary>>,
+    /// Messages whose text settled it (and those it would have, past [`TEXTS_READ`]).
+    pub texts_read: usize,
+    pub texts_left: usize,
+}
+
+impl Session {
+    /// The message's source as kept on this computer, or `None`.
+    pub(crate) fn body_raw(&self, key: &quatrelle_model::MessageKey) -> Option<Vec<u8>> {
+        self.store.as_ref().and_then(|s| s.read_body(key))
+    }
+
+    /// Search `folders` (account, path) for `query`, as the search box does.
+    pub(crate) fn agent_search_in(&mut self, query: &str, folders: &[(String, String)]) -> AgentFound {
+        let q = Query::parse(query);
+        // An agent has no index to settle a word looked for anywhere with: the text is read
+        // (the preview alone doesn't answer for the body), and counted.
+        let wants_body = wants_body(&q);
+        let mut hits: Vec<Arc<Summary>> = Vec::new();
+        let mut unsure: Vec<Arc<Summary>> = Vec::new();
+        for (a, f) in folders {
+            for m in self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted) {
+                let doc = Doc { summary: m, body: if wants_body { Some("") } else { None }, indexed: false, awaiting: false };
+                if q.matches(&doc) {
+                    hits.push(m.clone());
+                } else if wants_body || q.needs_body() {
+                    // Its words decide it: read the text where it's kept.
+                    unsure.push(m.clone());
+                }
+            }
+        }
+        unsure.sort_by_key(|m| Reverse(m.date));
+        let texts_left = unsure.len().saturating_sub(TEXTS_READ);
+        let mut texts_read = 0;
+        for m in unsure.into_iter().take(TEXTS_READ) {
+            let Some(text) = self.body_raw(&m.key).and_then(|raw| quatrelle_mime::parse(&raw)).map(|p| p.text) else { continue };
+            texts_read += 1;
+            let doc = Doc { summary: &m, body: Some(&text), indexed: false, awaiting: false };
+            if q.matches(&doc) {
+                hits.push(m);
+            }
+        }
+        hits.sort_by_key(|m| Reverse(m.date));
+        AgentFound { hits, texts_read, texts_left }
+    }
+}
+
+/// Whether the query has words or a phrase looked for in the whole message (any field, or the
+/// body): with no index, those are settled by reading the body.
+fn wants_body(q: &Query) -> bool {
+    use quatrelle_model::search::{Field, Term};
+    fn any(t: &Term) -> bool {
+        match t {
+            Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Any | Field::Body, _) => true,
+            Term::AnyOf(ts) => ts.iter().any(any),
+            Term::All(cs) => cs.iter().any(|c| any(&c.term)),
+            _ => false,
+        }
+    }
+    q.clauses.iter().any(|c| any(&c.term))
+}

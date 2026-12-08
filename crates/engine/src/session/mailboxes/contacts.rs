@@ -135,6 +135,27 @@ impl Session {
         self.contacts.book.as_ref().map(|b| b.suggest(query, limit, self.clock.now)).unwrap_or_default()
     }
 
+    /// [`Session::suggest_contacts_now`], with what the organisation directories answered
+    /// before when `directory` is set (AI agents' reads never ask a directory's server: the
+    /// answers kept from earlier questions are used, and nothing is asked).
+    pub(crate) fn suggest_contacts_here(&mut self, query: &str, limit: usize, directory: bool) -> Vec<Contact> {
+        let mut out = self.suggest_contacts_now(query, limit);
+        if directory {
+            for a in &self.accounts {
+                if let Some(f) = self.directory_found(&a.config.id, query) {
+                    for d in directory_people(&f.people) {
+                        if let Some(c) = out.iter_mut().find(|c| c.address.email.eq_ignore_ascii_case(&d.email)) {
+                            fill_name(&mut c.address, &d);
+                        } else if out.len() < limit {
+                            out.push(Contact::from_address(d));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// The address book, as Outlook's Select Names dialog lists it: `people` for the people
     /// saved in Contacts, anything else for everyone known (Contacts and everyone mail was
     /// exchanged with), with all the mail read first. Filtered by `query` (name or address),

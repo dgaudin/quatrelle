@@ -4,6 +4,7 @@
 //! The window (`MailApp`), in parts: each continues `impl MailApp` with what it draws or does.
 
 mod actions;
+mod agents;
 mod alt_code;
 mod attached;
 mod chrome;
@@ -18,6 +19,8 @@ pub(crate) mod source;
 mod updates;
 mod webex;
 mod windows;
+
+pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
 
 pub(crate) use actions::PictureAsk;
 pub(crate) use actions::cleaned_on_written_host;

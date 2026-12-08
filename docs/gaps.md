@@ -951,3 +951,16 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   message (remote desktop and Java Web Start files, macOS link files, themes, add-ins, web
   queries…). An Outlook data file's folders are each read once, 20 000 at most, their names
   kept within 255 characters; an Outlook message file is read within its own size.
+
+### 20. AI agents: what isn't done yet
+
+- **Impact:** An organisation can't turn AI agents off for its people yet: there's no
+  organisation profile (#245). With Quatrelle closed, agents read its data folder but run no
+  command and see no window: Quatrelle isn't started for them. What they read is what's on this
+  computer: a message not downloaded yet is listed without its text, and a search reads the text
+  of 1,000 messages at most, saying how many it left.
+- **Workaround:** Turn agents off in File › Options › AI agents, or keep an account from them
+  there. Open Quatrelle for an agent to run commands; open a folder to download its mail.
+- **Cause:** The organisation profile isn't built. Only the open window asks you about a
+  command, so nothing runs while it's closed.
+

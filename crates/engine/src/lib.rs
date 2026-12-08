@@ -14,6 +14,7 @@
 //! script the events directly.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod agents;
 pub mod cmd;
 mod notice;
 pub mod sample;
@@ -39,15 +40,16 @@ pub use session::{
     IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, Lock, Look, Loose, MAX_LOOSE, MAX_SHOWN_MEMBERS,
     MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailTipsState, MarkWork, MessagePolicy, MoveTarget, NAMES_NOT_FOUND, NO_KEY_TO_ENCRYPT,
     NORMAL_TEXT, NOT_DOWNLOADED, NameChoice, NotesOrder, Outcome, OwnKey, OwnView, PANICS_CAUGHT, PEOPLE_COLUMNS_AT_FIRST, PEOPLE_DOC, PEOPLE_MAX,
-    PGP_DOC, PaneSection, PeopleColumn, PeopleKeys, PeopleList, PeopleView, PermissionsRefusal, PermissionsView, PersonKey, PgpCard, Picture,
-    PictureLoading, Prefs, PreparedBody, PreviewWork, PreviewsRead, QuatrelleView, Quote, QuotePoint, READING_ZOOM, RECENT_EMOJI, REPLACE_ALL_MAX,
-    ROW_ACTIONS_MAX, Reach, ReadInPane, Reading, ReadingPane, RecoverBlock, Recovered, Recovering, Resolved, RevocationCheck, Rewrite,
-    RewriteProblem, Row, RowAction, RulesScope, SAVE_DRAFTS_MAX, SMIME_DOC, SOURCE_SHOWN, STILL_COMING, STILL_DOWNLOADING, SavedViews, ScamMiss,
-    ScamTest, ScamToday, Scheme, Seal, SearchClock, SearchScope, Security, SendBlock, SendCheck, Sender, SenderAddresses, SenderMarks, ServerSearch,
-    Session, ShareNotice, SharedFolder, SignedBy, Sizes, SmimeSettings, Source, SourceView, Suggestion, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES,
-    TIME_SCALE, TIME_SCALES, UnfinishedImport, UpdateCheck, VIEW_NAME_MAX, VIEWS_MAX, VacationState, View, ViewItem, ViewModule, ViewRef,
-    WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, WindowScope, WorkKind,
-    WorkLine, Written, attached_key, directory_people, fill_name, find_text_problem, group_entry,
+    PGP_DOC, PaneSection, PeopleColumn, PeopleKeys, PeopleList, PeopleView, PermissionsRefusal, PermissionsView, PersonActivity, PersonFile,
+    PersonKey, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpCard, Picture, PictureLoading, Prefs, PreparedBody, PreviewWork, PreviewsRead,
+    QuatrelleView, Quote, QuotePoint, READING_ZOOM, RECENT_EMOJI, REPLACE_ALL_MAX, ROW_ACTIONS_MAX, Reach, ReadInPane, Reading, ReadingPane,
+    RecoverBlock, Recovered, Recovering, Resolved, RevocationCheck, Rewrite, RewriteProblem, Row, RowAction, RulesScope, SAVE_DRAFTS_MAX, SMIME_DOC,
+    SOURCE_SHOWN, STILL_COMING, STILL_DOWNLOADING, SavedViews, ScamMiss, ScamTest, ScamToday, Scheme, Seal, SearchClock, SearchScope, Security,
+    SendBlock, SendCheck, Sender, SenderAddresses, SenderMarks, ServerSearch, Session, ShareNotice, SharedFolder, SignedBy, Sizes, SmimeSettings,
+    Source, SourceView, Suggestion, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, UnfinishedImport, UpdateCheck,
+    VIEW_NAME_MAX, VIEWS_MAX, VacationState, View, ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX,
+    WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, WindowScope, WorkKind, WorkLine, Written, attached_key, directory_people, fill_name,
+    find_text_problem, group_entry,
     invite::{Invite, InviteProblem, MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords},
     is_profile_dir,
     junk::{JunkList, junk_entry},

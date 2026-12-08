@@ -15,6 +15,7 @@ use quatrelle_ui_egui::{BrowserProfile, FileAsk, ReminderAction, Services, Video
 use crate::xdnd;
 use crate::{display, self_update, video};
 
+pub(crate) mod agents;
 pub(crate) mod appearance;
 pub(crate) mod browsers;
 mod clipboard {
@@ -27,8 +28,8 @@ pub(crate) mod memory;
 pub(crate) use tray::notified;
 pub(crate) mod opening;
 mod printing;
+pub(crate) use browsers::profiles;
 pub(crate) use printing::paper::Asked as PaperAsked;
-pub(crate) mod profiles;
 mod shares;
 pub(crate) mod start;
 pub(crate) mod state_writer;

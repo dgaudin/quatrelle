@@ -5,6 +5,9 @@
 
 use super::*;
 
+mod agents;
+mod person;
+
 mod answer;
 mod indexing;
 mod pace;
@@ -13,6 +16,7 @@ pub use indexing::IndexWork;
 pub(crate) use indexing::SearchIndex;
 pub(crate) use pace::Pace;
 pub use pace::SearchClock;
+pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

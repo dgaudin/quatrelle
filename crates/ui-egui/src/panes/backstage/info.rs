@@ -29,7 +29,16 @@ fn shown<'a>(s: &'a Session, b: &Backstage) -> Option<&'a AccountState> {
 }
 
 /// The page: the account picker, which holds for every section, and the cards of the section `at`.
-pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mut Backstage, at: &str, acts: &mut Vec<Action>) {
+/// `has_files`: files can be saved and opened here; `agents`: what AI agents asked lately.
+pub(super) fn info(
+    s: &Session,
+    t: &Tokens,
+    (has_files, agents): (bool, &crate::app::Agents),
+    ui: &mut Ui,
+    b: &mut Backstage,
+    at: &str,
+    acts: &mut Vec<Action>,
+) {
     heading(ui, t, "Account information");
     ui.set_max_width(760.0);
     let Some(a) = shown(s, b) else {
@@ -70,6 +79,9 @@ pub(super) fn info(s: &Session, t: &Tokens, has_files: bool, ui: &mut Ui, b: &mu
         }
         _ => account(s, t, ui, a, acts),
     }
+
+    // What AI agents asked lately, whichever account (upstream #255).
+    super::options::agents_log(s, t, agents, ui);
 }
 
 /// Account settings: where it connects, and every change to it, each with its own button.

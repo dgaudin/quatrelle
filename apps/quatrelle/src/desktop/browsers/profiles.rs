@@ -18,7 +18,7 @@ use quatrelle_engine::is_profile_dir;
 use quatrelle_ui_egui::BrowserProfile;
 use serde_json::Value;
 
-use super::browsers::{CHROME, CHROMIUM, EDGE};
+use super::{CHROME, CHROMIUM, EDGE};
 
 /// The most of a `Local State` file read: a bigger one is not the browser's own, and has no
 /// profiles worth showing.

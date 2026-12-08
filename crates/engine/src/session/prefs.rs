@@ -24,6 +24,9 @@ pub use webex_rooms::*;
 /// Outlook offers the same range).
 pub const KEEP_DAYS: u32 = 730;
 
+/// The most commands AI agents may run without asking (upstream #255).
+pub const AGENTS_ALWAYS_MAX: usize = 200;
+
 /// How far the message read can be zoomed, in percent.
 pub const READING_ZOOM: std::ops::RangeInclusive<u16> = 50..=400;
 
@@ -427,6 +430,19 @@ pub struct Prefs {
     /// File › Options › Teams. Read from the settings as saved; at first (none saved), off with
     /// the ids of a local build. Always saved: ids the user erased stay erased.
     pub teams: quatrelle_model::pim::teams::TeamsSettings,
+    /// AI agents may use Quatrelle through its MCP server (upstream #255): read the mail,
+    /// calendar, tasks and people, and run the commands the user allows in the window. Off
+    /// until turned on (File › Options › AI agents).
+    pub agents: bool,
+    /// Agents may ask to run commands, each asked about in the window first. Off, they only
+    /// read.
+    pub agents_run: bool,
+    /// The commands agents may run without the window asking first (Always allow), by id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub agents_always: Vec<String>,
+    /// The accounts kept from agents, by id: what agents read leaves them out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub agents_hidden: Vec<String>,
     /// The items of saved lists that this version couldn't read (written by a newer one), as
     /// they were, by list name and place: put back where they were when the settings are saved
     /// again ([`Prefs::to_saved`]), so what a newer version saved isn't lost. Never saved itself.
@@ -468,6 +484,10 @@ impl Default for Prefs {
             compact: false,
             list_layout: ListLayout::Auto,
             todo_bar: true,
+            agents: false,
+            agents_run: false,
+            agents_always: Vec::new(),
+            agents_hidden: Vec::new(),
             todo_bar_parts: None,
             todo_bar_shares: None,
             confirm_permanent_delete: true,

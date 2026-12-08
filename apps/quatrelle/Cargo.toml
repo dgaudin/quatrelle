@@ -23,6 +23,9 @@ egui = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
+# AI agents in the open window (upstream #255): the control channel on loopback, its token and the
+# connection file `quatrelle-cli mcp` finds it by.
+craft-control = { workspace = true, features = ["agents"] }
 # The local UTC offset for message times.
 # The system's own zone and offset, now (its zoneinfo, or Windows' own zone mapped by jiff).
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }

@@ -200,7 +200,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 24, bottom: 32 }).show(ui, |ui| {
                 ui.set_max_width(820.0);
                 match b.page {
-                    Page::Info => info(s, &t, st.has_files, ui, &mut b, at, acts),
+                    Page::Info => info(s, &t, (st.has_files, &st.agents), ui, &mut b, at, acts),
                     Page::Open => open(s, &t, ui, &mut b, acts),
                     Page::Options => options(s, st, ui, at, acts),
                     Page::About => about(s, &t, &st.update, ui, acts),

@@ -41,6 +41,12 @@ pub struct Contact {
 const SAVED_WEIGHT: f64 = 32.0;
 
 impl Contact {
+    /// A contact of one address, nothing counted yet.
+    pub fn from_address(address: EmailAddress) -> Contact {
+        let name_folded = fold_word(&address.name).into_owned();
+        Contact { address, sent: 0, received: 0, last: 0, saved: false, name_folded }
+    }
+
     /// The name [folded](fold_word): lower case, its accents gone.
     pub fn name_folded(&self) -> &str {
         &self.name_folded

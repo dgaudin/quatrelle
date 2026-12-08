@@ -12,6 +12,8 @@
 //! Finding is a pure function over what the platform offers, so each platform's is tested on
 //! every platform.
 
+pub(crate) mod profiles;
+
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

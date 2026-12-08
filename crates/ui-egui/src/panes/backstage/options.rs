@@ -7,6 +7,7 @@
 use super::sections::Section;
 use super::*;
 
+mod agents;
 mod assistant;
 mod calendar;
 mod data;
@@ -20,6 +21,7 @@ mod webex;
 mod webex_rooms;
 mod work_hours;
 
+pub(super) use agents::log as agents_log;
 pub(crate) use teams::{forget_sign_out, sign_out_asked};
 
 /// The sections of Options, in the order of the column. Teams signs in with a browser on this
@@ -37,6 +39,7 @@ pub(super) fn sections() -> Vec<Section> {
         Section { id: "assistant", title: tl!("Assistant") },
         Section { id: "junk", title: tl!("Junk Email") },
         Section { id: "security", title: tl!("Security and privacy") },
+        Section { id: "agents", title: tl!("AI agents") },
         Section { id: "data", title: tl!("Data") },
     ]);
     out
@@ -53,6 +56,7 @@ pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &m
         "assistant" => assistant::assistant(s, &st.tokens, ui, acts),
         "junk" => junk::junk(s, st, ui, acts),
         "security" => safety::safety(s, st, ui, acts),
+        "agents" => agents::agents(s, &st.tokens, ui, acts),
         "data" => data::data(s, st, ui, acts),
         _ => general::general(s, st, ui, acts),
     }

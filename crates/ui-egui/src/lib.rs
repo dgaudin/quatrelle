@@ -59,7 +59,10 @@ use quatrelle_engine::model::{MessageKey, SyncStatus};
 use quatrelle_engine::{CalMode, Module, ReadingPane, SearchScope, Session};
 use serde_json::{Value, json};
 
-pub use app::{FramePart, MIN_WINDOW_SIZE, PrintWhat, WindowPlace, after_open, alt_codes, browser_claims_key, picked_input};
+pub use app::{
+    AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, FramePart, MIN_WINDOW_SIZE, PrintWhat, WindowPlace, after_open, alt_codes,
+    browser_claims_key, picked_input,
+};
 pub(crate) use app::{SearchDrop, cleaned_on_written_host, junk_menu, meeting_browser, meeting_profile, quick_steps_menu, scope_label};
 pub use dialogs::Dialog;
 use icons::Icon;
@@ -341,6 +344,7 @@ impl MailApp {
                 load_typefaces: Vec::new(),
                 conversations: Default::default(),
                 teams_queue: Default::default(),
+                agents: Default::default(),
             },
             picture_asks: Vec::new(),
             header_photos: Vec::new(),

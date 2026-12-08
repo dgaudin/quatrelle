@@ -18,6 +18,9 @@
 //!   read KEY                       print a message (KEY from `list`)
 //!   search QUERY                   search the cache (from:, subject:, has:attachment…)
 //!   send --to ADDR --subject S --body TEXT [--account ID] [--attach FILE]
+//!   mcp                            Quatrelle's MCP server for AI assistants, on stdin and stdout:
+//!                                  the open Quatrelle's window when it lets AI agents in (File ›
+//!                                  Options › AI agents), else this data folder read here
 //!   commands                       every engine command, as JSON
 //!   run [--online ACCOUNT] ID [JSON] [ID [JSON]]… [--timeout SECS]
 //!                                  run engine commands against the cache, in turn (their
@@ -72,6 +75,7 @@ macro_rules! errln {
 }
 
 // After the macros: the modules print with them.
+mod mcp;
 mod output;
 mod running;
 mod teams;
@@ -282,9 +286,15 @@ fn version_line() -> String {
 }
 
 /// The commands the CLI knows, besides `teams` (which opens no data folder) and the help.
-const COMMANDS: [&str; 13] = ["sample", "accounts", "commands", "add", "test", "sync", "rules", "list", "read", "source", "search", "send", "run"];
+const COMMANDS: [&str; 14] =
+    ["sample", "accounts", "commands", "add", "test", "sync", "rules", "list", "read", "source", "search", "send", "run", "mcp"];
 
 const RULES_USAGE: &str = "usage: quatrelle-cli rules audit [--account X] [--json] [--timeout N]";
+
+/// Open the data folder's store: the data files in `files`, as the app has them.
+pub(crate) fn open_store(root: &std::path::Path, files: &std::path::Path) -> Result<Store, String> {
+    Store::open_packed(root, files).map_err(|e| e.to_string())
+}
 
 fn run() -> Result<(), String> {
     // `args()` panics on an argument that isn't Unicode (a file name in another encoding).
@@ -325,7 +335,12 @@ fn run() -> Result<(), String> {
         (None, None) => quatrelle_engine::store::location::files_dir(&root),
         _ => root.join(quatrelle_engine::store::location::FILES_FOLDER),
     };
-    let store = Store::open_packed(&root, &files).map_err(|e| e.to_string())?;
+    // Quatrelle's MCP server (upstream #255): the open window's, else this data folder read here;
+    // the data files open only when it reads them itself.
+    if cmd == "mcp" {
+        return mcp::serve(root, files);
+    }
+    let store = open_store(&root, &files)?;
     if cmd == "sample" {
         let c = clock();
         let made = quatrelle_engine::sample::seed_if_empty_at(&store, c.now, i64::from(c.offset)).map_err(|e| e.to_string())?;
