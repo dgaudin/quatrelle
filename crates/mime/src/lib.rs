@@ -414,7 +414,9 @@ fn parse_as(raw: &[u8], read: fn(Option<AddressList<'_>>) -> Vec<EmailAddress>) 
         // Prefer the HTML version when the text part is an auto-generated stub.
         (_, Some(t), Some(h)) if t.trim().is_empty() => (html_to_text(&h), true),
         (true, Some(t), _) if !m.text_body().next().is_some_and(|p| is_html(&p)) => (tidy_text(&attachments::uuencode::without(&t)), real_html),
-        (_, _, Some(h)) => (attachments::uuencode::without(&html_to_text(&h)).into_owned(), true),
+        // Files written with uuencode are looked for in plain text parts only: an HTML part's
+        // text keeps every line its sender wrote.
+        (_, _, Some(h)) => (html_to_text(&h), true),
         (_, Some(t), None) => (tidy_text(&attachments::uuencode::without(&t)), false),
         _ => (String::new(), false),
     };

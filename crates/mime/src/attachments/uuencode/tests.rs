@@ -80,6 +80,11 @@ fn text_that_only_looks_like_one_stays_text() {
         "begin 644 a.txt\n#0V%T\nhello there\n`\nend\n",
         // Nothing between begin and end.
         "begin 644 a.txt\nend\n",
+        // No line of data: only the line of no bytes (`` ` ``, a space, or left empty). A sender
+        // would have an empty file listed under the name of their choice.
+        "begin 644 facture.pdf\n`\nend\n",
+        "begin 644 facture.pdf\n \nend\n",
+        "begin 644 facture.pdf\n\nend\n",
         // Not a mode.
         "begin 6x4 a.txt\n#0V%T\n`\nend\n",
         // No name.
@@ -93,6 +98,17 @@ fn text_that_only_looks_like_one_stays_text() {
         assert!(files(text).is_empty(), "{text:?}");
         assert_eq!(without(text), text);
     }
+}
+
+/// Only a plain text part is looked in for files: the text an HTML part is read as keeps every
+/// line its sender wrote, a block's too (nothing is listed for it, so nothing would show them).
+#[test]
+fn the_text_of_an_html_part_keeps_its_lines() {
+    let html = "<html><body><p>The file:</p><pre>begin 644 cat.txt\n#0V%T\n`\nend\n</pre><p>Bye</p></body></html>";
+    let raw = format!("From: a@example.com\r\nTo: b@example.com\r\nSubject: Files\r\nMIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n{html}");
+    let p = parse(raw.as_bytes()).unwrap();
+    assert!(p.attachments.is_empty(), "{:?}", p.attachments);
+    assert!(p.text.contains("begin 644 cat.txt") && p.text.contains("#0V%T") && p.text.contains("Bye"), "{}", p.text);
 }
 
 #[test]
@@ -121,9 +137,10 @@ fn files_read_from_one_text_are_capped() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
-    /// Whatever file is written into the text comes back as it was, the text around it as it was.
+    /// Whatever file is written into the text comes back as it was, the text around it as it was
+    /// (an empty one is text: it has no line of data).
     #[test]
-    fn a_file_comes_back_whole(data in proptest::collection::vec(any::<u8>(), 0..400), before in "[a-z ]{0,30}", after in "[a-z ]{0,30}") {
+    fn a_file_comes_back_whole(data in proptest::collection::vec(any::<u8>(), 1..400), before in "[a-z ]{0,30}", after in "[a-z ]{0,30}") {
         let text = format!("{before}\n{}{after}\n", encoded("f.bin", &data));
         prop_assert_eq!(files(&text), vec![UuFile { name: "f.bin".into(), data }]);
         prop_assert_eq!(without(&text).into_owned(), format!("{before}\n{after}\n"));

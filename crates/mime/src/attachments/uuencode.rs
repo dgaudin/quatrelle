@@ -106,7 +106,8 @@ fn begin_name(line: &str) -> Option<&str> {
 
 /// The bytes of a block whose data lines start at line `first`, and the line its `end` is on:
 /// data lines, then (most often) a line of no bytes, then `end`. `None` when a line on the way
-/// isn't uuencode, or `end` never comes.
+/// isn't uuencode, `end` never comes, or no line of data comes before it (a sender would have an
+/// empty file listed under the name of their choice).
 fn block_after(lines: &[(usize, &str)], first: usize) -> Option<(Vec<u8>, usize)> {
     let mut data = Vec::new();
     let mut i = first;
@@ -114,8 +115,8 @@ fn block_after(lines: &[(usize, &str)], first: usize) -> Option<(Vec<u8>, usize)
     let mut closed = false;
     while let Some(&(_, line)) = lines.get(i) {
         if line == "end" {
-            // `begin` straight before `end` says nothing of a file: it's text.
-            return (lines_read > 0 || closed).then_some((data, i));
+            // `begin` before `end` with no line of data between says nothing of a file: it's text.
+            return (lines_read > 0).then_some((data, i));
         }
         if closed {
             // After the line of no bytes, only `end`.
