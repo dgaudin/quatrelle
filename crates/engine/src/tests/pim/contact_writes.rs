@@ -422,3 +422,40 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     assert!(lines(&s).is_empty());
     done(s);
 }
+
+/// A contact's picture is checked by its bytes as well as the kind it says: bytes that aren't a
+/// PNG, JPEG, GIF or WebP picture, or that are another kind than the one said, are refused
+/// before anything is written (the card goes to its server, and other programs decode it).
+#[test]
+fn a_contacts_picture_is_checked_by_its_bytes() {
+    let mut s = sample_session("contact-picture-bytes");
+    let b64 = quatrelle_model::vcard::base64_encode;
+    let uri = |kind: &str, bytes: &[u8]| format!("data:image/{kind};base64,{}", b64(bytes));
+    let made = s.run("contact.create", &json!({"name": "Pat Lee", "emails": ["pat@x.example"]})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let png: &[u8] = b"\x89PNG\r\n\x1a\n-picture";
+    let jpeg: &[u8] = b"\xff\xd8\xff\xe0-picture";
+    let gif: &[u8] = b"GIF89a-picture";
+    let webp: &[u8] = b"RIFF\x10\0\0\0WEBPVP8 -picture";
+    for (kind, bytes) in [("png", png), ("jpeg", jpeg), ("gif", gif), ("webp", webp)] {
+        s.run("contact.update", &json!({"uid": uid, "photo": uri(kind, bytes)})).unwrap_or_else(|e| panic!("{kind}: {e}"));
+    }
+    for (kind, bytes) in [
+        ("png", &b"hi"[..]),
+        ("png", jpeg),
+        ("jpeg", png),
+        ("gif", webp),
+        ("webp", gif),
+        ("webp", &b"RIFF\x10\0\0\0WAVEfmt "[..]),
+        ("jpeg", &b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"[..]),
+    ] {
+        let e = s.run("contact.update", &json!({"uid": uid, "photo": uri(kind, bytes)})).unwrap_err();
+        assert!(matches!(e, CmdError::Params(_)), "{kind} {bytes:?}: {e}");
+        assert!(e.to_string().contains("picture"), "{e}");
+        let e = s.run("contact.create", &json!({"name": "Sam", "photo": uri(kind, bytes)})).unwrap_err();
+        assert!(matches!(e, CmdError::Params(_)), "{kind} {bytes:?}: {e}");
+    }
+    let kept = s.find_person(&uid).unwrap().card.photo.clone().and_then(|p| p.bytes(1 << 20));
+    assert_eq!(kept.as_deref(), Some(webp), "the last good one kept");
+    done(s);
+}

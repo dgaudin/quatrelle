@@ -178,7 +178,9 @@ pub(super) fn picture_kept(s: &Session, account: Option<&str>, uid: Option<&str>
 }
 
 /// A contact's picture as `contact.create` and `contact.update` take it: a `data:` URI of a PNG,
-/// JPEG, GIF or WebP picture in base64, its kind and bytes; `None` for "" (taken away).
+/// JPEG, GIF or WebP picture in base64, its kind and bytes; `None` for "" (taken away). The bytes
+/// must start as a picture of the kind said does: the card goes to its server, and other
+/// programs decode it.
 fn photo_of(x: &str) -> Result<Option<(&'static str, Vec<u8>)>, CmdError> {
     let x = x.trim();
     if x.is_empty() {
@@ -193,9 +195,25 @@ fn photo_of(x: &str) -> Result<Option<(&'static str, Vec<u8>)>, CmdError> {
     if data.len() > quatrelle_model::vcard::MAX_PHOTO.saturating_mul(2) {
         return Err(refused());
     }
-    let bytes =
-        quatrelle_model::vcard::base64_decode(data).filter(|b| !b.is_empty() && b.len() <= quatrelle_model::vcard::MAX_PHOTO).ok_or_else(refused)?;
+    let bytes = quatrelle_model::vcard::base64_decode(data)
+        .filter(|b| !b.is_empty() && b.len() <= quatrelle_model::vcard::MAX_PHOTO && picture_kind(b) == Some(kind))
+        .ok_or_else(refused)?;
     Ok(Some((kind, bytes)))
+}
+
+/// The kind of picture `bytes` start as (PNG, JPEG, GIF or WebP), by their signature.
+fn picture_kind(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG") {
+        Some("png")
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some("jpeg")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("gif")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Some("webp")
+    } else {
+        None
+    }
 }
 
 /// The name its parts make, as Outlook's Full Name: prefix, given, middle and family names,
