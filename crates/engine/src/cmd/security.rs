@@ -102,7 +102,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let encrypt = s.compose.as_ref().is_some_and(|c| c.encrypt);
             Ok(match reach {
                 None => json!({ "can": false, "setUp": false, "missing": [], "encrypt": encrypt }),
-                Some(r) => json!({ "can": r.everyone(), "setUp": true, "scheme": r.scheme, "missing": r.missing, "recipients": r.recipients, "encrypt": encrypt }),
+                Some(r) => {
+                    let short: Vec<_> = r.short.iter().map(|(email, bits)| json!({"email": email, "bits": bits})).collect();
+                    json!({ "can": r.everyone(), "setUp": true, "scheme": r.scheme, "missing": r.missing, "short": short, "recipients": r.recipients, "encrypt": encrypt })
+                }
             })
         })
         .params("{}"),

@@ -3262,3 +3262,11 @@ kind	Home	Privat
 	It was changed since you opened it. Save again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Speichern Sie erneut, um den Stand hier zu behalten.
 	Finish or close the dialog open in the main window first.	Schließen Sie zuerst den im Hauptfenster geöffneten Dialog ab oder schließen Sie ihn.
 	{name} – Task	{name} – Aufgabe
+	It can't be encrypted for {names}: key too short to keep it private	Für {names} nicht verschlüsselbar: Schlüssel zu kurz, um sie vertraulich zu halten
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Mit einem RSA-Schlüssel von {bits} Bit signiert, was nicht mehr viel beweist.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	sein Zertifikat wurde mit einem RSA-Schlüssel von {bits} Bit signiert, zu kurz, um dafür zu bürgen
+	the signature was made with an RSA key too short to prove who signed it	die Signatur wurde mit einem RSA-Schlüssel gemacht, der zu kurz ist, um zu beweisen, wer signiert hat
+	{who} ({bits} bits)	{who} ({bits} Bit)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	Der OpenPGP-Schlüssel von {who} hat {bits} Bit, zu kurz, um die Nachricht vertraulich zu halten: Bitten Sie um einen neuen Schlüssel, oder schalten Sie Verschlüsseln aus, um sie unverschlüsselt zu senden.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	Der Schlüssel von {who} hat {bits} Bit, zu kurz, um die Nachricht vertraulich zu halten: Bitten Sie um ein neues Zertifikat, oder schalten Sie Verschlüsseln aus, um sie unverschlüsselt zu senden.
+	it was made with an RSA key too short to prove who signed it	sie wurde mit einem RSA-Schlüssel gemacht, der zu kurz ist, um zu beweisen, wer signiert hat

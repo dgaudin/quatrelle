@@ -37,7 +37,7 @@ pub use cert::{CertInfo, Problem};
 pub use envelope::{Cipher, addressed_to, decrypt, decrypt_with, encrypt};
 pub use key::PrivateKey;
 pub use p12::read_p12;
-pub use sign::{Signed, carried, certificates, sign, sign_with, verify};
+pub use sign::{Signed, Weakness, carried, certificates, sign, sign_with, verify};
 
 /// Larger CMS than this isn't read (a message's size limit is far below it).
 pub const CMS_MAX: usize = 64 << 20;
@@ -60,6 +60,13 @@ pub enum Error {
     /// One error for every way decrypting can fail.
     #[error("it can't be decrypted with your certificate")]
     Decrypt,
+    /// A recipient's RSA key is under [`cert::RSA_MIN_BITS`]: nothing is encrypted to it.
+    #[error("{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or send without encryption")]
+    ShortKey { who: String, bits: usize },
+    /// The signer's RSA key is under [`cert::RSA_BROKEN_BELOW_BITS`]: its signature proves
+    /// nothing, whatever it covers.
+    #[error("the signature was made with an RSA key too short to prove who signed it")]
+    ShortSignature,
 }
 
 /// A certificate with its private key, as a `.p12` file holds it.

@@ -20,6 +20,7 @@ mod writing;
 pub use people::{Learn, Learnt, PEOPLE_DOC, PEOPLE_MAX, PeopleKeys, PersonKey};
 pub(crate) use people::{OfferedKey, offered};
 pub(crate) use reading::Step;
+pub(crate) use writing::short_certificate;
 pub use writing::{NO_KEY_TO_ENCRYPT, Reach, Scheme};
 
 /// An account's own OpenPGP keys and settings (the account document `pgp.json`).

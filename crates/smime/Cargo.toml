@@ -48,3 +48,6 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 getrandom = { version = "0.4", features = ["sys_rng"] }
+# Short RSA keys for the tests (rsa 0.10 makes none under 1024 bits), from a seeded generator.
+rsa09 = { package = "rsa", version = "0.9" }
+rand_chacha = "0.3"

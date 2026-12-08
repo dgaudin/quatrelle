@@ -3258,3 +3258,11 @@ kind	Home	Privé
 	It was changed since you opened it. Save again to keep what's here instead.	Het is gewijzigd sinds u het opende. Sla opnieuw op om te houden wat hier staat.
 	Finish or close the dialog open in the main window first.	Rond eerst het dialoogvenster af dat in het hoofdvenster openstaat, of sluit het.
 	{name} – Task	{name} – Taak
+	It can't be encrypted for {names}: key too short to keep it private	Kan niet worden versleuteld voor {names}: sleutel te kort om het privé te houden
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Ondertekend met een RSA-sleutel van {bits} bits, wat niet veel meer bewijst.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	het certificaat is ondertekend met een RSA-sleutel van {bits} bits, te kort om ervoor in te staan
+	the signature was made with an RSA key too short to prove who signed it	de handtekening is gemaakt met een RSA-sleutel die te kort is om te bewijzen wie ondertekende
+	{who} ({bits} bits)	{who} ({bits} bits)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	De OpenPGP-sleutel van {who} is {bits} bits, te kort om het bericht privé te houden: vraag om een nieuwe sleutel, of zet Versleutelen uit om het onversleuteld te verzenden.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	De sleutel van {who} is {bits} bits, te kort om het bericht privé te houden: vraag om een nieuw certificaat, of zet Versleutelen uit om het onversleuteld te verzenden.
+	it was made with an RSA key too short to prove who signed it	hij is gemaakt met een RSA-sleutel die te kort is om te bewijzen wie ondertekende

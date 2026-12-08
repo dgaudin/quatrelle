@@ -3262,3 +3262,11 @@ kind	Home	Domicile
 	It was changed since you opened it. Save again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Enregistrez à nouveau pour garder ce qui est ici.
 	Finish or close the dialog open in the main window first.	Terminez ou fermez d'abord la boîte de dialogue ouverte dans la fenêtre principale.
 	{name} – Task	{name} – Tâche
+	It can't be encrypted for {names}: key too short to keep it private	Il ne peut pas être chiffré pour {names} : clé trop courte pour le garder privé
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Signé avec une clé RSA à {bits} bits, qui ne prouve plus grand-chose.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	son certificat a été signé avec une clé RSA à {bits} bits, trop courte pour s'en porter garante
+	the signature was made with an RSA key too short to prove who signed it	la signature a été faite avec une clé RSA trop courte pour prouver qui l'a signée
+	{who} ({bits} bits)	{who} ({bits} bits)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who} a une clé OpenPGP à {bits} bits, trop courte pour garder le message privé : demandez-lui une nouvelle clé, ou désactivez Chiffrer pour l'envoyer sans chiffrement.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who} a une clé à {bits} bits, trop courte pour garder le message privé : demandez-lui un nouveau certificat, ou désactivez Chiffrer pour l'envoyer sans chiffrement.
+	it was made with an RSA key too short to prove who signed it	elle a été faite avec une clé RSA trop courte pour prouver qui l'a signée

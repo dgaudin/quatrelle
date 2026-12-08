@@ -3266,3 +3266,11 @@ kind	Home	المنزل
 	It was changed since you opened it. Save again to keep what's here instead.	تغيّر منذ أن فتحته. احفظ مرة أخرى للإبقاء على ما هنا بدلًا منه.
 	Finish or close the dialog open in the main window first.	أكمل مربع الحوار المفتوح في النافذة الرئيسية أو أغلقه أولًا.
 	{name} – Task	{name} – مهمة
+	It can't be encrypted for {names}: key too short to keep it private	لا يمكن تشفيرها لـ {names}: المفتاح أقصر من أن يحفظ سرّيتها
+	Signed with an RSA key of {bits} bits, which no longer proves much.	موقّعة بمفتاح RSA طوله {bits} بت، لم يعد يثبت الكثير.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	شهادتها موقّعة بمفتاح RSA طوله {bits} بت، أقصر من أن يضمنها
+	the signature was made with an RSA key too short to prove who signed it	التوقيع صُنع بمفتاح RSA أقصر من أن يثبت من وقّع
+	{who} ({bits} bits)	{who} ({bits} بت)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	مفتاح OpenPGP لدى {who} طوله {bits} بت، أقصر من أن يحفظ سرّية الرسالة: اطلب منه مفتاحًا جديدًا، أو أوقف «تشفير» لإرسالها دون تشفير.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	مفتاح {who} طوله {bits} بت، أقصر من أن يحفظ سرّية الرسالة: اطلب منه شهادة جديدة، أو أوقف «تشفير» لإرسالها دون تشفير.
+	it was made with an RSA key too short to prove who signed it	صُنع بمفتاح RSA أقصر من أن يثبت من وقّع

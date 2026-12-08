@@ -3262,3 +3262,11 @@ kind	Home	Particular
 	It was changed since you opened it. Save again to keep what's here instead.	Cambió después de abrirlo. Guarde de nuevo para conservar lo que hay aquí.
 	Finish or close the dialog open in the main window first.	Termine o cierre primero el cuadro de diálogo abierto en la ventana principal.
 	{name} – Task	{name} – Tarea
+	It can't be encrypted for {names}: key too short to keep it private	No se puede cifrar para {names}: clave demasiado corta para mantenerlo privado
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Firmado con una clave RSA de {bits} bits, que ya no demuestra mucho.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	su certificado se firmó con una clave RSA de {bits} bits, demasiado corta para avalarlo
+	the signature was made with an RSA key too short to prove who signed it	la firma se hizo con una clave RSA demasiado corta para demostrar quién firmó
+	{who} ({bits} bits)	{who} ({bits} bits)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	La clave OpenPGP de {who} tiene {bits} bits, demasiado corta para mantener el mensaje privado: pídele una clave nueva, o desactiva Cifrar para enviarlo sin cifrar.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	La clave de {who} tiene {bits} bits, demasiado corta para mantener el mensaje privado: pídele un certificado nuevo, o desactiva Cifrar para enviarlo sin cifrar.
+	it was made with an RSA key too short to prove who signed it	se hizo con una clave RSA demasiado corta para demostrar quién firmó

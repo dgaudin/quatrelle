@@ -125,6 +125,16 @@ pub enum PgpSignature {
     Unknown { key_id: String },
 }
 
+/// Why a signature that holds no longer proves much (S/MIME's or OpenPGP's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Weakness {
+    /// Its digest is SHA-1 (or older).
+    Sha1,
+    /// It was made with an RSA key of this many bits, under 2048.
+    ShortKey(usize),
+}
+
 /// What [`PgpWork`] just did to the account's keys (its key's fingerprint).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "camelCase")]

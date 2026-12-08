@@ -12,6 +12,7 @@
 //! (CBC, unsigned) says so.
 
 use quatrelle_model::Private;
+use quatrelle_model::job::Weakness;
 use quatrelle_smime as smime;
 
 use super::*;
@@ -134,6 +135,10 @@ pub enum Lock {
     NoKey(Vec<String>),
 }
 
+/// Why a signature isn't accepted when the signer's RSA key is too short to prove anything (under
+/// 1024 bits), S/MIME's or OpenPGP's.
+pub const SHORT_KEY_SIGNATURE: &str = "it was made with an RSA key too short to prove who signed it";
+
 /// A signed message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignedBy {
@@ -146,8 +151,9 @@ pub struct SignedBy {
     /// account's own).
     pub learnt: Option<Learnt>,
     pub at: Option<i64>,
-    /// Made with SHA-1.
-    pub weak: bool,
+    /// Why it no longer proves much, though it holds (empty: it does): SHA-1, or an RSA key
+    /// under 2048 bits.
+    pub weak: Vec<Weakness>,
     /// Whether its authority withdrew its certificate, when asked (File › Options › Safety).
     pub revocation: Option<RevocationCheck>,
 }
@@ -471,20 +477,28 @@ impl Session {
                     key: None,
                     learnt: None,
                     at: signed.signed_at,
-                    weak: signed.weak,
+                    weak: signed
+                        .weak
+                        .iter()
+                        .map(|w| match w {
+                            smime::Weakness::Sha1 => Weakness::Sha1,
+                            smime::Weakness::ShortKey(bits) => Weakness::ShortKey(*bits),
+                        })
+                        .collect(),
                     revocation,
                 }
             }
             Err(e) => SignedBy {
                 seal: Seal::Broken(match e {
                     smime::Error::BadSignature => "the message was changed after it was signed, or the signature isn't the sender's".into(),
+                    smime::Error::ShortSignature => SHORT_KEY_SIGNATURE.into(),
                     other => other.to_string(),
                 }),
                 cert: None,
                 key: None,
                 learnt: None,
                 at: None,
-                weak: false,
+                weak: Vec::new(),
                 revocation: None,
             },
         }

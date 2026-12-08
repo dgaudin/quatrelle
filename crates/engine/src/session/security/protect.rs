@@ -40,6 +40,10 @@ impl Session {
             for r in recipients {
                 match self.cert_for(&c.account, r) {
                     Some((cert, reads_gcm)) => {
+                        // A key too short could be broken, and the message read by whoever did.
+                        if let Some(bits) = pgp::short_certificate(&cert) {
+                            return Err(CmdError::Params(smime::Error::ShortKey { who: r.clone(), bits }.to_string()));
+                        }
                         gcm &= reads_gcm;
                         encrypt_to.push(cert);
                     }
@@ -68,6 +72,11 @@ impl Session {
                 )));
             }
             // The Sent copy reads too.
+            if let Some(bits) = pgp::short_certificate(&own) {
+                return Err(CmdError::Params(format!(
+                    "your certificate's key is {bits} bits, too short to keep the message private: replace it in File › Info › Security, or send without encryption"
+                )));
+            }
             encrypt_to.push(own);
         }
         let job = Job::Protect {

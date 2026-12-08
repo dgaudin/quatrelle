@@ -3270,3 +3270,11 @@ kind	Home	住宅
 	It was changed since you opened it. Save again to keep what's here instead.	打开后它已被更改。再次保存以保留这里的内容。
 	Finish or close the dialog open in the main window first.	请先完成或关闭主窗口中打开的对话框。
 	{name} – Task	{name} – 任务
+	It can't be encrypted for {names}: key too short to keep it private	无法为 {names} 加密：密钥太短，无法保密
+	Signed with an RSA key of {bits} bits, which no longer proves much.	使用 {bits} 位的 RSA 密钥签名，已不太可靠。
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	其证书由 {bits} 位的 RSA 密钥签署，太短，无法为其担保
+	the signature was made with an RSA key too short to prove who signed it	签名所用的 RSA 密钥太短，无法证明是谁签的
+	{who} ({bits} bits)	{who}（{bits} 位）
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who} 的 OpenPGP 密钥只有 {bits} 位，太短，无法为邮件保密：请对方提供新密钥，或关闭“加密”以不加密发送。
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who} 的密钥只有 {bits} 位，太短，无法为邮件保密：请对方提供新证书，或关闭“加密”以不加密发送。
+	it was made with an RSA key too short to prove who signed it	所用的 RSA 密钥太短，无法证明是谁签的

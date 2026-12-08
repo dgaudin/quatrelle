@@ -3260,3 +3260,11 @@ kind	Home	집
 	It was changed since you opened it. Save again to keep what's here instead.	연 후에 변경되었습니다. 여기에 있는 내용을 유지하려면 다시 저장하세요.
 	Finish or close the dialog open in the main window first.	먼저 기본 창에 열려 있는 대화 상자를 완료하거나 닫으세요.
 	{name} – Task	{name} – 작업
+	It can't be encrypted for {names}: key too short to keep it private	{names}에게는 암호화할 수 없습니다: 키가 너무 짧아 비밀을 지킬 수 없음
+	Signed with an RSA key of {bits} bits, which no longer proves much.	{bits}비트 RSA 키로 서명되어 더 이상 신뢰도가 높지 않습니다.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	인증서가 {bits}비트 RSA 키로 서명되어 보증하기에는 너무 짧습니다
+	the signature was made with an RSA key too short to prove who signed it	서명이 너무 짧은 RSA 키로 만들어져 누가 서명했는지 증명할 수 없습니다
+	{who} ({bits} bits)	{who} ({bits}비트)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who}의 OpenPGP 키는 {bits}비트로, 메시지의 비밀을 지키기에는 너무 짧습니다. 새 키를 요청하거나, 암호화하지 않고 보내려면 암호화를 끄세요.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who}의 키는 {bits}비트로, 메시지의 비밀을 지키기에는 너무 짧습니다. 새 인증서를 요청하거나, 암호화하지 않고 보내려면 암호화를 끄세요.
+	it was made with an RSA key too short to prove who signed it	너무 짧은 RSA 키로 만들어져 누가 서명했는지 증명할 수 없습니다

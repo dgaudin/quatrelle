@@ -86,6 +86,10 @@ pub fn encrypt(content: &[u8], recipients: &[Vec<u8>], cipher: Cipher, rng: &mut
         if spki.algorithm.oid != oids::RSA_ENCRYPTION {
             return Err(Error::Unsupported(format!("encrypting to {}'s kind of key", cert::info(r).map(|i| i.name).unwrap_or_default())));
         }
+        // A key too short could be broken, and the message read by whoever did.
+        if let Some(bits) = cert::rsa_bits(spki).filter(|b| *b < cert::RSA_MIN_BITS) {
+            return Err(Error::ShortKey { who: cert::info(r).map(|i| i.name).unwrap_or_default(), bits });
+        }
         let public = cert::public_rsa(spki).ok_or(Error::Malformed("a recipient's key can't be read"))?;
         let wrapped = public.encrypt(rng, rsa::Pkcs1v15Encrypt, &key).map_err(|_| Error::Malformed("the key can't be encrypted"))?;
         let ktri = KeyTransRecipientInfo {

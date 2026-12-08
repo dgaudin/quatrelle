@@ -3273,3 +3273,11 @@ kind	Home	住家
 	It was changed since you opened it. Save again to keep what's here instead.	開啟後它已被變更。再次儲存以保留這裡的內容。
 	Finish or close the dialog open in the main window first.	請先完成或關閉主視窗中開啟的對話方塊。
 	{name} – Task	{name} – 任務
+	It can't be encrypted for {names}: key too short to keep it private	無法為 {names} 加密：金鑰太短，無法保密
+	Signed with an RSA key of {bits} bits, which no longer proves much.	使用 {bits} 位元的 RSA 金鑰簽署，已不太可靠。
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	其憑證由 {bits} 位元的 RSA 金鑰簽署，太短，無法為其擔保
+	the signature was made with an RSA key too short to prove who signed it	簽章所用的 RSA 金鑰太短，無法證明是誰簽的
+	{who} ({bits} bits)	{who}（{bits} 位元）
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who} 的 OpenPGP 金鑰只有 {bits} 位元，太短，無法為郵件保密：請對方提供新金鑰，或關閉「加密」以不加密寄出。
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who} 的金鑰只有 {bits} 位元，太短，無法為郵件保密：請對方提供新憑證，或關閉「加密」以不加密寄出。
+	it was made with an RSA key too short to prove who signed it	所用的 RSA 金鑰太短，無法證明是誰簽的

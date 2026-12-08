@@ -9,7 +9,7 @@
 //! in memory only (as S/MIME's), never in the cache or the search index; mail encrypted to none
 //! of the account's keys says so ([`Lock::NoKey`]).
 
-use quatrelle_model::job::{NOT_FOR_YOU, PgpSignature};
+use quatrelle_model::job::{NOT_FOR_YOU, PgpSignature, Weakness};
 
 use super::*;
 
@@ -41,7 +41,7 @@ fn as_signature(c: openpgp::Check) -> PgpSignature {
 }
 
 fn broken(why: String) -> SignedBy {
-    SignedBy { seal: Seal::Broken(why), cert: None, key: None, learnt: None, at: None, weak: false, revocation: None }
+    SignedBy { seal: Seal::Broken(why), cert: None, key: None, learnt: None, at: None, weak: Vec::new(), revocation: None }
 }
 
 /// What a check made here gives back: what it read (the text, for a signed text), and what its
@@ -107,11 +107,19 @@ impl Session {
                     Some(how) if !how.vouched() => Seal::Unverified,
                     _ => Seal::Trusted,
                 };
-                SignedBy { seal, cert: None, key: info, learnt, at: *at, weak: *weak, revocation: None }
+                SignedBy {
+                    seal,
+                    cert: None,
+                    key: info,
+                    learnt,
+                    at: *at,
+                    weak: if *weak { vec![Weakness::Sha1] } else { Vec::new() },
+                    revocation: None,
+                }
             }
             PgpSignature::Bad => broken("the message was changed after it was signed, or the signature isn't the sender's".into()),
             PgpSignature::Unknown { key_id } => {
-                SignedBy { seal: Seal::UnknownKey(key_id.clone()), cert: None, key: None, learnt: None, at: None, weak: false, revocation: None }
+                SignedBy { seal: Seal::UnknownKey(key_id.clone()), cert: None, key: None, learnt: None, at: None, weak: Vec::new(), revocation: None }
             }
         }
     }

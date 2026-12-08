@@ -7,6 +7,7 @@
 //! (green only for a key the user imported or confirmed: one that came with the mail isn't proof
 //! of who sent it), and that it changed.
 
+use quatrelle_engine::model::job::Weakness;
 use quatrelle_engine::{Learnt, Lock, Reading, RevocationCheck, Seal, Security, smime};
 
 use super::*;
@@ -32,7 +33,7 @@ fn problem(s: &Session, p: &smime::Problem, pgp: bool) -> String {
                 return tf!("its key is for {addresses}, not for the sender", addresses = addresses);
             }
             smime::Problem::Revoked(at) => return tf!("its owner withdrew the key on {date}", date = when(s, *at)),
-            smime::Problem::UnknownIssuer | smime::Problem::NotForEmail => {}
+            smime::Problem::UnknownIssuer | smime::Problem::NotForEmail | smime::Problem::ShortIssuerKey(_) => {}
         }
     }
     match p {
@@ -47,6 +48,9 @@ fn problem(s: &Session, p: &smime::Problem, pgp: bool) -> String {
         }
         smime::Problem::NotForEmail => tl!("its certificate isn't for signing email").to_string(),
         smime::Problem::Revoked(at) => tf!("its authority withdrew its certificate on {date}", date = when(s, *at)),
+        smime::Problem::ShortIssuerKey(bits) => {
+            tf!("its certificate was signed with an RSA key of {bits} bits, too short to vouch for it", bits = bits)
+        }
     }
 }
 
@@ -185,8 +189,12 @@ pub(super) fn security_bar(s: &Session, t: &Tokens, ui: &mut Ui, r: &Reading, se
         Some(RevocationCheck::Unknown(why)) => Some(tf!("Whether the certificate was withdrawn couldn't be checked: {why}.", why = tl!(why))),
         None => None,
     };
-    let weak = signed.weak.then(|| tl!("Signed with SHA-1, which no longer proves much.").to_string());
-    let notes: Vec<String> = [weak, checked, came.map(str::to_string)].into_iter().flatten().collect();
+    // Why it no longer proves much, each reason said.
+    let weak = signed.weak.iter().map(|w| match w {
+        Weakness::Sha1 => tl!("Signed with SHA-1, which no longer proves much.").to_string(),
+        Weakness::ShortKey(bits) => tf!("Signed with an RSA key of {bits} bits, which no longer proves much.", bits = bits),
+    });
+    let notes: Vec<String> = weak.chain([checked, came.map(str::to_string)].into_iter().flatten()).collect();
     let weak = (!notes.is_empty()).then(|| notes.join("\n"));
     match &signed.seal {
         Seal::Trusted => {

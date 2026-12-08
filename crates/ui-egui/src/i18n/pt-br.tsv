@@ -3261,3 +3261,11 @@ kind	Home	Residencial
 	It was changed since you opened it. Save again to keep what's here instead.	Foi alterado depois que você o abriu. Salve de novo para manter o que está aqui.
 	Finish or close the dialog open in the main window first.	Conclua ou feche primeiro a caixa de diálogo aberta na janela principal.
 	{name} – Task	{name} – Tarefa
+	It can't be encrypted for {names}: key too short to keep it private	Não dá para criptografar para {names}: chave curta demais para manter a privacidade
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Assinada com uma chave RSA de {bits} bits, que já não prova muita coisa.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	o certificado foi assinado com uma chave RSA de {bits} bits, curta demais para garanti-lo
+	the signature was made with an RSA key too short to prove who signed it	a assinatura foi feita com uma chave RSA curta demais para provar quem assinou
+	{who} ({bits} bits)	{who} ({bits} bits)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	A chave OpenPGP de {who} tem {bits} bits, curta demais para manter a mensagem privada: peça uma chave nova, ou desative Criptografar para enviar sem criptografia.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	A chave de {who} tem {bits} bits, curta demais para manter a mensagem privada: peça um certificado novo, ou desative Criptografar para enviar sem criptografia.
+	it was made with an RSA key too short to prove who signed it	foi feita com uma chave RSA curta demais para provar quem assinou

@@ -6,6 +6,7 @@
 use super::*;
 
 mod hostile;
+mod short_rsa;
 
 /// The fixtures were made on 2026-10-24; their certificates run for two years.
 const NOW: i64 = 1_792_900_000;
@@ -61,7 +62,7 @@ fn openssl_signatures_verify() {
         let who = cert::info(&signed.signer).unwrap();
         assert!(who.name == "ana" || who.name == "zoe", "{name}: {}", who.name);
         assert!(signed.signed_at.is_some_and(|t| (t - NOW).abs() < 86_400 * 30), "{name}");
-        assert!(!signed.weak);
+        assert!(signed.weak.is_empty());
         assert!(signed.reads.contains(&oids::AES256_CBC), "{name}: OpenSSL says what it reads");
     }
     // The content carried in the signature comes out.

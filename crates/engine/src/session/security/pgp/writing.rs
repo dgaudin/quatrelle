@@ -44,8 +44,11 @@ pub struct Reach {
     /// What it would be encrypted with ([`Scheme::Smime`] or [`Scheme::Pgp`]).
     pub scheme: Scheme,
     /// Its recipients who can't receive it so: no certificate or key known for them that can be
-    /// encrypted to now (an OpenPGP key run out or withdrawn doesn't count).
+    /// encrypted to now (an OpenPGP key run out or withdrawn doesn't count, nor a certificate whose
+    /// RSA key is too short to keep mail private).
     pub missing: Vec<String>,
+    /// Of those, the ones whose key is RSA too short (under 2048 bits), with its length in bits.
+    pub short: Vec<(String, usize)>,
     /// How many different recipients it has.
     pub recipients: usize,
 }
@@ -55,6 +58,12 @@ impl Reach {
     pub fn everyone(&self) -> bool {
         self.recipients > 0 && self.missing.is_empty()
     }
+}
+
+/// The length in bits of a certificate's RSA key (DER), when it's too short to keep mail private
+/// (under [`smime::cert::RSA_MIN_BITS`]): nothing is encrypted to it.
+pub(crate) fn short_certificate(cert: &[u8]) -> Option<usize> {
+    smime::cert::rsa_key_bits(cert).filter(|bits| *bits < smime::cert::RSA_MIN_BITS)
 }
 
 /// A digest of what a [`Reach`] is worked out from, to work it out again only when that changes.
@@ -98,12 +107,35 @@ impl Session {
         recipients
             .iter()
             .filter(|r| match scheme {
-                Scheme::Smime => self.cert_for(account, r).is_none(),
+                Scheme::Smime => self.cert_for(account, r).is_none_or(|(cert, _)| short_certificate(&cert).is_some()),
                 Scheme::Pgp => self.pgp_key_for(account, r).is_none(),
                 Scheme::Auto => true,
             })
             .cloned()
             .collect()
+    }
+
+    /// Of `missing` (recipients that can't receive mail encrypted with `scheme`), those whose
+    /// key is RSA too short to keep mail private, with its length in bits.
+    fn too_short(&self, account: &str, missing: &[String], scheme: Scheme) -> Vec<(String, usize)> {
+        missing
+            .iter()
+            .filter_map(|r| {
+                let bits = match scheme {
+                    Scheme::Smime => self.cert_for(account, r).and_then(|(cert, _)| short_certificate(&cert)),
+                    Scheme::Pgp | Scheme::Auto => None,
+                };
+                bits.map(|b| (r.clone(), b))
+            })
+            .collect()
+    }
+
+    /// Whether `c` can go encrypted with `scheme` to each of `recipients`: who can't, and whose
+    /// key is too short.
+    fn reach(&self, c: &Compose, recipients: &[String], scheme: Scheme) -> Reach {
+        let missing = self.unreachable(&c.account, recipients, scheme);
+        let short = self.too_short(&c.account, &missing, scheme);
+        Reach { scheme, missing, short, recipients: recipients.len() }
     }
 
     /// Which protection `c` gets: `None` when its account has neither a certificate nor a key of
@@ -320,7 +352,7 @@ impl Session {
             Some((was, r)) if *was == d => r.clone(),
             _ => {
                 let recipients = Self::compose_recipients(c);
-                let r = Reach { scheme, missing: self.unreachable(&c.account, &recipients, scheme), recipients: recipients.len() };
+                let r = self.reach(c, &recipients, scheme);
                 self.pgp.reach = Some((d, r.clone()));
                 r
             }

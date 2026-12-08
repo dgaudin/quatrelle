@@ -3262,3 +3262,11 @@ kind	Home	Домашний
 	It was changed since you opened it. Save again to keep what's here instead.	Это изменено после того, как вы это открыли. Сохраните ещё раз, чтобы оставить то, что здесь.
 	Finish or close the dialog open in the main window first.	Сначала завершите или закройте диалог, открытый в главном окне.
 	{name} – Task	{name} – Задача
+	It can't be encrypted for {names}: key too short to keep it private	Для {names} зашифровать нельзя: ключ слишком короткий, чтобы сохранить тайну
+	Signed with an RSA key of {bits} bits, which no longer proves much.	Подписано ключом RSA длиной {bits} бит, который уже мало что доказывает.
+	its certificate was signed with an RSA key of {bits} bits, too short to vouch for it	его сертификат подписан ключом RSA длиной {bits} бит — слишком коротким, чтобы за него ручаться
+	the signature was made with an RSA key too short to prove who signed it	подпись сделана ключом RSA, слишком коротким, чтобы доказать, кто подписал
+	{who} ({bits} bits)	{who} ({bits} бит)
+	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	Ключ OpenPGP у {who} длиной {bits} бит — слишком короткий, чтобы сохранить письмо в тайне: попросите новый ключ или выключите «Зашифровать», чтобы отправить без шифрования.
+	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	Ключ у {who} длиной {bits} бит — слишком короткий, чтобы сохранить письмо в тайне: попросите новый сертификат или выключите «Зашифровать», чтобы отправить без шифрования.
+	it was made with an RSA key too short to prove who signed it	она сделана ключом RSA, слишком коротким, чтобы доказать, кто подписал

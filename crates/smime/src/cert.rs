@@ -18,6 +18,15 @@ use crate::{Error, oids};
 
 mod constraints;
 
+/// The shortest RSA key relied on, in bits: mail isn't encrypted to a shorter one, a signature
+/// made with one is weak, and a certificate signed by one isn't vouched for. TLS connections
+/// already refuse shorter keys.
+pub const RSA_MIN_BITS: usize = 2048;
+
+/// Under this many bits, an RSA key proves nothing: a signature made with it doesn't hold.
+/// RSA-896 was factored in 2026, and RSA-1024 is within reach of large GPU farms.
+pub const RSA_BROKEN_BELOW_BITS: usize = 1024;
+
 /// What a certificate says, for showing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CertInfo {
@@ -52,6 +61,9 @@ pub enum Problem {
     NotForEmail,
     /// Its authority withdrew it, at this time ([`crate::revocation`]).
     Revoked(i64),
+    /// An authority on its chain signs with an RSA key of this many bits, under
+    /// [`RSA_MIN_BITS`]: too short to vouch for anyone.
+    ShortIssuerKey(usize),
 }
 
 pub(crate) fn parse(der_bytes: &[u8]) -> Result<Certificate, Error> {
@@ -133,8 +145,7 @@ fn text(v: &der::Any) -> Option<String> {
 fn key_description(c: &Certificate) -> String {
     let spki = c.tbs_certificate().subject_public_key_info();
     if spki.algorithm.oid == oids::RSA_ENCRYPTION {
-        let bits = public_rsa(spki).map(|k| rsa::traits::PublicKeyParts::size(&k) * 8).unwrap_or(0);
-        return format!("RSA {bits}");
+        return format!("RSA {}", rsa_bits(spki).unwrap_or(0));
     }
     if spki.algorithm.oid == oids::EC_PUBLIC_KEY {
         let curve = spki.algorithm.parameters.as_ref().and_then(|p| p.decode_as::<ObjectIdentifier>().ok());
@@ -145,6 +156,26 @@ fn key_description(c: &Certificate) -> String {
         };
     }
     spki.algorithm.oid.to_string()
+}
+
+/// The length in bits of the RSA key in `spki` (its modulus, as written, leading zeros left
+/// out), whatever its length: `None` when it isn't one, or can't be read.
+pub(crate) fn rsa_bits(spki: &spki::SubjectPublicKeyInfoOwned) -> Option<usize> {
+    use der::Decode as _;
+    if spki.algorithm.oid != oids::RSA_ENCRYPTION {
+        return None;
+    }
+    let key = rsa::pkcs1::RsaPublicKeyRef::from_der(spki.subject_public_key.raw_bytes()).ok()?;
+    let n = key.modulus.as_bytes();
+    let skip = n.iter().take_while(|b| **b == 0).count();
+    let first = *n.get(skip)?;
+    let rest = n.len().checked_sub(skip)?.checked_sub(1)?;
+    rest.checked_mul(8)?.checked_add(8usize.checked_sub(first.leading_zeros() as usize)?)
+}
+
+/// The length in bits of the RSA key of the certificate `cert` (DER): `None` when it isn't one.
+pub fn rsa_key_bits(cert: &[u8]) -> Option<usize> {
+    rsa_bits(parse(cert).ok()?.tbs_certificate().subject_public_key_info())
 }
 
 pub(crate) fn public_rsa(spki: &spki::SubjectPublicKeyInfoOwned) -> Option<rsa::PublicKey> {
@@ -205,6 +236,11 @@ pub(crate) fn signature_holds(
     let hashed = hash.digest(message);
     let key = &spki.algorithm.oid;
     if *key == oids::RSA_ENCRYPTION {
+        // A key too short proves nothing, whatever the signature (the rsa crate reads none under
+        // 1024 bits either, but that's its choice to change).
+        if rsa_bits(spki).is_none_or(|bits| bits < RSA_BROKEN_BELOW_BITS) {
+            return false;
+        }
         let Some(k) = public_rsa(spki) else { return false };
         let ok = match (is_pss, hash) {
             (false, Hash::Sha1) => k.verify(rsa::Pkcs1v15Sign::new::<sha1::Sha1>(), &hashed, signature),
@@ -396,6 +432,12 @@ pub fn check_with_path(signer: &[u8], others: &[Vec<u8>], roots: &[Vec<u8>], now
             break;
         }
         below = below.saturating_add(1);
+        // Its signature holds, but a key that short could have been broken to make it.
+        if let Some(bits) = rsa_bits(cand.tbs_certificate().subject_public_key_info()).filter(|b| *b < RSA_MIN_BITS)
+            && !problems.contains(&Problem::ShortIssuerKey(bits))
+        {
+            problems.push(Problem::ShortIssuerKey(bits));
+        }
         if let Err(p) = in_date(cand, now)
             && !problems.contains(&p)
         {

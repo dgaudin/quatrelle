@@ -184,7 +184,11 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     // Encrypted with OpenPGP, to someone without a key it can be encrypted to: not sent, and
     // said whom for (the engine refuses it too). S/MIME says its own (Exchange's address book
     // may have the certificate).
-    let no_key_for = reach.as_ref().filter(|r| r.scheme == quatrelle_engine::Scheme::Pgp && !r.missing.is_empty()).map(|r| r.missing.join(", "));
+    let no_key_for =
+        reach.as_ref().filter(|r| r.scheme == quatrelle_engine::Scheme::Pgp).map(without_short).filter(|m| !m.is_empty()).map(|m| m.join(", "));
+    // Either way, to someone whose key is RSA too short to keep it private: not sent, and said
+    // whose key and how long (the engine refuses it too).
+    let too_short = reach.as_ref().filter(|r| !r.short.is_empty()).map(short_keys);
     let assistant = !s.prefs.llm_url.trim().is_empty();
     let written = s.has_written_text();
     let recent_emoji = s.prefs.recent_emoji.clone();
@@ -256,6 +260,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         let focus_to = fresh && c.to.trim().is_empty();
         let focus_body = fresh && !focus_to;
         let send = |c: &quatrelle_engine::Compose, alert: &mut Option<String>, acts: &mut Vec<Action>| {
+            if let Some(why) = too_short.as_ref().filter(|_| c.encrypt && blocked.is_none()) {
+                *alert = Some(why.clone());
+                return;
+            }
             if let Some(names) = no_key_for.as_ref().filter(|_| c.encrypt && blocked.is_none()) {
                 *alert = Some(tf!(
                     "It can't be sent encrypted: there's no usable OpenPGP key for {names}. Their key comes with their mail, or can be imported in File › Info › Security; or turn Encrypt off to send it unencrypted.",
@@ -713,6 +721,34 @@ fn attach_dropped(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     }
 }
 
+/// The recipients who can't receive it encrypted for another reason than a key too short.
+fn without_short(r: &quatrelle_engine::Reach) -> Vec<String> {
+    r.missing.iter().filter(|m| !r.short.iter().any(|(who, _)| who == *m)).cloned().collect()
+}
+
+/// Why it can't go encrypted to those whose RSA key is too short: one sentence each.
+fn short_keys(r: &quatrelle_engine::Reach) -> String {
+    r.short
+        .iter()
+        .map(|(who, bits)| {
+            if r.scheme == quatrelle_engine::Scheme::Pgp {
+                tf!(
+                    "{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.",
+                    who = who,
+                    bits = bits
+                )
+            } else {
+                tf!(
+                    "{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.",
+                    who = who,
+                    bits = bits
+                )
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Whether everyone in the message being written can receive it encrypted, and if not who can't:
 /// in the colour of what it means now (red while Encrypt is on: it won't go).
 fn encryption_line(ui: &mut Ui, t: &Tokens, r: &quatrelle_engine::Reach, encrypting: bool) {
@@ -720,12 +756,15 @@ fn encryption_line(ui: &mut Ui, t: &Tokens, r: &quatrelle_engine::Reach, encrypt
     let (color, text) = if r.everyone() {
         (if encrypting { t.ok } else { t.dim }, tf!("Every recipient can receive it encrypted ({scheme})", scheme = scheme))
     } else {
-        let names = r.missing.join(", ");
-        let text = if r.scheme == quatrelle_engine::Scheme::Pgp {
-            tf!("It can't be encrypted for {names}: no usable OpenPGP key", names = names)
-        } else {
-            tf!("It can't be encrypted for {names}: no certificate", names = names)
+        let names = without_short(r).join(", ");
+        let short = r.short.iter().map(|(who, bits)| tf!("{who} ({bits} bits)", who = who, bits = bits)).collect::<Vec<_>>().join(", ");
+        let missing = match () {
+            _ if names.is_empty() => None,
+            _ if r.scheme == quatrelle_engine::Scheme::Pgp => Some(tf!("It can't be encrypted for {names}: no usable OpenPGP key", names = names)),
+            _ => Some(tf!("It can't be encrypted for {names}: no certificate", names = names)),
         };
+        let short = (!short.is_empty()).then(|| tf!("It can't be encrypted for {names}: key too short to keep it private", names = short));
+        let text = [short, missing].into_iter().flatten().collect::<Vec<_>>().join(" · ");
         (if encrypting { t.danger } else { t.dim }, text)
     };
     let shown = ui.horizontal(|ui| {

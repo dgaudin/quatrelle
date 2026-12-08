@@ -13,6 +13,7 @@ mod drafts;
 mod forged;
 mod pgp;
 mod sender;
+mod short_rsa;
 mod subject;
 
 /// After the test certificates were made, before they run out.

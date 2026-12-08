@@ -38,8 +38,17 @@ pub struct Signed {
     pub signed_at: Option<i64>,
     /// The content encryption the signer says it reads (SMIMECapabilities), in its order.
     pub reads: Vec<ObjectIdentifier>,
-    /// The digest was SHA-1, which no longer proves much.
-    pub weak: bool,
+    /// Why it no longer proves much, though it holds (empty: it does).
+    pub weak: Vec<Weakness>,
+}
+
+/// Why a signature that holds no longer proves much.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Weakness {
+    /// Its digest is SHA-1.
+    Sha1,
+    /// It was made with an RSA key of this many bits, under [`cert::RSA_MIN_BITS`].
+    ShortKey(usize),
 }
 
 impl Signed {
@@ -196,7 +205,9 @@ pub fn certificates(cms: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
 /// content for a detached signature (the first part of a `multipart/signed`, as received); for
 /// one that carries its content (`application/pkcs7-mime; smime-type=signed-data`), it's `None`
 /// and the content comes back. The first signer whose signature holds is the one returned; none
-/// holding is [`Error::BadSignature`].
+/// holding is [`Error::BadSignature`], or [`Error::ShortSignature`] when a signer's RSA key is under
+/// [`cert::RSA_BROKEN_BELOW_BITS`]. One that holds with a key under [`cert::RSA_MIN_BITS`], or
+/// over SHA-1, is weak ([`Signed::weak`]).
 ///
 /// The content is hashed once for each digest algorithm, whatever the number of signers, and a
 /// signature naming more than [`SIGNERS_MAX`] of them isn't read: each could otherwise be a
@@ -219,11 +230,18 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
     }
     let certs = carried_certs(&ci.content, sd.certificates.as_ref())?;
     let mut seen_signer = false;
+    // A signer whose RSA key is too short to prove anything.
+    let mut too_short = false;
     // The content's digest, made once for each algorithm the signers name.
     let mut digests: Vec<(Hash, Vec<u8>)> = Vec::new();
     for si in sd.signer_infos.0.iter() {
         let Some((signer_der, signer)) = certs.iter().find(|(_, c)| identifies(&si.sid, c)) else { continue };
         seen_signer = true;
+        let bits = cert::rsa_bits(signer.tbs_certificate().subject_public_key_info());
+        if bits.is_some_and(|b| b < cert::RSA_BROKEN_BELOW_BITS) {
+            too_short = true;
+            continue;
+        }
         let Some(attrs) = &si.signed_attrs else { continue };
         let Some(hash) = Hash::from_oid(&si.digest_alg.oid) else { continue };
         let type_ok =
@@ -254,14 +272,20 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
             .and_then(|v| v.decode_as::<Vec<AlgorithmIdentifierOwned>>().ok())
             .map(|v| v.into_iter().map(|a| a.oid).collect())
             .unwrap_or_default();
-        let signed =
-            Signed { signer: signer_der.clone(), certs: certs.iter().map(|(d, _)| d.clone()).collect(), signed_at, reads, weak: hash == Hash::Sha1 };
+        let mut weak = Vec::new();
+        if hash == Hash::Sha1 {
+            weak.push(Weakness::Sha1);
+        }
+        if let Some(b) = bits.filter(|b| *b < cert::RSA_MIN_BITS) {
+            weak.push(Weakness::ShortKey(b));
+        }
+        let signed = Signed { signer: signer_der.clone(), certs: certs.iter().map(|(d, _)| d.clone()).collect(), signed_at, reads, weak };
         return Ok((signed, content));
     }
     if !seen_signer {
         return Err(Error::Malformed("the signer's certificate isn't with the signature"));
     }
-    Err(Error::BadSignature)
+    Err(if too_short { Error::ShortSignature } else { Error::BadSignature })
 }
 
 /// The certificates a `SignedData` (`signed_data`, as read) carries, each with its bytes as they
