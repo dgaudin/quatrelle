@@ -425,13 +425,41 @@ fn print_preview_opens_it_as_it_prints_in_the_viewer() {
         frame(&ctx, &mut a, vec![]);
     }
     a.act(crate::Action::PrintPreview);
-    {
+    let shown = {
         let asked = asked.borrow();
         assert!(asked.printed.is_empty() && asked.printed_now.is_empty(), "not handed to the printer");
         assert!(asked.saves.is_empty(), "nowhere asked to save");
         let shown = asked.opened.last().cloned().expect("opened in the viewer");
         assert!(std::fs::read(&shown).unwrap().starts_with(b"%PDF-"), "{shown:?}");
+        shown
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&shown).unwrap().permissions().mode() & 0o777, 0o400, "handed over read-only: {shown:?}");
     }
+    // The viewer may still have the last preview open (Windows won't write over it): the next
+    // one goes to a numbered folder beside it, made for the occasion.
+    let pdir = shown.parent().unwrap().to_path_buf();
+    let name = shown.file_name().unwrap().to_owned();
+    std::fs::remove_file(&shown).unwrap();
+    std::fs::create_dir(&shown).unwrap();
+    a.act(crate::Action::PrintPreview);
+    let shown2 = {
+        let asked = asked.borrow();
+        asked.opened.last().cloned().expect("the next preview opened too")
+    };
+    assert_eq!(shown2, pdir.join("1").join(&name), "a numbered folder beside the occupied name: {shown2:?}");
+    assert!(std::fs::read(&shown2).unwrap().starts_with(b"%PDF-"), "{shown2:?}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&shown2).unwrap().permissions().mode() & 0o777, 0o400, "read-only too: {shown2:?}");
+        assert_eq!(std::fs::metadata(pdir.join("1")).unwrap().permissions().mode() & 0o777, 0o700, "the numbered folder is the user's alone");
+    }
+    std::fs::remove_file(&shown2).unwrap();
+    std::fs::remove_dir(pdir.join("1")).unwrap();
+    std::fs::remove_dir(&shown).unwrap();
     // Offered beside Print, in the message's ⋯ menu.
     let more = nodes(&ctx, &mut a).into_iter().find(|(l, _)| l == "More actions").map(|(_, r)| r.center()).expect("⋯");
     press(&ctx, &mut a, more);

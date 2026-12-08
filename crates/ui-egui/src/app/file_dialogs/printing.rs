@@ -185,14 +185,25 @@ impl MailApp {
         };
         // The viewer may still have the last preview open (Windows won't write over it): a
         // numbered folder beside it, under the same name, as an attachment opened again does.
+        // The PDF is handed to the viewer, not saved by the user: written read-only.
         let mut path = dir.join(&name);
-        let mut written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()}));
+        let mut written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true}));
         for n in 1..PRINT_COPIES {
             if written.is_ok() {
                 break;
             }
-            path = dir.join(n.to_string()).join(&name);
-            written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()}));
+            // The numbered folder is made for the occasion (one already there doesn't stop the
+            // next preview) and is the user's alone, like the folder the files are handed in.
+            let sub = dir.join(n.to_string());
+            if sub.is_dir() || std::fs::create_dir_all(&sub).is_ok() {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o700)).ok();
+                }
+                path = sub.join(&name);
+                written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true}));
+            }
         }
         match written {
             Ok(_) => {

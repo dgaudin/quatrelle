@@ -195,7 +195,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"key": string}"#),
         CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string}"#).when(has_reading),
-        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save As", export_pdf).params(r#"{"path": string}"#).when(has_reading),
+        CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save As", export_pdf)
+            .params(r#"{"path": string, "handed"?: bool (handed to a viewer, not saved: written read-only, marked as from the internet)}"#)
+            .when(has_reading),
         CommandSpec::new("message.headers", "Message headers", "File › Info", message_headers).when(has_reading),
         CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string, "dir"?: string}"#),
         CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))

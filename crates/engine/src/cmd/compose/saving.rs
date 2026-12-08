@@ -271,10 +271,16 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"saved": saved, "missing": missing}))
 }
 
-/// The open message as a PDF.
+/// The open message as a PDF. `handed`: the file is handed to a viewer to be looked over, not
+/// saved by the user: written read-only and marked as from the internet, like an attachment
+/// opened. Without it, the file is the user's to change (Save as PDF).
 pub(crate) fn export_pdf(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
     let bytes = s.message_pdf()?;
-    std::fs::write(path, &bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    if p::bool(v, "handed").unwrap_or(false) {
+        write_file(std::path::Path::new(path), &bytes, true).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    } else {
+        std::fs::write(path, &bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    }
     Ok(json!({"saved": path, "bytes": bytes.len()}))
 }
