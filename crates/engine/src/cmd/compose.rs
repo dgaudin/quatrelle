@@ -98,7 +98,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"word": word, "words": s.prefs.spelling}))
         })
         .params(r#"{"word": string}"#),
-        CommandSpec::new("compose.attach", "Attach file", "Message › Insert", attach).params(r#"{"path": string} | {"name": string, "data": [bytes]}"#).when(has_compose),
+        CommandSpec::new("compose.attach", "Attach file", "Message › Insert", attach).params(r#"{"path": string} | {"name": string, "data": [bytes]}"#).when(has_compose).asks_when(|_, v| v.get("path").is_some()),
         // What another program put on the clipboard as HTML: its tables stay tables (issue #268).
         CommandSpec::new("compose.pasteHtml", "Paste", "Message", |s, v| {
             let html = p::req_str(v, "html")?;
@@ -113,7 +113,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "at": cursor, "tables": c.table_places().len() }))
         })
         .params(r#"{"html": string (as another program puts it on the clipboard: its tables stay tables, sent as they are), "at"?: number (the character it goes in at; default the end)} (answers {"at": where the cursor goes, "tables": the message's tables})"#)
-        .when(has_compose),
+        .when(has_compose).asks_when(|_, v| v.get("path").is_some()),
         CommandSpec::new("compose.attachItem", "Attach item", "Message › Insert", attach_item)
             .params(r#"{"kind": "message" | "contact" | "event", "id": string}"#)
             .when(has_compose),
@@ -123,7 +123,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_compose),
         CommandSpec::new("compose.insertPicture", "Insert picture", "Message › Insert", insert_picture)
             .params(r#"{"path": string} | {"name": string, "data": [bytes]}, "insert"?: bool (default true), "at"?: number (character; default the end), "width"?: number (CSS pixels it's shown and sent at; default its own width), "line"?: bool (on a line of its own), "quoteCell"?: number (into that block of text of the original under a reply, `at` counted in it)"#)
-            .when(has_compose),
+            .when(has_compose).asks_when(|_, v| v.get("path").is_some()),
         CommandSpec::new("compose.resizePicture", "Picture size", "Message › Picture", resize_picture)
             .params(r#"{"cid": string, "width"?: number (CSS pixels; 0 or none: its own width)}"#)
             .when(has_compose),
@@ -143,7 +143,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .key("Mod+Enter / Alt+S")
         .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address, showing many people each other's addresses, or saying something is attached with nothing attached is held, and the answer is {"check": [...]})}"#)
-        .when(can_send_compose),
+        .when(can_send_compose).asks(),
         CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients()).when(has_compose),
         CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).key("Mod+S").when(has_compose),
         CommandSpec::new("compose.discard", "Discard", "Message", discard).when(has_compose),
@@ -200,9 +200,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Attachments
         CommandSpec::new("attachment.save", "Save attachment", "Reading pane", save_attachment)
             .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
-            .when(has_reading),
-        CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments).params(r#"{"dir": string, "indices"?: [number] (only these attachments)}"#).when(has_reading),
-        CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment).params(r#"{"index": number}"#).when(has_reading),
+            .when(has_reading).asks(),
+        CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments).params(r#"{"dir": string, "indices"?: [number] (only these attachments)}"#).when(has_reading).asks(),
+        CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment).params(r#"{"index": number}"#).when(has_reading).asks(),
     ];
     // Find and Replace in the message (Format Text › Editing).
     all.extend(finding::commands());

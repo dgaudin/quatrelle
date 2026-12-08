@@ -55,7 +55,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             Ok(json!({ "inUse": s.identity(&account).map(show), "older": s.older_identities(&account).into_iter().map(show).collect::<Vec<_>>() }))
         })
-        .params(r#"{"account"?: string}"#),
+        .params(r#"{"account"?: string}"#).asks(),
         CommandSpec::new("security.defaults", "Sign or encrypt new messages", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.set_smime_defaults(&account, p::bool(v, "sign"), p::bool(v, "encrypt"), p::bool(v, "keepSubject"))

@@ -3310,3 +3310,5 @@ kind	Home	집
 	Task: “{name}”	작업: “{name}”
 	This occurrence: {when}	이 일정: {when}
 	To: {who}	받는 사람: {who}
+	Always allow every command	모든 명령 항상 허용
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	여전히 먼저 묻습니다: 다른 사람에게 보내기, 계정과 보안, 웹, 파일 저장, 영구 삭제.

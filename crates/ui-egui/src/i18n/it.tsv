@@ -3310,3 +3310,5 @@ kind	Home	Casa
 	Task: “{name}”	Attività: «{name}»
 	This occurrence: {when}	Questa ricorrenza: {when}
 	To: {who}	A: {who}
+	Always allow every command	Consenti sempre ogni comando
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Ti viene comunque chiesto prima: inviare ad altre persone, account e sicurezza, il web, salvare file ed eliminare definitivamente.

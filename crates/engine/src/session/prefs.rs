@@ -437,6 +437,11 @@ pub struct Prefs {
     /// Agents may ask to run commands, each asked about in the window first. Off, they only
     /// read.
     pub agents_run: bool,
+    /// Agents run every command without the window asking first, but those still asked about
+    /// ([`crate::CommandSpec::asks`]: sending to other people, accounts and security, the web,
+    /// files, sharing, rules that forward, deleting for good), unless always allowed one by one.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub agents_always_all: bool,
     /// The commands agents may run without the window asking first (Always allow), by id.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents_always: Vec<String>,
@@ -486,6 +491,7 @@ impl Default for Prefs {
             todo_bar: true,
             agents: false,
             agents_run: false,
+            agents_always_all: false,
             agents_always: Vec::new(),
             agents_hidden: Vec::new(),
             todo_bar_parts: None,

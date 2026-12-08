@@ -48,7 +48,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             None => s.send_outbox(),
         })
         .params(r#"{"key"?: string (one message, even one held back to be sent later or one that may have gone already; else all that are due)}"#)
-        .when(|s| if s.outbox.is_empty() { Some("the Outbox is empty") } else { None }),
+        .when(|s| if s.outbox.is_empty() { Some("the Outbox is empty") } else { None }).asks(),
         CommandSpec::new("outbox.edit", "Edit queued message", "Outbox", |s, v| {
             let k = parse_key(v).or_else(|| s.reading.as_ref().map(|r| r.key.clone())).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.edit_outbox(&k)
@@ -194,15 +194,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"sources": s.sources.len()}))
         })
         .params(r#"{"key": string}"#),
-        CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string}"#).when(has_reading),
+        CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string}"#).when(has_reading).asks(),
         CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save As", export_pdf)
             .params(r#"{"path": string, "handed"?: bool (handed to a viewer, not saved: written read-only, marked as from the internet)}"#)
-            .when(has_reading),
+            .when(has_reading).asks(),
         CommandSpec::new("message.headers", "Message headers", "File › Info", message_headers).when(has_reading),
         CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string, "dir"?: string}"#),
         CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))
             .params(r#"{"always"?: bool}"#)
-            .when(has_reading),
+            .when(has_reading).asks(),
         CommandSpec::new("message.blockPictures", "Don't show pictures from this sender", "Reading pane", |s, _| s.block_pictures())
             .when(has_reading),
         // A network share's server whose links open without asking (`trust: false` asks again).
@@ -219,7 +219,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({ "server": server, "trusted": trust }))
         })
-        .params(r#"{"server": string, "trust"?: bool (default true)}"#),
+        .params(r#"{"server": string, "trust"?: bool (default true)}"#).asks(),
         CommandSpec::new("view.spelling", "Check the spelling as you type", "View › Messages", |s, v| {
             s.prefs.spell_check = p::bool(v, "on").unwrap_or(!s.prefs.spell_check);
             Ok(json!({"on": s.prefs.spell_check}))

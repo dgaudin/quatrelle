@@ -275,3 +275,74 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     let decided = a.agent_decisions();
     assert!(matches!(decided.as_slice(), [(t, Ok(v))] if *t == ticket && v["vacation"]["enabled"] == true), "{decided:?}");
 }
+
+/// Always allow every command (issue #281): a command that reaches nothing past the mailbox
+/// runs at once; one that sends, changes an account or security, reaches the web, saves or opens
+/// a file, shares, sets a forwarding rule, or deletes for good is still asked about.
+#[test]
+fn every_command_allowed_but_some_still_ask() {
+    let (mut a, _) = app("agents-all");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.run("options.agentsAlwaysAll", json!({"on": true}));
+    assert!(matches!(a.agent_request("engine.execute", &json!({"command": "view.calendar"})), AgentAnswer::Now(Ok(_))));
+    assert_eq!(a.session.module, quatrelle_engine::Module::Calendar);
+    let asked = |a: &mut MailApp, command: &str, params: serde_json::Value| {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        let AgentAnswer::Asking(ticket) = answer else { panic!("{command} {params}: {answer:?}") };
+        a.agent_withdraw(ticket);
+    };
+    let ran = |a: &mut MailApp, command: &str, params: serde_json::Value| {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        assert!(matches!(answer, AgentAnswer::Now(Ok(_))), "{command} {params}: {answer:?}");
+    };
+    // Sending, and what reaches past the mailbox, still asked about.
+    asked(&mut a, "compose.send", json!({}));
+    for (command, params) in [
+        ("account.update", json!({"account": "sample", "imapHost": "imap.elsewhere.example"})),
+        ("account.add", json!({"email": "x@elsewhere.example", "password": "made-up"})),
+        ("account.remove", json!({"account": "sample"})),
+        ("account.setPassword", json!({"account": "sample", "password": "made-up"})),
+        ("account.setVacation", json!({"enabled": true, "text": "Away"})),
+        ("calendar.subscribe", json!({"url": "https://elsewhere.example/c.ics"})),
+        ("message.showPictures", json!({})),
+        ("attachment.save", json!({"index": 0, "path": "C:/Users/someone/Documents/report.docx"})),
+        ("attachment.preview", json!({"index": 0})),
+        ("compose.attach", json!({"path": "C:/Users/someone/.ssh/id_ed25519"})),
+        ("file.open", json!({"path": "C:/elsewhere/tool.exe"})),
+        ("folder.empty", json!({"role": "trash"})),
+        ("folder.setPermissions", json!({"account": "sample", "folder": "INBOX", "user": "anyone", "rights": "read"})),
+        ("rules.add", json!({"name": "Forward all", "account": "sample"})),
+        ("rules.server.save", json!({"account": "sample", "name": "x"})),
+        ("account.importPst", json!({"path": "C:/elsewhere/old.pst"})),
+        ("account.exportPst", json!({"account": "sample", "path": "C:/elsewhere/out.pst"})),
+        ("mail.delete", json!({"permanent": true})),
+    ] {
+        asked(&mut a, command, params);
+    }
+    // An event with no guests mails nobody: run at once. One with guests is asked about.
+    ran(&mut a, "event.create", json!({"summary": "Focus", "start": "2026-12-01T09:00"}));
+    asked(&mut a, "event.create", json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org"}));
+    // Turning automatic replies off sends nothing; deleting into Deleted Items can be undone.
+    let server =
+        a.session.run("account.add", &json!({"email": "ann@other.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    ran(&mut a, "account.setVacation", json!({"account": server, "enabled": false, "text": ""}));
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    let key = a.session.list.first().map(|m| m.key.to_id()).expect("the sample's Inbox");
+    ran(&mut a, "mail.delete", json!({"keys": [key]}));
+    // In Deleted Items, deleting is for good.
+    let trash = a.session.account("sample").and_then(|x| x.folder(quatrelle_engine::model::FolderRole::Trash)).map(|f| f.path.clone()).unwrap();
+    a.run("folder.open", json!({"account": "sample", "folder": trash}));
+    let key = a.session.list.first().map(|m| m.key.to_id()).expect("what was just deleted");
+    asked(&mut a, "mail.delete", json!({"keys": [key]}));
+    ran(&mut a, "mail.markRead", json!({"keys": [key]}));
+    // Listed as agents see them: what may ask isn't said to run without asking.
+    let listed = a.agent_request("engine.commands", &json!({}));
+    let AgentAnswer::Now(Ok(listed)) = listed else { panic!("{listed:?}") };
+    let unasked = |id: &str| listed.as_array().and_then(|c| c.iter().find(|c| c["id"] == id)).map(|c| c["withoutAsking"].clone());
+    assert_eq!(unasked("view.calendar"), Some(json!(true)));
+    for id in ["compose.send", "account.update", "mail.delete", "rules.server.save", "folder.setPermissions"] {
+        assert_eq!(unasked(id), Some(json!(false)), "{id}");
+    }
+}

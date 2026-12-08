@@ -3312,3 +3312,5 @@ kind	Home	Particular
 	Task: “{name}”	Tarea: «{name}»
 	This occurrence: {when}	Esta repetición: {when}
 	To: {who}	Para: {who}
+	Always allow every command	Permitir siempre todos los comandos
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Se sigue preguntando antes: enviar a otras personas, cuentas y seguridad, la web, guardar archivos y eliminar definitivamente.

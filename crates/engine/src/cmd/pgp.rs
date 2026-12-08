@@ -69,7 +69,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "autocrypt": card.autocrypt,
             }))
         })
-        .params(r#"{"account"?: string}"#),
+        .params(r#"{"account"?: string}"#).asks(),
         CommandSpec::new("pgp.forget", "Remove OpenPGP key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_pgp_key(&account, p::req_str(v, "fingerprint")?)

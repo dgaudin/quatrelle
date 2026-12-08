@@ -3316,3 +3316,5 @@ kind	Home	المنزل
 	Task: “{name}”	المهمة: «{name}»
 	This occurrence: {when}	هذا التكرار: {when}
 	To: {who}	إلى: {who}
+	Always allow every command	السماح دائمًا بكل الأوامر
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	يُسأل عنه أولًا دائمًا: الإرسال إلى أشخاص آخرين، والحسابات والأمان، والويب، وحفظ الملفات، والحذف النهائي.

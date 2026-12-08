@@ -26,7 +26,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("calendar.subscribe", "Subscribe to a calendar", "Calendar", |s, v| {
             s.subscribe_calendar(p::str(v, "account"), p::req_str(v, "url")?, p::str(v, "name"))
         })
-        .params(r#"{"url": string (an iCal or webcal:// link), "name"?: string, "account"?: string (else the one on screen)}"#),
+        .params(r#"{"url": string (an iCal or webcal:// link), "name"?: string, "account"?: string (else the one on screen)}"#).asks(),
         CommandSpec::new("calendar.unsubscribe", "Remove a subscribed calendar", "Calendar", |s, v| s.unsubscribe_calendar(p::req_str(v, "calendar")?))
             .params(r#"{"calendar": string (its id, or its link)}"#),
         CommandSpec::new("calendar.refreshSubscribed", "Refresh subscribed calendars", "Calendar", |s, v| {
@@ -38,12 +38,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.folder_permissions(p::req_str(v, "account")?, folder)
         })
         .params(r#"{"account": string, "kind": "mail"|"calendar"|"contacts"|"tasks", "id": string (a mail folder's path; a calendar's, address book's or task list's id; empty for the account's own Tasks)} (one of the account's own folders, on an Exchange server: the server's answer comes in after)"#)
-        .when(|s| if s.accounts.iter().any(|a| a.config.ews.is_some()) { None } else { Some("add an Exchange account first") }),
+        .when(|s| if s.accounts.iter().any(|a| a.config.ews.is_some()) { None } else { Some("add an Exchange account first") }).asks(),
         CommandSpec::new("folder.setPermissions", "Change folder permissions", "Folder › Properties", |s, v| {
             let entries = s.permission_entries(v)?;
             s.set_folder_permissions(entries, p::bool(v, "confirm").unwrap_or(false))
         })
-        .params(r#"{"entries": [{"who": {"kind": "default"|"anonymous"|"user"|"external", "address"?: string, "name"?: string, "sid"?: string, "identity"?: string}, "level"?: "owner"|"publishingEditor"|"editor"|"publishingAuthor"|"author"|"noneditingAuthor"|"reviewer"|"contributor"|"freeBusyTimeAndSubjectAndLocation"|"freeBusyTimeOnly"|"none", "rights"?: {"createItems", "createSubfolders", "folderOwner", "folderContact", "folderVisible": bool, "edit", "delete": "none"|"owned"|"all", "read": "none"|"timeOnly"|"timeAndSubjectAndLocation"|"fullDetails"}}], "confirm"?: bool} (the folder's whole set, in the window open; without confirm only the summary of what changes, nothing written; with it, written then read again)"#),
+        .params(r#"{"entries": [{"who": {"kind": "default"|"anonymous"|"user"|"external", "address"?: string, "name"?: string, "sid"?: string, "identity"?: string}, "level"?: "owner"|"publishingEditor"|"editor"|"publishingAuthor"|"author"|"noneditingAuthor"|"reviewer"|"contributor"|"freeBusyTimeAndSubjectAndLocation"|"freeBusyTimeOnly"|"none", "rights"?: {"createItems", "createSubfolders", "folderOwner", "folderContact", "folderVisible": bool, "edit", "delete": "none"|"owned"|"all", "read": "none"|"timeOnly"|"timeAndSubjectAndLocation"|"fullDetails"}}], "confirm"?: bool} (the folder's whole set, in the window open; without confirm only the summary of what changes, nothing written; with it, written then read again)"#).asks(),
         CommandSpec::new("folder.rereadPermissions", "Read the permissions again", "Folder › Properties", |s, _| s.reread_permissions()),
         CommandSpec::new("folder.closePermissions", "Close folder permissions", "Folder › Properties", |s, _| s.close_permissions()),
         CommandSpec::new("calendar.share", "Share calendar", "Calendar › Home › Share", |s, v| {

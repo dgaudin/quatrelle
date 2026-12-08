@@ -130,7 +130,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "location"?: string, "description"?: string, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "attendees"?: "a@x, Name <b@y>" (invited by mail), "optional"?: … (invited as optional), "rooms"?: "Room <room@x>, …" (rooms booked, from calendar.rooms; the location unless given), "categories"?: [string] | "Work, Clients" (colour it as those categories), "reminder"?: number (minutes before the start; 0 when it starts, up to four weeks) | "none" | null (none), "showAs"?: "free"|"workingElsewhere"|"tentative"|"busy"|"outOfOffice", "private"?: bool, "responses"?: bool (the guests are asked to answer; default true), "newTimes"?: bool (they may propose another time; default true), "account"?: string, "calendar"?: string, "webexId"?: string (the Webex meeting the appointment is for, from webex.createMeeting's answer), "teamsMeetingId"?: string ("" removes it), "teamsOnline"?: bool (true: Exchange Online makes it a Teams meeting as it's saved, kept only in a Microsoft 365 mailbox's calendar; once there, false is refused), "conference"?: {"url": string, "label"?: string} | null (where to join it online, its calendar's CONFERENCE: a web link; the same link keeps its label unless one is given; null takes it out)}"#),
+        .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "location"?: string, "description"?: string, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "attendees"?: "a@x, Name <b@y>" (invited by mail), "optional"?: … (invited as optional), "rooms"?: "Room <room@x>, …" (rooms booked, from calendar.rooms; the location unless given), "categories"?: [string] | "Work, Clients" (colour it as those categories), "reminder"?: number (minutes before the start; 0 when it starts, up to four weeks) | "none" | null (none), "showAs"?: "free"|"workingElsewhere"|"tentative"|"busy"|"outOfOffice", "private"?: bool, "responses"?: bool (the guests are asked to answer; default true), "newTimes"?: bool (they may propose another time; default true), "account"?: string, "calendar"?: string, "webexId"?: string (the Webex meeting the appointment is for, from webex.createMeeting's answer), "teamsMeetingId"?: string ("" removes it), "teamsOnline"?: bool (true: Exchange Online makes it a Teams meeting as it's saved, kept only in a Microsoft 365 mailbox's calendar; once there, false is refused), "conference"?: {"url": string, "label"?: string} | null (where to join it online, its calendar's CONFERENCE: a web link; the same link keeps its label unless one is given; null takes it out)}"#).asks_when(attendees_given),
         CommandSpec::new("reminders.list", "Reminders", "File › Reminders", |s, _| {
             let now = s.clock.now;
             Ok(json!(s
@@ -198,7 +198,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#),
+        .params(r#"{"uid": string, "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#).asks_when(attendees_given),
         CommandSpec::new("event.move", "Move event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let occurrence = p::i64(v, "occurrence");
@@ -233,7 +233,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             s.move_event(&uid, occurrence, start, end, p::bool(v, "send").unwrap_or(true))
         })
-        .params(r#"{"uid": string, "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#),
+        .params(r#"{"uid": string, "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone()));
@@ -279,18 +279,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#),
+        .params(r#"{"uid": string, "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
             .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
-            .when(has_reading),
+            .when(has_reading).asks(),
         CommandSpec::new("invite.apply", "Update the calendar", "Reading pane › Invitation", |s, _| s.apply_invite())
             .params("(an answer from a guest, or a cancellation)")
-            .when(has_reading),
+            .when(has_reading).asks(),
         CommandSpec::new("event.respond", "Answer an invitation", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.respond_to_event(&uid, p::req_str(v, "answer")?)
         })
-        .params(r#"{"uid": string, "answer": "accepted"|"tentative"|"declined"}"#),
+        .params(r#"{"uid": string, "answer": "accepted"|"tentative"|"declined"}"#).asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))
@@ -658,6 +658,12 @@ pub(super) fn categories(v: &Value) -> Option<Vec<String>> {
 }
 
 /// The user organizes this event and it has guests to tell.
+/// Whether an event command with `v` invites guests (issue #281): someone in its `attendees`.
+/// Attendees that can't be read are taken as guests.
+fn attendees_given(_s: &Session, v: &Value) -> bool {
+    p::str(v, "attendees").is_some_and(|list| quatrelle_model::addr::parse_list(list).map_or(true, |people| !people.is_empty()))
+}
+
 pub(super) fn organized_by_me(s: &Session, e: &quatrelle_model::ical::CalEvent) -> bool {
     s.organizes(e)
 }

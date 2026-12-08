@@ -22,7 +22,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.empty_folder(&account, &folder)
         })
-        .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#),
+        .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#).asks(),
         CommandSpec::new("folder.recoverDeleted", "Recover deleted items", "Folder › Deleted Items", |s, v| {
             let account = account_param(s, v)?;
             s.recover_deleted(&account)
@@ -36,33 +36,33 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"ids": [string] (items of the list; they come back into Deleted Items)}"#),
         CommandSpec::new("folder.recoverPurge", "Purge deleted items", "Recover deleted items", |s, v| s.recover_items(&recover_ids(v), true))
-            .params(r#"{"ids": [string] (items of the list, deleted for good: they can't be had again; the window asks first)}"#),
+            .params(r#"{"ids": [string] (items of the list, deleted for good: they can't be had again; the window asks first)}"#).asks(),
         CommandSpec::new("folder.recoverClose", "Close the deleted items", "Recover deleted items", |s, _| s.recover_close()).params("{}"),
         CommandSpec::new("account.add", "Add account", "File › Accounts", add_account)
-            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "userAgent"?: string (with ews: the User-Agent its requests name instead of Quatrelle's, for a server that lets in only clients it knows), "oauthClientId"?: string and "oauthTenant"?: string (Microsoft sign-in through your organisation's own app registration: its Application (client) ID, and its tenant in place of common), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "serversConfirmed"?: bool (the servers `account.discover` found through DNS alone, marked `unverified`, were shown and are the right ones: without it they are refused)}"#),
+            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "userAgent"?: string (with ews: the User-Agent its requests name instead of Quatrelle's, for a server that lets in only clients it knows), "oauthClientId"?: string and "oauthTenant"?: string (Microsoft sign-in through your organisation's own app registration: its Application (client) ID, and its tenant in place of common), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "serversConfirmed"?: bool (the servers `account.discover` found through DNS alone, marked `unverified`, were shown and are the right ones: without it they are refused)}"#).asks(),
         CommandSpec::new("account.importPst", "Open Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
             s.import_pst(&path)
         })
-        .params(r#"{"path": string (a .pst or .quatrelle data file; its mail goes into a new account on this computer)}"#),
+        .params(r#"{"path": string (a .pst or .quatrelle data file; its mail goes into a new account on this computer)}"#).asks(),
         CommandSpec::new("account.newDataFile", "New data file", "File › Open & Export", |s, v| {
             s.new_data_file(p::req_str(v, "path")?)
         })
         .params(
             r#"{"path": string (a new .quatrelle file, there not yet, in a folder that is)} (a mailbox of its own on this computer, as Outlook's New Outlook Data File: named after the file, Deleted Items in it, its mail kept in that file; removed, the file stays)"#,
-        ),
+        ).asks(),
         CommandSpec::new("account.stopImport", "Stop the import", "Account", |s, v| {
             let account = s.import_account(p::str(v, "account"), true)?;
             s.stop_import(&account)
         })
         .params(r#"{"account"?: string (default: the only account being imported) } (the import ends at its next message; what came in stays and the import can be gone on with)"#)
-        .when(|s| if s.can_stop_import() { None } else { Some("no import is running") }),
+        .when(|s| if s.can_stop_import() { None } else { Some("no import is running") }).asks(),
         CommandSpec::new("account.resumeImport", "Go on with the import", "Account", |s, v| {
             let account = s.import_account(p::str(v, "account"), false)?;
             s.resume_import(&account, p::str(v, "path"), p::bool(v, "allowChanged").unwrap_or(false))
         })
         .params(r#"{"account"?: string (default: the only account whose import is not finished), "path"?: string (the data file, when it is no longer where it was), "allowChanged"?: bool (the file has changed since the import began: bring in what is new)} (goes on in the same account from where it stopped, with no message twice; never started by itself)"#)
-        .when(|s| if s.can_resume_import() { None } else { Some("no import is waiting to go on") }),
+        .when(|s| if s.can_resume_import() { None } else { Some("no import is waiting to go on") }).asks(),
         CommandSpec::new("account.exportPst", "Export to Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
             let account = match p::str(v, "account") {
@@ -71,7 +71,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.export_pst(&account, &path)
         })
-        .params(r#"{"path": string (the .pst file to write; one already there, in Outlook's Unicode format or Outlook 97–2002's ANSI one, encoded or not, is added to, its messages not written twice), "account"?: string (default: the current one)}"#),
+        .params(r#"{"path": string (the .pst file to write; one already there, in Outlook's Unicode format or Outlook 97–2002's ANSI one, encoded or not, is added to, its messages not written twice), "account"?: string (default: the current one)}"#).asks(),
         CommandSpec::new("account.discover", "Find server settings", "File › Accounts", |s, v| {
             let email = p::req_str(v, "email")?.trim().to_ascii_lowercase();
             if !quatrelle_model::addr::is_valid_email(&email) {
@@ -99,7 +99,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 }
             }
         })
-        .params(r#"{"email": string} (asks once; call again for the answer)"#),
+        .params(r#"{"email": string} (asks once; call again for the answer)"#).asks(),
         CommandSpec::new("account.move", "Move account", "Folder pane › account menu", |s, v| {
             let id = p::req_str(v, "account")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is required: -1 (up) or 1 (down)".into()))?;
@@ -117,7 +117,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let id = p::req_str(v, "account")?.to_string();
             s.remove_account(&id)
         })
-        .params(r#"{"account": string}"#),
+        .params(r#"{"account": string}"#).asks(),
         CommandSpec::new("account.signIn", "Sign in with the browser", "File › Accounts", |s, v| {
             let id = p::req_str(v, "account")?;
             let config = s.account(id).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
@@ -134,23 +134,23 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.push_job(quatrelle_model::Job::SignIn { account: config });
             Ok(json!({"signingIn": id}))
         })
-        .params(r#"{"account": string} (a Microsoft account that signs in with a password switches to Sign in with Microsoft, keeping its mail)"#),
+        .params(r#"{"account": string} (a Microsoft account that signs in with a password switches to Sign in with Microsoft, keeping its mail)"#).asks(),
         CommandSpec::new("account.useGraph", "Connect through Microsoft Graph", "File › Accounts", |s, v| {
             let id = p::req_str(v, "account")?.to_string();
             s.use_graph(&id)
         })
-        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP or won't send from over SMTP; what waits in its Outbox goes with it, to be sent through Graph)"#),
-        CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password).params(r#"{"account": string, "password": string}"#),
+        .params(r#"{"account": string} (a Microsoft account over IMAP starts again through Microsoft Graph, for a mailbox Microsoft won't open over IMAP or won't send from over SMTP; what waits in its Outbox goes with it, to be sent through Graph)"#).asks(),
+        CommandSpec::new("account.setPassword", "Sign in again", "File › Accounts", set_password).params(r#"{"account": string, "password": string}"#).asks(),
         // The servers an account's password or sign-in may go to, besides its own: a server that
         // proposes another domain is asked about first (`Session.ask_trust`).
         CommandSpec::new("account.trustDomain", "Allow another server", "Dialog › Allow another server", |s, v| {
             s.trust_domain(p::req_str(v, "account")?, p::req_str(v, "domain")?)
         })
-        .params(r#"{"account": string, "domain": string (a host name, or a URL: its host is taken; the account's password or sign-in may go to that site's servers, and it starts again)}"#),
+        .params(r#"{"account": string, "domain": string (a host name, or a URL: its host is taken; the account's password or sign-in may go to that site's servers, and it starts again)}"#).asks(),
         CommandSpec::new("account.distrustDomain", "Remove an allowed server", "File › Info › Account settings", |s, v| {
             s.distrust_domain(p::req_str(v, "account")?, p::req_str(v, "domain")?)
         })
-        .params(r#"{"account": string, "domain": string (a domain allowed before; it starts again without it)}"#),
+        .params(r#"{"account": string, "domain": string (a domain allowed before; it starts again without it)}"#).asks(),
         CommandSpec::new("account.refuseDomain", "Don't allow another server", "Dialog › Allow another server", |s, v| {
             s.refuse_domain(p::req_str(v, "account")?, p::req_str(v, "domain")?)
         })
@@ -168,10 +168,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
             r#"{"account": string, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for Quatrelle's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "oauthClientId"?: string|null and "oauthTenant"?: string|null (Microsoft sign-in through your organisation's own app registration; null or empty: the built-in one, common)}"#,
-        ),
+        ).asks().asks(),
         CommandSpec::new("archive.settings", "Archive on this computer", "File › Info › Account settings", archive_settings).params(
             r#"{"account": string (an IMAP account), "local"?: bool (Archive and Backspace file mail into the Archives account on this computer, checked before it is deleted on the server), "afterMonths"?: number|null (1 to 120; null for off: mail older than that is offered for archiving)}"#,
-        ),
+        ).asks(),
         CommandSpec::new("archive.byAge", "Archive old mail", "Message list › Archive bar", |s, v| {
             let id = account_param(s, v)?;
             s.archive_by_age(&id)
@@ -235,7 +235,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.set_vacation_at(&id, vacation, from_time, until_time)
         })
-        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, kept as they are in place of the days' times), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#),
+        .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM", "untilTime"?: "HH:MM" (local: the hour the first day starts and the last day ends, else 00:00 and 23:59:59, or the server's own on a day left as it was), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, kept as they are in place of the days' times), "external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one), "html"?: string, "externalHtml"?: string (Exchange and JMAP: the replies as HTML, written as they are; `text` is their plain words)}"#).asks_when(|_, v| p::bool(v, "enabled") == Some(true)),
     ]);
     all
 }

@@ -3323,3 +3323,5 @@ kind	Home	住家
 	Task: “{name}”	工作: 「{name}」
 	This occurrence: {when}	這一次: {when}
 	To: {who}	收件者: {who}
+	Always allow every command	一律允許所有命令
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	仍會先詢問：向他人傳送、帳戶與安全性、網路、儲存檔案以及永久刪除。

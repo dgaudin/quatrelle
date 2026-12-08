@@ -3311,3 +3311,5 @@ kind	Home	Residencial
 	Task: “{name}”	Tarefa: “{name}”
 	This occurrence: {when}	Esta ocorrência: {when}
 	To: {who}	Para: {who}
+	Always allow every command	Sempre permitir todos os comandos
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Ainda é perguntado antes: enviar para outras pessoas, contas e segurança, a web, salvar arquivos e excluir definitivamente.

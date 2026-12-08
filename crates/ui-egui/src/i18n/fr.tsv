@@ -3312,3 +3312,5 @@ kind	Home	Domicile
 	Task: “{name}”	Tâche : « {name} »
 	This occurrence: {when}	Cette occurrence : {when}
 	To: {who}	À : {who}
+	Always allow every command	Toujours autoriser toutes les commandes
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Toujours demandé d'abord : l'envoi à d'autres personnes, les comptes et la sécurité, le web, l'enregistrement de fichiers et la suppression définitive.

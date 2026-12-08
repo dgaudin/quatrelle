@@ -24,7 +24,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"url": "mailto:…" (RFC 6068: to, cc, bcc, subject and body; nothing is attached)}"#),
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with Quatrelle", open_mail_file)
-            .params(r#"{"path": string (.eml and .msg show the message; .ics and .vcf answer what the file holds, and add nothing)}"#),
+            .params(r#"{"path": string (.eml and .msg show the message; .ics and .vcf answer what the file holds, and add nothing)}"#)
+            .asks(),
         CommandSpec::new("file.add", "Add a calendar or contacts file", "Another app › Open with Quatrelle (once agreed to)", add_pim_file).params(
             r#"{"path": string (.ics adds its events to the calendar, .vcf its people to the contacts; nobody is invited, nothing is replaced)}"#,
         ),
@@ -36,7 +37,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let from = if v.get("key").is_some() { Some(loose_key(v)?) } else { None };
             s.open_attached(from.as_ref(), index)
         })
-        .params(r#"{"index": number, "key"?: string (an email open apart, whose attachment it is; else the message read)}"#),
+        .params(r#"{"index": number, "key"?: string (an email open apart, whose attachment it is; else the message read)}"#)
+        .asks(),
         CommandSpec::new("loose.reply", "Reply", LOOSE, |s, v| s.answer_loose(&loose_key(v)?, quatrelle_mime::ReplyMode::Reply)).params(LOOSE_KEY),
         CommandSpec::new("loose.replyAll", "Reply all", LOOSE, |s, v| s.answer_loose(&loose_key(v)?, quatrelle_mime::ReplyMode::ReplyAll))
             .params(LOOSE_KEY),

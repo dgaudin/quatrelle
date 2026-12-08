@@ -3312,3 +3312,5 @@ kind	Home	Privat
 	Task: “{name}”	Aufgabe: „{name}“
 	This occurrence: {when}	Dieser Termin: {when}
 	To: {who}	An: {who}
+	Always allow every command	Jeden Befehl immer erlauben
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Weiterhin zuerst erfragt: Senden an andere, Konten und Sicherheit, das Web, Speichern von Dateien und endgültiges Löschen.

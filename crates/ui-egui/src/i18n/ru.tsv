@@ -3312,3 +3312,5 @@ kind	Home	Домашний
 	Task: “{name}”	Задача: «{name}»
 	This occurrence: {when}	Это повторение: {when}
 	To: {who}	Кому: {who}
+	Always allow every command	Всегда разрешать все команды
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	По-прежнему сначала спрашивают: отправка другим людям, учётные записи и безопасность, интернет, сохранение файлов и удаление навсегда.

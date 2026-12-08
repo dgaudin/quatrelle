@@ -3320,3 +3320,5 @@ kind	Home	住宅
 	Task: “{name}”	任务: “{name}”
 	This occurrence: {when}	这一次: {when}
 	To: {who}	收件人: {who}
+	Always allow every command	始终允许所有命令
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	仍会先询问：向他人发送、帐户和安全、网络、保存文件以及永久删除。

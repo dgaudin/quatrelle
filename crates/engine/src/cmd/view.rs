@@ -430,12 +430,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.agents = p::bool(v, "on").unwrap_or(!s.prefs.agents);
             Ok(json!({"on": s.prefs.agents}))
         })
-        .params(r#"{"on"?: bool}"#),
+        .params(r#"{"on"?: bool}"#).asks(),
         CommandSpec::new("options.agentsRun", "Let AI agents ask to run commands", "File › Options › AI agents", |s, v| {
             s.prefs.agents_run = p::bool(v, "on").unwrap_or(!s.prefs.agents_run);
             Ok(json!({"on": s.prefs.agents_run}))
         })
-        .params(r#"{"on"?: bool}"#),
+        .params(r#"{"on"?: bool}"#).asks(),
+        CommandSpec::new("options.agentsAlwaysAll", "Always allow every command", "File › Options › AI agents", |s, v| {
+            s.prefs.agents_always_all = p::bool(v, "on").unwrap_or(!s.prefs.agents_always_all);
+            Ok(json!({"on": s.prefs.agents_always_all}))
+        })
+        .params(r#"{"on"?: bool}"#).asks(),
         CommandSpec::new("options.agentsAccount", "Accounts AI agents read", "File › Options › AI agents", |s, v| {
             let id = p::str(v, "account").ok_or_else(|| CmdError::Params("say which account".into()))?;
             if s.account(id).is_none() {
@@ -448,7 +453,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"hidden": s.prefs.agents_hidden}))
         })
-        .params(r#"{"account": string (its id), "on"?: bool (agents read it; default true)}"#),
+        .params(r#"{"account": string (its id), "on"?: bool (agents read it; default true)}"#).asks(),
         CommandSpec::new("options.agentsAlways", "Commands agents run without asking", "File › Options › AI agents", |s, v| {
             match (p::str(v, "allow"), p::str(v, "forget")) {
                 (Some(id), _) => {
@@ -465,7 +470,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"always": s.prefs.agents_always}))
         })
-        .params(r#"{"allow"?: string (a command's id: agents run it without asking), "forget"?: string (one such command's id; "" for all)}"#),
+        .params(r#"{"allow"?: string (a command's id: agents run it without asking), "forget"?: string (one such command's id; "" for all)}"#).asks(),
         // Issue #274: Archive (or Pin) among a row's buttons, as the user chooses.
         CommandSpec::new("options.rowActions", "Buttons on a message in the list", "File › Options › Mail", |s, v| {
             if let Some(given) = v.get("actions") {

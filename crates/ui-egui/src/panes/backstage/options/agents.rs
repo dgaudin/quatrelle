@@ -35,6 +35,15 @@ pub(super) fn agents(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action
                     acts.push(Action::Run("options.agentsRun", json!({"on": on})));
                 }
             });
+            if s.prefs.agents_run {
+                let about = tl!("Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.");
+                rows.setting(ui, false, tl!("Always allow every command"), Some(about), &mut |ui| {
+                    let mut on = s.prefs.agents_always_all;
+                    if widgets::switch(ui, t, &mut on, tl!("Always allow every command")).changed() {
+                        acts.push(Action::Run("options.agentsAlwaysAll", json!({"on": on})));
+                    }
+                });
+            }
             // Each account, read by agents or kept from them.
             if s.accounts.len() > 1 || !s.prefs.agents_hidden.is_empty() {
                 rows.setting(

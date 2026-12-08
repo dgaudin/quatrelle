@@ -3308,3 +3308,5 @@ kind	Home	Privé
 	Task: “{name}”	Taak: ‘{name}’
 	This occurrence: {when}	Deze keer: {when}
 	To: {who}	Aan: {who}
+	Always allow every command	Elke opdracht altijd toestaan
+	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Wordt je nog steeds eerst gevraagd: versturen naar anderen, accounts en beveiliging, het web, bestanden opslaan en definitief verwijderen.
