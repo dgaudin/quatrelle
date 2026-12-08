@@ -32,6 +32,8 @@ pub use file_dialogs::PrintWhat;
 pub(crate) use frame::FrameGuard;
 pub use frame::FramePart;
 #[cfg(test)]
+pub(crate) use frame::WHEEL_NOTCH;
+#[cfg(test)]
 pub(crate) use frame::zoom_for as frame_zoom;
 pub(crate) use frame::{Caught, guarded_window};
 #[cfg(test)]
