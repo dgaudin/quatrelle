@@ -3278,16 +3278,16 @@ kind	Home	Privé
 	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): klassieke sleuteluitwisseling ({exchange})
 	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	Een certificeringsinstantie in de certificaatketen van deze server heeft een ECDSA P-256-sleutel. Chrome vertrouwt zulke instanties vanaf 15 maart 2027 niet meer; Quatrelle accepteert ze nog steeds. De beheerder van de server kan een certificaat nemen bij een instantie met een P-384- of RSA-sleutel.
 	AI agents	AI-agents
-	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Voeg er de MCP-server van MailCraft aan toe: de opdracht mailcraft-cli met het argument mcp
+	Add Quatrelle's MCP server to it: the command quatrelle-cli with the argument mcp	Voeg er de MCP-server van Quatrelle aan toe: de opdracht quatrelle-cli met het argument mcp
 	Agents run this command from now on without asking	Agents voeren deze opdracht voortaan uit zonder te vragen
 	Always allow	Altijd toestaan
 	An AI agent asks	Een AI-agent vraagt
 	An AI agent wants to: {command}	Een AI-agent wil: {command}
-	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Een AI-assistent op deze computer (Claude Desktop, Claude Code…) leest je e-mail, agenda, taken en contacten via de MCP-server van MailCraft, en vraagt hier vóór elke opdracht die hij wil uitvoeren. Uit bereikt hij niets.
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Een AI-assistent op deze computer (Claude Desktop, Claude Code…) leest je e-mail, agenda, taken en contacten via de MCP-server van Quatrelle, en vraagt hier vóór elke opdracht die hij wil uitvoeren. Uit bereikt hij niets.
 	Commands agents run without asking first	Opdrachten die agents uitvoeren zonder eerst te vragen
 	Connect an assistant	Een assistent verbinden
 	Deny	Weigeren
-	Let AI agents use MailCraft	AI-agents MailCraft laten gebruiken
+	Let AI agents use Quatrelle	AI-agents Quatrelle laten gebruiken
 	Nothing yet	Nog niets
 	Run without asking	Uitvoeren zonder te vragen
 	What AI agents did	Wat AI-agents deden

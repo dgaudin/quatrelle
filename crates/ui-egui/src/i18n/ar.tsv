@@ -3286,16 +3286,16 @@ kind	Home	المنزل
 	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): تبادل مفاتيح تقليدي ({exchange})
 	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	لدى إحدى جهات التصديق في سلسلة شهادات هذا الخادم مفتاح ECDSA P-256. سيتوقف Chrome عن الوثوق بهذه الجهات في 15 مارس 2027؛ ولا يزال Quatrelle يقبلها. يمكن لمسؤول الخادم الحصول على شهادة من جهة تصديق ذات مفتاح P-384 أو RSA.
 	AI agents	وكلاء الذكاء الاصطناعي
-	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	أضف إليه خادم MCP الخاص بـ MailCraft: الأمر mailcraft-cli مع الوسيط mcp
+	Add Quatrelle's MCP server to it: the command quatrelle-cli with the argument mcp	أضف إليه خادم MCP الخاص بـ Quatrelle: الأمر quatrelle-cli مع الوسيط mcp
 	Agents run this command from now on without asking	يشغّل الوكلاء هذا الأمر من الآن دون سؤال
 	Always allow	السماح دائمًا
 	An AI agent asks	يطلب وكيل ذكاء اصطناعي
 	An AI agent wants to: {command}	يريد وكيل ذكاء اصطناعي: {command}
-	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	يقرأ مساعد ذكاء اصطناعي على هذا الكمبيوتر (Claude Desktop وClaude Code…) بريدك وتقويمك ومهامك وجهات اتصالك عبر خادم MCP الخاص بـ MailCraft، ويسأل هنا قبل كل أمر يريد تشغيله. عند الإيقاف لا يصل إلى شيء.
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	يقرأ مساعد ذكاء اصطناعي على هذا الكمبيوتر (Claude Desktop وClaude Code…) بريدك وتقويمك ومهامك وجهات اتصالك عبر خادم MCP الخاص بـ Quatrelle، ويسأل هنا قبل كل أمر يريد تشغيله. عند الإيقاف لا يصل إلى شيء.
 	Commands agents run without asking first	أوامر يشغّلها الوكلاء دون سؤال أولًا
 	Connect an assistant	ربط مساعد
 	Deny	رفض
-	Let AI agents use MailCraft	السماح لوكلاء الذكاء الاصطناعي باستخدام MailCraft
+	Let AI agents use Quatrelle	السماح لوكلاء الذكاء الاصطناعي باستخدام Quatrelle
 	Nothing yet	لا شيء بعد
 	Run without asking	التشغيل دون سؤال
 	What AI agents did	ما فعله وكلاء الذكاء الاصطناعي

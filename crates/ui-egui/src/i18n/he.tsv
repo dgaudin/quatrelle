@@ -3277,16 +3277,16 @@ kind	Home	בית
 	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): החלפת מפתחות קלאסית ({exchange})
 	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	לאחת מרשויות האישורים בשרשרת האישורים של שרת זה יש מפתח ECDSA P-256. Chrome יפסיק לתת אמון ברשויות כאלה ב-15 במרץ 2027; Quatrelle עדיין מקבל אותן. מנהל השרת יכול לקבל אישור מרשות שהמפתח שלה הוא P-384 או RSA.
 	AI agents	סוכני בינה מלאכותית
-	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	הוסיפו לו את שרת ה-MCP של MailCraft: הפקודה mailcraft-cli עם הארגומנט mcp
+	Add Quatrelle's MCP server to it: the command quatrelle-cli with the argument mcp	הוסיפו לו את שרת ה-MCP של Quatrelle: הפקודה quatrelle-cli עם הארגומנט mcp
 	Agents run this command from now on without asking	סוכנים מריצים את הפקודה הזו מעכשיו בלי לשאול
 	Always allow	אפשר תמיד
 	An AI agent asks	סוכן בינה מלאכותית מבקש
 	An AI agent wants to: {command}	סוכן בינה מלאכותית רוצה: {command}
-	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	עוזר בינה מלאכותית במחשב הזה (Claude Desktop, ‏Claude Code…) קורא את הדואר, היומן, המשימות ואנשי הקשר שלך דרך שרת ה-MCP של MailCraft, ושואל כאן לפני כל פקודה שהוא רוצה להריץ. כשזה כבוי, הוא לא מגיע לשום דבר.
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	עוזר בינה מלאכותית במחשב הזה (Claude Desktop, ‏Claude Code…) קורא את הדואר, היומן, המשימות ואנשי הקשר שלך דרך שרת ה-MCP של Quatrelle, ושואל כאן לפני כל פקודה שהוא רוצה להריץ. כשזה כבוי, הוא לא מגיע לשום דבר.
 	Commands agents run without asking first	פקודות שסוכנים מריצים בלי לשאול קודם
 	Connect an assistant	חיבור עוזר
 	Deny	דחה
-	Let AI agents use MailCraft	לאפשר לסוכני בינה מלאכותית להשתמש ב-MailCraft
+	Let AI agents use Quatrelle	לאפשר לסוכני בינה מלאכותית להשתמש ב-Quatrelle
 	Nothing yet	עדיין כלום
 	Run without asking	הרצה בלי לשאול
 	What AI agents did	מה סוכני הבינה המלאכותית עשו

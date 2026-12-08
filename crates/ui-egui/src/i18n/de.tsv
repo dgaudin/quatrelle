@@ -3282,16 +3282,16 @@ kind	Home	Privat
 	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): klassischer Schlüsselaustausch ({exchange})
 	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	Eine Zertifizierungsstelle in der Zertifikatskette dieses Servers hat einen ECDSA-P-256-Schlüssel. Chrome vertraut solchen Zertifizierungsstellen ab dem 15. März 2027 nicht mehr; Quatrelle akzeptiert sie weiterhin. Der Administrator des Servers kann ein Zertifikat bei einer Zertifizierungsstelle mit P-384- oder RSA-Schlüssel beziehen.
 	AI agents	KI-Agenten
-	Add MailCraft's MCP server to it: the command mailcraft-cli with the argument mcp	Fügen Sie ihm den MCP-Server von MailCraft hinzu: den Befehl mailcraft-cli mit dem Argument mcp
+	Add Quatrelle's MCP server to it: the command quatrelle-cli with the argument mcp	Fügen Sie ihm den MCP-Server von Quatrelle hinzu: den Befehl quatrelle-cli mit dem Argument mcp
 	Agents run this command from now on without asking	Agenten führen diesen Befehl ab jetzt ohne Nachfrage aus
 	Always allow	Immer zulassen
 	An AI agent asks	Ein KI-Agent fragt
 	An AI agent wants to: {command}	Ein KI-Agent möchte: {command}
-	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through MailCraft's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Ein KI-Assistent auf diesem Computer (Claude Desktop, Claude Code…) liest Ihre E-Mails, Ihren Kalender, Ihre Aufgaben und Kontakte über den MCP-Server von MailCraft und fragt hier vor jedem Befehl, den er ausführen möchte. Ausgeschaltet erreicht er nichts.
+	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Ein KI-Assistent auf diesem Computer (Claude Desktop, Claude Code…) liest Ihre E-Mails, Ihren Kalender, Ihre Aufgaben und Kontakte über den MCP-Server von Quatrelle und fragt hier vor jedem Befehl, den er ausführen möchte. Ausgeschaltet erreicht er nichts.
 	Commands agents run without asking first	Befehle, die Agenten ohne vorherige Nachfrage ausführen
 	Connect an assistant	Einen Assistenten verbinden
 	Deny	Ablehnen
-	Let AI agents use MailCraft	KI-Agenten MailCraft verwenden lassen
+	Let AI agents use Quatrelle	KI-Agenten Quatrelle verwenden lassen
 	Nothing yet	Noch nichts
 	Run without asking	Ohne Nachfrage ausführen
 	What AI agents did	Was KI-Agenten getan haben
