@@ -523,6 +523,7 @@
 	You declined.	דחית.
 	Open & Export	פתיחה וייצוא
 	Open data file	פתח קובץ נתונים
+	The data file's name or folder has characters Quatrelle can't keep: choose another	השם או התיקייה של קובץ הנתונים מכילים תווים ש-Quatrelle לא יכול לשמור: בחרו אחרים
 	Open Outlook data file	פתח קובץ נתונים של Outlook
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	הבא את הדואר מקובץ נתונים של Outlook ‏(.pst). הוא נפתח כתיבת דואר נפרדת, עם התיקיות שלו, ונשמר במחשב הזה.
 	Open now: {files}	פתוח עכשיו: {files}

@@ -259,3 +259,32 @@ fn a_new_data_file_is_made_where_its_saved() {
     assert!(shapes.iter().any(|s| matches!(s, egui::Shape::Text(t) if t.galley.text().contains("Kept mail"))), "in the folder pane");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A path saved to that isn't UTF-8 (a Linux file name written in another encoding) can't be
+/// kept as it is: New data file refuses it with why, and never makes the file under another name,
+/// its odd characters replaced.
+#[cfg(unix)]
+#[test]
+fn a_new_data_file_whose_path_cant_be_kept_is_refused() {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = std::env::temp_dir().join(format!("quatrelle-ui-new-data-file-odd-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_packed(dir.join("app"), dir.join("Quatrelle Files")).unwrap();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let odd = dir.join(std::ffi::OsStr::from_bytes(b"Kept \xff mail.quatrelle"));
+    let answer = std::rc::Rc::new(std::cell::RefCell::new(Some(odd.clone())));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(SavesAs(answer)));
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let accounts = a.session.accounts.len();
+    a.act(Action::NewDataFile);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.session.accounts.len(), accounts, "no mailbox made");
+    let made: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.file_name()).collect();
+    assert!(made.iter().all(|n| !n.to_string_lossy().contains("Kept")), "nothing made under another name: {made:?}");
+    assert!(a.session.notices.last().is_some_and(|n| n.error && n.text.contains("characters")), "{:?}", a.session.notices);
+    let _ = std::fs::remove_dir_all(dir);
+}

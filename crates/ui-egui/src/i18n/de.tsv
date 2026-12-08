@@ -524,6 +524,7 @@
 	You declined.	Sie haben abgesagt.
 	Open & Export	Öffnen und exportieren
 	Open data file	Datendatei öffnen
+	The data file's name or folder has characters Quatrelle can't keep: choose another	Name oder Ordner der Datendatei enthalten Zeichen, die Quatrelle nicht übernehmen kann: Wählen Sie einen anderen
 	Open Outlook data file	Outlook-Datendatei öffnen
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Übernimmt die E-Mails einer Outlook-Datendatei (.pst). Sie öffnet sich als eigenes Postfach mit ihren Ordnern und bleibt auf diesem Computer.
 	Open now: {files}	Jetzt geöffnet: {files}

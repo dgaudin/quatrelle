@@ -523,6 +523,7 @@
 	You declined.	您已拒絕。
 	Open & Export	開啟和匯出
 	Open data file	開啟資料檔
+	The data file's name or folder has characters Quatrelle can't keep: choose another	資料檔的名稱或資料夾包含 Quatrelle 無法保留的字元：請另選一個
 	Open Outlook data file	開啟 Outlook 資料檔
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	匯入 Outlook 資料檔 (.pst) 中的郵件。它會連同資料夾作為獨立的信箱開啟，保存在這台電腦上。
 	Open now: {files}	已開啟：{files}

@@ -523,6 +523,7 @@
 	You declined.	لقد رفضت.
 	Open & Export	فتح وتصدير
 	Open data file	فتح ملف بيانات
+	The data file's name or folder has characters Quatrelle can't keep: choose another	يحتوي اسم ملف البيانات أو مجلده على أحرف لا يستطيع Quatrelle الاحتفاظ بها: اختر غيره
 	Open Outlook data file	فتح ملف بيانات Outlook
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	أحضر بريد ملف بيانات Outlook (.pst). يُفتح كصندوق بريد مستقل، بمجلداته، محفوظًا على هذا الكمبيوتر.
 	Open now: {files}	مفتوح الآن: {files}

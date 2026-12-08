@@ -141,8 +141,9 @@ impl Store {
     }
 
     /// `account`'s data file is a new, empty one at `source` (Outlook's New Outlook Data File,
-    /// upstream issue #360): made there as it's first written, and the user's own, never removed
-    /// by Quatrelle. Why not, in plain words, when it can't be.
+    /// upstream issue #360): made there now, once (its owner's only), filled as it's first
+    /// written, and the user's own, never removed by Quatrelle. Why not, in plain words, when it
+    /// can't be.
     pub fn new_in_place(&self, account: &str, source: &Path) -> std::result::Result<PathBuf, String> {
         #[cfg(not(target_arch = "wasm32"))]
         if let Files::Packed(x) = &self.files.main {
@@ -156,8 +157,7 @@ impl Store {
     }
 
     /// The new data file named by [`Store::new_in_place`] made this account's: noted in the file
-    /// itself (which makes it there, as it's first written), so it's known as the user's own,
-    /// kept where it is.
+    /// itself (its first write), so it's known as the user's own, kept where it is.
     pub fn take_on_in_place(&self, account: &str) -> Result<()> {
         self.save_account_doc(account, "in-place.json", &true)
     }

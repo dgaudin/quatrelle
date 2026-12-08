@@ -147,7 +147,7 @@ fn scratch_beside(path: &Path) -> PathBuf {
 
 /// Creates a new file that, on Unix, only its owner may read or write (the cache holds mail, and
 /// the computer may be shared). Fails if anything, a link included, is already at `at`.
-fn owner_only_new_file(at: &Path) -> std::io::Result<fs::File> {
+pub(crate) fn owner_only_new_file(at: &Path) -> std::io::Result<fs::File> {
     let mut how = fs::File::options();
     #[cfg(unix)]
     how.mode(OWNER_READ_WRITE);

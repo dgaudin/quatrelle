@@ -15,14 +15,19 @@ use crate::*;
 impl MailApp {
     /// A new, empty data file (upstream issue #360), as Outlook's New Outlook Data File, where
     /// the user saves it: a mailbox of its own on this computer, in the folder pane at once. A
-    /// name given without its ending gets `.quatrelle`.
+    /// name given without its ending gets `.quatrelle`. A path that isn't UTF-8 is refused with
+    /// why: written out with its odd characters replaced, it would be another file.
     pub(crate) fn new_data_file(&mut self) {
         let suggested = format!("{}.quatrelle", crate::i18n::tc("folder", "Archive"));
         let Some(mut path) = self.file_answer_one(FileAsk::Save(suggested), Action::NewDataFile) else { return };
         if path.extension().is_none() {
             path.set_extension("quatrelle");
         }
-        match self.session.run("account.newDataFile", &json!({"path": path.to_string_lossy().trim()})) {
+        let Some(path) = path.to_str() else {
+            self.session.notice(tl!("The data file's name or folder has characters Quatrelle can't keep: choose another"), true);
+            return;
+        };
+        match self.session.run("account.newDataFile", &json!({"path": path.trim()})) {
             Ok(_) => self.ui.backstage = None,
             Err(e) => self.session.notice(e.to_string(), true),
         }

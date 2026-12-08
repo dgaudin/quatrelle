@@ -523,6 +523,7 @@
 	You declined.	Je hebt geweigerd.
 	Open & Export	Openen en exporteren
 	Open data file	Gegevensbestand openen
+	The data file's name or folder has characters Quatrelle can't keep: choose another	De naam of map van het gegevensbestand bevat tekens die Quatrelle niet kan bewaren: kies een andere
 	Open Outlook data file	Outlook-gegevensbestand openen
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Haal de mail uit een Outlook-gegevensbestand (.pst) binnen. Het wordt geopend als een eigen postvak, met de mappen, bewaard op deze computer.
 	Open now: {files}	Nu open: {files}

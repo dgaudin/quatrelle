@@ -523,6 +523,7 @@
 	You declined.	Вы отклонили.
 	Open & Export	Открыть и экспортировать
 	Open data file	Открыть файл данных
+	The data file's name or folder has characters Quatrelle can't keep: choose another	В имени или папке файла данных есть символы, которые Quatrelle не может сохранить: выберите другое
 	Open Outlook data file	Открыть файл данных Outlook
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Перенесите почту из файла данных Outlook (.pst). Он откроется как отдельный почтовый ящик со своими папками и хранится на этом компьютере.
 	Open now: {files}	Сейчас открыты: {files}

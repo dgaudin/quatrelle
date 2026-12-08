@@ -526,6 +526,7 @@ month	May	5月
 	You declined.	辞退済みです。
 	Open & Export	開く/エクスポート
 	Open data file	データ ファイルを開く
+	The data file's name or folder has characters Quatrelle can't keep: choose another	データ ファイルの名前またはフォルダーに、Quatrelle で扱えない文字が含まれています。別のものを選んでください
 	Open Outlook data file	Outlook データ ファイルを開く
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Outlook データ ファイル (.pst) のメールを取り込みます。フォルダーごと独立したメールボックスとして開き、このコンピューターに保存されます。
 	Open now: {files}	開いているファイル: {files}

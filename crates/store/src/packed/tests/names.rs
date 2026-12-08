@@ -308,3 +308,32 @@ fn a_damaged_list_that_cant_be_kept_aside_is_left_as_it_was() {
     assert!(matches!(&opened, Err(crate::StoreError::NamesUnreadable { path, .. }) if *path == list), "{:?}", opened.map(drop));
     let _ = std::fs::remove_dir_all(t);
 }
+
+/// A new data file where the user chose it (upstream issue #360) is made there once, as it's
+/// named: empty, readable by its owner only, and the account's data file from then on (no file
+/// made, taken away, then made again later, leaving a moment for another to be put in its
+/// place). Named again, or where a file is already, it's refused and nothing is made.
+#[test]
+fn a_new_data_file_is_made_once_where_it_was_asked_for() {
+    let t = temp("new-in-place");
+    let s = Store::open_packed(t.join("app"), t.join("Quatrelle Files")).unwrap();
+    std::fs::create_dir_all(t.join("Archives")).unwrap();
+    let file = t.join("Archives").join("Old mail.quatrelle");
+    assert_eq!(s.new_in_place("old", &file).unwrap(), file);
+    let m = std::fs::symlink_metadata(&file).expect("made as it's named");
+    assert!(m.is_file() && m.len() == 0, "{m:?}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(m.permissions().mode() & 0o777, 0o600, "its owner's only");
+    }
+    // Taken on: the same file is the account's data file, written to where it is.
+    s.take_on_in_place("old").unwrap();
+    assert_eq!(s.data_file("old").as_deref(), Some(file.as_path()));
+    assert!(std::fs::metadata(&file).unwrap().len() > 0, "written where it is");
+    // Named again, or a file there already: refused, nothing else made.
+    assert!(s.new_in_place("old", &t.join("Archives").join("Other.quatrelle")).is_err());
+    assert!(!t.join("Archives").join("Other.quatrelle").exists());
+    assert!(s.new_in_place("new", &file).unwrap_err().contains("there already"));
+    let _ = std::fs::remove_dir_all(&t);
+}

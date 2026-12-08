@@ -524,6 +524,7 @@
 	You declined.	Rechazaste.
 	Open & Export	Abrir y exportar
 	Open data file	Abrir archivo de datos
+	The data file's name or folder has characters Quatrelle can't keep: choose another	El nombre o la carpeta del archivo de datos tiene caracteres que Quatrelle no puede conservar: elija otro
 	Open Outlook data file	Abrir archivo de datos de Outlook
 	Bring in the mail of an Outlook data file (.pst). It opens as a mailbox of its own, with its folders, kept on this computer.	Trae el correo de un archivo de datos de Outlook (.pst). Se abre como un buzón propio, con sus carpetas, guardado en este equipo.
 	Open now: {files}	Abiertos ahora: {files}
