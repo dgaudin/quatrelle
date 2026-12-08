@@ -5,21 +5,15 @@
 
 use super::*;
 
-mod calendar_ribbon;
 mod dialog_keys;
 mod greyed_reasons;
 mod guard;
 mod mail_work;
-pub(super) mod main_ribbon;
-mod message_ribbon;
-mod people_ribbon;
 mod reminder_buttons;
-mod ribbon_fit;
-mod sharing_ribbon;
-mod tasks_ribbon;
+mod ribbons;
+pub(super) use ribbons::main_ribbon;
 mod theme;
 mod title_bar;
-mod views_ribbon;
 mod zoom;
 
 #[test]

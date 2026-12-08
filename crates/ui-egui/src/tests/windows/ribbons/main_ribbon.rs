@@ -11,12 +11,12 @@ use quatrelle_engine::Module;
 use super::*;
 use crate::RibbonTab;
 
-pub(super) fn size() -> egui::Vec2 {
+pub(in crate::tests) fn size() -> egui::Vec2 {
     egui::vec2(1600.0, 900.0)
 }
 
 /// What the window draws once settled: every text.
-pub(super) fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+pub(in crate::tests) fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     for _ in 0..3 {
         frame_sized(ctx, a, vec![], size());
     }
@@ -30,7 +30,7 @@ pub(super) fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
 }
 
 /// A click on the ribbon's button named `label`.
-pub(super) fn click(ctx: &egui::Context, a: &mut MailApp, label: &str) {
+pub(in crate::tests) fn click(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     let at = settled_text_at(ctx, a, label, size()).unwrap_or_else(|| panic!("{label} is drawn"));
     click_at(ctx, a, at, 1, size());
 }

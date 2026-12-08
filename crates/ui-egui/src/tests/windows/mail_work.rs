@@ -7,7 +7,7 @@
 //! to Z; Send / Receive shows the work going on in a small window and cancels what stops with
 //! nothing lost, saying so.
 
-use super::main_ribbon::{click, size, texts};
+use super::ribbons::main_ribbon::{click, size, texts};
 use super::*;
 use crate::RibbonTab;
 

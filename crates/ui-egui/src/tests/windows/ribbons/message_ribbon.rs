@@ -6,8 +6,8 @@
 //! zoom; who it went to named, not only addressed.
 //! With `QUATRELLE_FRAME_PNG` set to a folder, the window is painted there in light and dark.
 
-use super::super::list::follow_up::{Textures, frame_with, frame_with_size};
 use super::*;
+use crate::tests::list::follow_up::{Textures, frame_with, frame_with_size};
 
 /// The sample with its first message in a window of its own; the window's message, and the one
 /// after it (for the main window to select).
