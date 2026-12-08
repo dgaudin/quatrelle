@@ -8,10 +8,10 @@ use super::threads::{Held, Refused, Threads};
 use super::*;
 
 /// Each piece of work handed over (whatever its lane), run in order.
-fn run_held(held: &std::sync::Arc<std::sync::Mutex<Vec<crate::Work>>>) -> usize {
-    let works: Vec<crate::Work> = std::mem::take(&mut *held.lock().unwrap());
+fn run_held(held: &std::sync::Arc<std::sync::Mutex<Vec<(crate::Lane, crate::Work)>>>) -> usize {
+    let works: Vec<(crate::Lane, crate::Work)> = std::mem::take(&mut *held.lock().unwrap());
     let n = works.len();
-    for w in works {
+    for (_, w) in works {
         (w.run)();
     }
     n
@@ -348,7 +348,7 @@ fn rows_without_a_kind_are_read_on_a_lane_not_in_the_frame() {
 }
 
 /// Services that keep every piece of work handed to them, the previews' too.
-struct HeldAll(std::sync::Arc<std::sync::Mutex<Vec<crate::Work>>>);
+struct HeldAll(std::sync::Arc<std::sync::Mutex<Vec<(crate::Lane, crate::Work)>>>);
 
 impl crate::Services for HeldAll {
     fn clock(&self) -> (i64, i32) {
@@ -357,8 +357,8 @@ impl crate::Services for HeldAll {
     fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
         Ok(())
     }
-    fn background(&mut self, _: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
-        self.0.lock().unwrap().push(work);
+    fn background(&mut self, lane: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
+        self.0.lock().unwrap().push((lane, work));
         Ok(())
     }
     fn has_background(&self) -> bool {

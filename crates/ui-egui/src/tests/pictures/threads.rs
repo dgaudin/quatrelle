@@ -25,8 +25,8 @@ impl crate::Services for Threads {
     }
 }
 
-/// Services that keep the work handed to them, for the test to run when it says.
-pub(super) struct Held(pub(super) std::sync::Arc<std::sync::Mutex<Vec<crate::Work>>>);
+/// Services that keep the work handed to them, with its lane, for the test to run when it says.
+pub(super) struct Held(pub(super) std::sync::Arc<std::sync::Mutex<Vec<(crate::Lane, crate::Work)>>>);
 
 impl crate::Services for Held {
     fn clock(&self) -> (i64, i32) {
@@ -41,7 +41,7 @@ impl crate::Services for Held {
             (work.run)();
             return Ok(());
         }
-        self.0.lock().unwrap().push(work);
+        self.0.lock().unwrap().push((lane, work));
         Ok(())
     }
     fn has_background(&self) -> bool {
@@ -144,11 +144,12 @@ fn work_on_a_thread_asks_for_frames_and_stops_when_left() {
     // The picture opened big, asked while the work waits.
     a.ui.attachment_view = Some((k.clone(), 4));
     pump(&ctx, &mut a, WINDOW, 1, |_| false);
-    let work: Vec<crate::Work> = std::mem::take(&mut *held.lock().unwrap());
+    let work: Vec<(crate::Lane, crate::Work)> = std::mem::take(&mut *held.lock().unwrap());
     assert_eq!(work.len(), 2, "one piece of work for each message");
-    assert!(work[0].cancelled.load(std::sync::atomic::Ordering::Relaxed), "the one left is cancelled");
+    assert!(work.iter().all(|(lane, _)| *lane == crate::Lane::Pictures), "all on the pictures lane");
+    assert!(work[0].1.cancelled.load(std::sync::atomic::Ordering::Relaxed), "the one left is cancelled");
     assert_eq!(a.ui.pictures.counts(), (0, 0), "nothing done in the window");
-    for w in work {
+    for (_, w) in work {
         (w.run)();
     }
     assert_eq!(a.ui.pictures.counts(), (1, 7), "the six thumbnails and the one big, from one read; none of the one left");

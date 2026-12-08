@@ -143,6 +143,15 @@ pub struct MailApp {
     pub backend: Box<dyn Backend>,
     pub services: Box<dyn Services>,
     pub ui: UiState,
+    /// A contact's picture being read and decoded off the window's thread: its answers come
+    /// back here ((request, file name, the picture Quatrelle made of it, or `None`), and are
+    /// applied in [`MailApp::pump`] while the form they are for is still open. Not in `UiState`,
+    /// which is saved.
+    picture_in: Option<std::sync::mpsc::Receiver<(u64, String, Option<Vec<u8>>)>>,
+    /// The request being waited on: answers to an older one are dropped.
+    picture_req: u64,
+    /// Told to stop when the contact form closes.
+    picture_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl MailApp {
@@ -332,6 +341,9 @@ impl MailApp {
                 conversations: Default::default(),
                 teams_queue: Default::default(),
             },
+            picture_in: None,
+            picture_req: 0,
+            picture_cancel: None,
         };
         app.ui.craft_apps = craft_apps;
         app.ui.can_drag_out = app.services.can_drag_out();
@@ -611,6 +623,8 @@ impl MailApp {
                 self.run("compose.attach", json!({"name": name, "data": data}));
             }
         }
+        // A contact's picture read and decoded off the window's thread comes back here.
+        self.take_picture_in();
         // Snoozed mail that is due comes back.
         self.session.tick();
         answered

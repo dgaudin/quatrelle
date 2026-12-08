@@ -12,8 +12,6 @@ mod pictures;
 mod teams;
 mod templates;
 
-use contact_picture::read_capped;
-
 impl MailApp {
     /// New mail and Teams' new messages: desktop notifications, and the unread count in the window
     /// title.
@@ -620,10 +618,9 @@ impl MailApp {
             }
             Action::ContactPicture => {
                 if let Some(p) = self.file_answer_one(FileAsk::Pictures, Action::ContactPicture) {
-                    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    // Larger than a picture is read, or not read at all: refused as it's decoded.
-                    let data = read_capped(&p, (30 << 20) + 1).unwrap_or_default();
-                    self.contact_picture_picked(&name, &data);
+                    // Read and decoded off the window's thread; larger than a picture is read,
+                    // or not read at all, is refused as it's decoded.
+                    self.contact_picture_file(p);
                 }
             }
             Action::PastePicture => {

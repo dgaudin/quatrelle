@@ -136,3 +136,68 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.photo.is_none()));
     assert!(a.session.notices.iter().any(|n| n.text.contains("notes.txt") && n.text.contains("picture")), "{:?}", a.session.notices);
 }
+
+/// The picture chosen for a contact is read and decoded on the pictures lane, not in the
+/// window: with the lane holding its work, the form changes only once the work has run and a
+/// frame has taken its answer. A form closed in between stops the work and gets nothing; a form
+/// opened in its place doesn't get the answer either; over 30 Mo is refused without a decode.
+#[test]
+fn a_contacts_picture_is_decoded_on_the_pictures_lane() {
+    use super::threads::Held;
+    use std::sync::atomic::Ordering;
+    let (mut a, _dir) = app("contact-picture-lane");
+    let ctx = egui::Context::default();
+    let held = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    a.services = Box::new(Held(held.clone()));
+    a.ui.dialog = Some(Dialog::new_contact());
+    frame(&ctx, &mut a, vec![]);
+
+    // Asked: the work goes to the pictures lane, first (a user's action); the form is unchanged.
+    a.contact_picture_picked("photo.png", &png_big(1200, 600, false));
+    frame(&ctx, &mut a, vec![]);
+    {
+        let held = held.lock().unwrap();
+        assert_eq!(held.len(), 1, "one piece of work, held");
+        assert_eq!(held[0].0, crate::Lane::Pictures, "on the pictures lane");
+        assert!(held[0].1.first, "a user's action goes first");
+        assert!(!held[0].1.cancelled.load(Ordering::Relaxed));
+    }
+    assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.photo.is_none()), "not decoded in the window");
+
+    // The lane's thread runs it: the next frame takes the answer, the picture shrunk to 256.
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    for (_, w) in work {
+        (w.run)();
+    }
+    frame(&ctx, &mut a, vec![]);
+    let Some(Dialog::Contact(f)) = a.ui.dialog.as_ref() else { panic!("the form stays open") };
+    let kept = f.photo.clone().expect("the picture arrived");
+    let size = image::load_from_memory(&kept).unwrap();
+    assert_eq!((size.width(), size.height()), (256, 128), "shrunk to 256 across, its shape kept");
+
+    // Asked again, the form closed while the work waits: the work is stopped, the answer dropped.
+    a.contact_picture_picked("other.png", &png_big(40, 40, false));
+    frame(&ctx, &mut a, vec![]);
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    assert_eq!(work.len(), 1);
+    assert!(work[0].1.cancelled.load(Ordering::Relaxed), "stopped when the form closed");
+    for (_, w) in work {
+        (w.run)();
+    }
+    a.ui.dialog = Some(Dialog::new_contact());
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.photo.is_none()), "a form opened in its place doesn't get the answer");
+
+    // Over 30 Mo: refused without being decoded, with why.
+    a.contact_picture_picked("huge.png", &vec![0u8; (30 << 20) + 1]);
+    frame(&ctx, &mut a, vec![]);
+    let work: Vec<_> = std::mem::take(&mut *held.lock().unwrap());
+    for (_, w) in work {
+        (w.run)();
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(a.ui.dialog.as_ref(), Some(Dialog::Contact(f)) if f.photo.is_none()), "over 30 Mo refused");
+    assert!(a.session.notices.iter().any(|n| n.text.contains("huge.png") && n.text.contains("picture")), "{:?}", a.session.notices);
+}

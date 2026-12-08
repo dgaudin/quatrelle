@@ -142,8 +142,24 @@ pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::
     pixels_of(data, max, limit, false)
 }
 
+/// [`decode_pixels`], but behind `catch_unwind` and with the header's size checked before
+/// anything is decoded ([`decode_bounded`]): for a picture read where a decoder's panic must
+/// not reach the window's thread (a contact's picture, from a card or a file).
+pub(crate) fn decode_pixels_bounded(data: &[u8], max: u32, limit: u32) -> Option<(egui::ColorImage, egui::TextureOptions, Vec2)> {
+    // The input's own size is checked here: `decode_bounded` bounds the pixels, not the bytes.
+    if data.len() > 30 << 20 {
+        return None;
+    }
+    let decoded = decode_bounded(data, 12_000 * 12_000, MAX_DECODED)?;
+    Some(pixels_of_decoded(decoded, max, limit, false))
+}
+
 fn pixels_of(data: &[u8], max: u32, limit: u32, round: bool) -> Option<(egui::ColorImage, egui::TextureOptions, Vec2)> {
     let decoded = decoded(data)?;
+    Some(pixels_of_decoded(decoded, max, limit, round))
+}
+
+fn pixels_of_decoded(decoded: image::DynamicImage, max: u32, limit: u32, round: bool) -> (egui::ColorImage, egui::TextureOptions, Vec2) {
     let own = vec2(decoded.width() as f32, decoded.height() as f32);
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
@@ -153,7 +169,7 @@ fn pixels_of(data: &[u8], max: u32, limit: u32, round: bool) -> Option<(egui::Co
     let ci = egui::ColorImage::from_rgba_unmultiplied(size, &pixels);
     // Pixel art and tiny swatches stay crisp when scaled up.
     let filter = if size[0].max(size[1]) < 96 { egui::TextureOptions::NEAREST } else { egui::TextureOptions::LINEAR };
-    Some((ci, filter, own))
+    (ci, filter, own)
 }
 
 #[cfg(test)]
