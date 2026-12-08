@@ -459,8 +459,8 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
         frame(ctx, a, vec![]);
     }
     a.ui.dialog = None;
-    // Contacts in windows of their own, drawn apart as on a desktop (egui draws them in the page
-    // without a renderer): two at once, a new one untitled.
+    // Contacts and tasks in windows of their own, drawn apart as on a desktop (egui draws them in
+    // the page without a renderer): two contacts at once, a new one untitled.
     ctx.set_embed_viewports(false);
     frame(ctx, a, vec![]);
     let cards: Vec<_> = a.session.people("").into_iter().filter(|p| !a.session.person_read_only(&p.card.uid)).take(2).map(|p| p.card).collect();
@@ -468,6 +468,20 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
         a.act(crate::Action::Dialog(Dialog::edit_contact(c)));
     }
     a.act(crate::Action::Dialog(Dialog::new_contact()));
+    // A task in its window too, and one deleted while it's open.
+    for subject in ["Tour task", "Tour task deleted"] {
+        if let Ok(v) = a.session.run("task.create", &json!({ "subject": subject }))
+            && let Some(uid) = v["uid"].as_str()
+        {
+            a.act(crate::Action::TaskWindow(uid.to_string()));
+        }
+    }
+    for _ in 0..2 {
+        frame(ctx, a, vec![]);
+    }
+    if let Some(uid) = a.session.tasks("Tour task deleted", false).first().map(|r| r.task.uid.clone()) {
+        a.run("task.delete", json!({ "uid": uid }));
+    }
     for _ in 0..3 {
         frame(ctx, a, vec![]);
     }

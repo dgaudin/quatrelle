@@ -90,8 +90,12 @@ pub enum Action {
     FindInMessage,
     /// Make a note and write on it.
     NewNote,
-    /// Show a task in Tasks (from its reminder).
+    /// Show a task (from its reminder, the To-Do bar): in a window of its own, or in Tasks where
+    /// windows aren't drawn apart.
     OpenTask(String),
+    /// A task in a window of its own (a double click in Tasks); where windows aren't drawn apart,
+    /// nothing more (it's picked, its form beside the list).
+    TaskWindow(String),
     /// A task made from a message (⋯ › Create task, `task.create`'s parameters), then shown in
     /// Tasks. (A task typed in the To-Do bar is `task.create` alone: the view stays where it is.)
     TaskFromMessage(Value),

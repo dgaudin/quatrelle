@@ -18,6 +18,9 @@ use super::*;
 pub(crate) enum WindowItem {
     /// A contact's form: Save writes it.
     Contact(Box<pim_dialogs::ContactForm>),
+    /// A task, written on in place as the Tasks pane's form is (a choice saved as it's made, text
+    /// once it's left): its form as typed, filled in from the task once drawn.
+    Task { uid: String, form: Option<Box<crate::tasks::TaskForm>> },
 }
 
 /// A window of its own: its number (its viewport's), what it holds, and whether it's to come
@@ -33,12 +36,14 @@ impl ItemWindow {
     pub(crate) fn contact(&self) -> Option<&pim_dialogs::ContactForm> {
         match &self.item {
             WindowItem::Contact(f) => Some(f),
+            _ => None,
         }
     }
 
     pub(crate) fn contact_mut(&mut self) -> Option<&mut pim_dialogs::ContactForm> {
         match &mut self.item {
             WindowItem::Contact(f) => Some(f),
+            _ => None,
         }
     }
 }
@@ -91,6 +96,25 @@ impl MailApp {
         id
     }
 
+    /// Task `uid` in a window of its own: whether it opened (not where windows aren't drawn
+    /// apart, nor for one only read).
+    pub(crate) fn task_window(&mut self, uid: &str) -> bool {
+        if !self.ui.own_windows {
+            return false;
+        }
+        let Some(r) = self.session.find_task(uid) else { return false };
+        if self.session.task_list(&r.list).is_some_and(|l| l.read_only) {
+            return false;
+        }
+        match self.ui.item_windows.iter_mut().find(|w| matches!(&w.item, WindowItem::Task { uid: u, .. } if u == uid)) {
+            Some(w) => w.forward = true,
+            None => {
+                self.item_window(WindowItem::Task { uid: uid.to_string(), form: None });
+            }
+        }
+        true
+    }
+
     /// The windows of their own, each frame: a contact's form put in the main window's dialog goes
     /// to one; a dialog they asked for is shown once the main window's is closed; each is drawn,
     /// its actions done as its own ([`Action::ForItem`]), and closed when done.
@@ -110,6 +134,7 @@ impl MailApp {
             self.ui.focus_main = true;
         }
         let t = self.ui.tokens;
+        let today = quatrelle_engine::model::dates::today(&self.session.clock);
         let mut windows = std::mem::take(&mut self.ui.item_windows);
         let open = windows.len().saturating_sub(1);
         let mut closed: Vec<u64> = Vec::new();
@@ -119,6 +144,10 @@ impl MailApp {
         for (n, w) in windows.iter_mut().enumerate() {
             let (title, place_key, size) = match &w.item {
                 WindowItem::Contact(f) => (named(&f.name, |name| tf!("{name} – Contact", name = name)), "contact", [640.0, 760.0]),
+                WindowItem::Task { uid, form } => {
+                    let subject = form.as_ref().map(|f| f.subject.clone()).or_else(|| self.session.find_task(uid).map(|r| r.task.subject));
+                    (named(&subject.unwrap_or_default(), |name| tf!("{name} – Task", name = name)), "task", [560.0, 640.0])
+                }
             };
             let id = viewport(w.id);
             let zoom = ctx.zoom_factor();
@@ -152,6 +181,14 @@ impl MailApp {
                                 let pictures = session.keeps_contact_picture(None, f.uid.as_deref());
                                 keep = pim_dialogs::contact(ui, f, pictures, true, &t, &mut mine);
                             }
+                            WindowItem::Task { uid, form } => match session.find_task(uid) {
+                                Some(r) => {
+                                    let mut kept = form.take().map(|f| *f);
+                                    crate::tasks::task_form(session, &mut kept, &t, ui, &r, today, &mut mine);
+                                    *form = kept.map(Box::new);
+                                }
+                                None => deleted_task(ui, &t, form.as_deref()),
+                            },
                         });
                         (keep, ui.input(|i| i.viewport().close_requested()))
                     })
@@ -162,6 +199,13 @@ impl MailApp {
             if !keep || close {
                 forget_open(ctx, id);
                 closed.push(w.id);
+                // What was typed in a task's window and not saved yet (the box still being typed
+                // in) is saved as it closes.
+                if let WindowItem::Task { uid, form: Some(f) } = &w.item
+                    && let Some(p) = self.session.find_task(uid).and_then(|r| f.unsaved(&r.task))
+                {
+                    acts.push(Action::Run("task.update", p));
+                }
             }
         }
         windows.retain(|w| !closed.contains(&w.id));
@@ -286,6 +330,18 @@ fn moved_on(s: &Session, f: &pim_dialogs::ContactForm) -> Option<Moved> {
             (now != was).then_some(Moved::Changed(now))
         }
     }
+}
+
+/// A task's window once the task was deleted elsewhere: said, and what was typed in it shown
+/// to copy.
+fn deleted_task(ui: &mut Ui, t: &Tokens, form: Option<&crate::tasks::TaskForm>) {
+    ui.label(RichText::new(tl!("It was deleted since you opened it. Copy what you need, then close it.")).color(t.danger));
+    let Some(f) = form else { return };
+    ui.add_space(10.0);
+    let (mut subject, mut notes) = (f.subject.as_str(), f.notes.as_str());
+    ui.add(egui::TextEdit::singleline(&mut subject).font(theme::bold(17.0)).desired_width(f32::INFINITY));
+    ui.add_space(8.0);
+    ui.add(egui::TextEdit::multiline(&mut notes).desired_rows(10).desired_width(f32::INFINITY));
 }
 
 /// A window's title: `name`, or Untitled, said by `with`.

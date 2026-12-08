@@ -43,18 +43,33 @@ fn windows(a: &MailApp) -> Vec<u64> {
     a.ui.item_windows.iter().map(|w| w.id).collect()
 }
 
+/// The texts among `shapes`, each group taken apart.
+fn texts_of(shapes: impl IntoIterator<Item = egui::Shape>, out: &mut Vec<String>) {
+    for s in shapes {
+        match s {
+            egui::Shape::Vec(v) => texts_of(v, out),
+            egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            _ => {}
+        }
+    }
+}
+
 /// Frames run as on a desktop, each window of its own drawn by a renderer as the app's: the
-/// titles the windows were given.
-fn titles_drawn(a: &mut MailApp, frames: usize) -> Vec<String> {
-    let seen = Rc::new(RefCell::new(Vec::new()));
-    let kept = seen.clone();
+/// titles the windows were given, and the texts they drew. At the last frame, each window is
+/// asked to close when `close` (its title bar's button).
+fn drawn_apart(a: &mut MailApp, frames: usize, close: bool) -> (Vec<String>, Vec<String>) {
+    let titles = Rc::new(RefCell::new(Vec::new()));
+    let texts = Rc::new(RefCell::new(Vec::new()));
+    let closing = Rc::new(std::cell::Cell::new(false));
+    let (seen, drew, asked) = (titles.clone(), texts.clone(), closing.clone());
     egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
-        kept.borrow_mut().extend(viewport.builder.title.clone());
+        seen.borrow_mut().extend(viewport.builder.title.clone());
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
+        let info = egui::ViewportInfo { events: if asked.get() { vec![egui::ViewportEvent::Close] } else { Vec::new() }, ..Default::default() };
         let mut out = ctx.run_ui(
             RawInput {
                 viewport_id: viewport.ids.this,
-                viewports: std::iter::once((viewport.ids.this, egui::ViewportInfo::default())).collect(),
+                viewports: std::iter::once((viewport.ids.this, info)).collect(),
                 screen_rect: Some(screen),
                 ..Default::default()
             },
@@ -63,12 +78,14 @@ fn titles_drawn(a: &mut MailApp, frames: usize) -> Vec<String> {
             },
         );
         out.textures_delta.clear();
+        texts_of(out.shapes.into_iter().map(|c| c.shape), &mut drew.borrow_mut());
     });
     let ctx = desktop();
-    for _ in 0..frames {
+    for n in 0..frames {
+        closing.set(close && n + 1 == frames);
         frame(&ctx, a, vec![]);
     }
-    seen.take()
+    (titles.take(), texts.take())
 }
 
 /// Outlook opens each contact in a window of its own: two opened give two windows, the main
@@ -101,7 +118,7 @@ fn contacts_open_in_windows_of_their_own_several_at_once() {
     assert!(a.ui.dialog.is_none());
 
     let names: Vec<String> = cards.iter().map(|c| c.display()).collect();
-    let titles = titles_drawn(&mut a, 2);
+    let (titles, _) = drawn_apart(&mut a, 2, false);
     for name in &names {
         assert!(titles.iter().any(|t| *t == format!("{name} – Contact")), "{name}'s window titled: {titles:?}");
     }
@@ -298,5 +315,87 @@ fn a_dialog_asked_from_an_items_window_waits_its_turn() {
     frame(&ctx, &mut a, vec![]);
     assert!(matches!(a.ui.dialog, Some(Dialog::ConfirmDeleteContact { .. })), "then it's shown");
     assert_eq!(form(&mut a, w).note, "typed here", "the window left as it was");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A task made in the sample (`task.create`): its number.
+fn task(a: &mut MailApp, subject: &str) -> String {
+    let v = a.session.run("task.create", &json!({ "subject": subject })).expect("made");
+    v["uid"].as_str().expect("its number").to_string()
+}
+
+/// The task's form in the window `w`, once drawn.
+fn task_form(a: &mut MailApp, w: u64) -> &mut crate::tasks::TaskForm {
+    match a.ui.item_windows.iter_mut().find(|x| x.id == w).map(|x| &mut x.item) {
+        Some(WindowItem::Task { form: Some(f), .. }) => f,
+        _ => panic!("window {w} holds a task's form"),
+    }
+}
+
+/// Outlook opens a task in a window of its own: from its reminder or the To-Do bar
+/// (`OpenTask`) and from a double click in Tasks (`TaskWindow`), the main window staying where
+/// it is; the same task again brings its window forward. Each is titled "Subject – Task". What's
+/// typed there and not saved yet (the box still being typed in) is saved as the window closes.
+/// Inside the main window (the browser), a task shows in Tasks as before.
+#[test]
+fn tasks_open_in_windows_of_their_own() {
+    let (mut a, dir) = app("item-windows-tasks");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let (one, two) = (task(&mut a, "Call the printer"), task(&mut a, "Book the room"));
+    let module = a.session.module;
+    a.act(Action::OpenTask(one.clone()));
+    a.act(Action::TaskWindow(two.clone()));
+    a.act(Action::OpenTask(one.clone()));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.ui.item_windows.len(), 2, "a window each, the first not twice");
+    assert_eq!(a.session.module, module, "the main window stays where it is");
+    let (titles, texts) = drawn_apart(&mut a, 2, false);
+    for t in ["Call the printer – Task", "Book the room – Task"] {
+        assert!(titles.iter().any(|x| x == t), "{t}: {titles:?}");
+    }
+    assert!(texts.iter().any(|x| x == "% Complete"), "its form drawn: {texts:?}");
+    let first = windows(&a)[0];
+    task_form(&mut a, first).subject = "Call the printer at nine".into();
+    task_form(&mut a, first).notes = "Ask for the blue ink".into();
+    drawn_apart(&mut a, 2, true);
+    assert!(a.ui.item_windows.is_empty(), "closed");
+    let saved = a.session.find_task(&one).expect("the task").task;
+    assert_eq!((saved.subject.as_str(), saved.notes.as_str()), ("Call the printer at nine", "Ask for the blue ink"), "saved as it closed");
+
+    // Inside the main window: Tasks, the task picked; a double click opens nothing more.
+    let (mut b, dir_b) = app("item-windows-tasks-page");
+    let page = egui::Context::default();
+    frame(&page, &mut b, vec![]);
+    let one = task(&mut b, "Call the printer");
+    b.act(Action::TaskWindow(one.clone()));
+    b.act(Action::OpenTask(one.clone()));
+    frame(&page, &mut b, vec![]);
+    assert!(b.ui.item_windows.is_empty());
+    assert_eq!((b.session.module, b.ui.tasks.selected.as_deref()), (quatrelle_engine::Module::Tasks, Some(one.as_str())));
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(dir_b);
+}
+
+/// A task deleted elsewhere while its window is open (a sync, the list) leaves the window open,
+/// saying so, with what was typed in it to copy; closed then, nothing is made again.
+#[test]
+fn a_task_deleted_while_its_window_is_open_says_so() {
+    let (mut a, dir) = app("item-windows-task-deleted");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let uid = task(&mut a, "Call the printer");
+    a.act(Action::TaskWindow(uid.clone()));
+    drawn_apart(&mut a, 2, false);
+    let w = windows(&a)[0];
+    task_form(&mut a, w).notes = "Keep this".into();
+    a.run("task.delete", json!({ "uid": uid }));
+    let (_, texts) = drawn_apart(&mut a, 2, false);
+    assert_eq!(windows(&a), vec![w], "the window stays");
+    assert!(texts.iter().any(|x| x == "It was deleted since you opened it. Copy what you need, then close it."), "{texts:?}");
+    assert!(texts.iter().any(|x| x == "Keep this"), "what was typed, to copy: {texts:?}");
+    drawn_apart(&mut a, 2, true);
+    assert!(a.ui.item_windows.is_empty());
+    assert!(a.session.find_task(&uid).is_none(), "not made again");
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -75,10 +75,12 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
     if resp.clicked() {
         tu.selected = Some(id.clone());
     }
-    if resp.double_clicked()
-        && let TodoRef::Mail(mail) = r
-    {
-        acts.push(Action::Open(mail.key.clone()));
+    if resp.double_clicked() {
+        match r {
+            TodoRef::Mail(mail) => acts.push(Action::Open(mail.key.clone())),
+            // A task opens in a window of its own, as Outlook's.
+            TodoRef::Task(task) => acts.push(Action::TaskWindow(task.task.uid.clone())),
+        }
     }
     resp.context_menu(|ui| match r {
         // Someone else's, read-only: nothing to change.

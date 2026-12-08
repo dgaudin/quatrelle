@@ -12,12 +12,12 @@ use crate::pim_dialogs::pickers;
 
 /// The form as typed.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Form {
+pub(crate) struct Form {
     uid: String,
     /// When the task was last changed, as the form was filled in from it.
     modified: i64,
-    subject: String,
-    notes: String,
+    pub(crate) subject: String,
+    pub(crate) notes: String,
     start: String,
     due: String,
     /// Its reminder: on, and the day and time.
@@ -48,6 +48,20 @@ impl Form {
             remind_day,
             remind_time,
         }
+    }
+
+    /// What's typed and not saved yet (the subject and the notes are saved once left), as
+    /// `task.update`'s params: `None` when there's nothing.
+    pub(crate) fn unsaved(&self, task: &Task) -> Option<Value> {
+        let mut v = json!({ "uid": task.uid });
+        let subject = self.subject.trim();
+        if !subject.is_empty() && subject != task.subject {
+            v["subject"] = json!(subject);
+        }
+        if self.notes != task.notes {
+            v["notes"] = json!(self.notes);
+        }
+        (v.as_object().map_or(0, |o| o.len()) > 1).then_some(v)
     }
 
     /// The reminder as typed, for `task.update`: `None` while it doesn't read.
@@ -89,15 +103,16 @@ pub(super) fn new_task(tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, list: Option<&
     }
 }
 
-pub(super) fn show(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef, today: i64, acts: &mut Vec<Action>) {
+/// Task `r`'s form, as typed in `kept`: beside the Tasks list, or in the task's window of its own.
+pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui, r: &TaskRef, today: i64, acts: &mut Vec<Action>) {
     let task = &r.task;
     // Filled in again when another task is picked, or this one changed (here, or in Outlook)
     // while nothing is being typed.
     let typing = ui.ctx().memory(|m| m.focused().is_some());
-    if tu.form.as_ref().is_none_or(|f| f.uid != task.uid || (f.modified != task.modified && !typing)) {
-        tu.form = Some(Form::of(task, s));
+    if kept.as_ref().is_none_or(|f| f.uid != task.uid || (f.modified != task.modified && !typing)) {
+        *kept = Some(Form::of(task, s));
     }
-    let Some(f) = tu.form.as_mut() else { return };
+    let Some(f) = kept.as_mut() else { return };
     let uid = task.uid.clone();
     let update = |acts: &mut Vec<Action>, mut v: Value| {
         v["uid"] = json!(uid);
@@ -125,7 +140,9 @@ pub(super) fn show(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &T
         ui.label(RichText::new(said).color(if task.is_overdue(today) { t.danger } else { t.dim }).small());
         ui.add_space(12.0);
         egui::Grid::new(("task-fields", &task.uid)).num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
-            for (label, text, key, id) in [("Start date", &mut f.start, "start", "task-start"), ("Due date", &mut f.due, "due", "task-due")] {
+            // Its own pickers, each task's (two can be open, each in its window).
+            let (start_id, due_id) = (format!("task-start-{}", task.uid), format!("task-due-{}", task.uid));
+            for (label, text, key, id) in [("Start date", &mut f.start, "start", &start_id), ("Due date", &mut f.due, "due", &due_id)] {
                 ui.label(RichText::new(tl!(label)).color(t.dim));
                 ui.horizontal(|ui| {
                     if pickers::date(ui, t, id, text, today)
@@ -176,7 +193,7 @@ pub(super) fn show(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &T
             ui.horizontal(|ui| {
                 let mut changed = ui.checkbox(&mut f.remind, "").changed();
                 if f.remind {
-                    changed |= pickers::date(ui, t, "task-remind", &mut f.remind_day, today);
+                    changed |= pickers::date(ui, t, &format!("task-remind-{}", task.uid), &mut f.remind_day, today);
                     changed |= pickers::time(ui, t, &mut f.remind_time);
                 }
                 if changed && let Some(v) = f.reminder() {

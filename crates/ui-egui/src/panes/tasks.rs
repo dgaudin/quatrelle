@@ -17,6 +17,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, UiState, i18n, widgets};
 
 mod form;
+pub(crate) use form::{Form as TaskForm, show as task_form};
 mod rows;
 use rows::{detail_header, detail_row, row};
 
@@ -302,7 +303,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             .default_size(380.0)
             .size_range(300.0..=560.0)
             .frame(egui::Frame::new().fill(t.surface).inner_margin(Margin::same(16)).stroke(egui::Stroke::new(1.0, t.border)))
-            .show(ui, |ui| form::show(s, &mut st.tasks, &t, ui, p, today, acts));
+            .show(ui, |ui| form::show(s, &mut st.tasks.form, &t, ui, p, today, acts));
     }
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
         list_pane(s, &mut st.tasks, &t, ui, (list, lines), (&list_id, list_ref.as_ref()), view, today, acts);

@@ -328,6 +328,10 @@ impl MailApp {
                     Err(e) => self.session.notice(e.to_string(), true),
                 }
             }
+            Action::OpenTask(uid) if self.task_window(&uid) => {}
+            Action::TaskWindow(uid) => {
+                self.task_window(&uid);
+            }
             Action::OpenTask(uid) => {
                 self.session.module = Module::Tasks;
                 self.ui.tasks.query.clear();
