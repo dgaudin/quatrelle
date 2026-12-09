@@ -640,6 +640,29 @@ fn a_panic_in_an_accounts_work_doesnt_end_its_thread() {
     assert!(thread.join().is_ok(), "and the thread ends when the account stops, not before");
 }
 
+/// What the connections to an account's servers showed is told when it changed (File › Info),
+/// once: nothing before a server is joined, nothing again when nothing changed.
+#[test]
+fn what_the_connections_showed_is_told_once() {
+    use crate::stream::seen;
+    use quatrelle_model::job::ServerRole;
+    let store = crate::fake::tests_store("connections-told");
+    let p = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let acc = AccountConfig { id: "connections-told".into(), ..Default::default() };
+    let w = Worker::new(acc, Auth::shared("pw"), store, p.sink.clone(), SyncOptions::default());
+    seen::watch("connections-told", ServerRole::Imap, "imap.example.org", 993);
+    w.tell_connections();
+    assert!(p.poll().is_empty(), "nothing joined, nothing told");
+    seen::keep(("imap.example.org".into(), 993), seen::shown(Some(rustls::NamedGroup::X25519MLKEM768), Vec::new()));
+    w.tell_connections();
+    w.tell_connections();
+    let told = p.poll();
+    assert!(
+        matches!(told.as_slice(), [Event::Connections { account, servers }] if account == "connections-told" && servers.len() == 1 && servers[0].post_quantum),
+        "{told:?}"
+    );
+}
+
 /// The wait after a panic grows while they keep coming, to a cap, and starts over after an hour
 /// without one.
 #[test]

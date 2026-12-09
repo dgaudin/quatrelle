@@ -92,11 +92,23 @@ fn open(server: &ServerConfig, failed: impl Fn(lettre::transport::smtp::Error) -
     };
     let hello = hello_for(host, server.port);
     let wrapper = tls.as_ref().filter(|_| server.security == Security::Tls);
+    // The handshake runs on this thread: what its hybrid offer became is read after it.
+    crate::stream::kx::forget_taken();
     let mut conn = SmtpConnection::connect((host, server.port), Some(TIMEOUT), &hello, wrapper, None).map_err(&failed)?;
     if let Some(tls) = tls.as_ref().filter(|_| server.security == Security::StartTls) {
         conn.starttls(tls, &hello).map_err(&failed)?;
     }
+    noted(host, server.port, &conn);
     Ok(conn)
+}
+
+/// What the secure connection to `host` at `port` showed, for File › Info
+/// ([`crate::stream::seen`]): its certificates as lettre gives them, its key exchange as this
+/// thread's hybrid offer ended. Nothing for a connection in the clear.
+fn noted(host: &str, port: u16, conn: &SmtpConnection) {
+    if conn.is_encrypted() {
+        crate::stream::seen::note_smtp(host, port, || conn.certificate_chain().unwrap_or_default());
+    }
 }
 
 /// Sign in to an account's outgoing server and leave: the greeting, EHLO, STARTTLS where it's

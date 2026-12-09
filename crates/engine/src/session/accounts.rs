@@ -89,6 +89,7 @@ impl Session {
             vacation: VacationState::Unknown,
             shared_refused: Vec::new(),
             trash_refused: Vec::new(),
+            connections: Vec::new(),
         });
         self.save_accounts()?;
         self.move_to_sending_account();
@@ -142,6 +143,7 @@ impl Session {
             vacation: VacationState::Unknown,
             shared_refused: Vec::new(),
             trash_refused: Vec::new(),
+            connections: Vec::new(),
         });
         self.save_accounts()?;
         self.begin_import(&id, false, 0, None);
@@ -513,6 +515,16 @@ impl Session {
         }
         let Some(a) = self.account_mut(&id) else { return Err(CmdError::Params(format!("no account `{id}`"))) };
         let shared_changed = a.config.shared_mailboxes != config.shared_mailboxes;
+        // Other servers: what the old ones' connections showed is theirs.
+        if a.config.imap != config.imap
+            || a.config.smtp != config.smtp
+            || a.config.jmap != config.jmap
+            || a.config.graph != config.graph
+            || a.config.ews != config.ews
+            || a.config.pop != config.pop
+        {
+            a.connections.clear();
+        }
         a.config = config.clone();
         // Its root folder changed (issue #353): its folders where they now go, at once.
         quatrelle_model::arrange_folders(&mut a.folders, a.config.root_folder.as_deref(), a.config.is_imap());
@@ -605,6 +617,10 @@ pub struct AccountState {
     /// Items ([`Op::MoveToDeletedItems`]), by address: Delete there is for good, asked first.
     /// Known for this session (tried again after a restart).
     pub trash_refused: Vec<String>,
+    /// What the connections to its servers showed of their encryption in this session (File ›
+    /// Info): each server joined, at most [`quatrelle_model::job::SERVERS_TOLD_MAX`]. In memory
+    /// only; forgotten when its servers change.
+    pub connections: Vec<quatrelle_model::job::ServerTls>,
 }
 
 /// What is known of an account's automatic replies.

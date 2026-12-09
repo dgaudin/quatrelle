@@ -49,6 +49,7 @@ impl Session {
             vacation: VacationState::Unknown,
             shared_refused: Vec::new(),
             trash_refused: Vec::new(),
+            connections: Vec::new(),
         });
         self.save_accounts()?;
         // Named, then made this account's; an account made for nothing goes again (its file,

@@ -90,6 +90,7 @@ impl Worker {
             if done.is_none() {
                 self.after_quick_panic();
             }
+            self.tell_connections();
         }
         for r in reading {
             let _ = r.join();

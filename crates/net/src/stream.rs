@@ -17,6 +17,7 @@ use crate::{NetError, Result};
 pub(crate) mod binding;
 pub mod kx;
 pub mod legacy;
+pub(crate) mod seen;
 pub(crate) mod trust;
 pub(crate) use trust::system_roots;
 
@@ -375,6 +376,7 @@ pub fn tls_account_server(sock: TcpStream, host: &str) -> Result<Stream> {
 /// The handshake, finished now so certificate problems surface as TLS errors, not later I/O;
 /// `ask`, the address a refused hello is asked about again ([`tls_account_server`]).
 fn secure(sock: TcpStream, host: &str, ask: Option<SocketAddr>) -> Result<Stream> {
+    let port = sock.peer_addr().ok().map(|a| a.port());
     let mut s = StreamOwned::new(client(host)?, sock);
     while s.conn.is_handshaking() {
         if let Err(e) = s.conn.complete_io(&mut s.sock) {
@@ -387,6 +389,7 @@ fn secure(sock: TcpStream, host: &str, ask: Option<SocketAddr>) -> Result<Stream
         }
     }
     kx::note(host, &s.conn);
+    seen::note(host, port, &s.conn);
     Ok(Stream::Tls(Box::new(s)))
 }
 
@@ -425,6 +428,7 @@ pub(crate) fn older_encryption(host: &str, e: &io::Error, to: legacy::Server<'_>
 /// messages: a deadline looked at above rustls let a record that trickled in outlast it by days.
 /// Past it, `TimedOut` ([`PAST_DEADLINE`]).
 pub fn tls_within(sock: TcpStream, host: &str, until: Instant) -> Result<Stream> {
+    let port = sock.peer_addr().ok().map(|a| a.port());
     let mut s = StreamOwned::new(client(host)?, Timed::new(sock, until));
     while s.conn.is_handshaking() {
         if let Err(e) = s.conn.complete_io(&mut s.sock) {
@@ -439,6 +443,7 @@ pub fn tls_within(sock: TcpStream, host: &str, until: Instant) -> Result<Stream>
         }
     }
     kx::note(host, &s.conn);
+    seen::note(host, port, &s.conn);
     Ok(Stream::TlsWithin(Box::new(s)))
 }
 
@@ -447,16 +452,16 @@ fn client(host: &str) -> Result<ClientConnection> {
     let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
     #[cfg(test)]
     if TEST_CA_FOR.lock().is_ok_and(|hosts| hosts.iter().any(|h| h == host)) {
-        let roots = trust::root_store(&[trust::test_certs::internal_ca()], trust::distrusted());
+        let roots = trust::root_store(&[trust::test_certs::internal_ca(), seen::test_chains::root()], trust::distrusted());
         let config = trust::client_config(roots, Arc::clone(trust::distrusted())).map_err(NetError::Tls)?;
         return ClientConnection::new(config, name).map_err(|e| NetError::Tls(e.to_string()));
     }
     ClientConnection::new(tls_config()?, name).map_err(|e| NetError::Tls(e.to_string()))
 }
 
-/// The tests' own servers named here are checked against the tests' internal CA as well as the
-/// usual roots, so a certificate it signed for other names meets the name check. Only in the
-/// tests: no exception to the checks exists otherwise.
+/// The tests' own servers named here are checked against the tests' internal CA and the root of
+/// [`seen::test_chains`] as well as the usual roots, so a certificate they signed for other names
+/// meets the name check. Only in the tests: no exception to the checks exists otherwise.
 #[cfg(test)]
 pub(crate) static TEST_CA_FOR: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 

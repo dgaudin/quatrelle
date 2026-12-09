@@ -310,6 +310,53 @@ fn smtp_offers_the_post_quantum_hybrid_too() {
     assert_eq!(h.join().unwrap(), Some(rustls::NamedGroup::X25519MLKEM768));
 }
 
+/// What an SMTP connection showed is told as the others' are (File › Info), though lettre keeps
+/// it: its key exchange as this thread's hybrid offer ended, the hybrid or X25519 alone; its
+/// authority on P-256 from the certificates lettre gives.
+#[test]
+fn an_smtp_connection_is_told_too() {
+    use crate::stream::kx::X25519MLKEM768;
+    use crate::stream::seen::{self, test_chains};
+    use crate::stream::trust::test_certs::server_key;
+    use quatrelle_model::job::{ServerRole, ServerTls};
+    let tls = tls_parameters(test_chains::HOST, &[test_chains::root()]).unwrap();
+    let x25519 = rustls::crypto::ring::kx_group::X25519;
+    for (group, exchange, post_quantum) in [(X25519MLKEM768, "X25519MLKEM768", true), (x25519, "X25519", false)] {
+        #[allow(deprecated)]
+        let ring = rustls::crypto::ring::default_provider();
+        let provider = rustls::crypto::CryptoProvider { kx_groups: vec![group], ..ring };
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(test_chains::under_p256(), server_key())
+            .unwrap();
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            let (sock, _) = l.accept().unwrap();
+            let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(Arc::new(config)).unwrap(), sock);
+            tls.write_all(b"220 mail.example.org ESMTP\r\n").unwrap();
+            let mut ehlo = String::new();
+            BufReader::new(&mut tls).read_line(&mut ehlo).unwrap();
+            tls.write_all(b"250 mail.example.org\r\n").unwrap();
+            let _ = std::io::copy(&mut tls, &mut std::io::sink());
+        });
+        let account = format!("smtp-told-{exchange}");
+        seen::watch(&account, ServerRole::Smtp, test_chains::HOST, port);
+        // As `open` does, the address aside: the tests' server has no name to look up.
+        crate::stream::kx::forget_taken();
+        let hello = ClientId::Domain("client.example.org".into());
+        let conn = SmtpConnection::connect(("127.0.0.1", port), Some(TIMEOUT), &hello, Some(&tls), None).unwrap();
+        noted(test_chains::HOST, port, &conn);
+        drop(conn);
+        h.join().unwrap();
+        let told =
+            ServerTls { role: ServerRole::Smtp, host: test_chains::HOST.into(), port, exchange: exchange.into(), post_quantum, p256_authority: true };
+        assert_eq!(seen::news(&account), Some(vec![told]));
+    }
+}
+
 /// The server takes the whole message and the connection drops before it answers: the
 /// message may have gone, so it isn't one to send again unasked (it was, and arrived twice).
 /// Dropped before the message is handed over, nothing has gone, and it's tried again.

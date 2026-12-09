@@ -254,6 +254,9 @@ impl Worker {
         }
         // The homes saved in the account's PIM doc are trusted: the password has gone there.
         let pim = self.load_pim();
+        for home in [&pim.caldav_home, &pim.carddav_home].into_iter().flatten() {
+            crate::stream::seen::watch_url(&self.acc.id, quatrelle_model::job::ServerRole::Dav, home);
+        }
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
         let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
         let dav = crate::dav::Dav::for_account(&user, &password, &self.acc, &pim);

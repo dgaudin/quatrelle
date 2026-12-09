@@ -23,6 +23,7 @@
 //! JMAP, DAV) through [`super::trust::client_config`], SMTP through lettre, which takes the
 //! process's default provider, this one. The hybrid is offered first and never required.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -114,6 +115,25 @@ fn first_time(noted: &mut BTreeSet<(String, String)>, host: &str, what: &str) ->
     noted.len() < NOTED_MAX && noted.insert((host.to_string(), what.to_string()))
 }
 
+thread_local! {
+    /// What the last hybrid offer made on this thread became: the hybrid, or X25519 alone.
+    static TAKEN: Cell<Option<NamedGroup>> = const { Cell::new(None) };
+}
+
+/// Forgets what this thread's last hybrid offer became ([`taken`]), before a connection whose
+/// handshake runs here and whose key exchange can't be asked otherwise: SMTP's, which lettre
+/// keeps to itself.
+pub(crate) fn forget_taken() {
+    TAKEN.with(|t| t.set(None));
+}
+
+/// What the hybrid offered by this thread's last handshake became since [`forget_taken`]:
+/// `X25519MLKEM768`, `X25519` (the server took the half sent beside it), or `None` (another
+/// group, asked for by the server, or TLS 1.2's).
+pub(crate) fn taken() -> Option<NamedGroup> {
+    TAKEN.with(Cell::get)
+}
+
 /// The hybrid group.
 #[derive(Debug)]
 struct Hybrid;
@@ -182,6 +202,7 @@ impl ActiveKeyExchange for Started {
         let mut secret = mlkem.decapsulate(&ciphertext);
         let combined = [secret.as_slice(), classical.secret_bytes()].concat();
         secret.zeroize();
+        TAKEN.with(|t| t.set(Some(NamedGroup::X25519MLKEM768)));
         Ok(SharedSecret::from(combined))
     }
 
@@ -192,6 +213,7 @@ impl ActiveKeyExchange for Started {
 
     /// The server took X25519 alone: the ML-KEM key goes unused (and is wiped).
     fn complete_hybrid_component(self: Box<Self>, peer_pub_key: &[u8]) -> Result<SharedSecret, Error> {
+        TAKEN.with(|t| t.set(Some(NamedGroup::X25519)));
         self.x25519.complete(peer_pub_key)
     }
 

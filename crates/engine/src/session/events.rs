@@ -290,6 +290,12 @@ impl Session {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::Connections { account, mut servers } => {
+                if let Some(a) = self.account_mut(&account) {
+                    servers.truncate(quatrelle_model::job::SERVERS_TOLD_MAX);
+                    a.connections = servers;
+                }
+            }
             Event::SharedRefused { account, refused } => {
                 if let Some(a) = self.account_mut(&account) {
                     // Only those still added, once each: as many as can be added at most.

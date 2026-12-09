@@ -7,6 +7,7 @@
 use super::*;
 use quatrelle_model::EWS_FOUND_DOC;
 use quatrelle_model::addr::trust::withdrawn;
+use quatrelle_model::job::ServerRole;
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
 /// server took a token gets a fresh one each time; a server that takes every token to sign in
@@ -61,6 +62,7 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
         String::new()
     });
     if !kept.is_empty() && !withdrawn(acc, &kept) {
+        crate::stream::seen::watch_url(&acc.id, ServerRole::Ews, &kept);
         return Ok(kept);
     }
     let found = crate::ews::autodiscover_as(&acc.email, user, secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?;
@@ -72,6 +74,7 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
     if let Some(Err(e)) = store.while_kept(&acc.id, seen, || store.save_account_doc(&acc.id, EWS_FOUND_DOC, &found)) {
         log::warn!("{}: the Exchange server found isn't kept, and is looked for again next time: {e}", acc.id);
     }
+    crate::stream::seen::watch_url(&acc.id, ServerRole::Ews, &found);
     Ok(found)
 }
 
@@ -130,6 +133,7 @@ impl Worker {
                 Some(false) => break,
                 None => self.after_panic(&mut panics),
             }
+            self.tell_connections();
         }
         if let Some(Conn::Imap(c)) = self.conn.as_mut() {
             c.logout();
@@ -139,6 +143,14 @@ impl Worker {
 
     /// One turn of the account's loop: a job, a connection, a sync, or a wait for mail. `false`
     /// once the account stops.
+    /// What the connections to the account's servers showed of their encryption, told when it
+    /// changed (File › Info): after each turn, each quick job ([`crate::stream::seen`]).
+    pub(super) fn tell_connections(&self) {
+        if let Some(servers) = crate::stream::seen::news(&self.acc.id) {
+            self.sink.emit(Event::Connections { account: self.id(), servers });
+        }
+    }
+
     fn turn(&mut self, rx: &Receiver<Job>) -> bool {
         self.drain(rx);
         if self.closed {

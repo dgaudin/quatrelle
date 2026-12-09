@@ -642,6 +642,8 @@ pub use importing::{
 
 mod check;
 pub use check::{Checked, CheckedAt};
+mod connections;
+pub use connections::{SERVERS_TOLD_MAX, ServerRole, ServerTls};
 mod copying;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;

@@ -217,6 +217,12 @@ pub enum Event {
         used: u64,
         limit: u64,
     },
+    /// What the connections to the account's servers showed in this run, every server joined so
+    /// far (at most [`SERVERS_TOLD_MAX`](crate::job::SERVERS_TOLD_MAX)): it replaces the list before.
+    Connections {
+        account: String,
+        servers: Vec<crate::job::ServerTls>,
+    },
     /// The shared mailboxes added to an Exchange or Microsoft 365 account that its last folder
     /// listing couldn't open, by address, and why (none: every one opened).
     SharedRefused {

@@ -641,6 +641,8 @@ impl Pool {
             for t in before {
                 let _ = t.join();
             }
+            // Its servers, whose connections File › Info tells of.
+            crate::stream::seen::start(&acc, sieve_port);
             let auth = Auth::shared(pw);
             let mut w = Worker::new(acc.clone(), auth.clone(), store.clone(), sink.clone(), opts);
             w.creds = Some(creds.clone());
@@ -671,6 +673,7 @@ impl Pool {
 
     /// An account gone: its passwords, its certificates' keys and its OpenPGP keys go with it.
     fn forget(&mut self, account: &str) {
+        crate::stream::seen::forget(account);
         if let Some(c) = self.configs.remove(account) {
             self.creds.delete(&c);
             self.creds.delete_smtp(&c);

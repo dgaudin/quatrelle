@@ -205,6 +205,7 @@ impl Session {
                 vacation: VacationState::Unknown,
                 shared_refused: Vec::new(),
                 trash_refused: Vec::new(),
+                connections: Vec::new(),
             });
             let _ = self.save_accounts();
         }

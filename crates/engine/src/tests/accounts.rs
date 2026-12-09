@@ -7,6 +7,7 @@ use super::*;
 
 mod automatic_replies;
 mod checking;
+mod connections;
 mod data_files;
 mod graph;
 mod importing;
