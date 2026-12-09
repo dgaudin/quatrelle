@@ -191,7 +191,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             rules.remove(i);
             s.set_rules(rules)
         })
-        .params(r#"{"index": number}"#),
+        .params(r#"{"index": number}"#)
+        // A rule the user made may be what files away the mail they don't want to see.
+        .asks(),
         CommandSpec::new("rules.server.enabled", "Turn a server rule on or off", "Rules", |s, v| {
             s.set_server_rule_enabled(p::req_str(v, "account")?, p::req_str(v, "id")?, p::bool(v, "enabled").unwrap_or(true))
         })

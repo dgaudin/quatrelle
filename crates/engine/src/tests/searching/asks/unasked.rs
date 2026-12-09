@@ -348,10 +348,9 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     ("moves or copies between the user's own accounts, without guests: nothing reaches anyone else", &["calendar.copy", "contact.move", "task.move"]),
     ("raises a protection, never lowers one", &["junk.blockSender", "message.blockPictures", "scam.untrust", "account.refuseDomain"]),
     (
-        "takes away a setting of the user's own (a category, a rule, a Quick Step, a view, a group, a suggestion), made again in a moment: no mail, contact, event or task goes with it",
+        "takes away a setting of the user's own (a category, a Quick Step, a view, a group, a suggestion), made again in a moment: no mail, contact, event or task goes with it",
         &[
             "category.delete",
-            "rules.delete",
             "quickStep.delete",
             "searchFolder.delete",
             "view.deleteView",

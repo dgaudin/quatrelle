@@ -18,6 +18,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("mail.delete", json!({"permanent": true})),
         ("mail.deleteRefused", json!({"keys": ["sample:1:1:INBOX"]})),
         ("folder.empty", json!({"folder": "INBOX"})),
+        ("rules.delete", json!({"index": 0})),
         ("rules.add", json!({"rule": {"name": "r", "when": {}, "do": {"forwardTo": ["a@b.c"]}}})),
         ("rules.set", json!({"rules": []})),
         ("rules.replaceOutlookCopy", json!({"rules": []})),
