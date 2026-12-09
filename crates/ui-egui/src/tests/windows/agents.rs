@@ -600,3 +600,40 @@ fn an_ask_says_the_server_address_or_program_and_shows_what_it_leaves_unsaid() {
         a.agent_withdraw(ticket);
     }
 }
+
+/// With an account kept from agents, a search that looks in it (every mailbox's) stops their
+/// commands while it shows, whether it found its mail or not: a refusal that said which would
+/// tell an agent what that account holds. The calendar, contacts and tasks, every account's,
+/// stop them too.
+#[test]
+fn a_search_reaching_an_account_kept_from_agents_stops_their_commands_whatever_it_found() {
+    let (mut a, _) = app("agents-kept-search");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let other =
+        a.session.run("account.add", &json!({"email": "riley@other.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.run("options.agentsAccount", json!({"account": "sample", "on": false}));
+    a.session.open_view(quatrelle_engine::View::Folder { account: other.clone(), folder: "INBOX".into() });
+    let refused = |a: &mut MailApp| match a.agent_request("engine.execute", &json!({"command": "mail.markAllRead"})) {
+        AgentAnswer::Now(Err(e)) => e.contains("window shows an account kept"),
+        AgentAnswer::Asking(t) => !a.agent_withdraw(t),
+        other => panic!("{other:?}"),
+    };
+    assert!(!refused(&mut a), "the other account's Inbox: asked");
+    for query in ["storyboard", "zzqx nothing like it"] {
+        a.session.run("search.run", &json!({"query": query, "scope": "all"})).unwrap();
+        assert!(refused(&mut a), "{query}: {} found", a.session.list.len());
+        a.session.run("search.clear", &json!({})).unwrap();
+        assert!(!refused(&mut a), "{query}: cleared");
+    }
+    // Found only in this mailbox: asked, as before.
+    a.session.run("search.run", &json!({"query": "storyboard", "scope": "mailbox"})).unwrap();
+    assert!(!refused(&mut a), "this mailbox's search");
+    a.session.run("search.clear", &json!({})).unwrap();
+    for module in ["view.calendar", "view.people", "view.tasks"] {
+        a.session.run(module, &json!({})).unwrap();
+        assert!(refused(&mut a), "{module}");
+    }
+    a.session.run("view.mail", &json!({})).unwrap();
+    assert!(!refused(&mut a), "back to the other account's mail");
+}

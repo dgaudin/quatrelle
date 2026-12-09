@@ -238,7 +238,9 @@ impl MailApp {
     }
 
     /// The window shows mail of an account kept from agents: its folder (or every account's,
-    /// as All Inboxes and the Outbox do), a message of it selected, open or being written.
+    /// as All Inboxes and the Outbox do), a search that looks in it (whatever it found), the
+    /// calendar, contacts or tasks (every account's), a message of it listed, selected, open or
+    /// being written.
     fn agent_window_shows_kept(&self) -> bool {
         let s = &self.session;
         if s.prefs.agents_hidden.is_empty() {
@@ -249,7 +251,10 @@ impl MailApp {
             quatrelle_engine::View::Empty => false,
             _ => true,
         };
-        view || s.selection.iter().any(|k| !s.agent_sees(&k.account))
+        view || s.module != quatrelle_engine::Module::Mail
+            || s.agent_search_reaches_kept()
+            || s.list.iter().any(|m| !s.agent_sees(&m.key.account))
+            || s.selection.iter().any(|k| !s.agent_sees(&k.account))
             || s.reading.as_ref().is_some_and(|r| !s.agent_sees(&r.key.account))
             || s.compose.as_ref().is_some_and(|c| !s.agent_sees(&c.account))
     }

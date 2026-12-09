@@ -230,6 +230,14 @@ impl Session {
         !self.prefs.agents_hidden.iter().any(|a| a == id)
     }
 
+    /// Whether the search on view looks in an account kept from agents (every mailbox's, or a
+    /// unified view's): told by where it looks, never by what it found, so that what's refused
+    /// while it shows tells an agent nothing of what that account holds.
+    pub fn agent_search_reaches_kept(&self) -> bool {
+        !self.prefs.agents_hidden.is_empty()
+            && self.search.as_ref().is_some_and(|(_, scope)| self.scope_folders(*scope).iter().any(|(a, _)| !self.agent_sees(a)))
+    }
+
     /// An account kept from agents that `v` names: its id, or a key of one of its messages,
     /// folders or items (`work:…`), anywhere in it.
     fn agent_hidden_in(&self, v: &Value, depth: usize) -> Option<String> {
