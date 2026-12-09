@@ -403,7 +403,9 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
 - **Mail moved between mailboxes** (EWS, `exchange/ews/changes/between.rs`): the server's own
   move is tried first. One that refuses it (`ErrorCrossMailboxMoveCopy`) gets a checked copy: the
   message read whole, filed in the other mailbox's folder with its read state and date of arrival
-  (never as a draft), found there again and checked, and only then the original put in its own
+  (never as a draft), its categories, its follow-up flag (its dates and title, never its reminder,
+  which would ring for the other mailbox's owner) and its mark as replied to or forwarded, each
+  only as Exchange writes it, found there again and checked, and only then the original put in its own
   mailbox's Deleted Items. A copy that fails or can't be checked is taken back and the original
   stays; an original that can't be removed leaves both, and that is said; a filing whose answer
   was lost is never sent again, while the connection lost or the sign-in refused before anything

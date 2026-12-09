@@ -72,14 +72,23 @@ pub(super) fn move_items(c: &Client, moving: &[(String, String)], dest: &str) ->
 
 /// What a message's copy in another mailbox needs from it: its source, whether it was read,
 /// when it was received and its Message-ID (both as the server writes them, within their
-/// limits), each when the server gives it.
+/// limits), each when the server gives it; and what's kept beside its source that is safe to
+/// give the other mailbox ([`kept_marks`]): its categories, and its marks as properties (each
+/// its `ExtendedFieldURI` and value).
 #[derive(Debug)]
 pub struct CopySource {
     pub raw: Vec<u8>,
     pub read: bool,
     pub received: Option<String>,
     pub message_id: Option<String>,
+    pub categories: Vec<String>,
+    pub marks: Vec<(String, String)>,
 }
+
+/// The most categories a copy is given.
+const CATEGORIES_MAX: usize = 100;
+/// The longest category name, and follow-up text (its request, its title), a copy is given.
+const MARK_CHARS: usize = 255;
 
 /// The mailbox a folder of another mailbox opened here is in (`None`: the account's own, or
 /// not known), for its requests to be anchored there.
@@ -173,14 +182,67 @@ fn plain_message_id(m: &str) -> bool {
 
 /// The message `id` read: its source and what its copy keeps of it.
 fn read_original(c: &Client, id: &str) -> Result<CopySource> {
+    let marks: String = [FLAG_STATUS, COMPLETE_TIME, LAST_VERB, LAST_VERB_TIME, ICON_INDEX]
+        .map(str::to_string)
+        .into_iter()
+        .chain([task_start(), task_due(), common_start(), common_end(), flag_request(), todo_title()])
+        .collect();
     let m = c.call_one(&format!(
         "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:IncludeMimeContent>true</t:IncludeMimeContent>\
          <t:AdditionalProperties><t:FieldURI FieldURI=\"message:IsRead\"/><t:FieldURI FieldURI=\"item:DateTimeReceived\"/>\
-         <t:FieldURI FieldURI=\"message:InternetMessageId\"/></t:AdditionalProperties></m:ItemShape>\
+         <t:FieldURI FieldURI=\"message:InternetMessageId\"/><t:FieldURI FieldURI=\"item:Categories\"/>{marks}</t:AdditionalProperties></m:ItemShape>\
          <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
         esc(id)
     ))?;
     copy_source_read(&m)
+}
+
+/// What a message keeps beside its source that its copy in another mailbox is given, as far as
+/// it's safe to: its categories (by name, as Outlook copies them); its follow-up flag, flagged or
+/// complete, with when it was completed, its dates, its request and its title; and whether it was
+/// replied to or forwarded, when and its icon. Each value only as Exchange writes it (a time as
+/// a time, a flag, a verb or an icon among those it has, a text within its limit): the copy's
+/// filing must never fail for one. Never its reminder, which would ring for the other
+/// mailbox's owner.
+fn kept_marks(it: &El) -> (Vec<String>, Vec<(String, String)>) {
+    let plain_text = |t: &str| !t.trim().is_empty() && t.chars().count() <= MARK_CHARS && !t.chars().any(char::is_control);
+    let categories: Vec<String> = it
+        .child("Categories")
+        .map(|c| c.children("String").map(|s| s.text.trim()).filter(|s| plain_text(s)).take(CATEGORIES_MAX).map(str::to_string).collect())
+        .unwrap_or_default();
+    let mut marks: Vec<(String, String)> = Vec::new();
+    let status = extended(it, "0x1090").filter(|s| matches!(s, 1 | 2));
+    if let Some(status) = status {
+        marks.push((FLAG_STATUS.to_string(), status.to_string()));
+        if let Some(t) = extended_text(it, "0x1091").map(str::trim).filter(|t| status == 1 && plain_time(t)) {
+            marks.push((COMPLETE_TIME.to_string(), t.to_string()));
+        }
+        for (set, id, uri) in [
+            ("Task", PID_LID_TASK_START_DATE, task_start()),
+            ("Task", PID_LID_TASK_DUE_DATE, task_due()),
+            ("Common", PID_LID_COMMON_START, common_start()),
+            ("Common", PID_LID_COMMON_END, common_end()),
+        ] {
+            if let Some(t) = extended_lid(it, set, id).map(str::trim).filter(|t| plain_time(t)) {
+                marks.push((uri, t.to_string()));
+            }
+        }
+        for (id, uri) in [(PID_LID_FLAG_REQUEST, flag_request()), (PID_LID_TO_DO_TITLE, todo_title())] {
+            if let Some(t) = extended_lid(it, "Common", id).map(str::trim).filter(|t| plain_text(t)) {
+                marks.push((uri, t.to_string()));
+            }
+        }
+    }
+    if let Some(verb) = extended(it, "0x1081").filter(|v| matches!(*v, VERB_REPLY | VERB_REPLY_ALL | VERB_FORWARD)) {
+        marks.push((LAST_VERB.to_string(), verb.to_string()));
+        if let Some(t) = extended_text(it, "0x1082").map(str::trim).filter(|t| plain_time(t)) {
+            marks.push((LAST_VERB_TIME.to_string(), t.to_string()));
+        }
+        if let Some(icon) = extended(it, "0x1080").filter(|i| matches!(i, 0x105 | 0x106)) {
+            marks.push((ICON_INDEX.to_string(), icon.to_string()));
+        }
+    }
+    (categories, marks)
 }
 
 /// A `GetItem` answer's message (its response message, `m`) read to be copied: its source,
@@ -196,7 +258,8 @@ pub fn copy_source_read(m: &El) -> Result<CopySource> {
     };
     let received = it.text_of("DateTimeReceived").map(str::trim).filter(|t| plain_time(t)).map(str::to_string);
     let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m)).map(str::to_string);
-    Ok(CopySource { raw, read, received, message_id })
+    let (categories, marks) = kept_marks(it);
+    Ok(CopySource { raw, read, received, message_id, categories, marks })
 }
 
 /// The messages of the folder `dest` with the Message-ID `mid`: each its id and whether it's read.
@@ -233,11 +296,11 @@ pub fn copies_listed(m: &El) -> Vec<(String, bool)> {
 type Made = Option<String>;
 
 /// The copy filed in `dest` as mail received (never a draft), read or not as the original and
-/// with its date of arrival: on a connection of its own, and never asked again once it went out
-/// whole (with no answer, it may have been filed).
+/// with its date of arrival, its categories and marks: on a connection of its own, and never
+/// asked again once it went out whole (with no answer, it may have been filed).
 fn file_copy(c: &Client, original: &CopySource, dest: &str) -> Result<Made> {
     let flags = if original.read { 1 } else { 0 };
-    let received = original
+    let mut received = original
         .received
         .as_deref()
         .map(|t| {
@@ -247,11 +310,20 @@ fn file_copy(c: &Client, original: &CopySource, dest: &str) -> Result<Made> {
             )
         })
         .unwrap_or_default();
+    for (uri, value) in &original.marks {
+        received.push_str(&format!("<t:ExtendedProperty>{uri}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(value)));
+    }
+    // After its source, before its properties, as the schema orders them.
+    let categories = if original.categories.is_empty() {
+        String::new()
+    } else {
+        format!("<t:Categories>{}</t:Categories>", original.categories.iter().map(|n| format!("<t:String>{}</t:String>", esc(n))).collect::<String>())
+    };
     *c.conn.borrow_mut() = None;
     c.once.set(true);
     let answer = c.call_one(&format!(
         "<m:CreateItem MessageDisposition=\"SaveOnly\"><m:SavedItemFolderId><t:FolderId Id=\"{}\"/></m:SavedItemFolderId>\
-         <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>\
+         <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>{categories}\
          <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x0E07\" PropertyType=\"Integer\"/><t:Value>{flags}</t:Value></t:ExtendedProperty>\
          {received}</t:Message></m:Items></m:CreateItem>",
         esc(dest),

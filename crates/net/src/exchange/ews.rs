@@ -612,7 +612,7 @@ pub(crate) fn extended_text<'a>(it: &'a El, tag: &str) -> Option<&'a str> {
 /// The values of a named property of Exchange's own property sets (PSETID_Task, PSETID_Common),
 /// by its `PropertyId` ([MS-OXPROPS] 1.3.2). Exchange may answer with the set's distinguished
 /// name (`Task`, `Common`) or its GUID, so both count.
-fn extended_lid<'a>(it: &'a El, set: &str, id: u32) -> Option<&'a str> {
+pub(crate) fn extended_lid<'a>(it: &'a El, set: &str, id: u32) -> Option<&'a str> {
     let guid = match set {
         "Task" => "00062003-0000-0000-C000-000000000046",
         "Common" => "00062008-0000-0000-C000-000000000046",

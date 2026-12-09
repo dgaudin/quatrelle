@@ -378,7 +378,10 @@ impl Data {
                         out.push(err("ErrorInvalidRecipients"));
                         continue;
                     }
-                    let draft = m.children("ExtendedProperty").any(|p| p.text_of("Value") == Some("8"));
+                    let draft = m.children("ExtendedProperty").any(|p| {
+                        p.child("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(|t| t.eq_ignore_ascii_case("0x0E07"))
+                            && p.text_of("Value") == Some("8")
+                    });
                     // Read or not, and received when, as its properties say (a copy filed in
                     // another mailbox); or not kept at all, or kept wrong, as a test asks.
                     let (mut read, received) = between::filed_state(&m);
@@ -413,7 +416,7 @@ impl Data {
                         self.sent.push(raw.clone());
                         self.sent_from.push(author);
                     }
-                    self.items.push(It {
+                    let mut filed = It {
                         id: id.clone(),
                         folder: folder.clone(),
                         raw,
@@ -429,7 +432,9 @@ impl Data {
                         vote: String::new(),
                         categories: Vec::new(),
                         class: "IPM.Note".into(),
-                    });
+                    };
+                    between::filed_marks(&m, &mut filed);
+                    self.items.push(filed);
                     out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
                 }
             }

@@ -126,6 +126,63 @@ fn a_move_between_mailboxes_the_server_refuses_is_a_checked_copy() {
     }
 }
 
+/// What the message keeps beside its source goes with its copy, as far as it's safe to: its
+/// categories, its follow-up flag with its dates and title, its mark as replied to and its
+/// icon. Not its reminder, which would ring for the other mailbox's owner.
+#[test]
+fn a_move_between_mailboxes_keeps_the_categories_and_the_flag() {
+    for (grommunio, refused) in [(Grommunio::all(), false), (Grommunio::default(), true)] {
+        let mut b = boxes(&grommunio, refused);
+        let contract = b.contract.clone();
+        if let Some(it) = b.data.items.iter_mut().find(|i| i.id == contract) {
+            it.categories = vec!["Client".into(), "Red".into()];
+            it.flagged = true;
+            it.follow_up = FollowUp {
+                start: Some("2026-10-20T00:00:00Z".into()),
+                due: Some("2026-10-21T00:00:00Z".into()),
+                common_start: Some("2026-10-19T22:00:00Z".into()),
+                common_end: Some("2026-10-20T22:00:00Z".into()),
+                reminder_set: true,
+                reminder_time: Some("2026-10-21T07:00:00Z".into()),
+                reminder_signal: Some("2026-10-21T07:00:00Z".into()),
+                request: Some("Follow up".into()),
+                title: Some("Contract".into()),
+                icon: None,
+            };
+            it.verb = Verb { last: Some("102".into()), time: Some("2026-10-19T10:00:00Z".into()), icon: Some("261".into()) };
+        }
+        let support = b.support.clone();
+        let server = serve(b.data);
+        let data = server.data.clone();
+        let (store, mut pool) = online(&server, &format!("ews-between-marks-{}", grommunio.error_prefix));
+        let label = format!("{grommunio:?}");
+        let key = key_in(&store, "INBOX", "Contract");
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "Support/Inbox".into() } });
+        eventually("the original gone", || !data.lock().unwrap().items.iter().any(|i| i.id == contract));
+        let d = data.lock().unwrap();
+        let copy = d.items.iter().find(|i| i.folder == support && String::from_utf8_lossy(&i.raw).contains("<c1@x>")).unwrap();
+        assert_eq!(copy.categories, ["Client", "Red"], "{label}");
+        assert!(copy.flagged && !copy.complete, "{label}: flagged");
+        let f = &copy.follow_up;
+        assert_eq!(
+            (f.start.as_deref(), f.due.as_deref(), f.common_start.as_deref(), f.common_end.as_deref()),
+            (Some("2026-10-20T00:00:00Z"), Some("2026-10-21T00:00:00Z"), Some("2026-10-19T22:00:00Z"), Some("2026-10-20T22:00:00Z")),
+            "{label}: its dates"
+        );
+        assert_eq!((f.request.as_deref(), f.title.as_deref()), (Some("Follow up"), Some("Contract")), "{label}");
+        assert!(!f.reminder_set && f.reminder_time.is_none() && f.reminder_signal.is_none(), "{label}: no reminder: {f:?}");
+        assert_eq!(
+            (copy.verb.last.as_deref(), copy.verb.time.as_deref(), copy.verb.icon.as_deref()),
+            (Some("102"), Some("2026-10-19T10:00:00Z"), Some("261")),
+            "{label}: replied to"
+        );
+        assert!(!copy.draft, "{label}: not a draft");
+        drop(d);
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
 /// Each step of the copy failing: the original read refused, the copy refused, said filed but
 /// not kept, kept with the wrong read state the server won't change. The change fails, the
 /// message stays in the account's Inbox (and comes back here), and no copy is left in Support's.

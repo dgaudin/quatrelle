@@ -61,3 +61,16 @@ pub(super) fn filed_state(m: &El) -> (bool, Option<String>) {
     let read = flags.is_none_or(|f| f & 1 != 0 || f & 8 != 0);
     (read, prop("0x0E06").filter(|v| !v.is_empty()).map(str::to_string))
 }
+
+/// A copy's categories and marks as `CreateItem` files them (`item:Categories`, and its follow-up
+/// flag, dates and title, and its last verb, by the properties [`fields::take_flag_update`] takes),
+/// as Exchange and grommunio take them beside the message's source.
+pub(super) fn filed_marks(m: &El, it: &mut It) {
+    if let Some(c) = m.child("Categories") {
+        it.categories = c.children("String").map(|s| s.text.clone()).collect();
+    }
+    for p in m.children("ExtendedProperty") {
+        let set = El { name: "SetItemField".into(), attrs: Vec::new(), kids: p.kids.clone(), text: String::new() };
+        super::fields::take_flag_update(it, &set);
+    }
+}
