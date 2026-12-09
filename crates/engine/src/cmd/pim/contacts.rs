@@ -17,7 +17,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string, "book": string, "name": string (up to 255 characters)} (not the account's own, where new contacts go, nor one shared with you)"#),
         CommandSpec::new("book.delete", "Delete address book", "People › Folder", |s, v| s.delete_book(p::req_str(v, "account")?, p::req_str(v, "book")?))
-            .params(r#"{"account": string, "book": string} (with its contacts; not the account's own, nor one shared with you)"#),
+            .params(r#"{"account": string, "book": string} (with its contacts; not the account's own, nor one shared with you)"#)
+            .asks(),
         CommandSpec::new("book.properties", "Address book properties", "People › Folder", |s, v| {
             s.book_properties(p::req_str(v, "account")?, p::req_str(v, "book")?)
         })

@@ -33,7 +33,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("teams.settings", "Teams settings", OPTIONS, settings).params(
             r#"{"on"?: bool (use Teams in Quatrelle), "clientId"?: string (the application (client) ID; "" for none), "tenant"?: string (the directory (tenant) ID or domain; "" for none), "notify"?: bool, "notifyOnlyDirect"?: bool, "showUnreadable"?: bool (list the conversations whose messages Teams refuses)}"#,
-        ),
+        )
+        // The app Teams signs in to, and whose directory.
+        .asks_when(|_, v| v.get("clientId").is_some() || v.get("tenant").is_some()),
         CommandSpec::new("teams.signIn", "Sign in to Teams", OPTIONS, sign_in)
             .params(r#"{"meetings"?: bool (ask for the permission to make Teams meetings too; asked anyway once it was given)} (opens the browser to sign in)"#)
             .when(on).asks(),

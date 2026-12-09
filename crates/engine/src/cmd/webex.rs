@@ -16,7 +16,9 @@ use crate::WebexAsk;
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("webex.settings", "Webex settings", "File › Options › Calendar", settings)
-            .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#),
+            .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#)
+            // The integration Webex signs in to.
+            .asks_when(|_, v| v.get("clientId").is_some() || v.get("secret").is_some()),
         CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in).params("(opens the browser to sign in)").asks(),
         CommandSpec::new("webex.signOut", "Sign out of Webex", "File › Options › Calendar", |s, _| {
             s.prefs.webex_signed_in = false;

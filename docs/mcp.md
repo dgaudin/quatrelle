@@ -91,8 +91,10 @@ kept meanwhile) isn't run, nor one the agent took back. **Always allow every com
 almost every command without asking — but these are *always* asked about, and can never be put in
 "always allow" on their own either: sending mail or invitations to other people (a message,
 automatic replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams
-message or call); adding or changing an account, its servers, password or addresses (a password
-could go to another server, mail be copied out); the web (a calendar subscribed to, web pictures
+message or call, a vote); adding or changing an account, its servers, password or addresses (a password
+could go to another server, mail be copied out), or the apps Teams and Webex sign in to; where
+mail goes or what runs later (the assistant's server, which reads what it summarises or checks,
+and the program Teams meetings open in); the web (a calendar subscribed to, web pictures
 shown or a sender trusted, which tell the sender, a certificate's revocation checked, a Teams or
 Webex sign-in, meeting or other change online); certificates, keys and how mail is encrypted
 (importing, exporting — a private key backup included —, choosing, confirming, forgetting, the
@@ -102,7 +104,7 @@ permissions, a calendar, an address book); setting a rule that forwards or redir
 one (a rule or a Quick Step runs its actions, which can forward, move or delete); opening an
 attachment or a link, which launches a program; changing the security watch's own settings (its
 baseline, trusted domains, on/off); and deleting for good (Deleted Items or Junk emptied, a folder,
-mail in Deleted Items). An event with no guests mails nobody, so it runs. The asking window says in
+mail in Deleted Items, a whole calendar, address book or task list). An event with no guests mails nobody, so it runs. The asking window says in
 words what the command is about — whom a message goes to and its subject, where a file goes, whom a
 folder is shared with, which rule runs — and never shows a password, passphrase, PIN or token in
 its details. **File › Options › AI agents** lists the commands agents run

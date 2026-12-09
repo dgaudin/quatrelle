@@ -339,7 +339,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("assistant.settings", "Assistant", "File › Options › Assistant", |s, v| {
             s.set_assistant(p::str(v, "url").unwrap_or_default(), p::str(v, "model").unwrap_or_default(), p::str(v, "key"))
         })
-        .params(r#"{"url": string (an OpenAI-compatible server, …/v1; "" for none), "model"?: string, "key"?: string (kept in the keychain; "" forgets it)}"#),
+        .params(r#"{"url": string (an OpenAI-compatible server, …/v1; "" for none), "model"?: string, "key"?: string (kept in the keychain; "" forgets it)}"#)
+        // Every message the assistant summarises, translates or checks goes to that server.
+        .asks(),
         CommandSpec::new("assistant.models", "List the models", "File › Options › Assistant", |s, _| s.list_llm_models())
             .when(|s| if s.prefs.llm_url.trim().is_empty() { Some("set the language model's server first") } else { None }),
         CommandSpec::new("assistant.summarize", "Summarize", "Reading pane", |s, _| s.summarize())
@@ -620,7 +622,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.meeting_browser = path;
             Ok(json!({ "path": s.prefs.meeting_browser }))
         })
-        .params(r#"{"path"?: string|null (none or null: the first Chrome, Chromium or Edge found; empty: the default browser; otherwise the program to run; Teams meetings open in its app window)}"#),
+        .params(r#"{"path"?: string|null (none or null: the first Chrome, Chromium or Edge found; empty: the default browser; otherwise the program to run; Teams meetings open in its app window)}"#)
+        // The program run at each meeting afterwards.
+        .asks(),
         CommandSpec::new("view.meetingProfile", "Browser profile for Teams meetings", "File › Options › Applications", |s, v| {
             let dir = match v.get("dir") {
                 None | Some(Value::Null) => None,

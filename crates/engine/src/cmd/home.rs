@@ -108,7 +108,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("mail.forward", "Forward", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Forward)).key("Mod+F").when(has_reading),
         CommandSpec::new("mail.vote", "Vote", "Home › Respond", vote)
             .params(r#"{"choice": string (one of the message's voting buttons), "key"?: string (else the message being read)}"#)
-            .when(has_voting),
+            .when(has_voting)
+            // Sent at once, to whoever asked.
+            .asks(),
         CommandSpec::new("mail.forwardAsAttachment", "Forward as attachment", "Reading pane › More", |s, _| s.forward_as_attachment()).when(has_reading),
         // A received message's subject changed, as Outlook's Edit Message lets it be (upstream 8b0e7fa).
         CommandSpec::new("mail.editSubject", "Edit subject", "Reading pane › More", edit_subject)

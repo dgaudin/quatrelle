@@ -178,7 +178,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"list": string (a task.lists id of one of an account's other lists), "name": string}"#),
         CommandSpec::new("taskList.delete", "Delete task list", "Tasks › Folder", |s, v| s.delete_task_list(p::req_str(v, "list")?))
-            .params(r#"{"list": string (a task.lists id of one of an account's other lists)} (its tasks with it; never the account's own list)"#),
+            .params(r#"{"list": string (a task.lists id of one of an account's other lists)} (its tasks with it; never the account's own list)"#)
+            .asks(),
     ]
 }
 

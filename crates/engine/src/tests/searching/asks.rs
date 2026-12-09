@@ -117,6 +117,21 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("webex.createMeeting", json!({"subject": "m"})),
         ("webex.updateMeeting", json!({"id": "m"})),
         ("webex.deleteMeeting", json!({"id": "m"})),
+        // Where mail goes or what runs, set once and used afterwards without asking: the
+        // assistant's server (every message it summarises or checks goes there), the program
+        // Teams meetings open in, and the apps Teams and Webex sign in to.
+        ("assistant.settings", json!({"url": "https://example.org/v1"})),
+        ("view.meetingBrowser", json!({"path": "/tmp/program"})),
+        ("teams.settings", json!({"clientId": "c"})),
+        ("teams.settings", json!({"tenant": "t"})),
+        ("webex.settings", json!({"clientId": "c"})),
+        ("webex.settings", json!({"secret": "s"})),
+        // A vote is sent to whoever asked at once.
+        ("mail.vote", json!({"choice": "Yes"})),
+        // A whole book, list or calendar with all it holds.
+        ("book.delete", json!({"account": "sample", "book": "b"})),
+        ("taskList.delete", json!({"list": "l"})),
+        ("calendar.delete", json!({"account": "sample", "calendar": "c"})),
     ]
 }
 

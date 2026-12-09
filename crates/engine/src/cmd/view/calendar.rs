@@ -91,7 +91,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .when(calendars_made),
         CommandSpec::new("calendar.delete", "Delete calendar", "Calendar › Calendars", |s, v| s.delete_calendar(p::req_str(v, "account")?, p::req_str(v, "calendar")?))
             .params(r#"{"account": string, "calendar": string} (one of the account's own, not its main one; its events go with it, into Deleted Items)"#)
-            .when(calendars_made),
+            .when(calendars_made)
+            .asks(),
         CommandSpec::new("calendar.group.create", "New calendar group", "Calendar › Calendars", |s, v| {
             s.create_calendar_group(p::req_str(v, "account")?, p::req_str(v, "name")?)
         })
