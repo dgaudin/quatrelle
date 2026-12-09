@@ -219,12 +219,13 @@ impl Worker {
                         | Op::MoveCalendarToGroup { .. } => calendars = true,
                     }
                     let taken = match &replaced {
-                        // The changes after it that name the message name its copy, in the same go.
-                        Some(r) => {
+                        // The changes after it that name the message name its copy, in the same go;
+                        // not when the message stayed too (its delete refused): they name it still.
+                        Some(r) if r.kept.is_none() => {
                             let named: Vec<MessageKey> = stored.keys().iter().chain(op.keys()).cloned().collect();
                             self.store.remove_op_then(&self.acc.id, &stored, |later| named.iter().for_each(|from| later.rekey(from, &r.to)))
                         }
-                        None => self.store.remove_op(&self.acc.id, &stored),
+                        _ => self.store.remove_op(&self.acc.id, &stored),
                     };
                     if let Err(e) = taken {
                         self.notice(e.to_string());

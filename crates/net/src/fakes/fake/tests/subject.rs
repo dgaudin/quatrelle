@@ -345,6 +345,29 @@ fn both_kept_a_change_naming_the_message_acts_on_it() {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
+/// The same with the delete queued behind the subject change (both made offline): the delete
+/// still names the message, which stayed, never its copy.
+#[test]
+fn both_kept_a_change_queued_behind_acts_on_the_message() {
+    let st = server();
+    let store = store("subject-kept-queued");
+    let (mut pool, key) = started(&st, &store);
+    st.lock().unwrap().refuse_expunge(1);
+    pool.submit(Job::WorkOffline { on: true });
+    until(&pool, "offline", |e| matches!(e, Event::Status { status: SyncStatus::Offline, .. }));
+    pool.submit(set_subject(&key, "Paid", "Invoice"));
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Expunge { keys: vec![key.clone()], tidy: false } });
+    eventually("both queued", || store.load_ops("a1").is_ok_and(|o| o.len() == 2));
+    pool.submit(Job::WorkOffline { on: false });
+    let seen = until(&pool, "replaced", |e| matches!(e, Event::Replaced { from, .. } if *from == key));
+    assert!(seen.iter().any(|e| matches!(e, Event::Replaced { kept: Some(_), .. })), "both kept: {seen:?}");
+    eventually("every change sent", || store.first_op("a1").is_ok_and(|o| o.is_none()));
+    eventually("the message deleted", || subjects(&st).len() == 2);
+    assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "the message went, not its copy");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Through the account's worker: the window is told where the message went, the copy is listed
 /// in its place, and a change queued after it naming the message (flag cleared) is made on the
 /// copy.

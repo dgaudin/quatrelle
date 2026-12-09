@@ -81,7 +81,10 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
         }
         match made {
             Ok(Some(r)) => {
-                if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
+                // The changes after it name the copy, unless the message stayed too.
+                if r.kept.is_none()
+                    && let Some(a) = sh.borrow_mut().accounts.get_mut(id)
+                {
                     a.ops.iter_mut().for_each(|o| o.rekey(key, &r.to));
                 }
                 emit(sh, Event::Replaced { from: key.clone(), to: r.to, kept: r.kept });
