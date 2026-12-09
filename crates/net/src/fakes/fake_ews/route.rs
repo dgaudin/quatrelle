@@ -506,8 +506,14 @@ impl Data {
                         continue;
                     }
                     let to_trash = op.attr("DeleteType") == Some("MoveToDeletedItems");
-                    if !self.may_change(&id) || self.undeletable.contains(&id) || (to_trash && self.trash_refused_for(&id)) {
+                    if !self.may_change(&id) || self.undeletable.contains(&id) {
                         out.push(err("ErrorAccessDenied"));
+                        continue;
+                    }
+                    // Its mailbox's Deleted Items refusing it: Exchange says rights, grommunio
+                    // the move failing.
+                    if to_trash && self.trash_refused_for(&id) {
+                        out.push(err(if self.grommunio.trash_move_fails { "ErrorMoveCopyFailed" } else { "ErrorAccessDenied" }));
                         continue;
                     }
                     // Not now: the server is busy with it (until the test clears `delete_busy`).

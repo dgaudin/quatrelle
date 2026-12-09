@@ -72,6 +72,12 @@ pub struct Grommunio {
     /// "move/copy between stores is not supported", `<m:Items/>`); filing a copy there
     /// (`CreateItem`) and deleting the original are taken.
     pub refuses_moves_between_mailboxes: bool,
+    /// Mail given to the server to put in Deleted Items (`DeleteItem` `MoveToDeletedItems`) that
+    /// can't go there is refused as `ErrorMoveCopyFailed` (`E-3133`), not as Exchange's
+    /// `ErrorAccessDenied`: gromox checks only the right to delete in the folder it's in (its
+    /// `E-3131` `ErrorAccessDenied`), and says the move into Deleted Items failing by its own
+    /// code. Read in gromox's code (its `DeleteItem`, 09/12), not seen.
+    pub trash_move_fails: bool,
 }
 
 impl Grommunio {
@@ -99,6 +105,7 @@ impl Grommunio {
             strips_unknown_headers_on_delivery: true,
             lists_unreadable_folders: true,
             refuses_moves_between_mailboxes: true,
+            trash_move_fails: true,
             ..Default::default()
         }
     }
@@ -145,8 +152,8 @@ impl Grommunio {
 
     /// An answer's refusals as the server words them: with `error_prefix`, each `MessageText`
     /// begun with an error number, by the response code of its message (those seen: 3136 a
-    /// refusal of rights, 3186 a move between mailboxes, 3331 an unknown user, 3392 something
-    /// not found, 3499 the rest).
+    /// refusal of rights, 3133 a move into Deleted Items failed, 3186 a move between mailboxes,
+    /// 3331 an unknown user, 3392 something not found, 3499 the rest).
     pub(crate) fn worded(&self, xml: String) -> String {
         const OPEN: &str = "<m:MessageText>";
         if !self.error_prefix || !xml.contains(OPEN) {
@@ -165,6 +172,7 @@ impl Grommunio {
             };
             let number = match code.map(str::trim) {
                 Some("ErrorAccessDenied") => 3136,
+                Some("ErrorMoveCopyFailed") => 3133,
                 Some("ErrorCrossMailboxMoveCopy") => 3186,
                 Some("ErrorCannotFindUser") => 3331,
                 Some("ErrorItemNotFound") => 3392,

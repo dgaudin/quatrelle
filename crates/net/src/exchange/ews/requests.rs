@@ -486,16 +486,18 @@ impl Client {
     }
 
     /// Like [`Self::call_all_present`], for mail given to the server to put in its mailbox's
-    /// Deleted Items: one it refuses for want of rights (`ErrorAccessDenied`) makes the whole
-    /// [`quatrelle_model::job::TRASH_REFUSED`], the refusal the engine asks about; any other
-    /// failure stays the server's own (a busy server's, tried again later).
+    /// Deleted Items: one it refuses for want of rights (Exchange's `ErrorAccessDenied`) or
+    /// whose move there fails (grommunio's `ErrorMoveCopyFailed`, its only word for Deleted
+    /// Items refusing it) makes the whole [`quatrelle_model::job::TRASH_REFUSED`], the refusal
+    /// the engine asks about; any other failure stays the server's own (a busy server's, tried
+    /// again later).
     pub(crate) fn call_to_deleted_items(&self, body: &str) -> Result<()> {
         let doc = self.call(body)?;
         let mut refused = false;
         for m in messages(&doc) {
             match (m.attr("ResponseClass"), m.text_of("ResponseCode").map(str::trim)) {
                 (Some("Error"), Some("ErrorItemNotFound")) => log::info!("ews: an item already gone from the server, skipped (to Deleted Items)"),
-                (Some("Error"), Some("ErrorAccessDenied")) => refused = true,
+                (Some("Error"), Some("ErrorAccessDenied" | "ErrorMoveCopyFailed")) => refused = true,
                 _ => check_message(m)?,
             }
         }
