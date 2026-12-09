@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! RSA keys too short to rely on: nothing is encrypted to one under [`cert::RSA_MIN_BITS`], a
 //! signature made with one is weak, and one under [`cert::RSA_BROKEN_BELOW_BITS`] doesn't hold;
-//! an authority whose key is short vouches for nothing. The keys are made here, from a seeded
-//! generator, for made-up people.
+//! an authority whose key is short vouches for nothing. A signature made over SHA-1 is weak too.
+//! The keys are made here, from a seeded generator, for made-up people.
 
 use super::*;
 use crate::cert::Hash;
@@ -13,6 +13,9 @@ use rsa09::traits::PublicKeyParts as _;
 
 /// A SHA-256 DigestInfo, before the digest (RFC 8017 §9.2).
 const SHA256_INFO: [u8; 19] = [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20];
+
+/// A SHA-1 DigestInfo, before the digest (RFC 8017 §9.2).
+const SHA1_INFO: [u8; 15] = [0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14];
 
 /// An RSA key of `bits`, the same every run.
 fn rsa_key(bits: usize) -> rsa09::RsaPrivateKey {
@@ -181,4 +184,28 @@ fn a_short_rsa_authority_vouches_for_nobody() {
     let root = certificate("CN=Long Root", None, root_spki, "CN=Long Root", Signer::Ec(&root_key), true);
     let leaf = certificate("CN=Sam Short", Some("sam@short.example"), leaf_spki, "CN=Long Root", Signer::Ec(&root_key), false);
     assert_eq!(cert::check(&leaf, &[], &[root], NOW, "sam@short.example").unwrap(), Vec::new());
+}
+
+/// Found in the review: a signature whose content's digest is SHA-256 but which is itself made
+/// over SHA-1 (`sha1WithRSAEncryption` over the signed attributes) held and wasn't said weak:
+/// only the content's digest was looked at.
+#[test]
+fn a_signature_made_over_sha1_is_weak_whatever_the_contents_digest() {
+    use cms::content_info::ContentInfo;
+    use cms::signed_data::{SignedData, SignerInfos};
+    let key = rsa_key(1024);
+    let cms = sign_with(BODY, &[sam(&key)], &mut Short(key.clone()), NOW).unwrap();
+    let mut info = ContentInfo::from_der(&cms).unwrap();
+    let mut sd: SignedData = info.content.decode_as().unwrap();
+    let mut sis = sd.signer_infos.0.into_vec();
+    let si = sis.first_mut().unwrap();
+    si.signature_algorithm = spki::AlgorithmIdentifierOwned { oid: oids::SHA1_WITH_RSA, parameters: Some(der::Any::null()) };
+    let attrs = si.signed_attrs.as_ref().unwrap().to_der().unwrap();
+    let signed_over = [SHA1_INFO.as_slice(), &Hash::Sha1.digest(&attrs)].concat();
+    si.signature = der::asn1::OctetString::new(key.sign(rsa09::Pkcs1v15Sign::new_unprefixed(), &signed_over).unwrap()).unwrap();
+    sd.signer_infos = SignerInfos(der::asn1::SetOfVec::try_from(sis).unwrap());
+    info.content = der::Any::encode_from(&sd).unwrap();
+    let (signed, content) = verify(&info.to_der().unwrap(), Some(BODY)).unwrap();
+    assert_eq!(content, BODY);
+    assert_eq!(signed.weak, vec![Weakness::Sha1, Weakness::ShortKey(1024)]);
 }

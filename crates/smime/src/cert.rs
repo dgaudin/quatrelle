@@ -232,6 +232,20 @@ impl Hash {
     }
 }
 
+/// The digest a signature made with the signature algorithm `alg` is over: the one `alg`
+/// names (PSS in its parameters), else `digest` (`alg` naming only the key's kind). Not
+/// ML-DSA's, which signs the message itself.
+pub(crate) fn signature_hash(alg: &spki::AlgorithmIdentifierOwned, digest: Option<Hash>) -> Option<Hash> {
+    let named = match alg.oid {
+        oids::SHA1_WITH_RSA | oids::ECDSA_WITH_SHA1 => Some(Hash::Sha1),
+        oids::SHA256_WITH_RSA | oids::ECDSA_WITH_SHA256 => Some(Hash::Sha256),
+        oids::SHA384_WITH_RSA | oids::ECDSA_WITH_SHA384 => Some(Hash::Sha384),
+        oids::SHA512_WITH_RSA | oids::ECDSA_WITH_SHA512 => Some(Hash::Sha512),
+        _ => None,
+    };
+    if alg.oid == oids::RSASSA_PSS { pss_hash(alg) } else { named.or(digest) }
+}
+
 /// Whether `signature` over `message` holds for the key in `spki`, made with the signature
 /// algorithm `alg` (its OID and parameters); `digest` is the digest algorithm to use when `alg`
 /// names only the key's kind (CMS writes `rsaEncryption` or `id-ecPublicKey` there). ML-DSA signs
@@ -246,16 +260,8 @@ pub(crate) fn signature_holds(
     if crate::mldsa::Level::of(&alg.oid).is_some() {
         return crate::mldsa::holds(spki, alg, message, signature);
     }
-    let named = match alg.oid {
-        oids::SHA1_WITH_RSA | oids::ECDSA_WITH_SHA1 => Some(Hash::Sha1),
-        oids::SHA256_WITH_RSA | oids::ECDSA_WITH_SHA256 => Some(Hash::Sha256),
-        oids::SHA384_WITH_RSA | oids::ECDSA_WITH_SHA384 => Some(Hash::Sha384),
-        oids::SHA512_WITH_RSA | oids::ECDSA_WITH_SHA512 => Some(Hash::Sha512),
-        _ => None,
-    };
     let is_pss = alg.oid == oids::RSASSA_PSS;
-    let hash = if is_pss { pss_hash(alg) } else { named.or(digest) };
-    let Some(hash) = hash else { return false };
+    let Some(hash) = signature_hash(alg, digest) else { return false };
     let hashed = hash.digest(message);
     let key = &spki.algorithm.oid;
     if *key == oids::RSA_ENCRYPTION {

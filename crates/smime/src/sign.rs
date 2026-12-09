@@ -50,7 +50,7 @@ pub struct Signed {
 /// Why a signature that holds no longer proves much.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weakness {
-    /// Its digest is SHA-1.
+    /// Its digest is SHA-1: the content's, or the one the signature is made over.
     Sha1,
     /// It was made with an RSA key of this many bits, under [`cert::RSA_MIN_BITS`].
     ShortKey(usize),
@@ -368,7 +368,9 @@ pub fn verify(cms: &[u8], detached: Option<&[u8]>) -> Result<(Signed, Vec<u8>), 
             .map(|v| v.into_iter().map(|a| a.oid).collect())
             .unwrap_or_default();
         let mut weak = Vec::new();
-        if hash == Digest::Sha(Hash::Sha1) {
+        // The content's digest, or the one the signature itself is made over (the signed
+        // attributes'): either SHA-1, the signature proves little.
+        if hash == Digest::Sha(Hash::Sha1) || cert::signature_hash(&si.signature_algorithm, hash.sha()) == Some(Hash::Sha1) {
             weak.push(Weakness::Sha1);
         }
         if let Some(b) = bits.filter(|b| *b < cert::RSA_MIN_BITS) {
