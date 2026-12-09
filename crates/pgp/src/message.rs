@@ -126,7 +126,8 @@ fn names(s: &Signature, part: &dyn VerifyingKey) -> bool {
 }
 
 /// `s` checked by `verify` with each of `keys` (binary public keys) that could have made it. One
-/// made with an RSA key too short to prove anything isn't checked at all.
+/// made with an RSA key too short to prove anything isn't checked at all, nor one made with a
+/// subkey bound by such a primary key.
 fn check(s: &Signature, keys: &[&[u8]], verify: &dyn Fn(Component<'_>) -> bool) -> Check {
     let mut named = false;
     let mut short = None;
@@ -144,7 +145,13 @@ fn check(s: &Signature, keys: &[&[u8]], verify: &dyn Fn(Component<'_>) -> bool) 
                 continue;
             }
             named = true;
-            let bits = rsa_bits(c.as_dyn().public_params());
+            // A subkey is only as strong as the primary key that binds it: the shorter counts.
+            let mut bits = rsa_bits(c.as_dyn().public_params());
+            if matches!(c, Component::Sub(_))
+                && let Some(p) = rsa_bits(key.primary_key.public_params())
+            {
+                bits = Some(bits.map_or(p, |b| b.min(p)));
+            }
             if let Some(b) = bits.filter(|b| *b < RSA_BROKEN_BELOW_BITS) {
                 short = Some(b);
                 continue;

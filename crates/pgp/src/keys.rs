@@ -55,7 +55,8 @@ pub struct KeyInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rsa_bits: Option<usize>,
     /// It can't be encrypted to only because its parts that would are RSA keys under
-    /// [`RSA_MIN_BITS`]: the longest of them, in bits.
+    /// [`RSA_MIN_BITS`], or are bound by an RSA primary key that is: the longest of them, in
+    /// bits (a subkey counted as long as its primary key, when that's shorter).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub short_rsa: Option<usize>,
 }
@@ -457,6 +458,12 @@ pub(crate) fn analyse(key: &SignedPublicKey) -> Analysis {
     }
     for (n, sub) in key.public_subkeys.iter().enumerate().take(PARTS_MAX) {
         subkey(key, n, sub, info.expires, &mut encrypt, &mut sign, &mut short);
+    }
+    // A subkey is only as strong as the primary key that binds it: an RSA one too short to keep
+    // mail private, nothing of the key is encrypted to, and the length said is at most its.
+    if let Some(bits) = too_short_to_encrypt(primary.public_params()) {
+        short = if encrypt.is_empty() { short.map(|s| s.min(bits)) } else { Some(bits) };
+        encrypt.clear();
     }
     info.encrypts = !encrypt.is_empty();
     info.short_rsa = if encrypt.is_empty() { short } else { None };

@@ -1,30 +1,37 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! RSA keys too short to rely on: no part of a key under [`RSA_MIN_BITS`] is encrypted to, a
-//! signature made with one is weak, and one under [`RSA_BROKEN_BELOW_BITS`] proves nothing. The
-//! keys are made here, from a seeded generator, for a made-up person.
+//! signature made with one is weak, and one under [`RSA_BROKEN_BELOW_BITS`] proves nothing; a
+//! subkey is as short as the RSA primary key that vouches for it. The keys are made here, from a
+//! seeded generator, for a made-up person.
 
 use rand_chacha::rand_core::SeedableRng as _;
 
 use super::*;
 
-/// Sam's key: an RSA primary key of `bits` that signs, and an RSA subkey of `bits` that encrypts,
-/// put together by hand (rPGP's key builder makes none under 2048 bits).
+/// Sam's key: an RSA primary key of `bits` that signs, and an RSA subkey of `bits` that encrypts.
 fn sam(bits: u32) -> Unlocked {
+    put_together(bits, true, &[(KeyType::Rsa(bits), false)])
+}
+
+/// Sam's key, put together by hand (rPGP's key builder makes none under 2048 bits): an RSA
+/// primary key of `bits` that certifies, and signs when `signs`, and the subkeys `subs`, each of
+/// its kind, signing (with its signature back over the primary key) or else encrypting.
+fn put_together(bits: u32, signs: bool, subs: &[(KeyType, bool)]) -> Unlocked {
     use pgp::composed::{KeyDetails as Details, SignedSecretKey, SignedSecretSubKey};
     use pgp::packet::{Features, KeyFlags, PubKeyInner, PublicKey, PublicSubkey, SecretKey, SecretSubkey, UserId};
     use pgp::types::{KeyVersion, Password, Timestamp};
     let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(u64::from(bits));
     let made = Timestamp::now();
-    let rsa = |rng: &mut rand_chacha::ChaCha20Rng| {
-        let (public, secret) = KeyType::Rsa(bits).generate(rng).unwrap();
-        (PubKeyInner::new(KeyVersion::V4, KeyType::Rsa(bits).to_alg(), made, None, public).unwrap(), secret)
+    let part = |kind: &KeyType, rng: &mut rand_chacha::ChaCha20Rng| {
+        let (public, secret) = kind.generate(rng).unwrap();
+        (PubKeyInner::new(KeyVersion::V4, kind.to_alg(), made, None, public).unwrap(), secret)
     };
-    let (inner, secret) = rsa(&mut rng);
+    let (inner, secret) = part(&KeyType::Rsa(bits), &mut rng);
     let primary = SecretKey::new(PublicKey::from_inner(inner).unwrap(), secret).unwrap();
     let mut flags = KeyFlags::default();
     flags.set_certify(true);
-    flags.set_sign(true);
+    flags.set_sign(signs);
     let uid = UserId::from_str(Default::default(), "Sam Short <sam@short.example>").unwrap();
     let details = Details::new(
         Some(uid),
@@ -39,13 +46,23 @@ fn sam(bits: u32) -> Unlocked {
     )
     .sign(&mut rng, &primary, primary.public_key(), &Password::empty())
     .unwrap();
-    let (inner, secret) = rsa(&mut rng);
-    let sub = SecretSubkey::new(PublicSubkey::from_inner(inner).unwrap(), secret).unwrap();
-    let mut flags = KeyFlags::default();
-    flags.set_encrypt_comms(true);
-    flags.set_encrypt_storage(true);
-    let binding = sub.public_key().sign(&mut rng, &primary, primary.public_key(), &Password::empty(), flags, None).unwrap();
-    let key = SignedSecretKey::new(primary, details, Vec::new(), vec![SignedSecretSubKey::new(sub, vec![binding])]);
+    let mut subkeys = Vec::new();
+    for (kind, sub_signs) in subs {
+        let (inner, secret) = part(kind, &mut rng);
+        let sub = SecretSubkey::new(PublicSubkey::from_inner(inner).unwrap(), secret).unwrap();
+        let mut flags = KeyFlags::default();
+        let back = if *sub_signs {
+            flags.set_sign(true);
+            Some(sub.sign_primary_key_binding(&mut rng, primary.public_key(), &Password::empty()).unwrap())
+        } else {
+            flags.set_encrypt_comms(true);
+            flags.set_encrypt_storage(true);
+            None
+        };
+        let binding = sub.public_key().sign(&mut rng, &primary, primary.public_key(), &Password::empty(), flags, back).unwrap();
+        subkeys.push(SignedSecretSubKey::new(sub, vec![binding]));
+    }
+    let key = SignedSecretKey::new(primary, details, Vec::new(), subkeys);
     read_secret_key(&key.to_armored_bytes(Default::default()).unwrap(), "").unwrap()
 }
 
@@ -91,4 +108,28 @@ fn a_signature_by_a_short_rsa_key_is_weak_or_refused() {
     assert_eq!(verify(b"hello", sig.as_bytes(), &[&k.public]).unwrap(), Check::ShortKey(768));
     // Whatever it covers.
     assert_eq!(verify(b"changed", sig.as_bytes(), &[&k.public]).unwrap(), Check::ShortKey(768));
+}
+
+/// Found in the review: the RSA primary key that vouches for a key's subkeys wasn't measured, so
+/// one of 1024 bits with an Ed25519 subkey that signs and an X25519 one that encrypts was
+/// encrypted to, and its signatures held as strong; whoever breaks the primary key can bind a
+/// subkey of their own. A subkey is as short as its primary key: the same as a short part.
+#[test]
+fn a_short_rsa_primary_key_weakens_its_subkeys() {
+    let subs = [(KeyType::Ed25519Legacy, true), (KeyType::ECDH(ECCCurve::Curve25519Legacy), false)];
+    let k = put_together(1024, false, &subs);
+    let info = info(&k.public).unwrap();
+    assert!(!info.encrypts);
+    assert_eq!(info.short_rsa, Some(1024));
+    assert_eq!(info.encryptable(NOW), Err(Problem::ShortKey(1024)));
+    assert_eq!(encrypt(b"hello", &[&k.public], None, NOW, &mut rng()).unwrap_err(), Error::ShortKey { who: "sam@short.example".into(), bits: 1024 });
+    let sig = sign(b"hello", &k.secret, NOW, &mut rng()).unwrap();
+    assert_eq!(
+        verify(b"hello", sig.as_bytes(), &[&k.public]).unwrap(),
+        Check::Good { key: 0, at: Some(NOW), weak: vec![Weakness::ShortKey(1024)], until: None }
+    );
+    // Under 1024 bits, the subkey's signature proves nothing either.
+    let k = put_together(768, false, &subs);
+    let sig = sign(b"hello", &k.secret, NOW, &mut rng()).unwrap();
+    assert!(!matches!(verify(b"hello", sig.as_bytes(), &[&k.public]).unwrap(), Check::Good { .. }));
 }
