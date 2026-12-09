@@ -3238,7 +3238,8 @@ kind	Home	Particular
 	this server keeps one copy of a message, so its subject can't change	este servidor guarda un solo ejemplar de cada mensaje, así que su asunto no puede cambiar
 	this folder can only be read	esta carpeta es de solo lectura
 	the message is no longer on the server	el mensaje ya no está en el servidor
-	the server didn't say where the copy with the new subject went, so the message was kept as it was	el servidor no indicó adónde fue la copia con el nuevo asunto, así que el mensaje se conservó tal cual
+	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	no se pudo quitar de nuevo la copia con el nuevo asunto, así que puede que siga junto al mensaje, que se conservó tal cual
+	the server didn't show whether it was deleted	el servidor no mostró si lo eliminó
 	the server didn't delete it	el servidor no lo eliminó
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 necesita el permiso de un administrador para que Quatrelle pueda cambiar el asunto de un mensaje recibido; el mensaje sigue igual
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 no quiso cambiar el asunto de este mensaje; el mensaje sigue igual

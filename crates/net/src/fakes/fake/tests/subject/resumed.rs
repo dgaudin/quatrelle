@@ -59,7 +59,7 @@ fn a_copy_found_marked_deleted_is_unmarked_before_the_message_goes() {
 }
 
 /// The copy found marked deleted, and the server won't take the mark off: the message stays,
-/// unmarked, the change is refused.
+/// unmarked, the change is refused, saying the copy (put by the try before) may stay.
 #[test]
 fn a_copy_that_stays_marked_deleted_keeps_the_message() {
     let st = server();
@@ -69,7 +69,7 @@ fn a_copy_that_stays_marked_deleted_keeps_the_message() {
     st.lock().unwrap().ignore_command("UID STORE 3 -FLAGS", 9);
     let pool = restarted(&st, &store);
     let seen = until(&pool, "refused", |e| matches!(e, Event::OpFailed { op: Op::SetSubject { key: k, .. }, .. } if *k == key));
-    assert!(seen.iter().any(|e| matches!(e, Event::OpFailed { error, .. } if error.contains("marked deleted"))), "{seen:?}");
+    assert!(seen.iter().any(|e| matches!(e, Event::OpFailed { error, .. } if error == quatrelle_model::job::COPY_STAYS)), "{seen:?}");
     drop(pool);
     assert!(held(&st).iter().any(|(u, s, f)| *u == 1 && s == "Invoice" && !f.iter().any(|f| f == "\\Deleted")), "the message kept: {:?}", held(&st));
     let _ = std::fs::remove_dir_all(store.root());

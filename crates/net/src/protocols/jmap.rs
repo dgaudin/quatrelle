@@ -28,6 +28,7 @@ impl From<quatrelle_jmap::Error> for NetError {
             E::Store(e) => NetError::Store(e),
             E::Untrusted { site } => NetError::Untrusted { site },
             E::Unconfirmed(m) => NetError::Unconfirmed(m),
+            E::Refused(m) => NetError::Refused(m),
         }
     }
 }

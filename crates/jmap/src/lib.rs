@@ -97,6 +97,10 @@ pub enum Error {
     /// gone. Never sent again unless the user says so.
     #[error("the server didn't say whether it took the message, which may have gone: {0}")]
     Unconfirmed(String),
+    /// Can't go on, for a reason said in full: not a server's words (a subject's copy that may
+    /// stay, [`quatrelle_model::job::COPY_STAYS`]).
+    #[error("{0}")]
+    Refused(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

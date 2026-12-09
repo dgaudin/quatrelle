@@ -83,6 +83,33 @@ fn the_copy_coming_in_is_not_new_mail() {
     assert!(flagged_by_a_rule(&s.take_jobs(), 9), "the rule ran on it");
 }
 
+/// Refused with its copy put and not taken away again, or given up after the connection was lost
+/// each time (the copy may have been put): the message shows its subject again, and the copy
+/// coming in beside it isn't new mail: not announced, no rule runs on it. A plain refusal (no
+/// copy put) lets mail with the Message-ID be new mail again.
+#[test]
+fn a_copy_left_by_a_refused_change_is_not_new_mail() {
+    let given_up = format!("{} (closed)", quatrelle_model::job::GIVEN_UP);
+    for (error, stays) in [(quatrelle_model::job::COPY_STAYS, true), (given_up.as_str(), true), ("this folder can only be read", false)] {
+        let (mut s, account, key, to) = changed("subject-copy-left");
+        flag_anas_mail(&mut s);
+        // The account's thread puts the list back as the refusal comes.
+        let store = s.store.clone().unwrap();
+        let op = Op::SetSubject { key: key.clone(), subject: "Paid".into(), was: "Invoice 42".into() };
+        store.remove_op_then(&account, &op, |_| {}).unwrap();
+        store.apply_op(&account, &Op::SetSubject { key: key.clone(), subject: "Invoice 42".into(), was: "Paid".into() }).unwrap();
+        s.apply(Event::OpFailed { account: account.clone(), op, error: error.to_string() });
+        assert_eq!(shown(&s).as_deref(), Some("Invoice 42"), "{error}");
+        assert_eq!(s.subjects.awaits(&key), stays, "{error}");
+        let message = s.folder_state(&account, "INBOX").messages.iter().find(|m| m.key == key).map(|m| (**m).clone()).unwrap();
+        let copy = Summary { received: NOW, ..copy_of(MAIL, &key, to.uid, "Paid", Flags::default()) };
+        listed(&mut s, &account, 9, vec![message, copy]);
+        let jobs = s.take_jobs();
+        assert_eq!(s.new_mail.is_empty(), stays, "{error}: {:?}", s.new_mail);
+        assert_eq!(flagged_by_a_rule(&jobs, to.uid), !stays, "{error}: {jobs:?}");
+    }
+}
+
 /// While the copy is awaited, mail coming in with the message's Message-ID but another subject (a
 /// second delivery, or a sender who knows the Message-ID) is new mail: announced, and the rule
 /// runs on it. One with the subject asked is the copy, and only one: a second is new mail.

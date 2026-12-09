@@ -153,8 +153,8 @@ const SUBJECT_REFUSALS: [&str; 14] = [
     "this server keeps one copy of a message, so its subject can't change",
     "this folder can only be read",
     "the message is no longer on the server",
-    "the server didn't say where the copy with the new subject went, so the message was kept as it was",
     "the server didn't delete it",
+    "the server didn't show whether it was deleted",
     // `net`'s SUBJECT_REFUSED and SUBJECT_UNCHANGEABLE (Microsoft 365).
     "Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was",
     "Microsoft 365 wouldn't change this message's subject; the message is as it was",
@@ -216,6 +216,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(SEAL_REFUSALS.map(str::to_string));
     // Why mail isn't moved between two Microsoft 365 mailboxes (engine and network alike).
     out.insert(quatrelle_engine::model::job::GRAPH_MOVE_BETWEEN_REFUSED.to_string());
+    // Why a subject's copy may stay beside its message (IMAP and JMAP alike).
+    out.insert(quatrelle_engine::model::job::COPY_STAYS.to_string());
     out.insert(quatrelle_engine::NAMES_NOT_FOUND.to_string());
     out.insert(quatrelle_engine::STILL_COMING.to_string());
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());

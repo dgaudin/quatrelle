@@ -9,8 +9,10 @@
 //!
 //! The copy is checked before the message goes: found by its Message-ID in the mailbox, and its
 //! whole source, downloaded again, the one imported byte for byte but for its `Subject:` field
-//! ([`mime::is_copy_of`]). Not found, not the same, or the server answering with the message
-//! itself: the copy imported is destroyed again, the message stays, and the change is refused.
+//! ([`mime::is_copy_of`]). Not found, not the same, the check refused, or the server answering
+//! with the message itself: the copy imported is destroyed again, the message stays, and the
+//! change is refused. A copy that may stay (not destroyed, or imported by a try before) is said
+//! ([`COPY_STAYS`]), and the try noted kept, so none is imported twice.
 //! The message not destroyed after its copy was checked: both stay (one too many, never none),
 //! and that's said ([`Replacement::kept`]).
 //!
@@ -20,6 +22,7 @@
 //! kept here, its copy is found by what the try noted, to follow it (nothing is destroyed then).
 
 use super::*;
+use quatrelle_model::job::COPY_STAYS;
 
 mod tries;
 pub use tries::{SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, subject_try};
@@ -58,7 +61,7 @@ const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on 
 /// damaged file still read, an old write): that one only finds the copy of a message a try
 /// before destroyed.
 /// The try noted is let go once the change is made or refused; kept for one after when the
-/// answer didn't come.
+/// answer didn't come, or the copy may stay ([`COPY_STAYS`]).
 pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
     let done = replaced_by_copy(c, st, store, key, subject).await;
     if matches!(done, Ok(_) | Err(Error::No(_) | Error::Bad(_))) {
@@ -130,12 +133,16 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
     if made == id {
         return Err(Error::No("this server keeps one copy of a message, so its subject can't change".into()));
     }
-    if !checked(c, &mailbox, &made, &new, subject).await? {
-        // Taken away again only when this try imported it: one found was there before.
-        if fresh && let Err(e) = c.set_emails(Map::new(), vec![made]).await {
-            log::warn!("{}: the copy that couldn't be checked stays beside the message: {e}", key.account);
-        }
-        return Err(Error::No(NOT_CHECKED.into()));
+    // Refused before the message is destroyed, it as it was: the copy goes again, or is said to
+    // stay.
+    let refused = match checked(c, &mailbox, &made, &new, subject).await {
+        Ok(true) => None,
+        Ok(false) => Some(Error::No(NOT_CHECKED.into())),
+        Err(e @ (Error::No(_) | Error::Bad(_))) => Some(e),
+        Err(e) => return Err(e),
+    };
+    if let Some(e) = refused {
+        return Err(taken_back(c, key, &made, fresh, e).await);
     }
     let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&made) };
     let mut kept = None;
@@ -154,6 +161,23 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
         log::warn!("{}: the message's new source isn't kept here: {e}", key.account);
     }
     Ok(Some(Replacement { to, kept }))
+}
+
+/// A change refused (`e`) once copy `made` is on the server, the message as it was: the copy
+/// destroyed again when this try imported it (one found was there before), and `e` said. One that
+/// may stay (found, or not destroyed) is said ([`COPY_STAYS`]): the try noted is kept then, so
+/// the next finds it rather than importing another, and the window never takes it for mail
+/// arriving.
+async fn taken_back<H: Http>(c: &Client<H>, key: &MessageKey, made: &str, fresh: bool, e: Error) -> Error {
+    if fresh {
+        match c.set_emails(Map::new(), vec![made.to_string()]).await {
+            Ok(()) => return e,
+            Err(Error::No(gone)) if gone.starts_with("notFound") => return e,
+            Err(again) => log::warn!("{}: the copy with the new subject couldn't be taken away: {again}", key.account),
+        }
+    }
+    log::warn!("{}: the copy with the new subject stays beside the message: {e}", key.account);
+    Error::Refused(COPY_STAYS.into())
 }
 
 /// Whether `made` is the copy put, read back from the server: in `mailbox`, found there by its

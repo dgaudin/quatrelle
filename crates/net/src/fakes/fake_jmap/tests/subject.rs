@@ -188,6 +188,21 @@ fn a_copy_kept_otherwise_is_taken_away_and_the_message_kept() {
     assert!(server.data.lock().unwrap().email(&id).is_some());
 }
 
+/// The copy kept otherwise, and the server won't destroy it: the refusal says it stays, the
+/// message as it was, and the try noted is kept, so the next finds it.
+#[test]
+fn a_copy_that_cant_be_taken_away_is_said() {
+    let (server, c, mut st, store, key, id) = invoice("jmap-subject-copy-stays", |d| {
+        d.import_stamp = Some("X-Scanned: yes".into());
+        d.keep_imported = true;
+    });
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    assert!(matches!(&e, crate::NetError::Refused(m) if m == quatrelle_model::job::COPY_STAYS), "{e:?}");
+    assert_eq!(subjects(&server), ["Invoice", "Other", "Paid"]);
+    assert!(server.data.lock().unwrap().email(&id).is_some());
+    assert!(quatrelle_jmap::subject_try(&store, &key, "Paid").is_some(), "the try kept");
+}
+
 /// A server keeping one message of each Message-ID answers the import with the message itself:
 /// destroying it would destroy the only copy, so nothing is.
 #[test]

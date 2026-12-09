@@ -590,6 +590,18 @@ pub const ONLINE_ARCHIVE: &str = "Online Archive";
 /// list of paths the session writes with the account for its sync to read.
 pub const FOLLOWED_PUBLIC_DOC: &str = "public-followed.json";
 
+/// Why a subject change is refused when the copy with the new subject was put on an IMAP or
+/// JMAP server and couldn't be taken away again (or wasn't found to be): the message is as it
+/// was, and the copy may be beside it. The session keeps looking for that copy, so it never
+/// comes in as new mail.
+pub const COPY_STAYS: &str =
+    "the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was";
+
+/// How the account's thread says it gave up a change after the connection was lost each time it
+/// was sent (what was lost follows, in brackets): the change may have been made in part (a
+/// subject's copy put).
+pub const GIVEN_UP: &str = "the connection was lost each time this change was sent, so it was given up";
+
 /// Whether a folder path is one of Exchange's public folders (or the folder they're under).
 pub fn is_public_folder(path: &str) -> bool {
     path.strip_prefix(PUBLIC_FOLDERS).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))

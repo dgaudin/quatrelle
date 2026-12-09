@@ -386,8 +386,13 @@ impl Session {
     /// why said.
     pub(crate) fn subject_failed(&mut self, account: &str, op: &Op, error: &str) {
         let Op::SetSubject { key, subject, was } = op else { return };
-        // No copy is coming: what comes in by its Message-ID is new mail again.
-        self.subjects.no_copy(key);
+        // No copy is coming: what comes in by its Message-ID is new mail again. Not when one may
+        // have been put and stay (not taken away again, or the change given up after the
+        // connection was lost): that one, coming in, is the copy still, never new mail.
+        let copy_may_stay = error == quatrelle_model::job::COPY_STAYS || error.starts_with(quatrelle_model::job::GIVEN_UP);
+        if !copy_may_stay {
+            self.subjects.no_copy(key);
+        }
         // Changed again after: that one is shown until it's made or refused too.
         if !self.subject_queued(key, Some(op)) {
             self.note_edited(key, was, subject);

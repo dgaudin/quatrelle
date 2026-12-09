@@ -17,14 +17,17 @@
 //!   and seen off first, or the message stays;
 //! - without UIDPLUS an EXPUNGE takes every message marked `\Deleted` in the folder: it's sent
 //!   only when the one to delete is the only one marked ([`expunge_alone`]);
-//! - not found, not the same, or the server answering with the message's own number: the copy
-//!   appended goes again (only one this try numbered, never a message that was there before),
-//!   the message stays, the change is refused;
+//! - not found, not the same, or the server answering with the message's own number, or any
+//!   step refused before the delete: the copy appended goes again (only one this try numbered,
+//!   never a message that was there before), the message stays, the change is refused; a copy
+//!   that may stay (not taken away, not seen where it went, or put by a try before) is said
+//!   ([`COPY_STAYS`]), the try noted kept so none is put twice, and the window doesn't take it
+//!   for mail arriving;
 //! - on Gmail (`X-GM-EXT-1`) the message is under labels its move to Trash takes it off: they're
 //!   read first (none read, or one that can't be sent back as read: refused, nothing done), and
 //!   the copy is given them, and read again under them, before the message goes;
-//! - the message not deleted after its copy was checked (or not given its labels): both stay
-//!   (one too many, never none), and that's said ([`Replacement::kept`]);
+//! - the message not deleted after its copy was checked (or not given its labels, or not seen
+//!   to be gone): both stay (one too many, never none), and that's said ([`Replacement::kept`]);
 //! - an answer that never came: tried again from the start, the copy put before is found by its
 //!   Message-ID and its source, and none is put twice; only one numbered since that try noted it
 //!   ([`SubjectTry`]), never a message alike there before (two copies of one message, one
@@ -38,6 +41,7 @@ use super::*;
 use crate::sync::SearchArg;
 pub(crate) use quatrelle_jmap::Replacement;
 use quatrelle_jmap::{SubjectTry, forget_subject_try, note_subject_try, subject_try};
+use quatrelle_model::job::COPY_STAYS;
 use std::io::{Read, Write};
 
 /// The most messages looked at for a copy put before.
@@ -80,7 +84,7 @@ fn append_flags(flags: &[String]) -> String {
 /// Give message `key` the subject `subject` on an IMAP server: its copy now, `None` when it's gone
 /// from the server (nothing done then). Deleted with the account's `trash`, as any message is
 /// (Gmail's). The try noted is let go once the change is made or refused; kept for one after
-/// when the answer didn't come.
+/// when the answer didn't come, or the copy may stay ([`COPY_STAYS`]).
 pub(crate) fn imap_set_subject<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
@@ -191,13 +195,15 @@ fn replaced_by_copy<S: Read + Write>(
                 // No UIDPLUS: among those numbered since the folder was opened.
                 None => {
                     let since = c.uid_search_args(&[SearchArg::Atom(format!("UID {}:*", info.uid_next.max(1)))])?;
-                    let found = copy_among(c, key.uid, since, &new, subject)?;
-                    (
-                        found.ok_or_else(|| {
-                            NetError::No("the server didn't say where the copy with the new subject went, so the message was kept as it was".into())
-                        })?,
-                        true,
-                    )
+                    match copy_among(c, key.uid, since, &new, subject)? {
+                        Some(found) => (found, true),
+                        // Put, and not seen (a server that shows it only later): it may be there,
+                        // and isn't taken away unseen. The try noted is kept: the next finds it.
+                        None => {
+                            log::warn!("{}: the server didn't say where the copy with the new subject went", key.account);
+                            return Err(NetError::Refused(COPY_STAYS.into()));
+                        }
+                    }
                 }
             }
         }
@@ -208,31 +214,23 @@ fn replaced_by_copy<S: Read + Write>(
     if made == key.uid {
         return Err(NetError::No("this server keeps one copy of a message, so its subject can't change".into()));
     }
-    let check = checked(c, &message_id, made, &new, subject)?;
-    if matches!(check, Check::Copy { deleted: true }) && !unmarked(c, made)? {
-        return Err(NetError::No(STAYS_MARKED.into()));
-    }
-    if check == Check::Other {
-        // Taken away again only when this try numbered it, as a copy of this message; never with
-        // another message marked deleted (without UIDPLUS: the message itself, marked by another
-        // program), so the copy may be left marked, to go with the next expunge.
-        if fresh && made >= info.uid_next && written_id(c, made)? == message_id {
-            let copy = MessageKey { uid: made, ..key.clone() };
-            if let Err(e) = expunge_alone(c, &copy, trash) {
-                log::warn!("{}: the copy that couldn't be checked stays beside the message: {e}", key.account);
-            }
+    // Refused from here to the delete, the message as it was: the copy goes again, or is said to
+    // stay.
+    let labels_kept = match copy_stands(c, &message_id, made, &new, subject, &labels) {
+        Ok(said) => said,
+        Err(e @ (NetError::No(_) | NetError::Bad(_))) => {
+            let put = Put { since: info.uid_next, made, fresh, message_id: &message_id };
+            return Err(taken_back(c, key, put, trash, e));
         }
-        return Err(NetError::No(NOT_CHECKED.into()));
-    }
+        Err(e) => return Err(e),
+    };
     let to = MessageKey { uid: made, ..key.clone() };
-    let kept = match was {
-        Some(_) => match labels_given(c, made, &labels)? {
-            None => delete_after_copy(c, key, trash)?,
-            // Its labels not given to its copy: the message stays beside it, under them.
-            said => said,
-        },
+    let kept = match (was, labels_kept) {
+        (Some(_), None) => delete_after_copy(c, key, trash)?,
+        // Its labels not given to its copy: the message stays beside it, under them.
+        (Some(_), said) => said,
         // Gone already: deleted by the try whose answer never came.
-        None => None,
+        (None, _) => None,
     };
     if let Err(e) = store.write_body(&to, &new) {
         log::warn!("{}: the message's new source isn't kept here: {e}", key.account);
@@ -251,17 +249,65 @@ fn delete_after_copy<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, trash
     };
     // Deleted as the server said? One the user may add to but not delete from can let a delete
     // go by. Gmail moves a message to its Trash and expunges it there: with the second refused,
-    // it's gone from its folder all the same.
-    if !still_in_folder(c, key)? {
-        if let Some(e) = said {
-            log::warn!("{}: the message with the old subject stays in Trash: {e}", key.account);
+    // it's gone from its folder all the same. Not seen (the folder not opened again, the search
+    // refused): taken for there still, beside its copy, one too many, never none. Never refused
+    // from here: the copy, checked, stands for it whatever happened.
+    let still = match still_in_folder(c, key) {
+        Ok(true) => None,
+        Ok(false) => {
+            if let Some(e) = said {
+                log::warn!("{}: the message with the old subject stays in Trash: {e}", key.account);
+            }
+            return Ok(None);
         }
-        return Ok(None);
-    }
+        Err(e @ (NetError::No(_) | NetError::Bad(_))) => {
+            log::warn!("{}: whether the message with the old subject is gone wasn't seen: {e}", key.account);
+            Some(NOT_SEEN_GONE)
+        }
+        Err(e) => return Err(e),
+    };
     if let Err(e) = c.uid_store(&key.uid.to_string(), false, "\\Deleted") {
         log::warn!("{}: the message kept beside its copy is still marked deleted: {e}", key.account);
     }
-    Ok(Some(said.unwrap_or_else(|| "the server didn't delete it".into())))
+    Ok(Some(said.unwrap_or_else(|| still.unwrap_or("the server didn't delete it").into())))
+}
+
+/// Why the message may stay beside its copy when it wasn't seen whether the server deleted it.
+const NOT_SEEN_GONE: &str = "the server didn't show whether it was deleted";
+
+/// A copy put on the server for a subject change.
+struct Put<'a> {
+    /// The folder's next UID when it was opened: a copy this try put is numbered from it.
+    since: u32,
+    /// The copy's UID.
+    made: u32,
+    /// Whether this try put it (else it was found, put by a try before).
+    fresh: bool,
+    /// The message's Message-ID, the copy's.
+    message_id: &'a str,
+}
+
+/// A change refused (`e`) once its copy is on the server, the message as it was: the copy taken
+/// away again when this try put it, as a copy of this message (numbered since the folder was
+/// opened, with its Message-ID), and `e` said. Never with another message marked deleted
+/// (without UIDPLUS: the message itself, marked by another program), so the copy may be left
+/// marked, to go with the next expunge. One that may stay (put by a try before, not taken away,
+/// or not seen to be this message's) is said ([`COPY_STAYS`]): the try noted is kept then, so the
+/// next finds it rather than putting another, and the window never takes it for mail arriving.
+fn taken_back<S: Read + Write>(c: &mut Client<S>, key: &MessageKey, put: Put<'_>, trash: Option<&str>, e: NetError) -> NetError {
+    if put.fresh && put.made >= put.since {
+        match written_id(c, put.made) {
+            // Nothing with this message's Message-ID there (not kept): nothing to take away.
+            Ok(id) if id != put.message_id => return e,
+            Ok(_) => match expunge_alone(c, &MessageKey { uid: put.made, ..key.clone() }, trash) {
+                Ok(()) => return e,
+                Err(again) => log::warn!("{}: the copy with the new subject couldn't be taken away: {again}", key.account),
+            },
+            Err(again) => log::warn!("{}: the copy with the new subject couldn't be read again: {again}", key.account),
+        }
+    }
+    log::warn!("{}: the copy with the new subject stays beside the message: {e}", key.account);
+    NetError::Refused(COPY_STAYS.into())
 }
 
 /// Message `key` deleted, and nothing else. With UIDPLUS (or on Gmail, through its Trash) as any
@@ -358,6 +404,25 @@ enum Check {
     Copy { deleted: bool },
     /// Not it (or not found).
     Other,
+}
+
+/// Whether copy `made`, in the folder selected, can stand for the message: checked
+/// ([`checked`]), not marked `\Deleted` (taken off), and given `labels` (Gmail). `None` when it
+/// can, else why the message stays beside it (the labels not given); refused when it isn't the
+/// copy put, or keeps its mark.
+fn copy_stands<S: Read + Write>(
+    c: &mut Client<S>,
+    message_id: &str,
+    made: u32,
+    new: &[u8],
+    subject: &str,
+    labels: &[String],
+) -> Result<Option<String>> {
+    match checked(c, message_id, made, new, subject)? {
+        Check::Other => Err(NetError::No(NOT_CHECKED.into())),
+        Check::Copy { deleted: true } if !unmarked(c, made)? => Err(NetError::No(STAYS_MARKED.into())),
+        Check::Copy { .. } => labels_given(c, made, labels),
+    }
 }
 
 /// Whether message `key` is still in its folder (selected again to see).

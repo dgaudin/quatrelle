@@ -250,7 +250,7 @@ impl Worker {
                 Err(e) if e.is_fatal() => {
                     // Lost each time this change is sent: given up as refused, so those after it go.
                     if connected && self.broke_again(&stored) {
-                        let said = format!("the connection was lost each time this change was sent, so it was given up ({e})");
+                        let said = format!("{} ({e})", quatrelle_model::job::GIVEN_UP);
                         self.refused(&stored, &op, said);
                     }
                     self.failed(e);

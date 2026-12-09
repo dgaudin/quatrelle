@@ -74,6 +74,8 @@ pub struct Data {
     pub destroys_cut: usize,
     /// The next so many `Email/import` calls answer a message made, and keep nothing.
     pub imports_lost: usize,
+    /// Emails imported go in [`Data::keep`]: `Email/set` won't destroy them.
+    pub keep_imported: bool,
     /// A header line the server writes at the top of each message imported (a server that
     /// doesn't keep a message as it was given).
     pub import_stamp: Option<String>,
@@ -326,6 +328,9 @@ impl Data {
                         continue;
                     }
                     let id = self.id("E");
+                    if self.keep_imported {
+                        self.keep.push(id.clone());
+                    }
                     if self.imports_lost > 0 {
                         self.imports_lost -= 1;
                         created.insert(k, json!({"id": id, "blobId": blob}));

@@ -11,6 +11,7 @@ use super::*;
 use crate::NetError;
 use crate::worker::imap_set_subject;
 
+mod after_copy;
 mod gmail;
 mod limits;
 mod resumed;
@@ -155,7 +156,12 @@ fn a_copy_not_found_keeps_the_message() {
         st.lock().unwrap().drop_appends = 1;
         let mut c = login(&st);
         let r = imap_set_subject(&mut c, &store("subject-lost"), &inbox(1), "Paid", None);
-        assert!(matches!(&r, Err(NetError::No(m)) if m.contains("kept as it was")), "{caps}: {r:?}");
+        // Without UIDPLUS, not seen where it went: it may be there (a server that shows it only
+        // later), and that's said.
+        match caps.contains("UIDPLUS") {
+            true => assert!(matches!(&r, Err(NetError::No(m)) if m.contains("kept as it was")), "{caps}: {r:?}"),
+            false => assert!(matches!(&r, Err(NetError::Refused(m)) if m == quatrelle_model::job::COPY_STAYS), "{caps}: {r:?}"),
+        }
         assert_eq!(subjects(&st), untouched(), "{caps}");
         assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("+FLAGS") && l.contains("Deleted")), "nothing deleted");
     }
@@ -177,7 +183,7 @@ fn a_copy_kept_otherwise_is_taken_away_and_the_message_kept() {
 /// Without UIDPLUS, the copy that couldn't be checked (not found by its Message-ID: a server
 /// whose search is behind) is taken away by an EXPUNGE, which takes every message marked
 /// deleted: with the message marked by another program, the copy is left marked rather than
-/// expunged, and the message stays as it was.
+/// expunged, the message stays as it was, and the copy staying is said.
 #[test]
 fn without_uidplus_a_copy_taken_away_never_takes_the_message() {
     let st = server();
@@ -186,7 +192,7 @@ fn without_uidplus_a_copy_taken_away_never_takes_the_message() {
     marked_deleted(&st, 1);
     let mut c = login(&st);
     let r = imap_set_subject(&mut c, &store("subject-stamped-no-uidplus"), &inbox(1), "Paid", None);
-    assert!(matches!(&r, Err(NetError::No(m)) if m.contains("couldn't be checked")), "{r:?}");
+    assert!(matches!(&r, Err(NetError::Refused(m)) if m == quatrelle_model::job::COPY_STAYS), "{r:?}");
     assert!(one_at_least(&st), "{:?}", held(&st));
     assert!(is_marked(&st, 1), "the message as it was, marked by the other program: {:?}", held(&st));
     assert!(!st.lock().unwrap().log.iter().any(|l| l == "EXPUNGE"), "no EXPUNGE sent");
