@@ -196,7 +196,13 @@ UID. If the server refuses a change, it is dropped, the folder's sync state is r
 flag comparison) and the user is told. A refusal that is passing (response codes `UNAVAILABLE`,
 `SERVERBUG`, `INUSE`, `LIMIT` of RFC 5530, or Gmail's `System Error`) isn't final: the change stays
 in the journal and is tried again 30 s later, at the next full sync at the latest, three tries in
-all (counted in memory, afresh after a restart); the third refusal drops it as above.
+all (counted in memory, afresh after a restart); the third refusal drops it as above. A
+connection lost as a change is sent never drops it, as in Outlook: the change stays first in the
+journal and goes once the account connects again (after the wait that grows with each failure,
+at once on Send/Receive). Only a subject change that loses the connection three times in a row
+(its copy's source breaking the server) is given up and said, so the changes after it go. A
+sign-in refused as a change is sent (the password changed meanwhile, a proxy splitting the
+sign-in) leaves it waiting too, the account asking for the password.
 
 Folder changes (create, rename, move, delete) are pending actions too: `CREATE` + `SUBSCRIBE`,
 `RENAME` (subfolders follow; the cache directories move with them), `DELETE`. Deleting a folder

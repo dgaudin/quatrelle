@@ -131,3 +131,35 @@ fn a_refusal_with_no_perm_is_dropped_at_once() {
     assert_eq!(stores(&st), 1);
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// The connection cut three times in a row as a move is sent (a network that keeps dropping):
+/// the move is never given up for it, as Outlook never drops a change for a lost connection. It
+/// waits on this computer and is made once the server answers.
+#[test]
+fn a_move_cut_three_times_waits_then_goes() {
+    let st = State::new();
+    let (mut pool, store) = online(&st, "refusal-cut-thrice", 2);
+    {
+        let mut s = st.lock().unwrap();
+        s.hang_up_on = Some("UID MOVE".into());
+        s.hang_ups = 3;
+    }
+    let first = inbox_keys(&store).remove(0);
+    make(&mut pool, Op::Move { keys: vec![first], to: TRASH.into() });
+    // Connected again at once each time (as Send/Receive does), not after the wait that grows.
+    let end = Instant::now() + Duration::from_secs(30);
+    let mut seen = Vec::new();
+    while count(&st, TRASH) == 0 {
+        assert!(Instant::now() < end, "the move never made: {seen:?}");
+        assert_eq!(failed(&seen), 0, "the move given up: {seen:?}");
+        pool.submit(Job::SyncAll { account: "a1".into() });
+        while let Some(e) = pool.wait(Duration::from_millis(200)) {
+            seen.push(e);
+        }
+    }
+    let seen = settle(&pool, "the journal empty", || store.load_ops("a1").is_ok_and(|o| o.is_empty()));
+    assert_eq!(failed(&seen), 0, "{seen:?}");
+    assert!(st.lock().unwrap().hang_up_on.is_none(), "cut three times first");
+    assert_eq!((count(&st, "INBOX"), count(&st, TRASH)), (1, 1), "moved once");
+    pool.submit(Job::Remove { account: "a1".into() });
+}

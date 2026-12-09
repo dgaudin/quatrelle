@@ -248,11 +248,21 @@ impl Worker {
                     }
                 }
                 Err(e) if e.is_fatal() => {
-                    // Lost each time this change is sent: given up as refused, so those after it go.
-                    if connected && self.broke_again(&stored) {
+                    // A connection lost never drops a change, as in Outlook: it waits on this
+                    // computer and goes once the server answers, after the wait that grows. Only
+                    // a subject change lost each time it's sent (its copy's source breaking the
+                    // server) is given up as refused, so those after it go.
+                    if connected && matches!(stored, Op::SetSubject { .. }) && self.broke_again(&stored) {
                         let said = format!("{} ({e})", quatrelle_model::job::GIVEN_UP);
                         self.refused(&stored, &op, said);
                     }
+                    self.failed(e);
+                    return;
+                }
+                // The account's sign-in refused (its password changed meanwhile, a proxy
+                // splitting the sign-in): the account's trouble, not the change's. It waits, and
+                // the account asks for the password (or says the proxy).
+                Err(e) if e.is_refused_sign_in() => {
                     self.failed(e);
                     return;
                 }

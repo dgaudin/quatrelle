@@ -91,6 +91,9 @@ pub struct State {
     /// The next command containing this text is never answered: the connection that sent it is
     /// cut there (the network lost part way through a sync).
     pub hang_up_on: Option<String>,
+    /// How many times in a row [`State::hang_up_on`] cuts (0 is once): a network that keeps
+    /// dropping as the same command is sent.
+    pub hang_ups: usize,
     /// Commands containing this text take this long (a big folder on a slow server): the
     /// connection that sent it waits, others don't.
     pub stall_on: Option<(String, std::time::Duration)>,
@@ -154,6 +157,7 @@ impl State {
             create_under: None,
             hang_up_idle: None,
             hang_up_on: None,
+            hang_ups: 0,
             stall_on: None,
             huge_on: None,
             size_said: None,
@@ -457,7 +461,16 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
                         Ok(0) => return,
                         Ok(n) => {
                             let said = String::from_utf8_lossy(&buf[..n]);
-                            let cut = st.lock().ok().and_then(|mut s| s.hang_up_on.take_if(|t| said.contains(t.as_str()))).is_some();
+                            let cut = st.lock().ok().is_some_and(|mut s| {
+                                let hit = s.hang_up_on.as_ref().is_some_and(|t| said.contains(t.as_str()));
+                                if hit {
+                                    s.hang_ups = s.hang_ups.saturating_sub(1);
+                                    if s.hang_ups == 0 {
+                                        s.hang_up_on = None;
+                                    }
+                                }
+                                hit
+                            });
                             if cut {
                                 return;
                             }
