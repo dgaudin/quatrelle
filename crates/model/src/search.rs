@@ -126,7 +126,7 @@ pub struct Doc<'a> {
     pub body: Option<&'a str>,
     /// It came from an [`Index`] search for the query's words: words looked for anywhere are known
     /// to be there, without its body (reading a big mailbox's bodies again for every search was
-    /// most of its time).
+    /// most of its time). Only those every candidate has: a side of an `OR` is read in the text.
     pub indexed: bool,
     /// The user sent it a while ago and no answer has come ([`Term::Awaiting`]).
     pub awaiting: bool,

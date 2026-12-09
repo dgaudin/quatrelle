@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Bound, RangeBounds};
 
+use super::matching::text_words;
 use super::*;
 use crate::MessageKey;
 
@@ -229,8 +230,10 @@ impl Index {
         Some(ix)
     }
 
-    /// Candidates for a query: documents with every index word as a prefix of some word, or all
-    /// documents when the query has no words (flag-only queries).
+    /// Candidates for a query: documents that may answer each of its positive clauses, by their
+    /// words (every word of a clause as a prefix of some word; either side of an `OR` or a
+    /// list), or all documents when nothing narrows (flag-only queries, words that must be
+    /// missing).
     pub fn candidates(&self, q: &Query) -> BTreeSet<u32> {
         self.candidates_in(q, ..)
     }
@@ -248,26 +251,63 @@ impl Index {
         if start >= end {
             return BTreeSet::new();
         }
-        let ws = q.index_words();
-        if ws.is_empty() {
-            let from = u32::try_from(start).unwrap_or(u32::MAX);
-            return match u32::try_from(end) {
-                Ok(end) => self.docs.range(from..end).copied().collect(),
-                Err(_) => self.docs.range(from..).copied().collect(),
-            };
+        if let Some(found) = self.holding_all(&q.clauses, &docs) {
+            return found;
         }
+        let from = u32::try_from(start).unwrap_or(u32::MAX);
+        match u32::try_from(end) {
+            Ok(end) => self.docs.range(from..end).copied().collect(),
+            Err(_) => self.docs.range(from..).copied().collect(),
+        }
+    }
+
+    /// The documents within `docs` that may hold every positive one of these clauses, or `None`
+    /// when none of them narrows.
+    fn holding_all(&self, clauses: &[Clause], docs: &(impl RangeBounds<u32> + Clone)) -> Option<BTreeSet<u32>> {
         let mut acc: Option<BTreeSet<u32>> = None;
-        for w in ws {
-            let hits = self.prefix_in(&w, docs.clone());
-            acc = Some(match acc {
+        for c in clauses.iter().filter(|c| !c.negated) {
+            let Some(hits) = self.holding(&c.term, docs) else { continue };
+            let both = match acc {
                 None => hits,
                 Some(a) => a.intersection(&hits).copied().collect(),
-            });
-            if acc.as_ref().is_some_and(BTreeSet::is_empty) {
+            };
+            let none = both.is_empty();
+            acc = Some(both);
+            if none {
                 break;
             }
         }
-        acc.unwrap_or_default()
+        acc
+    }
+
+    /// The documents within `docs` that may hold a term, or `None` when its words don't narrow:
+    /// a text term's words all, an `OR`'s sides' together (none, when a side has no words: a
+    /// flag, a word that must be missing), a group's clauses all.
+    fn holding(&self, t: &Term, docs: &(impl RangeBounds<u32> + Clone)) -> Option<BTreeSet<u32>> {
+        match t {
+            Term::AnyOf(ts) => {
+                let mut any = BTreeSet::new();
+                for t in ts {
+                    any.extend(self.holding(t, docs)?);
+                }
+                Some(any)
+            }
+            Term::All(cs) => self.holding_all(cs, docs),
+            t => {
+                let mut acc: Option<BTreeSet<u32>> = None;
+                for w in text_words(t) {
+                    let hits = self.prefix_in(&w, docs.clone());
+                    acc = Some(match acc {
+                        None => hits,
+                        Some(a) => a.intersection(&hits).copied().collect(),
+                    });
+                    if acc.as_ref().is_some_and(BTreeSet::is_empty) {
+                        break;
+                    }
+                }
+                acc
+            }
+        }
     }
 }
 

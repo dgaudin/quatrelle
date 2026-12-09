@@ -583,19 +583,37 @@ fn the_assistant_summarizes_in_the_interface_language() {
 }
 
 /// `OR` and brackets in a search (upstream #300): `a OR b` finds either, a group joins its
-/// terms, `-( … )` negates them, and `OR` binds closer than the terms around it.
+/// terms, `-( … )` negates them, and `OR` binds closer than the terms around it. The words are
+/// the sample mailbox's, in different messages: the index narrows by either, never by both.
 #[test]
 fn a_search_takes_or_and_brackets() {
     let mut s = sample_session("search-or-brackets");
     let all = |s: &mut Session, q: &str| s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap()["results"].as_u64().unwrap() as usize;
-    let plain = all(&mut s, "deepseek");
-    let or = all(&mut s, "deepseek OR zidane");
-    assert!(or >= plain, "OR finds at least what one side does");
-    let grouped = all(&mut s, "(deepseek OR zidane) is:read");
+    let (a, b) = (all(&mut s, "storyboard"), all(&mut s, "festival"));
+    let both = all(&mut s, "storyboard festival");
+    assert!(a > 0 && b > 0, "both words are in the sample: {a}, {b}");
+    let or = all(&mut s, "storyboard OR festival");
+    assert_eq!(or, a + b - both, "OR finds what either side does");
+    let grouped = all(&mut s, "(storyboard OR festival) is:read");
     assert!(grouped <= or, "a group joins its terms: {grouped} <= {or}");
-    let neg = all(&mut s, "deepseek -(is:unread)");
-    assert!(neg <= plain, "a negated group narrows: {neg} <= {plain}");
+    assert_eq!(grouped, all(&mut s, "storyboard is:read") + all(&mut s, "festival is:read") - all(&mut s, "storyboard festival is:read"));
+    let neg = all(&mut s, "storyboard -(is:unread)");
+    assert_eq!(neg, all(&mut s, "storyboard is:read"), "a negated group narrows");
     // A group that never closed reads as its terms.
-    assert_eq!(all(&mut s, "(deepseek is:read"), all(&mut s, "deepseek is:read"));
+    assert_eq!(all(&mut s, "(storyboard is:read"), all(&mut s, "storyboard is:read"));
+    done(s);
+}
+
+/// A list of senders with a word finds the word from any of them (as 1.8 did), not only in a
+/// message that names them all.
+#[test]
+fn a_list_of_senders_with_a_word_finds_it_from_either() {
+    let mut s = sample_session("search-list-word");
+    let all = |s: &mut Session, q: &str| s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap()["results"].as_u64().unwrap() as usize;
+    let (zoe, jun) = (all(&mut s, "from:zoe storyboard"), all(&mut s, "from:jun storyboard"));
+    assert!(zoe > 0, "Zoe wrote about the storyboard");
+    assert_eq!(all(&mut s, "from:zoe,jun storyboard"), zoe + jun);
+    assert_eq!(all(&mut s, "from:zoe,jun"), all(&mut s, "from:zoe") + all(&mut s, "from:jun"));
+    assert_eq!(all(&mut s, "storyboard (from:zoe OR from:jun)"), zoe + jun);
     done(s);
 }

@@ -362,7 +362,11 @@ as written (`i18n::as_written`).
 `model::search` parses the query language into clauses. The session builds an inverted index
 (`BTreeMap<word, docs>`, so a word prefix is one range scan) over summaries, cached bodies and
 attachment names for the chosen scope; candidates are verified against the full query, so the index
-may over-approximate but never misses. The index is rebuilt lazily after changes.
+may over-approximate but never misses. Candidates come clause by clause: every word of a clause,
+either side of an `OR` or a list (`plan OR budget`, `from:ana,jun budget`), and no narrowing by a
+side without words (a flag, a word that must be missing). A word every candidate has is settled by
+the index, without the message's body; a side of an `OR` is read in the text, as the index doesn't
+say which side it found. The index is rebuilt lazily after changes.
 
 The index is built a slice at a time (`Session::index_step`, `search.run` with an `index` budget):
 the window gives a search 6 ms of each frame by its own clock (`Session::set_search_clock`, from

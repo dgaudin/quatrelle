@@ -8,25 +8,21 @@ use super::fold::fold_spaced;
 use super::*;
 
 impl Query {
-    /// The words the index can narrow by: words of positive text clauses, [folded](fold_word)
-    /// as the index holds them.
+    /// The words every message answering the query has, [folded](fold_word) as the index holds
+    /// them: those of its positive text clauses, in positive groups too, never an `OR`'s (either
+    /// side may be the one there). The index narrows by an `OR` as well, by either side
+    /// ([`Index::candidates`]).
     pub fn index_words(&self) -> Vec<String> {
-        fn words_of(t: &Term, negated: bool, v: &mut Vec<String>) {
-            if negated {
-                return;
-            }
-            match t {
-                Term::Words(_, w) => v.extend(w.iter().map(|w| fold_word(w).into_owned()).filter(|w| !w.is_empty())),
-                Term::Phrase(_, p) => v.extend(tokens(p).map(Cow::into_owned)),
-                Term::AnyOf(ts) => ts.iter().for_each(|t| words_of(t, negated, v)),
-                Term::All(cs) => cs.iter().for_each(|c| words_of(&c.term, c.negated, v)),
-                _ => {}
+        fn words_of(cs: &[Clause], v: &mut Vec<String>) {
+            for c in cs.iter().filter(|c| !c.negated) {
+                match &c.term {
+                    Term::All(cs) => words_of(cs, v),
+                    t => v.extend(text_words(t)),
+                }
             }
         }
         let mut v = Vec::new();
-        for c in &self.clauses {
-            words_of(&c.term, c.negated, &mut v);
-        }
+        words_of(&self.clauses, &mut v);
         v
     }
 
@@ -46,23 +42,34 @@ impl Query {
     }
 
     pub fn matches(&self, doc: &Doc<'_>) -> bool {
-        self.clauses.iter().all(|c| clause_matches(&c.term, doc) != c.negated)
+        self.clauses.iter().all(|c| clause_matches(&c.term, doc, doc.indexed && !c.negated) != c.negated)
     }
 
     /// Whether checking a message found through the index needs its body: a phrase, words in the
-    /// body alone, words that must be missing, or addresses (matched inside words). Plain words
-    /// looked for anywhere are settled by the index.
+    /// body alone, words that must be missing, words on one side of an `OR` (the index doesn't
+    /// say which side it found), or addresses (matched inside words). Plain words looked for
+    /// anywhere, outside an `OR`, are settled by the index.
     pub fn needs_body(&self) -> bool {
-        fn needs(t: &Term, negated: bool) -> bool {
+        fn needs(t: &Term, negated: bool, either: bool) -> bool {
             match t {
                 Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Body, _) => true,
-                Term::Words(Field::Any, ws) => negated || ws.iter().any(|w| w.contains(['@', '.'])),
-                Term::AnyOf(ts) => ts.iter().any(|t| needs(t, negated)),
-                Term::All(cs) => cs.iter().any(|c| needs(&c.term, negated != c.negated)),
+                Term::Words(Field::Any, ws) => negated || either || ws.iter().any(|w| w.contains(['@', '.'])),
+                Term::AnyOf(ts) => ts.iter().any(|t| needs(t, negated, true)),
+                Term::All(cs) => cs.iter().any(|c| needs(&c.term, negated != c.negated, either)),
                 _ => false,
             }
         }
-        self.clauses.iter().any(|c| needs(&c.term, c.negated))
+        self.clauses.iter().any(|c| needs(&c.term, c.negated, false))
+    }
+}
+
+/// A text term's words as the index holds them ([folded](fold_word), none that fold to
+/// nothing): what it narrows by. Other terms have none.
+pub(super) fn text_words(t: &Term) -> Vec<String> {
+    match t {
+        Term::Words(_, w) => w.iter().map(|w| fold_word(w).into_owned()).filter(|w| !w.is_empty()).collect(),
+        Term::Phrase(_, p) => tokens(p).map(Cow::into_owned).collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -90,7 +97,9 @@ fn field_text(field: &Field, doc: &Doc<'_>) -> String {
     }
 }
 
-fn clause_matches(term: &Term, doc: &Doc<'_>) -> bool {
+/// Whether a term holds for a message; `vouched`: the index found the message for this term's
+/// words (a positive clause of the query, in a positive group: never a side of an `OR`).
+fn clause_matches(term: &Term, doc: &Doc<'_>, vouched: bool) -> bool {
     let m = doc.summary;
     match term {
         Term::HasAttachment(b) => m.has_attachments == *b,
@@ -107,13 +116,13 @@ fn clause_matches(term: &Term, doc: &Doc<'_>) -> bool {
         Term::Categorized(ks) => ks.iter().any(|k| m.flags.has(k)),
         Term::Size(true, b) => u64::from(m.size) > *b,
         Term::Size(false, b) => u64::from(m.size) < *b,
-        Term::AnyOf(ts) => ts.iter().any(|t| clause_matches(t, doc)),
-        Term::All(cs) => cs.iter().all(|c| clause_matches(&c.term, doc) != c.negated),
+        Term::AnyOf(ts) => ts.iter().any(|t| clause_matches(t, doc, false)),
+        Term::All(cs) => cs.iter().all(|c| clause_matches(&c.term, doc, vouched && !c.negated) != c.negated),
         // Folded a letter at a time on both sides, white space as one space: the phrase's signs
         // stay as typed, and a line break in the text is a space.
         Term::Phrase(f, p) => fold_spaced(&field_text(f, doc)).contains(fold_spaced(p).as_str()),
         // Found through the index for these words: they're there (summary or body).
-        Term::Words(Field::Any, ws) if doc.indexed && doc.body.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
+        Term::Words(Field::Any, ws) if vouched && doc.body.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
         Term::Words(f, ws) => {
             let text = field_text(f, doc);
             // A word, as one of the parts of one too (`word` in "site.word"), as the index has it.
