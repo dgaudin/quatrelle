@@ -58,6 +58,9 @@ impl Data {
         if let Some(answer) = self.series_route(method, parts.as_slice(), query, body) {
             return answer;
         }
+        if let Some(answer) = self.rules_route(method, parts.as_slice(), &input) {
+            return answer;
+        }
         match (method, parts.as_slice()) {
             ("POST", ["$batch"]) => {
                 let mut out = Vec::new();

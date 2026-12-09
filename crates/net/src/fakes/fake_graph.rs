@@ -128,6 +128,10 @@ pub struct Data {
     pub busy: Vec<(String, String, String, String, String)>,
     /// Mailboxes whose free/busy this account may not read.
     pub no_freebusy: Vec<String>,
+    /// The Inbox's rules (`messageRules`), as Graph keeps them, each with its `id`; and how many
+    /// were made, which names the next one.
+    pub message_rules: Vec<Value>,
+    pub message_rules_made: usize,
     /// The `getSchedule` bodies seen.
     pub schedule_asked: Vec<Value>,
     /// What Graph says about recipients (`getMailTips`), by address.
@@ -596,6 +600,7 @@ impl Data {
 }
 
 mod route;
+mod rules;
 mod series;
 mod teams;
 

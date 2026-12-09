@@ -87,6 +87,12 @@ impl Client {
             .unwrap_or_default())
     }
 
+    /// The Inbox's rules as Graph lists them: id, name and conditions.
+    fn listed_rules(&self) -> Result<Vec<Value>> {
+        let v = self.get("/me/mailFolders/inbox/messageRules?$select=id,displayName,conditions&$top=500")?;
+        Ok(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default())
+    }
+
     /// The Inbox's rules, as Graph keeps them (made in Outlook on the web, or here).
     pub fn message_rules(&self) -> Result<Vec<quatrelle_model::organize::ForeignRule>> {
         let v = self.get("/me/mailFolders/inbox/messageRules?$select=id,displayName,isEnabled&$top=500")?;
@@ -131,10 +137,15 @@ impl Client {
         if wanted.is_empty() && delete.is_empty() {
             return Ok(Vec::new());
         }
-        let before: Vec<String> = self.message_rule_ids()?.into_iter().map(|(_, id)| id).collect();
+        // What the server has before: a rule it just created is the one it didn't have, and one
+        // it has already, sent before the answer was lost, is written over (`adopted_rules`).
+        let listed = self.listed_rules()?;
+        let before: Vec<String> = listed.iter().filter_map(|r| r.get("id")?.as_str().map(str::to_string)).collect();
+        let adopted = adopted_rules(wanted, &listed);
+        let known = |i: usize, r: &Rule| r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let body = message_rule_json(r, folder.as_deref(), i + 1);
-            match r.remote_id.as_deref().filter(|id| !id.is_empty()) {
+            match known(i, r).as_deref() {
                 Some(id) => {
                     let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
                     self.send_raw("PATCH", &path, "application/json", serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?)?;
@@ -150,9 +161,9 @@ impl Client {
         }
         let after = self.message_rule_ids()?;
         let mut out = Vec::new();
-        for (r, _) in wanted {
-            let id = match r.remote_id.as_deref().filter(|id| !id.is_empty()) {
-                Some(id) => Some(id.to_string()),
+        for (i, (r, _)) in wanted.iter().enumerate() {
+            let id = match known(i, r) {
+                Some(id) => Some(id),
                 None => after.iter().find(|(name, id)| name == &r.name && !before.contains(id)).map(|(_, id)| id.clone()),
             };
             match id {
@@ -162,6 +173,55 @@ impl Client {
         }
         Ok(out)
     }
+}
+
+/// For each rule wanted that has no id on the server yet, the server's rule of the same name and
+/// the same conditions, if it has one that no other wanted rule claims: the rule sent before and
+/// whose answer was lost (Quatrelle closed, the connection cut, before its id was kept). It's
+/// written over, not made a second time, as Exchange's are (`ews::watch::rules`). One of the
+/// same name that tests something else is someone else's, made in Outlook: left alone.
+fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value]) -> Vec<Option<String>> {
+    let new = |r: &Rule| r.remote_id.as_deref().is_none_or(str::is_empty);
+    if !wanted.iter().any(|(r, _)| new(r)) {
+        return Vec::new();
+    }
+    let mut claimed: Vec<String> = wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty()).collect();
+    let mut out = Vec::with_capacity(wanted.len());
+    for (r, folder) in wanted {
+        let ours = (new(r)).then(|| conditions_of(&message_rule_json(r, folder.as_deref(), 0)));
+        let found = ours.and_then(|ours| {
+            listed.iter().find_map(|t| {
+                let id = t.get("id")?.as_str().filter(|id| !id.is_empty() && !claimed.iter().any(|c| c == id))?;
+                let name = t.get("displayName").and_then(Value::as_str).unwrap_or_default();
+                (name.trim() == r.name.trim() && conditions_of(t) == ours).then(|| id.to_string())
+            })
+        });
+        if let Some(id) = &found {
+            log::info!("the rule {} is on the server already ({id}): written over, not made again", r.name);
+            claimed.push(id.clone());
+        }
+        out.push(found);
+    }
+    out
+}
+
+/// A rule's conditions, those set (not null, false or empty), each list in any order.
+fn conditions_of(rule: &Value) -> std::collections::BTreeMap<String, Value> {
+    let Some(all) = rule.get("conditions").and_then(Value::as_object) else { return std::collections::BTreeMap::new() };
+    all.iter()
+        .filter(|(_, v)| !matches!(v, Value::Null | Value::Bool(false)) && v.as_array().is_none_or(|a| !a.is_empty()))
+        .map(|(k, v)| {
+            let v = match v.as_array() {
+                Some(list) => {
+                    let mut list = list.clone();
+                    list.sort_by_key(Value::to_string);
+                    Value::Array(list)
+                }
+                None => v.clone(),
+            };
+            (k.clone(), v)
+        })
+        .collect()
 }
 
 /// A rule as Graph's `messageRules` hold it. Only the parts Exchange can express are written;
@@ -229,3 +289,6 @@ fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize) -> Value {
         "actions": Value::Object(actions),
     })
 }
+
+#[cfg(test)]
+mod tests;
