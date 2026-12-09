@@ -640,6 +640,7 @@ impl Session {
         if let Some((account, folder)) = written {
             self.mentions_written_over(&account, &folder);
             self.drop_drafts_done(&account, &folder);
+            self.refused_folder_read(&account, &folder);
         }
         // What came into the cache meanwhile, read by the fraud watch (here when the window has
         // no lane for it).

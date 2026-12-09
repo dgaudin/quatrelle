@@ -35,16 +35,34 @@ impl Session {
         }
     }
 
+    /// The folder `folder` of `account` was read again: the mail refused there that is back is
+    /// kept for the window's question, and the rest forgotten (the server took it after all, or
+    /// it's gone). Looked for only then, not at every frame: a folder of 30,000 looked through
+    /// for each of a thousand.
+    pub(crate) fn refused_folder_read(&mut self, account: &str, folder: &str) {
+        if self.refused_deletes.is_empty() {
+            return;
+        }
+        let (read, waiting): (Vec<MessageKey>, Vec<MessageKey>) =
+            std::mem::take(&mut self.refused_deletes).into_iter().partition(|k| k.account == account && k.folder == folder);
+        self.refused_deletes = waiting;
+        for k in read {
+            if self.refused_back.len() < MAX_REFUSED && !self.refused_back.contains(&k) && self.message_by_id(&k.to_id()).is_some() {
+                self.refused_back.push(k);
+            }
+        }
+    }
+
     /// The mail the server wouldn't put in Deleted Items that is back in its folder (read again
     /// since): for the window to ask whether to delete it for good (`mail.deleteRefused` with
     /// these `keys`), once. `None` while none is back.
     pub fn take_refused_delete(&mut self) -> Option<Vec<MessageKey>> {
-        let back: Vec<MessageKey> = self.refused_deletes.iter().filter(|k| self.message_by_id(&k.to_id()).is_some()).cloned().collect();
-        if back.is_empty() {
+        if self.refused_back.is_empty() {
             return None;
         }
-        self.refused_deletes.clear();
-        Some(back)
+        // Still here (not deleted meanwhile).
+        let back: Vec<MessageKey> = std::mem::take(&mut self.refused_back).into_iter().filter(|k| self.message_by_id(&k.to_id()).is_some()).collect();
+        (!back.is_empty()).then_some(back)
     }
 
     /// Delete these messages for good, wherever they are (`mail.deleteRefused`): those this

@@ -175,9 +175,12 @@ pub struct Session {
     /// from under the pointer, the reading pane emptied with it.
     pub(crate) filter_keep: Option<MessageKey>,
     /// Mail of other mailboxes whose server wouldn't put it in their own Deleted Items
-    /// ([`Op::MoveToDeletedItems`]): back where it was, the window asks whether to delete it for
-    /// good ([`Session::take_refused_delete`]).
+    /// ([`Op::MoveToDeletedItems`]), until its folder is read again: back where it was, the window
+    /// asks whether to delete it for good ([`Session::take_refused_delete`]); not back, it's
+    /// forgotten.
     pub(crate) refused_deletes: Vec<MessageKey>,
+    /// Those of them found back in their folder, for the window to ask about, once.
+    pub(crate) refused_back: Vec<MessageKey>,
     /// Mail moved into another mailbox than its own, by Message-ID (when, the account): its copy
     /// there isn't new mail ([`Session::not_moved_across`]).
     pub(crate) moved_across: std::collections::VecDeque<(i64, String, String)>,

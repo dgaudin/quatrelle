@@ -117,6 +117,30 @@ fn a_refusal_to_put_mail_in_deleted_items_leaves_the_question_to_the_window() {
     done(s);
 }
 
+/// Found in review: mail refused that never comes back (the server took it after all, or it's
+/// gone) is forgotten once its folder is read again, rather than looked for at every frame for
+/// the rest of the session.
+#[test]
+fn a_refused_delete_that_never_comes_back_is_forgotten_once_its_folder_is_read() {
+    let (mut s, id) = session("shared-deleting-never-back");
+    let ops = deleted(&mut s, &id, "Support/Inbox").unwrap();
+    let [Op::MoveToDeletedItems { keys }] = ops.as_slice() else { panic!("{ops:?}") };
+    let keys = keys.clone();
+    let error = quatrelle_model::job::TRASH_REFUSED.to_string();
+    s.apply(Event::OpFailed { account: id.clone(), op: Op::MoveToDeletedItems { keys: keys.clone() }, error });
+    // Another folder read: it waits for its own.
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Help/Inbox".into() });
+    assert_eq!(s.refused_deletes, keys, "waits for its own folder");
+    // Its folder read again without it.
+    let st: quatrelle_store::FolderState =
+        quatrelle_store::FolderState { validity: 9, uid_next: 2, highest_modseq: 0, messages: Vec::new(), window: 0 };
+    s.store.as_ref().unwrap().save_folder(&id, "Support/Inbox", &st).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Support/Inbox".into() });
+    assert_eq!(s.take_refused_delete(), None, "nothing to ask");
+    assert!(s.refused_deletes.is_empty() && s.refused_back.is_empty(), "forgotten: {:?}", s.refused_deletes);
+    done(s);
+}
+
 /// Found in review: only the server's refusal to put the mail in Deleted Items is taken for one.
 /// Any other failure (a lost connection each time, a server in trouble) is a change not kept,
 /// said as one: Delete in that mailbox isn't for good, and nothing is asked when the mail is back.

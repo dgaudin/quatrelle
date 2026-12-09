@@ -35,6 +35,7 @@ impl Session {
             filter: ListFilter::All,
             filter_keep: None,
             refused_deletes: Vec::new(),
+            refused_back: Vec::new(),
             moved_across: Default::default(),
             folded: Folded::default(),
             search: None,
