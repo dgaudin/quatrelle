@@ -175,7 +175,7 @@ impl MailApp {
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
         let shown = shown_params(&params);
-        let about = self.described(&params);
+        let about = self.described(command, &params);
         self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about });
         AgentAnswer::Asking(ticket)
     }
@@ -186,8 +186,32 @@ impl MailApp {
     /// being.
     fn agent_runs_unasked(&self, command: &str, params: Option<&Value>) -> bool {
         let s = &self.session;
-        let asks = |c: &quatrelle_engine::CommandSpec| c.asks.is_some_and(|f| params.is_none_or(|v| f(s, v)));
-        s.prefs.agents_always.iter().any(|c| c == command) || (s.prefs.agents_always_all && s.registry().get(command).is_some_and(|c| !asks(c)))
+        // A command that asks is never run without asking, not even one the user put in
+        // "always allow": what reaches past the mailbox stays asked, always.
+        if let Some(c) = s.registry().get(command)
+            && c.asks.is_some_and(|f| params.is_none_or(|v| f(s, v)))
+        {
+            return false;
+        }
+        s.prefs.agents_always.iter().any(|c| c == command) || s.prefs.agents_always_all
+    }
+
+    /// Whether agents run `command` without the window asking, as `engine.commands` lists it:
+    /// `true` or `false`, or `null` when it asks only for some params (it depends on them).
+    fn agent_without_asking(&self, c: &quatrelle_engine::CommandSpec) -> Value {
+        if !self.session.prefs.agents_always_all && !self.session.prefs.agents_always.iter().any(|x| *x == c.id) {
+            return json!(false);
+        }
+        match c.asks {
+            None => json!(true),
+            Some(f) => {
+                if f(&self.session, &json!({})) {
+                    json!(false)
+                } else {
+                    Value::Null
+                }
+            }
+        }
     }
 
     /// Whether an agent may have `command` run with `params` now, asked when it asks, every frame
@@ -374,7 +398,9 @@ impl MailApp {
                     "location": c.location,
                     "params": c.params,
                     "enabled": why.is_none(),
-                    "withoutAsking": self.agent_runs_unasked(c.id, None),
+                    // `null` when the command asks for some params and not others: it depends
+                    // on what the agent passes.
+                    "withoutAsking": self.agent_without_asking(c),
                 });
                 // Why not now, and (issue #255: "enabled: false unless something is selected")
                 // that the messages a command acts on can be named instead.
@@ -481,8 +507,10 @@ impl MailApp {
 impl MailApp {
     /// What a command's params name, in words (issue #255: only the JSON was shown, a meeting
     /// as a uid and its occurrence in Unix seconds): the event or task, the occurrence, the
-    /// messages, whom to, the account. Only what's found here: the JSON says the rest.
-    fn described(&self, params: &Value) -> Vec<String> {
+    /// messages, whom to, the account — and, for the commands that reach past the mailbox,
+    /// what they are about: who a message is sent to, where a file goes, whom a folder is
+    /// shared with, which rule runs. Only what's found here: the JSON says the rest.
+    fn described(&self, command: &str, params: &Value) -> Vec<String> {
         let s = &self.session;
         let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
         let when = |t: i64| crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock));
@@ -510,6 +538,96 @@ impl MailApp {
         if let Some(a) = text("account").and_then(|a| s.account(a)) {
             out.push(tf!("Account: {email}", email = a.config.email));
         }
+        // What the command does, in words, for the ones that reach past the mailbox.
+        let path = text("path").or_else(|| text("dir")).map(str::to_string);
+        match command {
+            "compose.send" => {
+                if let Some(c) = &s.compose {
+                    let to = [&c.to, &c.cc, &c.bcc]
+                        .iter()
+                        .flat_map(|t| t.split([',', ';']))
+                        .map(str::trim)
+                        .filter(|t| !t.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    if !to.is_empty() {
+                        out.push(tf!("To: {who}", who = to));
+                    }
+                    if !c.subject.trim().is_empty() {
+                        out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
+                    }
+                    if !c.attachments.is_empty() {
+                        out.push(tf!("Attachments: {n}", n = c.attachments.len()));
+                    }
+                }
+            }
+            "calendar.share" | "contacts.share" => {
+                if let (Some(email), level) = (text("email"), text("level").unwrap_or("")) {
+                    out.push(tf!("Share with {email} as {level}", email = email, level = level));
+                }
+            }
+            "pgp.backup" => {
+                if let Some(p) = &path {
+                    out.push(tf!("Back up the private key to {path}", path = p));
+                }
+            }
+            "pgp.exportPublic" => {
+                if let Some(p) = &path {
+                    out.push(tf!("Export the public key to {path}", path = p));
+                }
+            }
+            "pgp.import" | "pgp.importPublic" | "security.import" | "rules.import" | "file.open" | "file.add" | "file.addToFolder"
+            | "account.importPst" => {
+                if let Some(p) = &path {
+                    out.push(tf!("Import from {path}", path = p));
+                }
+            }
+            "messages.saveAs"
+            | "message.saveAs"
+            | "message.exportPdf"
+            | "loose.save"
+            | "loose.saveAttachment"
+            | "event.saveFile"
+            | "contact.saveFile"
+            | "compose.saveAttachment"
+            | "attachment.save"
+            | "attachment.saveAll"
+            | "rules.export"
+            | "account.exportPst" => {
+                if let Some(p) = &path {
+                    out.push(tf!("Save to {path}", path = p));
+                }
+            }
+            "folder.delete" => {
+                if let Some(f) = text("folder") {
+                    out.push(tf!("Folder: {folder}", folder = f));
+                }
+                if params.get("permanent").and_then(Value::as_bool) == Some(true) {
+                    out.push(tl!("Delete permanently?").to_string());
+                }
+            }
+            "view.trustSender" => {
+                if let Some(a) = text("address") {
+                    out.push(tf!("Show pictures from {address}", address = a));
+                }
+            }
+            "view.pictures" | "message.showPictures" | "loose.showPictures" => {
+                if let Some(v) = text("value").or_else(|| params.get("on").and_then(Value::as_bool).map(|b| if b { "always" } else { "ask" })) {
+                    out.push(tf!("Load pictures: {value}", value = v));
+                }
+            }
+            "rules.run" | "rules.server.run" | "quickStep.run" => {
+                if let Some(n) = text("name") {
+                    out.push(tf!("Run “{name}”", name = n));
+                }
+            }
+            "teams.send" | "teams.create" => {
+                if let Some(c) = text("chat") {
+                    out.push(tf!("Send in “{chat}”", chat = c));
+                }
+            }
+            _ => {}
+        }
         out
     }
 }
@@ -519,10 +637,37 @@ fn awaits_server(command: &str, ran: &Result<Value, String>) -> bool {
     SETTLES.contains(&command) && ran.as_ref().is_ok_and(|v| v.get("pending").and_then(Value::as_bool) == Some(true))
 }
 
+/// Param names whose value never shows in the asking window, whatever an agent sent.
+const SECRET_PARAMS: &[&str] = &["password", "smtppassword", "passphrase", "pin", "secret", "token", "accesstoken", "refreshtoken"];
+
+/// `v` with every secret-looking param's value replaced by `<redacted>`, as [`Secret`] does:
+/// the window is a local display, and what an agent sent it is not for the screen.
+fn mask_secrets(v: &Value, depth: usize) -> Value {
+    if depth > 8 {
+        return v.clone();
+    }
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, val)| {
+                    if SECRET_PARAMS.iter().any(|s| k.eq_ignore_ascii_case(s)) {
+                        (k.clone(), Value::String("<redacted>".into()))
+                    } else {
+                        (k.clone(), mask_secrets(val, depth + 1))
+                    }
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(|x| mask_secrets(x, depth + 1)).collect()),
+        other => other.clone(),
+    }
+}
+
 /// A command's params as the asking window shows them: every one, as JSON, up to
 /// [`PARAMS_SHOWN`] characters, then how many more there are (never cut without a word).
+/// Secrets are masked first.
 fn shown_params(params: &Value) -> String {
-    let all = serde_json::to_string_pretty(params).unwrap_or_default();
+    let all = serde_json::to_string_pretty(&mask_secrets(params, 0)).unwrap_or_default();
     let total = all.chars().count();
     if total <= PARAMS_SHOWN {
         return all;

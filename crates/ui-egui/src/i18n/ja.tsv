@@ -3310,3 +3310,15 @@ kind	Home	自宅
 	To: {who}	宛先: {who}
 	Always allow every command	すべてのコマンドを常に許可
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	引き続きまず確認します: 他の人への送信、アカウントとセキュリティ、Web、ファイルの保存、完全な削除。
+	Subject: {subject}	件名: {subject}
+	Attachments: {n}	添付ファイル: {n}
+	Share with {email} as {level}	{email} と {level} として共有
+	Back up the private key to {path}	秘密鍵を {path} にバックアップ
+	Export the public key to {path}	公開鍵を {path} にエクスポート
+	Import from {path}	{path} からインポート
+	Save to {path}	{path} に保存
+	Folder: {folder}	フォルダー: {folder}
+	Show pictures from {address}	{address} からの画像を表示
+	Load pictures: {value}	画像を読み込む: {value}
+	Run “{name}”	「{name}」を実行
+	Send in “{chat}”	「{chat}」に送信

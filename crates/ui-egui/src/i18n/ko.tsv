@@ -3312,3 +3312,15 @@ kind	Home	집
 	To: {who}	받는 사람: {who}
 	Always allow every command	모든 명령 항상 허용
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	여전히 먼저 묻습니다: 다른 사람에게 보내기, 계정과 보안, 웹, 파일 저장, 영구 삭제.
+	Subject: {subject}	제목: {subject}
+	Attachments: {n}	첨부 파일: {n}
+	Share with {email} as {level}	{email}와(과) {level}(으)로 공유
+	Back up the private key to {path}	개인 키를 {path}에 백업
+	Export the public key to {path}	공개 키를 {path}(으)로 내보내기
+	Import from {path}	{path}에서 가져오기
+	Save to {path}	{path}에 저장
+	Folder: {folder}	폴더: {folder}
+	Show pictures from {address}	{address}의 그림 표시
+	Load pictures: {value}	그림 불러오기: {value}
+	Run “{name}”	“{name}” 실행
+	Send in “{chat}”	“{chat}”에 보내기

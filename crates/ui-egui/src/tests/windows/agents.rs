@@ -317,9 +317,78 @@ fn every_command_allowed_but_some_still_ask() {
         ("account.importPst", json!({"path": "C:/elsewhere/old.pst"})),
         ("account.exportPst", json!({"account": "sample", "path": "C:/elsewhere/out.pst"})),
         ("mail.delete", json!({"permanent": true})),
+        // Keys, certificates, encryption (the review's §3.3: these were lost in the port).
+        ("pgp.create", json!({})),
+        ("pgp.extend", json!({"fingerprint": "AB12"})),
+        ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "made-up", "path": "C:/elsewhere/key.asc"})),
+        ("pgp.exportPublic", json!({"path": "C:/elsewhere/pub.asc"})),
+        ("pgp.import", json!({"path": "C:/elsewhere/key.asc"})),
+        ("pgp.forget", json!({"fingerprint": "AB12"})),
+        ("pgp.use", json!({"fingerprint": "AB12"})),
+        ("pgp.options", json!({"autocrypt": true})),
+        ("pgp.importPublic", json!({"path": "C:/elsewhere/pub.asc"})),
+        ("pgp.importAttached", json!({"index": 0})),
+        ("pgp.confirmPublic", json!({"email": "a@b.c", "fingerprint": "AB12"})),
+        ("pgp.forgetPublic", json!({"email": "a@b.c"})),
+        ("security.import", json!({"path": "C:/elsewhere/c.p12", "password": "made-up"})),
+        ("security.findKeys", json!({"module": "C:/elsewhere/pkcs11.dll"})),
+        ("security.useKey", json!({"index": 0})),
+        ("security.forget", json!({})),
+        ("security.useOlder", json!({"older": "AB:CD"})),
+        ("security.defaults", json!({"sign": true})),
+        ("compose.security", json!({"sign": true})),
+        ("view.encryptWhenPossible", json!({"on": true})),
+        ("security.rules.accept", json!({"account": "sample"})),
+        ("security.rules.trustedDomains", json!({"domains": ["example.org"]})),
+        ("security.watch.rules", json!({"on": false})),
+        ("security.watch.fraud", json!({"on": false})),
+        // Folders, files written or read, sharing.
+        ("folder.delete", json!({"folder": "Archive"})),
+        ("folder.delete", json!({"folder": "Archive", "permanent": true})),
+        ("messages.saveAs", json!({"path": "C:/elsewhere/m.eml"})),
+        ("calendar.share", json!({"email": "a@b.c", "level": "editor"})),
+        ("contacts.share", json!({"email": "a@b.c", "level": "editor"})),
+        ("file.add", json!({"path": "C:/elsewhere/e.ics"})),
+        ("file.addToFolder", json!({"path": "C:/elsewhere/m.eml", "folder": "INBOX"})),
+        ("loose.save", json!({"key": "sample:1:1:INBOX", "path": "C:/elsewhere/x.eml"})),
+        ("loose.saveAttachment", json!({"key": "sample:1:1:INBOX", "index": 0, "path": "C:/elsewhere/a.bin"})),
+        ("loose.showPictures", json!({"key": "sample:1:1:INBOX"})),
+        ("compose.saveAttachment", json!({"index": 0, "path": "C:/elsewhere/a.bin"})),
+        ("event.saveFile", json!({"id": "e1", "path": "C:/elsewhere/f.bin"})),
+        ("contact.saveFile", json!({"id": "c1", "path": "C:/elsewhere/f.vcf"})),
+        // Running rules or quick steps runs their actions (they can forward or delete).
+        ("rules.run", json!({})),
+        ("rules.server.run", json!({"account": "sample", "id": "r"})),
+        ("rules.server.resume", json!({"account": "sample"})),
+        ("quickStep.run", json!({})),
+        ("quickStep.1", json!({})),
+        // Remote content and trust.
+        ("view.pictures", json!({"value": "always"})),
+        ("view.trustSender", json!({"address": "a@b.c"})),
+        ("view.checkRevocation", json!({"on": true})),
+        // Teams and Webex: messages out, programs and browsers opened, meetings online.
+        ("teams.signIn", json!({})),
+        ("teams.reopenSignIn", json!({})),
+        ("teams.send", json!({"chat": "c", "text": "hi"})),
+        ("teams.create", json!({"people": ["u"], "text": "hi"})),
+        ("teams.call", json!({})),
+        ("teams.edit", json!({"chat": "c", "message": "m", "text": "hi"})),
+        ("teams.delete", json!({"chat": "c", "message": "m"})),
+        ("teams.react", json!({"chat": "c", "message": "m", "emoji": "👍"})),
+        ("teams.retry", json!({"seq": 1})),
+        ("teams.openFile", json!({"chat": "c", "message": "m", "attachment": "a"})),
+        ("teams.openInTeams", json!({})),
+        ("webex.signIn", json!({})),
+        ("webex.createMeeting", json!({"subject": "m"})),
+        ("webex.updateMeeting", json!({"id": "m"})),
+        ("webex.deleteMeeting", json!({"id": "m"})),
     ] {
         asked(&mut a, command, params);
     }
+    // Reads stay reads: listing keys or certificates doesn't ask.
+    ran(&mut a, "pgp.keys", json!({}));
+    ran(&mut a, "pgp.known", json!({}));
+    ran(&mut a, "security.certificates", json!({}));
     // An event with no guests mails nobody: run at once. One with guests is asked about.
     ran(&mut a, "event.create", json!({"summary": "Focus", "start": "2026-12-01T09:00"}));
     asked(&mut a, "event.create", json!({"summary": "Review", "start": "2026-12-01T10:00", "attendees": "guest@example.org"}));
@@ -342,7 +411,77 @@ fn every_command_allowed_but_some_still_ask() {
     let AgentAnswer::Now(Ok(listed)) = listed else { panic!("{listed:?}") };
     let unasked = |id: &str| listed.as_array().and_then(|c| c.iter().find(|c| c["id"] == id)).map(|c| c["withoutAsking"].clone());
     assert_eq!(unasked("view.calendar"), Some(json!(true)));
-    for id in ["compose.send", "account.update", "mail.delete", "rules.server.save", "folder.setPermissions"] {
+    for id in [
+        "compose.send",
+        "account.update",
+        "mail.delete",
+        "rules.server.save",
+        "folder.setPermissions",
+        "pgp.backup",
+        "folder.delete",
+        "calendar.share",
+        "teams.send",
+        "webex.createMeeting",
+        "security.import",
+    ] {
         assert_eq!(unasked(id), Some(json!(false)), "{id}");
     }
+    // A command that asks only for some params says so, not "without asking".
+    assert_eq!(unasked("compose.attach"), Some(json!(null)), "compose.attach depends on its params");
+    assert_eq!(unasked("pgp.keys"), Some(json!(true)), "a read runs without asking");
+    // A command that asks is never put in "always allow".
+    assert!(a.session.run("options.agentsAlways", &json!({"allow": "pgp.backup"})).is_err(), "a marked command can't be always-allowed");
+    assert!(a.session.run("options.agentsAlways", &json!({"allow": "view.calendar"})).is_ok());
+}
+
+/// The asking window says in words what reaches past the mailbox, and never shows a secret.
+#[test]
+fn an_ask_says_who_and_what_and_hides_secrets() {
+    let (mut a, _) = app("agents-words-secrets");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    // A send asks with the draft's recipients and subject in words.
+    a.run("mail.new", json!({"account": "sample", "to": "Jane Doe <jane@studio.example>"}));
+    a.session.run("compose.update", &json!({"subject": "Invoice 42"})).unwrap();
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "compose.send", "params": json!({})})) else {
+        panic!("asked")
+    };
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(texts.iter().any(|t| t == "To: Jane Doe <jane@studio.example>"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Subject: Invoice 42"), "{texts:?}");
+    a.agent_withdraw(ticket);
+    // A file write says where; a share says with whom; a key backup says what leaves.
+    for (command, params, want) in [
+        ("messages.saveAs", json!({"path": "/tmp/report.eml"}), "Save to /tmp/report.eml"),
+        ("calendar.share", json!({"email": "a@b.c", "level": "editor"}), "Share with a@b.c as editor"),
+        ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "made-up", "path": "/tmp/key.asc"}), "Back up the private key to /tmp/key.asc"),
+        ("folder.delete", json!({"folder": "Archive", "permanent": true}), "Folder: Archive"),
+    ] {
+        let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": command, "params": params})) else {
+            panic!("{command} asked")
+        };
+        frame(&ctx, &mut a, vec![]);
+        let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+        assert!(texts.iter().any(|t| t == want), "{command}: {want} not in {texts:?}");
+        a.agent_withdraw(ticket);
+    }
+    // Secrets in the params are masked in the details.
+    let AgentAnswer::Asking(ticket) = a.agent_request(
+        "engine.execute",
+        &json!({"command": "account.setPassword", "params": json!({"account": "sample", "password": "made-up-secret"})}),
+    ) else {
+        panic!("asked")
+    };
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Details", egui::vec2(1280.0, 900.0));
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    let details = texts.iter().any(|t| t.contains("\"password\"") && t.contains("<redacted>"));
+    assert!(details, "the password is masked: {texts:?}");
+    assert!(!texts.iter().any(|t| t.contains("made-up-secret")), "the secret is nowhere: {texts:?}");
+    a.agent_withdraw(ticket);
 }

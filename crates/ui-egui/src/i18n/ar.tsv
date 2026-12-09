@@ -3318,3 +3318,15 @@ kind	Home	المنزل
 	To: {who}	إلى: {who}
 	Always allow every command	السماح دائمًا بكل الأوامر
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	يُسأل عنه أولًا دائمًا: الإرسال إلى أشخاص آخرين، والحسابات والأمان، والويب، وحفظ الملفات، والحذف النهائي.
+	Subject: {subject}	الموضوع: {subject}
+	Attachments: {n}	المرفقات: {n}
+	Share with {email} as {level}	مشاركة مع {email} بصفة {level}
+	Back up the private key to {path}	حفظ نسخة احتياطية من المفتاح الخاص في {path}
+	Export the public key to {path}	تصدير المفتاح العام إلى {path}
+	Import from {path}	استيراد من {path}
+	Save to {path}	حفظ في {path}
+	Folder: {folder}	المجلد: {folder}
+	Show pictures from {address}	إظهار الصور من {address}
+	Load pictures: {value}	تحميل الصور: {value}
+	Run “{name}”	تشغيل «{name}»
+	Send in “{chat}”	إرسال في «{chat}»

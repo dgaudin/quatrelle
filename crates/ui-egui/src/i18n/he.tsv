@@ -3309,3 +3309,15 @@ kind	Home	בית
 	To: {who}	אל: {who}
 	Always allow every command	לאפשר תמיד כל פקודה
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	עדיין נשאל קודם: שליחה לאנשים אחרים, חשבונות ואבטחה, הרשת, שמירת קבצים ומחיקה לצמיתות.
+	Subject: {subject}	נושא: {subject}
+	Attachments: {n}	קבצים מצורפים: {n}
+	Share with {email} as {level}	שתף עם {email} בתור {level}
+	Back up the private key to {path}	גבה את המפתח הפרטי אל {path}
+	Export the public key to {path}	ייצא את המפתח הציבורי אל {path}
+	Import from {path}	ייבא מ-{path}
+	Save to {path}	שמור אל {path}
+	Folder: {folder}	תיקייה: {folder}
+	Show pictures from {address}	הצג תמונות מ-{address}
+	Load pictures: {value}	טעינת תמונות: {value}
+	Run “{name}”	הרץ «{name}»
+	Send in “{chat}”	שליחה ב «{chat}»

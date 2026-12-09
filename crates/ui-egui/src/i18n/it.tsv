@@ -3312,3 +3312,15 @@ kind	Home	Casa
 	To: {who}	A: {who}
 	Always allow every command	Consenti sempre ogni comando
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Ti viene comunque chiesto prima: inviare ad altre persone, account e sicurezza, il web, salvare file ed eliminare definitivamente.
+	Subject: {subject}	Oggetto: {subject}
+	Attachments: {n}	Allegati: {n}
+	Share with {email} as {level}	Condividi con {email} come {level}
+	Back up the private key to {path}	Salva una copia della chiave privata in {path}
+	Export the public key to {path}	Esporta la chiave pubblica in {path}
+	Import from {path}	Importa da {path}
+	Save to {path}	Salva in {path}
+	Folder: {folder}	Cartella: {folder}
+	Show pictures from {address}	Mostra le immagini da {address}
+	Load pictures: {value}	Carica le immagini: {value}
+	Run “{name}”	Esegui «{name}»
+	Send in “{chat}”	Invia in «{chat}»

@@ -3314,3 +3314,15 @@ kind	Home	Домашний
 	To: {who}	Кому: {who}
 	Always allow every command	Всегда разрешать все команды
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	По-прежнему сначала спрашивают: отправка другим людям, учётные записи и безопасность, интернет, сохранение файлов и удаление навсегда.
+	Subject: {subject}	Тема: {subject}
+	Attachments: {n}	Вложения: {n}
+	Share with {email} as {level}	Поделиться с {email} как {level}
+	Back up the private key to {path}	Резервная копия закрытого ключа в {path}
+	Export the public key to {path}	Экспортировать открытый ключ в {path}
+	Import from {path}	Импортировать из {path}
+	Save to {path}	Сохранить в {path}
+	Folder: {folder}	Папка: {folder}
+	Show pictures from {address}	Показывать картинки от {address}
+	Load pictures: {value}	Загружать картинки: {value}
+	Run “{name}”	Выполнить «{name}»
+	Send in “{chat}”	Отправить в «{chat}»

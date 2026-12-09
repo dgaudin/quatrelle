@@ -3314,3 +3314,15 @@ kind	Home	Domicile
 	To: {who}	À : {who}
 	Always allow every command	Toujours autoriser toutes les commandes
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Toujours demandé d'abord : l'envoi à d'autres personnes, les comptes et la sécurité, le web, l'enregistrement de fichiers et la suppression définitive.
+	Subject: {subject}	Objet : {subject}
+	Attachments: {n}	Pièces jointes : {n}
+	Share with {email} as {level}	Partager avec {email} comme {level}
+	Back up the private key to {path}	Sauvegarder la clé privée dans {path}
+	Export the public key to {path}	Exporter la clé publique vers {path}
+	Import from {path}	Importer depuis {path}
+	Save to {path}	Enregistrer dans {path}
+	Folder: {folder}	Dossier : {folder}
+	Show pictures from {address}	Afficher les images envoyées par {address}
+	Load pictures: {value}	Charger les images : {value}
+	Run “{name}”	Exécuter « {name} »
+	Send in “{chat}”	Envoyer dans « {chat} »

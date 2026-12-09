@@ -3313,3 +3313,15 @@ kind	Home	Residencial
 	To: {who}	Para: {who}
 	Always allow every command	Sempre permitir todos os comandos
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Ainda é perguntado antes: enviar para outras pessoas, contas e segurança, a web, salvar arquivos e excluir definitivamente.
+	Subject: {subject}	Assunto: {subject}
+	Attachments: {n}	Anexos: {n}
+	Share with {email} as {level}	Compartilhar com {email} como {level}
+	Back up the private key to {path}	Backup da chave privada para {path}
+	Export the public key to {path}	Exportar a chave pública para {path}
+	Import from {path}	Importar de {path}
+	Save to {path}	Salvar em {path}
+	Folder: {folder}	Pasta: {folder}
+	Show pictures from {address}	Mostrar imagens de {address}
+	Load pictures: {value}	Carregar imagens: {value}
+	Run “{name}”	Executar “{name}”
+	Send in “{chat}”	Enviar em “{chat}”

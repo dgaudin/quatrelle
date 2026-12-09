@@ -3322,3 +3322,15 @@ kind	Home	住宅
 	To: {who}	收件人: {who}
 	Always allow every command	始终允许所有命令
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	仍会先询问：向他人发送、帐户和安全、网络、保存文件以及永久删除。
+	Subject: {subject}	主题：{subject}
+	Attachments: {n}	附件：{n}
+	Share with {email} as {level}	与 {email} 共享，权限为 {level}
+	Back up the private key to {path}	将私钥备份到 {path}
+	Export the public key to {path}	将公钥导出到 {path}
+	Import from {path}	从 {path} 导入
+	Save to {path}	保存到 {path}
+	Folder: {folder}	文件夹：{folder}
+	Show pictures from {address}	显示来自 {address} 的图片
+	Load pictures: {value}	加载图片：{value}
+	Run “{name}”	运行“{name}”
+	Send in “{chat}”	发送到“{chat}”

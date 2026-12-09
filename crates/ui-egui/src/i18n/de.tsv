@@ -3314,3 +3314,15 @@ kind	Home	Privat
 	To: {who}	An: {who}
 	Always allow every command	Jeden Befehl immer erlauben
 	Still asked about first: sending to other people, accounts and security, the web, saving files, and deleting for good.	Weiterhin zuerst erfragt: Senden an andere, Konten und Sicherheit, das Web, Speichern von Dateien und endgültiges Löschen.
+	Subject: {subject}	Betreff: {subject}
+	Attachments: {n}	Anhänge: {n}
+	Share with {email} as {level}	Teilen mit {email} als {level}
+	Back up the private key to {path}	Privaten Schlüssel nach {path} sichern
+	Export the public key to {path}	Öffentlichen Schlüssel nach {path} exportieren
+	Import from {path}	Aus {path} importieren
+	Save to {path}	Speichern unter {path}
+	Folder: {folder}	Ordner: {folder}
+	Show pictures from {address}	Bilder von {address} anzeigen
+	Load pictures: {value}	Bilder laden: {value}
+	Run “{name}”	„{name}“ ausführen
+	Send in “{chat}”	Senden in „{chat}“
