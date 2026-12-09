@@ -723,3 +723,54 @@ fn escape_closes_the_message_being_written_unless_its_box_takes_it() {
     assert!(matches!(a.ui.dialog, Some(crate::Dialog::SaveChanges)), "the second Esc closes it, asking: {:?}", a.ui.dialog);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Esc on Check Names' choice, over a message in its own window, answers the choice alone (the
+/// name left as typed): the message stays open, and nothing is asked about saving it. Run as on
+/// a desktop: the message's window drawn in a pass of its own, which gets the keys.
+#[test]
+fn escape_on_check_names_closes_only_the_choice() {
+    let (mut a, dir) = app("check-names-escape");
+    let gal = with_exchange(&mut a);
+    let keys: std::rc::Rc<std::cell::RefCell<Vec<Event>>> = Default::default();
+    let given = keys.clone();
+    egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
+        let id = viewport.ids.this;
+        let input = egui::RawInput {
+            viewport_id: id,
+            viewports: std::iter::once((id, egui::ViewportInfo::default())).collect(),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 720.0))),
+            events: std::mem::take(&mut *given.borrow_mut()),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| (viewport.viewport_ui_cb)(ui));
+        out.textures_delta.clear();
+    });
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    let in_window = |a: &mut MailApp, events: Vec<Event>| {
+        *keys.borrow_mut() = events;
+        frame(&ctx, a, vec![]);
+    };
+    in_window(&mut a, vec![]);
+    a.run("mail.new", json!({}));
+    in_window(&mut a, vec![]);
+    in_window(&mut a, vec![]);
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.window), "in a window of its own");
+    in_window(&mut a, vec![Event::Text("dupont".into())]);
+    in_window(&mut a, vec![key(Key::K, Modifiers::COMMAND)]);
+    in_window(&mut a, vec![]);
+    assert!(a.session.directory_searching(&gal, "dupont"), "asked of the directory");
+    directory_answers(&mut a, &gal, "dupont", &[("Anne Dupont", "anne.dupont@contoso.example"), ("Marc Dupont", "marc.dupont@contoso.example")]);
+    for _ in 0..3 {
+        in_window(&mut a, vec![]);
+    }
+    let to = field(&a, "to");
+    assert!(a.session.name_choice_for(to).is_some(), "the choice is asked");
+    in_window(&mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    in_window(&mut a, vec![]);
+    in_window(&mut a, vec![]);
+    assert!(a.session.name_choice_for(to).is_none(), "answered: left as typed");
+    assert!(a.ui.dialog.is_none(), "nothing asked: {:?}", a.ui.dialog);
+    assert!(a.session.compose.is_some(), "the message stays open");
+    let _ = std::fs::remove_dir_all(dir);
+}

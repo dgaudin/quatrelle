@@ -68,7 +68,9 @@ pub(crate) fn choice_dialog(ctx: &egui::Context, t: &Tokens, choice: &NameChoice
             done = Some(None);
         }
     });
-    if done.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    // Esc answers this dialog alone: taken, so the window under it doesn't close on it too (a
+    // message being written would ask whether to save it).
+    if done.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
         done = Some(None);
     }
     ctx.data_mut(|d| d.insert_temp(picked_id, picked));
