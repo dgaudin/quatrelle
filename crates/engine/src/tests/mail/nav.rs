@@ -136,6 +136,25 @@ fn the_selection_is_read_without_copies() {
     assert!(s.first_selected().is_none() && s.selected_iter().next().is_none() && s.selected().is_empty());
 }
 
+/// A message the list doesn't hold (in a window of its own, the main window gone to another
+/// folder) is known not to be there by the index while it's the list's: its window's arrows and
+/// buttons, drawn each frame, walk none of the list (they walked all of it, three times a frame
+/// for each window). A list changed by hand is still looked through.
+#[test]
+fn a_message_not_in_the_list_is_known_absent_without_walking_it() {
+    let mut s = indexed((0..20_000).map(message).collect());
+    let away = MessageKey { folder: "Projects".into(), ..key(7) };
+    assert_eq!(s.index_of(&away), None);
+    assert_eq!(s.window_neighbour(&away, 1), None);
+    assert_eq!(s.window_neighbour(&away, -1), None);
+    assert!(s.summary(&away).is_none());
+    assert_eq!(s.list_walks(), 0, "the index answered");
+    assert_eq!(s.index_of(&key(7)), Some(7), "one there is found");
+    s.list.push(Arc::new(message(20_001)));
+    assert_eq!(s.index_of(&away), None);
+    assert_eq!(s.list_walks(), 1, "changed by hand: looked through");
+}
+
 /// With conversations on, the open message's conversation is worked out with the list, once,
 /// whatever the list is arranged by (arranged by sender, it was worked out again for every
 /// message opened: each Down went over the whole list).

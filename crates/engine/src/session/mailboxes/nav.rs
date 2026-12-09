@@ -49,6 +49,9 @@ pub(crate) struct ListNav {
     kept: OnceLock<(Vec<Thread>, Vec<u32>)>,
     /// How many times the list's conversations were worked out (for tests).
     threadings: AtomicU64,
+    /// How many times a message was looked for by walking the whole list, the index not
+    /// answering (for tests): what's drawn each frame should walk none.
+    walks: AtomicU64,
     /// Summaries handed out of the list ([`Session::selected`]): what's drawn each frame should
     /// take none (a select-all went over every message and made a list of them, several times a
     /// frame).
@@ -136,16 +139,32 @@ fn thread_index(len: usize, threads: &[Thread]) -> Vec<u32> {
 }
 
 impl Session {
-    /// Where a message is in the list (the first place, should it be there twice).
+    /// Where a message is in the list (the first place, should it be there twice). While the
+    /// index is the list's, one it doesn't hold isn't there (a message's window over another
+    /// folder asks each frame): the list is walked only for a hash that's another message's, or
+    /// a list changed by hand to another length (one changed by hand to the same length holds
+    /// the same messages, reordered or each changed in place, as `ListNav::holds` takes it).
     pub fn index_of(&self, key: &MessageKey) -> Option<usize> {
-        if self.nav.len == self.list.len()
-            && let Some(&i) = self.nav.pos.get(&key_hash(key))
-            && let Ok(i) = usize::try_from(i)
-            && self.list.get(i).is_some_and(|m| &m.key == key)
-        {
-            return Some(i);
+        if self.nav.len == self.list.len() && self.list.len() <= u32::MAX as usize {
+            match self.nav.pos.get(&key_hash(key)) {
+                None => return None,
+                Some(&i) => {
+                    if let Ok(i) = usize::try_from(i)
+                        && self.list.get(i).is_some_and(|m| &m.key == key)
+                    {
+                        return Some(i);
+                    }
+                }
+            }
         }
+        self.nav.walks.fetch_add(1, Ordering::Relaxed);
         self.list.iter().position(|m| &m.key == key)
+    }
+
+    /// How many times a message was looked for by walking the whole list.
+    #[cfg(test)]
+    pub(crate) fn list_walks(&self) -> u64 {
+        self.nav.walks.load(Ordering::Relaxed)
     }
 
     /// Whether the list's index was built for the list as it is (not one changed by hand since).
