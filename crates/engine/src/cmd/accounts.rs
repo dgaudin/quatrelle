@@ -156,7 +156,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string, "domain": string (the domain a server proposed: says so, and isn't asked again until Quatrelle starts again)}"#),
         CommandSpec::new("account.setSignature", "Signature", "File › Options › Mail", set_signature)
-            .params(r#"{"account": string, "signature": string, "styles"?: object (its look as the editor keeps it: a style per character and paragraph), "html"?: string (its look as HTML: bold, colours, sizes, links; the text then comes from it), "newMessages"?: bool (added to new messages; default: as it was), "replies"?: bool (added to replies and forwards), "rawHtml"?: string (the signature written in HTML, sent as it is, cleaned)}"#),
+            .params(r#"{"account": string, "signature": string, "styles"?: object (its look as the editor keeps it: a style per character and paragraph), "html"?: string (its look as HTML: bold, colours, sizes, links; the text then comes from it), "newMessages"?: bool (added to new messages; default: as it was), "replies"?: bool (added to replies and forwards), "rawHtml"?: string (the signature written in HTML, sent as it is, cleaned)}"#)
+            // What every message goes out with, and its web pictures fetched at once.
+            .asks(),
         CommandSpec::new("account.list", "Accounts", "File › Accounts", list_accounts),
         // Asks where Quatrelle is published; File › About shows the answer (`Session::update`).
         CommandSpec::new("app.checkUpdates", "Check for updates", "File › About", |s, _| {
@@ -168,7 +170,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
             r#"{"account": string, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for Quatrelle's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "oauthClientId"?: string|null and "oauthTenant"?: string|null (Microsoft sign-in through your organisation's own app registration; null or empty: the built-in one, common)}"#,
-        ).asks().asks(),
+        ).asks(),
         CommandSpec::new("archive.settings", "Archive on this computer", "File › Info › Account settings", archive_settings).params(
             r#"{"account": string (an IMAP account), "local"?: bool (Archive and Backspace file mail into the Archives account on this computer, checked before it is deleted on the server), "afterMonths"?: number|null (1 to 120; null for off: mail older than that is offered for archiving)}"#,
         ).asks(),

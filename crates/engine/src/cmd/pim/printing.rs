@@ -674,13 +674,15 @@ impl Session {
     }
 }
 
-/// The command `id`: its printout written to the params' `path`.
+/// The command `id`: its printout written to the params' `path`, which agents are asked about
+/// (whatever is there is replaced).
 macro_rules! saving {
     ($id:literal, $label:literal, $location:literal) => {
         CommandSpec::new($id, $label, $location, |s, v| {
             let doc = s.printout($id, v)?;
             write(s, v, &doc)
         })
+        .asks()
     };
 }
 

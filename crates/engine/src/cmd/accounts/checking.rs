@@ -9,7 +9,9 @@ use super::*;
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![CommandSpec::new("account.check", "Check account settings", "File › Accounts", check_account).params(
         r#"{…account.add's params} or {"account": string, …account.update's params, "password"?: string (a new one; else the one kept)}: each server signed in to once, nothing sent or kept; returns {"check": number}, and the session's account check says how it went"#,
-    )]
+    )
+    // It signs in with the password kept, to the servers the params name.
+    .asks()]
 }
 
 fn check_account(s: &mut Session, v: &Value) -> CmdResult {

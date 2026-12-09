@@ -128,10 +128,32 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("webex.settings", json!({"secret": "s"})),
         // A vote is sent to whoever asked at once.
         ("mail.vote", json!({"choice": "Yes"})),
+        // Checking an account's settings signs in with the password kept, to the server named.
+        ("account.check", json!({"account": "sample", "ews": "https://mail.example.org/EWS/Exchange.asmx"})),
+        ("account.check", json!({"email": "zoe@example.org", "password": "pw", "imapHost": "imap.example.org"})),
+        // An address of the agent's choosing asked for at once: what it read could go in it.
+        ("teams.picture", json!({"kind": "outside", "url": "https://example.org/p.png"})),
+        ("account.setSignature", json!({"account": "sample", "signature": "x", "rawHtml": "<p>x<img src=\"https://example.org/p.png\"></p>"})),
+        ("account.setSignature", json!({"account": "sample", "signature": "x"})),
+        // A file written where the agent says.
+        ("event.exportPdf", json!({"path": "/tmp/e.pdf"})),
+        ("contact.exportPdf", json!({"path": "/tmp/c.pdf"})),
+        ("people.exportPdf", json!({"path": "/tmp/p.pdf"})),
+        ("task.exportPdf", json!({"path": "/tmp/t.pdf"})),
+        ("tasks.exportPdf", json!({"path": "/tmp/t.pdf"})),
+        ("calendar.exportPdf", json!({"path": "/tmp/c.pdf"})),
         // A whole book, list or calendar with all it holds.
         ("book.delete", json!({"account": "sample", "book": "b"})),
         ("taskList.delete", json!({"list": "l"})),
         ("calendar.delete", json!({"account": "sample", "calendar": "c"})),
+    ]
+}
+
+/// Commands marked `asks_when`, with params that make it say no: the mark doesn't ask about
+/// what reaches nowhere (the window would ask about everything, and be clicked through).
+fn must_not_ask() -> Vec<(&'static str, Value)> {
+    vec![
+        ("teams.picture", json!({"kind": "photo", "user": "u"})),
     ]
 }
 
@@ -143,11 +165,27 @@ const READS: &[&str] =
 fn every_command_that_may_leave_the_mailbox_asks_the_window() {
     let s = sample_session("asks-must-ask");
     let registry = s.registry();
+    // Every one that doesn't, said at once.
+    let mut wrong = Vec::new();
     for (id, params) in must_ask() {
-        let spec = registry.get(id).unwrap_or_else(|| panic!("no such command: {id}"));
-        let asks = spec.asks.unwrap_or_else(|| panic!("{id} lost its `asks` mark: an agent could run it with always-allow"));
-        assert!(asks(&s, &params), "{id} with {params} must ask the window");
+        match registry.get(id).map(|spec| spec.asks) {
+            None => wrong.push(format!("no such command: {id}")),
+            Some(None) => wrong.push(format!("{id} lost its `asks` mark: an agent could run it with always-allow")),
+            Some(Some(asks)) if !asks(&s, &params) => wrong.push(format!("{id} with {params} must ask the window")),
+            Some(Some(_)) => {}
+        }
     }
+    for (id, params) in must_not_ask() {
+        match registry.get(id).map(|spec| spec.asks) {
+            None => wrong.push(format!("no such command: {id}")),
+            Some(None) => wrong.push(format!("{id} isn't marked `asks_when`")),
+            Some(Some(asks)) if asks(&s, &params) => {
+                wrong.push(format!("{id} with {params} asks, as things are, about nothing that leaves the mailbox"))
+            }
+            Some(Some(_)) => {}
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     done(s);
 }
 
@@ -161,3 +199,4 @@ fn reads_an_agent_does_without_asking_are_not_marked() {
     }
     done(s);
 }
+
