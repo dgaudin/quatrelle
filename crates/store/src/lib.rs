@@ -416,6 +416,21 @@ impl Store {
         s
     }
 
+    /// This cache as a reader has it: the same files, nothing of them written, renamed or removed
+    /// through it (each is refused with an error). AI agents read through one beside the
+    /// window's session, which alone changes the cache: a reading session that saved would write
+    /// over what the window changed since it read.
+    pub fn reading(&self) -> Store {
+        let mut s = self.clone();
+        s.files.reading = true;
+        s
+    }
+
+    /// Whether this is a copy that only reads ([`Store::reading`]).
+    pub fn only_reads(&self) -> bool {
+        self.files.reading
+    }
+
     /// A memory cache's files whose relative path (`a1/folders.json`) `keep` accepts; empty for
     /// a cache on disk.
     pub fn snapshot(&self, keep: impl Fn(&str) -> bool) -> Vec<(String, Vec<u8>)> {
@@ -633,6 +648,7 @@ impl Store {
     /// An account's document gone (from its data file too, which may outlive the account); none
     /// there is no error.
     pub fn remove_account_doc(&self, account: &str, name: &str) -> Result<()> {
+        self.files.may_change().map_err(io_err(&self.root))?;
         let path = self.account_dir(account).join(safe_doc(name));
         match self.files.remove_file(&path) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(io_err(&path)(e)),

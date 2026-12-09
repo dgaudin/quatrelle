@@ -63,12 +63,14 @@ struct Reads {
 
 /// Read for agents off the window's thread: each call gets its own session over the shared
 /// store (as `quatrelle-cli mcp` does when the window is closed), so the window keeps drawing
-/// while bodies are read and parsed.
+/// while bodies are read and parsed. A session that only reads, over a copy of the store that
+/// writes nothing: the window's session alone changes the cache, and a read starts nothing.
 fn read_worker(store: Store, jobs: Receiver<ReadJob>, done: Sender<ReadDone>) {
+    let store = store.reading();
     for job in jobs {
         let tool = job.req.params.get("tool").and_then(Value::as_str).unwrap_or_default().to_string();
         let args = job.req.params.get("args").cloned().unwrap_or_else(|| json!({}));
-        let mut s = Session::open(Some(store.clone()), job.clock);
+        let mut s = Session::open_reading(Some(store.clone()), job.clock);
         s.prefs.agents = true;
         s.prefs.agents_hidden = job.hidden;
         let answer = s.agent_read(&tool, &args);
@@ -536,5 +538,44 @@ mod tests {
         assert_eq!(c.reads.as_ref().map(|r| r.pending), Some(0), "answered");
         let noted: Vec<(String, quatrelle_ui_egui::AgentOutcome)> = app.agents_log().map(|l| (l.what.clone(), l.outcome.clone())).collect();
         assert_eq!(noted, [("list_accounts".to_string(), quatrelle_ui_egui::AgentOutcome::Read)]);
+    }
+
+    /// A read writes nothing in the cache it shares with the window, nor starts anything: no
+    /// account started, no Outbox handed over, no folder counted again and its list written over
+    /// (a folder the window made meanwhile would be lost from it).
+    #[test]
+    fn a_read_writes_nothing_in_the_cache() {
+        let store = Store::memory();
+        assert!(quatrelle_engine::sample::seed_if_empty(&store, 1_791_979_200).unwrap());
+        // Counts on the disk that aren't the folders': a session that starts counts them again.
+        let account = quatrelle_engine::sample::SAMPLE_ACCOUNT;
+        let mut folders = store.load_folders(account).unwrap();
+        for f in &mut folders {
+            f.total = f.total.wrapping_add(7);
+            f.unread = f.unread.wrapping_add(3);
+        }
+        store.save_folders(account, &folders).unwrap();
+        let before = store.snapshot(|_| true);
+        let reads = spawn_reads(store.clone());
+        let read = |tool: &str, args: Value| -> Value {
+            let (req, _rx) = ControlRequest::new("agents.read", json!({"tool": tool, "args": args}));
+            reads.tx.send(ReadJob { req, clock: Clock::new(1_791_979_200, 0), hidden: Vec::new() }).unwrap();
+            let (_, answer) = reads.rx.recv_timeout(Duration::from_secs(30)).expect("the worker answers");
+            answer.unwrap_or_else(|e| panic!("{tool}: {e}"))
+        };
+        read("list_accounts", json!({}));
+        let listed = read("list_messages", json!({"account": account}));
+        let key = listed["messages"][0]["key"].as_str().expect("a message").to_string();
+        read("read_message", json!({"key": key}));
+        read("search_mail", json!({"query": "the"}));
+        read("list_events", json!({}));
+        read("list_tasks", json!({}));
+        // The address book read whole, which a session that saves writes out.
+        let people = read("find_people", json!({"query": "a"}));
+        let email = people[0]["email"].as_str().expect("someone").to_string();
+        read("everything_with", json!({"email": email}));
+        let after = store.snapshot(|_| true);
+        let changed: Vec<&String> = after.iter().filter(|(p, v)| !before.iter().any(|(q, w)| q == p && w == v)).map(|(p, _)| p).collect();
+        assert!(changed.is_empty() && before.len() == after.len(), "written by a read: {changed:?}");
     }
 }

@@ -12,6 +12,7 @@ mod keymap;
 mod listing;
 mod noted;
 mod online_only;
+mod reading;
 mod scratch;
 mod strict;
 

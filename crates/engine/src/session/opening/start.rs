@@ -9,8 +9,26 @@ use super::*;
 impl Session {
     /// A session over a cache. Remote accounts get a `Start` job (password from the keychain).
     pub fn open(store: Option<Store>, clock: Clock) -> Session {
+        let mut s = Session::unopened(store, clock);
+        s.start();
+        s
+    }
+
+    /// A session that only reads the cache, as AI agents' reads beside the window's session do:
+    /// the accounts and their folders, calendars and tasks as the cache has them, and none of an
+    /// opening's work (no account started, no Outbox handed over, no folder counted again, no new
+    /// mail noted, nothing saved). Over [`Store::reading`], nothing it does later writes either.
+    pub fn open_reading(store: Option<Store>, clock: Clock) -> Session {
+        let mut s = Session::unopened(store, clock);
+        s.load_documents();
+        s.load_pim();
+        s
+    }
+
+    /// Every part of a session at its start, nothing read yet.
+    fn unopened(store: Option<Store>, clock: Clock) -> Session {
         let marks = changing::LocalMarks::new(store.clone());
-        let mut s = Session {
+        Session {
             store,
             accounts: Vec::new(),
             view: View::Empty,
@@ -204,7 +222,12 @@ impl Session {
             seed: (clock.now as u64) ^ 0x9E37_79B9_7F4A_7C15 ^ process_random(),
             build_sha: None,
             update: UpdateCheck::NotAsked,
-        };
+        }
+    }
+
+    /// The documents read, the accounts started and the first view shown.
+    fn start(&mut self) {
+        let s = self;
         s.load_documents();
         // Outboxes whose hand-over was cut short, handed over again ahead of the accounts' starts.
         let moves =
@@ -245,7 +268,6 @@ impl Session {
         s.load_smime();
         s.view = s.default_view();
         s.refresh_list();
-        s
     }
 
     /// A session with no cache (tests, previews).

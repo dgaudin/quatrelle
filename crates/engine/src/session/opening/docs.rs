@@ -70,8 +70,10 @@ impl Session {
                 }
             };
             for config in accounts {
-                // Online only: held in memory from the start (anything left on disk goes).
+                // Online only: held in memory from the start (anything left on disk goes). A
+                // cache that's only read is left as it is.
                 if config.keeps_online()
+                    && !store.only_reads()
                     && let Err(e) = store.set_online_only(&config.id, true)
                 {
                     log::warn!("{}: couldn't be kept online only: {e}", config.id);

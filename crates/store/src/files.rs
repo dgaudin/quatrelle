@@ -374,6 +374,8 @@ pub(super) struct Routed {
     /// The folders never written anywhere, by account (its folder name) and folder (its
     /// directory's name): an online archive's.
     pub(super) held_folders: Arc<Mutex<std::collections::BTreeMap<String, std::collections::BTreeSet<String>>>>,
+    /// Nothing is written, renamed or removed through these ([`Store::reading`]).
+    pub(super) reading: bool,
 }
 
 impl Routed {
@@ -384,7 +386,13 @@ impl Routed {
             held: Files::Memory(Arc::default(), Arc::default()),
             online: Arc::default(),
             held_folders: Arc::default(),
+            reading: false,
         }
+    }
+
+    /// Refused when these files are only read ([`Store::reading`]).
+    pub(super) fn may_change(&self) -> io::Result<()> {
+        if self.reading { Err(io::Error::new(io::ErrorKind::PermissionDenied, "this copy of the cache only reads")) } else { Ok(()) }
     }
 
     pub(super) fn held_folders(&self) -> std::sync::MutexGuard<'_, std::collections::BTreeMap<String, std::collections::BTreeSet<String>>> {
@@ -423,11 +431,13 @@ impl Routed {
     }
 
     pub(super) fn write(&self, p: &Path, bytes: &[u8]) -> Result<()> {
+        self.may_change().map_err(io_err(p))?;
         self.at(p).write(p, bytes)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn write_many(&self, items: &[(PathBuf, Vec<u8>)]) -> Result<()> {
+        self.may_change().map_err(io_err(&self.root))?;
         let (held, main): (Vec<_>, Vec<_>) = items.iter().cloned().partition(|(p, _)| std::ptr::eq(self.at(p), &self.held));
         if !held.is_empty() {
             self.held.write_many(&held)?;
@@ -436,14 +446,17 @@ impl Routed {
     }
 
     pub(super) fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.may_change()?;
         self.at(from).rename(from, to)
     }
 
     pub(super) fn remove_file(&self, p: &Path) -> io::Result<()> {
+        self.may_change()?;
         self.at(p).remove_file(p)
     }
 
     pub(super) fn remove_dir_all(&self, p: &Path) -> io::Result<()> {
+        self.may_change()?;
         self.at(p).remove_dir_all(p)
     }
 

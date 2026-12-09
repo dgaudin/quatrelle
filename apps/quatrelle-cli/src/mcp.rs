@@ -150,7 +150,8 @@ impl MailTools {
             // takes as having none: what the store has now must be what the session took, or
             // it's opened again. (`Err(None)`: not read whole yet, for no reason said.)
             let opened = Store::open_packed(&self.root, &self.files).map_err(Some).and_then(|store| {
-                let s = Session::open(Some(store.clone()), crate::clock());
+                // Read only: nothing started, counted again or saved for an agent's read.
+                let s = Session::open_reading(Some(store.reading()), crate::clock());
                 for a in &s.accounts {
                     let folders = store.load_folders(&a.config.id).map_err(Some)?;
                     if folders.len() != a.folders.len() {

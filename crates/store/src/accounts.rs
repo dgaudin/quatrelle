@@ -27,6 +27,7 @@ impl Store {
     /// went; `None` when the account has none (online only, a cache that keeps no data files, or
     /// nothing written yet).
     pub fn set_aside_data_file(&self, account: &str, new_name: &str) -> Result<Option<PathBuf>> {
+        self.files.may_change().map_err(io_err(&self.root))?;
         let plain = !new_name.is_empty()
             && new_name.len() <= 200
             && !new_name.ends_with(['.', ' '])
@@ -145,6 +146,7 @@ impl Store {
     /// written, and the user's own, never removed by Quatrelle. Why not, in plain words, when it
     /// can't be.
     pub fn new_in_place(&self, account: &str, source: &Path) -> std::result::Result<PathBuf, String> {
+        self.files.may_change().map_err(|e| e.to_string())?;
         #[cfg(not(target_arch = "wasm32"))]
         if let Files::Packed(x) = &self.files.main {
             if self.data_file(account).is_some() {
@@ -171,6 +173,8 @@ impl Store {
         if self.is_online_only(account) == on {
             return Ok(());
         }
+        // Its files move: never through a copy that only reads.
+        self.files.may_change().map_err(io_err(&self.root))?;
         let dir = self.account_dir(account);
         let (from, to) = if on { (&self.files.main, &self.files.held) } else { (&self.files.held, &self.files.main) };
         let mut items = Vec::new();
@@ -328,6 +332,7 @@ impl Store {
     /// An account removed, as Outlook removes one: its data file stays where it is, closed and
     /// no one's (returned, when there is one), and what's kept outside data files goes.
     pub fn remove_account(&self, account: &str) -> Result<Option<PathBuf>> {
+        self.files.may_change().map_err(io_err(&self.root))?;
         let _gone = self.removing(account);
         // What was held of its online archive goes with it.
         self.hold_folders(account, &[]);
@@ -349,6 +354,7 @@ impl Store {
     /// cache that keeps no data files). Whatever else reads or writes the account meanwhile
     /// waits for it.
     pub fn compact_data_file(&self, account: &str) -> Result<Option<(u64, u64)>> {
+        self.files.may_change().map_err(io_err(&self.root))?;
         if self.is_online_only(account) {
             return Ok(None);
         }
@@ -371,6 +377,7 @@ impl Store {
     /// again meanwhile). `None` when the account has no data file, or is removed while it runs
     /// (its file isn't made again).
     pub fn recompress_data_file(&self, account: &str, cancel: &AtomicBool, progress: &mut dyn FnMut(Recompressing)) -> Result<Option<Recompressed>> {
+        self.files.may_change().map_err(io_err(&self.root))?;
         if self.is_online_only(account) {
             return Ok(None);
         }
