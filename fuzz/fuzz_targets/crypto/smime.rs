@@ -3,9 +3,10 @@
 //! S/MIME as it arrives: CMS read as a signature (its content carried, or detached over the
 //! tests' text) whose signer is then checked against the test authorities, ML-DSA's among
 //! them; as encrypted mail, the recipients it names and opened with an RSA, an EC and an ML-KEM
-//! test key (KEMRecipientInfo, RFC 9629); as a certificate; as a `.p12` file. The same bytes as
-//! the private key a `.p12` pairs with Pat's ML-DSA certificate (it signs) or ML-KEM one (it
-//! opens mail sent to it).
+//! test key (KEMRecipientInfo, RFC 9629); as a certificate, an authority's on P-256 among them
+//! (as a server's TLS chain is read); as a `.p12` file. The same bytes as the private key a
+//! `.p12` pairs with Pat's ML-DSA certificate (it signs) or ML-KEM one (it opens mail sent to
+//! it).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -74,6 +75,7 @@ fuzz_target!(|input: &[u8]| {
     let _ = smime::cert::info(input);
     let _ = smime::cert::encrypts_to(input);
     let _ = smime::cert::signs(input);
+    let _ = smime::cert::p256_authority(input);
     let _ = smime::read_p12(input, "secret");
     let Some(k) = keys() else { return };
     let roots: Vec<Vec<u8>> = [&k.riley, &k.pat].iter().filter_map(|id| id.chain.last().cloned()).collect();

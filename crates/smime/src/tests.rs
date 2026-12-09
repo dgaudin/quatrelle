@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod authorities;
 mod hostile;
 mod ml_dsa;
 mod ml_kem;

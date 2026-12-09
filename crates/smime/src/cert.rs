@@ -358,6 +358,24 @@ pub fn signs(cert: &[u8]) -> bool {
     *kind == oids::RSA_ENCRYPTION || *kind == oids::EC_PUBLIC_KEY || crate::mldsa::Level::of(kind).is_some()
 }
 
+/// The longest certificate [`p256_authority`] reads. An authority's is a few kilobytes (an
+/// ML-DSA-87 one, the largest, under eight); a server's chain comes before any trust.
+pub const AUTHORITY_READ_MAX: usize = 32 << 10;
+
+/// Whether the certificate `cert` (DER) is an authority's (basicConstraints `cA`) whose key is
+/// ECDSA on P-256, as some intermediates a server sends are: Chrome stops trusting such
+/// authorities on 15 March 2027. Only ever said (File › Info), never decided on. No when it
+/// can't be read, or is longer than [`AUTHORITY_READ_MAX`].
+pub fn p256_authority(cert: &[u8]) -> bool {
+    if cert.len() > AUTHORITY_READ_MAX {
+        return false;
+    }
+    let Ok(c) = parse(cert) else { return false };
+    let key = &c.tbs_certificate().subject_public_key_info().algorithm;
+    let curve = key.parameters.as_ref().and_then(|p| p.decode_as::<ObjectIdentifier>().ok());
+    is_ca(&c) && key.oid == oids::EC_PUBLIC_KEY && curve == Some(oids::P256)
+}
+
 /// Whether a certificate (DER) is a root: issued by itself.
 pub fn self_signed(cert: &[u8]) -> bool {
     parse(cert).is_ok_and(|c| same_name(c.tbs_certificate().subject(), c.tbs_certificate().issuer()))
