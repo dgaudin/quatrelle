@@ -362,11 +362,30 @@ pub(crate) fn blank(st: &mut UiState) {
     }
 }
 
+/// Where a table's row started ([`row`]), for [`row_end`].
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct RowStart {
+    /// The tabs waiting as it started: the cell's of the table around it, for a table in a cell.
+    tabs: u8,
+    /// The runs there were.
+    runs: usize,
+}
+
 /// A table's row starts: its first cell on a line of its own, copied so (a cell to a tab, a row
-/// to a line, as a browser copies a table and a spreadsheet reads it, #393).
-pub(crate) fn row(st: &mut UiState) {
+/// to a line, as a browser copies a table and a spreadsheet reads it, #393). For a table in a
+/// cell, the tab of the cell around it still waits: what the table starts with takes it.
+pub(crate) fn row(st: &mut UiState) -> RowStart {
+    let Some((_, d)) = &mut st.text_selection.cur else { return RowStart::default() };
+    d.breaks = d.breaks.max(1);
+    RowStart { tabs: d.tabs, runs: d.runs.len() }
+}
+
+/// A table's row ends: the tabs its last cells left with nothing after them in the row go, so
+/// what follows the table starts a line, and the next cell of a table around it takes its own
+/// tab alone. Nothing in the row taken, the tabs of the cell around it still wait.
+pub(crate) fn row_end(st: &mut UiState, start: RowStart) {
     if let Some((_, d)) = &mut st.text_selection.cur {
-        (d.breaks, d.tabs) = (d.breaks.max(1), 0);
+        d.tabs = if d.runs.len() == start.runs { start.tabs } else { 0 };
     }
 }
 

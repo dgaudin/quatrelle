@@ -303,7 +303,7 @@ impl Body<'_> {
         };
         let t = st.tokens;
         // Copied a row to a line and a cell to a tab, side by side or stacked (#393).
-        text_selection::row(st);
+        let started = text_selection::row(st);
         if stack {
             for (i, c) in row.iter().enumerate() {
                 if i > 0 {
@@ -338,6 +338,7 @@ impl Body<'_> {
                 }
             });
         }
+        text_selection::row_end(st, started);
     }
 }
 

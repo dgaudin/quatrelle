@@ -139,6 +139,30 @@ fn a_table_is_copied_a_row_to_a_line_and_a_cell_to_a_tab() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The tabs a table's empty cells keep stay in the table: what follows a table whose last cell
+/// is empty starts a line, not a column beside it. A table in a cell keeps the outer table's
+/// columns: one tab before the next cell whatever the inner one's ended with, and one before
+/// what the inner table starts with.
+#[test]
+fn a_tables_empty_last_cell_leaves_no_tab_after_it() {
+    let (mut a, dir) = app("select-table-tabs");
+    let ctx = egui::Context::default();
+    let html = "<html><body><p>Our figures:</p><table border=1><tr><td>Apple</td><td></td></tr></table><p>Banana after</p>\
+        <table border=1><tr><td><table border=1><tr><td>inner</td><td></td></tr></table></td><td>outer</td></tr></table>\
+        <table border=1><tr><td>left</td><td><table border=1><tr><td>nested</td></tr></table></td></tr></table><p>Thanks</p></body></html>";
+    open(&mut a, &ctx, html_message(html));
+    let (area, _) = drawn(&ctx, &mut a, "Our figures:");
+    click(&ctx, &mut a, area.left_top() + egui::vec2(4.0, 8.0), Modifiers::NONE);
+    frame(&ctx, &mut a, vec![key(Key::A, Modifiers::COMMAND)]);
+    let got = copied(&ctx, &mut a, vec![Event::Copy]).expect("copied");
+    let between = |from: &str, to: &str| got.split_once(from).and_then(|(_, rest)| rest.split_once(to)).map(|(gap, _)| gap.to_string());
+    assert_eq!(between("Apple", "Banana after").as_deref(), Some("\n"), "a line after the table: {got:?}");
+    assert_eq!(between("inner", "outer").as_deref(), Some("\t"), "one tab to the outer table's next cell: {got:?}");
+    assert_eq!(between("left", "nested").as_deref(), Some("\t"), "the cell's tab, the inner table in it: {got:?}");
+    assert_eq!(between("nested", "Thanks").as_deref(), Some("\n"), "{got:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// With the message list clicked after the text, Ctrl+A is the list's again: every message.
 #[test]
 fn ctrl_a_in_the_message_list_still_selects_its_messages() {
