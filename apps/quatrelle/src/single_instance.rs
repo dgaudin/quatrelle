@@ -28,7 +28,7 @@
 //! can read the user's private files can already do far more).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -53,6 +53,9 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 /// it waits before each.
 const KEY_TRIES: usize = 5;
 const KEY_WAIT: Duration = Duration::from_millis(40);
+/// Most launches answered at once, each on a thread of its own: one that says nothing holds only
+/// its own until [`TIMEOUT`].
+const MAX_ANSWERING: usize = 8;
 
 /// What this launch does.
 pub enum Claim {
@@ -391,15 +394,40 @@ fn hand_over_once(stream: &UnixStream, socket: &Path, open: &[String]) -> std::i
     if reply == OK { Ok(()) } else { Err(std::io::Error::other("no ok")) }
 }
 
-/// Answer launches on a thread of its own for as long as the process runs.
+/// Answer launches on a thread of its own for as long as the process runs: each launch on a
+/// thread of its own, [`MAX_ANSWERING`] at most, so one that connects and says nothing (it
+/// stopped, or isn't Quatrelle) holds up no other. Answered one after the other, the launch
+/// behind a silent one waited as long as its ask may ([`TIMEOUT`]), gave up and opened a window
+/// of its own.
 fn serve(listener: UnixListener, path: &Path, key: String) -> Claim {
     let server = Server { asks: Arc::default(), path: path.to_path_buf(), key: key.clone() };
-    let answering = Server { asks: Arc::clone(&server.asks), path: path.to_path_buf(), key };
+    let answering = Arc::new(Server { asks: Arc::clone(&server.asks), path: path.to_path_buf(), key });
+    let busy = Arc::new(AtomicUsize::new(0));
     let started = std::thread::Builder::new().name("single-instance".into()).spawn(move || {
         for stream in listener.incoming() {
-            if let Err(e) = stream.and_then(|s| answer(&s, &answering)) {
-                log::warn!("single instance: a launch's ask failed ({e})");
-                std::thread::sleep(Duration::from_millis(100));
+            let stream = match stream {
+                Ok(s) => s,
+                Err(e) => {
+                    log::warn!("single instance: a launch couldn't be taken ({e})");
+                    std::thread::sleep(Duration::from_millis(100));
+                    continue;
+                }
+            };
+            if busy.fetch_add(1, Ordering::AcqRel) >= MAX_ANSWERING {
+                busy.fetch_sub(1, Ordering::AcqRel);
+                log::warn!("single instance: too many launches at once; one is left unanswered");
+                continue;
+            }
+            let (server, done) = (Arc::clone(&answering), Arc::clone(&busy));
+            let spawned = std::thread::Builder::new().name("single-instance-ask".into()).spawn(move || {
+                if let Err(e) = answer(&stream, &server) {
+                    log::warn!("single instance: a launch's ask failed ({e})");
+                }
+                done.fetch_sub(1, Ordering::AcqRel);
+            });
+            if let Err(e) = spawned {
+                busy.fetch_sub(1, Ordering::AcqRel);
+                log::warn!("single instance: no thread to answer a launch ({e})");
             }
         }
     });
@@ -460,6 +488,7 @@ mod tests {
             socket_at("handed"),
             socket_at("lost"),
             socket_at("early"),
+            socket_at("silent2"),
         ] {
             let len = p.as_os_str().len();
             assert!(len < 104, "{len} bytes: {}", p.display());
@@ -571,6 +600,31 @@ mod tests {
             assert_eq!((asked, first.take()), (KEY_TRIES - 1, None));
             first.close();
         }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A connection that says nothing (a launch that stopped, or not Quatrelle) holds up no other:
+    /// the launch after it is answered at once. Before, the running Quatrelle answered one
+    /// connection after the other, each waited for up to [`TIMEOUT`]; the launch behind a silent
+    /// one waited as long, gave up and opened a window of its own (seen on Windows, where a
+    /// launch's connection dropped before it was taken wasn't always seen closed).
+    #[test]
+    fn a_launch_that_says_nothing_holds_up_no_other() {
+        let path = socket("silent2");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let listener = UnixListener::bind(&path).unwrap();
+        let Claim::Primary(first) = serve(listener, &path, "this-runs-key".into()) else { panic!("it answers") };
+        write_key(&path.with_extension("key"), "this-runs-key").unwrap();
+        let silent = UnixStream::connect(&path).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let open = vec!["mailto:ana@x.example".to_string()];
+        let started = std::time::Instant::now();
+        let handed = hand_over(UnixStream::connect(&path).unwrap(), &path, &open, || {});
+        assert!(handed.is_ok(), "{handed:?}");
+        assert!(started.elapsed() < TIMEOUT / 2, "answered after {:?}", started.elapsed());
+        assert_eq!(first.take(), Some(open));
+        drop(silent);
+        first.close();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
