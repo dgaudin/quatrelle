@@ -213,3 +213,102 @@ fn a_draft_on_a_server_without_drafts_makes_the_folder() {
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Without UIDPLUS, a plain `EXPUNGE` removes whatever is marked `\Deleted` in the folder — another
+/// program's mail too. A save that replaces its copy only marks it, and it's expunged when what is
+/// left marked there is only Quatrelle's own copies.
+fn drafts_server_without_uidplus(name: &str) -> (Arc<Mutex<State>>, crate::worker::Pool, Store) {
+    let st = State::new();
+    {
+        let mut s = st.lock().unwrap();
+        s.caps = "IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA";
+        s.boxes.push(Mailbox { name: "Drafts".into(), attr: "\\Drafts", validity: 500, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
+        s.boxes.push(Mailbox { name: "Trash".into(), attr: "\\Trash", validity: 600, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
+    }
+    let (mut pool, store, _log) = online(&st, name);
+    let _ = &mut pool;
+    (st, pool, store)
+}
+
+/// The drafts in `st`'s Drafts, with their flags.
+fn drafts_in(st: &Arc<Mutex<State>>) -> Vec<(u32, Vec<String>, Vec<u8>)> {
+    st.lock().unwrap().mailbox("Drafts").map(|b| b.msgs.iter().map(|m| (m.uid, m.flags.clone(), m.raw.clone())).collect()).unwrap_or_default()
+}
+
+/// Waits until Drafts holds `n` messages.
+fn until_drafts(st: &Arc<Mutex<State>>, n: usize) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while drafts_in(st).len() != n {
+        assert!(Instant::now() < end, "Drafts never held {n}: {:?}", drafts_in(st).iter().map(|m| m.2.clone()).collect::<Vec<_>>());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The draft's raw, version `text`, one Message-ID throughout.
+fn draft_raw(text: &str) -> Vec<u8> {
+    format!("From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: Plans\r\nMessage-ID: <plans@studio.example>\r\n\r\n{text}\r\n")
+        .into_bytes()
+}
+
+#[test]
+fn without_uidplus_another_programs_marked_mail_is_not_expunged() {
+    let (st, mut pool, _store) = drafts_server_without_uidplus("draft-no-uidplus-other");
+    // Another program's message in Drafts, marked deleted, not expunged yet.
+    st.lock().unwrap().add("Drafts", "old", &[r"\Deleted"]);
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft_raw("one"), folder: "Drafts".into(), replaces: None });
+    until_drafts(&st, 2);
+    let uid = drafts_in(&st).iter().find(|m| String::from_utf8_lossy(&m.2).contains("plans@studio.example")).map(|m| m.0).unwrap();
+    let replaces = Some(MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid });
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft_raw("two"), folder: "Drafts".into(), replaces });
+    until_drafts(&st, 3);
+    // Wait for the replace to have been made (the copy marked), then look.
+    eventually("the replaced copy marked", || drafts_in(&st).iter().any(|m| m.0 == uid && m.1.iter().any(|f| f == r"\Deleted")));
+    std::thread::sleep(Duration::from_millis(200));
+    // The replaced copy is only marked deleted; the other program's message is untouched; nothing
+    // was expunged.
+    let msgs = drafts_in(&st);
+    let replaced = msgs.iter().find(|m| m.0 == uid).unwrap();
+    assert!(replaced.1.iter().any(|f| f == r"\Deleted"), "marked: {:?}", replaced.1);
+    assert!(msgs.iter().any(|m| String::from_utf8_lossy(&m.2).contains("old-")), "the other's message is still there");
+    let log = st.lock().unwrap().log.clone();
+    assert!(!log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE") || l.starts_with("UID EXPUNGE")), "no expunge: {log:?}");
+    // The draft deleted for good: still no plain EXPUNGE while the other's mail is marked there.
+    let newest = msgs.iter().max_by_key(|m| m.0).unwrap().0;
+    pool.submit(Job::Apply {
+        account: "a1".into(),
+        op: Op::Expunge { keys: vec![MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid: newest }], tidy: true },
+    });
+    // Wait until the op was applied (the newest copy marked deleted), then look at the log.
+    let end = Instant::now() + Duration::from_secs(20);
+    while !drafts_in(&st).iter().any(|m| m.0 == newest && m.1.iter().any(|f| f == r"\Deleted")) {
+        assert!(Instant::now() < end, "the delete never reached the server: {:?}", drafts_in(&st));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let log = st.lock().unwrap().log.clone();
+    assert!(!log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE") || l.starts_with("UID EXPUNGE")), "still no expunge: {log:?}");
+    assert!(drafts_in(&st).iter().any(|m| String::from_utf8_lossy(&m.2).contains("old-")), "the other's message stays");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+#[test]
+fn without_uidplus_own_copies_go_when_nothing_else_is_marked() {
+    let (st, mut pool, _store) = drafts_server_without_uidplus("draft-no-uidplus-own");
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft_raw("one"), folder: "Drafts".into(), replaces: None });
+    until_drafts(&st, 1);
+    let uid = drafts_in(&st)[0].0;
+    let replaces = Some(MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid });
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft_raw("two"), folder: "Drafts".into(), replaces });
+    // Nothing else marked deleted: the replaced copy went at once, with a plain EXPUNGE. Wait for
+    // the second save to have been processed (two APPENDs) and the copy to be gone.
+    eventually("the second save and its expunge", || {
+        let log = st.lock().unwrap().log.clone();
+        log.iter().filter(|l| l.starts_with("APPEND")).count() >= 2
+            && log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE"))
+            && drafts_in(&st).len() == 1
+    });
+    let log = st.lock().unwrap().log.clone();
+    assert!(log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE")), "expunged: {log:?}");
+    assert!(String::from_utf8_lossy(&drafts_in(&st)[0].2).contains("two"), "the newest alone: {:?}", drafts_in(&st));
+    pool.submit(Job::Remove { account: "a1".into() });
+}

@@ -172,7 +172,10 @@ impl Worker {
                 self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
             } else {
                 match self.conn.as_mut() {
-                    Some(Conn::Imap(c)) => apply_remote_with(c, &op, trash.as_deref()),
+                    Some(Conn::Imap(c)) => {
+                        let drafts = self.folders.iter().find(|f| f.role == FolderRole::Drafts).map(|f| f.path.clone());
+                        copies::apply_leaving_drafts(c, &op, trash.as_deref(), drafts.as_deref())
+                    }
                     Some(Conn::Jmap(c)) => jmap::apply_remote(c, &self.jstate, &op),
                     Some(Conn::Graph(c)) => crate::graph::apply_remote(c, &self.jstate, &op),
                     // Messages the numbering lost are looked for first: left out, the change was

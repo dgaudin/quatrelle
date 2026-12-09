@@ -6,6 +6,7 @@
 use super::*;
 
 mod archive;
+mod copies;
 mod copy_folder;
 mod filing;
 mod pending_drafts;
@@ -206,7 +207,10 @@ impl Worker {
                     let c = self.client()?;
                     c.append(&filed, "\\Draft \\Seen", &raw)?;
                     if let Some(old) = replaces {
-                        expunge_keys(c, &[old], trash.as_deref())?;
+                        // Without UIDPLUS a plain EXPUNGE would take another program's
+                        // marked-deleted mail too: only mark, and expunge when what's left is ours.
+                        let message_id = quatrelle_mime::written_message_id(&raw);
+                        copies::replace_copy(c, &[old], trash.as_deref(), &message_id)?;
                     }
                     Ok(())
                 })();

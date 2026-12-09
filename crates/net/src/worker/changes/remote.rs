@@ -8,7 +8,7 @@ use super::*;
 use crate::imap::uid_set;
 
 /// Group keys by folder, select each folder, and skip keys whose UIDVALIDITY is stale.
-fn by_folder<S: std::io::Read + std::io::Write>(
+pub(super) fn by_folder<S: std::io::Read + std::io::Write>(
     c: &mut Client<S>,
     keys: &[MessageKey],
     mut f: impl FnMut(&mut Client<S>, &str, &str) -> Result<()>,

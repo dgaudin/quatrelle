@@ -671,6 +671,25 @@ impl<S: Read + Write> Client<S> {
         Ok(out)
     }
 
+    /// The messages of the folder marked `\Deleted` besides those of `set` (`UID SEARCH DELETED NOT
+    /// UID set`). A server that answers without saying what it found isn't taken to have found
+    /// nothing: an `EXPUNGE` may go by this.
+    pub fn others_deleted(&mut self, set: &str) -> Result<Vec<u32>> {
+        let rs = self.cmd(&[Part::Text(&format!("UID SEARCH DELETED NOT UID {set}"))])?;
+        if !rs.iter().any(|r| matches!(r, Response::MailboxData(MailboxDatum::Search(_)))) {
+            return Err(NetError::No("the server didn't say which messages are marked deleted".into()));
+        }
+        let mut out = Vec::new();
+        for r in rs {
+            if let Response::MailboxData(MailboxDatum::Search(v)) = r {
+                out.extend(v);
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        Ok(out)
+    }
+
     /// `UID FETCH set (items)` with an optional modifier (`(CHANGEDSINCE n)`).
     pub fn uid_fetch(&mut self, set: &str, items: &str, modifier: &str) -> Result<Vec<Fetched>> {
         if set.is_empty() {
