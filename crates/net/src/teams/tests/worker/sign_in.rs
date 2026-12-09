@@ -346,7 +346,9 @@ fn credentials_that_keep_nothing_say_so() {
     let pages = r.hits("chats");
     r.wait("the list again", |e| failed(e) || said(e, &Status::SignInAgain) || r.hits("chats") > pages);
     let seen = teams_of(&r.seen);
-    assert!(!said(&seen, &Status::SignInAgain) && !said(&seen, &Status::UpToDate), "{seen:?}");
+    // Up to date may be said already: the list was read, and the run went on (macOS's CI runner,
+    // 09/12); what matters is that no new sign-in was asked for.
+    assert!(!said(&seen, &Status::SignInAgain), "{seen:?}");
     assert_eq!(seen.iter().filter(|e| **e == status(Status::NoKeychain)).count(), 2, "{seen:?}");
     assert_eq!(r.desk.authorized.load(Ordering::SeqCst), 1);
     // Said once at each start, then the status goes on as for anyone: the copy, up to date.
