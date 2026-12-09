@@ -113,7 +113,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "at": cursor, "tables": c.table_places().len() }))
         })
         .params(r#"{"html": string (as another program puts it on the clipboard: its tables stay tables, sent as they are), "at"?: number (the character it goes in at; default the end)} (answers {"at": where the cursor goes, "tables": the message's tables})"#)
-        .when(has_compose).asks_when(|_, v| v.get("path").is_some()),
+        .when(has_compose),
         CommandSpec::new("compose.attachItem", "Attach item", "Message › Insert", attach_item)
             .params(r#"{"kind": "message" | "contact" | "event", "id": string}"#)
             .when(has_compose),
@@ -137,7 +137,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("compose.removeAttachment", "Remove attachment", "Message › Insert", remove_attachment).params(r#"{"index": number}"#).when(has_compose),
         CommandSpec::new("compose.saveAttachment", "Save attachment", "Message › Insert", save_compose_attachment)
             .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
-            .when(has_compose),
+            .when(has_compose).asks(),
         CommandSpec::new("compose.send", "Send", "Message", |s, v| {
             s.send_compose(p::bool(v, "allowEmptySubject").unwrap_or(false), p::bool(v, "checked").unwrap_or(false))
         })

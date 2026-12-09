@@ -24,13 +24,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let (name, data) = s.event_file(uid, occurrence, index)?;
             save(&name, &data, v)
         })
-        .params(r#"{"uid": string, "occurrence"?: unix seconds (a series' occurrence), "index": number (its files from 0), "path": string, "open"?: bool (never a program); a file on the server is downloaded first: {"fetching": name}, written when it comes"#),
+        .params(r#"{"uid": string, "occurrence"?: unix seconds (a series' occurrence), "index": number (its files from 0), "path": string, "open"?: bool (never a program); a file on the server is downloaded first: {"fetching": name}, written when it comes"#).asks(),
         CommandSpec::new("contact.saveFile", "Save a file of a contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?;
             let (name, data) = s.card_file(uid, index(v)?)?;
             save(&name, &data, v)
         })
-        .params(r#"{"uid": string, "index": number (their files from 0), "path": string, "open"?: bool (never a program)}"#),
+        .params(r#"{"uid": string, "index": number (their files from 0), "path": string, "open"?: bool (never a program)}"#).asks(),
     ]
 }
 

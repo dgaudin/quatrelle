@@ -26,11 +26,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with Quatrelle", open_mail_file)
             .params(r#"{"path": string (.eml and .msg show the message; .ics and .vcf answer what the file holds, and add nothing)}"#)
             .asks(),
-        CommandSpec::new("file.add", "Add a calendar or contacts file", "Another app › Open with Quatrelle (once agreed to)", add_pim_file).params(
-            r#"{"path": string (.ics adds its events to the calendar, .vcf its people to the contacts; nobody is invited, nothing is replaced)}"#,
-        ),
+        CommandSpec::new("file.add", "Add a calendar or contacts file", "Another app › Open with Quatrelle (once agreed to)", add_pim_file)
+            .params(
+                r#"{"path": string (.ics adds its events to the calendar, .vcf its people to the contacts; nobody is invited, nothing is replaced)}"#,
+            )
+            .asks(),
         CommandSpec::new("file.addToFolder", "Add message files to a folder", "Folder pane (files dropped on a folder)", add_to_folder)
-            .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#),
+            .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#)
+            .asks(),
         // Messages read apart from the folders: an email attached, a message file opened.
         CommandSpec::new("message.openAttached", "Open an attached email", "Reading pane › an attached email (double-click)", |s, v| {
             let index = index_param(v)?;
@@ -44,15 +47,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(LOOSE_KEY),
         CommandSpec::new("loose.forward", "Forward", LOOSE, |s, v| s.answer_loose(&loose_key(v)?, quatrelle_mime::ReplyMode::Forward))
             .params(LOOSE_KEY),
-        CommandSpec::new("loose.save", "Save as email (.eml)", LOOSE, save_loose).params(r#"{"key": string, "path": string}"#),
-        CommandSpec::new("loose.saveAttachment", "Save attachment", LOOSE, save_loose_attachment).params(
-            r#"{"key": string, "index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#,
-        ),
+        CommandSpec::new("loose.save", "Save as email (.eml)", LOOSE, save_loose).params(r#"{"key": string, "path": string}"#).asks(),
+        CommandSpec::new("loose.saveAttachment", "Save attachment", LOOSE, save_loose_attachment)
+            .params(
+                r#"{"key": string, "index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#,
+            )
+            .asks(),
         CommandSpec::new("loose.showPictures", "Show pictures", LOOSE, |s, v| {
             let n = s.show_loose_pictures(&loose_key(v)?)?;
             Ok(json!({"pictures": n}))
         })
-        .params(LOOSE_KEY),
+        .params(LOOSE_KEY)
+        .asks(),
         CommandSpec::new("loose.close", "Close", LOOSE, |s, v| {
             s.close_loose(&loose_key(v)?);
             Ok(json!({}))

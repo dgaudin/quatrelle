@@ -198,9 +198,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("rules.server.run", "Run a server rule now", "Rules", |s, v| {
             s.run_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?)
         })
-        .params(r#"{"account": string, "id": string}"#),
+        .params(r#"{"account": string, "id": string}"#).asks(),
         CommandSpec::new("rules.server.resume", "Run my rules again", "File › Info", |s, v| s.resume_server_rules(p::req_str(v, "account")?))
-            .params(r#"{"account": string (an IMAP account whose rules another program's filters stopped)}"#),
+            .params(r#"{"account": string (an IMAP account whose rules another program's filters stopped)}"#).asks(),
         CommandSpec::new("rules.export", "Export rules", "Home › Rules › Options", |s, v| {
             let path = p::req_str(v, "path")?;
             let bytes = s.rules_file()?;
@@ -224,7 +224,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_rules_now(only, scope)
         })
         .params(r#"{"index"?: number, "inbox"?: bool (the mail already in the Inbox, not the list on screen), "folder"?: string and "account"?: string (the mail already in that folder — the rule's account's, or the current one, when `account` isn't given)}"#)
-            .when(has_account),
+            .when(has_account).asks(),
     ]
 }
 

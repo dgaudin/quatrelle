@@ -17,7 +17,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("webex.settings", "Webex settings", "File › Options › Calendar", settings)
             .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#),
-        CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in).params("(opens the browser to sign in)"),
+        CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in).params("(opens the browser to sign in)").asks(),
         CommandSpec::new("webex.signOut", "Sign out of Webex", "File › Options › Calendar", |s, _| {
             s.prefs.webex_signed_in = false;
             s.prefs.webex_user.clear();
@@ -29,11 +29,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params("()"),
         CommandSpec::new("webex.createMeeting", "Webex meeting", "Appointment › Meeting", create)
-            .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "quiet"?: bool (Webex mails no one)} → {"ask": number}, answered later: see webex_take_answer"#),
+            .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "quiet"?: bool (Webex mails no one)} → {"ask": number}, answered later: see webex_take_answer"#).asks(),
         CommandSpec::new("webex.updateMeeting", "Update Webex meeting", "Appointment › Meeting", update)
-            .params(r#"{"id": string, … as webex.createMeeting}"#),
+            .params(r#"{"id": string, … as webex.createMeeting}"#).asks(),
         CommandSpec::new("webex.deleteMeeting", "Delete Webex meeting", "Appointment › Meeting", delete)
-            .params(r#"{"id": string, "quiet"?: bool} | {"ask": number (its window closed before the answer was taken)}"#),
+            .params(r#"{"id": string, "quiet"?: bool} | {"ask": number (its window closed before the answer was taken)}"#).asks(),
     ]
 }
 

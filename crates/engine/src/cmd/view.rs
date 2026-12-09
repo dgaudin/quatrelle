@@ -460,6 +460,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     if s.agent_command(id).is_err() {
                         return Err(CmdError::Params(format!("`{id}` isn't a command agents may run")));
                     }
+                    if s.registry().get(id).is_some_and(|c| c.asks.is_some()) {
+                        return Err(CmdError::Params(format!("`{id}` is never allowed for good: the window asks before it runs")));
+                    }
                     if !s.prefs.agents_always.iter().any(|x| x == id) && s.prefs.agents_always.len() < crate::session::AGENTS_ALWAYS_MAX {
                         s.prefs.agents_always.push(id.to_string());
                     }
@@ -567,7 +570,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.encrypt_when_possible = p::bool(v, "on").unwrap_or(!s.prefs.encrypt_when_possible);
             Ok(json!({ "on": s.prefs.encrypt_when_possible }))
         })
-        .params(r#"{"on"?: bool (none: switch; on, a new message is encrypted while every recipient can receive it, until Encrypt is chosen)}"#),
+        .params(r#"{"on"?: bool (none: switch; on, a new message is encrypted while every recipient can receive it, until Encrypt is chosen)}"#).asks(),
         CommandSpec::new("view.cleanLinks", "Open links without their tracking", "File › Options › Safety", |s, v| {
             s.prefs.clean_links = p::bool(v, "on").unwrap_or(!s.prefs.clean_links);
             Ok(json!({ "on": s.prefs.clean_links }))
@@ -577,7 +580,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.check_revocation = p::bool(v, "on").unwrap_or(!s.prefs.check_revocation);
             Ok(json!({ "on": s.prefs.check_revocation }))
         })
-        .params(r#"{"on"?: bool (none: switch; on, a signed message's certificate is checked with its authority as it's shown, which tells the authority)}"#),
+        .params(r#"{"on"?: bool (none: switch; on, a signed message's certificate is checked with its authority as it's shown, which tells the authority)}"#).asks(),
         CommandSpec::new("view.senderAddresses", "Show sender addresses in the message list", "File › Options › Safety", |s, v| {
             let show = p::req_str(v, "show")?;
             s.prefs.sender_addresses = crate::SenderAddresses::from_code(show).ok_or_else(|| {
@@ -602,7 +605,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let to = crate::PictureLoading::from_code(value).ok_or_else(|| CmdError::Params(format!("`{value}` isn't ask, known or always")))?;
             s.set_picture_loading(to)
         })
-        .params(r#"{"value": "ask" (only when asked, for a message or a sender)|"known" (also from the people saved in Contacts or written to, and the safe senders)|"always"; mail in Junk Email waits to be asked whatever it says}"#),
+        .params(r#"{"value": "ask" (only when asked, for a message or a sender)|"known" (also from the people saved in Contacts or written to, and the safe senders)|"always"; mail in Junk Email waits to be asked whatever it says}"#).asks(),
         CommandSpec::new("view.meetingBrowser", "Browser for Teams meetings", "File › Options › Applications", |s, v| {
             let path = match v.get("path") {
                 None | Some(Value::Null) => None,
@@ -640,7 +643,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({"trusted": s.prefs.trusted_senders.iter().collect::<Vec<_>>()}))
         })
-        .params(r#"{"address": string, "on"?: bool}"#),
+        .params(r#"{"address": string, "on"?: bool}"#).asks(),
     ]);
     all
 }

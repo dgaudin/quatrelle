@@ -36,10 +36,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         ),
         CommandSpec::new("teams.signIn", "Sign in to Teams", OPTIONS, sign_in)
             .params(r#"{"meetings"?: bool (ask for the permission to make Teams meetings too; asked anyway once it was given)} (opens the browser to sign in)"#)
-            .when(on),
+            .when(on).asks(),
         CommandSpec::new("teams.reopenSignIn", "Reopen the sign-in page", OPTIONS, reopen_sign_in)
             .params("() (while signing in: Microsoft's page opened again)")
-            .when(has_sign_in_page),
+            .when(has_sign_in_page).asks(),
         CommandSpec::new("teams.signOut", "Sign out of Teams", OPTIONS, sign_out)
             .params(r#"{"deleteCopy"?: bool (delete the local copy of the conversations too)}"#)
             .when(signed_in),
@@ -57,40 +57,40 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready),
         CommandSpec::new("teams.send", "Send a message", MODULE, send)
             .params(r#"{"chat": string (a listed conversation's id), "text": string ("" with files or pictures), "bold"?: [[from, to]] (byte ranges of the text, at most 1,000), "italic"?: [[from, to]] (the same), "mentions"?: [[from, to, "user id"]] (at most 50 byte ranges of the text, each a name on one line, apart: the open conversation's members of the organisation), "files"?: [string] (the full paths of files to send with it), "pictures"?: [string] (the full paths of pictures pasted, PNG or JPEG; at most 10 files and pictures together)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.people", "Search the directory", MODULE, people)
             .params(r#"{"query": string (a name or an address, at most 64 characters; "" forgets the people found)}"#)
             .when(ready),
         CommandSpec::new("teams.create", "Start a conversation", MODULE, create)
             .params(r#"{"people": [string] (1 to 20 user ids the directory gave, once each), "topic"?: string (a group's name), "text": string, "bold"?: [[from, to]], "italic"?: [[from, to]], "files"?: [string], "pictures"?: [string] (as teams.send's, no mentions)} (a one-to-one chat there already is opened and the message sent to it; else the conversation is created online and the message sent once it exists)"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.call", "Call", MODULE, call)
             .params(r#"{"video"?: bool} (the open one-to-one or group conversation's other members, in Teams: its link handed to the window)"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.edit", "Edit a message", MODULE, edit)
             .params(r#"{"chat": string (the open conversation), "message": string (one's own message in it), "text": string, "bold"?: [[from, to]], "italic"?: [[from, to]] (as teams.send's), "mentions"?: [[from, to, "user id"]] (as teams.send's, or people the message mentions already)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.delete", "Delete a message", MODULE, delete)
             .params(r#"{"chat": string (the open conversation), "message": string (one's own message in it)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.react", "React to a message", MODULE, react)
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages), "emoji": string (a quick reaction, or one the message shows: set, or taken back when it's the user's)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.retry", "Send again", MODULE, retry)
             .params(r#"{"seq": number (a message of the open conversation that wasn't sent), "local"?: string (its local id, for one numbered 0)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.discard", "Delete a message going out", MODULE, discard)
             .params(r#"{"seq": number (a message going out in the open conversation), "local"?: string (its local id, for one numbered 0)}"#)
             .when(ready),
         CommandSpec::new("teams.openFile", "Open a shared file", MODULE, open_file)
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages), "attachment": string (the id of a file it carries)} (downloaded once, then handed to the window to open)"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.fileGone", "A saved file removed", MODULE, file_gone)
             .params(r#"{"path": string (a file of the open conversation the window was handed, no longer there)} (forgotten, so that the next Open downloads it again; asked again at once when an Open handed it)"#)
             .when(ready),
         CommandSpec::new("teams.openInTeams", "Open in Teams", MODULE, open_in_teams)
             .params("() (the open conversation in Teams, when its link is a Teams chat link)")
-            .when(has_teams_link),
+            .when(has_teams_link).asks(),
         CommandSpec::new("event.teamsMeeting", "Teams meeting", "Appointment › Meeting", meeting)
             .params(r#"{"add": {"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "account": string, "calendar": string} → {"ask": number}, answered later: see teams_meeting_take_answer; or, in a Microsoft 365 mailbox's calendar, {"path": "mailbox"} at once, nothing asked of Teams, signed in or not, nor its permission: the appointment saved with "teamsOnline": true is made a Teams meeting by Exchange Online} | {"remove": {"id": string (a meeting made in this session and never saved)} | {"ask": number (its window closed before the answer was taken)}}"#),
         CommandSpec::new("teams.next", "Next conversation", MODULE, |s, _| step(s, true)).key("Alt+Down").when(in_module),

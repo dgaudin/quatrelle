@@ -85,7 +85,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.delete_folder(&account, p::req_str(v, "folder")?, p::bool(v, "permanent").unwrap_or(false))
         })
         .params(r#"{"folder": string, "permanent"?: bool, "account"?: string}"#)
-        .when(has_account),
+        .when(has_account).asks(),
         CommandSpec::new("folder.favorite", "Show in Favorites", "Folder › Favorites", |s, v| {
             let account = account_param(s, v)?;
             s.set_favorite(&account, p::req_str(v, "folder")?, p::bool(v, "on"))
@@ -199,7 +199,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"path": string, "handed"?: bool (handed to a viewer, not saved: written read-only, marked as from the internet)}"#)
             .when(has_reading).asks(),
         CommandSpec::new("message.headers", "Message headers", "File › Info", message_headers).when(has_reading),
-        CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string, "dir"?: string}"#),
+        CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string, "dir"?: string}"#).asks(),
         CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))
             .params(r#"{"always"?: bool}"#)
             .when(has_reading).asks(),
@@ -289,34 +289,34 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_quick_step(p::str(v, "name"), index)
         })
         .params(r#"{"name"?: string, "index"?: number (from 0)}"#)
-        .on_selection(has_selection),
+        .on_selection(has_selection).asks(),
         CommandSpec::new("quickStep.1", "Quick Step 1", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(0)))
             .key("Mod+Shift+1")
-            .when(step_enabled::<0>),
+            .when(step_enabled::<0>).asks(),
         CommandSpec::new("quickStep.2", "Quick Step 2", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(1)))
             .key("Mod+Shift+2")
-            .when(step_enabled::<1>),
+            .when(step_enabled::<1>).asks(),
         CommandSpec::new("quickStep.3", "Quick Step 3", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(2)))
             .key("Mod+Shift+3")
-            .when(step_enabled::<2>),
+            .when(step_enabled::<2>).asks(),
         CommandSpec::new("quickStep.4", "Quick Step 4", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(3)))
             .key("Mod+Shift+4")
-            .when(step_enabled::<3>),
+            .when(step_enabled::<3>).asks(),
         CommandSpec::new("quickStep.5", "Quick Step 5", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(4)))
             .key("Mod+Shift+5")
-            .when(step_enabled::<4>),
+            .when(step_enabled::<4>).asks(),
         CommandSpec::new("quickStep.6", "Quick Step 6", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(5)))
             .key("Mod+Shift+6")
-            .when(step_enabled::<5>),
+            .when(step_enabled::<5>).asks(),
         CommandSpec::new("quickStep.7", "Quick Step 7", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(6)))
             .key("Mod+Shift+7")
-            .when(step_enabled::<6>),
+            .when(step_enabled::<6>).asks(),
         CommandSpec::new("quickStep.8", "Quick Step 8", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(7)))
             .key("Mod+Shift+8")
-            .when(step_enabled::<7>),
+            .when(step_enabled::<7>).asks(),
         CommandSpec::new("quickStep.9", "Quick Step 9", "Home › Quick Steps", |s, _| s.run_quick_step(None, Some(8)))
             .key("Mod+Shift+9")
-            .when(step_enabled::<8>),
+            .when(step_enabled::<8>).asks(),
         // Search Folders
         CommandSpec::new("searchFolder.list", "Search Folders", "Folder pane › Search Folders", |s, _| Ok(json!(s.prefs.search_folders))),
         CommandSpec::new("searchFolder.create", "New Search Folder", "Folder pane › Search Folders", |s, v| {

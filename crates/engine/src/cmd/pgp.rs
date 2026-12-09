@@ -31,32 +31,32 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let account = account_param(s, v)?;
             s.create_pgp_key(&account)
         })
-        .params(r#"{"account"?: string}"#),
+        .params(r#"{"account"?: string}"#).asks(),
         CommandSpec::new("pgp.extend", "Extend", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.extend_pgp_key(&account, p::req_str(v, "fingerprint")?)
         })
-        .params(r#"{"fingerprint": string (of one of the account's keys, from pgp.keys), "account"?: string}"#),
+        .params(r#"{"fingerprint": string (of one of the account's keys, from pgp.keys), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.backup", "Save a backup", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let fingerprint = p::req_str(v, "fingerprint")?.to_string();
             let passphrase = p::req_str(v, "passphrase")?.to_string();
             s.backup_pgp_key(&account, &fingerprint, &passphrase, p::req_str(v, "path")?)
         })
-        .params(r#"{"fingerprint": string, "passphrase": string (the backup opens with it only), "path": string (an .asc file), "account"?: string}"#),
+        .params(r#"{"fingerprint": string, "passphrase": string (the backup opens with it only), "path": string (an .asc file), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.exportPublic", "Save my public key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let fingerprint = p::str(v, "fingerprint").map(str::to_string);
             s.export_public_key(&account, fingerprint.as_deref(), p::req_str(v, "path")?)
         })
-        .params(r#"{"path": string (an .asc file), "fingerprint"?: string (else the key in use), "account"?: string}"#),
+        .params(r#"{"path": string (an .asc file), "fingerprint"?: string (else the key in use), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.import", "Import OpenPGP key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let passphrase = p::str(v, "passphrase").unwrap_or_default().to_string();
             let data = file(v, 1 << 20)?;
             s.import_pgp_key_data(&account, data, &passphrase)
         })
-        .params(r#"{"path": string (a secret key file: .asc, .gpg, .key), "data"?: [bytes] (the file itself, in place of path), "passphrase"?: string, "account"?: string}"#),
+        .params(r#"{"path": string (a secret key file: .asc, .gpg, .key), "data"?: [bytes] (the file itself, in place of path), "passphrase"?: string, "account"?: string}"#).asks(),
         CommandSpec::new("pgp.keys", "OpenPGP keys", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let card = s.pgp_card(&account);
@@ -69,35 +69,35 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "autocrypt": card.autocrypt,
             }))
         })
-        .params(r#"{"account"?: string}"#).asks(),
+        .params(r#"{"account"?: string}"#),
         CommandSpec::new("pgp.forget", "Remove OpenPGP key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_pgp_key(&account, p::req_str(v, "fingerprint")?)
         })
-        .params(r#"{"fingerprint": string (of one of the account's keys, from pgp.keys; its key ID will do), "account"?: string}"#),
+        .params(r#"{"fingerprint": string (of one of the account's keys, from pgp.keys; its key ID will do), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.use", "Use for sending", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.use_pgp_key(&account, p::req_str(v, "fingerprint")?)
         })
-        .params(r#"{"fingerprint": string (an older key's, from pgp.keys), "account"?: string}"#),
+        .params(r#"{"fingerprint": string (an older key's, from pgp.keys), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.options", "OpenPGP options", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.set_pgp_options(&account, p::bool(v, "autocrypt"))
         })
-        .params(r#"{"autocrypt"?: bool (send the account's public key with its mail, so answers can be encrypted), "account"?: string}"#),
+        .params(r#"{"autocrypt"?: bool (send the account's public key with its mail, so answers can be encrypted), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.importPublic", "Import someone's key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let data = file(v, 8 << 20)?;
             s.import_public_keys_data(&account, &data)
         })
-        .params(r#"{"path": string (a public key file, armored or binary, one key or many), "data"?: [bytes], "account"?: string}"#),
+        .params(r#"{"path": string (a public key file, armored or binary, one key or many), "data"?: [bytes], "account"?: string}"#).asks(),
         CommandSpec::new("pgp.importAttached", "Import key", "Reading pane › Attachments", |s, v| {
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which attachment".into()))?;
             let data = s.attachment_bytes(usize::try_from(index).unwrap_or(usize::MAX))?;
             let account = s.reading.as_ref().map(|r| r.key.account.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
             s.import_public_keys_data(&account, &data)
         })
-        .params(r#"{"index": number (an attached key file of the open message)}"#),
+        .params(r#"{"index": number (an attached key file of the open message)}"#).asks(),
         CommandSpec::new("pgp.known", "People's OpenPGP keys", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let now = s.clock.now;
@@ -118,11 +118,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let account = account_param(s, v)?;
             s.confirm_public_key(&account, p::req_str(v, "email")?, p::req_str(v, "fingerprint")?)
         })
-        .params(r#"{"email": string, "fingerprint": string (the key's, as compared with its owner), "account"?: string}"#),
+        .params(r#"{"email": string, "fingerprint": string (the key's, as compared with its owner), "account"?: string}"#).asks(),
         CommandSpec::new("pgp.forgetPublic", "Forget someone's key", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.forget_public_key(&account, p::req_str(v, "email")?)
         })
-        .params(r#"{"email": string, "account"?: string}"#),
+        .params(r#"{"email": string, "account"?: string}"#).asks(),
     ]
 }

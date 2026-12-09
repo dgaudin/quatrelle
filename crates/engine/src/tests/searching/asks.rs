@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: the commands an agent must never run without the window asking
+//! (`CommandSpec::asks`), whatever "always allow" says. One row per command of the
+//! security review's list; the test fails if any of them loses its mark.
+
+use super::*;
+
+/// Every command that sends, writes, shares, opens, loads or deletes for good, with
+/// parameters that make `asks_when` say yes where the mark is conditional.
+fn must_ask() -> Vec<(&'static str, Value)> {
+    vec![
+        // Mail and invitations.
+        ("compose.send", json!({})),
+        ("mail.delete", json!({"permanent": true})),
+        ("mail.deleteRefused", json!({"keys": ["sample:1:1:INBOX"], "permanent": true})),
+        ("folder.empty", json!({"folder": "INBOX"})),
+        ("rules.add", json!({"rule": {"name": "r", "when": {}, "do": {"forwardTo": ["a@b.c"]}}})),
+        ("rules.set", json!({"rules": []})),
+        ("rules.replaceOutlookCopy", json!({"rules": []})),
+        ("rules.server.save", json!({"account": "sample", "id": "r", "rule": {}})),
+        ("rules.server.enabled", json!({"account": "sample", "id": "r", "enabled": true})),
+        ("rules.server.delete", json!({"account": "sample", "id": "r"})),
+        // Running rules or quick steps executes their actions (they can forward or delete).
+        ("rules.run", json!({})),
+        ("rules.server.run", json!({"account": "sample", "id": "r"})),
+        ("rules.server.resume", json!({"account": "sample"})),
+        ("rules.export", json!({"path": "/tmp/rules.json"})),
+        ("rules.import", json!({"path": "/tmp/rules.json"})),
+        ("quickStep.run", json!({})),
+        ("quickStep.1", json!({})),
+        ("quickStep.2", json!({})),
+        ("quickStep.3", json!({})),
+        ("quickStep.4", json!({})),
+        ("quickStep.5", json!({})),
+        ("quickStep.6", json!({})),
+        ("quickStep.7", json!({})),
+        ("quickStep.8", json!({})),
+        ("quickStep.9", json!({})),
+        // Accounts and passwords.
+        ("account.add", json!({"email": "zoe@example.org", "password": "pw"})),
+        ("account.update", json!({"account": "sample"})),
+        ("account.remove", json!({"account": "sample"})),
+        ("account.setPassword", json!({"account": "sample", "password": "pw"})),
+        ("account.setVacation", json!({"account": "sample", "enabled": true, "text": "away"})),
+        ("account.importPst", json!({"account": "sample", "path": "/tmp/x.pst"})),
+        ("account.exportPst", json!({"account": "sample", "path": "/tmp/x.pst"})),
+        // Folders and their contents.
+        ("folder.delete", json!({"folder": "Archive"})),
+        ("folder.setPermissions", json!({"entries": []})),
+        ("messages.saveAs", json!({"path": "/tmp/m.eml"})),
+        ("message.saveAs", json!({"path": "/tmp/m.eml"})),
+        ("message.exportPdf", json!({"path": "/tmp/m.pdf"})),
+        // Sharing.
+        ("calendar.subscribe", json!({"url": "https://example.org/c.ics"})),
+        ("calendar.share", json!({"email": "a@b.c", "level": "editor"})),
+        ("contacts.share", json!({"email": "a@b.c", "level": "editor"})),
+        // Files: read from disk, written to disk, opened, previewed.
+        ("file.open", json!({"path": "/tmp/m.eml"})),
+        ("file.add", json!({"path": "/tmp/e.ics"})),
+        ("file.addToFolder", json!({"path": "/tmp/m.eml", "folder": "INBOX"})),
+        ("message.openAttached", json!({"index": 0})),
+        ("attachment.save", json!({"index": 0, "path": "/tmp/a.bin"})),
+        ("attachment.saveAll", json!({"dir": "/tmp"})),
+        ("attachment.preview", json!({"index": 0})),
+        ("compose.attach", json!({"path": "/tmp/f.bin"})),
+        ("compose.saveAttachment", json!({"index": 0, "path": "/tmp/a.bin"})),
+        ("loose.save", json!({"key": "sample:1:1:INBOX", "path": "/tmp/x.eml"})),
+        ("loose.saveAttachment", json!({"key": "sample:1:1:INBOX", "index": 0, "path": "/tmp/a.bin"})),
+        ("loose.showPictures", json!({"key": "sample:1:1:INBOX"})),
+        ("event.saveFile", json!({"id": "e1", "path": "/tmp/f.bin"})),
+        ("contact.saveFile", json!({"id": "c1", "path": "/tmp/f.vcf"})),
+        // Keys, certificates, encryption.
+        ("pgp.create", json!({})),
+        ("pgp.extend", json!({"fingerprint": "AB12"})),
+        ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "p", "path": "/tmp/key.asc"})),
+        ("pgp.exportPublic", json!({"path": "/tmp/pub.asc"})),
+        ("pgp.import", json!({"path": "/tmp/key.asc"})),
+        ("pgp.forget", json!({"fingerprint": "AB12"})),
+        ("pgp.use", json!({"fingerprint": "AB12"})),
+        ("pgp.options", json!({"autocrypt": true})),
+        ("pgp.importPublic", json!({"path": "/tmp/pub.asc"})),
+        ("pgp.importAttached", json!({"index": 0})),
+        ("pgp.confirmPublic", json!({"email": "a@b.c", "fingerprint": "AB12"})),
+        ("pgp.forgetPublic", json!({"email": "a@b.c"})),
+        ("security.import", json!({"path": "/tmp/c.p12"})),
+        ("security.findKeys", json!({"module": "/tmp/pkcs11.so"})),
+        ("security.useKey", json!({"index": 0})),
+        ("security.forget", json!({})),
+        ("security.useOlder", json!({"older": "AB:CD"})),
+        ("security.defaults", json!({"sign": true})),
+        ("compose.security", json!({"sign": true})),
+        ("view.encryptWhenPossible", json!({"on": true})),
+        // The security watch's own settings: an agent must not switch them off or re-baseline them.
+        ("security.rules.accept", json!({"account": "sample"})),
+        ("security.rules.trustedDomains", json!({"domains": ["example.org"]})),
+        ("security.watch.rules", json!({"on": false})),
+        ("security.watch.fraud", json!({"on": false})),
+        // Remote content and trust.
+        ("message.showPictures", json!({"on": true})),
+        ("view.pictures", json!({"value": "always"})),
+        ("view.trustSender", json!({"address": "a@b.c"})),
+        ("view.checkRevocation", json!({"on": true})),
+        // Teams and Webex: messages out, programs and browsers opened, meetings made online.
+        ("teams.signIn", json!({})),
+        ("teams.reopenSignIn", json!({})),
+        ("teams.send", json!({"chat": "c", "text": "hi"})),
+        ("teams.create", json!({"people": ["u"], "text": "hi"})),
+        ("teams.call", json!({})),
+        ("teams.edit", json!({"chat": "c", "message": "m", "text": "hi"})),
+        ("teams.delete", json!({"chat": "c", "message": "m"})),
+        ("teams.react", json!({"chat": "c", "message": "m", "emoji": "👍"})),
+        ("teams.retry", json!({"seq": 1})),
+        ("teams.openFile", json!({"chat": "c", "message": "m", "attachment": "a"})),
+        ("teams.openInTeams", json!({})),
+        ("webex.signIn", json!({})),
+        ("webex.createMeeting", json!({"subject": "m"})),
+        ("webex.updateMeeting", json!({"id": "m"})),
+        ("webex.deleteMeeting", json!({"id": "m"})),
+    ]
+}
+
+/// Reads an agent may do without asking: listing keys, certificates, known people.
+const READS: &[&str] =
+    &["pgp.keys", "pgp.known", "security.certificates", "view.readingOptions", "rules.list", "security.rules.audit", "security.rules.journal"];
+
+#[test]
+fn every_command_that_may_leave_the_mailbox_asks_the_window() {
+    let s = sample_session("asks-must-ask");
+    let registry = s.registry();
+    for (id, params) in must_ask() {
+        let spec = registry.get(id).unwrap_or_else(|| panic!("no such command: {id}"));
+        let asks = spec.asks.unwrap_or_else(|| panic!("{id} lost its `asks` mark: an agent could run it with always-allow"));
+        assert!(asks(&s, &params), "{id} with {params} must ask the window");
+    }
+    done(s);
+}
+
+#[test]
+fn reads_an_agent_does_without_asking_are_not_marked() {
+    let s = sample_session("asks-reads");
+    let registry = s.registry();
+    for id in READS {
+        let spec = registry.get(id).unwrap_or_else(|| panic!("no such command: {id}"));
+        assert!(spec.asks.is_none(), "{id} is a read and must not be marked");
+    }
+    done(s);
+}

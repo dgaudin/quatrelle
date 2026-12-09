@@ -23,18 +23,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(
             r#"{"path": string (a .p12 or .pfx file), "data"?: [bytes] (the file itself, in place of path), "kept"?: bool (the one the browser keeps, unlocked), "password"?: string, "account"?: string}"#,
-        ),
+        ).asks(),
         CommandSpec::new("security.findKeys", "Use a smart card", "File › Info › Security", |s, v| {
             let module = if p::bool(v, "keychain") == Some(true) { None } else { Some(p::req_str(v, "module")?.to_string()) };
             s.find_held_keys(module, p::str(v, "pin").map(str::to_string))
         })
-        .params(r#"{"module"?: string (the card's PKCS #11 module: a .dll, .so or .dylib), "keychain"?: bool (the system's keychain instead: macOS), "pin"?: string}"#),
+        .params(r#"{"module"?: string (the card's PKCS #11 module: a .dll, .so or .dylib), "keychain"?: bool (the system's keychain instead: macOS), "pin"?: string}"#).asks_when(|_, v| v.get("module").is_some()),
         CommandSpec::new("security.useKey", "Use this certificate", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which certificate security.findKeys found".into()))?;
             s.use_held_key(&account, usize::try_from(index).unwrap_or(usize::MAX))
         })
-        .params(r#"{"index": number (of what security.findKeys found), "account"?: string}"#),
+        .params(r#"{"index": number (of what security.findKeys found), "account"?: string}"#).asks(),
         CommandSpec::new("security.forget", "Remove certificate", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             match p::str(v, "older") {
@@ -42,12 +42,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 None => s.forget_identity(&account),
             }
         })
-        .params(r#"{"older"?: string (an older certificate's SHA-256, AB:CD:…, from security.certificates; else the one in use), "account"?: string}"#),
+        .params(r#"{"older"?: string (an older certificate's SHA-256, AB:CD:…, from security.certificates; else the one in use), "account"?: string}"#).asks(),
         CommandSpec::new("security.useOlder", "Use for sending", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.use_older_identity(&account, p::req_str(v, "older")?)
         })
-        .params(r#"{"older": string (an older certificate's SHA-256, from security.certificates), "account"?: string}"#),
+        .params(r#"{"older": string (an older certificate's SHA-256, from security.certificates), "account"?: string}"#).asks(),
         CommandSpec::new("security.certificates", "Certificates", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let show = |i: quatrelle_smime::CertInfo| {
@@ -55,12 +55,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             Ok(json!({ "inUse": s.identity(&account).map(show), "older": s.older_identities(&account).into_iter().map(show).collect::<Vec<_>>() }))
         })
-        .params(r#"{"account"?: string}"#).asks(),
+        .params(r#"{"account"?: string}"#),
         CommandSpec::new("security.defaults", "Sign or encrypt new messages", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.set_smime_defaults(&account, p::bool(v, "sign"), p::bool(v, "encrypt"), p::bool(v, "keepSubject"))
         })
-        .params(r#"{"sign"?: bool, "encrypt"?: bool, "keepSubject"?: bool (encrypted mail shows its subject on the way, not "[...]"), "account"?: string}"#),
+        .params(r#"{"sign"?: bool, "encrypt"?: bool, "keepSubject"?: bool (encrypted mail shows its subject on the way, not "[...]"), "account"?: string}"#).asks(),
         CommandSpec::new("compose.security", "Sign and Encrypt", "Message › Options", |s, v| {
             let c = s.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
             let (smime, pgp) = (s.identity(&c.account).is_some(), s.pgp_active(&c.account));
@@ -93,7 +93,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uses = s.compose.as_ref().and_then(|c| s.scheme_for(c));
             Ok(json!({ "sign": sign, "encrypt": encrypt, "scheme": chosen, "uses": uses }))
         })
-        .params(r#"{"sign"?: bool, "encrypt"?: bool, "scheme"?: "auto" | "smime" | "pgp" (with both a certificate and an OpenPGP key: which one; auto, the one every recipient can receive, or a reply's)}"#),
+        .params(r#"{"sign"?: bool, "encrypt"?: bool, "scheme"?: "auto" | "smime" | "pgp" (with both a certificate and an OpenPGP key: which one; auto, the one every recipient can receive, or a reply's)}"#).asks(),
         CommandSpec::new("compose.encryption", "Can it be encrypted?", "Message › Options", |s, _| {
             if s.compose.is_none() {
                 return Err(CmdError::Disabled("no message is being written".into()));
@@ -119,7 +119,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let account = account_param(s, v)?;
             s.watch_accept(&account)
         })
-        .params(r#"{"account"?: string} (« this is me »: the rules as last read become the baseline the audit compares to)"#),
+        .params(r#"{"account"?: string} (« this is me »: the rules as last read become the baseline the audit compares to)"#).asks(),
         CommandSpec::new("security.rules.trustedDomains", "Trusted domains of the account", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let domains = v
@@ -128,7 +128,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .ok_or_else(|| CmdError::Params("`domains` is required: a list of domains".into()))?;
             s.watch_set_trusted(&account, domains)
         })
-        .params(r#"{"domains": [string], "account"?: string} (extra domains of the organisation, so a rule forwarding within them isn't reported)"#),
+        .params(r#"{"domains": [string], "account"?: string} (extra domains of the organisation, so a rule forwarding within them isn't reported)"#).asks(),
         CommandSpec::new("security.rules.journal", "The rule watch's audit journal", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             s.watch_journal_report(&account)
@@ -137,11 +137,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("security.watch.rules", "Watch the server's rules for signs of a compromised mailbox", "File › Info › Security", |s, v| {
             s.set_watch_server_rules(p::bool(v, "on"))
         })
-        .params(r#"{"on"?: bool} (on by default; without `on`, the current value is returned; the periodic read stops, an explicit audit still works)"#),
+        .params(r#"{"on"?: bool} (on by default; without `on`, the current value is returned; the periodic read stops, an explicit audit still works)"#).asks(),
         CommandSpec::new("security.watch.fraud", "Watch bank account numbers and vanished messages", "File › Info › Security", |s, v| {
             s.set_watch_fraud(p::bool(v, "on"))
         })
-        .params(r#"{"on"?: bool} (on by default; without `on`, the current value is returned)"#),
+        .params(r#"{"on"?: bool} (on by default; without `on`, the current value is returned)"#).asks(),
         CommandSpec::new("security.fraud.report", "The fraud watch's findings (bank account numbers, vanished messages)", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             Ok(s.fraud_snapshot(&account))
