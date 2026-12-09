@@ -124,3 +124,36 @@ fn server_finds_for_a_list_or_an_or_are_trusted_on_imap_and_checked_on_exchange(
     assert!(!shown.contains(&"Old figures"), "Exchange's find for a list it wasn't asked is checked here: {shown:?}");
     done(s);
 }
+
+/// Exchange is asked the words of `urgent (plan OR budget)` outside the group alone: what it
+/// finds is checked here against the group, read in what came with the find.
+#[test]
+fn exchange_finds_are_checked_against_an_or_of_words() {
+    let mut s = sample_session("server-or-words");
+    let p = json!({"email": "riley@contoso.example", "password": "pw", "ews": "https://ews.contoso.example/EWS/Exchange.asmx"});
+    let x = s.run("account.add", &p).unwrap()["account"].as_str().unwrap().to_string();
+    s.apply(Event::Folders {
+        account: x.clone(),
+        folders: vec![quatrelle_model::Folder {
+            account: x.clone(),
+            path: "INBOX".into(),
+            role: FolderRole::Inbox,
+            selectable: true,
+            ..Default::default()
+        }],
+    });
+    let found = |uid: u32, subject: &str| Summary {
+        key: MessageKey { account: x.clone(), folder: "INBOX".into(), validity: 1, uid },
+        subject: subject.into(),
+        from: EmailAddress::new("Oana Quill", "oana@contoso.example"),
+        date: s.clock.now,
+        ..Default::default()
+    };
+    let items = vec![found(11, "Urgent: lunch"), found(12, "Urgent: budget")];
+    let q = "urgent (plan OR budget)";
+    s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+    s.apply(Event::Found { account: x.clone(), query: q.into(), items, error: None });
+    let shown: Vec<&str> = s.list.iter().map(|m| m.subject.as_str()).filter(|t| t.starts_with("Urgent")).collect();
+    assert_eq!(shown, ["Urgent: budget"], "neither plan nor budget in the other one");
+    done(s);
+}

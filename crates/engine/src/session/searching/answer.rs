@@ -189,10 +189,11 @@ impl Session {
     }
 
     /// Whether a server's find for the query holds here: the dates, and the parts the server
-    /// wasn't surely asked (checked against the summary; words looked for anywhere are known to
-    /// be there, as the index says).
+    /// wasn't surely asked, read in what came with the find (its subject, addresses and preview;
+    /// nothing vouches for them, as the index does for what it found). One only its body, not
+    /// here, would answer is left out, rather than every find shown.
     pub(crate) fn server_find_holds(full: &Query, recheck: &Query, m: &Summary, awaiting: bool) -> bool {
-        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, indexed: true, awaiting })
+        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, indexed: false, awaiting })
     }
 
     /// A slice more of the search's index (whatever is left, for a search asked for at once), and
