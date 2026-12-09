@@ -179,7 +179,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.archive_by_age(&id)
         })
         .params(r#"{"account"?: string (the IMAP account whose bar offered it: archives the mail counted there, up to 2,000 a day)}"#)
-        .when(has_account),
+        .when(has_account)
+        // Into the Archives account on this computer: checked here, then deleted on the server.
+        .asks(),
         CommandSpec::new("archive.notNow", "Not now", "Message list › Archive bar", |s, v| {
             let id = account_param(s, v)?;
             s.archive_not_now(&id)

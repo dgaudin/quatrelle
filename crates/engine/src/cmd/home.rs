@@ -29,7 +29,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete").params(r#"{"permanent"?: bool}"#).on_selection(can_change_mail).asks_when(deletes_for_good),
         // The mail another mailbox's server wouldn't put in its Deleted Items, deleted for good
         // once the window asked, wherever the list is (by their keys, not the selection).
-        CommandSpec::new("mail.deleteRefused", "Delete for good", "Home › Delete", delete_refused).params(r#"{"keys": [string]}"#).asks_when(deletes_for_good),
+        CommandSpec::new("mail.deleteRefused", "Delete for good", "Home › Delete", delete_refused).params(r#"{"keys": [string]}"#).asks(),
         // Shift+Delete: past Deleted Items (in the Outbox, as Delete: the message isn't sent).
         CommandSpec::new("mail.deleteForGood", "Delete for good", "Home › Delete", |s, _| delete(s, &json!({"permanent": true})))
             .key("Shift+Delete")
@@ -37,10 +37,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .asks(),
         CommandSpec::new("list.rowAction", "A message's own button in the list", "Message list › row", row_action)
             .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin"} (that message alone, what's selected and open kept)"#)
-            .on_selection(can_change_mail).asks_when(row_deletes_for_good),
+            .on_selection(can_change_mail).asks_when(row_asks),
         CommandSpec::new("mail.archive", "Archive", "Home › Delete", |s, _| s.archive_selection())
             .key("Backspace")
-            .on_selection(can_change_mail),
+            .on_selection(can_change_mail)
+            .asks_when(archives_off_the_server),
         CommandSpec::new("mail.ignore", "Ignore conversation", "Home › Delete", |s, _| s.ignore_selection()).on_selection(can_change_mail),
         CommandSpec::new("mail.cleanUp", "Clean up conversation", "Home › Delete › Clean Up", |s, _| {
             let sel = s.selected();
@@ -260,25 +261,48 @@ fn delete_refused(s: &mut Session, v: &Value) -> CmdResult {
     s.delete_keys_for_good(&keys)
 }
 
-/// Whether `mail.delete` with `v` deletes for good, as [`delete`] decides, for agents to be
-/// asked first (issue #281): `permanent`, Deleted Items shown, or a message it deletes (those
-/// `keys` names, else the selection) in Deleted Items already.
-fn deletes_for_good(s: &Session, v: &Value) -> bool {
-    let in_trash =
-        |k: &quatrelle_model::MessageKey| s.account(&k.account).and_then(|a| a.folder(FolderRole::Trash)).is_some_and(|t| t.path == k.folder);
+/// The messages a command on the selection acts on: those `keys` names, else the selection.
+fn targeted(s: &Session, v: &Value) -> Vec<quatrelle_model::MessageKey> {
     let named: Vec<quatrelle_model::MessageKey> = v
         .get("keys")
         .and_then(Value::as_array)
         .map(|k| k.iter().filter_map(Value::as_str).filter_map(quatrelle_model::MessageKey::from_id).collect())
         .unwrap_or_default();
-    let deleted = if named.is_empty() { s.selection.clone() } else { named };
-    p::bool(v, "permanent").unwrap_or(false) || (s.view_role() == Some(FolderRole::Trash) && s.search.is_none()) || deleted.iter().any(in_trash)
+    if named.is_empty() { s.selection.clone() } else { named }
 }
 
-/// Whether `list.rowAction` with `v` deletes for good: its delete, of the message `key` names, as
-/// [`deletes_for_good`] decides.
-fn row_deletes_for_good(s: &Session, v: &Value) -> bool {
-    p::str(v, "action") == Some("delete") && deletes_for_good(s, &json!({"keys": [v.get("key").cloned().unwrap_or(Value::Null)]}))
+/// Whether `mail.delete` with `v` deletes for good, wherever [`delete`] may, for agents to be
+/// asked first (issue #281): `permanent`; the Outbox (its mail taken out, never sent) or Deleted
+/// Items on screen; or a message it deletes (those `keys` names, else the selection) in the
+/// Outbox, or where Delete is for good: Deleted Items, the account's or another mailbox's opened
+/// here, found by a search too, or a mailbox whose server won't keep it
+/// ([`crate::session::AccountState::deletes_for_good`]).
+fn deletes_for_good(s: &Session, v: &Value) -> bool {
+    let shown = |role| s.view_role() == Some(role) && s.search.is_none();
+    let for_good =
+        |k: &quatrelle_model::MessageKey| k.folder == crate::session::OUTBOX || s.account(&k.account).is_some_and(|a| a.deletes_for_good(&k.folder));
+    p::bool(v, "permanent").unwrap_or(false)
+        || (s.view == View::Outbox && s.search.is_none())
+        || shown(FolderRole::Trash)
+        || targeted(s, v).iter().any(for_good)
+}
+
+/// Whether `mail.archive` with `v` takes mail off its server: a message it archives (those
+/// `keys` names, else the selection) in an IMAP account set to archive on this computer, its
+/// copy here checked and then deleted there.
+fn archives_off_the_server(s: &Session, v: &Value) -> bool {
+    targeted(s, v).iter().any(|k| s.archives_here(&k.account))
+}
+
+/// Whether `list.rowAction` with `v` is asked about: its delete or its archive of the message
+/// `key` names, as [`deletes_for_good`] and [`archives_off_the_server`] decide.
+fn row_asks(s: &Session, v: &Value) -> bool {
+    let keys = json!({"keys": [v.get("key").cloned().unwrap_or(Value::Null)]});
+    match p::str(v, "action") {
+        Some("delete") => deletes_for_good(s, &keys),
+        Some("archive") => archives_off_the_server(s, &keys),
+        _ => false,
+    }
 }
 
 pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {

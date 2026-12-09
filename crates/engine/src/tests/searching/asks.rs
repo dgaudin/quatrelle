@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod when;
+
 /// Every command that sends, writes, shares, opens, loads or deletes for good, with
 /// parameters that make `asks_when` say yes where the mark is conditional.
 fn must_ask() -> Vec<(&'static str, Value)> {
@@ -13,7 +15,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Mail and invitations.
         ("compose.send", json!({})),
         ("mail.delete", json!({"permanent": true})),
-        ("mail.deleteRefused", json!({"keys": ["sample:1:1:INBOX"], "permanent": true})),
+        ("mail.deleteRefused", json!({"keys": ["sample:1:1:INBOX"]})),
         ("folder.empty", json!({"folder": "INBOX"})),
         ("rules.add", json!({"rule": {"name": "r", "when": {}, "do": {"forwardTo": ["a@b.c"]}}})),
         ("rules.set", json!({"rules": []})),
@@ -142,6 +144,10 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("task.exportPdf", json!({"path": "/tmp/t.pdf"})),
         ("tasks.exportPdf", json!({"path": "/tmp/t.pdf"})),
         ("calendar.exportPdf", json!({"path": "/tmp/c.pdf"})),
+        // A message going out, gone for good before it went.
+        ("teams.discard", json!({"seq": 1})),
+        // Mail taken off its server, kept in the Archives account on this computer.
+        ("archive.byAge", json!({})),
         // A whole book, list or calendar with all it holds.
         ("book.delete", json!({"account": "sample", "book": "b"})),
         ("taskList.delete", json!({"list": "l"})),
@@ -153,7 +159,11 @@ fn must_ask() -> Vec<(&'static str, Value)> {
 /// what reaches nowhere (the window would ask about everything, and be clicked through).
 fn must_not_ask() -> Vec<(&'static str, Value)> {
     vec![
+        ("mail.delete", json!({})),
+        ("mail.archive", json!({})),
         ("teams.picture", json!({"kind": "photo", "user": "u"})),
+        ("compose.close", json!({})),
+        ("compose.discard", json!({})),
     ]
 }
 

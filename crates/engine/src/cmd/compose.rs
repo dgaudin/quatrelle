@@ -146,7 +146,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .when(can_send_compose).asks(),
         CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients()).when(has_compose),
         CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).key("Mod+S").when(has_compose),
-        CommandSpec::new("compose.discard", "Discard", "Message", discard).when(has_compose),
+        CommandSpec::new("compose.discard", "Discard", "Message", discard)
+            .when(has_compose)
+            // What was written is lost, and its copies in Drafts are deleted for good.
+            .asks_when(|s, _| s.compose_written() || s.compose.as_ref().is_some_and(|c| c.draft.is_some() || !c.saved_id.is_empty())),
         CommandSpec::new("compose.popOut", "Pop out", "Message", |s, _| {
             let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
             c.window = true;
@@ -159,7 +162,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"window": false}))
         })
         .when(has_compose),
-        CommandSpec::new("compose.close", "Close", "Message", close_compose).params(r#"{"save"?: bool (keep it in Drafts; default true)}"#).when(has_compose),
+        CommandSpec::new("compose.close", "Close", "Message", close_compose)
+            .params(r#"{"save"?: bool (keep it in Drafts; default true)}"#)
+            .when(has_compose)
+            // Unsaved, what was written is lost.
+            .asks_when(|s, v| p::bool(v, "save") == Some(false) && s.compose_written()),
         CommandSpec::new("draft.edit", "Edit draft", "Message list › Drafts", |s, v| {
             let k = key_param(s, v)?;
             s.edit_draft(&k)

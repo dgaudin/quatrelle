@@ -85,7 +85,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready).asks(),
         CommandSpec::new("teams.discard", "Delete a message going out", MODULE, discard)
             .params(r#"{"seq": number (a message going out in the open conversation), "local"?: string (its local id, for one numbered 0)}"#)
-            .when(ready),
+            .when(ready).asks(),
         CommandSpec::new("teams.openFile", "Open a shared file", MODULE, open_file)
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages), "attachment": string (the id of a file it carries)} (downloaded once, then handed to the window to open)"#)
             .when(ready).asks(),
