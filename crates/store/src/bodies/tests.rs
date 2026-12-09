@@ -139,3 +139,18 @@ fn the_outbox_moves_to_another_account_each_message_once() {
     assert_eq!(ids("a2"), [9]);
     assert_eq!(s.outbox_hand_over("a2", "a2").unwrap(), 0);
 }
+
+/// A body past the read cap is taken as absent, never read whole or in part: a cache file is
+/// hostile like any other file, and a capped read must not allocate past its cap.
+#[test]
+fn a_body_past_its_read_cap_is_taken_as_absent() {
+    let s = Store::memory();
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    s.write_body(&key, b"small").unwrap();
+    assert_eq!(s.read_body_within(&key, 5), Some(b"small".to_vec()));
+    assert_eq!(s.read_body_within(&key, 64), Some(b"small".to_vec()));
+    assert_eq!(s.read_body_within(&key, 4), None, "past the cap: absent, not a partial read");
+    let missing = MessageKey { uid: 2, ..key.clone() };
+    assert_eq!(s.read_body_within(&missing, 64), None, "not kept: absent");
+    assert_eq!(s.read_body(&key), Some(b"small".to_vec()), "the uncapped read still reads");
+}

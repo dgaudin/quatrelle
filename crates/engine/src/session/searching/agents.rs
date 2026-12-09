@@ -15,9 +15,13 @@ use quatrelle_model::search::{Doc, Query};
 
 use super::*;
 
-/// The most messages whose text one search reads: in the open window, it reads them on the
-/// window's own thread.
+/// The most messages whose text one search reads.
 pub(crate) const TEXTS_READ: usize = 1_000;
+
+/// The most bytes of one message's source an agent's read loads: the most a sync can write
+/// (IMAP's literals are capped at 64 MiB, which the store can't name: it mustn't depend on the
+/// network layer). A body past it is treated as absent, never read whole.
+pub(crate) const BODY_READ_MAX: u64 = 64 << 20;
 
 /// What a search for agents found.
 pub(crate) struct AgentFound {
@@ -29,9 +33,9 @@ pub(crate) struct AgentFound {
 }
 
 impl Session {
-    /// The message's source as kept on this computer, or `None`.
+    /// The message's source as kept on this computer, at most [`BODY_READ_MAX`] bytes, or `None`.
     pub(crate) fn body_raw(&self, key: &quatrelle_model::MessageKey) -> Option<Vec<u8>> {
-        self.store.as_ref().and_then(|s| s.read_body(key))
+        self.store.as_ref().and_then(|s| s.read_body_within(key, BODY_READ_MAX))
     }
 
     /// Search `folders` (account, path) for `query`, as the search box does.

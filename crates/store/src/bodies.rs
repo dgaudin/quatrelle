@@ -25,6 +25,27 @@ impl Store {
         self.files.read(&self.body_path(key)).ok()
     }
 
+    /// [`Store::read_body`], at most `max` bytes: a body past the cap is treated as absent (with
+    /// a warning), never read whole — a cache file is hostile like any other file, and an agent's
+    /// read must not make the window hold hundreds of megabytes to parse them.
+    pub fn read_body_within(&self, key: &MessageKey, max: u64) -> Option<Vec<u8>> {
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = self.body_path(key);
+        match self.files.read_within(&path, max) {
+            Ok(raw) => Some(raw),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) if e.kind() == io::ErrorKind::FileTooLarge => {
+                log::warn!("{}: past the {} bytes read for it, taken as absent", path.display(), max);
+                None
+            }
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+                log::warn!("{}: damaged, taken as missing: {e}", path.display());
+                None
+            }
+            Err(_) => None,
+        }
+    }
+
     /// How many message sources were read since the cache opened (clones count together): a
     /// search that needs none can be shown to read none.
     pub fn reads(&self) -> u64 {

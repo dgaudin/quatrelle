@@ -8,14 +8,16 @@
 //! `quatrelle-cli mcp` finds it before each tool call. Turned off, or as Quatrelle closes, it stops
 //! listening and the file goes.
 //!
-//! Each request is handed to the window ([`MailApp::agent_request`]): reading answers at once; a
-//! command waits for the user's Allow or Deny, its reply sent once they answered; a picture of
-//! the window is taken over the next frames. Quatrelle's own switch decides, not the ArtCraft
-//! Launcher's list of Craft apps (Quatrelle isn't one of them).
+//! Each request is answered where it belongs: a read (`agents.read`) goes to a worker thread of
+//! its own, so parsing message bodies never blocks the window's thread; a command or the
+//! window's state is handed to the window ([`MailApp::agent_request`]), and waits for the user's
+//! Allow or Deny, its reply sent once they answered; a picture of the window is taken over the
+//! next frames. Quatrelle's own switch decides, not the ArtCraft Launcher's list of Craft apps
+//! (Quatrelle isn't one of them).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,9 @@ use craft_control::agents::{
 };
 use craft_control::server::{Hub, Protocol, Stop, Summary, Waits};
 use craft_control::{ControlRequest, Effect};
+use quatrelle_engine::Session;
+use quatrelle_engine::model::dates::Clock;
+use quatrelle_engine::store::Store;
 use quatrelle_ui_egui::{AgentAnswer, MailApp};
 use serde_json::{Value, json};
 
@@ -33,6 +38,59 @@ const MAX_LINE: usize = 4 << 20;
 const SHOTS_MAX: usize = 4;
 /// How long a command waits for the user's answer: then it's refused, nothing run.
 const ASK_WAIT: Duration = Duration::from_secs(600);
+/// The most reads (`agents.read`) waiting for the worker thread at once.
+const READS_MAX: usize = 8;
+
+/// An `agents.read` handed to the worker thread: reading a folder can parse many message bodies,
+/// and that never runs on the window's own thread. The window's store is shared (a second store
+/// on the same folder would be refused), with the accounts kept from agents as the window has
+/// them now, not as they were last saved.
+struct ReadJob {
+    req: ControlRequest,
+    clock: Clock,
+    hidden: Vec<String>,
+}
+
+/// A read finished on the worker thread, ready to answer.
+type ReadDone = (ControlRequest, Result<Value, String>);
+
+/// The worker the reads go to.
+struct Reads {
+    tx: Sender<ReadJob>,
+    rx: Receiver<ReadDone>,
+    pending: usize,
+}
+
+/// Read for agents off the window's thread: each call gets its own session over the shared
+/// store (as `quatrelle-cli mcp` does when the window is closed), so the window keeps drawing
+/// while bodies are read and parsed.
+fn read_worker(store: Store, jobs: Receiver<ReadJob>, done: Sender<ReadDone>) {
+    for job in jobs {
+        let tool = job.req.params.get("tool").and_then(Value::as_str).unwrap_or_default().to_string();
+        let args = job.req.params.get("args").cloned().unwrap_or_else(|| json!({}));
+        let mut s = Session::open(Some(store.clone()), job.clock);
+        s.prefs.agents = true;
+        s.prefs.agents_hidden = job.hidden;
+        let answer = s.agent_read(&tool, &args);
+        let _ = done.send((job.req, answer));
+    }
+}
+
+/// The worker for `store`, if it could be started.
+fn spawn_reads(store: Store) -> Reads {
+    let (tx, jobs) = channel::<ReadJob>();
+    let (done_tx, rx) = channel::<ReadDone>();
+    std::thread::Builder::new()
+        .name("quatrelle-agent-reads".into())
+        .spawn(move || read_worker(store, jobs, done_tx))
+        .map(|_| Reads { tx, rx, pending: 0 })
+        .unwrap_or_else(|e| {
+            log::warn!("AI agents: no worker thread for reads ({e})");
+            let (tx, _jobs) = channel::<ReadJob>();
+            let (_done, rx) = channel::<ReadDone>();
+            Reads { tx, rx, pending: usize::MAX }
+        })
+}
 
 /// The data folder the token file goes in, for `craft-control`'s [`craft_control::auth::App`].
 static DATA: OnceLock<PathBuf> = OnceLock::new();
@@ -99,6 +157,8 @@ pub(crate) struct Channel {
     asking: Vec<(u64, ControlRequest, Instant)>,
     /// Pictures of the window asked for and not taken yet.
     shots: Arc<AtomicUsize>,
+    /// The worker the reads (`agents.read`) go to, so the window's thread stays free.
+    reads: Option<Reads>,
     /// It couldn't listen: not tried again until the setting changes.
     failed: bool,
 }
@@ -119,7 +179,7 @@ impl Channel {
                 }
             }
         }
-        Channel { dir, listening: None, asking: Vec::new(), shots: Arc::default(), failed: false }
+        Channel { dir, listening: None, asking: Vec::new(), shots: Arc::default(), reads: None, failed: false }
     }
 
     /// Each frame: listening as the setting says, requests handed to the window, answers sent.
@@ -136,7 +196,20 @@ impl Channel {
         }
         self.answer_decided(app);
         self.withdraw_stale(app);
+        // Reads finished off the window's thread are answered now.
+        if let Some(reads) = &mut self.reads {
+            while let Ok((req, answer)) = reads.rx.try_recv() {
+                reads.pending = reads.pending.saturating_sub(1);
+                reply(&req, answer);
+            }
+        }
         let Some(l) = &self.listening else { return };
+        // The reads' worker shares the window's store; started once listening does.
+        if self.reads.is_none()
+            && let Some(store) = app.session.store.clone()
+        {
+            self.reads = Some(spawn_reads(store));
+        }
         let requests: Vec<ControlRequest> = l.requests.try_iter().take(64).collect();
         for req in requests {
             // One the agent cancelled on its way here isn't run (the channel answered it).
@@ -144,6 +217,25 @@ impl Channel {
                 continue;
             }
             req.started.store(true, Ordering::Release);
+            // A read goes to the worker thread: reading and parsing bodies never blocks the
+            // window's own thread.
+            if req.method == "agents.read" {
+                let store = app.session.store.clone();
+                match (&mut self.reads, store) {
+                    (Some(reads), Some(_)) if reads.pending < READS_MAX => {
+                        reads.pending += 1;
+                        let answer = req.reply.clone();
+                        let job = ReadJob { req, clock: app.session.clock, hidden: app.session.prefs.agents_hidden.clone() };
+                        if reads.tx.send(job).is_err() {
+                            reads.pending -= 1;
+                            let _ = answer.send(json!({"ok": false, "error": "the reads' worker is gone"}));
+                        }
+                    }
+                    (Some(_), _) => reply(&req, Err("too many reads are waiting: try again in a moment".into())),
+                    _ => reply(&req, Err("no data folder to read".into())),
+                }
+                continue;
+            }
             if req.method == "ui.screenshot" {
                 if self.shots.load(Ordering::Acquire) >= SHOTS_MAX {
                     reply(&req, Err("too many pictures of the window are waiting".into()));
@@ -220,6 +312,9 @@ impl Channel {
     /// Stop listening: the connection file and the token go, and every request still waiting is
     /// refused.
     pub(crate) fn stop(&mut self) {
+        // The reads' worker goes with the channel: its queue closes, and what was still reading
+        // is answered by the hub's stop like any other open request.
+        self.reads = None;
         let Some(l) = self.listening.take() else { return };
         // Answered first: stopping ends the connections they'd be answered on (once the port is
         // closed, which gives the answers time to go out).
@@ -384,5 +479,21 @@ mod tests {
         shots.store(1, Ordering::Release);
         keep_painting(&shots, &ctx);
         assert_eq!(*asked.lock().unwrap(), [Duration::from_millis(30)], "a picture on its way");
+    }
+
+    /// A read handed to the worker comes back answered, off the window's thread: the worker gets
+    /// its own session over the shared store, with the accounts kept from agents as they are now.
+    #[test]
+    fn a_read_goes_to_the_worker_and_comes_back_answered() {
+        let mut reads = spawn_reads(Store::memory());
+        assert_eq!(reads.pending, 0);
+        let (req, _rx) = ControlRequest::new("agents.read", json!({"tool": "list_accounts", "args": {}}));
+        reads.tx.send(ReadJob { req, clock: Clock::default(), hidden: vec!["kept".into()] }).unwrap();
+        reads.pending += 1;
+        let (answered, result) = reads.rx.recv_timeout(Duration::from_secs(30)).expect("the worker answers");
+        assert_eq!(answered.method, "agents.read");
+        let result = result.expect("an empty store reads as no accounts");
+        assert!(result.as_array().is_some_and(|a| a.is_empty()), "{result}");
+        drop(reads.tx);
     }
 }

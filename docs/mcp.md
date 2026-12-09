@@ -12,7 +12,9 @@ Nothing reaches Quatrelle until you let agents in: **File › Options › AI age
 Quatrelle**. While it's on, Quatrelle listens on a loopback port of its own (never the network),
 behind a token made afresh each time in a file only you can read, and says where in its data
 folder (`agent-connection.json`: the port, its process id and the token file; no secret). Turned
-off, or as Quatrelle closes, it stops listening and those files go.
+off, or as Quatrelle closes, it stops listening and those files go. The switch is a setting in
+Quatrelle's data folder like every other: a data folder taken from elsewhere arrives with whatever
+its own switch says — after opening a folder you didn't create, check **File › Options › AI agents**.
 
 Agents then read. To let them ask to run commands too, turn on **Let AI agents ask to run
 commands** beside it. With several accounts, **Accounts AI agents read** has a switch for each:
@@ -51,7 +53,7 @@ it, as the Quatrelle beside it does: give its full path as the command.
 
 | Quatrelle | What the tools do |
 |---|---|
-| Open, agents let in | Everything below, on the mail as the window has it. A command waits for your answer in the window. |
+| Open, agents let in | Everything below, on the mail as the window has it. Reading (`agents.read`) is answered by a worker thread of its own, so the window keeps drawing while message bodies are read and parsed; a command waits for your answer in the window. |
 | Open, agents not let in | Nothing: the data folder is Quatrelle's, and the tools say to let agents in. |
 | Closed, agents let in | The reading tools read the data folder here, with your settings (the accounts kept from agents), each call on its own: the folder is let go of between calls, so Quatrelle opens as usual and takes the next one. Nothing runs: Quatrelle isn't started for an agent. |
 | Closed, agents not let in | Nothing. |
@@ -86,15 +88,24 @@ allow** (that command, from then on), or **Deny**. The call waits for your answe
 most (then nothing runs), and the agent's other calls wait with it; Deny is the agent's answer.
 A command that may no longer run by the time you answer (agents not let ask any more, an account
 kept meanwhile) isn't run, nor one the agent took back. **Always allow every command** lets agents run
-every command without asking, but these, still asked about unless you always allow one on its own:
-sending mail or invitations to other people (a message, automatic replies, a meeting's invitations,
-changes or cancellation, an answer to one); adding or changing an account, its servers, password or
-addresses (a password could go to another server, mail be copied out); the web (a calendar subscribed
-to, web pictures shown, which tell the sender); certificates, keys and how mail is encrypted; saving
-a file, or attaching one from disk; sharing a folder or setting a rule that forwards or redirects;
-opening an attachment or a link, which launches a program; and deleting for good (an account,
-Deleted Items or Junk emptied, a folder, mail in Deleted Items). An event with no guests mails nobody,
-so it runs. **File › Options › AI agents** lists the commands agents run
+almost every command without asking — but these are *always* asked about, and can never be put in
+"always allow" on their own either: sending mail or invitations to other people (a message,
+automatic replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams
+message or call); adding or changing an account, its servers, password or addresses (a password
+could go to another server, mail be copied out); the web (a calendar subscribed to, web pictures
+shown or a sender trusted, which tell the sender, a certificate's revocation checked, a Teams or
+Webex sign-in, meeting or other change online); certificates, keys and how mail is encrypted
+(importing, exporting — a private key backup included —, choosing, confirming, forgetting, the
+defaults); reading a file from disk or writing one (`.ics`/`.vcf`/`.eml`/`.msg`/`.pst` imports,
+exports, saving messages, attachments, event or contact files, `saveAs`); sharing (a folder's
+permissions, a calendar, an address book); setting a rule that forwards or redirects, or *running*
+one (a rule or a Quick Step runs its actions, which can forward, move or delete); opening an
+attachment or a link, which launches a program; changing the security watch's own settings (its
+baseline, trusted domains, on/off); and deleting for good (Deleted Items or Junk emptied, a folder,
+mail in Deleted Items). An event with no guests mails nobody, so it runs. The asking window says in
+words what the command is about — whom a message goes to and its subject, where a file goes, whom a
+folder is shared with, which rule runs — and never shows a password, passphrase, PIN or token in
+its details. **File › Options › AI agents** lists the commands agents run
 without asking, each with **Forget**; agents can't change these settings themselves.
 **File › Info › What AI agents did** lists what they read and ran lately (pictures of the window
 and `inspect` too) and what came of it.
@@ -114,3 +125,9 @@ the token from the file it names. Each gets one reply, `{"ok": true, "result": �
 | `engine.execute` | `{command, params}` | As `execute_command`: answered once you decide. |
 | `ui.inspect` | | As `inspect`. |
 | `ui.screenshot` | | `{png, width, height}`, the picture base64. |
+
+A request with a wrong or missing token is refused with an explicit `unauthorized` answer, then the
+connection is closed and drained for half a second (so a reset doesn't reach the client first).
+The port is loopback-only and the token 256 bits from the system's random source, compared in
+constant time; the refusal is deliberately explicit rather than indistinguishable from a closed
+port — anyone who can reach this port is already on this machine.
