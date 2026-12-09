@@ -116,7 +116,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.complete_task(p::req_str(v, "uid")?, p::bool(v, "done").unwrap_or(true))
         })
         .params(r#"{"uid": string, "done"?: bool (false: not complete again; default true)}"#),
-        CommandSpec::new("task.delete", "Delete task", "Tasks", |s, v| s.delete_task(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#),
+        CommandSpec::new("task.delete", "Delete task", "Tasks", |s, v| s.delete_task(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#).asks(),
         CommandSpec::new("task.move", "Move task", "Tasks › Home › Actions", |s, v| s.move_task(p::req_str(v, "uid")?, p::req_str(v, "list")?))
             .params(r#"{"uid": string, "list": string (a task.lists id: an account's own list or one of its others)} (where its server keeps it, or to another account, the task gets a uid of its own)"#),
         CommandSpec::new("task.categorize", "Categorize", "Tasks › Home › Tags", |s, v| {

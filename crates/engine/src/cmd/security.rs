@@ -152,6 +152,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let on = p::bool(v, "on").unwrap_or(true);
             s.watch_set_associated(&account, on)
         })
-        .params(r#"{"on"?: bool (default true), "account"?: string} (FindItem Traversal=Associated for IPM.Rule.*; off by default)"#),
+        .params(r#"{"on"?: bool (default true), "account"?: string} (FindItem Traversal=Associated for IPM.Rule.*; off by default)"#)
+        // Off, the rules the server hides are no longer watched.
+        .asks_when(|_, v| p::bool(v, "on") == Some(false)),
     ]
 }

@@ -20,7 +20,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"title": string (one line, at most 200 characters), "text": string, "html"?: string (its look: bold, colours, lists, links; the text then comes from it; pictures are left out), "was"?: string (its title before, renamed)}"#,
         ),
         CommandSpec::new("templates.remove", "Delete template", "Message › Include › My templates", |s, v| s.remove_template(p::req_str(v, "title")?))
-            .params(r#"{"title": string}"#),
+            .params(r#"{"title": string}"#)
+            .asks(),
         CommandSpec::new("compose.insertTemplate", "Insert template", "Message › Include › My templates", |s, v| {
             let at = p::u64(v, "at").and_then(|n| usize::try_from(n).ok());
             s.insert_template(p::req_str(v, "title")?, at)

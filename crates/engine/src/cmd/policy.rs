@@ -47,10 +47,13 @@ fn pair(kind: PolicyKind) -> [CommandSpec; 2] {
                 s.policy_selection(PolicyKind::Retention, tag_param(v)?)
             })
             .params(r#"{"tag": string (one of the server's retention policy tags) | null (as its folder)}"#)
-            .when(|s| can_set_on_mail(s, PolicyKind::Retention)),
+            .when(|s| can_set_on_mail(s, PolicyKind::Retention))
+            // The server may delete the mail when the tag (or its folder's) says so.
+            .asks(),
             CommandSpec::new("folder.retentionPolicy", "Retention policy", "Folder", |s, v| on_folder(s, v, PolicyKind::Retention))
                 .params(r#"{"folder": string, "tag": string (one of the server's retention policy tags) | null (as its parent), "account"?: string}"#)
-                .when(|s| can_set_on_folder(s, PolicyKind::Retention)),
+                .when(|s| can_set_on_folder(s, PolicyKind::Retention))
+                .asks(),
         ],
     }
 }

@@ -149,3 +149,16 @@ fn archiving_on_this_computer_asks() {
     done(s);
 }
 
+/// Fewer sender addresses shown than now is asked (a stranger's hides better behind a familiar
+/// name); as many or more isn't.
+#[test]
+fn showing_fewer_sender_addresses_asks() {
+    let mut s = sample_session("asks-sender-addresses");
+    assert!(!asks(&s, "view.senderAddresses", &json!({"show": "never"})), "as it is");
+    assert!(!asks(&s, "view.senderAddresses", &json!({"show": "always"})), "more shown");
+    s.run("view.senderAddresses", &json!({"show": "always"})).unwrap();
+    assert!(asks(&s, "view.senderAddresses", &json!({"show": "strangers"})), "fewer shown");
+    assert!(asks(&s, "view.senderAddresses", &json!({"show": "never"})), "none shown");
+    assert!(!asks(&s, "view.senderAddresses", &json!({"show": "always"})), "as it is");
+    done(s);
+}

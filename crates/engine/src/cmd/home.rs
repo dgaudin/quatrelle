@@ -80,16 +80,22 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.move_selection(MoveTarget::Role(FolderRole::Inbox))
         })
         .params(r#"{"always"?: bool}"#)
-        .on_selection(can_change_mail),
+        .on_selection(can_change_mail)
+        // Always: the sender made safe.
+        .asks_when(|_, v| p::bool(v, "always") == Some(true)),
         // Home › Delete › Junk
         CommandSpec::new("junk.blockSender", "Block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Blocked, false))
             .on_selection(can_change_mail),
+        // A safe sender's mail skips Junk and the scam check, and its web pictures load (which
+        // tells the sender it was read).
         CommandSpec::new("junk.neverBlockSender", "Never block sender", "Home › Delete › Junk", |s, _| s.junk_list_selection(JunkList::Safe, false))
-            .on_selection(has_selection),
+            .on_selection(has_selection)
+            .asks(),
         CommandSpec::new("junk.neverBlockDomain", "Never block sender's domain", "Home › Delete › Junk", |s, _| {
             s.junk_list_selection(JunkList::Safe, true)
         })
-        .on_selection(has_selection),
+        .on_selection(has_selection)
+        .asks(),
         CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| {
             Ok(json!({"blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
         }),
@@ -102,7 +108,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let entry = s.set_junk_entry(which, p::req_str(v, "entry")?, p::bool(v, "on").unwrap_or(true))?;
             Ok(json!({"entry": entry, "blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
         })
-        .params(r#"{"list": "blocked"|"safe", "entry": string (an address or @domain), "on"?: bool}"#),
+        .params(r#"{"list": "blocked"|"safe", "entry": string (an address or @domain), "on"?: bool}"#)
+        // A sender made safe, or a blocked one let through again.
+        .asks_when(|_, v| match p::str(v, "list") {
+            Some("blocked") => p::bool(v, "on") == Some(false),
+            Some("safe") => p::bool(v, "on") != Some(false),
+            _ => true,
+        }),
         // Home › Respond
         CommandSpec::new("mail.reply", "Reply", "Home › Respond", |s, _| s.reply_compose(ReplyMode::Reply)).key("Mod+R").when(has_reading),
         CommandSpec::new("mail.replyAll", "Reply all", "Home › Respond", |s, _| s.reply_compose(ReplyMode::ReplyAll)).key("Mod+Shift+R").when(has_reading),

@@ -284,7 +284,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.confirm_permanent_delete = p::bool(v, "on").unwrap_or(!s.prefs.confirm_permanent_delete);
             Ok(json!({"on": s.prefs.confirm_permanent_delete}))
         })
-        .params(r#"{"on"?: bool}"#),
+        .params(r#"{"on"?: bool}"#)
+        // Off, mail is deleted for good without a word.
+        .asks_when(|s, v| !p::bool(v, "on").unwrap_or(!s.prefs.confirm_permanent_delete)),
         CommandSpec::new("view.notifications", "Desktop notifications", "File › Options › Mail", |s, v| {
             s.prefs.notify = p::bool(v, "on").unwrap_or(!s.prefs.notify);
             Ok(json!({"on": s.prefs.notify}))
@@ -330,7 +332,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.set_webex_room(url, text("was")?, text("name")?, room_lines(v)?, remove)?;
             Ok(json!({"rooms": s.prefs.webex_rooms}))
         })
-        .params(r#"{"url": "https://<site>.webex.com/meet/<name>", "was"?: string (the link it had: that room's link changes, in its place), "name"?: string (required for a new room; at most 80 characters), "details"?: string ("\n" between its lines) | [string] (at most 20 lines of 200 characters, copied into the notes after the link), "remove"?: bool (takes the room with that link out)} → {"rooms": [{"name", "url", "details"}]} (adds a room at the end, changes the one with that link, or removes it; the rooms the appointment window's Webex Meeting button offers)"#),
+        .params(r#"{"url": "https://<site>.webex.com/meet/<name>", "was"?: string (the link it had: that room's link changes, in its place), "name"?: string (required for a new room; at most 80 characters), "details"?: string ("\n" between its lines) | [string] (at most 20 lines of 200 characters, copied into the notes after the link), "remove"?: bool (takes the room with that link out)} → {"rooms": [{"name", "url", "details"}]} (adds a room at the end, changes the one with that link, or removes it; the rooms the appointment window's Webex Meeting button offers)"#)
+        // The link every invitation sent with that room carries.
+        .asks(),
         CommandSpec::new("calendar.teamsMeetingForGuests", "Make every meeting with guests a Teams meeting", "File › Options › Calendar", |s, v| {
             s.prefs.teams_meeting_for_guests = p::bool(v, "on").unwrap_or(!s.prefs.teams_meeting_for_guests);
             Ok(json!({"on": s.prefs.teams_meeting_for_guests}))
@@ -385,14 +389,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.set_scam_check(p::bool(v, "enabled"), accounts, p::i64(v, "dailyCap"))
         })
-        .params(r#"{"enabled"?: bool (needs a server and a model set), "accounts"?: [string] (the accounts it applies to, any with a server; turned on with none chosen: the Exchange ones, else all of them), "dailyCap"?: number (1 to 2000 messages a day, 200 by default)} → {"enabled", "accounts", "dailyCap"}"#),
+        .params(r#"{"enabled"?: bool (needs a server and a model set), "accounts"?: [string] (the accounts it applies to, any with a server; turned on with none chosen: the Exchange ones, else all of them), "dailyCap"?: number (1 to 2000 messages a day, 200 by default)} → {"enabled", "accounts", "dailyCap"}"#)
+        // On, mail goes to the assistant's server by itself; off or elsewhere, scams aren't spotted.
+        .asks(),
         CommandSpec::new("assistant.testScam", "Try the scam check on examples", "File › Options › Assistant", |s, _| s.start_scam_test())
             .params(r#"{} → {"running", "done", "total", "scams", "spotted", "normals", "leftAlone", "unanswered", "misses": [string], "secondsPerMessage"} (twenty messages written for Quatrelle go to the model one at a time; nothing of yours is sent)"#),
         CommandSpec::new("scam.notScam", "Not a scam", "Reading pane", |s, v| {
             let k = parse_key(v).or_else(|| s.reading.as_ref().map(|r| r.key.clone())).ok_or_else(|| CmdError::Params("`key` is required".into()))?;
             s.not_a_scam(&k)
         })
-        .params(r#"{"key"?: string (the message on screen when not given)} → {"trusted", "address"} (its verdict goes; the sender is never sent to the model again)"#),
+        .params(r#"{"key"?: string (the message on screen when not given)} → {"trusted", "address"} (its verdict goes; the sender is never sent to the model again)"#)
+        // A scam warning taken back, and its sender trusted from then on.
+        .asks(),
         CommandSpec::new("scam.untrust", "Take back a trusted sender", "File › Options › Assistant", |s, v| s.scam_untrust(p::req_str(v, "address")?))
             .params(r#"{"address": string} → {"removed"}"#),
         CommandSpec::new("scam.verdict", "What the scam check found", "Reading pane", |s, v| {
@@ -567,7 +575,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.keep_photo_location = p::bool(v, "on").unwrap_or(!s.prefs.keep_photo_location);
             Ok(json!({ "on": s.prefs.keep_photo_location }))
         })
-        .params(r#"{"on"?: bool (none: switch; off, the place is taken out of attached photos as they're sent)}"#),
+        .params(r#"{"on"?: bool (none: switch; off, the place is taken out of attached photos as they're sent)}"#)
+        // On, where a photo was taken goes with it.
+        .asks_when(|s, v| p::bool(v, "on").unwrap_or(!s.prefs.keep_photo_location)),
         CommandSpec::new("view.encryptWhenPossible", "Encrypt by itself when everyone can receive it", "File › Options › Safety", |s, v| {
             s.prefs.encrypt_when_possible = p::bool(v, "on").unwrap_or(!s.prefs.encrypt_when_possible);
             Ok(json!({ "on": s.prefs.encrypt_when_possible }))
@@ -577,7 +587,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.clean_links = p::bool(v, "on").unwrap_or(!s.prefs.clean_links);
             Ok(json!({ "on": s.prefs.clean_links }))
         })
-        .params(r#"{"on"?: bool (none: switch; on, a link opens out of its redirect wrapper and without the tags naming the reader)}"#),
+        .params(r#"{"on"?: bool (none: switch; on, a link opens out of its redirect wrapper and without the tags naming the reader)}"#)
+        // Off, a link opened tells its sender who opened it.
+        .asks_when(|s, v| !p::bool(v, "on").unwrap_or(!s.prefs.clean_links)),
         CommandSpec::new("view.checkRevocation", "Check whether certificates were withdrawn", "File › Options › Safety", |s, v| {
             s.prefs.check_revocation = p::bool(v, "on").unwrap_or(!s.prefs.check_revocation);
             Ok(json!({ "on": s.prefs.check_revocation }))
@@ -590,10 +602,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             })?;
             Ok(json!({"show": s.prefs.sender_addresses.code()}))
         })
-        .params(r#"{"show": "never"|"strangers"|"always" (strangers: for senders who aren't contacts, written to or in the directory's answers)}"#),
+        .params(r#"{"show": "never"|"strangers"|"always" (strangers: for senders who aren't contacts, written to or in the directory's answers)}"#)
+        // Fewer addresses shown, a stranger's hides better behind a familiar name.
+        .asks_when(|s, v| {
+            let rank = |a: crate::SenderAddresses| crate::SenderAddresses::ALL.iter().position(|x| *x == a);
+            p::str(v, "show").and_then(crate::SenderAddresses::from_code).is_none_or(|show| rank(show) < rank(s.prefs.sender_addresses))
+        }),
         CommandSpec::new("view.externalTag", "Tag mail from outside the organisation", "File › Options › Safety", external_tag).params(
             r#"{"on"?: bool (none: as it is), "domains"?: [string] | string (the organisation's domains, at most 100, separated by commas or spaces; empty: those of your accounts, mail services left out)}"#,
-        ),
+        )
+        // Off, or other domains taken for the organisation's: outside mail no longer says so.
+        .asks_when(|_, v| v.get("domains").is_some_and(|d| !d.is_null()) || p::bool(v, "on") == Some(false)),
         CommandSpec::new("emoji.used", "Emoji", "Message › Insert › Emoji", |s, v| {
             let emoji = p::req_str(v, "emoji")?;
             if !s.prefs.emoji_used(emoji) {

@@ -319,7 +319,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(
             r#"{"name": string, "given"?: string, "middle"?: string, "family"?: string, "prefix"?: string, "suffix"?: string, "emails"?: [string] | "a, b", "phones"?: [string | {"value": string, "kind"?: "work"|"home"|"cell"|"fax"|"pager"}], "addresses"?: [{"kind"?: "work"|"home", "street"?, "city"?, "region"?, "postcode"?, "country"?}], "birthday"?: "YYYY-MM-DD" | "", "org"?: string, "department"?: string, "office"?: string, "title"?: string, "profession"?: string, "manager"?: string, "assistant"?: string, "webPages"?: [string | {"value": string, "kind"?: "work"|"home"}], "ims"?: [string | {"value": string, "kind"?: "work"|"home"}], "web"?: string (the first web page), "im"?: string (the first IM address), "nickname"?: string, "spouse"?: string, "anniversary"?: "YYYY-MM-DD" | "", "note"?: string, "categories"?: [string] | "a, b", "photo"?: "data:image/png;base64,…" | "", "account"?: string}"#,
-        ),
+        )
+        // A contact's address is one the sender check knows.
+        .asks_when(gives_addresses),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             picture_kept(s, None, Some(&uid), v)?;
@@ -327,12 +329,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let c = card_from(v, current)?;
             s.update_card(&uid, |x| *x = c)
         })
-        .params(r#"{"uid": string, … the fields of contact.create to change}"#),
+        .params(r#"{"uid": string, … the fields of contact.create to change}"#)
+        .asks_when(gives_addresses),
         CommandSpec::new("contact.delete", "Delete contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.delete_card(&uid)
         })
-        .params(r#"{"uid": string}"#),
+        .params(r#"{"uid": string}"#)
+        // Gone for good, from its server too: nothing brings it back.
+        .asks(),
         CommandSpec::new("contact.favorite", "Add to Favorites", "People › Contact", |s, v| {
             s.favorite_person(p::req_str(v, "email")?, p::bool(v, "on"))
         })
@@ -357,7 +362,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let account = s.reading.as_ref().map(|r| r.key.account.clone());
             s.create_card(account.as_deref(), card)
         })
-        .when(has_reading),
+        .when(has_reading)
+        .asks(),
         CommandSpec::new("account.compact", "Compact Now", "File › Info › Mailbox settings", |s, v| s.compact_data_file(p::str(v, "account")))
             .params(r#"{"account"?: string} (its data file; the space freed inside it goes back to the disk, as Outlook's Compact Now)"#),
         CommandSpec::new("account.folderSizes", "Folder Size", "File › Info › Mailbox settings", |s, v| s.folder_sizes(p::str(v, "account")))
@@ -384,7 +390,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.update_note(p::req_str(v, "uid")?, p::str(v, "text"), color, note_size(v)?)
         })
         .params(r#"{"uid": string, "text"?: string, "color"?: 0|1|2|3|4, "width"?: 160..4000, "height"?: 120..4000 (its window's size, both or neither)}"#),
-        CommandSpec::new("note.delete", "Delete note", "Notes", |s, v| s.delete_note(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#),
+        CommandSpec::new("note.delete", "Delete note", "Notes", |s, v| s.delete_note(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#).asks(),
     ]);
     all
 }
@@ -655,6 +661,12 @@ pub(super) fn categories(v: &Value) -> Option<Vec<String>> {
     };
     list.dedup();
     Some(list.into_iter().take(20).map(|c| c.chars().take(100).collect()).collect())
+}
+
+/// Whether `contact.create` or `contact.update` with `v` gives a contact addresses: the sender
+/// check takes a contact's for known, and their mail's web pictures may load by themselves.
+fn gives_addresses(_s: &Session, v: &Value) -> bool {
+    v.get("emails").is_some_and(|e| !e.is_null())
 }
 
 /// The user organizes this event and it has guests to tell.

@@ -148,6 +148,45 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("teams.discard", json!({"seq": 1})),
         // Mail taken off its server, kept in the Archives account on this computer.
         ("archive.byAge", json!({})),
+        // Online: a Teams meeting made at Microsoft.
+        ("event.teamsMeeting", json!({"add": {"summary": "m", "start": "2026-12-10T10:00", "account": "sample", "calendar": "c"}})),
+        // A protection lowered: a scam warning taken back, the scam check off or elsewhere, the
+        // External tag off or other domains taken as the organisation's, links opened with their
+        // tracking, where photos were taken sent with them.
+        ("scam.notScam", json!({"key": "sample:1:1:INBOX"})),
+        ("assistant.scamCheck", json!({"enabled": false})),
+        ("assistant.scamCheck", json!({"enabled": true})),
+        ("view.externalTag", json!({"on": false})),
+        ("view.externalTag", json!({"domains": ["example.org"]})),
+        ("view.cleanLinks", json!({"on": false})),
+        ("view.photoLocation", json!({"on": true})),
+        // A sender made safe: their mail skips Junk and the scam check, and its web pictures load
+        // (which tells them). A blocked one let through again.
+        ("mail.notJunk", json!({"always": true})),
+        ("junk.neverBlockSender", json!({})),
+        ("junk.neverBlockDomain", json!({})),
+        ("junk.edit", json!({"list": "safe", "entry": "a@example.org"})),
+        ("junk.edit", json!({"list": "blocked", "entry": "a@example.org", "on": false})),
+        // A contact's address is known to the sender check, and its mail's web pictures may load.
+        ("contact.fromMessage", json!({})),
+        ("contact.create", json!({"name": "Zoe", "emails": ["zoe@example.org"]})),
+        ("contact.create", json!({"name": "Zoe", "emails": "zoe@example.org"})),
+        ("contact.update", json!({"uid": "c1", "emails": ["zoe@example.org"]})),
+        // The window's own safety nets: deleting for good without a word, the rule watch's
+        // hidden rules no longer read (sender addresses hidden: `asks::when`).
+        ("view.confirmDelete", json!({"on": false})),
+        ("security.rules.associatedRules", json!({"on": false})),
+        // A retention tag can have the server delete the mail later.
+        ("mail.retentionPolicy", json!({"tag": "t"})),
+        ("mail.retentionPolicy", json!({"tag": null})),
+        ("folder.retentionPolicy", json!({"folder": "INBOX", "tag": "t"})),
+        // The room every Webex invitation carries afterwards.
+        ("calendar.webexRoom", json!({"url": "https://example.webex.com/meet/zoe"})),
+        // Gone for good: nothing brings back a contact, a task, a note or a template.
+        ("contact.delete", json!({"uid": "c1"})),
+        ("task.delete", json!({"uid": "t1"})),
+        ("note.delete", json!({"uid": "n1"})),
+        ("templates.remove", json!({"title": "t"})),
         // A whole book, list or calendar with all it holds.
         ("book.delete", json!({"account": "sample", "book": "b"})),
         ("taskList.delete", json!({"list": "l"})),
@@ -162,6 +201,17 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("mail.delete", json!({})),
         ("mail.archive", json!({})),
         ("teams.picture", json!({"kind": "photo", "user": "u"})),
+        ("event.teamsMeeting", json!({"remove": {"id": "m"}})),
+        ("view.externalTag", json!({"on": true})),
+        ("view.cleanLinks", json!({"on": true})),
+        ("view.photoLocation", json!({"on": false})),
+        ("view.confirmDelete", json!({"on": true})),
+        ("security.rules.associatedRules", json!({"on": true})),
+        ("mail.notJunk", json!({})),
+        ("junk.edit", json!({"list": "blocked", "entry": "a@example.org"})),
+        ("junk.edit", json!({"list": "safe", "entry": "a@example.org", "on": false})),
+        ("contact.create", json!({"name": "Zoe"})),
+        ("contact.update", json!({"uid": "c1", "title": "Editor"})),
         ("compose.close", json!({})),
         ("compose.discard", json!({})),
     ]
