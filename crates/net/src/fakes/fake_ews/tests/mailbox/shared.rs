@@ -303,7 +303,9 @@ fn another_mailboxs_folders_it_may_not_read_are_left_out() {
 /// mail to the server to put in that mailbox's own Deleted Items (`MoveToDeletedItems`), where its
 /// owner can have it back; neither the account's Deleted Items nor deleted for good. A server
 /// that refuses leaves it where it was: the change fails, and the message is read back under the
-/// same key, for the window to ask.
+/// same key, for the window to ask; any other failure isn't that refusal. Found in review: one
+/// message of a batch already moved by someone else failed the whole change, the next batches
+/// unsent, and it was taken for the refusal (the mailbox's Delete for good from then on).
 #[test]
 fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
     const SUPPORT: &str = "support@contoso.example";
@@ -320,6 +322,9 @@ fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
         d.no_read = vec![root, trash.clone()];
         d.deliver(&inbox, &mail("Ticket 1", "s1"), false, "2026-10-19T09:00:00Z");
         d.deliver(&inbox, &mail("Ticket 2", "s2"), false, "2026-10-19T09:30:00Z");
+        for n in 0..60 {
+            d.deliver(&inbox, &mail(&format!("Batch {n}"), &format!("b{n}")), true, &format!("2026-10-18T09:{n:02}:00Z"));
+        }
         let server = serve(d);
         let data = server.data.clone();
         let store = crate::fake::tests_store(&format!("ews-shared-trash-{}", grommunio.error_prefix));
@@ -356,11 +361,23 @@ fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
         assert!(data.lock().unwrap().recoverable.is_empty() && data.lock().unwrap().purged.is_empty(), "{grommunio:?}: not for good");
         assert!(key_of("Ticket 1").is_none(), "gone from here");
 
+        // Two batches at once (50 a request), one message of the first moved by someone else
+        // meanwhile: it's skipped, every other one goes, the second batch too, nothing refused.
+        let batch: Vec<quatrelle_model::MessageKey> = (0..60).filter_map(|n| key_of(&format!("Batch {n}"))).collect();
+        assert_eq!(batch.len(), 60, "{grommunio:?}");
+        data.lock().unwrap().items.retain(|i| !String::from_utf8_lossy(&i.raw).contains("Subject: Batch 3\r\n"));
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::MoveToDeletedItems { keys: batch } });
+        eventually("both batches in Support's own Deleted Items", || (0..60).filter(|n| subject_in(&trash, &format!("Batch {n}"))).count() == 59);
+
         // Refused: it stays, the change fails, it's read back under its key.
         data.lock().unwrap().trash_refused = vec![SUPPORT.into()];
         pool.submit(Job::Apply { account: "a1".into(), op: Op::MoveToDeletedItems { keys: vec![second.clone()] } });
         let seen = until(&pool, "refused", |e| matches!(e, Event::OpFailed { .. }));
-        assert!(matches!(seen.last(), Some(Event::OpFailed { op: Op::MoveToDeletedItems { keys }, .. }) if *keys == [second.clone()]), "{seen:?}");
+        let refusal = quatrelle_model::job::TRASH_REFUSED;
+        assert!(
+            matches!(seen.last(), Some(Event::OpFailed { op: Op::MoveToDeletedItems { keys }, error, .. }) if *keys == [second.clone()] && error == refusal),
+            "{seen:?}"
+        );
         assert!(subject_in(&inbox, "Ticket 2"), "{grommunio:?}: it stays");
         eventually("read back", || key_of("Ticket 2").as_ref() == Some(&second));
         drop(pool);

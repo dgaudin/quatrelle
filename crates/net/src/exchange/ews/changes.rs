@@ -343,11 +343,15 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // Delete in another mailbox opened here whose Deleted Items isn't listed: the server puts
         // it in that mailbox's own (Exchange and grommunio both do, without the account having any
         // right there), as Outlook deletes there. Refused, nothing goes; the engine asks before
-        // deleting it for good.
+        // deleting it for good. One already moved by someone else (a shared mailbox's colleague)
+        // is skipped, the rest going on: that isn't the refusal.
         Op::MoveToDeletedItems { keys } => {
             let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
             for chunk in gone.chunks(BATCH) {
-                c.call_all(&format!("<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(chunk)))?;
+                c.call_to_deleted_items(&format!(
+                    "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+                    item_ids(chunk)
+                ))?;
             }
             Ok(())
         }

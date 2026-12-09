@@ -156,7 +156,7 @@ fn delete_in_a_shared_mailbox_without_deleted_items_asks_once_the_server_refused
     a.session.apply(MailEvent::OpFailed {
         account: id.clone(),
         op: Op::MoveToDeletedItems { keys: refused.clone() },
-        error: "ErrorAccessDenied".into(),
+        error: quatrelle_engine::model::job::TRASH_REFUSED.into(),
     });
     let ctx = egui::Context::default();
     a.announce(&ctx);

@@ -32,6 +32,14 @@ pub enum SharedRefusal {
 pub const GRAPH_MOVE_BETWEEN_REFUSED: &str =
     "Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was";
 
+/// Why mail deleted in another mailbox opened here (its Deleted Items not listed) wasn't put in
+/// that mailbox's own Deleted Items: its server refused it for want of rights (Exchange's
+/// `ErrorAccessDenied`). The one failure of that change the engine takes for the refusal (that
+/// mailbox's Delete is for good from then on, and the window asks whether to delete for good
+/// what came back); any other (a message already moved by someone else is skipped, a lost
+/// connection) is a change not kept, said as one. The log keeps it; the window never shows it.
+pub const TRASH_REFUSED: &str = "the server wouldn't put the mail in that mailbox's Deleted Items";
+
 /// The most characters of a server's refusal kept for the log.
 pub const REFUSAL_LOG_CHARS: usize = 300;
 

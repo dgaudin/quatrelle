@@ -94,7 +94,8 @@ fn a_refusal_to_put_mail_in_deleted_items_leaves_the_question_to_the_window() {
     let ops = deleted(&mut s, &id, "Support/Inbox").unwrap();
     let [Op::MoveToDeletedItems { keys }] = ops.as_slice() else { panic!("{ops:?}") };
     let keys = keys.clone();
-    s.apply(Event::OpFailed { account: id.clone(), op: Op::MoveToDeletedItems { keys: keys.clone() }, error: "ErrorAccessDenied".into() });
+    let error = quatrelle_model::job::TRASH_REFUSED.to_string();
+    s.apply(Event::OpFailed { account: id.clone(), op: Op::MoveToDeletedItems { keys: keys.clone() }, error });
     assert!(s.account(&id).unwrap().deletes_for_good("Support/Inbox"), "for good from now on");
     assert!(!s.account(&id).unwrap().deletes_for_good("Help/Inbox"), "another mailbox isn't");
     assert_eq!(s.take_refused_delete(), None, "not before it's back");
@@ -113,6 +114,28 @@ fn a_refusal_to_put_mail_in_deleted_items_leaves_the_question_to_the_window() {
     assert!(gone, "{jobs:?}");
     assert!(s.run("mail.deleteRefused", &json!({"keys": ids})).is_err(), "no longer here");
     assert!(s.run("mail.deleteRefused", &json!({"keys": ["not a key"]})).is_err());
+    done(s);
+}
+
+/// Found in review: only the server's refusal to put the mail in Deleted Items is taken for one.
+/// Any other failure (a lost connection each time, a server in trouble) is a change not kept,
+/// said as one: Delete in that mailbox isn't for good, and nothing is asked when the mail is back.
+#[test]
+fn another_failure_to_put_mail_in_deleted_items_isnt_a_refusal() {
+    let (mut s, id) = session("shared-deleting-failed");
+    let ops = deleted(&mut s, &id, "Support/Inbox").unwrap();
+    let [Op::MoveToDeletedItems { keys }] = ops.as_slice() else { panic!("{ops:?}") };
+    let keys = keys.clone();
+    let error = "the connection was lost each time this change was sent, so it was given up (closed)".to_string();
+    s.apply(Event::OpFailed { account: id.clone(), op: Op::MoveToDeletedItems { keys: keys.clone() }, error: error.clone() });
+    assert!(!s.account(&id).unwrap().deletes_for_good("Support/Inbox"), "Delete there isn't for good");
+    let back = vec![quatrelle_model::Summary { key: keys[0].clone(), subject: "In Support/Inbox".into(), date: NOW - 60, ..Default::default() }];
+    let st = quatrelle_store::FolderState { validity: 9, uid_next: 2, highest_modseq: 0, messages: back, window: 0 };
+    s.store.as_ref().unwrap().save_folder(&id, "Support/Inbox", &st).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Support/Inbox".into() });
+    assert_eq!(s.take_refused_delete(), None, "nothing asked");
+    let said = format!("A change wasn't kept: {error}");
+    assert!(s.notices.iter().any(|n| n.error && n.text == said), "{:?}", s.notices);
     done(s);
 }
 

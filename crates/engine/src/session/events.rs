@@ -520,8 +520,11 @@ impl Session {
                 }
                 // Mail of another mailbox its server wouldn't put in that mailbox's Deleted Items:
                 // it comes back (its folder read again), and the window asks whether to delete it
-                // for good, which is the question that says what happened.
-                if let Op::MoveToDeletedItems { keys } = &op {
+                // for good, which is the question that says what happened. That refusal only: any
+                // other failure of the change is one not kept, said below.
+                if let Op::MoveToDeletedItems { keys } = &op
+                    && error == quatrelle_model::job::TRASH_REFUSED
+                {
                     log::info!("{account}: the server wouldn't put {} message(s) in Deleted Items: {error}", keys.len());
                     self.trash_refused(&account, keys);
                 // A subject the server wouldn't take: the one it has shown again (issue #392).

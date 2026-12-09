@@ -484,6 +484,23 @@ impl Client {
         }
         Ok(gone)
     }
+
+    /// Like [`Self::call_all_present`], for mail given to the server to put in its mailbox's
+    /// Deleted Items: one it refuses for want of rights (`ErrorAccessDenied`) makes the whole
+    /// [`quatrelle_model::job::TRASH_REFUSED`], the refusal the engine asks about; any other
+    /// failure stays the server's own (a busy server's, tried again later).
+    pub(crate) fn call_to_deleted_items(&self, body: &str) -> Result<()> {
+        let doc = self.call(body)?;
+        let mut refused = false;
+        for m in messages(&doc) {
+            match (m.attr("ResponseClass"), m.text_of("ResponseCode").map(str::trim)) {
+                (Some("Error"), Some("ErrorItemNotFound")) => log::info!("ews: an item already gone from the server, skipped (to Deleted Items)"),
+                (Some("Error"), Some("ErrorAccessDenied")) => refused = true,
+                _ => check_message(m)?,
+            }
+        }
+        if refused { Err(NetError::Refused(quatrelle_model::job::TRASH_REFUSED.into())) } else { Ok(()) }
+    }
 }
 
 /// The name of a request's first element, its namespace prefix aside (`<m:MoveItem>`: "MoveItem").
