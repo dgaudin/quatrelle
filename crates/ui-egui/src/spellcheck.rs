@@ -13,7 +13,9 @@
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(not(test))]
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use quatrelle_spell::Spell;
@@ -26,7 +28,14 @@ static STARTED: std::sync::Once = std::sync::Once::new();
 static PERSONAL: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
 /// Whether words are underlined as they're typed (Options: Check the spelling as you type).
+#[cfg(not(test))]
 static ON: AtomicBool = AtomicBool::new(true);
+
+// In the tests, each test's window has its own: they run side by side, and each frame sets it.
+#[cfg(test)]
+thread_local! {
+    static ON: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
 
 /// Changes whenever what counts as right changes (a word added to the dictionary or taken
 /// out): the paragraphs remembered are keyed by it, so they're looked at again.
@@ -64,11 +73,17 @@ pub struct Check {
 
 /// Underline words as they're typed, or not (the dialog still checks when asked).
 pub fn set_on(on: bool) {
+    #[cfg(not(test))]
     ON.store(on, Ordering::Relaxed);
+    #[cfg(test)]
+    ON.with(|o| o.set(on));
 }
 
 pub fn on() -> bool {
-    ON.load(Ordering::Relaxed)
+    #[cfg(not(test))]
+    return ON.load(Ordering::Relaxed);
+    #[cfg(test)]
+    ON.with(std::cell::Cell::get)
 }
 
 /// Read the dictionaries in the background. Called when the application starts (once).
@@ -367,6 +382,17 @@ pub fn underline_with(job: &mut egui::text::LayoutJob, text: &str, colour: egui:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Turning underlining off in one test isn't undone by another test's window drawing on
+    /// another thread at the same time (each frame sets it from the preferences).
+    #[test]
+    fn underlining_off_holds_while_another_window_draws() {
+        set_on(false);
+        let _ = std::thread::spawn(|| set_on(true)).join();
+        let off = !on();
+        set_on(true);
+        assert!(off, "another thread turned underlining back on");
+    }
 
     /// A section per stretch of text, the misspelt ones underlined, and nothing lost on the way.
     #[test]
