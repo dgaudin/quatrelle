@@ -132,7 +132,7 @@ impl MailApp {
                 let tool = text("tool");
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
                 let read = self.session.agent_read(&tool, &args);
-                self.agent_log(tool, read.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Read));
+                self.agent_note_read(&tool, &read);
                 AgentAnswer::Now(read)
             }
             "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(&text("search")))),
@@ -393,6 +393,13 @@ impl MailApp {
         while self.ui.agents.log.len() > LOG_KEPT {
             self.ui.agents.log.pop_front();
         }
+    }
+
+    /// Note what an agent read (`tool`) and how it went, for File › Info › What AI agents did:
+    /// a read answered here, or off the window's thread (the desktop app's reads' worker), or
+    /// refused before it was read.
+    pub fn agent_note_read(&mut self, tool: &str, read: &Result<Value, String>) {
+        self.agent_log(tool.to_string(), read.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Read));
     }
 
     /// What agents asked lately, the newest last.

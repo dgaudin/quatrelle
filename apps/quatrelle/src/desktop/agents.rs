@@ -200,6 +200,8 @@ impl Channel {
         if let Some(reads) = &mut self.reads {
             while let Ok((req, answer)) = reads.rx.try_recv() {
                 reads.pending = reads.pending.saturating_sub(1);
+                // Noted as the window notes what it reads: File › Info lists it.
+                app.agent_note_read(tool_of(&req), &answer);
                 reply(&req, answer);
             }
         }
@@ -226,13 +228,16 @@ impl Channel {
                         reads.pending += 1;
                         let answer = req.reply.clone();
                         let job = ReadJob { req, clock: app.session.clock, hidden: app.session.prefs.agents_hidden.clone() };
+                        let tool = tool_of(&job.req).to_string();
                         if reads.tx.send(job).is_err() {
                             reads.pending -= 1;
-                            let _ = answer.send(json!({"ok": false, "error": "the reads' worker is gone"}));
+                            let gone = "the reads' worker is gone";
+                            app.agent_note_read(&tool, &Err(gone.into()));
+                            let _ = answer.send(json!({"ok": false, "error": gone}));
                         }
                     }
-                    (Some(_), _) => reply(&req, Err("too many reads are waiting: try again in a moment".into())),
-                    _ => reply(&req, Err("no data folder to read".into())),
+                    (Some(_), _) => refuse_read(app, &req, "too many reads are waiting: try again in a moment"),
+                    _ => refuse_read(app, &req, "no data folder to read"),
                 }
                 continue;
             }
@@ -360,6 +365,18 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
         return Err(e.to_string());
     }
     Ok(Listening { stop, requests, token_file, token })
+}
+
+/// The tool an `agents.read` asks for.
+fn tool_of(req: &ControlRequest) -> &str {
+    req.params.get("tool").and_then(Value::as_str).unwrap_or_default()
+}
+
+/// An `agents.read` refused before it was read: noted, and answered with why.
+fn refuse_read(app: &mut MailApp, req: &ControlRequest, why: &str) {
+    let refused = Err(why.to_string());
+    app.agent_note_read(tool_of(req), &refused);
+    reply(req, refused);
 }
 
 fn reply(req: &ControlRequest, r: Result<Value, String>) {
@@ -495,5 +512,29 @@ mod tests {
         let result = result.expect("an empty store reads as no accounts");
         assert!(result.as_array().is_some_and(|a| a.is_empty()), "{result}");
         drop(reads.tx);
+    }
+
+    /// A read the worker answered is noted in File › Info › What AI agents did, as one the
+    /// window answers itself is (they were left out once reads left the window's thread).
+    #[test]
+    fn a_read_by_the_worker_is_noted_in_what_agents_did() {
+        let store = Store::memory();
+        let s = Session::open(Some(store.clone()), Clock::default());
+        let mut app = MailApp::new(s, Box::new(quatrelle_ui_egui::NullBackend), Box::new(quatrelle_ui_egui::NullServices(0)));
+        let ctx = egui::Context::default();
+        let mut c = Channel::new(None);
+        let mut reads = spawn_reads(store);
+        let (req, _rx) = ControlRequest::new("agents.read", json!({"tool": "list_accounts", "args": {}}));
+        reads.tx.send(ReadJob { req, clock: Clock::default(), hidden: Vec::new() }).unwrap();
+        reads.pending += 1;
+        c.reads = Some(reads);
+        let until = Instant::now() + Duration::from_secs(10);
+        while c.reads.as_ref().is_some_and(|r| r.pending > 0) && Instant::now() < until {
+            c.follow(&mut app, &ctx);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(c.reads.as_ref().map(|r| r.pending), Some(0), "answered");
+        let noted: Vec<(String, quatrelle_ui_egui::AgentOutcome)> = app.agents_log().map(|l| (l.what.clone(), l.outcome.clone())).collect();
+        assert_eq!(noted, [("list_accounts".to_string(), quatrelle_ui_egui::AgentOutcome::Read)]);
     }
 }
