@@ -3343,3 +3343,4 @@ kind	Home	Particular
 	Let the account sign in at {domain}	Dejar que la cuenta inicie sesión en {domain}
 	Program to run: {path}	Programa que se ejecutará: {path}
 	The first Chrome, Chromium or Edge found	El primer Chrome, Chromium o Edge encontrado
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 no permite a Quatrelle mover el correo tal cual a otro buzón, así que se queda donde estaba

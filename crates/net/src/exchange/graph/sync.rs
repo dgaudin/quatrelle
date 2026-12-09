@@ -398,17 +398,18 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             // and a follow-up's reminder has nowhere to go (it stays here).
             None => Ok(()),
         },
-        // Within one mailbox, Graph moves it; into another, it's copied there and then removed.
+        // Within one mailbox, Graph moves it; into another, the whole move is refused before
+        // anything moves: no copy Graph files there is the message ([`between`]).
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
             let (within, between): (Vec<_>, Vec<_>) =
                 ids(keys).into_iter().filter(|(_, from)| from != to).partition(|(_, from)| between::one_mailbox(st.owner(from), st.owner(to)));
+            between::refuse_between(&between)?;
             let reqs: Vec<(&str, String, Option<Value>)> = within
                 .into_iter()
                 .map(|(id, f)| ("POST", format!("{}/messages/{}/move", at(&f), seg(&id)), Some(json!({"destinationId": dest}))))
                 .collect();
-            c.batch_ok(&reqs)?;
-            between::move_between(c, st, &between, to)
+            c.batch_ok(&reqs)
         }
         // Changed where it is, as Exchange does (issue #392); refused (403) where Microsoft asks
         // for the permission an administrator grants, or (400) where it won't change it: said in

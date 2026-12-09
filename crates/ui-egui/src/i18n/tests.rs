@@ -209,6 +209,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(ONLINE_ARCHIVE_REFUSALS.map(str::to_string));
     out.extend(POLICY_REFUSALS.map(str::to_string));
     out.extend(SUBJECT_REFUSALS.map(str::to_string));
+    // Why mail isn't moved between two Microsoft 365 mailboxes (engine and network alike).
+    out.insert(quatrelle_engine::model::job::GRAPH_MOVE_BETWEEN_REFUSED.to_string());
     out.insert(quatrelle_engine::NAMES_NOT_FOUND.to_string());
     out.insert(quatrelle_engine::STILL_COMING.to_string());
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());

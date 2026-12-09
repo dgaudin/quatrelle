@@ -3339,3 +3339,4 @@ kind	Home	Privé
 	Let the account sign in at {domain}	Het account laten aanmelden bij {domain}
 	Program to run: {path}	Uit te voeren programma: {path}
 	The first Chrome, Chromium or Edge found	De eerst gevonden Chrome, Chromium of Edge
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 laat Quatrelle e-mail niet ongewijzigd naar een ander postvak verplaatsen, dus blijft de e-mail waar die was

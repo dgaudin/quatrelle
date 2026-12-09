@@ -3347,3 +3347,4 @@ kind	Home	المنزل
 	Let the account sign in at {domain}	السماح للحساب بتسجيل الدخول في {domain}
 	Program to run: {path}	البرنامج المراد تشغيله: {path}
 	The first Chrome, Chromium or Edge found	أول Chrome أو Chromium أو Edge يُعثر عليه
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	لا يسمح Microsoft 365 لـ Quatrelle بنقل البريد كما هو إلى صندوق بريد آخر، لذا يبقى البريد حيث كان

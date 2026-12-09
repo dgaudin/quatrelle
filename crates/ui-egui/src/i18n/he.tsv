@@ -3338,3 +3338,4 @@ kind	Home	בית
 	Let the account sign in at {domain}	לאפשר לחשבון להיכנס ב-{domain}
 	Program to run: {path}	תוכנית להפעלה: {path}
 	The first Chrome, Chromium or Edge found	ה-Chrome, Chromium או Edge הראשון שנמצא
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 לא מאפשר ל-Quatrelle להעביר דואר כמות שהוא לתיבת דואר אחרת, ולכן הדואר נשאר במקומו

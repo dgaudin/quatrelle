@@ -388,6 +388,8 @@ impl Session {
             for m in msgs {
                 self.refuse_archive_folder(&m.key.account, f)?;
             }
+            // Microsoft 365 moves mail within one mailbox only: refused before anything moves.
+            self.refuse_graph_crossing(msgs.iter().map(|m| &m.key), f)?;
         }
         // By account, and by mailbox within it: mail in another mailbox opened here goes to
         // that mailbox's own Deleted Items, Archive… (Exchange moves mail within a mailbox).

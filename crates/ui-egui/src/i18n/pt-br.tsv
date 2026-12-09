@@ -3342,3 +3342,4 @@ kind	Home	Residencial
 	Let the account sign in at {domain}	Deixar a conta entrar em {domain}
 	Program to run: {path}	Programa a executar: {path}
 	The first Chrome, Chromium or Edge found	O primeiro Chrome, Chromium ou Edge encontrado
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	O Microsoft 365 não permite que o Quatrelle mova o e-mail como está para outra caixa de correio, então ele fica onde estava

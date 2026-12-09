@@ -364,19 +364,20 @@ fn a_shared_mailbox_opens_under_the_account_and_keeps_its_mail() {
     eventually("read in their mailbox", || data.lock().unwrap().message(&ticket).is_some_and(|m| m.read));
     pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "support@contoso.example/Deleted Items".into() } });
     eventually("in their Deleted Items", || data.lock().unwrap().message(&ticket).is_some_and(|m| m.folder == their_trash));
-    // Mine moved into their Inbox: copied there, removed from mine, and read there once.
+    // Mine moved into their Inbox: refused (no copy Graph files there is the message), it stays
+    // in mine, said in Quatrelle's words.
     let mine = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
     pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![mine], to: "support@contoso.example/Inbox".into() } });
-    eventually("mine in their Inbox", || {
-        let d = data.lock().unwrap();
-        let mine = |m: &&Msg| quatrelle_mime::parse(&m.raw).is_some_and(|p| p.subject == "Mine");
-        d.messages.iter().filter(mine).map(|m| m.folder.clone()).collect::<Vec<_>>() == [their_inbox.clone()]
-    });
-    eventually("read here once, in their Inbox", || {
-        let subjects =
-            |f: &str| store.load_folder("a1", f).map(|f| f.messages.into_iter().map(|m| m.subject).collect::<Vec<_>>()).unwrap_or_default();
-        subjects("support@contoso.example/Inbox") == ["Mine"] && subjects("INBOX").is_empty()
-    });
+    let seen = until(&pool, "the move refused", |e| matches!(e, Event::OpFailed { .. }));
+    assert!(
+        matches!(seen.last(), Some(Event::OpFailed { error, .. }) if error.contains(quatrelle_model::job::GRAPH_MOVE_BETWEEN_REFUSED)),
+        "{seen:?}"
+    );
+    let d = data.lock().unwrap();
+    let mine = |m: &&Msg| quatrelle_mime::parse(&m.raw).is_some_and(|p| p.subject == "Mine");
+    let held: Vec<&str> = d.messages.iter().filter(mine).map(|m| m.folder.as_str()).collect();
+    assert_eq!(held, [inbox.as_str()], "in mine, and only there");
+    drop(d);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

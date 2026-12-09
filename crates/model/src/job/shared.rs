@@ -23,6 +23,15 @@ pub enum SharedRefusal {
     Unknown,
 }
 
+/// Why mail isn't moved between two mailboxes of a Microsoft 365 account (its own and a shared
+/// one, or two shared ones): Graph moves mail within one mailbox only, and the copy it can file
+/// in another isn't the message (made from its MIME source it's a draft, at the time it's made;
+/// made from its fields it loses its other headers, its parts and its date of arrival). The
+/// mail stays where it was; the engine refuses the move before anything changes, and the
+/// network layer refuses one queued before this was so. The interface's catalogs know it whole.
+pub const GRAPH_MOVE_BETWEEN_REFUSED: &str =
+    "Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was";
+
 /// The most characters of a server's refusal kept for the log.
 pub const REFUSAL_LOG_CHARS: usize = 300;
 

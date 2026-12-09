@@ -44,6 +44,8 @@ impl Session {
     /// Apply a change: to the in-memory list at once, then to the cache and server (through a
     /// job), or straight to the cache for local accounts.
     pub fn apply_op(&mut self, account: &str, op: Op) {
+        // What would cross from one Microsoft 365 mailbox into another stays, and isn't noted.
+        let op = self.without_graph_crossings(account, op);
         // A move or expunge by the user is remembered, so the sync that reports the message gone
         // isn't read as a vanishing (the fraud watch).
         match &op {
@@ -83,7 +85,11 @@ impl Session {
             Op::SetFollowUp { keys, start, due, reminder, title } => {
                 Op::SetFollowUp { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), start, due, reminder, title }
             }
-            Op::Move { keys, to } => Op::Move { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), to },
+            // Never from one Microsoft 365 mailbox into another (`moved_across.rs`).
+            Op::Move { keys, to } => {
+                let op = Op::Move { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), to };
+                self.without_graph_crossings(account, op)
+            }
             Op::Expunge { keys, tidy } => Op::Expunge { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), tidy },
             Op::MoveToDeletedItems { keys } => Op::MoveToDeletedItems { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect() },
             other => other,

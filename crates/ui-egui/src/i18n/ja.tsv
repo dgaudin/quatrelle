@@ -3339,3 +3339,4 @@ kind	Home	自宅
 	Let the account sign in at {domain}	{domain} でのアカウントのサインインを許可
 	Program to run: {path}	実行するプログラム: {path}
 	The first Chrome, Chromium or Edge found	最初に見つかった Chrome、Chromium または Edge
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 では Quatrelle がメールをそのまま別のメールボックスへ移動できないため、メールは元の場所に残っています

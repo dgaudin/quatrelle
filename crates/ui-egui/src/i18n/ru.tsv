@@ -3343,3 +3343,4 @@ kind	Home	Домашний
 	Let the account sign in at {domain}	Разрешить учётной записи вход на {domain}
 	Program to run: {path}	Запускаемая программа: {path}
 	The first Chrome, Chromium or Edge found	Первый найденный Chrome, Chromium или Edge
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 не позволяет Quatrelle перенести письмо в другой почтовый ящик без изменений, поэтому оно осталось на месте

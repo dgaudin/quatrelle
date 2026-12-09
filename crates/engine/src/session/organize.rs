@@ -185,6 +185,10 @@ impl Session {
             return Err(CmdError::Disabled("no message selected".into()));
         }
         self.refuse_archive_selection()?;
+        // Into the account's own Snoozed folder: from another Microsoft 365 mailbox, refused.
+        if sel.iter().any(|m| self.graph_elsewhere(&m.key)) {
+            return Err(CmdError::Failed(quatrelle_model::job::GRAPH_MOVE_BETWEEN_REFUSED.into()));
+        }
         if sel.iter().any(|m| m.message_id.is_empty()) {
             return Err(CmdError::Failed("a message without a Message-ID can't be snoozed".into()));
         }

@@ -3341,3 +3341,4 @@ kind	Home	집
 	Let the account sign in at {domain}	계정이 {domain}에서 로그인하도록 허용
 	Program to run: {path}	실행할 프로그램: {path}
 	The first Chrome, Chromium or Edge found	처음 찾은 Chrome, Chromium 또는 Edge
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365에서는 Quatrelle이 메일을 그대로 다른 사서함으로 옮길 수 없으므로 메일은 원래 위치에 그대로 있습니다

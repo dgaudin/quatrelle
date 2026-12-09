@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! A message filed in a folder over the fake Graph server arrives as mail received and read, at
-//! its own date, not as a draft; mail moved into another mailbox is filed there the same way,
-//! checked, and only then removed where it was.
+//! its own date, not as a draft; mail moved into another mailbox is refused and stays where it
+//! was, untouched (no copy Graph files there is the message).
 
 use super::*;
 
@@ -26,12 +26,17 @@ fn a_filed_message_is_received_and_read_not_a_draft() {
 /// The Inbox of a shared mailbox, beside the account's own, each with one message: the account's
 /// unread, the shared one's read. The client, the folders listed and the mail numbered here.
 fn two_mailboxes(name: &str) -> (Server, crate::graph::Client, crate::jmap::State, Store) {
+    two_mailboxes_with(name, &mail("Mine", "o1"))
+}
+
+/// [`two_mailboxes`], the account's own message being `mine`.
+fn two_mailboxes_with(name: &str, mine: &[u8]) -> (Server, crate::graph::Client, crate::jmap::State, Store) {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     d.folder("Deleted Items", None, Some("deleteditems"));
     d.shared = vec![SUPPORT.into()];
     let theirs = d.shared_folder(SUPPORT, "Inbox", None, Some("inbox"));
-    d.deliver(&inbox, &mail("Mine", "o1"), false, "2024-05-06T09:00:00Z");
+    d.deliver(&inbox, mine, false, "2024-05-06T09:00:00Z");
     d.deliver(&theirs, &mail("Ticket", "s1"), true, "2024-05-06T10:00:00Z");
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -65,37 +70,55 @@ fn copies(server: &Server, subject: &str) -> (Vec<bool>, Vec<bool>) {
     (read_in(false), read_in(true))
 }
 
-/// Mail moved between the account's own mailbox and a shared one, either way: Graph moves within
-/// one mailbox only, so each is filed there as mail received, with its read state, and then
-/// removed where it was. Asked for as a move, the server found no such folder in the message's
-/// mailbox, and that answer was taken for the message already gone: the change was done here
-/// only, and the mail came back where it was at the next sync.
+/// A move whose messages are partly within one mailbox and partly bound for another moves none
+/// of them: refused before anything is asked of the server, so it is never half done.
 #[test]
-fn mail_moved_between_mailboxes_is_filed_there_and_then_removed() {
-    let (server, c, st, store) = two_mailboxes("graph-move-between");
-    let key = |folder: &str| store.load_folder("a1", folder).unwrap().messages[0].key.clone();
-    let (mine, ticket) = (key("INBOX"), key(THEIR_INBOX));
-    crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![mine], to: THEIR_INBOX.into() }).unwrap();
-    assert_eq!(copies(&server, "Mine"), (vec![], vec![false]), "in the shared mailbox only, unread as it was");
-    crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![ticket], to: "INBOX".into() }).unwrap();
-    assert_eq!(copies(&server, "Ticket"), (vec![true], vec![]), "in the account's own only, read as it was");
-    let d = server.data.lock().unwrap();
-    assert!(d.messages.iter().all(|m| !m.draft), "filed as mail received, not as drafts");
+fn a_move_partly_between_mailboxes_moves_nothing() {
+    let (server, c, st, store) = two_mailboxes("graph-move-partly-between");
+    let mine = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+    let theirs = store.load_folder("a1", THEIR_INBOX).unwrap().messages[0].key.clone();
+    let calls = server.data.lock().unwrap().calls.len();
+    // Into the account's own Deleted Items: its own message within its mailbox, the shared one's not.
+    let refused = crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![mine, theirs], to: "Deleted Items".into() });
+    assert!(matches!(refused, Err(crate::NetError::Refused(_))), "{refused:?}");
+    assert_eq!(copies(&server, "Mine"), (vec![false], vec![]));
+    assert_eq!(copies(&server, "Ticket"), (vec![], vec![true]));
+    assert_eq!(server.data.lock().unwrap().calls.len(), calls, "nothing asked of the server");
 }
 
-/// A move between mailboxes whose copy can't be checked there leaves the mail where it was, and
-/// only there: the copy filed is taken away again, and the change fails (it is said, and the
-/// folders read again). Never lost; at worst, when the original can't be removed, one copy too many.
+/// A message whose fields alone don't make it: a Bcc, a Reply-To, its place in a thread, an
+/// invitation.
+const INVITATION: &[u8] = b"From: Zoe Park <zoe@contoso.example>\r\nTo: support@contoso.example\r\nBcc: me@contoso.example\r\n\
+Reply-To: desk@contoso.example\r\nSubject: Mine\r\nDate: Mon, 6 May 2024 09:00:00 +0000\r\nMessage-ID: <invite@x>\r\n\
+In-Reply-To: <plan@x>\r\nReferences: <plan@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n\
+--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nCome to the review.\r\n\
+--b\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8\r\n\r\nBEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\n\
+UID:review@x\r\nDTSTART:20240510T090000Z\r\nDTEND:20240510T100000Z\r\nSUMMARY:Review\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n--b--\r\n";
+
+/// Mail moved between two mailboxes of a Microsoft 365 account is refused and stays where it
+/// was, untouched: Graph moves within one mailbox only, and a message it is given whole (its
+/// MIME source) it makes a draft, at the time it's made. The copy filed in 1.9 was rebuilt from
+/// a few fields (no Bcc, Reply-To, thread or invitation, received at its sending time), and the
+/// original deleted: the message was lost as it came.
 #[test]
-fn a_move_between_mailboxes_that_fails_leaves_the_mail_where_it_was() {
-    let (server, c, st, store) = two_mailboxes("graph-move-between-fails");
-    let mine = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
-    let to_theirs = Op::Move { keys: vec![mine], to: THEIR_INBOX.into() };
-    server.data.lock().unwrap().forbid = vec!["GET /users/".into()];
-    assert!(crate::graph::apply_remote(&c, &st, &to_theirs).is_err(), "the move failed");
+fn mail_is_never_moved_between_mailboxes_by_a_rebuilt_copy() {
+    let (server, c, st, store) = two_mailboxes_with("graph-move-between-rebuilt", INVITATION);
+    let held = |server: &Server| -> Vec<(String, String, Vec<u8>, bool)> {
+        let d = server.data.lock().unwrap();
+        d.messages.iter().map(|m| (m.id.clone(), m.folder.clone(), m.raw.clone(), m.read)).collect()
+    };
+    let before = held(&server);
+    let key = |folder: &str| store.load_folder("a1", folder).unwrap().messages[0].key.clone();
+    let (mine, ticket) = (key("INBOX"), key(THEIR_INBOX));
+    let into_theirs = crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![mine], to: THEIR_INBOX.into() });
     assert_eq!(copies(&server, "Mine"), (vec![false], vec![]), "where it was, and only there");
-    // Its removal refused: the copy stays (one too many, never none).
-    server.data.lock().unwrap().forbid = vec!["DELETE /me/".into()];
-    assert!(crate::graph::apply_remote(&c, &st, &to_theirs).is_err(), "the original couldn't be removed");
-    assert_eq!(copies(&server, "Mine"), (vec![false], vec![false]), "a copy too many, nothing lost");
+    let into_mine = crate::graph::apply_remote(&c, &st, &Op::Move { keys: vec![ticket], to: "INBOX".into() });
+    assert_eq!(copies(&server, "Ticket"), (vec![], vec![true]), "where it was, and only there");
+    assert_eq!(held(&server), before, "nothing filed, nothing removed");
+    for refused in [into_theirs, into_mine] {
+        assert!(
+            matches!(&refused, Err(crate::NetError::Refused(m)) if m == quatrelle_model::job::GRAPH_MOVE_BETWEEN_REFUSED),
+            "refused for good, in Quatrelle's words: {refused:?}"
+        );
+    }
 }

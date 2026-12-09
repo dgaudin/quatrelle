@@ -3351,3 +3351,4 @@ kind	Home	住宅
 	Let the account sign in at {domain}	允许账户在 {domain} 登录
 	Program to run: {path}	要运行的程序: {path}
 	The first Chrome, Chromium or Edge found	找到的第一个 Chrome、Chromium 或 Edge
+	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 不允许 Quatrelle 将邮件原样移动到另一个邮箱，因此邮件仍留在原处
