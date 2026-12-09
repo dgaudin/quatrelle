@@ -87,7 +87,9 @@ rest (a dialog you're filling in stays): what it is and its params, then **Allow
 allow** (that command, from then on), or **Deny**. The call waits for your answer, ten minutes at
 most (then nothing runs), and the agent's other calls wait with it; Deny is the agent's answer.
 A command that may no longer run by the time you answer (agents not let ask any more, an account
-kept meanwhile) isn't run, nor one the agent took back. **Always allow every command** lets agents run
+kept meanwhile) isn't run, nor one the agent took back. One whose target changed before you
+answered (the draft sent elsewhere, other messages selected or another one open) asks again, as
+things are now, and says it changed. **Always allow every command** lets agents run
 almost every command without asking — but these are *always* asked about, and can never be put in
 "always allow" on their own either: sending mail or invitations to other people (a message,
 automatic replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams

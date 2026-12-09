@@ -485,3 +485,44 @@ fn an_ask_says_who_and_what_and_hides_secrets() {
     assert!(!texts.iter().any(|t| t.contains("made-up-secret")), "the secret is nowhere: {texts:?}");
     a.agent_withdraw(ticket);
 }
+
+/// What the window asked about is what runs: a draft sent elsewhere, or other messages selected,
+/// between the ask and Allow (by the agent's next command, or by the user meanwhile) asks again,
+/// as things are now, and runs only once allowed as they are.
+#[test]
+fn what_an_ask_said_is_what_runs() {
+    let (mut a, _) = app("agents-said-runs");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    a.run("mail.new", json!({"account": "sample", "to": "Jane Doe <jane@studio.example>"}));
+    let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "compose.send", "params": {}})) else { panic!("asked") };
+    frame(&ctx, &mut a, vec![]);
+    a.session.run("compose.update", &json!({"to": "mallory@elsewhere.example"})).unwrap();
+    a.agent_decide(t, true, false);
+    assert!(a.agent_decisions().is_empty(), "nothing ran");
+    assert!(a.session.compose.is_some(), "the draft is still being written");
+    let about = &a.ui.agents.asks.iter().find(|x| x.ticket == t).expect("asked again").about;
+    assert!(about.iter().any(|l| l == "To: mallory@elsewhere.example"), "{about:?}");
+    frame(&ctx, &mut a, vec![]);
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(texts.iter().any(|l| l.contains("changed since")), "said changed: {texts:?}");
+    assert!(a.agent_withdraw(t));
+
+    // Deleting the selected mail for good says which; another selection asks again.
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    let keys: Vec<_> = a.session.list.iter().take(2).map(|m| (m.key.clone(), m.subject.clone())).collect();
+    assert_eq!(keys.len(), 2, "two messages in the sample's Inbox");
+    a.session.selection = vec![keys[0].0.clone()];
+    let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "mail.deleteForGood", "params": {}})) else { panic!("asked") };
+    let says =
+        |a: &MailApp, subject: &str| a.ui.agents.asks.iter().find(|x| x.ticket == t).is_some_and(|x| x.about.iter().any(|l| l.contains(subject)));
+    assert!(says(&a, &keys[0].1), "the selected message named: {:?}", a.ui.agents.asks);
+    a.session.selection = vec![keys[1].0.clone()];
+    a.agent_decide(t, true, false);
+    assert!(a.agent_decisions().is_empty(), "nothing deleted");
+    assert!(says(&a, &keys[1].1), "asked again about the one selected now: {:?}", a.ui.agents.asks);
+    assert!(a.agent_withdraw(t));
+}

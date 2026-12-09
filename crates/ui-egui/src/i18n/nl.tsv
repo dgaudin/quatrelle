@@ -3283,6 +3283,7 @@ kind	Home	Privé
 	Always allow	Altijd toestaan
 	An AI agent asks	Een AI-agent vraagt
 	An AI agent wants to: {command}	Een AI-agent wil: {command}
+	This changed since it was asked: look it over again.	Dit is veranderd sinds het werd gevraagd: bekijk het opnieuw.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Een AI-assistent op deze computer (Claude Desktop, Claude Code…) leest je e-mail, agenda, taken en contacten via de MCP-server van Quatrelle, en vraagt hier vóór elke opdracht die hij wil uitvoeren. Uit bereikt hij niets.
 	Commands agents run without asking first	Opdrachten die agents uitvoeren zonder eerst te vragen
 	Connect an assistant	Een assistent verbinden

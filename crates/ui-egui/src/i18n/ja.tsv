@@ -3283,6 +3283,7 @@ kind	Home	自宅
 	Always allow	常に許可
 	An AI agent asks	AI エージェントからの確認
 	An AI agent wants to: {command}	AI エージェントの依頼: {command}
+	This changed since it was asked: look it over again.	依頼の後に内容が変わりました。もう一度確認してください。
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	このコンピューターの AI アシスタント (Claude Desktop、Claude Code…) が Quatrelle の MCP サーバーを通じてメール、予定表、タスク、連絡先を読み取り、実行したいコマンドごとにここで確認します。オフにすると何にもアクセスできません。
 	Commands agents run without asking first	エージェントが確認なしで実行するコマンド
 	Connect an assistant	アシスタントを接続

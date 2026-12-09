@@ -3287,6 +3287,7 @@ kind	Home	Particular
 	Always allow	Permitir siempre
 	An AI agent asks	Un agente de IA pregunta
 	An AI agent wants to: {command}	Un agente de IA quiere: {command}
+	This changed since it was asked: look it over again.	Esto cambió desde que se pidió: revísalo de nuevo.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Un asistente de IA en este equipo (Claude Desktop, Claude Code…) lee tu correo, calendario, tareas y contactos a través del servidor MCP de Quatrelle, y pregunta aquí antes de cada comando que quiera ejecutar. Desactivado, no llega a nada.
 	Commands agents run without asking first	Comandos que los agentes ejecutan sin preguntar antes
 	Connect an assistant	Conectar un asistente

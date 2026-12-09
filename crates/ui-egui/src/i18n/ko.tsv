@@ -3285,6 +3285,7 @@ kind	Home	집
 	Always allow	항상 허용
 	An AI agent asks	AI 에이전트의 요청
 	An AI agent wants to: {command}	AI 에이전트가 원하는 작업: {command}
+	This changed since it was asked: look it over again.	요청 이후 내용이 바뀌었습니다. 다시 확인하세요.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	이 컴퓨터의 AI 도우미(Claude Desktop, Claude Code…)가 Quatrelle의 MCP 서버를 통해 메일, 일정, 작업, 연락처를 읽고, 실행하려는 명령마다 여기서 먼저 묻습니다. 끄면 아무것에도 접근하지 못합니다.
 	Commands agents run without asking first	에이전트가 묻지 않고 실행하는 명령
 	Connect an assistant	도우미 연결

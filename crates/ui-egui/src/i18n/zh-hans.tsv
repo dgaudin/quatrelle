@@ -3295,6 +3295,7 @@ kind	Home	住宅
 	Always allow	始终允许
 	An AI agent asks	AI 代理请求
 	An AI agent wants to: {command}	AI 代理想要：{command}
+	This changed since it was asked: look it over again.	请求之后内容已更改：请再检查一遍。
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	这台电脑上的 AI 助手（Claude Desktop、Claude Code…）通过 Quatrelle 的 MCP 服务器读取你的邮件、日历、任务和联系人，并在运行每个命令前先在这里询问。关闭后它无法访问任何内容。
 	Commands agents run without asking first	代理不经询问即运行的命令
 	Connect an assistant	连接助手

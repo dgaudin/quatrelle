@@ -3282,6 +3282,7 @@ kind	Home	בית
 	Always allow	אפשר תמיד
 	An AI agent asks	סוכן בינה מלאכותית מבקש
 	An AI agent wants to: {command}	סוכן בינה מלאכותית רוצה: {command}
+	This changed since it was asked: look it over again.	זה השתנה מאז הבקשה: בדקו שוב.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	עוזר בינה מלאכותית במחשב הזה (Claude Desktop, ‏Claude Code…) קורא את הדואר, היומן, המשימות ואנשי הקשר שלך דרך שרת ה-MCP של Quatrelle, ושואל כאן לפני כל פקודה שהוא רוצה להריץ. כשזה כבוי, הוא לא מגיע לשום דבר.
 	Commands agents run without asking first	פקודות שסוכנים מריצים בלי לשאול קודם
 	Connect an assistant	חיבור עוזר

@@ -3291,6 +3291,7 @@ kind	Home	المنزل
 	Always allow	السماح دائمًا
 	An AI agent asks	يطلب وكيل ذكاء اصطناعي
 	An AI agent wants to: {command}	يريد وكيل ذكاء اصطناعي: {command}
+	This changed since it was asked: look it over again.	تغيّر هذا منذ الطلب: راجعه مرة أخرى.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	يقرأ مساعد ذكاء اصطناعي على هذا الكمبيوتر (Claude Desktop وClaude Code…) بريدك وتقويمك ومهامك وجهات اتصالك عبر خادم MCP الخاص بـ Quatrelle، ويسأل هنا قبل كل أمر يريد تشغيله. عند الإيقاف لا يصل إلى شيء.
 	Commands agents run without asking first	أوامر يشغّلها الوكلاء دون سؤال أولًا
 	Connect an assistant	ربط مساعد

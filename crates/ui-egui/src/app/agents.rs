@@ -41,6 +41,11 @@ pub struct AgentAsk {
     pub shown: String,
     /// What it's about, in words, made once ([`MailApp::described`]).
     pub about: Vec<String>,
+    /// What it acts on beyond its params, as it was asked ([`MailApp::acts_on`]): changed by
+    /// Allow, it asks again.
+    pub acts: Vec<String>,
+    /// Asked again: what it would do changed after it was asked.
+    pub changed: bool,
 }
 
 /// What an agent asked, and what came of it.
@@ -176,7 +181,8 @@ impl MailApp {
         let ticket = self.ui.agents.next;
         let shown = shown_params(&params);
         let about = self.described(command, &params);
-        self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about });
+        let acts = self.acts_on(command, &params);
+        self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about, acts, changed: false });
         AgentAnswer::Asking(ticket)
     }
 
@@ -315,7 +321,18 @@ impl MailApp {
     /// command from then on), or not.
     pub fn agent_decide(&mut self, ticket: u64, allow: bool, always: bool) {
         let Some(i) = self.ui.agents.asks.iter().position(|a| a.ticket == ticket) else { return };
-        let ask = self.ui.agents.asks.remove(i);
+        let mut ask = self.ui.agents.asks.remove(i);
+        // What the window said is what runs: a draft sent elsewhere, other messages selected or
+        // another one open since it asked (by the agent's next command, or the user meanwhile)
+        // asks again, as things are now.
+        if allow {
+            let (about, acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+            if about != ask.about || acts != ask.acts {
+                (ask.about, ask.acts, ask.changed) = (about, acts, true);
+                self.ui.agents.asks.insert(i, ask);
+                return;
+            }
+        }
         let answer = if allow {
             // As things are now, not as they were when it asked.
             match self.agent_gate(&ask.command, &ask.params) {
@@ -470,6 +487,9 @@ impl MailApp {
             .show(ctx, |ui| {
                 ui.set_max_width(420.0);
                 ui.label(egui::RichText::new(tf!("An AI agent wants to: {command}", command = tl!(ask.label))).strong());
+                if ask.changed {
+                    ui.add(egui::Label::new(egui::RichText::new(tl!("This changed since it was asked: look it over again.")).color(t.warn)).wrap());
+                }
                 // What it's about, in words; the command and its params as sent, folded away.
                 for line in &ask.about {
                     ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
@@ -505,6 +525,29 @@ impl MailApp {
 }
 
 impl MailApp {
+    /// What a command acts on as things are, beyond what its params name: the messages selected
+    /// (all of them) or the one open, when it names none, and the draft it sends, whole.
+    fn acts_on(&self, command: &str, params: &Value) -> Vec<String> {
+        let s = &self.session;
+        let mut out = Vec::new();
+        let named = params.get("key").is_some() || params.get("keys").is_some();
+        let registry = s.registry();
+        let spec = registry.get(command);
+        if !named && spec.is_some_and(|c| c.on_selection) {
+            out.extend(s.selection.iter().map(quatrelle_engine::model::MessageKey::to_id));
+        }
+        if !named && spec.is_some_and(|c| c.asks.is_some()) {
+            out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
+        }
+        if command == "compose.send"
+            && let Some(c) = &s.compose
+        {
+            out.extend([&c.account, &c.from, &c.to, &c.cc, &c.bcc, &c.subject, &c.body].map(|x| x.to_string()));
+            out.extend(c.attachments.iter().map(|a| format!("{} {}", a.name, a.data.len())));
+        }
+        out
+    }
+
     /// What a command's params name, in words (issue #255: only the JSON was shown, a meeting
     /// as a uid and its occurrence in Unix seconds): the event or task, the occurrence, the
     /// messages, whom to, the account — and, for the commands that reach past the mailbox,
@@ -528,6 +571,17 @@ impl MailApp {
         let keys = params.get("keys").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
         for k in text("key").into_iter().chain(keys).take(5) {
             if let Some(m) = quatrelle_engine::model::MessageKey::from_id(k).and_then(|k| s.summary(&k)) {
+                let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
+                out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
+            }
+        }
+        // A command on the selected messages that names none: those selected now.
+        let named = params.get("key").is_some() || params.get("keys").is_some();
+        if !named && s.registry().get(command).is_some_and(|c| c.on_selection) {
+            if s.selection.len() > 1 {
+                out.push(tf!("{n} messages selected", n = s.selection.len()));
+            }
+            for m in s.selection.iter().take(5).filter_map(|k| s.summary(k)) {
                 let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
                 out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
             }

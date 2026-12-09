@@ -3285,6 +3285,7 @@ kind	Home	Casa
 	Always allow	Consenti sempre
 	An AI agent asks	Un agente IA chiede
 	An AI agent wants to: {command}	Un agente IA vuole: {command}
+	This changed since it was asked: look it over again.	È cambiato da quando è stato chiesto: ricontrollalo.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Un assistente IA su questo computer (Claude Desktop, Claude Code…) legge la tua posta, il calendario, le attività e i contatti tramite il server MCP di Quatrelle, e chiede qui prima di ogni comando che vuole eseguire. Disattivato, non raggiunge nulla.
 	Commands agents run without asking first	Comandi che gli agenti eseguono senza chiedere prima
 	Connect an assistant	Collega un assistente

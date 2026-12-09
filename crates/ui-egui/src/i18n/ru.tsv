@@ -3287,6 +3287,7 @@ kind	Home	Домашний
 	Always allow	Разрешать всегда
 	An AI agent asks	ИИ-агент спрашивает
 	An AI agent wants to: {command}	ИИ-агент хочет: {command}
+	This changed since it was asked: look it over again.	С момента запроса это изменилось: проверьте ещё раз.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	ИИ-помощник на этом компьютере (Claude Desktop, Claude Code…) читает вашу почту, календарь, задачи и контакты через MCP-сервер Quatrelle и спрашивает здесь перед каждой командой, которую хочет выполнить. Когда выключено, он ни к чему не имеет доступа.
 	Commands agents run without asking first	Команды, которые агенты выполняют без вопроса
 	Connect an assistant	Подключить помощника

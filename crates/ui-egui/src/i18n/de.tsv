@@ -3287,6 +3287,7 @@ kind	Home	Privat
 	Always allow	Immer zulassen
 	An AI agent asks	Ein KI-Agent fragt
 	An AI agent wants to: {command}	Ein KI-Agent möchte: {command}
+	This changed since it was asked: look it over again.	Das hat sich seit der Anfrage geändert: Bitte noch einmal prüfen.
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Ein KI-Assistent auf diesem Computer (Claude Desktop, Claude Code…) liest Ihre E-Mails, Ihren Kalender, Ihre Aufgaben und Kontakte über den MCP-Server von Quatrelle und fragt hier vor jedem Befehl, den er ausführen möchte. Ausgeschaltet erreicht er nichts.
 	Commands agents run without asking first	Befehle, die Agenten ohne vorherige Nachfrage ausführen
 	Connect an assistant	Einen Assistenten verbinden
