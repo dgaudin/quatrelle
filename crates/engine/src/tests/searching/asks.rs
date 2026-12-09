@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod unasked;
 mod when;
 
 /// Every command that sends, writes, shares, opens, loads or deletes for good, with
@@ -260,3 +261,26 @@ fn reads_an_agent_does_without_asking_are_not_marked() {
     done(s);
 }
 
+/// Every command is either marked `asks` where it's written, or named in
+/// [`unasked::UNASKED`] with why it runs unasked: a new command with neither fails here (the
+/// marks were set by hand, and the list had holes), and none is both.
+#[test]
+fn every_command_is_marked_or_said_to_run_unasked() {
+    let s = sample_session("asks-registry");
+    let registry = s.registry();
+    let mut named = std::collections::HashSet::new();
+    for (why, ids) in unasked::UNASKED {
+        assert!(!why.trim().is_empty(), "a family of UNASKED says why");
+        for id in *ids {
+            assert!(named.insert(*id), "{id} is named twice in UNASKED");
+            let spec = registry.get(id).unwrap_or_else(|| panic!("UNASKED names {id}, which isn't a command"));
+            assert!(spec.asks.is_none(), "{id} is marked `asks` and named in UNASKED: take it out of one");
+        }
+    }
+    let unclassified: Vec<&str> = registry.all().iter().filter(|c| c.asks.is_none() && !named.contains(c.id)).map(|c| c.id).collect();
+    assert!(unclassified.is_empty(), "mark these `asks` where they're written, or name them in UNASKED with why they run unasked: {unclassified:?}");
+    for id in READS {
+        assert!(named.contains(id), "{id} is a read: named in UNASKED");
+    }
+    done(s);
+}
