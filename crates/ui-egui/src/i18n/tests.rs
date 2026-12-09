@@ -147,9 +147,12 @@ const POLICY_REFUSALS: [&str; 2] =
 /// Why a message's subject wasn't changed (`net/src/worker/changes/subject.rs`, `jmap/src/replace.rs`,
 /// `net/src/exchange/graph/sync.rs`, `engine/src/session/changing/subject.rs`), said through
 /// `i18n::error` in the notice of a change that wasn't kept or of a command refused.
-const SUBJECT_REFUSALS: [&str; 14] = [
+const SUBJECT_REFUSALS: [&str; 16] = [
     "the copy with the new subject couldn't be checked on the server, so the message was kept as it was",
     "this message has no Message-ID, so a copy of it couldn't be checked: its subject wasn't changed",
+    // `net`'s GMAIL_NO_TRASH and `jmap`'s NOT_NOTED.
+    "Gmail's Trash isn't shown in IMAP, so the message couldn't be deleted after its copy: its subject wasn't changed",
+    "this message's Message-ID is too long for a copy of it to be found again, so its subject wasn't changed",
     "this server keeps one copy of a message, so its subject can't change",
     "this folder can only be read",
     "the message is no longer on the server",

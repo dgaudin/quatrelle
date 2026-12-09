@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! A subject change that can't be made never holds up the changes after it: a message too big
-//! for its copy to be read back is refused before anything is put, and one whose change cuts the
-//! connection each time it's sent is given up after a few tries.
+//! for its copy to be read back, or whose Message-ID is too long for its try to be noted, is
+//! refused before anything is put, and one whose change cuts the connection each time it's sent
+//! is given up after a few tries. Its account removed meanwhile, it writes nothing here.
 
 use super::*;
 
@@ -15,10 +16,60 @@ fn a_message_too_big_to_be_read_back_is_refused_before_anything_is_put() {
     st.lock().unwrap().huge_on = Some("BODY.PEEK[]".into());
     let store = store("subject-too-big");
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None);
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0);
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("too big")), "{r:?}");
     assert_eq!(subjects(&st), untouched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.to_ascii_uppercase().starts_with("APPEND")), "nothing put");
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// Found in the review: a try noted with a Message-ID longer than a try is read back with (in
+/// bytes: up to 998 letters are kept, and these take two each) was never found again, so a
+/// change cut once its copy was put put a second one when tried again. Refused before anything
+/// is put, the message as it was.
+#[test]
+fn a_message_id_too_long_to_be_noted_is_refused_before_anything_is_put() {
+    let st = State::new();
+    let raw = format!(
+        "From: Zoe Park <zoe@studio.example>\r\nMessage-ID: <{}@studio.example>\r\nSubject: Invoice\r\n\r\nInvoice attached.\r\n",
+        "\u{e9}".repeat(1000)
+    );
+    st.lock().unwrap().add_raw("INBOX", raw.into_bytes());
+    let store = store("subject-long-id");
+    let (mut pool, key) = started(&st, &store);
+    // Cut once its copy is put, as the copy is looked for to be read back; tried again after.
+    st.lock().unwrap().hang_up_on = Some("HEADER Message-ID".into());
+    pool.submit(set_subject(&key, "Paid", "Invoice"));
+    let end = Instant::now() + Duration::from_secs(30);
+    let mut seen = Vec::new();
+    while !seen.iter().any(|e| matches!(e, Event::OpFailed { op: Op::SetSubject { .. }, .. } | Event::Replaced { .. })) {
+        assert!(Instant::now() < end, "never answered: {seen:?}");
+        pool.submit(Job::SyncAll { account: "a1".into() });
+        while let Some(e) = pool.wait(Duration::from_millis(200)) {
+            seen.push(e);
+        }
+    }
+    drop(pool);
+    let refused = seen.iter().any(|e| matches!(e, Event::OpFailed { op: Op::SetSubject { .. }, error, .. } if error.contains("too long")));
+    assert!(refused, "{:?} {seen:?}", subjects(&st));
+    assert_eq!(subjects(&st), [(1, "Invoice".to_string())]);
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.to_ascii_uppercase().contains("APPEND")), "nothing put");
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// Found in the review: the account removed while its subject change was on its way (a big
+/// message's copy being sent), what the change wrote here after (the try noted, the copy's
+/// source) brought the account's files back. Written only while it's kept: nothing comes back.
+#[test]
+fn a_change_whose_account_was_removed_meanwhile_writes_nothing_here() {
+    let st = server();
+    let store = store("subject-account-removed");
+    let seen = store.removals("a1");
+    store.remove_account("a1").unwrap();
+    let mut c = login(&st);
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, seen).unwrap().unwrap();
+    assert_eq!(r.to, inbox(3));
+    assert!(!store.root().join("a1").exists(), "the account's files came back");
     let _ = std::fs::remove_dir_all(store.root());
 }
 

@@ -84,7 +84,7 @@ fn without_uidplus_another_message_marked_deleted_is_never_expunged() {
     st.lock().unwrap().caps = "IMAP4rev1 MOVE";
     marked_deleted(&st, 2);
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-other-marked"), &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-other-marked"), &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!(r.to, inbox(3));
     assert!(r.kept.is_some(), "said");
     assert_eq!(subjects(&st), [(1, "Invoice".to_string()), (2, "Other".to_string()), (3, "Paid".to_string())]);
@@ -108,8 +108,8 @@ fn two_copies_of_a_message_each_get_their_own_copy() {
     }
     let store = store("subject-twins");
     let mut c = login(&st);
-    assert_eq!(imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().map(|r| r.to), Some(inbox(3)));
-    assert_eq!(imap_set_subject(&mut c, &store, &inbox(2), "Paid", None).unwrap().map(|r| r.to), Some(inbox(4)), "a copy of its own");
+    assert_eq!(imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0).unwrap().map(|r| r.to), Some(inbox(3)));
+    assert_eq!(imap_set_subject(&mut c, &store, &inbox(2), "Paid", None, 0).unwrap().map(|r| r.to), Some(inbox(4)), "a copy of its own");
     let held = held(&st);
     assert_eq!(held.iter().map(|(u, s, _)| (*u, s.as_str())).collect::<Vec<_>>(), [(3, "Paid"), (4, "Paid")]);
     assert_eq!(held.iter().map(|(_, _, f)| f.clone()).collect::<Vec<_>>(), [vec!["\\Seen".to_string()], vec!["\\Flagged".to_string()]]);

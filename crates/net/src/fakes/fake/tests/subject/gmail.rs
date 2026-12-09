@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! A message's subject changed on Gmail (issue #392): its copy is given the message's labels
 //! (`X-GM-LABELS`) before the message goes to Trash, which takes it off them all; labels that
-//! can't be given keep the message.
+//! can't be given keep the message. No folder seen as Trash, nothing is changed.
 
 use super::*;
 
@@ -32,7 +32,7 @@ fn listed_under(st: &Arc<Mutex<State>>, name: &str) -> bool {
 fn gmail_the_copy_is_given_the_messages_labels() {
     let st = labelled();
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-gmail-labels"), &inbox(1), "Paid", Some("[Gmail]/Trash")).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-gmail-labels"), &inbox(1), "Paid", Some("[Gmail]/Trash"), 0).unwrap().unwrap();
     assert_eq!((r.to, r.kept), (inbox(3), None));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())]);
     for label in ["Clients", "Factures"] {
@@ -52,7 +52,7 @@ fn gmail_labels_not_given_keep_the_message() {
             st.lock().unwrap().ignore_command("UID STORE 3 +X-GM-LABELS", 1);
         }
         let mut c = login(&st);
-        let r = imap_set_subject(&mut c, &store("subject-gmail-labels-refused"), &inbox(1), "Paid", Some("[Gmail]/Trash")).unwrap().unwrap();
+        let r = imap_set_subject(&mut c, &store("subject-gmail-labels-refused"), &inbox(1), "Paid", Some("[Gmail]/Trash"), 0).unwrap().unwrap();
         assert_eq!(r.to, inbox(3));
         assert!(r.kept.as_deref().is_some_and(|k| k.contains("labels")), "refused: {refuse}: {:?}", r.kept);
         assert_eq!(subjects(&st), [(1, "Invoice".to_string()), (2, "Other".to_string()), (3, "Paid".to_string())], "refused: {refuse}");
@@ -69,8 +69,25 @@ fn gmail_a_label_that_cant_be_given_changes_nothing() {
     let raw = st.lock().unwrap().mailbox("INBOX").unwrap().msgs[0].raw.clone();
     st.lock().unwrap().add_raw("Caf\u{e9}", raw);
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-gmail-label-unsent"), &inbox(1), "Paid", Some("[Gmail]/Trash"));
+    let r = imap_set_subject(&mut c, &store("subject-gmail-label-unsent"), &inbox(1), "Paid", Some("[Gmail]/Trash"), 0);
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("labels")), "{r:?}");
     assert_eq!(subjects(&st), untouched());
+    assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("APPEND")), "nothing put");
+}
+
+/// Found in the review: Gmail's Trash hidden from IMAP (its settings), no folder is Trash, and
+/// the delete after the copy only took the message off the Inbox: it stayed in All Mail and
+/// under its other labels beside its copy, and nothing said so. Refused before anything is put.
+#[test]
+fn gmail_without_a_trash_folder_changes_nothing() {
+    let st = labelled();
+    st.lock().unwrap().boxes.retain(|b| b.name != "[Gmail]/Trash");
+    let mut c = login(&st);
+    let r = imap_set_subject(&mut c, &store("subject-gmail-no-trash"), &inbox(1), "Paid", None, 0);
+    assert!(matches!(&r, Err(NetError::No(m)) if m.contains("Trash")), "{r:?}");
+    assert_eq!(subjects(&st), untouched());
+    for label in ["Clients", "Factures"] {
+        assert!(!listed_under(&st, label), "{label}: {:?}", held_in(&st, label));
+    }
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("APPEND")), "nothing put");
 }

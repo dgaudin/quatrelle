@@ -72,7 +72,9 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
     // place (`quatrelle_jmap::set_subject`); the changes waiting after it, and the window, follow.
     if let Op::SetSubject { key, subject, was } = &op {
         let mut st = state(sh, id);
-        let made = quatrelle_jmap::set_subject(&c, &mut st, &store(sh), key, subject).await;
+        let cache = store(sh);
+        let seen = cache.removals(id);
+        let made = quatrelle_jmap::set_subject(&c, &mut st, &cache, key, subject, seen).await;
         put_state(sh, id, st);
         if made.is_ok()
             && let Some(a) = sh.borrow_mut().accounts.get_mut(id)

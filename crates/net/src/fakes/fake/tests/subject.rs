@@ -78,7 +78,7 @@ fn the_message_is_replaced_by_its_checked_copy() {
     let st = server();
     let store = store("subject-replaced");
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "[Paid] Invoice", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "[Paid] Invoice", None, 0).unwrap().unwrap();
     assert_eq!((r.to.clone(), r.kept), (inbox(3), None));
     let flags: Vec<String> = ["\\Seen", "\\Flagged", "$label1"].map(String::from).to_vec();
     assert_eq!(held(&st), [(2, "Other".to_string(), Vec::new()), (3, "[Paid] Invoice".to_string(), flags)]);
@@ -103,7 +103,7 @@ fn the_copy_is_made_from_the_servers_source() {
     let raw = st.lock().unwrap().mailbox("INBOX").unwrap().msgs[0].raw.clone();
     store.write_body(&inbox(1), raw.get(..raw.len().saturating_sub(10)).unwrap()).unwrap();
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!(r.to, inbox(3));
     let copy = st.lock().unwrap().mailbox("INBOX").unwrap().msgs.iter().find(|m| m.uid == 3).map(|m| m.raw.clone()).unwrap();
     assert!(quatrelle_mime::same_but_subject(&raw, &copy), "the server's source: {}", String::from_utf8_lossy(&copy));
@@ -128,10 +128,10 @@ fn asked_again_it_puts_no_second_copy() {
     );
     let copy = quatrelle_mime::with_subject(&raw, "Paid");
     c.append("INBOX", "\\Seen", &copy).unwrap();
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!(r.to, inbox(3));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())]);
-    let again = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().map(|r| r.to);
+    let again = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0).unwrap().map(|r| r.to);
     assert_eq!(again, Some(inbox(3)), "the copy found, the message gone");
     assert_eq!(held(&st).len(), 2);
 }
@@ -141,7 +141,7 @@ fn asked_again_it_puts_no_second_copy() {
 fn the_subject_it_has_puts_no_copy() {
     let st = server();
     let mut c = login(&st);
-    assert!(imap_set_subject(&mut c, &store("subject-same"), &inbox(1), " Invoice ", None).unwrap().is_none());
+    assert!(imap_set_subject(&mut c, &store("subject-same"), &inbox(1), " Invoice ", None, 0).unwrap().is_none());
     assert_eq!(subjects(&st), untouched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("APPEND")));
 }
@@ -155,7 +155,7 @@ fn a_copy_not_found_keeps_the_message() {
         st.lock().unwrap().caps = caps;
         st.lock().unwrap().drop_appends = 1;
         let mut c = login(&st);
-        let r = imap_set_subject(&mut c, &store("subject-lost"), &inbox(1), "Paid", None);
+        let r = imap_set_subject(&mut c, &store("subject-lost"), &inbox(1), "Paid", None, 0);
         // Without UIDPLUS, not seen where it went: it may be there (a server that shows it only
         // later), and that's said.
         match caps.contains("UIDPLUS") {
@@ -174,7 +174,7 @@ fn a_copy_kept_otherwise_is_taken_away_and_the_message_kept() {
     let st = server();
     st.lock().unwrap().stamp_appends = Some("X-Stamped: yes".into());
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-stamped"), &inbox(1), "Paid", None);
+    let r = imap_set_subject(&mut c, &store("subject-stamped"), &inbox(1), "Paid", None, 0);
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("couldn't be checked")), "{r:?}");
     assert_eq!(subjects(&st), untouched());
     assert!(one_at_least(&st));
@@ -191,7 +191,7 @@ fn without_uidplus_a_copy_taken_away_never_takes_the_message() {
     st.lock().unwrap().ignore_command("UID SEARCH HEADER", 1);
     marked_deleted(&st, 1);
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-stamped-no-uidplus"), &inbox(1), "Paid", None);
+    let r = imap_set_subject(&mut c, &store("subject-stamped-no-uidplus"), &inbox(1), "Paid", None, 0);
     assert!(matches!(&r, Err(NetError::Refused(m)) if m == quatrelle_model::job::COPY_STAYS), "{r:?}");
     assert!(one_at_least(&st), "{:?}", held(&st));
     assert!(is_marked(&st, 1), "the message as it was, marked by the other program: {:?}", held(&st));
@@ -205,7 +205,7 @@ fn a_server_answering_with_the_message_itself_keeps_it() {
     let st = server();
     st.lock().unwrap().one_per_message_id = true;
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-one-per-id"), &inbox(1), "Paid", None);
+    let r = imap_set_subject(&mut c, &store("subject-one-per-id"), &inbox(1), "Paid", None, 0);
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("keeps one copy")), "{r:?}");
     assert_eq!(subjects(&st), untouched());
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("+FLAGS") && l.contains("Deleted")), "nothing deleted");
@@ -223,7 +223,7 @@ fn a_delete_refused_or_let_go_by_keeps_both() {
             st.lock().unwrap().ignore_command("UID EXPUNGE", 1);
         }
         let mut c = login(&st);
-        let r = imap_set_subject(&mut c, &store("subject-kept"), &inbox(1), "Paid", None).unwrap().unwrap();
+        let r = imap_set_subject(&mut c, &store("subject-kept"), &inbox(1), "Paid", None, 0).unwrap().unwrap();
         assert_eq!(r.to, inbox(3));
         assert!(r.kept.is_some(), "said");
         assert_eq!(subjects(&st), [(1, "Invoice".to_string()), (2, "Other".to_string()), (3, "Paid".to_string())], "refused: {refuse}");
@@ -237,7 +237,7 @@ fn a_copy_refused_deletes_nothing() {
     let st = server();
     st.lock().unwrap().refuse_append(1);
     let mut c = login(&st);
-    assert!(imap_set_subject(&mut c, &store("subject-append-refused"), &inbox(1), "Paid", None).is_err());
+    assert!(imap_set_subject(&mut c, &store("subject-append-refused"), &inbox(1), "Paid", None, 0).is_err());
     assert_eq!(subjects(&st), untouched());
 }
 
@@ -248,7 +248,7 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
     let st = State::new();
     st.lock().unwrap().add_raw("INBOX", b"From: Cron <cron@studio.example>\r\nSubject: Backup\r\n\r\nBackup ran.\r\n".to_vec());
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-no-id"), &inbox(1), "Done", None);
+    let r = imap_set_subject(&mut c, &store("subject-no-id"), &inbox(1), "Done", None, 0);
     assert!(matches!(&r, Err(NetError::No(m)) if m.contains("Message-ID")), "{r:?}");
     assert_eq!(subjects(&st), [(1, "Backup".to_string())]);
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("APPEND")));
@@ -260,7 +260,7 @@ fn a_message_gone_from_the_server_isnt_put_back() {
     let st = server();
     st.lock().unwrap().expunge("INBOX", 1);
     let mut c = login(&st);
-    assert_eq!(imap_set_subject(&mut c, &store("subject-gone"), &inbox(1), "Paid", None).unwrap(), None);
+    assert_eq!(imap_set_subject(&mut c, &store("subject-gone"), &inbox(1), "Paid", None, 0).unwrap(), None);
     assert_eq!(subjects(&st), [(2, "Other".to_string())]);
 }
 
@@ -271,7 +271,7 @@ fn without_uidplus_the_copy_is_looked_for() {
     let st = server();
     st.lock().unwrap().caps = "IMAP4rev1 MOVE";
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-no-uidplus"), &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-no-uidplus"), &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!((r.to, r.kept), (inbox(3), None));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())]);
 }
@@ -284,7 +284,7 @@ fn gmail_trash_refusing_the_expunge_keeps_the_copy() {
     st.lock().unwrap().gmail();
     st.lock().unwrap().refuse_expunge(1);
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-gmail"), &inbox(1), "Paid", Some("[Gmail]/Trash")).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-gmail"), &inbox(1), "Paid", Some("[Gmail]/Trash"), 0).unwrap().unwrap();
     assert_eq!((r.to, r.kept), (inbox(3), None));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())]);
     assert_eq!(held_in(&st, "[Gmail]/Trash").len(), 1, "the old one in Trash");
@@ -295,7 +295,7 @@ fn gmail_trash_refusing_the_expunge_keeps_the_copy() {
 fn a_hostile_subject_is_one_line_on_the_server() {
     let st = server();
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-hostile"), &inbox(1), "Paid\r\nBcc: eve@evil.example\u{2028}x", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-hostile"), &inbox(1), "Paid\r\nBcc: eve@evil.example\u{2028}x", None, 0).unwrap().unwrap();
     let raw = st.lock().unwrap().mailbox("INBOX").unwrap().msgs.iter().find(|m| m.uid == r.to.uid).unwrap().raw.clone();
     let text = String::from_utf8_lossy(&raw).into_owned();
     assert!(!text.contains("\nBcc:"), "{text}");

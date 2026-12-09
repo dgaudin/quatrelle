@@ -25,7 +25,10 @@
 //!   for mail arriving;
 //! - on Gmail (`X-GM-EXT-1`) the message is under labels its move to Trash takes it off: they're
 //!   read first (none read, or one that can't be sent back as read: refused, nothing done), and
-//!   the copy is given them, and read again under them, before the message goes;
+//!   the copy is given them, and read again under them, before the message goes; no folder seen
+//!   as Trash (hidden from IMAP in Gmail's settings), refused before anything is put: an expunge
+//!   in a label's folder only takes that label off, and the message would stay under the others
+//!   beside its copy ([`GMAIL_NO_TRASH`]);
 //! - the message not deleted after its copy was checked (or not given its labels, or not seen
 //!   to be gone): both stay (one too many, never none), and that's said ([`Replacement::kept`]);
 //! - an answer that never came: tried again from the start, the copy put before is found by its
@@ -40,7 +43,7 @@
 use super::*;
 use crate::sync::SearchArg;
 pub(crate) use quatrelle_jmap::Replacement;
-use quatrelle_jmap::{SubjectTry, forget_subject_try, note_subject_try, subject_try};
+use quatrelle_jmap::{NOT_NOTED, SubjectTry, forget_subject_try, note_subject_try, subject_try};
 use quatrelle_model::job::COPY_STAYS;
 use std::io::{Read, Write};
 
@@ -56,6 +59,10 @@ const SOURCE_MAX: usize = crate::imap::MAX_LITERAL - (1 << 20);
 
 /// Why a message bigger than that keeps its subject.
 pub(crate) const TOO_BIG: &str = "this message is too big for a copy of it to be read back and checked, so its subject wasn't changed";
+
+/// Why a Gmail message keeps its subject when no folder is seen as Trash.
+pub(crate) const GMAIL_NO_TRASH: &str =
+    "Gmail's Trash isn't shown in IMAP, so the message couldn't be deleted after its copy: its subject wasn't changed";
 
 /// Why a change is refused when the copy put isn't the one checked: the message stays.
 const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on the server, so the message was kept as it was";
@@ -84,17 +91,20 @@ fn append_flags(flags: &[String]) -> String {
 /// Give message `key` the subject `subject` on an IMAP server: its copy now, `None` when it's gone
 /// from the server (nothing done then). Deleted with the account's `trash`, as any message is
 /// (Gmail's). The try noted is let go once the change is made or refused; kept for one after
-/// when the answer didn't come, or the copy may stay ([`COPY_STAYS`]).
+/// when the answer didn't come, or the copy may stay ([`COPY_STAYS`]). What it writes here (the
+/// try, the copy's source) is written only while the account is kept since [`Store::removals`]
+/// said `seen` ([`Store::while_kept`]): removed meanwhile, its files don't come back.
 pub(crate) fn imap_set_subject<S: Read + Write>(
     c: &mut Client<S>,
     store: &Store,
     key: &MessageKey,
     subject: &str,
     trash: Option<&str>,
+    seen: u64,
 ) -> Result<Option<Replacement>> {
-    let done = replaced_by_copy(c, store, key, subject, trash);
+    let done = replaced_by_copy(c, store, key, subject, trash, seen);
     if matches!(done, Ok(_) | Err(NetError::No(_) | NetError::Bad(_))) {
-        forget_subject_try(store, key, subject);
+        store.while_kept(&key.account, seen, || forget_subject_try(store, key, subject));
     }
     done
 }
@@ -106,6 +116,7 @@ fn replaced_by_copy<S: Read + Write>(
     key: &MessageKey,
     subject: &str,
     trash: Option<&str>,
+    seen: u64,
 ) -> Result<Option<Replacement>> {
     let tried = subject_try(store, key, subject);
     let info = c.select(&key.folder, false)?;
@@ -155,8 +166,10 @@ fn replaced_by_copy<S: Read + Write>(
     if quatrelle_mime::same_source(&base, &new) {
         return Ok(None);
     }
-    // Gmail: the labels the copy is to be given, read before anything is put.
+    // Gmail: the labels the copy is to be given, read before anything is put. No folder seen as
+    // Trash, the message couldn't be deleted after its copy, only taken off this folder's label.
     let labels = match &was {
+        Some(_) if c.has("X-GM-EXT-1") && trash.is_none() => return Err(NetError::No(GMAIL_NO_TRASH.into())),
         Some(_) if c.has("X-GM-EXT-1") => labels_to_give(c, key)?,
         _ => Vec::new(),
     };
@@ -187,7 +200,11 @@ fn replaced_by_copy<S: Read + Write>(
                     since: info.uid_next,
                     before: Vec::new(),
                 };
-                note_subject_try(store, noted);
+                // Not to be read back: a try after wouldn't find this copy, and would put another.
+                if !noted.sound() {
+                    return Err(NetError::No(NOT_NOTED.into()));
+                }
+                store.while_kept(&key.account, seen, || note_subject_try(store, noted));
             }
             let flags = append_flags(was.flags.as_deref().unwrap_or_default());
             match c.append_dated(&key.folder, &flags, was.internal_date, &new)? {
@@ -232,7 +249,7 @@ fn replaced_by_copy<S: Read + Write>(
         // Gone already: deleted by the try whose answer never came.
         (None, _) => None,
     };
-    if let Err(e) = store.write_body(&to, &new) {
+    if let Some(Err(e)) = store.while_kept(&key.account, seen, || store.write_body(&to, &new)) {
         log::warn!("{}: the message's new source isn't kept here: {e}", key.account);
     }
     Ok(Some(Replacement { to, kept }))
@@ -518,8 +535,8 @@ impl Worker {
     pub(super) fn set_subject(&mut self, key: &MessageKey, subject: &str, trash: Option<&str>) -> Result<Option<Replacement>> {
         let op = Op::SetSubject { key: key.clone(), subject: subject.to_string(), was: String::new() };
         let in_place = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => return imap_set_subject(c, &self.store, key, subject, trash),
-            Some(Conn::Jmap(c)) => return jmap::set_subject(c, &mut self.jstate, &self.store, key, subject),
+            Some(Conn::Imap(c)) => return imap_set_subject(c, &self.store, key, subject, trash, self.removals),
+            Some(Conn::Jmap(c)) => return jmap::set_subject(c, &mut self.jstate, &self.store, key, subject, self.removals),
             Some(Conn::Graph(c)) => crate::graph::apply_remote(c, &self.jstate, &op),
             Some(Conn::Ews(c)) => {
                 crate::ews::find_lost(c, &mut self.jstate, &self.store, op.keys()).and_then(|()| crate::ews::apply_remote(c, &self.jstate, &op))
@@ -531,7 +548,9 @@ impl Worker {
         // The source kept here says it too, as the server keeps it: a sync reads again only the
         // sources it hasn't, and one opened, replied to or forwarded is read here.
         let said = crate::ews::exchange_subject(subject);
-        if let Err(e) = self.store.rewrite_body(key, |raw| quatrelle_mime::with_subject(raw, &said)) {
+        let rewritten =
+            self.store.while_kept(&self.acc.id, self.removals, || self.store.rewrite_body(key, |raw| quatrelle_mime::with_subject(raw, &said)));
+        if let Some(Err(e)) = rewritten {
             log::warn!("{}: the message's source here keeps its old subject: {e}", key.account);
         }
         Ok(None)

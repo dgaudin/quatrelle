@@ -43,7 +43,7 @@ mod search;
 mod session;
 mod state;
 mod syncing;
-pub use replace::{Replacement, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, set_subject, subject_try};
+pub use replace::{NOT_NOTED, Replacement, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, set_subject, subject_try};
 pub use search::*;
 use session::*;
 pub use session::{Client, Http, Request, Response, session_url};

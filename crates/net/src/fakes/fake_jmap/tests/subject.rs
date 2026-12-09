@@ -67,7 +67,7 @@ fn subjects(server: &Server) -> Vec<String> {
 #[test]
 fn the_message_is_replaced_by_its_checked_copy() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject", |_| {});
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "[Paid] Invoice").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "[Paid] Invoice", 0).unwrap().unwrap();
     assert_ne!(r.to, key);
     assert_eq!(r.kept, None);
     let kw: Vec<String> = ["$flagged", "$label1", "$seen"].map(String::from).to_vec();
@@ -89,7 +89,7 @@ fn the_copy_is_made_from_the_servers_source() {
     let (server, c, mut st, store, key, _) = invoice("jmap-subject-server-source", |_| {});
     let raw = mail("Invoice", "i1");
     store.write_body(&key, raw.get(..raw.len().saturating_sub(10)).unwrap()).unwrap();
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
     let copy = {
         let d = server.data.lock().unwrap();
         d.emails.iter().find(|e| st.id(r.to.uid).as_deref() == Some(e.id.as_str())).and_then(|e| d.blobs.get(&e.blob).cloned()).unwrap()
@@ -112,12 +112,12 @@ fn asked_again_it_imports_no_second_copy() {
     );
     let inbox = server.data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
     let copy = server.data.lock().unwrap().deliver(&inbox, &quatrelle_mime::with_subject(&raw, "Paid"), &["$seen"], "2024-05-06T09:00:00Z");
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
     assert_eq!(st.id(r.to.uid), Some(copy));
     assert!(server.data.lock().unwrap().email(&id).is_none());
     assert_eq!(subjects(&server), ["Other", "Paid"]);
     // Once more, the message gone: the copy found, nothing more done.
-    assert_eq!(crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().map(|r| r.to), Some(r.to));
+    assert_eq!(crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().map(|r| r.to), Some(r.to));
     assert_eq!(subjects(&server), ["Other", "Paid"]);
 }
 
@@ -130,8 +130,8 @@ fn two_copies_of_a_message_each_get_their_own_copy() {
         d.deliver(&inbox, &mail("Invoice", "i1"), &["$flagged"], "2024-05-06T09:00:00Z");
     });
     let twin = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice" && m.key != key).unwrap().key.clone();
-    let first = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
-    let second = crate::jmap::set_subject(&c, &mut st, &store, &twin, "Paid").unwrap().unwrap();
+    let first = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
+    let second = crate::jmap::set_subject(&c, &mut st, &store, &twin, "Paid", 0).unwrap().unwrap();
     assert_ne!(first.to, second.to, "a copy of its own");
     assert_eq!(subjects(&server), ["Other", "Paid", "Paid"]);
 }
@@ -154,7 +154,7 @@ fn the_message_gone_and_its_source_its_copy_is_found_by_the_try() {
         copy
     };
     store.remove_body(&key);
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
     assert_eq!(st.id(r.to.uid), Some(copy));
     assert_eq!(subjects(&server), ["Other", "Paid"]);
 }
@@ -163,7 +163,7 @@ fn the_message_gone_and_its_source_its_copy_is_found_by_the_try() {
 #[test]
 fn the_subject_it_has_imports_no_copy() {
     let (server, c, mut st, store, key, _) = invoice("jmap-subject-same", |_| {});
-    assert_eq!(crate::jmap::set_subject(&c, &mut st, &store, &key, " Invoice ").unwrap(), None);
+    assert_eq!(crate::jmap::set_subject(&c, &mut st, &store, &key, " Invoice ", 0).unwrap(), None);
     assert_eq!(subjects(&server), ["Invoice", "Other"]);
     assert!(!server.data.lock().unwrap().calls.iter().any(|c| c == "Email/import"));
 }
@@ -172,7 +172,7 @@ fn the_subject_it_has_imports_no_copy() {
 #[test]
 fn a_copy_not_found_keeps_the_message() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-lost", |d| d.imports_lost = 1);
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap_err();
     assert!(e.to_string().contains("couldn't be checked"), "{e}");
     assert_eq!(subjects(&server), ["Invoice", "Other"]);
     assert!(server.data.lock().unwrap().email(&id).is_some());
@@ -182,7 +182,7 @@ fn a_copy_not_found_keeps_the_message() {
 #[test]
 fn a_copy_kept_otherwise_is_taken_away_and_the_message_kept() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-stamp", |d| d.import_stamp = Some("X-Scanned: yes".into()));
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap_err();
     assert!(e.to_string().contains("couldn't be checked"), "{e}");
     assert_eq!(subjects(&server), ["Invoice", "Other"]);
     assert!(server.data.lock().unwrap().email(&id).is_some());
@@ -196,7 +196,7 @@ fn a_copy_that_cant_be_taken_away_is_said() {
         d.import_stamp = Some("X-Scanned: yes".into());
         d.keep_imported = true;
     });
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap_err();
     assert!(matches!(&e, crate::NetError::Refused(m) if m == quatrelle_model::job::COPY_STAYS), "{e:?}");
     assert_eq!(subjects(&server), ["Invoice", "Other", "Paid"]);
     assert!(server.data.lock().unwrap().email(&id).is_some());
@@ -208,7 +208,7 @@ fn a_copy_that_cant_be_taken_away_is_said() {
 #[test]
 fn a_server_answering_with_the_message_itself_keeps_it() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-one", |d| d.one_per_message_id = true);
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap_err();
     assert!(e.to_string().contains("keeps one copy"), "{e}");
     assert_eq!(subjects(&server), ["Invoice", "Other"]);
     assert!(server.data.lock().unwrap().email(&id).is_some());
@@ -219,7 +219,7 @@ fn a_server_answering_with_the_message_itself_keeps_it() {
 fn a_delete_refused_keeps_both() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-refused", |_| {});
     server.data.lock().unwrap().keep.push(id.clone());
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
     assert!(r.kept.as_deref().is_some_and(|k| k.contains("forbidden")), "{r:?}");
     assert_eq!(subjects(&server), ["Invoice", "Other", "Paid"]);
 }
@@ -229,9 +229,9 @@ fn a_delete_refused_keeps_both() {
 #[test]
 fn a_delete_lost_on_the_way_is_made_when_asked_again() {
     let (server, c, mut st, store, key, id) = invoice("jmap-subject-cut", |d| d.destroys_cut = 1);
-    assert!(crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").is_err());
+    assert!(crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).is_err());
     assert_eq!(subjects(&server), ["Invoice", "Other", "Paid"]);
-    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap().unwrap();
+    let r = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap().unwrap();
     assert_eq!(r.kept, None);
     assert_eq!(subjects(&server), ["Other", "Paid"]);
     assert!(server.data.lock().unwrap().email(&id).is_none());
@@ -251,9 +251,39 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { window: 100, ..Default::default() }).unwrap();
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "[Done] Backup").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "[Done] Backup", 0).unwrap_err();
     assert!(e.to_string().contains("no Message-ID"), "{e}");
     assert_eq!(subjects(&server), ["Backup"]);
+}
+
+/// Found in the review: a try noted with a Message-ID longer than a try is read back with (in
+/// bytes: up to 998 letters are kept, and these take two each) was never found again, so a
+/// change whose answer didn't come imported a second copy when tried again. Refused before
+/// anything is imported, the message as it was.
+#[test]
+fn a_message_id_too_long_to_be_noted_is_refused_before_anything_is_imported() {
+    let (server, c, mut st, store, key, _) = invoice("jmap-subject-long-id", |d| {
+        let inbox = d.mailboxes.iter().find(|m| m.name == "Inbox").map(|m| m.id.clone()).unwrap_or_default();
+        d.deliver(&inbox, &mail("Overlong", &"\u{e9}".repeat(1000)), &[], "2024-05-08T09:00:00Z");
+    });
+    let long = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Overlong").unwrap().key.clone();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &long, "Paid", 0).unwrap_err();
+    assert!(e.to_string().contains("too long"), "{e}");
+    assert_eq!(subjects(&server), ["Invoice", "Other", "Overlong"]);
+    assert!(!server.data.lock().unwrap().calls.iter().any(|m| m == "Email/import"), "nothing imported");
+    let _ = key;
+}
+
+/// Found in the review: the account removed while its subject change was on its way, what the
+/// change wrote here after (the try noted, the copy's source) brought the account's files back.
+/// Written only while it's kept: nothing comes back.
+#[test]
+fn a_change_whose_account_was_removed_meanwhile_writes_nothing_here() {
+    let (_server, c, mut st, store, key, _) = invoice("jmap-subject-account-removed", |_| {});
+    let seen = store.removals("a1");
+    store.remove_account("a1").unwrap();
+    crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", seen).unwrap().unwrap();
+    assert!(!store.root().join("a1").exists(), "the account's files came back");
 }
 
 /// A message the server says is bigger than a source Quatrelle downloads at most: refused before
@@ -261,7 +291,7 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
 #[test]
 fn a_message_too_big_to_be_read_back_is_refused_before_anything_is_imported() {
     let (server, c, mut st, store, key, _) = invoice("jmap-subject-too-big", |d| d.size_said = Some(64 << 20));
-    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid").unwrap_err();
+    let e = crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid", 0).unwrap_err();
     assert!(e.to_string().contains("too big"), "{e}");
     assert_eq!(subjects(&server), ["Invoice", "Other"]);
     assert!(!server.data.lock().unwrap().calls.iter().any(|m| m == "Email/import"), "nothing imported");
@@ -271,7 +301,7 @@ fn a_message_too_big_to_be_read_back_is_refused_before_anything_is_imported() {
 #[test]
 fn a_hostile_subject_is_one_line_on_the_server() {
     let (server, c, mut st, store, key, _) = invoice("jmap-subject-hostile", |_| {});
-    crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid\r\nBcc: eve@evil.example\u{7}x").unwrap().unwrap();
+    crate::jmap::set_subject(&c, &mut st, &store, &key, "Paid\r\nBcc: eve@evil.example\u{7}x", 0).unwrap().unwrap();
     let d = server.data.lock().unwrap();
     let texts: Vec<String> = d.emails.iter().map(|e| String::from_utf8_lossy(&d.blobs[&e.blob]).into_owned()).collect();
     assert!(texts.iter().all(|t| !t.contains("\r\nBcc:")), "{texts:?}");

@@ -18,6 +18,9 @@ const TRIES_MAX: usize = 64;
 /// The most bytes the document is read in.
 const TRIES_BYTES: u64 = 1 << 20;
 
+/// Why a subject change is refused when its try can't be noted (a Message-ID past what's kept).
+pub const NOT_NOTED: &str = "this message's Message-ID is too long for a copy of it to be found again, so its subject wasn't changed";
+
 /// The longest id a JMAP server's message is kept by here.
 const ID_BYTES: usize = 256;
 
@@ -41,8 +44,10 @@ fn is_zero(n: &u32) -> bool {
 }
 
 impl SubjectTry {
-    /// Whether it can be one: nothing over the bounds a try written here keeps to.
-    fn sound(&self) -> bool {
+    /// Whether it can be one: nothing over the bounds a try written here keeps to. One that
+    /// isn't is never read back, so a change that would note it is refused before its copy is
+    /// put ([`NOT_NOTED`]): a try after couldn't find that copy, and would put another.
+    pub fn sound(&self) -> bool {
         !self.message_id.is_empty()
             && self.message_id.len() <= MESSAGE_BYTES
             && self.subject.chars().count() <= SUBJECT_CHARS

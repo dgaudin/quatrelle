@@ -20,7 +20,7 @@ fn a_refusal_after_the_copy_takes_it_away() {
         st.lock().unwrap().refuse_command("UID SEARCH HEADER", "search busy", 1);
         let store = store("subject-after-copy-refused");
         let mut c = login(&st);
-        let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None);
+        let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0);
         assert!(matches!(&r, Err(NetError::No(m)) if m.contains("search busy")), "{caps}: {r:?}");
         assert_eq!(subjects(&st), untouched(), "{caps}: the copy taken away again");
         assert!(subject_try(&store, &inbox(1), "Paid").is_none(), "{caps}: the try let go");
@@ -36,11 +36,11 @@ fn a_copy_that_cant_be_taken_away_is_said_and_found_again() {
     st.lock().unwrap().refuse_expunge(1);
     let store = store("subject-copy-stays");
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None);
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0);
     assert!(matches!(&r, Err(NetError::Refused(m)) if m == COPY_STAYS), "{r:?}");
     assert_eq!(subjects(&st), [(1, "Invoice".to_string()), (2, "Other".to_string()), (3, "Paid".to_string())], "the copy stays beside it");
     assert!(subject_try(&store, &inbox(1), "Paid").is_some(), "the try kept");
-    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store, &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!((r.to, r.kept), (inbox(3), None));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "none put twice");
 }
@@ -52,7 +52,7 @@ fn a_message_not_seen_gone_is_kept_beside_its_copy() {
     let st = server();
     st.lock().unwrap().refuse_command("UID SEARCH UID", "search busy", 1);
     let mut c = login(&st);
-    let r = imap_set_subject(&mut c, &store("subject-not-seen-gone"), &inbox(1), "Paid", None).unwrap().unwrap();
+    let r = imap_set_subject(&mut c, &store("subject-not-seen-gone"), &inbox(1), "Paid", None, 0).unwrap().unwrap();
     assert_eq!((r.to, r.kept.as_deref()), (inbox(3), Some("the server didn't show whether it was deleted")));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "made on the server");
 }

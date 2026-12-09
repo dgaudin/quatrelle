@@ -25,7 +25,7 @@ use super::*;
 use quatrelle_model::job::COPY_STAYS;
 
 mod tries;
-pub use tries::{SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, subject_try};
+pub use tries::{NOT_NOTED, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, subject_try};
 
 /// The most messages looked at for a copy put before.
 const COPIES_MAX: usize = 50;
@@ -62,16 +62,33 @@ const NOT_CHECKED: &str = "the copy with the new subject couldn't be checked on 
 /// before destroyed.
 /// The try noted is let go once the change is made or refused; kept for one after when the
 /// answer didn't come, or the copy may stay ([`COPY_STAYS`]).
-pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
-    let done = replaced_by_copy(c, st, store, key, subject).await;
+/// What it writes here (the try, the copy's source) is written only while the account is kept
+/// since [`Store::removals`] said `seen` ([`Store::while_kept`]): removed meanwhile, its files
+/// don't come back.
+pub async fn set_subject<H: Http>(
+    c: &Client<H>,
+    st: &mut State,
+    store: &Store,
+    key: &MessageKey,
+    subject: &str,
+    seen: u64,
+) -> Result<Option<Replacement>> {
+    let done = replaced_by_copy(c, st, store, key, subject, seen).await;
     if matches!(done, Ok(_) | Err(Error::No(_) | Error::Bad(_))) {
-        forget_subject_try(store, key, subject);
+        store.while_kept(&key.account, seen, || forget_subject_try(store, key, subject));
     }
     done
 }
 
 /// [`set_subject`], the try noted kept as it is.
-async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store, key: &MessageKey, subject: &str) -> Result<Option<Replacement>> {
+async fn replaced_by_copy<H: Http>(
+    c: &Client<H>,
+    st: &mut State,
+    store: &Store,
+    key: &MessageKey,
+    subject: &str,
+    seen: u64,
+) -> Result<Option<Replacement>> {
     let tried = subject_try(store, key, subject);
     let Some(id) = st.id(key.uid).filter(|_| key.validity == VALIDITY) else { return Ok(None) };
     let mailbox = st.mailbox(&key.folder)?.to_string();
@@ -121,7 +138,11 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
         (None, Some(was)) => {
             if tried.is_none() {
                 let noted = SubjectTry { key: key.clone(), subject: subject.to_string(), message_id, since: 0, before: found };
-                note_subject_try(store, noted);
+                // Not to be read back: a try after wouldn't find this copy, and would put another.
+                if !noted.sound() {
+                    return Err(Error::No(NOT_NOTED.into()));
+                }
+                store.while_kept(&key.account, seen, || note_subject_try(store, noted));
             }
             c.import_as(&new, was).await?
         }
@@ -157,7 +178,7 @@ async fn replaced_by_copy<H: Http>(c: &Client<H>, st: &mut State, store: &Store,
             Err(e) => return Err(e),
         }
     }
-    if let Err(e) = store.write_body(&to, &new) {
+    if let Some(Err(e)) = store.while_kept(&key.account, seen, || store.write_body(&to, &new)) {
         log::warn!("{}: the message's new source isn't kept here: {e}", key.account);
     }
     Ok(Some(Replacement { to, kept }))
