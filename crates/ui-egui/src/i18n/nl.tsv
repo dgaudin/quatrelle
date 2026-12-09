@@ -1409,6 +1409,8 @@ month	May	mei
 	The browser keeps the file, locked with its password; the password itself isn't kept.	De browser bewaart het bestand, vergrendeld met het wachtwoord; het wachtwoord zelf wordt niet bewaard.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Geef het wachtwoord opnieuw om in deze pagina te ondertekenen en te ontsleutelen (het opent elk certificaat waarvan het het wachtwoord is)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	uw certificaat is in deze browser vergrendeld: ontgrendel het met het wachtwoord (Bestand › Info › Beveiliging)
+	the sending account is gone	het verzendaccount bestaat niet meer
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	dit account heeft geen certificaat om te ondertekenen of te versleutelen: importeer er een via Bestand › Info › Beveiliging
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	uw certificaat ontsleutelt alleen: importeer er een dat ondertekent via Bestand › Info › Beveiliging, of verstuur zonder ondertekening
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	uw certificaat ondertekent alleen: importeer het certificaat dat ontsleutelt via Bestand › Info › Beveiliging, of verstuur zonder versleuteling
 	there's no certificate kept in this browser: import its .p12 file	er is geen certificaat in deze browser bewaard: importeer het .p12-bestand

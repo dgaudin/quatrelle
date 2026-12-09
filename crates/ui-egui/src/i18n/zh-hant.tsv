@@ -1412,6 +1412,8 @@ month	May	5月
 	The browser keeps the file, locked with its password; the password itself isn't kept.	瀏覽器會保存該檔案（以其密碼鎖定）；密碼本身不會保存。
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	再次輸入密碼，以便在此頁面中簽署和解密（會開啟使用此密碼的所有憑證）
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	你的憑證在此瀏覽器中已鎖定：請以其密碼解鎖（檔案 › 資訊 › 安全性）
+	the sending account is gone	傳送帳戶已不存在
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	此帳戶沒有用於簽署或加密的憑證：請在 檔案 › 資訊 › 安全性 中匯入一個
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	你的憑證僅用於解密：請在 檔案 › 資訊 › 安全性 中匯入一個用於簽署的憑證，或不簽署傳送
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	你的憑證僅用於簽署：請在 檔案 › 資訊 › 安全性 中匯入用於解密的憑證，或不加密傳送
 	there's no certificate kept in this browser: import its .p12 file	此瀏覽器中沒有保存憑證：請匯入其 .p12 檔案

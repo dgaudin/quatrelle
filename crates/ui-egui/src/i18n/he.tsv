@@ -1409,6 +1409,8 @@ month	May	מאי
 	The browser keeps the file, locked with its password; the password itself isn't kept.	הדפדפן שומר את הקובץ, נעול בסיסמה שלו; הסיסמה עצמה לא נשמרת.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	הזן שוב את הסיסמה כדי לחתום ולפענח בדף הזה (היא פותחת כל אישור שזו הסיסמה שלו)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	התעודה שלך נעולה בדפדפן הזה: בטל את הנעילה עם הסיסמה שלה (קובץ › מידע › אבטחה)
+	the sending account is gone	חשבון השליחה כבר לא קיים
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	אין לחשבון הזה תעודה לחתימה או להצפנה: ייבא תעודה בקובץ › מידע › אבטחה
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	התעודה שלך משמשת רק לפענוח: ייבא תעודה שחותמת בקובץ › מידע › אבטחה, או שלח בלי חתימה
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	התעודה שלך משמשת רק לחתימה: ייבא את התעודה שמפענחת בקובץ › מידע › אבטחה, או שלח בלי הצפנה
 	there's no certificate kept in this browser: import its .p12 file	אין תעודה שמורה בדפדפן הזה: ייבא את קובץ ה־‎.p12 שלה

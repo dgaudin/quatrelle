@@ -327,6 +327,30 @@ const ONE_USE_REFUSALS: [&str; 2] = [
     "your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption",
 ];
 
+/// The other refusals of S/MIME's protection of a message to send
+/// (`engine/src/session/security/protect.rs`; the first one OpenPGP's and plain sending's too):
+/// said in the interface's language, as the ones above.
+const PROTECT_REFUSALS: [&str; 2] =
+    ["the sending account is gone", "there's no certificate for this account to sign or encrypt with: import one in File › Info › Security"];
+
+/// Before, both came up in English whatever the interface's language.
+#[test]
+fn the_refusals_of_s_mime_protection_are_said_translated() {
+    let engine = include_str!("../../../engine/src/session/security/protect.rs");
+    for whole in PROTECT_REFUSALS {
+        assert!(engine.contains(&format!("\"{whole}\"")), "not in the engine any more: {whole}");
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said: Vec<String> = PROTECT_REFUSALS.iter().map(|t| error(t)).collect();
+    set_current(Lang::EN);
+    assert!(said[0].contains("compte") && said[1].contains("Fichier › Informations › Sécurité"), "{said:?}");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in PROTECT_REFUSALS {
+            assert!(lang.catalog().get(key).is_some(), "{}: no line for {key}", lang.code);
+        }
+    }
+}
+
 #[test]
 fn a_certificate_for_one_use_only_is_said_translated() {
     let engine = include_str!("../../../engine/src/session/security/protect.rs");

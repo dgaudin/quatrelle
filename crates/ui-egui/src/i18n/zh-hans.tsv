@@ -1410,6 +1410,8 @@ month	May	5月
 	The browser keeps the file, locked with its password; the password itself isn't kept.	浏览器会保存该文件（用其密码锁定）；密码本身不会保存。
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	再次输入密码，以便在此页面中签名和解密（会打开使用此密码的所有证书）
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	你的证书在此浏览器中已锁定：请用其密码解锁（文件 › 信息 › 安全）
+	the sending account is gone	发送帐户已不存在
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	此帐户没有用于签名或加密的证书：请在 文件 › 信息 › 安全 中导入一个
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	你的证书仅用于解密：请在 文件 › 信息 › 安全 中导入一个用于签名的证书，或不签名发送
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	你的证书仅用于签名：请在 文件 › 信息 › 安全 中导入用于解密的证书，或不加密发送
 	there's no certificate kept in this browser: import its .p12 file	此浏览器中没有保存证书：请导入其 .p12 文件

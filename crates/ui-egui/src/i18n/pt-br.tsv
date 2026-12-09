@@ -1413,6 +1413,8 @@ month	May	maio
 	The browser keeps the file, locked with its password; the password itself isn't kept.	O navegador guarda o arquivo, trancado com a senha; a senha em si não é guardada.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Informe a senha de novo para assinar e descriptografar nesta página (ela abre todos os certificados dos quais é a senha)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	seu certificado está bloqueado neste navegador: desbloqueie-o com a senha (Arquivo › Informações › Segurança)
+	the sending account is gone	a conta de envio não existe mais
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	não há certificado desta conta para assinar ou criptografar: importe um em Arquivo › Informações › Segurança
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	seu certificado só descriptografa: importe um que assine em Arquivo › Informações › Segurança, ou envie sem assinar
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	seu certificado só assina: importe o que descriptografa em Arquivo › Informações › Segurança, ou envie sem criptografar
 	there's no certificate kept in this browser: import its .p12 file	não há certificado guardado neste navegador: importe o arquivo .p12

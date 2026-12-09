@@ -1412,6 +1412,8 @@ month	May	5월
 	The browser keeps the file, locked with its password; the password itself isn't kept.	브라우저는 암호로 잠긴 파일을 보관하며, 암호 자체는 보관하지 않습니다.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	이 페이지에서 서명하고 복호화하려면 암호를 다시 입력하세요 (이 암호를 쓰는 모든 인증서가 열립니다)
 	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	이 브라우저에서 인증서가 잠겨 있습니다: 암호로 잠금을 해제하세요 (파일 › 정보 › 보안)
+	the sending account is gone	보내는 계정이 더 이상 없습니다
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	이 계정에는 서명하거나 암호화할 인증서가 없습니다: 파일 › 정보 › 보안에서 가져오세요
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	인증서가 복호화 전용입니다: 파일 › 정보 › 보안에서 서명하는 인증서를 가져오거나 서명 없이 보내세요
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	인증서가 서명 전용입니다: 파일 › 정보 › 보안에서 복호화하는 인증서를 가져오거나 암호화 없이 보내세요
 	there's no certificate kept in this browser: import its .p12 file	이 브라우저에 보관된 인증서가 없습니다: .p12 파일을 가져오세요
