@@ -47,6 +47,25 @@ pub fn scratch_dir(name: &str) -> Option<PathBuf> {
     Some(own)
 }
 
+/// Whether `dir` is one of this Quatrelle's own folders of files handed to other apps (a kind
+/// of [`HANDED`], where [`scratch_dir`] puts it), or a numbered folder in one (a print preview
+/// made while the viewer still had the last). A file there is Quatrelle's copy, written over
+/// when it's handed again. Nothing is made to find out.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn handed_folder(dir: &Path) -> bool {
+    // Before this Quatrelle has a tag, it has handed nothing over.
+    let Some(me) = handed::instance_taken() else { return false };
+    let own = |d: &Path| HANDED.iter().any(|k| scratch_path(k).is_some_and(|p| p.join(&me.tag) == d));
+    let numbered = dir.file_name().and_then(|n| n.to_str()).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    own(dir) || (numbered && dir.parent().is_some_and(own))
+}
+
+/// No files in the browser.
+#[cfg(target_arch = "wasm32")]
+pub fn handed_folder(_dir: &Path) -> bool {
+    false
+}
+
 /// Where the user's folder `name` is ([`scratch_dir`]), whether it's there or not.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn scratch_path(name: &str) -> Option<PathBuf> {

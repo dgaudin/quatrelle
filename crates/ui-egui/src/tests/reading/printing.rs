@@ -470,3 +470,34 @@ fn print_preview_opens_it_as_it_prints_in_the_viewer() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The same message previewed again, the viewer closed meanwhile: its PDF, Quatrelle's own and
+/// handed over read-only, is written over where it was, not put in a numbered folder each time
+/// (the twentieth was refused).
+#[test]
+fn a_print_preview_made_again_writes_over_the_last() {
+    let (mut a, dir, asked) = reading("print-preview-again", true);
+    // Another message than the test above previews, so that the two never share a file.
+    let first_subject = a.session.list[0].subject.clone();
+    let other = a.session.list.iter().find(|m| m.subject != first_subject && !m.subject.trim().is_empty()).map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": other.to_id()}));
+    let ctx = egui::Context::default();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.act(crate::Action::PrintPreview);
+    let first = asked.borrow().opened.last().cloned().expect("opened in the viewer");
+    for _ in 0..3 {
+        a.act(crate::Action::PrintPreview);
+        let again = asked.borrow().opened.last().cloned().expect("opened again");
+        assert_eq!(again, first, "written over where it was");
+    }
+    assert!(std::fs::read(&first).unwrap().starts_with(b"%PDF-"), "{first:?}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&first).unwrap().permissions().mode() & 0o777, 0o400, "still read-only: {first:?}");
+    }
+    std::fs::remove_file(&first).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}

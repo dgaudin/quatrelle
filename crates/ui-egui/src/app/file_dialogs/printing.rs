@@ -16,10 +16,6 @@ use super::*;
 use crate::dialogs::PrintForm;
 use quatrelle_engine::CalStyle;
 
-/// Most numbered folders a print preview is tried in, while the viewer still has the last one
-/// open (Windows won't write over it).
-const PRINT_COPIES: usize = 20;
-
 /// Something of Calendar, People or Tasks to print.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PrintWhat {
@@ -183,31 +179,15 @@ impl MailApp {
         let Some(dir) = quatrelle_engine::store::scratch_dir("print") else {
             return self.session.notice(tl!("There's no folder to put the print preview in"), true);
         };
-        // The viewer may still have the last preview open (Windows won't write over it): a
-        // numbered folder beside it, under the same name, as an attachment opened again does.
-        // The PDF is handed to the viewer, not saved by the user: written read-only.
-        let mut path = dir.join(&name);
-        let mut written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true}));
-        for n in 1..PRINT_COPIES {
-            if written.is_ok() {
-                break;
-            }
-            // The numbered folder is made for the occasion (one already there doesn't stop the
-            // next preview) and is the user's alone, like the folder the files are handed in.
-            let sub = dir.join(n.to_string());
-            if sub.is_dir() || std::fs::create_dir_all(&sub).is_ok() {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o700)).ok();
-                }
-                path = sub.join(&name);
-                written = self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true}));
-            }
-        }
-        match written {
-            Ok(_) => {
-                if let Err(e) = self.services.open_path(&path) {
+        // Written over where it was; where the viewer still has the last preview open (Windows
+        // won't write over it), a numbered folder beside it, under the same name (the engine
+        // makes the PDF once and says where it went). Handed to the viewer, not saved by the
+        // user: written read-only.
+        let path = dir.join(&name);
+        match self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true})) {
+            Ok(v) => {
+                let shown = v["saved"].as_str().map_or(path, std::path::PathBuf::from);
+                if let Err(e) = self.services.open_path(&shown) {
                     self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true);
                 }
             }

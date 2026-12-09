@@ -65,6 +65,11 @@ pub(crate) fn instance() -> &'static Instance {
     })
 }
 
+/// This Quatrelle, once asked for: before, it has handed nothing over.
+pub(crate) fn instance_taken() -> Option<&'static Instance> {
+    INSTANCE.get()
+}
+
 /// A tag no other Quatrelle has: the process id, and the time to the nanosecond.
 fn new_tag() -> String {
     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();

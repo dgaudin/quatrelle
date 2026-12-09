@@ -42,6 +42,16 @@ fn handed_files_go_in_a_folder_of_this_quatrelles_own() {
     let other = fs::File::open(&lock).unwrap();
     assert!(matches!(other.try_lock(), Err(fs::TryLockError::WouldBlock)), "held while it runs");
     assert_eq!(scratch_dir("teams"), crate::scratch::scratch_path("teams"), "pasted pictures stay shared, kept across starts");
+    // Its own folders, and a numbered one in them (a print preview beside the one the viewer
+    // has), are where a copy handed before is written over; nowhere else.
+    let print = scratch_dir("print").unwrap();
+    for dir in [own.clone(), print.clone(), print.join("1"), print.join("19")] {
+        assert!(handed_folder(&dir), "{dir:?}");
+    }
+    let shared = crate::scratch::scratch_path("open").unwrap();
+    for dir in [shared.clone(), shared.join("1"), print.join("1x"), print.join("1").join("2"), crate::scratch::scratch_path("teams").unwrap()] {
+        assert!(!handed_folder(&dir), "{dir:?}");
+    }
 }
 
 /// Quatrelle starting lets go of the pictures pasted more than a week ago, and only of them: a

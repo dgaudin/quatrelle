@@ -91,10 +91,11 @@ pub(crate) fn save_attachment(s: &mut Session, v: &Value) -> CmdResult {
 /// user said, theirs to change; or to be opened by another app (`open`), read-only, as Outlook
 /// hands an attachment over. Changed there, it's saved elsewhere (the app asks where): written
 /// in place, the changes would go with the folder Quatrelle clears of what it handed as it
-/// closes. A copy handed before at `path` in that folder (opened again, or dragged out from there)
-/// is written over; a read-only file of the user's anywhere else never is.
+/// closes. A copy handed before at `path` in one of Quatrelle's own folders of files handed over
+/// (opened again, dragged out from there, a print preview made again) is written over; a
+/// read-only file of the user's anywhere else never is.
 pub(crate) fn write_file(path: &std::path::Path, data: &[u8], open: bool) -> std::io::Result<()> {
-    let handed = path.parent().is_some_and(|dir| crate::store::scratch_dir("open").is_some_and(|own| own == dir));
+    let handed = path.parent().is_some_and(crate::store::handed_folder);
     if handed && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.permissions().readonly()) {
         read_only(path, false)?;
     }
@@ -104,6 +105,41 @@ pub(crate) fn write_file(path: &std::path::Path, data: &[u8], open: bool) -> std
         read_only(path, true)?;
     }
     Ok(())
+}
+
+/// Most numbered folders a file handed again is tried in, while the app it was handed to still
+/// has the last one open (Windows won't write over it).
+const HANDED_COPIES: usize = 20;
+
+/// `data` handed to another app at `path`, read-only ([`write_file`]). Where that app still has
+/// the last one open there, in a numbered folder beside it under the same name (made for the
+/// occasion, the user's alone), only in Quatrelle's own folders of files handed over: a print
+/// preview made while the viewer has the last. What's written is made once, whatever the tries.
+/// Where it went.
+fn write_handed_copy(path: &std::path::Path, data: &[u8]) -> std::io::Result<std::path::PathBuf> {
+    let mut last = match write_file(path, data, true) {
+        Ok(()) => return Ok(path.to_path_buf()),
+        Err(e) => e,
+    };
+    let (Some(dir), Some(name)) = (path.parent().filter(|d| crate::store::handed_folder(d)), path.file_name()) else { return Err(last) };
+    for n in 1..HANDED_COPIES {
+        // One there already doesn't stop the next try.
+        let sub = dir.join(n.to_string());
+        if !sub.is_dir() && std::fs::create_dir_all(&sub).is_err() {
+            continue;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o700)).ok();
+        }
+        let at = sub.join(name);
+        match write_file(&at, data, true) {
+            Ok(()) => return Ok(at),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }
 
 /// `path` made read-only (`on`) or the user's to change again: on Unix, the user's to read
@@ -273,14 +309,17 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
 
 /// The open message as a PDF. `handed`: the file is handed to a viewer to be looked over, not
 /// saved by the user: written read-only and marked as from the internet, like an attachment
-/// opened. Without it, the file is the user's to change (Save as PDF).
+/// opened; where the viewer still has the last one open, beside it ([`write_handed_copy`]).
+/// Without it, the file is the user's to change (Save as PDF). `saved`: where it went.
 pub(crate) fn export_pdf(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
     let bytes = s.message_pdf()?;
-    if p::bool(v, "handed").unwrap_or(false) {
-        write_file(std::path::Path::new(path), &bytes, true).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    let failed = |e: std::io::Error| CmdError::Failed(format!("{path}: {e}"));
+    let saved = if p::bool(v, "handed").unwrap_or(false) {
+        write_handed_copy(std::path::Path::new(path), &bytes).map_err(failed)?.to_string_lossy().into_owned()
     } else {
-        std::fs::write(path, &bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-    }
-    Ok(json!({"saved": path, "bytes": bytes.len()}))
+        std::fs::write(path, &bytes).map_err(failed)?;
+        path.to_string()
+    };
+    Ok(json!({"saved": saved, "bytes": bytes.len()}))
 }
