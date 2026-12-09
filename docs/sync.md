@@ -179,7 +179,9 @@ or rejects it, also between folders of a full sync. An entry that can't be read 
 passed over: it and every change made after it are moved as they are into `<account>/ops-aside/`
 (a folder of its own each further time, nothing there removed), never read as changes again, and
 the user is told how many (`Event::OpsSetAside`); the changes before it go as ever, and until the
-worker reaches it the other readers of the queue take it as one that can't be read. After a
+worker reaches it the other readers of the queue take it as one that can't be read. Taking the
+change before it out of the queue (accepted or refused) leaves it as it is, never stopping there:
+it can't hold the queue back. After a
 folder is re-read from the server, queued ops that touch it are applied to the new cache again:
 
 - flags: `UID STORE <set> +FLAGS.SILENT (…)` / `-FLAGS.SILENT`; a reply to all is `\Answered`

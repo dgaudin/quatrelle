@@ -71,6 +71,42 @@ fn a_damaged_change_waiting_is_never_skipped_over() {
     assert_eq!(store.account_files("a1", "ops-aside/2").unwrap_or_default(), Vec::<String>::new());
 }
 
+/// Found in review: a change refused by the server, with a damaged one after it, stayed at the
+/// head of the queue for good (taking it out read every change after it, and stopped at the
+/// damaged one), and nothing after it was ever sent again. It goes, said; the damaged one and
+/// those after it are kept aside when they come up, as any damaged change.
+#[test]
+fn a_damaged_change_after_a_refused_one_never_blocks_the_queue() {
+    let st = crate::fake::State::new();
+    let (a, b) = {
+        let mut s = st.lock().unwrap();
+        (s.add("INBOX", "Plans", &[]), s.add("INBOX", "Budget", &[]))
+    };
+    let port = crate::fake::serve_tcp(&st);
+    let store = Store::failing();
+    let key = |uid| MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 100, uid };
+    // Refused by any IMAP server: only Exchange puts mail in another mailbox's Deleted Items.
+    let refused = Op::MoveToDeletedItems { keys: vec![key(a)] };
+    store.add_op("a1", refused.clone()).unwrap();
+    store.add_op("a1", Op::SetFlag { keys: vec![key(b)], flag: Flag::Flagged, on: true, all: false }).unwrap();
+    store.add_op("a1", Op::SetFlag { keys: vec![key(b)], flag: Flag::Seen, on: true, all: false }).unwrap();
+    let mut names = store.account_files("a1", "ops").unwrap();
+    names.sort();
+    let damaged = b"{\"op\":\"setFlag\",\"keys\":[{\"acc".to_vec();
+    store.write_account_files("a1", &[(format!("ops/{}", names[1]), damaged)]).unwrap();
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut w = worker(imap_account(port), "pw", &store, &pool);
+    w.connect().unwrap();
+    pool.poll();
+    w.replay();
+    let seen = pool.poll();
+    assert!(seen.iter().any(|e| matches!(e, Event::OpFailed { op, .. } if *op == refused)), "the refusal said: {seen:?}");
+    let told: Vec<usize> = seen.iter().filter_map(|e| if let Event::OpsSetAside { count, .. } = e { Some(*count) } else { None }).collect();
+    assert_eq!(told, [2], "the damaged one and the one after it kept aside: {seen:?}");
+    assert_eq!(store.first_op("a1").unwrap(), None, "nothing left blocking the queue");
+    assert!(on_server(&st, "INBOX", a).is_some(), "refused: still there");
+}
+
 /// What a damaged folder list's file holds.
 const DAMAGED: &[u8] = b"[{\"account\":\"a1\",\"path\":\"Pla";
 

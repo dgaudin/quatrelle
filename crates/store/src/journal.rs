@@ -109,7 +109,9 @@ impl Store {
     /// after a refused one made from the subject the server has). The changes after it are
     /// written first, each in place, and `made` taken out last: stopped between, `made` is made
     /// again (found done: its copy found by its Message-ID and source), never lost; the other way
-    /// round, those after it would be made on a message gone. Damaged ones stop it, as there.
+    /// round, those after it would be made on a message gone. A damaged one before `made` stops
+    /// it, as there; one after it is left as it is, unchanged, to be kept aside when it comes up
+    /// ([`Store::set_ops_aside_from`]): it never keeps `made` at the head of the queue.
     pub fn remove_op_then(&self, account: &str, made: &Op, mut then: impl FnMut(&mut Op)) -> Result<()> {
         let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let old_path = self.account_dir(account).join(OLD);
@@ -124,7 +126,11 @@ impl Store {
         }
         let mut writes = Vec::new();
         for (_, path) in self.op_files(account) {
-            let Some(mut op) = self.read_op(&path)? else { continue };
+            let read = match self.read_op(&path) {
+                Err(StoreError::Damaged { .. }) if found.is_some() => continue,
+                read => read?,
+            };
+            let Some(mut op) = read else { continue };
             if found.is_none() && op == *made {
                 found = Some(Some(path));
                 continue;
