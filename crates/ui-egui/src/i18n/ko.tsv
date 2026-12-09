@@ -1415,6 +1415,7 @@ month	May	5월
 	the sending account is gone	보내는 계정이 더 이상 없습니다
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	이 계정에는 서명하거나 암호화할 인증서가 없습니다: 파일 › 정보 › 보안에서 가져오세요
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	인증서가 복호화 전용입니다: 파일 › 정보 › 보안에서 서명하는 인증서를 가져오거나 서명 없이 보내세요
+	your certificate only signs: import the one that decrypts in File › Info › Security	인증서가 서명 전용입니다: 파일 › 정보 › 보안에서 복호화하는 인증서를 가져오세요
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	인증서가 서명 전용입니다: 파일 › 정보 › 보안에서 복호화하는 인증서를 가져오거나 암호화 없이 보내세요
 	there's no certificate kept in this browser: import its .p12 file	이 브라우저에 보관된 인증서가 없습니다: .p12 파일을 가져오세요
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	스마트 카드와 시스템 키체인은 브라우저가 아닌 Quatrelle 데스크톱 앱에서 사용됩니다

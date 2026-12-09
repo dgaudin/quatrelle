@@ -501,3 +501,24 @@ fn a_panic_on_the_openpgp_thread_is_answered_and_the_next_job_served() {
     let Event::Notice { message, .. } = answer(&p, |e| matches!(e, Event::Notice { .. })) else { panic!("another answer") };
     assert!(message.contains("saved as it is"), "{message}");
 }
+
+/// Found in review: the draft of a message to encrypt was encrypted to the key in use whatever it
+/// was, and saved as it is when that one can't be encrypted to (run out, here). It's encrypted to
+/// another of the account's keys that can be, and reads back with it.
+#[test]
+fn a_draft_is_encrypted_to_a_key_that_can_be() {
+    let creds = Arc::new(MemoryCredentials::default());
+    let a = account("riley");
+    let rng = &mut rand_core::UnwrapErr(getrandom::SysRng);
+    let good = pgp::generate("Riley Moreno", "riley@posteo.example", now() - 86_400, rng).unwrap();
+    let ran_out = pgp::generate("Riley Moreno", "riley@posteo.example", now() - 4 * 365 * 86_400, rng).unwrap();
+    take(creds.as_ref(), &a, &good).unwrap();
+    take(creds.as_ref(), &a, &ran_out).unwrap();
+    assert_eq!(list(creds.as_ref(), &a).first(), Some(&ran_out.info.fingerprint), "the one run out in use");
+    assert!(ran_out.info.encryptable(now()).is_err() && good.info.encryptable(now()).is_ok());
+    let raw = b"From: Riley <riley@posteo.example>\r\nTo: zoe@posteo.example\r\nSubject: Plan\r\n\r\nThe plan\r\n";
+    let sealed = seal(creds.as_ref(), &a, raw).expect("encrypted to the other key");
+    let quatrelle_mime::pgp::Protection::Encrypted(data) = quatrelle_mime::pgp::protection(&sealed) else { panic!("not encrypted") };
+    let read = pgp::decrypt(&data, &[good.secret.as_slice()], &[]).expect("read with the key that can be");
+    assert!(String::from_utf8_lossy(&read.data).contains("The plan"));
+}

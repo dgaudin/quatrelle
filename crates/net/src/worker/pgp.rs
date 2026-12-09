@@ -244,11 +244,20 @@ fn in_use(creds: &dyn Credentials, account: &AccountConfig) -> std::result::Resu
     list(creds, account).first().ok_or_else(none).and_then(|fp| secret(creds, account, fp))
 }
 
-/// A draft encrypted to the key in use, as what's sent would be.
+/// A draft encrypted to the account's own key, as what's sent would be: the one in use when it
+/// can be encrypted to now, else another of the account's that can (the newest first, which
+/// decrypts it as well). With none, the one in use is tried, and what it says is said.
 fn seal(creds: &dyn Credentials, account: &AccountConfig, raw: &[u8]) -> std::result::Result<Vec<u8>, String> {
     let s = in_use(creds, account)?;
     let me = pgp::read_secret_key(&s, "").map_err(|e| e.to_string())?;
-    protect(raw, &s, false, &[me.public], false)
+    let at = now();
+    let to = if me.info.encryptable(at).is_ok() {
+        me.public
+    } else {
+        let others = list(creds, account).into_iter().skip(1).filter_map(|fp| unlocked(creds, account, &fp).ok());
+        others.into_iter().find(|k| k.info.encryptable(at).is_ok()).map_or(me.public, |k| k.public)
+    };
+    protect(raw, &s, false, &[to], false)
 }
 
 /// What the account has now, or why it couldn't be done.

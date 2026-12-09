@@ -1412,6 +1412,7 @@ month	May	מאי
 	the sending account is gone	חשבון השליחה כבר לא קיים
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	אין לחשבון הזה תעודה לחתימה או להצפנה: ייבא תעודה בקובץ › מידע › אבטחה
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	התעודה שלך משמשת רק לפענוח: ייבא תעודה שחותמת בקובץ › מידע › אבטחה, או שלח בלי חתימה
+	your certificate only signs: import the one that decrypts in File › Info › Security	התעודה שלך משמשת רק לחתימה: ייבא את התעודה שמפענחת בקובץ › מידע › אבטחה
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	התעודה שלך משמשת רק לחתימה: ייבא את התעודה שמפענחת בקובץ › מידע › אבטחה, או שלח בלי הצפנה
 	there's no certificate kept in this browser: import its .p12 file	אין תעודה שמורה בדפדפן הזה: ייבא את קובץ ה־‎.p12 שלה
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	כרטיסים חכמים ומחזיק המפתחות של המערכת משמשים באפליקציית Quatrelle לשולחן העבודה, לא בדפדפן

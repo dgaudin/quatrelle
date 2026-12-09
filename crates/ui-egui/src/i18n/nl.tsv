@@ -1412,6 +1412,7 @@ month	May	mei
 	the sending account is gone	het verzendaccount bestaat niet meer
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	dit account heeft geen certificaat om te ondertekenen of te versleutelen: importeer er een via Bestand › Info › Beveiliging
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	uw certificaat ontsleutelt alleen: importeer er een dat ondertekent via Bestand › Info › Beveiliging, of verstuur zonder ondertekening
+	your certificate only signs: import the one that decrypts in File › Info › Security	uw certificaat ondertekent alleen: importeer het certificaat dat ontsleutelt via Bestand › Info › Beveiliging
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	uw certificaat ondertekent alleen: importeer het certificaat dat ontsleutelt via Bestand › Info › Beveiliging, of verstuur zonder versleuteling
 	there's no certificate kept in this browser: import its .p12 file	er is geen certificaat in deze browser bewaard: importeer het .p12-bestand
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	smartcards en de sleutelhanger van het systeem worden door de Quatrelle-desktopapp gebruikt, niet in de browser

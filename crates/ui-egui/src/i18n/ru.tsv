@@ -1415,6 +1415,7 @@ month	May	Май
 	the sending account is gone	учётной записи для отправки больше нет
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	у этой учётной записи нет сертификата для подписи или шифрования: импортируйте его в Файл › Сведения › Безопасность
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	ваш сертификат служит только для расшифровки: импортируйте подписывающий в Файл › Сведения › Безопасность или отправьте без подписи
+	your certificate only signs: import the one that decrypts in File › Info › Security	ваш сертификат служит только для подписи: импортируйте расшифровывающий в Файл › Сведения › Безопасность
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	ваш сертификат служит только для подписи: импортируйте расшифровывающий в Файл › Сведения › Безопасность или отправьте без шифрования
 	there's no certificate kept in this browser: import its .p12 file	в этом браузере нет сохранённого сертификата: импортируйте его файл .p12
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	смарт-карты и связка ключей системы используются в настольном приложении Quatrelle, а не в браузере

@@ -125,6 +125,10 @@ const KNOWN_ERRORS: [&str; 2] = [
     "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it",
 ];
 
+/// Why a draft to encrypt is saved as it is (`net/src/worker/smime.rs`), said after "the draft
+/// couldn't be encrypted, so it's saved as it is" through `i18n::error`.
+const SEAL_REFUSALS: [&str; 1] = ["your certificate only signs: import the one that decrypts in File › Info › Security"];
+
 /// What *Archive* says when it has nowhere to put the mail (`engine/src/session/mailboxes/archive.rs`).
 const ARCHIVE_REFUSALS: [&str; 2] = [
     "this account has no Archive folder on its server: to archive its mail on this computer, tick “Archive on this computer” in File › Info",
@@ -209,6 +213,7 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(ONLINE_ARCHIVE_REFUSALS.map(str::to_string));
     out.extend(POLICY_REFUSALS.map(str::to_string));
     out.extend(SUBJECT_REFUSALS.map(str::to_string));
+    out.extend(SEAL_REFUSALS.map(str::to_string));
     // Why mail isn't moved between two Microsoft 365 mailboxes (engine and network alike).
     out.insert(quatrelle_engine::model::job::GRAPH_MOVE_BETWEEN_REFUSED.to_string());
     out.insert(quatrelle_engine::NAMES_NOT_FOUND.to_string());
@@ -537,6 +542,10 @@ fn the_errors_translated_whole_are_what_the_network_says() {
     let joined: String = ews.split("\\\n").enumerate().map(|(i, part)| if i == 0 { part } else { part.trim_start() }).collect();
     for e in KNOWN_ERRORS {
         assert!(joined.contains(&format!("\"{e}\"")), "not in ews.rs or its refusals any more: {e}");
+    }
+    let smime = include_str!("../../../net/src/worker/smime.rs").replace("\r\n", "\n");
+    for e in SEAL_REFUSALS {
+        assert!(smime.contains(&format!("\"{e}\"")), "not in the network layer's smime.rs any more: {e}");
     }
     let archive = include_str!("../../../engine/src/session/mailboxes/archive.rs").replace("\r\n", "\n");
     let changes = include_str!("../../../net/src/exchange/ews/changes.rs").replace("\r\n", "\n");

@@ -1415,6 +1415,7 @@ month	May	5月
 	the sending account is gone	傳送帳戶已不存在
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	此帳戶沒有用於簽署或加密的憑證：請在 檔案 › 資訊 › 安全性 中匯入一個
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	你的憑證僅用於解密：請在 檔案 › 資訊 › 安全性 中匯入一個用於簽署的憑證，或不簽署傳送
+	your certificate only signs: import the one that decrypts in File › Info › Security	你的憑證僅用於簽署：請在 檔案 › 資訊 › 安全性 中匯入用於解密的憑證
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	你的憑證僅用於簽署：請在 檔案 › 資訊 › 安全性 中匯入用於解密的憑證，或不加密傳送
 	there's no certificate kept in this browser: import its .p12 file	此瀏覽器中沒有保存憑證：請匯入其 .p12 檔案
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	智慧卡和系統鑰匙圈由 Quatrelle 桌面應用程式使用，瀏覽器中無法使用

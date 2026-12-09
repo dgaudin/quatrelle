@@ -1416,6 +1416,7 @@ month	May	maio
 	the sending account is gone	a conta de envio não existe mais
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	não há certificado desta conta para assinar ou criptografar: importe um em Arquivo › Informações › Segurança
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	seu certificado só descriptografa: importe um que assine em Arquivo › Informações › Segurança, ou envie sem assinar
+	your certificate only signs: import the one that decrypts in File › Info › Security	seu certificado só assina: importe o que descriptografa em Arquivo › Informações › Segurança
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	seu certificado só assina: importe o que descriptografa em Arquivo › Informações › Segurança, ou envie sem criptografar
 	there's no certificate kept in this browser: import its .p12 file	não há certificado guardado neste navegador: importe o arquivo .p12
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	cartões inteligentes e o chaveiro do sistema são usados pelo aplicativo Quatrelle para desktop, não no navegador

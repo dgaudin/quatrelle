@@ -350,6 +350,18 @@ pub fn newer(a: &[u8], b: &[u8], now: i64) -> bool {
     rank(a) > rank(b)
 }
 
+/// Which of one's own certificates (DER) mail is encrypted to (a draft, the Sent copy): `current`,
+/// the one in use, when it can be encrypted to, else the first of `older` (the newest kept first)
+/// that can, in date at `now`. Post-quantum keys come one per use: ML-DSA's signs, ML-KEM's
+/// decrypts. `None` when none can be.
+pub fn own_encryption<'a>(current: &'a [u8], older: &'a [Vec<u8>], now: i64) -> Option<&'a [u8]> {
+    if encrypts_to(current) {
+        return Some(current);
+    }
+    let in_date = |c: &[u8]| info(c).is_ok_and(|i| i.not_before <= now && now <= i.not_after);
+    older.iter().map(Vec::as_slice).find(|c| encrypts_to(c) && in_date(c))
+}
+
 /// Whether the certificate `cert` (DER) can sign: its key RSA, EC or ML-DSA. An ML-KEM key only
 /// decrypts.
 pub fn signs(cert: &[u8]) -> bool {

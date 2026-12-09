@@ -149,6 +149,10 @@ pub(crate) fn protect(
     quatrelle_mime::smime::protect(raw, signer, encrypter, gcm, hide_subject, &boundary)
 }
 
+/// Why a draft isn't encrypted when no certificate of the account's can be encrypted to (said
+/// after "the draft couldn't be encrypted, so it's saved as it is").
+pub(crate) const ONLY_SIGNS: &str = "your certificate only signs: import the one that decrypts in File › Info › Security";
+
 /// What a job is answered when its work panicked (a parser on a hostile certificate, message or
 /// `.p12`, the system's keychain).
 const STOPPED: &str = "S/MIME stopped unexpectedly";
@@ -181,12 +185,16 @@ fn identity(account: String, done: std::result::Result<kept::Has, String>) -> Ev
 
 impl Pool {
     /// A draft encrypted to the account's own certificate, at once (it may be the last thing
-    /// before Quatrelle closes). Without the key it stays as it is, and the user is told.
+    /// before Quatrelle closes): the one the Sent copy is encrypted to, which decrypts (the one in
+    /// use, or one kept beside it when that one only signs). Without one it stays as it is, and
+    /// the user is told.
     pub(super) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Vec<u8> {
         let sealed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             kept(self.creds.as_ref(), account).and_then(|me| {
-                let own = me.chain.first().cloned().ok_or_else(|| "the certificate is missing".to_string())?;
-                protect(&raw, &me, false, &[own], true, false)
+                let current = me.chain.first().ok_or_else(|| "the certificate is missing".to_string())?;
+                let older = kept::older_certs(self.creds.as_ref(), account);
+                let own = smime::cert::own_encryption(current, &older, now()).ok_or_else(|| ONLY_SIGNS.to_string())?;
+                protect(&raw, &me, false, &[own.to_vec()], true, false)
             })
         }))
         .unwrap_or_else(|_| Err(STOPPED.to_string()));
@@ -375,6 +383,29 @@ mod tests {
 
     fn pem(name: &str) -> Vec<u8> {
         der::pem::decode_vec(&testdata(name)).unwrap().1
+    }
+
+    /// Found in review: the draft of a message to encrypt was encrypted to the certificate in
+    /// use whatever it was, and saved as it is when that one only signs (post-quantum keys come
+    /// one per use: ML-DSA's signs, ML-KEM's decrypts). It's encrypted to the one that can be,
+    /// as the Sent copy is, and reads back with it.
+    #[test]
+    fn a_draft_is_encrypted_to_the_certificate_that_can_be() {
+        let creds = Arc::new(crate::worker::MemoryCredentials::default());
+        let pat = AccountConfig { id: "pat".into(), email: "pat@example.org".into(), ..Default::default() };
+        let p12 = |name: &str| Me::from(smime::read_p12(&testdata(name), "secret").unwrap());
+        kept::take(creds.as_ref(), &pat, &p12("pq-pat-kem.p12"), now()).unwrap();
+        let has = kept::take(creds.as_ref(), &pat, &p12("pq-pat.p12"), now()).unwrap();
+        assert!(smime::cert::signs(&has.chain[0]) && !smime::cert::encrypts_to(&has.chain[0]), "ML-DSA's in use, to sign");
+        let p = Pool::new(crate::fake::tests_store("smime-seal-pq"), creds.clone());
+        let raw = b"From: Pat <pat@example.org>\r\nTo: zoe@example.org\r\nSubject: Plan\r\n\r\nThe plan\r\n".to_vec();
+        let sealed = p.seal(&pat, raw);
+        let quatrelle_mime::smime::Protection::Encrypted(cms) = quatrelle_mime::smime::protection(&sealed) else {
+            panic!("saved as it is: {:?}", p.poll())
+        };
+        let (entity, _) = kept::decrypt(creds.as_ref(), &pat, &cms).unwrap();
+        assert!(String::from_utf8_lossy(&entity).contains("The plan"));
+        assert!(!p.poll().iter().any(|e| matches!(e, Event::Notice { .. })), "nothing to say");
     }
 
     /// The authority's answers as OpenSSL made them, served by a stand-in for the web.

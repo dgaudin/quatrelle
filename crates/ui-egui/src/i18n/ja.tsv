@@ -1413,6 +1413,7 @@ month	May	5月
 	the sending account is gone	送信に使うアカウントはもうありません
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	このアカウントには署名や暗号化に使う証明書がありません: ファイル › 情報 › セキュリティ でインポートしてください
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	この証明書は復号専用です: 署名用の証明書をインポートする (ファイル › 情報 › セキュリティ) か、署名せずに送信してください
+	your certificate only signs: import the one that decrypts in File › Info › Security	この証明書は署名専用です: 復号用の証明書をインポートしてください (ファイル › 情報 › セキュリティ)
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	この証明書は署名専用です: 復号用の証明書をインポートする (ファイル › 情報 › セキュリティ) か、暗号化せずに送信してください
 	there's no certificate kept in this browser: import its .p12 file	このブラウザーには証明書が保管されていません。.p12 ファイルをインポートしてください
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	スマートカードとシステムのキーチェーンは、ブラウザーではなく Quatrelle デスクトップ アプリで使います

@@ -1412,6 +1412,7 @@ month	May	مايو
 	the sending account is gone	حساب الإرسال لم يعد موجودًا
 	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	لا توجد شهادة لهذا الحساب للتوقيع أو التشفير: استورد واحدة في ملف › معلومات › الأمان
 	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	شهادتك تفك التشفير فقط: استورد شهادة توقّع في ملف › معلومات › الأمان، أو أرسل دون توقيع
+	your certificate only signs: import the one that decrypts in File › Info › Security	شهادتك توقّع فقط: استورد الشهادة التي تفك التشفير في ملف › معلومات › الأمان
 	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	شهادتك توقّع فقط: استورد الشهادة التي تفك التشفير في ملف › معلومات › الأمان، أو أرسل دون تشفير
 	there's no certificate kept in this browser: import its .p12 file	لا توجد شهادة محفوظة في هذا المتصفح: استورد ملف ‎.p12 الخاص بها
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	تُستخدم البطاقات الذكية وسلسلة مفاتيح النظام في تطبيق Quatrelle لسطح المكتب، لا في المتصفح

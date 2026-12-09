@@ -552,13 +552,7 @@ impl Session {
     /// keys come one per use: ML-DSA's signs, ML-KEM's decrypts.
     pub(super) fn own_encryption_cert(&self, account: &str) -> Option<Vec<u8>> {
         let s = self.smime.get(account)?;
-        let now = self.clock.now;
-        let current = s.chain.first()?;
-        if smime::cert::encrypts_to(current) {
-            return Some(current.clone());
-        }
-        let in_date = |c: &[u8]| smime::cert::info(c).is_ok_and(|i| i.not_before <= now && now <= i.not_after);
-        s.older.iter().find(|c| smime::cert::encrypts_to(c) && in_date(c)).cloned()
+        smime::cert::own_encryption(s.chain.first()?, &s.older, self.clock.now).map(<[u8]>::to_vec)
     }
 
     /// Whether `k`, kept for `email`, can still be encrypted to: not withdrawn, and the address
