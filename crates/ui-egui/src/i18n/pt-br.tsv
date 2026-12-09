@@ -3326,3 +3326,19 @@ kind	Home	Residencial
 	Load pictures: {value}	Carregar imagens: {value}
 	Run “{name}”	Executar “{name}”
 	Send in “{chat}”	Enviar em “{chat}”
+	Incoming mail server: {host}	Servidor de email de entrada: {host}
+	Outgoing mail server: {host}	Servidor de email de saída: {host}
+	Exchange server: {address}	Servidor Exchange: {address}
+	JMAP server: {address}	Servidor JMAP: {address}
+	Sign in as {user}	Entrar como {user}
+	App (client) ID: {id}	ID do aplicativo (cliente): {id}
+	Tenant: {tenant}	Locatário: {tenant}
+	Webex site: {site}	Site do Webex: {site}
+	The assistant's server: {address}	Servidor do assistente: {address}
+	Subscribe to {address}	Assinar {address}
+	Load a picture from {address}	Carregar uma imagem de {address}
+	Webex room: {address}	Sala do Webex: {address}
+	Model: {model}	Modelo: {model}
+	Let the account sign in at {domain}	Deixar a conta entrar em {domain}
+	Program to run: {path}	Programa a executar: {path}
+	The first Chrome, Chromium or Edge found	O primeiro Chrome, Chromium ou Edge encontrado

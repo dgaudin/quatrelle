@@ -3325,3 +3325,19 @@ kind	Home	집
 	Load pictures: {value}	그림 불러오기: {value}
 	Run “{name}”	“{name}” 실행
 	Send in “{chat}”	“{chat}”에 보내기
+	Incoming mail server: {host}	받는 메일 서버: {host}
+	Outgoing mail server: {host}	보내는 메일 서버: {host}
+	Exchange server: {address}	Exchange 서버: {address}
+	JMAP server: {address}	JMAP 서버: {address}
+	Sign in as {user}	{user}(으)로 로그인
+	App (client) ID: {id}	애플리케이션(클라이언트) ID: {id}
+	Tenant: {tenant}	테넌트: {tenant}
+	Webex site: {site}	Webex 사이트: {site}
+	The assistant's server: {address}	비서 서버: {address}
+	Subscribe to {address}	{address} 구독
+	Load a picture from {address}	{address}에서 그림 불러오기
+	Webex room: {address}	Webex 회의실: {address}
+	Model: {model}	모델: {model}
+	Let the account sign in at {domain}	계정이 {domain}에서 로그인하도록 허용
+	Program to run: {path}	실행할 프로그램: {path}
+	The first Chrome, Chromium or Edge found	처음 찾은 Chrome, Chromium 또는 Edge

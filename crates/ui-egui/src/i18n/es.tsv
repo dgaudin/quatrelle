@@ -3327,3 +3327,19 @@ kind	Home	Particular
 	Load pictures: {value}	Cargar imágenes: {value}
 	Run “{name}”	Ejecutar «{name}»
 	Send in “{chat}”	Enviar en «{chat}»
+	Incoming mail server: {host}	Servidor de correo entrante: {host}
+	Outgoing mail server: {host}	Servidor de correo saliente: {host}
+	Exchange server: {address}	Servidor Exchange: {address}
+	JMAP server: {address}	Servidor JMAP: {address}
+	Sign in as {user}	Iniciar sesión como {user}
+	App (client) ID: {id}	ID de aplicación (cliente): {id}
+	Tenant: {tenant}	Inquilino: {tenant}
+	Webex site: {site}	Sitio de Webex: {site}
+	The assistant's server: {address}	Servidor del asistente: {address}
+	Subscribe to {address}	Suscribirse a {address}
+	Load a picture from {address}	Cargar una imagen desde {address}
+	Webex room: {address}	Sala de Webex: {address}
+	Model: {model}	Modelo: {model}
+	Let the account sign in at {domain}	Dejar que la cuenta inicie sesión en {domain}
+	Program to run: {path}	Programa que se ejecutará: {path}
+	The first Chrome, Chromium or Edge found	El primer Chrome, Chromium o Edge encontrado

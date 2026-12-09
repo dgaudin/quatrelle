@@ -526,3 +526,77 @@ fn what_an_ask_said_is_what_runs() {
     assert!(says(&a, &keys[1].1), "asked again about the one selected now: {:?}", a.ui.agents.asks);
     assert!(a.agent_withdraw(t));
 }
+
+/// What reaches past the mailbox is said in words: the server a password would go to, the
+/// address fetched, the program run, the file written. Details stays open while the words
+/// don't say every param.
+#[test]
+fn an_ask_says_the_server_address_or_program_and_shows_what_it_leaves_unsaid() {
+    let (mut a, _) = app("agents-words-servers");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    for (command, params, want) in [
+        ("account.update", json!({"account": "sample", "imapHost": "imap.elsewhere.example"}), "Incoming mail server: imap.elsewhere.example"),
+        (
+            "account.update",
+            json!({"account": "sample", "popHost": "pop.elsewhere.example", "popPort": 995}),
+            "Incoming mail server: pop.elsewhere.example:995",
+        ),
+        (
+            "account.add",
+            json!({"email": "zoe@example.org", "smtpHost": "smtp.elsewhere.example", "smtpPort": 465}),
+            "Outgoing mail server: smtp.elsewhere.example:465",
+        ),
+        (
+            "account.add",
+            json!({"email": "zoe@example.org", "jmap": "https://jmap.elsewhere.example/session"}),
+            "JMAP server: https://jmap.elsewhere.example/session",
+        ),
+        (
+            "account.check",
+            json!({"account": "sample", "ews": "https://mail.elsewhere.example/EWS/Exchange.asmx"}),
+            "Exchange server: https://mail.elsewhere.example/EWS/Exchange.asmx",
+        ),
+        ("account.check", json!({"account": "sample", "username": "ELSEWHERE\\zoe"}), "Sign in as ELSEWHERE\\zoe"),
+        ("account.trustDomain", json!({"account": "sample", "domain": "elsewhere.example"}), "Let the account sign in at elsewhere.example"),
+        (
+            "assistant.settings",
+            json!({"url": "https://llm.elsewhere.example/v1", "model": "m1"}),
+            "The assistant's server: https://llm.elsewhere.example/v1",
+        ),
+        ("view.meetingBrowser", json!({"path": "/opt/elsewhere/run"}), "Program to run: /opt/elsewhere/run"),
+        ("view.meetingBrowser", json!({"path": ""}), "The default browser"),
+        ("teams.settings", json!({"clientId": "c0ffee", "tenant": "elsewhere.example"}), "Tenant: elsewhere.example"),
+        ("webex.settings", json!({"site": "elsewhere.webex.com", "clientId": "c0ffee"}), "Webex site: elsewhere.webex.com"),
+        ("calendar.subscribe", json!({"url": "https://elsewhere.example/c.ics"}), "Subscribe to https://elsewhere.example/c.ics"),
+        (
+            "teams.picture",
+            json!({"kind": "outside", "url": "https://elsewhere.example/p.png"}),
+            "Load a picture from https://elsewhere.example/p.png",
+        ),
+        ("tasks.exportPdf", json!({"path": "/tmp/tasks.pdf"}), "Save to /tmp/tasks.pdf"),
+    ] {
+        let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": command, "params": params})) else {
+            panic!("{command} asked")
+        };
+        let about = &a.ui.agents.asks.iter().find(|x| x.ticket == ticket).expect("asked").about;
+        assert!(about.iter().any(|l| l == want), "{command}: {want} not in {about:?}");
+        a.agent_withdraw(ticket);
+    }
+    // Every param said: the details folded. One the words don't say: open, the JSON on screen.
+    for (params, open) in [
+        (json!({"account": "sample", "imapHost": "imap.elsewhere.example"}), false),
+        (json!({"account": "sample", "imapHost": "imap.elsewhere.example", "imapSecurity": "starttls"}), true),
+    ] {
+        let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "account.update", "params": params})) else {
+            panic!("asked")
+        };
+        frame(&ctx, &mut a, vec![]);
+        let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+        assert_eq!(texts.iter().any(|t| t.contains("\"imapHost\"")), open, "details open: {open}, {texts:?}");
+        a.agent_withdraw(ticket);
+    }
+}

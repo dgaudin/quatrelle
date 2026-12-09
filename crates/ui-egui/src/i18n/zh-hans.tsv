@@ -3335,3 +3335,19 @@ kind	Home	住宅
 	Load pictures: {value}	加载图片：{value}
 	Run “{name}”	运行“{name}”
 	Send in “{chat}”	发送到“{chat}”
+	Incoming mail server: {host}	接收邮件服务器: {host}
+	Outgoing mail server: {host}	发送邮件服务器: {host}
+	Exchange server: {address}	Exchange 服务器: {address}
+	JMAP server: {address}	JMAP 服务器: {address}
+	Sign in as {user}	以 {user} 身份登录
+	App (client) ID: {id}	应用程序（客户端）ID: {id}
+	Tenant: {tenant}	租户: {tenant}
+	Webex site: {site}	Webex 站点: {site}
+	The assistant's server: {address}	助理的服务器: {address}
+	Subscribe to {address}	订阅 {address}
+	Load a picture from {address}	从 {address} 加载图片
+	Webex room: {address}	Webex 会议室: {address}
+	Model: {model}	模型: {model}
+	Let the account sign in at {domain}	允许账户在 {domain} 登录
+	Program to run: {path}	要运行的程序: {path}
+	The first Chrome, Chromium or Edge found	找到的第一个 Chrome、Chromium 或 Edge

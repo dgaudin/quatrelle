@@ -3325,3 +3325,19 @@ kind	Home	Casa
 	Load pictures: {value}	Carica le immagini: {value}
 	Run “{name}”	Esegui «{name}»
 	Send in “{chat}”	Invia in «{chat}»
+	Incoming mail server: {host}	Server di posta in arrivo: {host}
+	Outgoing mail server: {host}	Server di posta in uscita: {host}
+	Exchange server: {address}	Server Exchange: {address}
+	JMAP server: {address}	Server JMAP: {address}
+	Sign in as {user}	Accedi come {user}
+	App (client) ID: {id}	ID applicazione (client): {id}
+	Tenant: {tenant}	Tenant: {tenant}
+	Webex site: {site}	Sito Webex: {site}
+	The assistant's server: {address}	Server dell'assistente: {address}
+	Subscribe to {address}	Iscriviti a {address}
+	Load a picture from {address}	Carica un'immagine da {address}
+	Webex room: {address}	Sala Webex: {address}
+	Model: {model}	Modello: {model}
+	Let the account sign in at {domain}	Consenti all'account di accedere su {domain}
+	Program to run: {path}	Programma da avviare: {path}
+	The first Chrome, Chromium or Edge found	Il primo Chrome, Chromium o Edge trovato

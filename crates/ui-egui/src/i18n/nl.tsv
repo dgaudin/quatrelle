@@ -3323,3 +3323,19 @@ kind	Home	Privé
 	Load pictures: {value}	Afbeeldingen laden: {value}
 	Run “{name}”	“{name}” uitvoeren
 	Send in “{chat}”	Verzenden in “{chat}”
+	Incoming mail server: {host}	Server voor inkomende e-mail: {host}
+	Outgoing mail server: {host}	Server voor uitgaande e-mail: {host}
+	Exchange server: {address}	Exchange-server: {address}
+	JMAP server: {address}	JMAP-server: {address}
+	Sign in as {user}	Aanmelden als {user}
+	App (client) ID: {id}	Toepassings-id (client-id): {id}
+	Tenant: {tenant}	Tenant: {tenant}
+	Webex site: {site}	Webex-site: {site}
+	The assistant's server: {address}	Server van de assistent: {address}
+	Subscribe to {address}	Abonneren op {address}
+	Load a picture from {address}	Een afbeelding laden van {address}
+	Webex room: {address}	Webex-ruimte: {address}
+	Model: {model}	Model: {model}
+	Let the account sign in at {domain}	Het account laten aanmelden bij {domain}
+	Program to run: {path}	Uit te voeren programma: {path}
+	The first Chrome, Chromium or Edge found	De eerst gevonden Chrome, Chromium of Edge

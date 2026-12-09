@@ -3331,3 +3331,19 @@ kind	Home	المنزل
 	Load pictures: {value}	تحميل الصور: {value}
 	Run “{name}”	تشغيل «{name}»
 	Send in “{chat}”	إرسال في «{chat}»
+	Incoming mail server: {host}	خادم البريد الوارد: {host}
+	Outgoing mail server: {host}	خادم البريد الصادر: {host}
+	Exchange server: {address}	خادم Exchange: {address}
+	JMAP server: {address}	خادم JMAP: {address}
+	Sign in as {user}	تسجيل الدخول باسم {user}
+	App (client) ID: {id}	معرّف التطبيق (العميل): {id}
+	Tenant: {tenant}	المستأجر: {tenant}
+	Webex site: {site}	موقع Webex: {site}
+	The assistant's server: {address}	خادم المساعد: {address}
+	Subscribe to {address}	الاشتراك في {address}
+	Load a picture from {address}	تحميل صورة من {address}
+	Webex room: {address}	غرفة Webex: {address}
+	Model: {model}	النموذج: {model}
+	Let the account sign in at {domain}	السماح للحساب بتسجيل الدخول في {domain}
+	Program to run: {path}	البرنامج المراد تشغيله: {path}
+	The first Chrome, Chromium or Edge found	أول Chrome أو Chromium أو Edge يُعثر عليه

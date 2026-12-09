@@ -3327,3 +3327,19 @@ kind	Home	Домашний
 	Load pictures: {value}	Загружать картинки: {value}
 	Run “{name}”	Выполнить «{name}»
 	Send in “{chat}”	Отправить в «{chat}»
+	Incoming mail server: {host}	Сервер входящей почты: {host}
+	Outgoing mail server: {host}	Сервер исходящей почты: {host}
+	Exchange server: {address}	Сервер Exchange: {address}
+	JMAP server: {address}	Сервер JMAP: {address}
+	Sign in as {user}	Войти как {user}
+	App (client) ID: {id}	Идентификатор приложения (клиента): {id}
+	Tenant: {tenant}	Клиент (tenant): {tenant}
+	Webex site: {site}	Сайт Webex: {site}
+	The assistant's server: {address}	Сервер ассистента: {address}
+	Subscribe to {address}	Подписаться на {address}
+	Load a picture from {address}	Загрузить изображение с {address}
+	Webex room: {address}	Комната Webex: {address}
+	Model: {model}	Модель: {model}
+	Let the account sign in at {domain}	Разрешить учётной записи вход на {domain}
+	Program to run: {path}	Запускаемая программа: {path}
+	The first Chrome, Chromium or Edge found	Первый найденный Chrome, Chromium или Edge

@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 
 use crate::*;
 
+mod described;
+
 /// What agents asked lately, kept for File › Info.
 const LOG_KEPT: usize = 50;
 /// The most commands waiting for the user at once; past that, one is refused.
@@ -41,6 +43,9 @@ pub struct AgentAsk {
     pub shown: String,
     /// What it's about, in words, made once ([`MailApp::described`]).
     pub about: Vec<String>,
+    /// Whether those words say every param it has (but secrets): if not, its details are shown
+    /// unfolded.
+    pub all_said: bool,
     /// What it acts on beyond its params, as it was asked ([`MailApp::acts_on`]): changed by
     /// Allow, it asks again.
     pub acts: Vec<String>,
@@ -180,9 +185,9 @@ impl MailApp {
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
         let shown = shown_params(&params);
-        let about = self.described(command, &params);
+        let (about, all_said) = self.described(command, &params);
         let acts = self.acts_on(command, &params);
-        self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about, acts, changed: false });
+        self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about, all_said, acts, changed: false });
         AgentAnswer::Asking(ticket)
     }
 
@@ -326,7 +331,7 @@ impl MailApp {
         // another one open since it asked (by the agent's next command, or the user meanwhile)
         // asks again, as things are now.
         if allow {
-            let (about, acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+            let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
             if about != ask.about || acts != ask.acts {
                 (ask.about, ask.acts, ask.changed) = (about, acts, true);
                 self.ui.agents.asks.insert(i, ask);
@@ -490,18 +495,22 @@ impl MailApp {
                 if ask.changed {
                     ui.add(egui::Label::new(egui::RichText::new(tl!("This changed since it was asked: look it over again.")).color(t.warn)).wrap());
                 }
-                // What it's about, in words; the command and its params as sent, folded away.
+                // What it's about, in words; the command and its params as sent, folded away when the
+                // words say every one.
                 for line in &ask.about {
                     ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
                 }
-                egui::CollapsingHeader::new(tl!("Details")).id_salt(("agent-ask", ask.ticket)).default_open(ask.about.is_empty()).show(ui, |ui| {
-                    ui.label(egui::RichText::new(ask.command.as_str()).monospace().color(t.dim));
-                    if ask.params.as_object().is_some_and(|o| !o.is_empty()) {
-                        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                            ui.label(egui::RichText::new(ask.shown.as_str()).monospace().small());
-                        });
-                    }
-                });
+                egui::CollapsingHeader::new(tl!("Details"))
+                    .id_salt(("agent-ask", ask.ticket))
+                    .default_open(ask.about.is_empty() || !ask.all_said)
+                    .show(ui, |ui| {
+                        ui.label(egui::RichText::new(ask.command.as_str()).monospace().color(t.dim));
+                        if ask.params.as_object().is_some_and(|o| !o.is_empty()) {
+                            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                                ui.label(egui::RichText::new(ask.shown.as_str()).monospace().small());
+                            });
+                        }
+                    });
                 if self.ui.agents.asks.len() > 1 {
                     ui.label(egui::RichText::new(tf!("{n} more waiting", n = self.ui.agents.asks.len() - 1)).color(t.dim).small());
                 }
@@ -521,168 +530,6 @@ impl MailApp {
         if let Some((allow, always)) = decided {
             self.agent_decide(ask.ticket, allow, always);
         }
-    }
-}
-
-impl MailApp {
-    /// What a command acts on as things are, beyond what its params name: the messages selected
-    /// (all of them) or the one open, when it names none, and the draft it sends, whole.
-    fn acts_on(&self, command: &str, params: &Value) -> Vec<String> {
-        let s = &self.session;
-        let mut out = Vec::new();
-        let named = params.get("key").is_some() || params.get("keys").is_some();
-        let registry = s.registry();
-        let spec = registry.get(command);
-        if !named && spec.is_some_and(|c| c.on_selection) {
-            out.extend(s.selection.iter().map(quatrelle_engine::model::MessageKey::to_id));
-        }
-        if !named && spec.is_some_and(|c| c.asks.is_some()) {
-            out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
-        }
-        if command == "compose.send"
-            && let Some(c) = &s.compose
-        {
-            out.extend([&c.account, &c.from, &c.to, &c.cc, &c.bcc, &c.subject, &c.body].map(|x| x.to_string()));
-            out.extend(c.attachments.iter().map(|a| format!("{} {}", a.name, a.data.len())));
-        }
-        out
-    }
-
-    /// What a command's params name, in words (issue #255: only the JSON was shown, a meeting
-    /// as a uid and its occurrence in Unix seconds): the event or task, the occurrence, the
-    /// messages, whom to, the account — and, for the commands that reach past the mailbox,
-    /// what they are about: who a message is sent to, where a file goes, whom a folder is
-    /// shared with, which rule runs. Only what's found here: the JSON says the rest.
-    fn described(&self, command: &str, params: &Value) -> Vec<String> {
-        let s = &self.session;
-        let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
-        let when = |t: i64| crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock));
-        let mut out = Vec::new();
-        if let Some(uid) = text("uid") {
-            if let Some((_, e)) = s.find_event(uid) {
-                out.push(tf!("Event: “{name}”, {when}", name = e.event.summary, when = when(e.event.start)));
-            } else if let Some(t) = s.find_task(uid) {
-                out.push(tf!("Task: “{name}”", name = t.task.subject));
-            }
-        }
-        if let Some(at) = params.get("occurrence").and_then(Value::as_i64) {
-            out.push(tf!("This occurrence: {when}", when = when(at)));
-        }
-        let keys = params.get("keys").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
-        for k in text("key").into_iter().chain(keys).take(5) {
-            if let Some(m) = quatrelle_engine::model::MessageKey::from_id(k).and_then(|k| s.summary(&k)) {
-                let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
-                out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
-            }
-        }
-        // A command on the selected messages that names none: those selected now.
-        let named = params.get("key").is_some() || params.get("keys").is_some();
-        if !named && s.registry().get(command).is_some_and(|c| c.on_selection) {
-            if s.selection.len() > 1 {
-                out.push(tf!("{n} messages selected", n = s.selection.len()));
-            }
-            for m in s.selection.iter().take(5).filter_map(|k| s.summary(k)) {
-                let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
-                out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
-            }
-        }
-        if let Some(to) = text("to") {
-            out.push(tf!("To: {who}", who = to));
-        }
-        if let Some(a) = text("account").and_then(|a| s.account(a)) {
-            out.push(tf!("Account: {email}", email = a.config.email));
-        }
-        // What the command does, in words, for the ones that reach past the mailbox.
-        let path = text("path").or_else(|| text("dir")).map(str::to_string);
-        match command {
-            "compose.send" => {
-                if let Some(c) = &s.compose {
-                    let to = [&c.to, &c.cc, &c.bcc]
-                        .iter()
-                        .flat_map(|t| t.split([',', ';']))
-                        .map(str::trim)
-                        .filter(|t| !t.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    if !to.is_empty() {
-                        out.push(tf!("To: {who}", who = to));
-                    }
-                    if !c.subject.trim().is_empty() {
-                        out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
-                    }
-                    if !c.attachments.is_empty() {
-                        out.push(tf!("Attachments: {n}", n = c.attachments.len()));
-                    }
-                }
-            }
-            "calendar.share" | "contacts.share" => {
-                if let (Some(email), level) = (text("email"), text("level").unwrap_or("")) {
-                    out.push(tf!("Share with {email} as {level}", email = email, level = level));
-                }
-            }
-            "pgp.backup" => {
-                if let Some(p) = &path {
-                    out.push(tf!("Back up the private key to {path}", path = p));
-                }
-            }
-            "pgp.exportPublic" => {
-                if let Some(p) = &path {
-                    out.push(tf!("Export the public key to {path}", path = p));
-                }
-            }
-            "pgp.import" | "pgp.importPublic" | "security.import" | "rules.import" | "file.open" | "file.add" | "file.addToFolder"
-            | "account.importPst" => {
-                if let Some(p) = &path {
-                    out.push(tf!("Import from {path}", path = p));
-                }
-            }
-            "messages.saveAs"
-            | "message.saveAs"
-            | "message.exportPdf"
-            | "loose.save"
-            | "loose.saveAttachment"
-            | "event.saveFile"
-            | "contact.saveFile"
-            | "compose.saveAttachment"
-            | "attachment.save"
-            | "attachment.saveAll"
-            | "rules.export"
-            | "account.exportPst" => {
-                if let Some(p) = &path {
-                    out.push(tf!("Save to {path}", path = p));
-                }
-            }
-            "folder.delete" => {
-                if let Some(f) = text("folder") {
-                    out.push(tf!("Folder: {folder}", folder = f));
-                }
-                if params.get("permanent").and_then(Value::as_bool) == Some(true) {
-                    out.push(tl!("Delete permanently?").to_string());
-                }
-            }
-            "view.trustSender" => {
-                if let Some(a) = text("address") {
-                    out.push(tf!("Show pictures from {address}", address = a));
-                }
-            }
-            "view.pictures" | "message.showPictures" | "loose.showPictures" => {
-                if let Some(v) = text("value").or_else(|| params.get("on").and_then(Value::as_bool).map(|b| if b { "always" } else { "ask" })) {
-                    out.push(tf!("Load pictures: {value}", value = v));
-                }
-            }
-            "rules.run" | "rules.server.run" | "quickStep.run" => {
-                if let Some(n) = text("name") {
-                    out.push(tf!("Run “{name}”", name = n));
-                }
-            }
-            "teams.send" | "teams.create" => {
-                if let Some(c) = text("chat") {
-                    out.push(tf!("Send in “{chat}”", chat = c));
-                }
-            }
-            _ => {}
-        }
-        out
     }
 }
 

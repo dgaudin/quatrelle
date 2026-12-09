@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! What an agent's ask is about, in words (issue #255: only the JSON was shown): the event, the
+//! messages, whom to, the account; for what reaches past the mailbox, where it goes (the server
+//! a password would go to, the address fetched, the program run, the file written); and whether
+//! the words say every param, or the details must stay open.
+
+use super::*;
+
+impl MailApp {
+    /// What a command acts on as things are, beyond what its params name: the messages selected
+    /// (all of them) or the one open, when it names none, and the draft it sends, whole.
+    pub(super) fn acts_on(&self, command: &str, params: &Value) -> Vec<String> {
+        let s = &self.session;
+        let mut out = Vec::new();
+        let named = params.get("key").is_some() || params.get("keys").is_some();
+        let registry = s.registry();
+        let spec = registry.get(command);
+        if !named && spec.is_some_and(|c| c.on_selection) {
+            out.extend(s.selection.iter().map(quatrelle_engine::model::MessageKey::to_id));
+        }
+        if !named && spec.is_some_and(|c| c.asks.is_some()) {
+            out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
+        }
+        if command == "compose.send"
+            && let Some(c) = &s.compose
+        {
+            out.extend([&c.account, &c.from, &c.to, &c.cc, &c.bcc, &c.subject, &c.body].map(|x| x.to_string()));
+            out.extend(c.attachments.iter().map(|a| format!("{} {}", a.name, a.data.len())));
+        }
+        out
+    }
+
+    /// What a command's params name, in words: the event or task, the occurrence, the
+    /// messages, whom to, the account — and, for the commands that reach past the mailbox,
+    /// what they are about: who a message is sent to, where a file goes, whom a folder is
+    /// shared with, which rule runs, which server, address or program. Only what's found here:
+    /// the JSON says the rest, and the second value says whether there is any (every param said
+    /// in words, but the secrets the JSON masks anyway).
+    pub(super) fn described(&self, command: &str, params: &Value) -> (Vec<String>, bool) {
+        let s = &self.session;
+        let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
+        let when = |t: i64| crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock));
+        let mut out = Vec::new();
+        let mut said: Vec<&'static str> = Vec::new();
+        if let Some(uid) = text("uid") {
+            if let Some((_, e)) = s.find_event(uid) {
+                out.push(tf!("Event: “{name}”, {when}", name = e.event.summary, when = when(e.event.start)));
+                said.push("uid");
+            } else if let Some(t) = s.find_task(uid) {
+                out.push(tf!("Task: “{name}”", name = t.task.subject));
+                said.push("uid");
+            }
+        }
+        if let Some(at) = params.get("occurrence").and_then(Value::as_i64) {
+            out.push(tf!("This occurrence: {when}", when = when(at)));
+            said.push("occurrence");
+        }
+        let keys: Vec<&str> = params.get("keys").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+        let named: Vec<&str> = text("key").into_iter().chain(keys.iter().copied()).collect();
+        let mut found = 0;
+        for k in named.iter().take(5) {
+            if let Some(m) = quatrelle_engine::model::MessageKey::from_id(k).and_then(|k| s.summary(&k)) {
+                let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
+                out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
+                found += 1;
+            }
+        }
+        // Each message named, said: none past the first five, none that isn't here.
+        if found == named.len() && params.get("keys").is_none_or(|k| k.as_array().is_some_and(|a| a.len() == keys.len())) {
+            said.extend(["key", "keys"]);
+        }
+        // A command on the selected messages that names none: those selected now.
+        let names = params.get("key").is_some() || params.get("keys").is_some();
+        if !names && s.registry().get(command).is_some_and(|c| c.on_selection) {
+            if s.selection.len() > 1 {
+                out.push(tf!("{n} messages selected", n = s.selection.len()));
+            }
+            for m in s.selection.iter().take(5).filter_map(|k| s.summary(k)) {
+                let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
+                out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
+            }
+        }
+        if let Some(to) = text("to") {
+            out.push(tf!("To: {who}", who = to));
+            said.push("to");
+        }
+        if let Some(a) = text("account").and_then(|a| s.account(a)) {
+            out.push(tf!("Account: {email}", email = a.config.email));
+            said.push("account");
+        } else if command.starts_with("account.")
+            && let Some(email) = text("email")
+        {
+            // An account being added or checked, by its address.
+            out.push(tf!("Account: {email}", email = email));
+            said.push("email");
+        }
+        out.extend(servers(command, params, &mut said));
+        out.extend(self.what_it_does(command, params, &mut said));
+        let every = params
+            .as_object()
+            .is_none_or(|o| o.keys().all(|k| said.contains(&k.as_str()) || SECRET_PARAMS.iter().any(|x| k.eq_ignore_ascii_case(x))));
+        (out, every)
+    }
+
+    /// What the command does, in words, for the ones that reach past the mailbox; the params it
+    /// says go in `said`.
+    fn what_it_does(&self, command: &str, params: &Value, said: &mut Vec<&'static str>) -> Vec<String> {
+        let s = &self.session;
+        let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
+        let mut out = Vec::new();
+        let path = text("path").or_else(|| text("dir")).map(str::to_string);
+        let mut path_said = |out: &mut Vec<String>, line: String| {
+            out.push(line);
+            said.extend(["path", "dir"]);
+        };
+        match command {
+            "compose.send" => {
+                if let Some(c) = &s.compose {
+                    let to = [&c.to, &c.cc, &c.bcc]
+                        .iter()
+                        .flat_map(|t| t.split([',', ';']))
+                        .map(str::trim)
+                        .filter(|t| !t.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    if !to.is_empty() {
+                        out.push(tf!("To: {who}", who = to));
+                    }
+                    if !c.subject.trim().is_empty() {
+                        out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
+                    }
+                    if !c.attachments.is_empty() {
+                        out.push(tf!("Attachments: {n}", n = c.attachments.len()));
+                    }
+                }
+            }
+            "calendar.share" | "contacts.share" => {
+                if let (Some(email), level) = (text("email"), text("level").unwrap_or("")) {
+                    out.push(tf!("Share with {email} as {level}", email = email, level = level));
+                    said.extend(["email", "level"]);
+                }
+            }
+            "pgp.backup" => {
+                if let Some(p) = &path {
+                    path_said(&mut out, tf!("Back up the private key to {path}", path = p));
+                }
+            }
+            "pgp.exportPublic" => {
+                if let Some(p) = &path {
+                    path_said(&mut out, tf!("Export the public key to {path}", path = p));
+                }
+            }
+            "pgp.import" | "pgp.importPublic" | "security.import" | "rules.import" | "file.open" | "file.add" | "file.addToFolder"
+            | "account.importPst" => {
+                if let Some(p) = &path {
+                    path_said(&mut out, tf!("Import from {path}", path = p));
+                }
+            }
+            "messages.saveAs"
+            | "message.saveAs"
+            | "message.exportPdf"
+            | "event.exportPdf"
+            | "contact.exportPdf"
+            | "people.exportPdf"
+            | "task.exportPdf"
+            | "tasks.exportPdf"
+            | "calendar.exportPdf"
+            | "loose.save"
+            | "loose.saveAttachment"
+            | "event.saveFile"
+            | "contact.saveFile"
+            | "compose.saveAttachment"
+            | "attachment.save"
+            | "attachment.saveAll"
+            | "rules.export"
+            | "account.exportPst" => {
+                if let Some(p) = &path {
+                    path_said(&mut out, tf!("Save to {path}", path = p));
+                }
+            }
+            "view.meetingBrowser" => match params.get("path") {
+                None | Some(Value::Null) => path_said(&mut out, tl!("The first Chrome, Chromium or Edge found").to_string()),
+                Some(Value::String(p)) if p.trim().is_empty() => path_said(&mut out, tl!("The default browser").to_string()),
+                Some(Value::String(p)) => path_said(&mut out, tf!("Program to run: {path}", path = p.trim())),
+                Some(_) => {}
+            },
+            "folder.delete" => {
+                if let Some(f) = text("folder") {
+                    out.push(tf!("Folder: {folder}", folder = f));
+                    said.push("folder");
+                }
+                if params.get("permanent").and_then(Value::as_bool) == Some(true) {
+                    out.push(tl!("Delete permanently?").to_string());
+                }
+                said.push("permanent");
+            }
+            "view.trustSender" => {
+                if let Some(a) = text("address") {
+                    out.push(tf!("Show pictures from {address}", address = a));
+                    said.push("address");
+                }
+            }
+            "view.pictures" | "message.showPictures" | "loose.showPictures" => {
+                if let Some(v) = text("value").or_else(|| params.get("on").and_then(Value::as_bool).map(|b| if b { "always" } else { "ask" })) {
+                    out.push(tf!("Load pictures: {value}", value = v));
+                    said.extend(["value", "on"]);
+                }
+            }
+            "rules.run" | "rules.server.run" | "quickStep.run" => {
+                if let Some(n) = text("name") {
+                    out.push(tf!("Run “{name}”", name = n));
+                    said.push("name");
+                }
+            }
+            "teams.send" | "teams.create" => {
+                if let Some(c) = text("chat") {
+                    out.push(tf!("Send in “{chat}”", chat = c));
+                    said.push("chat");
+                }
+            }
+            _ => {}
+        }
+        out
+    }
+}
+
+/// The servers, addresses and sign-ins `params` names, in words, wherever a password, the
+/// mailbox or what an agent read may go (`account.add`, `.update` and `.check`; the assistant,
+/// Teams and Webex settings; a subscription, a room, a picture fetched); the params said go in
+/// `said`.
+fn servers(command: &str, params: &Value, said: &mut Vec<&'static str>) -> Vec<String> {
+    let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
+    let mut out = Vec::new();
+    for (host, port, incoming) in [("imapHost", "imapPort", true), ("popHost", "popPort", true), ("smtpHost", "smtpPort", false)] {
+        let Some(h) = text(host) else { continue };
+        let at = match params.get(port).and_then(Value::as_u64) {
+            Some(n) => {
+                said.push(port);
+                format!("{h}:{n}")
+            }
+            None => h.to_string(),
+        };
+        out.push(if incoming { tf!("Incoming mail server: {host}", host = at) } else { tf!("Outgoing mail server: {host}", host = at) });
+        said.push(host);
+    }
+    if let Some(a) = text("ews") {
+        out.push(tf!("Exchange server: {address}", address = a));
+        said.push("ews");
+    }
+    if let Some(a) = text("jmap") {
+        out.push(tf!("JMAP server: {address}", address = a));
+        said.push("jmap");
+    }
+    if let Some(u) = text("username") {
+        out.push(tf!("Sign in as {user}", user = u));
+        said.push("username");
+    }
+    for k in ["clientId", "oauthClientId"] {
+        if let Some(id) = text(k) {
+            out.push(tf!("App (client) ID: {id}", id = id));
+            said.push(k);
+        }
+    }
+    for k in ["tenant", "oauthTenant"] {
+        if let Some(t) = text(k) {
+            out.push(tf!("Tenant: {tenant}", tenant = t));
+            said.push(k);
+        }
+    }
+    if let Some(site) = text("site") {
+        out.push(tf!("Webex site: {site}", site = site));
+        said.push("site");
+    }
+    let url = text("url");
+    match (command, url) {
+        ("assistant.settings", Some(u)) => out.push(tf!("The assistant's server: {address}", address = u)),
+        ("calendar.subscribe", Some(u)) => out.push(tf!("Subscribe to {address}", address = u)),
+        ("teams.picture", Some(u)) => {
+            out.push(tf!("Load a picture from {address}", address = u));
+            said.push("kind");
+        }
+        ("calendar.webexRoom", Some(u)) => out.push(tf!("Webex room: {address}", address = u)),
+        _ => {}
+    }
+    if url.is_some() && matches!(command, "assistant.settings" | "calendar.subscribe" | "teams.picture" | "calendar.webexRoom") {
+        said.push("url");
+    }
+    if command == "assistant.settings"
+        && let Some(m) = text("model")
+    {
+        out.push(tf!("Model: {model}", model = m));
+        said.push("model");
+    }
+    if command == "account.trustDomain"
+        && let Some(d) = text("domain")
+    {
+        out.push(tf!("Let the account sign in at {domain}", domain = d));
+        said.push("domain");
+    }
+    out
+}

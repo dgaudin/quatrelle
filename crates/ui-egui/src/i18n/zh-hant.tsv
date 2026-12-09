@@ -3338,3 +3338,19 @@ kind	Home	住家
 	Load pictures: {value}	載入圖片：{value}
 	Run “{name}”	執行「{name}」
 	Send in “{chat}”	傳送到「{chat}」
+	Incoming mail server: {host}	內送郵件伺服器: {host}
+	Outgoing mail server: {host}	外寄郵件伺服器: {host}
+	Exchange server: {address}	Exchange 伺服器: {address}
+	JMAP server: {address}	JMAP 伺服器: {address}
+	Sign in as {user}	以 {user} 身分登入
+	App (client) ID: {id}	應用程式（用戶端）識別碼: {id}
+	Tenant: {tenant}	租用戶: {tenant}
+	Webex site: {site}	Webex 網站: {site}
+	The assistant's server: {address}	助理的伺服器: {address}
+	Subscribe to {address}	訂閱 {address}
+	Load a picture from {address}	從 {address} 載入圖片
+	Webex room: {address}	Webex 會議室: {address}
+	Model: {model}	模型: {model}
+	Let the account sign in at {domain}	允許帳戶在 {domain} 登入
+	Program to run: {path}	要執行的程式: {path}
+	The first Chrome, Chromium or Edge found	找到的第一個 Chrome、Chromium 或 Edge

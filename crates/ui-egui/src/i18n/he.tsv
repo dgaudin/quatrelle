@@ -3322,3 +3322,19 @@ kind	Home	בית
 	Load pictures: {value}	טעינת תמונות: {value}
 	Run “{name}”	הרץ «{name}»
 	Send in “{chat}”	שליחה ב «{chat}»
+	Incoming mail server: {host}	שרת דואר נכנס: {host}
+	Outgoing mail server: {host}	שרת דואר יוצא: {host}
+	Exchange server: {address}	שרת Exchange: {address}
+	JMAP server: {address}	שרת JMAP: {address}
+	Sign in as {user}	כניסה בתור {user}
+	App (client) ID: {id}	מזהה אפליקציה (לקוח): {id}
+	Tenant: {tenant}	דייר: {tenant}
+	Webex site: {site}	אתר Webex: {site}
+	The assistant's server: {address}	השרת של העוזר: {address}
+	Subscribe to {address}	הרשמה למינוי {address}
+	Load a picture from {address}	טעינת תמונה מ-{address}
+	Webex room: {address}	חדר Webex: {address}
+	Model: {model}	מודל: {model}
+	Let the account sign in at {domain}	לאפשר לחשבון להיכנס ב-{domain}
+	Program to run: {path}	תוכנית להפעלה: {path}
+	The first Chrome, Chromium or Edge found	ה-Chrome, Chromium או Edge הראשון שנמצא

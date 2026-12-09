@@ -3327,3 +3327,19 @@ kind	Home	Domicile
 	Load pictures: {value}	Charger les images : {value}
 	Run “{name}”	Exécuter « {name} »
 	Send in “{chat}”	Envoyer dans « {chat} »
+	Incoming mail server: {host}	Serveur de courrier entrant : {host}
+	Outgoing mail server: {host}	Serveur de courrier sortant : {host}
+	Exchange server: {address}	Serveur Exchange : {address}
+	JMAP server: {address}	Serveur JMAP : {address}
+	Sign in as {user}	Se connecter sous le nom {user}
+	App (client) ID: {id}	ID d'application (client) : {id}
+	Tenant: {tenant}	Locataire : {tenant}
+	Webex site: {site}	Site Webex : {site}
+	The assistant's server: {address}	Serveur de l'assistant : {address}
+	Subscribe to {address}	S'abonner à {address}
+	Load a picture from {address}	Charger une image depuis {address}
+	Webex room: {address}	Salle Webex : {address}
+	Model: {model}	Modèle : {model}
+	Let the account sign in at {domain}	Laisser le compte se connecter sur {domain}
+	Program to run: {path}	Programme à lancer : {path}
+	The first Chrome, Chromium or Edge found	Le premier Chrome, Chromium ou Edge trouvé

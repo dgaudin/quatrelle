@@ -3323,3 +3323,19 @@ kind	Home	自宅
 	Load pictures: {value}	画像を読み込む: {value}
 	Run “{name}”	「{name}」を実行
 	Send in “{chat}”	「{chat}」に送信
+	Incoming mail server: {host}	受信メール サーバー: {host}
+	Outgoing mail server: {host}	送信メール サーバー: {host}
+	Exchange server: {address}	Exchange サーバー: {address}
+	JMAP server: {address}	JMAP サーバー: {address}
+	Sign in as {user}	{user} としてサインイン
+	App (client) ID: {id}	アプリケーション (クライアント) ID: {id}
+	Tenant: {tenant}	テナント: {tenant}
+	Webex site: {site}	Webex サイト: {site}
+	The assistant's server: {address}	アシスタントのサーバー: {address}
+	Subscribe to {address}	{address} を購読
+	Load a picture from {address}	{address} から画像を読み込む
+	Webex room: {address}	Webex ルーム: {address}
+	Model: {model}	モデル: {model}
+	Let the account sign in at {domain}	{domain} でのアカウントのサインインを許可
+	Program to run: {path}	実行するプログラム: {path}
+	The first Chrome, Chromium or Edge found	最初に見つかった Chrome、Chromium または Edge
