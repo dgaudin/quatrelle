@@ -3263,6 +3263,8 @@ kind	Home	自宅
 	{name} – Contact	{name} – 連絡先
 	It was deleted since you opened it. Copy what you need, then close it.	開いた後に削除されました。必要な内容をコピーしてから閉じてください。
 	It was changed since you opened it. Save again to keep what's here instead.	開いた後に変更されました。ここにある内容を残すには、もう一度保存してください。
+	It was changed since you opened it. Close it again to keep what's here instead.	開いた後に変更されました。ここにある内容を残すには、もう一度閉じてください。
+	It was changed since you opened it. Leave the box again to keep what's here instead.	開いた後に変更されました。ここにある内容を残すには、もう一度ボックスから移動してください。
 	Finish or close the dialog open in the main window first.	先にメイン ウィンドウで開いているダイアログを完了するか閉じてください。
 	{name} – Task	{name} – タスク
 	It can't be encrypted for {names}: key too short to keep it private	{names} 宛てには暗号化できません: キーが短すぎて内容を守れません

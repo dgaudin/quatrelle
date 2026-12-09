@@ -3263,6 +3263,8 @@ kind	Home	Privé
 	{name} – Contact	{name} – Contactpersoon
 	It was deleted since you opened it. Copy what you need, then close it.	Het is verwijderd sinds u het opende. Kopieer wat u nodig hebt en sluit het daarna.
 	It was changed since you opened it. Save again to keep what's here instead.	Het is gewijzigd sinds u het opende. Sla opnieuw op om te houden wat hier staat.
+	It was changed since you opened it. Close it again to keep what's here instead.	Het is gewijzigd sinds u het opende. Sluit het opnieuw om te houden wat hier staat.
+	It was changed since you opened it. Leave the box again to keep what's here instead.	Het is gewijzigd sinds u het opende. Verlaat het vak opnieuw om te houden wat hier staat.
 	Finish or close the dialog open in the main window first.	Rond eerst het dialoogvenster af dat in het hoofdvenster openstaat, of sluit het.
 	{name} – Task	{name} – Taak
 	It can't be encrypted for {names}: key too short to keep it private	Kan niet worden versleuteld voor {names}: sleutel te kort om het privé te houden

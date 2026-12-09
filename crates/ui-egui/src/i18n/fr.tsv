@@ -3267,6 +3267,8 @@ kind	Home	Domicile
 	{name} – Contact	{name} – Contact
 	It was deleted since you opened it. Copy what you need, then close it.	Il a été supprimé depuis que vous l'avez ouvert. Copiez ce dont vous avez besoin, puis fermez-le.
 	It was changed since you opened it. Save again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Enregistrez à nouveau pour garder ce qui est ici.
+	It was changed since you opened it. Close it again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Fermez-le à nouveau pour garder ce qui est ici.
+	It was changed since you opened it. Leave the box again to keep what's here instead.	Il a été modifié depuis que vous l'avez ouvert. Quittez à nouveau la zone pour garder ce qui est ici.
 	Finish or close the dialog open in the main window first.	Terminez ou fermez d'abord la boîte de dialogue ouverte dans la fenêtre principale.
 	{name} – Task	{name} – Tâche
 	It can't be encrypted for {names}: key too short to keep it private	Il ne peut pas être chiffré pour {names} : clé trop courte pour le garder privé

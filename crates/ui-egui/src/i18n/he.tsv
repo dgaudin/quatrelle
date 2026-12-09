@@ -3262,6 +3262,8 @@ kind	Home	בית
 	{name} – Contact	{name} – איש קשר
 	It was deleted since you opened it. Copy what you need, then close it.	הפריט נמחק מאז שפתחת אותו. העתק את מה שאתה צריך, ואז סגור אותו.
 	It was changed since you opened it. Save again to keep what's here instead.	הפריט השתנה מאז שפתחת אותו. שמור שוב כדי לשמור את מה שכאן במקום זאת.
+	It was changed since you opened it. Close it again to keep what's here instead.	הפריט השתנה מאז שפתחת אותו. סגור אותו שוב כדי לשמור את מה שכאן במקום זאת.
+	It was changed since you opened it. Leave the box again to keep what's here instead.	הפריט השתנה מאז שפתחת אותו. צא שוב מהתיבה כדי לשמור את מה שכאן במקום זאת.
 	Finish or close the dialog open in the main window first.	סיים או סגור קודם את תיבת הדו-שיח הפתוחה בחלון הראשי.
 	{name} – Task	{name} – משימה
 	It can't be encrypted for {names}: key too short to keep it private	אי אפשר להצפין עבור {names}: המפתח קצר מכדי לשמור על פרטיות

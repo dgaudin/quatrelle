@@ -236,7 +236,20 @@ impl MailApp {
                                 None => keep = false,
                             },
                         });
-                        (keep, ui.input(|i| i.viewport().close_requested()))
+                        let mut close = ui.input(|i| i.viewport().close_requested());
+                        // A task changed elsewhere in what was typed here too: said, and the
+                        // window stays (closed again, it keeps what it has), as a contact's
+                        // window says it on Save.
+                        if close
+                            && let WindowItem::Task { uid, form: Some(f) } = &mut w.item
+                            && let Some(r) = session.find_task(uid)
+                            && f.changed_under(&r.task)
+                        {
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                            f.refresh(&r.task, session, tl!("It was changed since you opened it. Close it again to keep what's here instead."));
+                            close = false;
+                        }
+                        (keep, close)
                     })
                 })
                 // Panicked: the window stays open, what's typed in it kept.

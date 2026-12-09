@@ -3267,6 +3267,8 @@ kind	Home	Privat
 	{name} – Contact	{name} – Kontakt
 	It was deleted since you opened it. Copy what you need, then close it.	Es wurde gelöscht, seit Sie es geöffnet haben. Kopieren Sie, was Sie brauchen, dann schließen Sie es.
 	It was changed since you opened it. Save again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Speichern Sie erneut, um den Stand hier zu behalten.
+	It was changed since you opened it. Close it again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Schließen Sie es erneut, um den Stand hier zu behalten.
+	It was changed since you opened it. Leave the box again to keep what's here instead.	Es wurde geändert, seit Sie es geöffnet haben. Verlassen Sie das Feld erneut, um den Stand hier zu behalten.
 	Finish or close the dialog open in the main window first.	Schließen Sie zuerst den im Hauptfenster geöffneten Dialog ab oder schließen Sie ihn.
 	{name} – Task	{name} – Aufgabe
 	It can't be encrypted for {names}: key too short to keep it private	Für {names} nicht verschlüsselbar: Schlüssel zu kurz, um sie vertraulich zu halten

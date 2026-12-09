@@ -18,6 +18,12 @@ pub(crate) struct Form {
     modified: i64,
     pub(crate) subject: String,
     pub(crate) notes: String,
+    /// The subject and the notes as the form was filled in (or last saved): what's typed here is
+    /// what differs from them, and only that is ever written.
+    was_subject: String,
+    was_notes: String,
+    /// Said at the top of the form: the task changed elsewhere in what was typed here too.
+    said: Option<String>,
     start: String,
     due: String,
     /// Its reminder: on, and the day and time.
@@ -42,6 +48,9 @@ impl Form {
             modified: t.modified,
             subject: t.subject.clone(),
             notes: t.notes.clone(),
+            was_subject: t.subject.clone(),
+            was_notes: t.notes.clone(),
+            said: None,
             start: t.start.map(pickers::text_of).unwrap_or_default(),
             due: t.due.map(pickers::text_of).unwrap_or_default(),
             remind: t.reminder.is_some(),
@@ -50,18 +59,58 @@ impl Form {
         }
     }
 
+    /// The subject typed here and not saved yet: `None` when it's the one the form has from the
+    /// task, or empty.
+    fn typed_subject(&self) -> Option<&str> {
+        let subject = self.subject.trim();
+        (!subject.is_empty() && subject != self.was_subject.trim()).then_some(subject)
+    }
+
+    /// Whether notes are typed here and not saved yet.
+    fn typed_notes(&self) -> bool {
+        self.notes != self.was_notes
+    }
+
+    /// Whether `task` changed elsewhere since the form was filled in (a sync, Outlook, the Tasks
+    /// pane), in a text typed here too, to another: writing it would put back, unseen, what that
+    /// change replaced. Said instead ([`Form::refresh`]), as a contact's or an appointment's form
+    /// says it on Save.
+    pub(crate) fn changed_under(&self, task: &Task) -> bool {
+        let subject = self.typed_subject().is_some_and(|s| task.subject != self.was_subject && task.subject.trim() != s);
+        subject || (self.typed_notes() && task.notes != self.was_notes && task.notes != self.notes)
+    }
+
     /// What's typed and not saved yet (the subject and the notes are saved once left), as
-    /// `task.update`'s params: `None` when there's nothing.
+    /// `task.update`'s params: `None` when there's nothing. Only what was typed here: the rest of
+    /// the form may be older than the task.
     pub(crate) fn unsaved(&self, task: &Task) -> Option<Value> {
         let mut v = json!({ "uid": task.uid });
-        let subject = self.subject.trim();
-        if !subject.is_empty() && subject != task.subject {
+        if let Some(subject) = self.typed_subject().filter(|s| *s != task.subject.trim()) {
             v["subject"] = json!(subject);
         }
-        if self.notes != task.notes {
+        if self.typed_notes() && self.notes != task.notes {
             v["notes"] = json!(self.notes);
         }
         (v.as_object().map_or(0, |o| o.len()) > 1).then_some(v)
+    }
+
+    /// Filled in again from `task`, changed elsewhere: what's typed here and not saved yet stays,
+    /// to be saved the next time (`said` says how, when that change was to it too); the rest is
+    /// the task's now.
+    pub(crate) fn refresh(&mut self, task: &Task, s: &Session, said: &str) {
+        let under = self.changed_under(task);
+        let subject = self.typed_subject().map(str::to_string);
+        let notes = self.typed_notes().then(|| self.notes.clone());
+        let before = self.said.take();
+        *self = Form::of(task, s);
+        if let Some(subject) = subject {
+            self.subject = subject;
+        }
+        if let Some(notes) = notes {
+            self.notes = notes;
+        }
+        let kept = self.subject != task.subject || self.notes != task.notes;
+        self.said = if under { Some(said.to_string()) } else { before.filter(|_| kept) };
     }
 
     /// The reminder as typed, for `task.update`: `None` while it doesn't read.
@@ -73,6 +122,26 @@ impl Form {
         let (h, m) = self.remind_time.trim().split_once(':')?;
         let (h, m) = (h.parse::<u32>().ok().filter(|h| *h < 24)?, m.parse::<u32>().ok().filter(|m| *m < 60)?);
         Some(json!(format!("{}T{h:02}:{m:02}", pickers::text_of(day))))
+    }
+}
+
+/// What a task's form says when the task changed elsewhere in what was typed in a box left.
+fn leave_again() -> &'static str {
+    tl!("It was changed since you opened it. Leave the box again to keep what's here instead.")
+}
+
+/// A box of `f` left: what's typed in it saved (`update`), unless the task changed elsewhere in it
+/// meanwhile, which is said instead (the next time keeps what's here).
+fn save_typed(f: &mut Form, task: &Task, s: &Session, update: impl FnOnce(Value)) {
+    if f.changed_under(task) {
+        f.refresh(task, s, leave_again());
+        return;
+    }
+    if let Some(v) = f.unsaved(task) {
+        f.was_subject = f.subject.trim().to_string();
+        f.was_notes = f.notes.clone();
+        f.said = None;
+        update(v);
     }
 }
 
@@ -109,8 +178,13 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
     // Filled in again when another task is picked, or this one changed (here, or in Outlook)
     // while nothing is being typed.
     let typing = ui.ctx().memory(|m| m.focused().is_some());
-    if kept.as_ref().is_none_or(|f| f.uid != task.uid || (f.modified != task.modified && !typing)) {
-        *kept = Some(Form::of(task, s));
+    match kept.as_mut() {
+        Some(f) if f.uid == task.uid => {
+            if f.modified != task.modified && !typing {
+                f.refresh(task, s, leave_again());
+            }
+        }
+        _ => *kept = Some(Form::of(task, s)),
     }
     let Some(f) = kept.as_mut() else { return };
     let uid = task.uid.clone();
@@ -119,13 +193,16 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
         acts.push(Action::Run("task.update", v));
     };
     egui::ScrollArea::vertical().auto_shrink(false).id_salt(("task-form", &task.uid)).show(ui, |ui| {
+        if let Some(said) = &f.said {
+            ui.label(RichText::new(said.as_str()).color(t.danger));
+            ui.add_space(6.0);
+        }
         let field = ui.add(egui::TextEdit::singleline(&mut f.subject).font(theme::bold(17.0)).hint_text(tl!("Subject")).desired_width(f32::INFINITY));
         if field.lost_focus() {
-            let subject = f.subject.trim();
-            if subject.is_empty() {
+            if f.subject.trim().is_empty() {
                 f.subject = task.subject.clone();
-            } else if subject != task.subject {
-                update(acts, json!({"subject": subject}));
+            } else {
+                save_typed(f, task, s, |v| update(acts, v));
             }
         }
         // Where it stands, in a line: late, due when, or done when.
@@ -229,8 +306,8 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
         });
         ui.add_space(12.0);
         let notes = ui.add(egui::TextEdit::multiline(&mut f.notes).hint_text(tl!("Notes")).desired_rows(10).desired_width(f32::INFINITY));
-        if notes.lost_focus() && f.notes != task.notes {
-            update(acts, json!({"notes": f.notes}));
+        if notes.lost_focus() {
+            save_typed(f, task, s, |v| update(acts, v));
         }
         ui.add_space(8.0);
         ui.label(RichText::new(tf!("In {account}", account = r.account)).color(t.faint).small());

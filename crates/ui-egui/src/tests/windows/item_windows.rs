@@ -58,19 +58,28 @@ fn texts_of(shapes: impl IntoIterator<Item = egui::Shape>, out: &mut Vec<String>
 /// titles the windows were given, and the texts they drew. At the last frame, each window is
 /// asked to close when `close` (its title bar's button).
 fn drawn_apart(a: &mut MailApp, frames: usize, close: bool) -> (Vec<String>, Vec<String>) {
+    drawn_apart_with(a, frames, close, false)
+}
+
+/// [`drawn_apart`], Tab pressed in each window at the first frame when `tab` (the cursor put in
+/// its first box).
+fn drawn_apart_with(a: &mut MailApp, frames: usize, close: bool, tab: bool) -> (Vec<String>, Vec<String>) {
     let titles = Rc::new(RefCell::new(Vec::new()));
     let texts = Rc::new(RefCell::new(Vec::new()));
     let closing = Rc::new(std::cell::Cell::new(false));
-    let (seen, drew, asked) = (titles.clone(), texts.clone(), closing.clone());
+    let tabbing = Rc::new(std::cell::Cell::new(false));
+    let (seen, drew, asked, pressed) = (titles.clone(), texts.clone(), closing.clone(), tabbing.clone());
     egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
         seen.borrow_mut().extend(viewport.builder.title.clone());
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
         let info = egui::ViewportInfo { events: if asked.get() { vec![egui::ViewportEvent::Close] } else { Vec::new() }, ..Default::default() };
+        let key = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
         let mut out = ctx.run_ui(
             RawInput {
                 viewport_id: viewport.ids.this,
                 viewports: std::iter::once((viewport.ids.this, info)).collect(),
                 screen_rect: Some(screen),
+                events: if pressed.get() { vec![key] } else { Vec::new() },
                 ..Default::default()
             },
             |ui| {
@@ -83,6 +92,7 @@ fn drawn_apart(a: &mut MailApp, frames: usize, close: bool) -> (Vec<String>, Vec
     let ctx = desktop();
     for n in 0..frames {
         closing.set(close && n + 1 == frames);
+        tabbing.set(tab && n == 0);
         frame(&ctx, a, vec![]);
     }
     (titles.take(), texts.take())
@@ -397,6 +407,48 @@ fn a_task_deleted_while_its_window_is_open_says_so() {
     drawn_apart(&mut a, 2, true);
     assert!(a.ui.item_windows.is_empty());
     assert!(a.session.find_task(&uid).is_none(), "not made again");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Found in review: a task's window kept the text it was filled in with while a box had the
+/// cursor, and wrote it over the task on closing (or leaving the box) whatever had changed it
+/// since (a sync, the Tasks pane): a subject or notes changed elsewhere went back unseen. Only
+/// what's typed in the window goes; typed there in what changed elsewhere too, the window says
+/// so and stays, and closing it again keeps what it has.
+#[test]
+fn a_tasks_window_never_writes_back_what_changed_elsewhere() {
+    let (mut a, dir) = app("item-windows-task-changed");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let uid = task(&mut a, "Call the printer");
+    a.act(Action::TaskWindow(uid.clone()));
+    drawn_apart_with(&mut a, 2, false, true);
+    let w = windows(&a)[0];
+    let subject = |a: &MailApp| a.session.find_task(&uid).expect("the task").task.subject;
+    // Nothing typed, the cursor in the subject: changed elsewhere, then the window closed.
+    a.run("task.update", json!({ "uid": uid, "subject": "Call the printer at ten" }));
+    assert_eq!(task_form(&mut a, w).subject, "Call the printer", "not filled in again while the box has the cursor");
+    drawn_apart(&mut a, 2, true);
+    assert!(a.ui.item_windows.is_empty(), "closed");
+    assert_eq!(subject(&a), "Call the printer at ten", "the change made elsewhere stays");
+    // Typed in the window, and changed elsewhere meanwhile: said, the window stays; closed
+    // again, what it has is kept.
+    a.act(Action::TaskWindow(uid.clone()));
+    drawn_apart_with(&mut a, 2, false, true);
+    let w = windows(&a)[0];
+    task_form(&mut a, w).subject = "Call the printer at nine".into();
+    a.run("task.update", json!({ "uid": uid, "subject": "Call the printer at eleven" }));
+    let (_, texts) = drawn_apart(&mut a, 2, true);
+    assert_eq!(windows(&a), vec![w], "the window stays");
+    assert_eq!(subject(&a), "Call the printer at eleven", "not written over");
+    let said = "It was changed since you opened it. Close it again to keep what's here instead.";
+    drawn_apart(&mut a, 1, false);
+    let (_, texts_after) = drawn_apart(&mut a, 1, false);
+    assert!(texts.iter().chain(&texts_after).any(|x| x == said), "{texts_after:?}");
+    assert_eq!(task_form(&mut a, w).subject, "Call the printer at nine", "what was typed kept");
+    drawn_apart(&mut a, 2, true);
+    assert!(a.ui.item_windows.is_empty());
+    assert_eq!(subject(&a), "Call the printer at nine", "kept, closed again");
     let _ = std::fs::remove_dir_all(dir);
 }
 

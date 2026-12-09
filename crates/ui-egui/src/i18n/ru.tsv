@@ -3267,6 +3267,8 @@ kind	Home	Домашний
 	{name} – Contact	{name} – Контакт
 	It was deleted since you opened it. Copy what you need, then close it.	Это удалено после того, как вы это открыли. Скопируйте нужное, затем закройте.
 	It was changed since you opened it. Save again to keep what's here instead.	Это изменено после того, как вы это открыли. Сохраните ещё раз, чтобы оставить то, что здесь.
+	It was changed since you opened it. Close it again to keep what's here instead.	Это изменено после того, как вы это открыли. Закройте ещё раз, чтобы оставить то, что здесь.
+	It was changed since you opened it. Leave the box again to keep what's here instead.	Это изменено после того, как вы это открыли. Покиньте поле ещё раз, чтобы оставить то, что здесь.
 	Finish or close the dialog open in the main window first.	Сначала завершите или закройте диалог, открытый в главном окне.
 	{name} – Task	{name} – Задача
 	It can't be encrypted for {names}: key too short to keep it private	Для {names} зашифровать нельзя: ключ слишком короткий, чтобы сохранить тайну
