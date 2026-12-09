@@ -557,3 +557,38 @@ fn a_double_click_opens_a_task_or_someone_only_read_in_its_window() {
     assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if *u == mara)), "her card's window");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A contact's window and someone's card in theirs look at the card where it is as they draw,
+/// each frame: none is copied (a card's picture can be hundreds of kilobytes, copied for each
+/// window open at every frame the main window draws).
+#[test]
+fn contact_and_card_windows_copy_no_card_as_they_draw() {
+    let (mut a, dir) = app("item-windows-no-copies");
+    let mara = directory(&mut a);
+    let c = editable(&a, 1).remove(0);
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    a.act(Action::PersonWindow { uid: mara.clone(), people: false });
+    a.act(Action::PersonWindow { uid: c.uid.clone(), people: false });
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if *u == mara)), "her card's window");
+    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid.as_deref() == Some(c.uid.as_str()))), "a contact's form");
+    let (titles, _) = drawn_apart(&mut a, 2, false);
+    assert!(titles.iter().any(|t| t == "Mara Quinn – Contact"), "{titles:?}");
+    let before = a.session.person_copies();
+    drawn_apart(&mut a, 5, false);
+    assert_eq!(a.session.person_copies(), before, "no card copied to draw them");
+    // Nor in People, the contact picked shown beside the list, its ribbon over it.
+    a.ui.item_windows.clear();
+    a.run("view.module", json!({ "name": "people" }));
+    a.ui.person = Some(c.uid.clone());
+    frame(&ctx, &mut a, vec![]);
+    let name = c.display();
+    assert!(crate::tests::settled_text_at(&ctx, &mut a, &name, egui::vec2(1400.0, 900.0)).is_some(), "{name} shown");
+    let before = a.session.person_copies();
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(a.session.person_copies(), before, "no card copied to draw People");
+    let _ = std::fs::remove_dir_all(dir);
+}

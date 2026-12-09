@@ -47,9 +47,9 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         });
     });
     groups.end(ui, &t, "New");
-    let picked = st.person.as_deref().and_then(|u| s.find_person(u));
+    let picked = st.person.as_deref().and_then(|u| s.person_ref(u));
     // Someone in a shared (read-only) address book can't be changed here.
-    let changeable = picked.as_ref().filter(|p| !s.person_read_only(&p.card.uid));
+    let changeable = picked.filter(|p| !s.person_read_only(&p.card.uid));
     // Too narrow a window draws the last groups compact, then folds them, from the right, as
     // Outlook's (New stays as it is).
     groups.fold(ui, &t, "Delete", Icon::Delete, |ui| {
@@ -61,7 +61,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     });
     groups.end(ui, &t, "Delete");
     groups.fold(ui, &t, "Communicate", Icon::People, |ui| {
-        communicate(s, &t, ui, picked.as_ref(), acts);
+        communicate(s, &t, ui, picked, acts);
     });
     groups.end(ui, &t, "Communicate");
     groups.fold(ui, &t, "Current view", Icon::Bcc, |ui| {
@@ -75,9 +75,9 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     });
     groups.end(ui, &t, "Current view");
     groups.fold(ui, &t, "Actions", Icon::Edit, |ui| {
-        move_button(s, &t, ui, picked.as_ref(), acts);
+        move_button(s, &t, ui, picked, acts);
         // An Exchange contact group isn't changed here either.
-        let refused = picked.as_ref().and_then(|p| s.card_change_refused(&p.card.uid));
+        let refused = picked.and_then(|p| s.card_change_refused(&p.card.uid));
         let editable = changeable.filter(|_| refused.is_none());
         let r = widgets::big_button(ui, Icon::Edit, "Edit", &t, editable.is_some());
         let r = match refused {
@@ -87,14 +87,14 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         if r.clicked()
             && let Some(p) = editable
         {
-            acts.push(Action::Dialog(Dialog::edit_contact(&p.card)));
+            acts.push(Action::Dialog(Dialog::edit_contact(p.card)));
         }
     });
     groups.end(ui, &t, "Actions");
     groups.fold(ui, &t, "Share", Icon::Forward, |ui| {
         let r = widgets::big_button(ui, Icon::Forward, "Forward contact", &t, picked.is_some());
         if r.on_hover_text(tl!("Their card as a file on a new message, to address and send")).clicked()
-            && let Some(p) = &picked
+            && let Some(p) = picked
         {
             acts.push(Action::Run("contact.forward", json!({"uid": p.card.uid})));
         }
@@ -142,7 +142,7 @@ fn open_shared_contacts(s: &Session, t: &theme::Tokens, ui: &mut Ui, small: bool
 }
 
 /// A new meeting, the person picked invited (`None`: no one yet).
-fn meeting_with(s: &Session, who: Option<&quatrelle_engine::Person>) -> Dialog {
+fn meeting_with(s: &Session, who: Option<quatrelle_engine::PersonRef<'_>>) -> Dialog {
     let mut d = Dialog::new_event(s, None);
     if let Dialog::Event(f) = &mut d {
         f.inviting = true;
@@ -157,7 +157,7 @@ fn meeting_with(s: &Session, who: Option<&quatrelle_engine::Person>) -> Dialog {
 }
 
 /// Communicate: a meeting with the person picked, and More (an email to them).
-fn communicate(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quatrelle_engine::Person>, acts: &mut Vec<Action>) {
+fn communicate(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_engine::PersonRef<'_>>, acts: &mut Vec<Action>) {
     let email = picked.and_then(|p| p.card.emails.first().map(|e| (p.card.display(), e.value.clone())));
     let any = !s.accounts.is_empty();
     let r = widgets::big_button(ui, Icon::People, "Meeting", t, any && email.is_some());
@@ -177,7 +177,7 @@ fn communicate(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quat
 
 /// Move: the person picked to another address book, of this account or another (a menu of the
 /// books that take contacts); greyed for someone in a shared book.
-fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quatrelle_engine::Person>, acts: &mut Vec<Action>) {
+fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_engine::PersonRef<'_>>, acts: &mut Vec<Action>) {
     let all = crate::people::all_books(s);
     let accounts = all.iter().map(|(a, _, _)| a).collect::<std::collections::BTreeSet<_>>().len();
     let targets: Vec<&(String, quatrelle_engine::model::pim::BookInfo, String)> = match picked {
@@ -205,7 +205,7 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quat
 }
 
 /// Tags: Categorize, Follow up and Private for the person picked.
-fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&quatrelle_engine::Person>, acts: &mut Vec<Action>) {
+fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_engine::PersonRef<'_>>, acts: &mut Vec<Action>) {
     let uid = picked.map(|p| p.card.uid.clone());
     let refused = uid.as_deref().and_then(|u| s.card_change_refused(u));
     let said = |r: egui::Response| match refused {

@@ -194,6 +194,7 @@ impl Session {
             vote_sending: None,
             pim: HashMap::new(),
             pim_unread: HashSet::new(),
+            person_copies: Default::default(),
             docs_unread: HashSet::new(),
             templates: Arc::default(),
             accounts_unread: None,

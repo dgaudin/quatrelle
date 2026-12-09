@@ -13,7 +13,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         PeopleView::Phone => return phone_list(s, st, ui, acts),
         PeopleView::People => {}
     }
-    let Some(p) = st.person.as_deref().and_then(|u| s.find_person(u)) else {
+    let Some(p) = st.person.as_deref().and_then(|u| s.person_ref(u)) else {
         ui.centered_and_justified(|ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.35);
@@ -25,13 +25,13 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         });
         return;
     };
-    person(s, &t, ui, &p, acts);
+    person(s, &t, ui, p, acts);
 }
 
 /// Someone's card: their picture, name, buttons and details (in People, or in a window of its own).
-pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: &quatrelle_engine::Person, acts: &mut Vec<Action>) {
+pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::PersonRef<'_>, acts: &mut Vec<Action>) {
     let t = *t;
-    let c = &p.card;
+    let c = p.card;
     let name = c.display();
     // A contact group kept on an Exchange server: its members, and written to as itself.
     let group = s.kept_group(&c.uid);
@@ -188,7 +188,7 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: &quatrelle_engine:
                 ui.label(RichText::new(&c.note).color(t.text));
             }
             ui.add_space(14.0);
-            if let Some(a) = s.account(&p.account) {
+            if let Some(a) = s.account(p.account) {
                 ui.label(RichText::new(tf!("In the address book of {account}", account = a.config.email)).color(t.faint).small());
             }
         });

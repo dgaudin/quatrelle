@@ -542,6 +542,9 @@ pub struct Session {
     pub pim: HashMap<String, quatrelle_model::pim::Pim>,
     /// The accounts whose calendars and contacts couldn't be read: never saved over.
     pub(crate) pim_unread: HashSet<String>,
+    /// How many people were copied out of the address books ([`Session::find_person`]; debug
+    /// stats): what's drawn each frame borrows them instead ([`Session::person_ref`]).
+    pub(crate) person_copies: std::sync::atomic::AtomicU64,
     /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
     /// at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,

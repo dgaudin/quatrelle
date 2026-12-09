@@ -65,21 +65,21 @@ impl Session {
     /// Why a contact can't be marked private here (`None`: it can): one that can't be changed
     /// here at all, or one in a Microsoft 365 address book, which keeps no such mark for a contact.
     pub fn contact_private_refused(&self, uid: &str) -> Option<&'static str> {
-        let p = self.find_person(uid)?;
+        let p = self.person_ref(uid)?;
         if let Some(why) = self.card_change_refused(uid) {
             return Some(why);
         }
-        (self.book_server(&p.account) == Some(BookServer::Microsoft365) && !quatrelle_model::pim::is_local_book(&p.book))
+        (self.book_server(p.account) == Some(BookServer::Microsoft365) && !quatrelle_model::pim::is_local_book(p.book))
             .then_some("Microsoft 365 keeps no private mark for a contact")
     }
 
     /// A contact's flag: on its card where Exchange keeps it, else on this computer.
     pub fn contact_flag(&self, uid: &str) -> Option<ContactFlag> {
-        let p = self.find_person(uid)?;
-        if self.flag_on_card(&p.account, &p.book) {
-            return p.card.flag;
+        let p = self.person_ref(uid)?;
+        if self.flag_on_card(p.account, p.book) {
+            return p.card.flag.clone();
         }
-        self.prefs.contact_flags.get(&flag_key(&p.account, uid)).cloned()
+        self.prefs.contact_flags.get(&flag_key(p.account, uid)).cloned()
     }
 
     /// Put a category on a contact (`on`, else the opposite of how it stands), or take it off.

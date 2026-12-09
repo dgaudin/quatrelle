@@ -24,6 +24,22 @@ pub struct Person {
     pub card: Card,
 }
 
+/// A person in an address book, where they are ([`Session::person_ref`]): what's drawn each
+/// frame looks at the card there, never a copy of it (its picture too).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PersonRef<'a> {
+    pub account: &'a str,
+    pub book: &'a str,
+    pub card: &'a Card,
+}
+
+impl PersonRef<'_> {
+    /// A copy of them, of its own.
+    pub fn to_person(self) -> Person {
+        Person { account: self.account.to_string(), book: self.book.to_string(), card: self.card.clone() }
+    }
+}
+
 impl Session {
     /// Everyone in the address books matching a search, by name.
     pub fn people(&self, query: &str) -> Vec<Person> {
@@ -114,10 +130,23 @@ impl Session {
         Ok(serde_json::json!({"email": email, "on": on, "count": self.prefs.favorite_people.len()}))
     }
 
+    /// Someone in the address books, by their card's uid, where they are: nothing copied.
+    pub fn person_ref(&self, uid: &str) -> Option<PersonRef<'_>> {
+        self.pim.iter().find_map(|(a, p)| p.cards.iter().find(|c| c.card.uid == uid).map(|c| PersonRef { account: a, book: &c.book, card: &c.card }))
+    }
+
+    /// A copy of someone in the address books, by their card's uid, to change or to keep
+    /// ([`Session::person_ref`] to look at them).
     pub fn find_person(&self, uid: &str) -> Option<Person> {
-        self.pim.iter().find_map(|(a, p)| {
-            p.cards.iter().find(|c| c.card.uid == uid).map(|c| Person { account: a.clone(), book: c.book.clone(), card: c.card.clone() })
-        })
+        let p = self.person_ref(uid)?.to_person();
+        self.person_copies.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(p)
+    }
+
+    /// How many people were copied out of the address books ([`Session::find_person`]; debug
+    /// stats).
+    pub fn person_copies(&self) -> u64 {
+        self.person_copies.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Whether a contact's picture is kept with its card (upstream issue #307): one on this
@@ -126,8 +155,8 @@ impl Session {
     /// here would be gone at the next sync. `uid`: the contact's; `None`, a new one in `account`
     /// (or the account shown).
     pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
-        let (account, here) = match uid.and_then(|u| self.find_person(u)) {
-            Some(p) => (Some(p.account), p.book == quatrelle_model::pim::LOCAL),
+        let (account, here) = match uid.and_then(|u| self.person_ref(u)) {
+            Some(p) => (Some(p.account.to_string()), p.book == quatrelle_model::pim::LOCAL),
             None => (self.pim_account(account).ok(), false),
         };
         here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph" | "ews")))
@@ -238,11 +267,11 @@ impl Session {
     /// Why a contact can't be changed here (`None`: it can): one in an address book shared with
     /// the user, or an Exchange contact group (its members are read, not written).
     pub fn card_change_refused(&self, uid: &str) -> Option<&'static str> {
-        let p = self.find_person(uid)?;
+        let p = self.person_ref(uid)?;
         if self.person_read_only(uid) {
             return Some("this contact is in a shared address book that can't be changed here");
         }
-        (p.card.is_group() && self.book_server(&p.account) == Some(BookServer::Exchange) && !quatrelle_model::pim::is_local_book(&p.book))
+        (p.card.is_group() && self.book_server(p.account) == Some(BookServer::Exchange) && !quatrelle_model::pim::is_local_book(p.book))
             .then_some("a contact group's members are changed in Outlook")
     }
 

@@ -77,7 +77,7 @@ impl Session {
 
     /// Why a contact can't be moved to `book` of `account` (`None`: it can).
     pub fn contact_move_refused(&self, uid: &str, account: &str, book: &str) -> Option<&'static str> {
-        let Some(p) = self.find_person(uid) else { return Some("no such contact") };
+        let Some(p) = self.person_ref(uid) else { return Some("no such contact") };
         if self.person_read_only(uid) {
             return Some("a contact in an address book shared with you can't be moved from it");
         }
@@ -91,16 +91,16 @@ impl Session {
             Some(_) => {}
         }
         // Made again elsewhere, an Exchange contact would lose what Quatrelle doesn't read of it.
-        let on_exchange = self.book_server(&p.account) == Some(BookServer::Exchange) && !is_local_book(&p.book);
-        let kept = self.pim.get(&p.account).and_then(|x| x.cards.iter().find(|c| c.card.uid == uid)).is_some_and(|c| !c.href.is_empty());
+        let on_exchange = self.book_server(p.account) == Some(BookServer::Exchange) && !is_local_book(p.book);
+        let kept = self.pim.get(p.account).and_then(|x| x.cards.iter().find(|c| c.card.uid == uid)).is_some_and(|c| !c.href.is_empty());
         if on_exchange && kept && (p.account != account || is_local_book(book)) {
             return Some(
                 "an Exchange contact moves only to another of its account's address books: elsewhere, what Quatrelle doesn't read of it would be lost",
             );
         }
         // Changed by a version that didn't keep where the server has it: sent first.
-        let within = p.account == account && !is_local_book(&p.book) && !is_local_book(book);
-        let src = self.pim.get(&p.account);
+        let within = p.account == account && !is_local_book(p.book) && !is_local_book(book);
+        let src = self.pim.get(p.account);
         let unsent = src
             .and_then(|x| x.cards.iter().find(|c| c.card.uid == uid))
             .is_some_and(|c| c.dirty && !c.href.is_empty() && !src.is_some_and(|x| x.card_bases.contains_key(&c.href)));

@@ -186,7 +186,7 @@ impl MailApp {
                     (named(&subject.unwrap_or_default(), |name| tf!("{name} – Task", name = name)), "task", [560.0, 640.0])
                 }
                 WindowItem::Person(uid) => {
-                    let name = self.session.find_person(uid).map(|p| p.card.display()).unwrap_or_default();
+                    let name = self.session.person_ref(uid).map(|p| p.card.display()).unwrap_or_default();
                     (named(&name, |name| tf!("{name} – Contact", name = name)), "person", [560.0, 640.0])
                 }
             };
@@ -231,8 +231,8 @@ impl MailApp {
                                 None => deleted_task(ui, &t, form.as_deref()),
                             },
                             // Gone from its address book (a sync): nothing left to show.
-                            WindowItem::Person(uid) => match session.find_person(uid) {
-                                Some(p) => crate::people::card::person(session, &t, ui, &p, &mut mine),
+                            WindowItem::Person(uid) => match session.person_ref(uid) {
+                                Some(p) => crate::people::card::person(session, &t, ui, p, &mut mine),
                                 None => keep = false,
                             },
                         });
