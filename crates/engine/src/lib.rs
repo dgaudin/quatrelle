@@ -120,10 +120,12 @@ pub struct CommandSpec {
     /// Whether agents are still asked before it runs with these params, as things are, when they
     /// may run every other command without asking (issue #281): it sends mail or invitations to
     /// other people; it adds or changes an account, its servers, password or addresses; it reaches
-    /// the web; it changes certificates, keys or how mail is encrypted; it saves a file, or
-    /// attaches one from disk; it shares a folder or sets a rule that forwards or redirects; it
-    /// opens an attachment or a link, or launches a program; or it deletes for good. `None`: none
-    /// of these. A command that does any of these is marked where it's written.
+    /// the web; it changes certificates, keys or how mail is encrypted; it lowers a protection or
+    /// trusts a sender; it saves a file, or attaches one from disk; it shares a folder or sets a
+    /// rule that forwards or redirects; it opens an attachment or a link, or launches a program;
+    /// or it deletes for good, takes mail off its server or throws away what's being written.
+    /// `None`: none of these. A command that does any of these is marked where it's written; one
+    /// that doesn't is named in `tests/searching/asks/unasked.rs` with why.
     pub asks: Option<fn(&Session, &Value) -> bool>,
 }
 

@@ -22,8 +22,9 @@ an account turned off there is left out of everything agents read (its mail, fol
 tasks, the people only it knows, its part of everything with someone), `inspect` leaves out what
 the window shows of it, and no `screenshot` is taken while one is kept (the window could show
 it). No command of theirs runs that names it, or while the window shows its mail (its folder, All
-Inboxes, a message of it open), and while one is kept they aren't given what a command returns
-(a command can read too), only that it ran.
+Inboxes, a message of it listed or open, a search that looks in it — whatever it found, so a
+refusal tells nothing of what it holds —, the calendar, contacts or tasks), and while one is
+kept they aren't given what a command returns (a command can read too), only that it ran.
 
 ## Connecting an assistant
 
@@ -53,9 +54,9 @@ it, as the Quatrelle beside it does: give its full path as the command.
 
 | Quatrelle | What the tools do |
 |---|---|
-| Open, agents let in | Everything below, on the mail as the window has it. Reading (`agents.read`) is answered by a worker thread of its own, so the window keeps drawing while message bodies are read and parsed; a command waits for your answer in the window. |
+| Open, agents let in | Everything below, on the mail as the window has it. Reading (`agents.read`) is answered by a worker thread of its own, so the window keeps drawing while message bodies are read and parsed; each read only reads the data folder (nothing in it is written, no account started, no folder counted again: the window alone changes it). A picture of the window is made into a PNG off the window's thread too. A command waits for your answer in the window. |
 | Open, agents not let in | Nothing: the data folder is Quatrelle's, and the tools say to let agents in. |
-| Closed, agents let in | The reading tools read the data folder here, with your settings (the accounts kept from agents), each call on its own: the folder is let go of between calls, so Quatrelle opens as usual and takes the next one. Nothing runs: Quatrelle isn't started for an agent. |
+| Closed, agents let in | The reading tools read the data folder here, with your settings (the accounts kept from agents), each call on its own and only read (nothing written): the folder is let go of between calls, so Quatrelle opens as usual and takes the next one. Nothing runs: Quatrelle isn't started for an agent. |
 | Closed, agents not let in | Nothing. |
 
 ## Tools
@@ -85,34 +86,46 @@ included: `find_people` gives what it answered before). `list_commands`,
 Each command an agent wants to run is shown in a small window of its own in Quatrelle, above the
 rest (a dialog you're filling in stays): what it is and its params, then **Allow**, **Always
 allow** (that command, from then on), or **Deny**. The call waits for your answer, ten minutes at
-most (then nothing runs), and the agent's other calls wait with it; Deny is the agent's answer.
-A command that may no longer run by the time you answer (agents not let ask any more, an account
+most (then nothing runs), and the agent's other calls wait with it; Deny is the agent's answer. A
+command that may no longer run by the time you answer (agents not let ask any more, an account
 kept meanwhile) isn't run, nor one the agent took back. One whose target changed before you
 answered (the draft sent elsewhere, other messages selected or another one open) asks again, as
-things are now, and says it changed. **Always allow every command** lets agents run
-almost every command without asking — but these are *always* asked about, and can never be put in
-"always allow" on their own either: sending mail or invitations to other people (a message,
-automatic replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams
-message or call, a vote); adding or changing an account, its servers, password or addresses (a password
-could go to another server, mail be copied out), or the apps Teams and Webex sign in to; where
+things are now, and says it changed. **Always allow every command** lets agents run almost every
+command without asking — but these are *always* asked about, and can never be put in "always
+allow" on their own either: sending mail or invitations to other people (a message, automatic
+replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams message or
+call, a vote); adding or changing an account, its servers, password, addresses or signatures (a
+password could go to another server, mail be copied out, every message carry another text),
+checking an account's settings with its servers, or the apps Teams and Webex sign in to; where
 mail goes or what runs later (the assistant's server, which reads what it summarises or checks,
-and the program Teams meetings open in); the web (a calendar subscribed to, web pictures
-shown or a sender trusted, which tell the sender, a certificate's revocation checked, a Teams or
-Webex sign-in, meeting or other change online); certificates, keys and how mail is encrypted
+and the program Teams meetings open in); the web (a calendar subscribed to, web pictures shown or
+a sender trusted, which tell the sender, a picture loaded from a web address, a certificate's
+revocation checked, a Teams or Webex sign-in, meeting, Webex room or other change online);
+lowering a protection or trusting a sender (mail taken out of Junk, a sender or domain never
+blocked, the safe senders, a sender saved in Contacts with their address, a message said not to be
+a scam or the scam check's settings, deleting without confirming, links left as they came, the
+external tag off or its domains changed, less of a sender's address shown, photos' places shown,
+associated rules turned off, a retention tag); certificates, keys and how mail is encrypted
 (importing, exporting — a private key backup included —, choosing, confirming, forgetting, the
 defaults); reading a file from disk or writing one (`.ics`/`.vcf`/`.eml`/`.msg`/`.pst` imports,
-exports, saving messages, attachments, event or contact files, `saveAs`); sharing (a folder's
-permissions, a calendar, an address book); setting a rule that forwards or redirects, or *running*
-one (a rule or a Quick Step runs its actions, which can forward, move or delete); opening an
-attachment or a link, which launches a program; changing the security watch's own settings (its
-baseline, trusted domains, on/off); and deleting for good (Deleted Items or Junk emptied, a folder,
-mail in Deleted Items, a whole calendar, address book or task list). An event with no guests mails nobody, so it runs. The asking window says in
-words what the command is about — whom a message goes to and its subject, where a file goes, whom a
-folder is shared with, which rule runs — and never shows a password, passphrase, PIN or token in
-its details. **File › Options › AI agents** lists the commands agents run
-without asking, each with **Forget**; agents can't change these settings themselves.
-**File › Info › What AI agents did** lists what they read and ran lately (pictures of the window
-and `inspect` too) and what came of it.
+exports, saving messages, attachments, event or contact files, PDFs, `saveAs`); sharing (a
+folder's permissions, a calendar, an address book); setting a rule that forwards or redirects, or
+*running* one (a rule or a Quick Step runs its actions, which can forward, move or delete);
+opening an attachment or a link, which launches a program; changing the security watch's own
+settings (its baseline, trusted domains, on/off); and deleting for good or taking mail off its
+server (Deleted Items or Junk emptied, a folder, mail in Deleted Items — another mailbox's too,
+search or not —, mail in the Outbox, which is then never sent, mail archived on this computer, a
+whole calendar, address book or task list, a contact, task, note or template, a message being
+written thrown away or closed unsaved, a Teams message thrown away). An event with no guests mails
+nobody, so it runs. The asking window says in words what the command is about — whom a message
+goes to and its subject, where a file goes, whom a folder is shared with, which rule runs, the
+server, address or program it sets (an account's servers and sign-in name, the assistant's server,
+a calendar's or a picture's web address, the browser a meeting opens in) — with its details open
+when the words don't say all its params, and never shows a password, passphrase, PIN or token in
+its details. **File › Options › AI agents** lists the commands agents run without asking, each
+with **Forget**; agents can't change these settings themselves. **File › Info › What AI agents
+did** lists what they read and ran lately (reads answered off the window's thread or refused,
+pictures of the window and `inspect` too) and what came of it.
 
 ## The control channel
 
