@@ -190,6 +190,12 @@ impl Data {
                         }
                     }
                     for cond in f.split(" and ") {
+                        // A message by its Message-ID, as it was written (angle brackets kept).
+                        if let Some(id) = cond.strip_prefix("internetMessageId eq '").and_then(|c| c.strip_suffix('\'')) {
+                            let id = id.replace("''", "'");
+                            list.retain(|m| quatrelle_mime::parse(&m.raw).is_some_and(|p| format!("<{}>", p.message_id) == id));
+                            continue;
+                        }
                         if let Some(since) = received_since(cond) {
                             let Some(since) = since else { return bad("BadRequest", "Invalid filter clause") };
                             list.retain(|m| quatrelle_jmap::utc_date(&m.received).is_some_and(|r| r >= since));

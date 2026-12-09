@@ -65,6 +65,9 @@ pub struct Data {
     /// The next messages handed to `sendMail` are sent, then the connection closed before the
     /// answer, this many times.
     pub sends_cut: usize,
+    /// The next messages made in a folder from their fields (`POST …/mailFolders/{id}/messages`)
+    /// are made, then the connection closed before the answer, this many times.
+    pub files_cut: usize,
     /// Votes sent: (subject, choice).
     pub votes: Vec<(String, String)>,
     pub replies: Value,
@@ -568,11 +571,17 @@ pub fn serve(data: Data) -> Server {
                 } else {
                     d.asked_immutable = true;
                     let (status, out, kind) = d.route(&method, &target, &body, &b);
-                    // Sent, and the connection closed before the answer.
-                    let cut = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
-                    if cut {
+                    // Sent (or made in a folder), and the connection closed before the answer.
+                    let sent = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
+                    let filed =
+                        method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200 && d.files_cut > 0;
+                    if sent {
                         d.sends_cut -= 1;
                     }
+                    if filed {
+                        d.files_cut -= 1;
+                    }
+                    let cut = sent || filed;
                     (status, out, kind, cut)
                 }
             };

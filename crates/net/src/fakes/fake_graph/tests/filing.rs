@@ -23,6 +23,36 @@ fn a_filed_message_is_received_and_read_not_a_draft() {
     assert!(m.received.starts_with("1996-07-17T09:44:25"), "at its own date: {}", m.received);
 }
 
+/// Found in review: a message file dropped on a folder whose answer was lost (the connection cut
+/// once the server made it) was filed a second time, as a draft, by the fallback for a message
+/// the fields can't carry. A lost answer is never asked again: the message is found by its
+/// Message-ID where it was filed, once; one not found there is said, not filed twice.
+#[test]
+fn a_filed_message_whose_answer_is_lost_is_filed_once() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.folder("Drafts", None, Some("drafts"));
+    d.files_cut = 1;
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
+    let raw = b"From: Zoe <zoe@x.example>\r\nTo: me@x.example\r\nSubject: Filed once\r\nDate: Wed, 17 Jul 1996 02:44:25 -0700\r\nMessage-ID: <once@x>\r\n\r\nHello.\r\n";
+    let id = crate::graph::append_received(&c, &st, "INBOX", raw).expect("found where it was filed");
+    let data = server.data.lock().unwrap();
+    let filed: Vec<&Msg> = data.messages.iter().filter(|m| quatrelle_mime::parse(&m.raw).is_some_and(|p| p.subject == "Filed once")).collect();
+    assert_eq!(filed.len(), 1, "filed once: {:?}", filed.iter().map(|m| (&m.id, m.draft)).collect::<Vec<_>>());
+    assert!(filed[0].id == id && filed[0].folder == inbox && filed[0].read && !filed[0].draft);
+    drop(data);
+    // Without a Message-ID to find it by: said, never filed again.
+    server.data.lock().unwrap().files_cut = 1;
+    let bare = b"From: Zoe <zoe@x.example>\r\nTo: me@x.example\r\nSubject: No id\r\n\r\nHello.\r\n";
+    let lost = crate::graph::append_received(&c, &st, "INBOX", bare);
+    assert!(matches!(lost, Err(crate::NetError::Unconfirmed(_))), "{lost:?}");
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.messages.iter().filter(|m| quatrelle_mime::parse(&m.raw).is_some_and(|p| p.subject == "No id")).count(), 1);
+}
+
 /// The Inbox of a shared mailbox, beside the account's own, each with one message: the account's
 /// unread, the shared one's read. The client, the folders listed and the mail numbered here.
 fn two_mailboxes(name: &str) -> (Server, crate::graph::Client, crate::jmap::State, Store) {

@@ -60,19 +60,48 @@ pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
 
 impl Client {
     /// A message from its MIME source, made in `folder` as mail received and read; its id. One
-    /// the fields can't carry (or a server that refuses them) is made as a draft the old way and
-    /// marked read.
+    /// the fields can't carry (or whose fields the server refuses) is made as a draft the old way
+    /// and marked read. Sent once: an answer lost once it went out is never asked again (the
+    /// message may be made), and never made the old way after; it's looked for by its
+    /// Message-ID in `folder` instead, and one not found there is said
+    /// ([`NetError::Unconfirmed`]), not filed twice. Any other failure of the server (busy, or
+    /// down: HTTP 5xx) is said too: whether it made the message can't be told.
     pub fn import_received(&self, raw: &[u8], folder: &str, owner: Option<&str>) -> Result<String> {
         let me = who(owner);
-        if let Some(body) = received_json(raw).and_then(|v| serde_json::to_vec(&v).ok())
-            && let Ok(v) = self.post_raw(&format!("{me}/mailFolders/{}/messages", seg(folder)), body)
-            && let Some(id) = v.get("id").and_then(Value::as_str)
-        {
-            return Ok(id.to_string());
+        if let Some(v) = received_json(raw) {
+            let body = serde_json::to_vec(&v).map_err(|e| NetError::Protocol(e.to_string()))?;
+            match self.post_once(&format!("{me}/mailFolders/{}/messages", seg(folder)), "application/json", body) {
+                Ok(made) => {
+                    return made
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .ok_or_else(|| NetError::Protocol("Graph: the message wasn't made".into()));
+                }
+                // The server refused its fields: made the old way.
+                Err(NetError::No(_) | NetError::Bad(_)) => {}
+                Err(NetError::Unconfirmed(why)) => {
+                    let mid = v.get("internetMessageId").and_then(Value::as_str).unwrap_or_default();
+                    return self.filed_by_id(&me, folder, mid)?.ok_or(NetError::Unconfirmed(why));
+                }
+                Err(e) => return Err(e),
+            }
         }
         let id = self.import(raw, Some(folder), owner)?;
         let read = serde_json::to_vec(&json!({"isRead": true})).map_err(|e| NetError::Protocol(e.to_string()))?;
         self.send_raw("PATCH", &format!("{me}/messages/{}", seg(&id)), "application/json", read)?;
         Ok(id)
+    }
+
+    /// The message of `folder` (of the mailbox at `me`) with the Message-ID `mid` (as written,
+    /// angle brackets kept): the newest, `None` when there's none, or no Message-ID to look by.
+    fn filed_by_id(&self, me: &str, folder: &str, mid: &str) -> Result<Option<String>> {
+        if mid.is_empty() {
+            return Ok(None);
+        }
+        let filter = http::pct(&format!("internetMessageId eq '{}'", mid.replace('\'', "''")));
+        let found = self.get(&format!("{me}/mailFolders/{}/messages?$filter={filter}&$select=id&$top=1", seg(folder)))?;
+        let first = found.get("value").and_then(Value::as_array).and_then(|v| v.first()).and_then(|m| m.get("id")).and_then(Value::as_str);
+        Ok(first.map(str::to_string))
     }
 }
