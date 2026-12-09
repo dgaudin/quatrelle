@@ -247,6 +247,9 @@ pub struct Pool {
     /// Tests: where the Teams worker is sent, and how many were started.
     #[cfg(test)]
     pub(crate) teams_test: pool::teams::Test,
+    /// Tests: a job's own thread doesn't start, as on a system out of threads or memory.
+    #[cfg(test)]
+    pub(crate) no_threads: bool,
 }
 
 /// Write an edit to the cache and journal it (`Store::add_op`), report what changed, then hand it to

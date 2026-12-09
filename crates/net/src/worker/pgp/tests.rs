@@ -522,3 +522,28 @@ fn a_draft_is_encrypted_to_a_key_that_can_be() {
     let read = pgp::decrypt(&data, &[good.secret.as_slice()], &[]).expect("read with the key that can be");
     assert!(String::from_utf8_lossy(&read.data).contains("The plan"));
 }
+
+/// Found in the review: an S/MIME or OpenPGP job whose thread couldn't start (the system out of
+/// threads or memory) was dropped, said only in the log: a message being sent stayed sending,
+/// one being opened stayed opening. Answered at once, an error.
+#[test]
+fn a_job_whose_thread_cant_start_is_answered() {
+    let store = crate::fake::tests_store("pgp-no-thread");
+    let mut p = Pool::new(store, Arc::new(MemoryCredentials::default()));
+    p.no_threads = true;
+    let ana = AccountConfig { id: "ana".into(), email: "ana@example.org".into(), ..Default::default() };
+    let key = quatrelle_model::MessageKey { account: "ana".into(), folder: "INBOX".into(), validity: 1, uid: 9 };
+    let work = PgpWork::Decrypt { key: key.clone(), data: b"x".to_vec(), inline: false, charset: String::new(), verify_with: Vec::new(), ask: 7 };
+    p.submit(Job::Pgp { account: ana.clone(), work });
+    let Event::PgpDecrypted { key: said, ask, content, error, .. } = answer(&p, |e| matches!(e, Event::PgpDecrypted { .. })) else {
+        panic!("another answer")
+    };
+    assert_eq!((said, ask), (key.clone(), 7));
+    assert!(content.is_none() && error.is_some_and(|e| e.contains("OpenPGP")));
+    p.submit(Job::Decrypt { account: ana, key: key.clone(), cms: b"x".to_vec(), ask: 8 });
+    let Event::Decrypted { key: said, ask, content, error, .. } = answer(&p, |e| matches!(e, Event::Decrypted { .. })) else {
+        panic!("another answer")
+    };
+    assert_eq!((said, ask), (key, 8));
+    assert!(content.is_none() && error.is_some_and(|e| e.contains("S/MIME")));
+}

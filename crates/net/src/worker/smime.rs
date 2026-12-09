@@ -214,9 +214,11 @@ impl Pool {
     pub(super) fn smime(&mut self, job: Job) {
         let creds = self.creds.clone();
         let sink = self.sink.clone();
-        let spawned = std::thread::Builder::new().name("mail-smime".into()).spawn(move || {
-            // A panic is still an answer, an error: nothing waits for one that never comes.
-            let if_it_panics = stopped(&job);
+        // A panic is still an answer, an error, and so is a thread that couldn't start: nothing
+        // waits for one that never comes.
+        let if_it_panics = stopped(&job);
+        let if_not_started = if_it_panics.clone();
+        let spawned = self.own_thread("mail-smime", move || {
             let worked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| smime_work(creds.as_ref(), &sink, job)));
             if worked.is_err() {
                 log::error!("{STOPPED}");
@@ -227,6 +229,9 @@ impl Pool {
         });
         if let Err(e) = spawned {
             log::warn!("S/MIME: {e}");
+            if let Some(e) = if_not_started {
+                self.sink.emit(e);
+            }
         }
     }
 }

@@ -128,7 +128,19 @@ impl Pool {
             teams: None,
             #[cfg(test)]
             teams_test: teams::Test::default(),
+            #[cfg(test)]
+            no_threads: false,
         }
+    }
+
+    /// `work` on a thread of its own named `name`: started, or why not (the system out of
+    /// threads or memory). The caller answers then: nothing waits for an answer that never comes.
+    pub(super) fn own_thread(&self, name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+        #[cfg(test)]
+        if self.no_threads {
+            return Err(std::io::Error::other("no thread can start"));
+        }
+        std::thread::Builder::new().name(name.into()).spawn(work).map(drop)
     }
 
     /// Browser sign-in for an OAuth account, on its own thread: the page opens through the UI

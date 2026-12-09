@@ -333,9 +333,11 @@ impl Pool {
         }
         let creds = self.creds.clone();
         let sink = self.sink.clone();
-        let spawned = std::thread::Builder::new().name("mail-pgp".into()).spawn(move || {
-            // A panic is still an answer, an error: nothing waits for one that never comes.
-            let if_it_panics = job.failed(&account.id, STOPPED);
+        // A panic is still an answer, an error, and so is a thread that couldn't start: nothing
+        // waits for one that never comes.
+        let if_it_panics = job.failed(&account.id, STOPPED);
+        let if_not_started = if_it_panics.clone();
+        let spawned = self.own_thread("mail-pgp", move || {
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(creds.as_ref(), &account, job))) {
                 Ok(Some(e)) => sink.emit(e),
                 Ok(None) => {}
@@ -347,6 +349,7 @@ impl Pool {
         });
         if let Err(e) = spawned {
             log::warn!("OpenPGP: {e}");
+            self.sink.emit(if_not_started);
         }
     }
 }
