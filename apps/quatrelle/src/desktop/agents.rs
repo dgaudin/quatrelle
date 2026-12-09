@@ -159,6 +159,10 @@ pub(crate) struct Channel {
     asking: Vec<(u64, ControlRequest, Instant)>,
     /// Pictures of the window asked for and not taken yet.
     shots: Arc<AtomicUsize>,
+    /// The pictures taken that are being encoded, off the window's thread.
+    encoding: Arc<AtomicUsize>,
+    /// Where they're encoded (started with the first picture).
+    pictures: Option<Sender<Picture>>,
     /// The worker the reads (`agents.read`) go to, so the window's thread stays free.
     reads: Option<Reads>,
     /// It couldn't listen: not tried again until the setting changes.
@@ -181,7 +185,16 @@ impl Channel {
                 }
             }
         }
-        Channel { dir, listening: None, asking: Vec::new(), shots: Arc::default(), reads: None, failed: false }
+        Channel {
+            dir,
+            listening: None,
+            asking: Vec::new(),
+            shots: Arc::default(),
+            encoding: Arc::default(),
+            pictures: None,
+            reads: None,
+            failed: false,
+        }
     }
 
     /// Each frame: listening as the setting says, requests handed to the window, answers sent.
@@ -244,18 +257,22 @@ impl Channel {
                 continue;
             }
             if req.method == "ui.screenshot" {
-                if self.shots.load(Ordering::Acquire) >= SHOTS_MAX {
+                if self.shots.load(Ordering::Acquire).saturating_add(self.encoding.load(Ordering::Acquire)) >= SHOTS_MAX {
                     reply(&req, Err("too many pictures of the window are waiting".into()));
                 } else if let Err(e) = app.agent_may_picture() {
                     reply(&req, Err(e));
                 } else {
-                    // Taken once the next frame is drawn: sent from there.
+                    if self.pictures.is_none() {
+                        self.pictures = spawn_pictures(Arc::clone(&self.encoding));
+                    }
+                    let Some(pictures) = self.pictures.clone() else {
+                        reply(&req, Err("no thread to make pictures of the window on".into()));
+                        continue;
+                    };
+                    // Taken once the next frame is drawn: encoded and sent from the pictures' thread.
                     self.shots.fetch_add(1, Ordering::AcqRel);
-                    let shots = Arc::clone(&self.shots);
-                    ctx.request_screenshot(move |image| {
-                        shots.fetch_sub(1, Ordering::AcqRel);
-                        reply(&req, png(&image).map(|(data, w, h)| json!({"png": base64(&data), "width": w, "height": h})));
-                    });
+                    let (shots, encoding) = (Arc::clone(&self.shots), Arc::clone(&self.encoding));
+                    ctx.request_screenshot(move |image| picture_taken(&shots, &encoding, &pictures, req, image));
                     ctx.request_repaint();
                 }
                 continue;
@@ -387,6 +404,44 @@ fn reply(req: &ControlRequest, r: Result<Value, String>) {
         Err(error) => json!({"ok": false, "error": error}),
     };
     let _ = req.reply.send(v);
+}
+
+/// A picture of the window to encode, and the call it answers.
+type Picture = (ControlRequest, Arc<egui::ColorImage>);
+
+/// The thread pictures of the window are encoded on: a 4K window's PNG takes a good part of a
+/// second, which the window's thread, where egui-wgpu hands them over, would spend not drawing.
+fn spawn_pictures(encoding: Arc<AtomicUsize>) -> Option<Sender<Picture>> {
+    let (tx, rx) = channel::<Picture>();
+    let worker = move || {
+        for (req, image) in rx {
+            reply(&req, encoded(&image));
+            encoding.fetch_sub(1, Ordering::AcqRel);
+        }
+    };
+    match std::thread::Builder::new().name("quatrelle-agent-pictures".into()).spawn(worker) {
+        Ok(_) => Some(tx),
+        Err(e) => {
+            log::warn!("AI agents: no thread to make pictures of the window on ({e})");
+            None
+        }
+    }
+}
+
+/// A picture of the window taken, as egui-wgpu hands it over (on the window's thread): passed
+/// on to be encoded, nothing more done here.
+fn picture_taken(shots: &AtomicUsize, encoding: &AtomicUsize, pictures: &Sender<Picture>, req: ControlRequest, image: Arc<egui::ColorImage>) {
+    encoding.fetch_add(1, Ordering::AcqRel);
+    shots.fetch_sub(1, Ordering::AcqRel);
+    if let Err(std::sync::mpsc::SendError((req, _))) = pictures.send((req, image)) {
+        encoding.fetch_sub(1, Ordering::AcqRel);
+        reply(&req, Err("the thread that makes pictures of the window is gone".into()));
+    }
+}
+
+/// A picture of the window as the agent has it: PNG in base64, and its size.
+fn encoded(image: &egui::ColorImage) -> Result<Value, String> {
+    png(image).map(|(data, w, h)| json!({"png": base64(&data), "width": w, "height": h}))
 }
 
 /// A picture of the window as PNG, and its size.
@@ -577,5 +632,25 @@ mod tests {
         let after = store.snapshot(|_| true);
         let changed: Vec<&String> = after.iter().filter(|(p, v)| !before.iter().any(|(q, w)| q == p && w == v)).map(|(p, _)| p).collect();
         assert!(changed.is_empty() && before.len() == after.len(), "written by a read: {changed:?}");
+    }
+
+    /// A picture of a 4K window leaves the window's thread at once (egui-wgpu hands it over
+    /// there): its PNG and base64 are made elsewhere, and still answered.
+    #[test]
+    fn a_picture_of_the_window_is_encoded_off_its_thread() {
+        let image = egui::ColorImage::filled([3840, 2160], egui::Color32::from_rgb(20, 90, 160));
+        let image = Arc::new(image);
+        let shots = AtomicUsize::new(1);
+        let encoding = Arc::new(AtomicUsize::new(0));
+        let pictures = spawn_pictures(Arc::clone(&encoding)).expect("a thread");
+        let (req, rx) = ControlRequest::new("ui.screenshot", json!({}));
+        let started = Instant::now();
+        picture_taken(&shots, &encoding, &pictures, req, image);
+        let spent = started.elapsed();
+        assert!(spent < Duration::from_millis(50), "{spent:?} on the window's thread");
+        assert_eq!(shots.load(Ordering::Acquire), 0);
+        let answer = rx.recv_timeout(Duration::from_secs(120)).expect("answered");
+        let size = (answer["result"]["width"].as_u64(), answer["result"]["height"].as_u64());
+        assert_eq!(size, (Some(3840), Some(2160)), "{}", answer.to_string().chars().take(200).collect::<String>());
     }
 }
