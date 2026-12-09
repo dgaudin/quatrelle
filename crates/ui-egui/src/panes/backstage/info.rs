@@ -6,7 +6,7 @@
 
 use super::sections::Section;
 use super::*;
-use quatrelle_engine::model::job::SharedRefusal;
+use quatrelle_engine::model::job::{ServerTls, SharedRefusal};
 
 /// The sections of Info: those of the account shown (a data file has no S/MIME or OpenPGP to set).
 pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
@@ -114,6 +114,9 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
                 acts.push(Action::Dialog(Dialog::edit_account(&a.config)));
             }
         });
+        if !a.connections.is_empty() {
+            connections(t, ui, &a.connections);
+        }
         setting_row(ui, t, false, name(t, tl!("Signature")), None, |ui| {
             if ui.button(tl!("Signature…")).clicked() {
                 acts.push(Action::EditSignature { account: id.clone(), insert: false });
@@ -195,6 +198,44 @@ fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Ac
                 acts.push(Action::SignInAgain(id.clone()));
             }
         });
+    }
+}
+
+/// What the connections to the account's servers showed of their encryption since Quatrelle
+/// started, a line each, in neutral words: their key exchange, protected against future
+/// decryption or classic; under it, what an authority on P-256 in the chain means. Nothing for a
+/// server not joined yet.
+fn connections(t: &Tokens, ui: &mut Ui, servers: &[ServerTls]) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(r, 0.0, t.border.gamma_multiply(0.6));
+    ui.add_space(7.0);
+    ui.label(name(t, tl!("Connections since Quatrelle started")));
+    for c in servers {
+        ui.add(egui::Label::new(note(t, &connection(c))).wrap());
+        if c.p256_authority {
+            let about = tl!(
+                "An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key."
+            );
+            ui.add(egui::Label::new(note(t, about)).wrap());
+        }
+    }
+    ui.add_space(7.0);
+}
+
+/// A server's line in [`connections`]: its name as the account has it, never its certificate's.
+fn connection(c: &ServerTls) -> String {
+    let (server, protocol) = (c.host.as_str(), c.role.protocol());
+    if c.post_quantum {
+        tf!(
+            "{server} ({protocol}): connection protected against future decryption ({exchange} key exchange)",
+            server = server,
+            protocol = protocol,
+            exchange = c.exchange
+        )
+    } else if c.exchange.is_empty() {
+        tf!("{server} ({protocol}): classic key exchange", server = server, protocol = protocol)
+    } else {
+        tf!("{server} ({protocol}): classic key exchange ({exchange})", server = server, protocol = protocol, exchange = c.exchange)
     }
 }
 

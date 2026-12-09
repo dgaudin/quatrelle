@@ -3270,3 +3270,8 @@ kind	Home	自宅
 	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who} の OpenPGP キーは {bits} ビットで、短すぎてメッセージを守れません。新しいキーを頼むか、暗号化せずに送るには「暗号化」をオフにしてください。
 	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who} のキーは {bits} ビットで、短すぎてメッセージを守れません。新しい証明書を頼むか、暗号化せずに送るには「暗号化」をオフにしてください。
 	it was made with an RSA key too short to prove who signed it	短すぎる RSA キーで作られており、誰が署名したかを証明できません
+	Connections since Quatrelle started	Quatrelle の起動以降の接続
+	{server} ({protocol}): connection protected against future decryption ({exchange} key exchange)	{server} ({protocol}): 将来の復号から保護された接続 (鍵交換 {exchange})
+	{server} ({protocol}): classic key exchange	{server} ({protocol}): 従来の鍵交換
+	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): 従来の鍵交換 ({exchange})
+	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	このサーバーの証明書チェーンには、鍵が ECDSA P-256 の認証局があります。Chrome は 2027 年 3 月 15 日にこうした認証局を信頼しなくなります。Quatrelle は引き続き受け入れます。サーバーの管理者は、P-384 または RSA の鍵を持つ認証局から証明書を取得できます。

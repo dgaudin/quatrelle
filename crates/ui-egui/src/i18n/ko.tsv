@@ -3272,3 +3272,8 @@ kind	Home	집
 	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who}의 OpenPGP 키는 {bits}비트로, 메시지의 비밀을 지키기에는 너무 짧습니다. 새 키를 요청하거나, 암호화하지 않고 보내려면 암호화를 끄세요.
 	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who}의 키는 {bits}비트로, 메시지의 비밀을 지키기에는 너무 짧습니다. 새 인증서를 요청하거나, 암호화하지 않고 보내려면 암호화를 끄세요.
 	it was made with an RSA key too short to prove who signed it	너무 짧은 RSA 키로 만들어져 누가 서명했는지 증명할 수 없습니다
+	Connections since Quatrelle started	Quatrelle 시작 이후의 연결
+	{server} ({protocol}): connection protected against future decryption ({exchange} key exchange)	{server} ({protocol}): 향후 복호화로부터 보호된 연결 ({exchange} 키 교환)
+	{server} ({protocol}): classic key exchange	{server} ({protocol}): 기존 키 교환
+	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): 기존 키 교환 ({exchange})
+	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	이 서버의 인증서 체인에 ECDSA P-256 키를 가진 인증 기관이 있습니다. Chrome은 2027년 3월 15일부터 이러한 인증 기관을 더 이상 신뢰하지 않습니다. Quatrelle은 계속 허용합니다. 서버 관리자는 P-384 또는 RSA 키를 가진 인증 기관에서 인증서를 받을 수 있습니다.

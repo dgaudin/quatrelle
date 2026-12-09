@@ -3285,3 +3285,8 @@ kind	Home	住家
 	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	{who} 的 OpenPGP 金鑰只有 {bits} 位元，太短，無法為郵件保密：請對方提供新金鑰，或關閉「加密」以不加密寄出。
 	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	{who} 的金鑰只有 {bits} 位元，太短，無法為郵件保密：請對方提供新憑證，或關閉「加密」以不加密寄出。
 	it was made with an RSA key too short to prove who signed it	所用的 RSA 金鑰太短，無法證明是誰簽的
+	Connections since Quatrelle started	自 Quatrelle 啟動以來的連線
+	{server} ({protocol}): connection protected against future decryption ({exchange} key exchange)	{server} ({protocol}): 連線可防範未來解密 ({exchange} 金鑰交換)
+	{server} ({protocol}): classic key exchange	{server} ({protocol}): 傳統金鑰交換
+	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): 傳統金鑰交換 ({exchange})
+	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	此伺服器的憑證鏈中有一個使用 ECDSA P-256 金鑰的憑證授權單位。Chrome 將於 2027 年 3 月 15 日起不再信任此類單位；Quatrelle 仍然接受它們。伺服器管理員可以向使用 P-384 或 RSA 金鑰的憑證授權單位取得憑證。

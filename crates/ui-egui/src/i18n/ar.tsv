@@ -3278,3 +3278,8 @@ kind	Home	المنزل
 	{who}'s OpenPGP key is {bits} bits, too short to keep the message private: ask them for a new key, or turn Encrypt off to send it unencrypted.	مفتاح OpenPGP لدى {who} طوله {bits} بت، أقصر من أن يحفظ سرّية الرسالة: اطلب منه مفتاحًا جديدًا، أو أوقف «تشفير» لإرسالها دون تشفير.
 	{who}'s key is {bits} bits, too short to keep the message private: ask them for a new certificate, or turn Encrypt off to send it unencrypted.	مفتاح {who} طوله {bits} بت، أقصر من أن يحفظ سرّية الرسالة: اطلب منه شهادة جديدة، أو أوقف «تشفير» لإرسالها دون تشفير.
 	it was made with an RSA key too short to prove who signed it	صُنع بمفتاح RSA أقصر من أن يثبت من وقّع
+	Connections since Quatrelle started	الاتصالات منذ بدء تشغيل Quatrelle
+	{server} ({protocol}): connection protected against future decryption ({exchange} key exchange)	{server} ({protocol}): اتصال محمي من فك التشفير مستقبلاً (تبادل المفاتيح {exchange})
+	{server} ({protocol}): classic key exchange	{server} ({protocol}): تبادل مفاتيح تقليدي
+	{server} ({protocol}): classic key exchange ({exchange})	{server} ({protocol}): تبادل مفاتيح تقليدي ({exchange})
+	An authority in this server's certificate chain has an ECDSA P-256 key. Chrome will stop trusting such authorities on 15 March 2027; Quatrelle still accepts them. The server's administrator can take a certificate from an authority with a P-384 or RSA key.	لدى إحدى جهات التصديق في سلسلة شهادات هذا الخادم مفتاح ECDSA P-256. سيتوقف Chrome عن الوثوق بهذه الجهات في 15 مارس 2027؛ ولا يزال Quatrelle يقبلها. يمكن لمسؤول الخادم الحصول على شهادة من جهة تصديق ذات مفتاح P-384 أو RSA.
