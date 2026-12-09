@@ -406,7 +406,8 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   (never as a draft), found there again and checked, and only then the original put in its own
   mailbox's Deleted Items. A copy that fails or can't be checked is taken back and the original
   stays; an original that can't be removed leaves both, and that is said; a filing whose answer
-  was lost is never sent again. The copy, under its Message-ID, isn't announced as new mail where
+  was lost is never sent again, while the connection lost or the sign-in refused before anything
+  was filed leaves the move waiting, as any change. The copy, under its Message-ID, isn't announced as new mail where
   it arrives (`Session::moved_across`). **Microsoft 365 (Graph) refuses it** (`exchange/graph/between.rs`,
   `GRAPH_MOVE_BETWEEN_REFUSED`): Graph moves within one mailbox only, and no copy it files in
   another is the message (made from its MIME source it's a draft received when it's made; made

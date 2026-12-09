@@ -25,6 +25,9 @@ pub struct Between {
     /// The next messages filed (`CreateItem` `SaveOnly`) are filed, then the connection closed
     /// before the answer (a laptop asleep, a VPN gone), this many times.
     pub creates_cut: usize,
+    /// The next connections opened are closed before anything is read on them (the network gone
+    /// as a copy is to be filed), this many.
+    pub connections_closed: usize,
 }
 
 impl Data {

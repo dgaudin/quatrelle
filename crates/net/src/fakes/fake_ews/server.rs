@@ -83,6 +83,11 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
     // a real server's are (an answer to one is refused on another).
     let number = {
         let mut d = shared.lock().unwrap();
+        if take_one(&mut d.between.connections_closed) {
+            drop(d);
+            let _ = s.shutdown(std::net::Shutdown::Both);
+            return;
+        }
         d.connections += 1;
         d.connections
     };

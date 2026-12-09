@@ -142,12 +142,15 @@ fn plain(e: &NetError) -> String {
 /// An error said again in other words.
 trait Reworded {
     /// For later when it was for later, else a refusal: its words made by `f` from the old ones.
+    /// The connection lost or the sign-in refused stay as they are: nothing was filed, and the
+    /// change waits for the server (or the password) rather than being said refused.
     fn reworded(self, f: impl FnOnce(String) -> String) -> NetError;
 }
 
 impl Reworded for NetError {
     fn reworded(self, f: impl FnOnce(String) -> String) -> NetError {
         match self {
+            e if e.is_fatal() || e.is_refused_sign_in() => e,
             NetError::Later(s) => NetError::Later(f(s)),
             other => {
                 let words = plain(&other);

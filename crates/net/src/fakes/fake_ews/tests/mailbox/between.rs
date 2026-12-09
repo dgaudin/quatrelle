@@ -191,6 +191,41 @@ fn a_move_between_mailboxes_whose_original_cant_be_removed_leaves_both() {
     }
 }
 
+/// The network gone as the copy is to be filed (the connection made for it closed before
+/// anything went out, and the next one too): nothing was filed, so the move isn't said refused.
+/// It waits, and goes once the server answers again, the message filed once.
+#[test]
+fn a_move_between_mailboxes_cut_before_its_copy_waits_then_goes() {
+    for (grommunio, refused) in [(Grommunio::all(), false), (Grommunio::default(), true)] {
+        let b = boxes(&grommunio, refused);
+        let (support, inbox) = (b.support.clone(), b.inbox.clone());
+        let server = serve(b.data);
+        let data = server.data.clone();
+        let (store, mut pool) = online(&server, &format!("ews-between-cut-first-{}", grommunio.error_prefix));
+        let label = format!("{grommunio:?}");
+        eventually("the account at rest", || data.lock().unwrap().calls.iter().any(|c| c == "Subscribe"));
+        let key = key_in(&store, "INBOX", "Contract");
+        data.lock().unwrap().between.connections_closed = 2;
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "Support/Inbox".into() } });
+        let end = Instant::now() + Duration::from_secs(30);
+        let mut seen = Vec::new();
+        while !copies(&data, "c1").iter().any(|c| c.0 == support) {
+            assert!(Instant::now() < end, "{label}: the move never made: {seen:?}");
+            assert!(!seen.iter().any(|e| matches!(e, Event::OpFailed { .. })), "{label}: the move said refused: {seen:?}");
+            pool.submit(Job::SyncAll { account: "a1".into() });
+            while let Some(e) = pool.wait(Duration::from_millis(200)) {
+                seen.push(e);
+            }
+        }
+        eventually("the original gone", || !copies(&data, "c1").iter().any(|c| c.0 == inbox));
+        let there = copies(&data, "c1");
+        assert_eq!(there.iter().filter(|c| c.0 == support).count(), 1, "{label}: filed once: {there:?}");
+        assert_eq!(data.lock().unwrap().between.connections_closed, 0, "{label}: both connections closed first");
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
 /// The copy filed, then the connection closed before the answer: it's found by its Message-ID
 /// among the messages Support's Inbox had already (a copy filed there before), checked, and the
 /// move ends as it should, one copy more there. A message without a Message-ID can't be told
