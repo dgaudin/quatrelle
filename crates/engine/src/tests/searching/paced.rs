@@ -73,7 +73,42 @@ fn drive(s: &mut Session, index: u64) -> (Vec<Duration>, usize) {
 /// the folder); the next joins it to the mailbox's (the two were one call of 45 ms here).
 #[test]
 fn a_search_keeps_to_its_share_of_a_frame() {
-    let store = heavy_store("paced", 1200, 2, 16);
+    // Measured twice if need be, the second time on a store of its own: a loaded machine (the
+    // Windows VM running the other tests, 34 ms for the ninetieth call against 30, 08/12) stops
+    // the thread at any time, and once is the machine; a search that isn't paced misses twice.
+    let first = paced_search("paced");
+    if first.kept_to() {
+        return;
+    }
+    println!("measured again: the machine may have been busy");
+    let again = paced_search("paced-again");
+    assert!(again.kept_to(), "{again:?}, and before: {first:?}");
+}
+
+/// What a paced search's indexing calls took: the middle one and the ninetieth in a hundred (the
+/// rest is printed).
+#[derive(Debug)]
+struct Paced {
+    median: Duration,
+    ninetieth: Duration,
+}
+
+impl Paced {
+    /// Whether the search kept to its share. Generous for a loaded machine: one message is a
+    /// couple of milliseconds here. A shared CI runner can stop the thread for tens of
+    /// milliseconds at any time (a call of 38 ms on GitHub's Linux runner, 07/11): a few such
+    /// calls are the machine, not the search. Unpaced, every call took 480 ms. A count of slow
+    /// calls failed there too (4 of 80 over 30 ms, the slowest 137 ms, 08/11): the middle and the
+    /// ninetieth call say whether the search keeps to its share, the machine aside.
+    fn kept_to(&self) -> bool {
+        self.median <= 2 * BUDGET && self.ninetieth <= 5 * BUDGET
+    }
+}
+
+/// A search over [`heavy_store`] `name`, paced by a clock: what its indexing calls took. Every
+/// needle is found, over many frames, whatever the machine.
+fn paced_search(name: &str) -> Paced {
+    let store = heavy_store(name, 1200, 2, 16);
     let mut s = open(&store);
     let start = Instant::now();
     s.set_search_clock(Some(SearchClock { budget: BUDGET, now: Box::new(move || start.elapsed()) }));
@@ -83,22 +118,15 @@ fn a_search_keeps_to_its_share_of_a_frame() {
     sorted.sort();
     let slowest = sorted.last().copied().unwrap_or_default();
     let ninetieth = sorted.get(sorted.len().saturating_mul(9) / 10).copied().unwrap_or_default();
+    let median = sorted.get(sorted.len() / 2).copied().unwrap_or_default();
     println!(
-        "{} calls, indexing: 90% within {ninetieth:?}, slowest {slowest:?}; the last two (the folder kept, then joined) {last:?}; {found} found",
+        "{} calls, indexing: half within {median:?}, 90% within {ninetieth:?}, slowest {slowest:?}; the last two (the folder kept, then joined) {last:?}; {found} found",
         times.len()
     );
     assert_eq!(found, 12);
     assert!(times.len() > 20, "spread over many frames: {} calls", times.len());
-    // Generous for a loaded machine: one message is a couple of milliseconds here. A shared CI
-    // runner can stop the thread for tens of milliseconds at any time (a call of 38 ms on GitHub's
-    // Linux runner, 07/11): a few such calls are the machine, not the search. Unpaced, every call
-    // took 480 ms.
-    // A count of slow calls failed there too (4 of 80 over 30 ms, the slowest 137 ms, 08/11): the
-    // middle and the ninetieth call say whether the search keeps to its share, the machine aside.
-    let median = sorted.get(sorted.len() / 2).copied().unwrap_or_default();
-    assert!(median <= 2 * BUDGET, "half the calls within {median:?} (slowest {slowest:?})");
-    assert!(ninetieth <= 5 * BUDGET, "90% of the calls within {ninetieth:?} (slowest {slowest:?})");
     done(s);
+    Paced { median, ninetieth }
 }
 
 /// Without the window's clock (the command line, the tests), a call still takes the messages it
