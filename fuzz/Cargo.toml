@@ -32,6 +32,7 @@ bin = [
     { name = "smime", bench = false, test = false, doc = false, path = "fuzz_targets/crypto/smime.rs" }, # S/MIME signatures, encrypted mail (ML-DSA, ML-KEM among them), certificates, .p12 files and their keys
     { name = "pop", bench = false, test = false, doc = false, path = "fuzz_targets/net/pop.rs" }, # a whole POP3 session from the server side
     { name = "webex", bench = false, test = false, doc = false, path = "fuzz_targets/net/webex.rs" }, # Webex's meeting answers and refusals
+    { name = "nextcloud", bench = false, test = false, doc = false, path = "fuzz_targets/net/nextcloud.rs" }, # Nextcloud's status, capabilities, Login Flow and Talk answers
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
     { name = "pst", bench = false, test = false, doc = false, path = "fuzz_targets/pst/import.rs" }, # Outlook data file import
     { name = "pst_append", bench = false, test = false, doc = false, path = "fuzz_targets/pst/append.rs" }, # mail added to a damaged data file, and taken out again

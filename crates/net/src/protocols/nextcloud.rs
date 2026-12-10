@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! A Nextcloud server of an account: whether it is up and has Talk, the sign-ins that give an
+//! app password (Login Flow v2 through the browser, or a login and password typed), its
+//! revocation, and Talk's conversations ([`talk`]), over Nextcloud's OCS API.
+//!
+//! Answers are hostile input: capped, read as JSON in bounded fields, the server's words cleaned
+//! before they are shown. The addresses a sign-in hands out (the page to open, where to poll,
+//! the server signed in to) must be of the client's own origin, or the sign-in is refused and
+//! nothing is kept. Passwords travel in a [`Secret`]; neither they, the poll token nor the page
+//! to open (it carries a token) is ever logged: the log says which request, to which server, and
+//! the status it got.
+
+use std::fmt;
+use std::time::Duration;
+
+use quatrelle_model::job::Secret;
+use quatrelle_model::{NextcloudCaps, NextcloudError, same_origin, valid_nextcloud_base};
+use serde_json::Value;
+
+use crate::NetError;
+use crate::http::{self, Request, Response, Url, form};
+
+mod talk;
+
+/// The longest status (`status.php`) read.
+const MAX_STATUS: usize = 16 << 10;
+/// The longest Login Flow answer read.
+const MAX_FLOW: usize = 64 << 10;
+/// The longest OCS answer read (the capabilities of a server with many apps).
+const MAX_ANSWER: usize = 1 << 20;
+/// The most kept of the server's words.
+const MAX_TEXT: usize = 300;
+/// The longest login name taken (as the account keeps it).
+const MAX_LOGIN: usize = 255;
+/// The longest app password or poll token taken, in bytes.
+const MAX_SECRET: usize = 1024;
+/// How long a request may take, all of it: connection, redirects and answer.
+const WITHIN: Duration = Duration::from_secs(30);
+/// The poll of a sign-in through the browser, as the log names it.
+const POLL: &str = "login flow poll";
+/// A typed password exchanged for an app password, as the log names it.
+const EXCHANGE: &str = "app password exchange";
+
+/// A client of a Nextcloud server.
+pub struct Nextcloud {
+    /// The server's address, without a trailing slash.
+    base: String,
+    /// The login and app password it signs in with.
+    auth: Option<(String, Secret)>,
+}
+
+/// A sign-in through the browser under way: the page to open, and where and with what to ask
+/// whether it is done. Its `Debug` shows neither the page (it carries a token) nor the token.
+#[derive(Clone)]
+pub struct LoginFlow {
+    /// The page to open in the browser, of the server's own origin.
+    pub login: String,
+    poll_endpoint: String,
+    poll_token: Secret,
+}
+
+impl fmt::Debug for LoginFlow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LoginFlow")
+            .field("login", &"<redacted>")
+            .field("poll_endpoint", &self.poll_endpoint)
+            .field("poll_token", &self.poll_token)
+            .finish()
+    }
+}
+
+impl Nextcloud {
+    /// A client of the server at `base`; `None` unless it is a usable `https` address
+    /// ([`valid_nextcloud_base`]).
+    pub fn new(base: &str) -> Option<Nextcloud> {
+        valid_nextcloud_base(base).map(|base| Nextcloud { base, auth: None })
+    }
+
+    /// A client of the server at `base` as it is, `http` taken: the tests' fake.
+    #[cfg(test)]
+    pub(crate) fn on(base: &str) -> Nextcloud {
+        Nextcloud { base: base.trim_end_matches('/').into(), auth: None }
+    }
+
+    /// This client, signed in with `login` and an app password.
+    pub fn with_app_password(self, login: &str, password: Secret) -> Nextcloud {
+        Nextcloud { auth: Some((login.into(), password)), ..self }
+    }
+
+    /// Whether the server is a Nextcloud ready for use: installed, not in maintenance.
+    pub fn status(&self) -> Result<(), NextcloudError> {
+        let r = self.send(&Request::get(&format!("{}/status.php", self.base), MAX_STATUS), "status")?;
+        if !r.ok() {
+            return Err(refusal(&r));
+        }
+        let v: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        if v.get("installed") != Some(&Value::Bool(true)) {
+            return Err(NextcloudError::Failed("This address isn't a Nextcloud server ready for use".into()));
+        }
+        if v.get("maintenance") == Some(&Value::Bool(true)) {
+            return Err(NextcloudError::Failed("The Nextcloud server is in maintenance; try again later".into()));
+        }
+        Ok(())
+    }
+
+    /// What the server offers: Talk with its conversations of API v4 (`conversation-v4`), and
+    /// whether a conversation can belong to an event and be unbound from it
+    /// (`unbind-conversation`). Never read from a version number.
+    pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
+        // Asked signed in when it is: Talk tells only its users what it offers.
+        let auth = self.auth.as_ref().map(|(login, password)| (login.as_str(), password));
+        let data = self.answer(&self.ocs_as("GET", "cloud/capabilities", None, auth), "capabilities")?;
+        let features: Vec<&str> =
+            data.pointer("/capabilities/spreed/features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+        let talk = features.contains(&"conversation-v4");
+        Ok(NextcloudCaps { talk, event_rooms: talk && features.contains(&"unbind-conversation") })
+    }
+
+    /// Start a sign-in through the browser (Login Flow v2): the page to open and where to poll,
+    /// both of this server's origin. No credential goes with it.
+    pub fn login_flow_start(&self) -> Result<LoginFlow, NextcloudError> {
+        // Nextcloud names the app password after the User-Agent: `http` sends Quatrelle's.
+        let req = Request::post(&format!("{}/index.php/login/v2", self.base), "application/x-www-form-urlencoded", Vec::new(), MAX_FLOW);
+        let r = self.send(&req, "login flow")?;
+        if !r.ok() {
+            return Err(refusal(&r));
+        }
+        login_flow_of(&r.body, &self.base)
+    }
+
+    /// Whether the sign-in in the browser is done: the login and app password it gave, `None`
+    /// while it isn't (404). Its server must be this one.
+    pub fn login_flow_poll(&self, flow: &LoginFlow) -> Result<Option<(String, Secret)>, NextcloudError> {
+        // A flow read for another server never polls this one, nor that one with this one's.
+        if !same_origin(&flow.poll_endpoint, &self.base) {
+            return Err(elsewhere());
+        }
+        let body = form(&[("token", &flow.poll_token.0)]);
+        let req = Request::post(&flow.poll_endpoint, "application/x-www-form-urlencoded", body, MAX_FLOW);
+        let r = self.send(&req, POLL)?;
+        if r.status == 404 {
+            return Ok(None);
+        }
+        if !r.ok() {
+            return Err(refusal(&r));
+        }
+        login_answer_of(&r.body, &self.base).map(Some)
+    }
+
+    /// An app password for a login and the password typed with it, which is forgotten as soon
+    /// as the answer is in. A password Nextcloud says is an app password already (403) is it.
+    pub fn app_password_from(&self, login: &str, password: &Secret) -> Result<Secret, NextcloudError> {
+        let req = self.ocs_as("GET", "core/getapppassword", None, Some((login, password)));
+        let r = self.send(&req, EXCHANGE)?;
+        if r.status == 403 {
+            return Ok(password.clone());
+        }
+        if !r.ok() {
+            return Err(refusal(&r));
+        }
+        let data = ocs_data(&r.body)?;
+        let got = data.get("apppassword").and_then(Value::as_str).unwrap_or_default();
+        if !usable_secret(got) {
+            return Err(NextcloudError::Failed("Nextcloud's answer has no usable app password".into()));
+        }
+        Ok(Secret(got.into()))
+    }
+
+    /// Revoke the app password this client signs in with.
+    pub fn revoke(&self) -> Result<(), NextcloudError> {
+        let r = self.send(&self.ocs("DELETE", "core/apppassword", None)?, "revoke")?;
+        if r.ok() { Ok(()) } else { Err(refusal(&r)) }
+    }
+
+    /// An OCS request signed in with the app password; [`NextcloudError::SignIn`], and nothing
+    /// sent, without one.
+    fn ocs(&self, method: &str, path: &str, body: Option<Value>) -> Result<Request, NextcloudError> {
+        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        Ok(self.ocs_as(method, path, body, Some((login, password))))
+    }
+
+    /// An OCS request (`OCS-APIRequest: true`, `format=json`), in Basic with `auth` if any.
+    fn ocs_as(&self, method: &str, path: &str, body: Option<Value>, auth: Option<(&str, &Secret)>) -> Request {
+        let mut req = Request::get(&format!("{}/ocs/v2.php/{path}?format=json", self.base), MAX_ANSWER)
+            .header("OCS-APIRequest", "true")
+            .header("Accept", "application/json");
+        req.method = method.into();
+        if let Some(body) = body {
+            req.headers.push(("Content-Type".into(), "application/json".into()));
+            req.body = body.to_string().into_bytes();
+        }
+        match auth {
+            Some((login, password)) => req.header("Authorization", &basic(login, password)),
+            None => req,
+        }
+    }
+
+    /// Send an OCS request and read its data; a refusal is an `Err`.
+    fn answer(&self, req: &Request, what: &str) -> Result<Value, NextcloudError> {
+        let r = self.send(req, what)?;
+        if !r.ok() {
+            return Err(refusal(&r));
+        }
+        ocs_data(&r.body)
+    }
+
+    /// Send a request within [`WITHIN`]; 401 is [`NextcloudError::SignIn`]. The log names the
+    /// request (`what`), the server and the status, nothing else.
+    fn send(&self, req: &Request, what: &str) -> Result<Response, NextcloudError> {
+        let origin = Url::parse(&self.base).map(|u| u.origin()).unwrap_or_default();
+        let r = http::send_within(req, WITHIN).map_err(|e| {
+            log::info!("nextcloud: {what} at {origin} failed: {e}");
+            failed(e)
+        })?;
+        let signed = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("Authorization"));
+        let way = match (signed, what) {
+            (false, _) => "",
+            (true, EXCHANGE) => ", typed password",
+            (true, _) => ", app password",
+        };
+        // The poll's "not yet" comes every two seconds while the browser is open.
+        let level = if r.status == 404 && what == POLL { log::Level::Debug } else { log::Level::Info };
+        log::log!(level, "nextcloud: {what} at {origin}{way}: HTTP {}", r.status);
+        if r.status == 401 {
+            return Err(NextcloudError::SignIn);
+        }
+        Ok(r)
+    }
+}
+
+/// `Authorization` in Basic for a login and its password.
+fn basic(login: &str, password: &Secret) -> String {
+    format!("Basic {}", crate::imap::base64(format!("{login}:{}", password.0).as_bytes()))
+}
+
+fn failed(e: NetError) -> NextcloudError {
+    NextcloudError::Failed(e.to_string())
+}
+
+/// Why a sign-in is refused when it points away from the server.
+fn elsewhere() -> NextcloudError {
+    NextcloudError::Failed("Nextcloud's sign-in points to another server; nothing was kept".into())
+}
+
+/// Why Nextcloud said no: 401 is a sign-in to make again; else its words on one line (OCS's
+/// message, or Talk's own error), or the status alone.
+fn refusal(r: &Response) -> NextcloudError {
+    if r.status == 401 {
+        return NextcloudError::SignIn;
+    }
+    let v: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+    let said = [v.pointer("/ocs/meta/message"), v.pointer("/ocs/data/message"), v.pointer("/ocs/data/error"), v.get("message")]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|words| clean(&words.split_whitespace().collect::<Vec<_>>().join(" ")))
+        .find(|words| !words.is_empty());
+    NextcloudError::Refused { status: r.status, message: said.unwrap_or_else(|| r.status.to_string()) }
+}
+
+/// The `data` of an OCS answer (`{"ocs": {"meta": …, "data": …}}`), read as hostile JSON. Shared
+/// by every OCS request, and a fuzz target.
+pub fn ocs_data(body: &[u8]) -> Result<Value, NextcloudError> {
+    let mut v: Value = serde_json::from_slice(body).map_err(|_| NextcloudError::Failed("Nextcloud's answer can't be read".into()))?;
+    v.pointer_mut("/ocs/data").map(Value::take).ok_or_else(|| NextcloudError::Failed("Nextcloud's answer has no data".into()))
+}
+
+/// A Login Flow's start, read as hostile JSON: the page to open and where to poll must be of
+/// `base`'s origin (scheme, host and port), the poll token usable. A fuzz target.
+pub fn login_flow_of(body: &[u8], base: &str) -> Result<LoginFlow, NextcloudError> {
+    let v: Value = serde_json::from_slice(body).map_err(|_| NextcloudError::Failed("Nextcloud's sign-in answer can't be read".into()))?;
+    let text = |at: &str| v.pointer(at).and_then(Value::as_str).unwrap_or_default();
+    let (login, poll_endpoint, poll_token) = (text("/login"), text("/poll/endpoint"), text("/poll/token"));
+    if !same_origin(login, base) || !same_origin(poll_endpoint, base) {
+        return Err(elsewhere());
+    }
+    if !usable_secret(poll_token) {
+        return Err(NextcloudError::Failed("Nextcloud's sign-in answer has no usable token".into()));
+    }
+    Ok(LoginFlow { login: login.into(), poll_endpoint: poll_endpoint.into(), poll_token: Secret(poll_token.into()) })
+}
+
+/// A Login Flow's end, read as hostile JSON: the server signed in to must be of `base`'s origin;
+/// the login name and app password it gives must be usable. A fuzz target.
+pub fn login_answer_of(body: &[u8], base: &str) -> Result<(String, Secret), NextcloudError> {
+    let v: Value = serde_json::from_slice(body).map_err(|_| NextcloudError::Failed("Nextcloud's sign-in answer can't be read".into()))?;
+    let text = |name: &str| v.get(name).and_then(Value::as_str).unwrap_or_default();
+    if !same_origin(text("server"), base) {
+        return Err(elsewhere());
+    }
+    let (login, password) = (text("loginName"), text("appPassword"));
+    if !usable_login(login) {
+        return Err(NextcloudError::Failed("Nextcloud's sign-in has no usable login name".into()));
+    }
+    if !usable_secret(password) {
+        return Err(NextcloudError::Failed("Nextcloud's sign-in has no usable app password".into()));
+    }
+    Ok((login.into(), Secret(password.into())))
+}
+
+/// Why Nextcloud refused a request, read from its status and answer, as hostile JSON. For the
+/// fuzz target.
+#[doc(hidden)]
+pub fn refusal_of(status: u16, body: &[u8]) -> NextcloudError {
+    refusal(&Response { status, headers: Vec::new(), body: body.to_vec(), head_at: None, url: None })
+}
+
+/// A login name as the account keeps it and Basic can carry it: on one line, no colon.
+fn usable_login(login: &str) -> bool {
+    !login.is_empty() && login.chars().count() <= MAX_LOGIN && !login.chars().any(|c| c.is_control() || c == ':')
+}
+
+/// An app password or token: one word, bounded.
+fn usable_secret(secret: &str) -> bool {
+    !secret.is_empty() && secret.len() <= MAX_SECRET && !secret.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// A text from an answer, with no control character, trimmed and at most [`MAX_TEXT`] long.
+fn clean(text: &str) -> String {
+    let text: String = text.chars().filter(|c| !c.is_control()).collect();
+    // Trimmed again once cut: the cut can fall just after a space.
+    let cut: String = text.trim().chars().take(MAX_TEXT).collect();
+    cut.trim_end().to_string()
+}
+
+#[cfg(test)]
+mod tests;

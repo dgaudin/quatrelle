@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! An in-memory Nextcloud on localhost, for tests: its status, its capabilities (Talk or not),
+//! the browser sign-in (Login Flow v2, done after a set number of polls), app passwords (one
+//! from a typed password, its revocation), who is signed in, and Talk's conversations (made,
+//! renamed, unbound from their event, deleted).
+//!
+//! It notes every request it is sent, its `Authorization` masked (`Basic <redacted>`): a test
+//! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted.
+
+use std::collections::VecDeque;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+
+use crate::imap::base64;
+use crate::oauth::unpct;
+
+/// The login the server knows the user by.
+pub const LOGIN: &str = "ana";
+/// The user's own password (the directory's), which a person types.
+pub const PASSWORD: &str = "directory-pass-1";
+/// The app password the server gives, by the browser or for the typed password.
+pub const APP_PASSWORD: &str = "app-pass-7f3e9a";
+/// The token the Login Flow is polled with.
+pub const POLL_TOKEN: &str = "poll-token-51c2d8";
+/// The token in the page the Login Flow opens.
+pub const FLOW_TOKEN: &str = "flow-token-b04e6f";
+/// The bearer token it takes when told to ([`Data::accept_bearer`]).
+pub const BEARER: &str = "bearer-token-2a9c";
+
+/// A request as the server noted it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Call {
+    pub method: String,
+    /// The path and its query.
+    pub target: String,
+    /// Its headers, `Authorization` masked.
+    pub headers: Vec<(String, String)>,
+}
+
+impl Call {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    /// `METHOD path` without the query.
+    pub fn route(&self) -> String {
+        format!("{} {}", self.method, self.target.split('?').next().unwrap_or_default())
+    }
+}
+
+/// A Talk conversation.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Room {
+    pub token: String,
+    pub name: String,
+    pub kind: i64,
+    /// `event` for a conversation that belongs to an event, empty for an ordinary one.
+    pub object_type: String,
+    pub object_id: String,
+}
+
+/// Where the Login Flow says its parts are, in place of this server's own address (the probe of
+/// another origin).
+#[derive(Default)]
+pub struct LoginServer {
+    /// The page to open.
+    pub login: Option<String>,
+    /// Where to poll.
+    pub poll: Option<String>,
+    /// The server signed in to.
+    pub server: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Data {
+    /// The server's own address, set by [`serve`].
+    pub base: String,
+    /// Every request, in order.
+    pub calls: Vec<Call>,
+    /// The JSON bodies of the requests.
+    pub bodies: Vec<Value>,
+    /// The next answers, (status, raw body), in place of what any request would get.
+    pub next: VecDeque<(u16, String)>,
+    /// The conversations.
+    pub rooms: Vec<Room>,
+    /// Talk isn't installed.
+    pub no_talk: bool,
+    /// Talk can't unbind a conversation from its event.
+    pub no_unbind: bool,
+    /// The server is in maintenance.
+    pub maintenance: bool,
+    /// How many polls answer "not yet" before the sign-in is done.
+    pub pending_polls: usize,
+    /// See [`LoginServer`].
+    pub login_server: LoginServer,
+    /// The account has two-factor authentication: the typed password alone is refused.
+    pub two_factor: bool,
+    /// The app password was revoked.
+    pub revoked: bool,
+    /// [`BEARER`] is taken as a sign-in.
+    pub accept_bearer: bool,
+}
+
+/// Who a request comes from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Who {
+    Nobody,
+    /// The login and the typed password.
+    Typed,
+    /// The login and the app password.
+    App,
+    Bearer,
+}
+
+/// An OCS answer: its envelope, with this status, around `data`.
+fn ocs(status: u16, data: Value) -> (u16, Value) {
+    let ok = (200..300).contains(&status);
+    let meta = json!({"status": if ok { "ok" } else { "failure" }, "statuscode": status, "message": if ok { "OK" } else { "" }});
+    (status, json!({"ocs": {"meta": meta, "data": data}}))
+}
+
+fn basic(login: &str, password: &str) -> String {
+    format!("Basic {}", base64(format!("{login}:{password}").as_bytes()))
+}
+
+/// A header's value as the log keeps it: `Authorization`'s masked.
+fn masked(name: &str, value: &str) -> String {
+    if !name.eq_ignore_ascii_case("authorization") {
+        return value.to_string();
+    }
+    match value.split_once(' ') {
+        Some((scheme, _)) => format!("{scheme} <redacted>"),
+        None => "<redacted>".into(),
+    }
+}
+
+const ROOM: &str = "/ocs/v2.php/apps/spreed/api/v4/room";
+
+impl Data {
+    fn who(&self, authorization: Option<&str>) -> Who {
+        match authorization {
+            Some(a) if a == basic(LOGIN, APP_PASSWORD) && !self.revoked => Who::App,
+            Some(a) if a == basic(LOGIN, PASSWORD) => Who::Typed,
+            Some(a) if self.accept_bearer && a == format!("Bearer {BEARER}") => Who::Bearer,
+            _ => Who::Nobody,
+        }
+    }
+
+    /// The answer to a request: its status and body (`null`: none; a string goes out as it is).
+    fn answer(&mut self, method: &str, target: &str, headers: &[(String, String)], body: &[u8]) -> (u16, Value) {
+        let get = |name: &str| headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
+        self.calls.push(Call {
+            method: method.into(),
+            target: target.into(),
+            headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
+        });
+        let path = target.split('?').next().unwrap_or_default();
+        if let Ok(v) = serde_json::from_slice::<Value>(body) {
+            self.bodies.push(v);
+        }
+        if let Some((status, raw)) = self.next.pop_front() {
+            return (status, Value::String(raw));
+        }
+        match (method, path) {
+            ("GET", "/status.php") => return self.status(),
+            ("POST", "/index.php/login/v2") => return self.flow(),
+            ("POST", "/login/v2/poll") => return self.poll(body),
+            _ => {}
+        }
+        if !path.starts_with("/ocs/v2.php/") {
+            return (404, json!({"message": "Page not found"}));
+        }
+        if get("OCS-APIRequest") != Some("true") {
+            return (412, json!({"message": "CSRF check failed"}));
+        }
+        let who = self.who(get("Authorization"));
+        match (method, path) {
+            ("GET", "/ocs/v2.php/core/getapppassword") => match who {
+                Who::Typed if self.two_factor => ocs(401, json!({})),
+                Who::Typed => ocs(200, json!({"apppassword": APP_PASSWORD})),
+                Who::App => ocs(403, json!({})),
+                _ => ocs(401, json!({})),
+            },
+            ("DELETE", "/ocs/v2.php/core/apppassword") => match who {
+                Who::App => {
+                    self.revoked = true;
+                    ocs(200, json!([]))
+                }
+                Who::Typed => ocs(403, json!({})),
+                _ => ocs(401, json!({})),
+            },
+            ("GET", "/ocs/v2.php/cloud/capabilities") => self.capabilities(),
+            ("GET", "/ocs/v2.php/cloud/user") => match who {
+                Who::App | Who::Bearer => ocs(200, json!({"id": LOGIN, "displayname": "Ana Lima"})),
+                _ => ocs(401, json!({})),
+            },
+            _ if path.starts_with(ROOM) => {
+                if who != Who::App {
+                    return ocs(401, json!({}));
+                }
+                if self.no_talk {
+                    return (404, json!({"message": "Page not found"}));
+                }
+                self.talk(method, path.get(ROOM.len()..).unwrap_or_default(), body)
+            }
+            _ => ocs(404, json!({})),
+        }
+    }
+
+    fn status(&self) -> (u16, Value) {
+        let status = json!({
+            "installed": true, "maintenance": self.maintenance, "needsDbUpgrade": false, "version": "31.0.0.0",
+            "versionstring": "31.0.0", "edition": "", "productname": "Nextcloud", "extendedSupport": false,
+        });
+        (200, status)
+    }
+
+    fn capabilities(&self) -> (u16, Value) {
+        let mut caps = json!({"core": {"pollinterval": 60, "webdav-root": "remote.php/webdav"}});
+        if !self.no_talk {
+            let mut features = vec!["audio", "video", "chat-v2", "conversation-v4", "guest-signaling", "invite-groups-and-mails"];
+            if !self.no_unbind {
+                features.push("unbind-conversation");
+            }
+            caps["spreed"] = json!({"features": features, "config": {"call": {"enabled": true}}, "version": "21.0.0"});
+        }
+        ocs(200, json!({"version": {"major": 31, "string": "31.0.0"}, "capabilities": caps}))
+    }
+
+    fn flow(&self) -> (u16, Value) {
+        let at = &self.login_server;
+        let login = at.login.clone().unwrap_or_else(|| format!("{}/login/v2/flow/{FLOW_TOKEN}", self.base));
+        let poll = at.poll.clone().unwrap_or_else(|| format!("{}/login/v2/poll", self.base));
+        (200, json!({"poll": {"token": POLL_TOKEN, "endpoint": poll}, "login": login}))
+    }
+
+    fn poll(&mut self, form: &[u8]) -> (u16, Value) {
+        let text = String::from_utf8_lossy(form);
+        let token = text.split('&').filter_map(|kv| kv.split_once('=')).find(|(k, _)| *k == "token").map(|(_, v)| unpct(v));
+        if token.as_deref() != Some(POLL_TOKEN) {
+            return (404, json!([]));
+        }
+        if self.pending_polls > 0 {
+            self.pending_polls -= 1;
+            return (404, json!([]));
+        }
+        let server = self.login_server.server.clone().unwrap_or_else(|| self.base.clone());
+        (200, json!({"server": server, "loginName": LOGIN, "appPassword": APP_PASSWORD}))
+    }
+
+    /// A request to Talk's conversations, `rest` the path after `…/room`.
+    fn talk(&mut self, method: &str, rest: &str, body: &[u8]) -> (u16, Value) {
+        let params: Value = serde_json::from_slice(body).unwrap_or_else(|_| json!({}));
+        let (token, object) = match rest.strip_prefix('/') {
+            Some(t) => match t.strip_suffix("/object") {
+                Some(t) => (t, true),
+                None => (t, false),
+            },
+            None => ("", false),
+        };
+        let at = self.rooms.iter().position(|r| r.token == token);
+        match (method, token.is_empty(), object, at) {
+            ("POST", true, _, _) => {
+                let room = Room {
+                    token: format!("r{:07}", self.rooms.len() + 1),
+                    name: params["roomName"].as_str().unwrap_or_default().into(),
+                    kind: params["roomType"].as_i64().unwrap_or_default(),
+                    object_type: params["objectType"].as_str().unwrap_or_default().into(),
+                    object_id: params["objectId"].as_str().unwrap_or_default().into(),
+                };
+                let data =
+                    json!({"token": room.token, "name": room.name, "type": room.kind, "objectType": room.object_type, "objectId": room.object_id});
+                self.rooms.push(room);
+                ocs(201, data)
+            }
+            (_, false, _, None) => ocs(404, json!({})),
+            ("DELETE", false, true, Some(i)) => {
+                if self.no_unbind {
+                    return (404, json!({"message": "Page not found"}));
+                }
+                let room = &mut self.rooms[i];
+                if room.object_type != "event" {
+                    return ocs(400, json!({"error": "object-type"}));
+                }
+                room.object_type.clear();
+                room.object_id.clear();
+                ocs(200, json!({"token": room.token}))
+            }
+            ("PUT", false, false, Some(i)) => {
+                let room = &mut self.rooms[i];
+                if room.object_type == "event" {
+                    return ocs(400, json!({"error": "event"}));
+                }
+                room.name = params["roomName"].as_str().unwrap_or_default().into();
+                ocs(200, json!([]))
+            }
+            ("DELETE", false, false, Some(i)) => {
+                self.rooms.remove(i);
+                ocs(200, json!([]))
+            }
+            _ => ocs(405, json!({})),
+        }
+    }
+}
+
+pub struct Server {
+    /// The server's address (`http://127.0.0.1:<port>`).
+    pub base: String,
+    pub data: Arc<Mutex<Data>>,
+}
+
+impl Server {
+    /// The requests sent so far.
+    pub fn calls(&self) -> Vec<Call> {
+        self.data.lock().unwrap().calls.clone()
+    }
+
+    /// Their routes, `METHOD path` without the query.
+    pub fn routes(&self) -> Vec<String> {
+        self.calls().iter().map(Call::route).collect()
+    }
+}
+
+/// Start the server; it runs until the test process ends.
+pub fn serve(mut data: Data) -> Server {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+    data.base.clone_from(&base);
+    let data = Arc::new(Mutex::new(data));
+    let shared = data.clone();
+    std::thread::spawn(move || {
+        for conn in l.incoming() {
+            let Ok(mut s) = conn else { continue };
+            let mut reader = BufReader::new(s.try_clone().unwrap());
+            let mut first = String::new();
+            if reader.read_line(&mut first).unwrap_or(0) == 0 {
+                continue;
+            }
+            let mut headers = Vec::new();
+            let mut len = 0usize;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some((k, v)) = line.trim_end().split_once(':') {
+                    if k.eq_ignore_ascii_case("content-length") {
+                        len = v.trim().parse().unwrap_or(0);
+                    }
+                    headers.push((k.trim().to_string(), v.trim().to_string()));
+                }
+            }
+            let mut body = vec![0u8; len];
+            let _ = reader.read_exact(&mut body);
+            let mut words = first.split(' ');
+            let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
+            let (status, out) = shared.lock().unwrap().answer(method, target, &headers, &body);
+            let out = match out {
+                Value::Null => Vec::new(),
+                Value::String(raw) => raw.into_bytes(),
+                json => json.to_string().into_bytes(),
+            };
+            let head = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let _ = s.write_all(head.as_bytes());
+            let _ = s.write_all(&out);
+        }
+    });
+    Server { base, data }
+}

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Servers of the tests' own, in memory: IMAP, CalDAV/CardDAV, EWS, Graph, JMAP and Webex; a
-//! proxy that pools its connections to one (`pooling`); and the log as the tests read it (`logs`).
+//! Servers of the tests' own, in memory: IMAP, CalDAV/CardDAV, EWS, Graph, JMAP, Nextcloud and
+//! Webex; a proxy that pools its connections to one (`pooling`); and the log as the tests read it
+//! (`logs`).
 //!
 //! The fake Graph and EWS servers are also built for other crates' tests with the `fakes`
 //! feature (a dev-dependency only, never in a build that ships): [`teams_sample`] starts the
@@ -20,6 +21,8 @@ pub(crate) mod fake_graph;
 pub(crate) mod fake_jmap;
 #[cfg(test)]
 pub(crate) mod fake_llm;
+#[cfg(test)]
+pub(crate) mod fake_nextcloud;
 #[cfg(test)]
 pub(crate) mod fake_webex;
 #[cfg(test)]
