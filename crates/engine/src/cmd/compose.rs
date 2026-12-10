@@ -512,6 +512,10 @@ pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
     let sig = if html.is_some() { quatrelle_mime::rich::SIGNATURE.to_string() } else { rich.0.trim_end().to_string() };
     let block = s.signature_in_message(&sig);
     let dashes = s.prefs.signature_dashes;
+    // For a picture the signature put in before still stands under the same `cid:` with other
+    // data: the one put in now takes a `cid:` of its own (#440), salted so two inserts in a row
+    // don't collide either.
+    let salt = s.random();
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     let old = c.body.clone();
     // The signature put in before, still there as it was, is replaced (as choosing a signature
@@ -534,6 +538,40 @@ pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
     let mut styles = std::mem::take(&mut c.styles);
     styles.edit_at(&old, &c.body, &Style::default(), Some(end));
     c.styles = styles;
+    // This message's tag for its signature pictures' `cid:`s: the one it has, or a fresh one.
+    let had: Option<String> = (!c.signature_tag.is_empty()).then(|| c.signature_tag.clone());
+    let mut tag = had.clone().unwrap_or_else(|| format!("{salt:012x}"));
+    // Another picture where the one taken out had one under the tag's `cid:`: a tag of its own,
+    // as the window draws a picture once, by its `cid:` (#440: switched to a signature with
+    // another logo, the first's stayed). The same one put in again keeps its tag.
+    let collide = had.is_some()
+        && pictures.iter().any(|p| {
+            let cid = quatrelle_mime::rich::message_signature_cid(&p.cid, &tag);
+            c.inline.iter().any(|q| q.cid == cid && q.data != p.data)
+        });
+    if collide {
+        tag = format!("{:012x}", salt ^ 0xFFFF_FFFF_FFFF);
+    }
+    let mut html = html;
+    let mut pictures = pictures;
+    for p in pictures.iter_mut() {
+        let eff = quatrelle_mime::rich::message_signature_cid(&p.cid, &tag);
+        if eff != p.cid {
+            if let Some(h) = html.as_mut() {
+                *h = h.replace(&format!("cid:{}", p.cid), &format!("cid:{eff}"));
+            }
+            p.cid = eff;
+        }
+    }
+    // The pictures of the signature taken out go (those the text still shows stay).
+    let old_html = std::mem::take(&mut c.signature_html);
+    let shown = quatrelle_mime::rich::pictures(&c.body, &c.styles);
+    let new_html = html.clone().unwrap_or_default();
+    c.inline.retain(|p| {
+        let cid = format!("cid:{}\"", p.cid);
+        !old_html.contains(&cid) || new_html.contains(&cid) || shown.contains(&p.cid)
+    });
+    c.signature_tag = tag;
     match html {
         Some(html) => c.signature_html = html,
         None => crate::session::style_signature(c, &rich, dashes),

@@ -27,6 +27,10 @@ pub struct Compose {
     /// (its pictures among [`Compose::inline`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub signature_html: String,
+    /// The tag this message's signature pictures carry in their `cid:`s
+    /// ([`mime::rich::message_signature_cid`]), so switching signatures doesn't reuse one (#440).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature_tag: String,
     /// Tables pasted into it (issue #268), in the order they stand in its text
     /// ([`Compose::table_places`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -534,6 +534,17 @@ pub fn web_picture(src: &str) -> bool {
     lower.starts_with("https://") || lower.starts_with("http://")
 }
 
+/// The `cid:` a signature's picture takes in this message: its own under the message's `tag`,
+/// so two signatures' pictures never share one (the window draws a picture once by its `cid:`).
+pub fn message_signature_cid(cid: &str, tag: &str) -> String {
+    format!("{cid}|{tag}")
+}
+
+/// The tag a signature picture's `cid:` carries, when it has one ([`message_signature_cid`]).
+pub fn signature_cid_tag(cid: &str) -> Option<&str> {
+    cid.rsplit_once('|').map(|(_, tag)| tag)
+}
+
 /// The `cid:`s of the pictures in a text (and the addresses of pictures on the web it quotes).
 pub fn pictures(text: &str, styles: &Styles) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();

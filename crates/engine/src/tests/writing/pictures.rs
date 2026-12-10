@@ -34,3 +34,46 @@ fn a_picture_goes_in_at_its_width_and_is_resized() {
     assert_eq!(before.picture_width, None);
     done(s);
 }
+
+/// Issue #440: switched to a signature whose logo differs, the words changed and the logo
+/// didn't: the new logo went in under the same `cid:` as the old one's (`signature-1@…`), and
+/// the window, which draws a picture once by its `cid:`, kept the first. A different picture
+/// now takes a `cid:` of its own; the same one put in again keeps it.
+#[test]
+fn switching_to_another_signature_switches_its_picture() {
+    let mut s = sample_session("signature-switch-picture");
+    let logo_a = "https://cdn.example/logo-a.png";
+    let logo_b = "https://cdn.example/logo-b.png";
+    let set_logo = |s: &mut Session, url: &str| {
+        let html = format!(r#"<p><img src="{url}"></p><p>Riley Moreno</p>"#);
+        s.run("account.setSignature", &json!({"account": "sample", "signature": "Riley Moreno", "rawHtml": html})).unwrap();
+        s.take_jobs();
+    };
+    let png_a = sample::sample_png();
+    let mut png_b = sample::sample_png();
+    png_b[20] ^= 0xff;
+    set_logo(&mut s, logo_a);
+    s.apply(Event::Fetched { url: logo_a.into(), data: Some(png_a.clone()), error: None });
+    // A new message shows it, and carries it under its `cid:`.
+    s.run("mail.new", &json!({})).unwrap();
+    let shown = |s: &Session| {
+        let c = s.compose.as_ref().unwrap();
+        let cid = c.signature_html.split("cid:").nth(1).and_then(|r| r.split('"').next()).expect("a cid: in the signature's HTML").to_string();
+        let data = c.inline.iter().find(|p| p.cid == cid).map(|p| p.data.clone()).expect("its data");
+        (cid, data)
+    };
+    let (first, data) = shown(&s);
+    assert_eq!(data, png_a, "the logo shown");
+    // The signature changed to another logo (same `cid:`, other data), and is put in again.
+    set_logo(&mut s, logo_b);
+    s.apply(Event::Fetched { url: logo_b.into(), data: Some(png_b.clone()), error: None });
+    s.run("compose.insertSignature", &json!({})).unwrap();
+    let (second, data) = shown(&s);
+    assert_eq!(data, png_b, "the other logo, under a cid: of its own");
+    assert_ne!(second, first, "so the window draws it, not the one before");
+    assert_eq!(s.compose.as_ref().unwrap().inline.len(), 1, "the one switched from goes");
+    // The same one again: its picture keeps its cid:.
+    s.run("compose.insertSignature", &json!({})).unwrap();
+    assert_eq!(shown(&s), (second.clone(), png_b));
+    done(s);
+}
