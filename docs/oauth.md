@@ -85,6 +85,40 @@ dialog says where to give one. Changing the registration of an account means sig
 From the command line: `account.add` and `account.update` take `oauthClientId` and
 `oauthTenant` (`null` or empty puts the built-in one back).
 
+## Your organisation's own sign-in page (OpenID Connect, for EWS)
+
+An Exchange server run by the organisation itself (grommunio in its `oidc` mode, a Keycloak of
+its own…) can sign users in on its own page instead of taking their password: Quatrelle then
+speaks OpenID Connect to that page and carries the token it gets to the server's EWS, as a
+`Bearer` (the server answers `401 WWW-Authenticate: Bearer` when it wants one). The account is
+added with **Exchange server (EWS) › Sign in on your organisation's own page**, giving the page's
+address (the **issuer**, `https://…`) and the **Application (client) ID** registered there; no
+password is asked or stored. They're kept with the account (`oidc_issuer`, `oidc_client_id` in
+`accounts.json`, no secret among them), and changing either forgets the sign-in kept for the
+old one and asks for a new one.
+
+What the administrator creates at the provider (Keycloak, Entra ID, grommunio's own, …):
+
+1. A **public client** (no secret): authorization code flow, **PKCE with S256** (Quatrelle
+   refuses a provider that doesn't offer it).
+2. Redirect URIs `http://127.0.0.1/` with **any port** (RFC 8252 lets loopback redirects use an
+   ephemeral port; Quatrelle listens on `http://127.0.0.1:<port>/`).
+3. The **audience of the mail server** (grommunio's client id, say) among the audiences the access
+   token is for, and an **`email` claim** in the ID token: Quatrelle checks the token's issuer,
+   audience, expiry and nonce, and that its `email` is the account's own address, before it uses
+   it. A token for anyone else is refused.
+4. For grommunio: the server run in its `oidc` mode, with the provider's realm as the issuer and
+   EWS set to answer `Bearer`.
+
+Quatrelle asks the issuer only for `https://<issuer>/.well-known/openid-configuration`, and sends
+the token only to the issuer's own token endpoint, the account's own Autodiscover host
+(`https://autodiscover.<domain>/…`), and the EWS address that host names (https, on the
+account's domain or a subdomain, or a site the user allowed). A redirect to another domain is
+asked about first, never followed on its own.
+
+The command line has no OpenID Connect sign-in in this version: `quatrelle-cli sync` on such an
+account stops with words, and the account is signed in from the app.
+
 ## Microsoft 365 domains are proposed through Graph
 
 When the address typed into Add account belongs to a domain whose mail **Microsoft 365** hosts —

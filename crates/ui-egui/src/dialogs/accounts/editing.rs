@@ -46,6 +46,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         label(ui, "Exchange server");
         ui.add_sized([w, 26.0], egui::TextEdit::singleline(url).hint_text("mail.example.com"));
         user_agent_field(ui, t, w, &mut f.user_agent);
+        oidc_fields(ui, t, w, &mut f.oidc, &mut f.oidc_issuer, &mut f.oidc_client_id);
         checking::under(ui, t, &said, Field::Incoming);
     } else if let Some((host, port, security)) = f.pop.as_mut() {
         label(ui, "Incoming mail (POP)");

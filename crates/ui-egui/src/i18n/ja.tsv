@@ -3419,3 +3419,8 @@ presence	Do not disturb	邪魔しないで
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	アプリ パスワードでは、Google はメールアプリにメールの読み取りだけを許可し、予定表は許可しません。非公開 URL を使うと、ここに読み取り専用で表示できます。ウェブの Google カレンダーの設定でカレンダーを選び、「カレンダーの統合」から iCal 形式の非公開 URL をコピーしてください。この URL を知っている人は誰でも予定表を読めます。
 	Open Google Calendar's settings	Google カレンダーの設定を開く
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	これらのアカウントからの新しいメッセージ、返信、転送では開封確認を要求します。メッセージごとに、作成中にオフにできます。
+	Sign in on your organisation's own page (OpenID Connect)	組織の独自ページでサインイン（OpenID Connect）
+	The organisation's sign-in page: you sign in there in the browser, and no password is stored.	組織のサインインページ：そこでブラウザーからサインインします。パスワードは保存されません。
+	Sign-in page address	サインインページのアドレス
+	That isn't a sign-in page address (https://…).	それはサインインページのアドレスではありません（https://…）。
+	Sign-in page: {host}	サインインページ：{host}

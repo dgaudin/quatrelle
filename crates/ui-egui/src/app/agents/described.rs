@@ -269,6 +269,17 @@ fn servers(command: &str, params: &Value, said: &mut Vec<&'static str>) -> Vec<S
             said.push(k);
         }
     }
+    // The organisation's own OpenID Connect sign-in page: named by its host, as that is where
+    // the sign-in (and the token it gives) goes.
+    if let Some(i) = text("oidcIssuer") {
+        let host = i.split_once("://").map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(rest)).unwrap_or(i);
+        out.push(tf!("Sign-in page: {host}", host = host));
+        said.push("oidcIssuer");
+    }
+    if let Some(id) = text("oidcClientId") {
+        out.push(tf!("App (client) ID: {id}", id = id));
+        said.push("oidcClientId");
+    }
     if let Some(site) = text("site") {
         out.push(tf!("Webex site: {site}", site = site));
         said.push("site");

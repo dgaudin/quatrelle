@@ -177,6 +177,10 @@ pub enum Job {
     CheckAccount { check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret> },
     /// Sign an OAuth account in through the browser; it starts once signed in.
     SignIn { account: AccountConfig },
+    /// Forget the sign-in kept for an account (its refresh token in the keychain), without
+    /// stopping it: the account's organisation sign-in page or client id changed, and the one
+    /// kept for the old one is no good for the new one.
+    ForgetSignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
     /// connect again.
     WorkOffline { on: bool },
@@ -592,6 +596,7 @@ impl Job {
             | Job::Teams { .. }
             | Job::Talk { .. } => "",
             Job::SignIn { account }
+            | Job::ForgetSignIn { account }
             | Job::ImportIdentity { account, .. }
             | Job::ForgetIdentity { account }
             | Job::ForgetOlderIdentity { account, .. }

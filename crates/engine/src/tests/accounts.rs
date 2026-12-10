@@ -12,6 +12,7 @@ mod data_files;
 mod graph;
 mod importing;
 mod nextcloud;
+mod oidc;
 mod read_receipts;
 mod trust;
 

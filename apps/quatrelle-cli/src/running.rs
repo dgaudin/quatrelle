@@ -227,6 +227,7 @@ fn work_of(j: &Job) -> Work {
         Job::FlushOutbox { .. } => App("the Outbox (`sync` sends it too)"),
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
         Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } | Job::Talk { .. } => App("signing in"),
+        Job::ForgetSignIn { .. } => App("forgetting the kept sign-in"),
         Job::WebexCreate { .. } | Job::WebexUpdate { .. } | Job::WebexDelete { .. } => App("Webex meetings"),
         // Left to the app, as Webex's: a sign-in in the browser, an app password for the keychain
         // (the CLI's is in memory), meetings for a window; the CLI ignores their answers.
@@ -408,6 +409,9 @@ impl Accounts {
             match s.account(&a).map(|x| x.config.clone()) {
                 None => self.refused.push((a, "no such account".into())),
                 Some(c) if c.is_local() => self.refused.push((a, "this account has no server".into())),
+                Some(c) if c.oauth.as_deref() == Some("oidc") => {
+                    self.refused.push((a, "it signs in on your organisation's own page: run this in the app (the command line has no OpenID Connect sign-in in this version)".into()))
+                }
                 Some(c) if c.oauth.is_some() => self.refused.push((a, "it signs in through the browser: run this in the app".into())),
                 Some(c) => {
                     let pw = given.iter().find(|(x, _)| *x == a).map(|(_, p)| p.clone());

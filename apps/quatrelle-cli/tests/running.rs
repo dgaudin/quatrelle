@@ -213,3 +213,26 @@ fn a_sync_that_brings_a_changed_bank_account_number_reports_it() {
     assert_eq!(findings[0]["severity"], "critical");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// An OpenID Connect account (the organisation's own sign-in page) can be kept in the data
+/// folder, but `sync` on it stops with words and never asks for a password, never tries one:
+/// the OIDC sign-in is the app's, not the CLI's, in this version.
+#[test]
+fn the_cli_says_an_oidc_account_needs_the_app() {
+    let data = std::env::temp_dir().join(format!("quatrelle-cli-run-oidc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let mut c = quatrelle_engine::model::AccountConfig::guess("ana@example.org");
+    c.id = "a1".into();
+    c.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+    c.oauth = Some("oidc".into());
+    c.oidc_issuer = Some("https://auth.example.org/realms/mail".into());
+    c.oidc_client_id = Some("quatrelle".into());
+    std::fs::write(data.join("accounts.json"), serde_json::to_string(&vec![c]).unwrap()).unwrap();
+    // Even with a password in the environment: no password is asked or tried on an OIDC account.
+    let r = cli(&data, &["run", "mail.sync"], Some("pw-of-ana"), Duration::from_secs(30));
+    assert!(!r.ok, "{}", r.stderr);
+    assert!(r.stderr.contains("organisation's own page") && r.stderr.contains("run this in the app"), "{}", r.stderr);
+    assert!(!r.stderr.contains("Password for"), "no password asked: {}", r.stderr);
+    let _ = std::fs::remove_dir_all(&data);
+}

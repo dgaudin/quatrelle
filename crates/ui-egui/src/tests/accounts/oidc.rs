@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: the organisation's own sign-in page (OpenID Connect) in the account forms — the two
+//! fields shown, carried with the account, Connect waiting for the issuer to check — and an
+//! agent's ask about it naming the page's host.
+
+use super::*;
+use crate::AgentAnswer;
+
+/// The Add account form, Exchange server (EWS) kind, offers the organisation's sign-in page with
+/// its two fields; the params carry them (trimmed, one trailing slash off the issuer), and the
+/// form is ready to Connect on them — no password — only when the issuer checks.
+#[test]
+fn the_account_form_offers_the_organisations_sign_in() {
+    let (mut a, dir) = app("oidc-form");
+    let ctx = egui::Context::default();
+    let mut d = Dialog::add_account_with("ana@example.org", true);
+    if let Dialog::AddAccount(f) = &mut d {
+        f.ews = true;
+        f.ews_url = "mail.example.org".into();
+        f.oidc = true;
+        f.oidc_issuer = " https://auth.example.org/realms/mail/ ".into();
+        f.oidc_client_id = " quatrelle ".into();
+    }
+    a.ui.dialog = Some(d);
+    let mut texts = String::new();
+    for _ in 0..10 {
+        frame(&ctx, &mut a, vec![]);
+        texts = frame_shapes(&ctx, &mut a, vec![], egui::vec2(900.0, 1400.0))
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if texts.contains("Sign-in page address") {
+            break;
+        }
+    }
+    assert!(texts.contains("Sign-in page address") && texts.contains("Application (client) ID"), "the two fields: {texts}");
+    assert!(!texts.contains("That isn't a sign-in page address"), "a valid issuer says nothing: {texts}");
+    let p = match &mut a.ui.dialog {
+        Some(Dialog::AddAccount(f)) => {
+            assert!(f.oidc_ready(), "both fields check");
+            let p = f.params();
+            f.oidc_issuer = "http://auth.example.org".into();
+            assert!(!f.oidc_ready(), "an http issuer doesn't check: Connect waits");
+            f.oidc_issuer = " https://auth.example.org/realms/mail/ ".into();
+            p
+        }
+        _ => panic!("the Add account dialog"),
+    };
+    assert_eq!((p["oidcIssuer"].as_str(), p["oidcClientId"].as_str()), (Some("https://auth.example.org/realms/mail"), Some("quatrelle")));
+    assert_eq!(p["ews"].as_str(), Some("mail.example.org"), "as typed; the engine gives it its https address");
+    // Added through it: the account carries the pair, and signs in through the browser.
+    a.act(crate::Action::Submit("account.add", p));
+    let added = a.session.accounts.iter().find(|x| x.config.email == "ana@example.org").unwrap().config.clone();
+    assert_eq!((added.oauth.as_deref(), added.oidc()), (Some("oidc"), Some(("https://auth.example.org/realms/mail", "quatrelle"))));
+    // Its server settings show the page again, and change it.
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&added) else { panic!("the server settings") };
+    assert!(e.oidc && e.oidc_issuer == "https://auth.example.org/realms/mail" && e.oidc_client_id == "quatrelle");
+    e.oidc_issuer = "https://login.example.com/realms/other".into();
+    let p = e.params();
+    assert_eq!(p["oidcIssuer"].as_str(), Some("https://login.example.com/realms/other"));
+    a.ui.dialog = Some(Dialog::EditAccount(e));
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::Submit("account.update", p));
+    assert_eq!(a.session.account(&added.id).unwrap().config.oidc(), Some(("https://login.example.com/realms/other", "quatrelle")));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An agent asking to add or change an account with an issuer is told the page's host in words:
+/// that is where its sign-in (and the token it gets) goes.
+#[test]
+fn an_agent_asking_to_set_an_issuer_names_it() {
+    let (mut a, dir) = app("oidc-ask");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let AgentAnswer::Asking(t) = a.agent_request(
+        "engine.execute",
+        &json!({"command": "account.add", "params": {"email": "ana@example.org", "ews": "mail.example.org", "oidcIssuer": "https://auth.example.org/realms/mail", "oidcClientId": "quatrelle"}}),
+    ) else {
+        panic!("account.add asks")
+    };
+    let ask = a.ui.agents.asks.iter().find(|x| x.ticket == t).expect("the ask is waiting");
+    assert!(ask.about.iter().any(|l| l == "Sign-in page: auth.example.org"), "the host in words: {:?}", ask.about);
+    assert!(ask.about.iter().any(|l| l == "App (client) ID: quatrelle"), "{:?}", ask.about);
+    assert!(ask.all_said, "every param said: {:?}", ask.about);
+    assert!(a.agent_withdraw(t));
+    let _ = std::fs::remove_dir_all(dir);
+}

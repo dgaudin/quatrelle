@@ -55,6 +55,12 @@ pub struct AccountForm {
     /// (client) ID and tenant (empty: the one built into this copy, at `common`).
     pub client_id: String,
     pub tenant: String,
+    /// Sign in on the organisation's own OpenID Connect page instead of with a password (an
+    /// Exchange server whose organisation runs its own sign-in): its issuer and the public
+    /// client ID registered there.
+    pub oidc: bool,
+    pub oidc_issuer: String,
+    pub oidc_client_id: String,
     /// Its settings checked before it's added (Connect).
     pub check: Check,
 }
@@ -232,6 +238,14 @@ impl AccountForm {
         p
     }
 
+    /// Whether the organisation's sign-in page as typed checks: both fields valid. Connect waits
+    /// for this instead of a password when it's chosen.
+    pub(crate) fn oidc_ready(&self) -> bool {
+        self.oidc
+            && quatrelle_engine::model::valid_oidc_issuer(&quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()))
+            && quatrelle_engine::model::valid_oidc_client_id(self.oidc_client_id.trim())
+    }
+
     /// Whether the account would sign in with Microsoft: Exchange Online, or an IMAP server of
     /// Microsoft's (so its own registration can be given).
     pub(crate) fn signs_in_with_microsoft(&self) -> bool {
@@ -249,7 +263,7 @@ impl AccountForm {
             return json!({"email": self.email.trim(), "name": self.name.trim(), "graph": true});
         }
         if self.ews {
-            return json!({
+            let mut p = json!({
                 "email": self.email.trim(),
                 "name": self.name.trim(),
                 "password": self.password,
@@ -258,6 +272,11 @@ impl AccountForm {
                 "ews": if self.ews_url.trim().is_empty() { json!(true) } else { json!(self.ews_url.trim()) },
                 "userAgent": self.user_agent.trim(),
             });
+            if self.oidc {
+                p["oidcIssuer"] = json!(quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()));
+                p["oidcClientId"] = json!(self.oidc_client_id.trim());
+            }
+            return p;
         }
         if self.jmap {
             return json!({
@@ -347,6 +366,11 @@ pub struct EditForm {
     /// (client) ID and tenant (empty: the one built into this copy, at `common`).
     pub client_id: String,
     pub tenant: String,
+    /// Sign in on the organisation's own OpenID Connect page (the account's `oauth` is `oidc`):
+    /// its issuer and the public client ID registered there, changed here.
+    pub oidc: bool,
+    pub oidc_issuer: String,
+    pub oidc_client_id: String,
     /// The domain typed to allow for this account (Other servers allowed); the list itself is the
     /// account's, read from the session.
     pub trust_add: String,
@@ -392,13 +416,18 @@ impl EditForm {
     pub(crate) fn server_params(&self) -> serde_json::Value {
         let port = |s: &str| s.trim().parse::<u64>().unwrap_or(0);
         if let Some(u) = &self.ews {
-            return json!({
+            let mut v = json!({
                 "account": self.account,
                 "name": self.name.trim(),
                 "username": self.username.trim(),
                 "ews": u.trim(),
                 "userAgent": self.user_agent.trim(),
             });
+            if self.oidc {
+                v["oidcIssuer"] = json!(quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()));
+                v["oidcClientId"] = json!(self.oidc_client_id.trim());
+            }
+            return v;
         }
         if self.jmap {
             return json!({"account": self.account, "name": self.name.trim(), "username": self.username.trim(), "jmap": self.jmap_url.trim()});
@@ -480,6 +509,9 @@ impl Dialog {
             oauth: a.oauth.clone(),
             client_id: a.oauth_client_id.clone().unwrap_or_default(),
             tenant: a.oauth_tenant.clone().unwrap_or_default(),
+            oidc: a.oauth.as_deref() == Some("oidc"),
+            oidc_issuer: a.oidc_issuer.clone().unwrap_or_default(),
+            oidc_client_id: a.oidc_client_id.clone().unwrap_or_default(),
             trust_add: String::new(),
             error: None,
             check: Check::default(),

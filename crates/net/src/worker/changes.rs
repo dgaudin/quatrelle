@@ -353,6 +353,7 @@ impl Worker {
             | Job::Discover { .. }
             | Job::CheckAccount { .. }
             | Job::SignIn { .. }
+            | Job::ForgetSignIn { .. }
             | Job::ImportPst { .. }
             | Job::StopImport { .. }
             | Job::ResumeImport { .. }

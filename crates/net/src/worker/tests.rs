@@ -883,3 +883,25 @@ fn a_non_lasting_oidc_sign_in_says_so_once() {
     assert_eq!(notices.len(), 1, "one notice: {notices:?}");
     assert!(notices[0].contains("again"), "{notices:?}");
 }
+
+/// `Job::ForgetSignIn` (the organisation sign-in page or client ID changed): the refresh token
+/// kept in the keychain goes, and nothing else is touched — no event, no worker stopped.
+#[test]
+fn forget_sign_in_deletes_the_kept_token_only() {
+    let mut acc = quatrelle_model::AccountConfig::guess("ana@example.org");
+    acc.id = "oidc-3".into();
+    acc.oauth = Some("oidc".into());
+    acc.oidc_issuer = Some("https://auth.example.org/realms/demo".into());
+    acc.oidc_client_id = Some("quatrelle".into());
+    let creds = Arc::new(MemoryCredentials::default());
+    creds.set(&acc, "a-refresh-token").unwrap();
+    creds.set_smtp(&acc, "an-smtp-password").unwrap();
+    let mut p = Pool::new(Store::memory(), creds.clone());
+    p.submit(Job::ForgetSignIn { account: acc.clone() });
+    let until = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < until && creds.get(&acc).is_some() {
+        let _ = p.wait(Duration::from_millis(100));
+    }
+    assert!(creds.get(&acc).is_none(), "the kept sign-in is gone");
+    assert_eq!(creds.get_smtp(&acc).as_deref(), Some("an-smtp-password"), "the outgoing server's own password stays");
+}

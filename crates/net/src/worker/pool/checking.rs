@@ -29,6 +29,29 @@ impl Pool {
             let failed = || Checked::Failed { error: why.into(), at: CheckedAt::Other };
             return self.sink.emit(Event::AccountChecked { check, incoming: failed(), outgoing: failed() });
         }
+        // An OpenID Connect account's check is its sign-in: the issuer's page is discovered and
+        // the browser opens, exactly as the account connects; the token it comes back with is
+        // checked against the account's address. Nothing is kept by the check itself.
+        if account.oauth.as_deref() == Some("oidc") {
+            let sink = self.sink.clone();
+            let spawned = std::thread::Builder::new().name("account-check-oidc".into()).spawn(move || {
+                let mut open = |url: &str| -> std::result::Result<(), String> {
+                    sink.emit(Event::OpenUrl { url: url.to_string() });
+                    Ok(())
+                };
+                let done = crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60));
+                let incoming = match done {
+                    Ok(_) => Checked::Ok,
+                    Err(e) => Checked::Failed { error: e.to_string(), at: CheckedAt::Password },
+                };
+                sink.emit(Event::AccountChecked { check, incoming, outgoing: Checked::Skipped });
+            });
+            if let Err(e) = spawned {
+                let failed = || Checked::Failed { error: format!("the check couldn't start: {e}"), at: CheckedAt::Other };
+                self.sink.emit(Event::AccountChecked { check, incoming: failed(), outgoing: failed() });
+            }
+            return;
+        }
         // Only an account that's kept has passwords in the keychain.
         let kept = !account.id.is_empty();
         let password = password.map(|p| p.0).or_else(|| kept.then(|| self.creds.get(&account)).flatten()).unwrap_or_default();

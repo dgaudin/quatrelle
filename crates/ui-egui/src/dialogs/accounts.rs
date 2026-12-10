@@ -243,6 +243,32 @@ fn microsoft_app(ui: &mut Ui, t: &Tokens, w: f32, client_id: &mut String, tenant
     }
 }
 
+/// Sign in on the organisation's own OpenID Connect page (an Exchange server whose organisation
+/// runs its own sign-in, grommunio in `oidc` mode, a Keycloak of its own…): its issuer's address
+/// and the public client ID registered there. Ticked, no password is asked; Connect waits for
+/// both fields to check (`AccountForm::oidc_ready`).
+pub(super) fn oidc_fields(ui: &mut Ui, t: &Tokens, w: f32, on: &mut bool, issuer: &mut String, client_id: &mut String) {
+    ui.add_space(6.0);
+    widgets::checkbox_wrapped(ui, on, tl!("Sign in on your organisation's own page (OpenID Connect)"));
+    if *on {
+        ui.add(
+            egui::Label::new(
+                RichText::new(tl!("The organisation's sign-in page: you sign in there in the browser, and no password is stored."))
+                    .color(t.faint)
+                    .small(),
+            )
+            .wrap(),
+        );
+        ui.label(RichText::new(tl!("Sign-in page address")).color(t.dim).small());
+        ui.add_sized([w, 26.0], egui::TextEdit::singleline(issuer).hint_text("https://login.example.com/realms/mail"));
+        if !issuer.trim().is_empty() && !quatrelle_engine::model::valid_oidc_issuer(&quatrelle_engine::model::oidc_issuer_typed(issuer.trim())) {
+            ui.label(RichText::new(tl!("That isn't a sign-in page address (https://…).")).color(t.warn).small());
+        }
+        ui.label(RichText::new(tl!("Application (client) ID")).color(t.dim).small());
+        ui.add_sized([w, 26.0], egui::TextEdit::singleline(client_id).hint_text("quatrelle"));
+    }
+}
+
 /// The folder an IMAP server keeps the others in (issue #353): for a server whose folders show
 /// inside the Inbox when not every one is in it.
 pub(super) fn root_folder_field(ui: &mut Ui, t: &Tokens, w: f32, root: &mut String) {

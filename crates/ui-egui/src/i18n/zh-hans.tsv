@@ -3420,3 +3420,8 @@ presence	Do not disturb	请勿打扰
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用应用专用密码时，Google 只允许邮件应用读取邮件，不能读取日历。可以用日历的私密地址在此以只读方式显示：在网页版 Google 日历的设置中选择您的日历，再选择“集成日历”，然后复制 iCal 格式的私密地址。任何拥有该地址的人都能读取此日历。
 	Open Google Calendar's settings	打开 Google 日历设置
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	这些帐户的新邮件、回复和转发会请求已读回执。撰写时可为单封邮件关闭。
+	Sign in on your organisation's own page (OpenID Connect)	使用组织自己的页面登录（OpenID Connect）
+	The organisation's sign-in page: you sign in there in the browser, and no password is stored.	组织的登录页面：在浏览器中登录，不会保存密码。
+	Sign-in page address	登录页面地址
+	That isn't a sign-in page address (https://…).	这不是登录页面地址（https://…）。
+	Sign-in page: {host}	登录页面：{host}

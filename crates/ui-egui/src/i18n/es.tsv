@@ -3420,3 +3420,8 @@ presence	Do not disturb	No molestar
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Con una contraseña de aplicación, Google solo deja a las aplicaciones de correo leer el correo, no el calendario. Su dirección secreta lo muestra aquí, en modo de solo lectura: en la configuración de Google Calendar en la web, elige tu calendario, luego «Integrar el calendario», y copia la dirección secreta en formato iCal. Cualquiera que tenga esa dirección puede leer el calendario.
 	Open Google Calendar's settings	Abrir la configuración de Google Calendar
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Los mensajes nuevos, las respuestas y los reenvíos de estas cuentas piden confirmación de lectura. Puedes desactivarla en un mensaje mientras lo escribes.
+	Sign in on your organisation's own page (OpenID Connect)	Iniciar sesión en la página propia de su organización (OpenID Connect)
+	The organisation's sign-in page: you sign in there in the browser, and no password is stored.	La página de inicio de sesión de su organización: iniciará sesión allí en el navegador y no se guardará ninguna contraseña.
+	Sign-in page address	Dirección de la página de inicio de sesión
+	That isn't a sign-in page address (https://…).	Eso no es una dirección de página de inicio de sesión (https://…).
+	Sign-in page: {host}	Página de inicio de sesión: {host}

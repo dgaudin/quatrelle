@@ -93,8 +93,10 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         ui.add(egui::TextEdit::singleline(&mut f.name).hint_text(tl!("Shown on mail you send")).min_size(vec2(300.0, 26.0)).desired_width(300.0));
         ui.end_row();
         // Exchange signs in with Microsoft in the browser; so do Outlook.com, Hotmail and
-        // Live, which take no passwords from mail apps (when this copy can sign in there).
+        // Live, which take no passwords from mail apps (when this copy can sign in there); and
+        // an Exchange server whose organisation runs its own sign-in page takes none either.
         let browser_only = f.graph
+            || f.oidc
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
         if !browser_only {
             ui.label(tl!("Password"));
@@ -138,6 +140,9 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                     f.guess_pop();
                 }
                 (f.jmap, f.graph, f.ews, f.pop) = (kind == 1, kind == 2, kind == 3, kind == 4);
+                if !f.ews {
+                    f.oidc = false;
+                }
             }
             let built_in = s.oauth_available.iter().any(|p| p == "microsoft");
             if f.graph {
@@ -165,6 +170,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 label(ui, "User name");
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("DOMAIN\\user, or the email address")));
                 user_agent_field(ui, t, w, &mut f.user_agent);
+                oidc_fields(ui, t, w, &mut f.oidc, &mut f.oidc_issuer, &mut f.oidc_client_id);
                 checking::under(ui, t, &said, Field::Incoming);
                 return;
             }
@@ -402,7 +408,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && !f.graph
         && !consumer
         && !f.email.trim().is_empty()
-        && !f.password.is_empty()
+        // A password, or the organisation's sign-in page with both its fields checked.
+        && (!f.password.is_empty() || f.oidc_ready())
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.

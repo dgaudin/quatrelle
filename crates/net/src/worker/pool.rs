@@ -336,6 +336,11 @@ impl Pool {
                 }
             }
             Job::SignIn { account } => self.sign_in(account),
+            // The organisation sign-in page or client id changed: the kept sign-in (the refresh
+            // token in the keychain) is no good for the new one — forgotten, not asked again.
+            Job::ForgetSignIn { account } => {
+                self.creds.delete(&account);
+            }
             Job::Discover { email } => {
                 let sink = self.sink.clone();
                 let spawned = std::thread::Builder::new().name("mail-discover".into()).spawn(move || {

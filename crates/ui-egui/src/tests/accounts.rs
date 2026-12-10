@@ -11,6 +11,7 @@ pub(super) mod checking;
 mod connections;
 mod importing;
 mod nextcloud;
+mod oidc;
 mod pgp;
 mod read_receipts;
 mod recovering;
