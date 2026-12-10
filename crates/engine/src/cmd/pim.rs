@@ -208,7 +208,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#).asks_when(attendees_given),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#).asks_when(attendees_given),
         CommandSpec::new("event.move", "Move event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let occurrence = p::i64(v, "occurrence");
@@ -243,7 +243,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             s.move_event(&uid, occurrence, start, end, p::bool(v, "send").unwrap_or(true))
         })
-        .params(r#"{"uid": string, "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone()));
@@ -290,7 +290,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
             .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
             .when(has_reading).asks(),
@@ -301,7 +301,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             s.respond_to_event(&uid, p::req_str(v, "answer")?)
         })
-        .params(r#"{"uid": string, "answer": "accepted"|"tentative"|"declined"}"#).asks(),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "answer": "accepted"|"tentative"|"declined"}"#).asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))

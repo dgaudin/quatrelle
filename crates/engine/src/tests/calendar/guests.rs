@@ -86,3 +86,48 @@ fn a_meeting_with_a_guest_is_still_announced() {
     assert!(shown.organized);
     done(s);
 }
+
+/// A meeting two of the user's accounts each have a copy of (one organizes it, the other is
+/// invited to): what's done to a copy is done to that one, named by its account, and the one
+/// meant when none is named is always the first account's, not whichever a map gave first.
+#[test]
+fn each_accounts_copy_of_a_meeting_is_its_own() {
+    let mut s = sample_session("two-copies");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    let made = s
+        .run("event.create", &json!({"account": "sample", "summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": "ana@studio.example"}))
+        .unwrap();
+    s.take_jobs();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let me = s.account("sample").unwrap().config.email.clone();
+    // The sample account's copy a guest's: the organizer is the desk account.
+    for e in s.pim.get_mut("sample").unwrap().events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.organizer = Some(Attendee { email: "desk@studio.example".into(), ..Default::default() });
+        e.event.attendees.push(Attendee { email: me.clone(), partstat: "ACCEPTED".into(), ..Default::default() });
+        e.event.sequence = 2;
+    }
+    let mut theirs = s.find_event(&uid).unwrap().1.clone();
+    theirs.calendar = s.pim.get(&desk).and_then(|p| p.default_calendar()).map(|c| c.id.clone()).unwrap_or_default();
+    s.pim_mut(&desk).events.push(theirs);
+    for _ in 0..20 {
+        assert_eq!(s.find_event(&uid).map(|(a, _)| a), Some("sample"), "the first account's, every time");
+    }
+    assert_eq!(s.find_event_in(Some(&desk), &uid).map(|(a, _)| a), Some(desk.as_str()));
+    assert_eq!(s.find_event_in(Some("nowhere"), &uid).map(|(a, _)| a), Some("sample"), "one it isn't in: the first");
+    // The organizer's copy changed: a new version there, the guest's copy as it was.
+    s.run("event.update", &json!({"account": desk, "uid": uid, "summary": "Mix, longer"})).unwrap();
+    let copy = |s: &Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| (e.event.summary.clone(), e.event.sequence)).unwrap();
+    assert_eq!(copy(&s, &desk), ("Mix, longer".to_string(), 3));
+    assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 2));
+    // The guest's copy: its own privacy, its version kept.
+    s.run("event.update", &json!({"account": "sample", "uid": uid, "private": true})).unwrap();
+    let private = |s: &Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| e.event.private).unwrap();
+    assert!(private(&s, "sample") && !private(&s, &desk));
+    assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 3), "its own change, its own copy");
+    // Deleted from the guest's account alone; the organizer's copy stays.
+    s.run("event.delete", &json!({"account": "sample", "uid": uid, "notify": false})).unwrap();
+    assert!(s.find_event_in(Some(&desk), &uid).is_some());
+    assert!(s.pim.get("sample").is_some_and(|p| !p.events.iter().any(|e| e.event.uid == uid)));
+    done(s);
+}

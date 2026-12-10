@@ -528,10 +528,38 @@ impl Session {
         u8::try_from(h % 8).unwrap_or(0)
     }
 
-    /// The event (master, not an instance) with a uid, and its account.
+    /// The event (master, not an instance) with a uid, and its account: the copy of the account
+    /// the command running names (its `account`), when two of the user's accounts each have one.
     pub fn find_event(&self, uid: &str) -> Option<(&str, &StoredEvent)> {
-        let (account, at) = self.find_event_index(uid)?;
+        let (account, at) = self.find_event_index_in(self.event_account.as_deref(), uid)?;
         Some((account, self.pim.get(account)?.events.get(at)?))
+    }
+
+    /// The event with a uid in `account` when it has it, else the first account's that has it,
+    /// in the accounts' order: a meeting one of the user's accounts organizes and another is
+    /// invited to is in both accounts' calendars, each copy its own (upstream #429).
+    pub fn find_event_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, &StoredEvent)> {
+        let (a, at) = self.find_event_index_in(account, uid)?;
+        Some((a, self.pim.get(a)?.events.get(at)?))
+    }
+
+    /// Each account's calendars and address books, `first`'s first, then in the accounts' order
+    /// (the map's own order changes from run to run), then any left, by name.
+    pub(crate) fn pim_in_order(&self, first: Option<&str>) -> Vec<(&str, &quatrelle_model::pim::Pim)> {
+        let mut out: Vec<(&str, &quatrelle_model::pim::Pim)> = Vec::with_capacity(self.pim.len());
+        let ids = first.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
+        for id in ids {
+            if let Some((a, p)) = self.pim.get_key_value(id)
+                && !out.iter().any(|(x, _)| *x == a.as_str())
+            {
+                out.push((a.as_str(), p));
+            }
+        }
+        let mut rest: Vec<(&str, &quatrelle_model::pim::Pim)> =
+            self.pim.iter().map(|(a, p)| (a.as_str(), p)).filter(|(a, _)| !out.iter().any(|(x, _)| x == a)).collect();
+        rest.sort_by(|x, y| x.0.cmp(y.0));
+        out.extend(rest);
+        out
     }
 
     /// Where the event a dialog names is: its account and its place in that account's list.
@@ -545,12 +573,20 @@ impl Session {
     /// A meeting is under one UID in the user's calendar and in each colleague's shared calendar
     /// that has it: the user's own copy is the one meant. The first one found was taken, a
     /// colleague's copy as often as not — moved, or deleted, in a calendar the user may change.
+    /// When two of the user's accounts each have a copy, the one of `account` is the one meant
+    /// (upstream #429): `find_event_in`.
     pub(super) fn find_event_index(&self, uid: &str) -> Option<(&str, usize)> {
+        self.find_event_index_in(self.event_account.as_deref(), uid)
+    }
+
+    /// As [`Session::find_event_index`], of `account`'s copy when it has one, else the first
+    /// account's that has it, in the accounts' order.
+    pub(super) fn find_event_index_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, usize)> {
         let own = |e: &StoredEvent| own_calendar(&e.calendar);
         let exact = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id.is_none();
         for mine in [true, false] {
             let hit = |e: &StoredEvent| exact(e) && own(e) == mine;
-            if let Some(found) = self.pim.iter().find_map(|(a, p)| p.events.iter().position(hit).map(|at| (a.as_str(), at))) {
+            if let Some(found) = self.pim_in_order(account).into_iter().find_map(|(a, p)| p.events.iter().position(hit).map(|at| (a, at))) {
                 return Some(found);
             }
         }
@@ -560,7 +596,7 @@ impl Session {
         let (base, _) = uid.split_once('#')?;
         for mine in [true, false] {
             let mut found: Option<(&str, usize)> = None;
-            for (account, p) in &self.pim {
+            for (account, p) in self.pim_in_order(account) {
                 for (at, e) in p.events.iter().enumerate() {
                     if e.event.recurrence_id.is_some() || e.event.uid.split('#').next() != Some(base) || own(e) != mine {
                         continue;
@@ -569,7 +605,7 @@ impl Session {
                     if found.is_some() {
                         return None;
                     }
-                    found = Some((account.as_str(), at));
+                    found = Some((account, at));
                 }
             }
             if found.is_some() {

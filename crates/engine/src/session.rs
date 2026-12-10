@@ -536,6 +536,9 @@ pub struct Session {
     pub print_paper: quatrelle_print::Paper,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
+    /// The account the command running names (its `account`): whose copy of an event it acts on,
+    /// when two of the user's accounts each have one (upstream #429; [`Session::find_event`]).
+    pub(crate) event_account: Option<String>,
     /// A vote on its way: the message and the choice.
     pub vote_sending: Option<(MessageKey, String)>,
     /// Each account's calendars and address books.
@@ -665,7 +668,12 @@ impl Session {
         let params = self.folders_as_kept(params);
         // What the views set, before: a change the command makes is the view shown's.
         let marks = (!crate::cmd::manages_views(id)).then(|| self.view_marks());
+        // An event's copy in the account the command names (its `account`), for what it does; a
+        // command it runs keeps it, unless it names its own.
+        let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
+        let was = std::mem::replace(&mut self.event_account, named);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, &params)));
+        self.event_account = was;
         match result {
             Ok(r) => {
                 if let Some(marks) = marks

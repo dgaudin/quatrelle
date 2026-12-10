@@ -191,6 +191,7 @@ impl Session {
             print_fallbacks: Vec::new(),
             print_paper: quatrelle_print::Paper::A4,
             open_urls: Vec::new(),
+            event_account: None,
             vote_sending: None,
             pim: HashMap::new(),
             pim_unread: HashSet::new(),
