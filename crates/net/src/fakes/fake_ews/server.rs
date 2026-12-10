@@ -152,8 +152,23 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 403, &[], b"Forbidden");
             continue;
         }
-        let basic = shared.lock().unwrap().basic;
-        if basic {
+        let (basic, bearer) = {
+            let d = shared.lock().unwrap();
+            (d.basic, d.bearer)
+        };
+        if bearer {
+            // A bearer-only server (grommunio's oidc mode): anything but `Bearer …` is refused
+            // with a Bearer challenge; Basic and NTLM are never accepted.
+            let token = auth.get(..7).filter(|p| p.eq_ignore_ascii_case("bearer ")).map(|_| auth[7..].trim().to_string());
+            match token {
+                Some(t) if !t.is_empty() => shared.lock().unwrap().bearer_seen.push(t),
+                _ => {
+                    shared.lock().unwrap().bearer_refusals += 1;
+                    respond(&mut s, chunked, 401, &[("WWW-Authenticate", "Bearer realm=\"x\"".into())], b"");
+                    continue;
+                }
+            }
+        } else if basic {
             let expected = format!("Basic {}", crate::imap::base64(format!("{DOMAIN}\\{USER}:{PASSWORD}").as_bytes()));
             if auth != expected {
                 respond(&mut s, chunked, 401, &[("WWW-Authenticate", "Basic realm=\"x\"".into())], b"");

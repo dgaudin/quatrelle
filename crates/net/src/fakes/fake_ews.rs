@@ -82,6 +82,14 @@ pub struct Data {
     pub oof: (String, String, String, String, String, String),
     /// Sign in with Basic instead of NTLM.
     pub basic: bool,
+    /// Sign in with a bearer token instead (an OpenID Connect account): any `Bearer …` is
+    /// taken, anything else (no header, Basic, NTLM) is refused with a `Bearer` challenge.
+    /// The tokens seen and the refusals are counted, never written anywhere.
+    pub bearer: bool,
+    /// The bearer tokens each request carried, in order (test memory only).
+    pub bearer_seen: Vec<String>,
+    /// How many requests were refused 401 for want of the bearer token.
+    pub bearer_refusals: usize,
     /// Answer every request with a chunked body, in pieces of seven bytes.
     pub chunked: bool,
     /// Operations asked for, in order.
@@ -502,6 +510,9 @@ impl Default for Data {
             scopes: Vec::new(),
             agents: Vec::new(),
             authorizations: Vec::new(),
+            bearer: false,
+            bearer_seen: Vec::new(),
+            bearer_refusals: 0,
             only_agent: None,
             slow_sync: None,
             sync_gate: None,

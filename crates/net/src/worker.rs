@@ -140,15 +140,38 @@ struct Handle {
 
 /// What an account signs in with, shared by its connections: the password or refresh token, and
 /// the current access token (refreshed by one, used by both).
-struct Auth {
+pub(crate) struct Auth {
     secret: String,
     access: Option<crate::oauth::Tokens>,
+    /// An OpenID Connect account's issuer discovery, read once per background connection and
+    /// kept in memory only (nothing is written): the provider is rebuilt from it for each
+    /// refresh.
+    discovery: Option<crate::oauth::oidc::Discovery>,
 }
 
 impl Auth {
     fn shared(secret: impl Into<String>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: secret.into(), access: None }))
+        Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None }))
     }
+
+    /// A sign-in holding this refresh token and this access token already (one that ran out
+    /// overnight), for tests.
+    #[cfg(test)]
+    pub(crate) fn held(secret: &str, access: Option<crate::oauth::Tokens>) -> Arc<Mutex<Auth>> {
+        Arc::new(Mutex::new(Auth { secret: secret.into(), access, discovery: None }))
+    }
+}
+
+/// A worker on `pool`'s sink, for tests outside this module.
+#[cfg(test)]
+pub(crate) fn worker_on(acc: AccountConfig, auth: Arc<Mutex<Auth>>, store: Store, pool: &Pool) -> Worker {
+    Worker::new(acc, auth, store, pool.sink.clone(), SyncOptions::default())
+}
+
+/// [`Worker::connect`], for tests outside this module.
+#[cfg(test)]
+pub(crate) fn connect_for_test(w: &mut Worker) -> crate::Result<()> {
+    w.connect()
 }
 
 /// Queue a job, unless it's a folder to read that is waiting already (a few messages sent in a
@@ -403,7 +426,7 @@ enum Conn {
     Pop,
 }
 
-struct Worker {
+pub(crate) struct Worker {
     acc: AccountConfig,
     auth: Arc<Mutex<Auth>>,
     /// Set on an account's second connection: the main one's queue, for what this one leaves to

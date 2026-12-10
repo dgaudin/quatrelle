@@ -41,6 +41,17 @@ impl Client {
         Ok(c)
     }
 
+    /// A session signed in with a bearer token (an OpenID Connect account): every request
+    /// carries `Authorization: Bearer <token>`, no handshake, and Basic or NTLM is never tried.
+    /// Checked with the Inbox, like [`Client::connect`].
+    pub fn connect_bearer(url: &str, user: &str, token: &str, email: &str, agent: Option<&str>) -> Result<Client> {
+        let c = Client::new(url, user, "", email)?.with_agent(agent);
+        c.set_bearer(token);
+        *c.scheme.borrow_mut() = Scheme::Bearer;
+        c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
+        Ok(c)
+    }
+
     /// Send on the kept connection, a new one opened when there's none (or it can't be used).
     /// `fresh` false: only on the connection there is (an NTLM answer must go on the connection
     /// that was challenged). `Err((e, again))`: `again` when the request failed on a connection
@@ -202,6 +213,12 @@ impl Client {
         } else if let Some(mailbox) = self.anchor.borrow().as_ref() {
             base = base.header("X-AnchorMailbox", mailbox);
         }
+        // A bearer session carries its token on every request, from the first.
+        if *self.scheme.borrow() == Scheme::Bearer
+            && let Some(t) = self.bearer.borrow().as_ref()
+        {
+            base = base.header("Authorization", &format!("Bearer {t}"));
+        }
         // An NTLM sign-in begins with no other request of this program's to the server begun
         // meanwhile, from any of its connections ([`Gate`]), until its answer to the challenge is
         // sent; the first request of a connection that doesn't know how to sign in yet (the
@@ -229,7 +246,7 @@ impl Client {
             let signing_in = matches!(scheme, Scheme::Ntlm(_)) && !was_signed_in;
             // Out until this try's answer is read (dropped with the loop's turn): a sign-in waits
             // for it (issue #372).
-            let _out = if !signing_in && scheme != Scheme::Unknown {
+            let _out = if !signing_in && !matches!(scheme, Scheme::Unknown | Scheme::Bearer) {
                 signing = None;
                 Some(gate.request())
             } else {
@@ -241,6 +258,7 @@ impl Client {
             // What the server made of this sign-in's answer to its challenge, when one was sent.
             let mut answered = None;
             let sent = match scheme {
+                Scheme::Bearer => self.send_on_conn(&base, true),
                 Scheme::Basic => self.send_on_conn(&base.clone().header("Authorization", &self.basic()), true),
                 Scheme::Ntlm(name) if signing_in => self.ntlm(&base, name, &gate, &mut signing).map(|(resp, verdict)| {
                     answered = verdict;
@@ -281,6 +299,11 @@ impl Client {
             attempt += 1;
             if resp.status != 401 {
                 return Ok(resp);
+            }
+            // A bearer token refused is a token refused: no other sign-in is tried for this
+            // client, and the caller refreshes the token once and replays.
+            if scheme == Scheme::Bearer {
+                return Err(NetError::Auth("the server refused the bearer token (401)".into()));
             }
             // Not signed in: learn how, once.
             let offered = Client::offered(&resp);

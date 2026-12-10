@@ -251,23 +251,53 @@ impl Worker {
     /// What to sign in with: the password, or for OAuth accounts a current access token
     /// (refreshed from the stored refresh token when needed).
     pub(super) fn secret(&mut self) -> Result<String> {
+        self.secret_within(Duration::ZERO)
+    }
+
+    /// [`secret`], keeping the held access token while it runs out later than `margin` from now
+    /// (an EWS connection signs every request with it: 120 s of margin).
+    fn secret_within(&mut self, margin: Duration) -> Result<String> {
         // Held while refreshing: the account's other connection waits for the new token rather
         // than refreshing with the same old one.
         let mut auth = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(id) = self.acc.oauth.clone() else { return Ok(auth.secret.clone()) };
         if let Some(t) = &auth.access
-            && !t.expired()
+            && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
         {
             return Ok(t.access.clone());
         }
-        let p = crate::oauth::provider_for_account(&self.acc)
-            .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?;
+        // An OpenID Connect account's provider comes from its issuer's discovery, read once per
+        // background connection and kept in memory only.
+        let p = if id == "oidc" {
+            let (issuer, client_id) = self
+                .acc
+                .oidc()
+                .ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
+            if auth.discovery.is_none() {
+                auth.discovery = Some(crate::oauth::oidc::discover(issuer)?);
+            }
+            let Some(d) = &auth.discovery else { return Err(NetError::Protocol("no discovery held".into())) };
+            crate::oauth::oidc::oidc_provider(d, client_id, true)
+        } else {
+            crate::oauth::provider_for_account(&self.acc)
+                .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
+        };
         let t = crate::oauth::refresh(&p, &auth.secret).inspect_err(|e| {
             // The refresh token itself refused: only signing in again helps.
             if matches!(e, NetError::Auth(_)) {
                 self.token_retried = true;
             }
         })?;
+        // A refresh answer that carries an ID token is re-checked without a nonce: an address
+        // other than the account's means the sign-in changed hands — sign in again.
+        if id == "oidc"
+            && let Some(id_token) = &t.id_token
+            && let Some((issuer, client_id)) = self.acc.oidc()
+            && let Err(e) = crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, self.acc.email.trim(), crate::oauth::now_unix())
+        {
+            self.token_retried = true;
+            return Err(e);
+        }
         // Some providers hand out a new refresh token each time: keep the newest.
         if let Some(r) = t.refresh.clone().filter(|r| *r != auth.secret) {
             auth.secret = r.clone();
@@ -284,13 +314,18 @@ impl Worker {
         Ok(access)
     }
 
-    /// Before each job: an OAuth account's Graph or JMAP connection carries the current access
-    /// token, refreshed when it ran out by the wall clock (or by the account's other connection).
+    /// Before each job: an OAuth account's Graph, JMAP or EWS connection carries the current
+    /// access token, refreshed when it ran out by the wall clock (or by the account's other
+    /// connection). EWS signs every request with the bearer token: 120 s of margin.
     pub(super) fn fresh_token(&mut self) {
-        if self.acc.oauth.is_none() || !matches!(self.conn, Some(Conn::Graph(_) | Conn::Jmap(_))) {
+        if self.acc.oauth.is_none() {
             return;
         }
-        match self.secret() {
+        let margin = if matches!(self.conn, Some(Conn::Ews(_))) { Duration::from_secs(120) } else { Duration::ZERO };
+        if !matches!(self.conn, Some(Conn::Graph(_) | Conn::Jmap(_) | Conn::Ews(_))) {
+            return;
+        }
+        match self.secret_within(margin) {
             Ok(t) => self.use_token(&t),
             Err(e) => self.failed(e),
         }
@@ -308,6 +343,7 @@ impl Worker {
         match self.conn.as_mut() {
             Some(Conn::Graph(c)) => c.set_token(token),
             Some(Conn::Jmap(c)) => c.set_bearer(token),
+            Some(Conn::Ews(c)) => c.set_bearer(token),
             _ => {}
         }
     }
@@ -437,7 +473,12 @@ impl Worker {
         }
         if self.acc.ews.is_some() {
             let url = ews_url(&self.acc, &self.store, &user, &secret, self.removals)?;
-            let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?;
+            // An OpenID Connect account signs EWS in with the bearer token, never a password.
+            let c = if self.acc.oauth.as_deref() == Some("oidc") {
+                crate::ews::Client::connect_bearer(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?
+            } else {
+                crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?
+            };
             c.set_shared(&self.acc.shared_mailboxes);
             self.conn = Some(Conn::Ews(Box::new(c)));
             self.backoff = Duration::from_secs(5);
@@ -620,7 +661,11 @@ pub(super) fn connect_for_sync(acc: &AccountConfig, store: &Store, secret: &str,
     }
     if acc.ews.is_some() {
         let url = connect::ews_url(acc, store, &user, secret, seen)?;
-        let c = crate::ews::Client::connect(&url, &user, secret, &acc.email)?;
+        let c = if acc.oauth.as_deref() == Some("oidc") {
+            crate::ews::Client::connect_bearer(&url, &user, secret, &acc.email, acc.user_agent.as_deref())?
+        } else {
+            crate::ews::Client::connect(&url, &user, secret, &acc.email)?
+        };
         c.set_shared(&acc.shared_mailboxes);
         return Ok(Conn::Ews(Box::new(c)));
     }

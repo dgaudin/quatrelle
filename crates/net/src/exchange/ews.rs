@@ -78,6 +78,9 @@ enum Scheme {
     Basic,
     /// NTLM, under the name the server offered (`NTLM` or `Negotiate`).
     Ntlm(&'static str),
+    /// A bearer token (an OpenID Connect account's): every request carries it, no handshake,
+    /// and Basic or NTLM is never tried for this client.
+    Bearer,
 }
 
 /// A connection kept open, and whether NTLM signed it in. They go together: a sign-in noted
@@ -141,6 +144,8 @@ pub struct Client {
     password: String,
     conn: RefCell<Option<Kept>>,
     scheme: RefCell<Scheme>,
+    /// The bearer token (scheme [`Scheme::Bearer`]); never logged.
+    bearer: RefCell<Option<String>>,
     /// The account's own address (automatic replies are asked for by it).
     email: String,
     /// The public folder mailbox requests are routed to (`X-AnchorMailbox` and
@@ -312,6 +317,7 @@ impl Client {
             password: password.to_string(),
             conn: RefCell::new(None),
             scheme: RefCell::new(Scheme::Unknown),
+            bearer: RefCell::new(None),
             email: email.to_string(),
             route: RefCell::new(None),
             pf_mailboxes: RefCell::new(HashMap::new()),
@@ -358,6 +364,7 @@ impl Client {
             password: self.password.clone(),
             conn: RefCell::new(None),
             scheme: self.scheme.clone(),
+            bearer: self.bearer.clone(),
             email: self.email.clone(),
             route: self.route.clone(),
             pf_mailboxes: self.pf_mailboxes.clone(),
@@ -448,6 +455,12 @@ impl Client {
     pub fn with_agent(mut self, agent: Option<&str>) -> Client {
         self.user_agent = agent.and_then(quatrelle_model::user_agent);
         self
+    }
+
+    /// The bearer token this session signs every request with ([`Scheme::Bearer`]); never
+    /// logged, never sent anywhere but this session's URL.
+    pub fn set_bearer(&self, token: &str) {
+        *self.bearer.borrow_mut() = Some(token.to_string());
     }
 }
 
