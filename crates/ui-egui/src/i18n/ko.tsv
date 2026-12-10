@@ -925,12 +925,8 @@
 	{email} will be removed from Quatrelle. Nothing is deleted on the server.	{email}이(가) Quatrelle에서 제거됩니다. 서버에서는 아무것도 삭제되지 않습니다.
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email}이(가) Quatrelle에서 제거됩니다. 데이터 파일 {file}은(는) Quatrelle Files 폴더에 남으며, 파일 › 열기 및 내보내기에서 열면 메일을 다시 볼 수 있습니다.
 	{email} will be removed from Quatrelle.	{email}이(가) Quatrelle에서 제거됩니다.
-
 # The Archive folder, where the plain entry is the command.
-folder	Archive	보관함
-
 # A month's full name, where it differs from its short form.
-month	May	5월
 	Sending your vote: {choice}…	투표를 보내는 중: {choice}…
 	You voted: {choice}. Another button sends a new vote.	투표함: {choice}. 다른 버튼을 누르면 새로 투표합니다.
 	The sender asks for a vote. Choose your answer:	보낸 사람이 투표를 요청합니다. 답을 고르세요:
@@ -1769,7 +1765,6 @@ month	May	5월
 	Show Favorites at the top of the folder pane	폴더 창 맨 위에 즐겨찾기 표시
 	Drop to attach them to a new message	여기에 놓으면 새 메시지에 첨부됩니다
 	Original size	원래 크기
-
 # The engine's notices, and the wording of errors that come up to the status bar (i18n::notice, i18n::error).
 	A message couldn't be sent: {error}	메시지를 보내지 못했습니다: {error}
 	Back from snooze: {subject}	다시 알림 시간입니다: {subject}
@@ -2342,7 +2337,6 @@ folder	Online Archive	온라인 보관함
 	The application or directory ID in the Options can't be one	옵션의 애플리케이션 ID 또는 디렉터리 ID는 ID가 될 수 없습니다
 	The sign-in stopped unexpectedly; try again	로그인이 예기치 않게 중지되었습니다. 다시 시도하세요
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams가 이 계정의 대화를 주지 않았습니다(403): Teams에서 쓰는 계정으로 로그인하세요
-module	Conversations	대화
 	Teams: sign in again to go on	Teams: 계속하려면 다시 로그인하세요
 	Delete that copy	그 사본 삭제
 	{module}, unread: {n}	{module}, 읽지 않음: {n}
@@ -2407,10 +2401,8 @@ module	Conversations	대화
 	{n} new messages in {chats} conversations	대화 {chats}개에 새 메시지 {n}개
 # A person’s presence in Teams.
 presence	Available	연락 가능
-presence	Busy	바쁨
 presence	Away	자리 비움
 presence	Do not disturb	방해 금지
-presence	Offline	오프라인
 	Show this calendar	이 일정표 표시
 	Show only this calendar	이 일정표만 표시
 	Overlay	겹쳐 보기
@@ -3195,7 +3187,6 @@ presence	Offline	오프라인
 	Add name details	이름 세부 정보 추가
 	Add web page	웹 페이지 추가
 	Add IM address	메신저 주소 추가
-kind	Home	집
 	Open the message	메시지 열기
 	Other categories	기타 범주
 	the message this task was made from isn't on this computer	이 작업을 만든 메시지가 이 컴퓨터에 없습니다
@@ -3421,3 +3412,6 @@ kind	Home	집
 	This file isn't on the server any more	이 파일은 더 이상 서버에 없습니다
 	Too many files are going up or down: wait for one to end	전송 중인 파일이 너무 많습니다. 하나가 끝날 때까지 기다리세요
 	{name} was saved	{name}을(를) 저장했습니다
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	서버가 새 제목의 사본이 간 곳을 알려 주지 않아 메시지를 그대로 두었습니다
+	Show all	모두 보기
+	Show fewer	간단히 보기

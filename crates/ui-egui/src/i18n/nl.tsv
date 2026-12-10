@@ -795,8 +795,6 @@
 	Whose calendar? It opens read-only beside yours, when they've shared it with you in Exchange.	Van wie is de agenda? Hij wordt alleen-lezen naast de jouwe geopend, als die persoon hem in Exchange met je heeft gedeeld.
 	read-only	alleen-lezen
 	Public Folders	Openbare mappen
-folder	Archive	Archief
-month	May	mei
 	Copy the whole message	Het hele bericht kopiëren
 	Existing data file (optional)	Bestaand gegevensbestand (optioneel)
 	Mail from an old .pst or .quatrelle file comes in first	E-mail uit een oud .pst- of .quatrelle-bestand komt eerst binnen
@@ -869,7 +867,6 @@ month	May	mei
 	Everyone you've written to or heard from, and your contacts	Iedereen aan wie u hebt geschreven of van wie u iets hebt ontvangen, en uw contactpersonen
 	Hide {calendar}	{calendar} verbergen
 	Write your signature, or paste it…	Typ uw handtekening of plak deze…
-
 	Sending your vote: {choice}…	Uw stem wordt verzonden: {choice}…
 	You voted: {choice}. Another button sends a new vote.	U hebt gestemd: {choice}. Een andere knop verstuurt een nieuwe stem.
 	The sender asks for a vote. Choose your answer:	De afzender vraagt om een stem. Kies uw antwoord:
@@ -1766,7 +1763,6 @@ month	May	mei
 	Show Favorites at the top of the folder pane	Favorieten bovenaan het mappenvenster tonen
 	Drop to attach them to a new message	Laat ze hier los om ze aan een nieuw bericht toe te voegen
 	Original size	Oorspronkelijke grootte
-
 # The engine's notices, and the wording of errors that come up to the status bar (i18n::notice, i18n::error).
 	A message couldn't be sent: {error}	Een bericht kon niet worden verzonden: {error}
 	Back from snooze: {subject}	Uitstel voorbij: {subject}
@@ -2061,7 +2057,6 @@ folder	Conflicts	Conflicten
 	Add one in its account settings to send mail.	Voeg er een toe in de accountinstellingen om e-mail te verzenden.
 	{subject}: not sent, this account can't send mail	{subject}: niet verzonden, dit account kan geen e-mail verzenden
 	View message source	Berichtbron weergeven
-menu	View	Weergeven
 	{n} messages selected	{n} berichten geselecteerd
 	{subject} – Message source	{subject} – Berichtbron
 	Whole message	Heel bericht
@@ -2340,7 +2335,6 @@ folder	Online Archive	Online-archief
 	The application or directory ID in the Options can't be one	De toepassings- of map-ID in de Opties kan geen ID zijn
 	The sign-in stopped unexpectedly; try again	De aanmelding stopte onverwacht; probeer het opnieuw
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams gaf de gesprekken van dit account niet (403): meld je aan met het account dat je voor Teams gebruikt
-module	Conversations	Gesprekken
 	Teams: sign in again to go on	Teams: meld je opnieuw aan om verder te gaan
 	Delete that copy	Die kopie verwijderen
 	{module}, unread: {n}	{module}, ongelezen: {n}
@@ -2405,10 +2399,8 @@ module	Conversations	Gesprekken
 	{n} new messages in {chats} conversations	{n} nieuwe berichten in {chats} gesprekken
 # A person’s presence in Teams.
 presence	Available	Beschikbaar
-presence	Busy	Bezet
 presence	Away	Afwezig
 presence	Do not disturb	Niet storen
-presence	Offline	Offline
 	Show this calendar	Deze agenda weergeven
 	Show only this calendar	Alleen deze agenda weergeven
 	Overlay	Over elkaar
@@ -3193,7 +3185,6 @@ presence	Offline	Offline
 	Add name details	Naamgegevens toevoegen
 	Add web page	Webpagina toevoegen
 	Add IM address	Chatadres toevoegen
-kind	Home	Privé
 	Open the message	Het bericht openen
 	Other categories	Overige categorieën
 	the message this task was made from isn't on this computer	het bericht waaruit deze taak is gemaakt, staat niet op deze computer
@@ -3419,3 +3410,6 @@ kind	Home	Privé
 	This file isn't on the server any more	Dit bestand staat niet meer op de server
 	Too many files are going up or down: wait for one to end	Er worden te veel bestanden overgedragen: wacht tot er een klaar is
 	{name} was saved	{name} is opgeslagen
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	de server zei niet waar de kopie met het nieuwe onderwerp heen ging, dus het bericht is gebleven zoals het was
+	Show all	Alles tonen
+	Show fewer	Minder tonen

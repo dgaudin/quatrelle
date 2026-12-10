@@ -422,3 +422,77 @@ fn a_message_makes_an_event_or_a_task_from_the_more_menu() {
     assert!(f.description.contains("Dear artists"), "{}", f.description);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A long To folds to what fits on one line with "+N more" (upstream #430); the link unfolds all
+/// the names with "Show fewer", which folds it back.
+#[test]
+fn a_long_to_folds_to_one_line_and_unfolds() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-ui-fold-to-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let to = (0..38).map(|i| format!("Person Number {i:02} Longname <p{i:02}@studio.example>")).collect::<Vec<_>>().join(", ");
+    let raw = format!(
+        "From: Studio Shop <shop@studio.example>\r\nTo: {to}\r\nSubject: Many recipients\r\n\
+         Date: Wed, 22 Oct 2026 10:00:00 +0200\r\nMessage-ID: <many@studio.example>\r\nMIME-Version: 1.0\r\n\
+         Content-Type: text/plain; charset=utf-8\r\n\r\nHello\r\n"
+    );
+    let account = quatrelle_engine::sample::SAMPLE_ACCOUNT;
+    let mut fs = store.load_folder(account, "INBOX").unwrap();
+    let uid = fs.uid_next.max(1);
+    let key = MessageKey { account: account.into(), folder: "INBOX".into(), validity: fs.validity.max(1), uid };
+    store.write_body(&key, raw.as_bytes()).unwrap();
+    let flags = quatrelle_engine::model::Flags { seen: true, ..Default::default() };
+    fs.messages.push(quatrelle_engine::mime::summary_from_full(raw.as_bytes(), key.clone(), flags, raw.len() as u32, NOW));
+    fs.uid_next = uid + 1;
+    store.save_folder(account, "INBOX", &fs).unwrap();
+    let s = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut a = MailApp::new(s, Box::new(NullBackend), Box::new(NullServices(NOW)));
+    a.session.apply(MailEvent::FolderChanged { account: account.into(), folder: "INBOX".into() });
+    a.run("folder.open", json!({"account": account, "folder": "INBOX"}));
+    a.run("list.open", json!({"key": key.to_id()}));
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1200.0, 1600.0);
+    let texts = |a: &mut MailApp| {
+        frame_shapes(&ctx, a, vec![], size)
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // Folded: one line of names and "+N more", not all 38 (a few frames, until it's drawn).
+    let mut t = Vec::new();
+    for _ in 0..10 {
+        t = texts(&mut a);
+    }
+    let more = t.iter().find(|x| x.starts_with('+') && x.contains("more")).unwrap_or_else(|| panic!("{t:?}"));
+    let shown = t.iter().filter(|x| x.starts_with("Person Number")).count();
+    assert!((1..38).contains(&shown), "shown={shown} more={more}");
+    // Unfold: click "+N more".
+    let at = frame_shapes(&ctx, &mut a, vec![], size)
+        .into_iter()
+        .find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text() == more.as_str() => Some(t.pos),
+            _ => None,
+        })
+        .unwrap();
+    click_at(&ctx, &mut a, at, 1, size);
+    let t = texts(&mut a);
+    let shown_after = t.iter().filter(|x| x.starts_with("Person Number")).count();
+    assert!(shown_after > shown, "unfolded: {shown} -> {shown_after}");
+    assert!(t.iter().any(|x| x == "Show fewer"), "{t:?}");
+    // Fold back.
+    let at = frame_shapes(&ctx, &mut a, vec![], size)
+        .into_iter()
+        .find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text() == "Show fewer" => Some(t.pos),
+            _ => None,
+        })
+        .unwrap();
+    click_at(&ctx, &mut a, at, 1, size);
+    let t = texts(&mut a);
+    assert!(t.iter().any(|x| x.starts_with('+') && x.contains("more")) && t.iter().filter(|x| x.starts_with("Person Number")).count() < 38, "{t:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

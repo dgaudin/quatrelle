@@ -374,7 +374,6 @@
 	• List	• Lista
 	Select a message to read it	Selecciona un mensaje para leerlo
 	Quatrelle – Sample mailbox	Quatrelle – Buzón de ejemplo
-
 	Mail server	Servidor de correo
 	IMAP and SMTP	IMAP y SMTP
 	JMAP	JMAP
@@ -926,12 +925,8 @@
 	{email} will be removed from Quatrelle. Nothing is deleted on the server.	{email} se quitará de Quatrelle. No se elimina nada del servidor.
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email} se quitará de Quatrelle. Su archivo de datos, {file}, se queda en la carpeta Quatrelle Files: ábrelo desde Archivo › Abrir y exportar para volver a ver su correo.
 	{email} will be removed from Quatrelle.	{email} se quitará de Quatrelle.
-
 # The Archive folder, where the plain entry is the command.
-folder	Archive	Archivo
-
 # A month's full name, where it differs from its short form.
-month	May	mayo
 	Sending your vote: {choice}…	Enviando su voto: {choice}…
 	You voted: {choice}. Another button sends a new vote.	Ha votado: {choice}. Otro botón envía un voto nuevo.
 	The sender asks for a vote. Choose your answer:	El remitente pide un voto. Elija su respuesta:
@@ -1770,7 +1765,6 @@ month	May	mayo
 	Show Favorites at the top of the folder pane	Mostrar Favoritos arriba del panel de carpetas
 	Drop to attach them to a new message	Suéltalos aquí para adjuntarlos a un mensaje nuevo
 	Original size	Tamaño original
-
 # The engine's notices, and the wording of errors that come up to the status bar (i18n::notice, i18n::error).
 	A message couldn't be sent: {error}	No se pudo enviar un mensaje: {error}
 	Back from snooze: {subject}	Terminó el aplazamiento: {subject}
@@ -2065,7 +2059,6 @@ folder	Conflicts	Conflictos
 	Add one in its account settings to send mail.	Agregue uno en la configuración de la cuenta para enviar correo.
 	{subject}: not sent, this account can't send mail	{subject}: no enviado, esta cuenta no puede enviar correo
 	View message source	Ver el código fuente del mensaje
-menu	View	Ver
 	{n} messages selected	{n} mensajes seleccionados
 	{subject} – Message source	{subject} – Código fuente del mensaje
 	Whole message	Mensaje completo
@@ -2344,7 +2337,6 @@ folder	Online Archive	Archivo en línea
 	The application or directory ID in the Options can't be one	El Id. de aplicación o de directorio de las Opciones no puede ser uno
 	The sign-in stopped unexpectedly; try again	El inicio de sesión se detuvo de forma inesperada; vuelva a intentarlo
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams no dio las conversaciones de esta cuenta (403): inicie sesión con la cuenta que usa en Teams
-module	Conversations	Conversaciones
 	Teams: sign in again to go on	Teams: vuelva a iniciar sesión para continuar
 	Delete that copy	Eliminar esa copia
 	{module}, unread: {n}	{module}, sin leer: {n}
@@ -2409,10 +2401,8 @@ module	Conversations	Conversaciones
 	{n} new messages in {chats} conversations	{n} mensajes nuevos en {chats} conversaciones
 # A person’s presence in Teams.
 presence	Available	Disponible
-presence	Busy	Ocupado
 presence	Away	Ausente
 presence	Do not disturb	No molestar
-presence	Offline	Desconectado
 	Show this calendar	Mostrar este calendario
 	Show only this calendar	Mostrar solo este calendario
 	Overlay	Superponer
@@ -3197,7 +3187,6 @@ presence	Offline	Desconectado
 	Add name details	Añadir detalles del nombre
 	Add web page	Añadir página web
 	Add IM address	Añadir dirección de chat
-kind	Home	Particular
 	Open the message	Abrir el mensaje
 	Other categories	Otras categorías
 	the message this task was made from isn't on this computer	el mensaje del que se creó esta tarea no está en este equipo
@@ -3423,3 +3412,6 @@ kind	Home	Particular
 	This file isn't on the server any more	Este archivo ya no está en el servidor
 	Too many files are going up or down: wait for one to end	Hay demasiados archivos en transferencia: espere a que termine alguno
 	{name} was saved	{name} se ha guardado
+	the server didn't say where the copy with the new subject went, so the message was kept as it was	el servidor no indicó adónde fue la copia con el nuevo asunto, así que el mensaje se conservó tal cual
+	Show all	Mostrar todo
+	Show fewer	Mostrar menos
