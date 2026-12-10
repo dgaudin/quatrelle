@@ -643,20 +643,25 @@ mod tests {
     }
 
     /// A picture of a 4K window leaves the window's thread at once (egui-wgpu hands it over
-    /// there): its PNG and base64 are made elsewhere, and still answered.
+    /// there): the very picture is passed on, uncopied and unanswered, and its PNG and base64
+    /// are made on the pictures' thread, which answers. Shown by what is handed over, not timed:
+    /// a shared runner can stall any thread past a time limit.
     #[test]
     fn a_picture_of_the_window_is_encoded_off_its_thread() {
         let image = egui::ColorImage::filled([3840, 2160], egui::Color32::from_rgb(20, 90, 160));
         let image = Arc::new(image);
         let shots = AtomicUsize::new(1);
         let encoding = Arc::new(AtomicUsize::new(0));
-        let pictures = spawn_pictures(Arc::clone(&encoding)).expect("a thread");
+        let (handed, held) = channel::<Picture>();
         let (req, rx) = ControlRequest::new("ui.screenshot", json!({}));
-        let started = Instant::now();
-        picture_taken(&shots, &encoding, &pictures, req, image);
-        let spent = started.elapsed();
-        assert!(spent < Duration::from_millis(50), "{spent:?} on the window's thread");
+        picture_taken(&shots, &encoding, &handed, req, Arc::clone(&image));
         assert_eq!(shots.load(Ordering::Acquire), 0);
+        assert_eq!(encoding.load(Ordering::Acquire), 1, "counted as being encoded");
+        let (req, passed) = held.try_recv().expect("handed over before it returns");
+        assert!(Arc::ptr_eq(&passed, &image), "the very picture, not a copy");
+        assert!(matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)), "nothing answered on the window's thread");
+        let pictures = spawn_pictures(Arc::clone(&encoding)).expect("a thread");
+        pictures.send((req, passed)).expect("the pictures' thread");
         let answer = rx.recv_timeout(Duration::from_secs(120)).expect("answered");
         let size = (answer["result"]["width"].as_u64(), answer["result"]["height"].as_u64());
         assert_eq!(size, (Some(3840), Some(2160)), "{}", answer.to_string().chars().take(200).collect::<String>());
