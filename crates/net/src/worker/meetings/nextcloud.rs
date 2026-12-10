@@ -22,6 +22,9 @@ type Answer<T> = std::result::Result<T, NextcloudError>;
 const POLL_EVERY: Duration = Duration::from_secs(2);
 /// How long it is waited for: the life of Nextcloud's Login Flow token.
 const SIGN_IN_WAIT: Duration = Duration::from_secs(20 * 60);
+/// How many of its polls in a row may get no answer (the connection failed or was cut) before
+/// it gives up.
+const POLL_CUTS: usize = 5;
 
 /// Makes the client of an account's Nextcloud server, signed in when the keychain keeps its app
 /// password; `None` when the account has no usable server. Production's is [`client_of`]; the
@@ -101,7 +104,7 @@ impl Pool {
         self.nextcloud_jobs.stop_sign_in(&account.id);
         self.nextcloud_jobs.sign_ins.insert(account.id.clone(), stop.clone());
         let (sink, creds, client, polling) = (self.sink.clone(), self.creds.clone(), self.nextcloud_jobs.client.clone(), self.nextcloud_jobs.polling);
-        let id = account.id.clone();
+        let (id, server) = (account.id.clone(), account.nextcloud.clone().unwrap_or_default());
         let spawned = self.own_thread("nextcloud-sign-in", move || {
             let mut open = |url: &str| sink.emit(Event::OpenUrl { url: url.to_string() });
             let answer = match client(&account, creds.clone()) {
@@ -109,13 +112,13 @@ impl Pool {
                 None => Some(Err(no_server())),
             };
             match answer {
-                Some(answer) => sink.emit(signed_in(account.id, answer)),
+                Some(answer) => sink.emit(signed_in(account, answer)),
                 None => log::info!("{}: nextcloud: the sign-in in the browser was stopped", account.id),
             }
         });
         if let Err(e) = spawned {
             self.nextcloud_jobs.sign_ins.remove(&id);
-            self.sink.emit(signed_in(id, Err(NextcloudError::Failed(e.to_string()))));
+            self.sink.emit(Event::NextcloudSignedIn { account: id, server, user: None, error: Some(NextcloudError::Failed(e.to_string())) });
         }
     }
 
@@ -144,7 +147,9 @@ impl Pool {
         let error = Some(why);
         let answer = match job {
             Job::NextcloudCheck { account } => Event::NextcloudChecked { account: account.id, caps: None, error },
-            Job::NextcloudSignInPassword { account, .. } => Event::NextcloudSignedIn { account: account.id, user: None, error },
+            Job::NextcloudSignInPassword { account, .. } => {
+                Event::NextcloudSignedIn { server: account.nextcloud.unwrap_or_default(), account: account.id, user: None, error }
+            }
             Job::NextcloudSignOut { account } => {
                 self.creds.delete_secret(&account, NEXTCLOUD_SECRET);
                 Event::NextcloudSignedOut { account: account.id, error }
@@ -184,26 +189,45 @@ fn no_server() -> NextcloudError {
     NextcloudError::Failed("No Nextcloud server is set for this account".into())
 }
 
-/// The answer to a sign-in: who signed in, or why not.
-fn signed_in(account: String, answer: Answer<String>) -> Event {
+/// The answer to a sign-in on the account's server as the job named it: who signed in, or why not.
+fn signed_in(account: AccountConfig, answer: Answer<String>) -> Event {
     let (user, error) = match answer {
         Ok(user) => (Some(user), None),
         Err(e) => (None, Some(e)),
     };
-    Event::NextcloudSignedIn { account, user, error }
+    Event::NextcloudSignedIn { account: account.id, server: account.nextcloud.unwrap_or_default(), user, error }
 }
 
-/// Keep an app password in the keychain, in place of the one before.
-fn keep(account: &AccountConfig, creds: &dyn Credentials, password: &Secret) -> Answer<()> {
-    creds
-        .set_secret(account, NEXTCLOUD_SECRET, &password.0)
-        .map_err(|e| NextcloudError::Failed(format!("the sign-in couldn't be kept in the keychain: {e}")))
+/// Keep an app password in the keychain, in place of the one before, which is then revoked at
+/// the server. One the server gave (`received`) that the keychain can't keep is revoked too:
+/// nothing stays there that nobody holds. A password the user typed is theirs, never revoked.
+fn keep(account: &AccountConfig, creds: &dyn Credentials, nextcloud: &Nextcloud, login: &str, password: &Secret, received: bool) -> Answer<()> {
+    let before = kept_sign_in(account, creds);
+    if let Err(e) = creds.set_secret(account, NEXTCLOUD_SECRET, &password.0) {
+        if received {
+            revoke_unheld(account, nextcloud, login, password, "the app password the keychain couldn't keep");
+        }
+        return Err(NextcloudError::Failed(format!("the sign-in couldn't be kept in the keychain: {e}")));
+    }
+    if let Some((login, old)) = before.filter(|(_, old)| old.0 != password.0) {
+        revoke_unheld(account, nextcloud, &login, &old, "the app password replaced");
+    }
+    Ok(())
+}
+
+/// Revoke at the server an app password nobody holds any more, at best: a refusal (one the
+/// server no longer knows) is only noted.
+fn revoke_unheld(account: &AccountConfig, nextcloud: &Nextcloud, login: &str, password: &Secret, which: &str) {
+    if let Err(e) = nextcloud.revoke_app_password(login, password) {
+        log::info!("{}: nextcloud: {which} couldn't be revoked: {e}", account.id);
+    }
 }
 
 /// Sign in through the browser, on the caller's thread: start Nextcloud's Login Flow, open its
-/// page, then ask every `polling.every`, for `polling.within` at most, whether it is done. The
-/// login name, its app password kept; `None` once `stop` is set (nothing is kept then, nor
-/// answered: whoever stopped it knows).
+/// page, then ask every `polling.every`, for `polling.within` at most, whether it is done, waiting
+/// through [`POLL_CUTS`] polls in a row without an answer. The login name, its app password kept;
+/// `None` once `stop` is set, even as the answer comes (nothing is kept then, nor answered:
+/// whoever stopped it knows; an app password brought is revoked).
 fn by_browser(
     account: &AccountConfig,
     creds: &dyn Credentials,
@@ -220,18 +244,25 @@ fn by_browser(
         return None;
     }
     open(&flow.login);
-    let started = Instant::now();
+    let (started, mut cuts) = (Instant::now(), 0);
     loop {
         std::thread::sleep(polling.every);
         if stop.load(Ordering::Relaxed) {
             return None;
         }
         match nextcloud.login_flow_poll(&flow) {
-            Ok(Some((login, password))) => return Some(keep(account, creds, &password).map(|()| login)),
+            // Stopped while the answer was on its way (cancelled, another sign-in, a sign-out,
+            // the server changed): it is the stopper's to say, and its app password goes.
+            Ok(Some((login, password))) if stop.load(Ordering::Relaxed) => {
+                revoke_unheld(account, nextcloud, &login, &password, "the app password of a sign-in stopped");
+                return None;
+            }
+            Ok(Some((login, password))) => return Some(keep(account, creds, nextcloud, &login, &password, true).map(|()| login)),
             Ok(None) if started.elapsed() >= polling.within => {
                 return Some(Err(NextcloudError::Failed("The sign-in wasn't finished in the browser in time; try again".into())));
             }
-            Ok(None) => {}
+            Ok(None) => cuts = 0,
+            Err(NextcloudError::Network(_)) if cuts < POLL_CUTS && started.elapsed() < polling.within => cuts += 1,
             Err(e) => return Some(Err(e)),
         }
     }
@@ -259,7 +290,7 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event
         }
         Job::NextcloudSignInPassword { account, login, password } => {
             let answer = make(&account).and_then(|nextcloud| by_password(&account, &**creds, &nextcloud, &login, &password));
-            signed_in(account.id, answer)
+            signed_in(account, answer)
         }
         Job::NextcloudSignOut { account } => {
             let error = sign_out(&account, &**creds, make(&account));
@@ -309,7 +340,10 @@ fn by_password(account: &AccountConfig, creds: &dyn Credentials, nextcloud: &Nex
     if !usable_login(login) {
         return Err(NextcloudError::Failed("This login name can't be used".into()));
     }
-    keep(account, creds, &nextcloud.app_password_from(login, password)?)?;
+    let got = nextcloud.app_password_from(login, password)?;
+    // Nextcloud's own app password, or the one typed, which is the user's.
+    let received = got.0 != password.0;
+    keep(account, creds, nextcloud, login, &got, received)?;
     Ok(login.to_string())
 }
 
@@ -354,293 +388,4 @@ fn token_on(base: &str, link: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use quatrelle_model::{NextcloudCaps, TalkFields, talk_link};
-
-    use super::*;
-    use crate::fake_nextcloud::{self, APP_PASSWORD, Data, FLOW_TOKEN, LOGIN, PASSWORD, POLL_TOKEN, Server};
-
-    /// A poll every few milliseconds: a test doesn't wait two seconds for each.
-    const QUICK: Polling = Polling { every: Duration::from_millis(5), within: Duration::from_secs(30) };
-    /// Talk's conversations on the fake.
-    const ROOM: &str = "/ocs/v2.php/apps/spreed/api/v4/room";
-
-    fn fields() -> TalkFields {
-        TalkFields { title: "Budget".into(), start: 1_793_610_000, end: 1_793_613_600, series: false }
-    }
-
-    /// The account, its server the fake, its login the fake's.
-    fn account(server: &Server) -> AccountConfig {
-        AccountConfig { id: "a1".into(), nextcloud: Some(server.base.clone()), nextcloud_user: Some(LOGIN.into()), ..Default::default() }
-    }
-
-    /// A pool whose Nextcloud clients call the fake (`http`, which `Nextcloud::new` refuses),
-    /// polling [`QUICK`]; and its keychain, empty.
-    fn pool(name: &str) -> (Pool, Arc<MemoryCredentials>) {
-        let creds = Arc::new(MemoryCredentials::default());
-        let mut pool = Pool::new(crate::fake::tests_store(name), creds.clone());
-        pool.nextcloud_jobs.client = Arc::new(|account: &AccountConfig, creds: Arc<dyn Credentials>| {
-            Some(with_sign_in(Nextcloud::on(account.nextcloud.as_deref()?), account, &*creds))
-        });
-        pool.nextcloud_jobs.polling = QUICK;
-        (pool, creds)
-    }
-
-    /// [`pool`], its keychain keeping the account's app password.
-    fn signed_in(name: &str, account: &AccountConfig) -> (Pool, Arc<MemoryCredentials>) {
-        let (pool, creds) = pool(name);
-        creds.set_secret(account, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
-        (pool, creds)
-    }
-
-    fn answers(pool: &Pool, how_many: usize) -> Vec<Event> {
-        (0..how_many).filter_map(|_| pool.wait(Duration::from_secs(10))).collect()
-    }
-
-    fn wait_until(what: &str, done: impl Fn() -> bool) {
-        let start = Instant::now();
-        while !done() {
-            assert!(start.elapsed() < Duration::from_secs(10), "waited too long for {what}");
-            std::thread::sleep(Duration::from_millis(2));
-        }
-    }
-
-    /// No event shows a secret: an app password, the password typed, the poll's token.
-    fn shows_no_secret(events: &[Event]) {
-        let seen = format!("{events:?}");
-        for secret in [APP_PASSWORD, PASSWORD, POLL_TOKEN] {
-            assert!(!seen.contains(secret), "{secret} in {seen}");
-        }
-    }
-
-    #[test]
-    fn signing_in_keeps_the_app_password_and_says_who() {
-        let server = fake_nextcloud::serve(Data { pending_polls: 2, ..Data::default() });
-        let (mut pool, creds) = pool("nextcloud-sign-in");
-        let account = account(&server);
-        pool.submit(Job::NextcloudSignIn { account: account.clone() });
-        let events = answers(&pool, 2);
-        match &events[..] {
-            [Event::OpenUrl { url }, Event::NextcloudSignedIn { account: id, user: Some(user), error: None }] => {
-                assert_eq!(url, &format!("{}/login/v2/flow/{FLOW_TOKEN}", server.base));
-                assert_eq!((id.as_str(), user.as_str()), ("a1", LOGIN));
-            }
-            other => panic!("{other:?}"),
-        }
-        shows_no_secret(&events);
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET).as_deref(), Some(APP_PASSWORD));
-        assert_eq!(server.routes(), ["POST /index.php/login/v2", "POST /login/v2/poll", "POST /login/v2/poll", "POST /login/v2/poll"]);
-    }
-
-    /// Cancelled, the sign-in stops polling and keeps nothing; it isn't answered: whoever
-    /// cancelled it knows.
-    #[test]
-    fn cancelling_stops_the_polling() {
-        let server = fake_nextcloud::serve(Data { pending_polls: usize::MAX, ..Data::default() });
-        let (mut pool, creds) = pool("nextcloud-cancel");
-        let account = account(&server);
-        pool.submit(Job::NextcloudSignIn { account: account.clone() });
-        assert!(matches!(pool.wait(Duration::from_secs(10)), Some(Event::OpenUrl { .. })));
-        wait_until("polls", || server.routes().len() >= 3);
-        let flag = pool.nextcloud_jobs.sign_ins.get("a1").cloned().unwrap();
-        pool.submit(Job::NextcloudCancelSignIn { account: "a1".into() });
-        // The sign-in's thread held the other handle on its flag: it has ended.
-        wait_until("the sign-in's end", || Arc::strong_count(&flag) == 1);
-        let polled = server.routes().len();
-        std::thread::sleep(QUICK.every * 20);
-        assert_eq!(server.routes().len(), polled, "polled after it was cancelled");
-        assert_eq!(pool.wait(Duration::from_millis(50)), None);
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
-    }
-
-    /// Twenty minutes in production: the sign-in left undone in the browser ends, and says so.
-    #[test]
-    fn a_sign_in_left_undone_ends_in_time() {
-        let server = fake_nextcloud::serve(Data { pending_polls: usize::MAX, ..Data::default() });
-        let (mut pool, creds) = pool("nextcloud-sign-in-late");
-        pool.nextcloud_jobs.polling = Polling { within: Duration::from_millis(50), ..QUICK };
-        let account = account(&server);
-        pool.submit(Job::NextcloudSignIn { account: account.clone() });
-        match &answers(&pool, 2)[..] {
-            [Event::OpenUrl { .. }, Event::NextcloudSignedIn { user: None, error: Some(NextcloudError::Failed(why)), .. }] => {
-                assert!(why.contains("in time"), "{why}")
-            }
-            other => panic!("{other:?}"),
-        }
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
-    }
-
-    /// A sign-in whose end names another server keeps nothing.
-    #[test]
-    fn a_sign_in_elsewhere_keeps_nothing() {
-        let login_server = fake_nextcloud::LoginServer { server: Some("https://cloud.elsewhere.example".into()), ..Default::default() };
-        let server = fake_nextcloud::serve(Data { login_server, ..Data::default() });
-        let (mut pool, creds) = pool("nextcloud-sign-in-elsewhere");
-        let account = account(&server);
-        pool.submit(Job::NextcloudSignIn { account: account.clone() });
-        let events = answers(&pool, 2);
-        assert!(
-            matches!(&events[..], [Event::OpenUrl { .. }, Event::NextcloudSignedIn { user: None, error: Some(NextcloudError::Failed(_)), .. }]),
-            "{events:?}"
-        );
-        shows_no_secret(&events);
-        assert!(creds.0.lock().unwrap().is_empty());
-    }
-
-    /// The password typed is exchanged for an app password, and only that is kept; it shows in
-    /// neither the job nor any event.
-    #[test]
-    fn the_typed_password_is_never_kept() {
-        let server = fake_nextcloud::serve(Data::default());
-        let (mut pool, creds) = pool("nextcloud-typed");
-        let account = AccountConfig { nextcloud_user: None, ..account(&server) };
-        let job = Job::NextcloudSignInPassword { account, login: format!(" {LOGIN} "), password: Secret(PASSWORD.into()) };
-        assert!(!format!("{job:?}").contains(PASSWORD));
-        pool.submit(job);
-        let events = answers(&pool, 1);
-        assert!(matches!(&events[..], [Event::NextcloudSignedIn { user: Some(user), error: None, .. }] if user == LOGIN), "{events:?}");
-        shows_no_secret(&events);
-        let kept = creds.0.lock().unwrap().clone();
-        assert_eq!(kept, HashMap::from([(format!("a1|{NEXTCLOUD_SECRET}"), APP_PASSWORD.to_string())]));
-        assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"]);
-    }
-
-    /// Revoked at the server, then forgotten here, whatever the server said; what it said is told.
-    #[test]
-    fn signing_out_revokes_then_forgets_even_if_refused() {
-        for refused in [false, true] {
-            let server = fake_nextcloud::serve(Data { revoked: refused, ..Data::default() });
-            let account = account(&server);
-            let (mut pool, creds) = signed_in(&format!("nextcloud-sign-out-{refused}"), &account);
-            pool.submit(Job::NextcloudSignOut { account: account.clone() });
-            let events = answers(&pool, 1);
-            match &events[..] {
-                [Event::NextcloudSignedOut { account: id, error }] => {
-                    assert_eq!((id.as_str(), error), ("a1", &refused.then_some(NextcloudError::SignIn)))
-                }
-                other => panic!("{other:?}"),
-            }
-            shows_no_secret(&events);
-            assert_eq!(server.routes(), ["DELETE /ocs/v2.php/core/apppassword"]);
-            assert!(server.data.lock().unwrap().revoked);
-            assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
-        }
-    }
-
-    /// The server is asked what it offers only once signed in.
-    #[test]
-    fn checking_asks_what_the_server_offers_once_signed_in() {
-        let server = fake_nextcloud::serve(Data::default());
-        let account = account(&server);
-        let (mut pool, creds) = pool("nextcloud-check");
-        pool.submit(Job::NextcloudCheck { account: account.clone() });
-        assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: None, error: None }]);
-        creds.set_secret(&account, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
-        pool.submit(Job::NextcloudCheck { account });
-        let caps = NextcloudCaps { talk: true, event_rooms: true };
-        assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: Some(caps), error: None }]);
-        assert_eq!(server.routes(), ["GET /status.php", "GET /status.php", "GET /ocs/v2.php/cloud/capabilities"]);
-        assert_eq!(server.calls()[2].header("Authorization"), Some("Basic <redacted>"));
-    }
-
-    /// The rename and the delete go before the creation has answered: only their order on the
-    /// one thread makes the conversation there for them.
-    #[test]
-    fn talk_jobs_run_in_order_on_one_thread() {
-        let server = fake_nextcloud::serve(Data::default());
-        let account = account(&server);
-        let (mut pool, _) = signed_in("nextcloud-talk-order", &account);
-        let after = TalkFields { title: "Budget, moved".into(), start: fields().start + 3600, end: fields().end + 3600, series: false };
-        // The fake's first conversation.
-        let link = talk_link(&server.base, "r0000001");
-        pool.submit(Job::TalkCreate { ask: 7, account: account.clone(), fields: fields(), event_room: true });
-        pool.submit(Job::TalkUpdate { account: account.clone(), link: link.clone(), before: fields(), after });
-        pool.submit(Job::TalkDelete { account, link: link.clone() });
-        let events = answers(&pool, 3);
-        match &events[..] {
-            [
-                Event::TalkCreated { ask: 7, meeting: Some(made), error: None },
-                Event::TalkUpdated { link: updated, error: None },
-                Event::TalkDeleted { link: deleted, error: None },
-            ] => assert_eq!((&made.link, updated, deleted), (&link, &link, &link)),
-            other => panic!("{other:?}"),
-        }
-        shows_no_secret(&events);
-        let room = format!("{ROOM}/r0000001");
-        assert_eq!(server.routes(), [format!("POST {ROOM}"), format!("DELETE {room}/object"), format!("PUT {room}"), format!("DELETE {room}")]);
-        assert!(server.data.lock().unwrap().rooms.is_empty());
-    }
-
-    /// Talk's conversations aren't there (404): the server has no Talk, said as such.
-    #[test]
-    fn a_server_without_talk_says_so() {
-        let server = fake_nextcloud::serve(Data { no_talk: true, ..Data::default() });
-        let account = account(&server);
-        let (mut pool, _) = signed_in("nextcloud-no-talk", &account);
-        pool.submit(Job::TalkCreate { ask: 7, account, fields: fields(), event_room: true });
-        assert_eq!(answers(&pool, 1), [Event::TalkCreated { ask: 7, meeting: None, error: Some(NextcloudError::NoTalk) }]);
-    }
-
-    /// No app password, or one without the login it goes with: nothing is sent.
-    #[test]
-    fn without_an_app_password_talk_jobs_answer_sign_in() {
-        let server = fake_nextcloud::serve(Data::default());
-        let (mut pool, creds) = pool("nextcloud-talk-signed-out");
-        let link = talk_link(&server.base, "r0000001");
-        let no_login = AccountConfig { id: "a2".into(), nextcloud_user: None, ..account(&server) };
-        creds.set_secret(&no_login, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
-        for account in [account(&server), no_login] {
-            pool.submit(Job::TalkCreate { ask: 7, account: account.clone(), fields: fields(), event_room: true });
-            pool.submit(Job::TalkUpdate { account: account.clone(), link: link.clone(), before: fields(), after: fields() });
-            pool.submit(Job::TalkDelete { account, link: link.clone() });
-            let sign_in = Some(NextcloudError::SignIn);
-            match &answers(&pool, 3)[..] {
-                [
-                    Event::TalkCreated { ask: 7, meeting: None, error: created },
-                    Event::TalkUpdated { error: updated, .. },
-                    Event::TalkDeleted { error: deleted, .. },
-                ] => assert_eq!([created, updated, deleted], [&sign_in, &sign_in, &sign_in]),
-                other => panic!("{other:?}"),
-            }
-        }
-        assert_eq!(server.routes(), Vec::<String>::new());
-    }
-
-    /// A conversation on another server than the account's (a stranger's invitation, a server
-    /// changed since): nothing is sent, to either.
-    #[test]
-    fn a_link_on_another_server_sends_nothing() {
-        let server = fake_nextcloud::serve(Data::default());
-        let account = account(&server);
-        let (mut pool, _) = signed_in("nextcloud-talk-elsewhere", &account);
-        for link in ["https://cloud.elsewhere.example/index.php/call/r0000001", "http://127.0.0.1:1/index.php/call/r0000001"] {
-            pool.submit(Job::TalkDelete { account: account.clone(), link: link.into() });
-            let events = answers(&pool, 1);
-            assert!(matches!(&events[..], [Event::TalkDeleted { error: Some(NextcloudError::Failed(_)), .. }]), "{events:?}");
-        }
-        assert_eq!(server.routes(), Vec::<String>::new());
-    }
-
-    /// With no thread to run them (the system out of threads), every job is still answered, and
-    /// a sign-out still forgets the app password.
-    #[test]
-    fn without_a_thread_every_job_is_answered() {
-        let server = fake_nextcloud::serve(Data::default());
-        let account = account(&server);
-        let (mut pool, creds) = signed_in("nextcloud-no-thread", &account);
-        pool.no_threads = true;
-        pool.submit(Job::NextcloudSignIn { account: account.clone() });
-        pool.submit(Job::TalkCreate { ask: 7, account: account.clone(), fields: fields(), event_room: true });
-        pool.submit(Job::NextcloudSignOut { account: account.clone() });
-        match &answers(&pool, 3)[..] {
-            [
-                Event::NextcloudSignedIn { user: None, error: Some(NextcloudError::Failed(_)), .. },
-                Event::TalkCreated { ask: 7, meeting: None, error: Some(NextcloudError::Failed(_)) },
-                Event::NextcloudSignedOut { error: Some(NextcloudError::Failed(_)), .. },
-            ] => {}
-            other => panic!("{other:?}"),
-        }
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
-        assert_eq!(server.routes(), Vec::<String>::new());
-    }
-}
+mod tests;

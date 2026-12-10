@@ -105,7 +105,7 @@ fn signing_in_keeps_the_user_and_checks_the_server() {
     assert!(matches!(s.run("nextcloud.signIn", &json!({"account": "sample"})), Err(CmdError::Disabled(_))), "already waiting for the browser");
 
     // Done in the browser: who it is is kept, and the server is asked what it offers.
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     let n = s.nextcloud_of("sample").cloned().unwrap();
     assert!(!n.signing_in && n.error.is_none());
     assert_eq!(config(&s).nextcloud_user.as_deref(), Some("ana"));
@@ -118,16 +118,24 @@ fn signing_in_keeps_the_user_and_checks_the_server() {
     // A sign-in refused says why, and keeps who was signed in before.
     s.run("nextcloud.signIn", &json!({"account": "sample"})).unwrap();
     let refused = NextcloudError::Failed("The sign-in wasn't finished in the browser in time; try again".into());
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: None, error: Some(refused.clone()) });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: None, error: Some(refused.clone()) });
     let n = s.nextcloud_of("sample").cloned().unwrap();
     assert_eq!((n.signing_in, n.error), (false, Some(refused)));
     assert_eq!(config(&s).nextcloud_user.as_deref(), Some("ana"));
     assert!(nextcloud_jobs(&mut s).iter().all(|j| matches!(j, Job::NextcloudSignIn { .. })), "nothing checked after a refusal");
-    // An answer for an account gone changes nothing and fails nothing.
-    s.apply(Event::NextcloudSignedIn { account: "nobody".into(), user: Some("ana".into()), error: None });
+    // An answer for an account gone keeps nothing and fails nothing: a sign-in it made is undone
+    // at its server.
+    s.apply(Event::NextcloudSignedIn { account: "nobody".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     s.apply(Event::NextcloudChecked { account: "nobody".into(), caps: Some(caps), error: None });
     s.apply(Event::NextcloudSignedOut { account: "nobody".into(), error: None });
-    assert!(s.nextcloud_of("nobody").is_none() && nextcloud_jobs(&mut s).is_empty());
+    assert!(s.nextcloud_of("nobody").is_none());
+    let undone = quatrelle_model::AccountConfig {
+        id: "nobody".into(),
+        nextcloud: Some(SERVER.into()),
+        nextcloud_user: Some("ana".into()),
+        ..quatrelle_model::AccountConfig::default()
+    };
+    assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudSignOut { account: undone }]);
     done(s);
 }
 
@@ -148,7 +156,7 @@ fn cancelling_a_sign_in_stops_waiting_at_once() {
 #[test]
 fn signing_out_forgets_the_user_here_whatever_the_server_says() {
     let mut s = with_server("nextcloud-sign-out");
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps { talk: true, event_rooms: false }), error: None });
     let signed_in = config(&s);
     nextcloud_jobs(&mut s);
@@ -175,15 +183,16 @@ fn removing_or_changing_the_server_signs_out_of_the_old_one() {
     assert!(nextcloud_jobs(&mut s).is_empty());
     // Signed in: the old server's app password is revoked and forgotten.
     s.run("nextcloud.settings", &json!({"account": "sample", "server": SERVER})).unwrap();
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     nextcloud_jobs(&mut s);
     let old = config(&s);
     s.run("nextcloud.settings", &json!({"account": "sample", "server": "https://talk.example.net"})).unwrap();
     let new = config(&s);
     assert_eq!((new.nextcloud.as_deref(), new.nextcloud_user.as_deref()), (Some("https://talk.example.net"), None));
     assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudSignOut { account: old }, Job::NextcloudCheck { account: new.clone() }]);
+    s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
     // The same server again keeps the sign-in, and is asked again.
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: "https://talk.example.net".into(), user: Some("ana".into()), error: None });
     nextcloud_jobs(&mut s);
     s.run("nextcloud.settings", &json!({"account": "sample", "server": "https://talk.example.net/"})).unwrap();
     assert_eq!(config(&s).nextcloud_user.as_deref(), Some("ana"));
@@ -203,7 +212,7 @@ fn removing_the_account_signs_out_of_its_server() {
     let id =
         s.run("account.add", &json!({"email": "zoe@studio.example", "local": true, "name": "Zoe"})).unwrap()["account"].as_str().unwrap().to_string();
     s.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
-    s.apply(Event::NextcloudSignedIn { account: id.clone(), user: Some("zoe".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: id.clone(), server: SERVER.into(), user: Some("zoe".into()), error: None });
     let signed_in = s.account(&id).unwrap().config.clone();
     nextcloud_jobs(&mut s);
     s.run("account.remove", &json!({"account": id})).unwrap();
@@ -235,7 +244,7 @@ fn agents_may_not_type_a_nextcloud_password() {
     assert_eq!((account.id.as_str(), login.as_str(), password.0.as_str()), ("sample", "ana", TYPED));
     assert!(!format!("{jobs:?}").contains(TYPED), "a secret's Debug says nothing");
     assert_eq!(config(&s).nextcloud_user, None, "who it is comes with the answer");
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     let root = s.store.as_ref().unwrap().root().to_path_buf();
     for (path, bytes) in files_under(&root) {
         assert!(!bytes.windows(TYPED.len()).any(|w| w == TYPED.as_bytes()), "{} holds the typed password", path.display());
@@ -243,5 +252,62 @@ fn agents_may_not_type_a_nextcloud_password() {
     for bad in [json!({"account": "sample", "login": "", "password": TYPED}), json!({"account": "sample", "login": "ana", "password": ""})] {
         assert!(matches!(s.run("nextcloud.signInPassword", &bad), Err(CmdError::Params(_))), "{bad}");
     }
+    done(s);
+}
+
+/// A sign-in that ends after the account's server changed, went, or the account itself went:
+/// nothing is kept, and it is undone at the server it was made on, so the app password neither
+/// stays there nor goes to another server.
+#[test]
+fn a_sign_in_ending_after_its_server_changed_keeps_nothing() {
+    let mut s = with_server("nextcloud-late-sign-in");
+    s.run("nextcloud.signIn", &json!({"account": "sample"})).unwrap();
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": "https://talk.example.net"})).unwrap();
+    nextcloud_jobs(&mut s);
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
+    assert_eq!(config(&s).nextcloud_user, None);
+    let jobs = nextcloud_jobs(&mut s);
+    assert!(!jobs.iter().any(|j| matches!(j, Job::NextcloudCheck { account } if account.nextcloud_user.is_some())), "{jobs:?}");
+    // Undone where it was made: revoked at the old server, never sent to the new one.
+    let undone = quatrelle_model::AccountConfig { nextcloud: Some(SERVER.into()), nextcloud_user: Some("ana".into()), ..config(&s) };
+    assert_eq!(jobs, [Job::NextcloudSignOut { account: undone }]);
+    assert!(matches!(s.run("nextcloud.signIn", &json!({"account": "sample"})), Err(CmdError::Disabled(_))), "not before it is undone");
+    s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
+    s.run("nextcloud.signIn", &json!({"account": "sample"})).unwrap();
+    // A sign-in whose server went with it: nothing kept, nothing asked of any server but its own.
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": ""})).unwrap();
+    nextcloud_jobs(&mut s);
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: "https://talk.example.net".into(), user: Some("ana".into()), error: None });
+    assert_eq!(config(&s).nextcloud_user, None);
+    assert!(
+        matches!(&nextcloud_jobs(&mut s)[..], [Job::NextcloudSignOut { account }] if account.nextcloud.as_deref() == Some("https://talk.example.net"))
+    );
+    // A refusal from the old server says nothing about the account's of now.
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": SERVER})).unwrap();
+    s.apply(Event::NextcloudSignedIn {
+        account: "sample".into(),
+        server: "https://talk.example.net".into(),
+        user: None,
+        error: Some(NextcloudError::SignIn),
+    });
+    assert!(s.nextcloud_of("sample").is_none_or(|n| n.error.is_none()));
+    done(s);
+}
+
+/// While a sign-out of the account hasn't answered, it isn't signed in to again: the sign-out
+/// would forget, and revoke at the old server, what the new sign-in keeps.
+#[test]
+fn signing_in_waits_for_the_sign_out() {
+    let mut s = with_server("nextcloud-sign-out-first");
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
+    s.run("nextcloud.signOut", &json!({"account": "sample"})).unwrap();
+    nextcloud_jobs(&mut s);
+    let typed = json!({"account": "sample", "login": "ana", "password": TYPED});
+    assert!(matches!(s.run("nextcloud.signIn", &json!({"account": "sample"})), Err(CmdError::Disabled(_))));
+    assert!(matches!(s.run("nextcloud.signInPassword", &typed), Err(CmdError::Disabled(_))));
+    assert!(nextcloud_jobs(&mut s).is_empty());
+    s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
+    s.run("nextcloud.signIn", &json!({"account": "sample"})).unwrap();
+    assert_eq!(nextcloud_jobs(&mut s).len(), 1);
     done(s);
 }

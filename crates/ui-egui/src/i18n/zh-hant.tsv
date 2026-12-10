@@ -3373,6 +3373,7 @@ kind	Home	住家
 	A Talk meeting can only be added to an appointment you organize	只能將 Talk 會議新增到由您召集的約會
 	This appointment has a Talk meeting: remove it first	此約會已有 Talk 會議: 請先將其移除
 	Sign in to Nextcloud again	請重新登入 Nextcloud
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud 拒絕了此使用者名稱或密碼。如果您的帳戶啟用了兩步驟驗證，請使用「登入」，或 Nextcloud 安全性設定中的應用程式密碼
 	Nextcloud answered {status}: {message}	Nextcloud 回應 {status}: {message}
 	Sign in to Nextcloud	登入 Nextcloud
 	Nextcloud	Nextcloud

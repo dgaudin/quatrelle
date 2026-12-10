@@ -24,7 +24,8 @@ fn meeting() -> TalkMeeting {
 /// The account `id` has the Nextcloud server at `server`, signed in, with Talk.
 fn signed_in(s: &mut Session, id: &str, server: &str) {
     s.run("nextcloud.settings", &json!({"account": id, "server": server})).unwrap();
-    s.apply(Event::NextcloudSignedIn { account: id.into(), user: Some("ana".into()), error: None });
+    let server = s.account(id).unwrap().config.nextcloud.clone().unwrap();
+    s.apply(Event::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
     s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(NextcloudCaps { talk: true, event_rooms: true }), error: None });
     s.take_jobs();
 }
@@ -273,7 +274,7 @@ fn no_server_greys_the_meeting() {
     assert_eq!(s.talk_server_for("sample").as_deref(), Some("sample"));
     assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
     // Signed in to a server without Talk.
-    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
     s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps::default()), error: None });
     assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
     // What it offers not known yet: asked, as an ordinary conversation.

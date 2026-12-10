@@ -31,8 +31,9 @@ fn address(ui: &mut Ui, id: &str, server: &str, acts: &mut Vec<Action>) {
 }
 
 /// The account's Nextcloud: its server's address, then, once there's one, who is signed in (Sign
-/// out), the browser being waited for (Cancel), or Sign in and the other way, with a user name and
-/// a password; what the server lacks, or what went wrong. Not drawn where there's no browser to
+/// out, and Sign in again when the server no longer takes it), the browser being waited for
+/// (Cancel), or Sign in and the other way, with a user name and a password; what the server
+/// lacks, or what went wrong. Not drawn where there's no browser to
 /// sign in with (the web app).
 pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
     if cfg!(target_arch = "wasm32") {
@@ -49,9 +50,20 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
         }
         match a.config.nextcloud_user.as_deref() {
             Some(user) => {
+                // The server no longer takes the sign-in (revoked there): signing in again replaces it.
+                let lapsed = known.is_some_and(|n| matches!(n.error, Some(quatrelle_engine::model::NextcloudError::SignIn)));
+                let waiting = known.is_some_and(|n| n.signing_in);
                 setting_row(ui, t, false, name(t, &tf!("Signed in as {user}", user = user)), None, |ui| {
                     if ui.button(tl!("Sign out")).clicked() {
                         acts.push(Action::Run("nextcloud.signOut", json!({"account": id})));
+                    }
+                    if waiting {
+                        if ui.button(tl!("Cancel")).clicked() {
+                            acts.push(Action::Run("nextcloud.cancelSignIn", json!({"account": id})));
+                        }
+                        ui.spinner();
+                    } else if lapsed && ui.button(tl!("Sign in")).clicked() {
+                        acts.push(Action::Run("nextcloud.signIn", json!({"account": id})));
                     }
                 });
             }

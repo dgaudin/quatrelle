@@ -134,6 +134,9 @@ pub struct NextcloudCaps {
     pub event_rooms: bool,
 }
 
+/// What a refused login and password say: which, and the way through two-step verification.
+const PASSWORD_REFUSED: &str = "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings";
+
 /// Why Nextcloud didn't do what was asked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NextcloudError {
@@ -145,6 +148,11 @@ pub enum NextcloudError {
         status: u16,
         message: String,
     },
+    /// The user name and password typed were refused (the account may have two-step
+    /// verification).
+    PasswordRefused,
+    /// The connection failed or was cut before Nextcloud answered: no status, nothing refused.
+    Network(String),
     Failed(String),
 }
 
@@ -154,7 +162,8 @@ impl std::fmt::Display for NextcloudError {
             NextcloudError::SignIn => f.write_str("Sign in to Nextcloud again"),
             NextcloudError::NoTalk => f.write_str("This Nextcloud server doesn't have Talk"),
             NextcloudError::Refused { status, message } => write!(f, "Nextcloud answered {status}: {message}"),
-            NextcloudError::Failed(text) => f.write_str(text),
+            NextcloudError::PasswordRefused => f.write_str(PASSWORD_REFUSED),
+            NextcloudError::Network(text) | NextcloudError::Failed(text) => f.write_str(text),
         }
     }
 }

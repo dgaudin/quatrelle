@@ -189,16 +189,36 @@ fn an_app_password_typed_is_kept_as_it_is() {
     let n = Nextcloud::on(&server.base);
     // Nextcloud answers 403: it is an app password already.
     assert_eq!(n.app_password_from(LOGIN, &Secret(APP_PASSWORD.into())).unwrap().0, APP_PASSWORD);
-    assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"]);
+    // Kept once it is seen to sign in.
+    assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword", "GET /ocs/v2.php/cloud/user"]);
+    assert_eq!(server.calls()[1].header("OCS-APIRequest"), Some("true"));
+}
+
+/// A 403 that isn't Nextcloud's own "an app password already" keeps nothing typed: a proxy's or
+/// a firewall's in front of `/ocs/`, or one the typed password doesn't sign in past.
+#[test]
+fn a_403_from_elsewhere_keeps_nothing_typed() {
+    let server = fake_nextcloud::serve(Data::default());
+    let n = Nextcloud::on(&server.base);
+    answer_next(&server, 403, "<html><body>Forbidden</body></html>");
+    let said = n.app_password_from(LOGIN, &Secret(PASSWORD.into())).unwrap_err();
+    assert!(!said.to_string().contains(PASSWORD), "{said}");
+    assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"], "nothing sent with it after a proxy's 403");
+    // Nextcloud's own 403, but what was typed opens nothing: not an app password.
+    answer_next(&server, 403, json!({"ocs": {"meta": {"statuscode": 403, "message": ""}, "data": []}}).to_string());
+    assert!(n.app_password_from(LOGIN, &Secret(PASSWORD.into())).is_err());
 }
 
 #[test]
 fn two_factor_refuses_the_typed_password() {
     let server = fake_nextcloud::serve(Data { two_factor: true, ..Default::default() });
     let n = Nextcloud::on(&server.base);
-    assert_eq!(n.app_password_from(LOGIN, &Secret(PASSWORD.into())), Err(NextcloudError::SignIn));
-    // A wrong password, and an app password the server doesn't take: sign in again.
-    assert_eq!(n.app_password_from(LOGIN, &Secret("wrong".into())), Err(NextcloudError::SignIn));
+    // Said as the login or password refused, with the way through two-step verification.
+    let refused = n.app_password_from(LOGIN, &Secret(PASSWORD.into()));
+    assert_eq!(refused, Err(NextcloudError::PasswordRefused));
+    assert!(refused.unwrap_err().to_string().contains("two-step verification"));
+    assert_eq!(n.app_password_from(LOGIN, &Secret("wrong".into())), Err(NextcloudError::PasswordRefused));
+    // An app password the server doesn't take: sign in again.
     let wrong = Nextcloud::on(&server.base).with_app_password(LOGIN, Secret("wrong".into()));
     assert_eq!(wrong.talk_create(&fields(), true), Err(NextcloudError::SignIn));
     // Not signed in at all: nothing is asked.
@@ -359,6 +379,16 @@ fn answers_too_big_are_refused() {
     assert!(n.capabilities().is_err());
     answer_next(&server, 200, format!(r#"{{"poll":{{"token":"{}","endpoint":"x"}},"login":"x"}}"#, pad(2 << 20)));
     assert!(n.login_flow_start().is_err());
+    // A server with many apps says much of what it offers, up to 256 KiB; any other OCS answer
+    // is short: 64 KiB.
+    let many = json!({"ocs": {"data": {"capabilities": {"spreed": {"features": ["conversation-v4"]}}, "pad": pad(200 << 10)}}});
+    answer_next(&server, 200, many.to_string());
+    assert!(n.capabilities().is_ok_and(|c| c.talk));
+    let caps = json!({"ocs": {"data": {"capabilities": {"spreed": {"features": ["conversation-v4"]}}, "pad": pad(257 << 10)}}});
+    answer_next(&server, 200, caps.to_string());
+    assert!(n.capabilities().is_err());
+    answer_next(&server, 201, json!({"ocs": {"meta": {}, "data": {"token": "abcd", "pad": pad(65 << 10)}}}).to_string());
+    assert!(n.talk_create(&fields(), true).is_err());
 
     // Cut short, or not JSON: refused, never half read.
     answer_next(&server, 200, r#"{"ocs":{"data":{"capabilities":{"spreed":{"features":["conversation-v4""#);

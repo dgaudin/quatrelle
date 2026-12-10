@@ -183,7 +183,11 @@ pub(crate) fn error_text(e: &NextcloudError) -> String {
         NextcloudError::SignIn => tl!("Sign in to Nextcloud again").to_string(),
         NextcloudError::NoTalk => tl!("Talk isn't installed on this Nextcloud server").to_string(),
         NextcloudError::Refused { status, message } => tf!("Nextcloud answered {status}: {message}", status = status, message = message),
-        NextcloudError::Failed(why) => crate::i18n::error(why),
+        NextcloudError::PasswordRefused => tl!(
+            "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings"
+        )
+        .to_string(),
+        NextcloudError::Network(why) | NextcloudError::Failed(why) => crate::i18n::error(why),
     }
 }
 

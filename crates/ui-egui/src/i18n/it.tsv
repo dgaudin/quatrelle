@@ -3360,11 +3360,12 @@ kind	Home	Casa
 	A Talk meeting can only be added to an appointment you organize	Una riunione Talk si può aggiungere solo a un appuntamento che organizzi tu
 	This appointment has a Talk meeting: remove it first	Questo appuntamento ha una riunione Talk: rimuovila prima
 	Sign in to Nextcloud again	Accedi di nuovo a Nextcloud
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud ha rifiutato questo nome utente o password. Se il tuo account ha la verifica in due passaggi, usa Accedi, oppure una password per app dalle impostazioni di sicurezza di Nextcloud
 	Nextcloud answered {status}: {message}	Nextcloud ha risposto {status}: {message}
 	Sign in to Nextcloud	Accedi a Nextcloud
 	Nextcloud	Nextcloud
 	Talk isn't installed on this Nextcloud server	Talk non è installato su questo server Nextcloud
-	New Talk meeting on {account}	Nuova riunione Talk con {account}
+	New Talk meeting on {account}	Nuova riunione Talk sul server di {account}
 	Not signed in	Accesso non eseguito
 	Another way: user name and password…	Un altro modo: nome utente e password…
 	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	Crea riunioni Talk dalla finestra di un appuntamento, sul server Nextcloud della tua organizzazione.

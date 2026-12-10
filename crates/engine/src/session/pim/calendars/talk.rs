@@ -23,6 +23,9 @@ pub struct NextcloudAccount {
     pub caps: Option<NextcloudCaps>,
     /// A sign-in in the browser is waiting.
     pub signing_in: bool,
+    /// Sign-outs asked and not answered yet: no sign-in starts until they are, or the sign-out
+    /// would forget what it keeps (and revoke it at the server signed out of).
+    pub signing_out: u32,
     /// What went wrong last: the check, the sign-in, the sign-out or a Talk meeting's sign-in.
     pub error: Option<NextcloudError>,
 }
@@ -198,8 +201,8 @@ impl Session {
         };
         let given = server.trim();
         let base = if given.is_empty() { None } else { Some(valid_nextcloud_base(given).ok_or_else(|| not_a_server(given))?) };
-        if base != before.nextcloud {
-            self.nextcloud_leave(&before);
+        if base != before.nextcloud && self.nextcloud_leave(&before) {
+            self.nextcloud.accounts.entry(account.to_string()).or_default().signing_out += 1;
         }
         if let Some(a) = self.account_mut(account) {
             a.config.nextcloud = base.clone();
@@ -212,17 +215,24 @@ impl Session {
     }
 
     /// The account's Nextcloud server is left (another one set, none, or the account removed):
-    /// a sign-in waiting for the browser stops, and one kept is signed out of. Saved by the caller.
-    pub(in crate::session) fn nextcloud_leave(&mut self, config: &AccountConfig) {
-        if self.nextcloud.accounts.remove(&config.id).is_some_and(|n| n.signing_in) {
+    /// a sign-in waiting for the browser stops, and one kept is signed out of (`true`: a sign-out
+    /// was asked). Sign-outs still unanswered stay counted. Saved by the caller.
+    pub(in crate::session) fn nextcloud_leave(&mut self, config: &AccountConfig) -> bool {
+        let before = self.nextcloud.accounts.remove(&config.id).unwrap_or_default();
+        if before.signing_in {
             self.jobs.push(Job::NextcloudCancelSignIn { account: config.id.clone() });
         }
-        if config.nextcloud_user.is_some() {
+        if before.signing_out > 0 {
+            self.nextcloud.accounts.insert(config.id.clone(), NextcloudAccount { signing_out: before.signing_out, ..NextcloudAccount::default() });
+        }
+        let signs_out = config.nextcloud_user.is_some();
+        if signs_out {
             self.jobs.push(Job::NextcloudSignOut { account: config.clone() });
         }
         if let Some(a) = self.account_mut(&config.id) {
             a.config.nextcloud_user = None;
         }
+        signs_out
     }
 
     /// `nextcloud.signOut`: who signed in is forgotten here at once, and the worker, given who it
@@ -232,7 +242,8 @@ impl Session {
         let Some(config) = self.account(account).map(|a| a.config.clone()) else {
             return Err(CmdError::Params(format!("no account `{account}`")));
         };
-        self.nextcloud.accounts.insert(account.to_string(), NextcloudAccount::default());
+        let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        *n = NextcloudAccount { signing_out: n.signing_out.saturating_add(1), ..NextcloudAccount::default() };
         if let Some(a) = self.account_mut(account) {
             a.config.nextcloud_user = None;
         }
@@ -250,12 +261,17 @@ impl Session {
         n.error = error;
     }
 
-    /// A sign-in is over: who signed in is kept, and the server asked what it offers.
-    pub(in crate::session) fn nextcloud_signed_in(&mut self, account: &str, user: Option<String>, error: Option<NextcloudError>) {
-        if self.nextcloud_server(account).is_none() {
+    /// A sign-in on `server` is over: who signed in is kept, and the server asked what it offers.
+    /// Made on a server the account no longer has (another set since, none, or the account
+    /// gone), nothing is kept: it is undone there.
+    pub(in crate::session) fn nextcloud_signed_in(&mut self, account: &str, server: &str, user: Option<String>, error: Option<NextcloudError>) {
+        let user = user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
+        if self.nextcloud_server(account) != Some(server) {
+            if let (Some(user), None) = (user, &error) {
+                self.nextcloud_undo(account, server, user);
+            }
             return;
         }
-        let user = user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
         let error = match (&user, error) {
             (_, Some(e)) => Some(e),
             (Some(_), None) => None,
@@ -274,6 +290,25 @@ impl Session {
         }
     }
 
+    /// Undo a sign-in made on `server`, which the account no longer has: the worker revokes its
+    /// app password there and forgets it (the keychain keeps it under the account), as for a
+    /// sign-out; nothing goes to the account's server of now.
+    fn nextcloud_undo(&mut self, account: &str, server: &str, user: String) {
+        if valid_nextcloud_base(server).as_deref() != Some(server) {
+            return;
+        }
+        let config = match self.account(account) {
+            Some(a) => a.config.clone(),
+            None => AccountConfig { id: account.to_string(), ..AccountConfig::default() },
+        };
+        if self.account(account).is_some() {
+            let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+            n.signing_out = n.signing_out.saturating_add(1);
+        }
+        let config = AccountConfig { nextcloud: Some(server.to_string()), nextcloud_user: Some(user), ..config };
+        self.jobs.push(Job::NextcloudSignOut { account: config });
+    }
+
     /// A sign-out is over: forgotten here whatever the server said; a revocation refused is said.
     pub(in crate::session) fn nextcloud_signed_out(&mut self, account: &str, error: Option<NextcloudError>) {
         let Some(had) = self.account(account).map(|a| a.config.nextcloud_user.is_some()) else {
@@ -281,6 +316,7 @@ impl Session {
             return;
         };
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        n.signing_out = n.signing_out.saturating_sub(1);
         n.caps = None;
         n.error = error;
         if had {

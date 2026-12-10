@@ -3357,6 +3357,7 @@ kind	Home	בית
 	A Talk meeting can only be added to an appointment you organize	ניתן להוסיף פגישת Talk רק לפגישה שאתם מארגנים
 	This appointment has a Talk meeting: remove it first	לפגישה זו יש פגישת Talk: הסירו אותה תחילה
 	Sign in to Nextcloud again	התחברו שוב ל-Nextcloud
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud דחה את שם המשתמש או הסיסמה האלה. אם בחשבון שלכם מופעל אימות דו-שלבי, השתמשו ב„היכנס” או בסיסמת יישום מהגדרות האבטחה של Nextcloud
 	Nextcloud answered {status}: {message}	Nextcloud השיב {status}: {message}
 	Sign in to Nextcloud	התחברות ל-Nextcloud
 	Nextcloud	Nextcloud

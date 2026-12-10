@@ -3358,6 +3358,7 @@ kind	Home	Privé
 	A Talk meeting can only be added to an appointment you organize	Een Talk-vergadering kan alleen worden toegevoegd aan een afspraak die je zelf organiseert
 	This appointment has a Talk meeting: remove it first	Deze afspraak heeft een Talk-vergadering: verwijder die eerst
 	Sign in to Nextcloud again	Meld u opnieuw aan bij Nextcloud
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud heeft deze gebruikersnaam of dit wachtwoord geweigerd. Heeft je account verificatie in twee stappen, gebruik dan Aanmelden, of een app-wachtwoord uit de beveiligingsinstellingen van Nextcloud
 	Nextcloud answered {status}: {message}	Nextcloud antwoordde {status}: {message}
 	Sign in to Nextcloud	Aanmelden bij Nextcloud
 	Nextcloud	Nextcloud

@@ -107,6 +107,15 @@ fn the_section_signs_in_and_out() {
         x.config.nextcloud_user = Some("Ana Lima".into());
     }
     assert!(drawn(&ctx, &mut a, "Signed in as Ana Lima"));
+    // Revoked at the server: signing in again is offered beside Sign out, and replaces it.
+    let asked = |jobs: &Jobs| jobs.borrow().iter().filter(|j| matches!(j, Job::NextcloudSignIn { .. })).count();
+    let before = asked(&jobs);
+    click(&ctx, &mut a, "Sign in");
+    assert_eq!(asked(&jobs), before + 1);
+    assert!(drawn(&ctx, &mut a, "Cancel") && drawn(&ctx, &mut a, "Signed in as Ana Lima"));
+    click(&ctx, &mut a, "Cancel");
+    a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().error = None;
+    assert!(!drawn(&ctx, &mut a, "Sign in"), "signed in, and the server takes it");
     click(&ctx, &mut a, "Sign out");
     assert!(jobs.borrow().iter().any(|j| matches!(j, Job::NextcloudSignOut { .. })));
     let _ = std::fs::remove_dir_all(dir);

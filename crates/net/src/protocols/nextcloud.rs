@@ -27,8 +27,10 @@ mod talk;
 const MAX_STATUS: usize = 16 << 10;
 /// The longest Login Flow answer read.
 const MAX_FLOW: usize = 64 << 10;
-/// The longest OCS answer read (the capabilities of a server with many apps).
-const MAX_ANSWER: usize = 1 << 20;
+/// The longest OCS answer read but the capabilities.
+const MAX_ANSWER: usize = 64 << 10;
+/// The longest capabilities read: a server with many apps says much.
+const MAX_CAPABILITIES: usize = 256 << 10;
 /// The most kept of the server's words.
 const MAX_TEXT: usize = 300;
 /// The longest login name taken (as the account keeps it).
@@ -110,7 +112,9 @@ impl Nextcloud {
     pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
         // Asked signed in when it is: Talk tells only its users what it offers.
         let auth = self.auth.as_ref().map(|(login, password)| (login.as_str(), password));
-        let data = self.answer(&self.ocs_as("GET", "cloud/capabilities", None, auth), "capabilities")?;
+        let mut req = self.ocs_as("GET", "cloud/capabilities", None, auth);
+        req.max = MAX_CAPABILITIES;
+        let data = self.answer(&req, "capabilities")?;
         let features: Vec<&str> =
             data.pointer("/capabilities/spreed/features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
         let talk = features.contains(&"conversation-v4");
@@ -149,12 +153,17 @@ impl Nextcloud {
     }
 
     /// An app password for a login and the password typed with it, which is forgotten as soon
-    /// as the answer is in. A password Nextcloud says is an app password already (403) is it.
+    /// as the answer is in; a login or password refused is [`NextcloudError::PasswordRefused`].
+    /// A password Nextcloud says is an app password already (its own 403) is it, once it is
+    /// seen to sign in.
     pub fn app_password_from(&self, login: &str, password: &Secret) -> Result<Secret, NextcloudError> {
         let req = self.ocs_as("GET", "core/getapppassword", None, Some((login, password)));
-        let r = self.send(&req, EXCHANGE)?;
+        let r = match self.send(&req, EXCHANGE) {
+            Err(NextcloudError::SignIn) => return Err(NextcloudError::PasswordRefused),
+            r => r?,
+        };
         if r.status == 403 {
-            return Ok(password.clone());
+            return self.already_app_password(&r, login, password);
         }
         if !r.ok() {
             return Err(refusal(&r));
@@ -167,9 +176,32 @@ impl Nextcloud {
         Ok(Secret(got.into()))
     }
 
+    /// The password typed, kept as the app password it is: Nextcloud's 403 to the exchange (an
+    /// OCS answer: a proxy's or a firewall's 403 says nothing of it), then a request signed with
+    /// it answered. Anything else keeps nothing.
+    fn already_app_password(&self, r: &Response, login: &str, password: &Secret) -> Result<Secret, NextcloudError> {
+        let unconfirmed = || NextcloudError::Failed("Nextcloud didn't take this password as an app password; nothing was kept".into());
+        let v: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        if v.pointer("/ocs/meta").is_none() {
+            return Err(unconfirmed());
+        }
+        match self.send(&self.ocs_as("GET", "cloud/user", None, Some((login, password))), EXCHANGE) {
+            Ok(r) if r.status == 200 && ocs_data(&r.body).is_ok() => Ok(password.clone()),
+            Ok(_) | Err(NextcloudError::SignIn) => Err(unconfirmed()),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Revoke the app password this client signs in with.
     pub fn revoke(&self) -> Result<(), NextcloudError> {
-        let r = self.send(&self.ocs("DELETE", "core/apppassword", None)?, "revoke")?;
+        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        self.revoke_app_password(login, password)
+    }
+
+    /// Revoke an app password of this server's other than the one this client signs in with: one
+    /// a sign-in brought but that wasn't kept, or the one a new sign-in replaces.
+    pub fn revoke_app_password(&self, login: &str, password: &Secret) -> Result<(), NextcloudError> {
+        let r = self.send(&self.ocs_as("DELETE", "core/apppassword", None, Some((login, password))), "revoke")?;
         if r.ok() { Ok(()) } else { Err(refusal(&r)) }
     }
 
@@ -234,8 +266,13 @@ fn basic(login: &str, password: &Secret) -> String {
     format!("Basic {}", crate::imap::base64(format!("{login}:{}", password.0).as_bytes()))
 }
 
+/// A call that got no answer: the connection failed or was cut (a sign-in waiting on the browser
+/// waits through a few), else what went wrong.
 fn failed(e: NetError) -> NextcloudError {
-    NextcloudError::Failed(e.to_string())
+    match e {
+        NetError::Io(_) | NetError::Closed(_) => NextcloudError::Network(e.to_string()),
+        e => NextcloudError::Failed(e.to_string()),
+    }
 }
 
 /// Why a sign-in is refused when it points away from the server.

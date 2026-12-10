@@ -254,8 +254,10 @@ fn read_nextcloud<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Strin
     Ok(Option::<String>::deserialize(d)?.and_then(|s| valid_nextcloud_base(&s)))
 }
 
+/// A login name as Nextcloud's Basic sign-in can carry it: not empty, no `:` nor control
+/// character, at most 255 characters (the worker's `usable_login`).
 fn read_nextcloud_user<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    Ok(Option::<String>::deserialize(d)?.filter(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)))
+    Ok(Option::<String>::deserialize(d)?.filter(|s| !s.is_empty() && s.chars().count() <= 255 && !s.chars().any(|c| c.is_control() || c == ':')))
 }
 
 /// Longest User-Agent an account can name.

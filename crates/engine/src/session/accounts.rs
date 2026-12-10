@@ -317,6 +317,7 @@ impl Session {
         if let Some(config) = self.account(id).map(|a| a.config.clone()) {
             self.nextcloud_leave(&config);
         }
+        self.nextcloud.accounts.remove(id);
         self.accounts.retain(|a| a.config.id != id);
         self.cache.retain(|(a, _), _| a != id);
         self.forget_echoes(id);

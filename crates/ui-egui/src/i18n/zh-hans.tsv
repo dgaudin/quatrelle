@@ -3370,6 +3370,7 @@ kind	Home	住宅
 	A Talk meeting can only be added to an appointment you organize	只能将 Talk 会议添加到由您组织的约会
 	This appointment has a Talk meeting: remove it first	此约会已有 Talk 会议: 请先将其移除
 	Sign in to Nextcloud again	请重新登录 Nextcloud
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud 拒绝了此用户名或密码。如果您的帐户启用了两步验证，请使用“登录”，或 Nextcloud 安全设置中的应用密码
 	Nextcloud answered {status}: {message}	Nextcloud 返回 {status}: {message}
 	Sign in to Nextcloud	登录 Nextcloud
 	Nextcloud	Nextcloud

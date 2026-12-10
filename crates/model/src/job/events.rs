@@ -544,8 +544,11 @@ pub enum Event {
         error: Option<NextcloudError>,
     },
     /// A Nextcloud sign-in is done: who signed in (the server's name for them), or why not.
+    /// `server` is the one it was made on, as the job's settings named it: a sign-in that ends
+    /// after the account's server changed is undone there, never kept for another.
     NextcloudSignedIn {
         account: String,
+        server: String,
         user: Option<String>,
         error: Option<NextcloudError>,
     },

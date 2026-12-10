@@ -61,9 +61,19 @@ fn with_server(s: &Session, account: &str) -> Result<AccountConfig, CmdError> {
         .ok_or_else(|| CmdError::Disabled("set the account's Nextcloud server in File › Info first".into()))
 }
 
+/// A sign-out of the account not answered yet: no sign-in starts, or the sign-out would forget
+/// (and revoke at the server it left) the app password the sign-in keeps.
+fn not_signing_out(s: &Session, account: &str) -> Result<(), CmdError> {
+    if s.nextcloud_of(account).is_some_and(|n| n.signing_out > 0) {
+        return Err(CmdError::Disabled("still signing out of Nextcloud: sign in again once that's done".into()));
+    }
+    Ok(())
+}
+
 fn sign_in(s: &mut Session, v: &Value) -> CmdResult {
     let account = named_account(s, v)?;
     let config = with_server(s, &account)?;
+    not_signing_out(s, &account)?;
     let n = s.nextcloud.accounts.entry(account).or_default();
     if n.signing_in {
         return Err(CmdError::Disabled("already signing in to Nextcloud: finish in the browser, or stop".into()));
@@ -84,6 +94,7 @@ fn sign_in_password(s: &mut Session, v: &Value) -> CmdResult {
     let password = p::str(v, "password").filter(|x| !x.is_empty() && x.len() <= PASSWORD_MAX);
     let Some(password) = password else { return Err(CmdError::Params("type the password".into())) };
     let config = with_server(s, &account)?;
+    not_signing_out(s, &account)?;
     // A sign-in waiting for the browser stops: the worker stops it as this one starts.
     let n = s.nextcloud.accounts.entry(account).or_default();
     n.signing_in = false;

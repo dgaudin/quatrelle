@@ -11,6 +11,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -95,6 +96,11 @@ pub struct Data {
     pub maintenance: bool,
     /// How many polls answer "not yet" before the sign-in is done.
     pub pending_polls: usize,
+    /// How many polls, first, get no answer at all: the connection closes (Wi-Fi gone a moment,
+    /// a proxy restarting).
+    pub dropped_polls: usize,
+    /// Set as the poll that ends the sign-in is answered: a cancel crossing the answer.
+    pub on_signed_in: Option<Arc<AtomicBool>>,
     /// See [`LoginServer`].
     pub login_server: LoginServer,
     /// The account has two-factor authentication: the typed password alone is refused.
@@ -151,6 +157,7 @@ impl Data {
     }
 
     /// The answer to a request: its status and body (`null`: none; a string goes out as it is).
+    /// Status 0: none, the connection closes.
     fn answer(&mut self, method: &str, target: &str, headers: &[(String, String)], body: &[u8]) -> (u16, Value) {
         let get = |name: &str| headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
         self.calls.push(Call {
@@ -239,6 +246,10 @@ impl Data {
     }
 
     fn poll(&mut self, form: &[u8]) -> (u16, Value) {
+        if self.dropped_polls > 0 {
+            self.dropped_polls -= 1;
+            return (0, Value::Null);
+        }
         let text = String::from_utf8_lossy(form);
         let token = text.split('&').filter_map(|kv| kv.split_once('=')).find(|(k, _)| *k == "token").map(|(_, v)| unpct(v));
         if token.as_deref() != Some(POLL_TOKEN) {
@@ -249,6 +260,9 @@ impl Data {
             return (404, json!([]));
         }
         let server = self.login_server.server.clone().unwrap_or_else(|| self.base.clone());
+        if let Some(flag) = &self.on_signed_in {
+            flag.store(true, Ordering::Relaxed);
+        }
         (200, json!({"server": server, "loginName": LOGIN, "appPassword": APP_PASSWORD}))
     }
 
@@ -359,6 +373,9 @@ pub fn serve(mut data: Data) -> Server {
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
             let (status, out) = shared.lock().unwrap().answer(method, target, &headers, &body);
+            if status == 0 {
+                continue;
+            }
             let out = match out {
                 Value::Null => Vec::new(),
                 Value::String(raw) => raw.into_bytes(),

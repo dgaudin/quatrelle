@@ -3362,6 +3362,7 @@ kind	Home	Домашний
 	A Talk meeting can only be added to an appointment you organize	Собрание Talk можно добавить только во встречу, которую организуете вы
 	This appointment has a Talk meeting: remove it first	У этой встречи есть собрание Talk: сначала уберите его
 	Sign in to Nextcloud again	Войдите в Nextcloud снова
+	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud отклонил это имя пользователя или пароль. Если у вашей учётной записи двухэтапная проверка, используйте «Войти» или пароль приложения из настроек безопасности Nextcloud
 	Nextcloud answered {status}: {message}	Nextcloud ответил {status}: {message}
 	Sign in to Nextcloud	Войти в Nextcloud
 	Nextcloud	Nextcloud

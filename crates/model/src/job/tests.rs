@@ -133,5 +133,11 @@ fn a_nextcloud_address_and_login_read_from_a_file_are_checked() {
     v["nextcloud_user"] = "a\nb".into();
     let hostile: AccountConfig = serde_json::from_value(v).unwrap();
     assert_eq!((hostile.nextcloud, hostile.nextcloud_user), (None, None));
+    // A login name is one Nextcloud's Basic sign-in can carry: not empty, no `:`, at most 255.
+    for bad in ["", "a:b", "x".repeat(256).as_str()] {
+        let mut v = serde_json::to_value(&a).unwrap();
+        v["nextcloud_user"] = bad.into();
+        assert_eq!(serde_json::from_value::<AccountConfig>(v).unwrap().nextcloud_user, None, "{bad:?}");
+    }
     assert!(!serde_json::to_string(&AccountConfig::default()).unwrap().contains("nextcloud"));
 }
