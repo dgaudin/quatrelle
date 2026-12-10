@@ -11,6 +11,7 @@ use crate::dialogs::people_field::{dialog_field, egui_id};
 use crate::dialogs::{RuleCond, RuleTest, rule_field};
 use crate::look::people_field::{Piece, input_id};
 
+mod all_inboxes;
 mod row_buttons;
 mod rules_across;
 mod rules_undo;
