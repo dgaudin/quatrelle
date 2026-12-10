@@ -524,5 +524,6 @@ pub fn xoauth2(user: &str, token: &str) -> String {
 
 use std::io::Read as _;
 
+pub mod oidc;
 #[cfg(test)]
 pub(crate) mod tests;
