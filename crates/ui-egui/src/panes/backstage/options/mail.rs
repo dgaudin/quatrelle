@@ -297,4 +297,24 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
             },
         );
     });
+
+    // Which accounts' mail asks for a read receipt (issue #418: each account its own, as a work
+    // account's may and a home one's not), as each message's Options can.
+    let sending: Vec<&quatrelle_engine::model::AccountConfig> =
+        s.accounts.iter().map(|a| &a.config).filter(|c| s.send_block(&c.id).is_none()).collect();
+    if !sending.is_empty() {
+        let about = tl!(
+            "New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it."
+        );
+        o.group(ui, tl!("Read receipts"), Some(about), &mut |ui| {
+            for (i, c) in sending.iter().enumerate() {
+                o.setting(ui, i == 0, &c.email, None, &mut |ui| {
+                    let mut on = c.read_receipt;
+                    if widgets::switch(ui, &t, &mut on, &c.email).changed() {
+                        acts.push(Action::Run("account.readReceipt", json!({"account": c.id, "on": on})));
+                    }
+                });
+            }
+        });
+    }
 }

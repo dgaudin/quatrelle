@@ -344,6 +344,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         signature_pictures: Vec::new(),
         signature_not_new: false,
         signature_not_replies: false,
+        read_receipt: false,
         color: 0,
         oauth,
         jmap,

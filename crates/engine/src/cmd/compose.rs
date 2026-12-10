@@ -232,6 +232,9 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     // Flagged to follow up once sent, as Follow Up › a day flags a message: read before anything
     // changes.
     let follow_up = super::home::sent_follow_up(s, v)?;
+    // A read receipt follows the account it's from (issue #418), unless it was changed by hand.
+    let receipt_was = s.compose.as_ref().map(|c| s.read_receipt_from(&c.account));
+    let receipt_now = account.as_deref().map(|a| s.read_receipt_from(a));
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
@@ -286,6 +289,13 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     }
     // Another account: from its own address, unless `from` says otherwise.
     if let Some(a) = &account {
+        if *a != c.account
+            && p::bool(v, "readReceipt").is_none()
+            && receipt_was == Some(c.read_receipt)
+            && let Some(r) = receipt_now
+        {
+            c.read_receipt = r;
+        }
         c.account = a.clone();
         c.from.clear();
     }

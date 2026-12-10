@@ -12,6 +12,7 @@ mod data_files;
 mod graph;
 mod importing;
 mod nextcloud;
+mod read_receipts;
 mod trust;
 
 #[test]

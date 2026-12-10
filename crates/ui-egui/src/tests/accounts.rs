@@ -12,6 +12,7 @@ mod connections;
 mod importing;
 mod nextcloud;
 mod pgp;
+mod read_receipts;
 mod recovering;
 mod sections;
 mod sending_off;

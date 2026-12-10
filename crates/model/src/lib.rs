@@ -137,6 +137,10 @@ pub struct AccountConfig {
     /// The signature isn't added to replies and forwards (Outlook's Replies/forwards: none).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub signature_not_replies: bool,
+    /// Its new messages, replies and forwards start asking for a read receipt (issue #418),
+    /// which each can still turn off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_receipt: bool,
     /// The colour index the UI uses for this account's marker.
     #[serde(default)]
     pub color: u8,

@@ -89,6 +89,8 @@ impl Session {
                 // in to again: its sign-in went with the account it was).
                 trusted_domains: c.trusted_domains,
                 nextcloud: c.nextcloud,
+                // Its read-receipt default goes with it (issue #418).
+                read_receipt: c.read_receipt,
                 ..Default::default()
             };
             self.add_account(config, None)

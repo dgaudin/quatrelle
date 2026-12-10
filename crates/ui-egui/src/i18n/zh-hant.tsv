@@ -3421,3 +3421,4 @@ presence	Do not disturb	請勿打擾
 	Show it here…	在此顯示…
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用應用程式密碼時，Google 只允許郵件應用程式讀取郵件，不能讀取行事曆。可以用行事曆的私人網址在此以唯讀方式顯示：在網頁版 Google 日曆的設定中選擇您的日曆，再選擇「整合日曆」，然後複製 iCal 格式的私人網址。任何擁有該網址的人都能讀取此行事曆。
 	Open Google Calendar's settings	開啟 Google 日曆設定
+	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	這些帳戶的新郵件、回覆和轉寄會要求讀取回條。撰寫時可針對單封郵件關閉。

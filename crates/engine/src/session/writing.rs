@@ -178,6 +178,11 @@ impl Session {
         Ok(serde_json::json!({"compose": id}))
     }
 
+    /// Whether mail from `account` starts asking for a read receipt (issue #418).
+    pub(crate) fn read_receipt_from(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.read_receipt)
+    }
+
     /// Start writing `c`: the message being written, if any, is set aside in a window of its
     /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes.
     pub fn open_compose(&mut self, mut c: Compose) {
@@ -268,7 +273,8 @@ impl Session {
         let window = self.prefs.new_mail_window;
         let styles = mime::rich::Styles::plain(&body);
         let (size, html) = (self.prefs.compose_size, self.prefs.compose_html);
-        self.open_compose(Compose { id, account, body, styles, window, signature, size, html, ..Default::default() });
+        let read_receipt = self.read_receipt_from(&account);
+        self.open_compose(Compose { id, account, body, styles, window, signature, size, html, read_receipt, ..Default::default() });
         self.style_signature();
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
     }
@@ -352,6 +358,7 @@ impl Session {
                 }
             }
         }
+        let read_receipt = self.read_receipt_from(&account);
         self.open_compose(Compose {
             id,
             account,
@@ -366,6 +373,7 @@ impl Session {
             references: d.references,
             size: self.prefs.compose_size,
             html: self.prefs.compose_html,
+            read_receipt,
             attachments,
             inline,
             mode: Some(mode),

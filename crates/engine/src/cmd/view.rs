@@ -534,6 +534,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"account": id, "on": on}))
         })
         .params(r#"{"account": string, "on"?: bool (default: the other way; keep none of its mail on this computer, only in memory while Quatrelle runs)}"#),
+        // Issue #418: each account's own, as a work account's mail may want them and a home one's not.
+        CommandSpec::new("account.readReceipt", "Ask for read receipts", "File › Options › Mail", |s, v| {
+            let id = p::req_str(v, "account")?;
+            let mut c = s.account(id).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
+            c.read_receipt = p::bool(v, "on").unwrap_or(!c.read_receipt);
+            let on = c.read_receipt;
+            s.update_account(c, None)?;
+            Ok(json!({"account": id, "on": on}))
+        })
+        .params(r#"{"account": string, "on"?: bool (default: the other way; its new messages, replies and forwards start asking for a read receipt)}"#),
         CommandSpec::new("note.arrange", "Arrange notes", "Notes › Arrange by", |s, v| {
             s.prefs.notes_order = match p::req_str(v, "by")? {
                 "modified" => crate::session::NotesOrder::Modified,
