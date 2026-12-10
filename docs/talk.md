@@ -16,24 +16,35 @@ settings are not in the browser build, which only speaks JMAP.
 **File › Info**, with the account chosen, has a **Nextcloud** section.
 
 - *Server address*: the address of the server, for example `https://cloud.example.org` or
-  `https://example.org/nextcloud`. It must start with `https://`; an address that doesn't, that
-  holds a user name or password, or that isn't a Nextcloud server is refused, and the refusal never
-  repeats what was typed. Once it is saved Quatrelle asks the server whether it is installed (and
-  not in maintenance), and after sign-in what it offers. Nothing is asked before an address is
-  typed, and none is looked for by itself.
+  `https://example.org/nextcloud`. It must start with `https://`; an address that doesn't, or
+  that holds a user name or password, is refused, and the refusal never repeats what was typed.
+  Once it is saved Quatrelle asks the server whether it is installed (and not in maintenance), and
+  after sign-in what it offers: an address that isn't a Nextcloud server stays saved, and the
+  section says what that check found. Nothing is asked before an address is typed, and none is
+  looked for by itself.
 - **Sign in** opens the system browser on Nextcloud's own sign-in page (Login Flow v2), so that
   whatever the server asks (an organization's single sign-on, a second step) is done there. The
   section says "Waiting for the browser…" with **Cancel**; Quatrelle waits up to 20 minutes. When
   Nextcloud answers, the section says "Signed in as" the login Nextcloud gave. The page, its
   answer and the server named in it must all be on the address's own server, or nothing is kept.
+  A connection that fails while Quatrelle waits is tried again, up to five times in a row; the
+  sixth ends the wait. A sign-in that ends after the account's server was changed or removed keeps nothing, and
+  its app password is revoked on the server it was made on.
 - **Another way: user name and password…** opens a small window for servers where the browser
   route isn't possible. The password typed is exchanged at once for an app password and then
   forgotten; it goes nowhere else. The window says that this skips the organization's sign-in page
   and its second step, so an app password made in Nextcloud's security settings is better than the
-  user's own password. When the server already has an app password for it, what was typed is kept
-  as the app password.
+  user's own password. When the server says that what was typed is already an app password,
+  Quatrelle keeps it only once it has signed in with it; the same answer from a proxy or a
+  firewall in front of the server keeps nothing. A user name or password the server refuses is
+  said as such, with the ways through two-step verification: **Sign in**, or an app password.
 - **Sign out** revokes the app password on the server and clears it from Quatrelle. If the server
-  refuses the revocation, the local copy is still cleared and the section says so.
+  refuses the revocation, the local copy is still cleared and the section says so. Until the
+  sign-out has finished, signing in again is refused with the reason.
+- Signed in, but the server no longer takes the sign-in (the app password revoked there): the
+  section offers **Sign in** beside **Sign out**. A new sign-in replaces the app password, and the
+  one before is revoked on the server; one Quatrelle received but couldn't keep (the sign-in was
+  cancelled as it ended, or the keychain refused it) is revoked too.
 
 What Quatrelle keeps is the app password, in the system keychain (never in a file or a log, and
 never the typed password), and the login name in the account's settings. Removing the account signs
@@ -46,16 +57,21 @@ and Webex buttons. It shows once an account has a server.
 
 - A plain click, or **New Talk meeting** in its menu: needs a title and a start, else it says so
   and sends nothing. Not signed in, it opens File › Info at the Nextcloud section. Otherwise the
-  button shows "Creating the Talk meeting…" and Talk makes a public conversation named after the
-  title (cut at 255 characters). On the answer:
+  window says "Creating the Talk meeting…" under its ribbon while Talk makes a public conversation
+  named after the title (cut at 255 characters). At most 16 meetings are asked for at once. On the
+  answer:
   - the place is set to the meeting link, unless one was typed;
   - the notes gain, in the interface's language, the line "Join the Talk meeting:" and the link;
   - Join works, as for any meeting link.
 - The server used is the appointment's account's; if that account has none and there is just one
   elsewhere, that one; if there are several, the menu offers **New Talk meeting on** each account.
+  When two accounts have the same server, the one signed in to it makes and follows the meeting,
+  and a meeting is deleted by the account that made it.
 - **Remove the Talk meeting** takes the block out of the notes, and the place if it is the link.
   The conversation is deleted when the appointment is saved, at once if it was made in this window
-  and never saved.
+  and never saved. It is the only way a meeting is deleted: erasing its line and link from the
+  notes and the place by hand (or notes cut at their length limit) keeps the meeting with the
+  appointment.
 - The button is greyed, with the reason, when the server has no Talk, when the appointment
   already has its Talk meeting, when it already has a Teams meeting, a Webex meeting or a Webex
   room (and those buttons are greyed by Talk in turn), or when the appointment isn't one the user
@@ -91,6 +107,9 @@ calendar program or on a phone doesn't reach Talk.
   Nextcloud servers. Another person's invitation, or a link that points elsewhere, never makes
   Quatrelle call Nextcloud, whatever the event carries. Changing or removing an account's server
   stops the following of links that are no longer on it; Join still works.
+- **A link from elsewhere is never kept**: an appointment read from an `.ics` file opened or
+  imported, copied to another calendar, attached to a message, or from a calendar subscribed to
+  carries no Talk meeting, whatever its file said.
 - **A window closed without saving** deletes the conversation it made, and so does quitting
   Quatrelle with such a window open (the quit waits at most 3 seconds). A crash, or a delete the
   server refuses, can leave a conversation on the server; it is visible in Talk and can be deleted
@@ -107,15 +126,17 @@ calendar program or on a phone doesn't reach Talk.
 The whole link is kept, to know which server to act on. When it is read it must be an `https`
 address ending in `/call/<token>` (with or without `index.php`), with a token of the shape Talk
 uses and a bounded length; anything else is dropped. The link is never written into an invitation
-Quatrelle sends or answers, and never read from one it receives.
+Quatrelle sends or answers, and never read from one it receives. Removing the meeting takes the
+property off the server's copy too (EWS deletes it; Graph writes it empty, read back as none).
 
 ## 5. Commands
 
 `nextcloud.settings`, `nextcloud.signIn`, `nextcloud.cancelSignIn`, `nextcloud.signInPassword`,
 `nextcloud.signOut`, `talk.createMeeting`, `talk.updateMeeting` and `talk.deleteMeeting`; `event.create` and
-`event.update` take `"talkLink"?: string`. All but `nextcloud.cancelSignIn` are asked about before an AI agent runs
+`event.update` take `"talkLink"?: string`, which is only the appointment's own meeting or one
+`talk.createMeeting` made in this run: any other link is refused. All but `nextcloud.cancelSignIn` are asked about before an AI agent runs
 them, and `nextcloud.signInPassword` is not available to agents at all: a password is typed by the
-user, in the window.
+user, in the window. At most 16 meetings are asked for at once, and 64 updates on their way.
 
 ## 6. Server settings an administrator may need
 
@@ -136,7 +157,9 @@ Talk, confirm once:
 1. **Sign in** by the browser works, the section names the login, and **Sign out** revokes the
    app password in the user's security settings.
 2. The typed user name and password route gives an app password, and a second-factor account is
-   refused with a useful message.
+   refused with "Nextcloud refused this user name or password. If your account has two-step
+   verification, use Sign in, or an app password from Nextcloud's security settings"; an app
+   password typed there is kept once it signs in.
 3. **Create:** the button makes a public conversation named after the title, and its link opens
    in the browser; an event conversation appears in Talk's upcoming events.
 4. **Rename and move:** a new title renames the conversation; new times detach it and it stays.
