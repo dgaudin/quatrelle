@@ -71,6 +71,24 @@ pub(crate) fn too_large() -> io::Error {
 }
 
 /// A file on disk, at most `max` bytes: never more read than `max` and a byte.
+/// `fs::read`, looked for again with no rename under way here when it says "not found": on
+/// Windows a file being replaced is nowhere for a moment, and that read was taken for an empty
+/// file (the changes waiting, the accounts, read as none). A file really missing stays not found.
+pub(crate) fn read_settled(p: &Path) -> io::Result<Vec<u8>> {
+    match fs::read(p) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => crate::atomic::with_none_renaming(|| fs::read(p)),
+        read => read,
+    }
+}
+
+/// `read_settled`, at most `max` bytes.
+pub(crate) fn read_disk_within_settled(p: &Path, max: u64) -> io::Result<Vec<u8>> {
+    match read_disk_within(p, max) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => crate::atomic::with_none_renaming(|| read_disk_within(p, max)),
+        read => read,
+    }
+}
+
 pub(crate) fn read_disk_within(p: &Path, max: u64) -> io::Result<Vec<u8>> {
     use std::io::Read;
     let mut out = Vec::new();
@@ -104,7 +122,7 @@ impl Files {
 
     pub(super) fn read(&self, p: &Path) -> io::Result<Vec<u8>> {
         match self {
-            Files::Disk => fs::read(p),
+            Files::Disk => read_settled(p),
             #[cfg(not(target_arch = "wasm32"))]
             Files::Packed(x) => x.read(p),
             Files::Memory(m, _) => Files::with(m, |m| m.get(p).cloned().ok_or_else(not_found)),
@@ -119,7 +137,7 @@ impl Files {
     /// ([`too_large`]), never held past `max` and a byte.
     pub(super) fn read_within(&self, p: &Path, max: u64) -> io::Result<Vec<u8>> {
         match self {
-            Files::Disk => read_disk_within(p, max),
+            Files::Disk => read_disk_within_settled(p, max),
             #[cfg(not(target_arch = "wasm32"))]
             Files::Packed(x) => x.read_within(p, max),
             Files::Memory(m, _) => Files::with(m, |m| match m.get(p) {

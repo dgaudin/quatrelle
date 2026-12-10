@@ -33,7 +33,7 @@ fn unreadable(path: &Path, source: io::Error) -> StoreError {
 /// damaged. Read as it is: a damaged one stays where it is.
 fn listed(root: &Path) -> Result<Vec<Listed>> {
     let path = root.join("accounts.json");
-    let bytes = match fs::read(&path) {
+    let bytes = match crate::files::read_settled(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(unreadable(&path, e)),
@@ -87,7 +87,7 @@ fn of_stem(name: &str, stem: &str) -> bool {
 /// that takes has been read: when any of it can't be, nothing is changed and it's an error.
 pub(super) fn read(root: &Path, dir: &Path) -> Result<BTreeMap<String, String>> {
     let path = root.join(NAMES);
-    let bytes = match fs::read(&path) {
+    let bytes = match crate::files::read_settled(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
         Err(e) => return Err(unreadable(&path, e)),

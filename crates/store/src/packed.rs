@@ -446,7 +446,7 @@ impl Packs {
         match self.place(p) {
             Place::In(a, k) => self.get(&a, &k)?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound)),
             Place::Account(_) => Err(io::Error::from(io::ErrorKind::IsADirectory)),
-            Place::Disk => fs::read(p),
+            Place::Disk => crate::files::read_settled(p),
         }
     }
 
@@ -634,7 +634,7 @@ impl Packs {
     /// each folder goes once all its files are in and read back.
     fn bring_in_folders(&self) -> Result<()> {
         let Ok(rd) = fs::read_dir(&self.root) else { return Ok(()) };
-        let accounts: Vec<String> = fs::read(self.root.join("accounts.json"))
+        let accounts: Vec<String> = crate::files::read_settled(&self.root.join("accounts.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<Vec<quatrelle_model::AccountConfig>>(&b).ok())
             .map(|l| l.into_iter().map(|a| crate::safe_segment(&a.id)).collect())

@@ -17,6 +17,27 @@ use crate::{Result, io_err};
 /// each get a scratch file of their own.
 static SCRATCH_SERIAL: AtomicUsize = AtomicUsize::new(0);
 
+/// The renames under way here, each holding it shared ([`renaming`]); a read that has to know none
+/// is holds it alone ([`with_none_renaming`]). On Windows a rename over a file takes its old name
+/// away before the new file gets it: the file is nowhere for a moment (microseconds, but up to
+/// seconds measured while the disk is busy), and a read in that gap says "not found". The lock is
+/// uncontended on Unix, where a rename is atomic and the gap never happens.
+static RENAMES: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+/// One rename made, known to [`with_none_renaming`] while it lasts.
+pub(crate) fn renaming<T>(rename: impl FnOnce() -> T) -> T {
+    let _under_way = RENAMES.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    rename()
+}
+
+/// `look` made while no rename is under way in this process: on Windows a file being replaced is
+/// nowhere for a moment, and a file that isn't there may be just that. A file really missing stays
+/// not found.
+pub(crate) fn with_none_renaming<T>(look: impl FnOnce() -> T) -> T {
+    let _none = RENAMES.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    look()
+}
+
 /// Replaces `path` with `bytes`: they go to a scratch file beside it, are flushed to the disk, and
 /// the scratch file is then renamed over `path`. Missing folders are made first. On any failure
 /// the scratch file is removed and `path` keeps what it had.
@@ -32,7 +53,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     // the target; either way the scratch file goes.
     let outcome = match filled {
         Err(e) => Err(io_err(&scratch)(e)),
-        Ok(()) => rename(&scratch, path).map_err(io_err(path)),
+        Ok(()) => renaming(|| rename(&scratch, path)).map_err(io_err(path)),
     };
     if outcome.is_err() {
         let _ = fs::remove_file(&scratch);
@@ -54,9 +75,9 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 /// [`patient`] thread) before that counts as a failure (craft-libs' atomic writes found this).
 pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
-    return patiently(|| fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms)));
+    return renaming(|| patiently(|| fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms))));
     #[cfg(not(windows))]
-    fs::rename(from, to)
+    renaming(|| fs::rename(from, to))
 }
 
 thread_local! {
@@ -227,6 +248,34 @@ mod tests {
             private_dir(&root).unwrap();
             assert_eq!(bits(&root), 0o700, "a folder others could enter is closed");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A file being replaced is nowhere for a moment (on Windows, inside the rename): a read in
+    /// that gap is made again once no rename is under way, and gets the file — it was taken for one
+    /// that isn't there, and the store read it as empty. A file really missing stays not found.
+    /// (The gap is simulated here: on Unix a rename is atomic, the first read already has the file.)
+    #[test]
+    fn a_file_being_replaced_is_never_read_as_missing() {
+        let root = std::env::temp_dir().join(format!("quatrelle-rename-gap-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let (file, aside) = (root.join("rules.json"), root.join("rules.aside"));
+        fs::write(&file, b"[1,2,3]").unwrap();
+        let (half_way, at_half) = std::sync::mpsc::channel();
+        let (in_thread, back) = (file.clone(), aside.clone());
+        let replacing = std::thread::spawn(move || {
+            renaming(|| {
+                fs::rename(&in_thread, &back).unwrap();
+                half_way.send(()).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                fs::rename(&back, &in_thread).unwrap();
+            });
+        });
+        at_half.recv().unwrap();
+        assert_eq!(crate::files::read_settled(&file).unwrap(), b"[1,2,3]", "read in the gap: the file, not \"not found\"");
+        replacing.join().unwrap();
+        assert!(crate::files::read_settled(&root.join("none.json")).is_err(), "a file really missing stays not found");
         let _ = fs::remove_dir_all(&root);
     }
 
