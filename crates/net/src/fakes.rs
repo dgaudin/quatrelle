@@ -23,6 +23,7 @@ pub(crate) mod fake_jmap;
 pub(crate) mod fake_llm;
 #[cfg(test)]
 pub(crate) mod fake_nextcloud;
+pub(crate) mod fake_oidc;
 #[cfg(test)]
 pub(crate) mod fake_webex;
 #[cfg(test)]
