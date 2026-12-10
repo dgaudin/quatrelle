@@ -67,9 +67,16 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     blocks_of(kids, ctx, depth)
 }
 
-/// Whether any table puts content side by side, or a picture behind it, or boxes over it, or
-/// draws a border, or is a set number of pixels wide (a centred 600-pixel column): a layout worth
-/// keeping (otherwise the text flows, the width of the window).
+/// Whether a colour is seen as a box on a white page.
+fn seen_as_a_box(c: [u8; 3]) -> bool {
+    c.iter().any(|v| *v < 0xf8)
+}
+
+/// Whether any table puts content side by side (or beside an empty cell that sets it in, as a web
+/// form's answers under their questions, upstream #419), or a picture behind it, or boxes over it,
+/// or draws a border, or a box of colour holds words (a notice's bar), or is a set number of
+/// pixels wide (a centred 600-pixel column): a layout worth keeping (otherwise the text flows,
+/// the width of the window).
 pub(super) fn has_columns(b: &[Block]) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
@@ -77,7 +84,8 @@ pub(super) fn has_columns(b: &[Block]) -> bool {
             matches!(t.width, Some(Width::Px(_)))
                 || t.background_image.is_some()
                 || !t.borders.is_none()
-                || t.rows.iter().any(|r| r.iter().filter(|c| !c.blocks.is_empty()).count() > 1)
+                || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
+                || t.rows.iter().flatten().any(|c| c.background.or(t.background).is_some_and(seen_as_a_box) && !c.blocks.is_empty())
                 || t.rows
                     .iter()
                     .flatten()
@@ -181,15 +189,32 @@ pub(crate) fn laid_out(html: &str) -> (Vec<Block>, Vec<String>) {
             blocks(&body.kids, &mut ctx, 0)
         };
         if ctx.cells > MAX_CELLS {
-            return (Vec::new(), Vec::new());
+            return (Vec::new(), Vec::new(), false);
         }
         let pixels = tracking_backgrounds(&root, &background_pictures(&out));
-        (out, pixels)
+        (out, pixels, cells_side_by_side(&root, 0))
     });
     match built {
-        Ok((b, pixels)) if has_columns(&b) => (b, pixels),
+        Ok((b, pixels, _)) if has_columns(&b) => (b, pixels),
+        // A row of several cells, empty ones among them (a web form's answers set in by an empty
+        // cell, upstream #419), where the text would draw that table in lines: laid out instead.
+        Ok((b, pixels, true)) if !b.is_empty() && drawn_in_lines(html) => (b, pixels),
         _ => (Vec::new(), Vec::new()),
     }
+}
+
+/// Whether some table under `n` has a row of several cells, empty or not.
+fn cells_side_by_side(n: &Node, depth: usize) -> bool {
+    let kids = || n.kids.iter().filter_map(|k| if let Kid::El(e) = k { Some(e) } else { None });
+    depth <= MAX_OPEN
+        && ((n.tag == "tr" && kids().filter(|k| matches!(k.tag.as_str(), "td" | "th")).count() > 1)
+            || kids().any(|k| cells_side_by_side(k, depth + 1)))
+}
+
+/// Whether the message's text, flowing, has a table drawn in lines: one with no columns of words,
+/// but a row of several cells among its rows.
+fn drawn_in_lines(html: &str) -> bool {
+    crate::html::html_to_rich_at(html, 2000, true).iter().flatten().any(|s| s.text.contains(['┬', '┴', '┼', '│']))
 }
 
 /// Boxes side by side among others (two floated tables in a signature, with a heading above):

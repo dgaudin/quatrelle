@@ -266,7 +266,7 @@ fn numeric_ref(b: &[u8], at: usize) -> Option<(u32, usize)> {
 
 /// [`html_to_rich`] rendered at `width` columns, keeping a line made only of box-drawing
 /// characters as text (`keep_box_lines`) rather than taking it for a table's border.
-fn html_to_rich_at(html: &str, width: usize, keep_box_lines: bool) -> RichText {
+pub(crate) fn html_to_rich_at(html: &str, width: usize, keep_box_lines: bool) -> RichText {
     let html = match html.char_indices().nth(HTML_MAX) {
         Some((i, _)) => html.get(..i).unwrap_or(html),
         None => html,

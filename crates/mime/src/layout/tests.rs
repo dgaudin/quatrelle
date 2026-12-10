@@ -765,6 +765,7 @@ fn measure_flatten() {
 }
 
 mod columns;
+mod forms;
 mod lines;
 mod outside_body;
 mod row_spans;
