@@ -510,6 +510,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"on"?: bool (Inbox, Drafts, Sent Items and Deleted Items at the top, every other folder from A to Z; off: every special folder first)}"#),
         CommandSpec::new("view.favorites", "Show Favorites", "View › Layout", |s, v| {
             s.prefs.show_favorites = p::bool(v, "on").unwrap_or(!s.prefs.show_favorites);
+            // Shown, it's open: collapsed, only its heading came back, and the button seemed to
+            // do nothing (issue #408).
+            if s.prefs.show_favorites {
+                s.prefs.collapsed.remove("favorites");
+            }
             Ok(json!({"on": s.prefs.show_favorites}))
         })
         .params(r#"{"on"?: bool}"#),
