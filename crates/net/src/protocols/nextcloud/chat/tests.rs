@@ -318,3 +318,14 @@ fn a_message_is_markdown_unless_the_server_says_it_is_not() {
     assert_eq!(plain(r#""markdown":true,"#), "x");
     assert_eq!(plain(r#""markdown":false,"#), "**x**");
 }
+
+#[test]
+fn a_silent_message_is_read_as_silent() {
+    let body = r#"{"ocs":{"meta":{},"data":[
+        {"id":1,"timestamp":10,"message":"a","actorType":"users","actorId":"x","silent":true},
+        {"id":2,"timestamp":11,"message":"b","actorType":"users","actorId":"x","silent":false},
+        {"id":3,"timestamp":12,"message":"c","actorType":"users","actorId":"x"},
+        {"id":4,"timestamp":13,"message":"d","actorType":"users","actorId":"x","silent":"junk"}]}}"#;
+    let got = messages_of(body.as_bytes(), "abc").unwrap();
+    assert_eq!(got.iter().map(|m| m.silent).collect::<Vec<_>>(), [true, false, false, false]);
+}

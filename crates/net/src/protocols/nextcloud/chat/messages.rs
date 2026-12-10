@@ -180,6 +180,7 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         reactions: Vec::new(),
         attachments: said.files,
         unshowable: false,
+        silent: flag(v.get("silent")),
     })
 }
 

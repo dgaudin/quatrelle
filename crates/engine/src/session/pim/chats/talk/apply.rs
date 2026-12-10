@@ -5,7 +5,7 @@
 //! room made or an invitation.
 //!
 //! The rules of an announcement, as Teams': nothing with notifications off, nothing for the
-//! open room looked at (it's marked read instead), for one's own messages, system messages, a
+//! open room looked at (it's marked read instead), for one's own messages, system messages, silent ones, a
 //! room whose notifications are off (level 3), one that only tells of mentions (level 2) unless
 //! the message names the user, or, when only direct messages and mentions are asked for, for
 //! the others; none before the account's first listing is complete; each message once.
@@ -131,6 +131,7 @@ impl Session {
             for m in announcable {
                 if level_never
                     || m.kind == MessageKind::System
+                    || m.silent
                     || m.chat != token
                     || m.id.is_empty()
                     || m.id.len() > quatrelle_model::pim::teams::MAX_ID

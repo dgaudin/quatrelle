@@ -298,6 +298,7 @@ fn every_payload_round_trips_through_json() {
             Attachment::Card,
         ],
         unshowable: false,
+        silent: false,
     };
     let row = ChatRow {
         id: "19:a@thread.v2".into(),

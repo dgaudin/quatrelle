@@ -287,6 +287,9 @@ pub struct ChatMessage {
     pub attachments: Vec<Attachment>,
     /// It couldn't be read: shown as a message that can't be.
     pub unshowable: bool,
+    /// Sent without a notification (Talk's silent message); Teams leaves it false.
+    #[serde(default)]
+    pub silent: bool,
 }
 
 /// What the list shows of a chat.

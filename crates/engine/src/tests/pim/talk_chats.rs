@@ -236,6 +236,17 @@ fn silent_muted_and_first_listing_are_not_announced() {
 }
 
 #[test]
+fn a_silent_message_is_not_announced() {
+    let mut s = started("talk-silent");
+    news(&mut s, "r1", ChatMessage { silent: true, ..message("r1", 5, user("bob", "Bob")) });
+    assert!(announced(&mut s).is_empty(), "silent");
+    news(&mut s, "r1", message("r1", 6, user("bob", "Bob")));
+    s.set_clock(NOW + 10, 0);
+    assert_eq!(announced(&mut s).len(), 1, "the next one is");
+    done(s);
+}
+
+#[test]
 fn a_room_gone_closes_the_open_chat() {
     let mut s = started("talk-chats-5");
     open(&mut s, "r1");
