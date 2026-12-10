@@ -228,7 +228,8 @@ fn work_of(j: &Job) -> Work {
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
         Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } => App("signing in"),
         Job::WebexCreate { .. } | Job::WebexUpdate { .. } | Job::WebexDelete { .. } => App("Webex meetings"),
-        // Task 5 decides how the CLI runs these.
+        // Left to the app, as Webex's: a sign-in in the browser, an app password for the keychain
+        // (the CLI's is in memory), meetings for a window; the CLI ignores their answers.
         Job::NextcloudCheck { .. }
         | Job::NextcloudSignIn { .. }
         | Job::NextcloudCancelSignIn { .. }

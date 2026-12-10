@@ -1899,6 +1899,8 @@ month	May	5月
 	the language model's key couldn't be kept: {error}	無法保留語言模型的金鑰: {error}
 	The Webex meeting couldn't be updated: {error}	無法更新 Webex 會議: {error}
 	The Webex meeting couldn't be deleted: {error}	無法刪除 Webex 會議: {error}
+	The Talk meeting couldn't be updated: {error}	無法更新 Talk 會議: {error}
+	The Talk meeting couldn't be deleted: {error}	無法刪除 Talk 會議: {error}
 	the Webex client secret couldn't be kept: {error}	無法保存 Webex 用戶端密鑰: {error}
 	the new sign-in couldn't be saved in the keychain: {error}	無法將新的登入資訊儲存到鑰匙圈: {error}
 	the outgoing server's password could not be saved in the keychain: {error}	無法將外寄伺服器的密碼儲存到鑰匙圈: {error}

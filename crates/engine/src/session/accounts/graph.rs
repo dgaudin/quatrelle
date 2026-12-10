@@ -81,8 +81,10 @@ impl Session {
                 // Its own registration goes with it.
                 oauth_client_id: c.oauth_client_id,
                 oauth_tenant: c.oauth_tenant,
-                // The servers it was allowed to use go with it.
+                // The servers it was allowed to use go with it, and its Nextcloud server (signed
+                // in to again: its sign-in went with the account it was).
                 trusted_domains: c.trusted_domains,
+                nextcloud: c.nextcloud,
                 ..Default::default()
             };
             self.add_account(config, None)

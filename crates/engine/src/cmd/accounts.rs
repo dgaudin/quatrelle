@@ -6,9 +6,11 @@
 use super::*;
 
 mod checking;
+mod nextcloud;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
+    all.extend(nextcloud::commands());
     all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {
             let account = account_param(s, v)?;

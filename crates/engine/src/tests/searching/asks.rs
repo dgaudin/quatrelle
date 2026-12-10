@@ -121,6 +121,15 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("webex.createMeeting", json!({"subject": "m"})),
         ("webex.updateMeeting", json!({"id": "m"})),
         ("webex.deleteMeeting", json!({"id": "m"})),
+        // Nextcloud and Talk: the account's server, its sign-in, and meetings made, changed or
+        // deleted on it.
+        ("nextcloud.settings", json!({"account": "sample", "server": "https://cloud.example.org"})),
+        ("nextcloud.signIn", json!({"account": "sample"})),
+        ("nextcloud.signInPassword", json!({"account": "sample", "login": "a", "password": "p"})),
+        ("nextcloud.signOut", json!({"account": "sample"})),
+        ("talk.createMeeting", json!({"summary": "m"})),
+        ("talk.updateMeeting", json!({"account": "sample", "link": "l"})),
+        ("talk.deleteMeeting", json!({"account": "sample", "link": "l"})),
         // Where mail goes or what runs, set once and used afterwards without asking: the
         // assistant's server (every message it summarises or checks goes there), the program
         // Teams meetings open in, and the apps Teams and Webex sign in to.

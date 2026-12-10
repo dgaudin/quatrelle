@@ -205,6 +205,8 @@ impl Session {
             mail_tips: HashMap::new(),
             mail_tips_ask: 0,
             webex: pim::WebexState::default(),
+            nextcloud: pim::NextcloudState::default(),
+            talk: pim::TalkState::default(),
             teams: pim::TeamsState::default(),
             teams_meetings: pim::TeamsMeetingsState::default(),
             module: pim::Module::Mail,
@@ -245,6 +247,7 @@ impl Session {
             }
         }
         s.teams_start();
+        s.nextcloud_start();
         // Counted again on opening, unless big: a big data file's counts were kept as it came in
         // and with every change since (counting meant reading its every folder's list).
         for id in &local {

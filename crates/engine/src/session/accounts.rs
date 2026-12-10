@@ -313,6 +313,10 @@ impl Session {
         };
         // Its OpenPGP keys' secret parts go from the keychain, asked while its settings are here.
         self.forget_pgp_account(id);
+        // So does its Nextcloud app password, revoked on its server first.
+        if let Some(config) = self.account(id).map(|a| a.config.clone()) {
+            self.nextcloud_leave(&config);
+        }
         self.accounts.retain(|a| a.config.id != id);
         self.cache.retain(|(a, _), _| a != id);
         self.forget_echoes(id);

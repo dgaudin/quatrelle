@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Nextcloud and its Talk meetings: each account's server, its sign-in and what it offers, and
+//! the Talk conversations made for appointments. The engine only asks: the worker's thread calls
+//! Nextcloud, and what comes back waits here for the window that asked, as Webex's answers do
+//! (`pim/webex.rs`). A conversation is followed only for an appointment that is the user's own and
+//! whose link is on one of the user's Nextcloud servers: a stranger's link never makes Quatrelle
+//! reach out.
+
+use std::collections::VecDeque;
+
+use quatrelle_model::{NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, same_origin, talk_link_parts, valid_nextcloud_base};
+
+use super::*;
+
+/// The longest login name kept for a Nextcloud server.
+const USER_MAX: usize = 255;
+
+/// What is known of an account's Nextcloud server and of its sign-in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NextcloudAccount {
+    /// What the server offers, once asked while signed in.
+    pub caps: Option<NextcloudCaps>,
+    /// A sign-in in the browser is waiting.
+    pub signing_in: bool,
+    /// What went wrong last: the check, the sign-in, the sign-out or a Talk meeting's sign-in.
+    pub error: Option<NextcloudError>,
+}
+
+/// Every account's Nextcloud, by account id.
+#[derive(Default)]
+pub struct NextcloudState {
+    pub accounts: HashMap<String, NextcloudAccount>,
+}
+
+/// A Talk meeting on its way.
+pub struct TalkAsk {
+    /// The account whose server makes it.
+    pub account: String,
+    pub fields: TalkFields,
+    /// Its window closed: nobody takes the answer.
+    pub abandoned: bool,
+}
+
+/// The Talk meetings on their way, made, changed and being deleted.
+#[derive(Default)]
+pub struct TalkState {
+    /// Creations on their way, by `ask`.
+    pub asks: HashMap<u64, TalkAsk>,
+    /// Their answers, until the window that asked takes them.
+    pub answers: HashMap<u64, Result<TalkMeeting, NextcloudError>>,
+    /// What each conversation made or changed in this run was last sent with, by its link.
+    pub sent: HashMap<String, TalkFields>,
+    /// What each update on its way started from, oldest first: what Talk had before it, put back
+    /// in `sent` when the update fails.
+    pub unacknowledged: HashMap<String, VecDeque<TalkFields>>,
+    /// Conversations being deleted: asked of Nextcloud, not answered yet.
+    pub deleting: usize,
+    /// Quatrelle is closing with a meeting of an open window to delete.
+    pub closing: bool,
+}
+
+/// Why the address given isn't a Nextcloud server's, in words. The address isn't said back: a
+/// password typed into it would go wherever the error goes.
+fn not_a_server(given: &str) -> CmdError {
+    if given.get(..7).is_some_and(|h| h.eq_ignore_ascii_case("http://")) {
+        CmdError::Params("this address isn't protected: a Nextcloud server's address starts with https://".into())
+    } else {
+        CmdError::Params("this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)".into())
+    }
+}
+
+impl Session {
+    /// What is known of the account's Nextcloud: `None` until something was asked of it.
+    pub fn nextcloud_of(&self, account: &str) -> Option<&NextcloudAccount> {
+        self.nextcloud.accounts.get(account)
+    }
+
+    /// The account's Nextcloud server, as kept.
+    fn nextcloud_server(&self, account: &str) -> Option<&str> {
+        self.account(account)?.config.nextcloud.as_deref()
+    }
+
+    /// The account whose Nextcloud server makes a Talk meeting for an appointment of `account`'s:
+    /// its own, or else the only account that has one. `None` when none has one, or several
+    /// others do: [`Session::talk_servers`] lists them to choose from.
+    pub fn talk_server_for(&self, account: &str) -> Option<String> {
+        if self.nextcloud_server(account).is_some() {
+            return Some(account.to_string());
+        }
+        let mut with = self.accounts.iter().filter(|a| a.config.nextcloud.is_some());
+        match (with.next(), with.next()) {
+            (Some(a), None) => Some(a.config.id.clone()),
+            _ => None,
+        }
+    }
+
+    /// The accounts that have a Nextcloud server, (id, address), in the accounts' order.
+    pub fn talk_servers(&self) -> Vec<(String, String)> {
+        self.accounts.iter().filter(|a| a.config.nextcloud.is_some()).map(|a| (a.config.id.clone(), a.config.email.clone())).collect()
+    }
+
+    /// Whether a Talk meeting of this event's would be the user's to change: Webex's rule.
+    pub fn talk_can_hold(&self, e: &CalEvent) -> bool {
+        self.webex_can_hold(e)
+    }
+
+    /// The account's settings when `link` is a Talk link on its Nextcloud server.
+    pub(crate) fn talk_on(&self, account: &str, link: &str) -> Option<AccountConfig> {
+        let (origin, _) = talk_link_parts(link)?;
+        let a = self.account(account)?;
+        a.config.nextcloud.as_deref().is_some_and(|server| same_origin(&origin, server)).then(|| a.config.clone())
+    }
+
+    /// The settings of the account whose Nextcloud server `link` is on: `account`'s first, else
+    /// the first account's that has that server (a meeting made on another account's server, the
+    /// appointment's account having none).
+    pub(crate) fn talk_owner(&self, account: Option<&str>, link: &str) -> Option<AccountConfig> {
+        account.and_then(|a| self.talk_on(a, link)).or_else(|| self.accounts.iter().find_map(|a| self.talk_on(&a.config.id, link)))
+    }
+
+    /// An event of `account`'s whose Talk meeting is followed: the user's own, its link on one of
+    /// the user's Nextcloud servers. The settings of that server's account, and the link.
+    fn talk_followed(&self, account: &str, e: &CalEvent) -> Option<(AccountConfig, String)> {
+        let link = e.talk_link.as_deref().filter(|_| self.talk_can_hold(e))?;
+        Some((self.talk_owner(Some(account), link)?, link.to_string()))
+    }
+
+    /// An appointment of the user's changed from `before` to `after`: its Talk meeting is sent
+    /// what differs from what it was last sent, or else from what `before` said. The worker
+    /// unbinds it from the event when its title, times or repeat change, and renames it.
+    pub(crate) fn talk_follow(&mut self, account: &str, before: Option<&CalEvent>, after: &CalEvent) {
+        let Some((config, link)) = self.talk_followed(account, after) else { return };
+        let now = TalkFields::of(after);
+        let last = match self.talk.sent.get(&link) {
+            Some(sent) => sent.clone(),
+            None => match before.filter(|b| b.talk_link.as_deref() == Some(link.as_str())) {
+                Some(b) => TalkFields::of(b),
+                None => return,
+            },
+        };
+        if now == last {
+            return;
+        }
+        self.talk_send(config, link, last, now);
+    }
+
+    /// Send a conversation what changed: kept as sent, and what Talk had kept until it answers.
+    pub(crate) fn talk_send(&mut self, account: AccountConfig, link: String, before: TalkFields, after: TalkFields) {
+        self.talk.sent.insert(link.clone(), after.clone());
+        self.talk.unacknowledged.entry(link.clone()).or_default().push_back(before.clone());
+        self.jobs.push(Job::TalkUpdate { account, link, before, after });
+    }
+
+    /// An appointment of the user's is deleted: so is its Talk meeting. One occurrence of a
+    /// series leaves the series' meeting alone.
+    pub(crate) fn talk_gone(&mut self, account: &str, e: &CalEvent, occurrence: Option<i64>) {
+        let Some((config, link)) = self.talk_followed(account, e) else { return };
+        if occurrence.is_some() && e.rrule.is_some() {
+            return;
+        }
+        self.talk_delete(config, link);
+    }
+
+    /// Ask Nextcloud to delete a conversation: it counts as being deleted until the answer is in.
+    pub(crate) fn talk_delete(&mut self, account: AccountConfig, link: String) {
+        self.talk.sent.remove(&link);
+        self.talk.unacknowledged.remove(&link);
+        self.talk.deleting = self.talk.deleting.saturating_add(1);
+        self.jobs.push(Job::TalkDelete { account, link });
+    }
+
+    /// Whether a conversation is still being deleted, or a creation given up may still bring one.
+    pub fn talk_deleting(&self) -> bool {
+        self.talk.deleting > 0 || self.talk.asks.values().any(|a| a.abandoned)
+    }
+
+    /// The answer to a creation, once, for the window that asked.
+    pub fn talk_take_answer(&mut self, ask: u64) -> Option<Result<TalkMeeting, NextcloudError>> {
+        self.talk.answers.remove(&ask)
+    }
+
+    /// Each account's Nextcloud server is asked what it offers as the session opens.
+    pub(in crate::session) fn nextcloud_start(&mut self) {
+        let with: Vec<AccountConfig> = self.accounts.iter().filter(|a| a.config.nextcloud.is_some()).map(|a| a.config.clone()).collect();
+        for account in with {
+            self.jobs.push(Job::NextcloudCheck { account });
+        }
+    }
+
+    /// `nextcloud.settings`: the account's Nextcloud server, or none (`""`). Another server, or
+    /// none, signs out of the one before (its app password revoked and forgotten); the server is
+    /// then asked what it offers.
+    pub fn nextcloud_settings(&mut self, account: &str, server: &str) -> CmdResult {
+        self.accounts_writable()?;
+        let Some(before) = self.account(account).map(|a| a.config.clone()) else {
+            return Err(CmdError::Params(format!("no account `{account}`")));
+        };
+        let given = server.trim();
+        let base = if given.is_empty() { None } else { Some(valid_nextcloud_base(given).ok_or_else(|| not_a_server(given))?) };
+        if base != before.nextcloud {
+            self.nextcloud_leave(&before);
+        }
+        if let Some(a) = self.account_mut(account) {
+            a.config.nextcloud = base.clone();
+        }
+        self.save_accounts()?;
+        if let Some(config) = self.account(account).map(|a| a.config.clone()).filter(|c| c.nextcloud.is_some()) {
+            self.jobs.push(Job::NextcloudCheck { account: config });
+        }
+        Ok(serde_json::json!({ "account": account, "server": base.unwrap_or_default() }))
+    }
+
+    /// The account's Nextcloud server is left (another one set, none, or the account removed):
+    /// a sign-in waiting for the browser stops, and one kept is signed out of. Saved by the caller.
+    pub(in crate::session) fn nextcloud_leave(&mut self, config: &AccountConfig) {
+        if self.nextcloud.accounts.remove(&config.id).is_some_and(|n| n.signing_in) {
+            self.jobs.push(Job::NextcloudCancelSignIn { account: config.id.clone() });
+        }
+        if config.nextcloud_user.is_some() {
+            self.jobs.push(Job::NextcloudSignOut { account: config.clone() });
+        }
+        if let Some(a) = self.account_mut(&config.id) {
+            a.config.nextcloud_user = None;
+        }
+    }
+
+    /// `nextcloud.signOut`: who signed in is forgotten here at once, and the worker, given who it
+    /// was, revokes the app password and forgets it whatever the server says.
+    pub fn nextcloud_sign_out(&mut self, account: &str) -> CmdResult {
+        self.accounts_writable()?;
+        let Some(config) = self.account(account).map(|a| a.config.clone()) else {
+            return Err(CmdError::Params(format!("no account `{account}`")));
+        };
+        self.nextcloud.accounts.insert(account.to_string(), NextcloudAccount::default());
+        if let Some(a) = self.account_mut(account) {
+            a.config.nextcloud_user = None;
+        }
+        self.save_accounts()?;
+        self.jobs.push(Job::NextcloudSignOut { account: config });
+        Ok(serde_json::json!({}))
+    }
+
+    pub(in crate::session) fn nextcloud_checked(&mut self, account: &str, caps: Option<NextcloudCaps>, error: Option<NextcloudError>) {
+        if self.account(account).is_none() {
+            return;
+        }
+        let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        n.caps = caps;
+        n.error = error;
+    }
+
+    /// A sign-in is over: who signed in is kept, and the server asked what it offers.
+    pub(in crate::session) fn nextcloud_signed_in(&mut self, account: &str, user: Option<String>, error: Option<NextcloudError>) {
+        if self.nextcloud_server(account).is_none() {
+            return;
+        }
+        let user = user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
+        let error = match (&user, error) {
+            (_, Some(e)) => Some(e),
+            (Some(_), None) => None,
+            (None, None) => Some(NextcloudError::Failed("Nextcloud didn't say who signed in".into())),
+        };
+        let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        n.signing_in = false;
+        n.error = error.clone();
+        let (Some(user), None) = (user, error) else { return };
+        if let Some(a) = self.account_mut(account) {
+            a.config.nextcloud_user = Some(user);
+        }
+        let _ = self.save_accounts();
+        if let Some(config) = self.account(account).map(|a| a.config.clone()) {
+            self.jobs.push(Job::NextcloudCheck { account: config });
+        }
+    }
+
+    /// A sign-out is over: forgotten here whatever the server said; a revocation refused is said.
+    pub(in crate::session) fn nextcloud_signed_out(&mut self, account: &str, error: Option<NextcloudError>) {
+        let Some(had) = self.account(account).map(|a| a.config.nextcloud_user.is_some()) else {
+            self.nextcloud.accounts.remove(account);
+            return;
+        };
+        let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        n.caps = None;
+        n.error = error;
+        if had {
+            if let Some(a) = self.account_mut(account) {
+                a.config.nextcloud_user = None;
+            }
+            let _ = self.save_accounts();
+        }
+    }
+
+    /// A Talk answer says the sign-in is gone: File › Info says so for the accounts of that server.
+    fn talk_lapsed(&mut self, link: &str, error: Option<&NextcloudError>) {
+        if !matches!(error, Some(NextcloudError::SignIn)) {
+            return;
+        }
+        let ids: Vec<String> = self.accounts.iter().filter(|a| self.talk_on(&a.config.id, link).is_some()).map(|a| a.config.id.clone()).collect();
+        for id in ids {
+            self.nextcloud.accounts.entry(id).or_default().error = Some(NextcloudError::SignIn);
+        }
+    }
+
+    pub(in crate::session) fn talk_created(&mut self, ask: u64, meeting: Option<TalkMeeting>, error: Option<NextcloudError>) {
+        let Some(asked) = self.talk.asks.remove(&ask) else { return };
+        if matches!(error, Some(NextcloudError::SignIn)) && self.account(&asked.account).is_some() {
+            self.nextcloud.accounts.entry(asked.account.clone()).or_default().error = Some(NextcloudError::SignIn);
+        }
+        // Only a link on the server asked is taken: nothing is ever sent to another.
+        let answer = match (meeting, error) {
+            (_, Some(e)) => Err(e),
+            (Some(m), None) => match self.talk_on(&asked.account, &m.link) {
+                Some(config) => Ok((config, m)),
+                None => Err(NextcloudError::Failed("Nextcloud answered with a link to another server".into())),
+            },
+            (None, None) => Err(NextcloudError::Failed("Nextcloud gave no answer".into())),
+        };
+        if asked.abandoned {
+            if let Ok((config, m)) = answer {
+                self.talk_delete(config, m.link);
+            }
+            return;
+        }
+        let answer = answer.map(|(_, m)| m);
+        if let Ok(m) = &answer {
+            self.talk.sent.insert(m.link.clone(), asked.fields);
+        }
+        self.talk.answers.insert(ask, answer);
+    }
+
+    pub(in crate::session) fn talk_updated(&mut self, link: &str, error: Option<NextcloudError>) {
+        self.talk_lapsed(link, error.as_ref());
+        let started_from = self.talk.unacknowledged.get_mut(link).and_then(VecDeque::pop_front);
+        if self.talk.unacknowledged.get(link).is_some_and(VecDeque::is_empty) {
+            self.talk.unacknowledged.remove(link);
+        }
+        let Some(error) = error else { return };
+        if let Some(from) = started_from {
+            // Talk still has what it had: the next save sends the difference again, and the
+            // updates still out started from something Talk now lacks too.
+            if let Some(q) = self.talk.unacknowledged.get_mut(link) {
+                q.iter_mut().for_each(|f| *f = from.clone());
+            }
+            self.talk.sent.insert(link.to_string(), from);
+        }
+        self.notice_with("The Talk meeting couldn't be updated: {error}", &[("error", &error.to_string())], true);
+    }
+
+    pub(in crate::session) fn talk_deleted(&mut self, link: &str, error: Option<NextcloudError>) {
+        self.talk.deleting = self.talk.deleting.saturating_sub(1);
+        self.talk_lapsed(link, error.as_ref());
+        if let Some(e) = error {
+            self.notice_with("The Talk meeting couldn't be deleted: {error}", &[("error", &e.to_string())], true);
+        }
+    }
+}

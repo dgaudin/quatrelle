@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Talk meetings in appointments: which account's server makes one, what's asked of it, its
+//! answer waiting for its window, and the appointment's changes followed only where it is the
+//! user's own and its link on one of the user's Nextcloud servers.
+
+use quatrelle_model::ical::Attendee;
+use quatrelle_model::{AccountConfig, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, talk_link};
+
+use super::*;
+
+const SERVER: &str = "https://cloud.example.org";
+const TOKEN: &str = "abcd1234";
+
+fn link() -> String {
+    talk_link(SERVER, TOKEN)
+}
+
+fn meeting() -> TalkMeeting {
+    TalkMeeting { token: TOKEN.into(), link: link() }
+}
+
+/// The account `id` has the Nextcloud server at `server`, signed in, with Talk.
+fn signed_in(s: &mut Session, id: &str, server: &str) {
+    s.run("nextcloud.settings", &json!({"account": id, "server": server})).unwrap();
+    s.apply(Event::NextcloudSignedIn { account: id.into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(NextcloudCaps { talk: true, event_rooms: true }), error: None });
+    s.take_jobs();
+}
+
+/// The sample, signed in to [`SERVER`].
+fn session(name: &str) -> Session {
+    let mut s = sample_session(name);
+    signed_in(&mut s, "sample", SERVER);
+    s
+}
+
+fn config(s: &Session, id: &str) -> AccountConfig {
+    s.account(id).unwrap().config.clone()
+}
+
+fn talk_jobs(s: &mut Session) -> Vec<Job> {
+    s.take_jobs().into_iter().filter(|j| matches!(j, Job::TalkCreate { .. } | Job::TalkUpdate { .. } | Job::TalkDelete { .. })).collect()
+}
+
+/// An appointment of the sample's without guests, its Talk meeting at `link`; its uid.
+fn alone(s: &mut Session, link: &str) -> String {
+    let made = s.run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "talkLink": link}));
+    made.unwrap()["uid"].as_str().unwrap().to_string()
+}
+
+fn add_local(s: &mut Session, email: &str) -> String {
+    s.run("account.add", &json!({"email": email, "local": true})).unwrap()["account"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_meeting_asks_once_and_its_answer_waits_for_its_window() {
+    let mut s = session("talk-ask");
+    let made = s
+        .run("talk.createMeeting", &json!({"account": "sample", "summary": "Budget", "start": "2026-10-21T09:00", "end": "2026-10-21T10:00"}))
+        .unwrap();
+    let ask = made["ask"].as_u64().unwrap();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkCreate { ask: asked, account, fields, event_room }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!((*asked, account, fields.title.as_str(), *event_room), (ask, &config(&s, "sample"), "Budget", true));
+    assert_eq!((fields.end - fields.start, fields.series), (3600, false));
+    assert_eq!(s.talk_take_answer(ask), None, "not answered yet");
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    assert!(s.take_jobs().is_empty());
+    assert_eq!(s.talk.sent.get(&link()), Some(fields), "what it was made with");
+    assert_eq!(s.talk_take_answer(ask), Some(Ok(meeting())));
+    assert_eq!(s.talk_take_answer(ask), None, "taken once");
+    // An answer nobody asked for is dropped.
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    assert_eq!(s.talk_take_answer(ask), None);
+
+    // Refused: told to its window; a lost sign-in is said in File › Info too.
+    let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    assert_eq!(talk_jobs(&mut s).len(), 1, "the current account's server");
+    s.apply(Event::TalkCreated { ask, meeting: None, error: Some(NextcloudError::SignIn) });
+    assert_eq!(s.talk_take_answer(ask), Some(Err(NextcloudError::SignIn)));
+    assert_eq!(s.nextcloud_of("sample").and_then(|n| n.error.clone()), Some(NextcloudError::SignIn));
+    // A link Nextcloud gave on another server is refused.
+    let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    let elsewhere = TalkMeeting { token: TOKEN.into(), link: talk_link("https://cloud.elsewhere.example", TOKEN) };
+    s.apply(Event::TalkCreated { ask, meeting: Some(elsewhere.clone()), error: None });
+    assert!(matches!(s.talk_take_answer(ask), Some(Err(NextcloudError::Failed(_)))));
+    assert!(!s.talk.sent.contains_key(&elsewhere.link));
+    // A meeting needs a title and a start.
+    assert!(matches!(s.run("talk.createMeeting", &json!({"summary": " ", "start": "2026-10-21T09:00"})), Err(CmdError::Params(_))));
+    assert!(matches!(s.run("talk.createMeeting", &json!({"summary": "Budget"})), Err(CmdError::Params(_))));
+    done(s);
+}
+
+#[test]
+fn a_room_answered_after_its_window_closed_is_deleted() {
+    let mut s = session("talk-abandoned");
+    let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    talk_jobs(&mut s);
+    s.run("talk.deleteMeeting", &json!({"ask": ask})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty() && s.talk_deleting(), "waiting for the room to delete it");
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, "sample"), link: link() }]);
+    assert!(s.talk_take_answer(ask).is_none() && s.talk.sent.is_empty());
+    assert!(s.talk_deleting());
+    s.apply(Event::TalkDeleted { link: link(), error: None });
+    assert!(!s.talk_deleting());
+    // An answer nobody took: its room goes too.
+    let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    talk_jobs(&mut s);
+    s.run("talk.deleteMeeting", &json!({"ask": ask})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, "sample"), link: link() }]);
+    done(s);
+}
+
+#[test]
+fn a_strangers_talk_link_sends_nothing() {
+    let mut s = session("talk-stranger");
+    // A colleague's meeting, its link on the account's own server.
+    let uid = alone(&mut s, &link());
+    let stranger = Attendee { email: "boss@elsewhere.example".into(), name: "Boss".into(), ..Default::default() };
+    s.pim_mut("sample").events.iter_mut().find(|e| e.event.uid == uid).unwrap().event.organizer = Some(stranger);
+    s.talk.sent.insert(link(), TalkFields::default());
+    talk_jobs(&mut s);
+    s.run("event.update", &json!({"uid": uid, "summary": "Mine now"})).unwrap();
+    s.run("event.move", &json!({"uid": uid, "start": "2026-10-22T09:00"})).unwrap();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
+    // The user's own appointment, its link on a server none of the accounts has.
+    for other in ["https://cloud.elsewhere.example", "https://cloud.example.org.evil.test", "https://cloud.example.org:8443"] {
+        let elsewhere = talk_link(other, TOKEN);
+        let uid = alone(&mut s, &elsewhere);
+        s.talk.sent.insert(elsewhere.clone(), TalkFields::default());
+        s.run("event.update", &json!({"uid": uid, "summary": "Moved"})).unwrap();
+        s.run("event.move", &json!({"uid": uid, "start": "2026-10-23T09:00"})).unwrap();
+        s.run("event.delete", &json!({"uid": uid})).unwrap();
+        assert!(talk_jobs(&mut s).is_empty(), "{other}");
+    }
+    // Nor do the commands act on a link off the account's server.
+    let elsewhere = talk_link("https://cloud.elsewhere.example", TOKEN);
+    for (id, p) in [
+        ("talk.updateMeeting", json!({"account": "sample", "link": elsewhere, "summary": "x", "start": "2026-10-21T09:00"})),
+        ("talk.deleteMeeting", json!({"account": "sample", "link": elsewhere})),
+        ("talk.deleteMeeting", json!({"account": "sample", "link": "https://cloud.example.org/index.php/call/NOT-A-TOKEN"})),
+    ] {
+        assert!(matches!(s.run(id, &p), Err(CmdError::Params(_))), "{id} {p}");
+    }
+    assert!(talk_jobs(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
+fn times_changed_before_first_save_unbind() {
+    let mut s = session("talk-first-save");
+    let made = s
+        .run("talk.createMeeting", &json!({"account": "sample", "summary": "Budget", "start": "2026-10-21T09:00", "end": "2026-10-21T10:00"}))
+        .unwrap();
+    let ask = made["ask"].as_u64().unwrap();
+    let Some(Job::TalkCreate { fields: clicked, .. }) = talk_jobs(&mut s).pop() else { panic!("no creation") };
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    // The window's times moved before the first save: the worker unbinds the room.
+    let uid = s
+        .run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T10:00", "end": "2026-10-21T11:00", "talkLink": link()}))
+        .unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkUpdate { account, link: l, before, after }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!((account, l), (&config(&s, "sample"), &link()));
+    assert_eq!(before, &clicked);
+    assert_eq!((after.start - before.start, after.end - before.end, after.title.as_str()), (3600, 3600, "Budget"));
+    assert_eq!(s.talk.sent.get(&link()), Some(after));
+    s.apply(Event::TalkUpdated { link: link(), error: None });
+    assert!(s.talk.unacknowledged.is_empty() && s.notices.is_empty());
+    // Saved again with the same title and times: nothing more.
+    s.run("event.update", &json!({"uid": uid, "location": "Room 2"})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
+    // A failed update is sent again by the next save.
+    let sent = s.talk.sent.get(&link()).cloned().unwrap();
+    s.run("event.update", &json!({"uid": uid, "summary": "Budget 2027"})).unwrap();
+    assert_eq!(talk_jobs(&mut s).len(), 1);
+    s.apply(Event::TalkUpdated { link: link(), error: Some(NextcloudError::Failed("offline".into())) });
+    assert_eq!(s.talk.sent.get(&link()), Some(&sent), "Talk still has what it had");
+    assert_eq!(s.notices.last().map(|n| n.text.as_str()), Some("The Talk meeting couldn't be updated: offline"));
+    s.run("event.update", &json!({"uid": uid, "location": "Room 3"})).unwrap();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkUpdate { before, after, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!((before, after.title.as_str()), (&sent, "Budget 2027"));
+    done(s);
+}
+
+#[test]
+fn moving_the_appointment_updates_the_room() {
+    let mut s = session("talk-move");
+    let uid = alone(&mut s, &link());
+    let before = TalkFields::of(&s.find_event(&uid).unwrap().1.event);
+    assert!(talk_jobs(&mut s).is_empty(), "nothing made here to compare with");
+    s.run("event.move", &json!({"uid": uid, "start": "2026-10-22T09:00"})).unwrap();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkUpdate { before: b, after, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(b, &before);
+    assert_eq!(after.end - after.start, before.end - before.start);
+    s.run("edit.undo", &json!({})).unwrap();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkUpdate { after, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(after.start, before.start, "undone, it follows back");
+    done(s);
+}
+
+#[test]
+fn deleting_the_appointment_deletes_the_room() {
+    let mut s = session("talk-delete");
+    let uid = alone(&mut s, &link());
+    talk_jobs(&mut s);
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, "sample"), link: link() }]);
+    assert!(s.talk_deleting());
+    s.apply(Event::TalkDeleted { link: link(), error: Some(NextcloudError::SignIn) });
+    assert!(!s.talk_deleting());
+    assert_eq!(s.notices.last().map(|n| n.text.as_str()), Some("The Talk meeting couldn't be deleted: Sign in to Nextcloud again"));
+    assert_eq!(s.nextcloud_of("sample").and_then(|n| n.error.clone()), Some(NextcloudError::SignIn));
+    // By command, as the window does when its meeting is taken out.
+    let said = s.notices.len();
+    s.run("talk.deleteMeeting", &json!({"account": "sample", "link": link()})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, "sample"), link: link() }]);
+    s.apply(Event::TalkDeleted { link: link(), error: None });
+    assert_eq!(s.notices.len(), said, "a delete that went says nothing");
+    done(s);
+}
+
+#[test]
+fn one_occurrence_leaves_the_room() {
+    let mut s = session("talk-occurrence");
+    let made = s
+        .run(
+            "event.create",
+            &json!({"summary": "Weekly", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "repeat": "weekly", "talkLink": link()}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let start = s.find_event(&uid).unwrap().1.event.start;
+    let second = start + 7 * 86_400;
+    talk_jobs(&mut s);
+    s.run("event.move", &json!({"uid": uid, "occurrence": second, "start": second + 3600})).unwrap();
+    s.run("event.delete", &json!({"uid": uid, "occurrence": second + 7 * 86_400})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
+    s.run("event.move", &json!({"uid": uid, "start": "2026-10-22T09:00"})).unwrap();
+    assert!(matches!(&talk_jobs(&mut s)[..], [Job::TalkUpdate { after, .. }] if after.series), "the series' own move follows");
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(matches!(&talk_jobs(&mut s)[..], [Job::TalkDelete { .. }]), "and so does its deletion");
+    done(s);
+}
+
+#[test]
+fn no_server_greys_the_meeting() {
+    let mut s = sample_session("talk-no-server");
+    assert_eq!(s.talk_server_for("sample"), None);
+    assert!(s.talk_servers().is_empty());
+    let p = json!({"summary": "Budget", "start": "2026-10-21T09:00"});
+    assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
+    // A server, not signed in yet: refused too.
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": SERVER})).unwrap();
+    assert_eq!(s.talk_server_for("sample").as_deref(), Some("sample"));
+    assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
+    // Signed in to a server without Talk.
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps::default()), error: None });
+    assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
+    // What it offers not known yet: asked, as an ordinary conversation.
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::Failed("offline".into())) });
+    s.take_jobs();
+    s.run("talk.createMeeting", &p).unwrap();
+    assert!(matches!(&talk_jobs(&mut s)[..], [Job::TalkCreate { event_room: false, .. }]));
+    // Which appointments may hold one: Webex's rule.
+    let mine = quatrelle_model::ical::CalEvent::default();
+    let guest = Attendee { email: "zoe@studio.example".into(), ..Default::default() };
+    let theirs = quatrelle_model::ical::CalEvent { attendees: vec![guest], ..Default::default() };
+    for e in [mine, theirs] {
+        assert_eq!(s.talk_can_hold(&e), s.webex_can_hold(&e));
+    }
+    done(s);
+}
+
+#[test]
+fn two_servers_elsewhere_ask_which() {
+    let mut s = sample_session("talk-which");
+    let zoe = add_local(&mut s, "zoe@studio.example");
+    let ana = add_local(&mut s, "ana@studio.example");
+    s.run("nextcloud.settings", &json!({"account": zoe, "server": SERVER})).unwrap();
+    // One elsewhere: that one.
+    assert_eq!(s.talk_server_for("sample"), Some(zoe.clone()));
+    s.run("nextcloud.settings", &json!({"account": ana, "server": "https://talk.example.net"})).unwrap();
+    // Two elsewhere: the button asks which.
+    assert_eq!(s.talk_server_for("sample"), None);
+    assert_eq!(s.talk_servers(), [(zoe.clone(), "zoe@studio.example".to_string()), (ana.clone(), "ana@studio.example".to_string())]);
+    // The appointment's own account's comes first.
+    assert_eq!(s.talk_server_for(&ana), Some(ana.clone()));
+    assert!(matches!(s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})), Err(CmdError::Disabled(_))));
+    done(s);
+}
+
+#[test]
+fn a_meeting_on_another_accounts_server_is_followed_there() {
+    let mut s = sample_session("talk-other-account");
+    let zoe = add_local(&mut s, "zoe@studio.example");
+    signed_in(&mut s, &zoe, SERVER);
+    // The sample's appointment, its meeting made on Zoe's account's server.
+    let uid = alone(&mut s, &link());
+    talk_jobs(&mut s);
+    s.run("event.update", &json!({"uid": uid, "summary": "Budget 2027"})).unwrap();
+    let jobs = talk_jobs(&mut s);
+    let [Job::TalkUpdate { account, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(account, &config(&s, &zoe));
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, &zoe), link: link() }]);
+    done(s);
+}
+
+#[test]
+fn a_talk_link_is_kept_only_as_one() {
+    let mut s = session("talk-link-param");
+    let uid = alone(&mut s, &link());
+    assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, Some(link()));
+    for bad in ["http://cloud.example.org/call/abcd1234", "https://cloud.example.org/call/AB", "not a link"] {
+        assert!(matches!(s.run("event.update", &json!({"uid": uid, "talkLink": bad})), Err(CmdError::Params(_))), "{bad}");
+    }
+    s.run("event.update", &json!({"uid": uid, "talkLink": ""})).unwrap();
+    assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, None);
+    done(s);
+}

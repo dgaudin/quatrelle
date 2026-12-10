@@ -280,13 +280,12 @@ impl Session {
             Event::WebexCreated { ask, meeting, error } => self.webex_created(ask, meeting, error),
             Event::WebexUpdated { id, meeting, error } => self.webex_updated(&id, meeting, error),
             Event::WebexDeleted { error, .. } => self.webex_deleted(error),
-            // Task 5 wires the Nextcloud and Talk answers.
-            Event::NextcloudChecked { .. }
-            | Event::NextcloudSignedIn { .. }
-            | Event::NextcloudSignedOut { .. }
-            | Event::TalkCreated { .. }
-            | Event::TalkUpdated { .. }
-            | Event::TalkDeleted { .. } => {}
+            Event::NextcloudChecked { account, caps, error } => self.nextcloud_checked(&account, caps, error),
+            Event::NextcloudSignedIn { account, user, error } => self.nextcloud_signed_in(&account, user, error),
+            Event::NextcloudSignedOut { account, error } => self.nextcloud_signed_out(&account, error),
+            Event::TalkCreated { ask, meeting, error } => self.talk_created(ask, meeting, error),
+            Event::TalkUpdated { link, error } => self.talk_updated(&link, error),
+            Event::TalkDeleted { link, error } => self.talk_deleted(&link, error),
             Event::Teams { event } => self.teams_apply(event),
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)

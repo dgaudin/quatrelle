@@ -209,6 +209,9 @@ impl Session {
         if id.starts_with("options.agents") {
             return Err("agents' own settings are the user's to change, in File › Options".into());
         }
+        if id == "nextcloud.signInPassword" {
+            return Err("a Nextcloud password is the user's to type, in File › Info; an agent may ask for nextcloud.signIn, where the user signs in in the browser".into());
+        }
         Ok(label)
     }
 

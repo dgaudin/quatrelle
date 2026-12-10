@@ -1900,6 +1900,8 @@ month	May	maio
 	the language model's key couldn't be kept: {error}	não foi possível guardar a chave do modelo de linguagem: {error}
 	The Webex meeting couldn't be updated: {error}	Não foi possível atualizar a reunião do Webex: {error}
 	The Webex meeting couldn't be deleted: {error}	Não foi possível excluir a reunião do Webex: {error}
+	The Talk meeting couldn't be updated: {error}	Não foi possível atualizar a reunião do Talk: {error}
+	The Talk meeting couldn't be deleted: {error}	Não foi possível excluir a reunião do Talk: {error}
 	the Webex client secret couldn't be kept: {error}	não foi possível guardar o segredo do cliente do Webex: {error}
 	the new sign-in couldn't be saved in the keychain: {error}	não foi possível salvar o novo login no chaveiro: {error}
 	the outgoing server's password could not be saved in the keychain: {error}	não foi possível salvar no chaveiro a senha do servidor de saída: {error}

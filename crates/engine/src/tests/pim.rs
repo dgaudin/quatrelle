@@ -13,6 +13,7 @@ mod group_order;
 mod notes;
 mod printing;
 mod server_cards;
+mod talk;
 mod teams;
 
 #[test]

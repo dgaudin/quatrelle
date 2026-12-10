@@ -11,6 +11,7 @@ mod connections;
 mod data_files;
 mod graph;
 mod importing;
+mod nextcloud;
 mod trust;
 
 #[test]

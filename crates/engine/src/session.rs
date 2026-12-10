@@ -558,6 +558,10 @@ pub struct Session {
     pub accounts_unread: Option<String>,
     /// Webex's sign-in and the meetings on their way.
     pub webex: pim::WebexState,
+    /// Each account's Nextcloud server: its sign-in and what it offers.
+    pub nextcloud: pim::NextcloudState,
+    /// The Talk meetings on their way, made, changed and being deleted.
+    pub talk: pim::TalkState,
     pub teams: pim::TeamsState,
     pub teams_meetings: pim::TeamsMeetingsState,
     /// The rooms each account offers for meetings, once asked for (Outlook's Room Finder).

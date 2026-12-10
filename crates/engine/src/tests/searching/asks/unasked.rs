@@ -367,4 +367,5 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     ("names one of the browser's own profiles, never a path, for the program the user chose", &["view.meetingProfile"]),
     ("how much mail this computer keeps: the server keeps it all (never a local or POP account's)", &["account.keepMail", "account.onlineOnly"]),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
+    ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];
