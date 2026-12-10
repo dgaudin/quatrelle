@@ -794,3 +794,46 @@ fn a_boxs_slant_is_its_words() {
     assert_eq!(italic_of("Shipped"), [true]);
     assert_eq!(italic_of("today"), [false]);
 }
+
+/// Word writes a run in a `<span>` of its size each, side by side with no space between, and a
+/// centred paragraph as one of its own in its cell (upstream #389): the pieces of one format come
+/// together again, so an identifier in a table's cell doesn't go a piece to a line, and the
+/// centred heading is a one-cell box the table's measuring looks through.
+#[test]
+fn a_word_tables_runs_and_centred_headings_stay_whole() {
+    let html = r#"<html><body><table width="600"><tr><td>
+        <table width="897"><tr>
+        <td width="137" nowrap style="background:silver"><p align="center"><b><span style="font-size:10pt">Key</span></b></p></td>
+        <td width="411" nowrap style="background:silver"><p align="center"><b><span style="font-size:10pt">Summary</span></b></p></td>
+        </tr><tr>
+        <td width="137" nowrap>REQ-4815</td>
+        <td width="411" nowrap><span style="font-size:9pt;color:black">{7</span><span style="font-size:9pt;color:black">F3E9A2C</span><span style="font-size:9pt;color:black">6-1B4</span><span style="font-size:9pt;color:black">D}</span></td>
+        </tr></table>
+        </td></tr></table></body></html>"#;
+    let b = html_layout(html);
+    fn all_tables<'a>(b: &'a [Block], out: &mut Vec<&'a Table>) {
+        for blk in b {
+            if let Block::Table(t) = blk {
+                out.push(t);
+                for row in &t.rows {
+                    for c in row {
+                        all_tables(&c.blocks, out);
+                    }
+                }
+            }
+        }
+    }
+    let mut all = Vec::new();
+    all_tables(&b, &mut all);
+    let inner = all.iter().find(|t| t.rows.len() == 2 && t.rows[0].len() == 2).unwrap();
+    // The centred heading is a one-cell box of its own in its cell.
+    assert!(
+        matches!(inner.rows[0][0].blocks.first(), Some(Block::Table(t)) if t.rows.len() == 1 && t.rows[0].len() == 1),
+        "{:?}",
+        inner.rows[0][0].blocks
+    );
+    // The identifier's pieces, one format, are one span.
+    let [Block::Text(lines)] = &inner.rows[1][1].blocks[..] else { panic!("{:?}", inner.rows[1][1].blocks) };
+    let spans: Vec<&str> = lines.iter().flatten().map(|s| s.text.as_str()).collect();
+    assert_eq!(spans, ["{7F3E9A2C6-1B4D}"], "{spans:?}");
+}
