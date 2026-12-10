@@ -519,7 +519,15 @@ mod tests {
         // Crashed while listening: the connection file names a port no one listens on any more.
         c.start(&ctx);
         if let Some(l) = c.listening.take() {
+            let port = l.stop.port();
             l.stop.stop();
+            // A crashed Quatrelle's port is closed. `stop` waits two seconds at most for that, and
+            // on a busy machine the port can still take a connection after it returns: it would
+            // then be read as a live Quatrelle's.
+            let until = Instant::now() + Duration::from_secs(20);
+            while probe(port, PROBE_TIMEOUT) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(20));
+            }
         }
         assert_eq!(left(&dir).len(), 3);
         let _ = Channel::new(Some(dir.clone()));
