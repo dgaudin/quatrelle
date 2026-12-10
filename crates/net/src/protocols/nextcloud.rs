@@ -307,7 +307,7 @@ pub fn refusal_of(status: u16, body: &[u8]) -> NextcloudError {
 }
 
 /// A login name as the account keeps it and Basic can carry it: on one line, no colon.
-fn usable_login(login: &str) -> bool {
+pub(crate) fn usable_login(login: &str) -> bool {
     !login.is_empty() && login.chars().count() <= MAX_LOGIN && !login.chars().any(|c| c.is_control() || c == ':')
 }
 

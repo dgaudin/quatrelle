@@ -122,6 +122,7 @@ impl Pool {
             sieve_port: crate::sieve::PORT,
             fetcher: None,
             webex_jobs: None,
+            nextcloud_jobs: Default::default(),
             offline: false,
             search: Arc::new(AtomicU64::new(0)),
             imports: Arc::default(),
@@ -331,6 +332,14 @@ impl Pool {
             | Job::WebexCreate { .. }
             | Job::WebexUpdate { .. }
             | Job::WebexDelete { .. }) => self.webex(j),
+            j @ (Job::NextcloudCheck { .. }
+            | Job::NextcloudSignIn { .. }
+            | Job::NextcloudCancelSignIn { .. }
+            | Job::NextcloudSignInPassword { .. }
+            | Job::NextcloudSignOut { .. }
+            | Job::TalkCreate { .. }
+            | Job::TalkUpdate { .. }
+            | Job::TalkDelete { .. }) => self.nextcloud(j),
             Job::Teams { job } => self.teams_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
                 let raw = self.seal(&account, raw.0);

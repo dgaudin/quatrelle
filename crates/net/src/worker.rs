@@ -228,6 +228,9 @@ pub struct Pool {
     fetcher: Option<Sender<String>>,
     /// Webex's jobs, on their own thread, one after the other.
     webex_jobs: Option<Sender<Job>>,
+    /// Nextcloud's and Talk's jobs: the thread of their calls, the sign-ins waiting on the
+    /// browser, and what makes a client (`meetings/nextcloud.rs`).
+    nextcloud_jobs: meetings::NextcloudJobs,
     /// Working offline: no account connects until it's turned off.
     offline: bool,
     /// The server search still wanted ([`Job::SearchServer`]'s `search`; 0: none), shared with
