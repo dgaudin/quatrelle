@@ -15,6 +15,10 @@ use super::*;
 
 /// The longest login name kept for a Nextcloud server.
 const USER_MAX: usize = 255;
+/// The most Talk meetings asked for at once, and the most answers kept for windows to take.
+pub const TALK_ASKS_MAX: usize = 16;
+/// The most updates of Talk meetings on their way at once.
+const TALK_UPDATES_MAX: usize = 64;
 
 /// What is known of an account's Nextcloud server and of its sign-in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -48,14 +52,16 @@ pub struct TalkAsk {
 /// The Talk meetings on their way, made, changed and being deleted.
 #[derive(Default)]
 pub struct TalkState {
-    /// Creations on their way, by `ask`.
+    /// Creations on their way, by `ask` (at most [`TALK_ASKS_MAX`]).
     pub asks: HashMap<u64, TalkAsk>,
-    /// Their answers, until the window that asked takes them.
-    pub answers: HashMap<u64, Result<TalkMeeting, NextcloudError>>,
+    /// Their answers, with the account whose server made the meeting, until the window that asked
+    /// takes them. At most [`TALK_ASKS_MAX`]: past that, the oldest nobody took goes, and its
+    /// conversation with it.
+    pub answers: HashMap<u64, (String, Result<TalkMeeting, NextcloudError>)>,
     /// What each conversation made or changed in this run was last sent with, by its link.
     pub sent: HashMap<String, TalkFields>,
     /// What each update on its way started from, oldest first: what Talk had before it, put back
-    /// in `sent` when the update fails.
+    /// in `sent` when the update fails. At most [`TALK_UPDATES_MAX`] in all.
     pub unacknowledged: HashMap<String, VecDeque<TalkFields>>,
     /// Conversations being deleted: asked of Nextcloud, not answered yet.
     pub deleting: usize,
@@ -116,10 +122,13 @@ impl Session {
     }
 
     /// The settings of the account whose Nextcloud server `link` is on: `account`'s first, else
-    /// the first account's that has that server (a meeting made on another account's server, the
-    /// appointment's account having none).
+    /// another's that has that server (a meeting made on another account's server, the
+    /// appointment's account having none). One signed in to it comes before one that isn't: two
+    /// accounts may have the same server.
     pub(crate) fn talk_owner(&self, account: Option<&str>, link: &str) -> Option<AccountConfig> {
-        account.and_then(|a| self.talk_on(a, link)).or_else(|| self.accounts.iter().find_map(|a| self.talk_on(&a.config.id, link)))
+        let ids = account.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
+        let on: Vec<AccountConfig> = ids.filter_map(|id| self.talk_on(id, link)).collect();
+        on.iter().find(|c| c.nextcloud_user.is_some()).or_else(|| on.first()).cloned()
     }
 
     /// An event of `account`'s whose Talk meeting is followed: the user's own, its link on one of
@@ -145,14 +154,21 @@ impl Session {
         if now == last {
             return;
         }
-        self.talk_send(config, link, last, now);
+        // Too many on their way: the next save sends it.
+        let _ = self.talk_send(config, link, last, now);
     }
 
     /// Send a conversation what changed: kept as sent, and what Talk had kept until it answers.
-    pub(crate) fn talk_send(&mut self, account: AccountConfig, link: String, before: TalkFields, after: TalkFields) {
+    /// `false`, nothing sent nor kept, while [`TALK_UPDATES_MAX`] updates are on their way: the
+    /// next change sends the difference.
+    pub(crate) fn talk_send(&mut self, account: AccountConfig, link: String, before: TalkFields, after: TalkFields) -> bool {
+        if self.talk.unacknowledged.values().map(VecDeque::len).sum::<usize>() >= TALK_UPDATES_MAX {
+            return false;
+        }
         self.talk.sent.insert(link.clone(), after.clone());
         self.talk.unacknowledged.entry(link.clone()).or_default().push_back(before.clone());
         self.jobs.push(Job::TalkUpdate { account, link, before, after });
+        true
     }
 
     /// An appointment of the user's is deleted: so is its Talk meeting. One occurrence of a
@@ -178,9 +194,20 @@ impl Session {
         self.talk.deleting > 0 || self.talk.asks.values().any(|a| a.abandoned)
     }
 
-    /// The answer to a creation, once, for the window that asked.
-    pub fn talk_take_answer(&mut self, ask: u64) -> Option<Result<TalkMeeting, NextcloudError>> {
+    /// The answer to a creation, once, for the window that asked: the account whose server made
+    /// the meeting, and the meeting or why not.
+    pub fn talk_take_answer(&mut self, ask: u64) -> Option<(String, Result<TalkMeeting, NextcloudError>)> {
         self.talk.answers.remove(&ask)
+    }
+
+    /// Ask for a meeting: its `ask`, or refused while [`TALK_ASKS_MAX`] are on their way.
+    pub(crate) fn talk_ask(&mut self, asked: TalkAsk) -> Result<u64, CmdError> {
+        if self.talk.asks.len() >= TALK_ASKS_MAX {
+            return Err(CmdError::Disabled(format!("at most {TALK_ASKS_MAX} Talk meetings are asked for at once: wait for their answers")));
+        }
+        let ask = self.fresh_id();
+        self.talk.asks.insert(ask, asked);
+        Ok(ask)
     }
 
     /// Each account's Nextcloud server is asked what it offers as the session opens.
@@ -362,7 +389,15 @@ impl Session {
         if let Ok(m) = &answer {
             self.talk.sent.insert(m.link.clone(), asked.fields);
         }
-        self.talk.answers.insert(ask, answer);
+        // Answers nobody takes (asked by an agent, whose window never was) don't pile up.
+        if self.talk.answers.len() >= TALK_ASKS_MAX
+            && let Some(oldest) = self.talk.answers.keys().min().copied()
+            && let Some((account, Ok(m))) = self.talk.answers.remove(&oldest)
+            && let Some(config) = self.talk_on(&account, &m.link)
+        {
+            self.talk_delete(config, m.link);
+        }
+        self.talk.answers.insert(ask, (asked.account, answer));
     }
 
     pub(in crate::session) fn talk_updated(&mut self, link: &str, error: Option<NextcloudError>) {

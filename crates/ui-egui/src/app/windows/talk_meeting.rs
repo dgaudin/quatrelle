@@ -32,16 +32,25 @@ impl MailApp {
         }
     }
 
-    /// Each window's answer from Talk, once it's in: the meeting put in the appointment, or why not
-    /// said there.
+    /// Each window's answer from Talk, once it's in: the meeting put in the appointment, with the
+    /// account whose server made it, or why not said there. One the window made before and didn't
+    /// save, which the new one replaces, is deleted: nothing would hold it any more.
     pub(in crate::app) fn talk_answers(&mut self) {
+        let mut replaced = Vec::new();
         for (_, f) in &mut self.ui.event_windows {
-            let Some(answer) = f.talk.wait.and_then(|ask| self.session.talk_take_answer(ask)) else { continue };
+            let Some((account, answer)) = f.talk.wait.and_then(|ask| self.session.talk_take_answer(ask)) else { continue };
             f.talk.wait = None;
             match answer {
-                Ok(m) => take_meeting(f, &m),
+                Ok(m) => {
+                    replaced.extend(leaving(f).filter(|_| f.talk.link.as_deref() != Some(m.link.as_str())));
+                    f.talk.account = Some(account);
+                    take_meeting(f, &m);
+                }
                 Err(e) => f.error = Some(error_text(&e)),
             }
+        }
+        for p in replaced {
+            self.run("talk.deleteMeeting", p);
         }
     }
 

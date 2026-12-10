@@ -80,17 +80,20 @@ pub(crate) fn without_block(notes: &str, origin: &str) -> String {
     crate::pim_dialogs::webex_rooms::without_blocks(notes, |lines| block_at(lines, origin).map(|_| 2))
 }
 
-/// The account whose Nextcloud server `link` is on: the first of `first` that has that server,
-/// else the first account that does. `None` for a link on none of the user's servers.
+/// The account whose Nextcloud server `link` is on: of `first`, then of every account, those
+/// that have that server; one signed in to it before one that isn't (two accounts may have the
+/// same server), else the first. `None` for a link on none of the user's servers.
 fn owner(s: &Session, first: &[Option<&str>], link: &str) -> Option<String> {
-    let (origin, _) = talk_link_parts(link)?;
-    let on = |id: &str| s.account(id).and_then(|a| a.config.nextcloud.as_deref()).is_some_and(|server| same_origin(&origin, server));
-    first
-        .iter()
-        .flatten()
-        .find(|id| on(id))
-        .map(|id| id.to_string())
-        .or_else(|| s.accounts.iter().find(|a| on(&a.config.id)).map(|a| a.config.id.clone()))
+    let ids: Vec<&str> =
+        first.iter().flatten().copied().chain(s.accounts.iter().map(|a| a.config.id.as_str())).filter(|id| on_server(s, id, link)).collect();
+    let signed_in = |id: &&&str| s.account(id).is_some_and(|a| a.config.nextcloud_user.is_some());
+    ids.iter().find(signed_in).or_else(|| ids.first()).map(|id| id.to_string())
+}
+
+/// Whether account `id`'s Nextcloud server is the one `link` is on.
+fn on_server(s: &Session, id: &str, link: &str) -> bool {
+    let Some((origin, _)) = talk_link_parts(link) else { return false };
+    s.account(id).and_then(|a| a.config.nextcloud.as_deref()).is_some_and(|server| same_origin(&origin, server))
 }
 
 /// The Talk meeting of event `e`, of `account`'s, as its window opens.
@@ -102,13 +105,14 @@ pub(crate) fn opened(s: &Session, account: &str, e: &CalEvent) -> TalkForm {
     TalkForm { link, wait: None, fresh: false, allowed, account: mine, saved }
 }
 
-/// The meeting's link while it's still in the place or the notes; `""` otherwise (taken out, or
-/// erased from both).
+/// The meeting's link until Remove the Talk meeting takes it out; `""` then. Its text erased from
+/// the place and the notes, by hand or cut with notes too long, the appointment keeps it: only
+/// the menu deletes a meeting.
 pub(crate) fn link_param(f: &EventForm) -> &str {
-    f.talk.link.as_deref().filter(|l| super::link_shown(l, &f.location, &f.description)).unwrap_or_default()
+    f.talk.link.as_deref().unwrap_or_default()
 }
 
-/// Whether the appointment holds a Talk meeting (still shown in it), or waits for one.
+/// Whether the appointment holds a Talk meeting (until Remove takes it out), or waits for one.
 pub(crate) fn has_talk(f: &EventForm) -> bool {
     f.talk.wait.is_some() || !link_param(f).is_empty()
 }
@@ -164,8 +168,10 @@ pub(crate) fn leaving(f: &EventForm) -> Option<Value> {
 }
 
 /// `talk.deleteMeeting`'s params for each meeting the appointment no longer holds once saved with
-/// params `p`: the saved one's, the one made here, when `p` keeps another or none. Those on none
-/// of the user's servers any more are only taken out. `p` without `talkLink` keeps what it had.
+/// params `p` (Remove the Talk meeting took it out): the saved one's, the one made here, when `p`
+/// keeps another or none, each deleted by the account that made it (or followed it) while that
+/// one's server is still the link's. Those on none of the user's servers any more are only taken
+/// out. `p` without `talkLink` keeps what it had.
 pub(crate) fn saved_without(f: &EventForm, s: &Session, p: &Value) -> Vec<Value> {
     let Some(kept) = p.get("talkLink").and_then(Value::as_str) else { return Vec::new() };
     let mut gone: Vec<&str> = f.talk.saved.as_deref().filter(|l| *l != kept).into_iter().collect();
@@ -173,8 +179,8 @@ pub(crate) fn saved_without(f: &EventForm, s: &Session, p: &Value) -> Vec<Value>
         gone.push(link);
     }
     let account = f.account_id();
-    let first = [f.talk.account.as_deref(), Some(account.as_str())];
-    gone.into_iter().filter_map(|link| owner(s, &first, link).map(|account| json!({"account": account, "link": link}))).collect()
+    let by = |link: &str| f.talk.account.clone().filter(|id| on_server(s, id, link)).or_else(|| owner(s, &[Some(account.as_str())], link));
+    gone.into_iter().filter_map(|link| by(link).map(|account| json!({"account": account, "link": link}))).collect()
 }
 
 /// Why Talk didn't make the meeting, as the window says it.

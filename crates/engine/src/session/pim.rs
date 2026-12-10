@@ -39,7 +39,7 @@ pub(super) fn own_calendar(id: &str) -> bool {
 }
 pub use calendars::{
     CALENDAR_COPY_MAX, CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, CalendarRefusal, CopyRefusal, GroupRefusal, MailedDays, NextcloudAccount,
-    NextcloudState, PALETTE_COLOR, PALETTE_COLORS, RemovalRefusal, TalkAsk, TalkState,
+    NextcloudState, PALETTE_COLOR, PALETTE_COLORS, RemovalRefusal, TALK_ASKS_MAX, TalkAsk, TalkState,
 };
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
 pub(crate) use deleting::hold_unsent;

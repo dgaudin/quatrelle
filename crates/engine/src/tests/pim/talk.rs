@@ -9,6 +9,7 @@ use quatrelle_model::pim::LOCAL;
 use quatrelle_model::{AccountConfig, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, talk_link};
 
 use super::*;
+use crate::TALK_ASKS_MAX;
 
 const SERVER: &str = "https://cloud.example.org";
 const TOKEN: &str = "abcd1234";
@@ -80,7 +81,7 @@ fn a_meeting_asks_once_and_its_answer_waits_for_its_window() {
     s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
     assert!(s.take_jobs().is_empty());
     assert_eq!(s.talk.sent.get(&link()), Some(fields), "what it was made with");
-    assert_eq!(s.talk_take_answer(ask), Some(Ok(meeting())));
+    assert_eq!(s.talk_take_answer(ask), Some(("sample".into(), Ok(meeting()))), "with the account that made it");
     assert_eq!(s.talk_take_answer(ask), None, "taken once");
     // An answer nobody asked for is dropped.
     s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
@@ -90,13 +91,13 @@ fn a_meeting_asks_once_and_its_answer_waits_for_its_window() {
     let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
     assert_eq!(talk_jobs(&mut s).len(), 1, "the current account's server");
     s.apply(Event::TalkCreated { ask, meeting: None, error: Some(NextcloudError::SignIn) });
-    assert_eq!(s.talk_take_answer(ask), Some(Err(NextcloudError::SignIn)));
+    assert_eq!(s.talk_take_answer(ask), Some(("sample".into(), Err(NextcloudError::SignIn))));
     assert_eq!(s.nextcloud_of("sample").and_then(|n| n.error.clone()), Some(NextcloudError::SignIn));
     // A link Nextcloud gave on another server is refused.
     let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
     let elsewhere = TalkMeeting { token: TOKEN.into(), link: talk_link("https://cloud.elsewhere.example", TOKEN) };
     s.apply(Event::TalkCreated { ask, meeting: Some(elsewhere.clone()), error: None });
-    assert!(matches!(s.talk_take_answer(ask), Some(Err(NextcloudError::Failed(_)))));
+    assert!(matches!(s.talk_take_answer(ask), Some((_, Err(NextcloudError::Failed(_))))));
     assert!(!s.talk.sent.contains_key(&elsewhere.link));
     // A meeting needs a title and a start.
     assert!(matches!(s.run("talk.createMeeting", &json!({"summary": " ", "start": "2026-10-21T09:00"})), Err(CmdError::Params(_))));
@@ -408,5 +409,66 @@ fn a_talk_link_nobody_made_here_is_refused() {
     s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
     s.run("event.update", &json!({"uid": uid, "talkLink": link()})).unwrap();
     assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, Some(link()));
+    done(s);
+}
+
+/// Two accounts on the same Nextcloud server: the one signed in to it follows a meeting there,
+/// and a meeting given up is deleted by the account that made it, not the first one found.
+#[test]
+fn two_accounts_on_one_server_use_the_one_signed_in() {
+    let mut s = sample_session("talk-same-server");
+    let zoe = add_local(&mut s, "zoe@studio.example");
+    let ana = add_local(&mut s, "ana@studio.example");
+    s.run("nextcloud.settings", &json!({"account": zoe, "server": SERVER})).unwrap();
+    signed_in(&mut s, &ana, SERVER);
+    assert_eq!(s.talk_owner(None, &link()).map(|c| c.id), Some(ana.clone()), "Zoe comes first, but isn't signed in");
+    assert_eq!(s.talk_owner(Some(&zoe), &link()).map(|c| c.id), Some(ana.clone()));
+    let uid = alone(&mut s, &link());
+    talk_jobs(&mut s);
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, &ana), link: link() }]);
+    // Zoe signed in too: a meeting Ana's account made and nobody took is deleted as Ana.
+    signed_in(&mut s, &zoe, SERVER);
+    let ask =
+        s.run("talk.createMeeting", &json!({"account": ana, "summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    talk_jobs(&mut s);
+    s.run("talk.deleteMeeting", &json!({"ask": ask})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, &ana), link: link() }]);
+    done(s);
+}
+
+/// What an agent or the command line can pile up stays bounded: meetings asked for at once,
+/// answers nobody takes, updates on their way.
+#[test]
+fn talk_asks_answers_and_updates_are_bounded() {
+    let mut s = session("talk-bounded");
+    let ask = |s: &mut Session| s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"}));
+    let asks: Vec<u64> = (0..TALK_ASKS_MAX).map(|_| ask(&mut s).unwrap()["ask"].as_u64().unwrap()).collect();
+    assert!(matches!(ask(&mut s), Err(CmdError::Disabled(_))), "a seventeenth at once");
+    // Answered, none taken: the asks are free again, and the answers kept no more than that.
+    for (n, ask) in asks.iter().enumerate() {
+        let token = format!("room{n:04}");
+        s.apply(Event::TalkCreated { ask: *ask, meeting: Some(TalkMeeting { link: talk_link(SERVER, &token), token }), error: None });
+    }
+    let next = ask(&mut s).unwrap()["ask"].as_u64().unwrap();
+    talk_jobs(&mut s);
+    s.apply(Event::TalkCreated { ask: next, meeting: Some(meeting()), error: None });
+    assert_eq!(s.talk.answers.len(), TALK_ASKS_MAX);
+    // The oldest nobody took went, and its conversation with it.
+    assert!(s.talk_take_answer(asks[0]).is_none());
+    assert_eq!(talk_jobs(&mut s), [Job::TalkDelete { account: config(&s, "sample"), link: talk_link(SERVER, "room0000") }]);
+    assert!(s.talk_take_answer(next).is_some());
+
+    // Updates on their way: past the bound, refused, and nothing kept as sent.
+    let p = |n: usize| json!({"account": "sample", "link": link(), "summary": format!("Budget {n}"), "start": "2026-10-21T09:00"});
+    let mut n = 0;
+    while s.run("talk.updateMeeting", &p(n)).is_ok() {
+        n += 1;
+        assert!(n <= 64, "unbounded");
+    }
+    assert_eq!(n, 64);
+    assert_eq!(s.talk.sent.get(&link()).map(|f| f.title.as_str()), Some("Budget 63"));
+    assert!(matches!(s.run("talk.updateMeeting", &p(99)), Err(CmdError::Disabled(_))));
     done(s);
 }

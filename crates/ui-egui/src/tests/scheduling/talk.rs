@@ -18,7 +18,7 @@ use super::webex::button;
 use super::*;
 use crate::i18n::{Lang, in_every_language, set_current};
 use crate::pim_dialogs::EventForm;
-use crate::pim_dialogs::talk::{block_of, error_text, leaving, remove, saved_without, take_meeting, without_block};
+use crate::pim_dialogs::talk::{block_of, error_text, has_talk, leaving, remove, saved_without, take_meeting, without_block};
 
 const SERVER: &str = "https://cloud.example.org";
 const LINK: &str = "https://cloud.example.org/index.php/call/abcd1234";
@@ -288,7 +288,7 @@ fn a_click_asks_and_the_answer_goes_in() {
     // Refused: said, nothing in the appointment.
     form(&mut a).talk = Default::default();
     form(&mut a).talk.wait = Some(77);
-    a.session.talk.answers.insert(77, Err(NextcloudError::SignIn));
+    a.session.talk.answers.insert(77, (SAMPLE.into(), Err(NextcloudError::SignIn)));
     frame_sized(&ctx, &mut a, vec![], SIZE);
     assert_eq!(form(&mut a).error.as_deref(), Some("Sign in to Nextcloud again"));
     assert!(form(&mut a).talk.link.is_none() && form(&mut a).talk.wait.is_none());
@@ -363,12 +363,12 @@ fn closing_unsaved_deletes_what_the_window_made() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The saved appointment's meeting, taken out by Remove the Talk meeting or by erasing its block
-/// and the place, is deleted once the appointment is saved without it; closed unsaved, it stays.
-/// A link on no server of the user's any more is only taken out.
+/// The saved appointment's meeting, taken out by Remove the Talk meeting, is deleted once the
+/// appointment is saved without it; closed unsaved, it stays. A link on no server of the user's
+/// any more is only taken out.
 #[test]
 fn saving_without_the_meeting_deletes_it() {
-    for (n, how) in ["menu", "erased", "unsaved", "server gone"].into_iter().enumerate() {
+    for (n, how) in ["menu", "unsaved", "server gone"].into_iter().enumerate() {
         let (mut a, dir, ctx, jobs) = talk_appointment(&format!("talk-saved-{n}"), "Budget");
         made(&mut a);
         let w = a.ui.event_windows[0].0;
@@ -384,7 +384,6 @@ fn saving_without_the_meeting_deletes_it() {
         );
         assert_eq!(leaving(f), None, "the saved one isn't the window's to delete");
         match how {
-            "erased" => (f.description, f.location) = ("Agenda".into(), String::new()),
             "server gone" => {
                 assert_eq!(remove(f), None);
                 server(&mut a, SAMPLE, Some("https://cloud.elsewhere.example"), Some("ana"));
@@ -425,5 +424,71 @@ fn quitting_deletes_a_fresh_meeting_once() {
     assert!(!a.talk_closing(), "answered");
     assert!(!a.talk_closing());
     assert_eq!(deletes(&jobs).len(), 1, "once");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Its text erased from the place and the notes (by hand, or cut with notes too long) isn't
+/// Remove: the appointment keeps its meeting, saved with it, and nothing is deleted.
+#[test]
+fn erasing_the_meetings_text_keeps_it() {
+    let (mut a, dir, ctx, jobs) = talk_appointment("talk-erased", "Budget");
+    made(&mut a);
+    let w = a.ui.event_windows[0].0;
+    let p = form(&mut a).params();
+    a.for_event(w, "event.create", p);
+    let saved = a.session.agenda(NOW, NOW + 86_400).into_iter().find(|i| i.summary == "Budget").expect("saved");
+    a.ui.dialog = Dialog::open_event(&a.session, &saved.uid, saved.occurrence);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let f = form(&mut a);
+    (f.description, f.location) = ("Agenda".into(), String::new());
+    assert!(has_talk(f), "still the appointment's");
+    let (w, p) = (a.ui.event_windows[0].0, form(&mut a).params());
+    assert_eq!(p["talkLink"], LINK);
+    assert!(saved_without(&a.ui.event_windows[0].1, &a.session, &p).is_empty());
+    a.for_event(w, "event.update", p);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(deletes(&jobs).is_empty());
+    assert_eq!(a.session.find_event(&saved.uid).and_then(|(_, e)| e.event.talk_link.clone()).as_deref(), Some(LINK));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A window that holds a meeting it made and didn't save, and gets another (asked for before
+/// this fix closed the way to it): the new one goes in, with the account that made it, and the
+/// old one, which nothing would hold, is deleted.
+#[test]
+fn a_meeting_replaced_before_saving_is_deleted() {
+    let (mut a, dir, ctx, jobs) = talk_appointment("talk-replaced", "Budget");
+    made(&mut a);
+    form(&mut a).talk.account = Some(SAMPLE.into());
+    form(&mut a).talk.wait = Some(78);
+    let other = TalkMeeting { token: "efgh5678".into(), link: LINK.replace("abcd1234", "efgh5678") };
+    a.session.talk.answers.insert(78, (SAMPLE.into(), Ok(other.clone())));
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let f = form(&mut a);
+    assert_eq!((f.talk.link.as_deref(), f.talk.account.as_deref(), f.talk.fresh), (Some(other.link.as_str()), Some(SAMPLE), true));
+    assert_eq!(deletes(&jobs), vec![LINK.to_string()]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Two accounts on the same server: a saved meeting opens as the signed-in one's; the account
+/// the window holds it as (the one that made it) deletes it.
+#[test]
+fn two_accounts_on_one_server_follow_the_one_that_made_it() {
+    let (mut a, dir, ctx, _jobs) = talk_appointment("talk-two-accounts", "Budget");
+    made(&mut a);
+    let w = a.ui.event_windows[0].0;
+    let p = form(&mut a).params();
+    a.for_event(w, "event.create", p);
+    let saved = a.session.agenda(NOW, NOW + 86_400).into_iter().find(|i| i.summary == "Budget").expect("saved");
+    server(&mut a, SAMPLE, Some(SERVER), None);
+    another(&mut a, "zoe", "zoe@studio.example", SERVER);
+    a.ui.dialog = Dialog::open_event(&a.session, &saved.uid, saved.occurrence);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert_eq!(form(&mut a).talk.account.as_deref(), Some("zoe"), "the one signed in");
+    // Held as the sample's (it made it): removed, the sample deletes it, though Zoe is signed in.
+    form(&mut a).talk.account = Some(SAMPLE.into());
+    assert_eq!(remove(form(&mut a)), None, "saved: deleted once saved without it");
+    let p = form(&mut a).params();
+    assert_eq!(saved_without(&a.ui.event_windows[0].1, &a.session, &p), vec![json!({"account": SAMPLE, "link": LINK})]);
     let _ = std::fs::remove_dir_all(dir);
 }

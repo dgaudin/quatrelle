@@ -82,8 +82,7 @@ fn create(s: &mut Session, v: &Value) -> CmdResult {
     if caps.is_some_and(|c| !c.talk) {
         return Err(CmdError::Disabled("this Nextcloud server doesn't have Talk".into()));
     }
-    let ask = s.fresh_id();
-    s.talk.asks.insert(ask, TalkAsk { account, fields: fields.clone(), abandoned: false });
+    let ask = s.talk_ask(TalkAsk { account, fields: fields.clone(), abandoned: false })?;
     // A conversation that belongs to the event only where Talk can make one.
     s.push_job(Job::TalkCreate { ask, account: config, fields, event_room: caps.is_some_and(|c| c.event_rooms) });
     Ok(json!({"ask": ask}))
@@ -95,18 +94,21 @@ fn update(s: &mut Session, v: &Value) -> CmdResult {
     let after = fields_of(s, v)?;
     let config = signed_in(s, &account)?;
     let before = s.talk.sent.get(&link).cloned().unwrap_or_default();
-    s.talk_send(config, link.clone(), before, after);
+    if !s.talk_send(config, link.clone(), before, after) {
+        return Err(CmdError::Disabled("too many Talk meeting updates are on their way: try again shortly".into()));
+    }
     Ok(json!({"link": link}))
 }
 
 fn delete(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(ask) = p::u64(v, "ask") {
         // The window closed: a creation still on its way is deleted when it answers, and an
-        // answer nobody took has a conversation that nothing will ever hold.
+        // answer nobody took has a conversation that nothing will ever hold, deleted with the
+        // account that made it.
         if let Some(a) = s.talk.asks.get_mut(&ask) {
             a.abandoned = true;
-        } else if let Some(Ok(m)) = s.talk_take_answer(ask)
-            && let Some(config) = s.talk_owner(None, &m.link)
+        } else if let Some((account, Ok(m))) = s.talk_take_answer(ask)
+            && let Some(config) = s.talk_on(&account, &m.link)
         {
             s.talk_delete(config, m.link);
         }
