@@ -556,6 +556,8 @@ impl MailApp {
                     Module::Tasks => tasks::nav(&self.session, &mut self.ui, ui, &mut acts),
                     // The conversations, where the folders are in Mail.
                     Module::Conversations => conversations::list(&self.session, &mut self.ui, ui, &mut acts),
+                    // The Talk screen comes with its own task.
+                    Module::Talk => {}
                 }
             });
             // Dragged narrower than it goes: minimized, as the button does.
@@ -600,6 +602,9 @@ impl MailApp {
                     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                         conversations::chat(&self.session, &mut self.ui, ui, &mut acts);
                     });
+                }
+                (Module::Talk, _) => {
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |_| {});
                 }
                 (Module::Mail, pane) => match pane {
                     ReadingPane::Right => {

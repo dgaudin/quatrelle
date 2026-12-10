@@ -223,7 +223,7 @@ pub(super) fn window(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<
             }
         }
         // A contact, a task or a conversation has no window of its own yet.
-        Module::People | Module::Tasks | Module::Conversations => {}
+        Module::People | Module::Tasks | Module::Conversations | Module::Talk => {}
     }
     let embedded = ui.ctx().embed_viewports();
     if widgets::big_button(ui, Icon::Close, "Close all items", &t, items_open(s, embedded))
@@ -261,7 +261,7 @@ pub(super) fn close_search(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &
             Module::Calendar => st.cal_search.query.clear(),
             Module::People => st.people_query.clear(),
             Module::Tasks => st.tasks.query.clear(),
-            Module::Mail | Module::Notes | Module::Conversations => {}
+            Module::Mail | Module::Notes | Module::Conversations | Module::Talk => {}
         }
         st.tab = RibbonTab::Home;
     }

@@ -85,6 +85,7 @@ fn a_new_message_is_announced_with_who_and_where() {
             chat_name: Some("Support team".into()),
             external: true,
             app: false,
+            guest: false,
             mentioned: true,
             text: "Lunch at noon?".into(),
             count: 1,

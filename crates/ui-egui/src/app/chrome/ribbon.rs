@@ -33,7 +33,7 @@ const SHORT_TABS: [(RibbonTab, &str); 3] = [(RibbonTab::Home, "Home"), (RibbonTa
 /// searching).
 pub(crate) fn tabs_of(module: Module) -> &'static [(RibbonTab, &'static str)] {
     match module {
-        Module::Notes | Module::Conversations => &SHORT_TABS,
+        Module::Notes | Module::Conversations | Module::Talk => &SHORT_TABS,
         Module::Mail | Module::Calendar | Module::People | Module::Tasks => &FULL_TABS,
     }
 }
@@ -46,7 +46,7 @@ fn module_searched(s: &Session, st: &UiState) -> bool {
         Module::Calendar => !st.cal_search.query.trim().is_empty(),
         Module::People => !st.people_query.trim().is_empty(),
         Module::Tasks => !st.tasks.query.trim().is_empty(),
-        Module::Notes | Module::Conversations => false,
+        Module::Notes | Module::Conversations | Module::Talk => false,
     }
 }
 
@@ -148,7 +148,7 @@ impl MailApp {
                     // Notes have no Folder tab: Home's buttons (`tabs_of`).
                     (Module::Notes, RibbonTab::Home | RibbonTab::Folder) => notes::home(s, st, ui, groups, acts),
                     // Nothing to do from Home yet: no new conversation from Quatrelle.
-                    (Module::Conversations, RibbonTab::Home | RibbonTab::Folder) => {}
+                    (Module::Conversations | Module::Talk, RibbonTab::Home | RibbonTab::Folder) => {}
                 }
             });
         });

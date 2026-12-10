@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! What the Talk worker reports, applied: the rooms and invitations, the open room's messages,
+//! the news (announced by the rules below, or marked read), the outbox, and the answers to a
+//! room made or an invitation.
+//!
+//! The rules of an announcement, as Teams': nothing with notifications off, nothing for the
+//! open room looked at (it's marked read instead), for one's own messages, system messages, a
+//! room whose notifications are off (level 3), one that only tells of mentions (level 2) unless
+//! the message names the user, or, when only direct messages and mentions are asked for, for
+//! the others; none before the account's first listing is complete; each message once.
+
+use quatrelle_model::pim::talk::{TalkCreated, valid_token};
+use quatrelle_model::pim::teams::{EVENT_ITEMS, MessageKind, NEWS_CHARS, Sender, first_line};
+
+use super::*;
+
+impl Session {
+    /// What the Talk worker reports. An account the worker isn't run for isn't obeyed (what was
+    /// on its way when it was stopped).
+    pub fn talk_apply(&mut self, e: talk::Event) {
+        use talk::Event as E;
+        let account = match &e {
+            E::Status { account, .. }
+            | E::Rooms { account, .. }
+            | E::Messages { account, .. }
+            | E::News { account, .. }
+            | E::Gone { account, .. }
+            | E::Outbox { account, .. }
+            | E::Created { account, .. }
+            | E::Answered { account, .. }
+            | E::Downloaded { account, .. }
+            | E::Attached { account, .. } => account.clone(),
+        };
+        if !self.talk_chats.running.contains_key(&account) {
+            return;
+        }
+        match e {
+            E::Status { status, .. } => self.talk_status(&account, status),
+            E::Rooms { rooms, invitations, full, .. } => self.talk_rooms(&account, rooms, invitations, full),
+            E::Messages { room, messages, older, more_before, .. } => self.talk_messages(&account, &room, messages, older, more_before),
+            E::News { room, messages, .. } => self.talk_news(&account, &room, messages),
+            E::Gone { room, .. } => self.talk_room_gone(&account, &room),
+            E::Outbox { outgoing, .. } => {
+                let t = &mut self.talk_chats;
+                let outgoing =
+                    outgoing.into_iter().filter(|o| talk::split_row_id(&o.chat).is_some_and(|(a, _)| a == account)).take(OUTBOX_MAX).collect();
+                t.accounts.entry(account).or_default().outbox = outgoing;
+                t.remake_outgoing();
+            }
+            E::Created { ask, created, .. } => self.talk_made(&account, ask, created),
+            E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
+            // Files come with a later part of the module.
+            E::Downloaded { .. } | E::Attached { .. } => {}
+        }
+    }
+
+    fn talk_status(&mut self, account: &str, status: Status) {
+        let t = &mut self.talk_chats;
+        let a = t.accounts.entry(account.to_string()).or_default();
+        if status == Status::UpToDate {
+            a.ready = true;
+        }
+        a.status = status;
+        t.recompute();
+    }
+
+    fn talk_rooms(&mut self, account: &str, rooms: Vec<TalkRoom>, invitations: Vec<TalkInvitation>, full: bool) {
+        let t = &mut self.talk_chats;
+        let a = t.accounts.entry(account.to_string()).or_default();
+        let given = rooms.into_iter().filter(|r| valid_token(&r.token)).map(|r| TalkRoom { name: bounded_name(&r.name), ..r });
+        if full {
+            let kept: HashMap<String, TalkRoom> = given.take(MAX_ROOMS).map(|r| (r.token.clone(), r)).collect();
+            // A list cut or empty doesn't say the others are gone (the worker's Gone does).
+            if !kept.is_empty() {
+                a.rooms = kept;
+            }
+        } else {
+            for r in given {
+                if a.rooms.len() >= MAX_ROOMS && !a.rooms.contains_key(&r.token) {
+                    // Full: the least recently active goes.
+                    let oldest = a.rooms.values().min_by_key(|x| x.last_activity).map(|x| x.token.clone());
+                    match oldest {
+                        Some(o) if a.rooms.get(&o).is_some_and(|x| x.last_activity <= r.last_activity) => {
+                            a.rooms.remove(&o);
+                        }
+                        _ => continue,
+                    }
+                }
+                a.rooms.insert(r.token.clone(), r);
+            }
+        }
+        t.invitations = bounded_invitations(account, invitations, &t.invitations);
+        t.remake_rows();
+        self.talk_mark_window_read();
+    }
+
+    fn talk_messages(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>, older: bool, more_before: bool) {
+        if self.talk_chats.open.as_deref() != Some(talk::row_id(account, token).as_str()) {
+            return;
+        }
+        let t = &mut self.talk_chats;
+        t.take_messages(token, messages, older);
+        t.more_before = more_before || (!older && t.more_before);
+        self.talk_came_on_screen();
+        self.talk_mark_window_read();
+    }
+
+    fn talk_news(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>) {
+        let row = talk::row_id(account, token);
+        let now = self.clock.now;
+        let t = &self.prefs.teams;
+        let (notify, only_direct) = (t.notify, t.notify_only_direct);
+        let user = self.talk_chats.running.get(account).map(|r| r.1.clone()).unwrap_or_default();
+        let (ready, room) = match self.talk_chats.accounts.get(account) {
+            Some(a) => (a.ready, a.rooms.get(token).cloned()),
+            None => return,
+        };
+        let messages: Vec<ChatMessage> = messages.into_iter().take(EVENT_ITEMS).collect();
+        let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
+        let announcable: Vec<ChatMessage> = if notify && ready { messages.clone() } else { Vec::new() };
+        if was_open {
+            self.talk_chats.take_messages(token, messages, false);
+        }
+        self.talk_came_on_screen();
+        self.talk_chats.announcer.release(now, self.talk_chats.looked.as_deref());
+        let on_screen = self.talk_on_screen(&row);
+        if !on_screen && let Some(room) = room {
+            let level_never = room.notification_level == 3;
+            let direct = matches!(room.kind, ChatKind::OneOnOne | ChatKind::NoteToSelf);
+            for m in announcable {
+                if level_never
+                    || m.kind == MessageKind::System
+                    || m.chat != token
+                    || m.id.is_empty()
+                    || m.id.len() > quatrelle_model::pim::teams::MAX_ID
+                {
+                    continue;
+                }
+                let (name, guest, external) = match &m.sender {
+                    Sender::User { id, name, .. } if *id == user => continue,
+                    Sender::User { name, .. } | Sender::App { name, .. } => (name.clone(), false, false),
+                    Sender::Guest { name, .. } => (name.clone(), true, false),
+                    Sender::Federated { name, .. } => (name.clone(), false, true),
+                    Sender::Deleted | Sender::Nobody => continue,
+                };
+                let mentioned = m.mentions.iter().any(|x| !user.is_empty() && x.user_id.as_deref() == Some(user.as_str()));
+                if (room.notification_level == 2 || only_direct && !direct) && !mentioned {
+                    continue;
+                }
+                if !self.talk_chats.announcer.seen.insert(&row, &m.id, m.created) {
+                    continue;
+                }
+                let a = TeamsAnnouncement {
+                    chat: row.clone(),
+                    sender: bounded_name(&name),
+                    chat_name: (!matches!(room.kind, ChatKind::OneOnOne)).then(|| bounded_name(&room.name)).filter(|n| !n.is_empty()),
+                    external,
+                    app: matches!(m.sender, Sender::App { .. }),
+                    guest,
+                    mentioned,
+                    text: first_line(&m.body.plain(), NEWS_CHARS),
+                    count: 1,
+                    chats: 1,
+                };
+                self.talk_chats.announcer.add(a, now);
+            }
+        }
+        self.talk_mark_window_read();
+    }
+
+    fn talk_room_gone(&mut self, account: &str, token: &str) {
+        let t = &mut self.talk_chats;
+        if let Some(a) = t.accounts.get_mut(account) {
+            a.rooms.remove(token);
+        }
+        if t.open.as_deref() == Some(talk::row_id(account, token).as_str()) {
+            t.open_room(None);
+        }
+        t.remake_rows();
+    }
+
+    fn talk_made(&mut self, account: &str, ask: u64, created: Result<TalkCreated, String>) {
+        if self.talk_chats.asks.remove(&ask).as_deref() != Some(account) {
+            return;
+        }
+        match created {
+            Ok(c) if valid_token(&c.token) => {
+                let room = TalkRoom {
+                    token: c.token.clone(),
+                    name: bounded_name(&c.name),
+                    kind: ChatKind::Group,
+                    last_activity: self.clock.now,
+                    ..TalkRoom::default()
+                };
+                if let Some(a) = self.talk_chats.accounts.get_mut(account) {
+                    a.rooms.insert(c.token.clone(), room);
+                }
+                self.talk_chats.remake_rows();
+                let row = talk::row_id(account, &c.token);
+                self.talk_chats.created = Some(row.clone());
+                self.talk_show(Some(row));
+            }
+            Ok(_) => self.talk_chats.error = Some("Talk answered with a conversation that can't be used".into()),
+            Err(why) => self.talk_chats.error = Some(bounded_name(&why)),
+        }
+    }
+
+    fn talk_answered(&mut self, account: &str, id: i64, error: Option<String>) {
+        match error {
+            None => self.talk_chats.invitations.retain(|(a, i)| !(a == account && i.id == id)),
+            Some(why) => self.talk_chats.error = Some(bounded_name(&why)),
+        }
+    }
+}

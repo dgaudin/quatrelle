@@ -73,7 +73,7 @@ impl ViewModule {
             pim::Module::Calendar => Some(ViewModule::Calendar),
             pim::Module::People => Some(ViewModule::People),
             pim::Module::Tasks => Some(ViewModule::Tasks),
-            pim::Module::Notes | pim::Module::Conversations => None,
+            pim::Module::Notes | pim::Module::Conversations | pim::Module::Talk => None,
         }
     }
 

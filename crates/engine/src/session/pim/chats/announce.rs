@@ -55,6 +55,9 @@ pub struct TeamsAnnouncement {
     pub external: bool,
     /// The sender is an application, such as a bot.
     pub app: bool,
+    /// The sender is a guest of a Talk conversation (no account on the server): the title says
+    /// so, after their name.
+    pub guest: bool,
     /// It names the user (of several, one does).
     pub mentioned: bool,
     /// Its first line, at most [`NEWS_CHARS`] characters; empty for a summary.
@@ -74,6 +77,7 @@ impl TeamsAnnouncement {
             chat_name: n.chat_name.map(|c| one_line(&c)).filter(|c| !c.is_empty()),
             external: n.external,
             app: n.app,
+            guest: false,
             mentioned: n.mentions_me,
             text: first_line(&n.text, NEWS_CHARS),
             count: 1,

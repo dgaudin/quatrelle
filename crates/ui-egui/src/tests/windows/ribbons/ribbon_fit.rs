@@ -169,6 +169,6 @@ fn search(a: &mut MailApp, module: Module, on: bool) {
         Module::Calendar => a.ui.cal_search.query = words.into(),
         Module::People => a.ui.people_query = words.into(),
         Module::Tasks => a.ui.tasks.query = words.into(),
-        Module::Notes | Module::Conversations => {}
+        Module::Notes | Module::Conversations | Module::Talk => {}
     }
 }

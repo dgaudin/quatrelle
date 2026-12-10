@@ -12,6 +12,7 @@ mod contacts;
 mod printing;
 mod sharing;
 mod talk;
+mod talk_chat;
 
 pub(super) use card::card_from;
 use card::picture_kept;
@@ -23,10 +24,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(sharing::commands());
     all.extend(printing::commands());
     all.extend(talk::commands());
+    all.extend(talk_chat::commands());
     all.extend(vec![
         // Accounts
         // Calendar and People
-        CommandSpec::new("view.module", "Mail, Calendar, People, Tasks, Notes or Conversations", "Navigation", |s, v| {
+        CommandSpec::new("view.module", "Mail, Calendar, People, Tasks, Notes, Conversations or Talk", "Navigation", |s, v| {
             s.module = match p::req_str(v, "name")? {
                 "mail" => crate::Module::Mail,
                 "calendar" => crate::Module::Calendar,
@@ -37,11 +39,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     return Err(CmdError::Disabled("switch Teams on and sign in, in File › Options › Teams, first".into()));
                 }
                 "conversations" => crate::Module::Conversations,
+                "talk" if !s.talk_available() => {
+                    return Err(CmdError::Disabled("sign in to a Nextcloud server in File › Info first".into()));
+                }
+                "talk" => crate::Module::Talk,
                 other => return Err(CmdError::Params(format!("unknown module `{other}`"))),
             };
             Ok(json!({"module": s.module}))
         })
-        .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"|"conversations" (Teams on and signed in)}"#),
+        .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"|"conversations" (Teams on and signed in)|"talk" (an account signed in to a Nextcloud server)}"#),
         // Outlook's keys for its modules: Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+3 People, Ctrl+4
         // Tasks, Ctrl+5 Notes.
         CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| {

@@ -14,6 +14,7 @@ mod notes;
 mod printing;
 mod server_cards;
 mod talk;
+mod talk_chats;
 mod teams;
 
 #[test]

@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Nextcloud Talk conversations, as the engine keeps them, beside Teams' (`teams.rs`): one list
+//! of the rooms of every account whose Nextcloud server chats ([`TalkChats::rows`], newest
+//! first, each row's id is [`talk::row_id`]), the open room's last messages, the messages going
+//! out, the invitations waiting, and what is announced of new messages (the announcer of
+//! `announce.rs`, an instance of its own). Only the Talk worker (`net`, one thread for each
+//! account) talks to the server and holds the copy; the engine sends it jobs and applies what it
+//! reports (`apply.rs`), and its commands ask through `commands.rs`.
+//!
+//! The worker's events name a room by its token; the engine's rows and the window's commands by
+//! `row_id(account, token)`.
+//!
+//! What is hostile here: everything an event carries came from a server (the worker checked it,
+//! the engine still bounds it): the rooms at [`talk::MAX_ROOMS`] an account, the window at
+//! [`teams::WINDOW_MAX`], the invitations and the messages of an event by count, and a name,
+//! text or reason is put on one line and cut before it's announced or said. An account the
+//! engine isn't running Talk for is never obeyed.
+
+use std::collections::{HashMap, VecDeque};
+
+use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, TalkInvitation, TalkRoom};
+use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Status, WINDOW_MAX, one_line};
+
+use super::super::*;
+use super::announce::{Announcer, TeamsAnnouncement};
+
+mod apply;
+mod commands;
+
+/// What the module says when no account's Nextcloud server can chat.
+pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
+/// The most invitations kept (all accounts together).
+pub const TALK_INVITATIONS_MAX: usize = 100;
+/// The most messages going out kept of an account.
+const OUTBOX_MAX: usize = 200;
+
+/// One account's Talk, as last reported.
+#[derive(Default)]
+struct AccountTalk {
+    status: Status,
+    /// Its rooms, by token.
+    rooms: HashMap<String, TalkRoom>,
+    /// The first listing is complete (the server answered once): news before aren't announced.
+    ready: bool,
+    outbox: Vec<Outgoing>,
+}
+
+/// Talk's conversations in the engine: bounded windows over the worker's copy.
+#[derive(Default)]
+pub struct TalkChats {
+    /// The worst of the accounts' states, for the module.
+    pub status: Status,
+    /// The rows of the list, all accounts together, newest activity first; at most
+    /// [`talk::MAX_ROOMS`] an account.
+    pub rows: Vec<ChatRow>,
+    /// The open room's row id.
+    pub open: Option<String>,
+    /// Its messages, in creation order, at most [`WINDOW_MAX`].
+    pub window: VecDeque<ChatMessage>,
+    /// The newest end was dropped: messages newer than the window's last aren't taken.
+    pub newer_left_out: bool,
+    /// There are messages before the window's first.
+    pub more_before: bool,
+    /// The open room's messages going out, as the worker last said them.
+    pub outgoing: Vec<Outgoing>,
+    /// How many messages the outboxes hold in all.
+    pub unsent: u32,
+    /// The invitations from other servers waiting for an answer: (account, invitation).
+    pub invitations: Vec<(String, TalkInvitation)>,
+    /// The open room can't be written in.
+    pub read_only: bool,
+    /// What the last creation, answer to an invitation or send refusal said went wrong, until
+    /// the window takes it ([`Session::take_talk_error`]).
+    error: Option<String>,
+    /// A room just made, for the window once ([`Session::take_talk_created`]): its row id.
+    created: Option<String>,
+    /// Each account's Talk.
+    accounts: HashMap<String, AccountTalk>,
+    /// The accounts the worker runs for: (server, user) it was started with.
+    running: HashMap<String, (String, String)>,
+    /// Some account is signed in and its server can't chat, and none can.
+    no_chat: bool,
+    /// Creations asked and not answered: the ask's account.
+    asks: HashMap<u64, String>,
+    /// The page last asked for (its `before`): asked once.
+    asked_before: Option<i64>,
+    scrolled_back: bool,
+    /// The window is in the background, as it last said.
+    background: bool,
+    /// The room on screen when it was last noted: one coming on screen is marked read once.
+    looked: Option<String>,
+    /// The message the open room was last marked read up to (row id, message id).
+    marked: Option<(String, i64)>,
+    announcer: Announcer,
+}
+
+/// How bad a status is, for the module to show the worst.
+fn badness(s: &Status) -> u8 {
+    match s {
+        Status::SignedOut => 0,
+        Status::UpToDate => 1,
+        Status::SigningIn | Status::Copying { .. } => 2,
+        Status::NoKeychain => 3,
+        Status::Offline => 4,
+        Status::SignInAgain | Status::PermissionMissing { .. } => 5,
+        Status::Failed { .. } => 6,
+    }
+}
+
+/// A row's place in the list: newest activity first, then by id.
+fn order(r: &ChatRow) -> (std::cmp::Reverse<i64>, &str) {
+    (std::cmp::Reverse(r.at.unwrap_or(i64::MIN)), r.id.as_str())
+}
+
+/// A message's place in the window: by creation, then by id.
+fn place(m: &ChatMessage) -> (i64, &str) {
+    (m.created, m.id.as_str())
+}
+
+impl TalkChats {
+    /// The rail's badge: unread messages of the rooms; none at 0, `99+` past 99.
+    pub fn unread_badge(&self) -> Option<String> {
+        let n = self.rows.iter().fold(0u64, |n, r| n.saturating_add(u64::from(r.unread)));
+        match n {
+            0 => None,
+            1..=99 => Some(n.to_string()),
+            _ => Some("99+".into()),
+        }
+    }
+
+    /// A row, by its id.
+    pub fn row(&self, id: &str) -> Option<&ChatRow> {
+        self.rows.iter().find(|r| r.id == id)
+    }
+
+    /// A room as the server lists it (its notification level, a mention in what is unread, the
+    /// lobby, the last message read), by its row id.
+    pub fn room(&self, id: &str) -> Option<&TalkRoom> {
+        let (account, token) = talk::split_row_id(id)?;
+        self.accounts.get(account)?.rooms.get(token)
+    }
+
+    /// The account a row is of.
+    pub fn account_of<'a>(&self, id: &'a str) -> Option<&'a str> {
+        talk::split_row_id(id).map(|(a, _)| a)
+    }
+
+    /// Whether the worker runs for this account.
+    pub fn runs_for(&self, account: &str) -> bool {
+        self.running.contains_key(account)
+    }
+
+    /// The module's status again: the worst of the accounts', or why none chats.
+    fn recompute(&mut self) {
+        let worst = self.accounts.iter().filter(|(a, _)| self.running.contains_key(*a)).map(|(_, a)| a.status.clone()).max_by_key(badness);
+        self.status = match worst {
+            Some(s) => s,
+            None if self.no_chat => Status::Failed { why: TALK_NO_CHAT.to_string() },
+            None => Status::SignedOut,
+        };
+    }
+
+    /// The rows made again from the accounts' rooms.
+    fn remake_rows(&mut self) {
+        let mut rows: Vec<ChatRow> = Vec::new();
+        for (account, a) in &self.accounts {
+            if !self.running.contains_key(account) {
+                continue;
+            }
+            for room in a.rooms.values() {
+                rows.push(row_of(account, room));
+            }
+        }
+        rows.sort_by(|a, b| order(a).cmp(&order(b)));
+        self.rows = rows;
+        // The open room's flags follow its row.
+        self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
+    }
+
+    /// The open room's messages going out, from the accounts' outboxes.
+    fn remake_outgoing(&mut self) {
+        let open = self.open.clone();
+        self.outgoing = self.accounts.values().flat_map(|a| a.outbox.iter()).filter(|o| Some(&o.chat) == open.as_ref()).cloned().collect();
+        self.unsent = u32::try_from(self.accounts.values().map(|a| a.outbox.len()).sum::<usize>()).unwrap_or(u32::MAX);
+    }
+
+    /// `room` (a row id, or none) is now on screen: its window begins empty, filled by what the
+    /// worker sends.
+    fn open_room(&mut self, room: Option<String>) {
+        self.open = room;
+        self.window.clear();
+        self.newer_left_out = false;
+        self.more_before = false;
+        self.scrolled_back = false;
+        self.asked_before = None;
+        self.marked = None;
+        self.remake_outgoing();
+        self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
+    }
+
+    /// The page before the window to ask for, unless it was asked already: its `before`.
+    pub(crate) fn older_page(&mut self) -> Option<i64> {
+        let before: i64 = self.window.front()?.id.parse().ok()?;
+        if self.asked_before == Some(before) {
+            return None;
+        }
+        self.asked_before = Some(before);
+        self.scrolled_back = true;
+        Some(before)
+    }
+
+    /// Messages into the window, each in its place by creation (an edit replaces its message).
+    /// Past [`WINDOW_MAX`] the far end goes: the newest when the user went back through the
+    /// history, else the oldest.
+    fn take_messages(&mut self, token: &str, messages: Vec<ChatMessage>, older: bool) {
+        for m in messages {
+            if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
+                continue;
+            }
+            if let Some(i) = self.window.iter().position(|w| w.id == m.id) {
+                match self.window.get_mut(i) {
+                    Some(w) if w.created == m.created => {
+                        *w = m;
+                        continue;
+                    }
+                    _ => {
+                        self.window.remove(i);
+                    }
+                }
+            } else if self.newer_left_out && !older && self.window.back().is_some_and(|last| place(&m) > place(last)) {
+                continue;
+            }
+            let at = self.window.partition_point(|w| place(w) < place(&m));
+            self.window.insert(at, m);
+        }
+        while self.window.len() > WINDOW_MAX {
+            if self.scrolled_back {
+                self.window.pop_back();
+                self.newer_left_out = true;
+            } else {
+                self.window.pop_front();
+            }
+        }
+    }
+}
+
+/// A room's row.
+fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
+    ChatRow {
+        id: talk::row_id(account, &r.token),
+        name: one_line(&r.name),
+        kind: r.kind.clone(),
+        last_line: r.preview.as_ref().map(|p| one_line(&p.text)).unwrap_or_default(),
+        last_external: false,
+        at: Some(r.last_activity.saturating_mul(1000)),
+        unread: r.unread,
+        hidden: false,
+        left: false,
+        unreadable: false,
+        external: r.federated,
+        members: 0,
+        person: None,
+        call: r.call,
+        federated: r.federated,
+        source: Some(account.to_string()),
+    }
+}
+
+impl Session {
+    /// Whether some account has a Nextcloud server it is signed in to: the Talk module is shown
+    /// (it says why when that server can't chat).
+    pub fn talk_available(&self) -> bool {
+        self.accounts.iter().any(|a| a.config.nextcloud.is_some() && a.config.nextcloud_user.is_some())
+    }
+
+    /// At start, and once the settings are read: a worker for each account signed in to a
+    /// Nextcloud server that chats (it goes on with what it kept).
+    pub fn talk_start(&mut self) {
+        self.talk_chats.running.clear();
+        self.talk_reconcile();
+    }
+
+    /// The workers made to match the accounts: one started for an account signed in to a server
+    /// that chats and not running (or running for another server or user), one stopped, its copy
+    /// forgotten when signed out, for an account that isn't.
+    pub(crate) fn talk_reconcile(&mut self) {
+        let mut wanted: Vec<(String, String, String)> = Vec::new();
+        let (mut connected, mut without) = (0usize, 0usize);
+        for a in &self.accounts {
+            let (Some(base), Some(user)) = (a.config.nextcloud.clone(), a.config.nextcloud_user.clone()) else { continue };
+            connected += 1;
+            match self.nextcloud.accounts.get(&a.config.id).and_then(|n| n.caps.as_ref()) {
+                Some(c) if c.chat => wanted.push((a.config.id.clone(), base, user)),
+                Some(_) => without += 1,
+                None => {}
+            }
+        }
+        let gone: Vec<(String, bool)> = self
+            .talk_chats
+            .running
+            .keys()
+            .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
+            .map(|id| {
+                (id.clone(), !self.accounts.iter().any(|a| a.config.id == *id && a.config.nextcloud.is_some() && a.config.nextcloud_user.is_some()))
+            })
+            .collect();
+        for (account, forget) in gone {
+            self.talk_chats.running.remove(&account);
+            self.talk_chats.accounts.remove(&account);
+            self.talk_chats.invitations.retain(|(a, _)| *a != account);
+            if self.talk_chats.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account) {
+                self.talk_chats.open_room(None);
+            }
+            self.push_job(Job::Talk { job: talk::Job::Stop { account, forget } });
+        }
+        for (account, base, user) in wanted {
+            if self.talk_chats.running.get(&account) == Some(&(base.clone(), user.clone())) {
+                continue;
+            }
+            self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
+            self.talk_chats.accounts.entry(account.clone()).or_default();
+            self.push_job(Job::Talk { job: talk::Job::Start { account, base, user } });
+        }
+        self.talk_chats.no_chat = without > 0 && self.talk_chats.running.is_empty() && connected == without;
+        self.talk_chats.remake_rows();
+        self.talk_chats.remake_outgoing();
+        self.talk_chats.recompute();
+        self.talk_fallback();
+    }
+
+    /// The Talk module left for Mail while no account is signed in to a Nextcloud server.
+    pub(crate) fn talk_fallback(&mut self) {
+        if self.module == Module::Talk && !self.talk_available() {
+            self.module = Module::Mail;
+        }
+    }
+
+    /// The open room's link on its server, to join its call or copy.
+    pub fn talk_link(&self) -> Option<String> {
+        let (account, token) = talk::split_row_id(self.talk_chats.open.as_deref()?)?;
+        let base = self.account(account)?.config.nextcloud.as_deref()?;
+        Some(talk::call_link(base, token))
+    }
+
+    /// Whether `room` (a row id) is on screen, looked at: open in the Talk module, in a window
+    /// with the focus.
+    fn talk_on_screen(&self, room: &str) -> bool {
+        self.module == Module::Talk && !self.talk_chats.background && self.talk_chats.open.as_deref() == Some(room)
+    }
+
+    /// Whether the window has the focus, as it says each frame. The open room come on screen
+    /// since the last frame, whichever way, is marked read up to the last message of its window,
+    /// and its news waiting aren't announced; the worker is told when the focus changes.
+    pub fn talk_focus(&mut self, focused: bool) {
+        let changed = self.talk_chats.background == focused;
+        self.talk_chats.background = !focused;
+        if changed
+            && let Some((account, token)) = self.talk_chats.open.as_deref().and_then(talk::split_row_id).map(|(a, t)| (a.to_string(), t.to_string()))
+        {
+            self.push_job(Job::Talk { job: talk::Job::Open { account, room: Some(token), focused } });
+        }
+        self.talk_came_on_screen();
+    }
+
+    /// The room on screen noted: one come on screen since it was last noted has its news waiting
+    /// forgotten and is marked read, once for its coming.
+    pub(crate) fn talk_came_on_screen(&mut self) {
+        let on = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o));
+        if on == self.talk_chats.looked {
+            return;
+        }
+        self.talk_chats.looked.clone_from(&on);
+        if let Some(room) = on {
+            self.talk_chats.announcer.forget(&room);
+            self.talk_mark_window_read();
+        }
+    }
+
+    /// The open room marked read up to its window's last message, when it's on screen and has
+    /// messages unread (once for each last message).
+    pub(crate) fn talk_mark_window_read(&mut self) {
+        let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
+        let Some(last) = self.talk_chats.window.back().and_then(|m| m.id.parse::<i64>().ok()) else { return };
+        let unread = self.talk_chats.room(&room).is_some_and(|r| r.unread > 0 || r.last_read < last);
+        if unread && self.talk_chats.marked != Some((room.clone(), last)) {
+            self.talk_chats.marked = Some((room.clone(), last));
+            self.talk_send_mark_read(&room, last);
+        }
+    }
+
+    pub(crate) fn talk_send_mark_read(&mut self, room: &str, last: i64) {
+        if let Some((account, token)) = talk::split_row_id(room).map(|(a, t)| (a.to_string(), t.to_string())) {
+            self.push_job(Job::Talk { job: talk::Job::MarkRead { account, room: token, last } });
+        }
+    }
+
+    /// What went wrong with the last creation or answer, once.
+    pub fn take_talk_error(&mut self) -> Option<String> {
+        self.talk_chats.error.take()
+    }
+
+    /// The row of a room just made, once, for the window to show.
+    pub fn take_talk_created(&mut self) -> Option<String> {
+        self.talk_chats.created.take()
+    }
+
+    /// The announcements due, for the window to show (it takes them each frame). None while
+    /// notifications are off: what was held is then forgotten.
+    pub fn take_talk_announcements(&mut self) -> Vec<TeamsAnnouncement> {
+        if !self.prefs.teams.notify {
+            self.talk_chats.announcer = Announcer::default();
+            return Vec::new();
+        }
+        let looked_at = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o));
+        self.talk_chats.announcer.release(self.clock.now, looked_at.as_deref());
+        self.talk_chats.announcer.queue.drain(..).collect()
+    }
+
+    /// When the next announcement held is due, in Unix seconds (the window looks again then).
+    pub fn talk_next_announcement(&self) -> Option<i64> {
+        if !self.prefs.teams.notify {
+            return None;
+        }
+        self.talk_chats.announcer.next_due(self.clock.now)
+    }
+}
+
+/// A name or text of a room as it's kept: on one line and bounded.
+fn bounded_name(s: &str) -> String {
+    one_line(s).chars().take(MAX_NAME).collect()
+}
+
+/// The invitations an event gives, bounded.
+fn bounded_invitations(account: &str, given: Vec<TalkInvitation>, others: &[(String, TalkInvitation)]) -> Vec<(String, TalkInvitation)> {
+    let mut out: Vec<(String, TalkInvitation)> = others.iter().filter(|(a, _)| a != account).cloned().collect();
+    for i in given {
+        if out.len() >= TALK_INVITATIONS_MAX {
+            break;
+        }
+        let i =
+            TalkInvitation { room: bounded_name(&i.room), inviter: bounded_name(&i.inviter), server: i.server.chars().take(MAX_NAME).collect(), ..i };
+        out.push((account.to_string(), i));
+    }
+    out
+}

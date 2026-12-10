@@ -563,6 +563,8 @@ pub struct Session {
     /// The Talk meetings on their way, made, changed and being deleted.
     pub talk: pim::TalkState,
     pub teams: pim::TeamsState,
+    /// Talk's conversations (the Talk module).
+    pub talk_chats: pim::TalkChats,
     pub teams_meetings: pim::TeamsMeetingsState,
     /// The rooms each account offers for meetings, once asked for (Outlook's Room Finder).
     pub rooms: HashMap<String, scheduling::Fetched<scheduling::RoomFinder>>,

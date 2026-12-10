@@ -43,7 +43,7 @@ fn search(a: &mut MailApp, module: Module, on: bool) {
         Module::Calendar => a.ui.cal_search.query = if on { "review".into() } else { String::new() },
         Module::People => a.ui.people_query = if on { "zoe".into() } else { String::new() },
         Module::Tasks => a.ui.tasks.query = if on { "plan".into() } else { String::new() },
-        Module::Notes | Module::Conversations => {}
+        Module::Notes | Module::Conversations | Module::Talk => {}
     }
 }
 

@@ -75,6 +75,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "teams.search",
             "teams.next",
             "teams.previous",
+            "talk.open",
+            "talk.older",
             "assistant.close",
         ],
     ),
@@ -366,6 +368,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     ("asks where Quatrelle is published, a fixed address: nothing of the mailbox goes, nothing is installed", &["app.checkUpdates"]),
     ("names one of the browser's own profiles, never a path, for the program the user chose", &["view.meetingProfile"]),
     ("how much mail this computer keeps: the server keeps it all (never a local or POP account's)", &["account.keepMail", "account.onlineOnly"]),
+    (
+        "marks a Talk room read up to what the window shows, declines an invitation (nothing is joined, nothing said), or gives the address of the room open",
+        &["talk.markRead", "talk.decline", "talk.link"],
+    ),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];

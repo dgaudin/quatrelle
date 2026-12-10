@@ -6,9 +6,11 @@
 use super::*;
 
 mod announce;
+mod talk;
 mod teams;
 
 pub use announce::TeamsAnnouncement;
+pub use talk::{TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats};
 pub(crate) use teams::Created;
 pub(crate) use teams::default_settings;
 #[cfg(test)]

@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: Talk's conversations (the Talk module): the rooms of several accounts in one
+//! list, opening, marking read, what is announced, a room gone, signing out of Nextcloud, a
+//! server that can't chat, the commands that ask agents first, and junk from the worker and
+//! from params.
+
+use quatrelle_model::pim::talk::{self, TalkCreated, TalkInvitation, TalkRoom, row_id};
+use quatrelle_model::pim::teams::{Block, ChatKind, ChatMessage, ChatText, Mention, MessageKind, OutState, Outgoing, Preview, Run, Sender, Status};
+use quatrelle_model::{NextcloudCaps, TALK_MAX_LENGTH};
+
+use super::*;
+use crate::{Module, TeamsAnnouncement};
+
+const SERVER: &str = "https://cloud.example.org";
+const NOW: i64 = 1_763_200_000;
+
+fn caps(chat: bool) -> NextcloudCaps {
+    NextcloudCaps { talk: true, chat, max_length: TALK_MAX_LENGTH, ..Default::default() }
+}
+
+/// The account `id` signed in to its Nextcloud server as `ana`, whose Talk `chat`s or not.
+fn nextcloud(s: &mut Session, id: &str, chat: bool) {
+    s.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
+    let server = s.account(id).unwrap().config.nextcloud.clone().unwrap();
+    s.apply(Event::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(caps(chat)), error: None });
+}
+
+fn talk_jobs(s: &mut Session) -> Vec<talk::Job> {
+    s.take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            Job::Talk { job } => Some(job),
+            _ => None,
+        })
+        .collect()
+}
+
+fn event(e: talk::Event) -> Event {
+    Event::Talk { event: e }
+}
+
+fn room(token: &str, name: &str, activity: i64) -> TalkRoom {
+    TalkRoom { token: token.into(), name: name.into(), kind: ChatKind::Group, last_activity: activity, ..Default::default() }
+}
+
+fn rooms(s: &mut Session, account: &str, rooms: Vec<TalkRoom>) {
+    s.apply(event(talk::Event::Rooms { account: account.into(), rooms, invitations: vec![], full: true }));
+}
+
+fn up_to_date(s: &mut Session, account: &str) {
+    s.apply(event(talk::Event::Status { account: account.into(), status: Status::UpToDate }));
+}
+
+fn message(token: &str, id: i64, from: Sender) -> ChatMessage {
+    ChatMessage {
+        id: id.to_string(),
+        chat: token.into(),
+        sender: from,
+        created: NOW * 1000 + id,
+        modified: NOW * 1000 + id,
+        body: ChatText { blocks: vec![Block { runs: vec![Run { text: "Lunch at noon?".into(), ..Run::default() }], ..Block::default() }] },
+        ..Default::default()
+    }
+}
+
+fn user(id: &str, name: &str) -> Sender {
+    Sender::User { id: id.into(), name: name.into(), identity_type: None, tenant_id: None }
+}
+
+/// The sample signed in to Nextcloud with chat, Talk started, `r1` and `r2` listed.
+fn started(name: &str) -> Session {
+    let mut s = sample_session(name);
+    s.set_clock(NOW, 0);
+    nextcloud(&mut s, "sample", true);
+    s.take_jobs();
+    rooms(&mut s, "sample", vec![room("r1", "Agenda", 100), room("r2", "Budget", 200)]);
+    up_to_date(&mut s, "sample");
+    s
+}
+
+fn open(s: &mut Session, token: &str) {
+    s.run("talk.open", &json!({"chat": row_id("sample", token)})).unwrap();
+}
+
+#[test]
+fn rooms_of_two_accounts_make_one_list_newest_first() {
+    let mut s = sample_session("talk-two");
+    let b = s.run("account.add", &json!({"email": "b@example.org", "local": true})).unwrap()["account"].as_str().unwrap().to_string();
+    nextcloud(&mut s, "sample", true);
+    nextcloud(&mut s, &b, true);
+    let started: Vec<String> = talk_jobs(&mut s)
+        .into_iter()
+        .filter_map(|j| match j {
+            talk::Job::Start { account, base, user } => {
+                assert_eq!((base.as_str(), user.as_str()), (SERVER, "ana"));
+                Some(account)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(started.len(), 2, "{started:?}");
+    rooms(&mut s, "sample", vec![room("r1", "Agenda", 100), room("r3", "Old", 10)]);
+    rooms(&mut s, &b, vec![room("r2", "Budget", 200)]);
+    let ids: Vec<&str> = s.talk_chats.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, [row_id(&b, "r2"), row_id("sample", "r1"), row_id("sample", "r3")]);
+    assert_eq!(s.talk_chats.rows[0].source.as_deref(), Some(b.as_str()));
+    assert_eq!(s.talk_chats.rows[1].source.as_deref(), Some("sample"));
+    // An event of an account the worker isn't run for is not obeyed.
+    rooms(&mut s, "nobody", vec![room("x", "X", 999)]);
+    assert_eq!(s.talk_chats.rows.len(), 3);
+    done(s);
+}
+
+#[test]
+fn opening_a_room_asks_the_worker() {
+    let mut s = started("talk-chats-1");
+    s.take_jobs();
+    open(&mut s, "r2");
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Open { account: "sample".into(), room: Some("r2".into()), focused: true }]);
+    assert_eq!(s.talk_chats.open.as_deref(), Some(row_id("sample", "r2").as_str()));
+    assert!(s.run("talk.open", &json!({"chat": "nope@sample"})).is_err(), "only a listed room");
+    assert_eq!(s.talk_link().as_deref(), Some("https://cloud.example.org/call/r2"));
+    s.run("talk.open", &json!({"chat": null})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Open { account: "sample".into(), room: None, focused: true }]);
+    done(s);
+}
+
+#[test]
+fn mark_read_sends_the_last_shown_not_the_last_known() {
+    let mut s = started("talk-chats-2");
+    open(&mut s, "r2");
+    let all: Vec<ChatMessage> = (10..=50).map(|i| message("r2", i, user("bob", "Bob"))).collect();
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r2".into(), messages: all, older: false, more_before: false }));
+    s.take_jobs();
+    s.run("talk.markRead", &json!({"last": 40})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::MarkRead { account: "sample".into(), room: "r2".into(), last: 40 }]);
+    assert!(s.run("talk.markRead", &json!({"last": "x"})).is_err());
+    assert!(s.run("talk.markRead", &json!({"last": -3})).is_err());
+    done(s);
+}
+
+#[test]
+fn the_room_on_screen_is_marked_read_up_to_its_window() {
+    let mut s = started("talk-chats-3");
+    s.module = Module::Talk;
+    s.apply(event(talk::Event::Rooms {
+        account: "sample".into(),
+        rooms: vec![TalkRoom { unread: 2, last_read: 5, ..room("r2", "Budget", 200) }],
+        invitations: vec![],
+        full: false,
+    }));
+    open(&mut s, "r2");
+    s.take_jobs();
+    let msgs = vec![message("r2", 6, user("bob", "Bob")), message("r2", 7, user("bob", "Bob"))];
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r2".into(), messages: msgs, older: false, more_before: true }));
+    assert_eq!(talk_jobs(&mut s), [talk::Job::MarkRead { account: "sample".into(), room: "r2".into(), last: 7 }]);
+    assert!(s.talk_chats.more_before);
+    // In the background it isn't looked at: nothing is marked.
+    s.talk_focus(false);
+    s.take_jobs();
+    s.apply(event(talk::Event::News { account: "sample".into(), room: "r2".into(), messages: vec![message("r2", 8, user("bob", "Bob"))] }));
+    assert!(talk_jobs(&mut s).is_empty());
+    done(s);
+}
+
+fn announced(s: &mut Session) -> Vec<TeamsAnnouncement> {
+    s.take_talk_announcements()
+}
+
+fn news(s: &mut Session, token: &str, m: ChatMessage) {
+    s.apply(event(talk::Event::News { account: "sample".into(), room: token.into(), messages: vec![m] }));
+}
+
+#[test]
+fn a_guest_message_is_announced_as_a_guest() {
+    let mut s = started("talk-chats-4");
+    news(&mut s, "r1", message("r1", 5, Sender::Guest { id: "g".into(), name: "Visitor".into() }));
+    let a = announced(&mut s);
+    assert_eq!(a.len(), 1, "{a:?}");
+    assert_eq!((a[0].sender.as_str(), a[0].guest, a[0].chat_name.as_deref()), ("Visitor", true, Some("Agenda")));
+    assert_eq!(a[0].chat, row_id("sample", "r1"));
+    news(&mut s, "r1", message("r1", 6, user("bob", "Bob")));
+    s.set_clock(NOW + 10, 0);
+    let a = announced(&mut s);
+    assert!(a.iter().all(|a| !a.guest) && a.len() == 1, "{a:?}");
+    // Each message once.
+    news(&mut s, "r1", message("r1", 6, user("bob", "Bob")));
+    s.set_clock(NOW + 20, 0);
+    assert!(announced(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
+fn silent_muted_and_first_listing_are_not_announced() {
+    // Before the first listing is complete: nothing.
+    let mut s = sample_session("talk-quiet");
+    s.set_clock(NOW, 0);
+    nextcloud(&mut s, "sample", true);
+    rooms(&mut s, "sample", vec![room("r1", "Agenda", 100), TalkRoom { notification_level: 3, ..room("m", "Muted", 90) }]);
+    news(&mut s, "r1", message("r1", 1, user("bob", "Bob")));
+    assert!(announced(&mut s).is_empty(), "first listing");
+    up_to_date(&mut s, "sample");
+    // Muted (level 3), one's own, a system message, the notifications off, the room looked at.
+    news(&mut s, "m", message("m", 2, user("bob", "Bob")));
+    news(&mut s, "r1", message("r1", 3, user("ana", "Ana")));
+    news(&mut s, "r1", ChatMessage { kind: MessageKind::System, ..message("r1", 4, Sender::Nobody) });
+    assert!(announced(&mut s).is_empty());
+    s.prefs.teams.notify = false;
+    news(&mut s, "r1", message("r1", 5, user("bob", "Bob")));
+    assert!(announced(&mut s).is_empty(), "notifications off");
+    s.prefs.teams.notify = true;
+    s.module = Module::Talk;
+    open(&mut s, "r1");
+    s.take_jobs();
+    news(&mut s, "r1", message("r1", 6, user("bob", "Bob")));
+    assert!(announced(&mut s).is_empty(), "looked at");
+    assert!(talk_jobs(&mut s).iter().any(|j| matches!(j, talk::Job::MarkRead { last: 6, .. })), "marked read instead");
+    // A mention in a room that only tells of mentions.
+    s.module = Module::Mail;
+    s.apply(event(talk::Event::Rooms {
+        account: "sample".into(),
+        rooms: vec![TalkRoom { notification_level: 2, ..room("r1", "Agenda", 100) }],
+        invitations: vec![],
+        full: false,
+    }));
+    news(&mut s, "r1", message("r1", 7, user("bob", "Bob")));
+    assert!(announced(&mut s).is_empty(), "mentions only");
+    let mention =
+        ChatMessage { mentions: vec![Mention { id: 0, text: "@ana".into(), user_id: Some("ana".into()) }], ..message("r1", 8, user("bob", "Bob")) };
+    news(&mut s, "r1", mention);
+    let a = announced(&mut s);
+    assert!(a.len() == 1 && a[0].mentioned, "{a:?}");
+    done(s);
+}
+
+#[test]
+fn a_room_gone_closes_the_open_chat() {
+    let mut s = started("talk-chats-5");
+    open(&mut s, "r1");
+    s.apply(event(talk::Event::Gone { account: "sample".into(), room: "r1".into() }));
+    assert_eq!(s.talk_chats.open, None);
+    assert!(s.talk_chats.row(&row_id("sample", "r1")).is_none());
+    assert_eq!(s.talk_chats.rows.len(), 1);
+    done(s);
+}
+
+#[test]
+fn signing_out_of_nextcloud_stops_and_forgets() {
+    let mut s = started("talk-chats-6");
+    open(&mut s, "r1");
+    s.take_jobs();
+    s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Stop { account: "sample".into(), forget: true }]);
+    assert!(s.talk_chats.rows.is_empty() && s.talk_chats.open.is_none());
+    s.module = Module::Talk;
+    s.talk_fallback();
+    assert_eq!(s.module, Module::Mail, "no Nextcloud: no module");
+    // What the stopped worker still says isn't taken.
+    rooms(&mut s, "sample", vec![room("r1", "Agenda", 100)]);
+    assert!(s.talk_chats.rows.is_empty());
+    done(s);
+}
+
+#[test]
+fn without_chat_capabilities_the_module_says_why() {
+    let mut s = sample_session("talk-nochat");
+    nextcloud(&mut s, "sample", false);
+    assert!(talk_jobs(&mut s).is_empty(), "no worker");
+    assert!(s.talk_available(), "the module is shown");
+    assert_eq!(s.talk_chats.status, Status::Failed { why: crate::TALK_NO_CHAT.into() });
+    s.run("view.module", &json!({"name": "talk"})).unwrap();
+    assert_eq!(s.module, Module::Talk);
+    assert!(s.run("talk.open", &json!({"chat": null})).is_err(), "commands say why they can't");
+    done(s);
+}
+
+#[test]
+fn send_create_and_accept_ask_first() {
+    let s = started("talk-chats-7");
+    let registry = s.registry();
+    for id in ["talk.send", "talk.retry", "talk.discard", "talk.create", "talk.accept", "talk.joinCall"] {
+        let spec = registry.get(id).unwrap();
+        assert!(spec.asks.is_some_and(|f| f(&s, &json!({}))), "{id} asks agents first");
+    }
+    for id in ["talk.open", "talk.older", "talk.markRead", "talk.decline", "talk.link"] {
+        assert!(registry.get(id).unwrap().asks.is_none(), "{id} runs");
+    }
+    done(s);
+}
+
+#[test]
+fn sending_creating_and_answering() {
+    let mut s = started("talk-chats-8");
+    assert!(s.run("talk.send", &json!({"text": "hi"})).is_err(), "no room open");
+    open(&mut s, "r1");
+    s.take_jobs();
+    assert!(s.run("talk.send", &json!({"text": "  "})).is_err());
+    let sent = s.run("talk.send", &json!({"text": "hello"})).unwrap();
+    let local = sent["local"].as_str().unwrap().to_string();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Send { account: "sample".into(), room: "r1".into(), local: local.clone(), text: "hello".into() }]);
+    // The worker's outbox, for the open room.
+    let out = Outgoing {
+        seq: 3,
+        local: local.clone(),
+        chat: row_id("sample", "r1"),
+        body: ChatText::default(),
+        mentions: vec![],
+        what: Default::default(),
+        parts: vec![],
+        state: OutState::Waiting,
+    };
+    s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![out.clone()] }));
+    assert_eq!(s.talk_chats.outgoing.len(), 1);
+    s.run("talk.retry", &json!({"local": local})).unwrap();
+    s.run("talk.discard", &json!({"local": local})).unwrap();
+    assert_eq!(talk_jobs(&mut s).len(), 2);
+    assert!(s.run("talk.retry", &json!({"local": "other"})).is_err());
+    // A read-only room takes nothing.
+    s.apply(event(talk::Event::Rooms {
+        account: "sample".into(),
+        rooms: vec![TalkRoom { read_only: true, ..room("r1", "Agenda", 100) }],
+        invitations: vec![],
+        full: false,
+    }));
+    assert!(s.talk_chats.read_only);
+    assert!(s.run("talk.send", &json!({"text": "hello"})).is_err());
+    // Creating: the answer opens the new room.
+    let made = s.run("talk.create", &json!({"account": "sample", "name": "Plans"})).unwrap();
+    let ask = made["ask"].as_u64().unwrap();
+    assert!(s.run("talk.create", &json!({"account": "nobody", "name": "Plans"})).is_err());
+    s.take_jobs();
+    s.apply(event(talk::Event::Created {
+        account: "sample".into(),
+        ask,
+        created: Ok(TalkCreated { token: "pl4ns".into(), name: "Plans".into(), link: String::new() }),
+    }));
+    assert_eq!(s.take_talk_created().as_deref(), Some(row_id("sample", "pl4ns").as_str()));
+    assert_eq!(s.talk_chats.open.as_deref(), Some(row_id("sample", "pl4ns").as_str()));
+    // An invitation: accepted once it's known.
+    assert!(s.run("talk.accept", &json!({"account": "sample", "id": 9})).is_err());
+    let inv =
+        TalkInvitation { id: 9, server: "https://other.example".into(), room: "Guests".into(), inviter: "Eve".into(), remote_token: "abc".into() };
+    s.apply(event(talk::Event::Rooms { account: "sample".into(), rooms: vec![], invitations: vec![inv], full: false }));
+    assert_eq!(s.talk_chats.invitations.len(), 1);
+    s.take_jobs();
+    s.run("talk.accept", &json!({"account": "sample", "id": 9})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Invitation { account: "sample".into(), id: 9, accept: true }]);
+    s.apply(event(talk::Event::Answered { account: "sample".into(), id: 9, error: None }));
+    assert!(s.talk_chats.invitations.is_empty());
+    done(s);
+}
+
+#[test]
+fn the_link_is_given_and_a_call_joined_by_the_window() {
+    let mut s = started("talk-chats-9");
+    assert!(s.run("talk.link", &json!({})).is_err(), "no room open");
+    open(&mut s, "r2");
+    assert_eq!(s.run("talk.link", &json!({})).unwrap()["link"], "https://cloud.example.org/call/r2");
+    s.run("talk.joinCall", &json!({})).unwrap();
+    assert_eq!(s.open_urls, ["https://cloud.example.org/call/r2"]);
+    done(s);
+}
+
+#[test]
+fn junk_from_the_worker_and_the_params_is_survived() {
+    let mut s = started("talk-chats-10");
+    open(&mut s, "r1");
+    let junk = [
+        json!(null),
+        json!({}),
+        json!({"chat": 5, "text": [], "local": {}, "last": "x", "id": "x", "account": 3, "name": 1}),
+        json!({"last": 1e300, "id": -1, "account": "sample", "name": "\u{0}"}),
+    ];
+    for id in s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("talk.")).collect::<Vec<_>>() {
+        for p in &junk {
+            let _ = s.run(id, p);
+        }
+    }
+    let bad = ChatMessage { id: "x".repeat(10_000), chat: "r1".into(), ..Default::default() };
+    s.apply(event(talk::Event::Messages {
+        account: "sample".into(),
+        room: "r1".into(),
+        messages: vec![bad, message("elsewhere", 1, Sender::Nobody)],
+        older: true,
+        more_before: true,
+    }));
+    assert!(s.talk_chats.window.is_empty());
+    let many: Vec<TalkRoom> = (0..talk::MAX_ROOMS + 50).map(|i| room(&format!("t{i}"), &"n".repeat(5_000), i as i64)).collect();
+    rooms(&mut s, "sample", many);
+    assert!(s.talk_chats.rows.len() <= talk::MAX_ROOMS);
+    assert!(s.talk_chats.rows.iter().all(|r| r.name.chars().count() <= talk::MAX_NAME));
+    let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0 };
+    done(s);
+}

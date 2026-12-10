@@ -287,6 +287,7 @@ impl Session {
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
         n.caps = caps;
         n.error = error;
+        self.talk_reconcile();
     }
 
     /// A sign-in on `server` is over: who signed in is kept, and the server asked what it offers.
@@ -353,6 +354,7 @@ impl Session {
             }
             let _ = self.save_accounts();
         }
+        self.talk_reconcile();
     }
 
     /// A Talk answer says the sign-in is gone: File › Info says so for the accounts of that server.

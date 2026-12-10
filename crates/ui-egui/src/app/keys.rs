@@ -406,6 +406,7 @@ impl MailApp {
             Module::People => self.ui.dialog = Some(Dialog::new_contact()),
             Module::Tasks => self.ui.tasks.new_task(),
             Module::Conversations => conversations::open_new_chat(&self.session, &mut self.ui.conversations),
+            Module::Talk => {}
             Module::Notes => {
                 let mut acts = Vec::new();
                 notes::new_note(&mut acts);
