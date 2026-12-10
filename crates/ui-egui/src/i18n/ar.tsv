@@ -3407,3 +3407,11 @@ kind	Home	المنزل
 	{inviter} invites you to {room} ({server})	{inviter} يدعوك إلى {room} ({server})
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name} (ضيف)
+	Let's continue this conversation on Talk:	لنتابع هذه المحادثة على Talk:
+	New conversation with a customer	محادثة جديدة مع عميل
+	Conversation name	اسم المحادثة
+	Send the link by mail	إرسال الرابط بالبريد
+	Opens a new message with the link; nothing is sent	يفتح رسالة جديدة فيها الرابط؛ لا يُرسل شيء
+	By Talk	عبر Talk
+	Reply with a Talk conversation, its link above your message	الرد بمحادثة على Talk مع رابطها فوق رسالتك
+	Reply by Talk	الرد عبر Talk

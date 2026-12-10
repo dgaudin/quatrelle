@@ -3399,3 +3399,11 @@ kind	Home	自宅
 	{inviter} invites you to {room} ({server})	{inviter} さんが {room}（{server}）に招待しています
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name}（ゲスト）
+	Let's continue this conversation on Talk:	この会話は Talk で続けましょう:
+	New conversation with a customer	お客様との新しい会話
+	Conversation name	会話の名前
+	Send the link by mail	リンクをメールで送る
+	Opens a new message with the link; nothing is sent	リンク入りの新しいメッセージを開きます。何も送信されません
+	By Talk	Talk で
+	Reply with a Talk conversation, its link above your message	Talk の会話で返信します。リンクはメッセージの上に入ります
+	Reply by Talk	Talk で返信

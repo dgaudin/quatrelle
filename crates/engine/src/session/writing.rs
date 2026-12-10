@@ -274,6 +274,12 @@ impl Session {
     }
 
     pub fn reply_compose(&mut self, mode: ReplyMode) -> CmdResult {
+        let answered = self.answered_from_reading(mode)?;
+        self.answer(answered, mode)
+    }
+
+    /// The open message as something to answer in `mode`.
+    pub(crate) fn answered_from_reading(&mut self, mode: ReplyMode) -> Result<Answered, CmdError> {
         let r = self.reading.clone().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         // Answered the way it came (S/MIME or OpenPGP): encrypted too when it was and the account
         // can.
@@ -284,7 +290,7 @@ impl Session {
             self.whole_here()?;
         }
         let raw = self.readable_raw(&r.key);
-        let answered = Answered {
+        Ok(Answered {
             key: r.key.clone(),
             parsed,
             raw,
@@ -296,8 +302,7 @@ impl Session {
             text_first: r.text_first,
             // From a message's own window, in a window of its own, as Outlook answers it.
             window: self.prefs.reply_window || self.own_windows.acting.is_some(),
-        };
-        self.answer(answered, mode)
+        })
     }
 
     /// The answer to (or forward of) the message `a` says, as Outlook writes it.

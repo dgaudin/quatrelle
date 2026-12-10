@@ -24,6 +24,7 @@ use crate::{Action, Services, UiState, widgets};
 
 mod bar;
 mod list;
+pub(crate) mod new;
 
 pub(crate) use list::list;
 
@@ -106,4 +107,10 @@ pub(crate) fn why_text(why: &str) -> String {
         }
     };
     said.to_string()
+}
+
+/// The sentence that goes before a Talk link in a mail, in the interface's language (given to
+/// the commands, which compose the body).
+pub(crate) fn link_intro() -> &'static str {
+    tl!("Let's continue this conversation on Talk:")
 }

@@ -24,6 +24,11 @@ impl Session {
         }
     }
 
+    /// Whether a conversation can be made and read now: an account's Nextcloud server chats.
+    pub fn talk_can_chat(&self) -> bool {
+        self.talk_unavailable().is_none()
+    }
+
     /// `room` (a listed room's row id, or none) on screen: its window filled again by the worker,
     /// and the room left told to stop watching.
     pub(crate) fn talk_show(&mut self, room: Option<String>) {
@@ -110,6 +115,11 @@ impl Session {
 
     /// A room named `name` made on `account`'s server: the ask's number.
     pub(crate) fn talk_make(&mut self, account: &str, name: &str) -> Result<u64, CmdError> {
+        self.talk_make_then(account, name, None)
+    }
+
+    /// [`Self::talk_make`], and `after` done once the room exists (nothing if it can't be made).
+    pub(super) fn talk_make_then(&mut self, account: &str, name: &str, after: Option<After>) -> Result<u64, CmdError> {
         if !self.talk_chats.running.contains_key(account) {
             return Err(CmdError::Params(format!("`{account}` has no Nextcloud server that chats")));
         }
@@ -122,6 +132,9 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.asks.insert(ask, account.to_string());
+        if let Some(after) = after {
+            self.talk_chats.after.insert(ask, after);
+        }
         self.push_job(Job::Talk { job: talk::Job::Create { account: account.to_string(), ask, name: name.to_string() } });
         Ok(ask)
     }

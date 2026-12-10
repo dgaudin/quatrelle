@@ -123,6 +123,12 @@ fn respond_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Act
         {
             acts.push(Action::Dialog(d));
         }
+        if s.talk_can_chat() {
+            let r = widgets::small_button(ui, Icon::Talk, "By Talk", t, can_run(s, "talk.replyByTalk"));
+            if r.on_hover_text(tl!("Reply with a Talk conversation, its link above your message")).clicked() {
+                acts.push(Action::Run("talk.replyByTalk", json!({"intro": crate::panes::talk::link_intro()})));
+            }
+        }
         let r = widgets::small_button(ui, Icon::ChevronDown, "More", t, true).on_hover_text(tl!("More ways to respond"));
         egui::Popup::menu(&r).show(|ui| {
             let item = egui::Button::new((widgets::menu_icon(Some(Icon::Forward)), tl!("Forward as attachment")));

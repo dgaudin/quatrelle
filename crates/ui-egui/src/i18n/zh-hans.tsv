@@ -3411,3 +3411,11 @@ kind	Home	住宅
 	{inviter} invites you to {room} ({server})	{inviter} 邀请你加入 {room}（{server}）
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name}（访客）
+	Let's continue this conversation on Talk:	我们在 Talk 上继续这个会话：
+	New conversation with a customer	与客户的新会话
+	Conversation name	会话名称
+	Send the link by mail	通过邮件发送链接
+	Opens a new message with the link; nothing is sent	打开带有链接的新邮件；不会发送任何内容
+	By Talk	通过 Talk
+	Reply with a Talk conversation, its link above your message	用 Talk 会话回复，链接放在邮件正文上方
+	Reply by Talk	通过 Talk 回复

@@ -185,6 +185,7 @@ impl Session {
         if self.talk_chats.asks.remove(&ask).as_deref() != Some(account) {
             return;
         }
+        let after = self.talk_chats.after.remove(&ask);
         match created {
             Ok(c) if valid_token(&c.token) => {
                 let room = TalkRoom {
@@ -198,6 +199,11 @@ impl Session {
                     a.rooms.insert(c.token.clone(), room);
                 }
                 self.talk_chats.remake_rows();
+                // Made to be written in a mail: the mail opens, the module is left as it was.
+                if let Some(after) = after {
+                    self.talk_mail_after(account, &c.token, &c.name, after);
+                    return;
+                }
                 let row = talk::row_id(account, &c.token);
                 self.talk_chats.created = Some(row.clone());
                 self.talk_show(Some(row));

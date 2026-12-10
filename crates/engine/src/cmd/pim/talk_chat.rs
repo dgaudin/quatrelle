@@ -36,6 +36,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"account": string (whose Nextcloud server makes it), "name": string} → {"ask": number}"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("talk.newWithMail", "New conversation with a customer", MODULE, new_with_mail)
+            .params(r#"{"name": string, "account"?: string (whose Nextcloud server makes it; default: the current account's, else the first that chats), "intro"?: string (the sentence before the link, in the language written) } → {"ask": number}; once the room exists a new mail opens with its link (nothing is sent)"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.replyByTalk", "Reply by Talk", MODULE, reply_by_talk)
+            .params(r#"{"intro"?: string (the sentence before the link), "untitled"?: string (the room's name for a mail without a subject)} → {"ask": number}; the message open gets a room named after its subject, and its reply opens with the link on top (nothing is sent)"#)
+            .when(|s| s.talk_reply_unavailable())
+            .asks(),
+        CommandSpec::new("talk.mailLink", "Send the link by mail", MODULE, mail_link)
+            .params(r#"{"intro"?: string (the sentence before the link)} → {"compose": number}; a new mail with the open conversation's link (nothing is sent)"#)
+            .when(|s| s.talk_unavailable().or_else(|| s.talk_chats.open.is_none().then_some("open a conversation first"))),
         CommandSpec::new("talk.accept", "Accept an invitation", MODULE, accept)
             .params(r#"{"account": string, "id": number (an invitation waiting)}"#)
             .when(ready)
@@ -97,6 +108,20 @@ fn mark_read(s: &mut Session, v: &Value) -> CmdResult {
 fn create(s: &mut Session, v: &Value) -> CmdResult {
     let ask = s.talk_make(p::req_str(v, "account")?, p::req_str(v, "name")?)?;
     Ok(json!({"ask": ask}))
+}
+
+fn new_with_mail(s: &mut Session, v: &Value) -> CmdResult {
+    let ask = s.talk_new_with_mail(p::str(v, "account"), p::req_str(v, "name")?, p::str(v, "intro"))?;
+    Ok(json!({"ask": ask}))
+}
+
+fn reply_by_talk(s: &mut Session, v: &Value) -> CmdResult {
+    let ask = s.talk_reply_by_talk(p::str(v, "intro"), p::str(v, "untitled"))?;
+    Ok(json!({"ask": ask}))
+}
+
+fn mail_link(s: &mut Session, v: &Value) -> CmdResult {
+    s.talk_mail_link(p::str(v, "intro"))
 }
 
 /// The invitation's account and id from the params.

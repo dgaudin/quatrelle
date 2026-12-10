@@ -27,6 +27,9 @@ use super::announce::{Announcer, TeamsAnnouncement};
 
 mod apply;
 mod commands;
+mod mail;
+
+pub(crate) use mail::After;
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -83,6 +86,8 @@ pub struct TalkChats {
     no_chat: bool,
     /// Creations asked and not answered: the ask's account.
     asks: HashMap<u64, String>,
+    /// What a creation goes on with once the room exists (a mail written with its link), by ask.
+    after: HashMap<u64, After>,
     /// The page last asked for (its `before`): asked once.
     asked_before: Option<i64>,
     scrolled_back: bool,

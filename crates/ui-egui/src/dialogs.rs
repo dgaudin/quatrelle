@@ -166,6 +166,11 @@ pub enum Dialog {
         chosen: Option<(String, String)>,
     },
     EmptySubject,
+    /// Talk: a conversation made for a customer, its link then written in a new mail.
+    TalkNew {
+        name: String,
+        error: Option<String>,
+    },
     /// Ctrl+Enter pressed in a message: send it? `remember`: "Don't ask again".
     CtrlEnter {
         remember: bool,
@@ -480,6 +485,7 @@ impl Dialog {
             Dialog::FolderName { error, .. }
             | Dialog::MoveFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
+            | Dialog::TalkNew { error, .. }
             | Dialog::NewCategory { error, .. } => *error = Some(e),
             Dialog::EditRule(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
@@ -728,6 +734,7 @@ fn body(
         | Dialog::MailboxClosed { .. }
         | Dialog::EditAccount(..)
         | Dialog::OpenSharedMailbox { .. } => accounts::draw(ui, d, s, people, t, acts),
+        Dialog::TalkNew { name, error } => crate::panes::talk::new::draw(ui, name, error, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

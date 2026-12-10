@@ -21,7 +21,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     let t = &p.t;
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
-        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 320.0).max(60.0));
+        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 520.0).max(60.0));
         ui.label(g);
         if row.call {
             tag(ui, t, tl!("Call in progress"));
@@ -35,6 +35,10 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui.add(egui::Button::new((widgets::menu_icon(Some(Icon::Phone)), tl!("Join the call")))).clicked() {
                 acts.push(Action::Run("talk.joinCall", json!({})));
+            }
+            let mail = ui.add(egui::Button::new((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send the link by mail"))));
+            if mail.on_hover_text(tl!("Opens a new message with the link; nothing is sent")).clicked() {
+                acts.push(Action::Run("talk.mailLink", json!({"intro": super::link_intro()})));
             }
             let link = s.talk_link();
             if ui.add_enabled(link.is_some(), egui::Button::new((widgets::menu_icon(Some(Icon::Link)), tl!("Copy the link")))).clicked()

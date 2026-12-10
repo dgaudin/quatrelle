@@ -3401,3 +3401,11 @@ kind	Home	집
 	{inviter} invites you to {room} ({server})	{inviter}님이 {room}({server})에 초대합니다
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name}(게스트)
+	Let's continue this conversation on Talk:	이 대화는 Talk에서 이어가요:
+	New conversation with a customer	고객과의 새 대화
+	Conversation name	대화 이름
+	Send the link by mail	링크를 메일로 보내기
+	Opens a new message with the link; nothing is sent	링크가 들어 있는 새 메시지를 엽니다. 아무것도 전송되지 않습니다
+	By Talk	Talk로
+	Reply with a Talk conversation, its link above your message	Talk 대화로 답장합니다. 링크가 메시지 위에 들어갑니다
+	Reply by Talk	Talk로 답장

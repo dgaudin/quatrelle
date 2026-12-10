@@ -3403,3 +3403,11 @@ kind	Home	Particular
 	{inviter} invites you to {room} ({server})	{inviter} le invita a {room} ({server})
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name} (invitado)
+	Let's continue this conversation on Talk:	Sigamos esta conversación en Talk:
+	New conversation with a customer	Nueva conversación con un cliente
+	Conversation name	Nombre de la conversación
+	Send the link by mail	Enviar el enlace por correo
+	Opens a new message with the link; nothing is sent	Abre un mensaje nuevo con el enlace; no se envía nada
+	By Talk	Por Talk
+	Reply with a Talk conversation, its link above your message	Responder con una conversación de Talk, con su enlace sobre su mensaje
+	Reply by Talk	Responder por Talk

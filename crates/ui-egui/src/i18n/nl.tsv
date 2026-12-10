@@ -3399,3 +3399,11 @@ kind	Home	Privé
 	{inviter} invites you to {room} ({server})	{inviter} nodigt u uit voor {room} ({server})
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name} (gast)
+	Let's continue this conversation on Talk:	Laten we dit gesprek voortzetten in Talk:
+	New conversation with a customer	Nieuw gesprek met een klant
+	Conversation name	Naam van het gesprek
+	Send the link by mail	Link per e-mail verzenden
+	Opens a new message with the link; nothing is sent	Opent een nieuw bericht met de link; er wordt niets verzonden
+	By Talk	Via Talk
+	Reply with a Talk conversation, its link above your message	Antwoorden met een Talk-gesprek, de link boven uw bericht
+	Reply by Talk	Antwoorden via Talk

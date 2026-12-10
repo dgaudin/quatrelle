@@ -27,6 +27,9 @@ const ROW_H: f32 = 60.0;
 /// The list: where the copy stands, the invitations, and the rows.
 pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = ui_state.tokens;
+    if s.talk_can_chat() && widgets::accent_button(ui, Icon::NewMail, "New conversation with a customer", &t, true).clicked() {
+        acts.push(super::new::open());
+    }
     states(s, ui, &t);
     invitations(s, ui, &t, acts);
     let chats = &s.talk_chats;

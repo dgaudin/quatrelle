@@ -3401,3 +3401,11 @@ kind	Home	Casa
 	{inviter} invites you to {room} ({server})	{inviter} ti invita in {room} ({server})
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name} (ospite)
+	Let's continue this conversation on Talk:	Continuiamo questa conversazione su Talk:
+	New conversation with a customer	Nuova conversazione con un cliente
+	Conversation name	Nome della conversazione
+	Send the link by mail	Invia il link per e-mail
+	Opens a new message with the link; nothing is sent	Apre un nuovo messaggio con il link; non viene inviato nulla
+	By Talk	Con Talk
+	Reply with a Talk conversation, its link above your message	Rispondi con una conversazione Talk, il suo link sopra il tuo messaggio
+	Reply by Talk	Rispondi con Talk

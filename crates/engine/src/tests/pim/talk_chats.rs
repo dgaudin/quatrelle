@@ -20,14 +20,14 @@ fn caps(chat: bool) -> NextcloudCaps {
 }
 
 /// The account `id` signed in to its Nextcloud server as `ana`, whose Talk `chat`s or not.
-fn nextcloud(s: &mut Session, id: &str, chat: bool) {
+pub(super) fn nextcloud(s: &mut Session, id: &str, chat: bool) {
     s.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
     let server = s.account(id).unwrap().config.nextcloud.clone().unwrap();
     s.apply(Event::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
     s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(caps(chat)), error: None });
 }
 
-fn talk_jobs(s: &mut Session) -> Vec<talk::Job> {
+pub(super) fn talk_jobs(s: &mut Session) -> Vec<talk::Job> {
     s.take_jobs()
         .into_iter()
         .filter_map(|j| match j {
@@ -37,7 +37,7 @@ fn talk_jobs(s: &mut Session) -> Vec<talk::Job> {
         .collect()
 }
 
-fn event(e: talk::Event) -> Event {
+pub(super) fn event(e: talk::Event) -> Event {
     Event::Talk { event: e }
 }
 
@@ -70,7 +70,7 @@ fn user(id: &str, name: &str) -> Sender {
 }
 
 /// The sample signed in to Nextcloud with chat, Talk started, `r1` and `r2` listed.
-fn started(name: &str) -> Session {
+pub(super) fn started(name: &str) -> Session {
     let mut s = sample_session(name);
     s.set_clock(NOW, 0);
     nextcloud(&mut s, "sample", true);

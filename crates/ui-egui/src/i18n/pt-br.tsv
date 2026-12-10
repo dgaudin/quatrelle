@@ -3402,3 +3402,11 @@ kind	Home	Residencial
 	{inviter} invites you to {room} ({server})	{inviter} convida você para {room} ({server})
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name} (convidado)
+	Let's continue this conversation on Talk:	Vamos continuar esta conversa no Talk:
+	New conversation with a customer	Nova conversa com um cliente
+	Conversation name	Nome da conversa
+	Send the link by mail	Enviar o link por e-mail
+	Opens a new message with the link; nothing is sent	Abre uma nova mensagem com o link; nada é enviado
+	By Talk	Pelo Talk
+	Reply with a Talk conversation, its link above your message	Responder com uma conversa do Talk, com o link acima da sua mensagem
+	Reply by Talk	Responder pelo Talk

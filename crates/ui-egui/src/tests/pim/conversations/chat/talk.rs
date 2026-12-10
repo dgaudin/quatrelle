@@ -238,3 +238,72 @@ fn a_message_in_a_talk_room_goes_out_as_talk_send() {
     assert!(sent, "{:?}", jobs.borrow());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The list offers a new conversation with a customer only while Talk chats; the small window
+/// names it, and Create asks `talk.newWithMail`, whose room is then made by the worker.
+#[test]
+fn a_new_conversation_with_a_customer_is_asked_from_a_small_window() {
+    let (mut a, dir, jobs) = talk_app("talk-new");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "New conversation with a customer").is_some(), "{shown:?}");
+    a.ui.dialog = Some(crate::dialogs::Dialog::TalkNew { name: "Roof quote".into(), error: None });
+    let shown = texts(&ctx, &mut a);
+    assert!(shown.iter().filter(|(t, _)| t == "New conversation with a customer").count() >= 2, "the window's title: {shown:?}");
+    jobs.borrow_mut().clear();
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let at = text_at(&shapes, "Create").expect("Create");
+    click_at(&ctx, &mut a, at, 1, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let asked = jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::Create { name, .. } } if name == "Roof quote"));
+    assert!(asked, "{:?}", jobs.borrow());
+    assert!(a.ui.dialog.is_none(), "the window closes");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Without Talk the list has no such button; with a Nextcloud server that can't chat, none either.
+#[test]
+fn no_new_conversation_button_without_chat() {
+    let (mut a, dir) = app("talk-new-none");
+    a.session.module = quatrelle_engine::Module::Talk;
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "New conversation with a customer").is_none(), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Send the link by mail, in the open room's bar: a new message opens with the sentence and the
+/// link; nothing is sent.
+#[test]
+fn the_bar_sends_the_link_by_mail() {
+    let (mut a, dir, jobs) = talk_app("talk-mail-link");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    open(&mut a, "r1");
+    let ctx = egui::Context::default();
+    let _ = texts(&ctx, &mut a);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let at = text_at(&shapes, "Send the link by mail").expect("the bar's button");
+    click_at(&ctx, &mut a, at, 1, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let c = a.session.compose.as_ref().expect("a message opens");
+    assert!(c.body.starts_with("Let's continue this conversation on Talk:\nhttps://cloud.example/call/r1"), "{:?}", c.body);
+    assert!(!jobs.borrow().iter().any(|j| matches!(j, Job::Send { .. })), "nothing is sent");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Reply by Talk is in the Home ribbon beside Reply only while an account has Talk.
+#[test]
+fn reply_by_talk_is_in_the_ribbon_only_with_talk() {
+    let (mut a, dir) = app("talk-ribbon");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let has = |a: &mut MailApp| labelled(&ctx, a).iter().any(|(l, _)| l == "By Talk");
+    assert!(labelled(&ctx, &mut a).iter().any(|(l, _)| l == "Reply"), "the ribbon is drawn");
+    assert!(!has(&mut a), "no Nextcloud account");
+    signed_in(&mut a, "sample");
+    frame(&ctx, &mut a, vec![]);
+    assert!(has(&mut a), "an account with Talk");
+    let _ = std::fs::remove_dir_all(dir);
+}

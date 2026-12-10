@@ -556,6 +556,13 @@ fn row_input(
                 ui.close();
             }
         }
+        if s.talk_can_chat() {
+            let reply = egui::Button::new((widgets::menu_icon(Some(Icon::Talk)), tl!("Reply by Talk")));
+            if ui.add_enabled(!several, reply).clicked() {
+                acts.push(Action::Run("talk.replyByTalk", json!({"intro": crate::panes::talk::link_intro()})));
+                ui.close();
+            }
+        }
         item(ui, acts, Icon::File, tl!("Save as…"), Action::SaveSelected);
         ui.separator();
         item(

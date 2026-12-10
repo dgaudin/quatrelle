@@ -3414,3 +3414,11 @@ kind	Home	住家
 	{inviter} invites you to {room} ({server})	{inviter} 邀請你加入 {room}（{server}）
 	{name} ({server})	{name} ({server})
 	{name} (guest)	{name}（訪客）
+	Let's continue this conversation on Talk:	我們在 Talk 上繼續這個對話：
+	New conversation with a customer	與客戶的新對話
+	Conversation name	對話名稱
+	Send the link by mail	以郵件傳送連結
+	Opens a new message with the link; nothing is sent	開啟帶有連結的新郵件；不會傳送任何內容
+	By Talk	透過 Talk
+	Reply with a Talk conversation, its link above your message	以 Talk 對話回覆，連結放在郵件內容上方
+	Reply by Talk	透過 Talk 回覆
