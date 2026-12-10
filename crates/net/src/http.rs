@@ -15,10 +15,12 @@ use std::time::{Duration, Instant};
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
+mod challenge;
 mod events;
 mod redirect;
 mod streamed;
 mod within;
+pub use challenge::{Challenge, challenges};
 pub use events::{BodyStream, EventStream, Opening, Sse, Streamed, open_events};
 use redirect::Chain;
 pub use streamed::{exchange_into, get_into};

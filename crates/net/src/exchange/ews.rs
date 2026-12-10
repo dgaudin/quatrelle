@@ -33,6 +33,10 @@ use quatrelle_model::voting;
 
 /// The EWS address of an account whose server Autodiscover finds.
 pub const AUTODISCOVER: &str = quatrelle_model::EWS_AUTODISCOVER;
+
+/// Why a bearer client's 401 is final when the server offers no `Bearer` challenge: its words,
+/// matched so the worker doesn't refresh and replay once for nothing.
+pub(crate) const EWS_NO_BEARER: &str = "this server no longer takes your organisation's sign-in";
 /// Largest answer accepted (message sources come base64-encoded inside).
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.
@@ -459,7 +463,7 @@ impl Client {
 
     /// The bearer token this session signs every request with ([`Scheme::Bearer`]); never
     /// logged, never sent anywhere but this session's URL.
-    pub fn set_bearer(&self, token: &str) {
+    pub fn use_token(&self, token: &str) {
         *self.bearer.borrow_mut() = Some(token.to_string());
     }
 }

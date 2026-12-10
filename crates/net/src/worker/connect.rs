@@ -343,7 +343,7 @@ impl Worker {
         match self.conn.as_mut() {
             Some(Conn::Graph(c)) => c.set_token(token),
             Some(Conn::Jmap(c)) => c.set_bearer(token),
-            Some(Conn::Ews(c)) => c.set_bearer(token),
+            Some(Conn::Ews(c)) => c.use_token(token),
             _ => {}
         }
     }
@@ -375,7 +375,7 @@ impl Worker {
             // taken before the computer slept): a fresh one from the refresh token, then the
             // connection again, once. Only a refused refresh, or a fresh token refused too
             // before the server signed in with it, means signing in again.
-            NetError::Auth(m) if self.acc.oauth.is_some() && !self.token_retried => {
+            NetError::Auth(m) if self.acc.oauth.is_some() && !self.token_retried && !m.contains(crate::ews::EWS_NO_BEARER) => {
                 log::info!("{}: token refused ({m}); refreshing it", self.acc.id);
                 self.token_retried = true;
                 match self.renew_token() {
@@ -475,6 +475,13 @@ impl Worker {
             let url = ews_url(&self.acc, &self.store, &user, &secret, self.removals)?;
             // An OpenID Connect account signs EWS in with the bearer token, never a password.
             let c = if self.acc.oauth.as_deref() == Some("oidc") {
+                // Said once at the open: the scheme, the issuer's host and when the token runs
+                // out — never the token, nor any claim but the issuer, audience and expiry.
+                if let Some((issuer, _)) = self.acc.oidc() {
+                    let exp = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).access.as_ref().map(|t| t.expires_at).unwrap_or(0);
+                    let host = crate::http::Url::parse(issuer).map(|u| u.host).unwrap_or_else(|_| issuer.to_string());
+                    log::info!("ews: bearer; issuer {host}; token runs out at {exp}");
+                }
                 crate::ews::Client::connect_bearer(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?
             } else {
                 crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?

@@ -4,6 +4,7 @@
 //! EWS: SOAP requests on a kept connection, signed in with NTLM or Basic, and their answers.
 
 use super::*;
+use crate::http::Challenge;
 
 mod gate;
 mod learnt;
@@ -46,7 +47,7 @@ impl Client {
     /// Checked with the Inbox, like [`Client::connect`].
     pub fn connect_bearer(url: &str, user: &str, token: &str, email: &str, agent: Option<&str>) -> Result<Client> {
         let c = Client::new(url, user, "", email)?.with_agent(agent);
-        c.set_bearer(token);
+        c.use_token(token);
         *c.scheme.borrow_mut() = Scheme::Bearer;
         c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
         Ok(c)
@@ -100,9 +101,11 @@ impl Client {
         }
     }
 
-    /// The `WWW-Authenticate` schemes of a 401.
-    pub(super) fn offered(resp: &Response) -> Vec<String> {
-        resp.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate")).map(|(_, v)| v.trim().to_string()).collect()
+    /// The server's challenges on a 401, read whole ([`crate::http::challenges`]).
+    pub(super) fn challenges_of(resp: &Response) -> Vec<Challenge> {
+        let headers: Vec<String> =
+            resp.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate")).map(|(_, v)| v.trim().to_string()).collect();
+        crate::http::challenges(&headers)
     }
 
     /// Sign the connection in with NTLM, sending `req` as its last step: the server's answer to
@@ -174,9 +177,10 @@ impl Client {
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
     /// the TLS channel's `binding` of the connection it came on.
     pub(super) fn ntlm_answer(&self, first: &Response, name: &str, binding: Option<&[u8; 16]>) -> Result<String> {
-        let token = Client::offered(first)
+        let token = Client::challenges_of(first)
             .iter()
-            .find_map(|v| v.strip_prefix(name).map(|t| t.trim().to_string()))
+            .find(|c| c.scheme.eq_ignore_ascii_case(name))
+            .and_then(|c| c.param("").map(str::to_string))
             .filter(|t| !t.is_empty())
             .ok_or_else(|| NetError::Auth("the server didn't answer the sign-in".into()))?;
         let challenge = crate::ntlm::challenge(&unb64(&token).ok_or_else(|| NetError::Protocol("bad NTLM challenge".into()))?)?;
@@ -300,14 +304,33 @@ impl Client {
             if resp.status != 401 {
                 return Ok(resp);
             }
-            // A bearer token refused is a token refused: no other sign-in is tried for this
-            // client, and the caller refreshes the token once and replays.
+            // A bearer client: no handshake, no Basic, no NTLM, ever. A 401 with a Bearer
+            // challenge is a token refused (the worker refreshes it and replays once); a 401
+            // without one says the server no longer takes this organisation's sign-in, and is
+            // not retried ([`crate::worker`'s `token_retried`] sees to it).
             if scheme == Scheme::Bearer {
-                return Err(NetError::Auth("the server refused the bearer token (401)".into()));
+                let cs = Client::challenges_of(&resp);
+                for c in &cs {
+                    if c.scheme.eq_ignore_ascii_case("bearer") && c.param("authorization_uri").is_some() {
+                        // Never followed; said without its parameters.
+                        log::info!("ews: the server's Bearer challenge carries an authorization_uri; it is never followed");
+                    }
+                }
+                return if cs.iter().any(|c| c.scheme.eq_ignore_ascii_case("bearer")) {
+                    Err(NetError::Auth("the server refused the bearer token (401)".into()))
+                } else {
+                    let offers = cs.iter().map(|c| c.scheme.clone()).collect::<Vec<_>>().join(", ");
+                    Err(NetError::Auth(format!("{EWS_NO_BEARER} (its 401 offers: {offers})")))
+                };
             }
             // Not signed in: learn how, once.
-            let offered = Client::offered(&resp);
-            let starts = |p: &str| offered.iter().any(|v| v.len() >= p.len() && v.get(..p.len()).is_some_and(|h| h.eq_ignore_ascii_case(p)));
+            let offered = Client::challenges_of(&resp);
+            let starts = |p: &str| offered.iter().any(|c| c.scheme.eq_ignore_ascii_case(p));
+            // A password client whose 401 offers only Bearer: the server wants the
+            // organisation's sign-in page; nothing else is tried.
+            if starts("Bearer") && !starts("NTLM") && !starts("Negotiate") && !starts("Basic") {
+                return Err(NetError::Auth("this server wants your organisation's sign-in page (its 401 offers only Bearer)".into()));
+            }
             let next = if starts("NTLM") {
                 Scheme::Ntlm("NTLM")
             } else if starts("Negotiate") {

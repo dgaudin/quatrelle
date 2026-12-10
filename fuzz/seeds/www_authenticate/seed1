@@ -1,0 +1,4 @@
+Bearer error="invalid_token", authorization_uri="https://mail.example.org/adfs/oauth2/authorize"
+Basic realm="r"
+Negotiate
+NTLM dG9rZW4=

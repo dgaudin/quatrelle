@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f5e49deb82095da1067e196d1a5330de07a81f415ed74902fc79a6c724873a35 # shrinks to schemes = ["Bearer"], params = [("error", "\\\\")]
