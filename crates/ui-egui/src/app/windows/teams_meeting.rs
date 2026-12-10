@@ -15,9 +15,9 @@ use crate::*;
 impl MailApp {
     /// Window `w` asks for a meeting: it waits for the answer, or, in a Microsoft 365 mailbox's
     /// calendar, the appointment is marked; or the window says why the engine refused. A window
-    /// gone, already waiting for one, or waiting for a Webex meeting, asks nothing.
+    /// gone, already waiting for one, or waiting for a Webex or Talk meeting, asks nothing.
     pub(in crate::app) fn for_teams_meeting(&mut self, w: u64, p: Value) {
-        let free = |f: &crate::pim_dialogs::EventForm| f.teams_wait.is_none() && f.webex_wait.is_none();
+        let free = |f: &crate::pim_dialogs::EventForm| f.teams_wait.is_none() && f.webex_wait.is_none() && f.talk.wait.is_none();
         let Some((_, f)) = self.ui.event_windows.iter_mut().find(|(x, f)| *x == w && free(f)) else { return };
         match self.session.run("event.teamsMeeting", &p) {
             Ok(v) if v.get("path").and_then(Value::as_str) == Some("mailbox") => f.teams_online = true,

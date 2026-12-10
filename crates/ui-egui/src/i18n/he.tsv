@@ -3347,3 +3347,25 @@ kind	Home	בית
 	Program to run: {path}	תוכנית להפעלה: {path}
 	The first Chrome, Chromium or Edge found	ה-Chrome, Chromium או Edge הראשון שנמצא
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 לא מאפשר ל-Quatrelle להעביר דואר כמות שהוא לתיבת דואר אחרת, ולכן הדואר נשאר במקומו
+	Talk Meeting	פגישת Talk
+	Talk Meeting menu	תפריט פגישת Talk
+	New Talk meeting	פגישת Talk חדשה
+	Remove the Talk meeting	הסר את פגישת Talk
+	Join the Talk meeting:	הצטרף לפגישת Talk:
+	Creating the Talk meeting…	יוצר פגישת Talk…
+	This appointment already has its Talk meeting	לפגישה זו כבר יש פגישת Talk משלה
+	A Talk meeting can only be added to an appointment you organize	ניתן להוסיף פגישת Talk רק לפגישה שאתם מארגנים
+	This appointment has a Talk meeting: remove it first	לפגישה זו יש פגישת Talk: הסירו אותה תחילה
+	Sign in to Nextcloud again	התחברו שוב ל-Nextcloud
+	Nextcloud answered {status}: {message}	Nextcloud השיב {status}: {message}
+	Sign in to Nextcloud	התחברות ל-Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	Talk אינו מותקן בשרת Nextcloud הזה
+	New Talk meeting on {account}	פגישת Talk חדשה דרך {account}
+	Not signed in	לא מחובר
+	Another way: user name and password…	דרך אחרת: שם משתמש וסיסמה…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	צרו פגישות Talk מחלון של פגישה, בשרת Nextcloud של הארגון שלכם.
+	The Nextcloud server of {email}, with your user name and a password.	שרת ה-Nextcloud של {email}, עם שם המשתמש שלכם וסיסמה.
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	כך מדלגים על דף הכניסה של הארגון ועל השלב השני שלו: השתמשו ב„היכנס” כשאפשר, ובסיסמת יישום מהגדרות האבטחה של Nextcloud במקום בסיסמה שלכם.
+	this address isn't protected: a Nextcloud server's address starts with https://	הכתובת הזו אינה מוגנת: כתובת של שרת Nextcloud מתחילה ב-https://
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	זו אינה כתובת של שרת Nextcloud (https://cloud.example.org, ללא שם, סיסמה, `?` או `#`)

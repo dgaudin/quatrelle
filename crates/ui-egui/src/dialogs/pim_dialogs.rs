@@ -36,6 +36,7 @@ pub(crate) mod teams_meeting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod webex;
+pub(crate) use event::talk;
 pub(crate) use webex::webex_rooms;
 
 pub use attendees::{AttendeesUi, Line, line_button_id};

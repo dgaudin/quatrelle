@@ -18,6 +18,7 @@ pub(crate) use item_windows::ItemWindow;
 #[cfg(test)]
 pub(crate) use item_windows::WindowItem;
 mod ribbon;
+mod talk_meeting;
 mod teams_meeting;
 
 impl MailApp {
@@ -222,6 +223,7 @@ impl MailApp {
     pub(crate) fn event_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
         self.webex_answers();
         self.teams_meeting_answers();
+        self.talk_answers();
         if matches!(self.ui.dialog, Some(Dialog::Event(_)))
             && let Some(Dialog::Event(mut f)) = self.ui.dialog.take()
         {
@@ -315,6 +317,9 @@ impl MailApp {
                 }
                 if let Some(p) = pim_dialogs::teams_meeting::leaving(f) {
                     acts.push(Action::Run("event.teamsMeeting", p));
+                }
+                if let Some(p) = pim_dialogs::talk::leaving(f) {
+                    acts.push(Action::Run("talk.deleteMeeting", p));
                 }
             }
         }

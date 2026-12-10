@@ -3352,3 +3352,25 @@ kind	Home	Particular
 	Program to run: {path}	Programa que se ejecutará: {path}
 	The first Chrome, Chromium or Edge found	El primer Chrome, Chromium o Edge encontrado
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 no permite a Quatrelle mover el correo tal cual a otro buzón, así que se queda donde estaba
+	Talk Meeting	Reunión de Talk
+	Talk Meeting menu	Menú de Reunión de Talk
+	New Talk meeting	Nueva reunión de Talk
+	Remove the Talk meeting	Quitar la reunión de Talk
+	Join the Talk meeting:	Unirse a la reunión de Talk:
+	Creating the Talk meeting…	Creando la reunión de Talk…
+	This appointment already has its Talk meeting	Esta cita ya tiene su reunión de Talk
+	A Talk meeting can only be added to an appointment you organize	Solo se puede agregar una reunión de Talk a una cita que usted organiza
+	This appointment has a Talk meeting: remove it first	Esta cita tiene una reunión de Talk: quítela primero
+	Sign in to Nextcloud again	Vuelva a iniciar sesión en Nextcloud
+	Nextcloud answered {status}: {message}	Nextcloud respondió {status}: {message}
+	Sign in to Nextcloud	Iniciar sesión en Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	Talk no está instalado en este servidor de Nextcloud
+	New Talk meeting on {account}	Nueva reunión de Talk con {account}
+	Not signed in	Sin iniciar sesión
+	Another way: user name and password…	Otra forma: nombre de usuario y contraseña…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	Cree reuniones de Talk desde la ventana de una cita, en el servidor Nextcloud de su organización.
+	The Nextcloud server of {email}, with your user name and a password.	El servidor Nextcloud de {email}, con su nombre de usuario y una contraseña.
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Así se omiten la página de inicio de sesión de su organización y su segundo paso: use Iniciar sesión siempre que pueda, y una contraseña de aplicación de la configuración de seguridad de Nextcloud en lugar de la suya.
+	this address isn't protected: a Nextcloud server's address starts with https://	esta dirección no está protegida: la dirección de un servidor Nextcloud empieza por https://
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	esta no es la dirección de un servidor Nextcloud (https://cloud.example.org, sin nombre, contraseña, `?` ni `#`)

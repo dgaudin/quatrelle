@@ -9,10 +9,12 @@ use crate::*;
 
 impl MailApp {
     /// Window `w` asks for a meeting: it waits for the answer, or says why the engine refused. A
-    /// window gone, already waiting for one, or holding a Teams meeting or waiting for one (whatever
-    /// asked first in the frame), asks nothing.
+    /// window gone, already waiting for one, or holding a Teams or Talk meeting or waiting for one
+    /// (whatever asked first in the frame), asks nothing.
     pub(super) fn for_webex(&mut self, w: u64, p: Value) {
-        let free = |f: &crate::pim_dialogs::EventForm| f.webex_wait.is_none() && f.teams_wait.is_none() && !f.has_teams_meeting();
+        let free = |f: &crate::pim_dialogs::EventForm| {
+            f.webex_wait.is_none() && f.teams_wait.is_none() && !f.has_teams_meeting() && !crate::pim_dialogs::talk::has_talk(f)
+        };
         let Some((_, f)) = self.ui.event_windows.iter_mut().find(|(x, f)| *x == w && free(f)) else { return };
         match self.session.run("webex.createMeeting", &p) {
             Ok(v) => f.webex_wait = v.get("ask").and_then(Value::as_u64),

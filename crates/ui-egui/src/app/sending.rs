@@ -79,8 +79,8 @@ impl MailApp {
     /// settle it waits ([`Self::send_when_resolved`] sends it then, from the form as it is), and
     /// another press meanwhile does nothing. With none, it goes at once, its parameters taken from
     /// the form as the check left it. Its other commands (delete, respond, move) never wait. A
-    /// save does nothing while a Webex meeting, or a Teams meeting the button asked for, is on its
-    /// way: it would go without it. It waits for the Teams meeting of File › Options › Calendar's
+    /// save does nothing while a Webex or Talk meeting, or a Teams meeting the button asked for, is
+    /// on its way: it would go without it. It waits for the Teams meeting of File › Options › Calendar's
     /// option, on its way or asked for as it goes.
     pub(crate) fn for_event(&mut self, w: u64, id: &'static str, p: Value) {
         // Changed or deleted since the window opened: said there, before its names are asked about.
@@ -88,7 +88,7 @@ impl MailApp {
             return;
         }
         let invites = matches!(id, "event.create" | "event.update");
-        let creating = |f: &EventForm| f.webex_wait.is_some() || (f.teams_wait.is_some() && !option_creating(f));
+        let creating = |f: &EventForm| f.webex_wait.is_some() || f.talk.wait.is_some() || (f.teams_wait.is_some() && !option_creating(f));
         if invites && self.ui.event_windows.iter().any(|(x, f)| *x == w && creating(f)) {
             return;
         }
@@ -180,8 +180,9 @@ impl MailApp {
         }
     }
 
-    /// Run a command of window `w`'s: done, the window closes (taking a Webex or Teams meeting it
-    /// didn't save with it, unless the command saved it); refused, it says why.
+    /// Run a command of window `w`'s: done, the window closes (taking a Webex, Teams or Talk
+    /// meeting it didn't save with it, unless the command saved it, and the Talk meeting the saved
+    /// appointment no longer holds); refused, it says why.
     pub(super) fn event_command(&mut self, w: u64, id: &'static str, p: Value) {
         // Its names settled, or its Teams meeting made, while its event changed elsewhere.
         if self.event_window_held(w, id) {
@@ -193,9 +194,12 @@ impl MailApp {
                 if id == "event.move" {
                     self.moved_event(&v);
                 }
-                if !matches!(id, "event.create" | "event.update") {
+                if matches!(id, "event.create" | "event.update") {
+                    self.talk_saved(w, &p);
+                } else {
                     self.webex_left(w);
                     self.teams_meeting_left(w);
+                    self.talk_left(w);
                 }
                 self.ui.event_windows.retain(|(x, _)| *x != w);
             }

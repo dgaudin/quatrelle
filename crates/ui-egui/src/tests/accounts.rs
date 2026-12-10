@@ -10,6 +10,7 @@ mod automatic_replies;
 pub(super) mod checking;
 mod connections;
 mod importing;
+mod nextcloud;
 mod pgp;
 mod recovering;
 mod sections;

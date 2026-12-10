@@ -8,7 +8,8 @@ use super::sections::Section;
 use super::*;
 use quatrelle_engine::model::job::{ServerTls, SharedRefusal};
 
-/// The sections of Info: those of the account shown (a data file has no S/MIME or OpenPGP to set).
+/// The sections of Info: those of the account shown (a data file has no S/MIME or OpenPGP to set,
+/// nor, with the archived mail, a Nextcloud server; the web app signs in to none).
 pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
     let Some(a) = shown(s, b) else { return Vec::new() };
     let mut out = vec![
@@ -20,7 +21,15 @@ pub(super) fn sections(s: &Session, b: &Backstage) -> Vec<Section> {
     if !a.is_data_file() {
         out.push(Section { id: "security", title: tl!("Security"), icon: None });
     }
+    if nextcloud_here(a) {
+        out.push(Section { id: "nextcloud", title: tl!("Nextcloud"), icon: None });
+    }
     out
+}
+
+/// Whether the account has a Nextcloud section: one with a calendar of its own, in the desktop app.
+fn nextcloud_here(a: &AccountState) -> bool {
+    !cfg!(target_arch = "wasm32") && !a.is_data_file() && a.config.role != Some(quatrelle_engine::model::AccountRole::Archives)
 }
 
 /// The account Info shows: the one picked, else the first.
@@ -77,6 +86,7 @@ pub(super) fn info(
             super::security::security(s, t, ui, a, acts);
             super::pgp::pgp(s, t, ui, a, acts);
         }
+        "nextcloud" if nextcloud_here(a) => super::nextcloud::nextcloud(s, t, ui, a, acts),
         _ => account(s, t, ui, a, acts),
     }
 

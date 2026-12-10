@@ -65,6 +65,8 @@ pub enum Dialog {
         email: String,
         password: String,
     },
+    /// Nextcloud's other way of signing in: a user name and a password, never kept once sent.
+    NextcloudPassword(Box<NextcloudSignIn>),
     /// A server proposed another domain (Autodiscover, a calendar's discovery, JMAP's session):
     /// the account's password or sign-in goes there only if the user allows it.
     TrustDomain {
@@ -719,6 +721,7 @@ fn body(
         Dialog::LostOnClose { .. } | Dialog::SaveOnClose(..) | Dialog::UpdateOnClose(..) => closing::draw(ui, d, s, t, acts),
         Dialog::AddAccount(..)
         | Dialog::Password { .. }
+        | Dialog::NextcloudPassword(..)
         | Dialog::TrustDomain { .. }
         | Dialog::ImportChanged { .. }
         | Dialog::RemoveAccount { .. }

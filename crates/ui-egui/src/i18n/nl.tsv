@@ -3348,3 +3348,25 @@ kind	Home	Privé
 	Program to run: {path}	Uit te voeren programma: {path}
 	The first Chrome, Chromium or Edge found	De eerst gevonden Chrome, Chromium of Edge
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 laat Quatrelle e-mail niet ongewijzigd naar een ander postvak verplaatsen, dus blijft de e-mail waar die was
+	Talk Meeting	Talk-vergadering
+	Talk Meeting menu	Menu Talk-vergadering
+	New Talk meeting	Nieuwe Talk-vergadering
+	Remove the Talk meeting	Talk-vergadering verwijderen
+	Join the Talk meeting:	Deelnemen aan de Talk-vergadering:
+	Creating the Talk meeting…	Talk-vergadering maken…
+	This appointment already has its Talk meeting	Deze afspraak heeft al een eigen Talk-vergadering
+	A Talk meeting can only be added to an appointment you organize	Een Talk-vergadering kan alleen worden toegevoegd aan een afspraak die je zelf organiseert
+	This appointment has a Talk meeting: remove it first	Deze afspraak heeft een Talk-vergadering: verwijder die eerst
+	Sign in to Nextcloud again	Meld u opnieuw aan bij Nextcloud
+	Nextcloud answered {status}: {message}	Nextcloud antwoordde {status}: {message}
+	Sign in to Nextcloud	Aanmelden bij Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	Talk is niet geïnstalleerd op deze Nextcloud-server
+	New Talk meeting on {account}	Nieuwe Talk-vergadering via {account}
+	Not signed in	Niet aangemeld
+	Another way: user name and password…	Anders: gebruikersnaam en wachtwoord…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	Maak Talk-vergaderingen vanuit het venster van een afspraak, op de Nextcloud-server van je organisatie.
+	The Nextcloud server of {email}, with your user name and a password.	De Nextcloud-server van {email}, met je gebruikersnaam en een wachtwoord.
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Hiermee sla je de aanmeldpagina van je organisatie en de tweede stap daarvan over: gebruik Aanmelden waar het kan, en een app-wachtwoord uit de beveiligingsinstellingen van Nextcloud in plaats van je eigen wachtwoord.
+	this address isn't protected: a Nextcloud server's address starts with https://	dit adres is niet beveiligd: het adres van een Nextcloud-server begint met https://
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	dit is geen adres van een Nextcloud-server (https://cloud.example.org, zonder naam, wachtwoord, `?` of `#`)

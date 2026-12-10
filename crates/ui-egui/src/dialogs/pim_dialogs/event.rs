@@ -11,6 +11,7 @@ use quatrelle_engine::model::{Addressee, EmailAddress, addr};
 use super::*;
 
 mod stamp;
+pub(crate) mod talk;
 
 /// An event being added or edited.
 #[derive(Clone, Debug, Default)]
@@ -127,6 +128,8 @@ pub struct EventForm {
     pub teams_removed: bool,
     /// What the window asks of the user before a Teams meeting can be made, with its button.
     pub teams_prompt: Option<TeamsPrompt>,
+    /// Its Talk meeting: the one it holds, or the one on its way.
+    pub talk: talk::TalkForm,
     /// File › Options › Calendar's Teams meeting for guests was asked for in this window, or why
     /// it couldn't be said: never again here. An event opened with guests had its first already.
     pub teams_auto_tried: bool,
@@ -201,6 +204,7 @@ impl EventForm {
             new_times: true,
             webex_allowed: true,
             teams_allowed: true,
+            talk: talk::TalkForm { allowed: true, ..Default::default() },
             ..Default::default()
         }
     }
@@ -277,6 +281,7 @@ impl EventForm {
             teams_online: e.teams_online,
             teams_online_saved: e.teams_online,
             teams_auto_tried: e.attendees.iter().any(|a| !a.is_resource()),
+            talk: talk::opened(s, account, e),
             conference: e.conference.clone(),
             conference_shown: e.conference.as_ref().is_some_and(|c| link_shown(&c.url, &e.location, &e.description)),
             conference_opened: e.conference.clone(),
@@ -454,6 +459,11 @@ impl EventForm {
         // Its Teams meeting, when one would be the user's: "" takes out the one it had.
         if self.teams_allowed {
             p["teamsMeetingId"] = json!(self.teams_meeting_id.as_deref().unwrap_or(""));
+        }
+        // Its Talk meeting while it's in the place or the notes, when one would be the user's: ""
+        // takes out the one it had (which the window deletes once it's saved).
+        if self.talk.allowed {
+            p["talkLink"] = json!(talk::link_param(self));
         }
         // Exchange Online makes it a Teams meeting: never `false`, which can't take one off.
         if self.teams_online {

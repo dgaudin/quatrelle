@@ -3356,3 +3356,25 @@ kind	Home	المنزل
 	Program to run: {path}	البرنامج المراد تشغيله: {path}
 	The first Chrome, Chromium or Edge found	أول Chrome أو Chromium أو Edge يُعثر عليه
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	لا يسمح Microsoft 365 لـ Quatrelle بنقل البريد كما هو إلى صندوق بريد آخر، لذا يبقى البريد حيث كان
+	Talk Meeting	اجتماع Talk
+	Talk Meeting menu	قائمة اجتماع Talk
+	New Talk meeting	اجتماع Talk جديد
+	Remove the Talk meeting	إزالة اجتماع Talk
+	Join the Talk meeting:	الانضمام إلى اجتماع Talk:
+	Creating the Talk meeting…	جارٍ إنشاء اجتماع Talk…
+	This appointment already has its Talk meeting	لهذا الموعد اجتماع Talk بالفعل
+	A Talk meeting can only be added to an appointment you organize	لا يمكن إضافة اجتماع Talk إلا إلى موعد تنظّمه أنت
+	This appointment has a Talk meeting: remove it first	لهذا الموعد اجتماع Talk: أزِله أولًا
+	Sign in to Nextcloud again	سجّل الدخول إلى Nextcloud مرة أخرى
+	Nextcloud answered {status}: {message}	ردّ Nextcloud بالرمز {status}: {message}
+	Sign in to Nextcloud	تسجيل الدخول إلى Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	Talk غير مثبَّت على خادم Nextcloud هذا
+	New Talk meeting on {account}	اجتماع Talk جديد عبر {account}
+	Not signed in	لم يتم تسجيل الدخول
+	Another way: user name and password…	طريقة أخرى: اسم المستخدم وكلمة المرور…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	أنشئ اجتماعات Talk من نافذة الموعد، على خادم Nextcloud الخاص بمؤسستك.
+	The Nextcloud server of {email}, with your user name and a password.	خادم Nextcloud الخاص بـ {email}، باسم المستخدم وكلمة مرور.
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	يتخطى هذا صفحة تسجيل الدخول الخاصة بمؤسستك وخطوتها الثانية: استخدم «تسجيل الدخول» متى أمكن، وكلمة مرور تطبيق من إعدادات الأمان في Nextcloud بدلًا من كلمة مرورك.
+	this address isn't protected: a Nextcloud server's address starts with https://	هذا العنوان غير محمي: يبدأ عنوان خادم Nextcloud بـ https://
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	هذا ليس عنوان خادم Nextcloud (https://cloud.example.org، بلا اسم أو كلمة مرور أو `?` أو `#`)

@@ -363,6 +363,13 @@ impl MailApp {
                 // Asked from an appointment's window: Options is behind it.
                 self.ui.focus_main = true;
             }
+            Action::NextcloudInfo(account) => {
+                let mut b = backstage::Backstage::at(backstage::Page::Info, "nextcloud");
+                b.account = Some(account);
+                self.ui.backstage = Some(b);
+                // Asked from an appointment's window: File is behind it.
+                self.ui.focus_main = true;
+            }
             Action::InWindow(key, inner) => self.act_in_window(key, *inner),
             Action::StepWindow(key, by) => self.step_window(&key, by),
             Action::PickAccountDataFile => {
@@ -476,6 +483,7 @@ impl MailApp {
             Action::ForItem(w, a) => self.for_item(w, *a),
             Action::ForWebex(w, p) => self.for_webex(w, p),
             Action::ForTeamsMeeting(w, p) => self.for_teams_meeting(w, p),
+            Action::ForTalk(w, p) => self.for_talk(w, p),
             Action::DialogOk => self.dialog_ok(),
             Action::SaveWithDomain(domain, settings) => match self.session.run("account.trustDomain", &domain) {
                 Ok(_) => {

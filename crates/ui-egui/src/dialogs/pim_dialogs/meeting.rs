@@ -79,11 +79,11 @@ pub fn meeting(ui: &mut Ui, f: &mut EventForm, s: &Session, people: &mut PeopleF
     tabs(ui, t, f);
     ui.add_space(2.0);
     let mut keep = true;
-    // Its Send held while its lines' names are checked, or a Webex or Teams meeting on its way:
+    // Its Send held while its lines' names are checked, or a Webex, Teams or Talk meeting on its way:
     // Send is off, and the window says so. The Teams meeting File › Options › Calendar's option
     // asked for leaves Send on, a press waiting for it (D11).
     let checking = people.holding(MEETING_WINDOWS | f.window);
-    let creating = f.webex_wait.is_some() || f.teams_wait.is_some();
+    let creating = f.webex_wait.is_some() || f.teams_wait.is_some() || f.talk.wait.is_some();
     let send_off = checking || (creating && !super::teams_meeting::option_creating(f));
     // Too narrow for every group's large buttons: its last groups drawn compact, then folded, as
     // the main window's (worked out from this frame for the next, one fit per window).
@@ -111,6 +111,7 @@ pub fn meeting(ui: &mut Ui, f: &mut EventForm, s: &Session, people: &mut PeopleF
         (checking, tl!("Checking names…")),
         (f.webex_wait.is_some(), tl!("Creating the Webex meeting…")),
         (f.teams_wait.is_some(), tl!("Creating the Teams meeting…")),
+        (f.talk.wait.is_some(), tl!("Creating the Talk meeting…")),
     ];
     for (busy, said) in waits {
         if busy {
@@ -223,15 +224,26 @@ fn submit(f: &mut EventForm, acts: &mut Vec<Action>) {
 /// Webex Meeting: a click schedules a meeting, and the menu beside it offers that or a Webex room,
 /// a new one asked for there (`busy`: names are being checked or a meeting made, and both wait).
 /// Only a meeting the appointment can keep is scheduled: one at a time, and on the user's own, as
-/// the engine never follows one on someone else's event. A Teams meeting in the appointment greys
-/// both, saying why.
+/// the engine never follows one on someone else's event. A Teams or Talk meeting in the
+/// appointment greys both, saying why.
 #[cfg(not(target_arch = "wasm32"))]
 fn webex_button(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, busy: bool, acts: &mut Vec<Action>) {
     use super::webex_rooms::{asking_now, rooms_menu, stop_asking, teams_holds_it};
     let teams = f.has_teams_meeting();
-    let schedules = !busy && f.webex_id.is_none() && !teams && f.can_invite && f.webex_allowed;
+    let talk = super::talk::has_talk(f);
+    let schedules = !busy && f.webex_id.is_none() && !teams && !talk && f.can_invite && f.webex_allowed;
+    let held = if teams {
+        Some(teams_holds_it())
+    } else if talk {
+        Some(super::webex_rooms::talk_holds_it())
+    } else {
+        None
+    };
     let r = widgets::big_button(ui, Icon::Video, "Webex Meeting", t, schedules);
-    let r = if teams { r.on_disabled_hover_text(teams_holds_it()) } else { r };
+    let r = match held {
+        Some(why) => r.on_disabled_hover_text(why),
+        None => r,
+    };
     if r.clicked() {
         super::webex::new_meeting(f, &s.prefs, acts);
     }
@@ -239,7 +251,10 @@ fn webex_button(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, busy: b
     let menu = egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         if !asking_now(ui, f.window) {
             let r = ui.add_enabled(schedules, egui::Button::new(tl!("New Webex meeting")));
-            let r = if teams { r.on_disabled_hover_text(teams_holds_it()) } else { r };
+            let r = match held {
+                Some(why) => r.on_disabled_hover_text(why),
+                None => r,
+            };
             if r.clicked() {
                 super::webex::new_meeting(f, &s.prefs, acts);
                 ui.close();
@@ -346,7 +361,8 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
     groups.end(ui, &t, "Actions");
     // An online meeting (Teams, Webex, Zoom…): Join, as Outlook has it; and while it can be
     // changed, Webex Meeting beside it, to make one or put a Webex room in (another in place of
-    // the first), then Teams Meeting (not in the browser: no Teams sign-in there).
+    // the first), then Teams Meeting and Talk Meeting (not in the browser: no Teams or Nextcloud
+    // sign-in there).
     // The window too narrow, this group and the next ones fold into one button each, as the
     // main window's do (Actions stays as it is).
     let join = f.join.clone();
@@ -361,6 +377,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
                 webex_button(ui, &t, f, s, checking, acts);
                 #[cfg(not(target_arch = "wasm32"))]
                 super::teams_meeting::teams_button(ui, &t, f, s, checking, acts);
+                super::talk::button(ui, &t, f, s, checking, acts);
             }
         });
         groups.end(ui, &t, "Online meeting");

@@ -265,11 +265,11 @@ impl App {
         }
     }
     fn exiting(&mut self) {
-        // A Webex or Teams meeting an open appointment window leaves unsaved goes first; with none,
-        // this adds no wait. Past the limit it stays there, as after a crash: harmless. Teams first,
-        // as Webex takes the windows; `|` asks both each turn.
+        // A Webex, Teams or Talk meeting an open appointment window leaves unsaved goes first; with
+        // none, this adds no wait. Past the limit it stays there, as after a crash: harmless. Teams
+        // and Talk first, as Webex takes the windows; `|` asks all three each turn.
         let closing = std::time::Instant::now();
-        while (self.app.teams_meetings_closing() | self.app.webex_closing()) && closing.elapsed() < MEETINGS_CLOSING_LIMIT {
+        while (self.app.teams_meetings_closing() | self.app.talk_closing() | self.app.webex_closing()) && closing.elapsed() < MEETINGS_CLOSING_LIMIT {
             std::thread::sleep(MEETINGS_CLOSING_STEP);
         }
         if let Some(server) = &self.instance {

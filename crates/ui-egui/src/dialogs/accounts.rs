@@ -11,11 +11,13 @@ mod adding;
 mod checking;
 mod editing;
 mod forms;
+mod nextcloud;
 
 use adding::add_account;
 pub use checking::{Check, Field};
 use editing::edit_account;
 pub use forms::*;
+pub use nextcloud::NextcloudSignIn;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
@@ -37,6 +39,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             }
             !cancel
         }
+        Dialog::NextcloudPassword(f) => nextcloud::draw(ui, f, t, acts),
         Dialog::TrustDomain { account, site } => {
             ui.set_width(400.0);
             title(ui, t, "Allow another server?");

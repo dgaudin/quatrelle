@@ -3348,3 +3348,25 @@ kind	Home	自宅
 	Program to run: {path}	実行するプログラム: {path}
 	The first Chrome, Chromium or Edge found	最初に見つかった Chrome、Chromium または Edge
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 では Quatrelle がメールをそのまま別のメールボックスへ移動できないため、メールは元の場所に残っています
+	Talk Meeting	Talk 会議
+	Talk Meeting menu	Talk 会議メニュー
+	New Talk meeting	新しい Talk 会議
+	Remove the Talk meeting	Talk 会議を削除
+	Join the Talk meeting:	Talk 会議に参加:
+	Creating the Talk meeting…	Talk 会議を作成しています…
+	This appointment already has its Talk meeting	この予定には既に Talk 会議があります
+	A Talk meeting can only be added to an appointment you organize	Talk 会議は自分が開催する予定にのみ追加できます
+	This appointment has a Talk meeting: remove it first	この予定には Talk 会議があります: 先に削除してください
+	Sign in to Nextcloud again	Nextcloud に再度サインインしてください
+	Nextcloud answered {status}: {message}	Nextcloud の応答 {status}: {message}
+	Sign in to Nextcloud	Nextcloud にサインイン
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	この Nextcloud サーバーには Talk がインストールされていません
+	New Talk meeting on {account}	{account} で新しい Talk 会議
+	Not signed in	サインインしていません
+	Another way: user name and password…	別の方法: ユーザー名とパスワード…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	予定のウィンドウから、組織の Nextcloud サーバーで Talk 会議を作成します。
+	The Nextcloud server of {email}, with your user name and a password.	{email} の Nextcloud サーバーに、ユーザー名とパスワードでサインインします。
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	組織のサインイン ページとその 2 段階目を経由しません。できるだけ「サインイン」を使い、自分のパスワードではなく Nextcloud のセキュリティ設定で作るアプリ パスワードを使ってください。
+	this address isn't protected: a Nextcloud server's address starts with https://	このアドレスは保護されていません: Nextcloud サーバーのアドレスは https:// で始まります
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	Nextcloud サーバーのアドレスではありません (https://cloud.example.org の形式で、名前、パスワード、`?`、`#` は含めません)

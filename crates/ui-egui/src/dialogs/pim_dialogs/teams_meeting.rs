@@ -26,7 +26,6 @@ use quatrelle_engine::fill;
 #[cfg(not(target_arch = "wasm32"))]
 use quatrelle_engine::model::addr;
 use quatrelle_engine::model::ical::Conference;
-#[cfg(not(target_arch = "wasm32"))]
 use quatrelle_engine::model::ical::{is_webex_link, links_in};
 use quatrelle_engine::model::pim::teams::{Status, TEAMS_CONFERENCE_LABEL, TeamsMeeting, TeamsMeetingError, teams_meeting_url};
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,6 +39,9 @@ use super::*;
 const WEBEX_FIRST: &str = "This appointment has a Webex meeting or room: remove it first";
 #[cfg(not(target_arch = "wasm32"))]
 const NOT_YOURS: &str = "A Teams meeting can only be added to an appointment you organize";
+/// Why it's off once the appointment holds a Talk meeting.
+#[cfg(not(target_arch = "wasm32"))]
+const TALK_FIRST: &str = "This appointment has a Talk meeting: remove it first";
 
 /// What the Teams Meeting button offers.
 #[cfg(not(target_arch = "wasm32"))]
@@ -72,14 +74,14 @@ pub(crate) fn button_state(f: &EventForm, path: TeamsMeetingPath) -> TeamsButton
     match path {
         TeamsMeetingPath::Unavailable => TeamsButton::Off(NOT_YOURS),
         _ if has_webex(f) => TeamsButton::Off(WEBEX_FIRST),
+        _ if super::talk::has_talk(f) => TeamsButton::Off(TALK_FIRST),
         TeamsMeetingPath::Standalone | TeamsMeetingPath::Mailbox => TeamsButton::Add,
     }
 }
 
 /// Whether the appointment holds Webex: its scheduled meeting, or a Webex link (a room's, as its
-/// block put it) in its place or notes. Erased from both, a room's gives Teams back.
-#[cfg(not(target_arch = "wasm32"))]
-fn has_webex(f: &EventForm) -> bool {
+/// block put it) in its place or notes. Erased from both, a room's gives Teams back (and Talk).
+pub(crate) fn has_webex(f: &EventForm) -> bool {
     f.webex_id.is_some() || [&f.location, &f.description].into_iter().any(|text| links_in(text).iter().any(|l| is_webex_link(l)))
 }
 
@@ -203,7 +205,8 @@ pub(crate) fn auto(f: &mut EventForm, s: &Session, now: f64, sending: bool, acts
         can_hold: f.can_invite && f.teams_allowed,
         guests: entries(&f.guests).saturating_add(entries(&f.optional)),
         has_teams: f.has_teams_meeting() || f.teams_wait.is_some(),
-        has_webex: has_webex(f),
+        // Another online meeting, Webex's or Talk's: Teams adds none.
+        has_webex: has_webex(f) || super::talk::has_talk(f),
         removed: f.teams_removed,
         tried: f.teams_auto_tried,
     };
@@ -242,8 +245,9 @@ fn typed(f: &EventForm) -> u64 {
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn auto_each_frame(ui: &Ui, f: &mut EventForm, s: &Session, acts: &mut Vec<Action>) {
     let now = ui.input(|i| i.time);
-    let asked =
-        acts.iter().any(|a| matches!(a, Action::Submit("event.create" | "event.update", _) | Action::ForWebex(..) | Action::ForTeamsMeeting(..)));
+    let asked = acts.iter().any(|a| {
+        matches!(a, Action::Submit("event.create" | "event.update", _) | Action::ForWebex(..) | Action::ForTeamsMeeting(..) | Action::ForTalk(..))
+    });
     if !asked {
         auto(f, s, now, false, acts);
     }

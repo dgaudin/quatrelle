@@ -61,6 +61,7 @@ fn shown(e: &CalEvent, h: &mut impl Hasher) {
     invited.sort();
     invited.hash(h);
     (e.webex_id.as_deref(), e.teams_meeting_id.as_deref(), e.teams_online, e.conference.as_ref().map(|c| c.url.as_str())).hash(h);
+    e.talk_link.as_deref().hash(h);
 }
 
 /// An address as calendars write it in more than one way: in lower case, without `mailto:`.

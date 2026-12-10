@@ -19,6 +19,7 @@ use crate::{Action, Dialog, UiState, widgets};
 
 mod about;
 mod info;
+mod nextcloud;
 mod open;
 mod options;
 mod pgp;

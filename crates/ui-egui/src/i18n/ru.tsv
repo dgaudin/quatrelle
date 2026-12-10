@@ -3352,3 +3352,25 @@ kind	Home	Домашний
 	Program to run: {path}	Запускаемая программа: {path}
 	The first Chrome, Chromium or Edge found	Первый найденный Chrome, Chromium или Edge
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 не позволяет Quatrelle перенести письмо в другой почтовый ящик без изменений, поэтому оно осталось на месте
+	Talk Meeting	Собрание Talk
+	Talk Meeting menu	Меню «Собрание Talk»
+	New Talk meeting	Новое собрание Talk
+	Remove the Talk meeting	Убрать собрание Talk
+	Join the Talk meeting:	Присоединиться к собранию Talk:
+	Creating the Talk meeting…	Создание собрания Talk…
+	This appointment already has its Talk meeting	У этой встречи уже есть собрание Talk
+	A Talk meeting can only be added to an appointment you organize	Собрание Talk можно добавить только во встречу, которую организуете вы
+	This appointment has a Talk meeting: remove it first	У этой встречи есть собрание Talk: сначала уберите его
+	Sign in to Nextcloud again	Войдите в Nextcloud снова
+	Nextcloud answered {status}: {message}	Nextcloud ответил {status}: {message}
+	Sign in to Nextcloud	Войти в Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	Talk не установлен на этом сервере Nextcloud
+	New Talk meeting on {account}	Новое собрание Talk через {account}
+	Not signed in	Вход не выполнен
+	Another way: user name and password…	Другой способ: имя пользователя и пароль…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	Создавайте собрания Talk из окна встречи на сервере Nextcloud вашей организации.
+	The Nextcloud server of {email}, with your user name and a password.	Сервер Nextcloud учётной записи {email}: ваше имя пользователя и пароль.
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Так пропускаются страница входа вашей организации и её второй шаг: по возможности используйте «Войти», а вместо своего пароля — пароль приложения из настроек безопасности Nextcloud.
+	this address isn't protected: a Nextcloud server's address starts with https://	этот адрес не защищён: адрес сервера Nextcloud начинается с https://
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	это не адрес сервера Nextcloud (https://cloud.example.org, без имени, пароля, `?` и `#`)

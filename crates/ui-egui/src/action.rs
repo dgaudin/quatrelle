@@ -46,6 +46,9 @@ pub enum Action {
     /// `event.teamsMeeting`'s params (`{"add": …}`): the window waits for the answer, or says why
     /// not. A window waiting for one already asks nothing (T5).
     ForTeamsMeeting(u64, Value),
+    /// A Talk meeting asked for from an appointment's window (its number), with
+    /// `talk.createMeeting`'s params: the window waits for the answer, or says why not.
+    ForTalk(u64, Value),
     OpenAttachment(usize),
     /// Open an attachment whose page or macros `Action::OpenAttachment` asked about first.
     OpenAttachmentNow(usize),
@@ -233,6 +236,8 @@ pub enum Action {
     WebexOptions,
     /// Open File › Options, scrolled to the Teams card.
     TeamsOptions,
+    /// Open File › Info at an account's Nextcloud section (its id), to sign in there.
+    NextcloudInfo(String),
     /// Read a typeface the message being written uses (Arial, Calibri…) from the system, so
     /// the editor draws it as it will be read.
     LoadTypeface(String),

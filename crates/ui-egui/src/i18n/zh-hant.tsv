@@ -3363,3 +3363,25 @@ kind	Home	住家
 	Program to run: {path}	要執行的程式: {path}
 	The first Chrome, Chromium or Edge found	找到的第一個 Chrome、Chromium 或 Edge
 	Microsoft 365 doesn't let Quatrelle move mail into another mailbox as it is, so the mail stays where it was	Microsoft 365 不允許 Quatrelle 將郵件原樣移動到另一個信箱，因此郵件仍留在原處
+	Talk Meeting	Talk 會議
+	Talk Meeting menu	Talk 會議選單
+	New Talk meeting	新增 Talk 會議
+	Remove the Talk meeting	移除 Talk 會議
+	Join the Talk meeting:	加入 Talk 會議:
+	Creating the Talk meeting…	正在建立 Talk 會議…
+	This appointment already has its Talk meeting	此約會已有 Talk 會議
+	A Talk meeting can only be added to an appointment you organize	只能將 Talk 會議新增到由您召集的約會
+	This appointment has a Talk meeting: remove it first	此約會已有 Talk 會議: 請先將其移除
+	Sign in to Nextcloud again	請重新登入 Nextcloud
+	Nextcloud answered {status}: {message}	Nextcloud 回應 {status}: {message}
+	Sign in to Nextcloud	登入 Nextcloud
+	Nextcloud	Nextcloud
+	Talk isn't installed on this Nextcloud server	此 Nextcloud 伺服器未安裝 Talk
+	New Talk meeting on {account}	透過 {account} 新增 Talk 會議
+	Not signed in	未登入
+	Another way: user name and password…	其他方式: 使用者名稱和密碼…
+	Make Talk meetings from an appointment's window, on your organization's Nextcloud server.	從約會視窗在您組織的 Nextcloud 伺服器上建立 Talk 會議。
+	The Nextcloud server of {email}, with your user name and a password.	使用您的使用者名稱和密碼登入 {email} 的 Nextcloud 伺服器。
+	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	這會略過您組織的登入頁面及其第二步: 請盡量使用「登入」，並使用 Nextcloud 安全性設定中的應用程式密碼，而不是您自己的密碼。
+	this address isn't protected: a Nextcloud server's address starts with https://	此位址未受保護: Nextcloud 伺服器的位址以 https:// 開頭
+	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	這不是 Nextcloud 伺服器的位址 (應為 https://cloud.example.org，不含名稱、密碼、`?` 或 `#`)

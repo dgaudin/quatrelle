@@ -27,8 +27,15 @@ pub(crate) fn rooms_menu(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session
         add_room(f, &room, &all);
         return true;
     }
-    let free = f.webex_id.is_none() && !f.has_teams_meeting();
-    let scheduled = if f.webex_id.is_some() { tl!("This appointment already has its Webex meeting") } else { teams_holds_it() };
+    let talk = crate::pim_dialogs::talk::has_talk(f);
+    let free = f.webex_id.is_none() && !f.has_teams_meeting() && !talk;
+    let scheduled = if f.webex_id.is_some() {
+        tl!("This appointment already has its Webex meeting")
+    } else if talk {
+        talk_holds_it()
+    } else {
+        teams_holds_it()
+    };
     for room in rooms {
         let name = room.name.trim();
         let label = if name.is_empty() { tl!("My personal room") } else { name };
@@ -50,6 +57,11 @@ pub(crate) fn rooms_menu(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session
 /// Why Webex is greyed in an appointment with a Teams meeting.
 pub(crate) fn teams_holds_it() -> &'static str {
     tl!("This appointment has a Teams meeting: remove it first")
+}
+
+/// Why Webex and Teams are greyed in an appointment with a Talk meeting.
+pub(crate) fn talk_holds_it() -> &'static str {
+    tl!("This appointment has a Talk meeting: remove it first")
 }
 
 /// Where window `window`'s menu keeps that it's asking for a new room.
@@ -147,9 +159,10 @@ pub(crate) fn link_refused<'a>(link: &str, others: impl IntoIterator<Item = &'a 
 /// A Webex room in the appointment, as Webex's own add-in puts one: at the end of the notes the
 /// line before the link, the link and the room's lines, in place of any room's block there; its
 /// link as the place when that's empty or another room's (one typed is kept); Join; its
-/// conference. Nothing while the appointment has its scheduled Webex meeting, or a Teams meeting.
+/// conference. Nothing while the appointment has its scheduled Webex meeting, or a Teams or Talk
+/// meeting.
 pub(crate) fn add_room(f: &mut EventForm, room: &WebexRoom, rooms: &[WebexRoom]) {
-    if f.webex_id.is_some() || f.has_teams_meeting() {
+    if f.webex_id.is_some() || f.has_teams_meeting() || crate::pim_dialogs::talk::has_talk(f) {
         return;
     }
     let url = room.url.trim();
