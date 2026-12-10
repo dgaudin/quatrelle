@@ -74,6 +74,7 @@ fn shared_copy(e: &CalEvent, notes: bool) -> CalEvent {
         attendees: Vec::new(),
         my_answer: String::new(),
         webex_id: None,
+        talk_link: None,
         teams_meeting_id: None,
         teams_online: false,
         acknowledged: None,

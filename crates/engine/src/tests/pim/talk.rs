@@ -4,7 +4,8 @@
 //! answer waiting for its window, and the appointment's changes followed only where it is the
 //! user's own and its link on one of the user's Nextcloud servers.
 
-use quatrelle_model::ical::Attendee;
+use quatrelle_model::ical::{Attendee, CalEvent};
+use quatrelle_model::pim::LOCAL;
 use quatrelle_model::{AccountConfig, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, talk_link};
 
 use super::*;
@@ -43,10 +44,20 @@ fn talk_jobs(s: &mut Session) -> Vec<Job> {
     s.take_jobs().into_iter().filter(|j| matches!(j, Job::TalkCreate { .. } | Job::TalkUpdate { .. } | Job::TalkDelete { .. })).collect()
 }
 
-/// An appointment of the sample's without guests, its Talk meeting at `link`; its uid.
+/// An appointment of the sample's without guests, its Talk meeting at `link` (as a sync reads
+/// it back: `talkLink` takes only a meeting made in the session); its uid.
 fn alone(s: &mut Session, link: &str) -> String {
-    let made = s.run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "talkLink": link}));
-    made.unwrap()["uid"].as_str().unwrap().to_string()
+    let made = s.run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00"}));
+    let uid = made.unwrap()["uid"].as_str().unwrap().to_string();
+    with_link(s, &uid, link);
+    uid
+}
+
+/// The appointment `uid`'s Talk meeting kept as `link`.
+fn with_link(s: &mut Session, uid: &str, link: &str) {
+    for e in s.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.talk_link = Some(link.to_string());
+    }
 }
 
 fn add_local(s: &mut Session, email: &str) -> String {
@@ -233,13 +244,10 @@ fn deleting_the_appointment_deletes_the_room() {
 #[test]
 fn one_occurrence_leaves_the_room() {
     let mut s = session("talk-occurrence");
-    let made = s
-        .run(
-            "event.create",
-            &json!({"summary": "Weekly", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "repeat": "weekly", "talkLink": link()}),
-        )
-        .unwrap();
+    let made =
+        s.run("event.create", &json!({"summary": "Weekly", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "repeat": "weekly"})).unwrap();
     let uid = made["uid"].as_str().unwrap().to_string();
+    with_link(&mut s, &uid, &link());
     let start = s.find_event(&uid).unwrap().1.event.start;
     let second = start + 7 * 86_400;
     talk_jobs(&mut s);
@@ -328,5 +336,76 @@ fn a_talk_link_is_kept_only_as_one() {
     }
     s.run("event.update", &json!({"uid": uid, "talkLink": ""})).unwrap();
     assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, None);
+    done(s);
+}
+
+/// A calendar file holding a Talk link of the user's own server is someone else's word: opened
+/// and added, its appointment is the user's but its link isn't kept, so renaming or deleting it
+/// asks nothing of Talk. A copy of the user's own appointment, the calendar sent by mail and the
+/// appointment attached to a message don't carry it either.
+#[test]
+fn a_talk_link_from_elsewhere_is_never_kept() {
+    let mut s = session("talk-from-file");
+    let ics = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Elsewhere//EN\r\nBEGIN:VEVENT\r\nUID:stranger-1@elsewhere.example\r\n\
+         DTSTAMP:20261001T000000Z\r\nDTSTART:20261021T150000Z\r\nDTEND:20261021T160000Z\r\nSUMMARY:Budget\r\n\
+         X-QUATRELLE-TALK-LINK:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        link()
+    );
+    let held = s.file_events(&ics).unwrap();
+    assert!(held.items.iter().all(|e| e.talk_link.is_none()), "read from the file without its link");
+    assert_eq!(s.add_file_events(held).0, 1);
+    let uid = "stranger-1@elsewhere.example";
+    assert_eq!(s.find_event(uid).unwrap().1.event.talk_link, None);
+    talk_jobs(&mut s);
+    s.run("event.update", &json!({"uid": uid, "summary": "Renamed"})).unwrap();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
+
+    // The user's own appointment with its meeting: copied, mailed or attached without it.
+    let uid = alone(&mut s, &link());
+    let (calendar, start) = s.find_event(&uid).map(|(_, e)| (e.calendar.clone(), e.event.start)).unwrap();
+    let other = if calendar == LOCAL { crate::sample::STUDIO_CALENDAR.to_string() } else { LOCAL.to_string() };
+    s.run("calendar.copy", &json!({"account": "sample", "calendar": calendar, "toAccount": "sample", "toCalendar": other})).unwrap();
+    let copies: Vec<&CalEvent> =
+        s.pim["sample"].events.iter().filter(|e| e.calendar == other && e.event.summary == "Budget").map(|e| &e.event).collect();
+    assert_eq!(copies.len(), 1);
+    assert_eq!(copies[0].talk_link, None, "a copy isn't the meeting's appointment");
+    let day = start.div_euclid(86_400);
+    let days = crate::session::pim::MailedDays { first: day - 1, last: day + 1, private: true, notes: true };
+    let (_, mailed, _) = s.calendar_file("sample", &calendar, days).unwrap();
+    let attached = s.item_attachment(crate::ItemKind::Event, &uid).unwrap();
+    for (what, data) in [("mailed", mailed), ("attached", attached.data)] {
+        let text = String::from_utf8_lossy(&data).into_owned();
+        assert!(text.contains("SUMMARY:Budget"), "{what}: {text}");
+        assert!(!text.contains("X-QUATRELLE-TALK-LINK"), "{what}: {text}");
+    }
+    done(s);
+}
+
+/// `talkLink` is taken only as the appointment's own meeting or one made in this session: a link
+/// an agent (or any caller) brings from elsewhere is refused, so a later change of title asks
+/// nothing of Talk. Taking the meeting out is always allowed.
+#[test]
+fn a_talk_link_nobody_made_here_is_refused() {
+    let mut s = session("talk-unknown-link");
+    let p = json!({"summary": "Budget", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00", "talkLink": link()});
+    let refused = s.run("event.create", &p);
+    assert!(matches!(&refused, Err(CmdError::Params(m)) if m.contains("talkLink")), "{refused:?}");
+    let uid = s.run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T15:00"})).unwrap()["uid"].as_str().unwrap().to_string();
+    assert!(matches!(s.run("event.update", &json!({"uid": uid, "talkLink": link()})), Err(CmdError::Params(_))));
+    talk_jobs(&mut s);
+    s.run("event.update", &json!({"uid": uid, "summary": "Renamed"})).unwrap();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
+    // Its own link, given again, and "" are fine; one made here is taken.
+    let uid = alone(&mut s, &link());
+    s.run("event.update", &json!({"uid": uid, "summary": "Again", "talkLink": link()})).unwrap();
+    s.run("event.update", &json!({"uid": uid, "talkLink": ""})).unwrap();
+    assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, None);
+    let ask = s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap()["ask"].as_u64().unwrap();
+    s.apply(Event::TalkCreated { ask, meeting: Some(meeting()), error: None });
+    s.run("event.update", &json!({"uid": uid, "talkLink": link()})).unwrap();
+    assert_eq!(s.find_event(&uid).unwrap().1.event.talk_link, Some(link()));
     done(s);
 }

@@ -55,6 +55,7 @@ fn copy_of(e: &CalEvent) -> CalEvent {
         attendees: Vec::new(),
         my_answer: String::new(),
         webex_id: None,
+        talk_link: None,
         teams_meeting_id: None,
         teams_online: false,
         no_responses: false,

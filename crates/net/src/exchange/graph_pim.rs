@@ -707,6 +707,22 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         // with a change to their copy of someone else's meeting (it keeps its times in UTC).
         let guests_copy = !e.href.is_empty() && organized_elsewhere(&e.event, me.as_deref());
         let mut body = if guests_copy { event_json(&without_zone(&e.event)) } else { event_json(&e.event) };
+        // A Talk meeting taken out of the user's appointment: Graph can't take a property off,
+        // so it is written empty (read back as no link), or it would come back with the next
+        // sync and be followed again.
+        if !e.href.is_empty()
+            && !guests_copy
+            && e.event.talk_link.is_none()
+            && let Some(fields) = body.as_object_mut()
+        {
+            let empty = json!({"id": talk_property_id(), "value": ""});
+            match fields.get_mut("singleValueExtendedProperties").and_then(Value::as_array_mut) {
+                Some(props) => props.push(empty),
+                None => {
+                    fields.insert("singleValueExtendedProperties".into(), json!([empty]));
+                }
+            }
+        }
         if guests_copy && let Some(fields) = body.as_object_mut() {
             fields.remove("isOnlineMeeting");
             fields.remove("onlineMeetingProvider");

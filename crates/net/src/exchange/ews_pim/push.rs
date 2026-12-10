@@ -519,10 +519,13 @@ pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, the
         names.push(uri);
     }
     // Taken off: the Teams meeting's id, from an appointment whose meeting was taken out; the
-    // pattern of an appointment that no longer repeats (an occurrence never had one), where the
-    // server's copy has one.
+    // Talk meeting's link, from one that no longer has it where the server's copy does (left
+    // there, it would come back with the next sync and be followed again); the pattern of an
+    // appointment that no longer repeats (an occurrence never had one), where the server's copy
+    // has one.
     let off = [
         (events::TEAMS_MEETING_ID, teams_meeting_taken_off),
+        (events::TALK_LINK, e.talk_link.is_none() && theirs.is_some_and(|t| t.talk_link.is_some())),
         ("calendar:Recurrence", e.rrule.is_none() && e.recurrence_id.is_none() && theirs.is_none_or(|t| t.rrule.is_some())),
     ];
     for (uri, _) in off.into_iter().filter(|(uri, off)| *off && !kept(uri)) {

@@ -178,6 +178,9 @@ impl Session {
                             if e.uid.trim().is_empty() {
                                 e.uid = format!("web-{tag:08x}-{i}");
                             }
+                            // Whoever publishes the calendar: a Talk link there is never one
+                            // Quatrelle acts on.
+                            e.talk_link = None;
                             StoredEvent { calendar: id.to_string(), event: e, ..Default::default() }
                         })
                         .collect();

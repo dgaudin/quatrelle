@@ -328,3 +328,35 @@ fn a_zone_name_that_is_no_zone_leaves_the_event_in_utc() {
         "start": {"dateTime": "2026-10-19T00:00:00.0000000"}, "end": {"dateTime": "2026-10-20T00:00:00.0000000"}});
     assert_eq!(event_of(&v).unwrap().tzid, "");
 }
+
+/// The Talk meeting taken out of the user's appointment: the change writes the property empty,
+/// which reads back as no link, so the next sync doesn't bring the meeting back.
+#[test]
+fn removing_the_talk_meeting_empties_the_property() {
+    use crate::fakes::fake_graph::{Data, TOKEN, serve};
+    let link = "https://cloud.contoso.example/index.php/call/abc12345";
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let event = CalEvent {
+        uid: "t-1".into(),
+        summary: "Review".into(),
+        start: 1_792_000_000,
+        end: 1_792_003_600,
+        talk_link: Some(link.into()),
+        ..Default::default()
+    };
+    let pim = Pim { events: vec![StoredEvent { calendar: LOCAL.into(), event, dirty: true, ..Default::default() }], ..Default::default() };
+    let first = sync(&c, &pim, 1_792_000_000).unwrap();
+    let made = first.events.iter().find(|e| e.event.summary == "Review").unwrap();
+    assert_eq!(made.event.talk_link.as_deref(), Some(link));
+    let mut cleared = made.clone();
+    cleared.event.talk_link = None;
+    cleared.dirty = true;
+    let second = sync(&c, &Pim { events: vec![cleared], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(second.errors.is_empty(), "{:?}", second.errors);
+    let third = sync(&c, &Pim { events: second.events.clone(), ..Default::default() }, 1_792_000_200).unwrap();
+    assert_eq!(third.events.iter().find(|e| e.event.summary == "Review").unwrap().event.talk_link, None, "not read back");
+}

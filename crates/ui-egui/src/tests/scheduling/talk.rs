@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use quatrelle_engine::model::ical::CalEvent;
-use quatrelle_engine::model::{Job, NextcloudCaps, NextcloudError, TalkMeeting};
+use quatrelle_engine::model::{Job, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting};
 
 use super::teams_meeting::{SIZE, appointment, click};
 use super::webex::button;
@@ -99,6 +99,12 @@ fn talk_appointment(name: &str, title: &str) -> (MailApp, std::path::PathBuf, eg
 
 fn form(a: &mut MailApp) -> &mut EventForm {
     &mut a.ui.event_windows[0].1
+}
+
+/// The meeting as Talk made it in this session, taken into the window.
+fn made(a: &mut MailApp) {
+    a.session.talk.sent.insert(LINK.into(), TalkFields::default());
+    take_meeting(form(a), &meeting());
 }
 
 /// Whether the button `label` can be pressed (`None`: it isn't drawn).
@@ -344,7 +350,7 @@ fn closing_unsaved_deletes_what_the_window_made() {
     a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 2 * 3600)));
     frame_sized(&ctx, &mut a, vec![], SIZE);
     form(&mut a).summary = "Budget".into();
-    take_meeting(form(&mut a), &meeting());
+    made(&mut a);
     form(&mut a).talk.account = Some(SAMPLE.into());
     let (w, p) = (a.ui.event_windows[0].0, form(&mut a).params());
     assert_eq!(p["talkLink"], LINK);
@@ -364,7 +370,7 @@ fn closing_unsaved_deletes_what_the_window_made() {
 fn saving_without_the_meeting_deletes_it() {
     for (n, how) in ["menu", "erased", "unsaved", "server gone"].into_iter().enumerate() {
         let (mut a, dir, ctx, jobs) = talk_appointment(&format!("talk-saved-{n}"), "Budget");
-        take_meeting(form(&mut a), &meeting());
+        made(&mut a);
         let w = a.ui.event_windows[0].0;
         let p = form(&mut a).params();
         a.for_event(w, "event.create", p);

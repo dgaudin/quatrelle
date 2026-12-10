@@ -133,7 +133,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "location"?: string, "description"?: string, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "attendees"?: "a@x, Name <b@y>" (invited by mail), "optional"?: … (invited as optional), "rooms"?: "Room <room@x>, …" (rooms booked, from calendar.rooms; the location unless given), "categories"?: [string] | "Work, Clients" (colour it as those categories), "reminder"?: number (minutes before the start; 0 when it starts, up to four weeks) | "none" | null (none), "showAs"?: "free"|"workingElsewhere"|"tentative"|"busy"|"outOfOffice", "private"?: bool, "responses"?: bool (the guests are asked to answer; default true), "newTimes"?: bool (they may propose another time; default true), "account"?: string, "calendar"?: string, "webexId"?: string (the Webex meeting the appointment is for, from webex.createMeeting's answer), "talkLink"?: string (the Talk meeting the appointment is for, the link of talk.createMeeting's answer; "" removes it, talk.deleteMeeting deletes it), "teamsMeetingId"?: string ("" removes it), "teamsOnline"?: bool (true: Exchange Online makes it a Teams meeting as it's saved, kept only in a Microsoft 365 mailbox's calendar; once there, false is refused), "conference"?: {"url": string, "label"?: string} | null (where to join it online, its calendar's CONFERENCE: a web link; the same link keeps its label unless one is given; null takes it out)}"#).asks_when(attendees_given),
+        .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "location"?: string, "description"?: string, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "attendees"?: "a@x, Name <b@y>" (invited by mail), "optional"?: … (invited as optional), "rooms"?: "Room <room@x>, …" (rooms booked, from calendar.rooms; the location unless given), "categories"?: [string] | "Work, Clients" (colour it as those categories), "reminder"?: number (minutes before the start; 0 when it starts, up to four weeks) | "none" | null (none), "showAs"?: "free"|"workingElsewhere"|"tentative"|"busy"|"outOfOffice", "private"?: bool, "responses"?: bool (the guests are asked to answer; default true), "newTimes"?: bool (they may propose another time; default true), "account"?: string, "calendar"?: string, "webexId"?: string (the Webex meeting the appointment is for, from webex.createMeeting's answer), "talkLink"?: string (the Talk meeting the appointment is for, the link of talk.createMeeting's answer in this session or the one it has, any other refused; "" removes it, talk.deleteMeeting deletes it), "teamsMeetingId"?: string ("" removes it), "teamsOnline"?: bool (true: Exchange Online makes it a Teams meeting as it's saved, kept only in a Microsoft 365 mailbox's calendar; once there, false is refused), "conference"?: {"url": string, "label"?: string} | null (where to join it online, its calendar's CONFERENCE: a web link; the same link keeps its label unless one is given; null takes it out)}"#).asks_when(attendees_given),
         CommandSpec::new("reminders.list", "Reminders", "File › Reminders", |s, _| {
             let now = s.clock.now;
             Ok(json!(s
@@ -573,9 +573,14 @@ pub(super) fn event_from(s: &Session, v: &Value, mut e: quatrelle_model::ical::C
         e.webex_id = Some(id).filter(|id| !id.is_empty()).map(str::to_string);
     }
     // The Talk meeting made for it (`talk.createMeeting`'s answer, its link); "" takes it out.
+    // Only the appointment's own meeting or one made in this session: a link brought from
+    // anywhere else would make Quatrelle act on a conversation nobody asked it to follow.
     if let Some(link) = p::str(v, "talkLink") {
         if !link.is_empty() && quatrelle_model::talk_link_parts(link).is_none() {
             return Err(CmdError::Params("`talkLink` is not a Talk meeting's link (https://…/call/…)".into()));
+        }
+        if !link.is_empty() && e.talk_link.as_deref() != Some(link) && !s.talk.sent.contains_key(link) {
+            return Err(CmdError::Params("`talkLink` is neither this appointment's Talk meeting nor one talk.createMeeting made".into()));
         }
         e.talk_link = Some(link).filter(|l| !l.is_empty()).map(str::to_string);
     }
