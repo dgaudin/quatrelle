@@ -89,6 +89,8 @@ pub struct Data {
     /// The one bearer token taken, as the fake issuer gave it out (grommunio's modes): a
     /// `Bearer` with another token is refused.
     pub bearer_expected: Option<String>,
+    /// The EWS address the Autodiscover answer names, when it isn't this server's own.
+    pub ews_url_said: Option<String>,
     /// The first bearer request is refused once with `error="invalid_token"`, then taken.
     pub bearer_refuse_once: bool,
     /// The first bearer request carrying this operation (its body has `<m:Op`) is refused once
@@ -525,6 +527,7 @@ impl Default for Data {
             no_auth: Vec::new(),
             bearer: false,
             bearer_expected: None,
+            ews_url_said: None,
             bearer_refuse_once: false,
             bearer_refuse_op: None,
             bearer_op_refusals: 0,

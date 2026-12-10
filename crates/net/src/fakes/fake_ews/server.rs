@@ -260,7 +260,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             let (url, pf, hierarchy) = {
                 let d = shared.lock().unwrap();
-                (d.url.clone(), d.pf_mailbox.clone(), d.pf_hierarchy.clone())
+                (d.ews_url_said.clone().unwrap_or_else(|| d.url.clone()), d.pf_mailbox.clone(), d.pf_hierarchy.clone())
             };
             // The public folder mailbox, asked for by its GUID: its address.
             let asked = doc.find("EMailAddress").map(|e| e.text.clone()).unwrap_or_default();

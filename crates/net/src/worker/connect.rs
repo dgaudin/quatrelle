@@ -67,7 +67,7 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
     }
     // An OpenID Connect account's token goes to its own autodiscover host only, as a bearer.
     let found = if acc.oauth.as_deref() == Some("oidc") {
-        crate::ews::autodiscover_bearer(&acc.email, &secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?
+        crate::ews::autodiscover_bearer(&acc.email, secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?
     } else {
         crate::ews::autodiscover_as(&acc.email, user, secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?
     };

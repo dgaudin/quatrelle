@@ -442,3 +442,79 @@ fn no_token_reaches_a_log_or_a_file() {
     drop(tap);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// The Autodiscover address the test's fake answers on, for `address`.
+fn test_base(server: &Server, address: &str) -> String {
+    let port = crate::http::Url::parse(&server.url).unwrap().port;
+    let url = format!("http://127.0.0.1:{port}/autodiscover/autodiscover.xml");
+    crate::ews::TEST_BASES.lock().unwrap().push((address.to_string(), vec![url.clone()]));
+    url
+}
+
+/// A bearer Autodiscover asks only the account's `autodiscover.<domain>` host — never the
+/// domain's plain address — and the token goes there alone.
+#[test]
+fn a_bearer_autodiscover_only_asks_the_autodiscover_host() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    let server = serve(d);
+    let data = server.data.clone();
+    test_base(&server, "ana@example.org");
+    let trust = trusting(&["127.0.0.1"]);
+    let found = crate::ews::autodiscover_bearer("ana@example.org", "the-token", None, None, &trust).unwrap();
+    assert_eq!(found, server.url, "the fake's own address, over the test loopback");
+    let d = data.lock().unwrap();
+    assert_eq!(d.authorizations.len(), 1, "one question: {:?}", d.calls);
+    assert!(d.hosts.iter().all(|h| h.starts_with("127.0.0.1")), "never the domain's plain address: {:?}", d.hosts);
+    assert_eq!(d.bearer_seen, vec!["the-token".to_string()], "the token went to the autodiscover host only");
+}
+
+/// An EWS address on another domain is asked about before any token goes there, and no request
+/// with the token ever reaches it.
+#[test]
+fn an_ews_address_on_another_domain_is_asked_before_any_token() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    d.ews_url_said = Some("https://mail.elsewhere.example/EWS/Exchange.asmx".into());
+    let server = serve(d);
+    let data = server.data.clone();
+    test_base(&server, "elsewhere@example.org");
+    let trust = trusting(&["127.0.0.1"]);
+    let e = crate::ews::autodiscover_bearer("elsewhere@example.org", "the-token", None, None, &trust).unwrap_err();
+    assert!(matches!(e, NetError::Untrusted { ref site } if site == "elsewhere.example"), "{e:?}");
+    let d = data.lock().unwrap();
+    assert_eq!(d.authorizations.len(), 1);
+    assert!(d.hosts.iter().all(|h| h.starts_with("127.0.0.1")), "no request went to elsewhere.example: {:?}", d.hosts);
+    assert_eq!(d.bearer_seen, vec!["the-token".to_string()], "the token stayed on the autodiscover host");
+}
+
+/// An EWS address over plain http is refused outright, without a question.
+#[test]
+fn an_ews_address_over_http_is_refused() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    d.ews_url_said = Some("http://mail.example.org/EWS/Exchange.asmx".into());
+    let server = serve(d);
+    test_base(&server, "plainhttp@example.org");
+    let trust = trusting(&["127.0.0.1"]);
+    let e = crate::ews::autodiscover_bearer("plainhttp@example.org", "the-token", None, None, &trust).unwrap_err();
+    assert!(!matches!(e, NetError::Untrusted { .. }), "no question for http: {e:?}");
+    assert!(matches!(e, NetError::No(_)), "{e:?}");
+}
+
+/// An EWS address on a subdomain of the account's domain is taken without a question.
+#[test]
+fn an_ews_address_on_a_subdomain_is_taken() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    d.ews_url_said = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+    let server = serve(d);
+    test_base(&server, "sub@example.org");
+    let trust = trusting(&["127.0.0.1"]);
+    let found = crate::ews::autodiscover_bearer("sub@example.org", "the-token", None, None, &trust).unwrap();
+    assert_eq!(found, "https://mail.example.org/EWS/Exchange.asmx");
+}
