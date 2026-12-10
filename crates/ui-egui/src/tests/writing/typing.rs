@@ -66,8 +66,9 @@ fn alt_codes_type_their_characters() {
     alt_frame(&ctx, &mut a, cut);
     alt_frame(&ctx, &mut a, vec![Event::ModifiersChanged(Modifiers::ALT), Event::ModifiersChanged(Modifiers::NONE)]);
     frame(&ctx, &mut a, vec![]);
-    // (the Tab is the editor's; with the rest of the code dropped, as Windows drops it)
-    assert!(body_text(&a).ends_with("ÉÈÇé\t") && !body_text(&a).contains('╔'), "nothing more: {:?}", body_text(&a));
+    // (the Tab is the editor's; with the rest of the code dropped, as Windows drops it; typed
+    // from the text's start, above the signature, #436)
+    assert!(body_text(&a).starts_with("ÉÈÇé\t") && !body_text(&a).contains('╔'), "nothing more: {:?}", body_text(&a));
     // A code spread over two frames (Alt held across them).
     let both = code("0199", Some("Ç"));
     let (first, second) = both.split_at(4);
@@ -75,7 +76,7 @@ fn alt_codes_type_their_characters() {
     alt_frame(&ctx, &mut a, first.to_vec());
     alt_frame(&ctx, &mut a, second.to_vec());
     frame(&ctx, &mut a, vec![]);
-    assert!(body_text(&a).ends_with("ÉÈÇé\tÇ"), "{:?}", body_text(&a));
+    assert!(body_text(&a).starts_with("ÉÈÇé\tÇ"), "{:?}", body_text(&a));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -98,4 +99,57 @@ fn in_the_browser_quatrelles_keys_are_its_own() {
     assert!(!claims("e", true, true, false, false), "AltGr+E types €");
     assert!(!claims("Unidentified", true, false, false, false));
     assert!(!claims("", true, false, false, false));
+}
+
+/// Issue #436: Tab from Subject put the cursor at the end of the text, under the signature in a
+/// new message and under the quote in a reply, where egui's text box starts one it gains with
+/// the keyboard. It's at the text's start, where the window puts it opening in the text, so
+/// what's typed comes first.
+#[test]
+fn tab_from_the_subject_starts_at_the_texts_top() {
+    const SIZE: egui::Vec2 = egui::vec2(1280.0, 900.0);
+    for reply in [false, true] {
+        let (mut a, dir) = app(if reply { "tab-to-text-reply" } else { "tab-to-text-new" });
+        a.session.prefs.new_mail_window = false;
+        let ctx = egui::Context::default();
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+        if reply {
+            a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+            let k = a.session.list.first().map(|m| m.key.clone()).unwrap();
+            a.run("list.open", json!({"key": k.to_id()}));
+            a.run("mail.reply", json!({}));
+        } else {
+            a.run("mail.new", json!({}));
+        }
+        for _ in 0..3 {
+            frame_sized(&ctx, &mut a, vec![], SIZE);
+        }
+        let before = a.session.compose.as_ref().expect("written").body.clone();
+        assert!(!before.trim().is_empty(), "reply {reply}: a signature or a quote below: {before:?}");
+        // The subject's box: the single-line input on the row of the form's "Subject" label.
+        let label_at = text_at(&frame_shapes(&ctx, &mut a, vec![], SIZE), "Subject").unwrap_or_else(|| panic!("reply {reply}: the Subject label"));
+        ctx.enable_accesskit();
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+        let r = nodes
+            .iter()
+            .filter(|(_, n)| n.role() == egui::accesskit::Role::TextInput)
+            .find_map(|(_, n)| {
+                let b = n.bounds()?;
+                ((b.y0..=b.y1).contains(&(label_at.y as f64)) && b.x0 > label_at.x as f64).then_some(b)
+            })
+            .unwrap_or_else(|| panic!("reply {reply}: the subject's box"));
+        let at = egui::pos2(((r.x0 + r.x1) / 2.0) as f32, ((r.y0 + r.y1) / 2.0) as f32);
+        click_at(&ctx, &mut a, at, 1, SIZE);
+        frame_sized(&ctx, &mut a, vec![key(Key::Tab, Modifiers::NONE)], SIZE);
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+        frame_sized(&ctx, &mut a, vec![Event::Text("Hi Ana".into())], SIZE);
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+        let c = a.session.compose.as_ref().expect("written");
+        assert!(!c.subject.contains("Hi Ana"), "reply {reply}: typed in the text, not the subject: {:?}", c.subject);
+        assert!(c.body.starts_with("Hi Ana"), "reply {reply}: at the text's top: {:?}", c.body);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

@@ -700,6 +700,9 @@ pub(crate) fn body(
         .frame(egui::Frame::NONE)
         .hint_text(hint)
         .lock_focus(true)
+        // Come to with Tab, its cursor at the text's start, as the window opening in it puts it:
+        // egui's put it at the end, under the signature or the quote (#436).
+        .cursor_at_end(false)
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
         .desired_rows(if ed.in_quote { 1 } else { 4 });
