@@ -196,6 +196,7 @@ mod meetings;
 mod notes;
 mod recurrence;
 mod showing;
+mod talk;
 mod writing;
 mod zones;
 

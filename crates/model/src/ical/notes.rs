@@ -417,10 +417,10 @@ pub fn launchable_link(url: &str) -> bool {
     url.len() <= 2048 && !url.chars().any(|c| c.is_whitespace() || c.is_control()) && web_host_and_path(url).is_some()
 }
 
-/// Whether a web address joins an online meeting: Microsoft Teams, Zoom, Google Meet, Webex,
+/// Whether a web address joins an online meeting: Nextcloud Talk, Microsoft Teams, Zoom, Google Meet, Webex,
 /// GoTo Meeting, Jitsi, Whereby, Skype.
 pub fn is_meeting_link(url: &str) -> bool {
-    if is_teams_link(url) {
+    if is_teams_link(url) || crate::talk_link_parts(url).is_some() {
         return true;
     }
     let Some((host, path)) = web_host_and_path(url) else { return false };

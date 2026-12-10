@@ -209,6 +209,7 @@ pub(super) fn read(e: &mut CalEvent, name: &str, value: &str, said: &mut bool) -
         }
         "X-MICROSOFT-DISALLOW-COUNTER" => e.no_new_times = value.trim().eq_ignore_ascii_case("TRUE"),
         "X-QUATRELLE-WEBEX-ID" => e.webex_id = Some(value.trim()).filter(|v| valid_webex_id(v)).map(str::to_string),
+        "X-QUATRELLE-TALK-LINK" => e.talk_link = Some(value.trim()).filter(|v| crate::talk_link_parts(v).is_some()).map(str::to_string),
         "X-QUATRELLE-TEAMS-ID" => e.teams_meeting_id = Some(value.trim()).filter(|v| valid_teams_meeting_id(v)).map(str::to_string),
         _ => return false,
     }
@@ -239,6 +240,9 @@ pub(super) fn lines(e: &CalEvent) -> Vec<String> {
     }
     if let Some(id) = e.webex_id.as_deref().filter(|id| valid_webex_id(id)) {
         out.push(format!("X-QUATRELLE-WEBEX-ID:{id}"));
+    }
+    if let Some(link) = e.talk_link.as_deref().filter(|l| crate::talk_link_parts(l).is_some()) {
+        out.push(format!("X-QUATRELLE-TALK-LINK:{link}"));
     }
     if let Some(id) = e.teams_meeting_id.as_deref().filter(|id| valid_teams_meeting_id(id)) {
         out.push(format!("X-QUATRELLE-TEAMS-ID:{id}"));

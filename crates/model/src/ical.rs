@@ -182,6 +182,10 @@ pub struct CalEvent {
     /// file and never sent in an invitation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webex_id: Option<String>,
+    /// The link of the Nextcloud Talk meeting made for it (`X-QUATRELLE-TALK-LINK`), kept in the
+    /// event's own file and never sent in an invitation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk_link: Option<String>,
     /// The id Graph gave the Teams meeting made for it (`X-QUATRELLE-TEAMS-ID`), kept in the
     /// event's own file and never sent in an invitation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -593,6 +597,7 @@ pub fn parse_in(text: &str, local: crate::zone::Zone) -> ICalendar {
     if cal.method.is_some() {
         for e in &mut cal.events {
             e.webex_id = None;
+            e.talk_link = None;
             e.teams_meeting_id = None;
         }
     }
