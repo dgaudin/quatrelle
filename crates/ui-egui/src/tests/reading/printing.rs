@@ -498,6 +498,26 @@ fn a_print_preview_made_again_writes_over_the_last() {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&first).unwrap().permissions().mode() & 0o777, 0o400, "still read-only: {first:?}");
     }
+    // Windows: a viewer still holding the last (open to read, others let read only) can't have
+    // it written over: the preview goes into a numbered folder beside it, and once the viewer
+    // lets it go, the next is written where the first was again.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        assert!(std::fs::metadata(&first).unwrap().permissions().readonly(), "handed over read-only: {first:?}");
+        const FILE_SHARE_READ: u32 = 1;
+        let viewer = std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&first).unwrap();
+        a.act(crate::Action::PrintPreview);
+        let beside = asked.borrow().opened.last().cloned().expect("opened while the viewer has the last");
+        assert_eq!(beside.parent().and_then(|d| d.file_name()), Some(std::ffi::OsStr::new("1")), "{beside:?}");
+        assert_eq!(beside.parent().and_then(|d| d.parent()), first.parent(), "beside the first: {beside:?}");
+        assert_eq!(beside.file_name(), first.file_name());
+        assert!(std::fs::read(&beside).unwrap().starts_with(b"%PDF-"), "{beside:?}");
+        drop(viewer);
+        a.act(crate::Action::PrintPreview);
+        assert_eq!(asked.borrow().opened.last(), Some(&first), "the viewer closed: where it was again");
+        std::fs::remove_file(&beside).unwrap();
+    }
     std::fs::remove_file(&first).unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }
