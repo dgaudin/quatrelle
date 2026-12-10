@@ -20,7 +20,14 @@ use super::*;
 
 mod federation;
 mod messages;
+mod outbox;
+mod reading;
+mod requests;
 mod rooms;
+mod store;
+pub(crate) mod worker;
+#[cfg(test)]
+mod worker_tests;
 
 pub use federation::invitations_of;
 pub use messages::{Ask, Page, messages_of};

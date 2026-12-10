@@ -46,7 +46,7 @@ pub(in crate::worker) struct NextcloudJobs {
     calls: Option<Sender<Job>>,
     /// The sign-ins waiting on the browser, by account: set, the flag stops one at its next poll.
     sign_ins: HashMap<String, Arc<AtomicBool>>,
-    client: Client,
+    pub(in crate::worker) client: Client,
     polling: Polling,
 }
 

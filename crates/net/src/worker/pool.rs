@@ -12,6 +12,7 @@ mod importing;
 #[cfg(test)]
 pub(super) use importing::{kept, said_copied};
 mod llm;
+pub(super) mod talk;
 pub(super) mod teams;
 
 /// What the edit writer's thread is handed, in order.
@@ -127,6 +128,8 @@ impl Pool {
             search: Arc::new(AtomicU64::new(0)),
             imports: Arc::default(),
             teams: None,
+            talk: HashMap::new(),
+            talk_locks: HashMap::new(),
             #[cfg(test)]
             teams_test: teams::Test::default(),
             #[cfg(test)]
@@ -341,8 +344,7 @@ impl Pool {
             | Job::TalkUpdate { .. }
             | Job::TalkDelete { .. }) => self.nextcloud(j),
             Job::Teams { job } => self.teams_job(job),
-            // Served by the Talk worker, task 5: until then a Talk job is dropped.
-            Job::Talk { .. } => {}
+            Job::Talk { job } => self.talk_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
                 let raw = self.seal(&account, raw.0);
                 let account = account.id;
@@ -366,6 +368,9 @@ impl Pool {
                 // Teams too: its worker asks nothing while it's on.
                 if let Some(teams) = &self.teams {
                     teams.work_offline(on);
+                }
+                for talk in self.talk.values() {
+                    talk.work_offline(on);
                 }
                 if on {
                     let ids: Vec<String> = self.workers.keys().cloned().collect();
@@ -406,6 +411,8 @@ impl Pool {
                 }
             }
             Job::Remove { account } => {
+                // Its conversations' copy goes with it.
+                self.talk_stop(&account, true);
                 self.stop(&account);
                 self.forget(&account);
             }

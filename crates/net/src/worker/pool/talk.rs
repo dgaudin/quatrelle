@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The pool: Talk's jobs. Each account with a Nextcloud server has a worker of its own, a thread
+//! named `talk` (`protocols/nextcloud/chat/worker.rs`), started by its `Start` and ended by its
+//! `Stop`, at most [`MAX_SERVERS`] of them. Nothing runs until asked. The worker signs in with
+//! what the keychain keeps for the account's server (the way the other Nextcloud jobs do), asked
+//! again for every request.
+//!
+//! A worker whose copy another worker still has open (the same account stopped and started again)
+//! waits for the first to end before it opens it. A job for an account that has no worker is
+//! answered where an answer is waited for, and dropped where it isn't.
+
+use quatrelle_model::pim::talk::{self, MAX_SERVERS};
+use quatrelle_model::pim::teams::Status;
+use quatrelle_model::valid_nextcloud_base;
+
+use super::*;
+use crate::nextcloud::chat_worker::{self as worker, Clock, Connect, Deps, System, Timing};
+
+impl Pool {
+    pub(super) fn talk_job(&mut self, job: talk::Job) {
+        match job {
+            talk::Job::Start { account, base, user } => self.talk_start(account, &base, &user),
+            talk::Job::Stop { account, forget } => self.talk_stop(&account, forget),
+            job => {
+                let account = account_of(&job).to_string();
+                let handed = self.talk.get(&account).map(|h| h.submit(job.clone()));
+                match handed {
+                    Some(true) => {}
+                    other => {
+                        // The worker ended on its own: it starts again with the next `Start`.
+                        if other == Some(false) {
+                            self.talk.remove(&account);
+                        }
+                        if let Some(event) = unanswered(&job) {
+                            self.sink.emit(Event::Talk { event });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn talk_status(&self, account: String, why: &str) {
+        let status = Status::Failed { why: why.to_string() };
+        self.sink.emit(Event::Talk { event: talk::Event::Status { account, status } });
+    }
+
+    fn talk_start(&mut self, account: String, base: &str, user: &str) {
+        let Some(base) = valid_nextcloud_base(base).filter(|_| !user.is_empty()) else {
+            return self.talk_status(account, "This account has no Nextcloud server to sign in to");
+        };
+        if let Some(h) = self.talk.get(&account) {
+            if h.base == base && h.user == user && h.submit(talk::Job::Start { account: account.clone(), base: base.clone(), user: user.to_string() })
+            {
+                return;
+            }
+            // Another server or user, or a worker that ended: this one goes, the new one comes.
+            self.talk_stop(&account, false);
+        }
+        if self.talk.len() >= MAX_SERVERS {
+            return self.talk_status(account, "Too many servers are in use");
+        }
+        // The account's sign-in is the one the job names: its server and its login.
+        let mut config = self.configs.get(&account).cloned().unwrap_or_else(|| AccountConfig { id: account.clone(), ..AccountConfig::default() });
+        config.nextcloud = Some(base.clone());
+        config.nextcloud_user = Some(user.to_string());
+        let (creds, client) = (self.creds.clone(), self.nextcloud_jobs.client.clone());
+        let connect: Connect = Arc::new(move || client(&config, creds.clone()));
+        let sink = self.sink.clone();
+        let emit: worker::Emit = Arc::new(move |event| sink.emit(Event::Talk { event }));
+        let clock: Arc<dyn Clock> = Arc::new(System::new());
+        let deps = Deps { store: self.store.clone(), emit, connect, clock, timing: Timing::default() };
+        let lock = self.talk_locks.entry(account.clone()).or_default().clone();
+        let (handle, work) = worker::start(deps, &account, &base, user, lock);
+        if let Err(e) = self.own_thread("talk", work) {
+            log::warn!("{account}: talk: the worker didn't start: {e}");
+            return self.talk_status(account, "Conversations couldn't start; try again");
+        }
+        if self.offline {
+            handle.work_offline(true);
+        }
+        self.talk.insert(account, handle);
+    }
+
+    /// End the account's worker, and its copy too when `forget`.
+    pub(super) fn talk_stop(&mut self, account: &str, forget: bool) {
+        let ended = match self.talk.remove(account) {
+            Some(h) => h.submit(talk::Job::Stop { account: account.to_string(), forget }),
+            None => false,
+        };
+        if !forget || ended {
+            return;
+        }
+        // No worker to do it: the copy of the server and user the account names, unless a worker
+        // that is ending still holds it (its own `Stop` deletes it).
+        let Some(c) = self.configs.get(account) else { return };
+        let (Some(base), Some(user)) = (c.nextcloud.as_deref().and_then(valid_nextcloud_base), c.nextcloud_user.as_deref()) else { return };
+        let lock = self.talk_locks.entry(account.to_string()).or_default().clone();
+        if let Ok(_free) = lock.try_lock() {
+            worker::forget(&self.store, &base, user);
+        }
+    }
+}
+
+/// The account a job is for.
+fn account_of(job: &talk::Job) -> &str {
+    use talk::Job::*;
+    match job {
+        Start { account, .. }
+        | Stop { account, .. }
+        | Open { account, .. }
+        | Older { account, .. }
+        | Send { account, .. }
+        | Retry { account, .. }
+        | Discard { account, .. }
+        | MarkRead { account, .. }
+        | Create { account, .. }
+        | Invitation { account, .. }
+        | Download { account, .. }
+        | Attach { account, .. } => account,
+    }
+}
+
+/// The answer to a job that no worker will make: what waits for one is told "not now".
+fn unanswered(job: &talk::Job) -> Option<talk::Event> {
+    let why = || "Conversations aren't running for this account".to_string();
+    match job {
+        talk::Job::Create { account, ask, .. } => Some(talk::Event::Created { account: account.clone(), ask: *ask, created: Err(why()) }),
+        talk::Job::Invitation { account, id, .. } => Some(talk::Event::Answered { account: account.clone(), id: *id, error: Some(why()) }),
+        talk::Job::Download { account, ask, .. } => Some(talk::Event::Downloaded { account: account.clone(), ask: *ask, result: Err(why()) }),
+        talk::Job::Attach { account, ask, .. } => Some(talk::Event::Attached { account: account.clone(), ask: *ask, error: Some(why()) }),
+        _ => None,
+    }
+}

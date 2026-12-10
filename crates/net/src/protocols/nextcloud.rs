@@ -24,6 +24,7 @@ use crate::http::{self, Request, Response, Url, form, pct};
 mod chat;
 mod talk;
 
+pub(crate) use chat::worker as chat_worker;
 pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, rooms_of, talk_reference};
 
 /// The longest status (`status.php`) read.

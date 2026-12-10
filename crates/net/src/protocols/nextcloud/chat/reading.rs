@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Reading the messages of a room: the open room's, what came to the rooms between two listings, and the wait on the room open.
+
+use std::sync::atomic::Ordering;
+
+use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::Event;
+use quatrelle_model::pim::teams::ChatMessage;
+
+use super::store::{PAGE, id_of};
+use super::worker::{CATCH_UP, MAX_POLLS, Msg, Poll, Worker, short};
+use super::{Ask, Page};
+use crate::worker::connect::fenced;
+
+impl Worker {
+    // ---- the messages ----
+
+    /// Messages of a room that came after what the copy has: kept, and told as news. The first of a
+    /// room is told only for what came after its copy was caught up (a room new to the copy: its
+    /// last message). One that isn't new — the copy has it — is passed over, so a message comes
+    /// whichever way is once only.
+    pub(super) fn arrived(&mut self, token: &str, messages: Vec<ChatMessage>) {
+        let Some(rec) = self.rooms.get(token) else { return };
+        let (newest, seen) = (rec.newest, rec.seen_activity);
+        let kept = self.keep(token, messages);
+        let told: Vec<ChatMessage> = if newest > 0 {
+            kept
+        } else if seen > 0 {
+            kept.into_iter().filter(|m| m.created > seen.saturating_mul(1000)).collect()
+        } else {
+            kept.last().cloned().into_iter().collect()
+        };
+        if !told.is_empty() {
+            self.emit(Event::News { account: self.account.clone(), room: token.to_string(), messages: told });
+        }
+    }
+
+    /// `messages` put at the copy's tail; those that were new, oldest first.
+    pub(super) fn keep(&mut self, token: &str, messages: Vec<ChatMessage>) -> Vec<ChatMessage> {
+        let Some(rec) = self.rooms.get_mut(token) else { return Vec::new() };
+        let count = messages.len();
+        let mut r = rec.clone();
+        r.seen_activity = r.seen_activity.max(messages.iter().map(|m| m.created / 1000).max().unwrap_or(0));
+        if r.pages.is_empty() {
+            r.more_before = count >= PAGE;
+        }
+        match self.copy.append(&mut r, messages.clone()) {
+            Ok(kept) => {
+                *rec = r;
+                kept
+            }
+            Err(e) => {
+                log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+                let mut fresh: Vec<ChatMessage> = messages.into_iter().filter(|m| id_of(m) > rec.newest).collect();
+                fresh.sort_by_key(id_of);
+                fresh.dedup_by_key(|m| id_of(m));
+                rec.newest = fresh.last().map_or(rec.newest, id_of);
+                fresh
+            }
+        }
+    }
+
+    /// The open room's messages, read up to now: from where the copy stops, or its last page.
+    pub(super) fn open_room(&mut self) {
+        let Some(open) = self.open.as_ref().filter(|o| !o.loaded) else { return };
+        let (token, focused) = (open.token.clone(), open.focused);
+        let Some(rec) = self.rooms.get(&token) else { return };
+        let newest = rec.newest;
+        let Some(n) = self.client() else { return };
+        let limit = u32::try_from(PAGE).unwrap_or(100);
+        let ask = if newest > 0 {
+            Ask { future: true, last_known: Some(newest), timeout: 0, limit, status_update: focused, ..Ask::default() }
+        } else {
+            Ask { future: false, limit, status_update: focused, ..Ask::default() }
+        };
+        match n.talk_messages(&token, &ask) {
+            Err(NextcloudError::Gone) => self.gone(&token),
+            Err(e) => self.trouble(&e),
+            Ok(page) => {
+                self.succeeded();
+                let full_page = page.messages.len() >= PAGE;
+                if page.lobby {
+                    if let Some(o) = self.open.as_mut() {
+                        (o.loaded, o.lobby) = (true, true);
+                    }
+                } else if newest > 0 {
+                    self.arrived(&token, page.messages);
+                    // A full page: there may be more after it.
+                    self.again |= full_page;
+                    if let Some(o) = self.open.as_mut() {
+                        o.loaded = !full_page;
+                    }
+                } else {
+                    let kept = self.keep(&token, page.messages);
+                    let more_before = self.rooms.get(&token).is_some_and(|r| r.more_before);
+                    self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages: kept, older: false, more_before });
+                    if let Some(o) = self.open.as_mut() {
+                        o.loaded = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Rooms whose activity is past the copy's, read for what is new: at most [`CATCH_UP`] a turn.
+    pub(super) fn catch_up(&mut self) {
+        let waited_on = self.poll.is_some().then(|| self.open.as_ref().map(|o| o.token.clone())).flatten();
+        let mut due: Vec<(i64, String)> = self
+            .rooms
+            .values()
+            .filter(|r| r.room.last_activity > r.seen_activity || self.dirty.contains(&r.room.token))
+            .filter(|r| waited_on.as_deref() != Some(r.room.token.as_str()))
+            .map(|r| (r.room.last_activity, r.room.token.clone()))
+            .collect();
+        due.sort_by(|a, b| b.cmp(a));
+        self.again |= due.len() > CATCH_UP;
+        for (_, token) in due.into_iter().take(CATCH_UP) {
+            if self.blocked() {
+                break;
+            }
+            self.catch_one(&token);
+        }
+    }
+
+    pub(super) fn catch_one(&mut self, token: &str) {
+        let Some(rec) = self.rooms.get(token).cloned() else { return };
+        let Some(n) = self.client() else { return };
+        let limit = u32::try_from(PAGE).unwrap_or(100);
+        let ask = if rec.newest > 0 {
+            Ask { future: true, last_known: Some(rec.newest), timeout: 0, limit, ..Ask::default() }
+        } else {
+            Ask { future: false, limit, ..Ask::default() }
+        };
+        match n.talk_messages(token, &ask) {
+            Err(NextcloudError::Gone) => self.gone(token),
+            Err(e) => self.trouble(&e),
+            Ok(page) => {
+                self.succeeded();
+                // More than a page after the copy: the rest is for the next turn.
+                let more = rec.newest > 0 && page.messages.len() >= PAGE;
+                self.arrived(token, page.messages);
+                if more {
+                    self.again = true;
+                } else {
+                    self.dirty.remove(token);
+                    if let Some(r) = self.rooms.get_mut(token) {
+                        r.seen_activity = r.seen_activity.max(rec.room.last_activity);
+                        let _ = self.copy.put_rooms(std::slice::from_ref(r));
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- the wait on the open room ----
+
+    pub(super) fn start_poll(&mut self) {
+        let Some(open) = self.open.as_ref().filter(|o| o.loaded && !o.lobby) else { return };
+        let now = self.now();
+        if self.poll.is_some() || now < self.poll_next || self.polls.load(Ordering::SeqCst) >= MAX_POLLS {
+            return;
+        }
+        let (token, focused) = (open.token.clone(), open.focused);
+        let Some(newest) = self.rooms.get(&token).map(|r| r.newest) else { return };
+        let Some(n) = self.client() else { return };
+        self.poll_gen += 1;
+        let generation = self.poll_gen;
+        let ask = Ask {
+            future: true,
+            last_known: Some(newest),
+            timeout: self.d.timing.wait,
+            limit: u32::try_from(PAGE).unwrap_or(100),
+            status_update: focused,
+            keep_notifications: false,
+        };
+        let (tx, polls, room) = (self.tx.clone(), self.polls.clone(), token);
+        polls.fetch_add(1, Ordering::SeqCst);
+        let spawned = std::thread::Builder::new().name("talk-wait".into()).spawn(move || {
+            let result = fenced(|| n.talk_messages(&room, &ask)).unwrap_or_else(|| Err(NextcloudError::Failed("The answer couldn't be read".into())));
+            polls.fetch_sub(1, Ordering::SeqCst);
+            let _ = tx.send(Msg::Polled { generation, token: room, result });
+        });
+        match spawned {
+            Ok(_) => self.poll = Some(Poll { generation, started: now }),
+            Err(e) => {
+                self.polls.fetch_sub(1, Ordering::SeqCst);
+                log::warn!("{}: talk: no thread for the wait: {e}", self.account);
+                self.poll_next = now + self.d.timing.list;
+            }
+        }
+    }
+
+    /// A wait of a room ended.
+    pub(super) fn polled(&mut self, generation: u64, token: &str, result: Result<Page, NextcloudError>) {
+        let started = self.poll.as_ref().filter(|p| p.generation == generation).map(|p| p.started);
+        if started.is_some() {
+            self.poll = None;
+        }
+        let now = self.now();
+        match result {
+            Ok(page) => {
+                self.succeeded();
+                if page.lobby {
+                    if let Some(o) = self.open.as_mut().filter(|o| o.token == token) {
+                        o.lobby = true;
+                    }
+                } else if !page.messages.is_empty() {
+                    self.arrived(token, page.messages);
+                    self.poll_next = now;
+                } else if let Some(started) = started {
+                    self.poll_next = now.max(started + self.d.timing.poll_gap);
+                }
+            }
+            Err(NextcloudError::Gone) => self.gone(token),
+            Err(e) => self.trouble(&e),
+        }
+    }
+}

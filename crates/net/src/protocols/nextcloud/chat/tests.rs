@@ -305,3 +305,16 @@ fn a_public_room_is_made_and_the_capabilities_say_the_chat_is_there() {
     server.data.lock().unwrap().chat.max_length = 1000;
     assert_eq!(n.capabilities().unwrap().max_length, 1000);
 }
+
+#[test]
+fn a_message_is_markdown_unless_the_server_says_it_is_not() {
+    let body = |flag: &str| {
+        format!(
+            r#"{{"ocs":{{"meta":{{"statuscode":200}},"data":[{{"id":5,"timestamp":1793520000,"message":"**x**",{flag}"actorType":"users","actorId":"bob"}}]}}}}"#
+        )
+    };
+    let plain = |flag: &str| messages_of(body(flag).as_bytes(), "abc123").unwrap()[0].body.plain();
+    assert_eq!(plain(""), "x");
+    assert_eq!(plain(r#""markdown":true,"#), "x");
+    assert_eq!(plain(r#""markdown":false,"#), "**x**");
+}

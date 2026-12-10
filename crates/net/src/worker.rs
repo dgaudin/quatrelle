@@ -247,6 +247,10 @@ pub struct Pool {
     /// The Teams worker, started with the first of its jobs and kept for the pool's life: one
     /// worker, whatever is switched off or signed out meanwhile (`pool/teams.rs`).
     teams: Option<crate::teams::worker::Handle>,
+    /// Talk's workers, a thread for each account that has one (`pool/talk.rs`), and what keeps
+    /// two workers of one copy from running at once.
+    talk: HashMap<String, crate::nextcloud::chat_worker::Handle>,
+    talk_locks: HashMap<String, Arc<Mutex<()>>>,
     /// Tests: where the Teams worker is sent, and how many were started.
     #[cfg(test)]
     pub(crate) teams_test: pool::teams::Test,

@@ -730,6 +730,47 @@ fn the_pool_starts_the_teams_worker_at_its_first_job_and_keeps_the_one() {
     assert_eq!(p.teams_test.started, 1, "one worker for the pool's life");
 }
 
+/// Talk's jobs go to a worker for each account, started by its `Start` and ended by its `Stop`:
+/// the rooms the server lists are told, a stopped account's jobs get the answer "not running", and
+/// an address that isn't an `https` server's is refused.
+#[test]
+fn the_pool_runs_a_talk_worker_for_each_account_until_it_is_stopped() {
+    use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, LOGIN, Message};
+    use crate::nextcloud::Nextcloud;
+    use quatrelle_model::pim::talk;
+    use quatrelle_model::pim::teams::Status;
+    let room = ChatRoom { messages: vec![Message::said(1, "bob", "Hello")], ..ChatRoom::new("abc123", "Budget", 2) };
+    let server = fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms: vec![room], ..Chat::default() }, ..Data::default() });
+    let mut p = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
+    let base = server.base.clone();
+    p.nextcloud_jobs.client = Arc::new(move |_, _| Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))));
+    let job = |job| Job::Talk { job };
+    let events_until = |p: &Pool, done: &dyn Fn(&talk::Event) -> bool| {
+        let until = Instant::now() + Duration::from_secs(10);
+        let mut seen = Vec::new();
+        while Instant::now() < until && !seen.iter().any(|e| matches!(e, Event::Talk { event } if done(event))) {
+            seen.extend(p.wait(Duration::from_millis(50)));
+        }
+        seen
+    };
+    // Not a server: refused, and no thread.
+    p.submit(job(talk::Job::Start { account: "a1".into(), base: "http://plain.example".into(), user: "ana".into() }));
+    let seen = events_until(&p, &|e| matches!(e, talk::Event::Status { .. }));
+    assert!(seen.iter().any(|e| matches!(e, Event::Talk { event: talk::Event::Status { status: Status::Failed { .. }, .. } })), "{seen:?}");
+    assert!(p.talk.is_empty());
+    // A server: its rooms, then up to date.
+    p.submit(job(talk::Job::Start { account: "a1".into(), base: "https://cloud.example".into(), user: "ana".into() }));
+    let seen = events_until(&p, &|e| matches!(e, talk::Event::Status { status: Status::UpToDate, .. }));
+    assert!(seen.iter().any(|e| matches!(e, Event::Talk { event: talk::Event::Rooms { full: true, rooms, .. } } if rooms.len() == 1)), "{seen:?}");
+    assert_eq!(p.talk.len(), 1);
+    // Stopped, and its copy forgotten: a job for it is answered "not running".
+    p.submit(job(talk::Job::Stop { account: "a1".into(), forget: true }));
+    assert!(p.talk.is_empty());
+    p.submit(job(talk::Job::Create { account: "a1".into(), ask: 4, name: "Plan".into() }));
+    let seen = events_until(&p, &|e| matches!(e, talk::Event::Created { .. }));
+    assert!(seen.iter().any(|e| matches!(e, Event::Talk { event: talk::Event::Created { ask: 4, created: Err(_), .. } })), "{seen:?}");
+}
+
 /// F10: the system gives no thread for the Teams worker: each meeting's ask is answered all the
 /// same ("no connection"), for no window to wait for an answer that won't come; the status says it.
 #[test]

@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The messages going out. Each is kept in the copy (`outbox/<seq>.json`) before anything is sent,
+//! and goes one at a time, in the order they were made. A message is posted with a reference of
+//! its own; if the answer is lost (the connection cut, a server that took long), the room is
+//! looked through for that reference before the message is sent again, so it never comes twice.
+//! The message is marked as posted before the request goes: a worker that ended in between (the
+//! computer shut down) looks for it first when it starts again.
+
+use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::{Event, MAX_TEXT, row_id, valid_token};
+use quatrelle_model::pim::teams::{Block, BlockKind, ChatText, OutKind, OutState, Outgoing, Run, Unsent};
+use serde::{Deserialize, Serialize};
+
+use super::store::Copy;
+use super::talk_reference;
+use super::worker::{Worker, token_of};
+
+/// The most messages waiting to go out.
+pub(super) const MAX_OUTBOX: usize = 100;
+/// The longest id the engine gives a message.
+const MAX_LOCAL: usize = 256;
+/// The most sends tried in a turn.
+const BURST: usize = 20;
+
+/// A message going out, as the copy keeps it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct OutRecord {
+    pub(crate) seq: u64,
+    /// The room's token.
+    pub(crate) token: String,
+    pub(crate) local: String,
+    pub(crate) text: String,
+    /// What the server gives back with the message, to find it again.
+    pub(crate) reference: String,
+    /// The newest message the copy had when it was made: those after it are looked at.
+    pub(crate) since: i64,
+    pub(crate) state: OutState,
+    /// A request to send it went out (or may have): its answer may have been lost.
+    pub(crate) posted: bool,
+}
+
+fn key(seq: u64) -> String {
+    format!("outbox/{seq:020}.json")
+}
+
+impl Copy {
+    /// The outbox, in order: at most [`MAX_OUTBOX`], those that make sense.
+    pub(crate) fn outbox(&self) -> Vec<OutRecord> {
+        let mut names = self.names("outbox");
+        names.sort();
+        let mut all: Vec<OutRecord> = names
+            .iter()
+            .filter_map(|n| n.strip_suffix(".json").filter(|s| s.len() == 20 && s.bytes().all(|b| b.is_ascii_digit())))
+            .filter_map(|s| {
+                let r: OutRecord = serde_json::from_slice(&self.read(&format!("outbox/{s}.json"))?).ok()?;
+                let ok = format!("{:020}", r.seq) == s
+                    && valid_token(&r.token)
+                    && r.text.chars().count() <= MAX_TEXT
+                    && r.local.chars().count() <= MAX_LOCAL
+                    && r.reference.len() <= 64;
+                ok.then_some(r)
+            })
+            .take(MAX_OUTBOX)
+            .collect();
+        all.sort_by_key(|r| r.seq);
+        all
+    }
+
+    pub(crate) fn put_out(&self, r: &OutRecord) -> quatrelle_store::Result<()> {
+        let bytes = serde_json::to_vec(r).map_err(|source| quatrelle_store::StoreError::Json { path: "outbox".into(), source })?;
+        self.write(&[(key(r.seq), bytes)])
+    }
+
+    pub(crate) fn remove_out(&self, seq: u64) -> quatrelle_store::Result<()> {
+        self.remove(&key(seq))
+    }
+}
+
+/// A text as paragraphs, a line each.
+fn chat_text(text: &str) -> ChatText {
+    ChatText {
+        blocks: text
+            .split('\n')
+            .take(MAX_TEXT)
+            .map(|l| Block { kind: BlockKind::Paragraph, runs: vec![Run { text: l.to_string(), ..Run::default() }] })
+            .collect(),
+    }
+}
+
+impl Worker {
+    pub(super) fn load_outbox(&mut self) {
+        self.outbox = self.copy.outbox();
+        self.next_seq = self.outbox.iter().map(|r| r.seq).max().unwrap_or(0).saturating_add(1);
+        if !self.outbox.is_empty() {
+            self.emit_outbox(None);
+        }
+    }
+
+    fn outgoing(&self, r: &OutRecord) -> Outgoing {
+        Outgoing {
+            seq: r.seq,
+            local: r.local.clone(),
+            chat: row_id(&self.account, &r.token),
+            body: chat_text(&r.text),
+            mentions: Vec::new(),
+            what: OutKind::Send,
+            parts: Vec::new(),
+            state: r.state.clone(),
+        }
+    }
+
+    /// Where the messages going out stand; `extra`: one that isn't kept (refused as it came).
+    pub(super) fn emit_outbox(&self, extra: Option<Outgoing>) {
+        let mut outgoing: Vec<Outgoing> = self.outbox.iter().map(|r| self.outgoing(r)).collect();
+        outgoing.extend(extra);
+        self.emit(Event::Outbox { account: self.account.clone(), outgoing });
+    }
+
+    fn save_out(&self, r: &OutRecord) {
+        if let Err(e) = self.copy.put_out(r) {
+            log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
+        }
+    }
+
+    /// A message to send: kept, then sent in its turn. One that can't be is told as not sent.
+    pub(super) fn send_job(&mut self, room: &str, local: String, text: String) {
+        if self.outbox.iter().any(|r| r.local == local) {
+            return;
+        }
+        let token = token_of(room);
+        let refuse = |reason: Unsent| OutRecord {
+            seq: 0,
+            token: token.clone().unwrap_or_default(),
+            local: local.chars().take(MAX_LOCAL).collect(),
+            text: text.chars().take(MAX_TEXT).collect(),
+            reference: String::new(),
+            since: 0,
+            state: OutState::NotSent { reason, code: None },
+            posted: false,
+        };
+        let refused = if text.trim().is_empty() || token.is_none() {
+            Some(Unsent::Refused)
+        } else if text.chars().count() > MAX_TEXT {
+            Some(Unsent::TooLong)
+        } else if self.outbox.len() >= MAX_OUTBOX {
+            Some(Unsent::TooMany)
+        } else {
+            None
+        };
+        if let Some(reason) = refused {
+            let r = refuse(reason);
+            let shown = Outgoing { chat: row_id(&self.account, &r.token), ..self.outgoing(&r) };
+            return self.emit_outbox(Some(shown));
+        }
+        let Some(token) = token else { return };
+        let since = self.rooms.get(&token).map_or(0, |r| r.newest);
+        let r = OutRecord { seq: self.next_seq, token, local, text, reference: talk_reference(), since, state: OutState::Waiting, posted: false };
+        self.next_seq = self.next_seq.saturating_add(1);
+        self.save_out(&r);
+        self.outbox.push(r);
+        self.emit_outbox(None);
+    }
+
+    /// Send again what wasn't sent: it goes in its place in the order.
+    pub(super) fn retry_job(&mut self, local: &str) {
+        let Some(i) = self.outbox.iter().position(|r| r.local == local && matches!(r.state, OutState::NotSent { .. })) else { return };
+        self.outbox[i].state = OutState::Waiting;
+        let r = self.outbox[i].clone();
+        self.save_out(&r);
+        self.emit_outbox(None);
+    }
+
+    /// What wasn't sent, deleted.
+    pub(super) fn discard_job(&mut self, local: &str) {
+        let Some(i) = self.outbox.iter().position(|r| r.local == local && matches!(r.state, OutState::NotSent { .. })) else { return };
+        let r = self.outbox.remove(i);
+        if let Err(e) = self.copy.remove_out(r.seq) {
+            log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
+        }
+        self.emit_outbox(None);
+    }
+
+    /// The messages of a room that is gone can't be sent.
+    pub(super) fn room_left(&mut self, token: &str) {
+        let mut any = false;
+        for i in 0..self.outbox.len() {
+            if self.outbox[i].token == token && !matches!(self.outbox[i].state, OutState::NotSent { .. }) {
+                self.outbox[i].state = OutState::NotSent { reason: Unsent::Left, code: None };
+                let r = self.outbox[i].clone();
+                self.save_out(&r);
+                any = true;
+            }
+        }
+        if any {
+            self.emit_outbox(None);
+        }
+    }
+
+    fn not_sent(&mut self, seq: u64, reason: Unsent, code: Option<String>) {
+        let Some(i) = self.outbox.iter().position(|r| r.seq == seq) else { return };
+        self.outbox[i].state = OutState::NotSent { reason, code };
+        let r = self.outbox[i].clone();
+        self.save_out(&r);
+        self.emit_outbox(None);
+    }
+
+    /// It is there: out of the outbox. Its room is read at once for it.
+    fn delivered(&mut self, seq: u64) {
+        let Some(i) = self.outbox.iter().position(|r| r.seq == seq) else { return };
+        let r = self.outbox.remove(i);
+        if let Err(e) = self.copy.remove_out(r.seq) {
+            log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
+        }
+        self.dirty.insert(r.token);
+        self.emit_outbox(None);
+    }
+
+    /// The messages that are due, one at a time in their order, until one has to wait.
+    pub(super) fn sends(&mut self) {
+        for _ in 0..BURST {
+            let Some(r) = self.outbox.iter().find(|r| !matches!(r.state, OutState::NotSent { .. })).cloned() else { return };
+            if self.blocked() || !self.deliver(r) {
+                return;
+            }
+        }
+        self.again = true;
+    }
+
+    /// Send one; `false` when it goes on waiting (the server asked, or can't be reached).
+    fn deliver(&mut self, r: OutRecord) -> bool {
+        let Some(n) = self.client() else { return false };
+        if r.posted {
+            match n.talk_sent(&r.token, &r.reference, r.since) {
+                Ok(Some(_)) => {
+                    self.succeeded();
+                    self.delivered(r.seq);
+                    return true;
+                }
+                Ok(None) => self.succeeded(),
+                Err(NextcloudError::Gone) => {
+                    self.gone(&r.token);
+                    return true;
+                }
+                Err(e) => {
+                    self.trouble(&e);
+                    return false;
+                }
+            }
+        }
+        // Marked before the request goes: if the worker ends in it, the next one looks first.
+        if let Some(i) = self.outbox.iter().position(|o| o.seq == r.seq) {
+            self.outbox[i].posted = true;
+            let changed = self.outbox[i].state != OutState::Sending;
+            self.outbox[i].state = OutState::Sending;
+            let kept = self.outbox[i].clone();
+            self.save_out(&kept);
+            if changed {
+                self.emit_outbox(None);
+            }
+        }
+        match n.talk_send(&r.token, &r.text, &r.reference) {
+            Ok(_) => {
+                self.succeeded();
+                self.delivered(r.seq);
+            }
+            Err(NextcloudError::TooLong) => self.not_sent(r.seq, Unsent::TooLong, None),
+            Err(NextcloudError::Gone) => self.gone(&r.token),
+            Err(NextcloudError::Refused { status, .. }) if (400..500).contains(&status) => {
+                self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}")));
+            }
+            Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
+            Err(e) => {
+                self.trouble(&e);
+                return false;
+            }
+        }
+        true
+    }
+}

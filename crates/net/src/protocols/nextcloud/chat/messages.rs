@@ -164,7 +164,7 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
     let created = millis(v.get("timestamp"));
     let objects = objects_of(v.get("messageParameters"));
     let deleted = text(v.get("messageType")) == "comment_deleted";
-    let said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, true) };
+    let said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, markdown_of(v)) };
     let edited = Some(millis(v.get("lastEditTimestamp"))).filter(|at| *at > 0);
     Some(ChatMessage {
         id: id.to_string(),
@@ -181,6 +181,12 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         attachments: said.files,
         unshowable: false,
     })
+}
+
+/// Whether a message's text is Markdown: its `markdown` flag, true when the server doesn't say
+/// (a server before the flag writes Markdown).
+fn markdown_of(v: &Value) -> bool {
+    v.get("markdown").is_none_or(|m| flag(Some(m)))
 }
 
 /// The objects a message's `messageParameters` name (an object, `[]` when there are none): at
