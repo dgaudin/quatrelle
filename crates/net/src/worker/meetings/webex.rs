@@ -7,15 +7,15 @@
 
 use quatrelle_model::{WEBEX_REDIRECT_PORT, WebexError};
 
-use super::*;
 use crate::oauth;
 use crate::webex::{REFRESH_KEY, SECRET_KEY, Webex, keyring, provider};
+use crate::worker::*;
 
 /// How long the sign-in in the browser is waited for.
 const SIGN_IN_WAIT: Duration = Duration::from_secs(5 * 60);
 
 impl Pool {
-    pub(super) fn webex(&mut self, job: Job) {
+    pub(in crate::worker) fn webex(&mut self, job: Job) {
         match job {
             Job::WebexSignIn { client_id } => self.webex_sign_in(client_id),
             Job::SetWebexSecret { secret } => {

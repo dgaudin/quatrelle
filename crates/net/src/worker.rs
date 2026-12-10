@@ -320,6 +320,7 @@ mod changes;
 pub(crate) mod connect;
 mod dav;
 mod listening;
+mod meetings;
 mod opening;
 mod pgp;
 mod pool;
@@ -329,7 +330,6 @@ mod send;
 mod sizes;
 mod smime;
 mod sync;
-mod webex;
 
 #[cfg(test)]
 pub(crate) use changes::imap_set_subject;
