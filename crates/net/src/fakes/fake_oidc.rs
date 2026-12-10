@@ -34,6 +34,8 @@ pub(crate) struct Knobs {
     pub nonce_wrong: bool,
     /// A refresh grant answers with an ID token too.
     pub id_token_on_refresh: bool,
+    /// A code grant answers without an ID token.
+    pub no_id_token: bool,
     /// The `email` claim of the ID token that comes with a refresh, when it changed.
     pub refresh_email: Option<String>,
     /// An error code rendered when the scope asked for contains `offline_access`.
@@ -51,6 +53,7 @@ impl Default for Knobs {
             email: EMAIL.to_string(),
             nonce_wrong: false,
             id_token_on_refresh: false,
+            no_id_token: false,
             refresh_email: None,
             refuse_offline: None,
             refresh_refused: false,
@@ -166,7 +169,7 @@ impl State {
                             return (400, json!({"error": "invalid_grant"}), None);
                         }
                         let nonce = if self.knobs.nonce_wrong { "wrong-nonce".to_string() } else { nonce };
-                        let tokens = self.issue(&client, Some(nonce), &self.knobs.email.clone(), true, base);
+                        let tokens = self.issue(&client, Some(nonce), &self.knobs.email.clone(), !self.knobs.no_id_token, base);
                         (200, tokens, None)
                     }
                     "refresh_token" => {

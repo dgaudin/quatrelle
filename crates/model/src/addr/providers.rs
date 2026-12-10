@@ -69,12 +69,21 @@ pub fn valid_oauth_client_id(s: &str) -> bool {
 }
 
 /// Whether this could be an OpenID Connect issuer: an https URL of 8 to 512 bytes, with no
-/// user info in its authority and no query or fragment in it.
+/// user info in its authority and no query or fragment in it. The one exception is the loopback
+/// (`http://127.0.0.1:<port>`), where the tests' in-memory providers serve: a real issuer is
+/// never there, and one there could only talk to this computer — discovery still checks the
+/// document against it and the ID token against the account.
 pub fn valid_oidc_issuer(s: &str) -> bool {
     if s.len() < 8 || s.len() > 512 || s.contains(['?', '#']) {
         return false;
     }
-    let Some(rest) = s.strip_prefix("https://") else { return false };
+    let rest = if let Some(r) = s.strip_prefix("https://") {
+        r
+    } else if let Some(r) = s.strip_prefix("http://127.0.0.1:") {
+        r
+    } else {
+        return false;
+    };
     let authority = rest.split('/').next().unwrap_or_default();
     !authority.is_empty() && !authority.contains('@')
 }

@@ -221,6 +221,9 @@ pub struct Tokens {
     pub user: Option<String>,
     /// The directory the account signed in at, from the ID token's `tid`, as `user` is.
     pub tenant: Option<String>,
+    /// The ID token itself (OpenID Connect), when the answer carried one: checked by the caller
+    /// against the account before it is trusted; never logged (`Debug` redacts all of `Tokens`).
+    pub id_token: Option<String>,
 }
 
 /// What the browser sign-in asks for besides the mail permissions: who signed in (an ID token),
@@ -318,6 +321,7 @@ pub fn tokens_of_answer(status: u16, body: &[u8], name: &str) -> Result<Tokens> 
         granted: v.get("scope").and_then(Value::as_str).unwrap_or_default().to_string(),
         user: v.get("id_token").and_then(Value::as_str).and_then(id_token_user),
         tenant: v.get("id_token").and_then(Value::as_str).and_then(|t| id_token_claim(t, "tid")),
+        id_token: v.get("id_token").and_then(Value::as_str).map(str::to_string),
         // A minute early, so a token never runs out mid-command.
         expires_at: now_unix().saturating_add(i64::try_from(expires - 60).unwrap_or(0)),
     })
@@ -380,7 +384,7 @@ pub(crate) fn unpct(s: &str) -> String {
 /// Run the browser sign-in: `open` shows the provider's page (the system browser), the
 /// redirect comes back to a listener on 127.0.0.1, and the code becomes tokens.
 pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>, timeout: Duration) -> Result<Tokens> {
-    authorize_on(p, 0, login_hint, open, timeout)
+    authorize_on(p, 0, login_hint, None, open, timeout)
 }
 
 /// The first line of a request on `sock`, or `None` when the connection doesn't send a whole one
@@ -423,11 +427,13 @@ fn request_line(sock: &TcpStream, wait: Duration) -> Option<String> {
 }
 
 /// [`authorize`] with the listener on `port` (0: any free one), for a provider that takes only
-/// the redirect address registered with it, to the letter.
+/// the redirect address registered with it, to the letter. `nonce`, when given (OpenID Connect),
+/// goes to the sign-in page and must come back in the ID token.
 pub fn authorize_on(
     p: &Provider,
     port: u16,
     login_hint: &str,
+    nonce: Option<&str>,
     open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     timeout: Duration,
 ) -> Result<Tokens> {
@@ -448,6 +454,9 @@ pub fn authorize_on(
     if !login_hint.is_empty() {
         url.push_str(&format!("&login_hint={}", pct(login_hint)));
     }
+    if let Some(n) = nonce {
+        url.push_str(&format!("&nonce={}", pct(n)));
+    }
     if p.id == "google" {
         // A refresh token, every time.
         url.push_str("&access_type=offline&prompt=consent");
@@ -457,7 +466,9 @@ pub fn authorize_on(
     let deadline = Instant::now() + timeout;
     let code = loop {
         if Instant::now() > deadline {
-            return Err(NetError::Auth("the sign-in wasn't finished in time".into()));
+            // Not the provider's refusal: the page was never finished. Said apart, so a caller
+            // that retries on a refusal doesn't try again here.
+            return Err(NetError::Refused("the sign-in wasn't finished in time".into()));
         }
         let (sock, _) = match listener.accept() {
             Ok(s) => s,

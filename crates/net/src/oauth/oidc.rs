@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::Provider;
+use super::{Provider, Tokens, authorize_on, now_unix, secret_token};
 use crate::http::{Request, Url, send_within};
 use crate::{NetError, Result};
 
@@ -109,6 +109,80 @@ pub fn oidc_provider(d: &Discovery, client_id: &str, lasting: bool) -> Provider 
         scope: if lasting { "openid email offline_access" } else { "openid email" }.to_string(),
         client_id: client_id.to_string(),
         client_secret: None,
+    }
+}
+
+/// What a browser sign-in through an OpenID Connect provider handed out: the tokens, and
+/// whether the provider gave a lasting one (`offline_access` was granted).
+#[derive(Debug)]
+pub struct OidcSignIn {
+    pub tokens: Tokens,
+    pub lasting: bool,
+}
+
+/// The browser sign-in for an account set to an OpenID Connect provider: discover the issuer,
+/// sign in with a nonce, and check the ID token against the account's own address — a sign-in
+/// as someone else is a refusal, not a signed-in account. A provider that refuses the lasting
+/// scope (`offline_access`) is asked once without it; a page never finished in time is not
+/// retried.
+pub fn oidc_sign_in(
+    acc: &quatrelle_model::AccountConfig,
+    open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
+    timeout: Duration,
+) -> Result<OidcSignIn> {
+    let (issuer, client_id) =
+        acc.oidc().ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
+    let d = discover(issuer)?;
+    let nonce = secret_token()?;
+    let attempt = |lasting: bool, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>| {
+        let p = oidc_provider(&d, client_id, lasting);
+        authorize_on(&p, 0, &acc.email, Some(&nonce), open, timeout)
+    };
+    let (tokens, lasting) = match attempt(true, open) {
+        Ok(t) => (t, true),
+        Err(NetError::Auth(_)) => (attempt(false, open)?, false),
+        Err(e) => return Err(e),
+    };
+    let id_token =
+        tokens.id_token.as_deref().ok_or_else(|| NetError::Auth(format!("{} gave no ID token, so who signed in can't be checked", d.issuer)))?;
+    id_token_checked(id_token, &d.issuer, client_id, Some(&nonce), acc.email.trim(), now_unix())?;
+    Ok(OidcSignIn { tokens, lasting })
+}
+
+/// Check an ID token (a JWT read as hostile: anything in it may be missing or of the wrong
+/// shape) against what this sign-in expects: the issuer exactly, the audience (a string or a
+/// list) containing the client, not run out, the nonce when one was given, and the account's
+/// own address (case aside). `email_verified` isn't required: the address is only ever compared
+/// with the account's. Every refusal is said in words, without the token.
+pub(crate) fn id_token_checked(id_token: &str, issuer: &str, client_id: &str, nonce: Option<&str>, email: &str, now: i64) -> Result<()> {
+    let unreadable = || NetError::Auth("the ID token isn't a readable JWT".into());
+    let payload = id_token.split('.').nth(1).and_then(crate::ews::unb64).ok_or_else(unreadable)?;
+    let v: Value = serde_json::from_slice(&payload).map_err(|_| unreadable())?;
+    let claim = |k: &str| v.get(k).and_then(Value::as_str);
+    if claim("iss") != Some(issuer) {
+        return Err(NetError::Auth(format!("the ID token comes from another issuer than {issuer}")));
+    }
+    let aud_ok = match v.get("aud") {
+        Some(Value::String(a)) => a == client_id,
+        Some(Value::Array(a)) => a.iter().any(|x| x.as_str() == Some(client_id)),
+        _ => false,
+    };
+    if !aud_ok {
+        return Err(NetError::Auth("the ID token is for another application (its aud isn't this client)".into()));
+    }
+    match v.get("exp").and_then(Value::as_i64) {
+        Some(exp) if exp > now => {}
+        _ => return Err(NetError::Auth("the ID token has run out (exp)".into())),
+    }
+    if let Some(n) = nonce
+        && claim("nonce") != Some(n)
+    {
+        return Err(NetError::Auth("the ID token doesn't carry this sign-in's nonce".into()));
+    }
+    match claim("email") {
+        Some(found) if found.eq_ignore_ascii_case(email) => Ok(()),
+        Some(found) => Err(NetError::Auth(format!("the sign-in page signed in {found}, not {email}"))),
+        None => Err(NetError::Auth("the ID token says no address (no email claim)".into())),
     }
 }
 

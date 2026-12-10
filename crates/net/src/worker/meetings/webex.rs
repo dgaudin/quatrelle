@@ -86,7 +86,7 @@ fn sign_in(
     let keyring = keyring();
     let secret = creds.get_secret(&keyring, SECRET_KEY).ok_or_else(|| failed("the client secret isn't set"))?;
     let p = provider(client_id, &secret).ok_or_else(|| failed("the client id or the client secret can't be used"))?;
-    let t = oauth::authorize_on(&p, WEBEX_REDIRECT_PORT, "", open, SIGN_IN_WAIT).map_err(|e| failed(&e.to_string()))?;
+    let t = oauth::authorize_on(&p, WEBEX_REDIRECT_PORT, "", None, open, SIGN_IN_WAIT).map_err(|e| failed(&e.to_string()))?;
     let refresh = t.refresh.filter(|r| !r.is_empty()).ok_or_else(|| failed("Webex gave no lasting sign-in; try again"))?;
     creds.set_secret(&keyring, REFRESH_KEY, &refresh).map_err(|e| failed(&format!("the sign-in couldn't be kept in the keychain: {e}")))?;
     Ok(Webex::new(client_id, creds).me())

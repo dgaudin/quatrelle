@@ -811,3 +811,75 @@ fn a_teams_worker_that_cant_start_still_answers_the_meetings() {
     assert!(seen.iter().any(|e| matches!(e, Event::Teams { event: teams::Event::Status { status: Status::Failed { .. } } })), "{seen:?}");
     assert!(p.teams.is_none());
 }
+
+/// An OIDC account signs in through the pool: the page opened is followed like the UI's browser
+/// would, the refresh token lands in the keychain, and the account is signed in.
+#[test]
+fn an_oidc_account_signs_in_through_the_pool_and_keeps_its_refresh() {
+    use crate::fakes::fake_oidc::{CLIENT, Knobs, start};
+    let f = start(Knobs::default());
+    let mut acc = quatrelle_model::AccountConfig::guess("ana@example.org");
+    acc.id = "oidc-1".into();
+    acc.oauth = Some("oidc".into());
+    acc.oidc_issuer = Some(format!("{}/realms/demo", f.base));
+    acc.oidc_client_id = Some(CLIENT.into());
+    let creds = Arc::new(MemoryCredentials::default());
+    let mut p = Pool::new(Store::memory(), creds.clone());
+    p.submit(Job::SignIn { account: acc.clone() });
+    let until = Instant::now() + Duration::from_secs(20);
+    let mut signed_in = false;
+    let mut notices = Vec::new();
+    while Instant::now() < until && !signed_in {
+        if let Some(e) = p.wait(Duration::from_millis(100)) {
+            match e {
+                Event::OpenUrl { url } => {
+                    std::thread::spawn(move || {
+                        let _ = crate::http::get(&url, 64 * 1024);
+                    });
+                }
+                Event::SignedIn { account, .. } if account == acc.id => signed_in = true,
+                Event::Notice { message, .. } => notices.push(message),
+                _ => {}
+            }
+        }
+    }
+    assert!(signed_in, "no SignedIn among {notices:?}");
+    assert_eq!(creds.get(&acc).as_deref(), Some(f.refresh_token().as_str()), "the refresh token is in the keychain");
+    assert!(notices.is_empty(), "a lasting sign-in says nothing: {notices:?}");
+}
+
+/// A sign-in that came back without a lasting refresh token says so once, and still signs in
+/// for the session.
+#[test]
+fn a_non_lasting_oidc_sign_in_says_so_once() {
+    use crate::fakes::fake_oidc::{CLIENT, Knobs, start};
+    let f = start(Knobs { refuse_offline: Some("invalid_scope"), ..Default::default() });
+    let mut acc = quatrelle_model::AccountConfig::guess("ana@example.org");
+    acc.id = "oidc-2".into();
+    acc.oauth = Some("oidc".into());
+    acc.oidc_issuer = Some(format!("{}/realms/demo", f.base));
+    acc.oidc_client_id = Some(CLIENT.into());
+    let creds = Arc::new(MemoryCredentials::default());
+    let mut p = Pool::new(Store::memory(), creds.clone());
+    p.submit(Job::SignIn { account: acc.clone() });
+    let until = Instant::now() + Duration::from_secs(20);
+    let mut signed_in = false;
+    let mut notices = Vec::new();
+    while Instant::now() < until && !(signed_in && !notices.is_empty()) {
+        if let Some(e) = p.wait(Duration::from_millis(100)) {
+            match e {
+                Event::OpenUrl { url } => {
+                    std::thread::spawn(move || {
+                        let _ = crate::http::get(&url, 64 * 1024);
+                    });
+                }
+                Event::SignedIn { account, .. } if account == acc.id => signed_in = true,
+                Event::Notice { message, .. } => notices.push(message),
+                _ => {}
+            }
+        }
+    }
+    assert!(signed_in, "no SignedIn among {notices:?}");
+    assert_eq!(notices.len(), 1, "one notice: {notices:?}");
+    assert!(notices[0].contains("again"), "{notices:?}");
+}

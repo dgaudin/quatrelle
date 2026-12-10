@@ -225,7 +225,9 @@ fn why_no_call(me: &str, upns: &[String]) -> &'static str {
 /// A failed sign-in, said without Microsoft's words (which can name the account): consent to
 /// ask for, or the error's codes.
 fn sign_in_error(e: &NetError) -> String {
-    let NetError::Auth(text) = e else { return format!("sign-in: {e}") };
+    // A page never finished comes as Refused since the OIDC sign-in needed timeouts told apart
+    // from the provider's refusals; its words are the same.
+    let (NetError::Auth(text) | NetError::Refused(text)) = e else { return format!("sign-in: {e}") };
     if CONSENT_CODES.iter().any(|c| text.contains(c)) {
         return CONSENT.into();
     }

@@ -269,7 +269,8 @@ fn silent_connections_cannot_outlast_the_timeout() {
         Ok(())
     };
     let started = Instant::now();
-    assert!(matches!(authorize(&p, "", &mut browser, Duration::from_secs(1)), Err(NetError::Auth(m)) if m.contains("in time")));
+    // A page never finished is a timeout, not the provider's refusal (which is Auth).
+    assert!(matches!(authorize(&p, "", &mut browser, Duration::from_secs(1)), Err(NetError::Refused(m)) if m.contains("in time")));
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     drop(held);
 }
@@ -329,7 +330,7 @@ fn sign_in_listens_on_the_port_asked_for() {
         std::net::TcpStream::connect(("127.0.0.1", port)).map_err(|e| e.to_string())?;
         Err("no browser here".into())
     };
-    let r = authorize_on(&local("http://127.0.0.1:9/token"), port, "", &mut browser, Duration::from_secs(1));
+    let r = authorize_on(&local("http://127.0.0.1:9/token"), port, "", None, &mut browser, Duration::from_secs(1));
     assert!(matches!(r, Err(NetError::Protocol(m)) if m.contains("no browser here")), "the listener was there");
     assert!(opened.contains(&format!("redirect_uri=http%3A%2F%2F127.0.0.1%3A{port}%2F")), "{opened}");
 }
@@ -339,7 +340,7 @@ fn a_port_in_use_says_so() {
     let held = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = held.local_addr().unwrap().port();
     let mut browser = |_: &str| -> std::result::Result<(), String> { panic!("nothing to open a browser for") };
-    match authorize_on(&local("http://127.0.0.1:9/token"), port, "", &mut browser, Duration::from_secs(1)) {
+    match authorize_on(&local("http://127.0.0.1:9/token"), port, "", None, &mut browser, Duration::from_secs(1)) {
         Err(NetError::Auth(m)) => assert_eq!(m, format!("port {port} is in use: a sign-in may still be waiting in the browser")),
         other => panic!("{:?}", other.map(|t| t.access)),
     }
@@ -390,5 +391,145 @@ fn a_request_is_read_to_the_end_of_its_headers() {
         let mut browser = TcpStream::connect(addr).unwrap();
         let _ = browser.write_all(sent.as_bytes());
         assert_eq!(server.join().unwrap(), None);
+    }
+}
+
+/// An account set to sign in through the fake's OpenID Connect issuer.
+fn oidc_account(f: &crate::fakes::fake_oidc::FakeOidc) -> quatrelle_model::AccountConfig {
+    use crate::fakes::fake_oidc::CLIENT;
+    let mut a = quatrelle_model::AccountConfig::guess("ana@example.org");
+    a.oauth = Some("oidc".into());
+    a.oidc_issuer = Some(format!("{}/realms/demo", f.base));
+    a.oidc_client_id = Some(CLIENT.into());
+    a
+}
+
+/// A browser that opens the sign-in page and follows its redirect to the loopback, like the
+/// system's.
+fn browser() -> impl FnMut(&str) -> std::result::Result<(), String> {
+    move |url: &str| -> std::result::Result<(), String> {
+        let u = url.to_string();
+        std::thread::spawn(move || {
+            let _ = crate::http::get(&u, 64 * 1024);
+        });
+        Ok(())
+    }
+}
+
+/// How many times the fake's authorization page was asked for.
+fn authorizations(f: &crate::fakes::fake_oidc::FakeOidc) -> usize {
+    f.seen().iter().filter(|l| *l == "GET /realms/demo/auth").count()
+}
+
+#[test]
+fn an_oidc_sign_in_keeps_a_lasting_refresh_token() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs::default());
+    let acc = oidc_account(&f);
+    let mut b = browser();
+    let s = oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)).unwrap();
+    assert!(s.lasting);
+    assert_eq!(s.tokens.refresh.as_deref(), Some(f.refresh_token().as_str()));
+    assert_eq!(s.tokens.user.as_deref(), Some("ana@example.org"));
+    assert!(s.tokens.id_token.is_some());
+    assert_eq!(authorizations(&f), 1);
+}
+
+#[test]
+fn a_sign_in_as_someone_else_is_refused() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs { email: "bob@example.org".into(), ..Default::default() });
+    let acc = oidc_account(&f);
+    let mut b = browser();
+    match oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)) {
+        Err(NetError::Auth(m)) => assert!(m.contains("bob@example.org"), "{m}"),
+        other => panic!("expected a refusal in words, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_wrong_nonce_is_refused() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs { nonce_wrong: true, ..Default::default() });
+    let acc = oidc_account(&f);
+    let mut b = browser();
+    match oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)) {
+        Err(NetError::Auth(m)) => assert!(m.contains("nonce"), "{m}"),
+        other => panic!("expected a refusal in words, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_refused_offline_access_is_asked_once_without_it() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    for err in ["invalid_scope", "access_denied"] {
+        let f = start(Knobs { refuse_offline: Some(err), ..Default::default() });
+        let acc = oidc_account(&f);
+        let mut b = browser();
+        let s = oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)).unwrap();
+        assert!(!s.lasting, "{err}");
+        assert_eq!(authorizations(&f), 2, "{err}: asked once with offline_access, once without: {:?}", f.seen());
+    }
+}
+
+#[test]
+fn a_sign_in_page_never_finished_is_not_tried_again() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs::default());
+    let acc = oidc_account(&f);
+    // A browser that loads the page (its 302 is read, not followed): no code ever comes back.
+    let mut open = |url: &str| -> std::result::Result<(), String> {
+        let u = url.to_string();
+        std::thread::spawn(move || {
+            let _ = crate::http::send_once(&crate::http::Request::get(&u, 64 * 1024));
+        });
+        Ok(())
+    };
+    let started = Instant::now();
+    let e = oidc::oidc_sign_in(&acc, &mut open, Duration::from_secs(1)).unwrap_err();
+    assert!(matches!(e, NetError::Refused(_)), "a timeout isn't a provider's refusal: {e}");
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+    assert_eq!(authorizations(&f), 1, "one authorization, no retry without offline_access: {:?}", f.seen());
+}
+
+#[test]
+fn an_id_token_is_needed() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs { no_id_token: true, ..Default::default() });
+    let acc = oidc_account(&f);
+    let mut b = browser();
+    match oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)) {
+        Err(NetError::Auth(m)) => assert!(m.contains("ID token"), "{m}"),
+        other => panic!("expected a refusal in words, got {other:?}"),
+    }
+    // The check itself, on claims read as hostile.
+    let now = 1_800_000_000i64;
+    let jwt = |claims: &str| format!("e30.{}.sig", b64url(claims.as_bytes()));
+    let iss = "https://auth.example.org/realms/demo";
+    let good = jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{},"nonce":"n1","email":"Ana@Example.org"}}"#, now + 60));
+    oidc::id_token_checked(&good, iss, "quatrelle", Some("n1"), "ana@example.org", now).unwrap();
+    let listed_no_email = jwt(&format!(r#"{{"iss":"{iss}","aud":["other","quatrelle"],"exp":{}}}"#, now + 60));
+    assert!(
+        oidc::id_token_checked(&listed_no_email, iss, "quatrelle", None, "ana@example.org", now).is_err(),
+        "aud list without email: refused for the missing address"
+    );
+    let listed_ok = jwt(&format!(r#"{{"iss":"{iss}","aud":["other","quatrelle"],"exp":{},"email":"ana@example.org"}}"#, now + 60));
+    oidc::id_token_checked(&listed_ok, iss, "quatrelle", None, "ana@example.org", now).unwrap();
+    let cases: Vec<(String, &str)> = vec![
+        (jwt(&format!(r#"{{"iss":"https://elsewhere.example","aud":"quatrelle","exp":{},"email":"ana@example.org"}}"#, now + 60)), "issuer"),
+        (jwt(&format!(r#"{{"iss":"{iss}","aud":"other-app","exp":{},"email":"ana@example.org"}}"#, now + 60)), "application"),
+        (jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{}}}"#, now - 1)), "run out"),
+        (jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{},"nonce":"n2","email":"ana@example.org"}}"#, now + 60)), "nonce"),
+        (jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{},"nonce":"n1","email":"bob@example.org"}}"#, now + 60)), "bob@example.org"),
+        (jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{},"nonce":"n1"}}"#, now + 60)), "address"),
+    ];
+    for (token, want) in cases {
+        match oidc::id_token_checked(&token, iss, "quatrelle", Some("n1"), "ana@example.org", now) {
+            Err(NetError::Auth(m)) => assert!(m.contains(want), "{want}: {m}"),
+            other => panic!("{want}: expected a refusal, got {other:?}"),
+        }
+    }
+    for junk in ["", "a", "a.b.c", "a.!!!.c", "a.e30"] {
+        assert!(oidc::id_token_checked(junk, iss, "quatrelle", None, "ana@example.org", now).is_err(), "{junk}");
     }
 }

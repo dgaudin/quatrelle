@@ -115,6 +115,7 @@ pub(super) fn grant(tenant: Option<&str>) -> Tokens {
         granted: String::new(),
         user: None,
         tenant: tenant.map(str::to_string),
+        id_token: None,
     }
 }
 
