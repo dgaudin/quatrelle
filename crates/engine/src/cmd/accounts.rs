@@ -368,6 +368,8 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         public_favorites_kept: p::bool(v, "publicFavoritesKept").unwrap_or(false),
         oauth_client_id,
         oauth_tenant,
+        oidc_issuer: None,
+        oidc_client_id: None,
         trusted_domains: Vec::new(),
         withdrawn_domains: Vec::new(),
         role: None,

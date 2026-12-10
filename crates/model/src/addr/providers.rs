@@ -68,6 +68,35 @@ pub fn valid_oauth_client_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
 }
 
+/// Whether this could be an OpenID Connect issuer: an https URL of 8 to 512 bytes, with no
+/// user info in its authority and no query or fragment in it.
+pub fn valid_oidc_issuer(s: &str) -> bool {
+    if s.len() < 8 || s.len() > 512 || s.contains(['?', '#']) {
+        return false;
+    }
+    let Some(rest) = s.strip_prefix("https://") else { return false };
+    let authority = rest.split('/').next().unwrap_or_default();
+    !authority.is_empty() && !authority.contains('@')
+}
+
+/// An OpenID Connect issuer as the user typed it: surrounding whitespace gone, and one
+/// trailing slash removed (`https://auth.example.org/realms/demo/` becomes
+/// `https://auth.example.org/realms/demo`). Two slashes keep one, which discovery then
+/// refuses (the issuer it publishes has none).
+pub fn oidc_issuer_typed(s: &str) -> String {
+    let t = s.trim();
+    match t.strip_suffix('/') {
+        Some(one_less) => one_less.to_string(),
+        None => t.to_string(),
+    }
+}
+
+/// Whether this could be a public client ID at an OpenID Connect provider: 1 to 100 ASCII
+/// letters, digits, dashes, dots or underscores.
+pub fn valid_oidc_client_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 100 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_'))
+}
+
 /// Whether this could be a Microsoft sign-in tenant: `common`, `organizations`, `consumers`, a
 /// directory's id (a GUID) or its domain (`contoso.onmicrosoft.com`).
 pub fn valid_oauth_tenant(s: &str) -> bool {
@@ -174,6 +203,8 @@ impl AccountConfig {
             public_favorites_kept: false,
             oauth_client_id: None,
             oauth_tenant: None,
+            oidc_issuer: None,
+            oidc_client_id: None,
             trusted_domains: Vec::new(),
             withdrawn_domains: Vec::new(),
             role: None,
@@ -189,6 +220,18 @@ impl AccountConfig {
     /// ID of its own), so it can sign in with Microsoft whether or not this copy has one built in.
     pub fn own_oauth_app(&self) -> bool {
         self.oauth_client_id.as_deref().is_some_and(valid_oauth_client_id)
+    }
+
+    /// The organisation's OpenID Connect provider, when the account signs in through one (its
+    /// `oauth` is `oidc`): the issuer and the public client ID, both checked. A value from a
+    /// file that doesn't check is read as absent.
+    pub fn oidc(&self) -> Option<(&str, &str)> {
+        if self.oauth.as_deref() != Some("oidc") {
+            return None;
+        }
+        let issuer = self.oidc_issuer.as_deref().filter(|s| valid_oidc_issuer(s))?;
+        let client = self.oidc_client_id.as_deref().filter(|s| valid_oidc_client_id(s))?;
+        Some((issuer, client))
     }
 
     /// Whether the account's mail is kept online only: asked for, and on a server that keeps it.

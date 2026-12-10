@@ -218,6 +218,14 @@ pub struct AccountConfig {
     /// account).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth_tenant: Option<String>,
+    /// OpenID Connect: the issuer of the organisation's sign-in page
+    /// (`https://auth.example.org/realms/demo`), in place of a password (with
+    /// [`AccountConfig::oauth`] set to `oidc`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oidc_issuer: Option<String>,
+    /// OpenID Connect: the public client (application) ID Quatrelle registers with at that issuer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oidc_client_id: Option<String>,
     /// Other domains whose servers get this account's password or sign-in, besides its own
     /// servers' and the address's: the user allowed them (a server proposed one, or File ›
     /// Account settings added it). Each is a site ([`addr::trust::site`]); the commands keep at
@@ -761,6 +769,72 @@ mod tests {
         let g = AccountConfig::guess("x@gmail.com");
         assert_eq!(g.imap.host, "imap.gmail.com");
         assert_eq!(AccountConfig::guess("nonsense").imap.host, "");
+    }
+
+    #[test]
+    fn oidc_settings_from_a_file_are_hostile() {
+        // Nothing set: no provider, and nothing written back out.
+        let plain: AccountConfig = serde_json::from_str(r#"{"id":"a1","name":"Zoe","email":"zoe@example.org","username":"zoe@example.org","imap":{"host":"","port":0},"smtp":{"host":"","port":0}}"#).unwrap();
+        assert_eq!(plain.oidc(), None);
+        assert!(!serde_json::to_string(&plain).unwrap().contains("oidc_issuer"), "left out when there's none");
+        // A password account is never an OIDC one, whatever the file says.
+        let mut wrong_oauth = plain.clone();
+        wrong_oauth.oidc_issuer = Some("https://auth.example.org/realms/demo".into());
+        wrong_oauth.oidc_client_id = Some("quatrelle".into());
+        assert_eq!(wrong_oauth.oidc(), None);
+        // An OIDC account needs both values, and both must check: one that doesn't is read as absent.
+        let mut a = plain.clone();
+        a.oauth = Some("oidc".into());
+        a.oidc_issuer = Some("https://auth.example.org/realms/demo".into());
+        a.oidc_client_id = Some("quatrelle".into());
+        assert_eq!(a.oidc(), Some(("https://auth.example.org/realms/demo", "quatrelle")));
+        for bad in [
+            "http://auth.example.org/realms/demo",
+            "https://user:pass@auth.example.org/realms/demo",
+            "https://auth.example.org/realms/demo?x=1",
+            "https://auth.example.org/realms/demo#f",
+            "https://",
+            "ftp://auth.example.org",
+            "",
+        ] {
+            a.oidc_issuer = Some(bad.into());
+            assert_eq!(a.oidc(), None, "{bad}");
+        }
+        let long = format!("https://{}", "a".repeat(600));
+        assert!(long.len() > 512);
+        a.oidc_issuer = Some(long);
+        assert_eq!(a.oidc(), None, "over 512 bytes");
+        a.oidc_issuer = Some("https://auth.example.org/realms/demo".into());
+        for bad_client in ["", "a b", "a/b", "aéb"] {
+            a.oidc_client_id = Some(bad_client.into());
+            assert_eq!(a.oidc(), None, "{bad_client}");
+        }
+        let too_long = "x".repeat(101);
+        a.oidc_client_id = Some(too_long);
+        assert_eq!(a.oidc(), None, "over 100 bytes");
+        for good_client in ["quatrelle", "app_1.2-x"] {
+            a.oidc_client_id = Some(good_client.into());
+            assert!(a.oidc().is_some(), "{good_client}");
+        }
+        // One field only: not a provider.
+        let mut half = plain.clone();
+        half.oauth = Some("oidc".into());
+        half.oidc_issuer = Some("https://auth.example.org/realms/demo".into());
+        assert_eq!(half.oidc(), None);
+        // Round trip: the keys are written only when set.
+        a.oidc_client_id = Some("quatrelle".into());
+        let back: AccountConfig = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert_eq!(back.oidc(), a.oidc());
+    }
+
+    #[test]
+    fn a_typed_issuer_loses_one_trailing_slash() {
+        assert_eq!(oidc_issuer_typed("  https://auth.example.org/realms/demo/ "), "https://auth.example.org/realms/demo");
+        assert_eq!(oidc_issuer_typed("https://auth.example.org/realms/demo//"), "https://auth.example.org/realms/demo/");
+        assert_eq!(oidc_issuer_typed("https://auth.example.org"), "https://auth.example.org");
+        assert!(valid_oidc_issuer(&oidc_issuer_typed(" https://auth.example.org/realms/demo/ ")));
+        // Two slashes keep one: discovery (not this check) refuses the issuer then.
+        assert_eq!(oidc_issuer_typed("https://auth.example.org//").trim_end_matches('/'), "https://auth.example.org");
     }
 
     #[test]
