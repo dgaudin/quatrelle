@@ -272,6 +272,15 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::WebexCreate { .. }
         | Job::WebexUpdate { .. }
         | Job::WebexDelete { .. }
+        // Nextcloud and Talk need the desktop app: the browser's build never shows them.
+        | Job::NextcloudCheck { .. }
+        | Job::NextcloudSignIn { .. }
+        | Job::NextcloudCancelSignIn { .. }
+        | Job::NextcloudSignInPassword { .. }
+        | Job::NextcloudSignOut { .. }
+        | Job::TalkCreate { .. }
+        | Job::TalkUpdate { .. }
+        | Job::TalkDelete { .. }
         | Job::Teams { .. }
         | Job::ExportPst { .. }
         | Job::WorkOffline { .. }
