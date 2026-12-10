@@ -264,3 +264,33 @@ fn a_table_in_a_cell_stays_in_it() {
     assert_eq!(found[0].code.matches("<table").count(), 2, "{}", found[0].code);
     assert_eq!(found[0].text, "Outer\tIn 1 In 2");
 }
+
+/// Cells copied in LibreOffice Calc, as its clipboard HTML has them: the columns' widths in
+/// `<colgroup>`s, none for the table, no padding for its cells.
+const CALC: &str = r##"<html><head><style type="text/css">
+body,div,table,thead,tbody,tfoot,tr,th,td,p { font-family:"Liberation Sans"; font-size:x-small }
+</style></head><body><table cellspacing="0" border="0">
+<colgroup width="106"></colgroup><colgroup width="58"></colgroup>
+<tr><td height="17" align="left" bgcolor="#B2B2B2">north-link</td><td align="right" bgcolor="#B2B2B2" sdval="12">12</td></tr>
+<tr><td height="17" align="left" bgcolor="#E8F2A1">south-link</td><td align="right" bgcolor="#E8F2A1" sdval="40">40</td></tr>
+</table></body></html>"##;
+
+/// Probe (paste from Calc): its table is as wide as its columns, and its cells have the room a
+/// browser gives them (1 pixel a side), not the reader's own: it took the whole width, each row
+/// twice as tall as in Calc.
+#[test]
+fn cells_copied_in_calc_keep_its_columns_and_a_browsers_room() {
+    let parts = pasted_tables(CALC).expect("a table");
+    let t = tables(&parts)[0];
+    assert_eq!(t.text, "north-link\t12\nsouth-link\t40");
+    assert!(
+        t.code.starts_with("<table") && t.code.split('>').next().is_some_and(|tag| tag.contains(" width=\"168\"")),
+        "as wide as its columns: {}",
+        t.code
+    );
+    assert!(t.code.contains("padding:1px 1px 1px 1px") && !t.code.contains("padding:6px"), "a browser's room: {}", t.code);
+    // Excel's says its own: no padding, its width.
+    let excel = pasted_tables(EXCEL).expect("a table");
+    let e = tables(&excel)[0];
+    assert!(e.code.contains("padding:0px 0px 0px 0px") && e.code.split('>').next().is_some_and(|tag| tag.contains(" width=\"200\"")), "{}", e.code);
+}

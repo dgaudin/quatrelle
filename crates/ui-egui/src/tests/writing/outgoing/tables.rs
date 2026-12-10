@@ -105,3 +105,70 @@ fn cancel_in_the_signature_editor_leaves_the_signature_as_it_was() {
     assert_eq!(after.signature_not_replies, before.signature_not_replies, "and for replies");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Probe (paste from Calc): text after a table pasted above it is drawn below the table, never
+/// under it (the signature vanished under a pasted table).
+#[test]
+fn text_after_a_pasted_table_is_drawn_below_it() {
+    let (mut a, dir, ctx) = writing("paste-table-above");
+    crate::set_clipboard_html(clipboard_html);
+    frame(&ctx, &mut a, vec![Event::Text("Kind regards".into())]);
+    frame(&ctx, &mut a, vec![key(Key::Home, Modifiers::COMMAND)]);
+    CLIPBOARD_HTML.with(|c| *c.borrow_mut() = Some(EXCEL.into()));
+    frame(&ctx, &mut a, vec![Event::Paste("Paper\t12.50\nInk\t8.00".into())]);
+    CLIPBOARD_HTML.with(|c| *c.borrow_mut() = None);
+    let c = compose(&a);
+    assert_eq!(c.body, "Paper\t12.50\nInk\t8.00\nKind regards");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    let mut table_bottom = f32::MIN;
+    let mut regards_top = None;
+    for s in &shapes {
+        if let egui::Shape::Text(t) = s {
+            let text = t.galley.text();
+            if text.trim() == "8.00" || text.trim() == "Ink" {
+                table_bottom = table_bottom.max(t.pos.y + t.galley.rect.max.y);
+            }
+            if let Some(at) = text.find("Kind regards") {
+                let idx = text[..at].chars().count();
+                regards_top = Some(t.pos.y + t.galley.pos_from_cursor(egui::text::CCursor::new(idx)).min.y);
+            }
+        }
+    }
+    let regards_top = regards_top.expect("the text after the table drawn");
+    assert!(regards_top >= table_bottom, "the text after the table is below it: table bottom {table_bottom}, text at {regards_top}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Cells copied in LibreOffice Calc: its columns' widths in `<colgroup>`s, none for the table.
+const CALC: &str = r##"<html><head><style type="text/css">td { font-size:x-small }</style></head><body>
+<table cellspacing="0" border="0"><colgroup width="106"></colgroup><colgroup width="58"></colgroup>
+<tr><td height="17" align="left" bgcolor="#B2B2B2">north-link</td><td align="right" bgcolor="#B2B2B2">12</td></tr>
+<tr><td height="17" align="left" bgcolor="#E8F2A1">south-link</td><td align="right" bgcolor="#E8F2A1">40</td></tr>
+</table></body></html>"##;
+
+/// Probe (paste from Calc): its table is as wide as its columns in the message, not the whole
+/// width with its last column against the right edge.
+#[test]
+fn cells_pasted_from_calc_are_as_wide_as_their_columns() {
+    let (mut a, dir, ctx) = writing("paste-calc");
+    crate::set_clipboard_html(clipboard_html);
+    CLIPBOARD_HTML.with(|c| *c.borrow_mut() = Some(CALC.into()));
+    frame(&ctx, &mut a, vec![Event::Paste("north-link\t12\nsouth-link\t40".into())]);
+    CLIPBOARD_HTML.with(|c| *c.borrow_mut() = None);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    let right_of = |cell: &str| {
+        shapes.iter().find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text().trim() == cell => Some(t.pos.x + t.galley.rect.max.x),
+            _ => None,
+        })
+    };
+    let (label, figure) = (right_of("north-link").expect("its label drawn"), right_of("12").expect("its figure drawn"));
+    assert!(figure - label < 200.0, "the figure beside its label, not against the right edge: {label} then {figure}");
+    let _ = std::fs::remove_dir_all(dir);
+}

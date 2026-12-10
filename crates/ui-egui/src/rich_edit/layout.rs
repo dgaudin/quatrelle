@@ -97,10 +97,13 @@ pub(crate) struct TableCard {
 }
 
 impl TableCard {
-    /// The character its last line starts at (its range's end, the line break after it or the
-    /// text's end).
+    /// The character its last line starts at: the one after its last line break, or its first.
+    /// Inside its range, so that line is laid out as tall as the table (the text after the
+    /// table goes below it, not under it).
     pub fn last_line(&self, text: &str) -> usize {
-        self.range.end.min(text.chars().count())
+        let end = self.range.end.min(text.chars().count());
+        let start = self.range.start.min(end);
+        text.chars().skip(start).take(end - start).enumerate().filter(|(_, c)| *c == '\n').last().map_or(start, |(k, _)| start + k + 1)
     }
 
     /// The stamp of a table's code (what keeps its drawn size apart from another's).

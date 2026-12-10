@@ -11,13 +11,18 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::{self, Block, Table};
+use crate::layout::{self, Block, Table, Width};
 use crate::rich::{self, Styles};
 
 /// The class of the `<div>` a table goes out in: a draft opened again has its tables back.
 pub const TABLE_CLASS: &str = "quatrelle-table";
 /// Longest table code kept: a bigger one is pasted as its text.
 pub const TABLE_CODE_MAX: usize = 1 << 20;
+/// A cell's padding, a side, when its HTML sets none: a browser's (`cellpadding`'s default), as
+/// the program it was copied from shows it.
+const BROWSER_PADDING: u8 = 1;
+/// Most columns a table's width is added up from.
+const MAX_COLUMNS: usize = 64;
 /// A table in a message being written: its HTML code, of Quatrelle's own writing, and its text.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PastedTable {
@@ -74,6 +79,7 @@ fn table_of(mut t: Table) -> Result<PastedTable, String> {
         return Err(String::new());
     }
     no_pictures_behind(&mut t);
+    as_a_browser_shows(&mut t);
     let block = [Block::Table(t)];
     let texts: Vec<String> = layout::text_blocks(&block)
         .into_iter()
@@ -101,6 +107,54 @@ fn no_pictures_behind(t: &mut Table) {
             }
         }
     }
+}
+
+/// The table as a browser shows the HTML it came in (LibreOffice Calc's sets no padding and no
+/// width for the table, only its columns'), not as the reader shows a message's: a cell that sets
+/// no padding has a browser's, and a table that sets no width is as wide as its columns when each
+/// sets one (the reader gives the whole width to a table of a few columns that sets none).
+fn as_a_browser_shows(t: &mut Table) {
+    for cell in t.rows.iter_mut().flatten() {
+        cell.padding.get_or_insert([BROWSER_PADDING; 4]);
+        for b in &mut cell.blocks {
+            if let Block::Table(inner) = b {
+                as_a_browser_shows(inner);
+            }
+        }
+    }
+    if t.width.is_none() {
+        t.width = columns_width(t).map(Width::Px);
+    }
+}
+
+/// What a table's columns add up to: each column's width, the first cell alone in it that sets
+/// one in pixels, its padding added; `None` when a column sets none (or the table has none).
+fn columns_width(t: &Table) -> Option<u32> {
+    let mut columns: Vec<Option<u32>> = Vec::new();
+    for row in &t.rows {
+        let mut col = 0usize;
+        for c in row {
+            let span = usize::from(c.span.max(1));
+            col = col.saturating_add(span);
+            if col > MAX_COLUMNS {
+                return None;
+            }
+            if columns.len() < col {
+                columns.resize(col, None);
+            }
+            if span == 1
+                && let (Some(slot), Some(Width::Px(px))) = (columns.get_mut(col - 1), c.width)
+                && slot.is_none()
+            {
+                let [_, right, _, left] = c.padding.unwrap_or_default();
+                *slot = Some(px.saturating_add(u32::from(left)).saturating_add(u32::from(right)));
+            }
+        }
+    }
+    if columns.is_empty() {
+        return None;
+    }
+    columns.into_iter().try_fold(0u32, |sum, w| w.map(|w| sum.saturating_add(w)))
 }
 
 /// A table's text: each row a line, its cells apart by tabs, a cell's own lines and tabs as
