@@ -69,12 +69,12 @@ fn names_me(m: &ChatMessage, me: &str) -> bool {
 /// kind and hidden mark.
 fn about(c: &Chat, sender: &Sender, me: &str, tenant: &str) -> News {
     let (name, external, app) = match sender {
-        Sender::User { id, name, .. } => {
+        Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } => {
             let own = c.members.iter().find(|m| m.user_id.eq_ignore_ascii_case(id)).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
             (own.unwrap_or_else(|| one_line(name)), !sender_internal(sender, &c.members, tenant), false)
         }
         Sender::App { name, .. } => (one_line(name), false, true),
-        Sender::Nobody => (String::new(), true, false),
+        Sender::Nobody | Sender::Deleted => (String::new(), true, false),
     };
     let direct = c.kind == ChatKind::OneOnOne;
     News {

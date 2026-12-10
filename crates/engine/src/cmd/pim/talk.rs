@@ -78,8 +78,8 @@ fn create(s: &mut Session, v: &Value) -> CmdResult {
         }
     };
     let config = signed_in(s, &account)?;
-    let caps = s.nextcloud_of(&account).and_then(|n| n.caps);
-    if caps.is_some_and(|c| !c.talk) {
+    let caps = s.nextcloud_of(&account).and_then(|n| n.caps.clone());
+    if caps.as_ref().is_some_and(|c| !c.talk) {
         return Err(CmdError::Disabled("this Nextcloud server doesn't have Talk".into()));
     }
     let ask = s.talk_ask(TalkAsk { account, fields: fields.clone(), abandoned: false })?;

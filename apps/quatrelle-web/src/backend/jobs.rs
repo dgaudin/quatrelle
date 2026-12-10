@@ -282,6 +282,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::TalkUpdate { .. }
         | Job::TalkDelete { .. }
         | Job::Teams { .. }
+        | Job::Talk { .. }
         | Job::ExportPst { .. }
         | Job::WorkOffline { .. }
         | Job::SetSync { .. }

@@ -99,7 +99,8 @@ fn the_section_signs_in_and_out() {
     click(&ctx, &mut a, "Cancel");
     assert!(jobs.borrow().iter().any(|j| matches!(j, Job::NextcloudCancelSignIn { .. })));
     assert!(drawn(&ctx, &mut a, "Not signed in"));
-    a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().caps = Some(NextcloudCaps { talk: false, event_rooms: false });
+    a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().caps =
+        Some(NextcloudCaps { talk: false, event_rooms: false, ..Default::default() });
     assert!(drawn(&ctx, &mut a, "Talk isn't installed on this Nextcloud server"));
     a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().error = Some(NextcloudError::SignIn);
     assert!(drawn(&ctx, &mut a, "Sign in to Nextcloud again"));

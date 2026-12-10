@@ -161,6 +161,9 @@ mod tests {
             external: false,
             members: 3,
             person: None,
+            call: false,
+            federated: false,
+            source: None,
         };
         s.teams.rows.push(row);
         let v = ChatView::of_teams(&s);

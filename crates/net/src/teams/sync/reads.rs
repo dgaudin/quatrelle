@@ -371,9 +371,9 @@ pub(crate) fn count_unread(w: &Worker, chat: &str, changed: &[ChatMessage]) {
 /// application's; a system line is no one's.
 pub(super) fn theirs(s: &Sender, me: &str) -> bool {
     match s {
-        Sender::User { id, .. } => !me.is_empty() && !id.eq_ignore_ascii_case(me),
+        Sender::User { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => !me.is_empty() && !id.eq_ignore_ascii_case(me),
         Sender::App { .. } => true,
-        Sender::Nobody => false,
+        Sender::Nobody | Sender::Deleted => false,
     }
 }
 

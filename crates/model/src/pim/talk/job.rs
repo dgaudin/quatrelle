@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! What the engine asks of the Talk worker, and what it answers: carried by
+//! [`crate::Job::Talk`] and [`crate::Event::Talk`]. `account` is always the account's id.
+
+use serde::{Deserialize, Serialize};
+
+use super::{TalkCreated, TalkInvitation, TalkRoom};
+use crate::pim::teams::{ChatMessage, Outgoing, Status};
+
+/// A job for the Talk worker.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "talk", rename_all = "camelCase")]
+pub enum Job {
+    /// Start (or go on) with the account's server `base` and user.
+    Start { account: String, base: String, user: String },
+    /// Stop; `forget`: forget the account's copy too.
+    Stop { account: String, forget: bool },
+    /// The room now open (none: the list only); `focused`: the window has the focus.
+    Open { account: String, room: Option<String>, focused: bool },
+    /// The room's messages before the message `before`.
+    Older { account: String, room: String, before: i64 },
+    /// Send `text` to `room`; `local` is its id until the server numbers it.
+    Send { account: String, room: String, local: String, text: String },
+    /// Send again what wasn't sent.
+    Retry { account: String, local: String },
+    /// Delete from the outbox what wasn't sent.
+    Discard { account: String, local: String },
+    /// The room is read up to the message `last`.
+    MarkRead { account: String, room: String, last: i64 },
+    /// Make a room named `name`; answered by [`Event::Created`].
+    Create { account: String, ask: u64, name: String },
+    /// Accept or decline an invitation; answered by [`Event::Answered`].
+    Invitation { account: String, id: i64, accept: bool },
+    /// Save the file at `path` on the server to `to`; answered by [`Event::Downloaded`].
+    Download { account: String, ask: u64, path: String, to: String, size: Option<u64> },
+    /// Share the local file `file` in `room`; answered by [`Event::Attached`].
+    Attach { account: String, room: String, ask: u64, file: String },
+}
+
+/// What the Talk worker reports.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "talk", rename_all = "camelCase")]
+pub enum Event {
+    Status {
+        account: String,
+        status: Status,
+    },
+    /// The account's rooms and invitations; `full`: the whole list (a room not in it is gone).
+    Rooms {
+        account: String,
+        rooms: Vec<TalkRoom>,
+        invitations: Vec<TalkInvitation>,
+        full: bool,
+    },
+    /// Messages of a room, oldest first; `older`: asked for by [`Job::Older`]; `more_before`:
+    /// there are earlier ones.
+    Messages {
+        account: String,
+        room: String,
+        messages: Vec<ChatMessage>,
+        older: bool,
+        more_before: bool,
+    },
+    /// New messages of a room.
+    News {
+        account: String,
+        room: String,
+        messages: Vec<ChatMessage>,
+    },
+    /// The room is gone (left, deleted).
+    Gone {
+        account: String,
+        room: String,
+    },
+    /// Where the messages being sent stand.
+    Outbox {
+        account: String,
+        outgoing: Vec<Outgoing>,
+    },
+    Created {
+        account: String,
+        ask: u64,
+        created: Result<TalkCreated, String>,
+    },
+    Answered {
+        account: String,
+        id: i64,
+        error: Option<String>,
+    },
+    Downloaded {
+        account: String,
+        ask: u64,
+        result: Result<String, String>,
+    },
+    Attached {
+        account: String,
+        ask: u64,
+        error: Option<String>,
+    },
+}

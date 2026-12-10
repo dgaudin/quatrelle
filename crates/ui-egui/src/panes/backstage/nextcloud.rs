@@ -87,7 +87,7 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
             }
         }
         let error = known.and_then(|n| n.error.as_ref());
-        let no_talk = known.and_then(|n| n.caps).is_some_and(|c| !c.talk);
+        let no_talk = known.and_then(|n| n.caps.as_ref()).is_some_and(|c| !c.talk);
         if no_talk && !matches!(error, Some(quatrelle_engine::model::NextcloudError::NoTalk)) {
             ui.label(RichText::new(tl!("Talk isn't installed on this Nextcloud server")).color(t.dim).size(12.5));
             ui.add_space(4.0);

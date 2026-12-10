@@ -119,12 +119,17 @@ impl TeamsSettings {
 }
 
 /// What kind of chat it is, as Graph's `chatType` says.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ChatKind {
+    #[default]
     OneOnOne,
     Group,
     Meeting,
+    /// A Talk conversation anyone with the link can join.
+    Public,
+    /// A Talk conversation with oneself, for notes.
+    NoteToSelf,
     /// A kind Graph doesn't name (`unknownFutureValue` today), by the name it gives when that's
     /// a plain word, else `unreadable`.
     Other {
@@ -176,6 +181,19 @@ pub enum Sender {
         id: String,
         name: String,
     },
+    /// A guest of a Talk conversation (no account on the server).
+    Guest {
+        id: String,
+        name: String,
+    },
+    /// A user of another server, in a federated Talk conversation.
+    Federated {
+        id: String,
+        name: String,
+        server: String,
+    },
+    /// A user whose account is deleted.
+    Deleted,
     #[default]
     Nobody,
 }
@@ -242,6 +260,9 @@ pub struct Reaction {
 pub enum Attachment {
     /// A shared file (OneDrive, SharePoint): its address, never fetched without the user's action.
     File { id: String, name: String, url: String, size: Option<u64> },
+    /// A file shared through Talk: where it lives on the server (`path`), a link to it, never
+    /// fetched without the user's action.
+    Shared { id: String, name: String, path: Option<String>, link: Option<String>, size: Option<u64>, mime: Option<String> },
     /// An image kept with the message (its hosted content).
     Hosted { id: String },
     /// A card, not shown.
@@ -287,6 +308,15 @@ pub struct ChatRow {
     pub members: u32,
     /// The other person's user id, in a one-to-one chat.
     pub person: Option<String>,
+    /// A call is going on in it (Talk).
+    #[serde(default)]
+    pub call: bool,
+    /// It is with people of another server (Talk).
+    #[serde(default)]
+    pub federated: bool,
+    /// The account it belongs to, shown when there are several.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 /// Whether someone is there.
@@ -453,7 +483,7 @@ pub fn row_name(chat: &Chat, me: &str) -> String {
             }
             Some(one_line(&names)).filter(|n| !n.is_empty())
         }),
-        ChatKind::Meeting | ChatKind::Other { .. } => topic,
+        ChatKind::Meeting | ChatKind::Public | ChatKind::NoteToSelf | ChatKind::Other { .. } => topic,
     };
     name.unwrap_or_else(|| NO_NAME.to_string())
 }

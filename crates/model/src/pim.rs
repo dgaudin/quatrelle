@@ -18,6 +18,7 @@ pub mod markdown;
 mod notes;
 pub mod others;
 pub mod scheduling;
+pub mod talk;
 pub mod task_lists;
 pub mod tasks;
 pub mod teams;

@@ -139,12 +139,57 @@ pub struct TalkMeeting {
 }
 
 /// What a Nextcloud server offers.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NextcloudCaps {
     /// Talk is installed.
     pub talk: bool,
     /// Talk can make a conversation that belongs to a calendar event.
     pub event_rooms: bool,
+    /// Talk's chat can be used: `chat-v2`, `chat-read-marker` and `conversation-v4`.
+    pub chat: bool,
+    /// Rooms of other servers can be joined (`federation-v1`).
+    pub federation: bool,
+    /// Files shared in federated rooms can be listed (`federated-shared-items`).
+    pub federated_files: bool,
+    /// A notification isn't deleted when its message is read (`chat-keep-notifications`).
+    pub keep_notifications: bool,
+    /// Rooms can be put in sub-folders (`conversation-subfolders`).
+    pub subfolders: bool,
+    /// The longest message, in characters (the server's `chat.max-length`, never above
+    /// [`TALK_MAX_LENGTH`]).
+    pub max_length: u32,
+    /// Where files shared in a room are kept (the user's `attachments.folder`, see
+    /// [`attachments_folder_or_default`]).
+    pub attachments_folder: String,
+}
+
+/// The longest message Talk takes, and the default of [`NextcloudCaps::max_length`].
+pub const TALK_MAX_LENGTH: u32 = 32_000;
+/// The folder files shared in Talk go to when the server doesn't say, or says something unsafe.
+pub const TALK_FOLDER: &str = "/Talk";
+
+impl Default for NextcloudCaps {
+    fn default() -> NextcloudCaps {
+        NextcloudCaps {
+            talk: false,
+            event_rooms: false,
+            chat: false,
+            federation: false,
+            federated_files: false,
+            keep_notifications: false,
+            subfolders: false,
+            max_length: TALK_MAX_LENGTH,
+            attachments_folder: TALK_FOLDER.to_string(),
+        }
+    }
+}
+
+/// The folder the server says shared files go to, or [`TALK_FOLDER`] when it is empty, contains `..`
+/// or a control character, or is longer than 255 bytes.
+pub fn attachments_folder_or_default(raw: &str) -> String {
+    let bad = raw.trim().is_empty() || raw.len() > 255 || raw.chars().any(char::is_control) || raw.contains("..");
+    if bad { TALK_FOLDER.to_string() } else { raw.to_string() }
 }
 
 /// What a refused login and password say: which, and the way through two-step verification.

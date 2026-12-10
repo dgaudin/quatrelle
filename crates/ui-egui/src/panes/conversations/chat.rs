@@ -91,8 +91,8 @@ impl Pane<'_> {
                 let member = self.s.teams.member(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
                 member.unwrap_or_else(|| one_line(name))
             }
-            Sender::App { name, .. } => one_line(name),
-            Sender::Nobody => String::new(),
+            Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => one_line(name),
+            Sender::Nobody | Sender::Deleted => String::new(),
         }
     }
 
@@ -247,9 +247,9 @@ fn secs(ms: i64) -> i64 {
 fn sender_key(m: &ChatMessage) -> Option<String> {
     match &m.sender {
         _ if m.kind == MessageKind::System => None,
-        Sender::User { id, .. } => Some(format!("u:{}", id.to_ascii_lowercase())),
+        Sender::User { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => Some(format!("u:{}", id.to_ascii_lowercase())),
         Sender::App { id, .. } => Some(format!("a:{id}")),
-        Sender::Nobody => Some(String::new()),
+        Sender::Nobody | Sender::Deleted => Some(String::new()),
     }
 }
 
@@ -525,8 +525,8 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
 fn avatar(p: &Pane, ui: &mut Ui, at: egui::Pos2, sender: &Sender) {
     let name = p.sender_name(sender);
     let key = match sender {
-        Sender::User { id, .. } | Sender::App { id, .. } => id.as_str(),
-        Sender::Nobody => "",
+        Sender::User { id, .. } | Sender::App { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => id.as_str(),
+        Sender::Nobody | Sender::Deleted => "",
     };
     if let Sender::User { id, .. } = sender
         && let Some(tex) = p.pics.photo(id)

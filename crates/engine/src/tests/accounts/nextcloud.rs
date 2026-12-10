@@ -110,9 +110,9 @@ fn signing_in_keeps_the_user_and_checks_the_server() {
     assert!(!n.signing_in && n.error.is_none());
     assert_eq!(config(&s).nextcloud_user.as_deref(), Some("ana"));
     assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
-    let caps = NextcloudCaps { talk: true, event_rooms: true };
-    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None });
-    assert_eq!(s.nextcloud_of("sample").and_then(|n| n.caps), Some(caps));
+    let caps = NextcloudCaps { talk: true, event_rooms: true, ..Default::default() };
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps.clone()), error: None });
+    assert_eq!(s.nextcloud_of("sample").and_then(|n| n.caps.clone()), Some(caps.clone()));
     assert_eq!(reopened(&s).account("sample").unwrap().config.nextcloud_user.as_deref(), Some("ana"), "kept for the next run");
 
     // A sign-in refused says why, and keeps who was signed in before.
@@ -157,7 +157,11 @@ fn cancelling_a_sign_in_stops_waiting_at_once() {
 fn signing_out_forgets_the_user_here_whatever_the_server_says() {
     let mut s = with_server("nextcloud-sign-out");
     s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
-    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps { talk: true, event_rooms: false }), error: None });
+    s.apply(Event::NextcloudChecked {
+        account: "sample".into(),
+        caps: Some(NextcloudCaps { talk: true, event_rooms: false, ..Default::default() }),
+        error: None,
+    });
     let signed_in = config(&s);
     nextcloud_jobs(&mut s);
     s.run("nextcloud.signOut", &json!({"account": "sample"})).unwrap();

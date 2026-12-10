@@ -235,7 +235,7 @@ fn off(f: &EventForm, s: &Session, server: Option<&str>) -> Option<&'static str>
     if crate::pim_dialogs::teams_meeting::has_webex(f) || f.webex_wait.is_some() {
         return Some(tl!("This appointment has a Webex meeting or room: remove it first"));
     }
-    let no_talk = |id: &str| s.nextcloud_of(id).and_then(|n| n.caps).is_some_and(|c| !c.talk);
+    let no_talk = |id: &str| s.nextcloud_of(id).and_then(|n| n.caps.as_ref()).is_some_and(|c| !c.talk);
     if server.is_some_and(no_talk) {
         return Some(tl!("Talk isn't installed on this Nextcloud server"));
     }

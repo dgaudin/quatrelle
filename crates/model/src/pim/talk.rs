@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Nextcloud Talk conversations as Quatrelle keeps them: the rooms the server lists, an invitation
+//! from another server, a room just made, and the objects a message carries (a shared file, a
+//! mention). Messages themselves are the Teams module's [`ChatMessage`]. Pure: no clock and no
+//! I/O, so it builds for wasm.
+
+use serde::{Deserialize, Serialize};
+
+use super::teams::{ChatKind, Preview};
+
+mod job;
+
+pub use job::{Event, Job};
+
+/// The most rooms kept of an account.
+pub const MAX_ROOMS: usize = 500;
+/// The most messages kept of a room.
+pub const MAX_KEPT: usize = 5_000;
+/// The most characters of a message (Talk's own limit).
+pub const MAX_TEXT: usize = 32_000;
+/// The most rich objects kept of a message.
+pub const MAX_OBJECTS: usize = 64;
+/// The most servers an account's federated rooms may come from.
+pub const MAX_SERVERS: usize = 8;
+/// The longest name (room, file, user) kept.
+pub const MAX_NAME: usize = 255;
+
+/// Whether this could be a room's token: ASCII letters and digits, 1 to 64 of them.
+pub fn valid_token(t: &str) -> bool {
+    (1..=64).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// The id of a room's row: the room's token and the account it is on.
+pub fn row_id(account: &str, token: &str) -> String {
+    format!("{token}@{account}")
+}
+
+/// The account and token of a row id ([`row_id`]); `None` unless the token is valid and the
+/// account isn't empty. The token is what follows the last `@`.
+pub fn split_row_id(id: &str) -> Option<(&str, &str)> {
+    let (token, account) = id.split_once('@')?;
+    (valid_token(token) && !account.is_empty() && !account.chars().any(char::is_control)).then_some((account, token))
+}
+
+/// The kind of room Talk's type number says; `None` for one not to be shown (a changelog room,
+/// 4); another number is an [`ChatKind::Other`].
+pub fn kind_of(room_type: i64) -> Option<ChatKind> {
+    match room_type {
+        1 => Some(ChatKind::OneOnOne),
+        2 | 5 => Some(ChatKind::Group),
+        3 => Some(ChatKind::Public),
+        4 => None,
+        6 => Some(ChatKind::NoteToSelf),
+        _ => Some(ChatKind::Other { name: "unknown".to_string() }),
+    }
+}
+
+/// The link that opens a room on the server at `base`.
+pub fn call_link(base: &str, token: &str) -> String {
+    format!("{}/call/{token}", base.trim_end_matches('/'))
+}
+
+/// A room as the server lists it. Times are seconds since 1970, as Talk gives them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkRoom {
+    pub token: String,
+    pub name: String,
+    pub kind: ChatKind,
+    pub read_only: bool,
+    /// A call is going on.
+    pub call: bool,
+    pub federated: bool,
+    /// Only moderators can talk until the meeting starts.
+    pub lobby: bool,
+    pub notification_level: u8,
+    /// The id of the last message the user read.
+    pub last_read: i64,
+    pub unread: u32,
+    /// The user is mentioned in what is unread.
+    pub mentioned: bool,
+    pub last_activity: i64,
+    pub preview: Option<Preview>,
+}
+
+/// An invitation to a room of another server, waiting for an answer.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkInvitation {
+    pub id: i64,
+    pub server: String,
+    pub room: String,
+    pub inviter: String,
+    pub remote_token: String,
+}
+
+/// A room just made.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkCreated {
+    pub token: String,
+    pub name: String,
+    pub link: String,
+}
+
+/// An object a message's text points to (`{file}`, `{mention-user1}`): its key in the text and
+/// what Talk says of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RichObject {
+    pub key: String,
+    pub kind: String,
+    pub id: String,
+    pub name: String,
+    pub path: Option<String>,
+    pub link: Option<String>,
+    pub size: Option<u64>,
+    pub mime: Option<String>,
+    pub server: Option<String>,
+}
+
+#[cfg(test)]
+mod tests;

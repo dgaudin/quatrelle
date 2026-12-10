@@ -287,6 +287,8 @@ impl Session {
             Event::TalkUpdated { link, error } => self.talk_updated(&link, error),
             Event::TalkDeleted { link, error } => self.talk_deleted(&link, error),
             Event::Teams { event } => self.teams_apply(event),
+            // Applied by the engine, task 6: until then a Talk event is ignored.
+            Event::Talk { .. } => {}
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)
             }

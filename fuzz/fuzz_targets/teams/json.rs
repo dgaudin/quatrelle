@@ -48,8 +48,8 @@ fn check_member(m: &Member) {
 fn check_sender(s: &Sender) {
     match s {
         Sender::User { id, name, tenant_id, .. } => assert!(id_ok(id) && line_ok(name) && tenant_id.as_deref().is_none_or(id_ok)),
-        Sender::App { id, name } => assert!(id_ok(id) && line_ok(name)),
-        Sender::Nobody => {}
+        Sender::App { id, name } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } => assert!(id_ok(id) && line_ok(name)),
+        Sender::Nobody | Sender::Deleted => {}
     }
 }
 

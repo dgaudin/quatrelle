@@ -145,8 +145,8 @@ pub(super) fn words_of_texts<'a>(texts: impl Iterator<Item = &'a str>, most: usi
 /// A message's words: its sender's name, then its text.
 pub(super) fn words_of(m: &ChatMessage) -> Vec<String> {
     let name = match &m.sender {
-        Sender::User { name, .. } | Sender::App { name, .. } => name.as_str(),
-        Sender::Nobody => "",
+        Sender::User { name, .. } | Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => name.as_str(),
+        Sender::Nobody | Sender::Deleted => "",
     };
     let texts = std::iter::once(name).chain(m.body.blocks.iter().flat_map(|b| &b.runs).map(|r| r.text.as_str()));
     words_of_texts(texts, INDEX_WORDS)

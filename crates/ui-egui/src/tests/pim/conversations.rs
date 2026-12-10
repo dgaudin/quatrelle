@@ -91,6 +91,9 @@ pub(super) fn row(id: &str, unread: u32) -> ChatRow {
         external: false,
         members: 3,
         person: None,
+        call: false,
+        federated: false,
+        source: None,
     }
 }
 

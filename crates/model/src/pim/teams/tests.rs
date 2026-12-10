@@ -313,6 +313,9 @@ fn every_payload_round_trips_through_json() {
         external: false,
         members: 2,
         person: Some("u2".into()),
+        call: false,
+        federated: false,
+        source: None,
     };
     let jobs = vec![
         teams::Job::Start { settings: TeamsSettings::default() },

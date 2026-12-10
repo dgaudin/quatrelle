@@ -250,8 +250,10 @@ fn hold_sender(s: &mut Sender) {
 /// Whether a sender is as [`hold_sender`] keeps one.
 fn sender_ok(s: &Sender) -> bool {
     match s {
-        Sender::User { id, name, .. } | Sender::App { id, name } => id_ok(id) && one_line(name) == *name,
-        Sender::Nobody => true,
+        Sender::User { id, name, .. } | Sender::App { id, name } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } => {
+            id_ok(id) && one_line(name) == *name
+        }
+        Sender::Nobody | Sender::Deleted => true,
     }
 }
 

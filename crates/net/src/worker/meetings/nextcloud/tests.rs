@@ -184,7 +184,7 @@ fn checking_asks_what_the_server_offers_once_signed_in() {
     assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: None, error: None }]);
     creds.set_secret(&account, &secret_name(&account), APP_PASSWORD).unwrap();
     pool.submit(Job::NextcloudCheck { account });
-    let caps = NextcloudCaps { talk: true, event_rooms: true };
+    let caps = NextcloudCaps { talk: true, event_rooms: true, ..Default::default() };
     assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: Some(caps), error: None }]);
     assert_eq!(server.routes(), ["GET /status.php", "GET /status.php", "GET /ocs/v2.php/cloud/capabilities"]);
     assert_eq!(server.calls()[2].header("Authorization"), Some("Basic <redacted>"));

@@ -372,6 +372,7 @@ impl Worker {
             | Job::TalkUpdate { .. }
             | Job::TalkDelete { .. }
             | Job::Teams { .. }
+            | Job::Talk { .. }
             | Job::LocalFolderSizes { .. }
             | Job::ExportPst { .. }
             | Job::ImportIdentity { .. }

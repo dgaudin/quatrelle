@@ -40,9 +40,9 @@ pub use job::{
     ArchiveTag, Checked, CheckedAt, Event, FOLLOWED_PUBLIC_DOC, FieldChange, FolderSize, HeldKey, IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL,
     ImportJournal, ImportedFolder, Job, ListChange, MAX_ARCHIVE_TAGS, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS, MAX_TAG_DAYS, MAX_TAG_NAME, MailboxQuota,
     NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, ONLINE_ARCHIVE, Op, PUBLIC_FOLDERS, PolicyKind, Private, RECOVERABLE_MAX, RECOVERABLE_PAGE,
-    Recoverable, RecoverableKind, Revocation, Secret, SyncStatus, TalkFields, TalkMeeting, WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError,
-    WebexFields, WebexMeeting, is_public_folder, is_tag_id, nextcloud_secret, same_origin, talk_link, talk_link_parts, valid_nextcloud_base,
-    valid_talk_token,
+    Recoverable, RecoverableKind, Revocation, Secret, SyncStatus, TALK_FOLDER, TALK_MAX_LENGTH, TalkFields, TalkMeeting, WEBEX_REDIRECT_PORT,
+    WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting, attachments_folder_or_default, is_public_folder, is_tag_id, nextcloud_secret,
+    same_origin, talk_link, talk_link_parts, valid_nextcloud_base, valid_talk_token,
 };
 
 /// How a connection to a server is secured.

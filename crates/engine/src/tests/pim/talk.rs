@@ -27,7 +27,11 @@ fn signed_in(s: &mut Session, id: &str, server: &str) {
     s.run("nextcloud.settings", &json!({"account": id, "server": server})).unwrap();
     let server = s.account(id).unwrap().config.nextcloud.clone().unwrap();
     s.apply(Event::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
-    s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(NextcloudCaps { talk: true, event_rooms: true }), error: None });
+    s.apply(Event::NextcloudChecked {
+        account: id.into(),
+        caps: Some(NextcloudCaps { talk: true, event_rooms: true, ..Default::default() }),
+        error: None,
+    });
     s.take_jobs();
 }
 

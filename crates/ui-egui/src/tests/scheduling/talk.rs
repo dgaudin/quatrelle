@@ -255,7 +255,8 @@ fn teams_webex_and_talk_grey_each_other() {
     assert_eq!(pressable(&ctx, &mut a, "Talk Meeting"), Some(false), "Teams' meeting");
     form(&mut a).teams_meeting_id = None;
     assert_eq!(pressable(&ctx, &mut a, "Talk Meeting"), Some(true));
-    a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().caps = Some(NextcloudCaps { talk: false, event_rooms: false });
+    a.session.nextcloud.accounts.entry(SAMPLE.into()).or_default().caps =
+        Some(NextcloudCaps { talk: false, event_rooms: false, ..Default::default() });
     assert_eq!(pressable(&ctx, &mut a, "Talk Meeting"), Some(false), "no Talk on the server");
     a.session.nextcloud.accounts.clear();
     form(&mut a).talk.allowed = false;

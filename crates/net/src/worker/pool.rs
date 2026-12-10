@@ -341,6 +341,8 @@ impl Pool {
             | Job::TalkUpdate { .. }
             | Job::TalkDelete { .. }) => self.nextcloud(j),
             Job::Teams { job } => self.teams_job(job),
+            // Served by the Talk worker, task 5: until then a Talk job is dropped.
+            Job::Talk { .. } => {}
             Job::SealDraft { account, raw, folder, replaces, keep } => {
                 let raw = self.seal(&account, raw.0);
                 let account = account.id;

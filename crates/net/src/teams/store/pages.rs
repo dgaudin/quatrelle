@@ -93,7 +93,7 @@ fn held(m: &mut ChatMessage) -> bool {
     }
     // As Graph's reader keeps them: ids usable, texts on one line.
     m.attachments.retain(|a| match a {
-        Attachment::File { id, .. } | Attachment::Hosted { id } => id_ok(id),
+        Attachment::File { id, .. } | Attachment::Shared { id, .. } | Attachment::Hosted { id } => id_ok(id),
         Attachment::Card => true,
     });
     m.attachments.truncate(MAX_ATTACHMENTS);
@@ -122,7 +122,7 @@ pub(super) fn within_caps(m: &ChatMessage, chat: &str) -> std::result::Result<()
         && m.reactions.len() <= MAX_REACTIONS
         && m.reactions.iter().all(|r| r.users.len() <= MAX_REACTION_USERS && r.users.iter().all(|u| id_ok(u)));
     let ids = m.attachments.iter().all(|a| match a {
-        Attachment::File { id, .. } | Attachment::Hosted { id } => id_ok(id),
+        Attachment::File { id, .. } | Attachment::Shared { id, .. } | Attachment::Hosted { id } => id_ok(id),
         Attachment::Card => true,
     }) && m.mentions.iter().all(|x| x.user_id.as_deref().is_none_or(id_ok) && one_line(&x.text) == x.text)
         && m.body.blocks.iter().flat_map(|b| &b.runs).all(|r| r.hosted.as_deref().is_none_or(id_ok))

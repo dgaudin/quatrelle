@@ -118,7 +118,7 @@ impl Nextcloud {
         let features: Vec<&str> =
             data.pointer("/capabilities/spreed/features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
         let talk = features.contains(&"conversation-v4");
-        Ok(NextcloudCaps { talk, event_rooms: talk && features.contains(&"unbind-conversation") })
+        Ok(NextcloudCaps { talk, event_rooms: talk && features.contains(&"unbind-conversation"), ..Default::default() })
     }
 
     /// Start a sign-in through the browser (Login Flow v2): the page to open and where to poll,

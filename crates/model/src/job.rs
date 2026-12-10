@@ -10,7 +10,11 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AccountConfig, Folder, MessageKey, organize::Rule, pim::teams};
+use crate::{
+    AccountConfig, Folder, MessageKey,
+    organize::Rule,
+    pim::{talk, teams},
+};
 
 /// A password in transit. Its `Debug` form and what it serializes to are redacted, so it never
 /// reaches a log or a file: nothing writes a [`Job`] or an [`Event`] to read it back.
@@ -495,6 +499,11 @@ pub enum Job {
         #[serde(rename = "teams")]
         job: teams::Job,
     },
+    /// Work for the Talk worker (Nextcloud Talk conversations). Its key in JSON is `talk`.
+    Talk {
+        #[serde(rename = "talk")]
+        job: talk::Job,
+    },
 }
 
 impl Job {
@@ -580,7 +589,8 @@ impl Job {
             | Job::StopSearch
             | Job::CheckRevocation { .. }
             | Job::FindHeldKeys { .. }
-            | Job::Teams { .. } => "",
+            | Job::Teams { .. }
+            | Job::Talk { .. } => "",
             Job::SignIn { account }
             | Job::ImportIdentity { account, .. }
             | Job::ForgetIdentity { account }
@@ -704,8 +714,8 @@ mod vacation;
 pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};
 mod nextcloud;
 pub use nextcloud::{
-    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, nextcloud_secret, same_origin, talk_link, talk_link_parts,
-    valid_nextcloud_base, valid_talk_token,
+    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TALK_FOLDER, TALK_MAX_LENGTH, TalkFields, TalkMeeting, attachments_folder_or_default,
+    nextcloud_secret, same_origin, talk_link, talk_link_parts, valid_nextcloud_base, valid_talk_token,
 };
 mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};

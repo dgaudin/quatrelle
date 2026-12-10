@@ -672,6 +672,11 @@ pub enum Event {
         #[serde(rename = "teams")]
         event: teams::Event,
     },
+    /// What the Talk worker reports ([`Job::Talk`]). Its key in JSON is `talk`.
+    Talk {
+        #[serde(rename = "talk")]
+        event: talk::Event,
+    },
 }
 
 /// What saves of a folder's list changed in it ([`Event::FolderSynced`]): the messages come or

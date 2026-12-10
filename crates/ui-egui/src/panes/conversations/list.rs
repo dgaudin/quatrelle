@@ -42,9 +42,9 @@ const PHOTOS_ASKED_MAX: usize = 5_000;
 /// What a row's picture is (a group's is always the group's, whatever its name).
 pub(crate) fn picture_of(r: &ChatRow) -> RowPicture {
     match &r.kind {
-        ChatKind::Group => RowPicture::Group,
+        ChatKind::Group | ChatKind::Public => RowPicture::Group,
         ChatKind::Meeting => RowPicture::Meeting,
-        ChatKind::OneOnOne => match &r.person {
+        ChatKind::OneOnOne | ChatKind::NoteToSelf => match &r.person {
             Some(user) => RowPicture::Person { user: user.clone(), initials: initials(&r.name) },
             None => RowPicture::Initials(initials(&r.name)),
         },

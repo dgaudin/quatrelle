@@ -226,7 +226,7 @@ fn work_of(j: &Job) -> Work {
         Job::CopyFolder { .. } => App("copying a folder"),
         Job::FlushOutbox { .. } => App("the Outbox (`sync` sends it too)"),
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
-        Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } => App("signing in"),
+        Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } | Job::Talk { .. } => App("signing in"),
         Job::WebexCreate { .. } | Job::WebexUpdate { .. } | Job::WebexDelete { .. } => App("Webex meetings"),
         // Left to the app, as Webex's: a sign-in in the browser, an app password for the keychain
         // (the CLI's is in memory), meetings for a window; the CLI ignores their answers.

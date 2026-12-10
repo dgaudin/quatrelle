@@ -66,6 +66,8 @@ fn kind_name(kind: &ChatKind) -> &'static str {
         ChatKind::OneOnOne => "oneOnOne",
         ChatKind::Group => "group",
         ChatKind::Meeting => "meeting",
+        ChatKind::Public => "public",
+        ChatKind::NoteToSelf => "noteToSelf",
         ChatKind::Other { .. } => "unknown",
     }
 }
