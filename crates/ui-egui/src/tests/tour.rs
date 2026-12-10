@@ -159,7 +159,12 @@ pub(crate) fn tour() {
                 d.set_error("no access".into());
                 d
             },
-            Dialog::SubscribeCalendar { url: "webcal://holidays.example/de.ics".into(), name: String::new(), error: Some("HTTP 404".into()) },
+            Dialog::SubscribeCalendar {
+                url: "webcal://holidays.example/de.ics".into(),
+                name: String::new(),
+                error: Some("HTTP 404".into()),
+                google: None,
+            },
             Dialog::new_calendar("sample"),
             Dialog::rename_calendar(
                 "sample",

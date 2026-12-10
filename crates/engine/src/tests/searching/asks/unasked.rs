@@ -172,6 +172,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "note.arrange",
             "emoji.used",
             "calendar.show",
+            "calendar.keepLocal",
             "calendar.sideBySide",
             "calendar.months",
             "calendar.showOnly",

@@ -433,6 +433,9 @@ pub struct Pim {
     /// folders' (the calendar isn't shown: they're read once it is).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_only: bool,
+    /// The "this calendar isn't synced" notice was hidden for this account (upstream #420).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_not_synced: bool,
     /// Calendars left unticked: listed, not read (what this computer has of them stays).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_read: Vec<String>,

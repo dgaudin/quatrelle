@@ -17,9 +17,11 @@ mod found_groups;
 mod saved_group;
 mod sharing;
 mod talk;
+mod way;
 pub use copying::{CALENDAR_COPY_MAX, CopyRefusal};
 pub use sharing::{CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, MailedDays};
 pub use talk::{NextcloudAccount, NextcloudState, TALK_ASKS_MAX, TalkAsk, TalkState};
+pub use way::CalendarWay;
 
 /// How long, in seconds, a calendar group moved here keeps its place against reads of the server
 /// that still show the order before the move.

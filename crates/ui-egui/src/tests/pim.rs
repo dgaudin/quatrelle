@@ -569,7 +569,7 @@ fn reminders_pop_up_snooze_and_dismiss() {
 fn the_subscribe_dialog_says_why_a_link_is_refused() {
     let (mut a, dir) = app("subscribe-calendar");
     let ctx = egui::Context::default();
-    a.ui.dialog = Some(Dialog::SubscribeCalendar { url: "ftp://x.example/a.ics".into(), name: String::new(), error: None });
+    a.ui.dialog = Some(Dialog::SubscribeCalendar { url: "ftp://x.example/a.ics".into(), name: String::new(), error: None, google: None });
     frame(&ctx, &mut a, vec![]);
     a.act(crate::Action::Submit("calendar.subscribe", json!({"url": "ftp://x.example/a.ics", "name": ""})));
     match &a.ui.dialog {

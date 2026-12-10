@@ -225,3 +225,31 @@ fn a_subscribed_calendar_is_set_aside_away_from_the_calendar() {
     assert_eq!(aside(&store, &id), 0, "nothing left aside");
     done(s);
 }
+
+/// A calendar that can't be read as its account is connected is said (upstream #420):
+/// Outlook.com over IMAP goes to Microsoft Graph; Gmail with an app password, to the
+/// calendar's private address — not once it's subscribed to, nor once the notice is hidden,
+/// nor for an Exchange or local account.
+#[test]
+fn a_calendar_that_cant_be_read_is_said() {
+    use crate::CalendarWay;
+    let mut s = Session::open(Some(temp("calendar-missing")), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.oauth_available = vec!["microsoft".into(), "google".into()];
+    let add = |s: &mut Session, v: serde_json::Value| s.run("account.add", &v).unwrap()["account"].as_str().unwrap().to_string();
+    let gmail = add(&mut s, json!({"email": "zoe.park@gmail.com", "password": "pw"}));
+    let outlook = add(&mut s, json!({"email": "zoe@hotmail.com", "oauth": "microsoft"}));
+    let signed_in = add(&mut s, json!({"email": "ann@gmail.com", "oauth": "google"}));
+    let other = add(&mut s, json!({"email": "zoe@posteo.example", "password": "pw"}));
+    let ways = |s: &Session| [&gmail, &outlook, &signed_in, &other].map(|a| s.calendar_way(a));
+    assert_eq!(ways(&s), [Some(CalendarWay::PrivateAddress), Some(CalendarWay::Graph), None, None], "{:?}", ways(&s));
+    // Gmail's, subscribed to by its private address; another's calendar isn't it.
+    s.run("calendar.subscribe", &json!({"url": "https://calendar.google.com/calendar/ical/bob%40gmail.com/private-1/basic.ics"})).unwrap();
+    assert_eq!(s.calendar_way(&gmail), Some(CalendarWay::PrivateAddress));
+    s.run("calendar.subscribe", &json!({"url": "https://calendar.google.com/calendar/ical/Zoe.Park%40gmail.com/private-1/basic.ics"})).unwrap();
+    assert_eq!(s.calendar_way(&gmail), None, "its own private address subscribed to");
+    // Hidden: not said again.
+    s.run("calendar.keepLocal", &json!({"account": outlook})).unwrap();
+    assert_eq!(ways(&s), [None; 4], "{:?}", ways(&s));
+    assert!(s.run("calendar.keepLocal", &json!({"account": "nowhere"})).is_err());
+    done(s);
+}

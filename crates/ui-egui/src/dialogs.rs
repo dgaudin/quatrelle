@@ -253,7 +253,15 @@ pub enum Dialog {
     SubscribeCalendar {
         url: String,
         name: String,
+        /// A Gmail account whose calendar is shown by its secret address (upstream #420).
+        google: Option<String>,
         error: Option<String>,
+    },
+    /// The calendar of an Outlook.com or Microsoft 365 account connected over IMAP, shown
+    /// through Microsoft Graph (upstream #420).
+    GraphCalendar {
+        account: String,
+        email: String,
     },
     /// The password of a certificate file being imported (S/MIME): from `path`, or `data` as the
     /// browser's picker gives it; neither, the one the browser keeps, unlocked.
@@ -418,6 +426,7 @@ impl Dialog {
                     | Dialog::RemoveAccount { .. }
                     | Dialog::PgpForget { .. }
                     | Dialog::MailboxClosed { .. }
+                    | Dialog::GraphCalendar { .. }
                     | Dialog::TrustDomain { .. }
                     | Dialog::ImportChanged { .. }
                     | Dialog::EmptySubject
@@ -732,6 +741,7 @@ fn body(
         | Dialog::ImportChanged { .. }
         | Dialog::RemoveAccount { .. }
         | Dialog::MailboxClosed { .. }
+        | Dialog::GraphCalendar { .. }
         | Dialog::EditAccount(..)
         | Dialog::OpenSharedMailbox { .. } => accounts::draw(ui, d, s, people, t, acts),
         Dialog::TalkNew { name, error } => crate::panes::talk::new::draw(ui, name, error, t, acts),

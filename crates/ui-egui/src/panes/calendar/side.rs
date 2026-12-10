@@ -233,9 +233,38 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
         if !s.accounts.is_empty() {
             ui.add_space(4.0);
             if ui.link(RichText::new(tl!("Subscribe to a calendar…")).small()).clicked() {
-                acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), error: None }));
+                acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), google: None, error: None }));
             }
         }
+        // A calendar that can't be read as its account is connected says so, with a way to show
+        // it (upstream #420).
+        for a in &s.accounts {
+            if let Some(way) = s.calendar_way(&a.config.id) {
+                not_synced(ui, &t, &a.config.id, &a.config.email, way, acts);
+            }
+        }
+    });
+}
+
+/// "The calendar of zoe@gmail.com isn't synced — Show it here… · Hide" (upstream #420).
+fn not_synced(ui: &mut Ui, t: &Tokens, account: &str, email: &str, way: quatrelle_engine::CalendarWay, acts: &mut Vec<Action>) {
+    ui.add_space(8.0);
+    egui::Frame::new().fill(t.hover).corner_radius(4.0).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.add(egui::Label::new(RichText::new(tf!("The calendar of {email} isn't synced", email = email)).color(t.dim).small()).wrap());
+        ui.horizontal_wrapped(|ui| {
+            if ui.link(RichText::new(tl!("Show it here…")).small()).clicked() {
+                acts.push(Action::Dialog(match way {
+                    quatrelle_engine::CalendarWay::Graph => Dialog::GraphCalendar { account: account.into(), email: email.into() },
+                    quatrelle_engine::CalendarWay::PrivateAddress => {
+                        Dialog::SubscribeCalendar { url: String::new(), name: email.into(), google: Some(account.into()), error: None }
+                    }
+                }));
+            }
+            if ui.link(RichText::new(tl!("Hide")).small()).clicked() {
+                acts.push(Action::Run("calendar.keepLocal", json!({"account": account})));
+            }
+        });
     });
 }
 

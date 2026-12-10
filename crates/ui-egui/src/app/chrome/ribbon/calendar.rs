@@ -130,7 +130,7 @@ fn open_calendar(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Act
             ui.close();
         }
         if ui.button(tl!("From the Internet…")).clicked() {
-            acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), error: None }));
+            acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), google: None, error: None }));
             ui.close();
         }
     });

@@ -29,6 +29,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"url": string (an iCal or webcal:// link), "name"?: string, "account"?: string (else the one on screen)}"#).asks(),
         CommandSpec::new("calendar.unsubscribe", "Remove a subscribed calendar", "Calendar", |s, v| s.unsubscribe_calendar(p::req_str(v, "calendar")?))
             .params(r#"{"calendar": string (its id, or its link)}"#),
+        CommandSpec::new("calendar.keepLocal", "Hide the not-synced notice", "Calendar", |s, v| s.keep_calendar_local(p::req_str(v, "account")?))
+            .params(r#"{"account": string}"#),
         CommandSpec::new("calendar.refreshSubscribed", "Refresh subscribed calendars", "Calendar", |s, v| {
             s.refresh_web_calendars(p::str(v, "calendar"))
         })
