@@ -32,6 +32,26 @@ pub(crate) fn contents<'m>(p: MessagePart<'m>) -> Cow<'m, [u8]> {
     }
 }
 
+/// The most of a part read for a line near its top (a calendar's `METHOD`, upstream #424).
+pub(crate) const READ_MAX: usize = 16 * 1024;
+
+/// The start of a part, at most [`READ_MAX`] bytes of it, its transfer encoding undone for that
+/// much alone: a calendar of megabytes isn't decoded whole for a line near its top. Its `METHOD`
+/// line is ASCII in any charset that writes it so; a UTF-16 one's NULs are dropped.
+pub(crate) fn head(p: &MessagePart<'_>) -> String {
+    let raw = p.raw_body();
+    let bytes: Vec<u8> = match p.encoding() {
+        Encoding::Base64 => {
+            // Whole groups of four, past the line breaks: three bytes each.
+            let mut chars: Vec<u8> = raw.iter().copied().filter(|b| !b.is_ascii_whitespace()).take(READ_MAX / 3 * 4).collect();
+            chars.truncate(chars.len() / 4 * 4);
+            encodify::base64::LENIENT.decode(&chars).unwrap_or_default()
+        }
+        _ => raw.get(..READ_MAX).unwrap_or(raw).to_vec(),
+    };
+    String::from_utf8_lossy(&bytes).replace('\0', "")
+}
+
 /// A base64 part's bytes when words follow its base64: what follows isn't the part's (a footer
 /// a mail gateway writes into the message's last part, "Scanned by …"). mail-parser decoded on
 /// past it, and the footer's letters came out at the end of the file (#260). Base64 ends at its

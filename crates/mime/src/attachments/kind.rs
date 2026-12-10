@@ -161,7 +161,25 @@ fn of_report(m: &Message<'_>, kind: &str) -> MessageKind {
 /// The meeting mail the message's calendar makes, when it has one; an answer counts only from
 /// the guest it names (the `From`'s address), so no one can answer for another.
 fn of_calendar(m: &Message<'_>) -> Option<MessageKind> {
-    let text = first_part(m, "text/calendar")?;
+    let p = m.root().parts().find(|p| part_mime(*p) == "text/calendar")?;
+    if p.decoded_len() > MAX_KIND_PART {
+        // A calendar of megabytes isn't decoded whole for a line near its top (upstream #424):
+        // its `METHOD`, as its type says it, else as its start says it. An answer's partstat
+        // isn't read from one this long, so no answer is counted from it.
+        let method = p.content_type().and_then(|c| c.attribute("method")).filter(|s| !s.trim().is_empty()).map(str::to_string).or_else(|| {
+            head(&p).lines().find_map(|l| {
+                let (name, value) = l.split_once(':')?;
+                name.trim().eq_ignore_ascii_case("METHOD").then(|| value.trim().to_string())
+            })
+        })?;
+        return Some(match meeting_mail(&method, "") {
+            Some(MeetingMail::Request) => MessageKind::MeetingRequest,
+            Some(MeetingMail::Cancel) => MessageKind::MeetingCanceled,
+            _ => MessageKind::Plain,
+        });
+    }
+    let data = contents(p);
+    let text = String::from_utf8_lossy(&data).into_owned();
     let cal = quatrelle_model::ical::parse(&text, 0);
     let method = cal.method.as_deref()?;
     let master = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?;
@@ -318,6 +336,28 @@ mod tests {
             assert_eq!(message_kind(&imip("REPLY", p, "a@x.example")), want);
         }
         assert_eq!(message_kind(&imip("REPLY", "ACCEPTED", "b@y.example")), K::Plain, "not from the guest it names");
+        // A calendar of megabytes isn't decoded whole for its `METHOD` line (upstream #424):
+        // the message is still marked from its start alone, base64 undone for that much only.
+        let big = |body_method: Option<&str>, attr_method: bool| {
+            let mut body = String::from("BEGIN:VCALENDAR\r\n");
+            if let Some(m) = body_method {
+                body.push_str(&format!("METHOD:{m}\r\n"));
+            }
+            body.push_str("BEGIN:VEVENT\r\nUID:1@x.example\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:a@x.example\r\nEND:VEVENT\r\n");
+            body.push_str(&"X".repeat(300 * 1024));
+            body.push_str("\r\nEND:VCALENDAR\r\n");
+            let mut encoded = String::new();
+            for line in encodify::base64::STANDARD.encode(body.as_bytes()).as_bytes().chunks(76) {
+                encoded.push_str(std::str::from_utf8(line).unwrap_or(""));
+                encoded.push_str("\r\n");
+            }
+            let attr = if attr_method { "; method=REQUEST" } else { "" };
+            format!("From: a@x.example\r\nTo: b@y.example\r\nContent-Type: text/calendar; charset=utf-8{attr}\r\nContent-Transfer-Encoding: base64\r\n\r\n{encoded}").into_bytes()
+        };
+        assert_eq!(message_kind(&big(Some("REQUEST"), false)), K::MeetingRequest);
+        assert_eq!(message_kind(&big(Some("CANCEL"), false)), K::MeetingCanceled);
+        assert_eq!(message_kind(&big(None, true)), K::MeetingRequest, "the type's own method, the part unread");
+        assert_eq!(message_kind(&big(Some("REPLY"), false)), K::Plain, "an answer's partstat isn't read from one this long");
         assert_eq!(message_kind(&forwarding(&imip("REQUEST", "", "b@y.example"))), K::Plain, "an invitation in an attached message isn't one");
         for (h, want) in [
             ("auto-replied", K::AutoReply),
