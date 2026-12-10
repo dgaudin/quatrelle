@@ -56,6 +56,7 @@ fn changed(href: &str, uid: &str, attendees: Vec<Attendee>) -> StoredEvent {
         respond: None,
         changed_too: false,
         teams_meeting_taken_off: false,
+        talk_link_taken_off: false,
     }
 }
 

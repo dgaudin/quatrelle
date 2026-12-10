@@ -354,6 +354,7 @@ pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &P
                             respond: None,
                             changed_too: false,
                             teams_meeting_taken_off: false,
+                            talk_link_taken_off: false,
                         });
                     }
                 }

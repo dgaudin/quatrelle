@@ -155,15 +155,24 @@ pub struct StoredEvent {
     /// server.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub teams_meeting_taken_off: bool,
+    /// The change waiting takes the Talk meeting out of an appointment whose copy known before it
+    /// had one: Graph is asked to write its link property empty then, and only then (an
+    /// appointment that never had one is sent nothing of it). Cleared once the change is on the
+    /// server.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talk_link_taken_off: bool,
 }
 
 impl StoredEvent {
     /// `e` takes the place of its event, changed here ([`StoredEvent::changed_here`]): the change
     /// takes a Teams meeting out when the event had one, or a change still waiting took one out,
-    /// and `e` has none ([`StoredEvent::teams_meeting_taken_off`]).
+    /// and `e` has none ([`StoredEvent::teams_meeting_taken_off`]); the same goes for a Talk link
+    /// ([`StoredEvent::talk_link_taken_off`]).
     pub fn change_to(&mut self, e: CalEvent, remote: bool) {
         let had = self.teams_meeting_taken_off || self.event.teams_meeting_id.is_some();
         self.teams_meeting_taken_off = remote && had && e.teams_meeting_id.is_none();
+        let had_talk = self.talk_link_taken_off || self.event.talk_link.is_some();
+        self.talk_link_taken_off = remote && had_talk && e.talk_link.is_none();
         self.event = e;
         self.changed_here(remote);
     }

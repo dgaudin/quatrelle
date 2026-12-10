@@ -353,10 +353,39 @@ fn removing_the_talk_meeting_empties_the_property() {
     let made = first.events.iter().find(|e| e.event.summary == "Review").unwrap();
     assert_eq!(made.event.talk_link.as_deref(), Some(link));
     let mut cleared = made.clone();
-    cleared.event.talk_link = None;
-    cleared.dirty = true;
+    cleared.change_to(CalEvent { talk_link: None, ..made.event.clone() }, true);
+    assert!(cleared.talk_link_taken_off && cleared.dirty);
     let second = sync(&c, &Pim { events: vec![cleared], ..Default::default() }, 1_792_000_100).unwrap();
     assert!(second.errors.is_empty(), "{:?}", second.errors);
     let third = sync(&c, &Pim { events: second.events.clone(), ..Default::default() }, 1_792_000_200).unwrap();
     assert_eq!(third.events.iter().find(|e| e.event.summary == "Review").unwrap().event.talk_link, None, "not read back");
+    let d = server.data.lock().unwrap();
+    assert!(
+        d.event_patches.iter().any(|(_, b)| b.to_string().contains("TalkLink") && b.to_string().contains("\"value\":\"\"")),
+        "the removal writes it empty"
+    );
+    assert!(!second.events.iter().any(|e| e.talk_link_taken_off), "the mark is cleared once sent");
+}
+
+/// An appointment that never had a Talk link is changed without a word of it: the property isn't
+/// written empty on every edit (a mailbox that doesn't use Nextcloud never sees it).
+#[test]
+fn an_appointment_that_never_had_a_talk_link_is_sent_none() {
+    use crate::fakes::fake_graph::{Data, TOKEN, serve};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let event = CalEvent { uid: "t-2".into(), summary: "Plain".into(), start: 1_792_000_000, end: 1_792_003_600, ..Default::default() };
+    let pim = Pim { events: vec![StoredEvent { calendar: LOCAL.into(), event, dirty: true, ..Default::default() }], ..Default::default() };
+    let first = sync(&c, &pim, 1_792_000_000).unwrap();
+    let mut made = first.events.iter().find(|e| e.event.summary == "Plain").unwrap().clone();
+    made.change_to(CalEvent { summary: "Plain 2".into(), ..made.event.clone() }, true);
+    assert!(!made.talk_link_taken_off);
+    let second = sync(&c, &Pim { events: vec![made], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(second.errors.is_empty(), "{:?}", second.errors);
+    let d = server.data.lock().unwrap();
+    assert!(!d.event_patches.is_empty(), "the change was sent");
+    assert!(d.event_patches.iter().all(|(_, b)| !b.to_string().contains("TalkLink")), "{:?}", d.event_patches);
 }

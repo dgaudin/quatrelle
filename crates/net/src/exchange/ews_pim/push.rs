@@ -95,6 +95,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     respond: None,
                     changed_too: false,
                     teams_meeting_taken_off: false,
+                    talk_link_taken_off: false,
                 });
             }
             // A field the server won't let be set on this item: sent again, it's refused again,

@@ -707,11 +707,12 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         // with a change to their copy of someone else's meeting (it keeps its times in UTC).
         let guests_copy = !e.href.is_empty() && organized_elsewhere(&e.event, me.as_deref());
         let mut body = if guests_copy { event_json(&without_zone(&e.event)) } else { event_json(&e.event) };
-        // A Talk meeting taken out of the user's appointment: Graph can't take a property off,
-        // so it is written empty (read back as no link), or it would come back with the next
-        // sync and be followed again.
+        // A Talk meeting taken out of the user's appointment (and only then: any other change
+        // says nothing of it): Graph can't take a property off, so it is written empty (read
+        // back as no link), or it would come back with the next sync and be followed again.
         if !e.href.is_empty()
             && !guests_copy
+            && e.talk_link_taken_off
             && e.event.talk_link.is_none()
             && let Some(fields) = body.as_object_mut()
         {
@@ -771,6 +772,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
                 respond: None,
                 changed_too: false,
                 teams_meeting_taken_off: false,
+                talk_link_taken_off: false,
             }),
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }

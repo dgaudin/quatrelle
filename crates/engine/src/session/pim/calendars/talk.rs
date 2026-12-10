@@ -229,7 +229,8 @@ impl Session {
         let given = server.trim();
         let base = if given.is_empty() { None } else { Some(valid_nextcloud_base(given).ok_or_else(|| not_a_server(given))?) };
         if base != before.nextcloud && self.nextcloud_leave(&before) {
-            self.nextcloud.accounts.entry(account.to_string()).or_default().signing_out += 1;
+            let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+            n.signing_out = n.signing_out.saturating_add(1);
         }
         if let Some(a) = self.account_mut(account) {
             a.config.nextcloud = base.clone();

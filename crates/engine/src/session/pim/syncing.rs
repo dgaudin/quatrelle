@@ -104,6 +104,9 @@ impl Session {
                 // never had that id): nothing more to take off. One sent with it took nothing
                 // off: a removal made since still waits to go.
                 e.teams_meeting_taken_off &= x.event.teams_meeting_id.is_some();
+                // The same for a Talk link: sent without it, written empty; sent with it, a
+                // removal made since still waits.
+                e.talk_link_taken_off &= x.event.talk_link.is_some();
             }
         }
         // Occurrences to cancel with their series' change: done once the series is on the server
@@ -381,7 +384,7 @@ fn events_digest(events: &[StoredEvent]) -> u64 {
     for e in events {
         let mut h = std::hash::DefaultHasher::new();
         (&e.calendar, &e.href, &e.etag, &e.event.uid, e.event.recurrence_id, e.event.sequence).hash(&mut h);
-        (e.dirty, e.notify, &e.respond, e.changed_too, e.teams_meeting_taken_off).hash(&mut h);
+        (e.dirty, e.notify, &e.respond, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
         sum = sum.wrapping_add(h.finish());
     }
     sum
