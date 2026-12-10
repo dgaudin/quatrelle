@@ -46,8 +46,10 @@ settings are not in the browser build, which only speaks JMAP.
   one before is revoked on the server; one Quatrelle received but couldn't keep (the sign-in was
   cancelled as it ended, or the keychain refused it) is revoked too.
 
-What Quatrelle keeps is the app password, in the system keychain (never in a file or a log, and
-never the typed password), and the login name in the account's settings. Removing the account signs
+What Quatrelle keeps is the app password, in the system keychain under the account and the
+server's origin (never in a file or a log, and never the typed password), and the login name in
+the account's settings. Each server's app password is kept apart: signing out of one server, or
+undoing a sign-in made there, never reads or forgets another server's. Removing the account signs
 out of its server first. A server without Talk is said so, in the section and on the button.
 
 ## 2. In the appointment window

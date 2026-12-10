@@ -7,10 +7,11 @@
 //! twenty minutes at most: it has a thread to itself, stopped when it is cancelled, when another
 //! sign-in or a sign-out of the account comes, or when the pool goes.
 //!
-//! The app password goes to the keychain ([`NEXTCLOUD_SECRET`]) and never into an event: a
-//! sign-in is answered with the login name. A typed password is forgotten once exchanged.
+//! The app password goes to the keychain, under the account and the server's origin
+//! ([`nextcloud_secret`]), and never into an event: a sign-in is answered with the login name. A
+//! typed password is forgotten once exchanged.
 
-use quatrelle_model::{NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, same_origin, valid_talk_token};
+use quatrelle_model::{NextcloudCaps, NextcloudError, nextcloud_secret, same_origin, valid_talk_token};
 
 use crate::nextcloud::{Nextcloud, usable_login};
 use crate::worker::*;
@@ -151,7 +152,7 @@ impl Pool {
                 Event::NextcloudSignedIn { server: account.nextcloud.unwrap_or_default(), account: account.id, user: None, error }
             }
             Job::NextcloudSignOut { account } => {
-                self.creds.delete_secret(&account, NEXTCLOUD_SECRET);
+                self.creds.delete_secret(&account, &secret_name(&account));
                 Event::NextcloudSignedOut { account: account.id, error }
             }
             Job::TalkCreate { ask, .. } => Event::TalkCreated { ask, meeting: None, error },
@@ -178,10 +179,18 @@ fn with_sign_in(nextcloud: Nextcloud, account: &AccountConfig, creds: &dyn Crede
     }
 }
 
-/// The login and the app password the account signs in to Nextcloud with; none without both.
+/// The keychain's name of the app password for the server the job names (`account.nextcloud`):
+/// each server's is its own, so a job about one server (a sign-out undoing a sign-in made on a
+/// server the account has left) never reads, replaces or forgets another's.
+fn secret_name(account: &AccountConfig) -> String {
+    nextcloud_secret(account.nextcloud.as_deref().unwrap_or_default())
+}
+
+/// The login and the app password the account signs in to the job's server with; none without
+/// both.
 fn kept_sign_in(account: &AccountConfig, creds: &dyn Credentials) -> Option<(String, Secret)> {
     let login = account.nextcloud_user.as_deref().filter(|login| !login.is_empty())?;
-    let password = creds.get_secret(account, NEXTCLOUD_SECRET).filter(|password| !password.is_empty())?;
+    let password = creds.get_secret(account, &secret_name(account)).filter(|password| !password.is_empty())?;
     Some((login.to_string(), Secret(password)))
 }
 
@@ -203,7 +212,7 @@ fn signed_in(account: AccountConfig, answer: Answer<String>) -> Event {
 /// nothing stays there that nobody holds. A password the user typed is theirs, never revoked.
 fn keep(account: &AccountConfig, creds: &dyn Credentials, nextcloud: &Nextcloud, login: &str, password: &Secret, received: bool) -> Answer<()> {
     let before = kept_sign_in(account, creds);
-    if let Err(e) = creds.set_secret(account, NEXTCLOUD_SECRET, &password.0) {
+    if let Err(e) = creds.set_secret(account, &secret_name(account), &password.0) {
         if received {
             revoke_unheld(account, nextcloud, login, password, "the app password the keychain couldn't keep");
         }
@@ -355,7 +364,7 @@ fn sign_out(account: &AccountConfig, creds: &dyn Credentials, nextcloud: Answer<
         Ok(nextcloud) => nextcloud.revoke().err(),
         Err(e) => Some(e),
     };
-    creds.delete_secret(account, NEXTCLOUD_SECRET);
+    creds.delete_secret(account, &secret_name(account));
     error
 }
 

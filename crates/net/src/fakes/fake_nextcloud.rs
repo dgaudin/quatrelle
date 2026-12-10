@@ -40,11 +40,18 @@ pub struct Call {
     pub target: String,
     /// Its headers, `Authorization` masked.
     pub headers: Vec<(String, String)>,
+    /// A digest of its `Authorization` (never the value itself): which sign-in it showed.
+    pub authorization: Option<u64>,
 }
 
 impl Call {
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    /// Whether it showed the sign-in of `login` with `password`.
+    pub fn shows(&self, login: &str, password: &str) -> bool {
+        self.authorization == Some(digest(&basic(login, password)))
     }
 
     /// `METHOD path` without the query.
@@ -133,6 +140,14 @@ fn basic(login: &str, password: &str) -> String {
     format!("Basic {}", base64(format!("{login}:{password}").as_bytes()))
 }
 
+/// What the log keeps of an `Authorization`: a digest, to compare with a sign-in, not to read.
+fn digest(value: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    value.hash(&mut h);
+    h.finish()
+}
+
 /// A header's value as the log keeps it: `Authorization`'s masked.
 fn masked(name: &str, value: &str) -> String {
     if !name.eq_ignore_ascii_case("authorization") {
@@ -164,6 +179,7 @@ impl Data {
             method: method.into(),
             target: target.into(),
             headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
+            authorization: get("authorization").map(digest),
         });
         let path = target.split('?').next().unwrap_or_default();
         if let Ok(v) = serde_json::from_slice::<Value>(body) {

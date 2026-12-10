@@ -704,8 +704,8 @@ mod vacation;
 pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};
 mod nextcloud;
 pub use nextcloud::{
-    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, same_origin, talk_link, talk_link_parts, valid_nextcloud_base,
-    valid_talk_token,
+    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, nextcloud_secret, same_origin, talk_link, talk_link_parts,
+    valid_nextcloud_base, valid_talk_token,
 };
 mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};

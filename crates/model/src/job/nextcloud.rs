@@ -6,7 +6,7 @@
 use crate::ical::CalEvent;
 use serde::{Deserialize, Serialize};
 
-/// The name under which a Nextcloud app password is kept in the system keychain.
+/// What the keychain's name of a Nextcloud app password starts with ([`nextcloud_secret`]).
 pub const NEXTCLOUD_SECRET: &str = "nextcloud";
 
 /// Longest address (a server's or a Talk link) taken in.
@@ -92,6 +92,19 @@ pub fn talk_link_parts(link: &str) -> Option<(String, String)> {
     }
     let port = p.port.map(|n| format!(":{n}")).unwrap_or_default();
     Some((format!("https://{}{port}", p.host), token.to_string()))
+}
+
+/// The name under which the app password for the Nextcloud server at `base` is kept in the
+/// system keychain (beside the account's id): [`NEXTCLOUD_SECRET`] and the server's origin,
+/// `scheme://host[:port]`, the host in lower case and the port only when it isn't the scheme's
+/// own. Two addresses have the same name exactly when they are of the same origin
+/// ([`same_origin`]), so a sign-in on one server never reads, replaces or forgets another's. An
+/// address that can't be read gets a name no server has.
+pub fn nextcloud_secret(base: &str) -> String {
+    let Some(p) = parts(base.trim()) else { return format!("{NEXTCLOUD_SECRET} ?") };
+    let default = if p.scheme == "https" { 443 } else { 80 };
+    let port = p.port.filter(|n| *n != default).map(|n| format!(":{n}")).unwrap_or_default();
+    format!("{NEXTCLOUD_SECRET} {}://{}{port}", p.scheme, p.host)
 }
 
 /// Whether two addresses are of the same origin: same scheme, host (any letter case) and port

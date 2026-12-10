@@ -123,6 +123,23 @@ fn a_typed_nextcloud_password_never_shows_in_debug() {
     assert!(!format!("{j:?}").contains("hunter2"));
 }
 
+/// Each server's app password has its own name in the keychain: the same for two addresses of
+/// one origin, another for another server.
+#[test]
+fn each_nextcloud_server_keeps_its_own_app_password() {
+    let one = nextcloud_secret("https://cloud.example.org");
+    assert_eq!(one, "nextcloud https://cloud.example.org");
+    for same in ["https://Cloud.Example.org/nextcloud/", "HTTPS://cloud.example.org:443", " https://cloud.example.org "] {
+        assert_eq!(nextcloud_secret(same), one, "{same}");
+    }
+    assert_eq!(nextcloud_secret("https://cloud.example.org:8443/nc"), "nextcloud https://cloud.example.org:8443");
+    for other in ["https://talk.example.net", "https://cloud.example.org:8443", "http://cloud.example.org", ""] {
+        assert_ne!(nextcloud_secret(other), one, "{other}");
+    }
+    assert_eq!(nextcloud_secret("https://u:p@cloud.example.org"), nextcloud_secret("not an address"), "none of a server's");
+    assert_ne!(nextcloud_secret(""), NEXTCLOUD_SECRET);
+}
+
 #[test]
 fn a_nextcloud_address_and_login_read_from_a_file_are_checked() {
     let a = AccountConfig { nextcloud: Some("https://cloud.example.org".into()), nextcloud_user: Some("ana".into()), ..AccountConfig::default() };

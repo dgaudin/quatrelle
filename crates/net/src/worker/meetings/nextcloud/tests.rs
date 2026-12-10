@@ -36,7 +36,7 @@ fn pool(name: &str) -> (Pool, Arc<MemoryCredentials>) {
 /// [`pool`], its keychain keeping the account's app password.
 fn signed_in(name: &str, account: &AccountConfig) -> (Pool, Arc<MemoryCredentials>) {
     let (pool, creds) = pool(name);
-    creds.set_secret(account, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
+    creds.set_secret(account, &secret_name(account), APP_PASSWORD).unwrap();
     (pool, creds)
 }
 
@@ -75,7 +75,7 @@ fn signing_in_keeps_the_app_password_and_says_who() {
         other => panic!("{other:?}"),
     }
     shows_no_secret(&events);
-    assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET).as_deref(), Some(APP_PASSWORD));
+    assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref(), Some(APP_PASSWORD));
     assert_eq!(server.routes(), ["POST /index.php/login/v2", "POST /login/v2/poll", "POST /login/v2/poll", "POST /login/v2/poll"]);
 }
 
@@ -97,7 +97,7 @@ fn cancelling_stops_the_polling() {
     std::thread::sleep(QUICK.every * 20);
     assert_eq!(server.routes().len(), polled, "polled after it was cancelled");
     assert_eq!(pool.wait(Duration::from_millis(50)), None);
-    assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
+    assert_eq!(creds.get_secret(&account, &secret_name(&account)), None);
 }
 
 /// Twenty minutes in production: the sign-in left undone in the browser ends, and says so.
@@ -114,7 +114,7 @@ fn a_sign_in_left_undone_ends_in_time() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
+    assert_eq!(creds.get_secret(&account, &secret_name(&account)), None);
 }
 
 /// A sign-in whose end names another server keeps nothing.
@@ -148,7 +148,7 @@ fn the_typed_password_is_never_kept() {
     assert!(matches!(&events[..], [Event::NextcloudSignedIn { user: Some(user), error: None, .. }] if user == LOGIN), "{events:?}");
     shows_no_secret(&events);
     let kept = creds.0.lock().unwrap().clone();
-    assert_eq!(kept, HashMap::from([(format!("a1|{NEXTCLOUD_SECRET}"), APP_PASSWORD.to_string())]));
+    assert_eq!(kept, HashMap::from([(format!("a1|nextcloud {}", server.base), APP_PASSWORD.to_string())]));
     assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"]);
 }
 
@@ -170,7 +170,7 @@ fn signing_out_revokes_then_forgets_even_if_refused() {
         shows_no_secret(&events);
         assert_eq!(server.routes(), ["DELETE /ocs/v2.php/core/apppassword"]);
         assert!(server.data.lock().unwrap().revoked);
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
+        assert_eq!(creds.get_secret(&account, &secret_name(&account)), None);
     }
 }
 
@@ -182,7 +182,7 @@ fn checking_asks_what_the_server_offers_once_signed_in() {
     let (mut pool, creds) = pool("nextcloud-check");
     pool.submit(Job::NextcloudCheck { account: account.clone() });
     assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: None, error: None }]);
-    creds.set_secret(&account, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
+    creds.set_secret(&account, &secret_name(&account), APP_PASSWORD).unwrap();
     pool.submit(Job::NextcloudCheck { account });
     let caps = NextcloudCaps { talk: true, event_rooms: true };
     assert_eq!(answers(&pool, 1), [Event::NextcloudChecked { account: "a1".into(), caps: Some(caps), error: None }]);
@@ -235,7 +235,7 @@ fn without_an_app_password_talk_jobs_answer_sign_in() {
     let (mut pool, creds) = pool("nextcloud-talk-signed-out");
     let link = talk_link(&server.base, "r0000001");
     let no_login = AccountConfig { id: "a2".into(), nextcloud_user: None, ..account(&server) };
-    creds.set_secret(&no_login, NEXTCLOUD_SECRET, APP_PASSWORD).unwrap();
+    creds.set_secret(&no_login, &secret_name(&no_login), APP_PASSWORD).unwrap();
     for account in [account(&server), no_login] {
         pool.submit(Job::TalkCreate { ask: 7, account: account.clone(), fields: fields(), event_room: true });
         pool.submit(Job::TalkUpdate { account: account.clone(), link: link.clone(), before: fields(), after: fields() });
@@ -287,7 +287,7 @@ fn without_a_thread_every_job_is_answered() {
         ] => {}
         other => panic!("{other:?}"),
     }
-    assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET), None);
+    assert_eq!(creds.get_secret(&account, &secret_name(&account)), None);
     assert_eq!(server.routes(), Vec::<String>::new());
 }
 
@@ -342,7 +342,7 @@ fn a_few_cuts_while_polling_are_waited_through() {
             [Event::OpenUrl { .. }, Event::NextcloudSignedIn { user: None, error: Some(NextcloudError::Network(_)), .. }] if !signs_in => {}
             other => panic!("{cuts} cuts: {other:?}"),
         }
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET).is_some(), signs_in);
+        assert_eq!(creds.get_secret(&account, &secret_name(&account)).is_some(), signs_in);
     }
 }
 
@@ -368,7 +368,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
         let server = fake_nextcloud::serve(Data::default());
         let account = account(&server);
         let creds = MemoryCredentials::default();
-        creds.set_secret(&account, NEXTCLOUD_SECRET, "old-app-pass-3c1d").unwrap();
+        creds.set_secret(&account, &secret_name(&account), "old-app-pass-3c1d").unwrap();
         let nextcloud = Nextcloud::on(&server.base);
         let answer = if typed {
             by_password(&account, &creds, &nextcloud, LOGIN, &Secret(PASSWORD.into()))
@@ -376,7 +376,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
             by_browser(&account, &creds, &nextcloud, &mut |_| {}, QUICK, &AtomicBool::new(false)).unwrap()
         };
         assert_eq!(answer.as_deref(), Ok(LOGIN));
-        assert_eq!(creds.get_secret(&account, NEXTCLOUD_SECRET).as_deref(), Some(APP_PASSWORD));
+        assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref(), Some(APP_PASSWORD));
         assert_eq!(server.routes().last().map(String::as_str), Some("DELETE /ocs/v2.php/core/apppassword"), "typed: {typed}");
         assert!(!server.data.lock().unwrap().revoked, "the new one revoked");
     }
@@ -397,4 +397,31 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
     let answer = by_password(&account(&server), &Refusing, &Nextcloud::on(&server.base), LOGIN, &Secret(APP_PASSWORD.into()));
     assert!(answer.is_err());
     assert!(!server.data.lock().unwrap().revoked);
+}
+
+/// The account moved from server A to server B and signed in there; then the sign-in it had
+/// started on A ends, late, and is undone by a sign-out with A's settings. That sign-out finds
+/// nothing of A's kept: B's app password is never shown to A, and B keeps it.
+#[test]
+fn undoing_a_sign_in_on_another_server_leaves_this_ones_alone() {
+    let (a, b) = (fake_nextcloud::serve(Data::default()), fake_nextcloud::serve(Data::default()));
+    let (mut pool, _creds) = pool("nextcloud-two-servers");
+    let on_b = account(&b);
+    pool.submit(Job::NextcloudSignInPassword {
+        account: AccountConfig { nextcloud_user: None, ..on_b.clone() },
+        login: LOGIN.into(),
+        password: Secret(PASSWORD.into()),
+    });
+    let events = answers(&pool, 1);
+    assert!(matches!(&events[..], [Event::NextcloudSignedIn { error: None, .. }]), "{events:?}");
+    // The engine's undoing: A's settings, the login of the sign-in it undoes.
+    pool.submit(Job::NextcloudSignOut { account: AccountConfig { nextcloud: Some(a.base.clone()), ..on_b.clone() } });
+    let events = answers(&pool, 1);
+    assert!(matches!(&events[..], [Event::NextcloudSignedOut { error: None, .. }]), "{events:?}");
+    assert!(!a.calls().iter().any(|c| c.shows(LOGIN, APP_PASSWORD)), "B's app password shown to A: {:?}", a.routes());
+    assert!(a.routes().is_empty(), "nothing of A's kept, nothing to revoke there: {:?}", a.routes());
+    // B still signed in: it is asked what it offers.
+    pool.submit(Job::NextcloudCheck { account: on_b });
+    let events = answers(&pool, 1);
+    assert!(matches!(&events[..], [Event::NextcloudChecked { caps: Some(_), error: None, .. }]), "{events:?}");
 }

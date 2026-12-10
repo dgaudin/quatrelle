@@ -5,12 +5,12 @@
 //! to of that origin, a usable login name and app password), and why a request was refused
 //! (401 a sign-in to make again, else its words on one line). Neither the app password nor the
 //! poll token ever shows in a log. The same bytes as text: a server's address as it is typed or
-//! read from a file (kept as https, of its own origin, kept again unchanged) and a Talk link (its
-//! origin the link's, its token a token).
+//! read from a file (kept as https, of its own origin, kept again unchanged, its app password's
+//! name the same) and a Talk link (its origin the link's, its token a token).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::{NextcloudError, same_origin, talk_link_parts, valid_nextcloud_base, valid_talk_token};
+use quatrelle_model::{NextcloudError, nextcloud_secret, same_origin, talk_link_parts, valid_nextcloud_base, valid_talk_token};
 use quatrelle_net::nextcloud::{login_answer_of, login_flow_of, ocs_data, refusal_of};
 
 /// The servers the answers are read for, the first byte choosing.
@@ -51,6 +51,7 @@ fuzz_target!(|data: &[u8]| {
             assert!(same_origin(&kept, text.trim()), "{text:?} kept as {kept:?}");
             assert!(kept.starts_with("https://") && !kept.ends_with('/') && !kept.contains(['?', '#']), "{kept:?}");
             assert_eq!(valid_nextcloud_base(&kept).as_deref(), Some(kept.as_str()), "kept again otherwise: {text:?}");
+            assert_eq!(nextcloud_secret(&kept), nextcloud_secret(text), "another app password for {text:?}");
         }
         if let Some((origin, token)) = talk_link_parts(text) {
             assert!(same_origin(&origin, text), "{origin:?} for {text:?}");
@@ -58,6 +59,10 @@ fuzz_target!(|data: &[u8]| {
         }
         for base in BASES {
             assert_eq!(same_origin(text, base), same_origin(base, text), "{text:?} and {base}");
+            // One app password per origin: the keychain's name follows the origin, both ways.
+            if same_origin(text, base) {
+                assert_eq!(nextcloud_secret(text), nextcloud_secret(base), "{text:?} and {base}");
+            }
         }
     }
     let status = status_of(data);
