@@ -25,7 +25,7 @@ pub(super) fn header(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action
             tag(ui, t, tl!("External")).on_hover_text(tl!("Someone in this conversation is outside your organisation"));
         }
         // Room for the members' button, and for "Open in Teams" and "Call" beside it.
-        let callable = p.s.teams.callable(p.me).is_some();
+        let callable = p.view.can.meetings && p.s.teams.callable(p.me).is_some();
         let buttons = 140.0 + if p.teams_link.is_some() { 120.0 } else { 0.0 } + if callable { 100.0 } else { 0.0 };
         let room = (ui.available_width() - buttons).max(60.0);
         let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, room);
@@ -38,8 +38,12 @@ pub(super) fn header(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action
             }
         });
     });
-    let shown =
-        row.person.as_deref().filter(|_| row.kind == ChatKind::OneOnOne).and_then(|u| p.s.teams.presence.get(u)).and_then(|&pr| presence(pr, t));
+    let shown = row
+        .person
+        .as_deref()
+        .filter(|_| p.view.can.presence && row.kind == ChatKind::OneOnOne)
+        .and_then(|u| p.s.teams.presence.get(u))
+        .and_then(|&pr| presence(pr, t));
     if let Some((word, color)) = shown {
         ui.horizontal(|ui| {
             let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());

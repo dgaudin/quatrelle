@@ -44,7 +44,8 @@ fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
         return None;
     }
     let own = p.writable && p.is_own(m);
-    Some(Offers { react: p.writable, edit: own && p.s.teams.editable(m, p.me), delete: own })
+    let can = p.view.can;
+    Some(Offers { react: p.writable && can.react, edit: own && can.edit && p.s.teams.editable(m, p.me), delete: own && can.delete })
 }
 
 /// The bar's id: one at a time.
@@ -86,7 +87,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                 if offered.react {
                     for emoji in QUICK_REACTIONS {
                         if reaction(ui, &t, emoji).clicked() {
-                            acts.push(Action::Run("teams.react", json!({"chat": m.chat, "message": m.id, "emoji": emoji})));
+                            acts.extend(p.view.service.act("react", json!({"chat": m.chat, "message": m.id, "emoji": emoji})));
                         }
                     }
                     ui.add_space(2.0);
@@ -129,8 +130,8 @@ fn reaction(ui: &mut Ui, t: &Tokens, emoji: &str) -> egui::Response {
 /// no longer holds, or that can no longer be deleted here.
 pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
     let Some(message) = c.deleting.clone() else { return };
-    let deletable = p.s.teams.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.delete);
-    let Some(chat) = p.s.teams.open.as_deref().filter(|_| deletable) else {
+    let deletable = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.delete);
+    let Some(chat) = p.view.open.filter(|_| deletable) else {
         c.deleting = None;
         return;
     };
@@ -157,6 +158,6 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
     let Some(delete) = answer else { return };
     c.deleting = None;
     if delete {
-        acts.push(Action::Run("teams.delete", json!({"chat": chat, "message": message})));
+        acts.extend(p.view.service.act("delete", json!({"chat": chat, "message": message})));
     }
 }

@@ -53,7 +53,7 @@ pub(super) fn reactions(p: &Pane, ui: &mut Ui, m: &ChatMessage, writable: bool, 
             let clickable = writable && reactable(r.emoji);
             let chip = chip(ui, &p.t, format!("{emoji} {}", r.count), r.mine, clickable);
             if chip.clicked() {
-                acts.push(Action::Run("teams.react", json!({"chat": m.chat, "message": m.id, "emoji": r.emoji})));
+                acts.extend(p.view.service.act("react", json!({"chat": m.chat, "message": m.id, "emoji": r.emoji})));
             }
             if chip.hovered() {
                 let names = names(p, r.users, r.mine);

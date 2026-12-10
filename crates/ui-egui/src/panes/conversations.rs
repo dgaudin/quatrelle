@@ -28,6 +28,7 @@ mod events;
 mod list;
 mod new_chat;
 mod pictures;
+mod view;
 mod writing;
 
 pub(crate) use chat::chat;

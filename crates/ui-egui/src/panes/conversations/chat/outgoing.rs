@@ -25,7 +25,7 @@ use egui::{Align, Layout, RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::teams::{MessageKind, OutKind, OutPart, OutState, Outgoing, PARTS_MAX, Unsent, is_bidi, one_line};
 use serde_json::json;
 
-use super::{DIMMED, Pane, text};
+use super::{DIMMED, Pane, Service, text};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
@@ -34,16 +34,16 @@ use crate::{Action, widgets};
 /// messages the window doesn't hold.
 pub(super) fn outgoing(p: &Pane, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
     let t = &p.t;
-    let mine = p.s.teams.outgoing.iter().filter(|o| o.chat == chat);
+    let mine = p.view.outgoing.iter().filter(|o| o.chat == chat);
     for o in mine.clone().filter(|o| o.what == OutKind::Send) {
         ui.add_space(10.0);
         ui.with_layout(Layout::top_down(Align::Max), |ui| {
             going_out(p, ui, o, acts);
-            state(ui, t, o, acts);
+            state(ui, t, p.view.service, o, acts);
         });
     }
     // Drawn under its message when the window holds it (as a message, not a system line).
-    let held = |message: &str| p.s.teams.window.iter().any(|m| m.id == message && m.kind != MessageKind::System);
+    let held = |message: &str| p.view.window.iter().any(|m| m.id == message && m.kind != MessageKind::System);
     let elsewhere = mine.filter(|o| matches!(o.what, OutKind::Edit { .. } | OutKind::Delete { .. }) && !o.what.message().is_some_and(held));
     for o in elsewhere {
         ui.add_space(10.0);
@@ -136,11 +136,11 @@ fn uploading(parts: &[OutPart]) -> String {
 
 /// Under the message: "Sending…", and Delete while the outbox holds it waiting its turn;
 /// "Uploading… 42 %" and Cancel while its files go up; or "Not sent", why, and Retry and Delete.
-fn state(ui: &mut Ui, t: &Tokens, o: &Outgoing, acts: &mut Vec<Action>) {
+fn state(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
-        OutState::NotSent { reason, code } => not_made(ui, t, o, (tl!("Not sent"), why(*reason), code.as_deref()), tl!("Delete"), acts),
-        OutState::Uploading => going(ui, t, o, &uploading(&o.parts), tl!("Cancel"), acts),
-        OutState::Waiting | OutState::Sending => going(ui, t, o, tl!("Sending…"), tl!("Delete"), acts),
+        OutState::NotSent { reason, code } => not_made(ui, t, service, o, (tl!("Not sent"), why(*reason), code.as_deref()), tl!("Delete"), acts),
+        OutState::Uploading => going(ui, t, service, o, &uploading(&o.parts), tl!("Cancel"), acts),
+        OutState::Waiting | OutState::Sending => going(ui, t, service, o, tl!("Sending…"), tl!("Delete"), acts),
     }
 }
 
@@ -149,21 +149,21 @@ fn state(ui: &mut Ui, t: &Tokens, o: &Outgoing, acts: &mut Vec<Action>) {
 pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
     let edit = matches!(o.what, OutKind::Edit { .. });
     let OutState::NotSent { reason, code } = &o.state else {
-        going(ui, &p.t, o, if edit { tl!("Editing…") } else { tl!("Deleting…") }, tl!("Cancel"), acts);
+        going(ui, &p.t, p.view.service, o, if edit { tl!("Editing…") } else { tl!("Deleting…") }, tl!("Cancel"), acts);
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, &p.t, o, (headline, change_why(*reason), code.as_deref()), tl!("Cancel"), acts);
+    not_made(ui, &p.t, p.view.service, o, (headline, change_why(*reason), code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn
 /// or its files go up: not yet taken (numbered 0), or being sent, it may be in Teams already.
-fn going(ui: &mut Ui, t: &Tokens, o: &Outgoing, said: &str, let_go: &str, acts: &mut Vec<Action>) {
+fn going(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, said: &str, let_go: &str, acts: &mut Vec<Action>) {
     ui.label(RichText::new(said).size(11.0).color(t.dim));
     if o.seq != 0 && matches!(o.state, OutState::Waiting | OutState::Uploading) {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             if ui.button(let_go).clicked() {
-                acts.push(Action::Run("teams.discard", json!({"seq": o.seq})));
+                acts.extend(service.act("discard", json!({"seq": o.seq})));
             }
         });
     }
@@ -172,7 +172,15 @@ fn going(ui: &mut Ui, t: &Tokens, o: &Outgoing, said: &str, let_go: &str, acts: 
 /// What wasn't made: its headline ("Not sent") in the danger colour, why with Teams' code after
 /// it, then `let_go` (Delete, Cancel) and Retry. A message the outbox refused with its files
 /// (numbered 0) isn't sent again as it is: it says to attach them again, and has no Retry.
-fn not_made(ui: &mut Ui, t: &Tokens, o: &Outgoing, (headline, why, code): (&str, &str, Option<&str>), let_go: &str, acts: &mut Vec<Action>) {
+fn not_made(
+    ui: &mut Ui,
+    t: &Tokens,
+    service: Service,
+    o: &Outgoing,
+    (headline, why, code): (&str, &str, Option<&str>),
+    let_go: &str,
+    acts: &mut Vec<Action>,
+) {
     let why = match code.map(one_line).filter(|c| !c.is_empty()) {
         Some(code) => format!("{why} ({code})"),
         None => why.to_string(),
@@ -188,10 +196,10 @@ fn not_made(ui: &mut Ui, t: &Tokens, o: &Outgoing, (headline, why, code): (&str,
     let which = which(o);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         if ui.button(let_go).clicked() {
-            acts.push(Action::Run("teams.discard", which.clone()));
+            acts.extend(service.act("discard", which.clone()));
         }
         if !attach_again && ui.button(tl!("Retry")).clicked() {
-            acts.push(Action::Run("teams.retry", which));
+            acts.extend(service.act("retry", which));
         }
     });
 }

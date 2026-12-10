@@ -120,7 +120,7 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                         // Not while it downloads (it would be asked twice); nothing to ask for
                         // without an address to a file.
                         if !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && ui.button(tl!("Open")).clicked() {
-                            acts.push(Action::Run("teams.openFile", json!({"chat": m.chat, "message": m.id, "attachment": id})));
+                            acts.extend(p.view.service.act("openFile", json!({"chat": m.chat, "message": m.id, "attachment": id})));
                         }
                         if openable(url, clean) && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked() {
                             acts.push(Action::OpenUrl(url.clone()));

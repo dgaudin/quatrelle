@@ -129,7 +129,7 @@ pub(super) fn pictures(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatM
         }
         c.hosted_asked.insert(m.id.clone());
         for id in hosted.iter().filter(|id| p.pics.image(&picture(id)).is_none()) {
-            acts.push(Action::Run("teams.picture", json!({"kind": "hosted", "chat": m.chat, "message": m.id, "hosted": id})));
+            acts.extend(p.view.service.act("picture", json!({"kind": "hosted", "chat": m.chat, "message": m.id, "hosted": id})));
         }
     }
 }
@@ -184,7 +184,7 @@ fn elsewhere(p: &Pane, ui: &mut Ui, url: &str, acts: &mut Vec<Action>) {
         })
         .inner;
     if r.clicked() {
-        acts.push(Action::Run("teams.picture", json!({"kind": "outside", "url": url})));
+        acts.extend(p.view.service.act("picture", json!({"kind": "outside", "url": url})));
     }
 }
 

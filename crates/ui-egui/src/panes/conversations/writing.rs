@@ -46,6 +46,7 @@ use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX,
 use serde_json::{Map, Value, json};
 
 use super::new_chat::{self, NEW, NewChat};
+use super::view::{ChatView, Service};
 use super::{ConversationsUi, TeamsAct};
 use crate::icons::Icon;
 use crate::rich_edit::{self, Picker};
@@ -342,15 +343,16 @@ fn span(out: &mut Vec<Range<usize>>, open: &mut Option<usize>, on: bool, at: usi
 /// one Teams won't let be read. The new conversation's ([`NEW`]) while its pane is open.
 pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
     let new = chat == NEW;
+    let view = ChatView::of_teams(s);
     let edit_asked = if new { None } else { c.edit_asked.take() };
     // The pane's people and name, for Enter: put back once the box is drawn.
     let mut who = if new { c.new_chat.take() } else { None };
-    if (new && who.is_none()) || (!new && s.teams.row(chat).is_none_or(|r| r.left || r.unreadable)) {
+    if view.read_only || (new && who.is_none()) || (!new && s.teams.row(chat).is_none_or(|r| r.left || r.unreadable)) {
         return;
     }
     // The command's caps, the open chat's share then all of it: past them nothing is taken.
     let all = usize::try_from(s.teams.unsent).unwrap_or(usize::MAX) >= OUTBOX_MAX;
-    let full = all || (!new && s.teams.outgoing.len() >= OUTBOX_CHAT_MAX);
+    let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
     let d = draft(c, chat);
     d.handed = None;
     if let Some(message) = edit_asked {
@@ -416,8 +418,8 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
         // frame was given to the text box just now.
         match key {
             Some(BoxKey::Send) if new => create(d, who.as_mut(), full, acts),
-            Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, chat, full, acts),
-            Some(BoxKey::Send) => send(ui, d, id, chat, full, acts),
+            Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, view.service, chat, full, acts),
+            Some(BoxKey::Send) => send(ui, d, id, view.service, chat, full, acts),
             Some(BoxKey::Bold) => toggle(d, |s| s.bold, |s, on| s.bold = on),
             Some(BoxKey::Italic) => toggle(d, |s| s.italic, |s, on| s.italic = on),
             Some(BoxKey::Pick) => mentions::pick_chosen(d),
@@ -565,10 +567,10 @@ fn create(d: &mut ChatDraft, who: Option<&mut NewChat>, full: bool, acts: &mut V
 
 /// What's written sent with its files and pictures, when it can go ([`message`]): the box emptied,
 /// the keyboard kept. Otherwise it stays.
-fn send(ui: &Ui, d: &mut ChatDraft, id: egui::Id, chat: &str, full: bool, acts: &mut Vec<Action>) {
+fn send(ui: &Ui, d: &mut ChatDraft, id: egui::Id, service: Service, chat: &str, full: bool, acts: &mut Vec<Action>) {
     let Some(mut params) = message(d, full) else { return };
     params.insert("chat".into(), json!(chat));
-    acts.push(Action::Run("teams.send", Value::Object(params)));
+    acts.extend(service.act("send", Value::Object(params)));
     d.text.clear();
     d.styles = Styles::default();
     d.mentions.clear();

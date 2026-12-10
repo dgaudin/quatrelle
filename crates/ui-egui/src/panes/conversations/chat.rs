@@ -32,6 +32,8 @@ use serde_json::json;
 
 use super::ConversationsUi;
 use super::pictures::{Shown, TeamsPictures};
+use super::view::ChatView;
+pub(super) use super::view::Service;
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
@@ -60,6 +62,8 @@ const TAG_MARGINS: f32 = 12.0;
 /// What every part of the pane reads.
 struct Pane<'a> {
     s: &'a Session,
+    /// The chats as the service gives them: the messages, those going out, what it offers.
+    view: ChatView<'a>,
     t: Tokens,
     pics: &'a TeamsPictures,
     /// The user's own id, and their organisation's.
@@ -75,7 +79,7 @@ impl Pane<'_> {
     /// "Open in Teams", when the chat's link is one: asked of the engine, which hands the window
     /// the link to open in the meetings browser's window.
     fn open_in_teams(&self, ui: &mut Ui, acts: &mut Vec<Action>) {
-        if self.teams_link.is_some() && ui.button(tl!("Open in Teams")).clicked() {
+        if self.view.can.open_in_web && self.teams_link.is_some() && ui.button(tl!("Open in Teams")).clicked() {
             acts.push(Action::Run("teams.openInTeams", json!({})));
         }
     }
@@ -104,7 +108,8 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         super::new_chat::pane(s, &mut ui_state.conversations, ui, &ui_state.tokens, acts);
         return;
     }
-    let Some(open) = s.teams.open.as_deref() else { return };
+    let view = ChatView::of_teams(s);
+    let Some(open) = view.open else { return };
     let Some(row) = s.teams.row(open) else { return };
     let UiState { conversations: c, teams_queue, tokens, .. } = ui_state;
     // Another chat: what was asked for the last one doesn't hold.
@@ -135,11 +140,11 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     if teams_queue.pictures.view(c.viewing.as_ref())
         && let Some(picture) = &c.viewing
     {
-        acts.push(Action::Run("teams.picture", picture_params(picture)));
+        acts.extend(view.service.act("picture", picture_params(picture)));
     }
     let teams_link = s.teams.teams_link();
     let (me, tenant, writable) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id, !row.left && !row.unreadable);
-    let pane = Pane { s, t: *tokens, pics: &teams_queue.pictures, me, tenant, teams_link, writable };
+    let pane = Pane { s, view, t: *tokens, pics: &teams_queue.pictures, me, tenant, teams_link, writable };
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| header::header(&pane, ui, row, acts));
     let line = ui.available_rect_before_wrap();
     ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0, pane.t.border));
@@ -253,7 +258,7 @@ fn sender_key(m: &ChatMessage) -> Option<String> {
 /// [`FOUND_TINT`] seconds; scrolled to the top, the page before is asked for (once a page), and
 /// when it comes in above the view stays where it was.
 fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
-    let window = &p.s.teams.window;
+    let window = p.view.window;
     let now = ui.input(|i| i.time);
     let (go_to, opening) = (p.s.teams.go_to.as_deref(), p.s.teams.go_to_opening);
     if go_to.is_none() {
@@ -327,8 +332,8 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
                     }
                 }
             }
-            if p.s.teams.newer_left_out {
-                newest_link(ui, &p.t, chat, acts);
+            if p.view.newer_left_out {
+                newest_link(ui, &p.t, p.view.service, chat, acts);
             }
             outgoing::outgoing(p, ui, chat, acts);
             ui.add_space(8.0);
@@ -374,7 +379,7 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
         && c.older_asked != Some(first.created)
     {
         c.older_asked = Some(first.created);
-        acts.push(Action::Run("teams.older", json!({"chat": chat})));
+        acts.extend(p.view.service.act("older", json!({"chat": chat})));
     }
     c.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
     // Messages out of view still guessed at: a next frame measures more of them.
@@ -385,12 +390,12 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
 
 /// Newer messages left out (opened at an older one): the way to them, under the last message
 /// received, which opens the chat again at its newest.
-fn newest_link(ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
+fn newest_link(ui: &mut Ui, t: &Tokens, service: Service, chat: &str, acts: &mut Vec<Action>) {
     ui.add_space(12.0);
     ui.vertical_centered(|ui| {
         // In the accent: the window's text colour would make it read as a line of the chat.
         if ui.link(RichText::new(tl!("Go to the newest messages")).size(13.0).color(t.accent)).clicked() {
-            acts.push(Action::Run("teams.open", json!({"chat": chat})));
+            acts.extend(service.act("open", json!({"chat": chat})));
         }
     });
 }

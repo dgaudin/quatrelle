@@ -122,7 +122,7 @@ pub(super) fn cancel(d: &mut ChatDraft) {
 /// Enter while editing: the box's words sent as the message's (`teams.edit`, the edit let go) —
 /// unless they change nothing (nothing is sent, the edit let go), leave nothing (said: delete the
 /// message instead), are too long for Teams or the outbox is `full` (said under the box).
-pub(super) fn send_edit(d: &mut ChatDraft, chat: &str, full: bool, acts: &mut Vec<Action>) {
+pub(super) fn send_edit(d: &mut ChatDraft, service: Service, chat: &str, full: bool, acts: &mut Vec<Action>) {
     let Some(e) = d.editing.as_ref() else { return };
     let typed = d.typed();
     let now = teams_compose_typed(&typed);
@@ -146,7 +146,7 @@ pub(super) fn send_edit(d: &mut ChatDraft, chat: &str, full: bool, acts: &mut Ve
         "mentions": mention_pairs(&typed.mentions),
     });
     d.handed = Some((e.message.clone(), e.loaded.clone()));
-    acts.push(Action::Run("teams.edit", params));
+    acts.extend(service.act("edit", params));
     cancel(d);
 }
 

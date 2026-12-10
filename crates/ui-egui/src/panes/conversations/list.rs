@@ -23,6 +23,7 @@ use quatrelle_engine::{Session, TeamsState};
 use serde_json::json;
 
 use super::pictures::TeamsPictures;
+use super::view::ChatView;
 use super::{ConversationsUi, RowPicture};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
@@ -71,16 +72,20 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     search_box(s, ui, &t, c, acts);
     states(s, ui, &t, acts);
     let searching = !c.query.trim().is_empty();
-    let rows: Vec<&ChatRow> = if searching { hits(s, ui, &t) } else { s.teams.listed(s.prefs.teams.show_unreadable).collect() };
-    if rows.is_empty() {
-        if !searching && matches!(s.teams.status, Status::UpToDate | Status::NoKeychain | Status::Offline) {
+    let mut view = ChatView::of_teams(s);
+    if searching {
+        let found = hits(s, ui, &t);
+        view = view.with_rows(found);
+    }
+    if view.rows.is_empty() {
+        if !searching && matches!(view.status, Status::UpToDate | Status::NoKeychain | Status::Offline) {
             ui.add_space(24.0);
             ui.vertical_centered(|ui| ui.label(egui::RichText::new(tl!("No conversations yet")).color(t.dim)));
         }
         no_one_shown(s, c, acts);
         return;
     }
-    rows_pane(s, c, pics, ui, &t, &rows, acts);
+    rows_pane(s, &view, c, pics, ui, &t, acts);
 }
 
 /// What a row opens: its chat, at the message its chat's first hit found while searching (a chat
@@ -235,9 +240,10 @@ fn hits<'a>(s: &'a Session, ui: &mut Ui, t: &Tokens) -> Vec<&'a ChatRow> {
 
 /// The rows (the search's hits while searching), only those on screen drawn; the people on them
 /// told to the worker (presence) and their photos asked once.
-fn rows_pane(s: &Session, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, rows: &[&ChatRow], acts: &mut Vec<Action>) {
+fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
+    let rows = &view.rows;
     let searching = !c.query.trim().is_empty();
-    let open_at = s.teams.open.as_deref().and_then(|o| rows.iter().position(|r| r.id == o));
+    let open_at = view.open.and_then(|o| rows.iter().position(|r| r.id == o));
     crate::widgets::solid_scroll_bars(ui);
     let mut area = egui::ScrollArea::vertical().id_salt("conversations-list").auto_shrink([false, false]);
     // Alt+↑/↓ opened one off screen: it's brought into view.
@@ -257,11 +263,11 @@ fn rows_pane(s: &Session, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mu
     let out = area.show_rows(ui, ROW_H, rows.len(), |ui, range| {
         for i in range {
             let Some(r) = rows.get(i) else { continue };
-            if let Some(p) = r.person.as_ref().filter(|_| r.kind == ChatKind::OneOnOne) {
+            if let Some(p) = r.person.as_ref().filter(|_| view.can.presence && r.kind == ChatKind::OneOnOne) {
                 people.push(p.clone());
             }
             if row(s, pics, ui, t, r, open_at == Some(i)).clicked() {
-                acts.push(Action::Run("teams.open", open_params(s, &r.id, searching)));
+                acts.extend(view.service.act("open", open_params(s, &r.id, searching)));
                 // Opened from behind a new conversation: it takes the pane's place.
                 super::new_chat::leave(c);
             }
@@ -275,7 +281,7 @@ fn rows_pane(s: &Session, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mu
             c.photos_asked.clear();
         }
         if c.photos_asked.insert(user.clone()) {
-            acts.push(Action::Run("teams.picture", json!({"kind": "photo", "user": user})));
+            acts.extend(view.service.act("picture", json!({"kind": "photo", "user": user})));
         }
     }
     if people != c.seen_users {
