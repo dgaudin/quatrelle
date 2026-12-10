@@ -342,3 +342,33 @@ fn a_shared_file_without_path_only_links() {
     assert!(signed_in(&server.base).dav_exists("").is_err());
     assert!(server.calls().is_empty());
 }
+
+#[test]
+fn the_users_own_id_comes_from_the_server() {
+    let mut files = Files::default();
+    files.folders.insert("/Talk".into());
+    let server = fake_nextcloud::serve(Data { dav: files, user_id: Some("5f3a9c".into()), ..Data::default() });
+    let n = signed_in(&server.base);
+    let id = n.user_id().unwrap();
+    assert_eq!(id, "5f3a9c");
+    let call = server.calls().into_iter().find(|c| c.target.contains("cloud/user")).unwrap();
+    assert!(call.target.contains("format=json") && call.header("OCS-APIRequest") == Some("true"), "{call:?}");
+    // Under the login the files aren't found; under the id they are.
+    assert!(!n.dav_exists("/Talk").unwrap());
+    assert!(n.with_user_id(&id).dav_exists("/Talk").unwrap());
+    assert!(server.calls().iter().any(|c| c.target.starts_with("/remote.php/dav/files/5f3a9c/Talk")));
+}
+
+#[test]
+fn an_unusable_user_id_falls_back_to_the_login() {
+    for bad in ["", "../x", "a/b", "tab\there", &"x".repeat(300)] {
+        let server = fake_nextcloud::serve(Data::default());
+        let body = serde_json::json!({"ocs": {"meta": {"status": "ok", "statuscode": 200}, "data": {"id": bad}}});
+        server.data.lock().unwrap().next.push_back((200, body.to_string()));
+        let n = signed_in(&server.base);
+        assert!(n.user_id().is_err(), "{bad:?}");
+        // No id known: the files are asked for under the login.
+        let _ = n.dav_exists("/Talk");
+        assert!(server.calls().last().is_some_and(|c| c.target.starts_with("/remote.php/dav/files/ana/")));
+    }
+}

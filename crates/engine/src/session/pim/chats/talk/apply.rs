@@ -22,6 +22,7 @@ impl Session {
         use talk::Event as E;
         let account = match &e {
             E::Status { account, .. }
+            | E::UserId { account, .. }
             | E::Rooms { account, .. }
             | E::Messages { account, .. }
             | E::News { account, .. }
@@ -37,6 +38,12 @@ impl Session {
         }
         match e {
             E::Status { status, .. } => self.talk_status(&account, status),
+            E::UserId { id, .. } => {
+                let usable = !id.is_empty() && id.chars().count() <= 255 && !id.chars().any(|c| c.is_control());
+                if usable {
+                    self.talk_chats.user_ids.insert(account, id);
+                }
+            }
             E::Rooms { rooms, invitations, full, .. } => self.talk_rooms(&account, rooms, invitations, full),
             E::Messages { room, messages, older, more_before, .. } => self.talk_messages(&account, &room, messages, older, more_before),
             E::News { room, messages, .. } => self.talk_news(&account, &room, messages),
@@ -111,7 +118,7 @@ impl Session {
         let now = self.clock.now;
         let t = &self.prefs.teams;
         let (notify, only_direct) = (t.notify, t.notify_only_direct);
-        let user = self.talk_chats.running.get(account).map(|r| r.1.clone()).unwrap_or_default();
+        let user = self.talk_user(account).map(str::to_string).unwrap_or_default();
         let (ready, room) = match self.talk_chats.accounts.get(account) {
             Some(a) => (a.ready, a.rooms.get(token).cloned()),
             None => return,

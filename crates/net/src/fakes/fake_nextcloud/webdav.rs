@@ -36,7 +36,7 @@ impl Data {
         let Some(rest) = path.strip_prefix(FILES).and_then(|r| r.split_once('/')) else {
             return (404, Value::Null);
         };
-        if rest.0 != LOGIN {
+        if rest.0 != self.user_id.as_deref().unwrap_or(LOGIN) {
             return (404, Value::Null);
         }
         let place = format!("/{}", unpct(rest.1));

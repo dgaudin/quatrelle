@@ -58,6 +58,10 @@ pub struct Nextcloud {
     base: String,
     /// The login and app password it signs in with.
     auth: Option<(String, Secret)>,
+    /// The user's own id on the server, when it was read (`cloud/user`): the name of their files
+    /// and of the author of their messages. Behind a sign-in through an identity provider it is not
+    /// the login. Until it is known the login stands in for it.
+    user_id: Option<String>,
 }
 
 /// What an OCS call got: a status the caller reads (2xx, 304, 412), the body, the headers.
@@ -99,18 +103,32 @@ impl Nextcloud {
     /// A client of the server at `base`; `None` unless it is a usable `https` address
     /// ([`valid_nextcloud_base`]).
     pub fn new(base: &str) -> Option<Nextcloud> {
-        valid_nextcloud_base(base).map(|base| Nextcloud { base, auth: None })
+        valid_nextcloud_base(base).map(|base| Nextcloud { base, auth: None, user_id: None })
     }
 
     /// A client of the server at `base` as it is, `http` taken: the tests' fake.
     #[cfg(test)]
     pub(crate) fn on(base: &str) -> Nextcloud {
-        Nextcloud { base: base.trim_end_matches('/').into(), auth: None }
+        Nextcloud { base: base.trim_end_matches('/').into(), auth: None, user_id: None }
     }
 
     /// This client, signed in with `login` and an app password.
     pub fn with_app_password(self, login: &str, password: Secret) -> Nextcloud {
         Nextcloud { auth: Some((login.into(), password)), ..self }
+    }
+
+    /// This client, with the user's own id on the server (as [`Nextcloud::user_id`] read it).
+    pub fn with_user_id(self, id: &str) -> Nextcloud {
+        Nextcloud { user_id: Some(id.into()), ..self }
+    }
+
+    /// The user's own id on the server (`GET cloud/user`, signed in): not always the login, which
+    /// an identity provider may have chosen. A usable id is a non-empty text of at most
+    /// [`MAX_LOGIN`] characters without a control character or a `/`; anything else is refused.
+    pub fn user_id(&self) -> Result<String, NextcloudError> {
+        let r = self.ocs("GET", "cloud/user", &[], WITHIN)?;
+        let data = ocs_data(&r.body)?;
+        usable_user_id(data.get("id")).ok_or_else(|| NextcloudError::Failed("Nextcloud didn't say who the user is".into()))
     }
 
     /// Whether the server is a Nextcloud ready for use: installed, not in maintenance.
@@ -373,6 +391,13 @@ fn refusal(r: &Response) -> NextcloudError {
         .map(|words| clean(&words.split_whitespace().collect::<Vec<_>>().join(" ")))
         .find(|words| !words.is_empty());
     NextcloudError::Refused { status: r.status, message: said.unwrap_or_else(|| r.status.to_string()) }
+}
+
+/// A user id of the server's, when it can be put in a path and shown: see [`Nextcloud::user_id`].
+fn usable_user_id(id: Option<&Value>) -> Option<String> {
+    let id = id?.as_str()?;
+    let ok = !id.is_empty() && id.chars().count() <= MAX_LOGIN && !id.chars().any(|c| c.is_control() || c == '/');
+    ok.then(|| id.to_string())
 }
 
 /// The `data` of an OCS answer (`{"ocs": {"meta": …, "data": …}}`), read as hostile JSON. Shared

@@ -39,7 +39,7 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         return;
     };
     let Some(row) = s.talk_chats.row(open) else { return };
-    let user = s.talk_chats.account_of(open).and_then(|a| s.account(a)).and_then(|a| a.config.nextcloud_user.as_deref()).unwrap_or_default();
+    let user = s.talk_chats.account_of(open).and_then(|a| s.talk_user(a)).unwrap_or_default();
     let members = ChatMembers::default();
     let reader = Reader { me: user, tenant: "", members: &members, teams_link: None };
     let room = s.talk_chats.room(open);

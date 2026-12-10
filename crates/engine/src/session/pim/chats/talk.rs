@@ -84,6 +84,9 @@ pub struct TalkChats {
     accounts: HashMap<String, AccountTalk>,
     /// The accounts the worker runs for: (server, user) it was started with.
     running: HashMap<String, (String, String)>,
+    /// Each running account's own id on its server, once the worker has read it (the login stands
+    /// in until then).
+    user_ids: HashMap<String, String>,
     /// Some account is signed in and its server can't chat, and none can.
     no_chat: bool,
     /// Creations asked and not answered: the ask's account.
@@ -277,6 +280,12 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
 }
 
 impl Session {
+    /// The account's user on its Nextcloud: their own id when the server said it, the login they
+    /// signed in with until then. Their messages are the ones whose author it is.
+    pub fn talk_user(&self, account: &str) -> Option<&str> {
+        self.talk_chats.user_ids.get(account).map(String::as_str).or_else(|| self.account(account).and_then(|a| a.config.nextcloud_user.as_deref()))
+    }
+
     /// Whether some account has a Nextcloud server it is signed in to: the Talk module is shown
     /// (it says why when that server can't chat).
     pub fn talk_available(&self) -> bool {
@@ -287,6 +296,7 @@ impl Session {
     /// Nextcloud server that chats (it goes on with what it kept).
     pub fn talk_start(&mut self) {
         self.talk_chats.running.clear();
+        self.talk_chats.user_ids.clear();
         self.talk_reconcile();
     }
 
@@ -316,6 +326,7 @@ impl Session {
             .collect();
         for (account, forget) in gone {
             self.talk_chats.running.remove(&account);
+            self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.remove(&account);
             self.talk_chats.invitations.retain(|(a, _)| *a != account);
             if self.talk_chats.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account) {
@@ -328,6 +339,7 @@ impl Session {
                 continue;
             }
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
+            self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.entry(account.clone()).or_default();
             self.push_job(Job::Talk { job: talk::Job::Start { account, base, user } });
         }

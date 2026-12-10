@@ -128,6 +128,9 @@ pub struct Data {
     pub chat: Chat,
     /// The user's files.
     pub dav: Files,
+    /// The user's own id on the server when it isn't the login (`cloud/user` says it, and the
+    /// files are under it).
+    pub user_id: Option<String>,
     /// Headers the answer to the request being served carries besides the usual ones.
     pub headers_out: Vec<(String, String)>,
 }
@@ -250,7 +253,7 @@ impl Data {
             },
             ("GET", "/ocs/v2.php/cloud/capabilities") => self.capabilities(),
             ("GET", "/ocs/v2.php/cloud/user") => match who {
-                Who::App | Who::Bearer => ocs(200, json!({"id": LOGIN, "displayname": "Ana Lima"})),
+                Who::App | Who::Bearer => ocs(200, json!({"id": self.user_id.as_deref().unwrap_or(LOGIN), "displayname": "Ana Lima"})),
                 _ => ocs(401, json!({})),
             },
             _ if path.starts_with(ROOM) => {

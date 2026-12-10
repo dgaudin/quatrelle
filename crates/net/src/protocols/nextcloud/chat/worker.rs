@@ -209,6 +209,10 @@ pub(crate) struct Worker {
     /// The files going up or down.
     pub(super) transfers: Arc<AtomicUsize>,
     pub(super) poll_gen: u64,
+    /// The user's own id on the server, once read (the login stands in until then).
+    pub(super) user_id: Option<String>,
+    /// The soonest it is asked for again.
+    pub(super) user_id_due: Duration,
     pub(super) poll_next: Duration,
     /// More is waiting than a turn does.
     pub(super) again: bool,
@@ -257,6 +261,8 @@ impl Worker {
             polls: Arc::new(AtomicUsize::new(0)),
             transfers: Arc::new(AtomicUsize::new(0)),
             poll_gen: 0,
+            user_id: None,
+            user_id_due: Duration::ZERO,
             poll_next: Duration::ZERO,
             again: false,
         };
@@ -309,7 +315,32 @@ impl Worker {
         self.next_wake()
     }
 
+    /// Who the user is on the server, read once signed in and told to the engine: their files and
+    /// the author of their messages are named by it. A server that doesn't say (or says something
+    /// unusable) leaves the login in its place; it is asked again at each listing's pace.
+    fn learn_user_id(&mut self) {
+        let now = self.now();
+        if self.user_id.is_some() || now < self.user_id_due {
+            return;
+        }
+        self.user_id_due = now + self.d.timing.list;
+        let Some(n) = self.client() else { return };
+        match n.user_id() {
+            Ok(id) => {
+                self.user_id = Some(id.clone());
+                self.emit(Event::UserId { account: self.account.clone(), id });
+            }
+            // A network cut, a server busy or a sign-in gone slow everything down, as for any request.
+            Err(e @ (NextcloudError::Network(_) | NextcloudError::Busy { .. } | NextcloudError::SignIn)) => self.trouble(&e),
+            Err(e) => log::info!("{}: talk: the user's id isn't known: {}", self.account, kind(&e)),
+        }
+    }
+
     pub(super) fn pass(&mut self) {
+        self.learn_user_id();
+        if self.blocked() {
+            return;
+        }
         self.sends();
         if self.blocked() {
             return;
@@ -415,7 +446,10 @@ impl Worker {
     /// The client, or why there is none (no sign-in: told, and waited on).
     pub(super) fn client(&mut self) -> Option<Nextcloud> {
         match (self.d.connect)() {
-            Some(n) => Some(n),
+            Some(n) => Some(match &self.user_id {
+                Some(id) => n.with_user_id(id),
+                None => n,
+            }),
             None => {
                 self.set_status(Status::SignInAgain);
                 self.back_off(None);

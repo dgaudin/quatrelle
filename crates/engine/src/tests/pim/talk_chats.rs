@@ -405,3 +405,23 @@ fn junk_from_the_worker_and_the_params_is_survived() {
     let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0 };
     done(s);
 }
+
+#[test]
+fn own_messages_are_not_announced_when_the_id_is_not_the_login() {
+    let mut s = started("talk-own-id");
+    // Until the server says who the user is, the login stands in.
+    assert_eq!(s.talk_user("sample"), Some("ana"));
+    s.apply(event(talk::Event::UserId { account: "sample".into(), id: "5f3a9c".into() }));
+    assert_eq!(s.talk_user("sample"), Some("5f3a9c"));
+    news(&mut s, "r1", message("r1", 5, user("5f3a9c", "Ana")));
+    assert!(announced(&mut s).is_empty(), "the user's own message, by their id");
+    // Someone else who happens to be called as the login is somebody else.
+    news(&mut s, "r1", message("r1", 6, user("ana", "Another Ana")));
+    s.set_clock(NOW + 10, 0);
+    assert_eq!(announced(&mut s).len(), 1);
+    // Junk is not taken.
+    s.apply(event(talk::Event::UserId { account: "sample".into(), id: "x\u{7}y".into() }));
+    s.apply(event(talk::Event::UserId { account: "sample".into(), id: String::new() }));
+    assert_eq!(s.talk_user("sample"), Some("5f3a9c"));
+    done(s);
+}

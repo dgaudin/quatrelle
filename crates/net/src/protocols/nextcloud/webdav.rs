@@ -66,7 +66,9 @@ impl Nextcloud {
     /// The address of `path` among the user's files.
     fn dav_url(&self, path: &str) -> Result<String, NextcloudError> {
         let (login, _) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
-        let mut url = format!("{}/remote.php/dav/files/{}", self.base, pct(login));
+        // The user's own id names their files; the login does only until it is known.
+        let user = self.user_id.as_deref().unwrap_or(login);
+        let mut url = format!("{}/remote.php/dav/files/{}", self.base, pct(user));
         for segment in dav_segments(path)? {
             url.push('/');
             url.push_str(&pct(segment));

@@ -48,6 +48,12 @@ pub enum Event {
         account: String,
         status: Status,
     },
+    /// The user's own id on the server, once read: the `actorId` of their messages and the name of
+    /// their files, which behind an identity provider is not the login they signed in with.
+    UserId {
+        account: String,
+        id: String,
+    },
     /// The account's rooms and invitations; `full`: the whole list (a room not in it is gone).
     Rooms {
         account: String,

@@ -381,7 +381,8 @@ fn busy_and_offline_slow_down_without_spinning() {
     h.server().data.lock().unwrap().chat.busy = 1;
     h.w.work();
     let asked = h.calls();
-    assert_eq!(asked, 1);
+    // Who the user is, then the list that was refused.
+    assert_eq!(asked, 2);
     assert_eq!(h.w.delay, Duration::from_secs(30));
     h.job(Job::MarkRead { account: ACCOUNT.into(), room: "abc123".into(), last: 3 });
     h.advance(29);
@@ -629,4 +630,31 @@ fn a_local_file_is_put_and_shared_through_the_worker() {
     h.job(Job::Attach { account: ACCOUNT.into(), room: "nope1234".into(), ask: 11, file: file.to_string_lossy().into_owned() });
     assert!(h.take().iter().any(|e| matches!(e, Event::Attached { ask: 11, error: Some(_), .. })));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_worker_tells_the_users_own_id_and_uses_it() {
+    let server = Arc::new(fake_nextcloud::serve(Data {
+        chat: Chat { caps: true, rooms: vec![ChatRoom::new("abcd1234", "Budget", 2)], ..Chat::default() },
+        user_id: Some("5f3a9c".into()),
+        ..Data::default()
+    }));
+    let connect = connecting(&server);
+    let base = server.base.clone();
+    let mut h = harness_with(Store::memory(), Some(server), connect, Moved::new(), &base, "ana");
+    h.settle();
+    let told: Vec<String> = h.take().into_iter().filter_map(|e| if let Event::UserId { id, .. } = e { Some(id) } else { None }).collect();
+    assert_eq!(told, ["5f3a9c"]);
+    assert_eq!(h.w.user_id.as_deref(), Some("5f3a9c"));
+    assert_eq!(h.w.client().and_then(|n| n.dav_exists("/Talk").ok()), Some(false));
+    assert!(h.server().calls().last().is_some_and(|c| c.target.starts_with("/remote.php/dav/files/5f3a9c/")));
+}
+
+#[test]
+fn a_server_that_says_nothing_of_the_user_leaves_the_login() {
+    let mut h = harness(Vec::new());
+    h.server().data.lock().unwrap().next.push_back((200, "{}".into()));
+    h.settle();
+    assert!(h.take().iter().all(|e| !matches!(e, Event::UserId { .. })));
+    assert_eq!(h.w.user_id, None);
 }
