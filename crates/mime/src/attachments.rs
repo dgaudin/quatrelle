@@ -451,7 +451,7 @@ pub fn craft_app_for(mime: &str, name: &str) -> Option<(&'static str, &'static s
 pub fn text_preview_kind(mime: &str, name: &str) -> Option<&'static str> {
     let m = mime.to_ascii_lowercase();
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    if m == "message/rfc822" || ext == "eml" {
+    if m == "message/rfc822" || m == "message/global" || ext == "eml" {
         return Some("message");
     }
     let texty = m.starts_with("text/")
@@ -462,6 +462,15 @@ pub fn text_preview_kind(mime: &str, name: &str) -> Option<&'static str> {
         ]
         .contains(&ext.as_str());
     texty.then_some("text")
+}
+
+/// Whether an attachment is an Outlook message file (`.msg`, `application/vnd.ms-outlook`),
+/// which Quatrelle reads itself as it does one opened with it (upstream #434) rather than
+/// handing to the system's app.
+pub fn is_outlook_message_file(mime: &str, name: &str) -> bool {
+    let m = mime.trim().to_ascii_lowercase();
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    m == "application/vnd.ms-outlook" || ext == "msg"
 }
 
 /// Most pictures a reply or forward takes from the message it quotes, and bytes each.

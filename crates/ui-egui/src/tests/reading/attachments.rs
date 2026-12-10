@@ -396,3 +396,39 @@ fn an_attached_email_opens_in_a_window_of_its_own() {
     assert!(a.ui.loose_raise.is_none(), "it came");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A message/global attached opens in a window of its own as message/rfc822 does (upstream
+/// #434), and an Outlook .msg attached goes to be read as a file, not to the system's app.
+#[test]
+fn an_attached_global_message_opens_in_a_window_and_a_msg_as_a_file() {
+    let (mut a, _dir) = app("attach-global-msg");
+    let raw = b"From: Sam <sam@studio.example>\r\nSubject: Two files\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nSee attached.\r\n\
+        --b1\r\nContent-Type: message/global\r\nContent-Disposition: attachment; filename=\"intl.eml\"\r\n\r\n\
+        From: News <news@shop.example>\r\nTo: Sam <sam@studio.example>\r\nSubject: Intl news\r\nMIME-Version: 1.0\r\n\
+        Content-Type: text/plain\r\n\r\nThe news.\r\n\
+        --b1\r\nContent-Type: application/vnd.ms-outlook\r\nContent-Disposition: attachment; filename=\"report.msg\"\r\n\
+        Content-Transfer-Encoding: base64\r\n\r\nAAECAwQ=\r\n--b1--\r\n";
+    let store = a.session.store.clone().unwrap();
+    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+    let own = MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9904 };
+    inbox.messages.insert(0, quatrelle_engine::mime::summary_from_full(raw, own.clone(), Default::default(), 0, NOW));
+    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    store.write_body(&own, raw).unwrap();
+    a.session.apply(MailEvent::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    a.run("list.open", json!({"key": own.to_id()}));
+    let (global_index, msg_mime, msg_name) = {
+        let parsed = a.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).unwrap();
+        let global = parsed.attachments.iter().find(|x| x.mime == "message/global").unwrap();
+        let msg = parsed.attachments.iter().find(|x| x.name == "report.msg").unwrap();
+        (global.index, msg.mime.clone(), msg.name.clone())
+    };
+    // The international message opens in a window of its own.
+    a.act(crate::Action::OpenAttachedMessage(global_index));
+    assert_eq!(a.session.loose.len(), 1, "{:?}", a.session.loose.iter().map(|l| &l.parsed.subject).collect::<Vec<_>>());
+    assert_eq!(a.session.loose[0].parsed.subject, "Intl news");
+    // The .msg is a file to read as one handed to Quatrelle, not an email parsed here.
+    assert_eq!(quatrelle_engine::mime::text_preview_kind(&msg_mime, &msg_name), None);
+    assert!(quatrelle_engine::mime::is_outlook_message_file(&msg_mime, &msg_name));
+}

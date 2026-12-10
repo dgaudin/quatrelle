@@ -75,6 +75,16 @@ impl MailApp {
                     self.ui.dialog = Some(Dialog::RiskyAttachment { key, index: i, name, risk });
                     return;
                 }
+                // An Outlook message file (.msg) opens in Quatrelle too, as one opened with it
+                // is (upstream #434): saved for reading, read by the network layer, shown in a
+                // window of its own. In the browser, it's still downloaded.
+                if !self.services.downloads()
+                    && quatrelle_engine::mime::is_outlook_message_file(&self.attachment_mime(i), &self.attachment_name(i))
+                    && let Some(path) = self.attachment_to_temp(i, false)
+                {
+                    self.open_handed(&path.to_string_lossy());
+                    return;
+                }
                 self.open_attachment(i, &name);
             }
             Action::OpenAttachmentNow(i) => {
@@ -144,6 +154,16 @@ impl MailApp {
                 Err(e) => self.session.notice(e.to_string(), true),
             }
             return;
+        }
+        // An Outlook message file attached to a message open apart, as one of the message read:
+        // saved for reading, then opened as one handed to Quatrelle is.
+        if !self.services.downloads() && quatrelle_engine::mime::is_outlook_message_file(&a.mime, &a.name) && self.ui.has_files {
+            let Some(dir) = quatrelle_engine::store::scratch_dir("open") else { return };
+            let path = dir.join(quatrelle_engine::mime::sanitize_filename(&a.name));
+            if self.session.run("loose.saveAttachment", &json!({"key": key.to_id(), "index": index, "path": path.to_string_lossy()})).is_ok() {
+                self.open_handed(&path.to_string_lossy());
+                return;
+            }
         }
         let name = quatrelle_engine::mime::sanitize_filename(&a.name);
         if quatrelle_engine::mime::open_risk(&name, &a.mime).is_some() || !self.ui.has_files {
