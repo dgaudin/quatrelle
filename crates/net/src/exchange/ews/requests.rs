@@ -46,10 +46,17 @@ impl Client {
     /// carries `Authorization: Bearer <token>`, no handshake, and Basic or NTLM is never tried.
     /// Checked with the Inbox, like [`Client::connect`].
     pub fn connect_bearer(url: &str, user: &str, token: &str, email: &str, agent: Option<&str>) -> Result<Client> {
-        let c = Client::new(url, user, "", email)?.with_agent(agent);
+        let c = Self::bearer_client(url, user, token, email)?.with_agent(agent);
+        c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
+        Ok(c)
+    }
+
+    /// A session that signs every request with `token` ([`Scheme::Bearer`]), unchecked: for the
+    /// requests of its own that carry the token to one address only (Autodiscover's).
+    pub fn bearer_client(url: &str, user: &str, token: &str, email: &str) -> Result<Client> {
+        let c = Client::new(url, user, "", email)?;
         c.use_token(token);
         *c.scheme.borrow_mut() = Scheme::Bearer;
-        c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
         Ok(c)
     }
 

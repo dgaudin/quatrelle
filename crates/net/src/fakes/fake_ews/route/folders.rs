@@ -95,6 +95,11 @@ impl Data {
         let ok = |inner: String| format!("<m:R ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>{inner}</m:R>");
         let err =
             |code: &str| format!("<m:R ResponseClass=\"Error\"><m:MessageText>{code}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>");
+        // grommunio numbers its own words in the message text ("E-3167: …"); the response code
+        // stays the one the client reads.
+        let err_text = |code: &str, text: &str| {
+            format!("<m:R ResponseClass=\"Error\"><m:MessageText>{text}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
+        };
         let ids = |el: Option<&El>| -> Vec<String> {
             el.map(|e| e.kids.iter().filter_map(|k| k.attr("Id").map(str::to_string)).collect()).unwrap_or_default()
         };
@@ -241,6 +246,10 @@ impl Data {
             "MoveFolder" => {
                 let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_else(|| "ROOT".into());
                 for id in ids(op.child("FolderIds")) {
+                    if self.grommunio.refuses_copy_move_folder {
+                        out.push(err_text("ErrorAccessDenied", "E-3167: The delegate has no right to make folders in that folder"));
+                        continue;
+                    }
                     if self.within(&to, &id) {
                         out.push(self.copied_into_itself());
                         continue;
@@ -256,6 +265,10 @@ impl Data {
             "CopyFolder" => {
                 let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_else(|| "ROOT".into());
                 for id in ids(op.child("FolderIds")) {
+                    if self.grommunio.refuses_copy_move_folder {
+                        out.push(err_text("ErrorAccessDenied", "E-3167: The delegate has no right to make folders in that folder"));
+                        continue;
+                    }
                     if self.within(&to, &id) {
                         out.push(self.copied_into_itself());
                         continue;

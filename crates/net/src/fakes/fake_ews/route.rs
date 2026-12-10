@@ -18,7 +18,7 @@ mod updating;
 mod watch;
 mod wlinks;
 
-pub(crate) use grommunio::Grommunio;
+pub(crate) use grommunio::{GromAuth, Grommunio};
 pub(super) use schema::in_schema_order;
 
 impl Data {
@@ -27,6 +27,9 @@ impl Data {
         let ok = |inner: String| format!("<m:R ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>{inner}</m:R>");
         let err =
             |code: &str| format!("<m:R ResponseClass=\"Error\"><m:MessageText>{code}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>");
+        let err_text = |code: &str, text: &str| {
+            format!("<m:R ResponseClass=\"Error\"><m:MessageText>{text}</m:MessageText><m:ResponseCode>{code}</m:ResponseCode></m:R>")
+        };
         let ids = |el: Option<&El>| -> Vec<String> {
             el.map(|e| e.kids.iter().filter_map(|k| k.attr("Id").map(str::to_string)).collect()).unwrap_or_default()
         };
@@ -461,6 +464,13 @@ impl Data {
             "MoveItem" => {
                 let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
                 for id in ids(op.child("ItemIds")) {
+                    if self.grommunio.refuses_copy_move_item {
+                        out.push(
+                            err_text("ErrorAccessDenied", "E-3167: The delegate has no right to create items in that folder")
+                                .replace("</m:R>", "<m:Items/></m:R>"),
+                        );
+                        continue;
+                    }
                     if self.refuses_move_between(&id, &to) {
                         out.push(err("ErrorCrossMailboxMoveCopy").replace("</m:R>", "<m:Items/></m:R>"));
                         continue;

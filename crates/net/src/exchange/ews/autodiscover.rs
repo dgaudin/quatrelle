@@ -240,3 +240,67 @@ pub fn autodiscover_as(email: &str, user: &str, password: &str, base: Option<&st
     }
     Err(NetError::No("Autodiscover sent Quatrelle round in circles".into()))
 }
+
+/// Find a mailbox's EWS address with Autodiscover, signed in with a bearer token (an OpenID
+/// Connect account): asked only at the account's own `https://autodiscover.<domain>/…` (never
+/// the domain's plain address), a redirect to another domain is never followed, and the EWS
+/// address kept is over `https` on the account's domain or a subdomain of it, or on a site the
+/// user allowed — anything else is [`NetError::Untrusted`], asked before any token goes there.
+/// An `http` answer is refused outright. `base`: where to ask instead (tests).
+pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: Option<&str>, trust: &Trust) -> Result<String> {
+    let Some(domain) = address_domain(email) else { return Err(NetError::No("the address has no domain".into())) };
+    let urls: Vec<String> = match base {
+        Some(b) => vec![b.to_string()],
+        None => {
+            #[cfg(test)]
+            let from_test =
+                TEST_BASES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(a, _)| a == email).map(|(_, b)| b.clone());
+            #[cfg(test)]
+            if let Some(b) = from_test {
+                b
+            } else {
+                vec![format!("https://autodiscover.{domain}/autodiscover/autodiscover.xml")]
+            }
+            #[cfg(not(test))]
+            vec![format!("https://autodiscover.{domain}/autodiscover/autodiscover.xml")]
+        }
+    };
+    let body = format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\
+         <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
+        esc(email)
+    );
+    let mut last = NetError::No("Autodiscover found no Exchange server for this address".into());
+    for url in urls {
+        let c = match Client::bearer_client(&url, email, token, email) {
+            Ok(c) => c.with_agent(agent),
+            Err(e) => {
+                last = e;
+                continue;
+            }
+        };
+        match c.post(body.clone().into_bytes()) {
+            Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
+                // The server the mailbox is on: https, on the account's domain or a subdomain,
+                // or a site the account trusts — before any token goes there, asked if not.
+                (Some(found), _) => {
+                    return match url_host(&found) {
+                        Some(host) if host == domain || host.ends_with(&format!(".{domain}")) || trust.allows(&host) => Ok(found),
+                        Some(host) => Err(NetError::Untrusted { site: site(&host) }),
+                        None => Err(NetError::Protocol("Autodiscover named an address that can't be read safely".into())),
+                    };
+                }
+                // A redirect to another address or domain: never followed with a token.
+                (None, Some(r)) => {
+                    let site = address_domain(&r).map(|d| site(&d)).unwrap_or_else(|| site(&r));
+                    return Err(NetError::Untrusted { site });
+                }
+                (None, None) => return Err(last),
+            },
+            Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
+            Err(e @ (NetError::Auth(_) | NetError::Split(_))) => return Err(e),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}

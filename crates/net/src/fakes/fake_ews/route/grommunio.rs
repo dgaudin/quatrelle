@@ -4,9 +4,29 @@
 //! from outside), where that isn't Exchange's way: each switch off is Exchange's answer, on is
 //! grommunio's, so both are tried.
 
+/// How the fake signs clients in, as grommunio does: password and bearer both (`Mixed`), or
+/// bearer only (`Oidc`, which refuses a password even on an open connection).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GromAuth {
+    #[default]
+    Mixed,
+    Oidc,
+}
+
 /// What the fake does as grommunio rather than as Exchange.
 #[derive(Clone, Debug, Default)]
 pub struct Grommunio {
+    /// The sign-in mode.
+    pub auth: GromAuth,
+    /// Copy/MoveFolder refused without the right to make folders in the target
+    /// (`ErrorAccessDenied`, its words beginning "E-3167: …").
+    pub refuses_copy_move_folder: bool,
+    /// Copy/MoveItem refused without the right to create items in the target (`ErrorAccessDenied`,
+    /// "E-3167: …").
+    pub refuses_copy_move_item: bool,
+    /// `UpdateFolder` writing a `PermissionSet` refused without the owner right
+    /// (`ErrorAccessDenied`, "E-3628: …").
+    pub refuses_permission_set: bool,
     /// A `FindItem`'s `QueryString` is ignored: every item of the folders asked comes back.
     pub ignores_words: bool,
     /// A `Contains` on `item:Body` is refused (`ErrorInvalidRestriction`, the whole request).

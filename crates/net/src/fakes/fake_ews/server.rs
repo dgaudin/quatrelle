@@ -146,27 +146,49 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             let mut d = shared.lock().unwrap();
             d.agents.push(agent.clone());
             d.authorizations.push(auth.split(' ').next().unwrap_or_default().to_string());
+            if auth.is_empty() {
+                d.no_auth.push(first.trim().to_string());
+            }
             d.only_agent.clone()
         };
         if only.is_some_and(|o| o != agent) {
             respond(&mut s, chunked, 403, &[], b"Forbidden");
             continue;
         }
-        let (basic, bearer) = {
+        let (grom_auth, bearer_expected, any_bearer, basic) = {
             let d = shared.lock().unwrap();
-            (d.basic, d.bearer)
+            (d.grommunio.auth, d.bearer_expected.clone(), d.bearer, d.basic)
         };
-        if bearer {
-            // A bearer-only server (grommunio's oidc mode): anything but `Bearer …` is refused
-            // with a Bearer challenge; Basic and NTLM are never accepted.
-            let token = auth.get(..7).filter(|p| p.eq_ignore_ascii_case("bearer ")).map(|_| auth[7..].trim().to_string());
-            match token {
-                Some(t) if !t.is_empty() => shared.lock().unwrap().bearer_seen.push(t),
-                _ => {
-                    shared.lock().unwrap().bearer_refusals += 1;
-                    respond(&mut s, chunked, 401, &[("WWW-Authenticate", "Bearer realm=\"x\"".into())], b"");
-                    continue;
+        let bearer_token = auth.get(..7).filter(|p| p.eq_ignore_ascii_case("bearer ")).map(|_| auth[7..].trim().to_string());
+        // grommunio's modes: `Oidc` takes only the bearer token it was given, `Mixed` takes that
+        // token and the password as Exchange does. A password (Basic, NTLM, or nothing) under
+        // `Oidc` is refused with a Bearer-only challenge, even on an open connection.
+        let bearer_mode = grom_auth == GromAuth::Oidc || any_bearer || (bearer_token.is_some() && bearer_expected.is_some());
+        if bearer_mode {
+            let (accept, challenge) = {
+                let mut d = shared.lock().unwrap();
+                let token_ok = bearer_token.as_deref().is_some_and(|t| any_bearer || bearer_expected.as_deref() == Some(t));
+                // A scripted refusal comes first, even for the right token: the first bearer
+                // request, or the first one carrying the named operation, once.
+                let text = String::from_utf8_lossy(&body);
+                let op_hit = d.bearer_refuse_op.as_ref().is_some_and(|op| text.contains(&format!("<m:{op}"))) && d.bearer_op_refusals == 0;
+                if op_hit {
+                    d.bearer_op_refusals += 1;
                 }
+                let once_hit = d.bearer_refuse_once && d.bearer_refusals == 0 && token_ok;
+                if token_ok && !op_hit && !once_hit {
+                    (true, None)
+                } else {
+                    d.bearer_refusals += 1;
+                    let invalid = if op_hit || once_hit { ", error=\"invalid_token\"" } else { "" };
+                    (false, Some(format!("Bearer realm=\"x\"{invalid}")))
+                }
+            };
+            if accept {
+                shared.lock().unwrap().bearer_seen.push(bearer_token.clone().unwrap_or_default());
+            } else {
+                respond(&mut s, chunked, 401, &[("WWW-Authenticate", challenge.unwrap_or_default())], b"");
+                continue;
             }
         } else if basic {
             let expected = format!("Basic {}", crate::imap::base64(format!("{DOMAIN}\\{USER}:{PASSWORD}").as_bytes()));

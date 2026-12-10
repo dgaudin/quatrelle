@@ -199,6 +199,13 @@ impl Data {
                 out.push(err("ErrorAccessDenied"));
                 continue;
             }
+            if self.grommunio.refuses_permission_set {
+                out.push(
+                    err("ErrorAccessDenied")
+                        .replace(">ErrorAccessDenied</m:MessageText>", ">E-3628: The delegate has no owner right on that folder</m:MessageText>"),
+                );
+                continue;
+            }
             let Some(set) = change.find("PermissionSet") else {
                 out.push(err("ErrorInvalidPropertySet"));
                 continue;

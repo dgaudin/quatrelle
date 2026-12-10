@@ -4,6 +4,7 @@
 //! refresh token kept, a refresh naming someone else or refused asking to sign in again.
 
 use super::*;
+use crate::NetError;
 use crate::fakes::fake_oidc::{CLIENT, FakeOidc, Knobs, start};
 use crate::worker::Credentials as _;
 
@@ -134,4 +135,310 @@ fn a_refused_refresh_asks_to_sign_in_again() {
     let d = data.lock().unwrap();
     assert!(d.authorizations.iter().all(|a| a.is_empty() || a == "Bearer"), "{:?}", d.authorizations);
     drop(pool);
+}
+
+fn count(server: &Server, op: &str) -> usize {
+    server.data.lock().unwrap().calls.iter().filter(|c| c.as_str() == op).count()
+}
+
+/// A pool running the OIDC account `id` against `server`, signed in through `oidc`.
+fn oidc_pool(server: &Server, oidc: &FakeOidc, store: &Store, id: &str) -> (crate::worker::Pool, AccountConfig) {
+    let s = sign_in(oidc);
+    let creds = Arc::new(crate::worker::MemoryCredentials::default());
+    let mut pool = crate::worker::Pool::new(store.clone(), creds);
+    let acc = oidc_account(&server.url, oidc, id);
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(s.tokens.refresh.unwrap())) });
+    (pool, acc)
+}
+
+/// An OIDC account syncs with its bearer token, in grommunio's Mixed and Oidc modes alike.
+#[test]
+fn an_oidc_account_syncs_with_a_bearer_token() {
+    for mode in [GromAuth::Mixed, GromAuth::Oidc] {
+        let oidc = start(Knobs::default());
+        let mut d = Data::default();
+        let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+        d.bearer = true;
+        d.grommunio.auth = mode;
+        let server = serve(d);
+        let data = server.data.clone();
+        let store = crate::fake::tests_store(&format!("ews-oidc-sync-{mode:?}"));
+        let (pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+        until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+        eventually("the message synced", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Storyboard")));
+        let d = data.lock().unwrap();
+        assert!(!d.bearer_seen.is_empty(), "{mode:?}");
+        assert!(d.authorizations.iter().all(|a| a == "Bearer" || a.is_empty()), "{mode:?}: no Basic, no NTLM: {:?}", d.authorizations);
+        assert_eq!(d.bearer_refusals, 0, "{mode:?}: calls {:?} no_auth {:?}", d.calls, d.no_auth);
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// grommunio's Oidc mode refuses a password even on an open connection: the account is told
+/// the server wants the organisation's sign-in page, and the fake saw one attempt.
+#[test]
+fn the_oidc_mode_refuses_a_password_even_on_an_open_connection() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    d.grommunio.auth = GromAuth::Oidc;
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-pw-refused");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "riley@contoso.example".into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(
+        &pool,
+        "the sign-in page asked",
+        |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { error }, .. } if error.contains("organisation's sign-in page")),
+    );
+    let d = data.lock().unwrap();
+    assert_eq!(d.authorizations.len(), 1, "one attempt, nothing else tried: {:?}", d.authorizations);
+    assert_eq!(d.bearer_refusals, 1);
+    drop(pool);
+}
+
+/// A token refused mid-sync (401, error="invalid_token") is refreshed once and the sync goes
+/// on.
+#[test]
+fn a_token_refused_mid_sync_is_refreshed_once() {
+    let oidc = start(Knobs::default());
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+    d.bearer = true;
+    d.bearer_refuse_once = true;
+    d.grommunio.auth = GromAuth::Oidc;
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-refused-mid");
+    let (pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    eventually("the message synced", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Storyboard")));
+    assert_eq!(data.lock().unwrap().bearer_refusals, 1, "refused once");
+    let posts = oidc.seen().iter().filter(|l| *l == "POST /realms/demo/token").count();
+    assert_eq!(posts, 3, "the sign-in, the worker's first refresh, then one more after the 401: {:?}", oidc.seen());
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// The streaming notifications opened under Oidc carry the bearer token too.
+#[test]
+fn streaming_notifications_carry_the_token() {
+    let oidc = start(Knobs::default());
+    let mut d = Data { streaming: true, ..Default::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+    d.bearer = true;
+    d.grommunio.auth = GromAuth::Oidc;
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-stream");
+    let (pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    eventually("listening", || count(&server, "GetStreamingEvents") >= 1);
+    let d = data.lock().unwrap();
+    assert!(d.authorizations.iter().all(|a| a == "Bearer" || a.is_empty()), "the stream carried Bearer only: {:?}", d.authorizations);
+    assert!(!d.bearer_seen.is_empty());
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// A send whose token is refused once (401 on the CreateItem) is refreshed and sent once: the
+/// fake saw one message go out.
+#[test]
+fn a_message_sent_as_its_token_is_refused_goes_once() {
+    let oidc = start(Knobs::default());
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Sent Items", None, Some("sentitems"), "IPF.Note");
+    d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+    d.bearer = true;
+    d.bearer_refuse_op = Some("CreateItem".into());
+    d.grommunio.auth = GromAuth::Oidc;
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-send");
+    let (mut pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    pool.submit(Job::Send {
+        account: "a1".into(),
+        id: 7,
+        raw: b"From: ana@example.org\r\nTo: zoe@example.org\r\nSubject: Out\r\nMessage-ID: <out@x>\r\n\r\nhi\r\n".to_vec(),
+        from: "ana@example.org".into(),
+        recipients: vec!["zoe@example.org".into()],
+        sent_folder: Some("Sent Items".into()),
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { id: 7, .. }));
+    let d = data.lock().unwrap();
+    assert_eq!(d.sent.len(), 1, "sent once, not twice: {}", d.sent.len());
+    assert_eq!(d.bearer_op_refusals, 1, "the CreateItem was refused once");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// An OIDC account never offers its password: a 401 offering only Basic is refused in words,
+/// and no Basic or NTLM header ever went out.
+#[test]
+fn an_oidc_account_never_offers_its_password() {
+    let oidc = start(Knobs::default());
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.basic = true; // offers only Basic on its 401s
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-no-pw");
+    let (pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(
+        &pool,
+        "the refusal said",
+        |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { error }, .. } if error.contains("no longer takes")),
+    );
+    let d = data.lock().unwrap();
+    assert!(d.authorizations.iter().all(|a| a == "Bearer" || a.is_empty()), "no Basic, no NTLM: {:?}", d.authorizations);
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// grommunio's delegate refusals (E-3167, E-3628 in its words) are said once and not retried:
+/// the client reads the ResponseCode, not the text.
+#[test]
+fn grommunio_rights_refusals_are_said_and_not_tried_again() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Deleted Items", None, Some("deleteditems"), "IPF.Note");
+    d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+    d.grommunio.refuses_copy_move_item = true;
+    d.grommunio.refuses_copy_move_folder = true;
+    d.grommunio.refuses_permission_set = true;
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-oidc-rights");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "riley@contoso.example".into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    // A move of an item: refused, said once, not retried.
+    let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "Deleted Items".into() } });
+    until(&pool, "the move failed", |e| matches!(e, Event::OpFailed { .. }));
+    assert_eq!(count(&server, "MoveItem"), 1, "not tried again: {:?}", server.data.lock().unwrap().calls);
+    // A folder move and a PermissionSet write, asked straight of a client: refused by their
+    // ResponseCode (ErrorAccessDenied), whatever the E-… text says.
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let inbox_id = data.lock().unwrap().by_name("Inbox").unwrap().id.clone();
+    // `call` hands the answer back; the client reads each message's ResponseCode.
+    let doc = c
+        .call(&format!(
+            "<m:MoveFolder><m:ToFolderId><t:DistinguishedFolderId Id=\"msgfolderroot\"/></m:ToFolderId><m:FolderIds><t:FolderId Id=\"{inbox_id}\"/></m:FolderIds></m:MoveFolder>"
+        ))
+        .unwrap();
+    let m = &crate::ews::messages(&doc)[0];
+    assert_eq!(m.text_of("ResponseCode"), Some("ErrorAccessDenied"), "{m:?}");
+    let e = crate::ews::check_message(m).unwrap_err();
+    assert!(matches!(e, NetError::No(_)), "{e:?}");
+    assert!(!e.to_string().contains("E-3167"), "the E-… number is stripped, the decision was the ResponseCode: {e}");
+    assert!(e.to_string().contains("no right to make folders"), "{e}");
+    let doc = c
+        .call(&format!(
+            "<m:UpdateFolder><m:FolderChanges><t:FolderChange><t:FolderId Id=\"{inbox_id}\"/><t:Updates><t:SetFolderField><t:FieldURI FieldURI=\"folder:PermissionSet\"/><t:PermissionSet><t:Permissions><t:Permission><t:UserId><t:PrimarySmtpAddress>zoe@contoso.example</t:PrimarySmtpAddress></t:UserId><t:PermissionLevel>Author</t:PermissionLevel></t:Permission></t:Permissions></t:PermissionSet></t:SetFolderField></t:Updates></t:FolderChange></m:FolderChanges></m:UpdateFolder>"
+        ))
+        .unwrap();
+    let m = &crate::ews::messages(&doc)[0];
+    assert_eq!(m.text_of("ResponseCode"), Some("ErrorAccessDenied"), "{m:?}");
+    let e = crate::ews::check_message(m).unwrap_err();
+    assert!(matches!(e, NetError::No(_)), "{e:?}");
+    assert!(!e.to_string().contains("E-3628"), "the E-… number is stripped: {e}");
+    assert!(e.to_string().contains("no owner right"), "{e}");
+    assert_eq!(count(&server, "MoveFolder"), 1);
+    assert_eq!(count(&server, "UpdateFolder"), 1);
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// No token reaches a log or a file: a sync and a send in Bearer, then the tapped log and every
+/// file written in the test's folder hold neither the access token, nor the refresh token, nor
+/// the code, the state or the nonce. The log does carry `ews: bearer`.
+#[test]
+fn no_token_reaches_a_log_or_a_file() {
+    let tap = crate::fakes::logs::tap(|line| line.contains("ews:") || line.contains("oidc") || line.contains("bearer") || line.contains("token"));
+    let oidc = start(Knobs::default());
+    let s = sign_in(&oidc);
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Sent Items", None, Some("sentitems"), "IPF.Note");
+    d.deliver(&inbox, &mail("Storyboard", "m1"), false, "2024-05-06T09:00:00Z");
+    d.bearer = true;
+    d.grommunio.auth = GromAuth::Oidc;
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-oidc-masking");
+    let (mut pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    pool.submit(Job::Send {
+        account: "a1".into(),
+        id: 9,
+        raw: b"From: ana@example.org\r\nTo: zoe@example.org\r\nSubject: Out\r\nMessage-ID: <out2@x>\r\n\r\nhi\r\n".to_vec(),
+        from: "ana@example.org".into(),
+        recipients: vec!["zoe@example.org".into()],
+        sent_folder: Some("Sent Items".into()),
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { id: 9, .. }));
+    let mut secrets = vec![oidc.access_token(), oidc.refresh_token(), s.tokens.access.clone()];
+    secrets.extend(oidc.asked());
+    secrets.retain(|s| !s.is_empty());
+    let mut lines = tap.lines();
+    eventually("the bearer line logged", || {
+        lines = tap.lines();
+        lines.iter().any(|l| l.contains("ews: bearer"))
+    });
+    assert!(lines.iter().any(|l| l.contains("ews: bearer")), "the open says ews: bearer");
+    for secret in &secrets {
+        assert!(!lines.iter().any(|l| l.contains(secret)), "the log holds no secret ({}…): {:?}", &secret[..secret.len().min(6)], lines);
+    }
+    // Every file written in the test's folder.
+    let root = store.root().to_path_buf();
+    let mut files = Vec::new();
+    let mut stack = vec![root];
+    while let Some(dir) = stack.pop() {
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else {
+                    files.push(p);
+                }
+            }
+        }
+    }
+    assert!(!files.is_empty());
+    for f in &files {
+        let bytes = std::fs::read(f).unwrap_or_default();
+        let text = String::from_utf8_lossy(&bytes);
+        for secret in &secrets {
+            assert!(!text.contains(secret), "{} holds no secret ({}…)", f.display(), &secret[..secret.len().min(6)]);
+        }
+    }
+    // The fake's own trace carries only the scheme.
+    let d2 = server.data.lock().unwrap();
+    assert!(d2.authorizations.iter().all(|a| a == "Bearer" || a.is_empty()), "{:?}", d2.authorizations);
+    assert!(d2.bearer_seen.iter().all(|t| !t.is_empty()));
+    drop(pool);
+    drop(tap);
+    let _ = std::fs::remove_dir_all(store.root());
 }

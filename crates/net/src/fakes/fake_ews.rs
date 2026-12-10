@@ -86,6 +86,16 @@ pub struct Data {
     /// taken, anything else (no header, Basic, NTLM) is refused with a `Bearer` challenge.
     /// The tokens seen and the refusals are counted, never written anywhere.
     pub bearer: bool,
+    /// The one bearer token taken, as the fake issuer gave it out (grommunio's modes): a
+    /// `Bearer` with another token is refused.
+    pub bearer_expected: Option<String>,
+    /// The first bearer request is refused once with `error="invalid_token"`, then taken.
+    pub bearer_refuse_once: bool,
+    /// The first bearer request carrying this operation (its body has `<m:Op`) is refused once
+    /// with `error="invalid_token"`, then taken.
+    pub bearer_refuse_op: Option<String>,
+    /// How many operation-named bearer requests were refused.
+    pub bearer_op_refusals: usize,
     /// The bearer tokens each request carried, in order (test memory only).
     pub bearer_seen: Vec<String>,
     /// How many requests were refused 401 for want of the bearer token.
@@ -277,6 +287,8 @@ pub struct Data {
     /// The scheme each request's `Authorization` named (`""`: none), in order: what went before
     /// the server's challenge.
     pub authorizations: Vec<String>,
+    /// The request lines that came with no `Authorization`.
+    pub no_auth: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent`: a server that lets in only
     /// the clients it knows.
     pub only_agent: Option<String>,
@@ -510,7 +522,12 @@ impl Default for Data {
             scopes: Vec::new(),
             agents: Vec::new(),
             authorizations: Vec::new(),
+            no_auth: Vec::new(),
             bearer: false,
+            bearer_expected: None,
+            bearer_refuse_once: false,
+            bearer_refuse_op: None,
+            bearer_op_refusals: 0,
             bearer_seen: Vec::new(),
             bearer_refusals: 0,
             only_agent: None,
@@ -760,7 +777,7 @@ mod occurrences;
 mod policy;
 mod reminders;
 mod route;
-pub(crate) use route::Grommunio;
+pub(crate) use route::{GromAuth, Grommunio};
 mod server;
 mod streaming;
 mod syncing;

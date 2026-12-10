@@ -68,6 +68,9 @@ struct State {
     seen: Vec<String>,
     /// The codes issued and not yet spent: (code, S256 challenge, nonce asked for).
     codes: Vec<(String, String, String)>,
+    /// The states the authorization page was asked with (test memory only, so a test can prove
+    /// they never reach a log or a file).
+    asked: Vec<String>,
     /// The last tokens issued.
     access: String,
     refresh: String,
@@ -137,6 +140,7 @@ impl State {
             ("GET", "/realms/demo/auth") => {
                 let redirect = field(query, "redirect_uri").unwrap_or_else(|| REDIRECT.to_string());
                 let state = field(query, "state").unwrap_or_default();
+                self.asked.push(state.clone());
                 let scope = field(query, "scope").unwrap_or_default();
                 let sep = if redirect.contains('?') { "&" } else { "?" };
                 let send = |param: String| (302, Value::Null, Some(format!("{redirect}{sep}{param}&state={}", pct(&state))));
@@ -210,6 +214,15 @@ pub(crate) struct FakeOidc {
 }
 
 impl FakeOidc {
+    /// The states and nonces the authorization page was asked with, and the codes issued —
+    /// test memory only, so a test can prove none of them reaches a log or a file.
+    pub(crate) fn asked(&self) -> Vec<String> {
+        let st = self.state.lock().unwrap();
+        let mut v: Vec<String> = st.asked.clone();
+        v.extend(st.codes.iter().map(|(c, _, n)| format!("{c} {n}")));
+        v
+    }
+
     /// The last access token issued.
     pub(crate) fn access_token(&self) -> String {
         self.state.lock().unwrap().access.clone()
@@ -231,7 +244,15 @@ impl FakeOidc {
 pub(crate) fn start(knobs: Knobs) -> FakeOidc {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
-    let state = Arc::new(Mutex::new(State { knobs, seen: Vec::new(), codes: Vec::new(), access: String::new(), refresh: String::new(), count: 0 }));
+    let state = Arc::new(Mutex::new(State {
+        knobs,
+        seen: Vec::new(),
+        codes: Vec::new(),
+        asked: Vec::new(),
+        access: String::new(),
+        refresh: String::new(),
+        count: 0,
+    }));
     let shared = state.clone();
     let base2 = base.clone();
     std::thread::spawn(move || {
