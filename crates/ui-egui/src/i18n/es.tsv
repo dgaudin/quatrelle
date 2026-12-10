@@ -3375,3 +3375,31 @@ kind	Home	Particular
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Así se omiten la página de inicio de sesión de su organización y su segundo paso: use Iniciar sesión siempre que pueda, y una contraseña de aplicación de la configuración de seguridad de Nextcloud en lugar de la suya.
 	this address isn't protected: a Nextcloud server's address starts with https://	esta dirección no está protegida: la dirección de un servidor Nextcloud empieza por https://
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	esta no es la dirección de un servidor Nextcloud (https://cloud.example.org, sin nombre, contraseña, `?` ni `#`)
+	Anyone with the link can join, with no account	Cualquiera con el enlace puede unirse, sin cuenta
+	Call in progress	Llamada en curso
+	Choose a conversation	Elija una conversación
+	Copy the link	Copiar el enlace
+	Deleted user	Usuario eliminado
+	From another server	De otro servidor
+	Guest	Invitado
+	Join the call	Unirse a la llamada
+	Nextcloud answered with an error ({status})	Nextcloud respondió con un error ({status})
+	Public	Pública
+	Sign in to a Nextcloud server in File › Info to use Talk	Inicie sesión en un servidor Nextcloud en Archivo › Información para usar Talk
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	Talk de este servidor Nextcloud no se puede usar aquí para conversar: necesita una versión más reciente de Talk
+	This conversation is in a waiting room: only moderators can write until the meeting starts	Esta conversación está en una sala de espera: solo los moderadores pueden escribir hasta que empiece la reunión
+	This conversation is no longer there	Esta conversación ya no existe
+	This conversation is on another Nextcloud server	Esta conversación está en otro servidor Nextcloud
+	This conversation is read-only	Esta conversación es de solo lectura
+	This message is longer than the server takes	Este mensaje es más largo de lo que admite el servidor
+	This message is too long for Talk	Este mensaje es demasiado largo para Talk
+	This person has no account on the server	Esta persona no tiene cuenta en el servidor
+	Talk stopped: try again later	Talk se detuvo: inténtelo de nuevo más tarde
+	The Nextcloud server is busy; try again in a moment	El servidor Nextcloud está ocupado; inténtelo de nuevo en un momento
+	The server refused this message	El servidor rechazó este mensaje
+	Too long for this server	Demasiado largo para este servidor
+	Talk answered with a conversation that can't be used	Talk respondió con una conversación que no se puede usar
+	{inviter} invites you to {room} ({server})	{inviter} le invita a {room} ({server})
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name} (invitado)

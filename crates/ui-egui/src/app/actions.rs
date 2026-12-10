@@ -80,6 +80,7 @@ impl MailApp {
         conversations::new_chat_each_frame(&mut self.session, &mut self.ui.conversations);
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
+        crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away);
         self.teams_pages();
         self.teams_files();
         let unread = self.session.inbox_unread();
@@ -263,6 +264,13 @@ impl MailApp {
                 if let Err(e) = self.session.run(id, &p) {
                     log::info!("{id}: {e}");
                     conversations::refused(&mut self.ui.conversations, self.session.teams.open.as_deref(), id, &p, &e);
+                }
+            }
+            // As Teams': what Talk's box asked for and the engine refused goes back in the box.
+            Action::Run(id @ ("talk.send" | "talk.retry" | "talk.discard"), p) => {
+                if let Err(e) = self.session.run(id, &p) {
+                    log::info!("{id}: {e}");
+                    conversations::refused(&mut self.ui.conversations, self.session.talk_chats.open.as_deref(), id, &p, &e);
                 }
             }
             // A Teams page asked for opens at once (no frame may follow before the next input).

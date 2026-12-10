@@ -3379,3 +3379,31 @@ kind	Home	المنزل
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	يتخطى هذا صفحة تسجيل الدخول الخاصة بمؤسستك وخطوتها الثانية: استخدم «تسجيل الدخول» متى أمكن، وكلمة مرور تطبيق من إعدادات الأمان في Nextcloud بدلًا من كلمة مرورك.
 	this address isn't protected: a Nextcloud server's address starts with https://	هذا العنوان غير محمي: يبدأ عنوان خادم Nextcloud بـ https://
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	هذا ليس عنوان خادم Nextcloud (https://cloud.example.org، بلا اسم أو كلمة مرور أو `?` أو `#`)
+	Anyone with the link can join, with no account	يمكن لأي شخص لديه الرابط الانضمام دون حساب
+	Call in progress	مكالمة جارية
+	Choose a conversation	اختر محادثة
+	Copy the link	نسخ الرابط
+	Deleted user	مستخدم محذوف
+	From another server	من خادم آخر
+	Guest	ضيف
+	Join the call	الانضمام إلى المكالمة
+	Nextcloud answered with an error ({status})	ردّ Nextcloud بخطأ ({status})
+	Public	عامة
+	Sign in to a Nextcloud server in File › Info to use Talk	سجّل الدخول إلى خادم Nextcloud من ملف › معلومات لاستخدام Talk
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	لا يمكن استخدام Talk على خادم Nextcloud هذا للمحادثات هنا: يحتاج إلى إصدار أحدث من Talk
+	This conversation is in a waiting room: only moderators can write until the meeting starts	هذه المحادثة في غرفة انتظار: لا يمكن إلا للمشرفين الكتابة حتى يبدأ الاجتماع
+	This conversation is no longer there	لم تعد هذه المحادثة موجودة
+	This conversation is on another Nextcloud server	هذه المحادثة على خادم Nextcloud آخر
+	This conversation is read-only	هذه المحادثة للقراءة فقط
+	This message is longer than the server takes	هذه الرسالة أطول مما يقبله الخادم
+	This message is too long for Talk	هذه الرسالة أطول من أن يقبلها Talk
+	This person has no account on the server	ليس لهذا الشخص حساب على الخادم
+	Talk stopped: try again later	توقف Talk: حاول مرة أخرى لاحقًا
+	The Nextcloud server is busy; try again in a moment	خادم Nextcloud مشغول؛ حاول مرة أخرى بعد قليل
+	The server refused this message	رفض الخادم هذه الرسالة
+	Too long for this server	أطول مما يقبله هذا الخادم
+	Talk answered with a conversation that can't be used	أجاب Talk بمحادثة لا يمكن استخدامها
+	{inviter} invites you to {room} ({server})	{inviter} يدعوك إلى {room} ({server})
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name} (ضيف)

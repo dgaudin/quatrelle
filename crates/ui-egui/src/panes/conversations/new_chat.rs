@@ -236,7 +236,7 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
         ui.disable();
     }
     // The box first: it takes the foot of the pane, the people found the rest.
-    super::writing::writing(s, c, ui, t, NEW, acts);
+    super::writing::writing(s, &super::view::ChatView::of_teams(s), c, ui, t, NEW, acts);
     if let Some(n) = c.new_chat.as_mut() {
         let area = egui::ScrollArea::vertical().id_salt("teams-new-chat-found").auto_shrink([false, false]);
         let clicked =

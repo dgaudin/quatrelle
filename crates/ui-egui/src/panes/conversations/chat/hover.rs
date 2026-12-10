@@ -39,7 +39,7 @@ struct Offers {
 /// What the bar offers on `m`; none on a system line, a message deleted, unshowable or being
 /// deleted.
 fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
-    let deleting = p.s.teams.change_of(&m.id).is_some_and(|o| matches!(o.what, OutKind::Delete { .. }));
+    let deleting = p.change_of(&m.id).is_some_and(|o| matches!(o.what, OutKind::Delete { .. }));
     if m.kind != MessageKind::Message || m.deleted.is_some() || m.unshowable || deleting {
         return None;
     }
@@ -95,7 +95,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                     ui.add_space(2.0);
                 }
                 if widgets::bar_icon_button(ui, Icon::Copy, "Copy", &t).clicked() {
-                    let words = match p.s.teams.change_of(&m.id) {
+                    let words = match p.change_of(&m.id) {
                         Some(o) if matches!(o.what, OutKind::Edit { .. }) => o.body.plain(),
                         _ => m.body.plain(),
                     };

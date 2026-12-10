@@ -65,7 +65,7 @@ fn going_out(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
         egui::Frame::new().fill(t.accent_soft).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
             ui.set_max_width(width);
             ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                let cx = text::Context { me: p.me, members: p.s.teams.members(), color: t.text, clean_links: p.s.prefs.clean_links };
+                let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
                 text::body(ui, t, &o.body, &o.mentions, &cx, width - 20.0, acts);
                 parts(ui, t, &o.parts, width - 20.0);
             });
@@ -93,7 +93,12 @@ fn parts(ui: &mut Ui, t: &Tokens, parts: &[OutPart], width: f32) {
 }
 
 /// Why a message wasn't sent, in the window's words.
-fn why(reason: Unsent) -> &'static str {
+fn why(service: Service, reason: Unsent) -> &'static str {
+    match (service, reason) {
+        (Service::Talk, Unsent::Refused) => return tl!("The server refused this message"),
+        (Service::Talk, Unsent::TooLong) => return tl!("Too long for this server"),
+        _ => {}
+    }
     match reason {
         Unsent::Refused => tl!("Teams refused this message"),
         Unsent::TooLong => tl!("Too long for Teams"),
@@ -107,18 +112,19 @@ fn why(reason: Unsent) -> &'static str {
 }
 
 /// Why an edit or a deletion wasn't made: as a message's, but of a change.
-fn change_why(reason: Unsent) -> &'static str {
+fn change_why(service: Service, reason: Unsent) -> &'static str {
     match reason {
         Unsent::Refused => tl!("Teams refused this change"),
         Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm the change was made"),
-        other => why(other),
+        other => why(service, other),
     }
 }
 
 /// How Retry and Delete (or Cancel) name it: by its number, or by its local id for one the outbox
-/// didn't take (numbered 0).
-fn which(o: &Outgoing) -> serde_json::Value {
-    if o.seq == 0 { json!({"seq": 0, "local": o.local}) } else { json!({"seq": o.seq}) }
+/// didn't take (numbered 0), or any of Talk's.
+fn which(service: Service, o: &Outgoing) -> serde_json::Value {
+    // Talk's outbox is told by the message's local id alone.
+    if service == Service::Talk || o.seq == 0 { json!({"seq": 0, "local": o.local}) } else { json!({"seq": o.seq}) }
 }
 
 /// How far a message's files have gone up: the bytes sent over their sizes (its pictures go
@@ -138,7 +144,9 @@ fn uploading(parts: &[OutPart]) -> String {
 /// "Uploading… 42 %" and Cancel while its files go up; or "Not sent", why, and Retry and Delete.
 fn state(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
-        OutState::NotSent { reason, code } => not_made(ui, t, service, o, (tl!("Not sent"), why(*reason), code.as_deref()), tl!("Delete"), acts),
+        OutState::NotSent { reason, code } => {
+            not_made(ui, t, service, o, (tl!("Not sent"), why(service, *reason), code.as_deref()), tl!("Delete"), acts)
+        }
         OutState::Uploading => going(ui, t, service, o, &uploading(&o.parts), tl!("Cancel"), acts),
         OutState::Waiting | OutState::Sending => going(ui, t, service, o, tl!("Sending…"), tl!("Delete"), acts),
     }
@@ -153,7 +161,7 @@ pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<A
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, &p.t, p.view.service, o, (headline, change_why(*reason), code.as_deref()), tl!("Cancel"), acts);
+    not_made(ui, &p.t, p.view.service, o, (headline, change_why(p.view.service, *reason), code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn
@@ -163,7 +171,7 @@ fn going(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, said: &str, le
     if o.seq != 0 && matches!(o.state, OutState::Waiting | OutState::Uploading) {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             if ui.button(let_go).clicked() {
-                acts.extend(service.act("discard", json!({"seq": o.seq})));
+                acts.extend(service.act("discard", which(service, o)));
             }
         });
     }
@@ -193,7 +201,7 @@ fn not_made(
     if attach_again {
         ui.label(RichText::new(tl!("Attach the files again to send it")).size(11.5).color(t.dim));
     }
-    let which = which(o);
+    let which = which(service, o);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         if ui.button(let_go).clicked() {
             acts.extend(service.act("discard", which.clone()));

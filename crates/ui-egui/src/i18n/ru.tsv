@@ -3375,3 +3375,31 @@ kind	Home	Домашний
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Так пропускаются страница входа вашей организации и её второй шаг: по возможности используйте «Войти», а вместо своего пароля — пароль приложения из настроек безопасности Nextcloud.
 	this address isn't protected: a Nextcloud server's address starts with https://	этот адрес не защищён: адрес сервера Nextcloud начинается с https://
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	это не адрес сервера Nextcloud (https://cloud.example.org, без имени, пароля, `?` и `#`)
+	Anyone with the link can join, with no account	Любой, у кого есть ссылка, может присоединиться без учётной записи
+	Call in progress	Идёт звонок
+	Choose a conversation	Выберите беседу
+	Copy the link	Скопировать ссылку
+	Deleted user	Удалённый пользователь
+	From another server	С другого сервера
+	Guest	Гость
+	Join the call	Присоединиться к звонку
+	Nextcloud answered with an error ({status})	Nextcloud ответил ошибкой ({status})
+	Public	Публичная
+	Sign in to a Nextcloud server in File › Info to use Talk	Чтобы пользоваться Talk, войдите на сервер Nextcloud в разделе Файл › Сведения
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	Talk этого сервера Nextcloud нельзя использовать здесь для бесед: нужна более новая версия Talk
+	This conversation is in a waiting room: only moderators can write until the meeting starts	Эта беседа в зале ожидания: до начала встречи писать могут только модераторы
+	This conversation is no longer there	Этой беседы больше нет
+	This conversation is on another Nextcloud server	Эта беседа находится на другом сервере Nextcloud
+	This conversation is read-only	Эта беседа только для чтения
+	This message is longer than the server takes	Это сообщение длиннее, чем принимает сервер
+	This message is too long for Talk	Это сообщение слишком длинное для Talk
+	This person has no account on the server	У этого человека нет учётной записи на сервере
+	Talk stopped: try again later	Talk остановился: повторите попытку позже
+	The Nextcloud server is busy; try again in a moment	Сервер Nextcloud занят; повторите попытку через минуту
+	The server refused this message	Сервер отклонил это сообщение
+	Too long for this server	Слишком длинное для этого сервера
+	Talk answered with a conversation that can't be used	Talk вернул беседу, которую нельзя использовать
+	{inviter} invites you to {room} ({server})	{inviter} приглашает вас в {room} ({server})
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name} (гость)

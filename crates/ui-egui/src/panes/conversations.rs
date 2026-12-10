@@ -31,13 +31,14 @@ mod pictures;
 mod view;
 mod writing;
 
-pub(crate) use chat::chat;
+pub(crate) use view::ChatView;
+
+pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
+#[cfg(test)]
+pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
-#[cfg(test)]
-pub(crate) use events::{body_of, repaint_in, title_of};
-#[cfg(test)]
-pub(crate) use list::picture_of;
-pub(crate) use list::{list, list_not_drawn};
+pub(crate) use events::{body_of, looked_at, repaint_in};
+pub(crate) use list::{list, list_not_drawn, picture_of, tag};
 #[cfg(test)]
 pub(crate) use new_chat::NEW;
 pub(crate) use new_chat::NewChat;

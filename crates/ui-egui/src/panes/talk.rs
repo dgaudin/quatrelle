@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Talk: Nextcloud Talk's conversations, read and written in Quatrelle. Only the Talk worker talks
+//! to the Nextcloud server and keeps the copy; the engine holds a bounded window of it
+//! (`Session::talk_chats`). The module is shown while an account is signed in to a Nextcloud
+//! server (File › Info). Its list ([`list`]) is where the folders are in Mail: the invitations
+//! from other servers first (Accept, Decline), then one row per room with its marks (a call going
+//! on, public, from another server, the account when there are several); the open room is drawn
+//! by the screen Teams' chats use (`conversations/chat.rs`, through [`ChatView::of_talk`]), under
+//! its own bar (`bar.rs`: its name and marks, Copy the link, Join the call, and a line when the
+//! room is read-only or in a waiting room).
+//!
+//! What is hostile here: every name, line and server came from the Nextcloud server or from
+//! people on other servers: drawn on one line, cut to the pane, never able to push a mark off its
+//! row. A guest is always marked as one beside their name, whatever name they gave (even a
+//! contact's); a user of another server shows the server after their name; the words of a server's
+//! error are never drawn except the few [`why_text`] knows, and the status code.
+
+use egui::Ui;
+use quatrelle_engine::{ChatMembers, Session, TeamsAnnouncement};
+
+use super::conversations::{self, ChatView, Reader};
+use crate::{Action, Services, UiState, widgets};
+
+mod bar;
+mod list;
+
+pub(crate) use list::list;
+
+/// The open room (the right pane of the module): its bar, its messages and the box to write in;
+/// asking to open a room when none is.
+pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
+    let view = ChatView::of_talk(s);
+    let Some(open) = view.open else {
+        ui.add_space(48.0);
+        ui.vertical_centered(|ui| ui.label(egui::RichText::new(tl!("Choose a conversation")).color(ui_state.tokens.dim)));
+        return;
+    };
+    let Some(row) = s.talk_chats.row(open) else { return };
+    let user = s.talk_chats.account_of(open).and_then(|a| s.account(a)).and_then(|a| a.config.nextcloud_user.as_deref()).unwrap_or_default();
+    let members = ChatMembers::default();
+    let reader = Reader { me: user, tenant: "", members: &members, teams_link: None };
+    let room = s.talk_chats.room(open);
+    conversations::show_chat(s, ui_state, ui, view, row, &reader, |pane, ui, acts| bar::bar(s, pane, ui, row, room, acts), acts);
+}
+
+/// Talk's new messages, as the engine decides, shown as desktop notifications; what went wrong
+/// with a room made or an invitation answered is said as a notice. Called every wake, with the
+/// engine told first whether the window is looked at (`away`: nobody looks at the module).
+pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui::Context, away: bool) {
+    s.talk_focus(conversations::looked_at(ctx, away));
+    for a in s.take_talk_announcements() {
+        services.notify(&title_of(&a), &conversations::body_of(&a));
+    }
+    if let Some(why) = s.take_talk_error() {
+        s.notice(why_text(&why), true);
+    }
+    if let Some(due) = s.talk_next_announcement() {
+        ctx.request_repaint_after(conversations::repaint_in(due, s.clock.now));
+    }
+}
+
+/// A notification's title: who sent it, "(guest)" after a guest's name, and where (a group's name);
+/// "Talk" for the summary of a burst.
+pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
+    if a.chats > 1 {
+        return tl!("Talk").to_string();
+    }
+    let name = widgets::shorten(&a.sender, 60);
+    let who = if a.guest { tf!("{name} (guest)", name = name) } else { name };
+    let who = who.trim();
+    if who.is_empty() {
+        return a.chat_name.clone().unwrap_or_else(|| tl!("Talk").to_string());
+    }
+    match (&a.chat_name, a.mentioned) {
+        (Some(chat), true) => tf!("{sender} mentioned you in {chat}", sender = who, chat = chat),
+        (None, true) => tf!("{sender} mentioned you", sender = who),
+        (Some(chat), false) => tf!("{sender} in {chat}", sender = who, chat = chat),
+        (None, false) => who.to_string(),
+    }
+}
+
+/// Why Talk stopped or a request failed, in the interface's language: the sentences the worker
+/// and the engine say, and the status of a server's refusal; any other words are never drawn (they
+/// could be a server's, or carry an address).
+pub(crate) fn why_text(why: &str) -> String {
+    let said = match why {
+        quatrelle_engine::TALK_NO_CHAT => tl!("This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk"),
+        "Sign in to Nextcloud again" => tl!("Sign in to Nextcloud again"),
+        "This Nextcloud server doesn't have Talk" | "Talk isn't installed on this Nextcloud server" => {
+            tl!("Talk isn't installed on this Nextcloud server")
+        }
+        "This conversation is no longer there" => tl!("This conversation is no longer there"),
+        "This message is longer than the server takes" => tl!("This message is longer than the server takes"),
+        "The Nextcloud server is busy; try again in a moment" => tl!("The Nextcloud server is busy; try again in a moment"),
+        "Talk answered with a conversation that can't be used" => tl!("Talk answered with a conversation that can't be used"),
+        w if w.starts_with("Nextcloud refused this user name or password") => tl!(
+            "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings"
+        ),
+        w => {
+            let code = w.strip_prefix("Nextcloud answered ").and_then(|r| r.split(':').next());
+            return match code.filter(|c| c.len() == 3 && c.bytes().all(|b| b.is_ascii_digit())) {
+                Some(code) => tf!("Nextcloud answered with an error ({status})", status = code),
+                None => tl!("Talk stopped: try again later").to_string(),
+            };
+        }
+    };
+    said.to_string()
+}

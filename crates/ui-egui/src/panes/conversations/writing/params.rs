@@ -60,9 +60,9 @@ impl Refusal {
             TEAMS_TOO_MANY_FILES => Some(Refusal::TooManyFiles),
             TEAMS_ATTACH_AGAIN => Some(Refusal::AttachAgain),
             TEAMS_NEEDS_NETWORK => Some(Refusal::Offline),
-            _ if id == "teams.send" => Some(Refusal::NotSent),
-            _ if id == "teams.create" => Some(Refusal::NotCreated),
-            _ if id == "teams.edit" => Some(Refusal::NotEdited),
+            _ if verb_of(id) == "send" => Some(Refusal::NotSent),
+            _ if verb_of(id) == "create" => Some(Refusal::NotCreated),
+            _ if verb_of(id) == "edit" => Some(Refusal::NotEdited),
             _ => None,
         }
     }
@@ -84,6 +84,12 @@ impl Refusal {
             Refusal::NotCreated => tl!("Teams didn't create the conversation"),
         }
     }
+}
+
+/// The verb of a service's command (`send` of `teams.send` and of `talk.send`): the box's
+/// refusals are the same for both.
+fn verb_of(id: &str) -> &str {
+    id.split_once('.').map_or(id, |(_, verb)| verb)
 }
 
 /// Ranges as `teams.send` takes them: `[[from, to]]`.
@@ -154,21 +160,21 @@ pub(super) fn mentions_of(text: &str, params: &Value) -> Vec<(Range<usize>, Stri
 /// why is said under the box.
 pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, params: &Value, e: &CmdError) {
     let chat = match id {
-        "teams.create" => {
+        _ if verb_of(id) == "create" => {
             if let Some(n) = c.new_chat.as_mut() {
                 n.asked = false;
             }
             Some(NEW)
         }
-        "teams.send" | "teams.edit" => params.get("chat").and_then(Value::as_str),
+        _ if matches!(verb_of(id), "send" | "edit") => params.get("chat").and_then(Value::as_str),
         _ => open,
     };
-    let Some(chat) = chat.filter(|c| (id == "teams.create" && *c == NEW) || (!c.is_empty() && c.len() <= MAX_ID)) else { return };
+    let Some(chat) = chat.filter(|c| (verb_of(id) == "create" && *c == NEW) || (!c.is_empty() && c.len() <= MAX_ID)) else { return };
     let said = Refusal::of(id, e);
     let d = draft(c, chat);
-    if id == "teams.edit" {
+    if verb_of(id) == "edit" {
         editing::refused_edit(d, params);
-    } else if id == "teams.send"
+    } else if verb_of(id) == "send"
         && let Some(text) = params.get("text").and_then(Value::as_str)
     {
         let styles = styled(text, &ranges_of(text, params, "bold"), &ranges_of(text, params, "italic"));

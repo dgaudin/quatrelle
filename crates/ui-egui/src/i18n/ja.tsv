@@ -3371,3 +3371,31 @@ kind	Home	自宅
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	組織のサインイン ページとその 2 段階目を経由しません。できるだけ「サインイン」を使い、自分のパスワードではなく Nextcloud のセキュリティ設定で作るアプリ パスワードを使ってください。
 	this address isn't protected: a Nextcloud server's address starts with https://	このアドレスは保護されていません: Nextcloud サーバーのアドレスは https:// で始まります
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	Nextcloud サーバーのアドレスではありません (https://cloud.example.org の形式で、名前、パスワード、`?`、`#` は含めません)
+	Anyone with the link can join, with no account	リンクを知っている人は誰でもアカウントなしで参加できます
+	Call in progress	通話中
+	Choose a conversation	会話を選んでください
+	Copy the link	リンクをコピー
+	Deleted user	削除されたユーザー
+	From another server	他のサーバーから
+	Guest	ゲスト
+	Join the call	通話に参加
+	Nextcloud answered with an error ({status})	Nextcloud がエラーを返しました（{status}）
+	Public	公開
+	Sign in to a Nextcloud server in File › Info to use Talk	Talk を使うには、ファイル › 情報 で Nextcloud サーバーにサインインしてください
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	この Nextcloud サーバーの Talk はここでは会話に使えません。より新しいバージョンの Talk が必要です
+	This conversation is in a waiting room: only moderators can write until the meeting starts	この会話は待機室にあります。会議が始まるまでは、モデレーターだけが書き込めます
+	This conversation is no longer there	この会話はもうありません
+	This conversation is on another Nextcloud server	この会話は別の Nextcloud サーバーにあります
+	This conversation is read-only	この会話は読み取り専用です
+	This message is longer than the server takes	このメッセージはサーバーが受け付ける長さを超えています
+	This message is too long for Talk	このメッセージは Talk には長すぎます
+	This person has no account on the server	この人はサーバーにアカウントを持っていません
+	Talk stopped: try again later	Talk が停止しました。しばらくしてからもう一度お試しください
+	The Nextcloud server is busy; try again in a moment	Nextcloud サーバーは混み合っています。しばらくしてからもう一度お試しください
+	The server refused this message	サーバーがこのメッセージを拒否しました
+	Too long for this server	このサーバーには長すぎます
+	Talk answered with a conversation that can't be used	Talk が使用できない会話を返しました
+	{inviter} invites you to {room} ({server})	{inviter} さんが {room}（{server}）に招待しています
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name}（ゲスト）

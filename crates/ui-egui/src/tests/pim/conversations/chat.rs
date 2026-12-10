@@ -12,6 +12,8 @@ use quatrelle_engine::model::pim::teams::{Attachment, Block, BlockKind, ChatMess
 use super::*;
 use crate::Action;
 
+mod talk;
+
 pub(super) const ME: &str = "00000000-0000-0000-0000-00000000000a";
 pub(super) const TENANT_ID: &str = "11111111-2222-3333-4444-000000000001";
 pub(super) const CHAT: &str = "19:pane@thread.v2";

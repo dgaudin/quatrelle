@@ -3370,3 +3370,31 @@ kind	Home	בית
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	כך מדלגים על דף הכניסה של הארגון ועל השלב השני שלו: השתמשו ב„היכנס” כשאפשר, ובסיסמת יישום מהגדרות האבטחה של Nextcloud במקום בסיסמה שלכם.
 	this address isn't protected: a Nextcloud server's address starts with https://	הכתובת הזו אינה מוגנת: כתובת של שרת Nextcloud מתחילה ב-https://
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	זו אינה כתובת של שרת Nextcloud (https://cloud.example.org, ללא שם, סיסמה, `?` או `#`)
+	Anyone with the link can join, with no account	כל מי שיש לו את הקישור יכול להצטרף, ללא חשבון
+	Call in progress	שיחה מתנהלת
+	Choose a conversation	בחרו שיחה
+	Copy the link	העתקת הקישור
+	Deleted user	משתמש שנמחק
+	From another server	משרת אחר
+	Guest	אורח
+	Join the call	הצטרפות לשיחה
+	Nextcloud answered with an error ({status})	Nextcloud השיב בשגיאה ({status})
+	Public	ציבורית
+	Sign in to a Nextcloud server in File › Info to use Talk	היכנסו לשרת Nextcloud דרך קובץ › מידע כדי להשתמש ב‑Talk
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	לא ניתן להשתמש ב‑Talk של שרת Nextcloud זה לשיחות כאן: נדרשת גרסה חדשה יותר של Talk
+	This conversation is in a waiting room: only moderators can write until the meeting starts	השיחה הזו בחדר המתנה: רק מנחים יכולים לכתוב עד תחילת הפגישה
+	This conversation is no longer there	השיחה הזו כבר לא קיימת
+	This conversation is on another Nextcloud server	השיחה הזו נמצאת בשרת Nextcloud אחר
+	This conversation is read-only	השיחה הזו היא לקריאה בלבד
+	This message is longer than the server takes	ההודעה ארוכה מכפי שהשרת מקבל
+	This message is too long for Talk	ההודעה ארוכה מדי עבור Talk
+	This person has no account on the server	לאדם הזה אין חשבון בשרת
+	Talk stopped: try again later	Talk נעצר: נסו שוב מאוחר יותר
+	The Nextcloud server is busy; try again in a moment	שרת Nextcloud עסוק; נסו שוב בעוד רגע
+	The server refused this message	השרת סירב להודעה הזו
+	Too long for this server	ארוך מדי עבור השרת הזה
+	Talk answered with a conversation that can't be used	Talk החזיר שיחה שלא ניתן להשתמש בה
+	{inviter} invites you to {room} ({server})	{inviter} מזמין אתכם אל {room} ({server})
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name} (אורח)

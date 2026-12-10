@@ -348,6 +348,8 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     // The web app doesn't offer Teams (signing in needs a browser on this computer).
     let teams =
         (s.prefs.teams.on && !cfg!(target_arch = "wasm32")).then_some((Module::Conversations, Icon::Conversations, "Conversations", "conversations"));
+    // Talk with an account signed in to a Nextcloud server that chats.
+    let talk = (s.talk_available() && !cfg!(target_arch = "wasm32")).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
     for (m, icon, label, code) in [
         (Module::Mail, Icon::Unread, "Mail", "mail"),
         (Module::Calendar, Icon::Calendar, "Calendar", "calendar"),
@@ -357,12 +359,17 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     ]
     .into_iter()
     .chain(teams)
+    .chain(talk)
     {
         let (r, resp) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
         let on = m == module;
         // Conversations is the module here, not the mail's grouping by thread.
         let shown = if m == Module::Conversations { i18n::tc("module", label) } else { tl!(label) };
-        let count = if m == Module::Conversations { s.teams.unread_badge(s.prefs.teams.show_unreadable) } else { None };
+        let count = match m {
+            Module::Conversations => s.teams.unread_badge(s.prefs.teams.show_unreadable),
+            Module::Talk => s.talk_chats.unread_badge(),
+            _ => None,
+        };
         // To a screen reader, the badge is said with the name.
         let said = match &count {
             Some(n) => tf!("{module}, unread: {n}", module = shown, n = n),

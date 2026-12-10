@@ -690,6 +690,7 @@ impl MailApp {
             self.session.apply_sync_prefs();
             // Teams goes on with the sign-in kept (the session opened before the settings came).
             self.session.teams_start();
+            self.session.talk_start();
             // Still working offline from last time: before any account connects.
             if offline {
                 self.session.set_work_offline(true);

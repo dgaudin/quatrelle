@@ -92,7 +92,7 @@ fn chip(ui: &mut Ui, t: &Tokens, text: String, mine: bool, clickable: bool) -> e
 /// them (`mine`, their reaction maybe still going out) and left out when it doesn't (taken back).
 fn names(p: &Pane, users: &[String], mine: bool) -> Vec<String> {
     let me = |u: &str| !p.me.is_empty() && u.eq_ignore_ascii_case(p.me);
-    let name = |u: &str| p.s.teams.member(u).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
+    let name = |u: &str| p.members.get(u).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
     let own = mine.then(|| name(p.me).unwrap_or_else(|| one_line(&p.s.prefs.teams.name))).filter(|n| !n.is_empty());
     own.into_iter().chain(users.iter().filter(|u| !me(u)).filter_map(|u| name(u))).take(NAMES_MAX).collect()
 }

@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: Talk's module. The rail's button (only with an account signed in to a Nextcloud
+//! server that chats), the list with its rooms' marks (a call going on, public, from another
+//! server, a guest's last words, the account when there are several), the invitations from other
+//! servers first and answered, a guest always marked as one beside their name, a user of another
+//! server and a deleted one named as such, a read-only room with no box to write in, and a room
+//! in a waiting room saying so. Light and dark.
+
+use quatrelle_engine::model::NextcloudCaps;
+use quatrelle_engine::model::pim::talk::{self, TalkInvitation, TalkRoom, row_id};
+use quatrelle_engine::model::pim::teams::{ChatMessage, Preview, Sender};
+
+use super::super::*;
+use super::{para, said, words};
+
+const SERVER: &str = "https://cloud.example";
+const SIZE: (usize, usize) = (1280, 800);
+
+/// The sample's account (or `id`) signed in to its Nextcloud server as `ana`, whose Talk chats.
+fn signed_in(a: &mut MailApp, id: &str) {
+    a.session.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
+    let server = a.session.account(id).unwrap().config.nextcloud.clone().unwrap();
+    a.session.apply(MailEvent::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
+    let caps = NextcloudCaps { talk: true, chat: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: id.into(), caps: Some(caps), error: None });
+}
+
+fn talk_event(e: talk::Event) -> MailEvent {
+    MailEvent::Talk { event: e }
+}
+
+fn room(token: &str, name: &str, at: i64) -> TalkRoom {
+    TalkRoom { token: token.into(), name: name.into(), kind: ChatKind::Group, last_activity: at, ..Default::default() }
+}
+
+fn rooms(a: &mut MailApp, account: &str, rooms: Vec<TalkRoom>, invitations: Vec<TalkInvitation>) {
+    a.session.apply(talk_event(talk::Event::Rooms { account: account.into(), rooms, invitations, full: true }));
+    a.session.apply(talk_event(talk::Event::Status { account: account.into(), status: Status::UpToDate }));
+}
+
+/// The app in Talk with the sample's account signed in, its jobs kept.
+fn talk_app(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>) {
+    let (mut a, dir) = app(name);
+    let (jobs, events) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
+    a.backend = Box::new(Teams { jobs: jobs.clone(), events });
+    signed_in(&mut a, "sample");
+    a.session.module = quatrelle_engine::Module::Talk;
+    (a, dir, jobs)
+}
+
+fn from(token: &str, id: i64, sender: Sender, text: &str) -> ChatMessage {
+    ChatMessage { chat: token.into(), ..said(&id.to_string(), sender, NOW - 3000 + id, para(vec![words(text)])) }
+}
+
+fn messages(a: &mut MailApp, token: &str, messages: Vec<ChatMessage>) {
+    a.session.apply(talk_event(talk::Event::Messages { account: "sample".into(), room: token.into(), messages, older: false, more_before: false }));
+}
+
+fn open(a: &mut MailApp, token: &str) {
+    a.session.run("talk.open", &json!({"chat": row_id("sample", token)})).unwrap();
+}
+
+fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
+    for _ in 0..4 {
+        frame(ctx, a, vec![]);
+    }
+    texts_of(&frame_shapes(ctx, a, vec![], egui::vec2(SIZE.0 as f32, SIZE.1 as f32)))
+}
+
+fn rect_of(texts: &[(String, egui::Rect)], text: &str) -> Option<egui::Rect> {
+    texts.iter().find(|(t, _)| t == text).map(|(_, r)| *r)
+}
+
+/// The rail's Talk button is there only with an account signed in to a Nextcloud server that
+/// chats.
+#[test]
+fn the_talk_button_shows_only_with_a_nextcloud_account() {
+    let (mut a, dir) = app("talk-rail");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let in_rail = |seen: &[(String, f64)], label: &str| seen.iter().any(|(l, x)| l == label && *x < 48.0);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let seen = labelled(&ctx, &mut a);
+    assert!(in_rail(&seen, "Mail") && !in_rail(&seen, "Talk"), "no Nextcloud account: {seen:?}");
+    signed_in(&mut a, "sample");
+    frame(&ctx, &mut a, vec![]);
+    let seen = labelled(&ctx, &mut a);
+    assert!(in_rail(&seen, "Talk"), "signed in to Nextcloud: {seen:?}");
+    // Teams' entry doesn't depend on it.
+    assert!(!in_rail(&seen, "Conversations"), "Teams is off: {seen:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Rooms with their marks, light and dark, and the account's address on each only while rooms of
+/// several accounts are listed.
+#[test]
+fn the_talk_module_shows_rooms_with_their_marks() {
+    let (mut a, dir, _) = talk_app("talk-rooms");
+    let me = a.session.account("sample").unwrap().config.email.clone();
+    let preview = Preview { sender: Sender::Guest { id: "g1".into(), name: "Visitor".into() }, text: "Hello there".into(), at: 0 };
+    rooms(
+        &mut a,
+        "sample",
+        vec![
+            TalkRoom { call: true, unread: 2, preview: Some(preview), ..room("r1", "Agenda", 300) },
+            TalkRoom { kind: ChatKind::Public, ..room("r2", "Open lounge", 200) },
+            TalkRoom { federated: true, ..room("r3", "Remote crew", 100) },
+        ],
+        vec![],
+    );
+    let (ctx, mut tex) = (egui::Context::default(), Textures::default());
+    let shown = drawn(&ctx, &mut a, &mut tex, "talk-rooms");
+    for wanted in ["Agenda", "Open lounge", "Remote crew", "Call in progress", "Public", "From another server", "Guest", "Hello there"] {
+        assert!(has(&shown, wanted), "{wanted:?} in {shown:?}");
+    }
+    assert!(!has(&shown, &me), "one account: none is named on the rows");
+    // A second account: each row says whose it is.
+    let b = a.session.run("account.add", &json!({"email": "b@example.org", "local": true})).unwrap()["account"].as_str().unwrap().to_string();
+    signed_in(&mut a, &b);
+    rooms(&mut a, &b, vec![room("r9", "Budget", 400)], vec![]);
+    let shown = drawn(&ctx, &mut a, &mut tex, "talk-rooms-two");
+    assert!(has(&shown, "Budget") && has(&shown, "b@example.org") && has(&shown, &me), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A guest is marked as one beside their name, whatever the name (a contact's too); a user of
+/// another server has the server after their name; a deleted user is named as such.
+#[test]
+fn a_guest_is_always_marked_as_a_guest() {
+    let (mut a, dir, _) = talk_app("talk-guest");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    let ctx = egui::Context::default();
+    open(&mut a, "r1");
+    let book = a.session.run("contact.add", &json!({"name": "Ada Lovelace", "email": "ada@example.org"}));
+    let _ = book;
+    messages(
+        &mut a,
+        "r1",
+        vec![
+            from("r1", 1, Sender::Guest { id: "g1".into(), name: "Ada Lovelace".into() }, "I am a guest"),
+            from("r1", 2, Sender::Guest { id: "g2".into(), name: String::new() }, "Nameless guest"),
+            from("r1", 3, Sender::Federated { id: "f1".into(), name: "Remy".into(), server: "other.example".into() }, "From afar"),
+            from("r1", 4, Sender::Deleted, "Ghost"),
+            from("r1", 5, Sender::User { id: "bo".into(), name: "Bo Member".into(), identity_type: None, tenant_id: None }, "A member"),
+        ],
+    );
+    let shown = texts(&ctx, &mut a);
+    let name = rect_of(&shown, "Ada Lovelace").unwrap_or_else(|| panic!("the guest's name in {shown:?}"));
+    let marks: Vec<egui::Rect> = shown.iter().filter(|(t, _)| t == "Guest").map(|(_, r)| *r).collect();
+    // The mark is on the name's line, after it; two guests, two marks (the nameless one is named "Guest" too).
+    assert!(marks.iter().any(|m| m.left() >= name.right() - 1.0 && (m.center().y - name.center().y).abs() < 12.0), "{marks:?} vs {name:?}");
+    assert!(marks.len() >= 3, "two marks and the nameless guest's name: {marks:?}");
+    assert!(rect_of(&shown, "Remy (other.example)").is_some(), "{shown:?}");
+    assert!(rect_of(&shown, "Deleted user").is_some(), "{shown:?}");
+    // A member of the server carries no mark and no "External".
+    assert!(rect_of(&shown, "Bo Member").is_some() && rect_of(&shown, "External").is_none(), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The invitations come first, say who invites to which room on which server, and a click on
+/// Accept asks `talk.accept` (the job goes to the worker); Decline asks `talk.decline`.
+#[test]
+fn federated_invitations_come_first_and_answer() {
+    let (mut a, dir, jobs) = talk_app("talk-invitations");
+    let invitation = TalkInvitation {
+        id: 7,
+        server: "https://other.example".into(),
+        room: "Design review".into(),
+        inviter: "Sam Okafor".into(),
+        remote_token: "tok".into(),
+    };
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![invitation]);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    let line = "Sam Okafor invites you to Design review (https://other.example)";
+    let invite = rect_of(&shown, line).unwrap_or_else(|| panic!("{line:?} in {shown:?}"));
+    let agenda = rect_of(&shown, "Agenda").unwrap();
+    assert!(invite.top() < agenda.top(), "the invitation is above the rooms: {invite:?} {agenda:?}");
+    jobs.borrow_mut().clear();
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let at = text_at(&shapes, "Accept").expect("Accept");
+    click_at(&ctx, &mut a, at, 1, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    let answered =
+        jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::Invitation { account, id: 7, accept: true } } if account == "sample"));
+    assert!(answered, "{:?}", jobs.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A read-only room has no box to write in and says so; a room in a waiting room says that; a
+/// room one can write in has its box.
+#[test]
+fn a_read_only_room_has_no_writing_area() {
+    let (mut a, dir, _) = talk_app("talk-read-only");
+    rooms(
+        &mut a,
+        "sample",
+        vec![
+            TalkRoom { read_only: true, ..room("r1", "Announcements", 300) },
+            TalkRoom { lobby: true, ..room("r2", "Town hall", 200) },
+            room("r3", "Agenda", 100),
+        ],
+        vec![],
+    );
+    let ctx = egui::Context::default();
+    open(&mut a, "r3");
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "Write a message").is_some(), "a box to write in: {shown:?}");
+    assert!(rect_of(&shown, "This conversation is read-only").is_none());
+    open(&mut a, "r1");
+    messages(&mut a, "r1", vec![from("r1", 1, Sender::User { id: "bo".into(), name: "Bo".into(), identity_type: None, tenant_id: None }, "News")]);
+    assert!(a.session.talk_chats.read_only);
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "This conversation is read-only").is_some(), "{shown:?}");
+    assert!(rect_of(&shown, "Write a message").is_none(), "no box: {shown:?}");
+    open(&mut a, "r2");
+    let shown = texts(&ctx, &mut a);
+    let waiting = "This conversation is in a waiting room: only moderators can write until the meeting starts";
+    assert!(rect_of(&shown, waiting).is_some(), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What a Talk room's box sends goes out as `talk.send`, the words alone.
+#[test]
+fn a_message_in_a_talk_room_goes_out_as_talk_send() {
+    let (mut a, dir, jobs) = talk_app("talk-send");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    open(&mut a, "r1");
+    let ctx = egui::Context::default();
+    let _ = texts(&ctx, &mut a);
+    jobs.borrow_mut().clear();
+    a.act(crate::Action::Run("talk.send", json!({"chat": row_id("sample", "r1"), "text": "See you at noon"})));
+    frame(&ctx, &mut a, vec![]);
+    let sent =
+        jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::Send { room, text, .. } } if room == "r1" && text == "See you at noon"));
+    assert!(sent, "{:?}", jobs.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}

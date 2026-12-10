@@ -624,6 +624,12 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(5.5, 6.5), (10.5, 6.5)]);
             pen.line(&[(5.5, 9.0), (8.5, 9.0)]);
         }
+        Icon::Talk => {
+            // A round bubble and, behind it to the right, the edge of a second one.
+            pen.arc(6.5, 7.5, 5.0, PI * 0.75, PI * 2.75);
+            pen.line(&[(3.0, 11.0), (1.5, 13.5), (4.5, 12.6)]);
+            pen.line(&[(10.5, 3.2), (11.5, 2.5), (14.5, 5.5), (14.5, 11.0), (12.5, 13.5), (13.5, 14.8), (10.5, 13.2)]);
+        }
         Icon::Rename => {
             // A text cursor, its serifs, between a box's two halves.
             pen.line(&[(6.5, 1.5), (9.5, 1.5)]);

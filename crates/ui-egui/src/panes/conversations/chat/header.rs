@@ -72,7 +72,7 @@ fn call(ui: &mut Ui, acts: &mut Vec<Action>) {
 /// "Members: n", and on a click their list, each from outside marked "External".
 fn members(p: &Pane, ui: &mut Ui, row: &ChatRow) {
     let t = &p.t;
-    let list = p.s.teams.members().as_slice();
+    let list = p.members.as_slice();
     let n = if list.is_empty() { row.members as usize } else { list.len() };
     ui.menu_button(tf!("Members: {n}", n = n), |ui| {
         ui.set_min_width(240.0);

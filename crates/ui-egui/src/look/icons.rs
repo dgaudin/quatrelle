@@ -147,6 +147,8 @@ pub enum Icon {
     Sparkle,
     /// A speech bubble (Conversations: Teams' chats).
     Conversations,
+    /// Two speech bubbles (Talk: Nextcloud's conversations).
+    Talk,
     /// A text cursor between two boxes: rename.
     Rename,
     /// A painter's palette: a colour to choose.
@@ -305,6 +307,7 @@ fn svg(icon: Icon) -> &'static str {
         Icon::MailRules => f!("mail_settings"),
         Icon::Sparkle => f!("sparkle"),
         Icon::Conversations => f!("chat"),
+        Icon::Talk => f!("chat_multiple"),
         Icon::Rename => f!("rename"),
         Icon::Color => f!("color"),
         Icon::Edit => f!("edit"),
@@ -488,6 +491,7 @@ mod tests {
             MailRules,
             Sparkle,
             Conversations,
+            Talk,
             Rename,
             Color,
             Edit,

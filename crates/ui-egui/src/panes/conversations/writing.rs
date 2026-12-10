@@ -341,17 +341,16 @@ fn span(out: &mut Vec<Range<usize>>, open: &mut Option<usize>, on: bool, at: usi
 
 /// The box of `chat` (the open one), at the foot of the pane: none for a chat the user left or
 /// one Teams won't let be read. The new conversation's ([`NEW`]) while its pane is open.
-pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
+pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
     let new = chat == NEW;
-    let view = ChatView::of_teams(s);
     let edit_asked = if new { None } else { c.edit_asked.take() };
     // The pane's people and name, for Enter: put back once the box is drawn.
     let mut who = if new { c.new_chat.take() } else { None };
-    if view.read_only || (new && who.is_none()) || (!new && s.teams.row(chat).is_none_or(|r| r.left || r.unreadable)) {
+    if view.read_only || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
         return;
     }
     // The command's caps, the open chat's share then all of it: past them nothing is taken.
-    let all = usize::try_from(s.teams.unsent).unwrap_or(usize::MAX) >= OUTBOX_MAX;
+    let all = usize::try_from(view.unsent).unwrap_or(usize::MAX) >= OUTBOX_MAX;
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
     let d = draft(c, chat);
     d.handed = None;
@@ -370,7 +369,7 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
         }
         // A box that waits takes no key.
         let key = if ui.is_enabled() && ui.memory(|m| m.has_focus(id)) {
-            let mode = Mode::of(s, d, new);
+            let mode = Mode::of(s, d, new || !view.can.edit);
             keys(ui, d, id, &mode)
         } else {
             // The keyboard went elsewhere: what was left for the box isn't given to another.
@@ -379,7 +378,7 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
         };
         let focused = ui.is_enabled() && ui.memory(|m| m.has_focus(id));
         // A screenshot pasted goes with the message (an edit takes none): the window writes it.
-        if focused && d.editing.is_none() {
+        if focused && d.editing.is_none() && view.can.attach {
             for png in ui.input(|i| attach::pasted(&i.events)) {
                 acts.push(Action::Teams(TeamsAct::Paste { chat: chat.to_string(), png }));
             }
@@ -400,7 +399,7 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
         border.show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 // Files go with a message, not with an edit; the browser has none.
-                let clip = d.editing.is_none() && !cfg!(target_arch = "wasm32");
+                let clip = d.editing.is_none() && view.can.attach && !cfg!(target_arch = "wasm32");
                 let room = (ui.available_width() - if clip { 66.0 } else { 36.0 }).max(80.0);
                 egui::ScrollArea::vertical()
                     .id_salt(("teams-box-scroll", chat))
@@ -420,6 +419,9 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
             Some(BoxKey::Send) if new => create(d, who.as_mut(), full, acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, view.service, chat, full, acts),
             Some(BoxKey::Send) => send(ui, d, id, view.service, chat, full, acts),
+            // What Talk takes is the words alone: no bold or italic is offered there.
+            Some(BoxKey::Bold) if view.service == Service::Talk => {}
+            Some(BoxKey::Italic) if view.service == Service::Talk => {}
             Some(BoxKey::Bold) => toggle(d, |s| s.bold, |s, on| s.bold = on),
             Some(BoxKey::Italic) => toggle(d, |s| s.italic, |s, on| s.italic = on),
             Some(BoxKey::Pick) => mentions::pick_chosen(d),
@@ -438,7 +440,7 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
             editing::cancel(d);
         }
         let focused = ui.memory(|m| m.has_focus(id));
-        if !new {
+        if !new && view.can.mention {
             mentions::refresh(d, s.teams.members(), &s.prefs.teams.object_id, &s.prefs.teams.tenant_id, focused);
         }
         // While people are offered or a message is edited, Tab and Esc are the box's (picking,
@@ -453,7 +455,9 @@ pub(crate) fn writing(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tok
         if d.said == Some(Refusal::NoOne) && who.as_ref().is_some_and(|n| !n.picked.is_empty()) {
             d.said = None;
         }
-        let said = if d.too_long {
+        let said = if d.too_long && view.service == Service::Talk {
+            Some(tl!("This message is too long for Talk"))
+        } else if d.too_long {
             Some(tl!("This message is too long for Teams"))
         } else if full {
             Some(tl!("Too many messages are waiting"))

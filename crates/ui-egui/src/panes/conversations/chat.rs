@@ -25,9 +25,9 @@
 //! browser's window, never as a link from a message.
 
 use egui::{Align, Color32, Layout, RichText, Sense, Ui, vec2};
-use quatrelle_engine::Session;
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::{ChatMessage, ChatRow, MessageKind, OutKind, Outgoing, Picture, Presence, Sender, one_line};
+use quatrelle_engine::{ChatMembers, Session};
 use serde_json::json;
 
 use super::ConversationsUi;
@@ -60,11 +60,12 @@ const BUBBLE_MARGINS: f32 = 20.0;
 const TAG_MARGINS: f32 = 12.0;
 
 /// What every part of the pane reads.
-struct Pane<'a> {
+pub(crate) struct Pane<'a> {
+    /// The colours.
+    pub(crate) t: Tokens,
     s: &'a Session,
     /// The chats as the service gives them: the messages, those going out, what it offers.
-    view: ChatView<'a>,
-    t: Tokens,
+    pub(crate) view: ChatView<'a>,
     pics: &'a TeamsPictures,
     /// The user's own id, and their organisation's.
     me: &'a str,
@@ -73,9 +74,11 @@ struct Pane<'a> {
     teams_link: Option<&'a str>,
     /// The chat takes changes: the user is still in it (and Teams lets it be read).
     writable: bool,
+    /// The open chat's members (Talk's are not kept: none).
+    members: &'a ChatMembers,
 }
 
-impl Pane<'_> {
+impl<'a> Pane<'a> {
     /// "Open in Teams", when the chat's link is one: asked of the engine, which hands the window
     /// the link to open in the meetings browser's window.
     fn open_in_teams(&self, ui: &mut Ui, acts: &mut Vec<Action>) {
@@ -84,16 +87,37 @@ impl Pane<'_> {
         }
     }
 
-    /// A message's sender's name, as the chat's members have it when they're one.
+    /// A message's sender's name, as the chat's members have it when they're one. In Talk a
+    /// guest without a name is "Guest", a user of another server has theirs after the name
+    /// ("name (server)"), and a user whose account is gone is "Deleted user".
     fn sender_name(&self, sender: &Sender) -> String {
+        let talk = self.view.service == Service::Talk;
         match sender {
             Sender::User { id, name, .. } => {
-                let member = self.s.teams.member(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
+                let member = self.members.get(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
                 member.unwrap_or_else(|| one_line(name))
             }
+            Sender::Guest { name, .. } if talk => {
+                let name = one_line(name);
+                if name.is_empty() { tl!("Guest").to_string() } else { name }
+            }
+            Sender::Federated { name, server, .. } if talk => {
+                let (name, server) = (one_line(name), one_line(server));
+                match (name.is_empty(), server.is_empty()) {
+                    (_, true) => name,
+                    (true, false) => server,
+                    (false, false) => tf!("{name} ({server})", name = name, server = server),
+                }
+            }
+            Sender::Deleted if talk => tl!("Deleted user").to_string(),
             Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => one_line(name),
             Sender::Nobody | Sender::Deleted => String::new(),
         }
+    }
+
+    /// The edit or deletion of message `id` going out (Teams only).
+    fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
+        (self.view.service == Service::Teams).then(|| self.s.teams.change_of(id)).flatten()
     }
 
     fn is_own(&self, m: &ChatMessage) -> bool {
@@ -101,7 +125,16 @@ impl Pane<'_> {
     }
 }
 
-/// The open chat: its header, then its messages (or, Graph refusing them, what's known of it).
+/// Who the open chat is read by: the user's own id (their messages are on the right), their
+/// organisation (Teams), and what is known of the chat's members and link.
+pub(crate) struct Reader<'a> {
+    pub me: &'a str,
+    pub tenant: &'a str,
+    pub members: &'a ChatMembers,
+    pub teams_link: Option<&'a str>,
+}
+
+/// The open Teams chat: its header, then its messages (or, Graph refusing them, what's known of it).
 pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     // A new conversation is written in the open chat's place.
     if ui_state.conversations.new_chat.is_some() {
@@ -111,6 +144,24 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     let view = ChatView::of_teams(s);
     let Some(open) = view.open else { return };
     let Some(row) = s.teams.row(open) else { return };
+    let reader =
+        Reader { me: &s.prefs.teams.object_id, tenant: &s.prefs.teams.tenant_id, members: s.teams.members(), teams_link: s.teams.teams_link() };
+    show(s, ui_state, ui, view, row, &reader, |pane, ui, acts| header::header(pane, ui, row, acts), acts);
+}
+
+/// A chat of `view`'s service, `row` the open one: `header` drawn at its top (what it offers is
+/// the service's), then the messages and the box to write in.
+pub(crate) fn show(
+    s: &Session,
+    ui_state: &mut UiState,
+    ui: &mut Ui,
+    view: ChatView,
+    row: &ChatRow,
+    reader: &Reader,
+    header: impl FnOnce(&Pane, &mut Ui, &mut Vec<Action>),
+    acts: &mut Vec<Action>,
+) {
+    let Some(open) = view.open else { return };
     let UiState { conversations: c, teams_queue, tokens, .. } = ui_state;
     // Another chat: what was asked for the last one doesn't hold.
     if c.hosted_for.as_deref() != Some(open) {
@@ -142,17 +193,26 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     {
         acts.extend(view.service.act("picture", picture_params(picture)));
     }
-    let teams_link = s.teams.teams_link();
-    let (me, tenant, writable) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id, !row.left && !row.unreadable);
-    let pane = Pane { s, view, t: *tokens, pics: &teams_queue.pictures, me, tenant, teams_link, writable };
-    egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| header::header(&pane, ui, row, acts));
+    let writable = !row.left && !row.unreadable;
+    let pane = Pane {
+        s,
+        view,
+        t: *tokens,
+        pics: &teams_queue.pictures,
+        me: reader.me,
+        tenant: reader.tenant,
+        teams_link: reader.teams_link,
+        writable,
+        members: reader.members,
+    };
+    egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| header(&pane, ui, acts));
     let line = ui.available_rect_before_wrap();
     ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0, pane.t.border));
     if row.unreadable {
         unreadable(&pane, ui, row, acts);
     } else {
         // The box first: it takes the foot of the pane, the messages the rest.
-        super::writing::writing(s, c, ui, &pane.t, open, acts);
+        super::writing::writing(s, &pane.view, c, ui, &pane.t, open, acts);
         messages(&pane, c, ui, open, acts);
     }
     viewer(&pane, c, ui.ctx());
@@ -169,7 +229,7 @@ fn picture_params(p: &Picture) -> serde_json::Value {
 }
 
 /// A framed tag ("External", "App") in the line: drawn whole.
-pub(super) fn tag(ui: &mut Ui, t: &Tokens, text: &str) -> egui::Response {
+pub(crate) fn tag(ui: &mut Ui, t: &Tokens, text: &str) -> egui::Response {
     egui::Frame::new()
         .stroke(egui::Stroke::new(1.0, t.border))
         .corner_radius(4)
@@ -260,7 +320,8 @@ fn sender_key(m: &ChatMessage) -> Option<String> {
 fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
     let window = p.view.window;
     let now = ui.input(|i| i.time);
-    let (go_to, opening) = (p.s.teams.go_to.as_deref(), p.s.teams.go_to_opening);
+    let teams = p.view.service == Service::Teams;
+    let (go_to, opening) = if teams { (p.s.teams.go_to.as_deref(), p.s.teams.go_to_opening) } else { (None, 0) };
     if go_to.is_none() {
         c.went_to = None;
     }
@@ -462,7 +523,7 @@ fn time_width(p: &Pane, ui: &Ui, m: &ChatMessage, external: bool) -> f32 {
 /// Whether `m`'s sender is a person not proven of the organisation: one the chat's members don't
 /// have, or who isn't of it ([`quatrelle_engine::ChatMembers::sender_internal`]).
 fn outsider(p: &Pane, m: &ChatMessage) -> bool {
-    matches!(m.sender, Sender::User { .. }) && !p.s.teams.members().sender_internal(&m.sender, p.tenant)
+    p.view.service == Service::Teams && matches!(m.sender, Sender::User { .. }) && !p.members.sender_internal(&m.sender, p.tenant)
 }
 
 /// "External", whole, and what it means on hover.
@@ -477,7 +538,7 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
     let t = &p.t;
     ui.add_space(if first { 10.0 } else { 3.0 });
     let width = (ui.available_width() * 0.7).clamp(180.0, 620.0);
-    let change = p.s.teams.change_of(&m.id);
+    let change = p.change_of(&m.id);
     // Chips take a click as the engine takes a reaction: not while the message is being deleted.
     let writable = p.writable && !change.is_some_and(|o| matches!(o.what, OutKind::Delete { .. }));
     let under = |c: &mut ConversationsUi, ui: &mut Ui, row: egui::Rect, acts: &mut Vec<Action>| {
@@ -554,6 +615,10 @@ fn name_line(p: &Pane, ui: &mut Ui, m: &ChatMessage) {
         if matches!(m.sender, Sender::App { .. }) {
             tag(ui, t, tl!("App"));
         }
+        // In Talk a guest is always marked as one, whatever name they gave (even a contact's).
+        if p.view.service == Service::Talk && matches!(m.sender, Sender::Guest { .. }) {
+            tag(ui, t, tl!("Guest")).on_hover_text(tl!("This person has no account on the server"));
+        }
     });
 }
 
@@ -593,7 +658,7 @@ fn bubble(
                     ui.label(RichText::new(said).italics().color(t.dim));
                     return;
                 }
-                let cx = text::Context { me: p.me, members: p.s.teams.members(), color: t.text, clean_links: p.s.prefs.clean_links };
+                let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
                 let (body, mentions) = edit.map_or((&m.body, &m.mentions), |o| (&o.body, &o.mentions));
                 ui.scope(|ui| {
                     if edit.is_some() {

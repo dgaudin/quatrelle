@@ -3371,3 +3371,31 @@ kind	Home	Privé
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	Hiermee sla je de aanmeldpagina van je organisatie en de tweede stap daarvan over: gebruik Aanmelden waar het kan, en een app-wachtwoord uit de beveiligingsinstellingen van Nextcloud in plaats van je eigen wachtwoord.
 	this address isn't protected: a Nextcloud server's address starts with https://	dit adres is niet beveiligd: het adres van een Nextcloud-server begint met https://
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	dit is geen adres van een Nextcloud-server (https://cloud.example.org, zonder naam, wachtwoord, `?` of `#`)
+	Anyone with the link can join, with no account	Iedereen met de link kan meedoen, zonder account
+	Call in progress	Gesprek bezig
+	Choose a conversation	Kies een gesprek
+	Copy the link	Link kopiëren
+	Deleted user	Verwijderde gebruiker
+	From another server	Van een andere server
+	Guest	Gast
+	Join the call	Deelnemen aan het gesprek
+	Nextcloud answered with an error ({status})	Nextcloud antwoordde met een fout ({status})
+	Public	Openbaar
+	Sign in to a Nextcloud server in File › Info to use Talk	Meld u aan bij een Nextcloud-server via Bestand › Info om Talk te gebruiken
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	Talk van deze Nextcloud-server kan hier niet voor gesprekken worden gebruikt: er is een nieuwere versie van Talk nodig
+	This conversation is in a waiting room: only moderators can write until the meeting starts	Dit gesprek is in een wachtkamer: tot het begin van de vergadering kunnen alleen moderators schrijven
+	This conversation is no longer there	Dit gesprek bestaat niet meer
+	This conversation is on another Nextcloud server	Dit gesprek staat op een andere Nextcloud-server
+	This conversation is read-only	Dit gesprek is alleen-lezen
+	This message is longer than the server takes	Dit bericht is langer dan de server accepteert
+	This message is too long for Talk	Dit bericht is te lang voor Talk
+	This person has no account on the server	Deze persoon heeft geen account op de server
+	Talk stopped: try again later	Talk is gestopt: probeer het later opnieuw
+	The Nextcloud server is busy; try again in a moment	De Nextcloud-server is bezet; probeer het zo opnieuw
+	The server refused this message	De server heeft dit bericht geweigerd
+	Too long for this server	Te lang voor deze server
+	Talk answered with a conversation that can't be used	Talk antwoordde met een gesprek dat niet bruikbaar is
+	{inviter} invites you to {room} ({server})	{inviter} nodigt u uit voor {room} ({server})
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name} (gast)

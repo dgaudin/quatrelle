@@ -19,10 +19,23 @@ use crate::Action;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Service {
     Teams,
-    // Used by Talk, task 7.
-    #[allow(dead_code)]
     Talk,
 }
+
+/// The commands the screen asks of Talk, by verb: the same, `Action::Run` takes names that live
+/// for the whole run.
+const TALK_COMMANDS: &[&str] = &[
+    "talk.send",
+    "talk.older",
+    "talk.open",
+    "talk.discard",
+    "talk.retry",
+    "talk.accept",
+    "talk.decline",
+    "talk.link",
+    "talk.joinCall",
+    "talk.create",
+];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
 /// whole run.
@@ -53,7 +66,11 @@ impl Service {
     /// service (nothing otherwise: an unknown verb is never run).
     pub(crate) fn act(self, verb: &str, params: Value) -> Option<Action> {
         let id = self.cmd(verb);
-        let name = TEAMS_COMMANDS.iter().copied().find(|c| *c == id).filter(|_| self == Service::Teams)?;
+        let known = match self {
+            Service::Teams => TEAMS_COMMANDS,
+            Service::Talk => TALK_COMMANDS,
+        };
+        let name = known.iter().copied().find(|c| *c == id)?;
         Some(Action::Run(name, params))
     }
 }
@@ -89,6 +106,22 @@ impl Abilities {
         open_in_web: true,
         meetings: true,
     };
+
+    /// What Talk offers in this delivery: reading and writing words (files come with
+    /// `talk.attach`), and opening its call on the server's page.
+    pub(crate) const TALK: Abilities = Abilities {
+        react: false,
+        edit: false,
+        delete: false,
+        mention: false,
+        attach: false,
+        new_chat: false,
+        presence: false,
+        search: false,
+        pictures: false,
+        open_in_web: false,
+        meetings: false,
+    };
 }
 
 /// A service's chats as the screen reads them.
@@ -101,6 +134,8 @@ pub(crate) struct ChatView<'a> {
     pub window: &'a VecDeque<ChatMessage>,
     pub newer_left_out: bool,
     pub outgoing: &'a [Outgoing],
+    /// How many messages wait to go out, all chats together.
+    pub unsent: u32,
     pub read_only: bool,
     pub can: Abilities,
 }
@@ -116,8 +151,35 @@ impl<'a> ChatView<'a> {
             window: &s.teams.window,
             newer_left_out: s.teams.newer_left_out,
             outgoing: &s.teams.outgoing,
+            unsent: s.teams.unsent,
             read_only: false,
             can: Abilities::TEAMS,
+        }
+    }
+
+    /// Talk's rooms, as the screen reads them: every room of every account, the open one's
+    /// messages and those going out.
+    pub(crate) fn of_talk(s: &'a Session) -> ChatView<'a> {
+        let t = &s.talk_chats;
+        ChatView {
+            service: Service::Talk,
+            status: &t.status,
+            rows: t.rows.iter().collect(),
+            open: t.open.as_deref(),
+            window: &t.window,
+            newer_left_out: t.newer_left_out,
+            outgoing: &t.outgoing,
+            unsent: t.unsent,
+            read_only: t.read_only,
+            can: Abilities::TALK,
+        }
+    }
+
+    /// The row of chat `id` as its service has it (a Teams chat the list leaves out too).
+    pub(crate) fn row_of(&self, s: &'a Session, id: &str) -> Option<&'a ChatRow> {
+        match self.service {
+            Service::Teams => s.teams.row(id),
+            Service::Talk => s.talk_chats.row(id),
         }
     }
 
@@ -177,6 +239,7 @@ mod tests {
     fn the_screen_runs_teams_commands_by_their_names() {
         assert!(matches!(Service::Teams.act("react", Value::Null), Some(Action::Run("teams.react", _))));
         assert!(Service::Teams.act("nothing", Value::Null).is_none());
-        assert!(Service::Talk.act("send", Value::Null).is_none());
+        assert!(matches!(Service::Talk.act("send", Value::Null), Some(Action::Run("talk.send", _))));
+        assert!(Service::Talk.act("react", Value::Null).is_none());
     }
 }

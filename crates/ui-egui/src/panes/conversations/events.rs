@@ -266,7 +266,7 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
 
 /// Whether the window is looked at: it has the focus, and isn't minimized, covered whole or
 /// `away` (a desktop may leave the focus to a window it hides).
-fn looked_at(ctx: &egui::Context, away: bool) -> bool {
+pub(crate) fn looked_at(ctx: &egui::Context, away: bool) -> bool {
     !away && ctx.input(|i| i.focused && i.viewport().visible() != Some(false))
 }
 

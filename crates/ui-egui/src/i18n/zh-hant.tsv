@@ -3386,3 +3386,31 @@ kind	Home	住家
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	這會略過您組織的登入頁面及其第二步: 請盡量使用「登入」，並使用 Nextcloud 安全性設定中的應用程式密碼，而不是您自己的密碼。
 	this address isn't protected: a Nextcloud server's address starts with https://	此位址未受保護: Nextcloud 伺服器的位址以 https:// 開頭
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	這不是 Nextcloud 伺服器的位址 (應為 https://cloud.example.org，不含名稱、密碼、`?` 或 `#`)
+	Anyone with the link can join, with no account	任何擁有連結的人都可以不用帳戶加入
+	Call in progress	通話進行中
+	Choose a conversation	請選擇一個對話
+	Copy the link	複製連結
+	Deleted user	已刪除的使用者
+	From another server	來自其他伺服器
+	Guest	訪客
+	Join the call	加入通話
+	Nextcloud answered with an error ({status})	Nextcloud 回應了錯誤（{status}）
+	Public	公開
+	Sign in to a Nextcloud server in File › Info to use Talk	請在 檔案 › 資訊 中登入 Nextcloud 伺服器以使用 Talk
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	此 Nextcloud 伺服器的 Talk 無法在這裡用於對話：需要較新版本的 Talk
+	This conversation is in a waiting room: only moderators can write until the meeting starts	此對話處於等候室：會議開始前只有主持人可以發言
+	This conversation is no longer there	此對話已不存在
+	This conversation is on another Nextcloud server	此對話位於另一台 Nextcloud 伺服器上
+	This conversation is read-only	此對話為唯讀
+	This message is longer than the server takes	此訊息超出伺服器允許的長度
+	This message is too long for Talk	此訊息對 Talk 來說太長
+	This person has no account on the server	此人在伺服器上沒有帳戶
+	Talk stopped: try again later	Talk 已停止：請稍後再試
+	The Nextcloud server is busy; try again in a moment	Nextcloud 伺服器忙碌中，請稍後再試
+	The server refused this message	伺服器拒絕了此訊息
+	Too long for this server	對此伺服器來說太長
+	Talk answered with a conversation that can't be used	Talk 傳回了無法使用的對話
+	{inviter} invites you to {room} ({server})	{inviter} 邀請你加入 {room}（{server}）
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name}（訪客）

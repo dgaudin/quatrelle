@@ -3373,3 +3373,31 @@ kind	Home	집
 	This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own.	조직의 로그인 페이지와 그 두 번째 단계를 거치지 않습니다. 가능하면 '로그인'을 사용하고, 본인 암호 대신 Nextcloud 보안 설정에서 만든 앱 암호를 사용하세요.
 	this address isn't protected: a Nextcloud server's address starts with https://	이 주소는 보호되지 않습니다: Nextcloud 서버 주소는 https://로 시작합니다
 	this is not a Nextcloud server's address (https://cloud.example.org, with no name, password, `?` or `#` in it)	Nextcloud 서버 주소가 아닙니다 (https://cloud.example.org 형식이며 이름, 암호, `?`, `#`를 포함하지 않음)
+	Anyone with the link can join, with no account	링크가 있는 사람은 누구나 계정 없이 참여할 수 있습니다
+	Call in progress	통화 중
+	Choose a conversation	대화를 선택하세요
+	Copy the link	링크 복사
+	Deleted user	삭제된 사용자
+	From another server	다른 서버에서
+	Guest	게스트
+	Join the call	통화 참여
+	Nextcloud answered with an error ({status})	Nextcloud가 오류로 응답했습니다({status})
+	Public	공개
+	Sign in to a Nextcloud server in File › Info to use Talk	Talk를 사용하려면 파일 › 정보에서 Nextcloud 서버에 로그인하세요
+	Talk	Talk
+	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	이 Nextcloud 서버의 Talk는 여기서 대화에 사용할 수 없습니다. 더 최신 버전의 Talk가 필요합니다
+	This conversation is in a waiting room: only moderators can write until the meeting starts	이 대화는 대기실에 있습니다. 회의가 시작될 때까지 진행자만 글을 쓸 수 있습니다
+	This conversation is no longer there	이 대화는 더 이상 없습니다
+	This conversation is on another Nextcloud server	이 대화는 다른 Nextcloud 서버에 있습니다
+	This conversation is read-only	이 대화는 읽기 전용입니다
+	This message is longer than the server takes	이 메시지는 서버가 받는 길이보다 깁니다
+	This message is too long for Talk	이 메시지는 Talk에 비해 너무 깁니다
+	This person has no account on the server	이 사람은 서버에 계정이 없습니다
+	Talk stopped: try again later	Talk가 중지되었습니다. 나중에 다시 시도하세요
+	The Nextcloud server is busy; try again in a moment	Nextcloud 서버가 바쁩니다. 잠시 후 다시 시도하세요
+	The server refused this message	서버가 이 메시지를 거부했습니다
+	Too long for this server	이 서버에는 너무 깁니다
+	Talk answered with a conversation that can't be used	Talk가 사용할 수 없는 대화로 응답했습니다
+	{inviter} invites you to {room} ({server})	{inviter}님이 {room}({server})에 초대합니다
+	{name} ({server})	{name} ({server})
+	{name} (guest)	{name}(게스트)

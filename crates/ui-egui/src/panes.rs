@@ -13,4 +13,5 @@ pub(crate) mod organize;
 pub(crate) mod people;
 pub(crate) mod policy;
 pub(crate) mod reminders;
+pub(crate) mod talk;
 pub(crate) mod tasks;
