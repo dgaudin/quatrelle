@@ -537,6 +537,39 @@ pub enum Event {
         id: String,
         error: Option<WebexError>,
     },
+    /// What the account's Nextcloud server offers ([`Job::NextcloudCheck`]), or why that's unknown.
+    NextcloudChecked {
+        account: String,
+        caps: Option<NextcloudCaps>,
+        error: Option<NextcloudError>,
+    },
+    /// A Nextcloud sign-in is done: who signed in (the server's name for them), or why not.
+    NextcloudSignedIn {
+        account: String,
+        user: Option<String>,
+        error: Option<NextcloudError>,
+    },
+    /// Whether [`Job::NextcloudSignOut`] forgot the sign-in.
+    NextcloudSignedOut {
+        account: String,
+        error: Option<NextcloudError>,
+    },
+    /// The conversation [`Job::TalkCreate`] made, or why there's none.
+    TalkCreated {
+        ask: u64,
+        meeting: Option<TalkMeeting>,
+        error: Option<NextcloudError>,
+    },
+    /// Whether [`Job::TalkUpdate`] changed its conversation.
+    TalkUpdated {
+        link: String,
+        error: Option<NextcloudError>,
+    },
+    /// Whether [`Job::TalkDelete`] deleted its conversation.
+    TalkDeleted {
+        link: String,
+        error: Option<NextcloudError>,
+    },
     /// What the address book keeps for each address asked about ([`Job::FindCertificates`]):
     /// its certificates (DER, none when it has none), or why it couldn't be asked.
     DirectoryCertificates {

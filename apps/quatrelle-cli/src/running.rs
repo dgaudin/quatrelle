@@ -228,6 +228,15 @@ fn work_of(j: &Job) -> Work {
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
         Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } => App("signing in"),
         Job::WebexCreate { .. } | Job::WebexUpdate { .. } | Job::WebexDelete { .. } => App("Webex meetings"),
+        // Task 5 decides how the CLI runs these.
+        Job::NextcloudCheck { .. }
+        | Job::NextcloudSignIn { .. }
+        | Job::NextcloudCancelSignIn { .. }
+        | Job::NextcloudSignInPassword { .. }
+        | Job::NextcloudSignOut { .. }
+        | Job::TalkCreate { .. }
+        | Job::TalkUpdate { .. }
+        | Job::TalkDelete { .. } => App("Nextcloud and Talk"),
         Job::SmtpPassword { .. } | Job::SetLlmKey { .. } | Job::SetWebexSecret { .. } => App("secrets for the keychain"),
         Job::ImportIdentity { .. }
         | Job::ForgetIdentity { .. }

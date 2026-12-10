@@ -39,8 +39,9 @@ pub use folder::{Folder, FolderRole, a_to_z_order, arrange_folders, child_path, 
 pub use job::{
     ArchiveTag, Checked, CheckedAt, Event, FOLLOWED_PUBLIC_DOC, FieldChange, FolderSize, HeldKey, IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL,
     ImportJournal, ImportedFolder, Job, ListChange, MAX_ARCHIVE_TAGS, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS, MAX_TAG_DAYS, MAX_TAG_NAME, MailboxQuota,
-    ONLINE_ARCHIVE, Op, PUBLIC_FOLDERS, PolicyKind, Private, RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind, Revocation, Secret,
-    SyncStatus, WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting, is_public_folder, is_tag_id,
+    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, ONLINE_ARCHIVE, Op, PUBLIC_FOLDERS, PolicyKind, Private, RECOVERABLE_MAX, RECOVERABLE_PAGE,
+    Recoverable, RecoverableKind, Revocation, Secret, SyncStatus, TalkFields, TalkMeeting, WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError,
+    WebexFields, WebexMeeting, is_public_folder, is_tag_id, same_origin, talk_link, talk_link_parts, valid_nextcloud_base, valid_talk_token,
 };
 
 /// How a connection to a server is secured.
@@ -239,6 +240,22 @@ pub struct AccountConfig {
     /// when every folder is under it ([`inbox_root`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub root_folder: Option<String>,
+    /// The account's Nextcloud server (`https://cloud.example.org`, [`valid_nextcloud_base`]),
+    /// where its Talk meetings are made; `None`: none. A stored value that isn't one is dropped
+    /// when read.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "read_nextcloud")]
+    pub nextcloud: Option<String>,
+    /// The login the Nextcloud server knows the account by (at most 255 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "read_nextcloud_user")]
+    pub nextcloud_user: Option<String>,
+}
+
+fn read_nextcloud<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.and_then(|s| valid_nextcloud_base(&s)))
+}
+
+fn read_nextcloud_user<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.filter(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)))
 }
 
 /// Longest User-Agent an account can name.

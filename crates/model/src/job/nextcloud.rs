@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The types the Nextcloud tasks share: a server's address, the links of a Talk conversation,
+//! the fields of an event a Talk meeting is made from, and what can go wrong.
+
+use crate::ical::CalEvent;
+use serde::{Deserialize, Serialize};
+
+/// The name under which a Nextcloud app password is kept in the system keychain.
+pub const NEXTCLOUD_SECRET: &str = "nextcloud";
+
+/// Longest address (a server's or a Talk link) taken in.
+const MAX_URL: usize = 2048;
+
+/// The parts of a URL that matter here: scheme, lower-cased host, port, and what follows the
+/// authority (path, query, fragment). `None` when it can't be read, or has credentials, control
+/// characters or spaces.
+struct Parts<'a> {
+    scheme: &'static str,
+    host: String,
+    port: Option<u16>,
+    rest: &'a str,
+}
+
+fn parts(url: &str) -> Option<Parts<'_>> {
+    if url.len() > MAX_URL || url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
+        return None;
+    }
+    let (scheme, after) = match strip_ci(url, "https://") {
+        Some(r) => ("https", r),
+        None => ("http", strip_ci(url, "http://")?),
+    };
+    let end = after.find(['/', '?', '#']).unwrap_or(after.len());
+    let (authority, rest) = (after.get(..end)?, after.get(end..)?);
+    if authority.contains('@') {
+        return None;
+    }
+    let (host, port) = match authority.rfind(':') {
+        Some(i) if !authority.get(i..).is_some_and(|t| t.contains(']')) => {
+            let port = authority.get(i + 1..)?;
+            let port = if port.is_empty() { None } else { Some(port.parse::<u16>().ok()?) };
+            (authority.get(..i)?, port)
+        }
+        _ => (authority, None),
+    };
+    let ok = !host.is_empty()
+        && !host.starts_with(['.', '-'])
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '[' | ']' | ':'));
+    ok.then(|| Parts { scheme, host: host.to_ascii_lowercase(), port, rest })
+}
+
+fn strip_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix).then(|| s.get(prefix.len()..)).flatten()
+}
+
+/// A Nextcloud server's address as it is kept: `https`, no credentials, query or fragment, no
+/// trailing slash (`https://example.org/nextcloud` when it lives under a path); `None` when
+/// it can't be one.
+pub fn valid_nextcloud_base(s: &str) -> Option<String> {
+    let p = parts(s.trim())?;
+    if p.scheme != "https" || p.rest.contains(['?', '#']) {
+        return None;
+    }
+    let path = p.rest.trim_end_matches('/');
+    let port = p.port.map(|n| format!(":{n}")).unwrap_or_default();
+    Some(format!("https://{}{port}{path}", p.host))
+}
+
+/// Whether this could be the token of a Talk conversation: 4 to 30 lower-case letters and digits.
+pub fn valid_talk_token(t: &str) -> bool {
+    (4..=30).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+/// The link that opens a Talk conversation on the server at `base`.
+pub fn talk_link(base: &str, token: &str) -> String {
+    format!("{base}/index.php/call/{token}")
+}
+
+/// What a Talk link is made of: the server's origin (`https://host[:port]`) and the conversation's
+/// token; `None` unless it is an `https` link ending in `/call/<token>` (with or without
+/// `/index.php`), at most 2048 bytes long.
+pub fn talk_link_parts(link: &str) -> Option<(String, String)> {
+    let p = parts(link)?;
+    if p.scheme != "https" || p.rest.contains(['?', '#']) {
+        return None;
+    }
+    let token = p.rest.rsplit('/').next()?;
+    let before = p.rest.get(..p.rest.len() - token.len())?.strip_suffix("/call/")?;
+    if !valid_talk_token(token) || before.contains("//") {
+        return None;
+    }
+    let port = p.port.map(|n| format!(":{n}")).unwrap_or_default();
+    Some((format!("https://{}{port}", p.host), token.to_string()))
+}
+
+/// Whether two addresses are of the same origin: same scheme, host (any letter case) and port
+/// (the scheme's own when none is written). One that can't be read is of no origin.
+pub fn same_origin(a: &str, b: &str) -> bool {
+    let (Some(a), Some(b)) = (parts(a), parts(b)) else { return false };
+    let port = |p: &Parts| p.port.unwrap_or(if p.scheme == "https" { 443 } else { 80 });
+    a.scheme == b.scheme && a.host == b.host && port(&a) == port(&b)
+}
+
+/// What a Talk meeting is made from: an event's title and times, and whether it repeats.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkFields {
+    pub title: String,
+    /// Unix seconds.
+    pub start: i64,
+    pub end: i64,
+    pub series: bool,
+}
+
+impl TalkFields {
+    pub fn of(e: &CalEvent) -> TalkFields {
+        TalkFields { title: e.summary.clone(), start: e.start, end: e.end.max(e.start), series: e.rrule.is_some() }
+    }
+}
+
+/// A conversation as Talk made it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkMeeting {
+    pub token: String,
+    pub link: String,
+}
+
+/// What a Nextcloud server offers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextcloudCaps {
+    /// Talk is installed.
+    pub talk: bool,
+    /// Talk can make a conversation that belongs to a calendar event.
+    pub event_rooms: bool,
+}
+
+/// Why Nextcloud didn't do what was asked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NextcloudError {
+    /// The sign-in is gone or was refused.
+    SignIn,
+    /// The server has no Talk.
+    NoTalk,
+    Refused {
+        status: u16,
+        message: String,
+    },
+    Failed(String),
+}
+
+impl std::fmt::Display for NextcloudError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NextcloudError::SignIn => f.write_str("Sign in to Nextcloud again"),
+            NextcloudError::NoTalk => f.write_str("This Nextcloud server doesn't have Talk"),
+            NextcloudError::Refused { status, message } => write!(f, "Nextcloud answered {status}: {message}"),
+            NextcloudError::Failed(text) => f.write_str(text),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_base_is_https_without_credentials_query_or_fragment() {
+        assert_eq!(valid_nextcloud_base("https://cloud.example.org/").as_deref(), Some("https://cloud.example.org"));
+        assert_eq!(valid_nextcloud_base("https://example.org/nextcloud").as_deref(), Some("https://example.org/nextcloud"));
+        for bad in [
+            "http://cloud.example.org",
+            "https://u:p@cloud.example.org",
+            "https://c.example.org/?a=1",
+            "https://c.example.org/#x",
+            "cloud.example.org",
+            "",
+        ] {
+            assert_eq!(valid_nextcloud_base(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn talk_links_are_read_back_whatever_their_form() {
+        assert_eq!(talk_link("https://c.example.org", "abcd1234"), "https://c.example.org/index.php/call/abcd1234");
+        for l in ["https://c.example.org/index.php/call/abcd1234", "https://c.example.org/call/abcd1234"] {
+            assert_eq!(talk_link_parts(l), Some(("https://c.example.org".into(), "abcd1234".into())), "{l}");
+        }
+        for bad in [
+            "http://c.example.org/call/abcd1234",
+            "https://c.example.org/call/ABC",
+            "https://c.example.org/call/abc",
+            "https://c.example.org/call/a-b-c-d",
+        ] {
+            assert_eq!(talk_link_parts(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn origins_compare_host_case_and_default_port() {
+        assert!(same_origin("https://C.example.org", "https://c.example.org:443/x"));
+        assert!(!same_origin("https://c.example.org", "https://c.example.org.evil.test"));
+        assert!(!same_origin("https://c.example.org", "https://c.example.org:8443"));
+        assert!(!same_origin("https://c.example.org", "not a url"));
+    }
+
+    #[test]
+    fn fields_never_end_before_they_start() {
+        let e = CalEvent { summary: "Sync".into(), start: 200, end: 100, rrule: Some("FREQ=DAILY".into()), ..Default::default() };
+        let f = TalkFields::of(&e);
+        assert_eq!((f.title.as_str(), f.start, f.end, f.series), ("Sync", 200, 200, true));
+    }
+
+    #[test]
+    fn hostile_addresses_are_refused_not_fatal() {
+        for bad in ["https://", "https://:443", "https://a b.org", "https://é.org/\u{0}", &"https://a.org/".repeat(400)] {
+            assert_eq!(valid_nextcloud_base(bad), None);
+            assert_eq!(talk_link_parts(bad), None);
+        }
+    }
+}

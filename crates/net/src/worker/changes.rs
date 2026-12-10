@@ -363,6 +363,15 @@ impl Worker {
             | Job::WebexCreate { .. }
             | Job::WebexUpdate { .. }
             | Job::WebexDelete { .. }
+            // Task 5 wires the Nextcloud and Talk jobs.
+            | Job::NextcloudCheck { .. }
+            | Job::NextcloudSignIn { .. }
+            | Job::NextcloudCancelSignIn { .. }
+            | Job::NextcloudSignInPassword { .. }
+            | Job::NextcloudSignOut { .. }
+            | Job::TalkCreate { .. }
+            | Job::TalkUpdate { .. }
+            | Job::TalkDelete { .. }
             | Job::Teams { .. }
             | Job::LocalFolderSizes { .. }
             | Job::ExportPst { .. }

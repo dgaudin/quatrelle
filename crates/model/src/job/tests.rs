@@ -116,3 +116,22 @@ fn moments() {
     }
     assert_eq!(moment("2026-12-04T14:00:00Z").map(crate::dates::utc_stamp).as_deref(), Some("2026-12-04T14:00:00Z"));
 }
+
+#[test]
+fn a_typed_nextcloud_password_never_shows_in_debug() {
+    let j = Job::NextcloudSignInPassword { account: AccountConfig::default(), login: "ana".into(), password: Secret("hunter2".into()) };
+    assert!(!format!("{j:?}").contains("hunter2"));
+}
+
+#[test]
+fn a_nextcloud_address_and_login_read_from_a_file_are_checked() {
+    let a = AccountConfig { nextcloud: Some("https://cloud.example.org".into()), nextcloud_user: Some("ana".into()), ..AccountConfig::default() };
+    let back: AccountConfig = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+    assert_eq!((back.nextcloud.as_deref(), back.nextcloud_user.as_deref()), (Some("https://cloud.example.org"), Some("ana")));
+    let mut v = serde_json::to_value(&a).unwrap();
+    v["nextcloud"] = "http://u:p@evil.test/".into();
+    v["nextcloud_user"] = "a\nb".into();
+    let hostile: AccountConfig = serde_json::from_value(v).unwrap();
+    assert_eq!((hostile.nextcloud, hostile.nextcloud_user), (None, None));
+    assert!(!serde_json::to_string(&AccountConfig::default()).unwrap().contains("nextcloud"));
+}

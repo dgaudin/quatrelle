@@ -422,6 +422,25 @@ pub enum Job {
     WebexUpdate { client_id: String, id: String, before: WebexFields, after: WebexFields, quiet: bool },
     /// Delete a Webex meeting; answered by [`Event::WebexDeleted`].
     WebexDelete { client_id: String, id: String, quiet: bool },
+    /// Ask the account's Nextcloud server what it offers; answered by [`Event::NextcloudChecked`].
+    NextcloudCheck { account: AccountConfig },
+    /// Sign in to the account's Nextcloud server through the browser; answered by
+    /// [`Event::NextcloudSignedIn`].
+    NextcloudSignIn { account: AccountConfig },
+    /// Give up a Nextcloud sign-in waiting for the browser.
+    NextcloudCancelSignIn { account: String },
+    /// Sign in to Nextcloud with a login and an app password; answered by [`Event::NextcloudSignedIn`].
+    NextcloudSignInPassword { account: AccountConfig, login: String, password: Secret },
+    /// Forget the account's Nextcloud sign-in; answered by [`Event::NextcloudSignedOut`].
+    NextcloudSignOut { account: AccountConfig },
+    /// Make a Talk conversation from an appointment's `fields`; answered by [`Event::TalkCreated`]
+    /// with the same `ask`.
+    TalkCreate { ask: u64, account: AccountConfig, fields: TalkFields, event_room: bool },
+    /// Send a Talk conversation what changed between `before` and `after`; answered by
+    /// [`Event::TalkUpdated`].
+    TalkUpdate { account: AccountConfig, link: String, before: TalkFields, after: TalkFields },
+    /// Delete a Talk conversation; answered by [`Event::TalkDeleted`].
+    TalkDelete { account: AccountConfig, link: String },
     /// Forget the account's certificate and key (the keychain's copy goes). Older ones kept for
     /// reading stay.
     ForgetIdentity { account: AccountConfig },
@@ -550,6 +569,14 @@ impl Job {
             | Job::WebexCreate { .. }
             | Job::WebexUpdate { .. }
             | Job::WebexDelete { .. }
+            | Job::NextcloudCheck { .. }
+            | Job::NextcloudSignIn { .. }
+            | Job::NextcloudCancelSignIn { .. }
+            | Job::NextcloudSignInPassword { .. }
+            | Job::NextcloudSignOut { .. }
+            | Job::TalkCreate { .. }
+            | Job::TalkUpdate { .. }
+            | Job::TalkDelete { .. }
             | Job::StopSearch
             | Job::CheckRevocation { .. }
             | Job::FindHeldKeys { .. }
@@ -675,6 +702,11 @@ pub use shared::{GRAPH_MOVE_BETWEEN_REFUSED, REFUSAL_LOG_CHARS, SharedRefusal, T
 
 mod vacation;
 pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};
+mod nextcloud;
+pub use nextcloud::{
+    NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TalkFields, TalkMeeting, same_origin, talk_link, talk_link_parts, valid_nextcloud_base,
+    valid_talk_token,
+};
 mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};
 

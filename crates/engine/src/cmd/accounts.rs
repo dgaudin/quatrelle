@@ -371,6 +371,8 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         archive_local: false,
         archive_after_months: None,
         root_folder,
+        nextcloud: None,
+        nextcloud_user: None,
     };
     // Servers found through DNS alone get no password until the user has seen them.
     let incoming = config.pop.as_ref().unwrap_or(&config.imap);

@@ -179,6 +179,8 @@ impl AccountConfig {
             archive_local: false,
             archive_after_months: None,
             root_folder: None,
+            nextcloud: None,
+            nextcloud_user: None,
         }
     }
 
