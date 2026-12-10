@@ -21,6 +21,10 @@ pub(crate) const WEBEX_ID: &str =
 /// same set), what `ExtendedFieldURI` calls it in a read, a create, an update and a removal.
 pub(crate) const TEAMS_MEETING_ID: &str =
     concat!("<t:ExtendedFieldURI PropertySetId=\"", webex_set!(), "\" PropertyName=\"TeamsMeetingId\" PropertyType=\"String\"/>");
+/// The link of the Talk meeting made for an appointment (a string named `TalkLink`, in the same
+/// set), what `ExtendedFieldURI` calls it in a read, a create and an update.
+pub(crate) const TALK_LINK: &str =
+    concat!("<t:ExtendedFieldURI PropertySetId=\"", webex_set!(), "\" PropertyName=\"TalkLink\" PropertyType=\"String\"/>");
 
 /// What the organizer meant the meeting to show as for a guest who accepts
 /// ([MS-OXOCAL] `PidLidIntendedBusyStatus`, valued as `PidLidBusyStatus`: 0 free, 1 tentative,
@@ -408,6 +412,10 @@ pub(super) fn appointment(it: &El) -> Option<CalEvent> {
             .map(str::trim)
             .filter(|id| quatrelle_model::pim::teams::valid_teams_meeting_id(id))
             .map(str::to_string),
+        talk_link: crate::ews::extended_named(it, WEBEX_SET, "TalkLink")
+            .map(str::trim)
+            .filter(|l| quatrelle_model::talk_link_parts(l).is_some())
+            .map(str::to_string),
         // Its version: Outlook raises it at each change of the organizer's.
         sequence: it.text_of("AppointmentSequenceNumber").and_then(|n| n.trim().parse::<u32>().ok()).unwrap_or(0),
         no_responses: it.text_of("IsResponseRequested").map(str::trim) == Some("false"),
@@ -466,6 +474,9 @@ pub(crate) fn event_fields(e: &CalEvent, me: &str) -> Vec<(&'static str, String)
     }
     if let Some(id) = e.teams_meeting_id.as_deref().filter(|id| quatrelle_model::pim::teams::valid_teams_meeting_id(id)) {
         f.push((TEAMS_MEETING_ID, format!("<t:ExtendedProperty>{TEAMS_MEETING_ID}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(id))));
+    }
+    if let Some(link) = e.talk_link.as_deref().filter(|l| quatrelle_model::talk_link_parts(l).is_some()) {
+        f.push((TALK_LINK, format!("<t:ExtendedProperty>{TALK_LINK}<t:Value>{}</t:Value></t:ExtendedProperty>", esc(link))));
     }
     f.extend([
         ("calendar:Start", format!("<t:Start>{}</t:Start>", utc(start))),

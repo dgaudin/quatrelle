@@ -106,6 +106,25 @@ fn events_and_contacts_both_ways() {
     assert_eq!(event_of(&theirs(upper, "z9")).and_then(|x| x.webex_id).as_deref(), Some("z9"));
     assert_eq!(event_of(&theirs(upper, "a b")).and_then(|x| x.webex_id), None);
     assert_eq!(event_of(&theirs("String {other} Name WebexId", "z9")).and_then(|x| x.webex_id), None);
+    // The Talk link: a string property in the same set, beside the Webex id.
+    let link = "https://cloud.contoso.example/index.php/call/abc12345";
+    let with_link = CalEvent { talk_link: Some(link.into()), ..e.clone() };
+    let mut sent = event_json(&with_link);
+    assert_eq!(sent["singleValueExtendedProperties"], json!([{"id": "String {5b7a1c3e-8f44-4f0e-9c1d-3e2a7d6b4c11} Name TalkLink", "value": link}]));
+    sent["id"] = json!("E3");
+    assert_eq!(event_of(&sent).and_then(|x| x.talk_link).as_deref(), Some(link), "read back");
+    let both = CalEvent { webex_id: Some("abc_123".into()), ..with_link };
+    let mut sent = event_json(&both);
+    assert_eq!(sent["singleValueExtendedProperties"].as_array().map(Vec::len), Some(2));
+    sent["id"] = json!("E4");
+    let x = event_of(&sent).unwrap();
+    assert_eq!((x.webex_id.as_deref(), x.talk_link.as_deref()), (Some("abc_123"), Some(link)));
+    let upper = "string {5B7A1C3E-8F44-4F0E-9C1D-3E2A7D6B4C11} name talklink";
+    assert_eq!(event_of(&theirs(upper, link)).and_then(|x| x.talk_link).as_deref(), Some(link));
+    assert_eq!(event_of(&theirs(upper, "javascript:alert(1)")).and_then(|x| x.talk_link), None);
+    assert_eq!(event_of(&theirs(upper, "http://cloud.contoso.example/call/abc12345")).and_then(|x| x.talk_link), None);
+    assert_eq!(event_of(&theirs("String {other} Name TalkLink", link)).and_then(|x| x.talk_link), None);
+    assert_eq!(event_of(&theirs("String {5b7a1c3e-8f44-4f0e-9c1d-3e2a7d6b4c11} Name WebexId", link)).and_then(|x| x.talk_link), None);
     let all_day = CalEvent { all_day: true, start: e.start - 14 * 3600, end: e.start - 14 * 3600 + 86_400, ..e.clone() };
     assert_eq!(event_json(&all_day)["end"]["dateTime"], "2026-10-17T00:00:00");
     assert!(event_of(&json!({"id": "x"})).is_none(), "no start, no event");

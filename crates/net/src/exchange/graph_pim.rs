@@ -28,12 +28,30 @@ const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,
 /// Asks each event for Quatrelle's own property too, the Webex id (percent-encoded, as
 /// `graph.rs` writes its own).
 fn events_query() -> String {
-    format!("$select={EVENT_FIELDS}&$expand=singleValueExtendedProperties($filter=id%20eq%20'{}')", quatrelle_jmap::pct(&webex_property_id()))
+    format!(
+        "$select={EVENT_FIELDS}&$expand=singleValueExtendedProperties($filter=id%20eq%20'{}'%20or%20id%20eq%20'{}')",
+        quatrelle_jmap::pct(&webex_property_id()),
+        quatrelle_jmap::pct(&talk_property_id())
+    )
 }
 
 /// How Graph names the Webex id property: its type, property set and name.
 fn webex_property_id() -> String {
     format!("String {{{}}} Name WebexId", crate::ews_pim::events::WEBEX_SET)
+}
+
+/// How Graph names the Talk link property: its type, property set and name.
+fn talk_property_id() -> String {
+    format!("String {{{}}} Name TalkLink", crate::ews_pim::events::WEBEX_SET)
+}
+
+/// What Graph holds in an event's extended property of that id, trimmed.
+fn extended_value(v: &Value, id: &str) -> Option<String> {
+    v.get("singleValueExtendedProperties")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|p| s(p, "id").eq_ignore_ascii_case(id))
+        .map(|p| s(p, "value").trim().to_string())
 }
 
 const CONTACT_FIELDS: &str = "id,changeKey,displayName,givenName,middleName,surname,generation,title,emailAddresses,businessPhones,homePhones,mobilePhone,companyName,department,jobTitle,profession,officeLocation,manager,assistantName,businessHomePage,imAddresses,nickName,spouseName,personalNotes,businessAddress,homeAddress,otherAddress,birthday,categories";
@@ -340,13 +358,8 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         organizer: v.get("organizer").and_then(person),
         attendees,
         status: if v.get("isCancelled").and_then(Value::as_bool).unwrap_or(false) { "CANCELLED".into() } else { String::new() },
-        webex_id: v
-            .get("singleValueExtendedProperties")
-            .and_then(Value::as_array)
-            .and_then(|props| props.iter().find(|p| s(p, "id").eq_ignore_ascii_case(&webex_property_id())))
-            .map(|p| s(p, "value"))
-            .map(|id| id.trim().to_string())
-            .filter(|id| quatrelle_model::ical::valid_webex_id(id)),
+        webex_id: extended_value(v, &webex_property_id()).filter(|id| quatrelle_model::ical::valid_webex_id(id)),
+        talk_link: extended_value(v, &talk_property_id()).filter(|l| quatrelle_model::talk_link_parts(l).is_some()),
         categories: v
             .get("categories")
             .and_then(Value::as_array)
@@ -391,8 +404,15 @@ pub fn event_json(e: &CalEvent) -> Value {
     });
     v["recurrence"] = e.rrule.as_deref().and_then(|r| recurrence_of(r, rule_start(e))).unwrap_or(Value::Null);
     // Only a meeting that has a Webex id carries the property (an event without one is left as it was).
+    let mut props = Vec::new();
     if let Some(id) = e.webex_id.as_deref().filter(|id| quatrelle_model::ical::valid_webex_id(id)) {
-        v["singleValueExtendedProperties"] = json!([{"id": webex_property_id(), "value": id}]);
+        props.push(json!({"id": webex_property_id(), "value": id}));
+    }
+    if let Some(link) = e.talk_link.as_deref().filter(|l| quatrelle_model::talk_link_parts(l).is_some()) {
+        props.push(json!({"id": talk_property_id(), "value": link}));
+    }
+    if !props.is_empty() {
+        v["singleValueExtendedProperties"] = json!(props);
     }
     // Exchange Online makes the Teams meeting. What is not marked says nothing: `false` would
     // take away a meeting the server made.
