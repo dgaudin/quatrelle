@@ -499,6 +499,16 @@ impl Session {
         out
     }
 
+    /// The To-Do bar's appointments overlapping `[from, to)`, as [`Session::agenda`] has them, of
+    /// the user's own calendars whether they're ticked in the calendar or not (upstream #433: one
+    /// unticked there to look at colleagues' alone emptied the bar). A calendar subscribed to by
+    /// its link (holidays) as it's ticked: one hidden for its noise stays hidden.
+    pub fn todo_appointments(&self, from: i64, to: i64) -> Vec<AgendaItem> {
+        self.agenda_of(from, to, &|account, cal| {
+            own_calendar(cal) || (quatrelle_model::pim::is_web_calendar(cal) && self.calendar_shown(account, cal))
+        })
+    }
+
     /// The user's answer to a meeting someone else organizes: the organizer is known and isn't
     /// the user, or isn't known and the user has answered. Their own answer when set, else their
     /// guest line's, else awaited.

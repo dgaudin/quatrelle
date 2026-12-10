@@ -253,3 +253,32 @@ fn calendars_from_before_show_as_was_read_are_raised_once_sent() {
     s.apply_dav("a1", &DavSync { pushed_events: vec![pushed], ..read });
     assert_eq!(s.pim["a1"].version, PIM_VERSION, "gone: kept as this version keeps it");
 }
+
+/// The To-Do bar's appointments don't follow the calendar's ticks (upstream #433): the user's
+/// own calendar's stay when it's unticked there, a subscribed one's goes with its tick.
+#[test]
+fn the_bars_appointments_dont_follow_the_calendars_ticks() {
+    use quatrelle_model::pim::{LOCAL, web_calendar_id};
+    let mut s = sample_session("todo-unticked");
+    let account = s.accounts[0].config.id.clone();
+    let holidays = web_calendar_id("https://holidays.example/de.ics");
+    let p = s.pim_mut(&account);
+    p.calendars.push(CalendarInfo { id: holidays.clone(), name: "Holidays".into(), read_only: true, ..Default::default() });
+    for (calendar, summary) in [(LOCAL, "Mine"), (holidays.as_str(), "A holiday")] {
+        let event = CalEvent { uid: summary.into(), summary: summary.into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+        p.events.push(StoredEvent { calendar: calendar.into(), event, ..Default::default() });
+    }
+    let bar = |s: &Session| {
+        let mut n: Vec<String> =
+            s.todo_appointments(NOW, NOW + 86_400).into_iter().map(|i| i.summary).filter(|n| n == "Mine" || n == "A holiday").collect();
+        n.sort();
+        n
+    };
+    assert_eq!(bar(&s), ["A holiday", "Mine"]);
+    for calendar in [LOCAL, holidays.as_str()] {
+        s.run("calendar.show", &json!({"account": account, "calendar": calendar, "shown": false})).unwrap();
+    }
+    assert!(!s.agenda(NOW, NOW + 86_400).iter().any(|i| i.summary == "Mine"), "the calendar hides it");
+    assert_eq!(bar(&s), ["Mine"], "the bar keeps the user's own");
+    done(s);
+}

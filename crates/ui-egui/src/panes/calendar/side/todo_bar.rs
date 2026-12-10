@@ -141,8 +141,8 @@ fn calendar_part(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Acti
     mini_month_to(s, st, ui, acts, shown, shown, true, true);
     ui.add_space(8.0);
     let now = s.clock.now;
-    let mut items: Vec<_> = s.agenda(now, now + 7 * 86_400).into_iter().filter(|i| i.end > now).collect();
-    items.sort_by_key(|i| (i.start, i.all_day));
+    // The user's own calendars whether ticked or not (upstream #433); a subscribed one as ticked.
+    let items: Vec<_> = s.todo_appointments(now, now + 7 * 86_400).into_iter().filter(|i| i.end > now).collect();
     if items.is_empty() {
         ui.label(RichText::new(tl!("Nothing planned in the coming week.")).color(t.dim).small());
         return;
