@@ -120,7 +120,7 @@ pub(crate) fn draw_delete_task(ui: &mut Ui, uid: &str, subject: &str, s: &Sessio
     } else {
         title(ui, t, &tf!("Delete “{name}”?", name = subject));
     }
-    let on_server = s.find_task(uid).and_then(|r| s.task_list_server(&r.account)) == Some(quatrelle_engine::TaskListServer::Exchange);
+    let on_server = s.task_ref(uid).and_then(|r| s.task_list_server(r.account)) == Some(quatrelle_engine::TaskListServer::Exchange);
     let text = if on_server {
         tl!("This task will be deleted here and on the Exchange server, where it goes to Deleted Items.")
     } else {

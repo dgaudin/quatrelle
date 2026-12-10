@@ -31,6 +31,29 @@ pub struct TaskRef {
     pub list: String,
 }
 
+impl TaskRef {
+    /// Looked at where it is, as a task in the accounts is ([`Session::task_ref`]).
+    pub fn view(&self) -> TaskAt<'_> {
+        TaskAt { account: &self.account, task: &self.task, list: &self.list }
+    }
+}
+
+/// A task where it is ([`Session::task_ref`]): what's drawn each frame looks at the task
+/// there, never a copy of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaskAt<'a> {
+    pub account: &'a str,
+    pub task: &'a Task,
+    pub list: &'a str,
+}
+
+impl TaskAt<'_> {
+    /// A copy of it, of its own.
+    pub fn to_task_ref(self) -> TaskRef {
+        TaskRef { account: self.account.to_string(), task: self.task.clone(), list: self.list.to_string() }
+    }
+}
+
 /// What a new task has, or what a change changes: each field left `None` stays as it is; a
 /// date or the reminder taken off is `Some(None)`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -78,15 +101,26 @@ impl Session {
         list
     }
 
-    /// A task by its uid, with its account.
+    /// A task by its uid, where it is, with its account and list: to look at it.
+    pub fn task_ref(&self, uid: &str) -> Option<TaskAt<'_>> {
+        self.pim.iter().find_map(|(a, p)| p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskAt { account: a, task: &t.task, list: &t.list }))
+    }
+
+    /// A copy of a task by its uid, with its account, to change or to keep
+    /// ([`Session::task_ref`] to look at it).
     pub fn find_task(&self, uid: &str) -> Option<TaskRef> {
-        self.pim.iter().find_map(|(a, p)| {
-            p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskRef { account: a.clone(), task: t.task.clone(), list: t.list.clone() })
-        })
+        let r = self.task_ref(uid)?.to_task_ref();
+        self.task_copies.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(r)
+    }
+
+    /// How many tasks were copied out of the accounts ([`Session::find_task`]; debug stats).
+    pub fn task_copies(&self) -> u64 {
+        self.task_copies.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     fn task_account(&self, uid: &str) -> Result<String, CmdError> {
-        self.find_task(uid).map(|r| r.account).ok_or_else(|| CmdError::Params(format!("no task `{uid}`")))
+        self.task_ref(uid).map(|r| r.account.to_string()).ok_or_else(|| CmdError::Params(format!("no task `{uid}`")))
     }
 
     /// Tasks go to the server only where it keeps them (Exchange's Tasks folder).

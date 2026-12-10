@@ -592,3 +592,35 @@ fn contact_and_card_windows_copy_no_card_as_they_draw() {
     assert_eq!(a.session.person_copies(), before, "no card copied to draw People");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A task's window, the To-Do List's rows and the task picked beside them look at the task
+/// where it is as they draw, each frame: none is copied.
+#[test]
+fn task_windows_and_rows_copy_no_task_as_they_draw() {
+    let (mut a, dir) = app("item-windows-no-task-copies");
+    let ctx = desktop();
+    frame(&ctx, &mut a, vec![]);
+    let one = task(&mut a, "Call the printer");
+    a.act(Action::OpenTask(one.clone()));
+    frame(&ctx, &mut a, vec![]);
+    let (titles, texts) = drawn_apart(&mut a, 2, false);
+    assert!(titles.iter().any(|t| t == "Call the printer – Task"), "{titles:?}");
+    assert!(texts.iter().any(|x| x == "% Complete"), "its form drawn: {texts:?}");
+    let before = a.session.task_copies();
+    drawn_apart(&mut a, 5, false);
+    assert_eq!(a.session.task_copies(), before, "no task copied to draw its window");
+    // Nor in Tasks: the list's rows, and the task picked written on beside them.
+    a.ui.item_windows.clear();
+    a.run("view.module", json!({"name": "tasks"}));
+    a.ui.tasks.selected = Some(one.clone());
+    frame(&ctx, &mut a, vec![]);
+    let text = crate::tests::settled_text_at(&ctx, &mut a, "Call the printer", egui::vec2(1400.0, 900.0));
+    assert!(text.is_some(), "the task listed");
+    assert_eq!(a.ui.tasks.selected.as_deref(), Some(one.as_str()), "still picked, its form beside the list");
+    let before = a.session.task_copies();
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(a.session.task_copies(), before, "no task copied to draw Tasks");
+    let _ = std::fs::remove_dir_all(dir);
+}

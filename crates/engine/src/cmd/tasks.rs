@@ -122,7 +122,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("task.categorize", "Categorize", "Tasks › Home › Tags", |s, v| {
             let (uid, category, on) = (p::req_str(v, "uid")?, p::req_str(v, "category")?, p::bool(v, "on"));
             // A To-Do List row: a task, or a flagged message by its key.
-            if s.find_task(uid).is_some() { s.categorize_task(uid, category, on) } else { s.categorize_message(uid, category, on) }
+            if s.task_ref(uid).is_some() { s.categorize_task(uid, category, on) } else { s.categorize_message(uid, category, on) }
         })
         .params(r#"{"uid": string (a task's, or a flagged message's key as the To-Do List names it), "category": string (a message takes one of category.list), "on"?: bool (default: the other way from how it is)}"#),
         CommandSpec::new("task.lines", "Task groups", "Tasks › View", |s, v| {

@@ -195,6 +195,7 @@ impl Session {
             pim: HashMap::new(),
             pim_unread: HashSet::new(),
             person_copies: Default::default(),
+            task_copies: Default::default(),
             docs_unread: HashSet::new(),
             templates: Arc::default(),
             accounts_unread: None,

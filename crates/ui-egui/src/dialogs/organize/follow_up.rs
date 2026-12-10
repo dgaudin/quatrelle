@@ -102,7 +102,7 @@ impl FollowUpForm {
 
     /// Custom… for task `uid`: its start and due days and its reminder, as it has them.
     pub fn of_task(s: &Session, uid: &str) -> FollowUpForm {
-        let Some(t) = s.find_task(uid) else {
+        let Some(t) = s.task_ref(uid) else {
             return FollowUpForm { dates: true, task: Some(uid.to_string()), ..Default::default() };
         };
         let day = |d: Option<i64>| d.map(pickers::text_of).unwrap_or_default();

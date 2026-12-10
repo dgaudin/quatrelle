@@ -173,8 +173,8 @@ pub(super) fn new_task(tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, list: Option<&
 }
 
 /// Task `r`'s form, as typed in `kept`: beside the Tasks list, or in the task's window of its own.
-pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui, r: &TaskRef, today: i64, acts: &mut Vec<Action>) {
-    let task = &r.task;
+pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui, r: TaskAt<'_>, today: i64, acts: &mut Vec<Action>) {
+    let task = r.task;
     // Filled in again when another task is picked, or this one changed (here, or in Outlook)
     // while nothing is being typed.
     let typing = ui.ctx().memory(|m| m.focused().is_some());

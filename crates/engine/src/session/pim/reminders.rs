@@ -196,7 +196,7 @@ impl Session {
         for k in &keys {
             // A task's reminder is taken off the task, as Outlook does (and Exchange learns it).
             let uid = k.split('|').nth(1).unwrap_or_default();
-            let off = (self.find_task(uid).is_some() && self.update_task(uid, TaskChange { reminder: Some(None), ..Default::default() }).is_ok())
+            let off = (self.task_ref(uid).is_some() && self.update_task(uid, TaskChange { reminder: Some(None), ..Default::default() }).is_ok())
                 || self.turn_off_reminder_of_single(k);
             if off {
                 self.prefs.reminders.remove(k);

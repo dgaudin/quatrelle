@@ -96,7 +96,7 @@ impl MailApp {
             }
             Module::Tasks => {
                 let t = &self.ui.tasks;
-                let picked = t.selected.clone().filter(|uid| s.find_task(uid).is_some());
+                let picked = t.selected.clone().filter(|uid| s.task_ref(uid).is_some());
                 PrintForm::tasks(&t.list, &t.query, t.completed, picked)
             }
             Module::Mail => return self.act(Action::Print),
@@ -120,7 +120,7 @@ impl MailApp {
             PrintWhat::Tasks { list, query, completed } => {
                 (tl!("Tasks").to_string(), "tasks.exportPdf", json!({"list": list, "query": query, "completed": completed}))
             }
-            PrintWhat::Task(uid) => (s.find_task(uid).map(|t| t.task.subject).unwrap_or_default(), "task.exportPdf", json!({"uid": uid})),
+            PrintWhat::Task(uid) => (s.task_ref(uid).map(|t| t.task.subject.clone()).unwrap_or_default(), "task.exportPdf", json!({"uid": uid})),
             PrintWhat::Form { name, id, params } => (name.clone(), *id, params.clone()),
         };
         let name = quatrelle_engine::mime::sanitize_filename(if name.trim().is_empty() { "Quatrelle" } else { &name });

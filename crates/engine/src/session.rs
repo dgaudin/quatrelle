@@ -545,6 +545,9 @@ pub struct Session {
     /// How many people were copied out of the address books ([`Session::find_person`]; debug
     /// stats): what's drawn each frame borrows them instead ([`Session::person_ref`]).
     pub(crate) person_copies: std::sync::atomic::AtomicU64,
+    /// How many tasks were copied out of the accounts ([`Session::find_task`]; debug stats):
+    /// what's drawn each frame borrows them instead ([`Session::task_ref`]).
+    pub(crate) task_copies: std::sync::atomic::AtomicU64,
     /// The documents (`rules.json`, `snoozes.json`, `pending-marks.json`) that couldn't be read
     /// at start: never saved over with what's shown or kept in their place.
     pub(crate) docs_unread: HashSet<&'static str>,

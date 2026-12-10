@@ -9,7 +9,7 @@
 use egui::{Margin, RichText, Sense, Ui, pos2, vec2};
 use quatrelle_engine::model::dates::{self, civil_from_days};
 use quatrelle_engine::model::pim::tasks::{TaskArrange, TaskView};
-use quatrelle_engine::{Session, TaskHeading, TaskLine, TaskRef, TodoRef};
+use quatrelle_engine::{Session, TaskAt, TaskHeading, TaskLine, TaskRef, TodoRef};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
@@ -303,7 +303,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             .default_size(380.0)
             .size_range(300.0..=560.0)
             .frame(egui::Frame::new().fill(t.surface).inner_margin(Margin::same(16)).stroke(egui::Stroke::new(1.0, t.border)))
-            .show(ui, |ui| form::show(s, &mut st.tasks.form, &t, ui, p, today, acts));
+            .show(ui, |ui| form::show(s, &mut st.tasks.form, &t, ui, p.view(), today, acts));
     }
     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
         list_pane(s, &mut st.tasks, &t, ui, (list, lines), (&list_id, list_ref.as_ref()), view, today, acts);

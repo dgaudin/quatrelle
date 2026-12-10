@@ -115,8 +115,8 @@ impl MailApp {
         if !self.ui.own_windows {
             return false;
         }
-        let Some(r) = self.session.find_task(uid) else { return false };
-        if self.session.task_list(&r.list).is_some_and(|l| l.read_only) {
+        let Some(r) = self.session.task_ref(uid) else { return false };
+        if self.session.task_list(r.list).is_some_and(|l| l.read_only) {
             return false;
         }
         match self.ui.item_windows.iter_mut().find(|w| matches!(&w.item, WindowItem::Task { uid: u, .. } if u == uid)) {
@@ -182,7 +182,7 @@ impl MailApp {
             let (title, place_key, size) = match &w.item {
                 WindowItem::Contact(f) => (named(&f.name, |name| tf!("{name} – Contact", name = name)), "contact", [640.0, 760.0]),
                 WindowItem::Task { uid, form } => {
-                    let subject = form.as_ref().map(|f| f.subject.clone()).or_else(|| self.session.find_task(uid).map(|r| r.task.subject));
+                    let subject = form.as_ref().map(|f| f.subject.clone()).or_else(|| self.session.task_ref(uid).map(|r| r.task.subject.clone()));
                     (named(&subject.unwrap_or_default(), |name| tf!("{name} – Task", name = name)), "task", [560.0, 640.0])
                 }
                 WindowItem::Person(uid) => {
@@ -222,10 +222,10 @@ impl MailApp {
                                 let pictures = session.keeps_contact_picture(None, f.uid.as_deref());
                                 keep = pim_dialogs::contact(ui, f, pictures, true, &t, &mut mine);
                             }
-                            WindowItem::Task { uid, form } => match session.find_task(uid) {
+                            WindowItem::Task { uid, form } => match session.task_ref(uid) {
                                 Some(r) => {
                                     let mut kept = form.take().map(|f| *f);
-                                    crate::tasks::task_form(session, &mut kept, &t, ui, &r, today, &mut mine);
+                                    crate::tasks::task_form(session, &mut kept, &t, ui, r, today, &mut mine);
                                     *form = kept.map(Box::new);
                                 }
                                 None => deleted_task(ui, &t, form.as_deref()),
@@ -242,11 +242,11 @@ impl MailApp {
                         // window says it on Save.
                         if close
                             && let WindowItem::Task { uid, form: Some(f) } = &mut w.item
-                            && let Some(r) = session.find_task(uid)
-                            && f.changed_under(&r.task)
+                            && let Some(r) = session.task_ref(uid)
+                            && f.changed_under(r.task)
                         {
                             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                            f.refresh(&r.task, session, tl!("It was changed since you opened it. Close it again to keep what's here instead."));
+                            f.refresh(r.task, session, tl!("It was changed since you opened it. Close it again to keep what's here instead."));
                             close = false;
                         }
                         (keep, close)
@@ -261,7 +261,7 @@ impl MailApp {
                 // What was typed in a task's window and not saved yet (the box still being typed
                 // in) is saved as it closes.
                 if let WindowItem::Task { uid, form: Some(f) } = &w.item
-                    && let Some(p) = self.session.find_task(uid).and_then(|r| f.unsaved(&r.task))
+                    && let Some(p) = self.session.task_ref(uid).and_then(|r| f.unsaved(r.task))
                 {
                     acts.push(Action::Run("task.update", p));
                 }

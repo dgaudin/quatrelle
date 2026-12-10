@@ -19,7 +19,7 @@ impl Session {
     /// Why task `uid` can't be moved to the My Tasks list `to` (a [`Self::task_lists`] id);
     /// `None`: it can.
     pub fn task_move_refused(&self, uid: &str, to: &str) -> Option<&'static str> {
-        let Some(t) = self.find_task(uid) else { return Some("no such task") };
+        let Some(t) = self.task_ref(uid) else { return Some("no such task") };
         let Some(list) = self.task_list(to) else { return Some("no such task list") };
         if list.id == "todo" {
             return Some("the To-Do List gathers every list's tasks: pick one of an account's lists");
@@ -35,8 +35,8 @@ impl Session {
             return Some("the task is in that list already");
         }
         // Made again elsewhere, an Exchange task would lose what Quatrelle doesn't read of it.
-        let kept = self.pim.get(&t.account).and_then(|p| p.tasks.iter().find(|s| s.task.uid == uid)).is_some_and(|s| !s.href.is_empty());
-        if account != t.account && kept && self.tasks_sync(&t.account) {
+        let kept = self.pim.get(t.account).and_then(|p| p.tasks.iter().find(|s| s.task.uid == uid)).is_some_and(|s| !s.href.is_empty());
+        if account != t.account && kept && self.tasks_sync(t.account) {
             return Some("an Exchange task moves only to another of its mailbox's lists: elsewhere, how it repeats and its files would be lost");
         }
         None

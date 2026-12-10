@@ -48,7 +48,7 @@ impl MailApp {
             if let Some((_, e)) = s.find_event(uid) {
                 out.push(tf!("Event: “{name}”, {when}", name = e.event.summary, when = when(e.event.start)));
                 said.push("uid");
-            } else if let Some(t) = s.find_task(uid) {
+            } else if let Some(t) = s.task_ref(uid) {
                 out.push(tf!("Task: “{name}”", name = t.task.subject));
                 said.push("uid");
             }

@@ -39,7 +39,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
             }
             if tick_resp.clicked() {
                 match r {
-                    TodoRef::Task(task) if s.find_task(&task.task.uid).is_some() => {
+                    TodoRef::Task(task) if s.task_ref(&task.task.uid).is_some() => {
                         acts.push(Action::Run("task.complete", json!({"uid": task.task.uid, "done": !done})));
                     }
                     TodoRef::Task(_) => {}
@@ -84,7 +84,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
     }
     resp.context_menu(|ui| match r {
         // Someone else's, read-only: nothing to change.
-        TodoRef::Task(task) if s.find_task(&task.task.uid).is_none() => {
+        TodoRef::Task(task) if s.task_ref(&task.task.uid).is_none() => {
             ui.label(tl!("Read-only: someone else's task"));
         }
         TodoRef::Task(task) => {
@@ -263,7 +263,7 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
         }
     }
     // Someone else's task (kept apart, read-only) isn't ticked from here.
-    let theirs = s.find_task(&task.uid).is_none();
+    let theirs = s.task_ref(&task.uid).is_none();
     if tick_resp.clicked() && !theirs {
         acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
     }
