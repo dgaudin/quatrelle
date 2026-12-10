@@ -22,7 +22,9 @@
 //! bounded whatever comes: [`HELD_MAX`] chats held (past it the oldest go, their news summed up),
 //! [`SEEN_MAX`] messages remembered, [`QUEUE_MAX`] announcements waiting for the window.
 
-use quatrelle_model::pim::teams::{EVENT_ITEMS, NEWS_CHARS, News, first_line};
+use std::collections::VecDeque;
+
+use quatrelle_model::pim::teams::{NEWS_CHARS, News, first_line, one_line};
 
 use super::*;
 
@@ -66,7 +68,7 @@ pub struct TeamsAnnouncement {
 
 impl TeamsAnnouncement {
     /// One new message, as the worker told of it, its words bounded again.
-    fn of(n: News) -> TeamsAnnouncement {
+    pub(super) fn of(n: News) -> TeamsAnnouncement {
         TeamsAnnouncement {
             sender: one_line(&n.sender),
             chat_name: n.chat_name.map(|c| one_line(&c)).filter(|c| !c.is_empty()),
@@ -101,14 +103,14 @@ enum Which {
 
 /// The messages taken in, by chat: at most [`SEEN_MAX`], the oldest forgotten first.
 #[derive(Default)]
-struct Seen {
+pub(super) struct Seen {
     order: VecDeque<(String, Which)>,
     set: HashSet<(String, Which)>,
 }
 
 impl Seen {
     /// Whether this message is new (then remembered).
-    fn insert(&mut self, chat: &str, message: &str, at: i64) -> bool {
+    pub(super) fn insert(&mut self, chat: &str, message: &str, at: i64) -> bool {
         let which = if message.is_empty() { Which::At(at) } else { Which::Message(message.to_string()) };
         let key = (chat.to_string(), which);
         if self.set.contains(&key) {
@@ -126,7 +128,7 @@ impl Seen {
 }
 
 /// One chat's news held: when it was last announced, and those waiting since.
-struct Held {
+pub(super) struct Held {
     /// When it was last announced (or summed up), in seconds.
     last: Option<i64>,
     /// Its news waiting, as one announcement, with the order the first came in.
@@ -170,16 +172,16 @@ impl Summary {
 
 /// The announcements held, given and remembered.
 #[derive(Default)]
-pub(super) struct Announcer {
-    held: HashMap<String, Held>,
+pub(crate) struct Announcer {
+    pub(super) held: HashMap<String, Held>,
     /// The news taken in, counted: their order.
     taken: u64,
     /// The span running: when it began, and how many it gave.
     span: Option<(i64, u32)>,
     summary: Option<Summary>,
-    seen: Seen,
+    pub(super) seen: Seen,
     /// Given, for the window to take, oldest first.
-    queue: VecDeque<TeamsAnnouncement>,
+    pub(super) queue: VecDeque<TeamsAnnouncement>,
 }
 
 impl Announcer {
@@ -190,7 +192,7 @@ impl Announcer {
 
     /// A new message that passed the rules, at `now`: given (or summed up) at once when its chat
     /// may be announced, else waiting with its chat's others.
-    fn add(&mut self, a: TeamsAnnouncement, now: i64) {
+    pub(super) fn add(&mut self, a: TeamsAnnouncement, now: i64) {
         let order = self.taken;
         self.taken = self.taken.wrapping_add(1);
         if !self.held.contains_key(&a.chat) {
@@ -210,7 +212,7 @@ impl Announcer {
 
     /// `chat` looked at: its news waiting aren't announced. When it was last announced stays (the
     /// next one still waits its turn).
-    fn forget(&mut self, chat: &str) {
+    pub(super) fn forget(&mut self, chat: &str) {
         if let Some(h) = self.held.get_mut(chat) {
             h.waiting = None;
         }
@@ -219,7 +221,7 @@ impl Announcer {
     /// What is due at `now`: the summary when a span begins, then the chats whose news waited
     /// their turn, in the order they came; the news of the chat `looked_at` aren't. A chat neither
     /// waiting nor announced lately is let go.
-    fn release(&mut self, now: i64, looked_at: Option<&str>) {
+    pub(super) fn release(&mut self, now: i64, looked_at: Option<&str>) {
         if let Some(chat) = looked_at {
             self.forget(chat);
         }
@@ -286,129 +288,10 @@ impl Announcer {
 
     /// When something held is due: now for what waits for the window, the span's end for the
     /// summary, a chat's turn for its news waiting.
-    fn next_due(&self, now: i64) -> Option<i64> {
+    pub(super) fn next_due(&self, now: i64) -> Option<i64> {
         let queued = (!self.queue.is_empty()).then_some(now);
         let summary = self.summary.as_ref().map(|_| self.span_end(now).unwrap_or(now));
         let chats = self.held.values().filter(|h| h.waiting.is_some()).map(|h| h.turn(now)).min();
         [queued, summary, chats].into_iter().flatten().min()
-    }
-}
-
-impl TeamsState {
-    /// Whether `chat` may be marked read in Teams from here: listed, the user still in it, and
-    /// Teams letting it be read here (one it doesn't keeps its unread mark there).
-    pub(super) fn may_mark_read(&self, chat: &str) -> bool {
-        self.row(chat).is_some_and(|r| !r.left && !r.unreadable)
-    }
-
-    /// Whether `chat` has messages unread, as its row says, that may be marked read from here.
-    pub(super) fn to_mark_read(&self, chat: &str) -> bool {
-        self.row(chat).is_some_and(|r| r.unread > 0) && self.may_mark_read(chat)
-    }
-
-    /// How many chats the announcements hold.
-    #[cfg(test)]
-    pub(crate) fn announcements_held(&self) -> usize {
-        self.announcer.held.len()
-    }
-}
-
-impl Session {
-    /// Whether `chat` is on screen, looked at: open in Conversations, in a window with the focus.
-    /// With another module shown, or the window in the background (in the tray, another
-    /// application in front), it isn't: its news are announced and a message not sent there is
-    /// said, as any other chat's.
-    pub(super) fn teams_on_screen(&self, chat: &str) -> bool {
-        self.module == Module::Conversations && !self.teams.background && self.teams.open.as_deref() == Some(chat)
-    }
-
-    /// Whether the window has the focus, as it says each frame. The open chat come on screen since
-    /// the last frame, whichever way (the window focused again, from another application or the
-    /// tray, or Conversations shown again): marked read when it has messages unread, as the user
-    /// now sees them (its row stays as it is until the worker says it's read), and its news
-    /// waiting not announced.
-    pub fn teams_focus(&mut self, focused: bool) {
-        self.teams.background = !focused;
-        if let Some(chat) = self.teams_came_on_screen().filter(|c| self.teams.to_mark_read(c)) {
-            self.teams_mark_read(chat);
-        }
-    }
-
-    /// The chat on screen noted: one come on screen since it was last noted has its news waiting
-    /// forgotten, and is returned (for its caller to mark it read, once for its coming).
-    pub(super) fn teams_came_on_screen(&mut self) -> Option<String> {
-        let on = self.teams.open.as_deref().filter(|c| self.teams_on_screen(c));
-        if on == self.teams.looked.as_deref() {
-            return None;
-        }
-        let on = on.map(str::to_string);
-        self.teams.looked.clone_from(&on);
-        let chat = on?;
-        self.teams.announcer.forget(&chat);
-        Some(chat)
-    }
-
-    pub(super) fn teams_mark_read(&mut self, chat: String) {
-        self.push_job(Job::Teams { job: teams::Job::Op { op: Op::MarkRead { chat } } });
-    }
-
-    /// [`teams::Event::News`]: the open chat looked at is marked read (once for the event, its
-    /// coming on screen included) whatever the settings say, and its news aren't announced; the
-    /// others' are, as the settings say, each message once.
-    pub(super) fn teams_news(&mut self, news: Vec<News>) {
-        let now = self.clock.now;
-        let t = &self.prefs.teams;
-        let (notify, only_direct, show_unreadable) = (t.notify, t.notify_only_direct, t.show_unreadable);
-        let came = self.teams_came_on_screen().filter(|c| self.teams.to_mark_read(c));
-        self.teams.announcer.release(now, self.teams.looked.as_deref());
-        let mut looked_at = None;
-        for n in news.into_iter().take(EVENT_ITEMS) {
-            if n.chat.is_empty() || n.chat.len() > MAX_ID || n.message.len() > MAX_ID {
-                continue;
-            }
-            if self.teams_on_screen(&n.chat) {
-                looked_at = Some(n.chat);
-                continue;
-            }
-            // Hidden, or left out of the list (Graph won't serve it, and those aren't shown).
-            let hidden = n.hidden || self.teams.row(&n.chat).is_some_and(|r| !TeamsState::is_listed(r, show_unreadable));
-            if !notify || hidden || (only_direct && !n.direct && !n.mentions_me) {
-                continue;
-            }
-            if self.teams.announcer.seen.insert(&n.chat, &n.message, n.at) {
-                self.teams.announcer.add(TeamsAnnouncement::of(n), now);
-            }
-        }
-        if let Some(chat) = came.or(looked_at.filter(|c| self.teams.may_mark_read(c))) {
-            self.teams_mark_read(chat);
-        }
-    }
-
-    /// The announcements due, for the window to show (it takes them each frame). None while
-    /// Teams is off, signed out, or its notifications are: what was held is then forgotten.
-    pub fn take_teams_announcements(&mut self) -> Vec<TeamsAnnouncement> {
-        if !self.teams_announces() {
-            self.teams.announcer = Announcer::default();
-            return Vec::new();
-        }
-        // The chat on screen now, even if the window hasn't said so yet this frame: what waited
-        // there isn't announced.
-        let shown = self.teams.open.as_deref().is_some_and(|c| self.teams_on_screen(c));
-        let looked_at = self.teams.open.as_deref().filter(|_| shown);
-        self.teams.announcer.release(self.clock.now, looked_at);
-        self.teams.announcer.queue.drain(..).collect()
-    }
-
-    /// When the next announcement held is due, in Unix seconds (the window looks again then).
-    pub fn teams_next_announcement(&self) -> Option<i64> {
-        if !self.teams_announces() {
-            return None;
-        }
-        self.teams.announcer.next_due(self.clock.now)
-    }
-
-    fn teams_announces(&self) -> bool {
-        let t = &self.prefs.teams;
-        t.on && t.signed_in && t.notify
     }
 }

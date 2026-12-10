@@ -35,7 +35,7 @@ mod outbox;
 mod people;
 mod window;
 
-pub use announce::TeamsAnnouncement;
+pub use super::announce::TeamsAnnouncement;
 pub use changes::ShownReaction;
 pub use files::{TEAMS_FILES_KEPT, TEAMS_TOO_MANY_FILES, TeamsFileState, TeamsOpen, TeamsSaved, teams_could_run, teams_open};
 pub use meetings::{TEAMS_MEETING_ASKS_MAX, TeamsAuto, TeamsAutoAsk, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState};
@@ -159,7 +159,7 @@ pub struct TeamsState {
     /// aren't announced, once for its coming.
     looked: Option<String>,
     /// What is announced of the new messages: held, given, remembered.
-    announcer: announce::Announcer,
+    announcer: super::announce::Announcer,
     /// Microsoft's page to sign in on, while signing in (the worker's, when it's Microsoft's): to
     /// be opened again or copied while the browser is waited for.
     pub sign_in_page: Option<String>,
