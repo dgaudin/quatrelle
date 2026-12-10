@@ -106,3 +106,38 @@ fn moving_to_graph_takes_the_outbox_and_the_mail_being_written_along() {
     assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::HandOverOutbox { .. })), "handed over again");
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Moved to Microsoft Graph, an account brings what's kept on this computer alone: its events,
+/// contacts, tasks, notes and subscribed calendars were thrown away with the old account.
+#[test]
+fn moving_to_graph_keeps_whats_on_this_computer() {
+    let store = temp("graph-keeps-pim");
+    let mut s = session(&store);
+    let zoe = add(&mut s, json!({"email": "zoe@example.com", "oauth": "microsoft"}));
+    s.run("event.create", &json!({"account": zoe, "summary": "Dentist", "start": "2026-12-10T12:00", "end": "2026-12-10T13:00"})).unwrap();
+    s.run("contact.create", &json!({"account": zoe, "name": "Ana"})).unwrap();
+    s.run("task.create", &json!({"account": zoe, "subject": "Water the plants"})).unwrap();
+    s.run("note.create", &json!({"account": zoe, "text": "Remember"})).unwrap();
+    let r = s.run("calendar.subscribe", &json!({"account": zoe, "url": "https://holidays.example/de.ics"})).unwrap();
+    let web = r["calendar"].as_str().unwrap().to_string();
+    s.pim_mut(&zoe).events.push(quatrelle_model::pim::StoredEvent {
+        calendar: web.clone(),
+        event: quatrelle_model::ical::CalEvent { uid: "holiday".into(), start: NOW, end: NOW + 3600, ..Default::default() },
+        ..Default::default()
+    });
+    let new = s.run("account.useGraph", &json!({"account": zoe})).unwrap()["account"].as_str().unwrap().to_string();
+    // Kept in its file too, as the next start's account reads it.
+    drop(s);
+    let s = session(&store);
+    let p = &s.pim[&new];
+    assert!(
+        p.events.iter().any(|e| e.event.summary == "Dentist" && e.calendar == quatrelle_model::pim::LOCAL),
+        "{:?}",
+        p.events.iter().map(|e| (&e.event.summary, &e.calendar)).collect::<Vec<_>>()
+    );
+    assert!(p.events.iter().any(|e| e.calendar == web), "web event: {:?}", p.events.iter().map(|e| &e.calendar).collect::<Vec<_>>());
+    assert!(p.calendars.iter().any(|c| c.id == web), "web calendar: {:?}", p.calendars.iter().map(|c| &c.id).collect::<Vec<_>>());
+    assert_eq!(p.subscribed.len(), 1, "subscribed: {:?}", p.subscribed);
+    assert_eq!((p.cards.len(), p.tasks.len(), p.notes.len()), (1, 1, 1), "{:?}", (p.cards.len(), p.tasks.len(), p.notes.len()));
+    let _ = std::fs::remove_dir_all(store.root());
+}

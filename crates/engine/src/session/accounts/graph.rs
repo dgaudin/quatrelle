@@ -70,6 +70,10 @@ impl Session {
         // Its id isn't given to the new account: its files stay until its Outbox is handed over.
         self.outbox_moves.push((id.to_string(), String::new()));
         let mark = self.jobs.len();
+        // What's kept on this computer alone (events, contacts, tasks, notes, subscribed
+        // calendars) goes with it, minus what came from the old server.
+        let mut here = self.pim.get(id).cloned().unwrap_or_default();
+        here.leave_server();
         let added = self.drop_account(id, Leaves::Outbox).and_then(|_| {
             let config = AccountConfig {
                 name: c.name,
@@ -109,6 +113,8 @@ impl Session {
         if let Some(m) = self.outbox_moves.iter_mut().find(|(f, _)| f == id) {
             m.1 = new.clone();
         }
+        *self.pim_mut(&new) = here;
+        self.after_pim_change(&new, false);
         self.save_outbox_moves();
         // Ahead of the new account's sign-in.
         self.jobs.insert(mark.min(self.jobs.len()), Job::HandOverOutbox { from: id.to_string(), to: new.clone() });
