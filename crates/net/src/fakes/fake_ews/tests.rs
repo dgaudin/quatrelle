@@ -21,6 +21,7 @@ mod gone;
 mod guests;
 mod listening;
 mod mailbox;
+#[path = "tests/oidc/tests.rs"]
 mod oidc;
 mod opening;
 mod pushing;
