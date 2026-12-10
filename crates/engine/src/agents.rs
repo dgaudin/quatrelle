@@ -49,7 +49,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
     AgentTool {
         name: "list_accounts",
         title: "Accounts and folders",
-        description: "The mail accounts in Quatrelle, each with its folders: their paths (to name a folder in other tools), names, roles (inbox, sent, drafts…) and how many messages and unread ones they hold.",
+        description: "The mail accounts in Quatrelle, each with its folders: their paths (to name a folder in other tools; kept as the server writes them, `Bo&AO4-te` for `Boîte`), their full names as they read (`fullName`, taken as a path too), names, roles (inbox, sent, drafts…) and how many messages and unread ones they hold.",
         schema: none,
     },
     AgentTool {
@@ -171,8 +171,12 @@ fn count(args: &Value, name: &str, default: usize, most: usize) -> usize {
 }
 
 /// The folder of `folders` at `path`.
+/// The path as kept, or as it reads (`Réunions`, kept as `R&AOk-unions`).
 fn by_path<'a>(folders: &'a [Folder], path: &str) -> Option<&'a Folder> {
-    folders.iter().find(|f| f.path == path)
+    folders.iter().find(|f| f.path == path).or_else(|| {
+        let kept = quatrelle_model::utf7::encode(path);
+        folders.iter().find(|f| f.path == kept)
+    })
 }
 
 fn text<'a>(args: &'a Value, name: &str) -> Option<&'a str> {

@@ -653,9 +653,10 @@ impl Session {
             return Err(CmdError::Disabled(why.to_string()));
         }
         let run = spec.run;
+        let params = self.folders_as_kept(params);
         // What the views set, before: a change the command makes is the view shown's.
         let marks = (!crate::cmd::manages_views(id)).then(|| self.view_marks());
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, params)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, &params)));
         match result {
             Ok(r) => {
                 if let Some(marks) = marks

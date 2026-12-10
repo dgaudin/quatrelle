@@ -684,7 +684,7 @@ pub(super) fn list_accounts(s: &mut Session, _: &Value) -> CmdResult {
             "imap": format!("{}:{} ({})", a.config.imap.host, a.config.imap.port, a.config.imap.security.code()),
             "smtp": format!("{}:{} ({})", a.config.smtp.host, a.config.smtp.port, a.config.smtp.security.code()),
             "status": a.status,
-            "folders": a.folders.iter().map(|f| json!({"path": f.path, "name": f.display_name(), "role": f.role.code(), "unread": f.unread, "total": f.total})).collect::<Vec<_>>(),
+            "folders": a.folders.iter().map(|f| json!({"path": f.path, "fullName": quatrelle_model::utf7::decode(&f.path), "name": f.display_name(), "role": f.role.code(), "unread": f.unread, "total": f.total})).collect::<Vec<_>>(),
         }))
         .collect::<Vec<_>>()))
 }

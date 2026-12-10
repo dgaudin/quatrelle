@@ -16,6 +16,7 @@ mod not_kept;
 mod notified;
 mod online_archive;
 mod previews;
+mod readable_names;
 mod shared_deleting;
 mod work;
 

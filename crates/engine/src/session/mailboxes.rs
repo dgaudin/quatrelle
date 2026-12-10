@@ -56,6 +56,29 @@ impl Session {
         self.account(account).and_then(|a| a.folders.iter().find(|f| f.path == path))
     }
 
+    /// `params` with the folders they name as they read (`Réunions/Café`) named as they're kept
+    /// (`R&AOk-unions/Caf&AOk-`, IMAP's modified UTF-7, which every account's paths are kept
+    /// in): an agent or a script reads names, not their encoding. A name that is a kept path
+    /// already, or that no folder has, stays as given.
+    pub(crate) fn folders_as_kept<'a>(&self, params: &'a Value) -> std::borrow::Cow<'a, Value> {
+        let kept_anywhere = |p: &str| self.accounts.iter().any(|a| a.folders.iter().any(|f| f.path == p));
+        let mut named = std::borrow::Cow::Borrowed(params);
+        for key in ["folder", "parent"] {
+            let Some(given) = params.get(key).and_then(Value::as_str) else { continue };
+            if kept_anywhere(given) {
+                continue;
+            }
+            let kept = quatrelle_model::utf7::encode(given);
+            if kept != given
+                && kept_anywhere(&kept)
+                && let Some(m) = named.to_mut().as_object_mut()
+            {
+                m.insert(key.to_string(), Value::String(kept));
+            }
+        }
+        named
+    }
+
     /// What opens at the start: the first account's Inbox, as Outlook opens on its first mailbox
     /// (All Inboxes is a click away in Favorites; the accounts can be put in any order).
     pub(super) fn default_view(&self) -> View {

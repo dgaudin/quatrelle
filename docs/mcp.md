@@ -63,7 +63,7 @@ it, as the Quatrelle beside it does: give its full path as the command.
 
 | Tool | Arguments | Does |
 |---|---|---|
-| `list_accounts` | | The accounts and their folders: paths, names, roles, how many messages and unread ones. |
+| `list_accounts` | | The accounts and their folders: paths (kept as the server writes them, `Bo&AO4-te` for `Boîte`), full names as they read (`fullName`, which the tools, and the `folder` and `parent` of commands, also take for a path), names, roles, how many messages and unread ones. |
 | `list_messages` | `account?`, `folder?`, `limit?`, `offset?` | A folder's messages, newest first (the account's Inbox by default): key, date, sender, recipients, subject, the start of the text, unread, flagged, files. |
 | `search_mail` | `query`, `account?`, `folder?`, `limit?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text of the messages downloaded). |
 | `read_message` | `key` | One message: sender, recipients, date, subject, its text (HTML as text), its files. |
