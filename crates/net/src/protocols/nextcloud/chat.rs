@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 use super::*;
 
 mod federation;
+mod files;
 mod messages;
 mod outbox;
 mod reading;

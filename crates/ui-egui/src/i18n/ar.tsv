@@ -3415,3 +3415,15 @@ kind	Home	المنزل
 	By Talk	عبر Talk
 	Reply with a Talk conversation, its link above your message	الرد بمحادثة على Talk مع رابطها فوق رسالتك
 	Reply by Talk	الرد عبر Talk
+	A file of that name is on the server already	يوجد ملف بهذا الاسم على الخادم بالفعل
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	لا يمكن مشاركة الملفات في محادثة على خادم آخر: لا يسمح Talk الخاص بهذا الخادم بذلك
+	Nextcloud can't be reached right now	تعذّر الوصول إلى Nextcloud في الوقت الحالي
+	Open the link in the browser	فتح الرابط في المتصفح
+	The file couldn't be read	تعذّرت قراءة الملف
+	The file couldn't be saved on this computer	تعذّر حفظ الملف على هذا الكمبيوتر
+	The file couldn't be sent or saved: try again later	تعذّر إرسال الملف أو حفظه: حاول مرة أخرى لاحقًا
+	There isn't enough room on the server	لا توجد مساحة كافية على الخادم
+	This file is bigger than Quatrelle takes	هذا الملف أكبر مما يقبله Quatrelle
+	This file isn't on the server any more	هذا الملف لم يعد موجودًا على الخادم
+	Too many files are going up or down: wait for one to end	هناك ملفات كثيرة قيد النقل: انتظر انتهاء أحدها
+	{name} was saved	تم حفظ {name}

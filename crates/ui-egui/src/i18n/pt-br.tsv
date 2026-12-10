@@ -3410,3 +3410,15 @@ kind	Home	Residencial
 	By Talk	Pelo Talk
 	Reply with a Talk conversation, its link above your message	Responder com uma conversa do Talk, com o link acima da sua mensagem
 	Reply by Talk	Responder pelo Talk
+	A file of that name is on the server already	Já existe um arquivo com esse nome no servidor
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	Não é possível compartilhar arquivos em uma conversa de outro servidor: o Talk deste servidor não permite
+	Nextcloud can't be reached right now	O Nextcloud está inacessível no momento
+	Open the link in the browser	Abrir o link no navegador
+	The file couldn't be read	Não foi possível ler o arquivo
+	The file couldn't be saved on this computer	Não foi possível salvar o arquivo neste computador
+	The file couldn't be sent or saved: try again later	Não foi possível enviar ou salvar o arquivo: tente novamente mais tarde
+	There isn't enough room on the server	Não há espaço suficiente no servidor
+	This file is bigger than Quatrelle takes	Este arquivo é maior do que o Quatrelle aceita
+	This file isn't on the server any more	Este arquivo não está mais no servidor
+	Too many files are going up or down: wait for one to end	Há arquivos demais em transferência: aguarde o fim de um deles
+	{name} was saved	{name} foi salvo

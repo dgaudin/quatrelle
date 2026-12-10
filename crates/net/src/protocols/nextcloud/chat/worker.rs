@@ -33,6 +33,7 @@ use quatrelle_model::pim::talk::{Event, Job, MAX_ROOMS, TalkInvitation, TalkRoom
 use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
+use super::files::Wanted;
 use super::outbox::OutRecord;
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
@@ -125,6 +126,9 @@ pub(crate) struct Deps {
     pub(crate) connect: Connect,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) timing: Timing,
+    /// Where a file opened without a place chosen is saved, when it isn't the user's folder of
+    /// files handed to other apps (the tests').
+    pub(crate) files_dir: Option<std::path::PathBuf>,
 }
 
 /// What the loop is handed.
@@ -202,6 +206,8 @@ pub(crate) struct Worker {
     pub(super) invite_count: u32,
     pub(super) poll: Option<Poll>,
     pub(super) polls: Arc<AtomicUsize>,
+    /// The files going up or down.
+    pub(super) transfers: Arc<AtomicUsize>,
     pub(super) poll_gen: u64,
     pub(super) poll_next: Duration,
     /// More is waiting than a turn does.
@@ -249,6 +255,7 @@ impl Worker {
             invite_count: 0,
             poll: None,
             polls: Arc::new(AtomicUsize::new(0)),
+            transfers: Arc::new(AtomicUsize::new(0)),
             poll_gen: 0,
             poll_next: Duration::ZERO,
             again: false,
@@ -451,15 +458,8 @@ impl Worker {
             }
             Job::Create { ask, name, .. } => self.create_job(ask, &name),
             Job::Invitation { id, accept, .. } => self.invitation_job(id, accept),
-            // The files are served by their own worker (a later task): said, not dropped.
-            Job::Download { ask, .. } => {
-                let result = Err("Files aren't available yet".to_string());
-                self.emit(Event::Downloaded { account: self.account.clone(), ask, result });
-            }
-            Job::Attach { ask, .. } => {
-                let error = Some("Files aren't available yet".to_string());
-                self.emit(Event::Attached { account: self.account.clone(), ask, error });
-            }
+            Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
+            Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
         }
         true
     }

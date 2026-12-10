@@ -9,7 +9,7 @@
 
 use quatrelle_engine::model::NextcloudCaps;
 use quatrelle_engine::model::pim::talk::{self, TalkInvitation, TalkRoom, row_id};
-use quatrelle_engine::model::pim::teams::{ChatMessage, Preview, Sender};
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, Preview, Sender};
 
 use super::super::*;
 use super::{para, said, words};
@@ -305,5 +305,179 @@ fn reply_by_talk_is_in_the_ribbon_only_with_talk() {
     signed_in(&mut a, "sample");
     frame(&ctx, &mut a, vec![]);
     assert!(has(&mut a), "an account with Talk");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The file dialogs asked for and the places a file was opened with the system's app; the dialog
+/// answers when the test says so.
+#[derive(Default)]
+struct Desk {
+    asked: Vec<crate::FileAsk>,
+    answer: Option<Vec<std::path::PathBuf>>,
+    opened: Vec<std::path::PathBuf>,
+}
+
+struct Desktop(Rc<RefCell<Desk>>);
+
+impl crate::Services for Desktop {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, path: &std::path::Path) -> Result<(), String> {
+        self.0.borrow_mut().opened.push(path.to_path_buf());
+        Ok(())
+    }
+    fn ask_file(&mut self, ask: crate::FileAsk) -> bool {
+        self.0.borrow_mut().asked.push(ask);
+        true
+    }
+    fn take_file_answer(&mut self) -> Option<Vec<std::path::PathBuf>> {
+        self.0.borrow_mut().answer.take()
+    }
+}
+
+fn shared(id: &str, name: &str, path: Option<&str>, link: Option<&str>) -> Attachment {
+    Attachment::Shared {
+        id: id.into(),
+        name: name.into(),
+        path: path.map(str::to_string),
+        link: link.map(str::to_string),
+        size: Some(2048),
+        mime: None,
+    }
+}
+
+/// The Talk app with room `r1` open, a desk for its file dialogs, and these files in message 5.
+fn files_app(name: &str, files: Vec<Attachment>) -> (MailApp, std::path::PathBuf, Shared<Job>, Rc<RefCell<Desk>>) {
+    let (mut a, dir, jobs) = talk_app(name);
+    let desk = Rc::new(RefCell::new(Desk::default()));
+    a.services = Box::new(Desktop(desk.clone()));
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    open(&mut a, "r1");
+    let bob = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
+    let m = ChatMessage { attachments: files, ..from("r1", 5, bob, "Here it is") };
+    messages(&mut a, "r1", vec![m]);
+    (a, dir, jobs, desk)
+}
+
+fn click_text(ctx: &egui::Context, a: &mut MailApp, text: &str) {
+    let size = egui::vec2(SIZE.0 as f32, SIZE.1 as f32);
+    let shapes = frame_shapes(ctx, a, vec![], size);
+    let at = text_at(&shapes, text).unwrap_or_else(|| panic!("{text:?} on screen"));
+    click_at(ctx, a, at, 1, size);
+}
+
+/// A file shared in a room is a card with its name, its size, "Open" and "Save as…" when it is on
+/// the user's server, and the link alone when it isn't; Open asks `talk.download`.
+#[test]
+fn a_shared_file_is_a_card_with_open_and_save_as() {
+    let files = vec![
+        shared("9", "plan.pdf", Some("/Talk/plan.pdf"), Some("https://cloud.example/f/9")),
+        shared("8", "far.pdf", None, Some("https://cloud.example/f/8")),
+    ];
+    let (mut a, dir, jobs, _) = files_app("talk-card", files);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    for wanted in ["plan.pdf", "far.pdf", "2 KB", "Open", "Save as…", "Open in browser", "Open the link in the browser"] {
+        assert!(rect_of(&shown, wanted).is_some(), "{wanted:?} in {shown:?}");
+    }
+    assert_eq!(shown.iter().filter(|(t, _)| t == "Open").count(), 1, "only the file on the user's server: {shown:?}");
+    assert_eq!(shown.iter().filter(|(t, _)| t == "Save as…").count(), 1);
+    jobs.borrow_mut().clear();
+    click_text(&ctx, &mut a, "Open");
+    let asked = jobs
+        .borrow()
+        .iter()
+        .any(|j| matches!(j, Job::Talk { job: talk::Job::Download { room, path, to: None, .. } } if room == "r1" && path == "/Talk/plan.pdf"));
+    assert!(asked, "{:?}", jobs.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Save as… asks the system's Save dialog under the file's name made safe, then `talk.download`
+/// with the place chosen; nothing is asked before the answer.
+#[test]
+fn save_as_asks_for_a_place_then_downloads_there() {
+    let files = vec![shared("9", "../plan.pdf", Some("/Talk/plan.pdf"), None)];
+    let (mut a, dir, jobs, desk) = files_app("talk-save-as", files);
+    let ctx = egui::Context::default();
+    let _ = texts(&ctx, &mut a);
+    jobs.borrow_mut().clear();
+    click_text(&ctx, &mut a, "Save as…");
+    assert_eq!(desk.borrow().asked, [crate::FileAsk::Save("plan.pdf".into())]);
+    assert!(jobs.borrow().is_empty(), "nothing before the answer");
+    let to = dir.join("chosen.pdf");
+    desk.borrow_mut().answer = Some(vec![to.clone()]);
+    frame(&ctx, &mut a, vec![]);
+    let asked = jobs
+        .borrow()
+        .iter()
+        .any(|j| matches!(j, Job::Talk { job: talk::Job::Download { to: Some(t), .. } } if std::path::Path::new(t) == to.as_path()));
+    assert!(asked, "{:?}", jobs.borrow());
+    // The worker says it saved it there: said, not opened.
+    std::fs::write(&to, "x").unwrap();
+    let ask = jobs.borrow().iter().find_map(|j| match j {
+        Job::Talk { job: talk::Job::Download { ask, .. } } => Some(*ask),
+        _ => None,
+    });
+    a.session.apply(talk_event(talk::Event::Downloaded {
+        account: "sample".into(),
+        ask: ask.unwrap(),
+        result: Ok(to.to_string_lossy().into_owned()),
+    }));
+    frame(&ctx, &mut a, vec![]);
+    assert!(
+        a.session.notices.iter().any(|n| n.text == "../plan.pdf was saved"),
+        "{:?}",
+        a.session.notices.iter().map(|n| &n.text).collect::<Vec<_>>()
+    );
+    assert!(desk.borrow().opened.is_empty(), "nothing opened");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A failed download is said in the interface's own words, never the server's.
+#[test]
+fn a_download_that_failed_is_said_in_fixed_words() {
+    let (mut a, dir, jobs, _) = files_app("talk-failed", vec![shared("9", "plan.pdf", Some("/Talk/plan.pdf"), None)]);
+    let ctx = egui::Context::default();
+    let _ = texts(&ctx, &mut a);
+    let words =
+        ["This file is bigger than Quatrelle takes", "Nextcloud answered with an error (503)", "The file couldn't be sent or saved: try again later"];
+    for (said, shown) in [
+        ("This file is bigger than Quatrelle takes", words[0]),
+        ("Nextcloud answered 503: <script>evil</script>", words[1]),
+        ("http://evil.example/ stole it", words[2]),
+    ] {
+        click_text(&ctx, &mut a, "Open");
+        let ask = jobs.borrow().iter().rev().find_map(|j| match j {
+            Job::Talk { job: talk::Job::Download { ask, .. } } => Some(*ask),
+            _ => None,
+        });
+        a.session.apply(talk_event(talk::Event::Downloaded { account: "sample".into(), ask: ask.unwrap_or(0), result: Err(said.into()) }));
+        frame(&ctx, &mut a, vec![]);
+        assert!(a.session.notices.iter().any(|n| n.text == shown), "{shown}: {:?}", a.session.notices.iter().map(|n| &n.text).collect::<Vec<_>>());
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The paperclip is in a Talk room's box; the files picked are shared with `talk.attach`, each
+/// put on the user's server by the worker, and none goes with the next message as a chip.
+#[test]
+fn the_paperclip_shares_the_files_picked_in_a_talk_room() {
+    let (mut a, dir, jobs, desk) = files_app("talk-paperclip", vec![]);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "Write a message").is_some(), "{shown:?}");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "notes").unwrap();
+    jobs.borrow_mut().clear();
+    a.act(crate::Action::Teams(crate::conversations::TeamsAct::Attach { chat: row_id("sample", "r1") }));
+    assert_eq!(desk.borrow().asked, [crate::FileAsk::Attach], "the system's dialog opened");
+    desk.borrow_mut().answer = Some(vec![file.clone()]);
+    frame(&ctx, &mut a, vec![]);
+    let attached = jobs.borrow().iter().any(
+        |j| matches!(j, Job::Talk { job: talk::Job::Attach { room, file: f, .. } } if room == "r1" && std::path::Path::new(f) == file.as_path()),
+    );
+    assert!(attached, "{:?}", jobs.borrow());
+    assert!(a.ui.conversations.drafts.values().all(|d| d.parts.is_empty()), "nothing waits as a chip");
     let _ = std::fs::remove_dir_all(dir);
 }

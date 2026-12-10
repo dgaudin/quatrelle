@@ -25,6 +25,12 @@ pub const MAX_OBJECTS: usize = 64;
 pub const MAX_SERVERS: usize = 8;
 /// The longest name (room, file, user) kept.
 pub const MAX_NAME: usize = 255;
+/// The most a file shared in a room is taken when downloaded: 512 MiB.
+pub const FILE_MAX_DOWNLOAD: u64 = 512 << 20;
+/// The most a file put on the user's Nextcloud to be shared in a room can be: 100 MiB.
+pub const FILE_MAX_UPLOAD: u64 = 100 << 20;
+/// What is said of a conversation of another server whose files can't be shared from here.
+pub const FILES_FEDERATED: &str = "Files can't be shared in a conversation on another server: this server's Talk doesn't allow it";
 
 /// Whether this could be a room's token: ASCII letters and digits, 1 to 64 of them.
 pub fn valid_token(t: &str) -> bool {

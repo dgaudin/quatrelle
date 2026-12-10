@@ -20,8 +20,10 @@ use crate::imap::base64;
 use crate::oauth::unpct;
 
 mod talk;
+mod webdav;
 
 pub use talk::{Chat, ChatRoom, Invitation, Message};
+pub use webdav::Files;
 
 /// The login the server knows the user by.
 pub const LOGIN: &str = "ana";
@@ -124,6 +126,8 @@ pub struct Data {
     pub accept_bearer: bool,
     /// Talk's chat.
     pub chat: Chat,
+    /// The user's files.
+    pub dav: Files,
     /// Headers the answer to the request being served carries besides the usual ones.
     pub headers_out: Vec<(String, String)>,
 }
@@ -190,7 +194,7 @@ impl Data {
             target: target.into(),
             headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
             authorization: get("authorization").map(digest),
-            form: if target.contains("/apps/spreed/") { talk::form_pairs(body) } else { Vec::new() },
+            form: if target.contains("/apps/spreed/") || target.contains("/files_sharing/") { talk::form_pairs(body) } else { Vec::new() },
         });
         self.headers_out.clear();
         let path = target.split('?').next().unwrap_or_default();
@@ -205,6 +209,12 @@ impl Data {
             ("POST", "/index.php/login/v2") => return self.flow(),
             ("POST", "/login/v2/poll") => return self.poll(body),
             _ => {}
+        }
+        if Data::is_files(path) {
+            if self.who(get("Authorization")) != Who::App {
+                return (401, Value::Null);
+            }
+            return self.files_call(method, path, body);
         }
         if !path.starts_with("/ocs/v2.php/") {
             return (404, json!({"message": "Page not found"}));
@@ -223,6 +233,7 @@ impl Data {
             return self.chat_call(method, path, target, body);
         }
         match (method, path) {
+            ("POST", "/ocs/v2.php/apps/files_sharing/api/v1/shares") if who == Who::App => self.share(body),
             ("GET", "/ocs/v2.php/core/getapppassword") => match who {
                 Who::Typed if self.two_factor => ocs(401, json!({})),
                 Who::Typed => ocs(200, json!({"apppassword": APP_PASSWORD})),

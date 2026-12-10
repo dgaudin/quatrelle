@@ -378,7 +378,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         };
         let focused = ui.is_enabled() && ui.memory(|m| m.has_focus(id));
         // A screenshot pasted goes with the message (an edit takes none): the window writes it.
-        if focused && d.editing.is_none() && view.can.attach {
+        if focused && d.editing.is_none() && view.can.attach && view.service == Service::Teams {
             for png in ui.input(|i| attach::pasted(&i.events)) {
                 acts.push(Action::Teams(TeamsAct::Paste { chat: chat.to_string(), png }));
             }

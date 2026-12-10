@@ -21,6 +21,8 @@ use quatrelle_engine::{TeamsOpen, TeamsSaved, teams_open};
 use super::*;
 use crate::conversations::TeamsAct;
 
+/// The most files picked for a Talk conversation that are sent at once.
+const TALK_FILES_AT_ONCE: usize = 8;
 /// The most characters of a name said in a notice.
 const NAME_MAX: usize = 80;
 
@@ -48,10 +50,34 @@ impl MailApp {
             TeamsAct::Attach { chat } => {
                 let again = Action::Teams(TeamsAct::Attach { chat: chat.clone() });
                 if let Some(paths) = self.file_answer(FileAsk::Attach, again) {
-                    conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
+                    if self.session.talk_chats.row(&chat).is_some() {
+                        self.talk_attach(&paths);
+                    } else {
+                        conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
+                    }
+                }
+            }
+            TeamsAct::SaveShared { message, attachment, name } => {
+                let again = Action::Teams(TeamsAct::SaveShared { message: message.clone(), attachment: attachment.clone(), name: name.clone() });
+                let suggested = quatrelle_engine::mime::sanitize_filename(&name);
+                if let Some(to) = self.file_answer_one(FileAsk::Save(suggested), again) {
+                    let params = json!({"message": message, "attachment": attachment, "to": to.to_string_lossy()});
+                    if let Err(e) = self.session.run("talk.download", &params) {
+                        self.session.notice(e.to_string(), true);
+                    }
                 }
             }
             TeamsAct::Paste { chat, png } => conversations::add_picture(conversations::draft(&mut self.ui.conversations, &chat), &png),
+        }
+    }
+
+    /// The files picked for a Talk conversation, each put on the user's Nextcloud and shared in the
+    /// open room (`talk.attach`), at most [`TALK_FILES_AT_ONCE`] at a time; what can't be is said.
+    fn talk_attach(&mut self, paths: &[std::path::PathBuf]) {
+        for path in paths.iter().take(TALK_FILES_AT_ONCE) {
+            if let Err(e) = self.session.run("talk.attach", &json!({"path": path.to_string_lossy()})) {
+                self.session.notice(e.to_string(), true);
+            }
         }
     }
 

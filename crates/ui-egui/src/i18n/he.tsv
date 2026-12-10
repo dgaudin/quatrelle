@@ -3406,3 +3406,15 @@ kind	Home	בית
 	By Talk	דרך Talk
 	Reply with a Talk conversation, its link above your message	מענה בשיחת Talk, הקישור שלה מעל ההודעה שלכם
 	Reply by Talk	מענה דרך Talk
+	A file of that name is on the server already	קובץ בשם הזה כבר נמצא בשרת
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	אי אפשר לשתף קבצים בשיחה בשרת אחר: ה-Talk של השרת הזה אינו מאפשר זאת
+	Nextcloud can't be reached right now	Nextcloud אינו זמין כרגע
+	Open the link in the browser	פתיחת הקישור בדפדפן
+	The file couldn't be read	לא ניתן היה לקרוא את הקובץ
+	The file couldn't be saved on this computer	לא ניתן היה לשמור את הקובץ במחשב הזה
+	The file couldn't be sent or saved: try again later	לא ניתן היה לשלוח או לשמור את הקובץ: נסו שוב מאוחר יותר
+	There isn't enough room on the server	אין מספיק מקום בשרת
+	This file is bigger than Quatrelle takes	הקובץ הזה גדול ממה ש-Quatrelle מקבל
+	This file isn't on the server any more	הקובץ הזה כבר אינו בשרת
+	Too many files are going up or down: wait for one to end	יותר מדי קבצים בהעברה: המתינו לסיום אחד מהם
+	{name} was saved	{name} נשמר

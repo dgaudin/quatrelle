@@ -47,6 +47,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("talk.mailLink", "Send the link by mail", MODULE, mail_link)
             .params(r#"{"intro"?: string (the sentence before the link)} → {"compose": number}; a new mail with the open conversation's link (nothing is sent)"#)
             .when(|s| s.talk_unavailable().or_else(|| s.talk_chats.open.is_none().then_some("open a conversation first"))),
+        CommandSpec::new("talk.download", "Open or save a shared file", MODULE, download)
+            .params(r#"{"message": string (a message of the open conversation), "attachment": string (its shared file's id), "to"?: string (a full path to save it at; without it, it is opened with the system's app)} → {"asked": bool}"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.attach", "Share a file", MODULE, attach)
+            .params(r#"{"path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in the open conversation)} → {"ask": number}"#)
+            .when(ready)
+            .asks(),
         CommandSpec::new("talk.accept", "Accept an invitation", MODULE, accept)
             .params(r#"{"account": string, "id": number (an invitation waiting)}"#)
             .when(ready)
@@ -117,6 +125,16 @@ fn new_with_mail(s: &mut Session, v: &Value) -> CmdResult {
 
 fn reply_by_talk(s: &mut Session, v: &Value) -> CmdResult {
     let ask = s.talk_reply_by_talk(p::str(v, "intro"), p::str(v, "untitled"))?;
+    Ok(json!({"ask": ask}))
+}
+
+fn download(s: &mut Session, v: &Value) -> CmdResult {
+    let asked = s.talk_download(p::req_str(v, "message")?, p::req_str(v, "attachment")?, p::str(v, "to"))?;
+    Ok(json!({"asked": asked.is_some()}))
+}
+
+fn attach(s: &mut Session, v: &Value) -> CmdResult {
+    let ask = s.talk_attach_file(p::req_str(v, "path")?)?;
     Ok(json!({"ask": ask}))
 }
 

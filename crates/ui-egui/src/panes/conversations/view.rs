@@ -35,6 +35,8 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.link",
     "talk.joinCall",
     "talk.create",
+    "talk.download",
+    "talk.attach",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
@@ -107,14 +109,14 @@ impl Abilities {
         meetings: true,
     };
 
-    /// What Talk offers in this delivery: reading and writing words (files come with
-    /// `talk.attach`), and opening its call on the server's page.
+    /// What Talk offers: reading and writing words, files shared both ways (`talk.attach`,
+    /// `talk.download`), and opening its call on the server's page.
     pub(crate) const TALK: Abilities = Abilities {
         react: false,
         edit: false,
         delete: false,
         mention: false,
-        attach: false,
+        attach: true,
         new_chat: false,
         presence: false,
         search: false,

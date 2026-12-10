@@ -27,8 +27,10 @@ use super::announce::{Announcer, TeamsAnnouncement};
 
 mod apply;
 mod commands;
+mod files;
 mod mail;
 
+pub use files::{TalkSaved, TalkSavedHow};
 pub(crate) use mail::After;
 
 /// What the module says when no account's Nextcloud server can chat.
@@ -98,6 +100,8 @@ pub struct TalkChats {
     /// The message the open room was last marked read up to (row id, message id).
     marked: Option<(String, i64)>,
     announcer: Announcer,
+    /// The files going down and up.
+    files: files::Files,
 }
 
 /// How bad a status is, for the module to show the worst.

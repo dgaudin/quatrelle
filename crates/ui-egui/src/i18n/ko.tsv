@@ -3409,3 +3409,15 @@ kind	Home	집
 	By Talk	Talk로
 	Reply with a Talk conversation, its link above your message	Talk 대화로 답장합니다. 링크가 메시지 위에 들어갑니다
 	Reply by Talk	Talk로 답장
+	A file of that name is on the server already	같은 이름의 파일이 이미 서버에 있습니다
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	다른 서버의 대화에서는 파일을 공유할 수 없습니다. 이 서버의 Talk에서 허용하지 않습니다
+	Nextcloud can't be reached right now	지금은 Nextcloud에 연결할 수 없습니다
+	Open the link in the browser	브라우저에서 링크 열기
+	The file couldn't be read	파일을 읽을 수 없습니다
+	The file couldn't be saved on this computer	이 컴퓨터에 파일을 저장할 수 없습니다
+	The file couldn't be sent or saved: try again later	파일을 보내거나 저장할 수 없습니다. 나중에 다시 시도하세요
+	There isn't enough room on the server	서버에 공간이 부족합니다
+	This file is bigger than Quatrelle takes	이 파일은 Quatrelle이 받는 크기를 넘습니다
+	This file isn't on the server any more	이 파일은 더 이상 서버에 없습니다
+	Too many files are going up or down: wait for one to end	전송 중인 파일이 너무 많습니다. 하나가 끝날 때까지 기다리세요
+	{name} was saved	{name}을(를) 저장했습니다

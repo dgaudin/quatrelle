@@ -3409,3 +3409,15 @@ kind	Home	Casa
 	By Talk	Con Talk
 	Reply with a Talk conversation, its link above your message	Rispondi con una conversazione Talk, il suo link sopra il tuo messaggio
 	Reply by Talk	Rispondi con Talk
+	A file of that name is on the server already	Sul server c'è già un file con questo nome
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	I file non possono essere condivisi in una conversazione di un altro server: il Talk di questo server non lo consente
+	Nextcloud can't be reached right now	Nextcloud non è raggiungibile in questo momento
+	Open the link in the browser	Apri il link nel browser
+	The file couldn't be read	Impossibile leggere il file
+	The file couldn't be saved on this computer	Impossibile salvare il file su questo computer
+	The file couldn't be sent or saved: try again later	Impossibile inviare o salvare il file: riprova più tardi
+	There isn't enough room on the server	Sul server non c'è spazio sufficiente
+	This file is bigger than Quatrelle takes	Questo file è più grande di quanto Quatrelle accetti
+	This file isn't on the server any more	Questo file non è più sul server
+	Too many files are going up or down: wait for one to end	Troppi file in trasferimento: attendi la fine di uno
+	{name} was saved	{name} è stato salvato

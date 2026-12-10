@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The user's files on their Nextcloud, over WebDAV (`<base>/remote.php/dav/files/<user>/<path>`),
+//! and a file shared in a Talk conversation ([`Nextcloud::talk_share`]).
+//!
+//! What is hostile here: a path, a name and a size come from the server or from a message.
+//! * A path is refused unless it is made of plain segments (no `..`, no `.`, no empty one, no
+//!   control character, no backslash), at most [`MAX_PATH`] bytes; each segment is encoded.
+//! * A download is at most [`MAX_DOWNLOAD`] bytes: its `Content-Length` is looked at before a byte
+//!   is read, and the bytes are counted as they come whatever it said (a body with no length, or a
+//!   longer one, is cut at the cap). A file that went wrong, or past the cap, is removed.
+//! * What is written is the user's alone (0600), under a name made safe with `sanitize_filename`,
+//!   never over a file that was there (a numbered name instead, ` (2)` up to ` (99)`).
+//! * Nothing follows a redirect with the app password: a redirected download is refused.
+//! * An upload is at most [`MAX_UPLOAD`] bytes and never replaces a file (`If-None-Match: *`).
+//! * Every transfer has a time limit for the whole of it, so a server that trickles can't hold a
+//!   thread. The log names the request and the status, never a path or a name.
+
+use std::cell::Cell;
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use quatrelle_mime::sanitize_filename;
+use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::valid_token;
+
+use super::*;
+use crate::stream::{self, Stream};
+
+mod folders;
+
+pub use folders::{FEDERATED_FILES, attachment_folder};
+
+/// The most a download takes: 512 MiB.
+pub const MAX_DOWNLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_DOWNLOAD;
+/// The most an upload takes: 100 MiB.
+pub const MAX_UPLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_UPLOAD;
+/// How long a whole transfer may take.
+const TRANSFER_WITHIN: Duration = Duration::from_secs(30 * 60);
+/// The longest answer read to a request that carries no file (a listing of one name).
+const MAX_DAV_ANSWER: usize = 1 << 20;
+/// The longest path taken, in bytes.
+const MAX_PATH: usize = 4096;
+/// The longest segment of a path taken, in bytes (what file systems take).
+const MAX_SEGMENT: usize = 255;
+/// A name taken is tried again with ` (2)` up to ` (99)`.
+pub const NUMBERED_MAX: u32 = 99;
+
+/// The segments of `path` (the user's, from their root, a leading `/` allowed), when each is plain.
+pub(crate) fn dav_segments(path: &str) -> Result<Vec<&str>, NextcloudError> {
+    let refused = || NextcloudError::Failed("This file's place on the server can't be used".into());
+    let rel = path.strip_prefix('/').unwrap_or(path);
+    if rel.is_empty() || path.len() > MAX_PATH || path.chars().any(char::is_control) {
+        return Err(refused());
+    }
+    let segments: Vec<&str> = rel.split('/').collect();
+    if segments.iter().any(|s| s.is_empty() || *s == "." || *s == ".." || s.len() > MAX_SEGMENT || s.contains('\\')) {
+        return Err(refused());
+    }
+    Ok(segments)
+}
+
+impl Nextcloud {
+    /// The address of `path` among the user's files.
+    fn dav_url(&self, path: &str) -> Result<String, NextcloudError> {
+        let (login, _) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        let mut url = format!("{}/remote.php/dav/files/{}", self.base, pct(login));
+        for segment in dav_segments(path)? {
+            url.push('/');
+            url.push_str(&pct(segment));
+        }
+        Ok(url)
+    }
+
+    /// A request to the user's files, signed in; `within` is the time it may take.
+    fn dav_request(&self, method: &str, url: &str, max: usize) -> Result<Request, NextcloudError> {
+        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        let mut req = Request::get(url, max).header("Authorization", &basic(login, password));
+        req.method = method.into();
+        Ok(req)
+    }
+
+    /// Whether `path` is there (`PROPFIND` of itself alone).
+    pub fn dav_exists(&self, path: &str) -> Result<bool, NextcloudError> {
+        let req = self.dav_request("PROPFIND", &self.dav_url(path)?, MAX_DAV_ANSWER)?.header("Depth", "0");
+        let r = self.send(&req, "webdav look")?;
+        match r.status {
+            200 | 207 => Ok(true),
+            404 => Ok(false),
+            _ => Err(dav_error(&r)),
+        }
+    }
+
+    /// The folder `path` made (`MKCOL`); one that is there already is as good.
+    pub fn dav_mkcol(&self, path: &str) -> Result<(), NextcloudError> {
+        let req = self.dav_request("MKCOL", &self.dav_url(path)?, MAX_DAV_ANSWER)?;
+        let r = self.send(&req, "webdav folder")?;
+        match r.status {
+            200..=299 | 405 => Ok(()),
+            _ => Err(dav_error(&r)),
+        }
+    }
+
+    /// The file `from` put at `path`, at most `max` bytes (and [`MAX_UPLOAD`] at the most), never
+    /// over a file that is there. [`NextcloudError::TooBig`] past the cap, before it is read whole.
+    pub fn dav_put(&self, path: &str, from: &Path, max: u64) -> Result<(), NextcloudError> {
+        let url = self.dav_url(path)?;
+        let max = max.min(MAX_UPLOAD);
+        let unreadable = |e: io::Error| NextcloudError::Failed(format!("The file couldn't be read: {}", e.kind()));
+        let file = File::open(from).map_err(unreadable)?;
+        let meta = file.metadata().map_err(unreadable)?;
+        if !meta.is_file() {
+            return Err(NextcloudError::Failed("This isn't a file".into()));
+        }
+        if meta.len() > max {
+            return Err(NextcloudError::TooBig);
+        }
+        // Read at most one byte more than the cap: a file that grew since is too big as well.
+        let mut body = Vec::new();
+        file.take(max.saturating_add(1)).read_to_end(&mut body).map_err(unreadable)?;
+        if u64::try_from(body.len()).unwrap_or(u64::MAX) > max {
+            return Err(NextcloudError::TooBig);
+        }
+        let mut req = self
+            .dav_request("PUT", &url, MAX_DAV_ANSWER)?
+            .header("Content-Type", "application/octet-stream")
+            .header("If-None-Match", "*")
+            .header("Content-Length", &body.len().to_string());
+        // The request writes a length of its own when there is a body: not twice.
+        if !body.is_empty() {
+            req.headers.retain(|(k, _)| !k.eq_ignore_ascii_case("Content-Length"));
+        }
+        req.body = body;
+        let r = self.send_in(&req, "webdav upload", TRANSFER_WITHIN)?;
+        match r.status {
+            200..=299 => Ok(()),
+            412 => Err(NextcloudError::Failed("A file of that name is on the server already".into())),
+            _ => Err(dav_error(&r)),
+        }
+    }
+
+    /// The file at `path` saved as `to` (made, or emptied, readable by the user alone): its size.
+    /// At most `max` bytes ([`MAX_DOWNLOAD`] at the most), else [`NextcloudError::TooBig`] and
+    /// nothing is left at `to`.
+    pub fn dav_get(&self, path: &str, to: &Path, max: u64) -> Result<u64, NextcloudError> {
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        private(&mut options);
+        let file = options.open(to).map_err(unwritable)?;
+        mark_from_internet(to);
+        self.fetch(path, file, to, max)
+    }
+
+    /// The file at `path` saved in `dir` under `name` made safe, with a number when that is taken
+    /// ([`NUMBERED_MAX`]), never over a file there: where it was saved.
+    pub fn dav_get_in(&self, path: &str, dir: &Path, name: &str, max: u64) -> Result<PathBuf, NextcloudError> {
+        let (file, at) = create_beside(dir, name).map_err(unwritable)?;
+        mark_from_internet(&at);
+        self.fetch(path, file, &at, max)?;
+        Ok(at)
+    }
+
+    /// The body of the file at `path` into `file` (at `at`, removed if the transfer fails).
+    fn fetch(&self, path: &str, file: File, at: &Path, max: u64) -> Result<u64, NextcloudError> {
+        let mut partial = Partial(Some(at.to_path_buf()));
+        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD))?;
+        partial.0 = None;
+        Ok(got)
+    }
+
+    fn stream_to(&self, path: &str, file: File, max: u64) -> Result<u64, NextcloudError> {
+        let url_text = self.dav_url(path)?;
+        let url = Url::parse(&url_text).map_err(failed)?;
+        let origin = url.origin();
+        let until = Instant::now().checked_add(TRANSFER_WITHIN).ok_or_else(|| NextcloudError::Failed("No time for a download".into()))?;
+        let sock = stream::tcp_within(&url.host, url.port, until).map_err(failed)?;
+        let mut s = if url.https {
+            stream::tls_within(sock, &url.host, until).map_err(failed)?
+        } else {
+            Stream::PlainWithin(stream::Timed::new(sock, until))
+        };
+        let req = self.dav_request("GET", &url_text, usize::try_from(max).unwrap_or(usize::MAX))?;
+        let (too_big, written) = (Cell::new(false), Cell::new(0u64));
+        let got = http::exchange_into(&mut s, &req, &url, |head: &Response| {
+            if head.status != 200 {
+                return Ok(None);
+            }
+            let said = head.header("Content-Length").and_then(|l| l.trim().parse::<u64>().ok());
+            if said.is_some_and(|n| n > max) {
+                too_big.set(true);
+                return Err(NetError::Protocol("a file past its cap".into()));
+            }
+            Ok(Some(Counted { file, max, written: &written, too_big: &too_big }))
+        });
+        match got {
+            Ok(head) if head.status == 200 => {
+                log::info!("nextcloud: webdav download at {origin}, app password: HTTP 200, {} bytes", written.get());
+                Ok(written.get())
+            }
+            Ok(head) => {
+                log::info!("nextcloud: webdav download at {origin}, app password: HTTP {}", head.status);
+                let answer = Response { status: head.status, headers: head.headers, body: Vec::new(), head_at: None, url: None };
+                Err(match answer.status {
+                    301 | 302 | 303 | 307 | 308 => NextcloudError::Failed("Nextcloud sent the download elsewhere; it wasn't followed".into()),
+                    _ => dav_error(&answer),
+                })
+            }
+            Err(e) => {
+                log::info!("nextcloud: webdav download at {origin} failed: {e}");
+                Err(match &e {
+                    _ if too_big.get() => NextcloudError::TooBig,
+                    NetError::Protocol(m) if m.starts_with("the download is larger") => NextcloudError::TooBig,
+                    e => failed_download(e),
+                })
+            }
+        }
+    }
+
+    /// The file at `path` shared in the conversation `token` (`shareType=10`), saying
+    /// `reference` so that its message can be found again.
+    pub fn talk_share(&self, token: &str, path: &str, reference: &str) -> Result<(), NextcloudError> {
+        if !valid_token(token) {
+            return Err(NextcloudError::Failed("not a Talk conversation".into()));
+        }
+        let place = format!("/{}", dav_segments(path)?.join("/"));
+        let fields = [("shareType", "10"), ("shareWith", token), ("path", place.as_str()), ("referenceId", reference)];
+        match self.ocs("POST", "apps/files_sharing/api/v1/shares", &fields, WITHIN) {
+            Ok(_) => Ok(()),
+            Err(NextcloudError::Refused { status: 413, .. }) => Err(NextcloudError::TooBig),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Where a body goes: the file, its bytes counted, and not one past `max` written.
+struct Counted<'a> {
+    file: File,
+    max: u64,
+    written: &'a Cell<u64>,
+    too_big: &'a Cell<bool>,
+}
+
+impl Write for Counted<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let after = self.written.get().saturating_add(u64::try_from(buf.len()).unwrap_or(u64::MAX));
+        if after > self.max {
+            self.too_big.set(true);
+            return Err(io::Error::other("a file past its cap"));
+        }
+        let n = self.file.write(buf)?;
+        self.written.set(self.written.get().saturating_add(u64::try_from(n).unwrap_or(u64::MAX)));
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+/// The file being written: removed unless it is kept (a failure, the cap, a panic).
+struct Partial(Option<PathBuf>);
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        if let Some(path) = self.0.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Readable by the user alone, where that means something.
+fn private(options: &mut OpenOptions) {
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(options, 0o600);
+    #[cfg(not(unix))]
+    let _ = options;
+}
+
+/// A new file in `dir` for `name` (made safe), numbered when taken, never over what is there
+/// (`create_new`), readable by the user alone.
+fn create_beside(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
+    let safe = sanitize_filename(name);
+    for n in 1..=NUMBERED_MAX {
+        let path = dir.join(numbered(&safe, n));
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        private(&mut options);
+        match options.open(&path) {
+            Ok(file) => return Ok((file, path)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "every numbered name is taken"))
+}
+
+/// `name` with ` (n)` before its extension, from 2 on; the cut keeps it a safe name.
+pub(crate) fn numbered(name: &str, n: u32) -> String {
+    if n < 2 {
+        return name.to_string();
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 16 && ext.bytes().all(|b| b.is_ascii_alphanumeric()) => (stem, format!(".{ext}")),
+        _ => (name, String::new()),
+    };
+    let tail = format!(" ({n}){ext}");
+    let room = 180usize.saturating_sub(tail.chars().count());
+    let stem: String = stem.chars().take(room).collect();
+    sanitize_filename(&format!("{stem}{tail}"))
+}
+
+/// Windows' mark that a file came from the internet, set before a byte is written (Office opens it
+/// in Protected View). Best effort; nothing elsewhere.
+fn mark_from_internet(path: &Path) {
+    if cfg!(windows) {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        let _ = std::fs::write(stream, "[ZoneTransfer]\nZoneId=3\n");
+    }
+}
+
+fn unwritable(e: io::Error) -> NextcloudError {
+    let why = if e.kind() == io::ErrorKind::AlreadyExists { "every numbered name is taken" } else { "it can't be written there" };
+    NextcloudError::Failed(format!("The file couldn't be saved: {why}"))
+}
+
+/// A download that stopped: the network, or what is wrong with the file.
+fn failed_download(e: &NetError) -> NextcloudError {
+    match e {
+        NetError::Io(io) if io.kind() == io::ErrorKind::Other => NextcloudError::Failed("The file couldn't be saved".into()),
+        NetError::Io(_) | NetError::Closed(_) | NetError::Tls(_) => NextcloudError::Network(e.to_string()),
+        e => NextcloudError::Failed(e.to_string()),
+    }
+}
+
+/// Why the user's files said no: 401 a sign-in to make again, 404 a file that isn't there, 413 too
+/// big, 507 no room, 429 and 503 busy; the rest by status (a WebDAV answer is XML: none of its
+/// words are kept).
+fn dav_error(r: &Response) -> NextcloudError {
+    match r.status {
+        401 => NextcloudError::SignIn,
+        413 => NextcloudError::TooBig,
+        429 | 503 => NextcloudError::Busy { retry_after: r.header("Retry-After").and_then(|v| v.trim().parse::<u64>().ok()).map(|n| n.min(3600)) },
+        404 => NextcloudError::Refused { status: 404, message: "This file isn't on the server".into() },
+        409 => NextcloudError::Refused { status: 409, message: "A folder is missing on the server".into() },
+        423 => NextcloudError::Refused { status: 423, message: "The file is locked on the server".into() },
+        507 => NextcloudError::Refused { status: 507, message: "There isn't enough room on the server".into() },
+        status => NextcloudError::Refused { status, message: status.to_string() },
+    }
+}
+
+#[cfg(test)]
+mod tests;

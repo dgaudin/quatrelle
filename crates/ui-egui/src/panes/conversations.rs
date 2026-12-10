@@ -54,8 +54,20 @@ pub(crate) use writing::{paste_into, pasted_dir};
 /// (`png`, the picture egui handed over, encoded).
 #[derive(Clone, Debug)]
 pub enum TeamsAct {
-    Attach { chat: String },
-    Paste { chat: String, png: Vec<u8> },
+    Attach {
+        chat: String,
+    },
+    Paste {
+        chat: String,
+        png: Vec<u8>,
+    },
+    /// A file shared in a Talk conversation, to be saved where the user says: the system's Save
+    /// dialog, then `talk.download`.
+    SaveShared {
+        message: String,
+        attachment: String,
+        name: String,
+    },
 }
 
 /// What Conversations keeps between frames.

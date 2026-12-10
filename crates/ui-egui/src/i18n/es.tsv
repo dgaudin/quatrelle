@@ -3411,3 +3411,15 @@ kind	Home	Particular
 	By Talk	Por Talk
 	Reply with a Talk conversation, its link above your message	Responder con una conversación de Talk, con su enlace sobre su mensaje
 	Reply by Talk	Responder por Talk
+	A file of that name is on the server already	Ya hay un archivo con ese nombre en el servidor
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	No se pueden compartir archivos en una conversación de otro servidor: el Talk de este servidor no lo permite
+	Nextcloud can't be reached right now	Nextcloud no está accesible en este momento
+	Open the link in the browser	Abrir el enlace en el navegador
+	The file couldn't be read	No se pudo leer el archivo
+	The file couldn't be saved on this computer	No se pudo guardar el archivo en este equipo
+	The file couldn't be sent or saved: try again later	No se pudo enviar ni guardar el archivo: inténtelo de nuevo más tarde
+	There isn't enough room on the server	No hay espacio suficiente en el servidor
+	This file is bigger than Quatrelle takes	Este archivo es más grande de lo que Quatrelle acepta
+	This file isn't on the server any more	Este archivo ya no está en el servidor
+	Too many files are going up or down: wait for one to end	Hay demasiados archivos en transferencia: espere a que termine alguno
+	{name} was saved	{name} se ha guardado

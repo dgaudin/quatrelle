@@ -3407,3 +3407,15 @@ kind	Home	自宅
 	By Talk	Talk で
 	Reply with a Talk conversation, its link above your message	Talk の会話で返信します。リンクはメッセージの上に入ります
 	Reply by Talk	Talk で返信
+	A file of that name is on the server already	その名前のファイルは既にサーバーにあります
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	別のサーバーの会話ではファイルを共有できません。このサーバーのTalkが許可していません
+	Nextcloud can't be reached right now	現在Nextcloudに接続できません
+	Open the link in the browser	リンクをブラウザーで開く
+	The file couldn't be read	ファイルを読み取れませんでした
+	The file couldn't be saved on this computer	このコンピューターにファイルを保存できませんでした
+	The file couldn't be sent or saved: try again later	ファイルを送信または保存できませんでした。後でもう一度お試しください
+	There isn't enough room on the server	サーバーの空き容量が足りません
+	This file is bigger than Quatrelle takes	このファイルはQuatrelleが受け付ける大きさを超えています
+	This file isn't on the server any more	このファイルはもうサーバーにありません
+	Too many files are going up or down: wait for one to end	転送中のファイルが多すぎます。どれかが終わるまでお待ちください
+	{name} was saved	{name} を保存しました

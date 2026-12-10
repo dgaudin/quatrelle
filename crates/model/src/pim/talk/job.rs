@@ -32,8 +32,10 @@ pub enum Job {
     Create { account: String, ask: u64, name: String },
     /// Accept or decline an invitation; answered by [`Event::Answered`].
     Invitation { account: String, id: i64, accept: bool },
-    /// Save the file at `path` on the server to `to`; answered by [`Event::Downloaded`].
-    Download { account: String, ask: u64, path: String, to: String, size: Option<u64> },
+    /// Save the file at `path` on the user's server (shared in `room`, called `name`, `size` bytes
+    /// by what the message says) to `to`, or, without it, to the folder of files handed to other
+    /// apps under its own name; answered by [`Event::Downloaded`] with where it was saved.
+    Download { account: String, ask: u64, room: String, path: String, name: String, to: Option<String>, size: Option<u64> },
     /// Share the local file `file` in `room`; answered by [`Event::Attached`].
     Attach { account: String, room: String, ask: u64, file: String },
 }

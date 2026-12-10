@@ -216,6 +216,8 @@ pub enum NextcloudError {
     Gone,
     /// The message is longer than the server takes (413).
     TooLong,
+    /// A file is bigger than Quatrelle takes (or than the server does: 413).
+    TooBig,
     /// The server asks to wait (429, 503): for this many seconds, when it says.
     Busy {
         retry_after: Option<u64>,
@@ -232,6 +234,7 @@ impl std::fmt::Display for NextcloudError {
             NextcloudError::Network(text) | NextcloudError::Failed(text) => f.write_str(text),
             NextcloudError::Gone => f.write_str("This conversation is no longer there"),
             NextcloudError::TooLong => f.write_str("This message is longer than the server takes"),
+            NextcloudError::TooBig => f.write_str("This file is bigger than Quatrelle takes"),
             NextcloudError::Busy { .. } => f.write_str("The Nextcloud server is busy; try again in a moment"),
         }
     }

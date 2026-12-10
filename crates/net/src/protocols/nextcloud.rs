@@ -23,9 +23,11 @@ use crate::http::{self, Request, Response, Url, form, pct};
 
 mod chat;
 mod talk;
+mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, rooms_of, talk_reference};
+pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
 /// The longest status (`status.php`) read.
 const MAX_STATUS: usize = 16 << 10;

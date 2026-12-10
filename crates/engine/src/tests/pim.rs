@@ -15,6 +15,7 @@ mod printing;
 mod server_cards;
 mod talk;
 mod talk_chats;
+mod talk_files;
 mod talk_mail;
 mod teams;
 

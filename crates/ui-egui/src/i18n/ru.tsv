@@ -3411,3 +3411,15 @@ kind	Home	Домашний
 	By Talk	Через Talk
 	Reply with a Talk conversation, its link above your message	Ответить беседой Talk, её ссылка будет над вашим сообщением
 	Reply by Talk	Ответить через Talk
+	A file of that name is on the server already	Файл с таким именем уже есть на сервере
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	Нельзя делиться файлами в беседе на другом сервере: Talk этого сервера этого не позволяет
+	Nextcloud can't be reached right now	Nextcloud сейчас недоступен
+	Open the link in the browser	Открыть ссылку в браузере
+	The file couldn't be read	Не удалось прочитать файл
+	The file couldn't be saved on this computer	Не удалось сохранить файл на этом компьютере
+	The file couldn't be sent or saved: try again later	Не удалось отправить или сохранить файл: повторите попытку позже
+	There isn't enough room on the server	На сервере недостаточно места
+	This file is bigger than Quatrelle takes	Этот файл больше, чем принимает Quatrelle
+	This file isn't on the server any more	Этого файла больше нет на сервере
+	Too many files are going up or down: wait for one to end	Слишком много файлов передаётся: дождитесь завершения одного из них
+	{name} was saved	{name} сохранён

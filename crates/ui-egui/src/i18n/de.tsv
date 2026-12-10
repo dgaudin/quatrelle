@@ -3411,3 +3411,15 @@ kind	Home	Privat
 	By Talk	Per Talk
 	Reply with a Talk conversation, its link above your message	Mit einer Talk-Unterhaltung antworten, ihr Link steht über Ihrer Nachricht
 	Reply by Talk	Per Talk antworten
+	A file of that name is on the server already	Eine Datei mit diesem Namen liegt schon auf dem Server
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	Dateien können in einer Unterhaltung auf einem anderen Server nicht geteilt werden: Das Talk dieses Servers erlaubt es nicht
+	Nextcloud can't be reached right now	Nextcloud ist gerade nicht erreichbar
+	Open the link in the browser	Link im Browser öffnen
+	The file couldn't be read	Die Datei konnte nicht gelesen werden
+	The file couldn't be saved on this computer	Die Datei konnte auf diesem Computer nicht gespeichert werden
+	The file couldn't be sent or saved: try again later	Die Datei konnte nicht gesendet oder gespeichert werden: Versuchen Sie es später erneut
+	There isn't enough room on the server	Auf dem Server ist nicht genug Platz
+	This file is bigger than Quatrelle takes	Diese Datei ist größer, als Quatrelle annimmt
+	This file isn't on the server any more	Diese Datei ist nicht mehr auf dem Server
+	Too many files are going up or down: wait for one to end	Zu viele Dateien werden übertragen: Warten Sie, bis eine fertig ist
+	{name} was saved	{name} wurde gespeichert

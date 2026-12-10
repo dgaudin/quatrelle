@@ -78,7 +78,7 @@ fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clo
     let sink = events.clone();
     let emit: Emit = Arc::new(move |e| sink.lock().unwrap().push(e));
     let (tx, rx) = mpsc::channel();
-    let d = Deps { store: store.clone(), emit, connect, clock: clock.clone(), timing: timing() };
+    let d = Deps { store: store.clone(), emit, connect, clock: clock.clone(), timing: timing(), files_dir: None };
     let (w, _) = Worker::new(d, ACCOUNT, base, user, tx).unwrap();
     let mut h = Harness { w, rx, events, clock, server, store };
     h.w.begin();
@@ -535,12 +535,98 @@ fn an_invitation_is_listed_and_answered() {
     h.settle();
     let events = h.take();
     assert!(events.iter().any(|e| matches!(e, Event::Rooms { invitations, .. } if invitations.is_empty())), "{events:?}");
-    // A room made, and the files not yet served.
+    // A room made.
     h.job(Job::Create { account: ACCOUNT.into(), ask: 7, name: "Plan B".into() });
     assert!(h.take().iter().any(|e| matches!(e, Event::Created { ask: 7, created: Ok(c), .. } if !c.token.is_empty())));
-    h.job(Job::Download { account: ACCOUNT.into(), ask: 8, path: "/a".into(), to: "/b".into(), size: None });
-    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 9, file: "/c".into() });
-    let events = h.take();
-    assert!(events.iter().any(|e| matches!(e, Event::Downloaded { ask: 8, result: Err(_), .. })));
-    assert!(events.iter().any(|e| matches!(e, Event::Attached { ask: 9, error: Some(_), .. })));
+}
+
+/// What the thread of a transfer says, waited for (it runs on its own thread).
+fn heard(h: &Harness, wanted: impl Fn(&Event) -> bool) -> Event {
+    for _ in 0..500 {
+        let mut events = h.events.lock().unwrap();
+        if let Some(i) = events.iter().position(&wanted) {
+            return events.remove(i);
+        }
+        drop(events);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the transfer never ended");
+}
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("quatrelle-talk-files-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn with_files(token: &str) -> Harness {
+    let server = Arc::new(fake_nextcloud::serve(Data {
+        chat: Chat { caps: true, rooms: vec![ChatRoom::new(token, "Budget", 2)], ..Chat::default() },
+        ..Data::default()
+    }));
+    {
+        let mut data = server.data.lock().unwrap();
+        data.dav.folders.insert("/Talk".into());
+        data.dav.files.insert("/Talk/plan.txt".into(), "the plan".into());
+    }
+    let connect = connecting(&server);
+    let base = server.base.clone();
+    let mut h = harness_with(Store::memory(), Some(server), connect, Moved::new(), &base, "ana");
+    h.settle();
+    h.take();
+    h
+}
+
+#[test]
+fn a_shared_file_is_saved_where_asked_or_in_the_folder_for_other_apps() {
+    let mut h = with_files("abc123");
+    let dir = temp("download");
+    h.w.d.files_dir = Some(dir.clone());
+    let asked = |ask, room: &str, to: Option<String>, size| Job::Download {
+        account: ACCOUNT.into(),
+        ask,
+        room: room.into(),
+        path: "/Talk/plan.txt".into(),
+        name: "../plan.txt".into(),
+        to,
+        size,
+    };
+    let download = |ask, to: Option<String>, _: &str| asked(ask, "abc123", to, Some(8));
+    h.job(download(1, None, "../plan.txt"));
+    let Event::Downloaded { result: Ok(at), .. } = heard(&h, |e| matches!(e, Event::Downloaded { ask: 1, .. })) else { panic!("saved") };
+    assert_eq!(std::path::Path::new(&at), dir.join("plan.txt"));
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), "the plan");
+    // Where the user chose, as it is; a place that isn't a full path is refused.
+    let chosen = dir.join("mine.txt");
+    h.job(download(2, Some(chosen.to_string_lossy().into_owned()), "x"));
+    let Event::Downloaded { result: Ok(at), .. } = heard(&h, |e| matches!(e, Event::Downloaded { ask: 2, .. })) else { panic!("saved") };
+    assert_eq!(std::path::Path::new(&at), chosen);
+    h.job(download(3, Some("relative.txt".into()), "x"));
+    assert!(h.take().iter().any(|e| matches!(e, Event::Downloaded { ask: 3, result: Err(_), .. })));
+    // A size said past the cap isn't asked for; a room not listed is gone.
+    h.job(asked(4, "abc123", None, Some(MAX_DOWNLOAD + 1)));
+    assert!(h.take().iter().any(|e| matches!(e, Event::Downloaded { ask: 4, result: Err(w), .. } if w.contains("bigger"))));
+    h.job(asked(5, "nope1234", None, None));
+    assert!(h.take().iter().any(|e| matches!(e, Event::Downloaded { ask: 5, result: Err(_), .. })));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_local_file_is_put_and_shared_through_the_worker() {
+    let mut h = with_files("abc123");
+    let dir = temp("attach");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "notes").unwrap();
+    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 9, file: file.to_string_lossy().into_owned() });
+    let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 9, .. })) else { panic!("attached") };
+    assert_eq!(error, None);
+    assert_eq!(h.routes_matching("/shares"), ["POST /ocs/v2.php/apps/files_sharing/api/v1/shares"]);
+    // A file that isn't there is said, and a room that isn't listed is gone.
+    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 10, file: dir.join("none").to_string_lossy().into_owned() });
+    let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 10, .. })) else { panic!("attached") };
+    assert!(error.is_some());
+    h.job(Job::Attach { account: ACCOUNT.into(), room: "nope1234".into(), ask: 11, file: file.to_string_lossy().into_owned() });
+    assert!(h.take().iter().any(|e| matches!(e, Event::Attached { ask: 11, error: Some(_), .. })));
+    let _ = std::fs::remove_dir_all(&dir);
 }

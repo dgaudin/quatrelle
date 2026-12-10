@@ -70,7 +70,7 @@ impl Pool {
         let sink = self.sink.clone();
         let emit: worker::Emit = Arc::new(move |event| sink.emit(Event::Talk { event }));
         let clock: Arc<dyn Clock> = Arc::new(System::new());
-        let deps = Deps { store: self.store.clone(), emit, connect, clock, timing: Timing::default() };
+        let deps = Deps { store: self.store.clone(), emit, connect, clock, timing: Timing::default(), files_dir: None };
         let lock = self.talk_locks.entry(account.clone()).or_default().clone();
         let (handle, work) = worker::start(deps, &account, &base, user, lock);
         if let Err(e) = self.own_thread("talk", work) {

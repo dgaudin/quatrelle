@@ -50,8 +50,8 @@ impl Session {
             }
             E::Created { ask, created, .. } => self.talk_made(&account, ask, created),
             E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
-            // Files come with a later part of the module.
-            E::Downloaded { .. } | E::Attached { .. } => {}
+            E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
+            E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
         }
     }
 

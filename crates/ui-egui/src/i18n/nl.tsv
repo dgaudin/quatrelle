@@ -3407,3 +3407,15 @@ kind	Home	Privé
 	By Talk	Via Talk
 	Reply with a Talk conversation, its link above your message	Antwoorden met een Talk-gesprek, de link boven uw bericht
 	Reply by Talk	Antwoorden via Talk
+	A file of that name is on the server already	Er staat al een bestand met die naam op de server
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	Bestanden kunnen niet worden gedeeld in een gesprek op een andere server: de Talk van deze server staat het niet toe
+	Nextcloud can't be reached right now	Nextcloud is op dit moment niet bereikbaar
+	Open the link in the browser	Link openen in de browser
+	The file couldn't be read	Het bestand kon niet worden gelezen
+	The file couldn't be saved on this computer	Het bestand kon niet op deze computer worden opgeslagen
+	The file couldn't be sent or saved: try again later	Het bestand kon niet worden verzonden of opgeslagen: probeer het later opnieuw
+	There isn't enough room on the server	Er is niet genoeg ruimte op de server
+	This file is bigger than Quatrelle takes	Dit bestand is groter dan Quatrelle accepteert
+	This file isn't on the server any more	Dit bestand staat niet meer op de server
+	Too many files are going up or down: wait for one to end	Er worden te veel bestanden overgedragen: wacht tot er een klaar is
+	{name} was saved	{name} is opgeslagen

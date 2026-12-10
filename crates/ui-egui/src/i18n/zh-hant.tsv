@@ -3422,3 +3422,15 @@ kind	Home	住家
 	By Talk	透過 Talk
 	Reply with a Talk conversation, its link above your message	以 Talk 對話回覆，連結放在郵件內容上方
 	Reply by Talk	透過 Talk 回覆
+	A file of that name is on the server already	伺服器上已有同名檔案
+	Files can't be shared in a conversation on another server: this server's Talk doesn't allow it	無法在另一台伺服器的對話中共用檔案：此伺服器的 Talk 不允許
+	Nextcloud can't be reached right now	目前無法連線到 Nextcloud
+	Open the link in the browser	在瀏覽器中開啟連結
+	The file couldn't be read	無法讀取該檔案
+	The file couldn't be saved on this computer	無法在此電腦上儲存該檔案
+	The file couldn't be sent or saved: try again later	無法傳送或儲存該檔案：請稍後再試
+	There isn't enough room on the server	伺服器上的空間不足
+	This file is bigger than Quatrelle takes	此檔案超出了 Quatrelle 接受的大小
+	This file isn't on the server any more	此檔案已不在伺服器上
+	Too many files are going up or down: wait for one to end	正在傳輸的檔案過多：請等待其中一個完成
+	{name} was saved	{name} 已儲存

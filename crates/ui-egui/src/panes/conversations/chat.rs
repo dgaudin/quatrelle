@@ -47,6 +47,7 @@ mod hover;
 mod outgoing;
 mod parts;
 mod reactions;
+mod shared;
 mod text;
 
 /// How near the top (in points) the chat is scrolled for the page before to be asked for.
@@ -668,6 +669,7 @@ fn bubble(
                 });
                 parts::pictures(p, c, ui, m, acts);
                 files::files(p, ui, m, width - 20.0, acts);
+                shared::cards(p, ui, m, width - 20.0, acts);
                 parts::cards(p, ui, m, acts);
             });
         });

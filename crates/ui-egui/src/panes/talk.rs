@@ -25,6 +25,7 @@ use crate::{Action, Services, UiState, widgets};
 mod bar;
 mod list;
 pub(crate) mod new;
+mod saved;
 
 pub(crate) use list::list;
 
@@ -56,6 +57,7 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
     if let Some(why) = s.take_talk_error() {
         s.notice(why_text(&why), true);
     }
+    saved::handle(s, services);
     if let Some(due) = s.talk_next_announcement() {
         ctx.request_repaint_after(conversations::repaint_in(due, s.clock.now));
     }
