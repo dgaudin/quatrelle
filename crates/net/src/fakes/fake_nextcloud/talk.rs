@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The fake Nextcloud's Talk chat: rooms with their messages, the long poll (it never waits more
+//! than [`Chat::wait_ms`], so a test never sleeps), a send (idempotent by `referenceId`, 413 past
+//! the server's length), the read marker, invitations of other servers, a room that is gone, a
+//! lobby (412), and a 429 on demand.
+
+use super::*;
+
+/// The path every chat call starts with.
+const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
+
+/// A message of a room, as Talk gives it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Message {
+    pub id: i64,
+    pub actor_type: String,
+    pub actor_id: String,
+    pub actor_name: String,
+    /// Seconds since 1970.
+    pub timestamp: i64,
+    pub text: String,
+    pub parameters: Value,
+    /// A system message's kind (`conversation_created`), empty for a comment.
+    pub system: String,
+    pub reference: String,
+}
+
+impl Message {
+    /// A comment of a user of the server.
+    pub fn said(id: i64, actor: &str, text: &str) -> Message {
+        Message {
+            id,
+            actor_type: "users".into(),
+            actor_id: actor.into(),
+            actor_name: actor.into(),
+            timestamp: 1_793_520_000 + id,
+            text: text.into(),
+            parameters: json!([]),
+            system: String::new(),
+            reference: String::new(),
+        }
+    }
+
+    fn json(&self, token: &str) -> Value {
+        json!({
+            "id": self.id, "token": token, "actorType": self.actor_type, "actorId": self.actor_id,
+            "actorDisplayName": self.actor_name, "timestamp": self.timestamp, "message": self.text,
+            "messageParameters": self.parameters, "systemMessage": self.system,
+            "messageType": if self.system.is_empty() { "comment" } else { "system" }, "referenceId": self.reference,
+        })
+    }
+}
+
+/// A room with its messages.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChatRoom {
+    pub token: String,
+    pub name: String,
+    pub kind: i64,
+    /// The server a federated room is on, empty for a room of this one.
+    pub remote: String,
+    pub lobby: bool,
+    /// The room was removed: every call about it is 404.
+    pub gone: bool,
+    pub last_read: i64,
+    pub messages: Vec<Message>,
+}
+
+impl ChatRoom {
+    pub fn new(token: &str, name: &str, kind: i64) -> ChatRoom {
+        ChatRoom { token: token.into(), name: name.into(), kind, ..ChatRoom::default() }
+    }
+
+    fn last_activity(&self) -> i64 {
+        self.messages.iter().map(|m| m.timestamp).max().unwrap_or(0)
+    }
+
+    fn json(&self) -> Value {
+        let last = self.messages.iter().max_by_key(|m| m.id);
+        let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
+        let mut room = json!({
+            "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": 0,
+            "hasCall": false, "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read,
+            "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
+            "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),
+        });
+        if !self.remote.is_empty() {
+            room["remoteServer"] = json!(self.remote);
+        }
+        room
+    }
+}
+
+/// An invitation to a room of another server.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Invitation {
+    pub id: i64,
+    pub server: String,
+    pub room: String,
+    pub inviter: String,
+    pub remote_token: String,
+}
+
+/// What the fake keeps of Talk's chat.
+pub struct Chat {
+    /// The capabilities say the chat can be used (and a few more).
+    pub caps: bool,
+    /// The longest message taken, in characters.
+    pub max_length: usize,
+    pub rooms: Vec<ChatRoom>,
+    pub invitations: Vec<Invitation>,
+    /// Given as `X-Nextcloud-Talk-Modified-Before`, when not 0.
+    pub modified_before: i64,
+    /// How many calls, first, are answered 429 (`Retry-After: 7`).
+    pub busy: usize,
+    /// How long a wait with nothing new lasts, in milliseconds, whatever the timeout asked.
+    pub wait_ms: u64,
+    /// The next send is kept but its answer is lost: the connection closes.
+    pub lose_next_send: bool,
+    /// The list of rooms redirects to this address.
+    pub redirect_rooms_to: Option<String>,
+    /// The id of the next message.
+    pub next_message: i64,
+}
+
+impl Default for Chat {
+    fn default() -> Chat {
+        Chat {
+            caps: false,
+            max_length: 32_000,
+            rooms: Vec::new(),
+            invitations: Vec::new(),
+            modified_before: 0,
+            busy: 0,
+            wait_ms: 0,
+            lose_next_send: false,
+            redirect_rooms_to: None,
+            next_message: 1_000,
+        }
+    }
+}
+
+/// The parameters of a request: its query, then its form.
+fn params(target: &str, body: &[u8]) -> Vec<(String, String)> {
+    let query = target.split_once('?').map_or("", |(_, q)| q);
+    let form = String::from_utf8_lossy(body);
+    query.split('&').chain(form.split('&')).filter_map(|kv| kv.split_once('=')).map(|(k, v)| (unpct(k), unpct(&v.replace('+', " ")))).collect()
+}
+
+fn field<'a>(sent: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    sent.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+}
+
+pub(super) fn form_pairs(body: &[u8]) -> Vec<(String, String)> {
+    params("", body)
+}
+
+pub(super) fn form_json(body: &[u8]) -> Value {
+    Value::Object(params("", body).into_iter().map(|(k, v)| (k, Value::String(v))).collect())
+}
+
+impl Data {
+    /// Whether this path is Talk's chat (and not the conversations of an appointment).
+    pub(super) fn is_chat(method: &str, path: &str) -> bool {
+        path.starts_with(&format!("{SPREED}v1/")) || (method == "GET" && path == format!("{SPREED}v4/room"))
+    }
+
+    /// A call to Talk's chat.
+    pub(super) fn chat_call(&mut self, method: &str, path: &str, target: &str, body: &[u8]) -> (u16, Value) {
+        if self.chat.busy > 0 {
+            self.chat.busy -= 1;
+            self.headers_out.push(("Retry-After".into(), "7".into()));
+            return ocs(429, json!({}));
+        }
+        let rest = path.strip_prefix(SPREED).unwrap_or_default();
+        let parts: Vec<&str> = rest.split('/').collect();
+        let sent = params(target, body);
+        let get = |name: &str| field(&sent, name);
+        match (method, parts.as_slice()) {
+            ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince")),
+            ("GET", ["v1", "federation", "invitation"]) => {
+                let all: Vec<Value> = self.chat.invitations.iter().map(invitation_json).collect();
+                ocs(200, json!(all))
+            }
+            (_, ["v1", "federation", "invitation", id]) => self.answer_invitation(method, id),
+            (_, ["v1", "chat", token, rest @ ..]) => {
+                let Some(at) = self.chat.rooms.iter().position(|r| r.token == *token && !r.gone) else { return ocs(404, json!({})) };
+                match (method, rest) {
+                    ("GET", []) => self.receive(at, &sent),
+                    ("POST", []) => self.send(at, &sent),
+                    ("POST", ["read"]) => {
+                        let last = get("lastReadMessage").and_then(|n| n.parse().ok()).unwrap_or(0);
+                        self.chat.rooms[at].last_read = last;
+                        ocs(200, json!([]))
+                    }
+                    _ => ocs(405, json!({})),
+                }
+            }
+            _ => ocs(405, json!({})),
+        }
+    }
+
+    fn rooms_list(&mut self, since: Option<&str>) -> (u16, Value) {
+        if let Some(to) = self.chat.redirect_rooms_to.clone() {
+            self.headers_out.push(("Location".into(), format!("{to}{SPREED}v4/room?format=json")));
+            return (302, Value::Null);
+        }
+        let since: i64 = since.and_then(|s| s.parse().ok()).unwrap_or(-1);
+        let rooms: Vec<Value> = self.chat.rooms.iter().filter(|r| !r.gone && r.last_activity() > since).map(ChatRoom::json).collect();
+        if self.chat.modified_before != 0 {
+            self.headers_out.push(("X-Nextcloud-Talk-Modified-Before".into(), self.chat.modified_before.to_string()));
+        }
+        self.headers_out.push(("X-Nextcloud-Talk-Federation-Invites".into(), self.chat.invitations.len().to_string()));
+        ocs(200, json!(rooms))
+    }
+
+    fn receive(&mut self, at: usize, sent: &[(String, String)]) -> (u16, Value) {
+        let get = |name: &str| field(sent, name);
+        let room = &self.chat.rooms[at];
+        if room.lobby {
+            return ocs(412, json!({}));
+        }
+        let number = |name: &str| get(name).and_then(|n| n.parse::<i64>().ok());
+        let limit = usize::try_from(number("limit").unwrap_or(100).clamp(1, 200)).unwrap_or(100);
+        let known = number("lastKnownMessageId").unwrap_or(0);
+        let mut sorted: Vec<&Message> = room.messages.iter().collect();
+        sorted.sort_by_key(|m| m.id);
+        if get("lookIntoFuture") == Some("1") {
+            let fresh: Vec<&Message> = sorted.into_iter().filter(|m| m.id > known).take(limit).collect();
+            let Some(last) = fresh.last().map(|m| m.id) else {
+                std::thread::sleep(std::time::Duration::from_millis(self.chat.wait_ms));
+                return (304, Value::Null);
+            };
+            self.headers_out.push(("X-Chat-Last-Given".into(), last.to_string()));
+            return ocs(200, json!(fresh.iter().map(|m| m.json(&room.token)).collect::<Vec<_>>()));
+        }
+        // History: the newest first, those before `lastKnownMessageId` when it is given.
+        let older: Vec<&Message> = sorted.into_iter().rev().filter(|m| known == 0 || m.id < known).take(limit).collect();
+        if let Some(oldest) = older.last() {
+            self.headers_out.push(("X-Chat-Last-Given".into(), oldest.id.to_string()));
+        }
+        ocs(200, json!(older.iter().map(|m| m.json(&room.token)).collect::<Vec<_>>()))
+    }
+
+    fn send(&mut self, at: usize, sent: &[(String, String)]) -> (u16, Value) {
+        let get = |name: &str| field(sent, name);
+        let text = get("message").unwrap_or_default().to_string();
+        let reference = get("referenceId").unwrap_or_default().to_string();
+        if text.chars().count() > self.chat.max_length {
+            return ocs(413, json!({}));
+        }
+        let token = self.chat.rooms[at].token.clone();
+        if let Some(m) = self.chat.rooms[at].messages.iter().find(|m| !reference.is_empty() && m.reference == reference) {
+            return ocs(200, m.json(&token));
+        }
+        self.chat.next_message += 1;
+        let mut message = Message::said(self.chat.next_message, LOGIN, &text);
+        message.reference = reference;
+        let json = message.json(&token);
+        self.chat.rooms[at].messages.push(message);
+        if std::mem::take(&mut self.chat.lose_next_send) {
+            return (0, Value::Null);
+        }
+        ocs(201, json)
+    }
+
+    fn answer_invitation(&mut self, method: &str, id: &str) -> (u16, Value) {
+        let Some(at) = id.parse::<i64>().ok().and_then(|id| self.chat.invitations.iter().position(|i| i.id == id)) else {
+            return ocs(404, json!({}));
+        };
+        let invitation = self.chat.invitations.remove(at);
+        match method {
+            "POST" => {
+                let mut room = ChatRoom::new(&invitation.remote_token, &invitation.room, 2);
+                room.remote = invitation.server;
+                let json = room.json();
+                self.chat.rooms.push(room);
+                ocs(200, json)
+            }
+            "DELETE" => ocs(200, json!([])),
+            _ => ocs(405, json!({})),
+        }
+    }
+}
+
+fn invitation_json(i: &Invitation) -> Value {
+    json!({
+        "id": i.id, "state": 0, "remoteServerUrl": i.server, "remoteToken": i.remote_token, "roomName": i.room,
+        "inviterDisplayName": i.inviter, "inviterCloudId": format!("{}@{}", i.inviter, i.server),
+    })
+}

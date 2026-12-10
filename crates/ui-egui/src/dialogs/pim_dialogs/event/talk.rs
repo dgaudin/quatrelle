@@ -194,6 +194,8 @@ pub(crate) fn error_text(e: &NextcloudError) -> String {
         )
         .to_string(),
         NextcloudError::Network(why) | NextcloudError::Failed(why) => crate::i18n::error(why),
+        // The chat's own cases: the chat screen says them in its words.
+        other => crate::i18n::error(&other.to_string()),
     }
 }
 

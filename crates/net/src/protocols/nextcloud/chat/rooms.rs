@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Talk's rooms: the list, read as hostile JSON, and a public room made.
+
+use quatrelle_model::pim::talk::{MAX_NAME, MAX_ROOMS, TalkCreated, TalkRoom, call_link, kind_of};
+use quatrelle_model::pim::teams::Preview;
+
+use super::messages::message_of;
+use super::*;
+
+/// The rooms of an answer, and what the server said beside them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Rooms {
+    pub rooms: Vec<TalkRoom>,
+    /// The `modifiedSince` of the next ask (the server's `X-Nextcloud-Talk-Modified-Before`).
+    pub modified_before: Option<i64>,
+    /// How many invitations from other servers wait (`X-Nextcloud-Talk-Federation-Invites`).
+    pub invitations: u32,
+}
+
+impl Nextcloud {
+    /// The user's rooms, those changed since `since` (seconds) when it is given.
+    /// `status_update`: the call may show the user as online (Talk's default).
+    pub fn talk_rooms(&self, since: Option<i64>, status_update: bool) -> Result<Rooms, NextcloudError> {
+        let since = since.map(|s| s.max(0).to_string());
+        let mut fields = Vec::new();
+        if let Some(since) = &since {
+            fields.push(("modifiedSince", since.as_str()));
+        }
+        if !status_update {
+            fields.push(("noStatusUpdate", "1"));
+        }
+        let r = self.ocs("GET", "apps/spreed/api/v4/room", &fields, WITHIN)?;
+        let header = |name: &str| r.header(name).and_then(|v| v.trim().parse::<i64>().ok());
+        let rooms = if r.status == 200 { rooms_of(&r.body)? } else { Vec::new() };
+        Ok(Rooms {
+            rooms,
+            modified_before: header("X-Nextcloud-Talk-Modified-Before").filter(|n| *n >= 0),
+            invitations: u32::try_from(header("X-Nextcloud-Talk-Federation-Invites").unwrap_or(0).max(0)).unwrap_or(u32::MAX),
+        })
+    }
+
+    /// Make a public room named `name`: its guests come in by the link.
+    pub fn talk_create_public(&self, name: &str) -> Result<TalkCreated, NextcloudError> {
+        let given: String = name.chars().filter(|c| !c.is_control()).take(MAX_NAME).collect();
+        if given.trim().is_empty() {
+            return Err(NextcloudError::Failed("A conversation needs a name".into()));
+        }
+        let r = self.ocs("POST", "apps/spreed/api/v4/room", &[("roomType", "3"), ("roomName", &given)], WITHIN)?;
+        let data = ocs_data(&r.body)?;
+        let token = text(data.get("token"));
+        if !valid_token(token) {
+            return Err(NextcloudError::Failed("Talk's answer has no usable conversation token".into()));
+        }
+        let named = one_line(text(data.get("displayName")).trim());
+        let name = if named.is_empty() { one_line(&given) } else { named };
+        Ok(TalkCreated { token: token.into(), name, link: call_link(&self.base, token) })
+    }
+}
+
+/// The rooms of a `/room` answer: at most [`MAX_ROOMS`], those without a plain token or of a kind
+/// not shown left out. A fuzz target.
+pub fn rooms_of(body: &[u8]) -> Result<Vec<TalkRoom>, NextcloudError> {
+    let data = ocs_data(body)?;
+    Ok(data.as_array().map(|rooms| rooms.iter().filter_map(room_of).take(MAX_ROOMS).collect()).unwrap_or_default())
+}
+
+fn room_of(v: &Value) -> Option<TalkRoom> {
+    let token = text(v.get("token"));
+    if !valid_token(token) {
+        return None;
+    }
+    let kind = kind_of(int(v.get("type")))?;
+    let shown = [text(v.get("displayName")), text(v.get("name"))].into_iter().map(one_line).find(|n| !n.is_empty()).unwrap_or_default();
+    let preview =
+        v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview { text: one_line(&m.body.plain()), at: m.created, sender: m.sender });
+    Some(TalkRoom {
+        token: token.into(),
+        name: shown,
+        kind,
+        read_only: flag(v.get("readOnly")),
+        call: flag(v.get("hasCall")),
+        federated: !text(v.get("remoteServer")).is_empty(),
+        lobby: flag(v.get("lobbyState")),
+        notification_level: u8::try_from(int(v.get("notificationLevel")).max(0)).unwrap_or(0),
+        last_read: int(v.get("lastReadMessage")).max(0),
+        unread: count(v.get("unreadMessages")),
+        mentioned: flag(v.get("unreadMention")) || flag(v.get("unreadMentionDirect")),
+        last_activity: secs(v.get("lastActivity")),
+        preview,
+    })
+}

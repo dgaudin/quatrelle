@@ -15,13 +15,16 @@ use std::fmt;
 use std::time::Duration;
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::{NextcloudCaps, NextcloudError, same_origin, valid_nextcloud_base};
+use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH, attachments_folder_or_default, same_origin, valid_nextcloud_base};
 use serde_json::Value;
 
 use crate::NetError;
-use crate::http::{self, Request, Response, Url, form};
+use crate::http::{self, Request, Response, Url, form, pct};
 
+mod chat;
 mod talk;
+
+pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, rooms_of, talk_reference};
 
 /// The longest status (`status.php`) read.
 const MAX_STATUS: usize = 16 << 10;
@@ -29,6 +32,8 @@ const MAX_STATUS: usize = 16 << 10;
 const MAX_FLOW: usize = 64 << 10;
 /// The longest OCS answer read but the capabilities.
 const MAX_ANSWER: usize = 64 << 10;
+/// The longest answer of Talk's chat read: a page of messages, or the list of rooms.
+const MAX_CHAT: usize = 8 << 20;
 /// The longest capabilities read: a server with many apps says much.
 const MAX_CAPABILITIES: usize = 256 << 10;
 /// The most kept of the server's words.
@@ -50,6 +55,21 @@ pub struct Nextcloud {
     base: String,
     /// The login and app password it signs in with.
     auth: Option<(String, Secret)>,
+}
+
+/// What an OCS call got: a status the caller reads (2xx, 304, 412), the body, the headers.
+#[derive(Debug)]
+pub struct Answer {
+    pub status: u16,
+    pub body: Vec<u8>,
+    headers: Vec<(String, String)>,
+}
+
+impl Answer {
+    /// A header's value, its name in any case.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
 }
 
 /// A sign-in through the browser under way: the page to open, and where and with what to ask
@@ -117,8 +137,26 @@ impl Nextcloud {
         let data = self.answer(&req, "capabilities")?;
         let features: Vec<&str> =
             data.pointer("/capabilities/spreed/features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
-        let talk = features.contains(&"conversation-v4");
-        Ok(NextcloudCaps { talk, event_rooms: talk && features.contains(&"unbind-conversation"), ..Default::default() })
+        let has = |feature: &str| features.contains(&feature);
+        let talk = has("conversation-v4");
+        let config = data.pointer("/capabilities/spreed/config");
+        let max_length = config
+            .and_then(|c| c.pointer("/chat/max-length"))
+            .and_then(Value::as_u64)
+            .map(|n| u32::try_from(n).unwrap_or(TALK_MAX_LENGTH).clamp(1, TALK_MAX_LENGTH))
+            .unwrap_or(TALK_MAX_LENGTH);
+        let folder = config.and_then(|c| c.pointer("/attachments/folder")).and_then(Value::as_str).unwrap_or_default();
+        Ok(NextcloudCaps {
+            talk,
+            event_rooms: talk && has("unbind-conversation"),
+            chat: talk && has("chat-v2") && has("chat-read-marker"),
+            federation: talk && has("federation-v1"),
+            federated_files: talk && has("federated-shared-items"),
+            keep_notifications: talk && has("chat-keep-notifications"),
+            subfolders: talk && has("conversation-subfolders"),
+            max_length,
+            attachments_folder: attachments_folder_or_default(folder),
+        })
     }
 
     /// Start a sign-in through the browser (Login Flow v2): the page to open and where to poll,
@@ -207,7 +245,7 @@ impl Nextcloud {
 
     /// An OCS request signed in with the app password; [`NextcloudError::SignIn`], and nothing
     /// sent, without one.
-    fn ocs(&self, method: &str, path: &str, body: Option<Value>) -> Result<Request, NextcloudError> {
+    fn ocs_json(&self, method: &str, path: &str, body: Option<Value>) -> Result<Request, NextcloudError> {
         let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
         Ok(self.ocs_as(method, path, body, Some((login, password))))
     }
@@ -228,6 +266,39 @@ impl Nextcloud {
         }
     }
 
+    /// An OCS call signed in with the app password, its `fields` in the address (GET) or the
+    /// body, as a form. 2xx, 304 (nothing new) and 412 (a precondition: a room's lobby) are
+    /// answers; 429 and 503 are [`NextcloudError::Busy`]; the rest is what [`refusal`] makes of
+    /// it. The log names neither the path nor the fields (they carry a room's token).
+    pub(crate) fn ocs(&self, method: &str, path: &str, fields: &[(&str, &str)], within: Duration) -> Result<Answer, NextcloudError> {
+        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
+        let mut body = Vec::new();
+        if method == "GET" {
+            for (k, v) in fields {
+                url.push_str(&format!("&{}={}", pct(k), pct(v)));
+            }
+        } else if !fields.is_empty() {
+            body = form(fields);
+        }
+        let mut req = Request::get(&url, MAX_CHAT).header("OCS-APIRequest", "true").header("Accept", "application/json");
+        req.method = method.into();
+        if !body.is_empty() {
+            req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".into()));
+            req.body = body;
+        }
+        let req = req.header("Authorization", &basic(login, password));
+        let r = self.send_in(&req, "talk chat", within)?;
+        match r.status {
+            200..=299 | 304 | 412 => Ok(Answer { status: r.status, body: r.body, headers: r.headers }),
+            429 | 503 => {
+                let retry_after = r.header("Retry-After").and_then(|v| v.trim().parse::<u64>().ok()).map(|n| n.min(3600));
+                Err(NextcloudError::Busy { retry_after })
+            }
+            _ => Err(refusal(&r)),
+        }
+    }
+
     /// Send an OCS request and read its data; a refusal is an `Err`.
     fn answer(&self, req: &Request, what: &str) -> Result<Value, NextcloudError> {
         let r = self.send(req, what)?;
@@ -240,8 +311,13 @@ impl Nextcloud {
     /// Send a request within [`WITHIN`]; 401 is [`NextcloudError::SignIn`]. The log names the
     /// request (`what`), the server and the status, nothing else.
     fn send(&self, req: &Request, what: &str) -> Result<Response, NextcloudError> {
+        self.send_in(req, what, WITHIN)
+    }
+
+    /// [`send`](Self::send) within `within`.
+    fn send_in(&self, req: &Request, what: &str, within: Duration) -> Result<Response, NextcloudError> {
         let origin = Url::parse(&self.base).map(|u| u.origin()).unwrap_or_default();
-        let r = http::send_within(req, WITHIN).map_err(|e| {
+        let r = http::send_within(req, within).map_err(|e| {
             log::info!("nextcloud: {what} at {origin} failed: {e}");
             failed(e)
         })?;

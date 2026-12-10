@@ -63,6 +63,7 @@ bin = [
     { name = "teams_json", bench = false, test = false, doc = false, path = "fuzz_targets/teams/json.rs" }, # Graph's answers about chats, members, messages and presence, read into the model
     { name = "teams_store", bench = false, test = false, doc = false, path = "fuzz_targets/teams/store.rs" }, # the local copy of the Teams chats, read back as a hostile file
     { name = "talk_text", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_text.rs" }, # a Talk message and its rich objects, read into a chat text
+    { name = "talk_rooms", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_rooms.rs" }, # Talk's rooms, messages and invitations as a server says them
     { name = "teams_index", bench = false, test = false, doc = false, path = "fuzz_targets/teams/index.rs" }, # a chat's search tranche read back, changed, cut and written
     { name = "trust", bench = false, test = false, doc = false, path = "fuzz_targets/trust.rs" }, # the URLs and hosts servers hand out
     { name = "vcard", bench = false, test = false, doc = false, path = "fuzz_targets/vcard.rs" }, # contact cards

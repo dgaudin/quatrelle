@@ -29,7 +29,7 @@ impl Nextcloud {
             body["objectType"] = json!("event");
             body["objectId"] = json!(format!("{}#{}", fields.start, fields.end));
         }
-        let data = self.answer(&self.ocs("POST", ROOM, Some(body))?, "talk create")?;
+        let data = self.answer(&self.ocs_json("POST", ROOM, Some(body))?, "talk create")?;
         let token = data.get("token").and_then(Value::as_str).unwrap_or_default();
         if !valid_talk_token(token) {
             return Err(NextcloudError::Failed("Talk's answer has no usable conversation token".into()));
@@ -46,14 +46,14 @@ impl Nextcloud {
         let renamed = after.title != before.title;
         let moved = (after.start, after.end, after.series) != (before.start, before.end, before.series);
         if renamed || moved {
-            let r = self.send(&self.ocs("DELETE", &format!("{room}/object"), None)?, "talk unbind")?;
+            let r = self.send(&self.ocs_json("DELETE", &format!("{room}/object"), None)?, "talk unbind")?;
             if !r.ok() && !nothing_to_unbind(&r) {
                 return Err(refusal(&r));
             }
         }
         if renamed {
             let body = json!({"roomName": room_name(&after.title)});
-            let r = self.send(&self.ocs("PUT", &room, Some(body))?, "talk rename")?;
+            let r = self.send(&self.ocs_json("PUT", &room, Some(body))?, "talk rename")?;
             if !r.ok() {
                 return Err(refusal(&r));
             }
@@ -63,7 +63,7 @@ impl Nextcloud {
 
     /// Delete a conversation; one already gone (404: deleted by hand, or by Talk itself) is.
     pub fn talk_delete(&self, token: &str) -> Result<(), NextcloudError> {
-        let r = self.send(&self.ocs("DELETE", &room(token)?, None)?, "talk delete")?;
+        let r = self.send(&self.ocs_json("DELETE", &room(token)?, None)?, "talk delete")?;
         if r.ok() || r.status == 404 { Ok(()) } else { Err(refusal(&r)) }
     }
 }

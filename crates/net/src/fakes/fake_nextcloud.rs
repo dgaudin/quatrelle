@@ -19,6 +19,10 @@ use serde_json::{Value, json};
 use crate::imap::base64;
 use crate::oauth::unpct;
 
+mod talk;
+
+pub use talk::{Chat, ChatRoom, Invitation, Message};
+
 /// The login the server knows the user by.
 pub const LOGIN: &str = "ana";
 /// The user's own password (the directory's), which a person types.
@@ -42,6 +46,8 @@ pub struct Call {
     pub headers: Vec<(String, String)>,
     /// A digest of its `Authorization` (never the value itself): which sign-in it showed.
     pub authorization: Option<u64>,
+    /// The form of a request to Talk (no secret in it), decoded.
+    pub form: Vec<(String, String)>,
 }
 
 impl Call {
@@ -116,6 +122,10 @@ pub struct Data {
     pub revoked: bool,
     /// [`BEARER`] is taken as a sign-in.
     pub accept_bearer: bool,
+    /// Talk's chat.
+    pub chat: Chat,
+    /// Headers the answer to the request being served carries besides the usual ones.
+    pub headers_out: Vec<(String, String)>,
 }
 
 /// Who a request comes from.
@@ -180,7 +190,9 @@ impl Data {
             target: target.into(),
             headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
             authorization: get("authorization").map(digest),
+            form: if target.contains("/apps/spreed/") { talk::form_pairs(body) } else { Vec::new() },
         });
+        self.headers_out.clear();
         let path = target.split('?').next().unwrap_or_default();
         if let Ok(v) = serde_json::from_slice::<Value>(body) {
             self.bodies.push(v);
@@ -201,6 +213,15 @@ impl Data {
             return (412, json!({"message": "CSRF check failed"}));
         }
         let who = self.who(get("Authorization"));
+        if Data::is_chat(method, path) {
+            if who != Who::App {
+                return ocs(401, json!({}));
+            }
+            if self.no_talk {
+                return (404, json!({"message": "Page not found"}));
+            }
+            return self.chat_call(method, path, target, body);
+        }
         match (method, path) {
             ("GET", "/ocs/v2.php/core/getapppassword") => match who {
                 Who::Typed if self.two_factor => ocs(401, json!({})),
@@ -249,7 +270,19 @@ impl Data {
             if !self.no_unbind {
                 features.push("unbind-conversation");
             }
-            caps["spreed"] = json!({"features": features, "config": {"call": {"enabled": true}}, "version": "21.0.0"});
+            let mut config = json!({"call": {"enabled": true}});
+            if self.chat.caps {
+                features.extend([
+                    "chat-read-marker",
+                    "federation-v1",
+                    "federated-shared-items",
+                    "chat-keep-notifications",
+                    "conversation-subfolders",
+                ]);
+                config["chat"] = json!({"max-length": self.chat.max_length});
+                config["attachments"] = json!({"folder": "/Talk"});
+            }
+            caps["spreed"] = json!({"features": features, "config": config, "version": "21.0.0"});
         }
         ocs(200, json!({"version": {"major": 31, "string": "31.0.0"}, "capabilities": caps}))
     }
@@ -284,7 +317,7 @@ impl Data {
 
     /// A request to Talk's conversations, `rest` the path after `…/room`.
     fn talk(&mut self, method: &str, rest: &str, body: &[u8]) -> (u16, Value) {
-        let params: Value = serde_json::from_slice(body).unwrap_or_else(|_| json!({}));
+        let params: Value = serde_json::from_slice(body).unwrap_or_else(|_| talk::form_json(body));
         let (token, object) = match rest.strip_prefix('/') {
             Some(t) => match t.strip_suffix("/object") {
                 Some(t) => (t, true),
@@ -388,7 +421,11 @@ pub fn serve(mut data: Data) -> Server {
             let _ = reader.read_exact(&mut body);
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-            let (status, out) = shared.lock().unwrap().answer(method, target, &headers, &body);
+            let (status, out, extra) = {
+                let mut data = shared.lock().unwrap();
+                let (status, out) = data.answer(method, target, &headers, &body);
+                (status, out, std::mem::take(&mut data.headers_out))
+            };
             if status == 0 {
                 continue;
             }
@@ -397,7 +434,9 @@ pub fn serve(mut data: Data) -> Server {
                 Value::String(raw) => raw.into_bytes(),
                 json => json.to_string().into_bytes(),
             };
-            let head = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let extra: String = extra.iter().map(|(k, v)| format!("{k}: {v}\r\n")).collect();
+            let head =
+                format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n", out.len());
             let _ = s.write_all(head.as_bytes());
             let _ = s.write_all(&out);
         }

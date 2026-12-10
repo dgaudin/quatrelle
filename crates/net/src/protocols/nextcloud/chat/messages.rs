@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! A room's messages: read by long polling or as history, one sent, one found again by its
+//! reference, the read marker; and a message read as hostile JSON.
+
+use quatrelle_mime::rich::talk::talk_text;
+use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_TEXT, RichObject};
+use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
+
+use super::*;
+
+/// The most messages Talk gives at once.
+const MAX_LIMIT: u32 = 200;
+/// The longest wait Talk's long polling takes, in seconds.
+const MAX_WAIT: u32 = 30;
+/// The messages looked through to find a send again.
+const LOOK_BACK: u32 = 100;
+/// The most messages read of an answer, whatever the server sends.
+const MAX_READ: usize = 500;
+
+/// What to ask of a room's chat.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ask {
+    /// Wait for what comes after `last_known` (long polling); else read what came before it.
+    pub future: bool,
+    pub last_known: Option<i64>,
+    /// How long the server may wait for a new message, in seconds (0 to 30).
+    pub timeout: u32,
+    pub limit: u32,
+    /// The call may show the user as online (Talk's default).
+    pub status_update: bool,
+    /// The server keeps a message's notification when it is read here (`chat-keep-notifications`).
+    pub keep_notifications: bool,
+}
+
+/// What a room's chat answered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Page {
+    /// Oldest first.
+    pub messages: Vec<ChatMessage>,
+    /// The id of the last message given (`X-Chat-Last-Given`): where to go on from.
+    pub last_given: Option<i64>,
+    /// The wait ended with nothing new (304).
+    pub nothing_new: bool,
+    /// The room's lobby is closed to the user (412): there is nothing to read.
+    pub lobby: bool,
+}
+
+impl Nextcloud {
+    /// A room's messages. A room that is gone is [`NextcloudError::Gone`]. The read marker and the
+    /// message's notifications are left as they are, whatever `ask` says.
+    pub fn talk_messages(&self, token: &str, ask: &Ask) -> Result<Page, NextcloudError> {
+        let path = chat_path(token)?;
+        let (limit, timeout) = (ask.limit.clamp(1, MAX_LIMIT).to_string(), ask.timeout.min(MAX_WAIT));
+        let (last, wait) = (ask.last_known.map(|n| n.max(0).to_string()), timeout.to_string());
+        let mut fields = vec![
+            ("lookIntoFuture", if ask.future { "1" } else { "0" }),
+            ("limit", limit.as_str()),
+            // Reading is not telling the sender the message was read, nor clearing its notification.
+            ("setReadMarker", "0"),
+            ("markNotificationsAsRead", "0"),
+            ("includeLastKnown", "0"),
+        ];
+        if let Some(last) = &last {
+            fields.push(("lastKnownMessageId", last));
+        }
+        if ask.future {
+            fields.push(("timeout", &wait));
+        }
+        if !ask.status_update {
+            fields.push(("noStatusUpdate", "1"));
+        }
+        // The wait is the server's to end; the request gets a little longer than it.
+        let within = if ask.future { Duration::from_secs(u64::from(timeout) + 5) } else { WITHIN };
+        let r = match self.ocs("GET", &path, &fields, within) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
+            r => r?,
+        };
+        match r.status {
+            304 => Ok(Page { nothing_new: true, ..Page::default() }),
+            412 => Ok(Page { lobby: true, ..Page::default() }),
+            _ => {
+                let last_given = r.header("X-Chat-Last-Given").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0);
+                Ok(Page { messages: messages_of(&r.body, token)?, last_given, ..Page::default() })
+            }
+        }
+    }
+
+    /// Send a message; `reference` ([`talk_reference`]) comes back with it, so a send whose answer
+    /// was lost is found again by [`talk_sent`](Self::talk_sent). The id of the message made.
+    /// Longer than the server takes: [`NextcloudError::TooLong`].
+    pub fn talk_send(&self, token: &str, text: &str, reference: &str) -> Result<Option<i64>, NextcloudError> {
+        let path = chat_path(token)?;
+        if text.trim().is_empty() {
+            return Err(NextcloudError::Failed("There is nothing to send".into()));
+        }
+        if text.chars().count() > MAX_TEXT {
+            return Err(NextcloudError::TooLong);
+        }
+        let reference = word(reference, 64);
+        let r = match self.ocs("POST", &path, &[("message", text), ("referenceId", &reference)], WITHIN) {
+            Err(NextcloudError::Refused { status: 413, .. }) => return Err(NextcloudError::TooLong),
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
+            r => r?,
+        };
+        let id = ocs_data(&r.body).map(|data| int(data.get("id"))).unwrap_or(0);
+        Ok((id > 0).then_some(id))
+    }
+
+    /// The id of the message sent with `reference`, if it got there: the last messages are read
+    /// and those after `since` (the last id known before the send) looked through.
+    pub fn talk_sent(&self, token: &str, reference: &str, since: i64) -> Result<Option<i64>, NextcloudError> {
+        let path = chat_path(token)?;
+        let limit = LOOK_BACK.to_string();
+        let fields =
+            [("lookIntoFuture", "0"), ("limit", limit.as_str()), ("setReadMarker", "0"), ("markNotificationsAsRead", "0"), ("noStatusUpdate", "1")];
+        let r = match self.ocs("GET", &path, &fields, WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
+            r => r?,
+        };
+        if r.status != 200 || reference.is_empty() {
+            return Ok(None);
+        }
+        let data = ocs_data(&r.body)?;
+        let found = data.as_array().into_iter().flatten().take(MAX_READ).find(|m| {
+            let id = int(m.get("id"));
+            id > since && id > 0 && text(m.get("referenceId")) == reference
+        });
+        Ok(found.map(|m| int(m.get("id"))))
+    }
+
+    /// Tell the server the user has read the room up to message `last`.
+    pub fn talk_mark_read(&self, token: &str, last: i64) -> Result<(), NextcloudError> {
+        let path = format!("{}/read", chat_path(token)?);
+        if last <= 0 {
+            return Ok(());
+        }
+        match self.ocs("POST", &path, &[("lastReadMessage", &last.to_string())], WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => Err(NextcloudError::Gone),
+            r => r.map(|_| ()),
+        }
+    }
+}
+
+/// The messages of a chat answer for room `token`, oldest first, at most [`MAX_READ`]; one that
+/// can't be read is left out. Nothing for a token out of Talk's pattern. A fuzz target.
+pub fn messages_of(body: &[u8], token: &str) -> Result<Vec<ChatMessage>, NextcloudError> {
+    let data = ocs_data(body)?;
+    if !valid_token(token) {
+        return Ok(Vec::new());
+    }
+    let mut messages: Vec<ChatMessage> =
+        data.as_array().map(|all| all.iter().filter_map(|m| message_of(token, m)).take(MAX_READ).collect()).unwrap_or_default();
+    messages.sort_by_key(|m| m.id.parse::<i64>().unwrap_or(0));
+    Ok(messages)
+}
+
+/// One message of room `token`; `None` without a number or for a token out of Talk's pattern.
+pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
+    let id = int(v.get("id"));
+    if id <= 0 || !valid_token(token) {
+        return None;
+    }
+    let created = millis(v.get("timestamp"));
+    let objects = objects_of(v.get("messageParameters"));
+    let deleted = text(v.get("messageType")) == "comment_deleted";
+    let said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, true) };
+    let edited = Some(millis(v.get("lastEditTimestamp"))).filter(|at| *at > 0);
+    Some(ChatMessage {
+        id: id.to_string(),
+        chat: token.into(),
+        sender: sender_of(text(v.get("actorType")), text(v.get("actorId")), text(v.get("actorDisplayName"))),
+        created,
+        modified: edited.unwrap_or(created).max(created),
+        edited,
+        deleted: deleted.then_some(created),
+        kind: if text(v.get("systemMessage")).is_empty() { MessageKind::Message } else { MessageKind::System },
+        body: said.body,
+        mentions: said.mentions,
+        reactions: Vec::new(),
+        attachments: said.files,
+        unshowable: false,
+    })
+}
+
+/// The objects a message's `messageParameters` name (an object, `[]` when there are none): at
+/// most [`MAX_OBJECTS`], their keys as they are (the text points at them), the rest cleaned.
+fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
+    let Some(Value::Object(all)) = v else { return Vec::new() };
+    all.iter()
+        .filter(|(key, _)| key.chars().count() <= 128 && !key.chars().any(char::is_control))
+        .take(MAX_OBJECTS)
+        .map(|(key, o)| {
+            let id = match o.get("id") {
+                Some(Value::String(s)) => word(s, MAX_WORD),
+                Some(Value::Number(n)) => n.to_string(),
+                _ => String::new(),
+            };
+            let optional = |name: &str| Some(word(text(o.get(name)), MAX_WORD)).filter(|s| !s.is_empty());
+            let size = match o.get("size") {
+                Some(Value::Number(n)) => n.as_u64(),
+                Some(Value::String(s)) => s.trim().parse().ok(),
+                _ => None,
+            };
+            RichObject {
+                key: key.clone(),
+                kind: word(text(o.get("type")), 64),
+                id,
+                name: one_line(text(o.get("name"))).chars().take(MAX_NAME).collect(),
+                path: optional("path"),
+                link: optional("link"),
+                size,
+                mime: optional("mimetype").map(|m| m.chars().take(255).collect()),
+                server: optional("server"),
+            }
+        })
+        .collect()
+}

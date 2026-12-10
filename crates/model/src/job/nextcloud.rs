@@ -212,6 +212,14 @@ pub enum NextcloudError {
     /// The connection failed or was cut before Nextcloud answered: no status, nothing refused.
     Network(String),
     Failed(String),
+    /// The conversation or invitation isn't there any more (404).
+    Gone,
+    /// The message is longer than the server takes (413).
+    TooLong,
+    /// The server asks to wait (429, 503): for this many seconds, when it says.
+    Busy {
+        retry_after: Option<u64>,
+    },
 }
 
 impl std::fmt::Display for NextcloudError {
@@ -222,6 +230,9 @@ impl std::fmt::Display for NextcloudError {
             NextcloudError::Refused { status, message } => write!(f, "Nextcloud answered {status}: {message}"),
             NextcloudError::PasswordRefused => f.write_str(PASSWORD_REFUSED),
             NextcloudError::Network(text) | NextcloudError::Failed(text) => f.write_str(text),
+            NextcloudError::Gone => f.write_str("This conversation is no longer there"),
+            NextcloudError::TooLong => f.write_str("This message is longer than the server takes"),
+            NextcloudError::Busy { .. } => f.write_str("The Nextcloud server is busy; try again in a moment"),
         }
     }
 }

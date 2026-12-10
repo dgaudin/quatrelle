@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Tests of Talk's chat client, over the fake server. None waits: the fake answers a long poll
+//! at once.
+
+use quatrelle_model::pim::talk::TalkInvitation;
+use quatrelle_model::pim::teams::MessageKind;
+
+use super::*;
+use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Invitation, LOGIN, Message, Server};
+
+const CHAT: &str = "/ocs/v2.php/apps/spreed/api/v1/chat";
+const INVITATION: &str = "/ocs/v2.php/apps/spreed/api/v1/federation/invitation";
+
+fn signed_in(server: &Server) -> Nextcloud {
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+}
+
+/// A server with Talk's chat and these rooms.
+fn serving(rooms: Vec<ChatRoom>) -> Server {
+    fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms, ..Chat::default() }, ..Data::default() })
+}
+
+fn room_of(token: &str, messages: Vec<Message>) -> ChatRoom {
+    ChatRoom { messages, ..ChatRoom::new(token, "Budget", 2) }
+}
+
+fn answer_next(server: &Server, raw: &str) {
+    server.data.lock().unwrap().next.push_back((200, raw.into()));
+}
+
+fn history() -> Ask {
+    Ask { limit: 50, status_update: true, ..Ask::default() }
+}
+
+#[test]
+fn rooms_since_asks_modified_since_and_reads_the_headers() {
+    let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello"), Message::said(6, "bob", "Again")])]);
+    {
+        let mut data = server.data.lock().unwrap();
+        data.chat.modified_before = 1_793_520_500;
+        data.chat.invitations.push(Invitation { id: 1, ..Invitation::default() });
+    }
+    let n = signed_in(&server);
+    let got = n.talk_rooms(Some(10), false).unwrap();
+    assert_eq!(got.modified_before, Some(1_793_520_500));
+    assert_eq!(got.invitations, 1);
+    let room = &got.rooms[0];
+    assert_eq!((room.token.as_str(), room.name.as_str(), room.unread), ("abc123", "Budget", 2));
+    assert_eq!(room.preview.as_ref().map(|p| p.text.as_str()), Some("Again"));
+    let call = &server.calls()[0];
+    assert!(call.target.contains("modifiedSince=10") && call.target.contains("noStatusUpdate=1"), "{}", call.target);
+    assert_eq!(call.header("OCS-APIRequest"), Some("true"));
+    // Nothing changed since the last activity: no room, and still a date to go on from.
+    let later = n.talk_rooms(Some(i64::from(u32::MAX)), true).unwrap();
+    assert!(later.rooms.is_empty());
+    assert!(!server.calls()[1].target.contains("noStatusUpdate"));
+}
+
+#[test]
+fn a_guest_is_a_guest_and_a_federated_user_says_his_server() {
+    let mut said = vec![Message::said(1, "bob", "a"), Message::said(2, "x", "b"), Message::said(3, "y", "c"), Message::said(4, "z", "d")];
+    said[0].actor_type = "guests".into();
+    said[0].actor_name = String::new();
+    said[1].actor_type = "federated_users".into();
+    said[1].actor_id = "dora@other.example".into();
+    said[1].actor_name = "Dora".into();
+    said[2].actor_type = "bots".into();
+    said[3].actor_type = "deleted_users".into();
+    let server = serving(vec![room_of("abc123", said)]);
+    let page = signed_in(&server).talk_messages("abc123", &history()).unwrap();
+    let senders: Vec<_> = page.messages.iter().map(|m| m.sender.clone()).collect();
+    assert_eq!(senders[0], Sender::Guest { id: "bob".into(), name: String::new() });
+    assert_eq!(senders[1], Sender::Federated { id: "dora@other.example".into(), name: "Dora".into(), server: "other.example".into() });
+    assert!(matches!(senders[2], Sender::App { .. }));
+    assert_eq!(senders[3], Sender::Deleted);
+    // Oldest first, whatever the order the server gave; where to go on from comes with the page.
+    assert_eq!(page.messages.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["1", "2", "3", "4"]);
+    assert_eq!(page.last_given, Some(1));
+}
+
+#[test]
+fn a_system_message_is_a_system_message() {
+    let mut m = Message::said(1, "bob", "You created the conversation");
+    m.system = "conversation_created".into();
+    let server = serving(vec![room_of("abc123", vec![m, Message::said(2, "bob", "Hi")])]);
+    let page = signed_in(&server).talk_messages("abc123", &history()).unwrap();
+    assert_eq!((page.messages[0].kind, page.messages[1].kind), (MessageKind::System, MessageKind::Message));
+}
+
+#[test]
+fn the_wait_answers_nothing_new_on_304() {
+    let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello")])]);
+    let n = signed_in(&server);
+    let ask = Ask { future: true, last_known: Some(5), timeout: 0, limit: 100, status_update: true, keep_notifications: true };
+    let page = n.talk_messages("abc123", &ask).unwrap();
+    assert!(page.nothing_new && page.messages.is_empty() && !page.lobby);
+    let target = server.calls()[0].target.clone();
+    for part in ["lookIntoFuture=1", "lastKnownMessageId=5", "timeout=0"] {
+        assert!(target.contains(part), "{target}");
+    }
+    // What comes after is given, with where it stops.
+    server.data.lock().unwrap().chat.rooms[0].messages.push(Message::said(6, "bob", "Late"));
+    let page = n.talk_messages("abc123", &ask).unwrap();
+    assert_eq!((page.messages.len(), page.last_given, page.nothing_new), (1, Some(6), false));
+}
+
+#[test]
+fn reading_never_sets_the_read_marker() {
+    let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello")])]);
+    let n = signed_in(&server);
+    for future in [false, true] {
+        let ask = Ask { future, last_known: Some(1), limit: 10, status_update: true, keep_notifications: future, ..Ask::default() };
+        n.talk_messages("abc123", &ask).unwrap();
+    }
+    for call in server.calls() {
+        assert!(call.target.contains("setReadMarker=0") && call.target.contains("markNotificationsAsRead=0"), "{}", call.target);
+    }
+    assert_eq!(server.data.lock().unwrap().chat.rooms[0].last_read, 0);
+    // Only telling so moves it.
+    n.talk_mark_read("abc123", 5).unwrap();
+    assert_eq!(server.data.lock().unwrap().chat.rooms[0].last_read, 5);
+    let call = server.calls().pop().unwrap();
+    assert_eq!(call.route(), format!("POST {CHAT}/abc123/read"));
+    assert_eq!(call.form, [("lastReadMessage".to_string(), "5".to_string())]);
+}
+
+#[test]
+fn a_room_token_that_is_not_plain_is_ignored() {
+    let server = serving(Vec::new());
+    let n = signed_in(&server);
+    let rooms = r#"{"ocs":{"meta":{},"data":[{"token":"../../x","type":2,"name":"Evil"},{"token":"good1","type":2,"name":"Fine"}]}}"#;
+    answer_next(&server, rooms);
+    let got = n.talk_rooms(None, true).unwrap();
+    assert_eq!(got.rooms.iter().map(|r| r.token.as_str()).collect::<Vec<_>>(), ["good1"]);
+    let messages = r#"{"ocs":{"meta":{},"data":[{"id":1,"message":"x","actorType":"users","actorId":"a","timestamp":1}]}}"#;
+    assert!(messages_of(messages.as_bytes(), "../../x").unwrap().is_empty());
+    assert_eq!(messages_of(messages.as_bytes(), "abc").unwrap().len(), 1);
+    // Never in a path: nothing is sent for it.
+    server.data.lock().unwrap().calls.clear();
+    for bad in ["../../x", "a/b", "", "a b"] {
+        assert!(matches!(n.talk_messages(bad, &history()), Err(NextcloudError::Failed(_))), "{bad}");
+        assert!(n.talk_send(bad, "hi", "r").is_err() && n.talk_mark_read(bad, 3).is_err() && n.talk_sent(bad, "r", 0).is_err());
+    }
+    assert!(server.calls().is_empty());
+    // An invitation of such a token is left out as well.
+    let invitation = r#"{"ocs":{"meta":{},"data":[{"id":3,"state":0,"remoteToken":"../x","roomName":"R"}]}}"#;
+    assert!(invitations_of(invitation.as_bytes()).unwrap().is_empty());
+}
+
+#[test]
+fn a_lost_send_is_found_by_its_reference() {
+    let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello")])]);
+    server.data.lock().unwrap().chat.lose_next_send = true;
+    let n = signed_in(&server);
+    let reference = talk_reference();
+    assert_eq!(reference.len(), 64);
+    assert!(reference.bytes().all(|b| b.is_ascii_hexdigit()));
+    assert_ne!(reference, talk_reference());
+    assert!(matches!(n.talk_send("abc123", "Lost one", &reference), Err(NextcloudError::Network(_))));
+    let found = n.talk_sent("abc123", &reference, 5).unwrap().unwrap();
+    // Asking again with the same reference makes no second message.
+    assert_eq!(n.talk_send("abc123", "Lost one", &reference).unwrap(), Some(found));
+    assert_eq!(server.data.lock().unwrap().chat.rooms[0].messages.len(), 2);
+    // Not found: another reference, or one that was made before `since`.
+    assert_eq!(n.talk_sent("abc123", "other", 5).unwrap(), None);
+    assert_eq!(n.talk_sent("abc123", &reference, found).unwrap(), None);
+    let call = server.calls().into_iter().find(|c| c.method == "POST").unwrap();
+    assert_eq!(call.form, [("message".into(), "Lost one".into()), ("referenceId".into(), reference)]);
+}
+
+#[test]
+fn too_long_is_said() {
+    let server = serving(vec![room_of("abc123", Vec::new())]);
+    server.data.lock().unwrap().chat.max_length = 10;
+    let n = signed_in(&server);
+    assert!(n.talk_send("abc123", "short", "r1").unwrap().is_some());
+    assert_eq!(n.talk_send("abc123", &"x".repeat(11), "r2"), Err(NextcloudError::TooLong));
+    // Past Talk's own limit it isn't even sent.
+    let before = server.calls().len();
+    assert_eq!(n.talk_send("abc123", &"x".repeat(32_001), "r3"), Err(NextcloudError::TooLong));
+    assert_eq!(server.calls().len(), before);
+}
+
+#[test]
+fn invitations_are_listed_accepted_and_declined() {
+    let invitation = |id, token: &str| Invitation {
+        id,
+        server: "https://other.example".into(),
+        room: format!("Room {id}"),
+        inviter: "Dora".into(),
+        remote_token: token.into(),
+    };
+    let server = serving(Vec::new());
+    server.data.lock().unwrap().chat.invitations = vec![invitation(7, "remote7"), invitation(8, "remote8")];
+    let n = signed_in(&server);
+    let listed = n.talk_invitations().unwrap();
+    assert_eq!(
+        listed[0],
+        TalkInvitation {
+            id: 7,
+            server: "https://other.example".into(),
+            room: "Room 7".into(),
+            inviter: "Dora".into(),
+            remote_token: "remote7".into()
+        }
+    );
+    n.talk_answer(7, true).unwrap();
+    n.talk_answer(8, false).unwrap();
+    assert_eq!(n.talk_answer(8, false), Err(NextcloudError::Gone));
+    assert_eq!(
+        server.routes(),
+        [format!("GET {INVITATION}"), format!("POST {INVITATION}/7"), format!("DELETE {INVITATION}/8"), format!("DELETE {INVITATION}/8"),]
+    );
+    // The room accepted is one of the list, and a federated one.
+    let rooms = n.talk_rooms(None, true).unwrap().rooms;
+    assert_eq!((rooms[0].token.as_str(), rooms[0].federated), ("remote7", true));
+    assert!(matches!(n.talk_answer(0, true), Err(NextcloudError::Failed(_))));
+}
+
+#[test]
+fn absurd_dates_and_counts_do_not_panic() {
+    let rooms = |stamp: &str| {
+        format!(
+            r#"{{"ocs":{{"meta":{{}},"data":[{{"token":"abc","type":2,"name":"n","lastActivity":{stamp},"unreadMessages":4294967296,"notificationLevel":-3,
+            "lastReadMessage":-9,"lastMessage":{{"id":1,"timestamp":{stamp},"message":"m","actorType":"users","actorId":"a","lastEditTimestamp":{stamp}}}}}]}}}}"#
+        )
+    };
+    for (stamp, seconds) in [("0", 0), ("-5", 0), ("9223372036854775807", 253_402_300_799), ("1.5e300", 0), ("\"soon\"", 0)] {
+        let got = rooms_of(rooms(stamp).as_bytes()).unwrap();
+        assert_eq!(got[0].last_activity, seconds, "{stamp}");
+        assert_eq!((got[0].unread, got[0].notification_level, got[0].last_read), (u32::MAX, 0, 0), "{stamp}");
+        let at = got[0].preview.as_ref().map(|p| p.at);
+        assert_eq!(at, Some(seconds * 1000), "{stamp}");
+        let message =
+            r#"{"ocs":{"meta":{},"data":[{"id":4,"timestamp":STAMP,"lastEditTimestamp":STAMP,"message":"x","actorType":"users","actorId":"a"}]}}"#
+                .replace("STAMP", stamp);
+        let m = &messages_of(message.as_bytes(), "abc").unwrap()[0];
+        assert_eq!((m.created, m.modified), (seconds * 1000, seconds * 1000), "{stamp}");
+    }
+    for junk in [
+        "null",
+        "[]",
+        "{}",
+        r#"{"ocs":{"data":3}}"#,
+        r#"{"ocs":{"data":[null,1,"x",[],{"id":"7"}]}}"#,
+        r#"{"ocs":{"data":[{"id":9223372036854775807}]}}"#,
+    ] {
+        let _ = rooms_of(junk.as_bytes());
+        let _ = messages_of(junk.as_bytes(), "abc");
+        let _ = invitations_of(junk.as_bytes());
+    }
+    // Names and texts of the server's come on one line, and the objects of a message are bounded.
+    let objects: String = (0..200).map(|i| format!(r#""o{i}":{{"type":"file","id":{i},"name":"f"}},"#)).collect();
+    let message = format!(
+        r#"{{"ocs":{{"data":[{{"id":1,"timestamp":1,"message":"{{o0}}\u0007\nhi","messageParameters":{{{objects}"z":{{}}}},"actorType":"users","actorId":"a","actorDisplayName":"A\nB"}}]}}}}"#
+    );
+    let m = &messages_of(message.as_bytes(), "abc").unwrap()[0];
+    assert!(!matches!(&m.sender, Sender::User { name, .. } if name.contains('\n')));
+}
+
+#[test]
+fn credentials_never_follow_a_redirect_to_another_host() {
+    let elsewhere = fake_nextcloud::serve(Data::default());
+    let server = serving(Vec::new());
+    // The same machine under its other name is another site.
+    server.data.lock().unwrap().chat.redirect_rooms_to = Some(elsewhere.base.replace("127.0.0.1", "localhost"));
+    let n = signed_in(&server);
+    assert!(n.talk_rooms(None, true).is_err());
+    assert!(server.calls()[0].header("Authorization").is_some());
+    let seen = elsewhere.calls();
+    assert!(!seen.is_empty(), "the redirect was not followed");
+    assert!(seen.iter().all(|c| c.header("Authorization").is_none()), "{seen:?}");
+}
+
+#[test]
+fn a_gone_room_a_lobby_and_a_busy_server_are_told() {
+    let mut closed = room_of("lobby1", vec![Message::said(1, "bob", "x")]);
+    closed.lobby = true;
+    let mut removed = room_of("gone1", Vec::new());
+    removed.gone = true;
+    let server = serving(vec![closed, removed, room_of("abc123", Vec::new())]);
+    let n = signed_in(&server);
+    assert!(n.talk_messages("lobby1", &history()).unwrap().lobby);
+    assert_eq!(n.talk_messages("gone1", &history()), Err(NextcloudError::Gone));
+    assert_eq!(n.talk_send("gone1", "hi", "r"), Err(NextcloudError::Gone));
+    server.data.lock().unwrap().chat.busy = 1;
+    assert_eq!(n.talk_rooms(None, true), Err(NextcloudError::Busy { retry_after: Some(7) }));
+    assert!(n.talk_rooms(None, true).is_ok());
+}
+
+#[test]
+fn a_public_room_is_made_and_the_capabilities_say_the_chat_is_there() {
+    let server = serving(Vec::new());
+    let n = signed_in(&server);
+    let made = n.talk_create_public("  Plan\nB ").unwrap();
+    assert!(valid_token(&made.token));
+    assert_eq!(made.link, format!("{}/call/{}", server.base, made.token));
+    let call = server.calls().pop().unwrap();
+    assert_eq!(call.form[0], ("roomType".into(), "3".into()));
+    assert!(matches!(n.talk_create_public("  "), Err(NextcloudError::Failed(_))));
+    let caps = n.capabilities().unwrap();
+    assert!(caps.chat && caps.federation && caps.federated_files && caps.keep_notifications && caps.subfolders);
+    assert_eq!((caps.max_length, caps.attachments_folder.as_str()), (32_000, "/Talk"));
+    server.data.lock().unwrap().chat.max_length = 1000;
+    assert_eq!(n.capabilities().unwrap().max_length, 1000);
+}
