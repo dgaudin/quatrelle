@@ -30,5 +30,12 @@ fn a_folder_named_as_it_reads_is_found_by_commands_and_reads() {
     let cafe = folders.iter().find(|f| f["path"] == "R&-D/Caf&AOk-").unwrap();
     assert_eq!(cafe["fullName"], "R&D/Café");
     s.agent_read("list_messages", &json!({"account": a, "folder": "R&D/Café"})).unwrap();
+    // A rule written by an agent moves mail into a folder named as it reads.
+    let rule =
+        json!({"name": "Café", "conditions": [{"if": "subject", "value": "café"}], "actions": [{"do": "moveTo", "value": "R&D/Café"}], "account": a});
+    s.run("rules.add", &json!({"rule": rule})).unwrap();
+    let rules = s.run("rules.list", &json!({})).unwrap();
+    let kept = rules.as_array().and_then(|r| r.iter().find(|r| r["name"] == "Café")).map(|r| r["actions"][0]["value"].clone());
+    assert_eq!(kept, Some(json!("R&-D/Caf&AOk-")), "{rules}");
     done(s);
 }

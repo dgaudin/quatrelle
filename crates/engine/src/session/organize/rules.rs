@@ -23,9 +23,28 @@ impl Session {
         from == to || self.across(from, to).is_some()
     }
 
+    /// The folders `rule` moves mail into, named as they read by an agent or a script
+    /// (`Réunions`), named as they're kept (`R&AOk-unions`: [`Session::kept_path`]).
+    fn rule_folders_as_kept(&self, rule: &mut Rule) {
+        for a in &mut rule.actions {
+            let (account, folder) = match a {
+                RuleAction::MoveTo(folder) => (rule.account.as_deref(), folder),
+                RuleAction::MoveToAccount { account, folder } => (Some(account.as_str()), folder),
+                _ => continue,
+            };
+            if let Some(kept) = self.kept_path(account, folder) {
+                *folder = kept;
+            }
+        }
+    }
+
     pub fn set_rules(&mut self, rules: Vec<Rule>) -> CmdResult {
         if rules.len() > 500 {
             return Err(CmdError::Params("at most 500 rules".into()));
+        }
+        let mut rules = rules;
+        for r in &mut rules {
+            self.rule_folders_as_kept(r);
         }
         for r in &rules {
             if r.name.trim().is_empty() {
@@ -53,7 +72,6 @@ impl Session {
                 return Err(CmdError::Disabled(quatrelle_model::organize::RULE_ACROSS_NOT_YET.into()));
             }
         }
-        let mut rules = rules;
         // What goes to the server has to be something it can run (Exchange's rules, or an IMAP
         // account's Sieve): what it can't stays here (as Outlook's client-only rules do), and
         // the user is told.
@@ -289,6 +307,7 @@ impl Session {
         rule.priority = self.foreign_rules.iter().find(|r| r.account == account && r.id == id).and_then(|r| r.rule.as_ref()).and_then(|r| r.priority);
         rule.server = true;
         rule.account = Some(account.to_string());
+        self.rule_folders_as_kept(&mut rule);
         let ours = self.our_server_ids(account);
         self.jobs.push(Job::SetServerRule { account: account.to_string(), id: id.to_string(), rule, ours, categories: self.rule_keywords() });
         Ok(serde_json::json!({ "saved": id }))

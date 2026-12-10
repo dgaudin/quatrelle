@@ -61,22 +61,27 @@ impl Session {
     /// in): an agent or a script reads names, not their encoding. A name that is a kept path
     /// already, or that no folder has, stays as given.
     pub(crate) fn folders_as_kept<'a>(&self, params: &'a Value) -> std::borrow::Cow<'a, Value> {
-        let kept_anywhere = |p: &str| self.accounts.iter().any(|a| a.folders.iter().any(|f| f.path == p));
         let mut named = std::borrow::Cow::Borrowed(params);
         for key in ["folder", "parent"] {
-            let Some(given) = params.get(key).and_then(Value::as_str) else { continue };
-            if kept_anywhere(given) {
-                continue;
-            }
-            let kept = quatrelle_model::utf7::encode(given);
-            if kept != given
-                && kept_anywhere(&kept)
-                && let Some(m) = named.to_mut().as_object_mut()
-            {
+            let Some(kept) = params.get(key).and_then(Value::as_str).and_then(|given| self.kept_path(None, given)) else { continue };
+            if let Some(m) = named.to_mut().as_object_mut() {
                 m.insert(key.to_string(), Value::String(kept));
             }
         }
         named
+    }
+
+    /// The path a folder named as it reads is kept under: `given` in IMAP's modified UTF-7,
+    /// when no folder of `account` (`None`: of any account) is kept under `given` itself but
+    /// one is under that. `None`: `given` is to be taken as it is.
+    pub(crate) fn kept_path(&self, account: Option<&str>, given: &str) -> Option<String> {
+        let kept =
+            |p: &str| self.accounts.iter().filter(|a| account.is_none_or(|id| a.config.id == id)).any(|a| a.folders.iter().any(|f| f.path == p));
+        if kept(given) {
+            return None;
+        }
+        let encoded = quatrelle_model::utf7::encode(given);
+        (encoded != given && kept(&encoded)).then_some(encoded)
     }
 
     /// What opens at the start: the first account's Inbox, as Outlook opens on its first mailbox
