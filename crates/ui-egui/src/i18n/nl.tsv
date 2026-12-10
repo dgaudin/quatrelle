@@ -795,6 +795,8 @@
 	Whose calendar? It opens read-only beside yours, when they've shared it with you in Exchange.	Van wie is de agenda? Hij wordt alleen-lezen naast de jouwe geopend, als die persoon hem in Exchange met je heeft gedeeld.
 	read-only	alleen-lezen
 	Public Folders	Openbare mappen
+folder	Archive	Archief
+month	May	mei
 	Copy the whole message	Het hele bericht kopiëren
 	Existing data file (optional)	Bestaand gegevensbestand (optioneel)
 	Mail from an old .pst or .quatrelle file comes in first	E-mail uit een oud .pst- of .quatrelle-bestand komt eerst binnen
@@ -2057,6 +2059,7 @@ folder	Conflicts	Conflicten
 	Add one in its account settings to send mail.	Voeg er een toe in de accountinstellingen om e-mail te verzenden.
 	{subject}: not sent, this account can't send mail	{subject}: niet verzonden, dit account kan geen e-mail verzenden
 	View message source	Berichtbron weergeven
+menu	View	Weergeven
 	{n} messages selected	{n} berichten geselecteerd
 	{subject} – Message source	{subject} – Berichtbron
 	Whole message	Heel bericht
@@ -2335,6 +2338,7 @@ folder	Online Archive	Online-archief
 	The application or directory ID in the Options can't be one	De toepassings- of map-ID in de Opties kan geen ID zijn
 	The sign-in stopped unexpectedly; try again	De aanmelding stopte onverwacht; probeer het opnieuw
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams gaf de gesprekken van dit account niet (403): meld je aan met het account dat je voor Teams gebruikt
+module	Conversations	Gesprekken
 	Teams: sign in again to go on	Teams: meld je opnieuw aan om verder te gaan
 	Delete that copy	Die kopie verwijderen
 	{module}, unread: {n}	{module}, ongelezen: {n}
@@ -2399,8 +2403,10 @@ folder	Online Archive	Online-archief
 	{n} new messages in {chats} conversations	{n} nieuwe berichten in {chats} gesprekken
 # A person’s presence in Teams.
 presence	Available	Beschikbaar
+presence	Busy	Bezet
 presence	Away	Afwezig
 presence	Do not disturb	Niet storen
+presence	Offline	Offline
 	Show this calendar	Deze agenda weergeven
 	Show only this calendar	Alleen deze agenda weergeven
 	Overlay	Over elkaar
@@ -3185,6 +3191,7 @@ presence	Do not disturb	Niet storen
 	Add name details	Naamgegevens toevoegen
 	Add web page	Webpagina toevoegen
 	Add IM address	Chatadres toevoegen
+kind	Home	Privé
 	Open the message	Het bericht openen
 	Other categories	Overige categorieën
 	the message this task was made from isn't on this computer	het bericht waaruit deze taak is gemaakt, staat niet op deze computer

@@ -926,7 +926,9 @@
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email} será removida do Quatrelle. O arquivo de dados, {file}, fica na pasta Quatrelle Files: abra-o em Arquivo › Abrir e exportar para ver os e-mails de novo.
 	{email} will be removed from Quatrelle.	{email} será removida do Quatrelle.
 # The Archive folder, where the plain entry is the command.
+folder	Archive	Arquivo
 # A month's full name, where it differs from its short form.
+month	May	maio
 	Sending your vote: {choice}…	Enviando seu voto: {choice}…
 	You voted: {choice}. Another button sends a new vote.	Você votou: {choice}. Outro botão envia um novo voto.
 	The sender asks for a vote. Choose your answer:	O remetente pede um voto. Escolha sua resposta:
@@ -2337,6 +2339,7 @@ folder	Online Archive	Arquivo online
 	The application or directory ID in the Options can't be one	O ID do aplicativo ou do diretório nas Opções não pode ser um ID
 	The sign-in stopped unexpectedly; try again	A entrada parou de forma inesperada; tente de novo
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	O Teams não deu as conversas desta conta (403): entre com a conta que você usa no Teams
+module	Conversations	Conversas
 	Teams: sign in again to go on	Teams: entre de novo para continuar
 	Delete that copy	Excluir essa cópia
 	{module}, unread: {n}	{module}, não lidas: {n}
@@ -2401,8 +2404,10 @@ folder	Online Archive	Arquivo online
 	{n} new messages in {chats} conversations	{n} mensagens novas em {chats} conversas
 # A person’s presence in Teams.
 presence	Available	Disponível
+presence	Busy	Ocupado
 presence	Away	Ausente
 presence	Do not disturb	Não incomodar
+presence	Offline	Offline
 	Show this calendar	Mostrar este calendário
 	Show only this calendar	Mostrar somente este calendário
 	Overlay	Sobrepor
@@ -3187,6 +3192,7 @@ presence	Do not disturb	Não incomodar
 	Add name details	Adicionar detalhes do nome
 	Add web page	Adicionar página da web
 	Add IM address	Adicionar endereço de chat
+kind	Home	Residencial
 	Open the message	Abrir a mensagem
 	Other categories	Outras categorias
 	the message this task was made from isn't on this computer	a mensagem da qual esta tarefa foi criada não está neste computador

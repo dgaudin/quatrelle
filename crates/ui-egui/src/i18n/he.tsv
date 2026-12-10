@@ -596,6 +596,8 @@
 	Export	ייצוא
 	Export to Outlook data file	ייצוא לקובץ נתונים של Outlook
 	Write an account's mail, with its folders, to an Outlook data file (.pst) that Outlook and other mail apps can open.	כתוב את הדואר של חשבון, עם התיקיות שלו, לקובץ נתונים של Outlook ‏(.pst) ש-Outlook ואפליקציות דואר אחרות יכולות לפתוח.
+folder	Archive	ארכיון
+month	May	מאי
 	Exchange server (EWS)	שרת Exchange ‏(EWS)
 	Exchange server	שרת Exchange
 	Server: {url} (EWS)	שרת: {url} (EWS)
@@ -2335,6 +2337,7 @@ folder	Online Archive	ארכיון מקוון
 	The application or directory ID in the Options can't be one	מזהה האפליקציה או מזהה הספרייה באפשרויות אינו יכול להיות מזהה
 	The sign-in stopped unexpectedly; try again	הכניסה נעצרה באופן בלתי צפוי; נסו שוב
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams לא מסר את השיחות של החשבון הזה (403): היכנסו עם החשבון שבו אתם משתמשים ב-Teams
+module	Conversations	שיחות
 	Teams: sign in again to go on	Teams: היכנסו שוב כדי להמשיך
 	Delete that copy	מחיקת העותק הזה
 	{module}, unread: {n}	{module}, לא נקראו: {n}
@@ -2399,8 +2402,10 @@ folder	Online Archive	ארכיון מקוון
 	{n} new messages in {chats} conversations	{n} הודעות חדשות ב-{chats} שיחות
 # A person’s presence in Teams.
 presence	Available	זמין
+presence	Busy	עסוק
 presence	Away	לא ליד המחשב
 presence	Do not disturb	נא לא להפריע
+presence	Offline	לא מחובר
 	Show this calendar	הצג לוח שנה זה
 	Show only this calendar	הצג רק את לוח השנה הזה
 	Overlay	הצגה בשכבות
@@ -3185,6 +3190,7 @@ presence	Do not disturb	נא לא להפריע
 	Add name details	הוספת פרטי שם
 	Add web page	הוספת דף אינטרנט
 	Add IM address	הוספת כתובת צ'אט
+kind	Home	בית
 	Open the message	פתיחת ההודעה
 	Other categories	קטגוריות אחרות
 	the message this task was made from isn't on this computer	ההודעה שממנה נוצרה המשימה הזו אינה במחשב הזה

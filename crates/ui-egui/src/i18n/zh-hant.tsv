@@ -926,7 +926,9 @@
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	將從 Quatrelle 移除 {email}。其資料檔 {file} 會保留在 Quatrelle Files 資料夾中：從「檔案 › 開啟與匯出」開啟即可再次查看其郵件。
 	{email} will be removed from Quatrelle.	將從 Quatrelle 移除 {email}。
 # The Archive folder, where the plain entry is the command.
+folder	Archive	封存
 # A month's full name, where it differs from its short form.
+month	May	5月
 	Sending your vote: {choice}…	正在傳送你的投票：{choice}…
 	You voted: {choice}. Another button sends a new vote.	你已投票：{choice}。按另一個按鈕可重新投票。
 	The sender asks for a vote. Choose your answer:	寄件者請你投票。請選擇你的回答：
@@ -1998,6 +2000,7 @@
 	{name}, {kind}, remove with Delete	{name}，{kind}，按 Delete 鍵移除
 	{name}, {kind}, {why}, remove with Delete	{name}，{kind}，{why}，按 Delete 鍵移除
 # A kind of entry in a contacts field: an e-mail address (the plain entry is a web address).
+kind	Address	地址
 	This isn't a room	這不是會議室
 	Only people, lists and groups can be invited	只能邀請個人、清單和群組
 	Send from a person, a shared mailbox or a list	請從個人、共用信箱或清單傳送
@@ -2338,6 +2341,7 @@ folder	Online Archive	線上封存
 	The application or directory ID in the Options can't be one	選項中的應用程式識別碼或目錄 ID 不可能是有效的識別碼
 	The sign-in stopped unexpectedly; try again	登入意外停止；請再試一次
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams 沒有提供此帳戶的對話 (403)：請用您在 Teams 中使用的帳戶登入
+module	Conversations	交談
 	Teams: sign in again to go on	Teams：請重新登入以繼續
 	Delete that copy	刪除那份副本
 	{module}, unread: {n}	{module}，未讀：{n}
@@ -2400,10 +2404,14 @@ folder	Online Archive	線上封存
 	{sender} mentioned you	{sender} 提到了你
 	{sender} in {chat}	{sender} ({chat})
 	{n} new messages in {chats} conversations	{chats} 個對話中有 {n} 則新訊息
+teams	New message	新訊息
+teams	{n} new messages	{n} 則新訊息
 # A person’s presence in Teams.
 presence	Available	空閒
+presence	Busy	忙碌
 presence	Away	離開
 presence	Do not disturb	請勿打擾
+presence	Offline	離線
 	Show this calendar	顯示此行事曆
 	Show only this calendar	只顯示此行事曆
 	Overlay	重疊
@@ -3180,6 +3188,13 @@ presence	Do not disturb	請勿打擾
 	The next time you and your guests are all free	你和所有與會者都有空的下一個時間
 	No time when everyone is free in the next six weeks	接下來六週內沒有所有人都有空的時間
 # A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日
 	Prefix	前綴
 	First name	名字
 	Middle name	中間名
@@ -3189,6 +3204,7 @@ presence	Do not disturb	請勿打擾
 	Add name details	新增姓名詳細資料
 	Add web page	新增網頁
 	Add IM address	新增即時通訊地址
+kind	Home	住家
 	Open the message	開啟郵件
 	Other categories	其他類別
 	the message this task was made from isn't on this computer	建立此工作的郵件不在這台電腦上

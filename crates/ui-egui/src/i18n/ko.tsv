@@ -926,7 +926,9 @@
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email}이(가) Quatrelle에서 제거됩니다. 데이터 파일 {file}은(는) Quatrelle Files 폴더에 남으며, 파일 › 열기 및 내보내기에서 열면 메일을 다시 볼 수 있습니다.
 	{email} will be removed from Quatrelle.	{email}이(가) Quatrelle에서 제거됩니다.
 # The Archive folder, where the plain entry is the command.
+folder	Archive	보관함
 # A month's full name, where it differs from its short form.
+month	May	5월
 	Sending your vote: {choice}…	투표를 보내는 중: {choice}…
 	You voted: {choice}. Another button sends a new vote.	투표함: {choice}. 다른 버튼을 누르면 새로 투표합니다.
 	The sender asks for a vote. Choose your answer:	보낸 사람이 투표를 요청합니다. 답을 고르세요:
@@ -2337,6 +2339,7 @@ folder	Online Archive	온라인 보관함
 	The application or directory ID in the Options can't be one	옵션의 애플리케이션 ID 또는 디렉터리 ID는 ID가 될 수 없습니다
 	The sign-in stopped unexpectedly; try again	로그인이 예기치 않게 중지되었습니다. 다시 시도하세요
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams가 이 계정의 대화를 주지 않았습니다(403): Teams에서 쓰는 계정으로 로그인하세요
+module	Conversations	대화
 	Teams: sign in again to go on	Teams: 계속하려면 다시 로그인하세요
 	Delete that copy	그 사본 삭제
 	{module}, unread: {n}	{module}, 읽지 않음: {n}
@@ -2401,8 +2404,10 @@ folder	Online Archive	온라인 보관함
 	{n} new messages in {chats} conversations	대화 {chats}개에 새 메시지 {n}개
 # A person’s presence in Teams.
 presence	Available	연락 가능
+presence	Busy	바쁨
 presence	Away	자리 비움
 presence	Do not disturb	방해 금지
+presence	Offline	오프라인
 	Show this calendar	이 일정표 표시
 	Show only this calendar	이 일정표만 표시
 	Overlay	겹쳐 보기
@@ -3187,6 +3192,7 @@ presence	Do not disturb	방해 금지
 	Add name details	이름 세부 정보 추가
 	Add web page	웹 페이지 추가
 	Add IM address	메신저 주소 추가
+kind	Home	집
 	Open the message	메시지 열기
 	Other categories	기타 범주
 	the message this task was made from isn't on this computer	이 작업을 만든 메시지가 이 컴퓨터에 없습니다

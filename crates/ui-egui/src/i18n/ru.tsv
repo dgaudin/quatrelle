@@ -926,7 +926,9 @@
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email} будет удалена из Quatrelle. Её файл данных {file} останется в папке Quatrelle Files: откройте его через Файл › Открыть и экспортировать, чтобы снова увидеть почту.
 	{email} will be removed from Quatrelle.	{email} будет удалена из Quatrelle.
 # The Archive folder, where the plain entry is the command.
+folder	Archive	Архив
 # A month's full name, where it differs from its short form.
+month	May	Май
 	Sending your vote: {choice}…	Отправка вашего голоса: {choice}…
 	You voted: {choice}. Another button sends a new vote.	Вы проголосовали: {choice}. Другая кнопка отправит новый голос.
 	The sender asks for a vote. Choose your answer:	Отправитель просит проголосовать. Выберите ответ:
@@ -2059,6 +2061,7 @@ folder	Conflicts	Конфликты
 	Add one in its account settings to send mail.	Добавьте его в параметрах учётной записи, чтобы отправлять почту.
 	{subject}: not sent, this account can't send mail	{subject}: не отправлено, с этой учётной записи нельзя отправлять почту
 	View message source	Показать исходный текст письма
+menu	View	Просмотр
 	{n} messages selected	Выбрано писем: {n}
 	{subject} – Message source	{subject} – Исходный текст письма
 	Whole message	Всё письмо
@@ -2337,6 +2340,7 @@ folder	Online Archive	Онлайн-архив
 	The application or directory ID in the Options can't be one	Идентификатор приложения или каталога в параметрах не может быть идентификатором
 	The sign-in stopped unexpectedly; try again	Вход неожиданно прервался; попробуйте снова
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams не выдал беседы этой учётной записи (403): войдите с той учётной записью, с которой вы работаете в Teams
+module	Conversations	Беседы
 	Teams: sign in again to go on	Teams: войдите снова, чтобы продолжить
 	Delete that copy	Удалить эту копию
 	{module}, unread: {n}	{module}, непрочитанных: {n}
@@ -2399,10 +2403,13 @@ folder	Online Archive	Онлайн-архив
 	{sender} mentioned you	{sender}: вас упомянули
 	{sender} in {chat}	{sender} в беседе {chat}
 	{n} new messages in {chats} conversations	Новых сообщений: {n}, бесед: {chats}
+teams	{n} new messages	Новых сообщений: {n}
 # A person’s presence in Teams.
 presence	Available	На месте
+presence	Busy	Занят
 presence	Away	Нет на месте
 presence	Do not disturb	Не беспокоить
+presence	Offline	Не в сети
 	Show this calendar	Показывать этот календарь
 	Show only this calendar	Показывать только этот календарь
 	Overlay	Наложение
@@ -3187,6 +3194,7 @@ presence	Do not disturb	Не беспокоить
 	Add name details	Добавить подробности имени
 	Add web page	Добавить веб-страницу
 	Add IM address	Добавить адрес мессенджера
+kind	Home	Домашний
 	Open the message	Открыть сообщение
 	Other categories	Другие категории
 	the message this task was made from isn't on this computer	сообщения, из которого создана эта задача, нет на этом компьютере

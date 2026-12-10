@@ -509,6 +509,7 @@
 	{n} more	他 {n} 件
 	{weekday}, {day} {month} {year}	{year}年{month}{day}日 ({weekday})
 # A month's full name, where it differs from its short form.
+month	May	5月
 	Add to contacts	連絡先に追加
 	Invite	招待
 	Record the answer	回答を反映
@@ -2336,6 +2337,7 @@ folder	Online Archive	オンライン アーカイブ
 	The application or directory ID in the Options can't be one	オプションのアプリケーション ID またはディレクトリ ID は ID として使えません
 	The sign-in stopped unexpectedly; try again	サインインが予期せず停止しました。もう一度お試しください
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams はこのアカウントの会話を渡しませんでした (403): Teams で使っているアカウントでサインインしてください
+module	Conversations	会話
 	Teams: sign in again to go on	Teams: 続けるにはサインインし直してください
 	Delete that copy	そのコピーを削除
 	{module}, unread: {n}	{module}、未読: {n}
@@ -2400,8 +2402,10 @@ folder	Online Archive	オンライン アーカイブ
 	{n} new messages in {chats} conversations	{chats} 件の会話に {n} 件の新着メッセージ
 # A person’s presence in Teams.
 presence	Available	在席中
+presence	Busy	取り込み中
 presence	Away	退席中
 presence	Do not disturb	邪魔しないで
+presence	Offline	オフライン
 	Show this calendar	この予定表を表示
 	Show only this calendar	この予定表だけを表示
 	Overlay	重ねて表示
@@ -3186,6 +3190,7 @@ presence	Do not disturb	邪魔しないで
 	Add name details	名前の詳細を追加
 	Add web page	Web ページを追加
 	Add IM address	IM アドレスを追加
+kind	Home	自宅
 	Open the message	メッセージを開く
 	Other categories	その他のカテゴリ
 	the message this task was made from isn't on this computer	このタスクの作成元のメッセージはこのコンピューターにありません

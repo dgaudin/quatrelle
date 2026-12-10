@@ -509,6 +509,7 @@
 	{n} more	另外 {n} 个
 	{weekday}, {day} {month} {year}	{year}年{month}{day}日 {weekday}
 # A month's full name, where it differs from its short form.
+month	May	5月
 	Add to contacts	添加到联系人
 	Invite	邀请
 	Record the answer	记录答复
@@ -2058,6 +2059,7 @@ folder	Conflicts	冲突
 	Add one in its account settings to send mail.	请在帐户设置中添加一个以发送邮件。
 	{subject}: not sent, this account can't send mail	{subject}: 未发送，此帐户无法发送邮件
 	View message source	查看邮件源文件
+menu	View	查看
 	{n} messages selected	已选择 {n} 封邮件
 	{subject} – Message source	{subject} – 邮件源文件
 	Whole message	整封邮件
@@ -2336,6 +2338,7 @@ folder	Online Archive	在线存档
 	The application or directory ID in the Options can't be one	选项中的应用程序 ID 或目录 ID 不可能是有效的 ID
 	The sign-in stopped unexpectedly; try again	登录意外停止；请重试
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams 没有提供此帐户的会话 (403)：请用你在 Teams 中使用的帐户登录
+module	Conversations	对话
 	Teams: sign in again to go on	Teams：请重新登录以继续
 	Delete that copy	删除那份副本
 	{module}, unread: {n}	{module}，未读：{n}
@@ -2398,10 +2401,14 @@ folder	Online Archive	在线存档
 	{sender} mentioned you	{sender} 提到了你
 	{sender} in {chat}	{sender} ({chat})
 	{n} new messages in {chats} conversations	{chats} 个会话中有 {n} 条新消息
+teams	New message	新消息
+teams	{n} new messages	{n} 条新消息
 # A person’s presence in Teams.
 presence	Available	空闲
+presence	Busy	忙碌
 presence	Away	离开
 presence	Do not disturb	请勿打扰
+presence	Offline	离线
 	Show this calendar	显示此日历
 	Show only this calendar	仅显示此日历
 	Overlay	叠加
@@ -3178,6 +3185,13 @@ presence	Do not disturb	请勿打扰
 	The next time you and your guests are all free	你和所有与会者都空闲的下一个时间
 	No time when everyone is free in the next six weeks	接下来六周内没有所有人都空闲的时间
 # A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	一
+letter	Tue	二
+letter	Wed	三
+letter	Thu	四
+letter	Fri	五
+letter	Sat	六
+letter	Sun	日
 	Prefix	前缀
 	First name	名字
 	Middle name	中间名
@@ -3187,6 +3201,7 @@ presence	Do not disturb	请勿打扰
 	Add name details	添加姓名详细信息
 	Add web page	添加网页
 	Add IM address	添加即时通讯地址
+kind	Home	住宅
 	Open the message	打开邮件
 	Other categories	其他类别
 	the message this task was made from isn't on this computer	创建此任务的邮件不在这台电脑上

@@ -926,7 +926,9 @@
 	{email} will be removed from Quatrelle. Its data file, {file}, stays in your Quatrelle Files folder: open it from File › Open & Export to see its mail again.	{email} se quitará de Quatrelle. Su archivo de datos, {file}, se queda en la carpeta Quatrelle Files: ábrelo desde Archivo › Abrir y exportar para volver a ver su correo.
 	{email} will be removed from Quatrelle.	{email} se quitará de Quatrelle.
 # The Archive folder, where the plain entry is the command.
+folder	Archive	Archivo
 # A month's full name, where it differs from its short form.
+month	May	mayo
 	Sending your vote: {choice}…	Enviando su voto: {choice}…
 	You voted: {choice}. Another button sends a new vote.	Ha votado: {choice}. Otro botón envía un voto nuevo.
 	The sender asks for a vote. Choose your answer:	El remitente pide un voto. Elija su respuesta:
@@ -2059,6 +2061,7 @@ folder	Conflicts	Conflictos
 	Add one in its account settings to send mail.	Agregue uno en la configuración de la cuenta para enviar correo.
 	{subject}: not sent, this account can't send mail	{subject}: no enviado, esta cuenta no puede enviar correo
 	View message source	Ver el código fuente del mensaje
+menu	View	Ver
 	{n} messages selected	{n} mensajes seleccionados
 	{subject} – Message source	{subject} – Código fuente del mensaje
 	Whole message	Mensaje completo
@@ -2337,6 +2340,7 @@ folder	Online Archive	Archivo en línea
 	The application or directory ID in the Options can't be one	El Id. de aplicación o de directorio de las Opciones no puede ser uno
 	The sign-in stopped unexpectedly; try again	El inicio de sesión se detuvo de forma inesperada; vuelva a intentarlo
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams no dio las conversaciones de esta cuenta (403): inicie sesión con la cuenta que usa en Teams
+module	Conversations	Conversaciones
 	Teams: sign in again to go on	Teams: vuelva a iniciar sesión para continuar
 	Delete that copy	Eliminar esa copia
 	{module}, unread: {n}	{module}, sin leer: {n}
@@ -2401,8 +2405,10 @@ folder	Online Archive	Archivo en línea
 	{n} new messages in {chats} conversations	{n} mensajes nuevos en {chats} conversaciones
 # A person’s presence in Teams.
 presence	Available	Disponible
+presence	Busy	Ocupado
 presence	Away	Ausente
 presence	Do not disturb	No molestar
+presence	Offline	Desconectado
 	Show this calendar	Mostrar este calendario
 	Show only this calendar	Mostrar solo este calendario
 	Overlay	Superponer
@@ -3187,6 +3193,7 @@ presence	Do not disturb	No molestar
 	Add name details	Añadir detalles del nombre
 	Add web page	Añadir página web
 	Add IM address	Añadir dirección de chat
+kind	Home	Particular
 	Open the message	Abrir el mensaje
 	Other categories	Otras categorías
 	the message this task was made from isn't on this computer	el mensaje del que se creó esta tarea no está en este equipo

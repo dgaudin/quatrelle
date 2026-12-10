@@ -596,6 +596,8 @@
 	Export	تصدير
 	Export to Outlook data file	تصدير إلى ملف بيانات Outlook
 	Write an account's mail, with its folders, to an Outlook data file (.pst) that Outlook and other mail apps can open.	اكتب بريد حساب، بمجلداته، في ملف بيانات Outlook (.pst) يمكن لـ Outlook وتطبيقات البريد الأخرى فتحه.
+folder	Archive	أرشيف
+month	May	مايو
 	Exchange server (EWS)	خادم Exchange (EWS)
 	Exchange server	خادم Exchange
 	Server: {url} (EWS)	الخادم: {url} (EWS)
@@ -2335,6 +2337,7 @@ folder	Online Archive	الأرشيف عبر الإنترنت
 	The application or directory ID in the Options can't be one	لا يمكن أن يكون معرّف التطبيق أو معرّف الدليل في الخيارات معرّفاً صالحاً
 	The sign-in stopped unexpectedly; try again	توقف تسجيل الدخول على نحو غير متوقع؛ حاول مجدداً
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	لم يقدّم Teams محادثات هذا الحساب (403): سجّل الدخول بالحساب الذي تستخدمه في Teams
+module	Conversations	المحادثات
 	Teams: sign in again to go on	Teams: سجّل الدخول مجدداً للمتابعة
 	Delete that copy	حذف تلك النسخة
 	{module}, unread: {n}	{module}، غير مقروءة: {n}
@@ -2399,8 +2402,10 @@ folder	Online Archive	الأرشيف عبر الإنترنت
 	{n} new messages in {chats} conversations	{n} رسائل جديدة في {chats} محادثات
 # A person’s presence in Teams.
 presence	Available	متاح
+presence	Busy	مشغول
 presence	Away	بعيد
 presence	Do not disturb	عدم الإزعاج
+presence	Offline	غير متصل
 	Show this calendar	إظهار هذا التقويم
 	Show only this calendar	إظهار هذا التقويم فقط
 	Overlay	تراكب
@@ -3177,6 +3182,13 @@ presence	Do not disturb	عدم الإزعاج
 	The next time you and your guests are all free	الوقت التالي الذي تكون فيه أنت وكل الحضور متفرغين
 	No time when everyone is free in the next six weeks	لا يوجد وقت يكون فيه الجميع متفرغين في الأسابيع الستة القادمة
 # A weekday's letter over a small month's days, where it isn't the first of its short name.
+letter	Mon	ن
+letter	Tue	ث
+letter	Wed	ر
+letter	Thu	خ
+letter	Fri	ج
+letter	Sat	س
+letter	Sun	ح
 	Prefix	بادئة
 	First name	الاسم الأول
 	Middle name	الاسم الأوسط
@@ -3186,6 +3198,7 @@ presence	Do not disturb	عدم الإزعاج
 	Add name details	إضافة تفاصيل الاسم
 	Add web page	إضافة صفحة ويب
 	Add IM address	إضافة عنوان دردشة
+kind	Home	المنزل
 	Open the message	فتح الرسالة
 	Other categories	فئات أخرى
 	the message this task was made from isn't on this computer	الرسالة التي أُنشئت منها هذه المهمة ليست على هذا الكمبيوتر
