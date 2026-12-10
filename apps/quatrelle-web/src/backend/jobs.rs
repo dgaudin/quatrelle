@@ -247,6 +247,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::Discover { .. }
         | Job::CheckAccount { .. }
         | Job::SignIn { .. }
+        | Job::ForgetSignIn { .. }
         | Job::ImportPst { .. }
         | Job::StopImport { .. }
         | Job::ResumeImport { .. }

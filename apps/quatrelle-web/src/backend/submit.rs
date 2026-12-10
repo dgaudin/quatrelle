@@ -28,6 +28,8 @@ impl Backend for WebBackend {
             Job::SignIn { account } => {
                 status(sh, &account.id, SyncStatus::NeedsPassword { error: "signing in through Google or Microsoft needs the desktop app".into() })
             }
+            // The browser keeps no sign-in to forget.
+            Job::ForgetSignIn { .. } => {}
             Job::ImportPst { account, .. } | Job::ResumeImport { account, .. } => emit(
                 sh,
                 Event::Imported {
