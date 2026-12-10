@@ -16,6 +16,7 @@ mod arranging;
 mod list_look;
 mod mentions;
 mod patch;
+mod stepping;
 
 /// A session over nothing, its list `list` indexed as `refresh_list` indexes it.
 fn indexed(list: Vec<Summary>) -> Session {

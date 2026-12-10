@@ -31,7 +31,7 @@ pub(super) mod people;
 mod rows;
 pub use mailbox_settings::{CompactPhase, Compacted, FolderSizes, Sizes};
 pub use rows::row_buttons::{ROW_ACTIONS_MAX, RowAction};
-pub(crate) use rows::{Folded, HEADING_CHARS};
+pub(crate) use rows::{Folded, HEADING_CHARS, heading_text};
 mod recovering;
 pub(crate) use people::People;
 pub use people::{Expansion, FIELD_NAMES, FieldId, INDEX_MAX, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, Source, Suggestion};

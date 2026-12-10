@@ -15,6 +15,7 @@ mod prepare;
 mod selecting;
 mod source;
 mod start;
+mod stepping;
 mod windows;
 pub use held::{HELD_SOURCE_MAX, HeldSource, NOT_DOWNLOADED, STILL_DOWNLOADING};
 pub use loose::{Loose, MAX_LOOSE, attached_key};

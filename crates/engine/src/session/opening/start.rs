@@ -68,6 +68,7 @@ impl Session {
             focus: None,
             anchor: None,
             reading: None,
+            reading_scroll: None,
             windows: Vec::new(),
             own_windows: Default::default(),
             sources: Vec::new(),

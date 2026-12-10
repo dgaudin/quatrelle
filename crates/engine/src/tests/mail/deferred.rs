@@ -351,6 +351,14 @@ fn list_and_view_commands_leave_the_body_waiting() {
         "view.folderPane",
         "message.reveal",
         "list.selectNone",
+        "list.nextUnread",
+        "list.prevUnread",
+        "folderPane.next",
+        "folderPane.prev",
+        "folderPane.toggle",
+        "reading.scrollDown",
+        "reading.scrollUp",
+        "help.keys",
     ] {
         assert!(crate::cmd::leaves_body_waiting(id), "{id}");
     }

@@ -59,7 +59,7 @@ pub use mailboxes::{
     MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction,
     ShareNotice, SharedFolder, Sizes, Source, Suggestion, directory_people, fill_name,
 };
-use mailboxes::{Contacts, Folded, bare_name, directory_key};
+use mailboxes::{Contacts, Folded, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
 pub use opening::SenderMarks;
 pub use opening::WindowScope;
@@ -262,6 +262,9 @@ pub struct Session {
     /// `focus`, the other end, moves (issue #26).
     pub anchor: Option<MessageKey>,
     pub reading: Option<Reading>,
+    /// The message in the reading pane to be scrolled (issue #414), for the window to do: which,
+    /// and how many steps of a few lines and how many pages down (up, when less than 0).
+    pub reading_scroll: Option<(MessageKey, i32, i32)>,
     /// Messages opened in their own windows (double-click), oldest first.
     pub windows: Vec<Reading>,
     /// What's kept of the windows: the one acting, each one's message and zoom ([`Session::enter_window`]).

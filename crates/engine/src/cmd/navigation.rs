@@ -117,6 +117,23 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // in one as a single step, so only the message landed on is read (and marked read).
         CommandSpec::new("list.next", "Next message", "Message list", |s, v| s.move_focus(Toward::Steps(by(v)))).key("Down / J").params(BY),
         CommandSpec::new("list.prev", "Previous message", "Message list", |s, v| s.move_focus(Toward::Steps(-by(v)))).key("Up / K").params(BY),
+        // For keys of the user's own (issue #414).
+        CommandSpec::new("list.nextUnread", "Next unread message", "Message list", |s, v| s.step_unread(false, p::bool(v, "folders").unwrap_or(false))).params(UNREAD),
+        CommandSpec::new("list.prevUnread", "Previous unread message", "Message list", |s, v| s.step_unread(true, p::bool(v, "folders").unwrap_or(false))).params(UNREAD),
+        CommandSpec::new("folderPane.next", "Next folder", "Folder pane", |s, _| s.step_folder(false)),
+        CommandSpec::new("folderPane.prev", "Previous folder", "Folder pane", |s, _| s.step_folder(true)),
+        CommandSpec::new("folderPane.toggle", "Collapse or expand the folder open", "Folder pane", |s, _| match s.fold_of_open_folder() {
+            Some(key) => s.run("view.collapse", &json!({ "key": key })),
+            None => Ok(json!({"key": null})),
+        }),
+        CommandSpec::new("reading.scrollDown", "Scroll the message down", "Reading pane", |s, v| s.scroll_reading(true, v)).params(SCROLL),
+        CommandSpec::new("reading.scrollUp", "Scroll the message up", "Reading pane", |s, v| s.scroll_reading(false, v)).params(SCROLL),
+        // The window shows them in a list, with the user's own.
+        CommandSpec::new("help.keys", "Keyboard shortcuts", "File › Options › General", |_, _| {
+            let reg = registry();
+            let keys = reg.all().iter().filter(|c| !c.shortcut.is_empty());
+            Ok(json!({"keys": keys.map(|c| json!({"keys": c.shortcut, "command": c.id, "label": c.label})).collect::<Vec<_>>()}))
+        }),
         CommandSpec::new("list.first", "First message", "Message list", |s, _| s.move_focus(Toward::First)).key("Home"),
         CommandSpec::new("list.last", "Last message", "Message list", |s, _| s.move_focus(Toward::Last)).key("End"),
         CommandSpec::new("list.pageDown", "A page down", "Message list", |s, v| s.move_focus(Toward::By(page(v)))).key("PageDown").params(PAGE),
@@ -447,6 +464,10 @@ fn page(v: &Value) -> i64 {
 
 /// So many messages on (the presses of an arrow key queued in one frame).
 const BY: &str = r#"{"by"?: number (rows to go: default 1)}"#;
+
+const SCROLL: &str = r#"{"page"?: bool (a pane's height; else a few lines)}"#;
+
+const UNREAD: &str = r#"{"folders"?: bool (once the list has none unread, on to the next folder that has)}"#;
 
 fn by(v: &Value) -> i64 {
     p::u64(v, "by").map_or(1, |n| i64::try_from(n.clamp(1, 10_000)).unwrap_or(1))
