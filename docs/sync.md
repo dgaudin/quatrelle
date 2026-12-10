@@ -661,6 +661,31 @@ in, under the trust it started with, but begins no other (`pim_pass`).
 calendar and mails a `REPLY` to the organizer; replies and `CANCEL`s update the event; events with
 guests send them requests when saved and cancellations when deleted.
 
+## Talk conversations (`crates/net/src/protocols/nextcloud/chat/`)
+
+One worker thread for each account signed in to a Nextcloud server whose Talk chats. It keeps a
+copy of the rooms and of each room's pages in the shared store (one file for each server and
+user), and starts from it: the rooms, and the last page of the ten most recently active, are told
+before anything is asked.
+
+- **The list of rooms** is read every 30 seconds for what changed since the last reading, and in
+  full every 5 minutes (a room missing from a full list is gone). Between two readings, at most
+  four rooms whose activity is past the copy are read for what is new.
+- **The open room** is waited on by long polling, the server holding each wait for 30 seconds,
+  on a thread of its own so that a job is never heard late: one wait at a time, two in flight at
+  most. A room not open is not read in the background beyond the catching up above.
+- **Pages** are 100 messages: the newest when a room is opened, the earlier ones when the user
+  goes up.
+- **Sending** is one message at a time, in order, from records kept on disk before anything goes;
+  a send whose answer was lost is looked for by its reference before it is sent again.
+- **The read marker** moves only on the engine's job.
+- **Trouble**: a busy server (429, 503), a cut network or a sign-in that is gone doubles the wait
+  from 30 to 300 seconds, longer if the server's `Retry-After` is, and nothing is asked before it
+  ends. A clock that jumped (the computer slept) lists again at once, and a message is announced
+  once whichever way it came. Working offline asks nothing.
+- Time is a deadline the loop looks at, never a sleep, so the tests move a clock instead of
+  waiting.
+
 ## Automatic replies on IMAP servers (`crates/net/src/protocols/sieve.rs`)
 
 On IMAP hosts, automatic replies are a Sieve script (RFC 5228) with a `vacation` action

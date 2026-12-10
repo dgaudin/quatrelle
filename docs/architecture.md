@@ -151,6 +151,25 @@ instead, the settings and hidden chats, one announcement a chat every 5 s, at mo
 then a summary), and the window shows them as desktop notifications, their text plain (markup
 escaped where the desktop reads it).
 
+## Talk
+
+Nextcloud Talk's conversations follow Teams' shape. `net/src/protocols/nextcloud/chat/` holds one
+worker thread for each signed-in account, the only code that talks to Talk's chat (OCS) and to the
+user's files (WebDAV). It starts from its copy on disk, lists the rooms, waits (long polling) on
+the open room, sends the outbox in order, moves the read marker only when told, and runs file
+transfers on threads of their own. Its results reach the engine as `talk::Event`s (the data types
+are in `model/src/pim/talk/`, portable to wasm), applied by `engine/src/session/pim/chats/talk/`;
+the engine keeps bounded windows and announces new messages by its own rules. The worker reads the
+user's own id on the server (`cloud/user`) and tells it to the engine, which uses it to tell the
+user's messages from others'. The cadences and the copy are in `docs/sync.md`; the user's side is in
+`docs/talk.md`.
+
+The screen of a conversation is shared with Teams: `ChatView` (`ui-egui/src/panes/conversations/
+view.rs`) is a service's chats as the screen reads them (the rows, the open chat and its window,
+what is going out, what the service allows), built by `ChatView::of_teams` or `ChatView::of_talk`.
+Talk's own parts, the list with its invitations and the bar of the open room, are in
+`ui-egui/src/panes/talk/`.
+
 ## Transports
 
 An account syncs over one of four transports behind the same `Job`s and `Event`s, chosen by its

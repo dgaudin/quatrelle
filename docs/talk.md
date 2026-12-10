@@ -1,4 +1,7 @@
-# Nextcloud Talk: a meeting for an appointment
+# Nextcloud Talk: meetings and conversations
+
+This page has two parts: a Talk meeting made for an appointment (sections 1 to 7), and Talk's
+conversations read and written in Quatrelle's own module (section 8).
 
 Quatrelle's Talk Meeting button makes a real Talk conversation on the user's own Nextcloud server,
 through Nextcloud's public OCS API, signed in as the person using it. The conversation is public:
@@ -171,3 +174,83 @@ Talk, confirm once:
    appointment and read back after a sync.
 8. A server on a sub-path (`https://example.org/nextcloud`) and one without address rewriting
    build working links.
+
+## 8. Conversations: the Talk module
+
+With an account signed in to a Nextcloud server whose Talk can chat (section 1), the **Talk**
+module appears beside Mail and Calendar. It lists the user's conversations from every such
+account, newest first, and shows the open one with its messages and a box to write in, in the same
+screen Teams' chats use. A server whose Talk is too old to chat is said so in words, and the module
+stays closed for it. The module is not in the browser build.
+
+### Who is in a conversation
+
+- **Accounts**: other Nextcloud users, with their names.
+- **Guests**: people who joined a public conversation by its link. A guest is always marked as
+  one beside the name they gave, whatever that name is.
+- **Users of other servers (federated)**: shown with their server after the name. A conversation
+  of another server is listed once the user has accepted its invitation: invitations wait at the
+  top of the list with **Accept** and **Decline**.
+- **Apps and bots** are marked as such; deleted users are shown as deleted.
+
+A new conversation (a public one, whose guests come in by its link) is made from the module. The
+link is built from the address the user typed and the token Talk answered with, never from a guess,
+and **Copy the link** and **Join the call** are in the conversation's bar. Calls are joined in the
+browser; they are not held inside Quatrelle.
+
+### A conversation started from a mail
+
+- **New conversation with a customer**, in the module, makes a public conversation with the name
+  the user gives and opens a new mail with its link in it.
+- **Reply by Talk**, on a mail received (beside Reply on the ribbon and in the mail's menu), makes
+  a conversation named after the mail's subject (reply prefixes taken off, cut to Talk's longest
+  name) and opens the reply with the link at its top.
+- **Send the link by mail**, in a conversation's bar, opens a new mail with its link.
+
+The link comes after a short sentence the user can change. Nothing is sent by itself: the mail
+opens written, for the user to read and send.
+
+### Files, both ways
+
+A file shared in a conversation opens with the system's app or is saved where the user says. It is
+fetched from the user's own Nextcloud over WebDAV, never from a link in the message, and a file
+that isn't on the user's server is only opened by its link, in the browser, on a click. A file of
+the user's is put on their Nextcloud, in the folder Talk names for attachments, then shared in the
+conversation. At most 512 MiB come down and 100 MiB go up; four transfers run at once, off the
+conversation's own thread. Names are made safe before anything is written, files are readable by
+the user alone, and a name that could run code is never opened: its folder is shown. A
+conversation on another server takes and gives files only where Talk allows it.
+
+The user's files are named, on the server, by the user's own id, which an identity provider may
+have chosen differently from the login. Quatrelle reads it from the server after signing in, and
+uses the login until it has.
+
+### What is marked read, and when
+
+Reading never moves the read marker. A conversation is marked read, up to its last message shown,
+only while it is open and its window is looked at (the module on screen, the window in front); in
+the background nothing is marked, and a conversation left unread keeps its count. A message the
+user sends is theirs, not news.
+
+### Notifications
+
+A new message in a conversation that isn't on screen is announced as a desktop notification, by
+the same rules as Teams' and the same settings. Not announced: one's own messages, system
+messages, silent ones, those of a conversation whose notifications are off, those of a
+conversation that only tells of mentions unless the message names the user, and, when only direct
+messages and mentions are asked for, the others. Nothing is announced before an account's first
+listing is complete, and each message is announced once.
+
+### What is hostile in it
+
+Everything Talk sends is a stranger's: names, texts, counts, dates and file names are bounded, put
+on one line and drawn cut; a token out of Talk's pattern is never put in an address; a server's
+words of an error are not shown beyond a few known ones. Nothing is fetched for the user on a
+stranger's say: no preview, no link, no remote picture. Messages going out are kept on disk
+before they are sent, so they outlive a restart, and a send whose answer was lost is looked for
+before it is sent again.
+
+### Not done
+
+Calls inside Quatrelle, reactions, editing a message, mentions when writing, presence, a search
+of conversations, and a reply to one message (quoting it).
