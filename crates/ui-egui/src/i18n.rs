@@ -424,6 +424,24 @@ pub fn quote_words(lang: Lang) -> quatrelle_engine::mime::QuoteWords {
     words
 }
 
+/// The words of the block of Nextcloud links in `lang`, as written (they go into the message),
+/// and the name of the folder big files are put up in.
+pub fn link_words(lang: Lang) -> quatrelle_engine::mime::LinkWords {
+    let before = CURRENT.replace(lang);
+    let words = quatrelle_engine::mime::LinkWords {
+        title: tl!("Files shared as links:").to_string(),
+        editable: tl!("can be edited").to_string(),
+        protected: tl!("protected by a password").to_string(),
+        expires: tl!("link ends on {date}").to_string(),
+        date: tl!("{day}/{month}/{year}").to_string(),
+        folder: tl!("Sent attachments").to_string(),
+        kb: tl!("KB").to_string(),
+        mb: tl!("MB").to_string(),
+    };
+    CURRENT.set(before);
+    words
+}
+
 /// `s` in `lang` (unchanged without a translation).
 pub fn tr(lang: Lang, s: &str) -> &str {
     #[cfg(test)]

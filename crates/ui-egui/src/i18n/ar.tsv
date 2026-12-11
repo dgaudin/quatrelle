@@ -3444,3 +3444,46 @@ kind	Home	المنزل
 	The link to {names} couldn't be made. Send without it?	تعذّر إنشاء الرابط إلى {names}. هل تريد الإرسال من دونه؟
 	{count} links couldn't be checked on Nextcloud. Send anyway?	تعذّر التحقق من {count} روابط على Nextcloud. هل تريد الإرسال على أي حال؟
 	A link of this draft couldn't be taken back	تعذّر استعادة رابط من هذه المسودة
+	A copy would take the message over {size}.	ستجعل النسخة الرسالة تتجاوز {size}.
+	A file picked can't be shared by a link.	لا يمكن مشاركة أحد الملفات المختارة برابط.
+	Access	الوصول
+	Allowed	مسموح
+	Attach a copy	إرفاق نسخة
+	Attach from Nextcloud	إرفاق من Nextcloud
+	Browse Nextcloud…	استعراض Nextcloud…
+	Browse This PC…	استعراض هذا الكمبيوتر…
+	Can edit	يمكنه التعديل
+	Ends on	ينتهي في
+	Files shared as links:	ملفات مشاركة كروابط:
+	For those who open the link	لمن يفتح الرابط
+	How do you want to attach these {n} files?	كيف تريد إرفاق هذه الملفات ({n})؟
+	How do you want to attach {name}?	كيف تريد إرفاق {name}؟
+	KB	ك.ب
+	Link Settings	إعدادات الرابط
+	Loading…	جارٍ التحميل…
+	MB	م.ب
+	Nextcloud couldn't list this folder: {why}	تعذّر على Nextcloud عرض هذا المجلد: {why}
+	Note	ملاحظة
+	Only the first {n} items of this folder are shown.	تُعرض أول {n} عناصر فقط من هذا المجلد.
+	Parent folder	المجلد الأعلى
+	Protect with a password	الحماية بكلمة مرور
+	Send it to them apart from the message.	أرسلها بشكل منفصل عن الرسالة.
+	Sent attachments	المرفقات المرسلة
+	Share a link — the file stays on your Nextcloud	مشاركة رابط — يبقى الملف على Nextcloud الخاص بك
+	Sign in to Nextcloud again, in the account's settings	سجّل الدخول إلى Nextcloud مرة أخرى من إعدادات الحساب
+	The end is a day, YYYY-MM-DD	النهاية يوم بالصيغة YYYY-MM-DD
+	This Nextcloud server requires links to end: give a day	يشترط خادم Nextcloud هذا أن تنتهي الروابط: حدّد يومًا
+	This file can't be shared by a link: it can only be attached as a copy	لا يمكن مشاركة هذا الملف برابط: يمكن إرفاقه كنسخة فقط
+	This folder is empty.	هذا المجلد فارغ.
+	This folder is no longer on Nextcloud	لم يعد هذا المجلد موجودًا على Nextcloud
+	This server ends links on {date} at the latest	ينهي هذا الخادم الروابط في {date} على الأكثر
+	Type a password, or let the link go without one	اكتب كلمة مرور، أو اترك الرابط بدونها
+	Unchanged	دون تغيير
+	You can't change this file yourself	لا يمكنك تغيير هذا الملف بنفسك
+	at the latest {date}	في {date} على الأكثر
+	can be edited	قابل للتعديل
+	copy only	نسخة فقط
+	link ends on {date}	ينتهي الرابط في {date}
+	protected by a password	محمي بكلمة مرور
+	{day}/{month}/{year}	{day}/{month}/{year}
+	Quatrelle couldn't ask Nextcloud for this folder.	تعذّر على Quatrelle طلب هذا المجلد من Nextcloud.

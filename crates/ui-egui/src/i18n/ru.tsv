@@ -3440,3 +3440,46 @@ kind	Home	Домашний
 	The link to {names} couldn't be made. Send without it?	Не удалось создать ссылку на {names}. Отправить без неё?
 	{count} links couldn't be checked on Nextcloud. Send anyway?	Не удалось проверить ссылки в Nextcloud ({count}). Всё равно отправить?
 	A link of this draft couldn't be taken back	Не удалось восстановить ссылку из этого черновика
+	A copy would take the message over {size}.	С копией письмо превысит {size}.
+	A file picked can't be shared by a link.	Одним из выбранных файлов нельзя поделиться по ссылке.
+	Access	Доступ
+	Allowed	Разрешено
+	Attach a copy	Вложить копию
+	Attach from Nextcloud	Вложить из Nextcloud
+	Browse Nextcloud…	Обзор Nextcloud…
+	Browse This PC…	Обзор этого компьютера…
+	Can edit	Можно изменять
+	Ends on	Действует до
+	Files shared as links:	Файлы, отправленные ссылками:
+	For those who open the link	Для тех, кто откроет ссылку
+	How do you want to attach these {n} files?	Как вложить эти файлы ({n})?
+	How do you want to attach {name}?	Как вложить {name}?
+	KB	КБ
+	Link Settings	Параметры ссылки
+	Loading…	Загрузка…
+	MB	МБ
+	Nextcloud couldn't list this folder: {why}	Nextcloud не смог показать эту папку: {why}
+	Note	Примечание
+	Only the first {n} items of this folder are shown.	Показаны только первые элементы этой папки: {n}.
+	Parent folder	Родительская папка
+	Protect with a password	Защитить паролем
+	Send it to them apart from the message.	Отправьте его отдельно от письма.
+	Sent attachments	Отправленные вложения
+	Share a link — the file stays on your Nextcloud	Поделиться ссылкой — файл остаётся в вашем Nextcloud
+	Sign in to Nextcloud again, in the account's settings	Войдите в Nextcloud снова, в настройках учётной записи
+	The end is a day, YYYY-MM-DD	Окончание — это день в формате ГГГГ-ММ-ДД
+	This Nextcloud server requires links to end: give a day	Этот сервер Nextcloud требует срок действия ссылок: укажите день
+	This file can't be shared by a link: it can only be attached as a copy	Этим файлом нельзя поделиться по ссылке: его можно только вложить копией
+	This folder is empty.	Эта папка пуста.
+	This folder is no longer on Nextcloud	Этой папки больше нет в Nextcloud
+	This server ends links on {date} at the latest	Этот сервер прекращает действие ссылок не позднее {date}
+	Type a password, or let the link go without one	Введите пароль или оставьте ссылку без него
+	Unchanged	Без изменений
+	You can't change this file yourself	Вы не можете сами изменять этот файл
+	at the latest {date}	не позднее {date}
+	can be edited	можно изменять
+	copy only	только копия
+	link ends on {date}	ссылка действует до {date}
+	protected by a password	защищено паролем
+	{day}/{month}/{year}	{day}.{month}.{year}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle не смог запросить эту папку у Nextcloud.

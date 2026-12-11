@@ -88,6 +88,8 @@ pub enum Action {
     AttachFiles,
     /// Attach Item, open on a kind of item.
     AttachItem(quatrelle_engine::ItemKind),
+    /// Attach File › Browse Nextcloud: the window over the user's own Nextcloud.
+    CloudBrowse,
     FocusSearch,
     /// Open the reading pane's find bar (More actions › Find in message).
     FindInMessage,

@@ -3438,3 +3438,46 @@ kind	Home	Casa
 	The link to {names} couldn't be made. Send without it?	Non è stato possibile creare il link a {names}. Inviare senza?
 	{count} links couldn't be checked on Nextcloud. Send anyway?	Non è stato possibile verificare {count} link su Nextcloud. Inviare comunque?
 	A link of this draft couldn't be taken back	Non è stato possibile riprendere un link di questa bozza
+	A copy would take the message over {size}.	Una copia porterebbe il messaggio oltre {size}.
+	A file picked can't be shared by a link.	Uno dei file scelti non può essere condiviso con un link.
+	Access	Accesso
+	Allowed	Consentito
+	Attach a copy	Allega una copia
+	Attach from Nextcloud	Allega da Nextcloud
+	Browse Nextcloud…	Sfoglia Nextcloud…
+	Browse This PC…	Sfoglia questo PC…
+	Can edit	Può modificare
+	Ends on	Termina il
+	Files shared as links:	File condivisi come link:
+	For those who open the link	Per chi apre il link
+	How do you want to attach these {n} files?	Come vuoi allegare questi {n} file?
+	How do you want to attach {name}?	Come vuoi allegare {name}?
+	KB	KB
+	Link Settings	Impostazioni del link
+	Loading…	Caricamento…
+	MB	MB
+	Nextcloud couldn't list this folder: {why}	Nextcloud non è riuscito a elencare questa cartella: {why}
+	Note	Nota
+	Only the first {n} items of this folder are shown.	Sono mostrati solo i primi {n} elementi di questa cartella.
+	Parent folder	Cartella superiore
+	Protect with a password	Proteggi con una password
+	Send it to them apart from the message.	Inviala a parte, fuori dal messaggio.
+	Sent attachments	Allegati inviati
+	Share a link — the file stays on your Nextcloud	Condividi un link: il file resta sul tuo Nextcloud
+	Sign in to Nextcloud again, in the account's settings	Accedi di nuovo a Nextcloud, nelle impostazioni dell’account
+	The end is a day, YYYY-MM-DD	La fine è un giorno, AAAA-MM-GG
+	This Nextcloud server requires links to end: give a day	Questo server Nextcloud richiede che i link terminino: indica un giorno
+	This file can't be shared by a link: it can only be attached as a copy	Questo file non può essere condiviso con un link: si può solo allegarne una copia
+	This folder is empty.	Questa cartella è vuota.
+	This folder is no longer on Nextcloud	Questa cartella non è più su Nextcloud
+	This server ends links on {date} at the latest	Questo server termina i link entro il {date}
+	Type a password, or let the link go without one	Digita una password, o lascia il link senza
+	Unchanged	Invariata
+	You can't change this file yourself	Non puoi modificare tu stesso questo file
+	at the latest {date}	entro il {date}
+	can be edited	modificabile
+	copy only	solo copia
+	link ends on {date}	il link termina il {date}
+	protected by a password	protetto da password
+	{day}/{month}/{year}	{day}/{month}/{year}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle non è riuscito a chiedere questa cartella a Nextcloud.

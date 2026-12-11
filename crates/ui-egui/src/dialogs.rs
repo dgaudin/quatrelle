@@ -403,6 +403,11 @@ pub enum Dialog {
     /// My templates (upstream issue #327), opened from a message being written. Last, as a new
     /// kind goes: a dialog's window is known by its kind's place in this list.
     Templates(Box<TemplatesForm>),
+    /// Attach File › Browse Nextcloud: the user's own Nextcloud's files, then how to attach them
+    /// (`writing/cloud.rs`).
+    CloudFiles(Box<CloudForm>),
+    /// A link's rights and password, from its piece in the message.
+    LinkRights(Box<RightsForm>),
 }
 
 impl Dialog {
@@ -477,6 +482,8 @@ impl Dialog {
                 | Dialog::Spelling(_)
                 | Dialog::WordCount(..)
                 | Dialog::Templates(_)
+                | Dialog::CloudFiles(_)
+                | Dialog::LinkRights(_)
                 | Dialog::RiskyComposeAttachment { .. }
         ) || matches!(self, Dialog::Signature(f) if f.insert)
             || matches!(self, Dialog::FollowUp(f) if f.compose)
@@ -518,6 +525,8 @@ impl Dialog {
             Dialog::CopyCalendar(f) => f.error = Some(e),
             Dialog::SaveView(f) => f.error = Some(e),
             Dialog::Templates(f) => f.error = Some(e),
+            Dialog::CloudFiles(f) => f.error = Some(e),
+            Dialog::LinkRights(f) => f.error = Some(e),
             Dialog::SubscribeCalendar { error, .. } | Dialog::OpenSharedMailbox { error, .. } => *error = Some(e),
             _ => return false,
         }
@@ -775,7 +784,9 @@ fn body(
         | Dialog::NoAttachment
         | Dialog::WordCount(..)
         | Dialog::Spelling(..)
-        | Dialog::Templates(..) => writing::draw(ui, d, s, people, t, acts),
+        | Dialog::Templates(..)
+        | Dialog::CloudFiles(..)
+        | Dialog::LinkRights(..) => writing::draw(ui, d, s, people, t, acts),
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }

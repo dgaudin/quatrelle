@@ -3437,3 +3437,46 @@ kind	Home	Privé
 	The link to {names} couldn't be made. Send without it?	De link naar {names} kon niet worden gemaakt. Zonder verzenden?
 	{count} links couldn't be checked on Nextcloud. Send anyway?	{count} links konden niet op Nextcloud worden gecontroleerd. Toch verzenden?
 	A link of this draft couldn't be taken back	Een link van dit concept kon niet worden overgenomen
+	A copy would take the message over {size}.	Een kopie zou het bericht groter maken dan {size}.
+	A file picked can't be shared by a link.	Een van de gekozen bestanden kan niet via een link worden gedeeld.
+	Access	Toegang
+	Allowed	Toegestaan
+	Attach a copy	Een kopie bijvoegen
+	Attach from Nextcloud	Bijvoegen uit Nextcloud
+	Browse Nextcloud…	Nextcloud doorzoeken…
+	Browse This PC…	Deze pc doorzoeken…
+	Can edit	Mag bewerken
+	Ends on	Eindigt op
+	Files shared as links:	Bestanden gedeeld als link:
+	For those who open the link	Voor wie de link opent
+	How do you want to attach these {n} files?	Hoe wilt u deze {n} bestanden bijvoegen?
+	How do you want to attach {name}?	Hoe wilt u {name} bijvoegen?
+	KB	kB
+	Link Settings	Linkinstellingen
+	Loading…	Laden…
+	MB	MB
+	Nextcloud couldn't list this folder: {why}	Nextcloud kon deze map niet weergeven: {why}
+	Note	Notitie
+	Only the first {n} items of this folder are shown.	Alleen de eerste {n} items van deze map worden getoond.
+	Parent folder	Bovenliggende map
+	Protect with a password	Beveiligen met een wachtwoord
+	Send it to them apart from the message.	Stuur het apart, los van het bericht.
+	Sent attachments	Verzonden bijlagen
+	Share a link — the file stays on your Nextcloud	Een link delen — het bestand blijft op uw Nextcloud
+	Sign in to Nextcloud again, in the account's settings	Meld u opnieuw aan bij Nextcloud, in de accountinstellingen
+	The end is a day, YYYY-MM-DD	Het einde is een dag, JJJJ-MM-DD
+	This Nextcloud server requires links to end: give a day	Deze Nextcloud-server eist dat links eindigen: geef een dag op
+	This file can't be shared by a link: it can only be attached as a copy	Dit bestand kan niet via een link worden gedeeld: het kan alleen als kopie worden bijgevoegd
+	This folder is empty.	Deze map is leeg.
+	This folder is no longer on Nextcloud	Deze map staat niet meer op Nextcloud
+	This server ends links on {date} at the latest	Deze server beëindigt links uiterlijk op {date}
+	Type a password, or let the link go without one	Typ een wachtwoord, of laat de link zonder
+	Unchanged	Ongewijzigd
+	You can't change this file yourself	U kunt dit bestand zelf niet wijzigen
+	at the latest {date}	uiterlijk {date}
+	can be edited	bewerkbaar
+	copy only	alleen kopie
+	link ends on {date}	link eindigt op {date}
+	protected by a password	beveiligd met een wachtwoord
+	{day}/{month}/{year}	{day}-{month}-{year}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle kon deze map niet bij Nextcloud opvragen.

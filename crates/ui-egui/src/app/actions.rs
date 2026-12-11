@@ -7,6 +7,7 @@ use crate::*;
 
 mod asking;
 mod attachments;
+mod cloud;
 mod contact_picture;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
@@ -198,7 +199,8 @@ impl MailApp {
             // Done to the message whose window asked; a dialog it opens shows there.
             Action::ForCompose(id, inner) => {
                 if self.use_compose(id) {
-                    let its_own = matches!(*inner, Action::Dialog(ref d) if d.for_compose()) || matches!(*inner, Action::AttachItem(_));
+                    let its_own =
+                        matches!(*inner, Action::Dialog(ref d) if d.for_compose()) || matches!(*inner, Action::AttachItem(_) | Action::CloudBrowse);
                     self.act(*inner);
                     if its_own {
                         self.ui.dialog_for = Some(id);
@@ -679,6 +681,7 @@ impl MailApp {
                     self.ui.dialog = Some(Dialog::attach_item(&self.session, c, kind));
                 }
             }
+            Action::CloudBrowse => self.cloud_browse(),
             Action::AttachFiles => {
                 for p in self.file_answer(FileAsk::Attach, Action::AttachFiles).unwrap_or_default() {
                     self.run("compose.attach", json!({"path": p.to_string_lossy()}));

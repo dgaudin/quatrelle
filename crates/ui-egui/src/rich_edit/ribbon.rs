@@ -58,6 +58,8 @@ pub(crate) struct RibbonInput<'a> {
     pub recent_emoji: &'a [String],
     /// The person's templates (My templates, upstream issue #327).
     pub templates: &'a [quatrelle_engine::Template],
+    /// An account is signed in to its Nextcloud: Attach File offers its files too.
+    pub cloud: bool,
 }
 
 /// Typefaces offered (Outlook's usual ones); the first is the message's own.
@@ -382,7 +384,20 @@ fn names(ui: &mut Ui, t: Tokens, c: &Compose, acts: &mut Vec<Action>) {
 
 /// Include: a file, a picture, a link, the signature.
 fn include(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range<usize>, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
-    if widgets::big_button(ui, Icon::Attach, "Attach File", &t, !c.sending).clicked() {
+    // With a Nextcloud signed in, a menu: this computer's files or that server's.
+    let r = widgets::big_button(ui, Icon::Attach, "Attach File", &t, !c.sending);
+    if input.cloud {
+        egui::Popup::menu(&r).show(|ui| {
+            if ui.button(tl!("Browse This PC…")).clicked() {
+                acts.push(Action::AttachFiles);
+                ui.close();
+            }
+            if ui.button(tl!("Browse Nextcloud…")).clicked() {
+                acts.push(Action::CloudBrowse);
+                ui.close();
+            }
+        });
+    } else if r.clicked() {
         acts.push(Action::AttachFiles);
     }
     // A message, a contact or an appointment, as a file (Outlook's Attach Item).

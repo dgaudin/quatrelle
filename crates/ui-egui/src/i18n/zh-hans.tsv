@@ -3447,3 +3447,46 @@ kind	Home	住宅
 	The link to {names} couldn't be made. Send without it?	无法创建指向 {names} 的链接。不带链接发送吗？
 	{count} links couldn't be checked on Nextcloud. Send anyway?	无法在 Nextcloud 上检查 {count} 个链接。仍要发送吗？
 	A link of this draft couldn't be taken back	无法取回此草稿中的一个链接
+	A copy would take the message over {size}.	附加副本会使邮件超过 {size}。
+	A file picked can't be shared by a link.	所选文件中有文件无法通过链接共享。
+	Access	访问权限
+	Allowed	允许
+	Attach a copy	附加副本
+	Attach from Nextcloud	从 Nextcloud 附加
+	Browse Nextcloud…	浏览 Nextcloud…
+	Browse This PC…	浏览此电脑…
+	Can edit	可编辑
+	Ends on	结束日期
+	Files shared as links:	以链接共享的文件：
+	For those who open the link	给打开链接的人
+	How do you want to attach these {n} files?	要如何附加这 {n} 个文件？
+	How do you want to attach {name}?	要如何附加 {name}？
+	KB	KB
+	Link Settings	链接设置
+	Loading…	正在加载…
+	MB	MB
+	Nextcloud couldn't list this folder: {why}	Nextcloud 无法列出此文件夹：{why}
+	Note	备注
+	Only the first {n} items of this folder are shown.	仅显示此文件夹的前 {n} 项。
+	Parent folder	上级文件夹
+	Protect with a password	用密码保护
+	Send it to them apart from the message.	请在邮件之外另行发送。
+	Sent attachments	已发送的附件
+	Share a link — the file stays on your Nextcloud	共享链接——文件保留在你的 Nextcloud 上
+	Sign in to Nextcloud again, in the account's settings	请在帐户设置中重新登录 Nextcloud
+	The end is a day, YYYY-MM-DD	结束日期是一个日期，格式为 YYYY-MM-DD
+	This Nextcloud server requires links to end: give a day	此 Nextcloud 服务器要求链接有结束日期：请指定日期
+	This file can't be shared by a link: it can only be attached as a copy	此文件无法通过链接共享：只能作为副本附加
+	This folder is empty.	此文件夹为空。
+	This folder is no longer on Nextcloud	此文件夹已不在 Nextcloud 上
+	This server ends links on {date} at the latest	此服务器最迟于 {date} 结束链接
+	Type a password, or let the link go without one	请输入密码，或让链接不设密码
+	Unchanged	不变
+	You can't change this file yourself	你本人无法修改此文件
+	at the latest {date}	最迟 {date}
+	can be edited	可编辑
+	copy only	仅副本
+	link ends on {date}	链接于 {date} 结束
+	protected by a password	受密码保护
+	{day}/{month}/{year}	{year}/{month}/{day}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle 无法向 Nextcloud 请求此文件夹。

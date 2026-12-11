@@ -2,11 +2,15 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Dialogs: while writing (Address Book, saving changes, no subject, word count, My templates
-//! in `writing/templates.rs`).
+//! in `writing/templates.rs`, the files of Nextcloud and a link's rights in `writing/cloud.rs`).
 
 use super::*;
 
+mod cloud;
 mod templates;
+#[cfg(test)]
+pub(crate) use cloud::CloudStep;
+pub use cloud::{CloudForm, RightsForm};
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
@@ -14,6 +18,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
         Dialog::SelectNames(f) => names::select_names(ui, f, s, people, t, acts),
         Dialog::AttachItem(f) => attach_item(ui, f, s, t, acts),
         Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
+        Dialog::CloudFiles(f) => cloud::draw_cloud(ui, f, s, t, acts),
+        Dialog::LinkRights(f) => cloud::draw_rights(ui, f, t, acts),
         Dialog::SaveChanges => {
             ui.set_width(380.0);
             title(ui, t, "Want to save your changes?");

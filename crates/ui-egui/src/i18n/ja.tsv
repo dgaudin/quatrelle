@@ -3436,3 +3436,46 @@ kind	Home	自宅
 	The link to {names} couldn't be made. Send without it?	{names} へのリンクを作成できませんでした。リンクなしで送信しますか?
 	{count} links couldn't be checked on Nextcloud. Send anyway?	Nextcloud で {count} 件のリンクを確認できませんでした。このまま送信しますか?
 	A link of this draft couldn't be taken back	この下書きのリンクを復元できませんでした
+	A copy would take the message over {size}.	コピーを添付するとメッセージが {size} を超えます。
+	A file picked can't be shared by a link.	選んだファイルの中にリンクで共有できないものがあります。
+	Access	アクセス
+	Allowed	許可
+	Attach a copy	コピーを添付
+	Attach from Nextcloud	Nextcloud から添付
+	Browse Nextcloud…	Nextcloud を参照…
+	Browse This PC…	この PC を参照…
+	Can edit	編集可
+	Ends on	終了日
+	Files shared as links:	リンクで共有したファイル:
+	For those who open the link	リンクを開く人へ
+	How do you want to attach these {n} files?	これらの {n} 個のファイルをどのように添付しますか?
+	How do you want to attach {name}?	{name} をどのように添付しますか?
+	KB	KB
+	Link Settings	リンクの設定
+	Loading…	読み込み中…
+	MB	MB
+	Nextcloud couldn't list this folder: {why}	Nextcloud がこのフォルダーを一覧表示できませんでした: {why}
+	Note	メモ
+	Only the first {n} items of this folder are shown.	このフォルダーの最初の {n} 項目だけを表示しています。
+	Parent folder	親フォルダー
+	Protect with a password	パスワードで保護
+	Send it to them apart from the message.	メッセージとは別に送ってください。
+	Sent attachments	送信した添付ファイル
+	Share a link — the file stays on your Nextcloud	リンクを共有 — ファイルは Nextcloud に残ります
+	Sign in to Nextcloud again, in the account's settings	アカウントの設定で Nextcloud にもう一度サインインしてください
+	The end is a day, YYYY-MM-DD	終了日は YYYY-MM-DD 形式の日付です
+	This Nextcloud server requires links to end: give a day	この Nextcloud サーバーではリンクに終了日が必要です: 日付を指定してください
+	This file can't be shared by a link: it can only be attached as a copy	このファイルはリンクで共有できません: コピーとしてのみ添付できます
+	This folder is empty.	このフォルダーは空です。
+	This folder is no longer on Nextcloud	このフォルダーはもう Nextcloud にありません
+	This server ends links on {date} at the latest	このサーバーではリンクは遅くとも {date} に終了します
+	Type a password, or let the link go without one	パスワードを入力するか、パスワードなしでリンクを作成してください
+	Unchanged	変更なし
+	You can't change this file yourself	このファイルはご自身では変更できません
+	at the latest {date}	遅くとも {date}
+	can be edited	編集可能
+	copy only	コピーのみ
+	link ends on {date}	リンクの終了日: {date}
+	protected by a password	パスワードで保護
+	{day}/{month}/{year}	{year}/{month}/{day}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle はこのフォルダーを Nextcloud に要求できませんでした。

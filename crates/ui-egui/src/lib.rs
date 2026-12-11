@@ -428,12 +428,14 @@ impl MailApp {
         }
     }
 
-    /// Replies quote their original's header in the interface's language (commands given at
-    /// start-up run before the first frame sets it).
+    /// Replies quote their original's header in the interface's language, and the block of
+    /// Nextcloud links is written in it (commands given at start-up run before the first frame
+    /// sets it).
     fn sync_quote_words(&mut self) {
         let lang = i18n::Lang::from_pref(&self.ui.language);
         if self.ui.quoted_in.replace(lang.code()) != Some(lang.code()) {
             self.session.quote_words = i18n::quote_words(lang);
+            self.session.cloud.words = i18n::link_words(lang);
             self.session.conflict_words = i18n::conflict_words(lang);
             // The assistant's summaries in it too, whatever the mail's language.
             self.session.assistant_language = format!("{} ({})", lang.name(), lang.code());

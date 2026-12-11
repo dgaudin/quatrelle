@@ -3450,3 +3450,46 @@ kind	Home	住家
 	The link to {names} couldn't be made. Send without it?	無法建立指向 {names} 的連結。不帶連結傳送嗎？
 	{count} links couldn't be checked on Nextcloud. Send anyway?	無法在 Nextcloud 上檢查 {count} 個連結。仍要傳送嗎？
 	A link of this draft couldn't be taken back	無法取回此草稿中的一個連結
+	A copy would take the message over {size}.	附加複本會使郵件超過 {size}。
+	A file picked can't be shared by a link.	所選檔案中有檔案無法透過連結共用。
+	Access	存取權限
+	Allowed	允許
+	Attach a copy	附加複本
+	Attach from Nextcloud	從 Nextcloud 附加
+	Browse Nextcloud…	瀏覽 Nextcloud…
+	Browse This PC…	瀏覽這台電腦…
+	Can edit	可編輯
+	Ends on	結束日期
+	Files shared as links:	以連結共用的檔案：
+	For those who open the link	給開啟連結的人
+	How do you want to attach these {n} files?	要如何附加這 {n} 個檔案？
+	How do you want to attach {name}?	要如何附加 {name}？
+	KB	KB
+	Link Settings	連結設定
+	Loading…	正在載入…
+	MB	MB
+	Nextcloud couldn't list this folder: {why}	Nextcloud 無法列出此資料夾：{why}
+	Note	備註
+	Only the first {n} items of this folder are shown.	僅顯示此資料夾的前 {n} 項。
+	Parent folder	上層資料夾
+	Protect with a password	以密碼保護
+	Send it to them apart from the message.	請在郵件之外另行傳送。
+	Sent attachments	已傳送的附件
+	Share a link — the file stays on your Nextcloud	共用連結——檔案保留在你的 Nextcloud 上
+	Sign in to Nextcloud again, in the account's settings	請在帳戶設定中重新登入 Nextcloud
+	The end is a day, YYYY-MM-DD	結束日期是一個日期，格式為 YYYY-MM-DD
+	This Nextcloud server requires links to end: give a day	此 Nextcloud 伺服器要求連結有結束日期：請指定日期
+	This file can't be shared by a link: it can only be attached as a copy	此檔案無法透過連結共用：只能以複本附加
+	This folder is empty.	此資料夾是空的。
+	This folder is no longer on Nextcloud	此資料夾已不在 Nextcloud 上
+	This server ends links on {date} at the latest	此伺服器最遲於 {date} 結束連結
+	Type a password, or let the link go without one	請輸入密碼，或讓連結不設密碼
+	Unchanged	不變
+	You can't change this file yourself	你本人無法修改此檔案
+	at the latest {date}	最遲 {date}
+	can be edited	可編輯
+	copy only	僅複本
+	link ends on {date}	連結於 {date} 結束
+	protected by a password	受密碼保護
+	{day}/{month}/{year}	{year}/{month}/{day}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle 無法向 Nextcloud 要求此資料夾。

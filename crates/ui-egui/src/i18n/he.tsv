@@ -3436,3 +3436,46 @@ kind	Home	בית
 	The link to {names} couldn't be made. Send without it?	לא ניתן היה ליצור את הקישור אל {names}. לשלוח בלעדיו?
 	{count} links couldn't be checked on Nextcloud. Send anyway?	לא ניתן היה לבדוק {count} קישורים ב-Nextcloud. לשלוח בכל זאת?
 	A link of this draft couldn't be taken back	לא ניתן היה לשחזר קישור מטיוטה זו
+	A copy would take the message over {size}.	עותק יגרום להודעה לעבור את {size}.
+	A file picked can't be shared by a link.	אי אפשר לשתף באמצעות קישור אחד מהקבצים שנבחרו.
+	Access	גישה
+	Allowed	מותר
+	Attach a copy	צירוף עותק
+	Attach from Nextcloud	צירוף מ-Nextcloud
+	Browse Nextcloud…	עיון ב-Nextcloud…
+	Browse This PC…	עיון במחשב זה…
+	Can edit	יכולים לערוך
+	Ends on	מסתיים ב
+	Files shared as links:	קבצים ששותפו כקישורים:
+	For those who open the link	למי שפותח את הקישור
+	How do you want to attach these {n} files?	איך לצרף את {n} הקבצים האלה?
+	How do you want to attach {name}?	איך לצרף את {name}?
+	KB	ק״ב
+	Link Settings	הגדרות הקישור
+	Loading…	בטעינה…
+	MB	מ״ב
+	Nextcloud couldn't list this folder: {why}	Nextcloud לא הצליח להציג את התיקייה הזו: {why}
+	Note	הערה
+	Only the first {n} items of this folder are shown.	מוצגים רק {n} הפריטים הראשונים בתיקייה הזו.
+	Parent folder	תיקיית האב
+	Protect with a password	הגנה בסיסמה
+	Send it to them apart from the message.	שלחו אותה בנפרד מההודעה.
+	Sent attachments	קבצים מצורפים שנשלחו
+	Share a link — the file stays on your Nextcloud	שיתוף קישור — הקובץ נשאר ב-Nextcloud שלך
+	Sign in to Nextcloud again, in the account's settings	יש להתחבר שוב ל-Nextcloud, בהגדרות החשבון
+	The end is a day, YYYY-MM-DD	הסיום הוא יום, בתבנית YYYY-MM-DD
+	This Nextcloud server requires links to end: give a day	שרת ה-Nextcloud הזה דורש שקישורים יסתיימו: יש לציין יום
+	This file can't be shared by a link: it can only be attached as a copy	אי אפשר לשתף את הקובץ הזה בקישור: אפשר רק לצרף אותו כעותק
+	This folder is empty.	התיקייה הזו ריקה.
+	This folder is no longer on Nextcloud	התיקייה הזו כבר לא נמצאת ב-Nextcloud
+	This server ends links on {date} at the latest	השרת הזה מסיים קישורים לכל המאוחר ב-{date}
+	Type a password, or let the link go without one	יש להקליד סיסמה, או להשאיר את הקישור בלעדיה
+	Unchanged	ללא שינוי
+	You can't change this file yourself	אין לך אפשרות לשנות את הקובץ הזה בעצמך
+	at the latest {date}	לכל המאוחר ב-{date}
+	can be edited	ניתן לעריכה
+	copy only	עותק בלבד
+	link ends on {date}	הקישור מסתיים ב-{date}
+	protected by a password	מוגן בסיסמה
+	{day}/{month}/{year}	{day}/{month}/{year}
+	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle לא הצליח לבקש את התיקייה הזו מ-Nextcloud.
