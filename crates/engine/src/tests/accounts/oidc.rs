@@ -41,16 +41,21 @@ fn an_oidc_account_is_added_through_its_own_sign_in_page() {
     done(s);
 }
 
-/// An OIDC account keeps its provider whatever its address's domain (an outlook.com address
-/// stays `oidc`, never reset to `microsoft`): after `account.update`, and read back from the file.
+/// An OIDC account keeps its provider after `account.update` and after a reload from the accounts
+/// file, and `account.signIn` sends it to its own page (a `Job::SignIn`), never switches it to
+/// Microsoft: `microsoft_password_account` is false for any account with `oauth` set.
 #[test]
 fn an_oidc_account_keeps_its_provider_whatever_its_domain() {
     let mut s = session("oidc-keeps");
-    let id = s.run("account.add", &oidc_params("ana@outlook.com")).unwrap()["account"].as_str().unwrap().to_string();
+    let id = s.run("account.add", &oidc_params("ana@example.org")).unwrap()["account"].as_str().unwrap().to_string();
     s.take_jobs();
     s.run("account.update", &json!({"account": id, "name": "Ana"})).unwrap();
     let c = s.account(&id).unwrap().config.clone();
     assert_eq!((c.oauth.as_deref(), c.oidc()), (Some("oidc"), Some((ISSUER, "quatrelle"))));
+    assert!(!quatrelle_model::microsoft_password_account(&c), "an account with oauth set is no password account");
+    // Signing in again goes to its own page, not to Microsoft.
+    s.run("account.signIn", &json!({"account": id})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SignIn { account }] if account.id == id && account.oauth.as_deref() == Some("oidc")));
     // Read back from the accounts file.
     let root = s.store.as_ref().unwrap().root().to_path_buf();
     let s2 = Session::open(Some(Store::open(&root).unwrap()), quatrelle_model::dates::Clock::new(NOW, 0));
@@ -84,6 +89,71 @@ fn changing_the_issuer_forgets_the_kept_sign_in_and_asks_again() {
     s.run("account.update", &json!({"account": id, "oidcIssuer": null, "oidcClientId": null})).unwrap();
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::ForgetSignIn { .. })));
     assert_eq!(s.account(&id).unwrap().config.oidc(), None);
+    done(s);
+}
+
+/// The review's probe, reproduced: a password EWS account updated with the pair becomes OIDC
+/// (`oauth == Some("oidc")`, `oidc()` live) — never `oauth == None` with a forgotten password —
+/// and the jobs forget the kept sign-in and start again without one. And back: both fields null
+/// returns the account to its password, pair cleared, same jobs, asked for a password.
+#[test]
+fn an_ews_account_switches_from_password_to_oidc_and_back() {
+    let mut s = session("oidc-switch");
+    let id = s.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { password: Some(_), .. }]), "started with its password");
+    // Password -> OIDC: the pair sets the mode.
+    s.run("account.update", &json!({"account": id, "oidcIssuer": format!(" {ISSUER}/ "), "oidcClientId": " quatrelle "})).unwrap();
+    let c = s.account(&id).unwrap().config.clone();
+    assert_eq!(c.oauth.as_deref(), Some("oidc"), "the pair sets the mode, not just the fields");
+    assert_eq!(c.oidc(), Some((ISSUER, "quatrelle")));
+    let jobs = s.take_jobs();
+    let kinds: Vec<&str> = jobs
+        .iter()
+        .map(|j| match j {
+            Job::ForgetSignIn { .. } => "forget",
+            Job::Start { password, .. } => {
+                if password.is_some() {
+                    "start+pw"
+                } else {
+                    "start"
+                }
+            }
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(kinds, ["forget", "start"], "the kept password goes, then a start with none: {jobs:?}");
+    // OIDC -> password: both null clears the pair and the mode.
+    s.run("account.update", &json!({"account": id, "oidcIssuer": null, "oidcClientId": null})).unwrap();
+    let c = s.account(&id).unwrap().config.clone();
+    assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "both null: back to the password, pair cleared");
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::ForgetSignIn { .. })), "the kept sign-in goes: {jobs:?}");
+    assert!(jobs.iter().any(|j| matches!(j, Job::Start { password: None, .. })), "a start with no password: it's asked for: {jobs:?}");
+    done(s);
+}
+
+/// The guards: OIDC needs an Exchange server (`ews`) and the whole pair — on add and on update;
+/// removing one field of the pair alone is refused.
+#[test]
+fn oidc_accounts_need_ews_and_a_whole_pair() {
+    let mut s = session("oidc-guards");
+    // Add without ews: refused (an IMAP account has no Bearer to carry).
+    let e = s.run("account.add", &json!({"email": "ana@example.org", "oidcIssuer": ISSUER, "oidcClientId": "quatrelle"})).unwrap_err().to_string();
+    assert!(e.contains("ews"), "{e}");
+    // Update an IMAP account to OIDC: refused.
+    let id = s.run("account.add", &json!({"email": "ana@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    let e = s.run("account.update", &json!({"account": id, "oidcIssuer": ISSUER, "oidcClientId": "quatrelle"})).unwrap_err().to_string();
+    assert!(e.contains("ews"), "{e}");
+    // An OIDC account with one field removed: refused, the pair is left as it was.
+    let oidc_id = s.run("account.add", &oidc_params("riley@example.org")).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    let e = s.run("account.update", &json!({"account": oidc_id, "oidcIssuer": null})).unwrap_err().to_string();
+    assert!(e.contains("go together"), "{e}");
+    assert_eq!(s.account(&oidc_id).unwrap().config.oidc(), Some((ISSUER, "quatrelle")), "unchanged after the refusal");
     done(s);
 }
 

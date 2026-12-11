@@ -410,7 +410,13 @@ impl EditForm {
             }
             p
         };
-        self.oauth.is_none() && sign_in(&self.server_params()) != sign_in(&self.original)
+        if self.oauth.is_none() {
+            return sign_in(&self.server_params()) != sign_in(&self.original);
+        }
+        // Already signing in through a page: what's checked is a change of the page choice (the
+        // browser sign-in is the check) — the pair as the params carry it.
+        let oidc_state = |p: &serde_json::Value| (p.get("oidcIssuer").cloned(), p.get("oidcClientId").cloned());
+        oidc_state(&self.server_params()) != oidc_state(&self.original)
     }
 
     pub(crate) fn server_params(&self) -> serde_json::Value {
@@ -423,9 +429,14 @@ impl EditForm {
                 "ews": u.trim(),
                 "userAgent": self.user_agent.trim(),
             });
+            // The sign-in mode is the pair, sent as it is: both set when the page is chosen,
+            // both null when it isn't (so unchecking switches the account back to its password).
             if self.oidc {
                 v["oidcIssuer"] = json!(quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()));
                 v["oidcClientId"] = json!(self.oidc_client_id.trim());
+            } else {
+                v["oidcIssuer"] = serde_json::Value::Null;
+                v["oidcClientId"] = serde_json::Value::Null;
             }
             return v;
         }

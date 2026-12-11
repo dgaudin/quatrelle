@@ -41,7 +41,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"ids": [string] (items of the list, deleted for good: they can't be had again; the window asks first)}"#).asks(),
         CommandSpec::new("folder.recoverClose", "Close the deleted items", "Recover deleted items", |s, _| s.recover_close()).params("{}"),
         CommandSpec::new("account.add", "Add account", "File › Accounts", add_account)
-            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "userAgent"?: string (with ews: the User-Agent its requests name instead of Quatrelle's, for a server that lets in only clients it knows), "oauthClientId"?: string and "oauthTenant"?: string (Microsoft sign-in through your organisation's own app registration: its Application (client) ID, and its tenant in place of common), "oidcIssuer"?: string and "oidcClientId"?: string (with ews: sign in on the organisation's own OpenID Connect page instead of a password: the issuer's address, https, and the public client ID registered there; sets \"oauth\": \"oidc\"), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "serversConfirmed"?: bool (the servers `account.discover` found through DNS alone, marked `unverified`, were shown and are the right ones: without it they are refused)}"#).asks(),
+            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "userAgent"?: string (with ews: the User-Agent its requests name instead of Quatrelle's, for a server that lets in only clients it knows), "oauthClientId"?: string and "oauthTenant"?: string (Microsoft sign-in through your organisation's own app registration: its Application (client) ID, and its tenant in place of common), "oidcIssuer"?: string and "oidcClientId"?: string (with ews only, and both or neither: sign in on the organisation's own OpenID Connect page instead of a password — the issuer's address, https, and the public client ID registered there; sets \"oauth\": \"oidc\"; without ews, or with one of the two alone, refused), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "serversConfirmed"?: bool (the servers `account.discover` found through DNS alone, marked `unverified`, were shown and are the right ones: without it they are refused)}"#).asks(),
         CommandSpec::new("account.importPst", "Open Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
             s.import_pst(&path)
@@ -171,7 +171,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"checking": true}))
         }),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
-            r#"{"account": string, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for Quatrelle's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "oauthClientId"?: string|null and "oauthTenant"?: string|null (Microsoft sign-in through your organisation's own app registration; null or empty: the built-in one, common), "oidcIssuer"?: string|null and "oidcClientId"?: string|null (the organisation's own OpenID Connect sign-in page; changed, or null/empty for none: the sign-in kept for the old one is forgotten and asked again)}"#,
+            r#"{"account": string, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for Quatrelle's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "oauthClientId"?: string|null and "oauthTenant"?: string|null (Microsoft sign-in through your organisation's own app registration; null or empty: the built-in one, common), "oidcIssuer"?: string|null and "oidcClientId"?: string|null (the organisation's own OpenID Connect sign-in page: the mode is the pair — both set, \"oauth\" becomes \"oidc\" and the account signs in there (needs \"ews\"); both null/empty, \"oauth\" is removed and the account goes back to its password (the sign-in kept is forgotten, the password asked again); one of the two alone: refused; absent: unchanged)"#,
         ).asks(),
         CommandSpec::new("archive.settings", "Archive on this computer", "File › Info › Account settings", archive_settings).params(
             r#"{"account": string (an IMAP account), "local"?: bool (Archive and Backspace file mail into the Archives account on this computer, checked before it is deleted on the server), "afterMonths"?: number|null (1 to 120; null for off: mail older than that is offered for archiving)}"#,
@@ -337,6 +337,10 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     if oidc_issuer.is_some() {
         if oidc_client_id.is_none() {
             return Err(CmdError::Params("`oidcClientId` goes with `oidcIssuer`".into()));
+        }
+        // An OpenID Connect account is an Exchange server's: IMAP has no `Bearer` to carry.
+        if ews.is_none() {
+            return Err(CmdError::Params("`oidcIssuer`/`oidcClientId` need `ews`: an OpenID Connect account is an Exchange server's".into()));
         }
         oauth = Some("oidc".to_string());
     }
@@ -588,17 +592,40 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
     if let Some(t) = oauth_setting(v, "oauthTenant", quatrelle_model::valid_oauth_tenant)? {
         c.oauth_tenant = t;
     }
-    // The organisation's own sign-in page, changed or let go of. The sign-in kept for the old
-    // issuer or client id is no good for a new one: forgotten, and asked again (`Session` does
-    // that when they change).
-    if let Some(i) = oidc_setting(v, "oidcIssuer", |s| {
+    // The organisation's own sign-in page: the pair says the mode. Both set: the account signs
+    // in on that page (`oauth` becomes `oidc`). Both null or empty: back to the password
+    // (`oauth` removed, the pair cleared — the sign-in kept is forgotten and the password asked
+    // again, `Session` does that). One alone: refused, a half pair signs in nowhere.
+    let issuer = oidc_setting(v, "oidcIssuer", |s| {
         let t = quatrelle_model::oidc_issuer_typed(s);
         quatrelle_model::valid_oidc_issuer(&t).then_some(t)
-    })? {
-        c.oidc_issuer = i;
+    })?;
+    let client = oidc_setting(v, "oidcClientId", |s| quatrelle_model::valid_oidc_client_id(s).then(|| s.to_string()))?;
+    match (issuer, client) {
+        (Some(i), Some(k)) => match (i, k) {
+            (Some(i), Some(k)) => {
+                c.oidc_issuer = Some(i);
+                c.oidc_client_id = Some(k);
+                c.oauth = Some("oidc".into());
+            }
+            (None, None) => {
+                c.oidc_issuer = None;
+                c.oidc_client_id = None;
+                c.oauth = None;
+            }
+            _ => return Err(CmdError::Params("`oidcIssuer` and `oidcClientId` go together: both set, or both null".into())),
+        },
+        (None, None) => {}
+        _ => return Err(CmdError::Params("`oidcIssuer` and `oidcClientId` go together: both set, or both null".into())),
     }
-    if let Some(cid) = oidc_setting(v, "oidcClientId", |s| quatrelle_model::valid_oidc_client_id(s).then(|| s.to_string()))? {
-        c.oidc_client_id = cid;
+    // An OpenID Connect account is an Exchange server's, with a complete checked pair.
+    if c.oauth.as_deref() == Some("oidc") {
+        if c.ews.is_none() {
+            return Err(CmdError::Params("an OpenID Connect account needs an Exchange server (`ews`)".into()));
+        }
+        if c.oidc().is_none() {
+            return Err(CmdError::Params("an OpenID Connect account needs a checked `oidcIssuer` and `oidcClientId`".into()));
+        }
     }
     let smtp_password = smtp_sign_in(v, &mut c, false)?;
     Ok((c, smtp_password))

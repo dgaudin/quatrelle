@@ -70,6 +70,58 @@ fn the_account_form_offers_the_organisations_sign_in() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The account settings switch a password EWS account to the organisation's page and back: the
+/// unchecked page goes as two nulls (so the mode is removed, not left half-set), the params carry
+/// the pair when it's checked, `sign_in_changed` sees the choice (Save then runs `account.check`,
+/// the browser sign-in), and the account ends up `oidc` then password again with the kept
+/// sign-in forgotten each time.
+#[test]
+fn the_account_settings_switch_to_and_from_oidc() {
+    use quatrelle_engine::model::Job;
+    const ISSUER: &str = "https://auth.example.org/realms/mail";
+    let (mut a, dir) = app("oidc-switch-ui");
+    let id = a.session.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.take_jobs();
+    let config = a.session.account(&id).unwrap().config.clone();
+    assert_eq!(config.oauth, None);
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&config) else { panic!("the server settings") };
+    assert!(!e.oidc && !e.sign_in_changed(), "nothing changed yet");
+    // The page chosen: the pair goes with the params, and Save would check (the browser sign-in).
+    e.oidc = true;
+    e.oidc_issuer = format!(" {ISSUER}/ ");
+    e.oidc_client_id = " quatrelle ".into();
+    let p = e.params();
+    assert_eq!((p["oidcIssuer"].as_str(), p["oidcClientId"].as_str()), (Some(ISSUER), Some("quatrelle")));
+    assert!(e.sign_in_changed(), "the choice changed: Save runs account.check");
+    a.act(crate::Action::Submit("account.update", p));
+    let c = a.session.account(&id).unwrap().config.clone();
+    assert_eq!((c.oauth.as_deref(), c.oidc()), (Some("oidc"), Some((ISSUER, "quatrelle"))), "switched to the page");
+    let jobs = a.session.take_jobs();
+    assert!(
+        jobs.iter().any(|j| matches!(j, Job::ForgetSignIn { .. })) && jobs.iter().any(|j| matches!(j, Job::Start { password: None, .. })),
+        "the kept password forgotten, a start with none: {jobs:?}"
+    );
+    // The page unchecked: two nulls, the mode goes, the account is a password one again.
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&c) else { panic!() };
+    assert!(e.oidc, "shown as it is");
+    e.oidc = false;
+    let p = e.params();
+    assert!(p["oidcIssuer"].is_null() && p["oidcClientId"].is_null(), "the unchecked page goes as nulls: {p}");
+    assert!(e.sign_in_changed(), "unchecking is a sign-in change too: Save checks");
+    a.act(crate::Action::Submit("account.update", p));
+    let c = a.session.account(&id).unwrap().config.clone();
+    assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password, pair cleared");
+    let jobs = a.session.take_jobs();
+    assert!(
+        jobs.iter().any(|j| matches!(j, Job::ForgetSignIn { .. })) && jobs.iter().any(|j| matches!(j, Job::Start { password: None, .. })),
+        "{jobs:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// An agent asking to add or change an account with an issuer is told the page's host in words:
 /// that is where its sign-in (and the token it gets) goes.
 #[test]

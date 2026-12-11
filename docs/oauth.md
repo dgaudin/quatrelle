@@ -119,6 +119,13 @@ asked about first, never followed on its own.
 The command line has no OpenID Connect sign-in in this version: `quatrelle-cli sync` on such an
 account stops with words, and the account is signed in from the app.
 
+To change an account's mode afterwards, open its **Server settings** (File › Info › Account
+settings): ticking *Sign in on your organisation's own page* and giving the two fields makes the
+account an OpenID Connect one (`oauth` becomes `oidc`; Save checks first, as Connect does — the
+browser sign-in is the check), and unticking it (the two fields go back as null) returns the
+account to its password: the sign-in kept for the page is forgotten and the password is asked
+again through the usual Password box. A half pair (one field only) is refused.
+
 ## Microsoft 365 domains are proposed through Graph
 
 When the address typed into Add account belongs to a domain whose mail **Microsoft 365** hosts —
