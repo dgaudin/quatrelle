@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! A folder brought up to date by Graph's delta queries (issue #460): its first sync lists its
+//! newest window through one, whose link then says what changed since, each sync (nothing, most
+//! of the time), where every sync listed the whole window again: minutes at each start on a big
+//! mailbox, and a change elsewhere seen only once the sync came round to its folder.
+
+use std::collections::{HashMap, HashSet};
+
+use super::*;
+
+/// Preferences sent with a delta query's pages: [`PREFER`]'s, and pages as big as a listing's
+/// (Graph's own are of 10 messages).
+const DELTA_PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\", odata.maxpagesize=1000";
+/// Pages of one delta round, at most (a big window's first, in pages of 10).
+const DELTA_PAGES: usize = 100_000;
+/// Changes one delta round says, at most.
+const DELTA_MAX: usize = 200_000;
+/// The biggest window a first round brings in: a delta query filtered by when mail came says
+/// 5,000 messages at most (Microsoft's documentation), and Keep all messages has no window to
+/// filter by. A bigger one is listed whole, as before.
+pub(super) const DELTA_WINDOW: usize = 5_000;
+
+/// How a delta round ended.
+#[derive(Debug)]
+pub(super) enum Walk {
+    /// What it said: the messages new or changed, the ids of those gone, and the link to ask
+    /// next.
+    Done { items: Vec<Value>, gone: Vec<String>, link: String },
+    /// The link is no longer good (Graph forgets them): the folder is listed again.
+    Gone,
+    /// The server doesn't do delta queries as asked, and why: its folders are listed whole.
+    Refused(String),
+}
+
+/// [`super::sync_folder`]'s work when a link is kept for the folder: what changed is applied to
+/// the cache, and the link to ask next kept. `None`: the folder is listed whole instead (no
+/// link, the cache not filled from this server, or the link gone or refused).
+pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<Option<SyncReport>> {
+    let id = st.mailbox(folder)?.to_string();
+    if st.delta_refused || opts.window > DELTA_WINDOW {
+        // (A link of a smaller window's, from before, isn't asked of the list kept now.)
+        st.deltas.remove(&id);
+        return Ok(None);
+    }
+    // What changed is asked of a list filled from this server, as big as is wanted now, and with
+    // the age of mail kept then (a folder asked to keep more, or another age, is listed again).
+    // A list from before summaries knew when the server received its mail (received 0), with an
+    // age kept, is listed whole once to learn them — a delta round says only what changed.
+    let fs = store.load_folder(account, folder)?;
+    let learned = opts.since_days == 0 || fs.messages.iter().all(|m| m.received != 0);
+    let current = fs.validity == VALIDITY && fs.window >= opts.window && fs.since_days == opts.since_days && learned;
+    drop(fs);
+    let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() else { return Ok(None) };
+    match walk(c, link)? {
+        Walk::Done { items, gone, link } => {
+            let r = apply(c, st, store, account, folder, &id, opts, items, gone, link)?;
+            return Ok(Some(r));
+        }
+        Walk::Gone => {
+            st.deltas.remove(&id);
+        }
+        Walk::Refused(why) => {
+            log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
+            st.delta_refused = true;
+            st.deltas.clear();
+        }
+    }
+    Ok(None)
+}
+
+/// Apply what a delta round said to the folder's cache: those gone out, those new or changed in
+/// (their flags, what they are), the counts, the newest sources brought in ahead. The link to ask
+/// next is kept; those of folders no longer listed forgotten.
+fn apply(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    id: &str,
+    opts: &SyncOptions,
+    items: Vec<Value>,
+    gone: Vec<String>,
+    link: String,
+) -> Result<SyncReport> {
+    let mut fs = store.load_folder(account, folder)?;
+    let mut report = SyncReport::default();
+    if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
+        store.clear_folder(account, folder)?;
+        fs = FolderState::default();
+        report.reset = true;
+    }
+    fs.validity = VALIDITY;
+    fs.since_days = opts.since_days;
+    let (total, unread) = c.counts(id)?;
+    // Mail older than the age kept goes, as a full listing lets it go (a find of the server
+    // stays while the folder has it).
+    let since = opts.since(super::now());
+    let found_here: HashSet<u32> = fs.messages.iter().filter(|m| st.was_found(folder, m.key.uid)).map(|m| m.key.uid).collect();
+    // (A message whose received time isn't known isn't judged here: a full listing tells it.)
+    let old = |m: &Summary| since.is_some_and(|t| m.received != 0 && m.received < t) && !found_here.contains(&m.key.uid);
+    // What the round said: each message's id and flags.
+    let said: Vec<(String, Flags)> = items.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
+    let mut wanted: HashMap<u32, Flags> = said.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    // Found by a search of the server past the window: kept while still in the folder.
+    let extra = st.found_outside(folder, &fs.messages, &wanted);
+    let extra_numbers: Vec<u32> = extra.iter().filter_map(|i| st.known(i)).collect();
+    for (found, f) in c.still_in(id, &extra)? {
+        wanted.insert(st.number(&found), f);
+    }
+    // What leaves: what the round said went, and the finds it no longer has there.
+    let mut gone_uids: HashSet<u32> = gone.iter().filter_map(|g| st.known(g)).collect();
+    gone_uids.extend(extra_numbers.iter().filter(|n| !wanted.contains_key(n)));
+    gone_uids.extend(fs.messages.iter().filter(|m| old(m)).map(|m| m.key.uid));
+    st.keep_found(folder, |n| !gone_uids.contains(&n));
+    let (kept, removed): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| !gone_uids.contains(&m.key.uid));
+    for m in &removed {
+        store.remove_body(&m.key);
+    }
+    report.removed = removed.len();
+    fs.messages = kept;
+    for m in &mut fs.messages {
+        // Flags and what it is, as a full listing says them (sync_folder's merge).
+        if let Some(f) = wanted.get(&m.key.uid) {
+            let mut next = m.flags.clone();
+            next.seen = f.seen;
+            next.flagged = f.flagged;
+            next.draft = f.draft;
+            next.set_keyword(quatrelle_model::FOLLOW_UP_COMPLETE, f.follow_up_complete());
+            next.completed = f.completed;
+            next.follow_up = f.follow_up.clone();
+            if f.answered || f.forwarded {
+                (next.answered, next.forwarded, next.acted) = (f.answered, f.forwarded, f.acted);
+                next.set_keyword(quatrelle_model::REPLIED_ALL, f.replied_all());
+            }
+            if next != m.flags {
+                m.flags = next;
+                report.changed += 1;
+            }
+        }
+        if let Some(item) = items.iter().find(|i| st.known(i.get("id").and_then(Value::as_str).unwrap_or_default()) == Some(m.key.uid)) {
+            let (kind, smime) = kind_of(item);
+            let (kind, smime) = (m.kind.told_by_server(kind), if m.smime.is_none() { smime } else { m.smime });
+            if (kind, smime) != (m.kind, m.smime) {
+                (m.kind, m.smime) = (kind, smime);
+                report.changed += 1;
+            }
+        }
+    }
+    // New or changed: those the cache doesn't have come in whole.
+    for m in &items {
+        let Some(gid) = m.get("id").and_then(Value::as_str) else { continue };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(gid) };
+        if fs.find(key.uid).is_none() {
+            fs.messages.push(message_summary(m, key));
+            report.new += 1;
+        }
+    }
+    sort_newest_first(&mut fs.messages);
+    fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
+    store.save_folder(account, folder, &fs)?;
+    report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
+    report.total = total;
+    report.unread = unread;
+    st.deltas.insert(id.to_string(), link);
+    let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
+    st.deltas.retain(|folder, _| listed.contains(folder));
+    Ok(report)
+}
+
+/// A folder's first delta round (`id`, newest `window` messages): its pages are walked only for
+/// the link to ask next — the folder's cache is listed whole by the caller. How the round ended.
+/// The round asks from when the window's oldest message came, or the age of mail kept, whichever
+/// is newer.
+pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64>) -> Result<Walk> {
+    let oldest = c.get(&format!(
+        "/me/mailFolders/{}/messages?$top=1&$skip={}&$orderby=receivedDateTime%20desc&$select=receivedDateTime",
+        seg(id),
+        window.max(1) - 1
+    ))?;
+    let oldest = oldest
+        .get("value")
+        .and_then(Value::as_array)
+        .and_then(|v| v.first())
+        .and_then(|m| m.get("receivedDateTime"))
+        .and_then(Value::as_str)
+        .and_then(jmap::utc_date);
+    let at = match (oldest, since.filter(|t| *t > 0)) {
+        (Some(a), Some(s)) => Some(a.max(s)),
+        (a, s) => a.or(s),
+    };
+    // The round's messages are asked with the listing's fields and properties, so what changed
+    // comes whole (flags, what it is); a server that refused the longer `$expand` for listings
+    // is asked the shorter one.
+    let expand = if c.plain_expand.load(std::sync::atomic::Ordering::Relaxed) { VERB_EXPAND } else { KINDS_VERB_EXPAND };
+    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", seg(id));
+    if let Some(at) = at {
+        path.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
+    }
+    walk(c, format!("{}{path}", c.base))
+}
+
+/// A delta round from `url` (a delta link, or a first round's address): its pages followed, on
+/// the same server only, to the link it ends with.
+fn walk(c: &Client, url: String) -> Result<Walk> {
+    let origin = http::Url::parse(&c.base)?.origin();
+    let same = |link: &str| http::Url::parse(link).is_ok_and(|u| u.origin() == origin);
+    if !same(&url) {
+        return Ok(Walk::Gone);
+    }
+    // Each message as the round last said it: changed, or gone (a later page wins).
+    let mut last: HashMap<String, Option<Value>> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut url = url;
+    for _ in 0..DELTA_PAGES {
+        let mut r = Request::get(&url, MAX_JSON);
+        for (name, value) in [("Authorization", c.auth.as_str()), ("Accept", "application/json"), ("Prefer", DELTA_PREFER)] {
+            r = r.header(name, value);
+        }
+        let resp = send_through_limits(&r)?;
+        let body: Option<Value> = serde_json::from_slice(&resp.body).ok();
+        if let Some(stop) = stopped(resp.status, body.as_ref()) {
+            return Ok(stop);
+        }
+        status_error_of(resp.status, body.as_ref())?;
+        let page = body.ok_or_else(|| NetError::Protocol("Graph: a delta page that isn't JSON".into()))?;
+        for m in page.get("value").and_then(Value::as_array).into_iter().flatten() {
+            let Some(id) = m.get("id").and_then(Value::as_str) else { continue };
+            let now = if m.get("@removed").is_some() { None } else { Some(m.clone()) };
+            if last.insert(id.to_string(), now).is_none() {
+                order.push(id.to_string());
+            }
+        }
+        if last.len() > DELTA_MAX {
+            return Ok(Walk::Refused(format!("a round of more than {DELTA_MAX} changes")));
+        }
+        if let Some(link) = page.get("@odata.deltaLink").and_then(Value::as_str) {
+            if !same(link) {
+                return Ok(Walk::Refused("a delta link to another server".into()));
+            }
+            let (mut items, mut gone) = (Vec::new(), Vec::new());
+            for id in order {
+                match last.remove(&id) {
+                    Some(Some(m)) => items.push(m),
+                    Some(None) => gone.push(id),
+                    None => {}
+                }
+            }
+            return Ok(Walk::Done { items, gone, link: link.to_string() });
+        }
+        match page.get("@odata.nextLink").and_then(Value::as_str) {
+            Some(next) if same(next) => url = next.to_string(),
+            _ => return Ok(Walk::Refused("a round that ended without a delta link".into())),
+        }
+    }
+    Ok(Walk::Refused(format!("a round of more than {DELTA_PAGES} pages")))
+}
+
+/// How an answer ends a round, other than with its pages: a link Graph no longer knows (410
+/// Gone, or a sync state it lost: "a 40X-series error" with a code such as `syncStateNotFound`,
+/// Microsoft's documentation says, so a 404 too, which failed the folder at every sync), or a
+/// query it doesn't take (400). `None`: go on.
+fn stopped(status: u16, body: Option<&Value>) -> Option<Walk> {
+    let error = body.and_then(|v| v.get("error"));
+    let field = |k: &str| error.and_then(|e| e.get(k)).and_then(Value::as_str).unwrap_or_default().to_ascii_lowercase();
+    let code = field("code");
+    let lost = ["syncstate", "resyncrequired", "deltatoken", "synctoken"].iter().any(|w| code.contains(w));
+    match status {
+        410 => Some(Walk::Gone),
+        // (Not the sign-in's or the limits' answers, which are the account's.)
+        400..=499 if lost && !matches!(status, 401 | 403 | 429) => Some(Walk::Gone),
+        400 | 501 => Some(Walk::Refused(format!("HTTP {status} {code} {}", field("message")).trim().to_string())),
+        _ => None,
+    }
+}
+
+impl Client {
+    /// A folder's (total, unread).
+    pub(super) fn counts(&self, folder: &str) -> Result<(u32, u32)> {
+        let f = self.get(&format!("/me/mailFolders/{}?$select=totalItemCount,unreadItemCount", seg(folder)))?;
+        let count = |k: &str| f.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+        Ok((count("totalItemCount"), count("unreadItemCount")))
+    }
+}

@@ -46,6 +46,7 @@ fn mail_kept_takes_its_kind_at_the_next_sync_without_its_source() {
         m.kind = MessageKind::Unknown;
     }
     store.save_folder("a1", "INBOX", &fs).unwrap();
+    st.deltas.clear(); // a cache from before the delta queries: listed whole again
     let report = crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
     let want = vec![
         ("accepted".to_string(), MessageKind::MeetingAccepted),

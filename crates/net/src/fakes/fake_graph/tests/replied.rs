@@ -41,6 +41,7 @@ fn a_reply_or_a_forward_goes_both_ways_over_graph() {
         (m.flags.answered, m.flags.acted) = (false, 0);
     }
     store.save_folder("a1", "INBOX", &fs).unwrap();
+    st.deltas.clear(); // a cache from before the delta queries: listed whole again
     sync(&mut st);
     assert_eq!(marks("replied"), (true, false, at("2026-10-30T09:12:00Z")), "a cache from before");
 

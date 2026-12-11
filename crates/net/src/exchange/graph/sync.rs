@@ -9,6 +9,8 @@ use quatrelle_model::job::SharedRefusal;
 
 use super::*;
 
+mod delta;
+
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
 /// couldn't be listed this time ([`Listed::missed`]) and why ([`Listed::refused`]).
 pub fn list_folders(c: &Client, st: &mut State, account: &str, shared: &[String]) -> Result<Listed> {
@@ -74,6 +76,11 @@ fn now() -> i64 {
 /// them. Older mail goes, its source with it, at every sync (a folder nothing happened in
 /// too), except what a search of the server found: that stays while the folder has it.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
+    // Graph's delta query (issue #460): with a link kept from a sync before, only what changed
+    // is asked; else the folder is listed whole, and a first round's link kept for the next.
+    if let Some(r) = delta::sync(c, st, store, account, folder, opts)? {
+        return Ok(r);
+    }
     let id = st.mailbox(folder)?.to_string();
     let owner = st.owner(folder).map(str::to_string);
     let owner = owner.as_deref();
@@ -88,6 +95,8 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
         report.reset = true;
     }
     fs.validity = VALIDITY;
+    fs.window = opts.window;
+    fs.since_days = opts.since_days;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // What each says it is (nothing, when the server wasn't asked or refused to say).
     let said: HashMap<u32, (MessageKind, Smime)> = listed.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, kind_of(m)))).collect();
@@ -170,6 +179,20 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
     report.total = total;
     report.unread = unread;
+    if !st.delta_refused && opts.window <= delta::DELTA_WINDOW {
+        match delta::first_round(c, &id, opts.window, opts.since(now())) {
+            Ok(delta::Walk::Done { link, .. }) => {
+                st.deltas.insert(id.clone(), link);
+            }
+            Ok(delta::Walk::Refused(why)) => {
+                log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
+                st.delta_refused = true;
+                st.deltas.clear();
+            }
+            Ok(delta::Walk::Gone) => {}
+            Err(e) => log::warn!("{account}: a first delta round on {folder} failed: {}", quatrelle_model::job::refusal_for_log(&e.to_string())),
+        }
+    }
     Ok(report)
 }
 

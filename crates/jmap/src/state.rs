@@ -33,6 +33,13 @@ pub struct State {
     /// newest window while the server has them there.
     #[serde(default)]
     pub found: BTreeMap<String, Vec<u32>>,
+    /// Microsoft Graph's delta links (issue #460), by folder id: asked, each says what changed
+    /// in its folder since the last ask.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deltas: BTreeMap<String, String>,
+    /// The server refused a delta query on this run: its folders are listed whole.
+    #[serde(skip)]
+    pub delta_refused: bool,
     /// Where each folder was when last read in full (Exchange): a folder found as it was is
     /// left alone — one look at it rather than a listing of up to its whole window, folder after
     /// folder, every pass.
@@ -237,6 +244,8 @@ impl State {
             mailboxes: self.mailboxes.clone(),
             owners: self.owners.clone(),
             found: BTreeMap::new(),
+            deltas: BTreeMap::new(),
+            delta_refused: false,
             marks: self.marks.clone(),
             ticks: self.ticks.clone(),
             replies: self.replies.clone(),

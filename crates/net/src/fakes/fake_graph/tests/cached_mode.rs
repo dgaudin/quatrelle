@@ -42,9 +42,9 @@ fn downloaded(store: &Store) -> Vec<String> {
     store.load_folder("a1", "INBOX").unwrap().messages.into_iter().filter(|m| store.has_body(&m.key)).map(|m| m.subject).collect()
 }
 
-/// The folder listings asked for.
+/// The folder listings asked for (not the one asking which is the window's oldest, issue #460).
 fn listings(server: &Server) -> Vec<String> {
-    server.data.lock().unwrap().calls.iter().filter(|c| c.contains("/messages?")).cloned().collect()
+    server.data.lock().unwrap().calls.iter().filter(|c| c.contains("/messages?") && !c.contains("$select=receivedDateTime")).cloned().collect()
 }
 
 /// Thirty days kept: the first sync brings in only what came in since, asked of the server as

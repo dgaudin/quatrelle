@@ -41,7 +41,9 @@ impl Worker {
     /// to listening). A pass over a big mailbox takes a minute and more, and new mail waited for
     /// its end, then the calendars' (issue #145).
     pub(super) fn look_during_full_sync(&mut self) {
-        if self.listen.on() || !matches!(self.conn, Some(Conn::Ews(_))) || Instant::now() < self.next_poll {
+        // Exchange and Graph: a pass over a big mailbox takes long, and new mail doesn't wait
+        // for its end (issue #460 on Graph, where each folder was listed whole until now).
+        if self.listen.on() || !matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_))) || Instant::now() < self.next_poll {
             return;
         }
         self.next_poll = Instant::now() + self.poll_every();

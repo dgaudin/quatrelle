@@ -92,6 +92,9 @@ pub struct Data {
     pub forbid: Vec<String>,
     /// File a sent message's copy in Sent Items a moment after `sendMail`, as Graph does.
     pub file_late: bool,
+    /// Each listing of a folder's messages (`GET …/messages…`, delta queries included) takes
+    /// this long, as on a big mailbox.
+    pub mail_slow: Option<std::time::Duration>,
     /// Other people whose calendars are shared with this account: (address, may edit). Their
     /// events have `calendar` = `user:<address>`.
     pub others: Vec<(String, bool)>,
@@ -182,6 +185,18 @@ pub struct Data {
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,
     late: Vec<(std::time::Instant, Vec<u8>)>,
+    /// Delta queries ([`delta`]): what each round saw, by its token; the pages of rounds being
+    /// read. The next delta link asked is answered 410 Gone (Graph forgot it), once; every delta
+    /// query is refused (a server without them).
+    delta_seen: Vec<delta::Seen>,
+    delta_pages: Vec<(Vec<Value>, String)>,
+    pub delta_gone: bool,
+    /// The status that forgotten link is answered with, when not 410 (another 40X, as
+    /// Microsoft's documentation allows).
+    pub delta_gone_status: Option<u16>,
+    pub delta_refused: bool,
+    /// The `Prefer` header of the request being answered (a delta round's page size).
+    cur_prefer: String,
     next: u32,
 }
 
@@ -563,13 +578,15 @@ pub fn serve(data: Data) -> Server {
                 continue;
             }
             assert!(immutable, "ids are asked for in their immutable form");
-            let (status, out, kind, cut) = {
+            let (status, out, kind, cut, slow) = {
                 let mut d = shared.lock().unwrap();
                 if d.throttle > 0 {
                     d.throttle -= 1;
-                    (429, br#"{"error": {"code": "TooManyRequests"}}"#.to_vec(), "application/json", false)
+                    (429, br#"{"error": {"code": "TooManyRequests"}}"#.to_vec(), "application/json", false, None)
                 } else {
                     d.asked_immutable = true;
+                    d.cur_prefer = headers.iter().find(|(k, _)| k == "prefer").map(|(_, v)| v.clone()).unwrap_or_default();
+                    let slow = d.mail_slow;
                     let (status, out, kind) = d.route(&method, &target, &body, &b);
                     // Sent (or made in a folder), and the connection closed before the answer.
                     let sent = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
@@ -582,9 +599,15 @@ pub fn serve(data: Data) -> Server {
                         d.files_cut -= 1;
                     }
                     let cut = sent || filed;
-                    (status, out, kind, cut)
+                    (status, out, kind, cut, slow)
                 }
             };
+            // A big mailbox's listings come slowly, without holding the server's data.
+            if let Some(wait) = slow {
+                if method == "GET" && target.contains("/messages") {
+                    std::thread::sleep(wait);
+                }
+            }
             if !cut {
                 respond(&mut s, status, &out, kind, None, None, None);
             }
@@ -608,6 +631,7 @@ impl Data {
     }
 }
 
+mod delta;
 mod route;
 mod rules;
 mod series;
@@ -616,6 +640,5 @@ mod teams;
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
 pub(crate) use teams::{FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
-
 #[cfg(test)]
 mod tests;

@@ -168,6 +168,7 @@ fn a_follow_up_completed_before_this_version_is_ticked_at_the_next_sync() {
         m.flags.completed = 0;
     }
     store.save_folder("a1", "INBOX", &fs).unwrap();
+    st.deltas.clear(); // a cache from before the delta queries: listed whole again
     let r = crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
     let m = store.load_folder("a1", "INBOX").unwrap().messages.remove(0);
     assert!(m.flags.follow_up_complete() && m.flags.completed > 0 && r.changed == 1, "{:?} {r:?}", m.flags);

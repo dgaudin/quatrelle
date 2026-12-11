@@ -164,6 +164,7 @@ impl Data {
                     _ => not_found(),
                 }
             }
+            ("GET", ["me", "mailFolders", id, "messages", "delta"]) => self.delta(id, path, query, base),
             ("GET", ["me", "mailFolders", id, "messages"]) => {
                 let Some(id) = self.resolve(id) else { return not_found() };
                 let mut list: Vec<&Msg> = self.messages.iter().filter(|m| m.folder == id).collect();
@@ -214,12 +215,12 @@ impl Data {
                 }
                 list.sort_by(|a, b| b.received.cmp(&a.received));
                 let top: usize = q("$top").and_then(|t| t.parse().ok()).unwrap_or(10);
+                let skip: usize = q("$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
                 let Some(size) = self.page_messages.map(|n| n.min(top).max(1)) else {
-                    let list: Vec<Value> = list.into_iter().take(top).map(|m| self.message_json(m)).collect();
+                    let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
                     return ok(json!({ "value": list }));
                 };
                 // A page, and the link to the next one (the same query, further on).
-                let skip: usize = q("$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
                 let page: Vec<Value> = list.iter().skip(skip).take(size).map(|m| self.message_json(m)).collect();
                 let mut v = json!({ "value": page });
                 if skip + size < list.len() {

@@ -298,6 +298,13 @@ switched IMAP off.
   `deleteditems`…) are looked up in one JSON batch for their roles; the Outbox and Exchange's own
   bookkeeping folders are left out. Another mailbox opened in the account that won't open is
   kept as it was, as on EWS (a zone that doesn't list).
+- **Delta queries** (`graph/sync/delta.rs`, issue #460): each folder's first sync lists its newest
+  window through a `/messages/delta` round as well, and the link that ends it — kept in
+  `jmap.json` — says what changed since at the next sync, where every sync listed the whole window
+  again. A link Graph no longer knows (410, or another 40X with a lost sync state) lists the
+  folder again; a server that refuses delta queries has its folders listed whole, and so does a
+  window past 5,000 (Keep all messages), what a delta query filtered by date says at most. The
+  Inbox is looked at between the folders of a full sync that takes long, as an Exchange account's.
 - **A folder sync** pages through `/mailFolders/{id}/messages` with the summary fields
   (`LIST_FIELDS`; `internetMessageHeaders` excluded because it slows listings to the point of
   gateway timeouts). If at most 20 messages are new, each is then fetched with its internet
