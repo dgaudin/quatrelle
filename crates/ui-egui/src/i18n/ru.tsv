@@ -3455,7 +3455,7 @@ kind	Home	Домашний
 	How do you want to attach these {n} files?	Как вложить эти файлы ({n})?
 	How do you want to attach {name}?	Как вложить {name}?
 	KB	КБ
-	Link Settings	Параметры ссылки
+	Link Rights	Права ссылки
 	Loading…	Загрузка…
 	MB	МБ
 	Nextcloud couldn't list this folder: {why}	Nextcloud не смог показать эту папку: {why}
@@ -3507,3 +3507,7 @@ kind	Home	Домашний
 	Put it on your Nextcloud and attach a link to it?	Загрузить его в ваш Nextcloud и прикрепить ссылку на него?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Он больше того, что Quatrelle загружает в Nextcloud ({max}).
 	Upload and Share a Link	Загрузить и поделиться ссылкой
+	The link to {names} is protected by a password. Send it separately.	Ссылка на {names} защищена паролем. Отправьте его отдельно.
+	Copy the password	Копировать пароль
+	Forget this reminder	Забыть это напоминание
+	{count} more passwords to send separately	Ещё паролей для отдельной отправки: {count}

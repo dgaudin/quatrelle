@@ -3451,7 +3451,7 @@ kind	Home	自宅
 	How do you want to attach these {n} files?	これらの {n} 個のファイルをどのように添付しますか?
 	How do you want to attach {name}?	{name} をどのように添付しますか?
 	KB	KB
-	Link Settings	リンクの設定
+	Link Rights	リンクの権限
 	Loading…	読み込み中…
 	MB	MB
 	Nextcloud couldn't list this folder: {why}	Nextcloud がこのフォルダーを一覧表示できませんでした: {why}
@@ -3503,3 +3503,7 @@ kind	Home	自宅
 	Put it on your Nextcloud and attach a link to it?	Nextcloud に置いて、そのリンクを添付しますか?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Quatrelle が Nextcloud に置ける大きさ ({max}) を超えています。
 	Upload and Share a Link	アップロードしてリンクを共有
+	The link to {names} is protected by a password. Send it separately.	{names} へのリンクはパスワードで保護されています。パスワードは別にお送りください。
+	Copy the password	パスワードをコピー
+	Forget this reminder	このリマインダーを消去
+	{count} more passwords to send separately	別に送るパスワードがあと {count} 件あります

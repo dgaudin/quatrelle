@@ -62,6 +62,7 @@ pub(crate) fn tour() {
         windows::main_ribbon::tour(&mut a, &ctx);
         updates::tour(&mut a, &ctx);
         accounts::checking::tour(&mut a, &ctx);
+        cloud_tour(&mut a, &ctx);
         let projects = a.session.folder("sample", "Projects").cloned().unwrap();
         a.session.oauth_available = vec!["google".into()];
         for d in [
@@ -523,4 +524,126 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
     }
     a.run("view.module", json!({"name": "mail"}));
     frame(ctx, a, vec![]);
+}
+
+/// Nextcloud's files: the window in each of its steps (a listing, a folder refused, how to
+/// attach, the rights before links are made), a link's rights, a big file offered as a link,
+/// the pieces of a message's links in each state, and the bar of passwords to send apart.
+pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
+    use quatrelle_engine::model::NextcloudCaps;
+    use quatrelle_engine::model::cloud::{CloudEntry, LinkId, LinkPolicy, LinkRights, Listing, SharedLink};
+    use quatrelle_engine::model::job::Secret;
+    use quatrelle_engine::{LinkAttachment, LinkState, Listed, PasswordReminder};
+    let account = quatrelle_engine::sample::SAMPLE_ACCOUNT;
+    a.session.run("nextcloud.settings", &json!({"account": account, "server": "https://cloud.example.org"})).unwrap();
+    let server = a.session.account(account).unwrap().config.nextcloud.clone().unwrap();
+    a.session.apply(MailEvent::NextcloudSignedIn { account: account.into(), server, user: Some("ana".into()), error: None });
+    let links = LinkPolicy { allowed: true, password_asked: true, expire_days: Some(30), expire_enforced: true, ..LinkPolicy::default() };
+    a.session.apply(MailEvent::NextcloudChecked {
+        account: account.into(),
+        caps: Some(NextcloudCaps { links, ..NextcloudCaps::default() }),
+        error: None,
+    });
+    a.session.take_jobs();
+    a.run("mail.new", json!({}));
+    let compose = a.session.compose.as_ref().map_or(0, |c| c.id);
+    let file = |name: &str, size| CloudEntry {
+        path: format!("/Projects/{name}"),
+        name: name.into(),
+        size: Some(size),
+        modified: Some(NOW - 86_400),
+        shareable: true,
+        writable: true,
+        ..CloudEntry::default()
+    };
+    let folder = CloudEntry { path: "/Projects/Drafts".into(), name: "Drafts".into(), folder: true, shareable: true, ..CloudEntry::default() };
+    let listing = Listing { path: "/Projects".into(), entries: vec![folder, file("Plan.pdf", 240_000), file("film.mov", 90 << 20)], more: true };
+    a.session.cloud.listings.insert(1, Listed { account: account.into(), path: "/Projects".into(), listing: Some(listing), error: None });
+    a.session
+        .cloud
+        .listings
+        .insert(2, Listed { account: account.into(), path: "/Gone".into(), listing: None, error: Some("Nextcloud answered 404".into()) });
+    let form = |path: &str, step, picked: Vec<String>| crate::dialogs::CloudForm {
+        account: account.into(),
+        accounts: vec![account.into(), "work".into()],
+        path: path.into(),
+        ask: 1,
+        picked,
+        step,
+        as_link: true,
+        rights: crate::dialogs::RightsForm { protect: true, must_expire: true, download: true, ..crate::dialogs::RightsForm::default() },
+        compose,
+        ..crate::dialogs::CloudForm::default()
+    };
+    use crate::dialogs::CloudStep;
+    let both = vec!["/Projects/Plan.pdf".to_string(), "/Projects/film.mov".to_string()];
+    let shared = |id: u64, edit: bool, protected: bool| SharedLink {
+        at: LinkId { id, token: format!("tok{id}"), path: format!("/f{id}") },
+        rights: LinkRights { edit, expires: Some("2027-01-20".into()), ..LinkRights::default() },
+        protected,
+    };
+    let rights_of = LinkAttachment {
+        local: 3,
+        account: account.into(),
+        name: "Plan.pdf".into(),
+        shared: Some(shared(3, true, true)),
+        state: LinkState::Ready,
+        ..LinkAttachment::default()
+    };
+    for d in [
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Browse, vec!["/Projects/Plan.pdf".into()]))),
+        Dialog::CloudFiles(Box::new(form("/Gone", CloudStep::Browse, Vec::new()))),
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Question, both.clone()))),
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Rights, both))),
+        Dialog::LinkRights(Box::new(crate::dialogs::RightsForm::for_link(&a.session, &rights_of).unwrap())),
+        Dialog::BigFile(crate::dialogs::BigFileForm { path: "film.mov".into(), size: 90 << 20 }),
+        Dialog::BigFile(crate::dialogs::BigFileForm { path: "film.mov".into(), size: 200 << 20 }),
+    ] {
+        a.ui.dialog = Some(d);
+        frame(ctx, a, vec![]);
+        frame(ctx, a, vec![key(Key::Escape, Modifiers::NONE)]);
+        assert!(a.ui.dialog.is_none(), "Escape closes dialogs");
+    }
+    // The message's links, in each state.
+    let piece = |local: u64, name: &str, state: LinkState, shared: Option<SharedLink>| LinkAttachment {
+        local,
+        account: account.into(),
+        path: format!("/{name}"),
+        name: name.into(),
+        size: Some(1_000),
+        writable: true,
+        shared,
+        state,
+        ..LinkAttachment::default()
+    };
+    if let Some(c) = a.session.compose.as_mut() {
+        c.links = vec![
+            piece(1, "Making.pdf", LinkState::Making, None),
+            piece(2, "Read.pdf", LinkState::Ready, Some(shared(2, false, false))),
+            piece(3, "Edit.pdf", LinkState::Ready, Some(shared(3, true, true))),
+            piece(4, "Unchecked.pdf", LinkState::Unverified, Some(shared(4, false, false))),
+            piece(5, "Gone.pdf", LinkState::Failed("This link is gone".into()), None),
+        ];
+    }
+    frame(ctx, a, vec![]);
+    let drawn = frame_shapes(ctx, a, vec![], egui::vec2(1280.0, 800.0));
+    assert!(drawn.iter().any(|s| matches!(s, egui::Shape::Text(t) if t.galley.text() == "Unchecked.pdf")), "the pieces drawn");
+    if let Some(c) = a.session.compose.as_mut() {
+        c.links.clear();
+    }
+    a.run("compose.discard", json!({}));
+    // The passwords to send apart: one line each, the others counted.
+    for n in 0..4 {
+        a.session
+            .cloud
+            .reminders
+            .push(PasswordReminder { names: vec![format!("Plan-{n}.pdf"), "Budget.xlsx".into()], password: Secret("Bright-Stone-77".into()) });
+    }
+    frame(ctx, a, vec![]);
+    let drawn = frame_shapes(ctx, a, vec![], egui::vec2(1280.0, 800.0));
+    let bar = |n: &str| drawn.iter().any(|s| matches!(s, egui::Shape::Text(t) if t.galley.text().contains(n)));
+    assert!(bar("Plan-2.pdf") && !bar("Plan-3.pdf"), "the bar drawn, three lines");
+    a.session.cloud.reminders.clear();
+    a.session.cloud.listings.clear();
+    a.session.take_jobs();
 }

@@ -55,6 +55,9 @@ the account's settings. Each server's app password is kept apart: signing out of
 undoing a sign-in made there, never reads or forgets another server's. Removing the account signs
 out of its server first. A server without Talk is said so, in the section and on the button.
 
+The same sign-in lets a message attach files of the user's Nextcloud, as links or copies, and send
+a file too big for a message as a link: see [Nextcloud files](nextcloud-files.md).
+
 ## 2. In the appointment window
 
 The **Talk Meeting** button sits in a writable appointment's ribbon beside **Join** and the Teams

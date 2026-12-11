@@ -3454,7 +3454,7 @@ kind	Home	Domicile
 	How do you want to attach these {n} files?	Comment joindre ces {n} fichiers ?
 	How do you want to attach {name}?	Comment joindre {name} ?
 	KB	Ko
-	Link Settings	Paramètres du lien
+	Link Rights	Droits du lien
 	Loading…	Chargement…
 	MB	Mo
 	Nextcloud couldn't list this folder: {why}	Nextcloud n’a pas pu lister ce dossier : {why}
@@ -3506,3 +3506,7 @@ kind	Home	Domicile
 	Put it on your Nextcloud and attach a link to it?	Le déposer sur votre Nextcloud et joindre un lien vers lui ?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Il dépasse ce que Quatrelle dépose sur Nextcloud ({max}).
 	Upload and Share a Link	Déposer et partager un lien
+	The link to {names} is protected by a password. Send it separately.	Le lien vers {names} est protégé par un mot de passe. Envoyez-le séparément.
+	Copy the password	Copier le mot de passe
+	Forget this reminder	Oublier ce rappel
+	{count} more passwords to send separately	{count} autres mots de passe à envoyer séparément

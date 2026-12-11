@@ -3452,7 +3452,7 @@ kind	Home	Privé
 	How do you want to attach these {n} files?	Hoe wilt u deze {n} bestanden bijvoegen?
 	How do you want to attach {name}?	Hoe wilt u {name} bijvoegen?
 	KB	kB
-	Link Settings	Linkinstellingen
+	Link Rights	Rechten van de koppeling
 	Loading…	Laden…
 	MB	MB
 	Nextcloud couldn't list this folder: {why}	Nextcloud kon deze map niet weergeven: {why}
@@ -3504,3 +3504,7 @@ kind	Home	Privé
 	Put it on your Nextcloud and attach a link to it?	Op je Nextcloud zetten en er een koppeling naar bijvoegen?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Het is groter dan wat Quatrelle op Nextcloud zet ({max}).
 	Upload and Share a Link	Uploaden en een koppeling delen
+	The link to {names} is protected by a password. Send it separately.	De koppeling naar {names} is beveiligd met een wachtwoord. Verstuur het apart.
+	Copy the password	Wachtwoord kopiëren
+	Forget this reminder	Deze herinnering vergeten
+	{count} more passwords to send separately	Nog {count} wachtwoorden om apart te versturen

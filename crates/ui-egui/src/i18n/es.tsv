@@ -3454,7 +3454,7 @@ kind	Home	Particular
 	How do you want to attach these {n} files?	¿Cómo quiere adjuntar estos {n} archivos?
 	How do you want to attach {name}?	¿Cómo quiere adjuntar {name}?
 	KB	KB
-	Link Settings	Configuración del enlace
+	Link Rights	Permisos del vínculo
 	Loading…	Cargando…
 	MB	MB
 	Nextcloud couldn't list this folder: {why}	Nextcloud no pudo mostrar esta carpeta: {why}
@@ -3506,3 +3506,7 @@ kind	Home	Particular
 	Put it on your Nextcloud and attach a link to it?	¿Subirlo a su Nextcloud y adjuntar un vínculo a él?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Supera lo que Quatrelle sube a Nextcloud ({max}).
 	Upload and Share a Link	Subir y compartir un vínculo
+	The link to {names} is protected by a password. Send it separately.	El vínculo a {names} está protegido con una contraseña. Envíela por separado.
+	Copy the password	Copiar la contraseña
+	Forget this reminder	Olvidar este recordatorio
+	{count} more passwords to send separately	{count} contraseñas más que enviar por separado

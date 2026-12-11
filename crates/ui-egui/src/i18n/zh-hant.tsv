@@ -3465,7 +3465,7 @@ kind	Home	住家
 	How do you want to attach these {n} files?	要如何附加這 {n} 個檔案？
 	How do you want to attach {name}?	要如何附加 {name}？
 	KB	KB
-	Link Settings	連結設定
+	Link Rights	連結權限
 	Loading…	正在載入…
 	MB	MB
 	Nextcloud couldn't list this folder: {why}	Nextcloud 無法列出此資料夾：{why}
@@ -3517,3 +3517,7 @@ kind	Home	住家
 	Put it on your Nextcloud and attach a link to it?	將其放到您的 Nextcloud 上並附加連結？
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	它超過 Quatrelle 上傳到 Nextcloud 的上限（{max}）。
 	Upload and Share a Link	上傳並分享連結
+	The link to {names} is protected by a password. Send it separately.	指向 {names} 的連結受密碼保護。請另行傳送密碼。
+	Copy the password	複製密碼
+	Forget this reminder	忘記此提醒
+	{count} more passwords to send separately	還有 {count} 個密碼需要另行傳送

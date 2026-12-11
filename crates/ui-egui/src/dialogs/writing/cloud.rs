@@ -600,7 +600,7 @@ fn rights_fields(ui: &mut Ui, f: &mut RightsForm, t: &Tokens) {
 /// the server, the window kept with the server's refusal.
 pub(super) fn draw_rights(ui: &mut Ui, f: &mut RightsForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(560.0);
-    title(ui, t, "Link Settings");
+    title(ui, t, "Link Rights");
     rights_fields(ui, f, t);
     error_line(ui, t, f.error.as_deref());
     let (ok, cancel) = buttons(ui, t, "OK", f.problem().is_none() && f.link.is_some());

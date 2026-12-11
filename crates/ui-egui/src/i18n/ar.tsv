@@ -3459,7 +3459,7 @@ kind	Home	المنزل
 	How do you want to attach these {n} files?	كيف تريد إرفاق هذه الملفات ({n})؟
 	How do you want to attach {name}?	كيف تريد إرفاق {name}؟
 	KB	ك.ب
-	Link Settings	إعدادات الرابط
+	Link Rights	صلاحيات الرابط
 	Loading…	جارٍ التحميل…
 	MB	م.ب
 	Nextcloud couldn't list this folder: {why}	تعذّر على Nextcloud عرض هذا المجلد: {why}
@@ -3511,3 +3511,7 @@ kind	Home	المنزل
 	Put it on your Nextcloud and attach a link to it?	وضعه على Nextcloud الخاص بك وإرفاق رابط إليه؟
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	إنه أكبر مما يرفعه Quatrelle إلى Nextcloud ({max}).
 	Upload and Share a Link	الرفع ومشاركة رابط
+	The link to {names} is protected by a password. Send it separately.	الرابط إلى {names} محمي بكلمة مرور. أرسلها على حدة.
+	Copy the password	نسخ كلمة المرور
+	Forget this reminder	تجاهل هذا التذكير
+	{count} more passwords to send separately	{count} كلمات مرور أخرى لإرسالها على حدة

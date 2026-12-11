@@ -477,3 +477,98 @@ fn without_nextcloud_a_big_file_is_refused_as_before() {
     assert!(a.ui.compose_alert.is_some(), "refused");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// The passwords of links to send apart, once the message is sent.
+
+use quatrelle_engine::PasswordReminder;
+use quatrelle_engine::model::job::Secret;
+
+/// A password the bar must never draw.
+const PASSWORD: &str = "Bright-Stone-77";
+
+/// A frame's clicks at `at` and what they copied.
+fn click_copies(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) -> Vec<String> {
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for _ in 0..20 {
+        frame_sized(ctx, a, vec![], SIZE);
+    }
+    let mut copied = Vec::new();
+    for events in [vec![Event::PointerMoved(at)], vec![press(true)], vec![press(false)], vec![]] {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        copied.extend(out.platform_output.commands.into_iter().filter_map(|c| match c {
+            egui::OutputCommand::CopyText(t) => Some(t),
+            _ => None,
+        }));
+    }
+    copied
+}
+
+/// Where a screen reader is told the control named `label` is.
+fn named_at(ctx: &egui::Context, a: &mut MailApp, label: &str) -> Option<egui::Pos2> {
+    ctx.enable_accesskit();
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    out.platform_output.accesskit_update.and_then(|tree| {
+        tree.nodes.iter().find_map(|(_, n)| {
+            let b = n.bounds().filter(|_| n.label().is_some_and(|l| l == label))?;
+            Some(egui::pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32))
+        })
+    })
+}
+
+/// The sample app with a reminder of the links to `names`.
+fn reminded(name: &str, names: &[&str]) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir) = app(name);
+    let ctx = egui::Context::default();
+    let names = names.iter().map(|n| n.to_string()).collect();
+    a.session.cloud.reminders.push(PasswordReminder { names, password: Secret(PASSWORD.into()) });
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    (a, dir, ctx)
+}
+
+/// Once sent, a bar says the links' password is to be sent apart: Copy puts it on the
+/// clipboard, the × forgets the reminder and the bar goes.
+#[test]
+fn the_password_bar_copies_and_goes() {
+    let (mut a, dir, ctx) = reminded("cloud-password-bar", &["Plan.pdf", "Budget.xlsx"]);
+    let said = tf!("The link to {names} is protected by a password. Send it separately.", names = "Plan.pdf, Budget.xlsx");
+    let line = at(&ctx, &mut a, &said);
+    assert!(a.passwords_on());
+    let copy = at(&ctx, &mut a, tl!("Copy"));
+    assert!(copy.y > line.y - 20.0 && copy.y < line.y + 20.0, "Copy beside the words");
+    let copied = click_copies(&ctx, &mut a, copy);
+    assert!(copied.len() == 1 && copied[0] == PASSWORD, "the password copied ({} copies)", copied.len());
+    assert_eq!(a.session.cloud.reminders.len(), 1, "still there once copied");
+    let x = named_at(&ctx, &mut a, tl!("Forget this reminder")).expect("the × is named");
+    click_at(&ctx, &mut a, x, 1, SIZE);
+    assert!(a.session.cloud.reminders.is_empty(), "dismissed");
+    assert!(!a.passwords_on());
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    assert!(!drawn.iter().any(|d| d.contains("Plan.pdf")), "the bar gone");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The bar never draws the password; a hostile name is drawn on one line; past a few
+/// reminders, the others are counted.
+#[test]
+fn the_bar_never_draws_the_password() {
+    let (mut a, dir, ctx) = reminded("cloud-password-hidden", &["a\u{202E}fdp.exe\nb"]);
+    for i in 0..5 {
+        a.session.cloud.reminders.push(PasswordReminder { names: vec![format!("f{i}.pdf")], password: Secret(PASSWORD.into()) });
+    }
+    // The bar takes its new height.
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    assert!(!drawn.iter().any(|d| d.contains(PASSWORD)), "never drawn");
+    assert!(drawn.iter().any(|d| d.contains("afdp.exe b") && !d.contains('\u{202E}')), "one line, no bidi control");
+    assert!(drawn.iter().any(|d| d.contains("f1.pdf")) && !drawn.iter().any(|d| d.contains("f2.pdf")), "the first three");
+    assert!(drawn.iter().any(|d| *d == tf!("{count} more passwords to send separately", count = 3)), "the others counted");
+    let _ = std::fs::remove_dir_all(dir);
+}

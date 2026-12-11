@@ -489,6 +489,17 @@ impl MailApp {
                     )
                     .show(ui, |ui| self.replies_bar(ui, replies, &mut acts));
             }
+            // The passwords of links sent, to send apart.
+            if self.passwords_on() {
+                egui::Panel::top("passwords-bar")
+                    .frame(
+                        egui::Frame::new()
+                            .fill(t.warn.gamma_multiply(0.12))
+                            .inner_margin(Margin::symmetric(12, 6))
+                            .stroke(egui::Stroke::new(1.0, t.border)),
+                    )
+                    .show(ui, |ui| self.passwords_bar(ui, &mut acts));
+            }
         }
 
         // The browsers for meetings, looked for once as the File page opens (whichever way it

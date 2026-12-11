@@ -9,6 +9,7 @@ use crate::*;
 use super::caption;
 
 pub(crate) mod importing;
+mod passwords;
 mod progress;
 mod replies;
 mod toasts;

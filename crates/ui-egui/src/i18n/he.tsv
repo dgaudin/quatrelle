@@ -3451,7 +3451,7 @@ kind	Home	בית
 	How do you want to attach these {n} files?	איך לצרף את {n} הקבצים האלה?
 	How do you want to attach {name}?	איך לצרף את {name}?
 	KB	ק״ב
-	Link Settings	הגדרות הקישור
+	Link Rights	הרשאות הקישור
 	Loading…	בטעינה…
 	MB	מ״ב
 	Nextcloud couldn't list this folder: {why}	Nextcloud לא הצליח להציג את התיקייה הזו: {why}
@@ -3503,3 +3503,7 @@ kind	Home	בית
 	Put it on your Nextcloud and attach a link to it?	להעלות אותו ל-Nextcloud שלך ולצרף קישור אליו?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	הוא גדול ממה ש-Quatrelle מעלה ל-Nextcloud ({max}).
 	Upload and Share a Link	להעלות ולשתף קישור
+	The link to {names} is protected by a password. Send it separately.	הקישור אל {names} מוגן בסיסמה. שלחו אותה בנפרד.
+	Copy the password	העתק את הסיסמה
+	Forget this reminder	שכח תזכורת זו
+	{count} more passwords to send separately	עוד {count} סיסמאות לשליחה בנפרד

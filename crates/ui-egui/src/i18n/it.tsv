@@ -3453,7 +3453,7 @@ kind	Home	Casa
 	How do you want to attach these {n} files?	Come vuoi allegare questi {n} file?
 	How do you want to attach {name}?	Come vuoi allegare {name}?
 	KB	KB
-	Link Settings	Impostazioni del link
+	Link Rights	Diritti del link
 	Loading…	Caricamento…
 	MB	MB
 	Nextcloud couldn't list this folder: {why}	Nextcloud non è riuscito a elencare questa cartella: {why}
@@ -3505,3 +3505,7 @@ kind	Home	Casa
 	Put it on your Nextcloud and attach a link to it?	Caricarlo sul tuo Nextcloud e allegare un link?
 	It's bigger than Quatrelle puts on Nextcloud ({max}).	Supera quanto Quatrelle carica su Nextcloud ({max}).
 	Upload and Share a Link	Carica e condividi un link
+	The link to {names} is protected by a password. Send it separately.	Il link a {names} è protetto da una password. Inviala separatamente.
+	Copy the password	Copia la password
+	Forget this reminder	Dimentica questo promemoria
+	{count} more passwords to send separately	Altre {count} password da inviare separatamente
