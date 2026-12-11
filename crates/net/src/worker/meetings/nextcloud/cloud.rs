@@ -29,14 +29,26 @@ struct Place(Arc<AtomicUsize>);
 impl Place {
     /// A place in `count`, when one is free.
     fn take(count: &Arc<AtomicUsize>) -> Option<Place> {
-        let taken = count.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < MAX_TRANSFERS).then(|| n.saturating_add(1)));
-        taken.is_ok().then(|| Place(count.clone()))
+        change(count, |n| (n < MAX_TRANSFERS).then(|| n.saturating_add(1))).then(|| Place(count.clone()))
+    }
+}
+
+/// Change `count` by `step` as one step, unless `step` says no (`None`): whether it changed.
+/// (A `compare_exchange_weak` loop: `fetch_update` is deprecated on nightly.)
+fn change(count: &AtomicUsize, step: impl Fn(usize) -> Option<usize>) -> bool {
+    let mut seen = count.load(Ordering::Acquire);
+    loop {
+        let Some(next) = step(seen) else { return false };
+        match count.compare_exchange_weak(seen, next, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => return true,
+            Err(now) => seen = now,
+        }
     }
 }
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let _ = self.0.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| Some(n.saturating_sub(1)));
+        change(&self.0, |n| Some(n.saturating_sub(1)));
     }
 }
 
