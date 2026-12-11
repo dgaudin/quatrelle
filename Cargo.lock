@@ -5974,6 +5974,7 @@ dependencies = [
  "pulldown-cmark",
  "quatrelle-model",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

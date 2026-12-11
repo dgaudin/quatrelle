@@ -64,8 +64,9 @@ pub use html::*;
 pub use photos::without_location;
 use reply::forward_of;
 pub use reply::{
-    QUOTE_CLASS, QuoteWords, ReplyMode, SIGNATURE_CLASS, SOURCE_HEADER, draft_copy, quoted_body, quoted_part, reply, reply_doc, reply_head_doc,
-    sending_options, split_marked,
+    BlockLink, LINK_HEADER, LINKS_CLASS, LinkHeader, LinkWords, MAX_LINK_HEADERS, QUOTE_CLASS, QuoteWords, ReplyMode, SIGNATURE_CLASS, SOURCE_HEADER,
+    draft_copy, insert_links, link_headers, links_block, quoted_body, quoted_part, reply, reply_doc, reply_head_doc, sending_options, split_marked,
+    with_link_headers,
 };
 pub use subject::{SUBJECT_MAX, clean_subject, header_end, is_copy_of, same_but_subject, same_source, with_subject, written_message_id};
 pub use trackers::{Trackers, clean_link, link_destination, trackers, tracks_click};

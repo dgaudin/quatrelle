@@ -20,6 +20,8 @@ html2text = { workspace = true }
 # HTML layout (tables and columns): its tokenizer (html2text uses the same version).
 html5ever = "0.40"
 serde = { workspace = true }
+# The JSON of a Nextcloud link a draft keeps in its header (reply/links.rs).
+serde_json = { workspace = true }
 # Office attachments (zip archives) for the reading pane's preview: pure Rust, wasm too.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # Finding MIME boundaries for search without parsing (and decoding) every part: wasm too.

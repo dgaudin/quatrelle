@@ -133,6 +133,10 @@ fn para_css(p: &Para) -> String {
     if css.is_empty() { String::new() } else { format!(" style=\"{}\"", css.join("; ")) }
 }
 
+/// A rule as [`to_html`] writes it (the line above the original under a reply): the block of
+/// Nextcloud links goes before it (`reply/links.rs`).
+pub(crate) const RULE_HTML: &str = "<hr style=\"border:none; border-top:1px solid #e1e1e1; margin:0.5em 0\">";
+
 /// The message as HTML: a `<div>` per paragraph (as Outlook writes them), lists grouped, rules
 /// as `<hr>`, pictures by `cid:`.
 pub fn to_html(text: &str, styles: &Styles) -> String {
@@ -173,7 +177,8 @@ fn html_of(text: &str, styles: &Styles, size: Option<u8>, mut ids: Option<&mut M
         }
         let body = para_html(line, start, &st, base, ids.as_deref_mut());
         if p.rule {
-            out.push_str("<hr style=\"border:none; border-top:1px solid #e1e1e1; margin:0.5em 0\">\n");
+            out.push_str(RULE_HTML);
+            out.push('\n');
         } else if open.is_some() {
             out.push_str(&format!("<li{}>{}</li>\n", para_css(&Para { indent: 0, ..p }), if body.is_empty() { "<br>".into() } else { body }));
         } else {

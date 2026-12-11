@@ -1,0 +1,17 @@
+# A draft's Nextcloud links: the header, its JSON's keys and values (as base64 too, the fuzzer
+# finds the rest).
+"X-Quatrelle-Nextcloud-Link:"
+"\x0d\x0a "
+"\x0d\x0a\x0d\x0a"
+"\"account\""
+"\"origin\""
+"\"id\""
+"\"token\""
+"\"path\""
+"\"name\""
+"\"size\""
+"https://"
+"null"
+"/../"
+"eyJhY2NvdW50Ijoi"
+"Im9yaWdpbiI6Imh0dHBzOi8v"

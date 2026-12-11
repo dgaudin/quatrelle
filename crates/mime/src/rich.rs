@@ -638,6 +638,7 @@ pub fn append_to_fitted(text: &mut String, styles: &mut Styles, add: &str, add_s
 }
 
 mod html;
+pub(crate) use html::RULE_HTML;
 pub use html::{to_html, to_html_in, to_html_mentioning};
 pub mod mention;
 mod rewrite;
