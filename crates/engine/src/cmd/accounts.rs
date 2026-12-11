@@ -7,6 +7,7 @@ use super::*;
 
 mod checking;
 mod nextcloud;
+mod oidc;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
@@ -323,30 +324,12 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     let password = p::str(v, "password").map(str::to_string);
     // An organisation's own sign-in page (OpenID Connect): `oidcIssuer` and `oidcClientId`, both
     // checked; the account then signs in there in the browser, no password.
-    let oidc_issuer = oidc_setting(v, "oidcIssuer", |s| {
-        let t = quatrelle_model::oidc_issuer_typed(s);
-        quatrelle_model::valid_oidc_issuer(&t).then_some(t)
-    })?
-    .flatten();
-    let oidc_client_id = oidc_setting(v, "oidcClientId", |s| quatrelle_model::valid_oidc_client_id(s).then(|| s.to_string()))?.flatten();
     // Graph signs in with Microsoft, unless given a token to use as it is; an issuer makes it
     // sign in on the organisation's own page instead.
     let mut oauth = p::str(v, "oauth")
         .map(str::to_string)
         .or_else(|| (graph.is_some() && password.as_deref().is_none_or(str::is_empty)).then(|| "microsoft".to_string()));
-    if oidc_client_id.is_some() && oidc_issuer.is_none() {
-        return Err(CmdError::Params("`oidcIssuer` goes with `oidcClientId`".into()));
-    }
-    if oidc_issuer.is_some() {
-        if oidc_client_id.is_none() {
-            return Err(CmdError::Params("`oidcClientId` goes with `oidcIssuer`".into()));
-        }
-        // An OpenID Connect account is an Exchange server's: IMAP has no `Bearer` to carry.
-        if ews.is_none() {
-            return Err(CmdError::Params("`oidcIssuer`/`oidcClientId` need `ews`: an OpenID Connect account is an Exchange server's".into()));
-        }
-        oauth = Some("oidc".to_string());
-    }
+    let (oidc_issuer, oidc_client_id) = oidc::oidc_pair_on_add(v, ews.is_some(), &mut oauth)?;
     // An organisation's own Microsoft app registration, in place of the built-in one.
     let oauth_client_id = oauth_setting(v, "oauthClientId", quatrelle_model::valid_oauth_client_id)?.flatten();
     let oauth_tenant = oauth_setting(v, "oauthTenant", quatrelle_model::valid_oauth_tenant)?.flatten();
@@ -454,25 +437,6 @@ fn oauth_setting(v: &Value, key: &str, valid: fn(&str) -> bool) -> Result<Option
                 Ok(Some(Some(s.to_string())))
             } else {
                 Err(CmdError::Params(format!("{key}: `{s}` isn't one")))
-            }
-        }
-        Some(_) => Err(CmdError::Params(format!("{key}: a string is expected"))),
-    }
-}
-
-/// `oidcIssuer` / `oidcClientId`: the organisation's OpenID Connect sign-in page and the public
-/// client id, each checked by `valid` (which returns the value to keep). `None` when not given;
-/// `Some(None)` when null or empty (none kept).
-fn oidc_setting(v: &Value, key: &str, valid: fn(&str) -> Option<String>) -> Result<Option<Option<String>>, CmdError> {
-    match v.get(key) {
-        None => Ok(None),
-        Some(Value::Null) => Ok(Some(None)),
-        Some(Value::String(s)) => {
-            let s = s.trim();
-            if s.is_empty() {
-                Ok(Some(None))
-            } else {
-                valid(s).map(|x| Some(Some(x))).ok_or_else(|| CmdError::Params(format!("{key}: `{s}` isn't one")))
             }
         }
         Some(_) => Err(CmdError::Params(format!("{key}: a string is expected"))),
@@ -595,47 +559,9 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
     if let Some(t) = oauth_setting(v, "oauthTenant", quatrelle_model::valid_oauth_tenant)? {
         c.oauth_tenant = t;
     }
-    // The organisation's own sign-in page: the pair says the mode. Both set: the account signs
-    // in on that page (`oauth` becomes `oidc`). Both null or empty: an OIDC account goes back to
-    // its password (`oauth` removed, the pair cleared — the sign-in kept is forgotten and the
-    // password asked again, `Session` does that); any other provider keeps its mode. One alone:
-    // refused, a half pair signs in nowhere.
-    let issuer = oidc_setting(v, "oidcIssuer", |s| {
-        let t = quatrelle_model::oidc_issuer_typed(s);
-        quatrelle_model::valid_oidc_issuer(&t).then_some(t)
-    })?;
-    let client = oidc_setting(v, "oidcClientId", |s| quatrelle_model::valid_oidc_client_id(s).then(|| s.to_string()))?;
-    match (issuer, client) {
-        (Some(i), Some(k)) => match (i, k) {
-            (Some(i), Some(k)) => {
-                c.oidc_issuer = Some(i);
-                c.oidc_client_id = Some(k);
-                c.oauth = Some("oidc".into());
-            }
-            (None, None) => {
-                c.oidc_issuer = None;
-                c.oidc_client_id = None;
-                // Only an OIDC account goes back to its password: another provider (microsoft,
-                // google) keeps its mode, a script sending the two nulls must not turn the
-                // account into a password one that can no longer sign in.
-                if c.oauth.as_deref() == Some("oidc") {
-                    c.oauth = None;
-                }
-            }
-            _ => return Err(CmdError::Params("`oidcIssuer` and `oidcClientId` go together: both set, or both null".into())),
-        },
-        (None, None) => {}
-        _ => return Err(CmdError::Params("`oidcIssuer` and `oidcClientId` go together: both set, or both null".into())),
-    }
-    // An OpenID Connect account is an Exchange server's, with a complete checked pair.
-    if c.oauth.as_deref() == Some("oidc") {
-        if c.ews.is_none() {
-            return Err(CmdError::Params("an OpenID Connect account needs an Exchange server (`ews`)".into()));
-        }
-        if c.oidc().is_none() {
-            return Err(CmdError::Params("an OpenID Connect account needs a checked `oidcIssuer` and `oidcClientId`".into()));
-        }
-    }
+    // The organisation's own sign-in page: the pair says the mode (both set, both null, one
+    // alone refused) — in accounts/oidc.rs.
+    oidc::oidc_pair_on_update(v, &mut c)?;
     let smtp_password = smtp_sign_in(v, &mut c, false)?;
     Ok((c, smtp_password))
 }
