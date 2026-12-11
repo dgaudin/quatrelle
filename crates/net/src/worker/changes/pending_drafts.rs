@@ -55,6 +55,30 @@ fn draft_id(raw: &[u8]) -> Option<String> {
 }
 
 /// A draft filed on the server leaves the list kept, and only then (the list is emptied from
+impl Worker {
+    /// The copies of a draft (its Message-ID) in `folder` on an API server, as this computer last
+    /// listed it (each filing lists it again), but the copy the filing replaces (`but`): its own,
+    /// as the session finds the copy it sends from Drafts by its Message-ID. Sixteen at most.
+    pub(super) fn listed_copies(
+        &self,
+        folder: &str,
+        message_id: &str,
+        but: Option<&quatrelle_model::MessageKey>,
+    ) -> Vec<quatrelle_model::MessageKey> {
+        if message_id.is_empty() {
+            return Vec::new();
+        }
+        let Ok(listed) = self.store.load_folder(&self.acc.id, folder) else { return Vec::new() };
+        listed
+            .messages
+            .iter()
+            .filter(|m| quatrelle_model::thread::norm_id(&m.message_id) == message_id && Some(&m.key) != but)
+            .map(|m| m.key.clone())
+            .take(16)
+            .collect()
+    }
+}
+
 /// the disk one draft at a time, as each is filed). One that can't be taken off stays, and
 /// would be filed again: logged, never fatal.
 pub(in crate::worker) fn forget_draft(store: &Store, account: &str, raw: &[u8]) {

@@ -26,7 +26,6 @@ fn address_text(a: &El) -> Option<String> {
 
 /// A rule as the server keeps it, in Quatrelle's terms when every part of it can be said there.
 pub(crate) fn server_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
-    use quatrelle_model::organize::ForeignRule;
     let mut f = read_rule(r);
     // What isn't changed in an edit is read again from the element and written back (`xml_of`).
     // Damaged XML (a name with a quote or a `>` in it, written as it came) can read as another

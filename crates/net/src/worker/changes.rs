@@ -162,6 +162,15 @@ impl Worker {
                     if self.conn.is_none() {
                         self.connect()?;
                     }
+                    // An API server's earlier copies of the same draft (#462): filed by a save the
+                    // session didn't know of yet (Drafts not listed after it), so this save
+                    // replaced nothing, and a copy stayed in Drafts after the message was sent.
+                    // Looked for where IMAP's are, below.
+                    let earlier = if replaces.is_none() && matches!(self.conn, Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_))) {
+                        self.listed_copies(&folder, &quatrelle_mime::written_message_id(&raw), None)
+                    } else {
+                        Vec::new()
+                    };
                     if let Some(Conn::Pop) = self.conn.as_ref() {
                         let flags = quatrelle_model::Flags { draft: true, seen: true, ..Default::default() };
                         crate::pop::file_locally(&self.store, &self.acc.id, &folder, &raw, flags, now())?;
@@ -175,6 +184,12 @@ impl Worker {
                         if let Some(old) = replaces {
                             jmap::apply_remote(c, &self.jstate, &Op::Expunge { keys: vec![old], tidy: true })?;
                         }
+                        // Only the replaced copy's failure is the filing's, as on IMAP: logged, not fatal.
+                        if !earlier.is_empty()
+                            && let Err(e) = jmap::apply_remote(c, &self.jstate, &Op::Expunge { keys: earlier, tidy: true })
+                        {
+                            log::info!("{}: an earlier copy of a draft stays: {e}", self.acc.id);
+                        }
                         return Ok(());
                     }
                     if let Some(Conn::Graph(c)) = self.conn.as_mut() {
@@ -182,12 +197,22 @@ impl Worker {
                         if let Some(old) = replaces {
                             crate::graph::apply_remote(c, &self.jstate, &Op::Expunge { keys: vec![old], tidy: true })?;
                         }
+                        if !earlier.is_empty()
+                            && let Err(e) = crate::graph::apply_remote(c, &self.jstate, &Op::Expunge { keys: earlier, tidy: true })
+                        {
+                            log::info!("{}: an earlier copy of a draft stays: {e}", self.acc.id);
+                        }
                         return Ok(());
                     }
                     if let Some(Conn::Ews(c)) = self.conn.as_mut() {
                         crate::ews::append(c, &self.jstate, &folder, &raw)?;
                         if let Some(old) = replaces {
                             crate::ews::apply_remote(c, &self.jstate, &Op::Expunge { keys: vec![old], tidy: true })?;
+                        }
+                        if !earlier.is_empty()
+                            && let Err(e) = crate::ews::apply_remote(c, &self.jstate, &Op::Expunge { keys: earlier, tidy: true })
+                        {
+                            log::info!("{}: an earlier copy of a draft stays: {e}", self.acc.id);
                         }
                         return Ok(());
                     }
