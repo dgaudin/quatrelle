@@ -25,6 +25,9 @@ pub struct Files {
     pub perms: BTreeMap<String, String>,
     /// The public links made (and other shares a test puts there), taken off ones kept as gone.
     pub public: Vec<Share>,
+    /// How long a `GET` of a file waits before it is answered, in milliseconds: a transfer
+    /// still going when the next comes.
+    pub wait_ms: u64,
 }
 
 /// The path every call to the user's files starts with.
@@ -77,10 +80,13 @@ impl Data {
                 self.dav.files.insert(place, String::from_utf8_lossy(body).into_owned());
                 (201, Value::Null)
             }
-            "GET" => match self.dav.files.get(&place) {
-                Some(content) => (200, Value::String(content.clone())),
-                None => (404, Value::Null),
-            },
+            "GET" => {
+                std::thread::sleep(std::time::Duration::from_millis(self.dav.wait_ms));
+                match self.dav.files.get(&place) {
+                    Some(content) => (200, Value::String(content.clone())),
+                    None => (404, Value::Null),
+                }
+            }
             _ => (405, Value::Null),
         }
     }

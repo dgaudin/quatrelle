@@ -17,13 +17,13 @@ fn fields() -> TalkFields {
 }
 
 /// The account, its server the fake, its login the fake's.
-fn account(server: &Server) -> AccountConfig {
+pub(super) fn account(server: &Server) -> AccountConfig {
     AccountConfig { id: "a1".into(), nextcloud: Some(server.base.clone()), nextcloud_user: Some(LOGIN.into()), ..Default::default() }
 }
 
 /// A pool whose Nextcloud clients call the fake (`http`, which `Nextcloud::new` refuses),
 /// polling [`QUICK`]; and its keychain, empty.
-fn pool(name: &str) -> (Pool, Arc<MemoryCredentials>) {
+pub(super) fn pool(name: &str) -> (Pool, Arc<MemoryCredentials>) {
     let creds = Arc::new(MemoryCredentials::default());
     let mut pool = Pool::new(crate::fake::tests_store(name), creds.clone());
     pool.nextcloud_jobs.client = Arc::new(|account: &AccountConfig, creds: Arc<dyn Credentials>| {
@@ -34,13 +34,13 @@ fn pool(name: &str) -> (Pool, Arc<MemoryCredentials>) {
 }
 
 /// [`pool`], its keychain keeping the account's app password.
-fn signed_in(name: &str, account: &AccountConfig) -> (Pool, Arc<MemoryCredentials>) {
+pub(super) fn signed_in(name: &str, account: &AccountConfig) -> (Pool, Arc<MemoryCredentials>) {
     let (pool, creds) = pool(name);
     creds.set_secret(account, &secret_name(account), APP_PASSWORD).unwrap();
     (pool, creds)
 }
 
-fn answers(pool: &Pool, how_many: usize) -> Vec<Event> {
+pub(super) fn answers(pool: &Pool, how_many: usize) -> Vec<Event> {
     (0..how_many).filter_map(|_| pool.wait(Duration::from_secs(10))).collect()
 }
 
@@ -53,7 +53,7 @@ fn wait_until(what: &str, done: impl Fn() -> bool) {
 }
 
 /// No event shows a secret: an app password, the password typed, the poll's token.
-fn shows_no_secret(events: &[Event]) {
+pub(super) fn shows_no_secret(events: &[Event]) {
     let seen = format!("{events:?}");
     for secret in [APP_PASSWORD, PASSWORD, POLL_TOKEN] {
         assert!(!seen.contains(secret), "{secret} in {seen}");

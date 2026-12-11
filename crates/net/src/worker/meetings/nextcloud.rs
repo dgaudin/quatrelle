@@ -46,6 +46,8 @@ pub(in crate::worker) struct NextcloudJobs {
     calls: Option<Sender<Job>>,
     /// The sign-ins waiting on the browser, by account: set, the flag stops one at its next poll.
     sign_ins: HashMap<String, Arc<AtomicBool>>,
+    /// The files going down or up, by account: at most `MAX_TRANSFERS` of each at a time.
+    transfers: HashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
     pub(in crate::worker) client: Client,
     polling: Polling,
 }
@@ -55,6 +57,7 @@ impl Default for NextcloudJobs {
         NextcloudJobs {
             calls: None,
             sign_ins: HashMap::new(),
+            transfers: HashMap::new(),
             client: Arc::new(client_of),
             polling: Polling { every: POLL_EVERY, within: SIGN_IN_WAIT },
         }
@@ -328,6 +331,7 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event
             let error = talk_on(&account, &**creds, make(&account), &link).and_then(|(nextcloud, token)| nextcloud.talk_delete(&token)).err();
             Event::TalkDeleted { link, error }
         }
+        Job::Cloud { job } => cloud::cloud_call(job, creds, client),
         _ => return None,
     })
 }
@@ -400,5 +404,9 @@ fn token_on(base: &str, link: &str) -> Option<String> {
     (same_origin(link, base) && valid_talk_token(token)).then(|| token.to_string())
 }
 
+mod cloud;
+
+#[cfg(test)]
+mod cloud_tests;
 #[cfg(test)]
 mod tests;

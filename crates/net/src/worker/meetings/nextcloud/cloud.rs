@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The pool: the jobs on the user's own Nextcloud files ([`cloud::Job`]), each answered by its
+//! [`cloud::Event`]. The short calls (a listing, a link made, read, changed or taken off) run on
+//! the thread of Nextcloud's calls, in the order they came: a link is changed after it is made,
+//! and taken off after it is changed. A file going down ([`cloud::Job::Fetch`]) or up
+//! ([`cloud::Job::Upload`]) has a thread of its own, [`MAX_TRANSFERS`] of an account at a time;
+//! one past them is refused, not queued. Every call needs the account signed in: without, it is
+//! answered [`NextcloudError::SignIn`] and nothing is sent.
+
+use std::path::Path;
+use std::sync::atomic::AtomicUsize;
+
+use quatrelle_model::NextcloudError;
+use quatrelle_model::job::cloud::{self, COPY_MAX, MAX_TRANSFERS};
+
+use super::*;
+use crate::worker::connect::fenced;
+
+/// Why a transfer past [`MAX_TRANSFERS`] of an account is refused.
+pub(super) const TOO_MANY: &str = "Too many files are going up or down: wait for one to end";
+/// Why a transfer that stopped on an error nobody thought of is answered in failure.
+const STOPPED: &str = "The file transfer stopped on an error; try again";
+
+/// A transfer's place among its account's [`MAX_TRANSFERS`]: given back when dropped, the
+/// transfer ended or its thread gone (a panic included).
+struct Place(Arc<AtomicUsize>);
+
+impl Place {
+    /// A place in `count`, when one is free.
+    fn take(count: &Arc<AtomicUsize>) -> Option<Place> {
+        let taken = count.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < MAX_TRANSFERS).then(|| n.saturating_add(1)));
+        taken.is_ok().then(|| Place(count.clone()))
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = self.0.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| Some(n.saturating_sub(1)));
+    }
+}
+
+/// A call on the user's files (List, Share, Check, Set, Unshare on the ordered thread; Fetch and
+/// Upload on their own): its answer.
+pub(super) fn cloud_call(job: cloud::Job, creds: &Arc<dyn Credentials>, client: &Client) -> Event {
+    // The client, signed in, or why not: nothing is sent without.
+    let signed = |account: &AccountConfig| talk(account, &**creds, client(account, creds.clone()).ok_or_else(no_server));
+    let event = match job {
+        cloud::Job::List { ask, account, path } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.dav_list(&path));
+            cloud::Event::Listed { ask, account: account.id, result }
+        }
+        cloud::Job::Share { ask, account, path, label, rights, password } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.link_create(&path, &label, &rights, password.as_ref()));
+            cloud::Event::Shared { ask, account: account.id, result }
+        }
+        cloud::Job::Check { ask, account, link } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.link_check(&link));
+            cloud::Event::Checked { ask, account: account.id, result }
+        }
+        cloud::Job::Set { ask, account, link, rights, password } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.link_set(&link, &rights, &password));
+            cloud::Event::Set { ask, account: account.id, result }
+        }
+        cloud::Job::Unshare { account, link } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.link_delete(&link));
+            cloud::Event::Unshared { account: account.id, link, result }
+        }
+        cloud::Job::Fetch { ask, account, path } => {
+            let result = match file_name(&path) {
+                Some(name) => signed(&account).and_then(|nextcloud| nextcloud.dav_get_bytes(&path, COPY_MAX)).map(|bytes| (name, bytes)),
+                None => Err(NextcloudError::Failed("No file was named to download".into())),
+            };
+            cloud::Event::Fetched { ask, account: account.id, result }
+        }
+        cloud::Job::Upload { ask, account, file, folder } => {
+            let result = signed(&account).and_then(|nextcloud| nextcloud.cloud_upload(Path::new(&file), &folder));
+            cloud::Event::Uploaded { ask, account: account.id, result }
+        }
+    };
+    Event::Cloud { event }
+}
+
+/// The last segment of `path`, the file's name; `None` when there is none.
+fn file_name(path: &str) -> Option<String> {
+    path.trim_end_matches('/').rsplit('/').next().filter(|name| !name.is_empty()).map(str::to_string)
+}
+
+impl Pool {
+    /// A file going down or up ([`cloud::Job::is_transfer`]), on a thread of its own, its work
+    /// fenced: a panic is answered in failure and gives its place back. Past [`MAX_TRANSFERS`]
+    /// of the account, or with no thread to run it, the job is answered at once.
+    pub(in crate::worker) fn cloud_transfer(&mut self, job: cloud::Job) {
+        let account = match &job {
+            cloud::Job::List { account, .. }
+            | cloud::Job::Share { account, .. }
+            | cloud::Job::Check { account, .. }
+            | cloud::Job::Set { account, .. }
+            | cloud::Job::Unshare { account, .. }
+            | cloud::Job::Fetch { account, .. }
+            | cloud::Job::Upload { account, .. } => account.id.clone(),
+        };
+        let count = self.nextcloud_jobs.transfers.entry(account).or_default().clone();
+        let Some(place) = Place::take(&count) else {
+            return self.sink.emit(Event::Cloud { event: job.refused(NextcloudError::Failed(TOO_MANY.into())) });
+        };
+        let unrun = job.clone();
+        let (sink, creds, client) = (self.sink.clone(), self.creds.clone(), self.nextcloud_jobs.client.clone());
+        let spawned = self.own_thread("nextcloud-transfer", move || {
+            let failed = job.clone();
+            let answer = fenced(|| cloud_call(job, &creds, &client))
+                .unwrap_or_else(|| Event::Cloud { event: failed.refused(NextcloudError::Failed(STOPPED.into())) });
+            // Given back before the answer: whoever hears it may start the next at once.
+            drop(place);
+            sink.emit(answer);
+        });
+        if let Err(e) = spawned {
+            self.sink.emit(Event::Cloud { event: unrun.refused(NextcloudError::Failed(e.to_string())) });
+        }
+    }
+}

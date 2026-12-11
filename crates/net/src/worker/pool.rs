@@ -389,6 +389,7 @@ impl Pool {
             | Job::WebexCreate { .. }
             | Job::WebexUpdate { .. }
             | Job::WebexDelete { .. }) => self.webex(j),
+            Job::Cloud { job } if job.is_transfer() => self.cloud_transfer(job),
             j @ (Job::NextcloudCheck { .. }
             | Job::NextcloudSignIn { .. }
             | Job::NextcloudCancelSignIn { .. }
