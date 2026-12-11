@@ -120,7 +120,9 @@ fn token_like(run: &str) -> bool {
 }
 
 /// The server's words with any token-looking run masked, for the log. A run counts wherever it
-/// sits — between quotes, followed by a comma or a semicolon — not only as a whole word.
+/// sits — between quotes, followed by a comma or a semicolon — not only as a whole word. A
+/// control character (a newline a hostile server could forge a log line with) becomes a space:
+/// the log line stays one line.
 fn masked(said: &str) -> String {
     let mut out = String::with_capacity(said.len().min(320));
     let mut run = String::new();
@@ -130,7 +132,7 @@ fn masked(said: &str) -> String {
         } else {
             out.push_str(if token_like(&run) { "<redacted>" } else { &run });
             run.clear();
-            out.push(c);
+            out.push(if c.is_control() { ' ' } else { c });
         }
     }
     out.push_str(if token_like(&run) { "<redacted>" } else { &run });
@@ -249,5 +251,10 @@ mod tests {
         plain_words("E-3499: the folder is full");
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("the folder is full")), "{lines:?}");
+        // A newline in the server's words can't forge a second log line: it becomes a space.
+        plain_words("E-3499: denied\nforged: ERROR something");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("denied forged: ERROR something")), "the newline became a space: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains('\n')), "one log line, no newline in it: {lines:?}");
     }
 }
