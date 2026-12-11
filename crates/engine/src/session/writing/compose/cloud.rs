@@ -27,6 +27,8 @@ const UNSHARE_DAYS: i64 = 30;
 pub const LISTINGS_MAX: usize = 8;
 /// The most jobs on Nextcloud's files waiting for an answer.
 pub(super) const ASKS_MAX: usize = 256;
+/// Why a link read again failed: the server no longer has it.
+const LINK_GONE: &str = "This link is gone";
 /// The most characters of the server's word on a failure kept.
 const WHY_MAX: usize = 300;
 /// The largest [`CLOUD_UNSHARES`] read.
@@ -272,7 +274,7 @@ impl Session {
             }
             cloud::Event::Checked { ask, account, result } => {
                 if self.cloud_answer(ask, &account) {
-                    self.cloud_link_answer(ask, result);
+                    self.cloud_checked(ask, result);
                 }
             }
             cloud::Event::Set { ask, account, result } => {
@@ -326,6 +328,26 @@ impl Session {
                 l.state = LinkState::Ready;
             }
             Err(e) => l.state = LinkState::Failed(said(&e)),
+        }
+    }
+
+    /// The link `ask` read again: ready with the rights the server keeps; gone (404), failed and
+    /// said so; the server away or busy, unverified still (it can be tried again).
+    fn cloud_checked(&mut self, ask: u64, result: Result<cloud::SharedLink, NextcloudError>) {
+        match result {
+            Err(NextcloudError::Gone | NextcloudError::Refused { status: 404, .. }) => {
+                if let Some(l) = self.cloud_piece(ask) {
+                    l.ask = None;
+                    l.state = LinkState::Failed(LINK_GONE.into());
+                }
+            }
+            Err(e) if try_again(&e) => {
+                if let Some(l) = self.cloud_piece(ask) {
+                    l.ask = None;
+                    l.state = LinkState::Unverified;
+                }
+            }
+            result => self.cloud_link_answer(ask, result),
         }
     }
 

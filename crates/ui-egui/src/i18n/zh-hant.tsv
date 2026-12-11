@@ -3447,3 +3447,6 @@ kind	Home	住家
 	{name} couldn't be copied from Nextcloud: {why}	無法從 Nextcloud 複製 {name}：{why}
 	{name} wasn't attached: a message carries at most 25 MB	未附加 {name}：郵件最大為 25 MB
 	The link to {name} wasn't changed: {why}	指向 {name} 的連結未變更：{why}
+	The link to {names} couldn't be made. Send without it?	無法建立指向 {names} 的連結。不帶連結傳送嗎？
+	{count} links couldn't be checked on Nextcloud. Send anyway?	無法在 Nextcloud 上檢查 {count} 個連結。仍要傳送嗎？
+	A link of this draft couldn't be taken back	無法取回此草稿中的一個連結

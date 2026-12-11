@@ -16,14 +16,14 @@ use quatrelle_model::{NextcloudCaps, NextcloudError};
 use super::*;
 use crate::{CLOUD_UNSHARES, LinkState, PasswordReminder};
 
-const SERVER: &str = "https://cloud.example.org";
+pub(super) const SERVER: &str = "https://cloud.example.org";
 
-fn allowed() -> LinkPolicy {
+pub(super) fn allowed() -> LinkPolicy {
     LinkPolicy { allowed: true, ..LinkPolicy::default() }
 }
 
 /// The sample account signed in to its Nextcloud, whose links follow `policy`.
-fn signed_in(s: &mut Session, policy: LinkPolicy) {
+pub(super) fn signed_in(s: &mut Session, policy: LinkPolicy) {
     s.run("nextcloud.settings", &json!({"account": "sample", "server": SERVER})).unwrap();
     let server = s.account("sample").unwrap().config.nextcloud.clone().unwrap();
     s.apply(Event::NextcloudSignedIn { account: "sample".into(), server, user: Some("ana".into()), error: None });
@@ -36,7 +36,7 @@ fn signed_in(s: &mut Session, policy: LinkPolicy) {
 }
 
 /// New mail, with the sample account's Nextcloud signed in.
-fn started(name: &str, policy: LinkPolicy) -> Session {
+pub(super) fn started(name: &str, policy: LinkPolicy) -> Session {
     let mut s = sample_session(name);
     signed_in(&mut s, policy);
     s.run("mail.new", &json!({})).unwrap();
@@ -44,7 +44,7 @@ fn started(name: &str, policy: LinkPolicy) -> Session {
     s
 }
 
-fn cloud_jobs(s: &mut Session) -> Vec<cloud::Job> {
+pub(super) fn cloud_jobs(s: &mut Session) -> Vec<cloud::Job> {
     s.take_jobs()
         .into_iter()
         .filter_map(|j| match j {
@@ -54,7 +54,7 @@ fn cloud_jobs(s: &mut Session) -> Vec<cloud::Job> {
         .collect()
 }
 
-fn ev(e: cloud::Event) -> Event {
+pub(super) fn ev(e: cloud::Event) -> Event {
     Event::Cloud { event: e }
 }
 
@@ -63,7 +63,7 @@ fn link_of(path: &str, id: u64) -> SharedLink {
 }
 
 /// Attach `paths` as links: the locals and the asks of their `Share` jobs.
-fn attach_links(s: &mut Session, paths: &[&str]) -> (Vec<u64>, Vec<u64>) {
+pub(super) fn attach_links(s: &mut Session, paths: &[&str]) -> (Vec<u64>, Vec<u64>) {
     let r = s.run("compose.attachCloud", &json!({"account": "sample", "paths": paths, "as": "link"})).unwrap();
     let locals = r["links"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap()).collect();
     let asks = cloud_jobs(s)
@@ -77,7 +77,7 @@ fn attach_links(s: &mut Session, paths: &[&str]) -> (Vec<u64>, Vec<u64>) {
 }
 
 /// The link `ask` made on the server, as `id`.
-fn made(s: &mut Session, ask: u64, path: &str, id: u64) {
+pub(super) fn made(s: &mut Session, ask: u64, path: &str, id: u64) {
     s.apply(ev(cloud::Event::Shared { ask, account: "sample".into(), result: Ok(link_of(path, id)) }));
 }
 

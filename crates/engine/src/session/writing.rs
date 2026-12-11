@@ -70,6 +70,10 @@ pub enum SendCheck {
     /// The message says something goes with it ("see attached", "ci-joint"…) and nothing is
     /// attached.
     MissingAttachment,
+    /// Links to these Nextcloud files couldn't be made: sent anyway, they're left out.
+    LinksFailed { names: Vec<String> },
+    /// This many links of a draft couldn't be read on their Nextcloud again.
+    LinksUnverified { count: usize },
 }
 
 impl Session {
@@ -457,6 +461,8 @@ impl Session {
         } else {
             with_html_signature(c, &raw, ids).or(html)
         };
+        // Its Nextcloud links told of after what was written (a failed one left out).
+        let (body, html) = self.with_links_block(c, body, html);
         let (body, html, inline) = c.with_quote((body, html, inline));
         Ok(mime::Draft {
             reply_to: parse("Replies to", &c.reply_to)?,
@@ -528,12 +534,13 @@ impl Session {
         }
         // Something said to be attached, and nothing is: the words the user wrote alone, not the
         // signature, nor a reply's subject as it came, nor the original under it.
-        if d.attachments.is_empty() && self.prefs.attachment_reminder {
+        if d.attachments.is_empty() && c.links.is_empty() && self.prefs.attachment_reminder {
             let (own, subject) = reminder::own_words(c, &self.quote_words);
             if reminder::mentions_attachment(subject, &own) {
                 found.push(SendCheck::MissingAttachment);
             }
         }
+        found.extend(Self::link_checks(c));
         found
     }
 
@@ -692,6 +699,7 @@ impl Session {
             }
         }
         self.remove_saved_copies(c);
+        self.remind_link_passwords(c);
         if self.compose.as_ref().is_some_and(|x| x.id == c.id) {
             self.compose = None;
         }

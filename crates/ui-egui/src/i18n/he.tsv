@@ -3433,3 +3433,6 @@ kind	Home	בית
 	{name} couldn't be copied from Nextcloud: {why}	לא ניתן היה להעתיק את {name} מ-Nextcloud: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} לא צורף: הודעה מוגבלת ל-25 MB לכל היותר
 	The link to {name} wasn't changed: {why}	הקישור אל {name} לא שונה: {why}
+	The link to {names} couldn't be made. Send without it?	לא ניתן היה ליצור את הקישור אל {names}. לשלוח בלעדיו?
+	{count} links couldn't be checked on Nextcloud. Send anyway?	לא ניתן היה לבדוק {count} קישורים ב-Nextcloud. לשלוח בכל זאת?
+	A link of this draft couldn't be taken back	לא ניתן היה לשחזר קישור מטיוטה זו

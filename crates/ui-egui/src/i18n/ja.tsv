@@ -3433,3 +3433,6 @@ kind	Home	自宅
 	{name} couldn't be copied from Nextcloud: {why}	{name} を Nextcloud からコピーできませんでした: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} は添付されませんでした: メッセージは最大 25 MB までです
 	The link to {name} wasn't changed: {why}	{name} へのリンクは変更されませんでした: {why}
+	The link to {names} couldn't be made. Send without it?	{names} へのリンクを作成できませんでした。リンクなしで送信しますか?
+	{count} links couldn't be checked on Nextcloud. Send anyway?	Nextcloud で {count} 件のリンクを確認できませんでした。このまま送信しますか?
+	A link of this draft couldn't be taken back	この下書きのリンクを復元できませんでした

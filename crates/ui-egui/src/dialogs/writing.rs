@@ -175,6 +175,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
                     Some(tf!("{n} people who may not know each other will all see each other's addresses.", n = count))
                 }
                 SendCheck::MissingAttachment => None,
+                SendCheck::LinksFailed { names } => Some(tf!("The link to {names} couldn't be made. Send without it?", names = names.join(", "))),
+                SendCheck::LinksUnverified { count } => Some(tf!("{count} links couldn't be checked on Nextcloud. Send anyway?", count = count)),
             });
             for line in unread.into_iter().chain(lines) {
                 ui.horizontal(|ui| {

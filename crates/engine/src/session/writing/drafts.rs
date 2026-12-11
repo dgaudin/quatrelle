@@ -218,12 +218,16 @@ impl Session {
             return;
         }
         let keep = self.written(c) && !c.untouched();
-        let Some(c) = self.compose.take() else { return };
+        let Some(mut c) = self.compose.take() else { return };
         if !keep {
             return;
         }
+        let links = self.saved_link_locals(&c);
         match self.file_draft(&c, false) {
             Ok((draft, saved_id)) => {
+                for l in c.links.iter_mut().filter(|l| links.contains(&l.local)) {
+                    l.saved = true;
+                }
                 // Said, and so is where it went: a save on its own before kept that quiet.
                 self.quiet_saves.remove(&c.account);
                 self.set_aside.push(Compose { draft, saved_id, ..c });
@@ -318,9 +322,11 @@ impl Session {
     /// beside Save draft, and no notice is said for the save.
     pub(crate) fn save_compose_draft(&mut self, id: u64, quiet: bool) -> Result<(), CmdError> {
         let Some(c) = self.compose_by_id(id) else { return Err(CmdError::Disabled("nothing to save".into())) };
+        // The links its copy carries (built from the same message just below).
+        let links = self.saved_link_locals(&c);
         match self.file_draft(&c, false) {
             Ok((draft, mid)) => {
-                self.draft_saved(id, &c.account, draft, mid, c.fingerprint(), quiet);
+                self.draft_saved(id, &c.account, draft, mid, c.fingerprint(), quiet, &links);
                 Ok(())
             }
             Err(e) => {
@@ -333,8 +339,9 @@ impl Session {
     }
 
     /// The message being written `id` saved in Drafts, under `mid` (`draft`: its copy, when its
-    /// key is known at once), holding what `fp` says; `quiet`: on its own.
-    pub(crate) fn draft_saved(&mut self, id: u64, account: &str, draft: Option<MessageKey>, mid: String, fp: u64, quiet: bool) {
+    /// key is known at once), holding what `fp` says, and the links `links`; `quiet`: on its own.
+    pub(crate) fn draft_saved(&mut self, id: u64, account: &str, draft: Option<MessageKey>, mid: String, fp: u64, quiet: bool, links: &[u64]) {
+        self.links_saved(id, links);
         let now = self.clock.now;
         let server = self.account(account).is_some_and(|a| !a.is_local());
         if let Some(cm) = self.compose_mut(id) {
@@ -369,7 +376,9 @@ impl Session {
         let written: Vec<Compose> = self.all_composes().filter(|c| self.written(c) && !c.sending).cloned().collect();
         let mut kept = 0;
         for c in written {
+            let links = self.saved_link_locals(&c);
             if self.file_draft(&c, true).is_ok() {
+                self.links_saved(c.id, &links);
                 kept += 1;
             }
         }

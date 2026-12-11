@@ -3441,3 +3441,6 @@ kind	Home	المنزل
 	{name} couldn't be copied from Nextcloud: {why}	تعذّر نسخ {name} من Nextcloud: {why}
 	{name} wasn't attached: a message carries at most 25 MB	لم يُرفق {name}: لا يتجاوز حجم الرسالة 25 ميغابايت
 	The link to {name} wasn't changed: {why}	لم يتغير الرابط إلى {name}: {why}
+	The link to {names} couldn't be made. Send without it?	تعذّر إنشاء الرابط إلى {names}. هل تريد الإرسال من دونه؟
+	{count} links couldn't be checked on Nextcloud. Send anyway?	تعذّر التحقق من {count} روابط على Nextcloud. هل تريد الإرسال على أي حال؟
+	A link of this draft couldn't be taken back	تعذّر استعادة رابط من هذه المسودة

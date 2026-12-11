@@ -3437,3 +3437,6 @@ kind	Home	Домашний
 	{name} couldn't be copied from Nextcloud: {why}	Не удалось скопировать {name} из Nextcloud: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} не прикреплён: размер сообщения не может превышать 25 МБ
 	The link to {name} wasn't changed: {why}	Ссылка на {name} не изменена: {why}
+	The link to {names} couldn't be made. Send without it?	Не удалось создать ссылку на {names}. Отправить без неё?
+	{count} links couldn't be checked on Nextcloud. Send anyway?	Не удалось проверить ссылки в Nextcloud ({count}). Всё равно отправить?
+	A link of this draft couldn't be taken back	Не удалось восстановить ссылку из этого черновика

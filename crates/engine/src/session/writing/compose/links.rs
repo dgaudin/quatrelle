@@ -18,7 +18,7 @@ use quatrelle_model::job::cloud::{self, COPY_MAX, LinkRights, MAX_LINK_NOTE, MAX
 use quatrelle_model::pim::talk::FILE_MAX_UPLOAD;
 use serde_json::json;
 
-use super::cloud::{ASKS_MAX, Asked};
+use super::cloud::{ASKS_MAX, Asked, PasswordReminder};
 use super::*;
 
 /// The most files attached from Nextcloud in one call.
@@ -555,6 +555,190 @@ impl Session {
         }
         self.prefs.cloud_folders.insert(account.to_string(), path.to_string());
         Ok(json!({ "account": account, "path": path }))
+    }
+}
+
+/// The most password reminders kept: past it, the oldest go.
+const REMINDERS_MAX: usize = 64;
+
+/// Whether the link `l` goes with the message as it is: made (or taken from a draft), not failed.
+fn carried(l: &LinkAttachment) -> bool {
+    l.shared.is_some() && matches!(l.state, LinkState::Ready | LinkState::Unverified)
+}
+
+/// The origin of a Nextcloud server's address, `https://host[:port]` without its path: how a
+/// draft's copy names the server of a link ([`mime::LinkHeader::origin`]).
+fn origin_of(base: &str) -> Option<String> {
+    let base = quatrelle_model::valid_nextcloud_base(base)?;
+    let host = base.strip_prefix("https://")?.split('/').next().filter(|h| !h.is_empty())?;
+    Some(format!("https://{host}"))
+}
+
+impl Session {
+    /// The address of `account`'s Nextcloud, as configured ([`quatrelle_model::valid_nextcloud_base`]).
+    fn nextcloud_base(&self, account: &str) -> Option<String> {
+        self.account(account)?.config.nextcloud.as_deref().and_then(quatrelle_model::valid_nextcloud_base)
+    }
+
+    /// The links of `c` a copy of it in Drafts keeps, by their number: those made (or taken from
+    /// a draft) and not failed, whose account still has its Nextcloud configured. Never a
+    /// password.
+    fn carried_links(&self, c: &Compose) -> Vec<(u64, mime::LinkHeader)> {
+        let header = |l: &LinkAttachment| {
+            let shared = l.shared.as_ref()?;
+            let origin = origin_of(&self.nextcloud_base(&l.account)?)?;
+            let (id, token, path) = (shared.at.id, shared.at.token.clone(), shared.at.path.clone());
+            Some((l.local, mime::LinkHeader { account: l.account.clone(), origin, id, token, path, name: l.name.clone(), size: l.size }))
+        };
+        c.links.iter().filter(|l| carried(l)).filter_map(header).take(mime::MAX_LINK_HEADERS).collect()
+    }
+
+    /// The headers a copy of `c` in Drafts carries, one per link ([`Session::carried_links`]).
+    pub(crate) fn link_headers_of(&self, c: &Compose) -> Vec<mime::LinkHeader> {
+        self.carried_links(c).into_iter().map(|(_, h)| h).collect()
+    }
+
+    /// The numbers of the links a copy of `c` in Drafts carries ([`Session::carried_links`]).
+    pub(crate) fn saved_link_locals(&self, c: &Compose) -> Vec<u64> {
+        self.carried_links(c).into_iter().map(|(local, _)| local).collect()
+    }
+
+    /// The links `locals` of the message `id` went into a copy in Drafts: closed without saving,
+    /// they stay on the server.
+    pub(crate) fn links_saved(&mut self, id: u64, locals: &[u64]) {
+        let Some(c) = self.compose_mut(id) else { return };
+        for l in c.links.iter_mut().filter(|l| locals.contains(&l.local)) {
+            l.saved = true;
+        }
+    }
+
+    /// The links a saved message `raw` (a draft's copy) carries, as pieces: kept only when their
+    /// server is the Nextcloud configured for one of the user's accounts (which becomes theirs),
+    /// unverified until that server says what they are (asked at once when the account is signed
+    /// in). The others are said, once. Their addresses are made again from that server's, never
+    /// read from the copy; they come with no password.
+    pub(crate) fn links_from_saved(&mut self, raw: &[u8]) -> Vec<LinkAttachment> {
+        let (headers, mut refused) = mime::link_headers(raw);
+        let mut out = Vec::new();
+        for h in headers {
+            let Some(account) = self.link_home(&h) else {
+                refused = refused.saturating_add(1);
+                continue;
+            };
+            let at = cloud::LinkId { id: h.id, token: h.token, path: h.path.clone() };
+            let (local, group) = (self.fresh_id(), self.fresh_id());
+            let ask = self.cloud_check_saved(&account, &at);
+            out.push(LinkAttachment {
+                local,
+                account,
+                path: h.path,
+                name: h.name,
+                size: h.size,
+                writable: true,
+                shared: Some(SharedLink { at, rights: LinkRights::default(), protected: false }),
+                state: LinkState::Unverified,
+                saved: true,
+                group,
+                password: None,
+                ask,
+                upload: None,
+                asked: None,
+            });
+        }
+        if refused > 0 {
+            log::info!("cloud: {refused} link(s) of a draft refused");
+            self.notice_with("A link of this draft couldn't be taken back", &[], true);
+        }
+        out
+    }
+
+    /// The account whose Nextcloud the link `h` of a draft is on: the one it names when that is
+    /// so, else the first whose server is of its origin.
+    fn link_home(&self, h: &mime::LinkHeader) -> Option<String> {
+        let on = |id: &str| self.nextcloud_base(id).is_some_and(|base| quatrelle_model::same_origin(&base, &h.origin));
+        if on(&h.account) {
+            return Some(h.account.clone());
+        }
+        self.accounts.iter().map(|a| a.config.id.clone()).find(|id| on(id))
+    }
+
+    /// The link `at` of a draft read again on `account`'s Nextcloud, when it is signed in and
+    /// there's room: the ask.
+    fn cloud_check_saved(&mut self, account: &str, at: &cloud::LinkId) -> Option<u64> {
+        let config = self.cloud_account(account).ok()?;
+        self.cloud_room(1).ok()?;
+        let ask = self.fresh_id();
+        self.cloud.asks.insert(ask, Asked::Link { account: account.to_string() });
+        self.push_job(Job::Cloud { job: cloud::Job::Check { ask, account: config, link: at.clone() } });
+        Some(ask)
+    }
+
+    /// `text` and `html` (what `c`'s author wrote, before the original under a reply) with the
+    /// block of its links that go ([`carried`]), in the words of the interface's language. A
+    /// message with no HTML yet but an original kept as HTML gets its HTML here, as
+    /// [`Compose::with_quote`] would write it, for the block to be in it.
+    pub(crate) fn with_links_block(&self, c: &Compose, text: String, html: Option<String>) -> (String, Option<String>) {
+        let block: Vec<mime::BlockLink> = c
+            .links
+            .iter()
+            .filter(|l| carried(l))
+            .filter_map(|l| {
+                let shared = l.shared.as_ref()?;
+                let url = cloud::public_link(&self.nextcloud_base(&l.account)?, &shared.at.token);
+                let rights = &shared.rights;
+                Some(mime::BlockLink {
+                    name: l.name.clone(),
+                    size: l.size,
+                    url,
+                    editable: rights.edit,
+                    expires: rights.expires.clone(),
+                    protected: shared.protected,
+                })
+            })
+            .collect();
+        if block.is_empty() {
+            return (text, html);
+        }
+        let html = match html {
+            None if c.quote.is_some() && !c.plain => {
+                let mut styles = c.styles.clone();
+                styles.fit(&c.body);
+                Some(mime::rich::to_html_in(&c.body, &styles, c.size))
+            }
+            html => html,
+        };
+        mime::insert_links(&text, html.as_deref(), &mime::links_block(&block, &self.cloud.words))
+    }
+
+    /// What to look at about `c`'s links before it goes: those that failed (left out of it), and
+    /// those not read on their server again.
+    pub(crate) fn link_checks(c: &Compose) -> Vec<SendCheck> {
+        let mut found = Vec::new();
+        let names: Vec<String> = c.links.iter().filter(|l| matches!(l.state, LinkState::Failed(_))).map(|l| l.name.clone()).collect();
+        if !names.is_empty() {
+            found.push(SendCheck::LinksFailed { names });
+        }
+        let count = c.links.iter().filter(|l| l.state == LinkState::Unverified).count();
+        if count > 0 {
+            found.push(SendCheck::LinksUnverified { count });
+        }
+        found
+    }
+
+    /// `c` went: the password of each group of its links sent with one, to remind the user to
+    /// send it apart (the files' names together).
+    pub(crate) fn remind_link_passwords(&mut self, c: &Compose) {
+        let mut groups: Vec<(u64, PasswordReminder)> = Vec::new();
+        for l in c.links.iter().filter(|l| carried(l)) {
+            let Some(password) = &l.password else { continue };
+            match groups.iter_mut().find(|(g, r)| *g == l.group && r.password == *password) {
+                Some((_, r)) => r.names.push(l.name.clone()),
+                None => groups.push((l.group, PasswordReminder { names: vec![l.name.clone()], password: password.clone() })),
+            }
+        }
+        self.cloud.reminders.extend(groups.into_iter().map(|(_, r)| r));
+        let over = self.cloud.reminders.len().saturating_sub(REMINDERS_MAX);
+        self.cloud.reminders.drain(..over);
     }
 }
 

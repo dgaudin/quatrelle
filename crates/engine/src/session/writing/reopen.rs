@@ -6,8 +6,8 @@
 //! a draft's copy keeps), subject, importance and read receipt; its text with its formatting and
 //! the line over a quote; a signature written in HTML as that HTML again; its pictures in place
 //! (they came back as files) and its files; the original under a reply as it came, with what
-//! was changed in it; and the message it answers or forwards, which gets its flag once it's
-//! sent.
+//! was changed in it; the message it answers or forwards, which gets its flag once it's sent;
+//! and its links to Nextcloud files (a draft's copy keeps them).
 
 use quatrelle_model::thread::norm_id;
 
@@ -124,6 +124,8 @@ impl Session {
             c.source = Some(src);
             c.mode = Some(mode);
         }
+        // Its Nextcloud links, which only a draft's copy keeps: read again on their server.
+        c.links = self.links_from_saved(raw);
         Ok(c)
     }
 }

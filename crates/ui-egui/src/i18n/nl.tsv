@@ -3434,3 +3434,6 @@ kind	Home	Privé
 	{name} couldn't be copied from Nextcloud: {why}	{name} kon niet uit Nextcloud worden gekopieerd: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} is niet bijgevoegd: een bericht mag hoogstens 25 MB zijn
 	The link to {name} wasn't changed: {why}	De link naar {name} is niet gewijzigd: {why}
+	The link to {names} couldn't be made. Send without it?	De link naar {names} kon niet worden gemaakt. Zonder verzenden?
+	{count} links couldn't be checked on Nextcloud. Send anyway?	{count} links konden niet op Nextcloud worden gecontroleerd. Toch verzenden?
+	A link of this draft couldn't be taken back	Een link van dit concept kon niet worden overgenomen

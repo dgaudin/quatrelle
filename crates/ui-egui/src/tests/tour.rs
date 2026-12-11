@@ -94,6 +94,8 @@ pub(crate) fn tour() {
                 quatrelle_engine::SendCheck::Lookalike { address: "orders@printsh0p.example".into(), like: "printshop.example".into() },
                 quatrelle_engine::SendCheck::Exposed { count: 12 },
                 quatrelle_engine::SendCheck::MissingAttachment,
+                quatrelle_engine::SendCheck::LinksFailed { names: vec!["site.pdf".into()] },
+                quatrelle_engine::SendCheck::LinksUnverified { count: 2 },
             ]),
             Dialog::edit_account(&a.session.accounts[0].config),
             {

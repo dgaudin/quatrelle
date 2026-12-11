@@ -18,6 +18,8 @@ pub struct DraftBuild {
     from: EmailAddress,
     /// The message it answers or forwards, kept in the copy ([`mime::draft_copy`]).
     source: Option<(ReplyMode, String)>,
+    /// Its Nextcloud links, one header each in the copy ([`mime::with_link_headers`]).
+    links: Vec<mime::LinkHeader>,
 }
 
 /// Where a draft's copy goes once built, and for which save.
@@ -31,13 +33,17 @@ pub(crate) struct DraftFiling {
     pub(crate) fp: u64,
     /// When it was taken (its `Date`): the save the copy is for ([`AutoSave::building`]).
     pub(crate) at: i64,
+    /// The links the copy carries, by their number: saved once it is filed.
+    pub(crate) links: Vec<u64>,
 }
 
 impl DraftBuild {
     /// The copy's source (what went wrong, else), and where it goes.
     pub(crate) fn build(self) -> (Result<Vec<u8>, String>, DraftFiling) {
         let source = self.source.as_ref().map(|(m, k)| (*m, k.as_str()));
-        let raw = mime::build(&self.draft, &self.from, self.filing.at, &self.filing.mid).map(|raw| mime::draft_copy(raw, &self.draft.bcc, source));
+        // A draft's copy alone keeps its links: never the message sent nor the Outbox's.
+        let raw = mime::build(&self.draft, &self.from, self.filing.at, &self.filing.mid)
+            .map(|raw| mime::with_link_headers(mime::draft_copy(raw, &self.draft.bcc, source), &self.links));
         (raw, self.filing)
     }
 }
@@ -126,13 +132,13 @@ impl Session {
         if let Some(c) = self.compose_mut(filing.id) {
             c.autosave.building = None;
         }
-        let DraftFiling { id, account, folder, mid, fp, .. } = filing;
+        let DraftFiling { id, account, folder, mid, fp, links, .. } = filing;
         let filed = raw.map_err(CmdError::Failed).and_then(|raw| {
             let c = self.compose_without_files(id).ok_or_else(|| CmdError::Disabled("nothing to save".into()))?;
             self.file_draft_bytes(&c, raw, folder, mid, false)
         });
         match filed {
-            Ok((draft, mid)) => self.draft_saved(id, &account, draft, mid, fp, true),
+            Ok((draft, mid)) => self.draft_saved(id, &account, draft, mid, fp, true, &links),
             Err(e) => self.quiet_save_failed(id, &account, &e),
         }
     }
@@ -177,8 +183,8 @@ impl Session {
         // Its copy keeps its Bcc and the message it answers, as Outlook's drafts do (opened
         // again, it had neither).
         let source = c.source.as_ref().zip(c.mode).map(|(k, m)| (m, k.to_id()));
-        let filing = DraftFiling { id: c.id, account: c.account.clone(), folder, mid, fp: 0, at: self.clock.now };
-        Ok(DraftBuild { filing, draft, from, source })
+        let filing = DraftFiling { id: c.id, account: c.account.clone(), folder, mid, fp: 0, at: self.clock.now, links: self.saved_link_locals(c) };
+        Ok(DraftBuild { filing, draft, from, source, links: self.link_headers_of(c) })
     }
 
     /// A copy of the message being written `id` without its files (tens of megabytes, say):

@@ -3436,3 +3436,6 @@ kind	Home	Privat
 	{name} couldn't be copied from Nextcloud: {why}	{name} konnte nicht aus Nextcloud kopiert werden: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} wurde nicht angefügt: Eine Nachricht darf höchstens 25 MB groß sein
 	The link to {name} wasn't changed: {why}	Der Link zu {name} wurde nicht geändert: {why}
+	The link to {names} couldn't be made. Send without it?	Der Link zu {names} konnte nicht erstellt werden. Ohne ihn senden?
+	{count} links couldn't be checked on Nextcloud. Send anyway?	{count} Links konnten auf Nextcloud nicht geprüft werden. Trotzdem senden?
+	A link of this draft couldn't be taken back	Ein Link dieses Entwurfs konnte nicht übernommen werden
