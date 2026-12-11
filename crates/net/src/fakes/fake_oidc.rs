@@ -80,6 +80,10 @@ struct State {
     /// The last tokens issued.
     access: String,
     refresh: String,
+    /// The last code_verifier and ID token seen (test memory only, so a test can prove neither
+    /// reaches a log or a file).
+    verifier: String,
+    id_token_issued: String,
     count: usize,
 }
 
@@ -117,7 +121,9 @@ impl State {
             "refresh_token": self.refresh,
         });
         if with_id_token {
-            out["id_token"] = json!(self.id_token(client_id, nonce.as_deref(), email, base));
+            let idt = self.id_token(client_id, nonce.as_deref(), email, base);
+            self.id_token_issued = idt.clone();
+            out["id_token"] = json!(idt);
         }
         out
     }
@@ -170,6 +176,7 @@ impl State {
                     "authorization_code" => {
                         let code = field(&text, "code").unwrap_or_default();
                         let verifier = field(&text, "code_verifier").unwrap_or_default();
+                        self.verifier = verifier.clone();
                         // A code is spent whether or not its verifier checks.
                         let Some(p) = self.codes.iter().position(|(c, _, _)| *c == code) else {
                             return (400, json!({"error": "invalid_grant"}), None);
@@ -239,6 +246,12 @@ impl FakeOidc {
         self.state.lock().unwrap().access.clone()
     }
 
+    /// The last code_verifier the token endpoint saw, and the last ID token issued.
+    pub(crate) fn verifier_and_id_token(&self) -> (String, String) {
+        let st = self.state.lock().unwrap();
+        (st.verifier.clone(), st.id_token_issued.clone())
+    }
+
     /// The last refresh token issued.
     pub(crate) fn refresh_token(&self) -> String {
         self.state.lock().unwrap().refresh.clone()
@@ -262,6 +275,8 @@ pub(crate) fn start(knobs: Knobs) -> FakeOidc {
         asked: Vec::new(),
         access: String::new(),
         refresh: String::new(),
+        verifier: String::new(),
+        id_token_issued: String::new(),
         count: 0,
     }));
     let shared = state.clone();

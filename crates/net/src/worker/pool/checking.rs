@@ -29,9 +29,12 @@ impl Pool {
             let failed = || Checked::Failed { error: why.into(), at: CheckedAt::Other };
             return self.sink.emit(Event::AccountChecked { check, incoming: failed(), outgoing: failed() });
         }
-        // An OpenID Connect account's check is its sign-in: the issuer's page is discovered and
-        // the browser opens, exactly as the account connects; the token it comes back with is
-        // checked against the account's address. Nothing is kept by the check itself.
+        // An OpenID Connect account's check is its sign-in, then a probe of EWS with the token:
+        // the issuer's page is discovered and the browser opens, exactly as the account connects;
+        // the token it comes back with is checked against the account's address, then carried to
+        // the Exchange server (Autodiscover when the address is to be found) and the Inbox is
+        // asked for, as `Client::connect` does for a password. Nothing is kept by the check, and
+        // the token is never logged.
         if account.oauth.as_deref() == Some("oidc") {
             let sink = self.sink.clone();
             let spawned = std::thread::Builder::new().name("account-check-oidc".into()).spawn(move || {
@@ -41,7 +44,28 @@ impl Pool {
                 };
                 let done = crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60));
                 let incoming = match done {
-                    Ok(_) => Checked::Ok,
+                    Ok(s) => {
+                        let token = s.tokens.access;
+                        let probed = (|| {
+                            let url = match &account.ews {
+                                Some(u) if u == crate::ews::AUTODISCOVER => crate::ews::autodiscover_bearer(
+                                    &account.email,
+                                    &token,
+                                    None,
+                                    account.user_agent.as_deref(),
+                                    &Trust::of(&account, &[]),
+                                )?,
+                                Some(u) => u.clone(),
+                                None => return Err(NetError::Auth("no Exchange server named".into())),
+                            };
+                            crate::ews::Client::connect_bearer(&url, &account.username, &token, &account.email, account.user_agent.as_deref())?;
+                            Ok(())
+                        })();
+                        match probed {
+                            Ok(()) => Checked::Ok,
+                            Err(e) => Checked::Failed { error: e.to_string(), at: CheckedAt::Server },
+                        }
+                    }
                     Err(e) => Checked::Failed { error: e.to_string(), at: CheckedAt::Password },
                 };
                 sink.emit(Event::AccountChecked { check, incoming, outgoing: Checked::Skipped });

@@ -398,7 +398,8 @@ fn no_token_reaches_a_log_or_a_file() {
         sent_folder: Some("Sent Items".into()),
     });
     until(&pool, "sent", |e| matches!(e, Event::Sent { id: 9, .. }));
-    let mut secrets = vec![oidc.access_token(), oidc.refresh_token(), s.tokens.access.clone()];
+    let (verifier, id_token) = oidc.verifier_and_id_token();
+    let mut secrets = vec![oidc.access_token(), oidc.refresh_token(), s.tokens.access.clone(), verifier, id_token];
     secrets.extend(oidc.asked());
     secrets.retain(|s| !s.is_empty());
     let mut lines = tap.lines();
@@ -410,6 +411,8 @@ fn no_token_reaches_a_log_or_a_file() {
     for secret in &secrets {
         assert!(!lines.iter().any(|l| l.contains(secret)), "the log holds no secret ({}…): {:?}", &secret[..secret.len().min(6)], lines);
     }
+    // The authorization page's query (state, nonce, login_hint) is never logged whole.
+    assert!(!lines.iter().any(|l| l.contains("login_hint")), "no authorization query in the log: {:?}", lines);
     // Every file written in the test's folder.
     let root = store.root().to_path_buf();
     let mut files = Vec::new();

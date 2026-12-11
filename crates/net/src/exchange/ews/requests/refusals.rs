@@ -111,9 +111,22 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
 }
 
+/// A word that could be a token (a long run of base64url/base64/JWT characters): masked in the
+/// log, where a hostile server could have reflected the `Bearer` it was sent. Shown in the
+/// window as the server said it, only logged masked.
+fn token_like(word: &str) -> bool {
+    word.len() >= 20 && word.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'=' | b'.'))
+}
+
+/// The server's words with any token-looking word masked, for the log.
+fn masked(said: &str) -> String {
+    said.split_whitespace().map(|w| if token_like(w) { "<redacted>" } else { w }).collect::<Vec<_>>().join(" ").chars().take(300).collect()
+}
+
 /// A refusal's words as they're shown: without the error number a server may put before them
 /// (grommunio's `E-3499: `, `E-` and four digits and a colon), which only its makers can read;
-/// said in the log as the server gave them.
+/// said in the log with any token-looking word masked (a server that reflects the Bearer it was
+/// sent must not land it in the log).
 pub(crate) fn plain_words(said: &str) -> &str {
     let rest = said
         .trim_start()
@@ -124,7 +137,7 @@ pub(crate) fn plain_words(said: &str) -> &str {
         .filter(|r| !r.trim().is_empty());
     match rest {
         Some(words) => {
-            log::info!("ews: the server's words: {}", said.trim().chars().take(300).collect::<String>());
+            log::info!("ews: the server's words: {}", masked(said.trim()));
             words
         }
         None => said,
@@ -191,4 +204,26 @@ pub fn messages(doc: &El) -> Vec<&El> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The log never takes a token-looking word of the server's text (a hostile server can
+    /// reflect the `Bearer` it was sent); the words shown in the window are the server's own.
+    #[test]
+    fn the_log_masks_a_token_reflected_by_the_server() {
+        let tap = crate::fakes::logs::tap(|line| line.contains("server's words"));
+        let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let said = format!("E-3499: access refused for {token}");
+        assert_eq!(plain_words(&said), format!("access refused for {token}"), "shown as the server said it");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("<redacted>")), "masked in the log: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
+        // A plain sentence is logged whole.
+        plain_words("E-3499: the folder is full");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("the folder is full")), "{lines:?}");
+    }
 }

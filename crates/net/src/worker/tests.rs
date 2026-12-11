@@ -905,3 +905,51 @@ fn forget_sign_in_deletes_the_kept_token_only() {
     assert!(creds.get(&acc).is_none(), "the kept sign-in is gone");
     assert_eq!(creds.get_smtp(&acc).as_deref(), Some("an-smtp-password"), "the outgoing server's own password stays");
 }
+
+/// `account.check` on an OIDC account signs in through the provider and then probes EWS with
+/// the token (the Inbox, as `Client::connect` does for a password): a wrong EWS address fails
+/// the check, the right one passes. The token itself is never logged.
+#[test]
+fn an_oidc_account_check_probes_ews_with_the_token() {
+    use crate::fakes::fake_ews::{Data, serve};
+    use crate::fakes::fake_oidc::{CLIENT, Knobs, start};
+    use quatrelle_model::{Checked, CheckedAt};
+    let oidc = start(Knobs::default());
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.bearer = true;
+    let server = serve(d);
+    let acc = |id: &str, ews: &str| {
+        let mut a = quatrelle_model::AccountConfig::guess("ana@example.org");
+        a.id = id.into();
+        a.ews = Some(ews.into());
+        a.oauth = Some("oidc".into());
+        a.oidc_issuer = Some(format!("{}/realms/demo", oidc.base));
+        a.oidc_client_id = Some(CLIENT.into());
+        a
+    };
+    let mut p = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
+    p.submit(Job::CheckAccount { check: 1, account: acc("c1", &server.url), password: None, smtp_password: None });
+    p.submit(Job::CheckAccount { check: 2, account: acc("c2", "https://127.0.0.1:9/EWS/Exchange.asmx"), password: None, smtp_password: None });
+    let mut answers = Vec::new();
+    let until = Instant::now() + Duration::from_secs(60);
+    while answers.len() < 2 && Instant::now() < until {
+        if let Some(e) = p.wait(Duration::from_millis(200)) {
+            match e {
+                Event::OpenUrl { url } => {
+                    std::thread::spawn(move || {
+                        let _ = crate::http::get(&url, 64 * 1024);
+                    });
+                }
+                Event::AccountChecked { check, incoming, .. } => answers.push((check, incoming)),
+                _ => {}
+            }
+        }
+    }
+    let get = |c: u64| answers.iter().find(|(k, _)| *k == c).map(|(_, i)| i.clone());
+    assert_eq!(get(1), Some(Checked::Ok), "the right EWS address passes: {answers:?}");
+    match get(2) {
+        Some(Checked::Failed { at, .. }) => assert_eq!(at, CheckedAt::Server, "a wrong EWS address fails where its fix is: {answers:?}"),
+        other => panic!("the wrong EWS address failed the check as it should, got {other:?}"),
+    }
+}
