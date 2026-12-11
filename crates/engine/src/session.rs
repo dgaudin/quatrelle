@@ -94,7 +94,9 @@ pub use writing::{
     NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
     Written, add_pictures, find_text_problem, group_entry, mail_tips_recipients, style_signature,
 };
-pub use writing::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare};
+pub use writing::{
+    CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
+};
 pub use writing::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).

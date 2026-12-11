@@ -4,14 +4,17 @@
 //! public link or as a copy: the link asked then ready, links made together, copies within the
 //! 25 MB, links taken off when the message goes (removed, discarded, closed unsaved, a window gone
 //! before its link came), a message with a link never empty, Send waiting, an unshare that failed
-//! kept and tried again, and what the server forbids.
+//! kept and tried again, and what the server forbids; a link's rights and password changed and
+//! checked against the server's rules, a link made a copy and back, a big file put up then
+//! linked, and no password ever serialized.
 
+use quatrelle_model::dates::{day_string, today};
 use quatrelle_model::job::Secret;
-use quatrelle_model::job::cloud::{self, CloudEntry, LinkId, LinkPolicy, LinkRights, Listing, MAX_LINKS, SharedLink};
+use quatrelle_model::job::cloud::{self, CloudEntry, LINK_LOOSER, LinkId, LinkPolicy, LinkRights, Listing, MAX_LINKS, PasswordChange, SharedLink};
 use quatrelle_model::{NextcloudCaps, NextcloudError};
 
 use super::*;
-use crate::{CLOUD_UNSHARES, LinkState};
+use crate::{CLOUD_UNSHARES, LinkState, PasswordReminder};
 
 const SERVER: &str = "https://cloud.example.org";
 
@@ -374,5 +377,324 @@ fn the_twenty_first_link_is_refused() {
     assert!(cloud_jobs(&mut s).is_empty());
     let r = s.run("compose.attachCloud", &json!({"account": "sample", "paths": (0..21).map(|i| format!("/g{i}")).collect::<Vec<_>>(), "as": "copy"}));
     assert!(matches!(&r, Err(CmdError::Params(_))), "at most 20 paths a call: {r:?}");
+    done(s);
+}
+
+/// Links last at most 30 days on this server.
+fn thirty_days() -> LinkPolicy {
+    LinkPolicy { allowed: true, expire_days: Some(30), expire_enforced: true, ..LinkPolicy::default() }
+}
+
+/// The day `days` from the session's today.
+fn day_in(s: &Session, days: i64) -> String {
+    day_string(today(&s.clock) + days)
+}
+
+/// The `Set` jobs pushed: their asks, rights and password changes.
+fn sets(jobs: &[cloud::Job]) -> Vec<(u64, LinkRights, PasswordChange)> {
+    jobs.iter()
+        .filter_map(|j| match j {
+            cloud::Job::Set { ask, rights, password, .. } => Some((*ask, rights.clone(), password.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// One link to `/a.pdf` attached and made, as `id`: its local number.
+fn one_ready(s: &mut Session, extra: Value, id: u64) -> u64 {
+    let mut params = json!({"account": "sample", "paths": ["/a.pdf"], "as": "link"});
+    if let (Some(p), Some(e)) = (params.as_object_mut(), extra.as_object()) {
+        p.extend(e.clone());
+    }
+    let local = s.run("compose.attachCloud", &params).unwrap()["links"][0].as_u64().unwrap();
+    let jobs = cloud_jobs(s);
+    let [cloud::Job::Share { ask, .. }] = &jobs[..] else { panic!("one Share: {jobs:?}") };
+    let mut link = link_of("/a.pdf", id);
+    link.protected = extra.get("password").is_some();
+    s.apply(ev(cloud::Event::Shared { ask: *ask, account: "sample".into(), result: Ok(link) }));
+    local
+}
+
+#[test]
+fn a_new_password_has_every_kind_of_character() {
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..1000 {
+        let pw = crate::new_link_password().expect("the system has randomness");
+        assert_eq!(pw.chars().count(), 20, "{pw:?}");
+        assert!(pw.chars().any(|c| c.is_ascii_uppercase()), "{pw:?}");
+        assert!(pw.chars().any(|c| c.is_ascii_lowercase()), "{pw:?}");
+        assert!(pw.chars().any(|c| c.is_ascii_digit()), "{pw:?}");
+        assert!(pw.chars().any(|c| c.is_ascii_punctuation()), "{pw:?}");
+        assert!(pw.chars().all(|c| c.is_ascii_graphic() && !"0Oo1lI|".contains(c)), "{pw:?}");
+        seen.insert(pw);
+    }
+    assert_eq!(seen.len(), 1000, "never the same twice");
+}
+
+#[test]
+fn default_rights_follow_the_server() {
+    let mut s = started("cloud-rights-default", thirty_days());
+    let rights = s.cloud_default_rights("sample");
+    assert_eq!(rights, LinkRights { edit: false, no_download: false, expires: Some(day_in(&s, 30)), note: String::new() });
+    s.run("compose.attachCloud", &json!({"account": "sample", "paths": ["/a.pdf"], "as": "link"})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    assert!(matches!(&jobs[..], [cloud::Job::Share { rights: r, .. }] if *r == rights), "{jobs:?}");
+    // A server without days: no end.
+    let plain = started("cloud-rights-default-none", allowed());
+    assert_eq!(plain.cloud_default_rights("sample").expires, None);
+    done(s);
+    done(plain);
+}
+
+#[test]
+fn rights_past_the_servers_limit_are_refused() {
+    let mut s = started("cloud-rights-limit", thirty_days());
+    let attach = |s: &mut Session, expires: Value, note: &str| {
+        let rights = json!({"edit": false, "download": true, "expires": expires, "note": note});
+        s.run("compose.attachCloud", &json!({"account": "sample", "paths": ["/a.pdf"], "as": "link", "rights": rights}))
+    };
+    let (later, past, last) = (day_in(&s, 31), day_in(&s, -1), day_in(&s, 30));
+    for (expires, note) in [(json!(later), ""), (json!(past), ""), (Value::Null, ""), (json!("2027-02-30"), ""), (json!(last), &*"x".repeat(1001))] {
+        let r = attach(&mut s, expires.clone(), note);
+        assert!(matches!(&r, Err(CmdError::Params(_))), "{expires} / {} characters: {r:?}", note.len());
+    }
+    assert!(cloud_jobs(&mut s).is_empty());
+    assert!(s.compose.as_ref().unwrap().links.is_empty());
+    // The last day allowed, and a note of 1 000, go.
+    let local = attach(&mut s, json!(last), &"x".repeat(1000)).unwrap()["links"][0].as_u64().unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Share { ask, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    made(&mut s, *ask, "/a.pdf", 4);
+    // Changed later, the same rules.
+    let r = s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": true, "expires": day_in(&s, 31), "note": ""}));
+    assert!(matches!(&r, Err(CmdError::Params(_))), "{r:?}");
+    let r = s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": true, "expires": null, "note": ""}));
+    assert!(matches!(&r, Err(CmdError::Params(_))), "an end is required: {r:?}");
+    assert!(cloud_jobs(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
+fn an_enforced_password_cant_be_removed() {
+    let mut s = started("cloud-password-kept", LinkPolicy { allowed: true, password_enforced: true, ..LinkPolicy::default() });
+    let local = one_ready(&mut s, json!({"password": "Quiet-River-42"}), 9);
+    let rights = |pw: Option<Value>| {
+        let mut v = json!({"link": local, "edit": false, "download": true, "expires": null, "note": ""});
+        if let Some(pw) = pw {
+            v["password"] = pw;
+        }
+        v
+    };
+    let r = s.run("compose.linkRights", &rights(Some(Value::Null)));
+    assert!(matches!(&r, Err(CmdError::Params(m)) if m.contains("password")), "{r:?}");
+    let r = s.run("compose.linkRights", &rights(Some(json!(""))));
+    assert!(r.is_err(), "an empty password is none: {r:?}");
+    assert!(cloud_jobs(&mut s).is_empty());
+    // Kept, or a new one: both go.
+    s.run("compose.linkRights", &rights(None)).unwrap();
+    assert!(matches!(&sets(&cloud_jobs(&mut s))[..], [(_, _, PasswordChange::Keep)]));
+    done(s);
+    // A server that doesn't require one lets it go.
+    let mut s = started("cloud-password-gone", allowed());
+    let local = one_ready(&mut s, json!({"password": "Quiet-River-42"}), 9);
+    s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": true, "expires": null, "note": "", "password": null})).unwrap();
+    assert!(matches!(&sets(&cloud_jobs(&mut s))[..], [(_, _, PasswordChange::Remove)]));
+    done(s);
+}
+
+#[test]
+fn changing_rights_sends_one_set() {
+    let mut s = started("cloud-rights-set", allowed());
+    let local = one_ready(&mut s, json!({}), 7);
+    let group = s.compose.as_ref().unwrap().links[0].group;
+    let asked = json!({"link": local, "edit": false, "download": false, "expires": null, "note": "Read before Friday"});
+    s.run("compose.linkRights", &asked).unwrap();
+    let jobs = sets(&cloud_jobs(&mut s));
+    let [(ask, rights, PasswordChange::Keep)] = &jobs[..] else { panic!("one Set: {jobs:?}") };
+    let want = LinkRights { edit: false, no_download: true, expires: None, note: "Read before Friday".into() };
+    assert_eq!(rights, &want);
+    // Ready with its rights of before until the server answers; one change at a time.
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!((&l.state, l.shared.as_ref().map(|x| x.rights.clone())), (&LinkState::Ready, Some(LinkRights::default())));
+    assert!(s.run("compose.linkRights", &asked).is_err());
+    let mut changed = link_of("/a.pdf", 7);
+    changed.rights = want.clone();
+    s.apply(ev(cloud::Event::Set { ask: *ask, account: "sample".into(), result: Ok(changed) }));
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!((&l.state, l.shared.map(|x| x.rights), l.ask, l.group), (&LinkState::Ready, Some(want.clone()), None, group));
+    assert_eq!(l.asked, Some(want.clone()), "asked again when tried again");
+
+    // A new password: kept in memory with the piece, which leaves its group.
+    s.run(
+        "compose.linkRights",
+        &json!({"link": local, "edit": false, "download": false, "expires": null, "note": "", "password": "Bright-Stone-77"}),
+    )
+    .unwrap();
+    let jobs = sets(&cloud_jobs(&mut s));
+    let [(ask, _, PasswordChange::Set(pw))] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(pw.0, "Bright-Stone-77");
+    assert_eq!(s.compose.as_ref().unwrap().links[0].password, None, "not before the server took it");
+    let mut protected = link_of("/a.pdf", 7);
+    protected.protected = true;
+    s.apply(ev(cloud::Event::Set { ask: *ask, account: "sample".into(), result: Ok(protected) }));
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!(l.password, Some(Secret("Bright-Stone-77".into())));
+    assert_ne!(l.group, group);
+
+    // Refused: the link keeps its rights, and the user is told.
+    s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": true, "expires": null, "note": ""})).unwrap();
+    let ask = sets(&cloud_jobs(&mut s))[0].0;
+    s.notices.clear();
+    let refused = NextcloudError::Refused { status: 400, message: "password rule".into() };
+    s.apply(ev(cloud::Event::Set { ask, account: "sample".into(), result: Err(refused) }));
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!((&l.state, l.shared.as_ref().map(|x| x.protected), l.ask), (&LinkState::Ready, Some(true), None));
+    assert!(s.notices.iter().any(|n| n.error && n.text.contains("a.pdf")), "{:?}", s.notices);
+
+    // Made more open than asked, then taken off by the server's client: failed.
+    s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": false, "expires": null, "note": ""})).unwrap();
+    let ask = sets(&cloud_jobs(&mut s))[0].0;
+    s.apply(ev(cloud::Event::Set { ask, account: "sample".into(), result: Err(NextcloudError::Failed(LINK_LOOSER.into())) }));
+    assert_eq!(s.compose.as_ref().unwrap().links[0].state, LinkState::Failed(LINK_LOOSER.into()));
+    assert!(s.run("compose.linkRights", &asked).is_err(), "a failed link is tried again, not changed");
+    done(s);
+
+    // Editing is offered only for a file the user may change.
+    let mut s = started("cloud-rights-edit", allowed());
+    let local = one_ready(&mut s, json!({}), 8);
+    s.compose.as_mut().unwrap().links[0].writable = false;
+    let r = s.run("compose.linkRights", &json!({"link": local, "edit": true, "download": true, "expires": null, "note": ""}));
+    assert!(matches!(&r, Err(CmdError::Params(_))), "{r:?}");
+    assert!(cloud_jobs(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
+fn a_failed_link_is_tried_again() {
+    let mut s = started("cloud-retry", allowed());
+    let (locals, asks) = attach_links(&mut s, &["/a.pdf"]);
+    s.apply(ev(cloud::Event::Shared { ask: asks[0], account: "sample".into(), result: Err(NextcloudError::Network("cut".into())) }));
+    assert!(matches!(s.compose.as_ref().unwrap().links[0].state, LinkState::Failed(_)));
+    s.run("compose.retryLink", &json!({"link": locals[0]})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Share { ask, path, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(path, "/a.pdf");
+    assert_eq!(s.compose.as_ref().unwrap().links[0].state, LinkState::Making);
+    made(&mut s, *ask, "/a.pdf", 2);
+    assert_eq!(s.compose.as_ref().unwrap().links[0].state, LinkState::Ready);
+    assert!(s.run("compose.retryLink", &json!({"link": locals[0]})).is_err(), "nothing to try again");
+    done(s);
+}
+
+#[test]
+fn a_link_becomes_a_copy_and_back() {
+    let mut s = started("cloud-link-copy", allowed());
+    let local = one_ready(&mut s, json!({}), 3);
+    s.run("compose.linkToCopy", &json!({"link": local})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Unshare { link, .. }, cloud::Job::Fetch { ask, path, .. }] = &jobs[..] else { panic!("Unshare then Fetch: {jobs:?}") };
+    assert_eq!((link.id, path.as_str()), (3, "/a.pdf"));
+    assert!(s.compose.as_ref().unwrap().links.is_empty());
+    s.apply(ev(cloud::Event::Fetched { ask: *ask, account: "sample".into(), result: Ok(("a.pdf".into(), b"%PDF".to_vec())) }));
+    assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 1);
+
+    // A file of the computer has no link to become.
+    s.run("compose.attach", &json!({"name": "mine.txt", "data": [104, 105]})).unwrap();
+    let r = s.run("compose.copyToLink", &json!({"index": 1}));
+    assert!(matches!(&r, Err(CmdError::Params(_))), "{r:?}");
+    assert!(s.run("compose.copyToLink", &json!({"index": 7})).is_err());
+    // The copy goes, a link comes.
+    s.run("compose.copyToLink", &json!({"index": 0})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Share { path, rights, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!((path.as_str(), rights), ("/a.pdf", &s.cloud_default_rights("sample")));
+    let c = s.compose.as_ref().unwrap();
+    assert_eq!(c.attachments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["mine.txt"]);
+    assert!(c.from_cloud.is_empty());
+    assert_eq!((c.links.len(), &c.links[0].state), (1, &LinkState::Making));
+    done(s);
+}
+
+#[test]
+fn a_big_file_goes_up_then_is_linked_and_its_folder_kept() {
+    let mut s = started("cloud-big", allowed());
+    let file = s.store.as_ref().unwrap().root().join("site plans.bin");
+    std::fs::write(&file, b"big").unwrap();
+    let file = file.to_string_lossy().into_owned();
+    let local = s.run("compose.uploadAndLink", &json!({"path": file})).unwrap()["link"].as_u64().unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Upload { ask, file: up, folder, .. }] = &jobs[..] else { panic!("one Upload: {jobs:?}") };
+    assert_eq!((up.as_str(), folder.as_str()), (file.as_str(), "/Sent attachments"));
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!((l.local, l.name.as_str(), l.size, &l.state), (local, "site plans.bin", Some(3), &LinkState::Making));
+    assert_eq!(s.registry().get("compose.send").and_then(|c| (c.enabled)(&s)), Some("links are being made"));
+
+    // Put up under a numbered name: the folder is kept, and the link asked.
+    let there = "/Sent attachments/site plans (2).bin";
+    s.apply(ev(cloud::Event::Uploaded { ask: *ask, account: "sample".into(), result: Ok(there.into()) }));
+    assert_eq!(s.prefs.cloud_upload_folders.get("sample").map(String::as_str), Some("/Sent attachments"));
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Share { ask, path, .. }] = &jobs[..] else { panic!("one Share: {jobs:?}") };
+    assert_eq!(path, there);
+    let l = s.compose.as_ref().unwrap().links[0].clone();
+    assert_eq!((l.path.as_str(), l.name.as_str(), &l.state), (there, "site plans (2).bin", &LinkState::Making));
+    made(&mut s, *ask, there, 11);
+    assert_eq!(s.compose.as_ref().unwrap().links[0].state, LinkState::Ready);
+
+    // The interface's language changed: the folder kept stays.
+    s.cloud.words.folder = "Pièces jointes envoyées".into();
+    s.run("compose.uploadAndLink", &json!({"path": file})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Upload { ask, folder, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert_eq!(folder, "/Sent attachments");
+    s.apply(ev(cloud::Event::Uploaded { ask: *ask, account: "sample".into(), result: Err(NextcloudError::TooBig) }));
+    assert!(matches!(s.compose.as_ref().unwrap().links[1].state, LinkState::Failed(_)));
+    assert!(cloud_jobs(&mut s).is_empty());
+
+    // Not a file, or a server without links: refused.
+    let dir = s.store.as_ref().unwrap().root().to_string_lossy().into_owned();
+    assert!(s.run("compose.uploadAndLink", &json!({"path": dir})).is_err());
+    let mut forbidden = started("cloud-big-forbidden", LinkPolicy::default());
+    let r = forbidden.run("compose.uploadAndLink", &json!({"path": file}));
+    assert!(matches!(&r, Err(CmdError::Disabled(_))), "{r:?}");
+    assert!(cloud_jobs(&mut forbidden).is_empty());
+
+    // The folder last browsed is kept too.
+    s.run("cloud.folder", &json!({"account": "sample", "path": "/Plans"})).unwrap();
+    assert_eq!(s.prefs.cloud_folders.get("sample").map(String::as_str), Some("/Plans"));
+    assert_eq!(s.cloud_folder("sample"), "/Plans");
+    s.prefs.cloud_folders.insert("sample".into(), "/../etc".into());
+    assert_eq!(s.cloud_folder("sample"), "/", "a folder kept that isn't one is the root");
+    assert!(s.run("cloud.folder", &json!({"account": "sample", "path": "../etc"})).is_err());
+    assert!(s.run("cloud.folder", &json!({"account": "nobody", "path": "/"})).is_err());
+    done(forbidden);
+    done(s);
+}
+
+#[test]
+fn no_password_is_in_the_saved_session_or_prefs() {
+    let mut s = started("cloud-no-password", allowed());
+    let local = one_ready(&mut s, json!({"password": "Quiet-River-42"}), 5);
+    s.run("compose.linkRights", &json!({"link": local, "edit": false, "download": true, "expires": null, "note": "", "password": "Bright-Stone-77"}))
+        .unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let job = serde_json::to_string(&jobs).unwrap();
+    assert!(!job.contains("Bright-Stone"), "a job serializes it redacted");
+    let ask = sets(&jobs)[0].0;
+    let mut protected = link_of("/a.pdf", 5);
+    protected.protected = true;
+    s.apply(ev(cloud::Event::Set { ask, account: "sample".into(), result: Ok(protected) }));
+    s.run("cloud.folder", &json!({"account": "sample", "path": "/Plans"})).unwrap();
+    s.prefs.cloud_upload_folders.insert("sample".into(), "/Sent attachments".into());
+    s.cloud.reminders.push(PasswordReminder { names: vec!["a.pdf".into()], password: Secret("Bright-Stone-77".into()) });
+    let saved = [serde_json::to_string(s.compose.as_ref().unwrap()).unwrap(), serde_json::to_string(&s.prefs).unwrap()];
+    for text in &saved {
+        assert!(!text.contains("Quiet-River") && !text.contains("Bright-Stone"), "never serialized");
+    }
+    assert!(saved[1].contains("cloudFolders") && saved[1].contains("cloudUploadFolders"));
+    // A reminder is in memory only, until it's dismissed.
+    assert!(s.run("cloud.dismissReminder", &json!({"index": 3})).is_err());
+    s.run("cloud.dismissReminder", &json!({"index": 0})).unwrap();
+    assert!(s.cloud.reminders.is_empty());
     done(s);
 }

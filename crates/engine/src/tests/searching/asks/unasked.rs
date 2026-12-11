@@ -126,6 +126,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "changes only how this computer shows things or how its window behaves",
         &[
+            "cloud.folder",
+            "cloud.dismissReminder",
             "view.spelling",
             "view.signatureDashes",
             "view.html",
@@ -235,6 +237,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "compose.format",
             "compose.removeAttachment",
             "compose.removeLink",
+            "compose.linkToCopy",
             "compose.hideRecipients",
             "compose.saveDraft",
             "compose.replace",

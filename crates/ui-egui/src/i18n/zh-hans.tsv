@@ -3443,3 +3443,4 @@ kind	Home	住宅
 	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	无法从 Nextcloud 移除链接：{why}。请在 Nextcloud 的共享页面中移除
 	{name} couldn't be copied from Nextcloud: {why}	无法从 Nextcloud 复制 {name}：{why}
 	{name} wasn't attached: a message carries at most 25 MB	未附加 {name}：邮件最大为 25 MB
+	The link to {name} wasn't changed: {why}	指向 {name} 的链接未更改：{why}

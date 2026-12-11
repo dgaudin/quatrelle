@@ -3435,3 +3435,4 @@ kind	Home	Domicile
 	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Un lien n’a pas pu être retiré de Nextcloud : {why}. Retirez-le dans la page de partage de Nextcloud
 	{name} couldn't be copied from Nextcloud: {why}	Impossible de copier {name} depuis Nextcloud : {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} n’a pas été joint : un message ne peut pas dépasser 25 Mo
+	The link to {name} wasn't changed: {why}	Le lien vers {name} n’a pas été modifié : {why}

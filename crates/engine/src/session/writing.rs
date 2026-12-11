@@ -27,7 +27,9 @@ pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewritePr
 pub(crate) use autosave::DraftBuilds;
 pub use autosave::{AutoSave, DraftWork, SAVE_DRAFTS_MAX};
 use compose::with_html_signature;
-pub use compose::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare};
+pub use compose::{
+    CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
+};
 pub use compose::{
     Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, add_pictures, signature_block,
     style_signature, template_title,

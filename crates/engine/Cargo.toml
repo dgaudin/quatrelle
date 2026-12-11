@@ -23,11 +23,13 @@ log = { workspace = true }
 thiserror = { workspace = true }
 # The scam check's fingerprint of what it judged (the same generation as the S/MIME crate's).
 sha2 = "0.10"
+# The passwords offered for a Nextcloud link, drawn from the system's randomness (the browser's
+# `crypto.getRandomValues` in the web app, which enables getrandom's `wasm_js`).
+getrandom = { version = "0.4", features = ["sys_rng"] }
 
 [dev-dependencies]
 # S/MIME tests read PEM and play the network layer's decrypting.
 der = { version = "0.8", features = ["pem"] }
 rand_core = "0.10"
-getrandom = { version = "0.4", features = ["sys_rng"] }
 # Property tests of the list's index and arrangement (tests/mail/nav.rs).
 proptest = "1"

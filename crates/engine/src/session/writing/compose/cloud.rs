@@ -12,7 +12,8 @@
 //! id, its token and its path, read again before anything is deleted.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::job::cloud::{self, LinkId, LinkPolicy, LinkRights, Listing};
+use quatrelle_model::job::cloud::{self, LINK_LOOSER, LinkId, LinkPolicy, LinkRights, Listing, PasswordChange};
+use serde_json::json;
 
 use super::*;
 
@@ -63,8 +64,13 @@ pub struct PasswordReminder {
 pub(crate) enum Asked {
     /// A folder listed ([`CloudState::listings`]).
     List { account: String },
-    /// A link made, read again or changed: the piece with this ask.
+    /// A link made or read again: the piece with this ask.
     Link { account: String },
+    /// A link's rights changed: the piece with this ask, the rights asked, and what becomes of
+    /// its password once the server took the change.
+    Set { account: String, rights: LinkRights, password: PasswordChange },
+    /// A file of the computer put up in `folder`, for the piece with this ask.
+    Upload { account: String, folder: String },
     /// A copy fetched for the message `compose`.
     Fetch { account: String, compose: u64, path: String },
 }
@@ -72,7 +78,11 @@ pub(crate) enum Asked {
 impl Asked {
     fn account(&self) -> &str {
         match self {
-            Asked::List { account } | Asked::Link { account } | Asked::Fetch { account, .. } => account,
+            Asked::List { account }
+            | Asked::Link { account }
+            | Asked::Set { account, .. }
+            | Asked::Upload { account, .. }
+            | Asked::Fetch { account, .. } => account,
         }
     }
 }
@@ -92,8 +102,53 @@ pub struct CloudState {
 }
 
 /// The server's word on a failure, on one line and cut.
-fn said(e: &NextcloudError) -> String {
+pub(super) fn said(e: &NextcloudError) -> String {
     quatrelle_model::pim::teams::one_line(&e.to_string()).chars().take(WHY_MAX).collect()
+}
+
+/// Whether the server's client said a link was made more open than asked: taken off
+/// ([`LINK_LOOSER`]), or not even that (its words begin the same).
+fn made_looser(why: &str) -> bool {
+    let start = LINK_LOOSER.split_once(',').map_or(LINK_LOOSER, |(start, _)| start);
+    why.starts_with(start)
+}
+
+/// The characters of a password offered for a link: capitals, small letters, figures and
+/// symbols, none that looks like another (`0 O o 1 l I |`).
+const PASSWORD_KINDS: [&[u8]; 4] = [b"ABCDEFGHJKLMNPQRSTUVWXYZ", b"abcdefghijkmnpqrstuvwxyz", b"23456789", b"!#$%&*+-=?@^_~"];
+/// The length of a password offered for a link.
+const PASSWORD_LEN: usize = 20;
+
+/// A password to offer for a link: [`PASSWORD_LEN`] characters drawn from the system's
+/// randomness, each as likely as any other of [`PASSWORD_KINDS`], at least one of each kind.
+/// `None` when the system gives no randomness: the user types one.
+pub fn new_link_password() -> Option<String> {
+    let all: Vec<u8> = PASSWORD_KINDS.concat();
+    // Bytes at or past the last whole run of `all` are drawn again, so none is likelier.
+    let fair = 256 - 256 % all.len();
+    // A draw lacking a kind is drawn again whole (about one in ten): every password with all
+    // four is as likely. Missing one 64 times running doesn't happen with real randomness.
+    for _ in 0..64 {
+        let mut pw = Vec::with_capacity(PASSWORD_LEN);
+        let mut tries = 0;
+        while pw.len() < PASSWORD_LEN {
+            tries += 1;
+            if tries > 64 {
+                return None;
+            }
+            let mut bytes = [0u8; 64];
+            if let Err(e) = getrandom::fill(&mut bytes) {
+                log::warn!("cloud: no randomness for a link's password: {e}");
+                return None;
+            }
+            let fit = bytes.iter().filter(|b| usize::from(**b) < fair).filter_map(|b| all.get(usize::from(*b) % all.len()));
+            pw.extend(fit.take(PASSWORD_LEN - pw.len()));
+        }
+        if PASSWORD_KINDS.iter().all(|kind| pw.iter().any(|c| kind.contains(c))) {
+            return String::from_utf8(pw).ok();
+        }
+    }
+    None
 }
 
 /// Whether a link that couldn't be taken off is tried again: the server was away or busy.
@@ -154,7 +209,8 @@ impl Session {
 
     /// Why the message `c` can't go yet: a link or a copy from Nextcloud is on its way.
     pub fn cloud_busy(&self, c: &Compose) -> Option<&'static str> {
-        if c.links.iter().any(|l| l.state == LinkState::Making) {
+        // A link put up, made or changed: the message would tell of what isn't so yet.
+        if c.links.iter().any(|l| l.state == LinkState::Making || l.ask.is_some()) {
             return Some("links are being made");
         }
         let copying = self.cloud.asks.values().any(|a| matches!(a, Asked::Fetch { compose, .. } if *compose == c.id));
@@ -183,7 +239,7 @@ impl Session {
     }
 
     /// The piece whose job `ask` is, among the messages being written and set aside.
-    fn cloud_piece(&mut self, ask: u64) -> Option<&mut LinkAttachment> {
+    pub(super) fn cloud_piece(&mut self, ask: u64) -> Option<&mut LinkAttachment> {
         let mut all = self.compose.iter_mut().chain(self.composes.iter_mut()).chain(self.set_aside.iter_mut());
         all.find_map(|c| c.links.iter_mut().find(|l| l.ask == Some(ask)))
     }
@@ -214,9 +270,14 @@ impl Session {
                     (false, Err(_)) => {}
                 }
             }
-            cloud::Event::Checked { ask, account, result } | cloud::Event::Set { ask, account, result } => {
+            cloud::Event::Checked { ask, account, result } => {
                 if self.cloud_answer(ask, &account) {
                     self.cloud_link_answer(ask, result);
+                }
+            }
+            cloud::Event::Set { ask, account, result } => {
+                if let Some(Asked::Set { rights, password, .. }) = self.cloud_take(ask, &account) {
+                    self.cloud_set_answer(ask, result, rights, password);
                 }
             }
             cloud::Event::Unshared { account, link, result } => self.cloud_unshared(account, link, result),
@@ -234,19 +295,25 @@ impl Session {
                     }
                 }
             }
-            cloud::Event::Uploaded { ask, account, .. } => {
-                self.cloud_answer(ask, &account);
+            cloud::Event::Uploaded { ask, account, result } => {
+                if let Some(Asked::Upload { folder, .. }) = self.cloud_take(ask, &account) {
+                    self.cloud_uploaded(ask, &account, &folder, result);
+                }
             }
         }
     }
 
     /// Whether `ask` was asked of `account`: then it is answered (no longer waited for).
     fn cloud_answer(&mut self, ask: u64, account: &str) -> bool {
+        self.cloud_take(ask, account).is_some()
+    }
+
+    /// What `ask` was, when it was asked of `account`: then it is answered (no longer waited for).
+    fn cloud_take(&mut self, ask: u64, account: &str) -> Option<Asked> {
         if self.cloud.asks.get(&ask).is_none_or(|a| a.account() != account) {
-            return false;
+            return None;
         }
-        self.cloud.asks.remove(&ask);
-        true
+        self.cloud.asks.remove(&ask)
     }
 
     /// The link `ask` made, read again or changed: ready as the server keeps it, or failed.
@@ -259,6 +326,39 @@ impl Session {
                 l.state = LinkState::Ready;
             }
             Err(e) => l.state = LinkState::Failed(said(&e)),
+        }
+    }
+
+    /// The link `ask` changed: ready with the rights the server keeps, and the password it took
+    /// kept with the piece (out of its group); refused, as it was, and said; made more open than
+    /// asked and taken off ([`LINK_LOOSER`]), failed.
+    fn cloud_set_answer(&mut self, ask: u64, result: Result<cloud::SharedLink, NextcloudError>, rights: LinkRights, password: PasswordChange) {
+        let group = self.fresh_id();
+        let Some(l) = self.cloud_piece(ask) else { return };
+        l.ask = None;
+        match result {
+            Ok(shared) => {
+                l.shared = Some(shared);
+                l.state = LinkState::Ready;
+                l.asked = Some(rights);
+                match password {
+                    PasswordChange::Keep => {}
+                    PasswordChange::Remove => (l.password, l.group) = (None, group),
+                    PasswordChange::Set(p) => (l.password, l.group) = (Some(p), group),
+                }
+            }
+            // The server's client said the link went beyond what was asked: gone, or left open
+            // and to be taken off in Nextcloud (its words say which).
+            Err(NextcloudError::Failed(why)) if made_looser(&why) => {
+                if why == LINK_LOOSER {
+                    l.shared = None;
+                }
+                l.state = LinkState::Failed(why);
+            }
+            Err(e) => {
+                let (name, why) = (l.name.clone(), said(&e));
+                self.notice_with("The link to {name} wasn't changed: {why}", &[("name", &name), ("why", &why)], true);
+            }
         }
     }
 
@@ -309,6 +409,15 @@ impl Session {
         for link in due {
             self.cloud_unshare(account, link);
         }
+    }
+
+    /// Dismiss the password reminder `index` ([`CloudState::reminders`]).
+    pub(crate) fn cloud_dismiss_reminder(&mut self, index: usize) -> CmdResult {
+        if index >= self.cloud.reminders.len() {
+            return Err(CmdError::Params(format!("no reminder {index}")));
+        }
+        let gone = self.cloud.reminders.remove(index);
+        Ok(json!({ "dismissed": gone.names.len() }))
     }
 
     /// Reads [`CLOUD_UNSHARES`] as the session opens: a damaged one is read as none and never

@@ -9,7 +9,7 @@ use mime::rich::mention::MentionIds;
 mod cloud;
 mod links;
 mod templates;
-pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare};
+pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use mime::rich::template::template_title;
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};

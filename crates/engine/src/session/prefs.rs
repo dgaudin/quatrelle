@@ -76,6 +76,13 @@ pub struct Prefs {
     /// one not in it comes after, as the server lists it.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub calendar_order: std::collections::BTreeMap<String, Vec<String>>,
+    /// The folder of each account's Nextcloud last browsed for a file to attach (`cloud.folder`).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub cloud_folders: std::collections::BTreeMap<String, String>,
+    /// The folder of each account's Nextcloud big files are put up in, kept once made so it
+    /// doesn't change with the interface's language.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub cloud_upload_folders: std::collections::BTreeMap<String, String>,
     /// Calendars removed from the list on this computer (`account/calendar id`), never on the
     /// server: not in the side pane, not drawn, not offered, and no longer read.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -467,6 +474,8 @@ impl Default for Prefs {
             known_calendars: BTreeSet::new(),
             calendar_colors: std::collections::BTreeMap::new(),
             calendar_order: std::collections::BTreeMap::new(),
+            cloud_folders: std::collections::BTreeMap::new(),
+            cloud_upload_folders: std::collections::BTreeMap::new(),
             removed_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             folded_calendar_groups: BTreeSet::new(),

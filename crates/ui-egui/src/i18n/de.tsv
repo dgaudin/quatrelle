@@ -3435,3 +3435,4 @@ kind	Home	Privat
 	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Ein Link konnte nicht aus Nextcloud entfernt werden: {why}. Entfernen Sie ihn auf der Freigabeseite von Nextcloud
 	{name} couldn't be copied from Nextcloud: {why}	{name} konnte nicht aus Nextcloud kopiert werden: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} wurde nicht angefügt: Eine Nachricht darf höchstens 25 MB groß sein
+	The link to {name} wasn't changed: {why}	Der Link zu {name} wurde nicht geändert: {why}

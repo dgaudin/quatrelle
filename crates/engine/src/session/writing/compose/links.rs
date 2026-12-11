@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! A file of the user's own Nextcloud attached to the message being written as a public link
-//! ([`LinkAttachment`]): attached (a link asked of the server, or a copy fetched), and removed
-//! (its link taken off).
+//! ([`LinkAttachment`]): attached (a link asked of the server, or a copy fetched), its rights and
+//! password changed, made a copy and back, tried again, a big file of the computer put up then
+//! linked, and removed (its link taken off).
 //!
 //! What is hostile here: the paths and rights an agent or the window gives (checked: a path from
 //! the user's root, one line, bounded, without `.` or `..`; at most [`MAX_LINKS`] links a
-//! message, [`PATHS_MAX`] files a call). A link's password is kept in memory only, with its piece
-//! ([`LinkAttachment::password`]): never serialized.
+//! message, [`PATHS_MAX`] files a call; rights within the server's rules before anything is
+//! asked of it), the folders kept in the settings (checked as paths when used), and the path the
+//! server says a file was put at (checked the same). A link's password is kept in memory only,
+//! with its piece ([`LinkAttachment::password`]): never serialized.
 
 use quatrelle_mime::{mime_from_name, sanitize_filename};
-use quatrelle_model::job::cloud::{self, COPY_MAX, LinkRights, MAX_LINK_NOTE, MAX_LINKS, SharedLink};
+use quatrelle_model::NextcloudError;
+use quatrelle_model::job::cloud::{self, COPY_MAX, LinkRights, MAX_LINK_NOTE, MAX_LINKS, PasswordChange, SharedLink};
+use quatrelle_model::pim::talk::FILE_MAX_UPLOAD;
 use serde_json::json;
 
 use super::cloud::{ASKS_MAX, Asked};
@@ -65,6 +70,13 @@ pub struct LinkAttachment {
     /// The job asked for it and not answered yet.
     #[serde(skip)]
     pub ask: Option<u64>,
+    /// The file of the computer it is put up from, until it is on the server (`path` empty
+    /// till then).
+    #[serde(skip)]
+    pub upload: Option<String>,
+    /// The rights last asked of the server for it: asked again when it is tried again.
+    #[serde(skip)]
+    pub asked: Option<LinkRights>,
 }
 
 /// Whether `p` is a path from the user's root: `/` then names, none empty, `.` or `..`, one line,
@@ -149,12 +161,10 @@ impl Session {
         if password.as_ref().is_some_and(|p| p.0.len() > PASSWORD_MAX) {
             return Err(CmdError::Params(format!("a link's password is at most {PASSWORD_MAX} bytes")));
         }
-        if policy.password_enforced && password.is_none() {
-            return Err(CmdError::Params("this Nextcloud server requires a password for links".into()));
-        }
         let rights = rights.unwrap_or_else(|| self.cloud_default_rights(account));
-        if rights.note.chars().count() > MAX_LINK_NOTE || rights.expires.as_deref().is_some_and(|d| !cloud::valid_date(d)) {
-            return Err(CmdError::Params(format!("a link's end is a day (`YYYY-MM-DD`) and its note at most {MAX_LINK_NOTE} characters")));
+        self.cloud_check_rights(account, &rights, password.is_some())?;
+        if rights.edit && paths.iter().any(|p| self.cloud_entry(account, p).is_some_and(|e| !e.writable)) {
+            return Err(CmdError::Params(NOT_WRITABLE.into()));
         }
         let group = self.fresh_id();
         let mut made = Vec::new();
@@ -164,7 +174,7 @@ impl Session {
                 None => (path.rsplit('/').next().unwrap_or_default().to_string(), None, true),
             };
             let name: String = one_line(&name).chars().take(255).collect();
-            let label: String = if subject.is_empty() { name.clone() } else { one_line(&subject).chars().take(LABEL_MAX).collect() };
+            let label = label_of(&subject, &name);
             let (local, ask) = (self.fresh_id(), self.fresh_id());
             let piece = LinkAttachment {
                 local,
@@ -179,6 +189,8 @@ impl Session {
                 group,
                 password: password.clone(),
                 ask: Some(ask),
+                upload: None,
+                asked: Some(rights.clone()),
             };
             let Some(c) = self.compose.as_mut() else { break };
             c.links.push(piece);
@@ -225,6 +237,330 @@ impl Session {
         let over = c.from_cloud.len().saturating_sub(FROM_CLOUD_MAX);
         c.from_cloud.drain(..over);
     }
+}
+
+/// Why a link can't let others change a file.
+const NOT_WRITABLE: &str = "you can't change this file yourself, so its link can't let others change it";
+
+impl Session {
+    /// Whether `rights` keep to the rules of `account`'s server, the link with a password or not
+    /// (`protected`): a note of at most [`MAX_LINK_NOTE`] characters; an end that is a real day,
+    /// not before today, given and within the server's days when it requires one; a password
+    /// when it requires one.
+    pub(super) fn cloud_check_rights(&self, account: &str, rights: &LinkRights, protected: bool) -> Result<(), CmdError> {
+        let policy = self.cloud_policy(account).cloned().unwrap_or_default();
+        if rights.note.chars().count() > MAX_LINK_NOTE {
+            return Err(CmdError::Params(format!("a link's note is at most {MAX_LINK_NOTE} characters")));
+        }
+        let today = quatrelle_model::dates::today(&self.clock);
+        let first = quatrelle_model::dates::day_string(today);
+        let days = policy.expire_days.filter(|_| policy.expire_enforced);
+        let last = days.map(|d| quatrelle_model::dates::day_string(today.saturating_add(i64::from(d))));
+        match rights.expires.as_deref() {
+            None if policy.expire_enforced => return Err(CmdError::Params("this Nextcloud server requires links to end: give a day".into())),
+            Some(d) if !cloud::valid_date(d) => return Err(CmdError::Params("a link's end is a day (`YYYY-MM-DD`)".into())),
+            // Both `YYYY-MM-DD`: their order as text is their order as days.
+            Some(d) if d < first.as_str() => return Err(CmdError::Params("a link can't end before today".into())),
+            Some(d) if last.as_deref().is_some_and(|l| d > l) => {
+                let (days, last) = (days.unwrap_or_default(), last.unwrap_or_default());
+                return Err(CmdError::Params(format!("this Nextcloud server ends links within {days} days: on {last} at the latest")));
+            }
+            _ => {}
+        }
+        if policy.password_enforced && !protected {
+            return Err(CmdError::Params("this Nextcloud server requires a password for links".into()));
+        }
+        Ok(())
+    }
+
+    /// The link `local` of the message being written, as it is.
+    fn cloud_link(&self, local: u64) -> Result<LinkAttachment, CmdError> {
+        let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+        c.links.iter().find(|l| l.local == local).cloned().ok_or_else(|| CmdError::Params(format!("no link {local} in this message")))
+    }
+
+    fn cloud_room(&self, more: usize) -> Result<(), CmdError> {
+        if self.cloud.asks.len().saturating_add(more) > ASKS_MAX {
+            return Err(CmdError::Disabled("too much is waiting for Nextcloud: wait for it to answer".into()));
+        }
+        Ok(())
+    }
+
+    /// Change the rights of the link `local` and its password (kept, taken off or a new one):
+    /// one `Set` asked of the server, checked against its rules first. The link keeps its rights
+    /// of before until the server answers; a new password is kept with it then, and it leaves
+    /// the links it shared one with.
+    pub(crate) fn cloud_set_rights(&mut self, local: u64, rights: LinkRights, password: PasswordChange) -> CmdResult {
+        let l = self.cloud_link(local)?;
+        let Some(shared) = l.shared.clone().filter(|_| matches!(l.state, LinkState::Ready | LinkState::Unverified)) else {
+            return Err(CmdError::Disabled("this link isn't made: try it again first".into()));
+        };
+        if l.ask.is_some() {
+            return Err(CmdError::Disabled("this link is being changed: wait for Nextcloud to answer".into()));
+        }
+        let config = self.cloud_account(&l.account)?;
+        let protected = match &password {
+            PasswordChange::Set(p) if p.0.is_empty() => return Err(CmdError::Params("a link's password can't be empty".into())),
+            PasswordChange::Set(p) if p.0.len() > PASSWORD_MAX => {
+                return Err(CmdError::Params(format!("a link's password is at most {PASSWORD_MAX} bytes")));
+            }
+            PasswordChange::Set(_) => true,
+            PasswordChange::Keep => shared.protected,
+            PasswordChange::Remove => false,
+        };
+        self.cloud_check_rights(&l.account, &rights, protected)?;
+        if rights.edit && !l.writable {
+            return Err(CmdError::Params(NOT_WRITABLE.into()));
+        }
+        self.cloud_room(1)?;
+        let ask = self.fresh_id();
+        let piece = self.compose.as_mut().and_then(|c| c.links.iter_mut().find(|x| x.local == local));
+        let Some(piece) = piece else { return Err(CmdError::Params(format!("no link {local} in this message"))) };
+        piece.ask = Some(ask);
+        let asked = Asked::Set { account: l.account.clone(), rights: rights.clone(), password: password.clone() };
+        self.cloud.asks.insert(ask, asked);
+        self.push_job(Job::Cloud { job: cloud::Job::Set { ask, account: config, link: shared.at, rights, password } });
+        Ok(json!({ "link": local }))
+    }
+
+    /// The link `local` becomes a copy: its link taken off, then the file fetched from the same
+    /// place and attached as it comes.
+    pub(crate) fn cloud_link_to_copy(&mut self, local: u64) -> CmdResult {
+        let l = self.cloud_link(local)?;
+        if l.path.is_empty() {
+            return Err(CmdError::Disabled("this file isn't on Nextcloud yet".into()));
+        }
+        if l.size.is_some_and(|n| n > COPY_MAX) {
+            return Err(CmdError::Disabled("this file is bigger than a message carries (25 MB): it stays a link".into()));
+        }
+        let config = self.cloud_account(&l.account)?;
+        self.cloud_room(1)?;
+        let Some(c) = self.compose.as_mut() else { return Err(CmdError::Disabled("no message is being written".into())) };
+        let compose = c.id;
+        c.links.retain(|x| x.local != local);
+        if let Some(shared) = &l.shared {
+            self.cloud_unshare(&l.account, shared.at.clone());
+        }
+        let ask = self.fresh_id();
+        self.cloud.asks.insert(ask, Asked::Fetch { account: l.account.clone(), compose, path: l.path.clone() });
+        self.push_job(Job::Cloud { job: cloud::Job::Fetch { ask, account: config, path: l.path } });
+        Ok(json!({ "copy": l.name }))
+    }
+
+    /// The attachment `index`, a copy of a file of Nextcloud, becomes a link to that file, with
+    /// the server's default rights (and a password drawn when the server requires one).
+    pub(crate) fn cloud_copy_to_link(&mut self, index: usize) -> CmdResult {
+        let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+        let a = c.attachments.get(index).ok_or_else(|| CmdError::Params(format!("no attachment {index}")))?;
+        let from = c.from_cloud.iter().rposition(|(name, _, _)| *name == a.name);
+        let Some((_, account, path)) = from.and_then(|at| c.from_cloud.get(at)).cloned() else {
+            return Err(CmdError::Params("this attachment didn't come from Nextcloud".into()));
+        };
+        let password = self.cloud_drawn_password(&account)?;
+        let made = self.cloud_attach(&account, &[path], true, None, password)?;
+        if let Some(c) = self.compose.as_mut()
+            && index < c.attachments.len()
+        {
+            let a = c.attachments.remove(index);
+            if let Some(at) = c.from_cloud.iter().rposition(|(name, _, _)| *name == a.name) {
+                c.from_cloud.remove(at);
+            }
+        }
+        Ok(made)
+    }
+
+    /// A password drawn for a link of `account` when its server requires one (no window asked
+    /// for it: the user is reminded of it as the message goes).
+    fn cloud_drawn_password(&self, account: &str) -> Result<Option<Secret>, CmdError> {
+        if !self.cloud_policy(account).is_some_and(|p| p.password_enforced) {
+            return Ok(None);
+        }
+        let drawn = super::cloud::new_link_password().ok_or_else(|| CmdError::Failed("no password could be drawn for the link: give one".into()))?;
+        Ok(Some(Secret(drawn)))
+    }
+
+    /// Try the link `local` again: one not read on the server is read again; a failed one is
+    /// put up again (when that failed) or made anew, with the rights last asked, the old link
+    /// taken off first when there is one.
+    pub(crate) fn cloud_retry(&mut self, local: u64) -> CmdResult {
+        let l = self.cloud_link(local)?;
+        if l.ask.is_some() {
+            return Err(CmdError::Disabled("this link is waiting for Nextcloud".into()));
+        }
+        let config = self.cloud_account(&l.account)?;
+        self.cloud_room(1)?;
+        let ask = self.fresh_id();
+        let job = match (&l.state, &l.shared, &l.upload) {
+            (LinkState::Unverified, Some(shared), _) => {
+                self.cloud.asks.insert(ask, Asked::Link { account: l.account.clone() });
+                cloud::Job::Check { ask, account: config, link: shared.at.clone() }
+            }
+            (LinkState::Failed(_), None, Some(file)) if l.path.is_empty() => {
+                let folder = self.cloud_upload_folder(&l.account);
+                self.cloud.asks.insert(ask, Asked::Upload { account: l.account.clone(), folder: folder.clone() });
+                cloud::Job::Upload { ask, account: config, file: file.clone(), folder }
+            }
+            (LinkState::Failed(_), shared, _) if !l.path.is_empty() => {
+                let rights = l.asked.clone().unwrap_or_else(|| self.cloud_default_rights(&l.account));
+                let password = match l.password.clone() {
+                    Some(p) => Some(p),
+                    None => self.cloud_drawn_password(&l.account)?,
+                };
+                self.cloud_check_rights(&l.account, &rights, password.is_some())?;
+                if let Some(shared) = shared {
+                    self.cloud_unshare(&l.account, shared.at.clone());
+                }
+                self.cloud.asks.insert(ask, Asked::Link { account: l.account.clone() });
+                let label = label_of(self.compose.as_ref().map_or("", |c| c.subject.trim()), &l.name);
+                cloud::Job::Share { ask, account: config, path: l.path.clone(), label, rights, password }
+            }
+            _ => return Err(CmdError::Disabled("this link has nothing to try again".into())),
+        };
+        let password = match &job {
+            cloud::Job::Share { password, .. } => password.clone(),
+            _ => l.password.clone(),
+        };
+        if let Some(piece) = self.compose.as_mut().and_then(|c| c.links.iter_mut().find(|x| x.local == local)) {
+            piece.ask = Some(ask);
+            piece.password = password;
+            if !matches!(job, cloud::Job::Check { .. }) {
+                piece.shared = None;
+                piece.state = LinkState::Making;
+            }
+        }
+        self.push_job(Job::Cloud { job });
+        Ok(json!({ "link": local }))
+    }
+
+    /// The folder of `account`'s Nextcloud big files are put up in: the one kept, else the
+    /// words' (in the interface's language).
+    fn cloud_upload_folder(&self, account: &str) -> String {
+        let kept = self.prefs.cloud_upload_folders.get(account).filter(|f| valid_cloud_path(f, false)).cloned();
+        let words = || Some(format!("/{}", one_line(&self.cloud.words.folder).trim())).filter(|f| valid_cloud_path(f, false));
+        kept.or_else(words).unwrap_or_else(|| format!("/{}", mime::LinkWords::default().folder))
+    }
+
+    /// Put the file `path` of the computer, too big to go with the message, up on the Nextcloud
+    /// of the message's account (or the first signed in), then link it: a piece made at once,
+    /// its link asked once the file is up.
+    pub(crate) fn cloud_upload_and_link(&mut self, path: &str) -> CmdResult {
+        let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+        let (from, links) = (c.account.clone(), c.links.len());
+        let account = self
+            .cloud_accounts(&from)
+            .into_iter()
+            .next()
+            .ok_or_else(|| CmdError::Disabled("no account is signed in to a Nextcloud server".into()))?;
+        let config = self.cloud_account(&account)?;
+        if !self.cloud_policy(&account).is_some_and(|p| p.allowed) {
+            return Err(CmdError::Disabled("this Nextcloud server doesn't allow public links".into()));
+        }
+        if links >= MAX_LINKS {
+            return Err(CmdError::Disabled(format!("a message holds at most {MAX_LINKS} links")));
+        }
+        if path.is_empty() || path.len() > PATH_MAX || path.chars().any(char::is_control) {
+            return Err(CmdError::Params("`path` is a file of this computer".into()));
+        }
+        let name = std::path::Path::new(path).file_name().map(|n| one_line(&n.to_string_lossy())).unwrap_or_default();
+        let name: String = name.chars().take(255).collect();
+        if name.trim().is_empty() {
+            return Err(CmdError::Params("`path` is a file of this computer".into()));
+        }
+        let size = crate::cmd::plain_file_size(path)?;
+        if size > FILE_MAX_UPLOAD {
+            return Err(CmdError::Params(format!("{name} is bigger than Quatrelle puts on Nextcloud (100 MB)")));
+        }
+        self.cloud_room(1)?;
+        let rights = self.cloud_default_rights(&account);
+        let password = self.cloud_drawn_password(&account)?;
+        self.cloud_check_rights(&account, &rights, password.is_some())?;
+        let folder = self.cloud_upload_folder(&account);
+        let (local, ask, group) = (self.fresh_id(), self.fresh_id(), self.fresh_id());
+        let piece = LinkAttachment {
+            local,
+            account: account.clone(),
+            path: String::new(),
+            name,
+            size: Some(size),
+            writable: true,
+            shared: None,
+            state: LinkState::Making,
+            saved: false,
+            group,
+            password,
+            ask: Some(ask),
+            upload: Some(path.to_string()),
+            asked: Some(rights),
+        };
+        let Some(c) = self.compose.as_mut() else { return Err(CmdError::Disabled("no message is being written".into())) };
+        c.links.push(piece);
+        self.cloud.asks.insert(ask, Asked::Upload { account, folder: folder.clone() });
+        self.push_job(Job::Cloud { job: cloud::Job::Upload { ask, account: config, file: path.to_string(), folder } });
+        Ok(json!({ "link": local }))
+    }
+
+    /// The file of the piece `ask` put up in `folder` (`at` on the server): the folder kept for
+    /// the account, and the link asked; or the piece failed.
+    pub(super) fn cloud_uploaded(&mut self, ask: u64, account: &str, folder: &str, result: Result<String, NextcloudError>) {
+        let all = self.compose.iter().chain(self.composes.iter()).chain(self.set_aside.iter());
+        let subject = all.filter(|c| c.links.iter().any(|l| l.ask == Some(ask))).map(|c| c.subject.trim().to_string()).next();
+        // The window went while the file went up: it stays in the user's files, unlinked.
+        let Some(subject) = subject else { return };
+        let config = self.cloud_account(account);
+        let next = self.fresh_id();
+        let Some(l) = self.cloud_piece(ask) else { return };
+        l.ask = None;
+        let at = match (result, config) {
+            (Ok(at), Ok(config)) if valid_cloud_path(&at, false) && at.starts_with(&format!("{folder}/")) => (at, config),
+            (Ok(_), Ok(_)) => {
+                l.state = LinkState::Failed("The server put the file where Quatrelle can't link it".into());
+                return;
+            }
+            (Err(e), _) => {
+                l.state = LinkState::Failed(super::cloud::said(&e));
+                return;
+            }
+            (Ok(_), Err(e)) => {
+                l.state = LinkState::Failed(e.to_string());
+                return;
+            }
+        };
+        let (at, config) = at;
+        let name: String = one_line(at.rsplit('/').next().unwrap_or_default()).chars().take(255).collect();
+        l.path = at.clone();
+        l.name = name.clone();
+        l.upload = None;
+        l.ask = Some(next);
+        let rights = l.asked.clone().unwrap_or_default();
+        let password = l.password.clone();
+        self.prefs.cloud_upload_folders.insert(account.to_string(), folder.to_string());
+        self.cloud.asks.insert(next, Asked::Link { account: account.to_string() });
+        let label = label_of(&subject, &name);
+        self.push_job(Job::Cloud { job: cloud::Job::Share { ask: next, account: config, path: at, label, rights, password } });
+    }
+
+    /// The folder of `account`'s Nextcloud last browsed, where the window opens: `/` when none
+    /// was kept, or what the settings hold isn't a folder's path.
+    pub fn cloud_folder(&self, account: &str) -> String {
+        self.prefs.cloud_folders.get(account).filter(|f| valid_cloud_path(f, true)).cloned().unwrap_or_else(|| "/".into())
+    }
+
+    /// Keep `path` as the folder of `account`'s Nextcloud last browsed.
+    pub(crate) fn cloud_remember_folder(&mut self, account: &str, path: &str) -> CmdResult {
+        if self.account(account).is_none() {
+            return Err(CmdError::Params(format!("no account `{account}`")));
+        }
+        if !valid_cloud_path(path, true) {
+            return Err(CmdError::Params("`path` is a folder's path from the root (`/` or `/Folder`)".into()));
+        }
+        self.prefs.cloud_folders.insert(account.to_string(), path.to_string());
+        Ok(json!({ "account": account, "path": path }))
+    }
+}
+
+/// A link's label: the message's subject, the file's name when it has none.
+fn label_of(subject: &str, name: &str) -> String {
+    if subject.is_empty() { name.to_string() } else { one_line(subject).chars().take(LABEL_MAX).collect() }
 }
 
 /// The most copies a message remembers came from Nextcloud.

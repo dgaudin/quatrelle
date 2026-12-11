@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: files of the user's own Nextcloud attached to the message being written, as a
-//! public link or as a copy (Message › Attach File › Browse Nextcloud).
+//! public link or as a copy (Message › Attach File › Browse Nextcloud), a link's rights and
+//! password, a link made a copy and back, a big file of the computer put up and linked.
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::job::cloud::LinkRights;
+use quatrelle_model::job::cloud::{LinkRights, PasswordChange};
 
 use super::*;
 
@@ -27,7 +28,54 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"link": number (a link of the message being written)} (its link is taken off Nextcloud)"#)
         .when(has_compose),
+        CommandSpec::new("compose.linkRights", "Link Settings", "Message › Attachments › Link", |s, v| {
+            let link = link_param(v)?;
+            let rights = rights_param(v)?;
+            // Absent: kept; null: taken off; a string: that one, as a secret at once.
+            let password = match v.get("password") {
+                None => PasswordChange::Keep,
+                Some(Value::Null) => PasswordChange::Remove,
+                Some(Value::String(pw)) => PasswordChange::Set(Secret(pw.clone())),
+                Some(_) => return Err(CmdError::Params("`password` is a string or null".into())),
+            };
+            s.cloud_set_rights(link, rights, password)
+        })
+        .params(r#"{"link": number, "edit": bool, "download": bool, "expires": "YYYY-MM-DD"|null, "note": string, "password"?: string|null (absent: kept; null: taken off)} (the link's rights change on Nextcloud)"#)
+        .when(has_compose)
+        // It can widen a public link.
+        .asks(),
+        CommandSpec::new("compose.linkToCopy", "Attach a Copy Instead", "Message › Attachments › Link", |s, v| s.cloud_link_to_copy(link_param(v)?))
+            .params(r#"{"link": number} (its link is taken off Nextcloud and the file attached as a copy)"#)
+            .when(has_compose),
+        CommandSpec::new("compose.copyToLink", "Share a Link Instead", "Message › Attachments", |s, v| {
+            let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` (number) is required".into()))?;
+            s.cloud_copy_to_link(index)
+        })
+        .params(r#"{"index": number (an attachment copied from Nextcloud)} (a public link to the file replaces it)"#)
+        .when(has_compose)
+        .asks(),
+        CommandSpec::new("compose.retryLink", "Try Again", "Message › Attachments › Link", |s, v| s.cloud_retry(link_param(v)?))
+            .params(r#"{"link": number} (a link that failed is made anew, one not checked is read again)"#)
+            .when(has_compose)
+            .asks(),
+        CommandSpec::new("compose.uploadAndLink", "Upload and Share a Link", "Message › Attach File", |s, v| s.cloud_upload_and_link(p::req_str(v, "path")?))
+            .params(r#"{"path": string (a file of this computer, at most 100 MB)} (put up on the account's Nextcloud, then linked; answers {"link": number})"#)
+            .when(has_compose)
+            .asks(),
+        CommandSpec::new("cloud.dismissReminder", "Dismiss", "Mail › Password reminder", |s, v| {
+            let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` (number) is required".into()))?;
+            s.cloud_dismiss_reminder(index)
+        })
+        .params(r#"{"index": number (a reminder of a link's password to send apart)}"#),
+        CommandSpec::new("cloud.folder", "Remember the folder", "Message › Attach File › Browse Nextcloud", |s, v| {
+            s.cloud_remember_folder(p::req_str(v, "account")?, p::req_str(v, "path")?)
+        })
+        .params(r#"{"account": string, "path": string (a folder from the root)} (the Nextcloud window opens there next time)"#),
     ]
+}
+
+fn link_param(v: &Value) -> Result<u64, CmdError> {
+    p::u64(v, "link").ok_or_else(|| CmdError::Params("`link` (number) is required".into()))
 }
 
 /// Some account is signed in to its Nextcloud.

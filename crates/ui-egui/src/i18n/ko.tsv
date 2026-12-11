@@ -3434,3 +3434,4 @@ kind	Home	집
 	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Nextcloud에서 링크를 제거하지 못했습니다: {why}. Nextcloud의 공유 페이지에서 제거하세요
 	{name} couldn't be copied from Nextcloud: {why}	Nextcloud에서 {name}을(를) 복사하지 못했습니다: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name}이(가) 첨부되지 않았습니다: 메시지는 최대 25MB까지입니다
+	The link to {name} wasn't changed: {why}	{name} 링크가 변경되지 않았습니다: {why}

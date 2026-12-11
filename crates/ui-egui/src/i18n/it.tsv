@@ -3434,3 +3434,4 @@ kind	Home	Casa
 	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Non è stato possibile rimuovere un link da Nextcloud: {why}. Rimuovilo nella pagina di condivisione di Nextcloud
 	{name} couldn't be copied from Nextcloud: {why}	Impossibile copiare {name} da Nextcloud: {why}
 	{name} wasn't attached: a message carries at most 25 MB	{name} non è stato allegato: un messaggio può contenere al massimo 25 MB
+	The link to {name} wasn't changed: {why}	Il collegamento a {name} non è stato modificato: {why}
