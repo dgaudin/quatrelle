@@ -3437,3 +3437,6 @@ kind	Home	المنزل
 	Sign-in page address	عنوان صفحة تسجيل الدخول
 	That isn't a sign-in page address (https://…).	هذا ليس عنوان صفحة تسجيل دخول (https://…).
 	Sign-in page: {host}	صفحة تسجيل الدخول: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	تعذّرت إزالة رابط من Nextcloud: {why}. أزِله من صفحة المشاركة في Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	تعذّر نسخ {name} من Nextcloud: {why}
+	{name} wasn't attached: a message carries at most 25 MB	لم يُرفق {name}: لا يتجاوز حجم الرسالة 25 ميغابايت

@@ -3431,3 +3431,6 @@ kind	Home	Residencial
 	Sign-in page address	Endereço da página de entrada
 	That isn't a sign-in page address (https://…).	Isso não é um endereço de página de entrada (https://…).
 	Sign-in page: {host}	Página de entrada: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Não foi possível remover um link do Nextcloud: {why}. Remova-o na página de compartilhamento do Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	Não foi possível copiar {name} do Nextcloud: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} não foi anexado: uma mensagem comporta no máximo 25 MB

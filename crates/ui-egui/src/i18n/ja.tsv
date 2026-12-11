@@ -3429,3 +3429,6 @@ kind	Home	自宅
 	Sign-in page address	サインインページのアドレス
 	That isn't a sign-in page address (https://…).	それはサインインページのアドレスではありません（https://…）。
 	Sign-in page: {host}	サインインページ：{host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Nextcloud からリンクを削除できませんでした: {why}。Nextcloud の共有ページで削除してください
+	{name} couldn't be copied from Nextcloud: {why}	{name} を Nextcloud からコピーできませんでした: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} は添付されませんでした: メッセージは最大 25 MB までです

@@ -3429,3 +3429,6 @@ kind	Home	בית
 	Sign-in page address	כתובת דף ההתחברות
 	That isn't a sign-in page address (https://…).	זה לא כתובת של דף התחברות (https://…).
 	Sign-in page: {host}	דף ההתחברות: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	לא ניתן היה להסיר קישור מ-Nextcloud: {why}. הסירו אותו בדף השיתוף של Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	לא ניתן היה להעתיק את {name} מ-Nextcloud: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} לא צורף: הודעה מוגבלת ל-25 MB לכל היותר

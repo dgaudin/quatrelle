@@ -3431,3 +3431,6 @@ kind	Home	집
 	Sign-in page address	로그인 페이지 주소
 	That isn't a sign-in page address (https://…).	로그인 페이지 주소가 아닙니다 (https://…).
 	Sign-in page: {host}	로그인 페이지: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Nextcloud에서 링크를 제거하지 못했습니다: {why}. Nextcloud의 공유 페이지에서 제거하세요
+	{name} couldn't be copied from Nextcloud: {why}	Nextcloud에서 {name}을(를) 복사하지 못했습니다: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name}이(가) 첨부되지 않았습니다: 메시지는 최대 25MB까지입니다

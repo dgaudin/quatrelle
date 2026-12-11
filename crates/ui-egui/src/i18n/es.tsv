@@ -3432,3 +3432,6 @@ kind	Home	Particular
 	Sign-in page address	Dirección de la página de inicio de sesión
 	That isn't a sign-in page address (https://…).	Eso no es una dirección de página de inicio de sesión (https://…).
 	Sign-in page: {host}	Página de inicio de sesión: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	No se pudo quitar un enlace de Nextcloud: {why}. Quítelo en la página de uso compartido de Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	No se pudo copiar {name} desde Nextcloud: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} no se adjuntó: un mensaje admite como máximo 25 MB

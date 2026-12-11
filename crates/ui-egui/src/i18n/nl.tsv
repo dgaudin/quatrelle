@@ -3430,3 +3430,6 @@ kind	Home	Privé
 	Sign-in page address	Adres van de inlogpagina
 	That isn't a sign-in page address (https://…).	Dat is geen adres van een inlogpagina (https://…).
 	Sign-in page: {host}	Inlogpagina: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Een link kon niet uit Nextcloud worden verwijderd: {why}. Verwijder hem op de deelpagina van Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	{name} kon niet uit Nextcloud worden gekopieerd: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} is niet bijgevoegd: een bericht mag hoogstens 25 MB zijn

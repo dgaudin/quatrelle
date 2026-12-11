@@ -3433,3 +3433,6 @@ kind	Home	Домашний
 	Sign-in page address	Адрес страницы входа
 	That isn't a sign-in page address (https://…).	Это не адрес страницы входа (https://…).
 	Sign-in page: {host}	Страница входа: {host}
+	A link couldn't be taken off Nextcloud: {why}. Take it off in Nextcloud's sharing page	Не удалось удалить ссылку из Nextcloud: {why}. Удалите её на странице общего доступа Nextcloud
+	{name} couldn't be copied from Nextcloud: {why}	Не удалось скопировать {name} из Nextcloud: {why}
+	{name} wasn't attached: a message carries at most 25 MB	{name} не прикреплён: размер сообщения не может превышать 25 МБ
