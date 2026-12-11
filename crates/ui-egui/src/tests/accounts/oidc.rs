@@ -223,3 +223,45 @@ fn press_save(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
     let at = settled_text_at(ctx, a, "Save", size).expect("the Save button");
     click_at(ctx, a, at, 1, size);
 }
+
+/// Leaving the organisation's page while changing the Exchange address in the same Save saves
+/// without a check: the window closes and the account is a password one again with the new
+/// address — the check would run in password mode with no password; the Start without one
+/// asks for it and checks the new servers then.
+#[test]
+fn leaving_the_page_while_changing_the_address_still_saves() {
+    const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+    let (mut a, dir) = app("oidc-leave-and-change");
+    let ctx = egui::Context::default();
+    let id = a.session.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.take_jobs();
+    a.session
+        .run("account.update", &json!({"account": id, "oidcIssuer": "https://auth.example.org/realms/mail", "oidcClientId": "quatrelle"}))
+        .unwrap();
+    a.session.take_jobs();
+    let config = a.session.account(&id).unwrap().config.clone();
+    assert_eq!(config.oauth.as_deref(), Some("oidc"));
+    // The page unchecked and the Exchange address changed, then the real Save button.
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&config) else { panic!("the server settings") };
+    e.oidc = false;
+    e.ews = Some("other.example.org".into());
+    a.ui.dialog = Some(Dialog::EditAccount(e));
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let before = a.session.account_check().map(|c| c.check);
+    let save = settled_text_at(&ctx, &mut a, "Save", SIZE).expect("the Save button");
+    click_at(&ctx, &mut a, save, 1, SIZE);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(a.session.account_check().map(|c| c.check), before, "no check: leaving the page saves even with another change");
+    assert!(a.ui.dialog.is_none(), "the window closed: saved, not checked");
+    let c = a.session.account(&id).unwrap().config.clone();
+    assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password");
+    assert!(c.ews.as_deref().is_some_and(|u| u.contains("other.example.org")), "the new address saved: {c:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

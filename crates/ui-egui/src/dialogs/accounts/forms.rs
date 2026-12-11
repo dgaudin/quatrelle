@@ -438,9 +438,11 @@ impl EditForm {
             return cur_pair != orig_pair || rest(&cur) != rest(&self.original);
         }
         if cur_set != orig_set {
-            // Entering the page: checked. Leaving it: saved as it is — unless another server
-            // setting changed at the same time, which is then checked too.
-            return cur_set || rest(&cur) != rest(&self.original);
+            // Entering the page: checked (the browser sign-in). Leaving it: saved as it is,
+            // even when another server setting changes in the same Save — the check would run
+            // in password mode with no password; the Start without one asks for it and checks
+            // the new servers then.
+            return cur_set;
         }
         // No page either way: the other server settings are checked too.
         rest(&cur) != rest(&self.original)
