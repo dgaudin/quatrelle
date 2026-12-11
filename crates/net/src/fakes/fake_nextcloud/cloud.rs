@@ -62,3 +62,223 @@ impl Data {
         )
     }
 }
+
+/// What the fake lets public links be: its `files_sharing` capabilities, and what it refuses
+/// (400) as they say. No link at all by default.
+#[derive(Clone, Debug, Default)]
+pub struct LinkRules {
+    /// Public links can be made (else 403).
+    pub allowed: bool,
+    /// Every link needs a password.
+    pub password_enforced: bool,
+    /// A password is offered by default.
+    pub password_asked: bool,
+    /// The days a link lasts by default, at most with `expire_enforced`.
+    pub expire_days: Option<u32>,
+    /// Every link ends, within `expire_days`.
+    pub expire_enforced: bool,
+    /// The server ignores `attributes` (an old one): downloads stay allowed.
+    pub ignore_attributes: bool,
+}
+
+/// A share of the user's files as the fake keeps it (a public link, or another for the probes).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub id: u64,
+    /// `3` a public link; `0` a share with a user.
+    pub kind: u64,
+    pub token: String,
+    pub path: String,
+    /// It is a folder.
+    pub folder: bool,
+    pub permissions: u64,
+    /// `YYYY-MM-DD`.
+    pub expiration: Option<String>,
+    /// A digest of its password, never the password.
+    pub password: Option<u64>,
+    /// As sent (a JSON text).
+    pub attributes: Option<String>,
+    pub note: String,
+    pub label: String,
+    /// Taken off.
+    pub gone: bool,
+}
+
+impl Share {
+    /// A public link to the file `path`, numbered `id`, with the token the fake draws for it.
+    pub fn link(id: u64, path: &str) -> Share {
+        Share {
+            id,
+            kind: 3,
+            token: format!("Lk{id:04}Zq7pW"),
+            path: path.into(),
+            folder: false,
+            permissions: 1,
+            expiration: None,
+            password: None,
+            attributes: None,
+            note: String::new(),
+            label: String::new(),
+            gone: false,
+        }
+    }
+
+    /// As the share API writes it (`formatShare`'s names): the password redacted, the end with
+    /// its time, the id as a text.
+    fn json(&self, base: &str) -> Value {
+        json!({
+            "id": self.id.to_string(),
+            "share_type": self.kind,
+            "token": self.token,
+            "path": self.path,
+            "item_type": if self.folder { "folder" } else { "file" },
+            "permissions": self.permissions,
+            "expiration": self.expiration.as_ref().map(|d| format!("{d} 00:00:00")),
+            "password": self.password.map(|_| "redacted"),
+            "attributes": self.attributes,
+            "note": self.note,
+            "label": self.label,
+            "url": format!("{base}/s/{}", self.token),
+        })
+    }
+}
+
+/// The path of the shares, and of one (`…/shares/<id>`).
+pub(super) const SHARES: &str = "/ocs/v2.php/apps/files_sharing/api/v1/shares";
+
+/// Today, as days since 1970.
+fn today() -> i64 {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default();
+    i64::try_from(secs / 86_400).unwrap_or_default()
+}
+
+/// The day `YYYY-MM-DD` as days since 1970.
+fn day_number(day: &str) -> Option<i64> {
+    let mut parts = day.splitn(3, '-').map(str::parse::<u32>);
+    let (y, m, d) = (parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?);
+    quatrelle_model::job::cloud::valid_date(day).then(|| quatrelle_model::dates::days_from_civil(i64::from(y), m, d))
+}
+
+impl Data {
+    /// The `files_sharing` capabilities [`LinkRules`] say.
+    pub(super) fn sharing_caps(&self) -> Value {
+        let rules = &self.links;
+        if !rules.allowed {
+            return json!({"api_enabled": true, "public": {"enabled": false}});
+        }
+        let mut expire = json!({"enabled": rules.expire_days.is_some()});
+        if let Some(days) = rules.expire_days {
+            expire["days"] = json!(days);
+            expire["enforced"] = json!(rules.expire_enforced);
+        }
+        json!({"api_enabled": true, "public": {
+            "enabled": true,
+            "password": {"enforced": rules.password_enforced, "askForOptionalPassword": !rules.password_enforced && rules.password_asked},
+            "expire_date": expire,
+            "multiple_links": true,
+        }})
+    }
+
+    /// `POST …/shares` with `shareType=3`: a public link to a file or folder of the user's.
+    pub(super) fn link_post(&mut self, sent: &[(String, String)]) -> (u16, Value) {
+        let get = |name: &str| sent.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+        if !self.links.allowed {
+            return ocs(403, json!({"message": "Public link sharing is disabled by the administrator"}));
+        }
+        let path = get("path").unwrap_or_default();
+        let folder = self.dav.folders.contains(&path);
+        if !folder && !self.dav.files.contains_key(&path) {
+            return ocs(404, json!({"message": "Wrong path, file/folder does not exist"}));
+        }
+        if self.dav.perms.get(&path).is_some_and(|p| !p.contains('R')) {
+            return ocs(404, json!({"message": "Cannot share this file"}));
+        }
+        let id = 100 + u64::try_from(self.dav.public.len()).unwrap_or_default();
+        let mut share = Share { folder, label: get("label").unwrap_or_default(), ..Share::link(id, &path) };
+        if let Err(said) = self.link_apply(&mut share, sent, true) {
+            return ocs(400, json!({"message": said}));
+        }
+        let out = share.json(&self.base);
+        self.dav.public.push(share);
+        ocs(200, out)
+    }
+
+    /// A call to `…/shares/<id>`: `GET` (a list of one), `PUT`, `DELETE`.
+    pub(super) fn share_call(&mut self, method: &str, id: &str, body: &[u8]) -> (u16, Value) {
+        let Some(at) = self.dav.public.iter().position(|s| s.id.to_string() == id && !s.gone) else {
+            return ocs(404, json!({"message": "Wrong share ID, share does not exist"}));
+        };
+        match method {
+            "GET" => ocs(200, json!([self.dav.public[at].json(&self.base)])),
+            "PUT" => {
+                let sent = talk::form_pairs(body);
+                let mut share = self.dav.public[at].clone();
+                if let Err(said) = self.link_apply(&mut share, &sent, false) {
+                    return ocs(400, json!({"message": said}));
+                }
+                let out = share.json(&self.base);
+                self.dav.public[at] = share;
+                ocs(200, out)
+            }
+            "DELETE" => {
+                self.dav.public[at].gone = true;
+                ocs(200, json!([]))
+            }
+            _ => ocs(405, json!({})),
+        }
+    }
+
+    /// The fields `sent` applied to `share` (`new`: a link being made, the defaults the server
+    /// sets), refused as [`LinkRules`] say.
+    fn link_apply(&self, share: &mut Share, sent: &[(String, String)], new: bool) -> Result<(), String> {
+        let get = |name: &str| sent.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
+        let rules = &self.links;
+        if let Some(p) = get("permissions") {
+            share.permissions = p.parse().map_err(|_| "Wrong permissions".to_string())?;
+        }
+        if let Some(label) = get("label") {
+            share.label = label.into();
+        }
+        if let Some(note) = get("note") {
+            share.note = note.into();
+        }
+        match get("password") {
+            Some("") => share.password = None,
+            Some(p) if p.chars().count() < 8 => return Err("Password needs to be at least 8 characters long".into()),
+            Some(p) => share.password = Some(digest(p)),
+            None => {}
+        }
+        if rules.password_enforced && share.password.is_none() {
+            return Err("Passwords are enforced for link and mail shares".into());
+        }
+        match get("expireDate") {
+            Some("") => share.expiration = None,
+            Some(day) => share.expiration = Some(day_number(day).map(|_| day.to_string()).ok_or("Invalid date")?),
+            None if new && rules.expire_enforced => {
+                let days = i64::from(rules.expire_days.unwrap_or(7));
+                let (y, m, d) = quatrelle_model::dates::civil_from_days(today() + days);
+                share.expiration = Some(format!("{y:04}-{m:02}-{d:02}"));
+            }
+            None => {}
+        }
+        if rules.expire_enforced {
+            let last = today() + i64::from(rules.expire_days.unwrap_or(7));
+            match share.expiration.as_deref().and_then(day_number) {
+                None => return Err("Expiration date is enforced".into()),
+                Some(day) if day > last => {
+                    return Err(format!("Cannot set expiration date more than {} days in the future", rules.expire_days.unwrap_or(7)));
+                }
+                Some(_) => {}
+            }
+        }
+        if let Some(attributes) = get("attributes").filter(|_| !rules.ignore_attributes) {
+            share.attributes = Some(attributes.into());
+        }
+        Ok(())
+    }
+
+    /// Whether the link `id` has the password `password`.
+    pub fn link_password_is(&self, id: u64, password: &str) -> bool {
+        self.dav.public.iter().any(|s| s.id == id && s.password == Some(digest(password)))
+    }
+}

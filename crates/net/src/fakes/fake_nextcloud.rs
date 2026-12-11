@@ -3,10 +3,11 @@
 //! An in-memory Nextcloud on localhost, for tests: its status, its capabilities (Talk or not),
 //! the browser sign-in (Login Flow v2, done after a set number of polls), app passwords (one
 //! from a typed password, its revocation), who is signed in, and Talk's conversations (made,
-//! renamed, unbound from their event, deleted).
+//! renamed, unbound from their event, deleted), the user's files and their public links.
 //!
 //! It notes every request it is sent, its `Authorization` masked (`Basic <redacted>`): a test
-//! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted.
+//! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted, nor
+//! a link's password.
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -23,6 +24,7 @@ mod cloud;
 mod talk;
 mod webdav;
 
+pub use cloud::{LinkRules, Share};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
 pub use webdav::Files;
 
@@ -137,6 +139,8 @@ pub struct Data {
     /// The path the server is installed under (`/nextcloud`), empty at the host's root: every
     /// request's path starts with it, and so does every address it gives.
     pub under: String,
+    /// What public links may be.
+    pub links: LinkRules,
 }
 
 /// Who a request comes from.
@@ -167,6 +171,17 @@ fn digest(value: &str) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     value.hash(&mut h);
     h.finish()
+}
+
+/// A form as the log keeps it: a link's `password` masked.
+fn noted_form(body: &[u8]) -> Vec<(String, String)> {
+    let mut form = talk::form_pairs(body);
+    for (k, v) in &mut form {
+        if k == "password" && !v.is_empty() {
+            *v = "<redacted>".into();
+        }
+    }
+    form
 }
 
 /// A header's value as the log keeps it: `Authorization`'s masked.
@@ -201,7 +216,7 @@ impl Data {
             target: target.into(),
             headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
             authorization: get("authorization").map(digest),
-            form: if target.contains("/apps/spreed/") || target.contains("/files_sharing/") { talk::form_pairs(body) } else { Vec::new() },
+            form: if target.contains("/apps/spreed/") || target.contains("/files_sharing/") { noted_form(body) } else { Vec::new() },
         });
         self.headers_out.clear();
         let path = target.split('?').next().unwrap_or_default();
@@ -241,7 +256,10 @@ impl Data {
             return self.chat_call(method, path, target, body);
         }
         match (method, path) {
-            ("POST", "/ocs/v2.php/apps/files_sharing/api/v1/shares") if who == Who::App => self.share(body),
+            ("POST", cloud::SHARES) if who == Who::App => self.share(body),
+            _ if who == Who::App && path.starts_with(&format!("{}/", cloud::SHARES)) => {
+                self.share_call(method, path.get(cloud::SHARES.len() + 1..).unwrap_or_default(), body)
+            }
             ("GET", "/ocs/v2.php/core/getapppassword") => match who {
                 Who::Typed if self.two_factor => ocs(401, json!({})),
                 Who::Typed => ocs(200, json!({"apppassword": APP_PASSWORD})),
@@ -283,7 +301,7 @@ impl Data {
     }
 
     fn capabilities(&self) -> (u16, Value) {
-        let mut caps = json!({"core": {"pollinterval": 60, "webdav-root": "remote.php/webdav"}});
+        let mut caps = json!({"core": {"pollinterval": 60, "webdav-root": "remote.php/webdav"}, "files_sharing": self.sharing_caps()});
         if !self.no_talk {
             let mut features = vec!["audio", "video", "chat-v2", "conversation-v4", "guest-signaling", "invite-groups-and-mails"];
             if !self.no_unbind {

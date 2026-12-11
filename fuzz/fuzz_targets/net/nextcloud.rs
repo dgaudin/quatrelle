@@ -8,13 +8,15 @@
 //! read from a file (kept as https, of its own origin, kept again unchanged, its app password's
 //! name the same) and a Talk link (its origin the link's, its token a token). The bytes as a
 //! folder's listing (WebDAV's `PROPFIND`): at most `MAX_ENTRIES` entries, each a plain path right
-//! in the folder listed, its name shown safely, folders first.
+//! in the folder listed, its name shown safely, folders first. The bytes as JSON: a share (a public
+//! link only with a valid token, a plain path, a real end day, a bounded note) and the sharing
+//! settings of the capabilities (no link unless they say so).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::job::cloud::MAX_ENTRIES;
+use quatrelle_model::job::cloud::{LinkPolicy, MAX_ENTRIES, MAX_LINK_NOTE, valid_date, valid_share_token};
 use quatrelle_model::{NextcloudError, nextcloud_secret, same_origin, talk_link_parts, valid_nextcloud_base, valid_talk_token};
-use quatrelle_net::nextcloud::{listing_of, login_answer_of, login_flow_of, ocs_data, refusal_of};
+use quatrelle_net::nextcloud::{link_of, link_policy_of, listing_of, login_answer_of, login_flow_of, ocs_data, refusal_of};
 
 /// The servers the answers are read for, the first byte choosing.
 const BASES: [&str; 3] = ["https://cloud.example.org", "https://example.org/nextcloud", "https://[::1]:8443"];
@@ -84,6 +86,24 @@ fuzz_target!(|data: &[u8]| {
         assert!(!entry.name.chars().any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')), "{:?}", entry.name);
     }
     assert!(listing.entries.windows(2).all(|w| w[0].folder >= w[1].folder), "folders first");
+    // A share, alone or in a list, and the sharing settings, at the root or where they belong.
+    let json: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+    let shares = std::iter::once(&json).chain(json.as_array().into_iter().flatten());
+    for link in shares.filter_map(link_of) {
+        assert!(valid_share_token(&link.at.token), "{:?}", link.at.token);
+        assert!(link.at.path.starts_with('/') && link.at.path.len() > 1, "{:?}", link.at.path);
+        assert!(!link.at.path.split('/').skip(1).any(|s| s.is_empty() || s == "." || s == ".."), "{:?}", link.at.path);
+        assert!(!link.at.path.chars().any(|c| c.is_control() || c == '\\'), "{:?}", link.at.path);
+        assert!(link.rights.expires.as_deref().is_none_or(valid_date), "{:?}", link.rights.expires);
+        assert!(link.rights.note.chars().count() <= MAX_LINK_NOTE);
+    }
+    for caps in [json.clone(), serde_json::json!({"capabilities": {"files_sharing": json}})] {
+        let policy = link_policy_of(&caps);
+        if !policy.allowed {
+            assert_eq!(policy, LinkPolicy::default());
+        }
+        assert!(policy.expire_days.is_none_or(|d| (1..=36_500).contains(&d)), "{:?}", policy.expire_days);
+    }
     let status = status_of(data);
     match refusal_of(status, body) {
         NextcloudError::SignIn => assert_eq!(status, 401),

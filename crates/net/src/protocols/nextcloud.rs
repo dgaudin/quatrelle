@@ -28,7 +28,7 @@ mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, rooms_of, talk_reference};
-pub use cloud::listing_of;
+pub use cloud::{link_of, link_policy_of, listing_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
 /// The longest status (`status.php`) read.
@@ -149,9 +149,10 @@ impl Nextcloud {
         Ok(())
     }
 
-    /// What the server offers: Talk with its conversations of API v4 (`conversation-v4`), and
+    /// What the server offers: Talk with its conversations of API v4 (`conversation-v4`),
     /// whether a conversation can belong to an event and be unbound from it
-    /// (`unbind-conversation`). Never read from a version number.
+    /// (`unbind-conversation`), and what public links may be ([`link_policy_of`]). Never read
+    /// from a version number.
     pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
         // Asked signed in when it is: Talk tells only its users what it offers.
         let auth = self.auth.as_ref().map(|(login, password)| (login.as_str(), password));
@@ -179,8 +180,7 @@ impl Nextcloud {
             subfolders: talk && has("conversation-subfolders"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
-            // No link is offered until the server's sharing settings are read.
-            links: Default::default(),
+            links: link_policy_of(&data),
         })
     }
 
@@ -296,6 +296,19 @@ impl Nextcloud {
     /// answers; 429 and 503 are [`NextcloudError::Busy`]; the rest is what [`refusal`] makes of
     /// it. The log names neither the path nor the fields (they carry a room's token).
     pub(crate) fn ocs(&self, method: &str, path: &str, fields: &[(&str, &str)], within: Duration) -> Result<Answer, NextcloudError> {
+        self.ocs_named(method, path, fields, within, "talk chat")
+    }
+
+    /// [`ocs`](Self::ocs), the log naming the request `what` (never a field: a link's password
+    /// is one).
+    pub(crate) fn ocs_named(
+        &self,
+        method: &str,
+        path: &str,
+        fields: &[(&str, &str)],
+        within: Duration,
+        what: &str,
+    ) -> Result<Answer, NextcloudError> {
         let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
         let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
         let mut body = Vec::new();
@@ -313,7 +326,7 @@ impl Nextcloud {
             req.body = body;
         }
         let req = req.header("Authorization", &basic(login, password));
-        let r = self.send_in(&req, "talk chat", within)?;
+        let r = self.send_in(&req, what, within)?;
         match r.status {
             200..=299 | 304 | 412 => Ok(Answer { status: r.status, body: r.body, headers: r.headers }),
             429 | 503 => {

@@ -177,7 +177,16 @@ impl Nextcloud {
         Ok(got)
     }
 
-    fn stream_to(&self, path: &str, file: File, max: u64) -> Result<u64, NextcloudError> {
+    /// The file at `path` in memory, at most `max` bytes ([`MAX_DOWNLOAD`] at the most) counted as
+    /// they come, else [`NextcloudError::TooBig`]: nothing is written on the disk.
+    pub fn dav_get_bytes(&self, path: &str, max: u64) -> Result<Vec<u8>, NextcloudError> {
+        let mut bytes = Vec::new();
+        self.stream_to(path, &mut bytes, max.min(MAX_DOWNLOAD))?;
+        Ok(bytes)
+    }
+
+    /// The body of the file at `path` into `out`, at most `max` bytes: how many were written.
+    fn stream_to(&self, path: &str, out: impl Write, max: u64) -> Result<u64, NextcloudError> {
         let url_text = self.dav_url(path)?;
         let url = Url::parse(&url_text).map_err(failed)?;
         let origin = url.origin();
@@ -199,7 +208,7 @@ impl Nextcloud {
                 too_big.set(true);
                 return Err(NetError::Protocol("a file past its cap".into()));
             }
-            Ok(Some(Counted { file, max, written: &written, too_big: &too_big }))
+            Ok(Some(Counted { out, max, written: &written, too_big: &too_big }))
         });
         match got {
             Ok(head) if head.status == 200 => {
@@ -241,28 +250,28 @@ impl Nextcloud {
     }
 }
 
-/// Where a body goes: the file, its bytes counted, and not one past `max` written.
-struct Counted<'a> {
-    file: File,
+/// Where a body goes: a file or memory, its bytes counted, and not one past `max` written.
+struct Counted<'a, W: Write> {
+    out: W,
     max: u64,
     written: &'a Cell<u64>,
     too_big: &'a Cell<bool>,
 }
 
-impl Write for Counted<'_> {
+impl<W: Write> Write for Counted<'_, W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let after = self.written.get().saturating_add(u64::try_from(buf.len()).unwrap_or(u64::MAX));
         if after > self.max {
             self.too_big.set(true);
             return Err(io::Error::other("a file past its cap"));
         }
-        let n = self.file.write(buf)?;
+        let n = self.out.write(buf)?;
         self.written.set(self.written.get().saturating_add(u64::try_from(n).unwrap_or(u64::MAX)));
         Ok(n)
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
+        self.out.flush()
     }
 }
 

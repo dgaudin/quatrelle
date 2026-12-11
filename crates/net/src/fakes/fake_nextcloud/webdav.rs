@@ -3,7 +3,7 @@
 //! The fake Nextcloud's files: the user's folders and files over WebDAV
 //! (`/remote.php/dav/files/ana/…`: `PROPFIND` of one name, or of a folder's entries with
 //! `Depth: 1` (`cloud.rs`), `MKCOL`, `PUT` that never replaces, `GET`), and the share of a file in
-//! a Talk conversation (`shareType=10`). Contents are text (the fake answers in strings). Every
+//! a Talk conversation (`shareType=10`) or a public link (`shareType=3`, `cloud.rs`). Contents are text (the fake answers in strings). Every
 //! request is in the log like any other.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,6 +23,8 @@ pub struct Files {
     pub refuse_put: Option<u16>,
     /// The permissions of a folder or file (`oc:permissions`), by path; `RGDNVW` when not set.
     pub perms: BTreeMap<String, String>,
+    /// The public links made (and other shares a test puts there), taken off ones kept as gone.
+    pub public: Vec<Share>,
 }
 
 /// The path every call to the user's files starts with.
@@ -83,10 +85,14 @@ impl Data {
         }
     }
 
-    /// `POST …/files_sharing/api/v1/shares`: a share of a file with a conversation.
+    /// `POST …/files_sharing/api/v1/shares`: a share of a file with a conversation, or a public
+    /// link (`cloud.rs`).
     pub(super) fn share(&mut self, body: &[u8]) -> (u16, Value) {
         let sent = talk::form_pairs(body);
         let get = |name: &str| sent.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_default();
+        if get("shareType") == "3" {
+            return self.link_post(&sent);
+        }
         if get("shareType") != "10" {
             return ocs(400, json!({}));
         }
