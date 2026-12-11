@@ -145,6 +145,10 @@ impl Pool {
     /// A job no thread can run: answered with why. A sign-out still forgets the app password
     /// here (it couldn't be revoked: that is what is told).
     fn nextcloud_not_run(&mut self, job: Job, why: NextcloudError) {
+        if let Job::Cloud { job } = job {
+            self.sink.emit(Event::Cloud { event: job.refused(why) });
+            return;
+        }
         let error = Some(why);
         let answer = match job {
             Job::NextcloudCheck { account } => Event::NextcloudChecked { account: account.id, caps: None, error },

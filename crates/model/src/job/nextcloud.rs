@@ -3,6 +3,7 @@
 //! The types the Nextcloud tasks share: a server's address, the links of a Talk conversation,
 //! the fields of an event a Talk meeting is made from, and what can go wrong.
 
+use super::cloud::LinkPolicy;
 use crate::ical::CalEvent;
 use serde::{Deserialize, Serialize};
 
@@ -162,6 +163,9 @@ pub struct NextcloudCaps {
     /// Where files shared in a room are kept (the user's `attachments.folder`, see
     /// [`attachments_folder_or_default`]).
     pub attachments_folder: String,
+    /// What public links the server allows (none, when it says nothing: copies only).
+    #[serde(default)]
+    pub links: LinkPolicy,
 }
 
 /// The longest message Talk takes, and the default of [`NextcloudCaps::max_length`].
@@ -181,6 +185,7 @@ impl Default for NextcloudCaps {
             subfolders: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
+            links: LinkPolicy::default(),
         }
     }
 }

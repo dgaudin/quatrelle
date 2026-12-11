@@ -288,6 +288,7 @@ impl Session {
             Event::TalkDeleted { link, error } => self.talk_deleted(&link, error),
             Event::Teams { event } => self.teams_apply(event),
             Event::Talk { event } => self.talk_apply(event),
+            Event::Cloud { .. } => {}
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)
             }

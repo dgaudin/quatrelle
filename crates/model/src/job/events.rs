@@ -677,6 +677,12 @@ pub enum Event {
         #[serde(rename = "talk")]
         event: talk::Event,
     },
+    /// What a job on the user's Nextcloud files came to ([`Job::Cloud`]). Its key in JSON is
+    /// `cloud`.
+    Cloud {
+        #[serde(rename = "cloud")]
+        event: cloud::Event,
+    },
 }
 
 /// What saves of a folder's list changed in it ([`Event::FolderSynced`]): the messages come or

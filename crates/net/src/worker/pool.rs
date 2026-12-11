@@ -396,7 +396,8 @@ impl Pool {
             | Job::NextcloudSignOut { .. }
             | Job::TalkCreate { .. }
             | Job::TalkUpdate { .. }
-            | Job::TalkDelete { .. }) => self.nextcloud(j),
+            | Job::TalkDelete { .. }
+            | Job::Cloud { .. }) => self.nextcloud(j),
             Job::Teams { job } => self.teams_job(job),
             Job::Talk { job } => self.talk_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {

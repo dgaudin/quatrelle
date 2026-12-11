@@ -177,6 +177,8 @@ impl Nextcloud {
             subfolders: talk && has("conversation-subfolders"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
+            // No link is offered until the server's sharing settings are read.
+            links: Default::default(),
         })
     }
 

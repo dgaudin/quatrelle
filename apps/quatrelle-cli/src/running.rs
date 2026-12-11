@@ -238,7 +238,8 @@ fn work_of(j: &Job) -> Work {
         | Job::NextcloudSignOut { .. }
         | Job::TalkCreate { .. }
         | Job::TalkUpdate { .. }
-        | Job::TalkDelete { .. } => App("Nextcloud and Talk"),
+        | Job::TalkDelete { .. }
+        | Job::Cloud { .. } => App("Nextcloud and Talk"),
         Job::SmtpPassword { .. } | Job::SetLlmKey { .. } | Job::SetWebexSecret { .. } => App("secrets for the keychain"),
         Job::ImportIdentity { .. }
         | Job::ForgetIdentity { .. }

@@ -508,6 +508,12 @@ pub enum Job {
         #[serde(rename = "talk")]
         job: talk::Job,
     },
+    /// Work on the files of the user's own Nextcloud (links and copies for a message). Its key
+    /// in JSON is `cloud`.
+    Cloud {
+        #[serde(rename = "cloud")]
+        job: cloud::Job,
+    },
 }
 
 impl Job {
@@ -594,7 +600,8 @@ impl Job {
             | Job::CheckRevocation { .. }
             | Job::FindHeldKeys { .. }
             | Job::Teams { .. }
-            | Job::Talk { .. } => "",
+            | Job::Talk { .. }
+            | Job::Cloud { .. } => "",
             Job::SignIn { account }
             | Job::ForgetSignIn { account }
             | Job::ImportIdentity { account, .. }
@@ -717,6 +724,7 @@ pub use shared::{GRAPH_MOVE_BETWEEN_REFUSED, REFUSAL_LOG_CHARS, SharedRefusal, T
 
 mod vacation;
 pub use vacation::{Vacation, clock_string, clock_time, is_day, local_moment, local_parts, moment};
+pub mod cloud;
 mod nextcloud;
 pub use nextcloud::{
     NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TALK_FOLDER, TALK_MAX_LENGTH, TalkFields, TalkMeeting, attachments_folder_or_default,
