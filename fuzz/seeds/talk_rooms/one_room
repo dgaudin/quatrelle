@@ -1,0 +1,1 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[{"id":7,"token":"abc123","type":3,"name":"Project review","displayName":"Project review","lastActivity":1765400000,"lastReadMessage":41,"unreadMessages":1,"unreadMention":false,"unreadMentionDirect":false,"readOnly":0,"notificationLevel":1}]}}
