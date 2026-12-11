@@ -75,35 +75,33 @@ fn loopback_issuer_allowed() -> bool {
     cfg!(test) || cfg!(feature = "oidc-loopback")
 }
 
+/// A port as an issuer may name one: digits only, and a real u16 above zero.
+fn real_port(port: &str) -> bool {
+    !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0)
+}
+
 /// Whether this could be an OpenID Connect issuer: an https URL of 8 to 512 bytes, with no
-/// user info in its authority, no query or fragment, and a real port when it names one. The one
-/// exception outside production builds is the loopback (`http://127.0.0.1:<port>`, port a real
-/// one), where the tests' in-memory providers serve: a real issuer is never there, and one there
-/// could only talk to this computer — discovery still checks the document against it and the ID
-/// token against the account.
-///
-/// # Examples
-///
-/// What a build without the `oidc-loopback` feature sees — that is, any production build
-/// (doc tests compile the library without `cfg(test)`, so this runs strict unless the feature
-/// is on, as it is in the net crate's tests):
-///
-/// ```
-/// # #[cfg(not(feature = "oidc-loopback"))] {
-/// assert!(quatrelle_model::valid_oidc_issuer("https://auth.example.org/realms/demo"));
-/// assert!(!quatrelle_model::valid_oidc_issuer("http://127.0.0.1:8080/realms/demo"));
-/// assert!(!quatrelle_model::valid_oidc_issuer("http://127.0.0.1:abc/realms/demo"));
-/// # }
-/// ```
+/// user info in its authority, no query or fragment, and a real port when it names one (an IPv6
+/// literal in brackets may carry one after its `]`). The one exception outside production
+/// builds is the loopback (`http://127.0.0.1:<port>`, port a real one), where the tests' in-memory
+/// providers serve: a real issuer is never there, and one there could only talk to this
+/// computer — discovery still checks the document against it and the ID token against the
+/// account. Whether the loopback is allowed at all is [`valid_oidc_issuer_with`]'s second
+/// argument, so a test can prove the production rule in any build, feature unification
+/// included.
 pub fn valid_oidc_issuer(s: &str) -> bool {
+    valid_oidc_issuer_with(s, loopback_issuer_allowed())
+}
+
+/// [`valid_oidc_issuer`] with the loopback allowance given: `false` is what every production
+/// build uses (https issuers only), `true` what the tests' in-memory providers need.
+pub fn valid_oidc_issuer_with(s: &str, allow_loopback: bool) -> bool {
     if s.len() < 8 || s.len() > 512 || s.contains(['?', '#']) {
         return false;
     }
     let (rest, loopback) = if let Some(r) = s.strip_prefix("https://") {
         (r, false)
-    } else if loopback_issuer_allowed()
-        && let Some(r) = s.strip_prefix("http://127.0.0.1:")
-    {
+    } else if allow_loopback && let Some(r) = s.strip_prefix("http://127.0.0.1:") {
         (r, true)
     } else {
         return false;
@@ -114,11 +112,25 @@ pub fn valid_oidc_issuer(s: &str) -> bool {
     }
     if loopback {
         // The loopback's authority is its port: a real one.
-        return authority.bytes().all(|b| b.is_ascii_digit()) && authority.parse::<u16>().is_ok_and(|p| p > 0);
+        return real_port(authority);
+    }
+    // An IPv6 literal in brackets, with its port after the `]` when it names one.
+    if let Some(inner) = authority.strip_prefix('[') {
+        return match inner.split_once(']') {
+            Some((addr, rest)) => {
+                !addr.is_empty()
+                    && addr.bytes().all(|b| b.is_ascii_hexdigit() || b == b':')
+                    && match rest.strip_prefix(':') {
+                        Some(port) => real_port(port),
+                        None => rest.is_empty(),
+                    }
+            }
+            None => false,
+        };
     }
     // An explicit port, when there is one, is a real one too.
     match authority.split_once(':') {
-        Some((host, port)) => !host.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0),
+        Some((host, port)) => !host.is_empty() && real_port(port),
         None => true,
     }
 }
@@ -345,6 +357,38 @@ mod tests {
         let mut work = AccountConfig::guess("zoe@contoso.example");
         work.imap.host = "outlook.office365.com".into();
         assert!(microsoft_password_account(&work));
+    }
+
+    /// An OIDC account on a Microsoft consumer address stays on its own page: the provider is
+    /// the account's `oauth`, whatever the address's domain says. outlook.com is Microsoft's
+    /// own — the one exception to the example.org test-domain rule, and what this is about.
+    #[test]
+    fn an_oidc_account_on_a_microsoft_address_is_no_password_account() {
+        let mut c = AccountConfig::guess("ana@outlook.com");
+        assert!(microsoft_password_account(&c), "a plain outlook.com account: Microsoft's sign-in, not a password");
+        c.oauth = Some("oidc".into());
+        c.oidc_issuer = Some("https://auth.example.org/realms/mail".into());
+        c.oidc_client_id = Some("quatrelle".into());
+        assert!(!microsoft_password_account(&c), "with the page set, it signs in there");
+    }
+
+    /// What a production build sees, whatever the cargo invocation: the loopback allowance is
+    /// the second argument here, so this holds under feature unification too (a doc test would
+    /// be compiled out when the net crate's tests turn `oidc-loopback` on). An IPv6 literal in
+    /// brackets is an issuer like any host, with a real port after its `]` when it names one.
+    #[test]
+    fn a_production_build_refuses_the_loopback_and_takes_an_ipv6_literal() {
+        for s in ["http://127.0.0.1:8080/realms/demo", "http://127.0.0.1:abc/x", "http://localhost/x"] {
+            assert!(!valid_oidc_issuer_with(s, false), "{s}");
+        }
+        assert!(valid_oidc_issuer_with("http://127.0.0.1:8080/realms/demo", true), "the tests' allowance");
+        assert!(valid_oidc_issuer_with("https://auth.example.org/realms/demo", false));
+        assert!(valid_oidc_issuer_with("https://[::1]:8443/realms/demo", false));
+        assert!(valid_oidc_issuer_with("https://[2001:db8::1]/realms/demo", false));
+        assert!(!valid_oidc_issuer_with("https://[::1]:abc/x", false));
+        assert!(!valid_oidc_issuer_with("https://[::1]:0/x", false));
+        assert!(!valid_oidc_issuer_with("https://[gg::1]/x", false));
+        assert!(!valid_oidc_issuer_with("https://[::1/x", false));
     }
 
     #[test]
