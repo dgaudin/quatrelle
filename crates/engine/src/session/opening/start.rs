@@ -211,6 +211,7 @@ impl Session {
             talk: pim::TalkState::default(),
             teams: pim::TeamsState::default(),
             talk_chats: pim::TalkChats::default(),
+            cloud: CloudState::default(),
             teams_meetings: pim::TeamsMeetingsState::default(),
             module: pim::Module::Mail,
             cal_mode: pim::CalMode::Week,

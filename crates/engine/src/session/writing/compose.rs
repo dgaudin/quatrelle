@@ -6,7 +6,11 @@
 use super::*;
 use mime::rich::mention::MentionIds;
 
+mod cloud;
+mod links;
 mod templates;
+pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare};
+pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use mime::rich::template::template_title;
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};
 
@@ -145,6 +149,13 @@ pub struct Compose {
     /// after the text, outside it, shown and changed where it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quote: Option<Arc<super::Quote>>,
+    /// Files of the user's Nextcloud attached as public links.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkAttachment>,
+    /// The copies attached from a Nextcloud while it's open: (the attachment's name, account,
+    /// path), so one can become a link again.
+    #[serde(skip)]
+    pub from_cloud: Vec<(String, String, String)>,
 }
 
 impl Compose {
@@ -160,6 +171,10 @@ impl Compose {
         // one stays what it was).
         if let Some(f) = self.follow_up {
             f.hash(&mut h);
+        }
+        // The links attached (none hashes nothing).
+        for l in &self.links {
+            (&l.account, &l.path).hash(&mut h);
         }
         // What was changed in the original under it.
         if let Some(q) = &self.quote {

@@ -385,6 +385,7 @@ impl Session {
             && c.bcc.trim().is_empty()
             && c.subject.trim().is_empty()
             && c.attachments.is_empty()
+            && c.links.is_empty()
             && (body.is_empty() || body.trim_start_matches("--").trim() == signature))
     }
 

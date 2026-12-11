@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod cloud_links;
 mod files;
 mod fonts;
 mod mentions;

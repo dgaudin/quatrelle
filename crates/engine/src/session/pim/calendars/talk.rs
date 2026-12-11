@@ -285,9 +285,13 @@ impl Session {
             return;
         }
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        let back = caps.is_some();
         n.caps = caps;
         n.error = error;
         self.talk_reconcile();
+        if back {
+            self.cloud_retry_unshares(account);
+        }
     }
 
     /// A sign-in on `server` is over: who signed in is kept, and the server asked what it offers.

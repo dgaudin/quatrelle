@@ -7,6 +7,7 @@ use quatrelle_model::MessageKey;
 
 use super::*;
 
+mod cloud;
 mod finding;
 mod saving;
 mod templates;
@@ -211,6 +212,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("attachment.saveAll", "Save all attachments", "Reading pane", save_all_attachments).params(r#"{"dir": string, "indices"?: [number] (only these attachments)}"#).when(has_reading).asks(),
         CommandSpec::new("attachment.preview", "Preview attachment", "Reading pane", preview_attachment).params(r#"{"index": number}"#).when(has_reading).asks(),
     ];
+    // Files of the user's Nextcloud, as links or copies.
+    all.extend(cloud::commands());
     // Find and Replace in the message (Format Text › Editing).
     all.extend(finding::commands());
     // My templates (upstream issue #327).
@@ -307,7 +310,7 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 /// Largest attachment accepted (most servers refuse messages over 25–35 MB).
-pub(super) const ATTACH_MAX: usize = 25 << 20;
+pub const ATTACH_MAX: usize = 25 << 20;
 
 /// A file from `path`, or `name` and `data` (bytes), at most 25 MB.
 pub(super) fn file_param(v: &Value) -> Result<(String, Vec<u8>), CmdError> {
@@ -335,7 +338,7 @@ pub(super) fn file_param(v: &Value) -> Result<(String, Vec<u8>), CmdError> {
 }
 
 /// What a message being written carries, in bytes.
-pub(super) fn compose_size(c: &crate::Compose) -> usize {
+pub(crate) fn compose_size(c: &crate::Compose) -> usize {
     c.attachments.iter().map(|a| a.data.len()).sum::<usize>() + c.inline.iter().map(|p| p.data.len()).sum::<usize>()
 }
 
@@ -661,6 +664,10 @@ pub(super) fn close_compose(s: &mut Session, v: &Value) -> CmdResult {
     };
     s.let_go_compose();
     s.mail_tips.remove(&c.id);
+    // Its links go, but those a copy kept in Drafts carries; one being sent keeps them.
+    if !saved && !c.sending {
+        s.cloud_let_go(&c, true);
+    }
     if saved {
         s.notice("Saved in Drafts", false);
     }
@@ -675,6 +682,7 @@ pub(super) fn discard(s: &mut Session, _: &Value) -> CmdResult {
         s.mail_tips.remove(&c.id);
         if !c.sending {
             s.remove_saved_copies(c);
+            s.cloud_let_go(c, false);
         }
     }
     Ok(json!({"discarded": c.map(|c| c.id)}))

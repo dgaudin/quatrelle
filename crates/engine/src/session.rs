@@ -94,6 +94,7 @@ pub use writing::{
     NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
     Written, add_pictures, find_text_problem, group_entry, mail_tips_recipients, style_signature,
 };
+pub use writing::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare};
 pub use writing::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
@@ -568,6 +569,7 @@ pub struct Session {
     pub nextcloud: pim::NextcloudState,
     /// The Talk meetings on their way, made, changed and being deleted.
     pub talk: pim::TalkState,
+    pub cloud: CloudState,
     pub teams: pim::TeamsState,
     /// Talk's conversations (the Talk module).
     pub talk_chats: pim::TalkChats,

@@ -24,6 +24,7 @@ impl Session {
         self.load_templates();
         self.load_follow_ups();
         self.load_drafts_done();
+        self.load_cloud_unshares();
         if let Some(store) = &self.store {
             self.contacts = Contacts::load(store);
             match store.load_doc_strict::<Vec<(u64, MessageKey, Flag)>>(PENDING_MARKS) {

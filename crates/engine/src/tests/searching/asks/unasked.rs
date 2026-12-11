@@ -234,6 +234,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "compose.resizePicture",
             "compose.format",
             "compose.removeAttachment",
+            "compose.removeLink",
             "compose.hideRecipients",
             "compose.saveDraft",
             "compose.replace",
@@ -304,6 +305,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "works with the account's own servers and the calendars the user subscribed to (the Outbox sends only what the user queued): nothing of the mailbox goes anywhere else",
         &[
+            "cloud.list",
             "mail.sync",
             "folder.sync",
             "account.downloadAll",

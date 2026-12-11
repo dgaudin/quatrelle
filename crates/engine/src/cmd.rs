@@ -143,9 +143,10 @@ fn has_compose(s: &Session) -> Option<&'static str> {
     if s.compose.is_some() { None } else { Some("no message is being written") }
 }
 
-/// A message being written, from an account that can send it.
+/// A message being written, from an account that can send it, whose links and copies from
+/// Nextcloud have come.
 fn can_send_compose(s: &Session) -> Option<&'static str> {
-    has_compose(s).or_else(|| s.compose_send_block().map(crate::SendBlock::reason))
+    has_compose(s).or_else(|| s.compose.as_ref().and_then(|c| s.cloud_busy(c))).or_else(|| s.compose_send_block().map(crate::SendBlock::reason))
 }
 
 fn has_account(s: &Session) -> Option<&'static str> {
@@ -159,7 +160,8 @@ fn can_connect(s: &Session) -> Option<&'static str> {
 
 mod accounts;
 mod compose;
-pub(crate) use compose::write_file;
+pub use compose::ATTACH_MAX;
+pub(crate) use compose::{compose_size, write_file};
 mod files;
 pub use crate::session::pim::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
 pub use files::is_message_file;

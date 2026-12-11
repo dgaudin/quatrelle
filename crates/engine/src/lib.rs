@@ -76,6 +76,9 @@ pub use session::{
     search_folders::SearchFolder,
     text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
+// Files of the user's Nextcloud attached to a message.
+pub use cmd::ATTACH_MAX;
+pub use session::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare};
 // Calendar, People and Tasks on paper (upstream issue #329).
 pub use cmd::CalStyle;
 // My templates (upstream issue #327).
