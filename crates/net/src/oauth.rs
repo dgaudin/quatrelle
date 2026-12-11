@@ -273,8 +273,11 @@ pub(crate) fn token_request_within(p: &Provider, mut fields: Vec<(&str, String)>
     fields.push(("client_id", p.client_id.clone()));
     // The permissions wanted, each time: without them a personal Microsoft account's token
     // covered reading (IMAP) but not sending (SMTP refused it, 535 5.7.3). Google and Webex take
-    // none here.
-    if !matches!(p.id.as_str(), "google" | "webex") {
+    // none here. A refresh of an OpenID Connect token takes none either: RFC 6749 §6 — the scope
+    // asked for may not exceed the one granted, and a sign-in that fell back to non-lasting
+    // never got `offline_access`; omitted, the original scope stands.
+    let refreshing = fields.iter().any(|(k, v)| *k == "grant_type" && v == "refresh_token");
+    if !matches!(p.id.as_str(), "google" | "webex") && !(refreshing && p.id == "oidc") {
         fields.push(("scope", format!("{}{extra_scope}", p.scope)));
     }
     if let Some(s) = &p.client_secret {

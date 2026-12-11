@@ -99,8 +99,9 @@ old one and asks for a new one.
 
 What the administrator creates at the provider (Keycloak, Entra ID, grommunio's own, …):
 
-1. A **public client** (no secret): authorization code flow, **PKCE with S256** (Quatrelle
-   refuses a provider that doesn't offer it).
+1. A **public client** (no secret): authorization code flow, **PKCE with S256**, declared in `code_challenge_methods_supported` of the discovery
+   document (Quatrelle refuses a provider that doesn't declare it — the field absent, or
+   `plain` alone, is a refusal).
 2. Redirect URIs `http://127.0.0.1/` with **any port** (RFC 8252 lets loopback redirects use an
    ephemeral port; Quatrelle listens on `http://127.0.0.1:<port>/`).
 3. The **audience of the mail server** (grommunio's client id, say) among the audiences the access

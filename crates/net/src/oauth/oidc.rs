@@ -58,7 +58,8 @@ pub fn discover(issuer: &str) -> Result<Discovery> {
 
 /// Check a discovery document against the issuer it was asked for: the issuer it names, both
 /// endpoints over `https` (the tests' loopback excepted), the token endpoint on the issuer's own
-/// host, and PKCE S256 among the methods it supports when it says. Every refusal is said in
+/// host, and PKCE S256 declared in `code_challenge_methods_supported` (the field absent or
+/// `plain` alone is a refusal: Quatrelle never sends a challenge it could have sent as `plain`). Every refusal is said in
 /// words.
 pub(crate) fn checked(doc: &Value, issuer: &str) -> Result<Discovery> {
     let said = doc.get("issuer").and_then(Value::as_str).unwrap_or("");
@@ -238,7 +239,17 @@ mod tests {
 
     #[test]
     fn discovery_wants_s256() {
+        // The field absent: refused (the strict reading, tranchée: S256 must be declared).
         let f = start(Knobs { no_s256: true, ..Default::default() });
+        match discover(&issuer(&f)) {
+            Err(NetError::Auth(m)) => assert!(m.contains("S256"), "{m}"),
+            other => panic!("expected a refusal in words, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_provider_declaring_only_plain_is_refused() {
+        let f = start(Knobs { plain_only: true, ..Default::default() });
         match discover(&issuer(&f)) {
             Err(NetError::Auth(m)) => assert!(m.contains("S256"), "{m}"),
             other => panic!("expected a refusal in words, got {other:?}"),

@@ -28,6 +28,10 @@ pub(crate) struct Knobs {
     pub token_host: Option<String>,
     /// The discovery document says nothing about `code_challenge_methods_supported`.
     pub no_s256: bool,
+    /// The discovery document declares `plain` alone (no `S256`).
+    pub plain_only: bool,
+    /// A refresh grant that asks for `offline_access` in its scope is refused (`invalid_scope`).
+    pub refuse_refresh_offline: bool,
     /// The `email` claim of the ID token.
     pub email: String,
     /// The `nonce` claim of the ID token isn't the one asked for.
@@ -50,6 +54,8 @@ impl Default for Knobs {
             issuer_said: None,
             token_host: None,
             no_s256: false,
+            plain_only: false,
+            refuse_refresh_offline: false,
             email: EMAIL.to_string(),
             nonce_wrong: false,
             id_token_on_refresh: false,
@@ -133,7 +139,7 @@ impl State {
                     },
                 });
                 if !self.knobs.no_s256 {
-                    doc["code_challenge_methods_supported"] = json!(["S256"]);
+                    doc["code_challenge_methods_supported"] = json!([if self.knobs.plain_only { "plain" } else { "S256" }]);
                 }
                 (200, doc, None)
             }
@@ -180,6 +186,11 @@ impl State {
                         let asked = field(&text, "refresh_token").unwrap_or_default();
                         if self.knobs.refresh_refused || asked != self.refresh || asked.is_empty() {
                             return (400, json!({"error": "invalid_grant"}), None);
+                        }
+                        // RFC 6749 §6: a refresh may not ask for a scope that wasn't granted.
+                        let scope = field(&text, "scope").unwrap_or_default();
+                        if self.knobs.refuse_refresh_offline && scope.contains("offline_access") {
+                            return (400, json!({"error": "invalid_scope"}), None);
                         }
                         let email = self.knobs.refresh_email.clone().unwrap_or_else(|| self.knobs.email.clone());
                         let tokens = self.issue(&client, None, &email, self.knobs.id_token_on_refresh, base);

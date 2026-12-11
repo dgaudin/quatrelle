@@ -421,6 +421,28 @@ fn authorizations(f: &crate::fakes::fake_oidc::FakeOidc) -> usize {
     f.seen().iter().filter(|l| *l == "GET /realms/demo/auth").count()
 }
 
+/// A refresh of an OIDC token asks for no scope at all (RFC 6749 §6: not one the sign-in
+/// wasn't granted). The scenario: the sign-in fell back to non-lasting (`offline_access`
+/// refused) yet still got a refresh token; the worker builds the provider as lasting, so
+/// without the omission the refresh would ask for `offline_access` and a strict provider
+/// would answer `invalid_scope`.
+#[test]
+fn a_refresh_of_an_oidc_token_asks_for_no_scope() {
+    use crate::fakes::fake_oidc::{Knobs, start};
+    let f = start(Knobs { refuse_offline: Some("invalid_scope"), refuse_refresh_offline: true, ..Default::default() });
+    let acc = oidc_account(&f);
+    let mut b = browser();
+    let s = oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(20)).unwrap();
+    assert!(!s.lasting, "the fallback sign-in after the refusal");
+    let kept = s.tokens.refresh.clone().expect("the fake hands a refresh token even so");
+    // The refresh, with the provider built as the worker builds it for a connection (lasting):
+    // no scope may go, so the strict fake accepts it.
+    let d = oidc::discover(&format!("{}/realms/demo", f.base)).unwrap();
+    let p = oidc::oidc_provider(&d, crate::fakes::fake_oidc::CLIENT, true);
+    let t = refresh(&p, &kept).expect("accepted: no scope asked, no invalid_scope");
+    assert!(!t.access.is_empty() && t.access != s.tokens.access, "a fresh access token");
+}
+
 #[test]
 fn an_oidc_sign_in_keeps_a_lasting_refresh_token() {
     use crate::fakes::fake_oidc::{Knobs, start};
