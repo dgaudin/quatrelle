@@ -334,6 +334,9 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     let mut oauth = p::str(v, "oauth")
         .map(str::to_string)
         .or_else(|| (graph.is_some() && password.as_deref().is_none_or(str::is_empty)).then(|| "microsoft".to_string()));
+    if oidc_client_id.is_some() && oidc_issuer.is_none() {
+        return Err(CmdError::Params("`oidcIssuer` goes with `oidcClientId`".into()));
+    }
     if oidc_issuer.is_some() {
         if oidc_client_id.is_none() {
             return Err(CmdError::Params("`oidcClientId` goes with `oidcIssuer`".into()));
@@ -593,9 +596,10 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
         c.oauth_tenant = t;
     }
     // The organisation's own sign-in page: the pair says the mode. Both set: the account signs
-    // in on that page (`oauth` becomes `oidc`). Both null or empty: back to the password
-    // (`oauth` removed, the pair cleared — the sign-in kept is forgotten and the password asked
-    // again, `Session` does that). One alone: refused, a half pair signs in nowhere.
+    // in on that page (`oauth` becomes `oidc`). Both null or empty: an OIDC account goes back to
+    // its password (`oauth` removed, the pair cleared — the sign-in kept is forgotten and the
+    // password asked again, `Session` does that); any other provider keeps its mode. One alone:
+    // refused, a half pair signs in nowhere.
     let issuer = oidc_setting(v, "oidcIssuer", |s| {
         let t = quatrelle_model::oidc_issuer_typed(s);
         quatrelle_model::valid_oidc_issuer(&t).then_some(t)
@@ -611,7 +615,12 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
             (None, None) => {
                 c.oidc_issuer = None;
                 c.oidc_client_id = None;
-                c.oauth = None;
+                // Only an OIDC account goes back to its password: another provider (microsoft,
+                // google) keeps its mode, a script sending the two nulls must not turn the
+                // account into a password one that can no longer sign in.
+                if c.oauth.as_deref() == Some("oidc") {
+                    c.oauth = None;
+                }
             }
             _ => return Err(CmdError::Params("`oidcIssuer` and `oidcClientId` go together: both set, or both null".into())),
         },

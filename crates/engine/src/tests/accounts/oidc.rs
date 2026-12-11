@@ -172,3 +172,41 @@ fn account_check_carries_the_oidc_pair() {
     assert!(password.is_none(), "no password with an OIDC account");
     done(s);
 }
+
+/// A client ID without an issuer is refused on add, like an issuer without a client ID: the
+/// pair is both or neither.
+#[test]
+fn a_client_id_without_an_issuer_is_refused_on_add() {
+    let mut s = session("oidc-client-alone");
+    let e = s
+        .run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw", "oidcClientId": "quatrelle"}))
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("oidcIssuer"), "{e}");
+    assert!(s.accounts.iter().all(|a| a.config.email != "ana@example.org"), "not added");
+    done(s);
+}
+
+/// Two nulls on `account.update` switch an OIDC account back to its password, but leave any
+/// other provider alone: a script sending the two fields to a Microsoft or Google account
+/// must not turn it into a password account that can no longer sign in.
+#[test]
+fn nulls_only_clear_an_oidc_mode_not_any_other_provider() {
+    let mut s = session("oidc-nulls-keep-other-providers");
+    s.oauth_available = vec!["microsoft".into(), "google".into()];
+    for provider in ["microsoft", "google"] {
+        let id = s
+            .run("account.add", &json!({"email": format!("ana@{provider}.example.org"), "oauth": provider, "imapHost": "imap.example.org", "smtpHost": "smtp.example.org", "password": "pw"}))
+            .unwrap()["account"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        s.take_jobs();
+        assert_eq!(s.account(&id).unwrap().config.oauth.as_deref(), Some(provider));
+        s.run("account.update", &json!({"account": id, "oidcIssuer": null, "oidcClientId": null, "name": "Ana"})).unwrap();
+        let c = s.account(&id).unwrap().config.clone();
+        assert_eq!(c.oauth.as_deref(), Some(provider), "{provider} kept through nulls: {c:?}");
+        assert_eq!(c.oidc(), None, "no OIDC pair either way");
+    }
+    done(s);
+}
