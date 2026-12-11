@@ -58,12 +58,14 @@ fuzz_target!(|data: &[u8]| {
     for word in text.split_whitespace().take(8) {
         let _ = keymap::combo(word, key_name);
     }
-    let Ok((map, left_out)) = keymap::parse(&text, key_name, command) else { return };
+    // Half the inputs read as on Windows, whose system keeps Alt and a digit.
+    let system = if data.first().is_some_and(|b| b & 1 == 1) { keymap::WINDOWS_ALT_CODES } else { &[] };
+    let Ok((map, left_out)) = keymap::parse(&text, key_name, command, system) else { return };
     assert!(map.len() <= keymap::MOST);
     // Each entry is bound or left out; a key that begins two keys is left out alone too.
     assert!(left_out.len() <= keymap::MOST.saturating_mul(2).saturating_add(1));
     let check = |combo: &str, bound: &Bound| {
-        assert!(!keymap::WINDOWS_OWN.contains(&combo), "{combo}");
+        assert!(!keymap::WINDOWS_OWN.contains(&combo) && !system.contains(&combo), "{combo}");
         if let Bound::Run { id, params } = bound {
             assert!(!keymap::ASKED_FIRST.contains(id), "{id}");
             assert!(params.as_ref().is_none_or(|p| p.is_object() && p.get("permanent").is_none()));
