@@ -111,16 +111,30 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
 }
 
-/// A word that could be a token (a long run of base64url/base64/JWT characters): masked in the
-/// log, where a hostile server could have reflected the `Bearer` it was sent. Shown in the
-/// window as the server said it, only logged masked.
-fn token_like(word: &str) -> bool {
-    word.len() >= 20 && word.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'=' | b'.'))
+/// Whether a run of base64url/base64/JWT characters could be a token: long enough not to be a
+/// word of the refusal (20), or shorter but carrying a digit (12), which no message word does.
+/// Masked in the log, where a hostile server could have reflected the `Bearer` it was sent; shown
+/// in the window as the server said it, only logged masked.
+fn token_like(run: &str) -> bool {
+    run.len() >= 20 || (run.len() >= 12 && run.bytes().any(|b| b.is_ascii_digit()))
 }
 
-/// The server's words with any token-looking word masked, for the log.
+/// The server's words with any token-looking run masked, for the log. A run counts wherever it
+/// sits — between quotes, followed by a comma or a semicolon — not only as a whole word.
 fn masked(said: &str) -> String {
-    said.split_whitespace().map(|w| if token_like(w) { "<redacted>" } else { w }).collect::<Vec<_>>().join(" ").chars().take(300).collect()
+    let mut out = String::with_capacity(said.len().min(320));
+    let mut run = String::new();
+    for c in said.chars() {
+        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '=' | '.') {
+            run.push(c);
+        } else {
+            out.push_str(if token_like(&run) { "<redacted>" } else { &run });
+            run.clear();
+            out.push(c);
+        }
+    }
+    out.push_str(if token_like(&run) { "<redacted>" } else { &run });
+    out.chars().take(300).collect()
 }
 
 /// A refusal's words as they're shown: without the error number a server may put before them
@@ -221,6 +235,16 @@ mod tests {
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("<redacted>")), "masked in the log: {lines:?}");
         assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
+        // Between quotes, followed by a comma: the run counts wherever it sits.
+        plain_words(&format!("E-3499: denied for \"{token}\", try again"));
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("denied for \"<redacted>\", try again")), "punctuated token masked: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains(token)), "{lines:?}");
+        // A shorter run with a digit in it (12+): no message word carries one.
+        plain_words("E-3499: code Ab12Cd34Ef56Gh here");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("code <redacted> here")), "short token with a digit masked: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains("Ab12Cd34Ef56Gh")), "{lines:?}");
         // A plain sentence is logged whole.
         plain_words("E-3499: the folder is full");
         let lines = tap.lines();
