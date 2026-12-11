@@ -110,7 +110,7 @@ fn the_account_settings_switch_to_and_from_oidc() {
     e.oidc = false;
     let p = e.params();
     assert!(p["oidcIssuer"].is_null() && p["oidcClientId"].is_null(), "the unchecked page goes as nulls: {p}");
-    assert!(e.sign_in_changed(), "unchecking is a sign-in change too: Save checks");
+    assert!(!e.sign_in_changed(), "leaving the page is saved as it is: the Start without a password asks for it");
     a.act(crate::Action::Submit("account.update", p));
     let c = a.session.account(&id).unwrap().config.clone();
     assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password, pair cleared");
@@ -144,4 +144,82 @@ fn an_agent_asking_to_set_an_issuer_names_it() {
     assert!(ask.all_said, "every param said: {:?}", ask.about);
     assert!(a.agent_withdraw(t));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Leaving the organisation's page by unchecking it in the account's settings saves as it is:
+/// the real Save button submits `account.update` (no `account.check` — the form has no password
+/// field for one), the account is a password one again, and a Start with no password asks for
+/// it. Changing the Exchange address (or the user name, the User-Agent) of a page account still
+/// checks before saving.
+#[test]
+fn unchecking_the_page_saves_without_a_check_and_an_address_change_still_checks() {
+    const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+    let (mut a, dir) = app("oidc-uncheck-save");
+    let ctx = egui::Context::default();
+    let id = a.session.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.session.take_jobs();
+    a.session
+        .run("account.update", &json!({"account": id, "oidcIssuer": "https://auth.example.org/realms/mail", "oidcClientId": "quatrelle"}))
+        .unwrap();
+    a.session.take_jobs();
+    let config = a.session.account(&id).unwrap().config.clone();
+    assert_eq!(config.oauth.as_deref(), Some("oidc"), "on the page");
+    // The settings, the page unchecked, then the real Save button.
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&config) else { panic!("the server settings") };
+    assert!(e.oidc);
+    e.oidc = false;
+    a.ui.dialog = Some(Dialog::EditAccount(e));
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let before = a.session.account_check().map(|c| c.check);
+    let save = settled_text_at(&ctx, &mut a, "Save", SIZE).expect("the Save button");
+    click_at(&ctx, &mut a, save, 1, SIZE);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(a.session.account_check().map(|c| c.check), before, "no check on leaving the page: Save saved");
+    assert!(a.ui.dialog.is_none(), "the window closed: saved, not checked");
+    let c = a.session.account(&id).unwrap().config.clone();
+    assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password, pair cleared");
+    // (The ForgetSignIn + Start-without-password jobs of the switch are asserted at the engine
+    // level, in an_ews_account_switches_from_password_to_oidc_and_back: the app drains the jobs
+    // between frames here.)
+    // The Exchange address changed on a page account: Save checks before saving.
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&c) else { panic!() };
+    assert!(!e.oidc, "a password account now");
+    e.oidc = true;
+    e.oidc_issuer = "https://auth.example.org/realms/mail".into();
+    e.oidc_client_id = "quatrelle".into();
+    assert!(e.sign_in_changed(), "entering the page is still a sign-in change: Save checks");
+    // Now on the page: only the Exchange address changes, Save checks again (the EWS probe runs).
+    a.session
+        .run("account.update", &json!({"account": id, "oidcIssuer": "https://auth.example.org/realms/mail", "oidcClientId": "quatrelle"}))
+        .unwrap();
+    a.session.take_jobs();
+    let c = a.session.account(&id).unwrap().config.clone();
+    assert_eq!(c.oauth.as_deref(), Some("oidc"));
+    let Dialog::EditAccount(mut e) = Dialog::edit_account(&c) else { panic!() };
+    assert!(e.oidc && !e.sign_in_changed());
+    e.ews = Some("other.example.org".into());
+    assert!(e.sign_in_changed(), "the Exchange address changed on a page account");
+    a.ui.dialog = Some(Dialog::EditAccount(e));
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let before = a.session.account_check().map(|c| c.check);
+    press_save(&ctx, &mut a, SIZE);
+    frame(&ctx, &mut a, vec![]);
+    assert_ne!(a.session.account_check().map(|c| c.check), before, "Save checked the new address");
+    assert!(a.session.account_check().is_some_and(|c| !c.done()), "a check is running");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Press the dialog's Save button at `size`.
+fn press_save(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
+    let at = settled_text_at(ctx, a, "Save", size).expect("the Save button");
+    click_at(ctx, a, at, 1, size);
 }

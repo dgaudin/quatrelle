@@ -399,9 +399,13 @@ impl EditForm {
     }
 
     /// Whether Save has its servers or how they're signed in to to check: not when only its name,
-    /// root folder or how long POP keeps mail changed, nor when it signs in through the browser.
+    /// root folder or how long POP keeps mail changed. Leaving the organisation's page isn't
+    /// checked either — the form has no password field, the Start without one asks for it — but
+    /// entering the page, changing it while on it, or changing another server setting (the
+    /// Exchange address, the user name, the User-Agent) of a page account is.
     pub(crate) fn sign_in_changed(&self) -> bool {
-        let sign_in = |p: &serde_json::Value| {
+        // Without the settings that don't sign in: the name, the root folder, how long POP keeps mail.
+        let servers = |p: &serde_json::Value| {
             let mut p = p.clone();
             if let Some(o) = p.as_object_mut() {
                 for key in ["name", "rootFolder", "popDelete", "popKeepDays", "popDeleteWithTrash"] {
@@ -410,13 +414,36 @@ impl EditForm {
             }
             p
         };
+        // The same, and the page pair aside, judged on its own below.
+        let rest = |p: &serde_json::Value| {
+            let mut p = servers(p);
+            if let Some(o) = p.as_object_mut() {
+                o.remove("oidcIssuer");
+                o.remove("oidcClientId");
+            }
+            p
+        };
+        let pair = |p: &serde_json::Value| (p.get("oidcIssuer").cloned(), p.get("oidcClientId").cloned());
+        let set = |v: &Option<serde_json::Value>| v.as_ref().is_some_and(|v| !v.is_null());
+        let cur = self.server_params();
+        let (cur_pair, orig_pair) = (pair(&cur), pair(&self.original));
         if self.oauth.is_none() {
-            return sign_in(&self.server_params()) != sign_in(&self.original);
+            return servers(&cur) != servers(&self.original);
         }
-        // Already signing in through a page: what's checked is a change of the page choice (the
-        // browser sign-in is the check) — the pair as the params carry it.
-        let oidc_state = |p: &serde_json::Value| (p.get("oidcIssuer").cloned(), p.get("oidcClientId").cloned());
-        oidc_state(&self.server_params()) != oidc_state(&self.original)
+        // Already signing in through a page.
+        let (cur_set, orig_set) = (set(&cur_pair.0) && set(&cur_pair.1), set(&orig_pair.0) && set(&orig_pair.1));
+        if cur_set && orig_set {
+            // Still on a page: a change of the page itself is checked (the browser sign-in is),
+            // and so is any other server setting of the page account.
+            return cur_pair != orig_pair || rest(&cur) != rest(&self.original);
+        }
+        if cur_set != orig_set {
+            // Entering the page: checked. Leaving it: saved as it is — unless another server
+            // setting changed at the same time, which is then checked too.
+            return cur_set || rest(&cur) != rest(&self.original);
+        }
+        // No page either way: the other server settings are checked too.
+        rest(&cur) != rest(&self.original)
     }
 
     pub(crate) fn server_params(&self) -> serde_json::Value {
