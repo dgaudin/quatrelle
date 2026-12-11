@@ -195,7 +195,10 @@ fn what_the_worker_says_saved_is_taken_only_where_it_was_asked() {
         assert!(s.take_talk_file_error().is_some(), "{bad}");
     }
     // A save to a place said saved to another: refused.
-    let n = ask(&mut s, Some("/tmp/chosen-by-the-user.pdf"));
+    // Full paths on every system: "/tmp/…" isn't one on Windows.
+    let tmp = std::env::temp_dir();
+    let chosen = tmp.join("chosen-by-the-user.pdf").to_string_lossy().into_owned();
+    let n = ask(&mut s, Some(&chosen));
     downloaded(&mut s, n, Ok("/etc/cron.d/evil".into()));
     assert!(s.take_talk_saved().is_none());
     assert!(s.take_talk_file_error().is_some());
@@ -209,9 +212,9 @@ fn what_the_worker_says_saved_is_taken_only_where_it_was_asked() {
     assert!(s.take_talk_saved().is_none(), "answered already");
     // Too many at once.
     for i in 0..8 {
-        let p = json!({"message": "7", "attachment": "9", "to": format!("/tmp/q-{i}.pdf")});
+        let p = json!({"message": "7", "attachment": "9", "to": tmp.join(format!("q-{i}.pdf")).to_string_lossy()});
         s.run("talk.download", &p).unwrap();
     }
-    assert!(s.run("talk.download", &json!({"message": "7", "attachment": "9", "to": "/tmp/q-9.pdf"})).is_err());
+    assert!(s.run("talk.download", &json!({"message": "7", "attachment": "9", "to": tmp.join("q-9.pdf").to_string_lossy()})).is_err());
     done(s);
 }
