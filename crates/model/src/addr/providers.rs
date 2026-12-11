@@ -68,24 +68,59 @@ pub fn valid_oauth_client_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
 }
 
+/// Whether the loopback may be an issuer at all: only this crate's own tests, and builds with
+/// the `oidc-loopback` feature on (the net crate's tests, whose in-memory provider serves on
+/// 127.0.0.1 — a dev-dependency only). A production build never enables it: only https issuers.
+fn loopback_issuer_allowed() -> bool {
+    cfg!(test) || cfg!(feature = "oidc-loopback")
+}
+
 /// Whether this could be an OpenID Connect issuer: an https URL of 8 to 512 bytes, with no
-/// user info in its authority and no query or fragment in it. The one exception is the loopback
-/// (`http://127.0.0.1:<port>`), where the tests' in-memory providers serve: a real issuer is
-/// never there, and one there could only talk to this computer — discovery still checks the
-/// document against it and the ID token against the account.
+/// user info in its authority, no query or fragment, and a real port when it names one. The one
+/// exception outside production builds is the loopback (`http://127.0.0.1:<port>`, port a real
+/// one), where the tests' in-memory providers serve: a real issuer is never there, and one there
+/// could only talk to this computer — discovery still checks the document against it and the ID
+/// token against the account.
+///
+/// # Examples
+///
+/// What a build without the `oidc-loopback` feature sees — that is, any production build
+/// (doc tests compile the library without `cfg(test)`, so this runs strict unless the feature
+/// is on, as it is in the net crate's tests):
+///
+/// ```
+/// # #[cfg(not(feature = "oidc-loopback"))] {
+/// assert!(quatrelle_model::valid_oidc_issuer("https://auth.example.org/realms/demo"));
+/// assert!(!quatrelle_model::valid_oidc_issuer("http://127.0.0.1:8080/realms/demo"));
+/// assert!(!quatrelle_model::valid_oidc_issuer("http://127.0.0.1:abc/realms/demo"));
+/// # }
+/// ```
 pub fn valid_oidc_issuer(s: &str) -> bool {
     if s.len() < 8 || s.len() > 512 || s.contains(['?', '#']) {
         return false;
     }
-    let rest = if let Some(r) = s.strip_prefix("https://") {
-        r
-    } else if let Some(r) = s.strip_prefix("http://127.0.0.1:") {
-        r
+    let (rest, loopback) = if let Some(r) = s.strip_prefix("https://") {
+        (r, false)
+    } else if loopback_issuer_allowed()
+        && let Some(r) = s.strip_prefix("http://127.0.0.1:")
+    {
+        (r, true)
     } else {
         return false;
     };
     let authority = rest.split('/').next().unwrap_or_default();
-    !authority.is_empty() && !authority.contains('@')
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    if loopback {
+        // The loopback's authority is its port: a real one.
+        return authority.bytes().all(|b| b.is_ascii_digit()) && authority.parse::<u16>().is_ok_and(|p| p > 0);
+    }
+    // An explicit port, when there is one, is a real one too.
+    match authority.split_once(':') {
+        Some((host, port)) => !host.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0),
+        None => true,
+    }
 }
 
 /// An OpenID Connect issuer as the user typed it: surrounding whitespace gone, and one

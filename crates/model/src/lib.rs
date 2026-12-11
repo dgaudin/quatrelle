@@ -836,8 +836,12 @@ mod tests {
         // Two slashes keep one: discovery (not this check) refuses the issuer then.
         assert_eq!(oidc_issuer_typed("https://auth.example.org//").trim_end_matches('/'), "https://auth.example.org");
         // The loopback is the tests' allowance (a real issuer is never there); localhost by name
-        // isn't.
+        // isn't. A port, when there is one, is a real one — in every build, tests included.
         assert!(valid_oidc_issuer("http://127.0.0.1:8080/realms/demo"));
+        assert!(valid_oidc_issuer("https://auth.example.org:8443/realms/demo"));
+        assert!(!valid_oidc_issuer("http://127.0.0.1:abc/realms/demo"));
+        assert!(!valid_oidc_issuer("http://127.0.0.1:0/realms/demo"));
+        assert!(!valid_oidc_issuer("https://auth.example.org:abc/realms/demo"));
         assert!(!valid_oidc_issuer("http://localhost/realms/demo"));
         assert!(!valid_oidc_issuer("http://127.0.0.1.evil.example/realms/demo"));
     }

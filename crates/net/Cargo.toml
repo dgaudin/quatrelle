@@ -78,3 +78,6 @@ fakes = []
 # The S/MIME round trip reads the test certificates (PEM).
 der = { version = "0.7", features = ["pem"] }
 proptest = "1"
+# The in-memory OIDC provider serves on the loopback: the model lets a loopback issuer through
+# only with this feature, on for these tests alone.
+quatrelle-model = { workspace = true, features = ["oidc-loopback"] }

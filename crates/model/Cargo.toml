@@ -18,6 +18,12 @@ jiff = { workspace = true }
 jiff-tzdb = { workspace = true }
 psl = { workspace = true }
 
+[features]
+# The tests' in-memory OIDC provider serves on the loopback: the net crate's tests turn this on
+# (a dev-dependency only), so AccountConfig::oidc() accepts http://127.0.0.1:<port> there.
+# A production build never enables it: only https issuers.
+oidc-loopback = []
+
 [dev-dependencies]
 # Property tests of the round trips (tests/properties.rs).
 proptest = "1"
