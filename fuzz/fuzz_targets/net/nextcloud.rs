@@ -6,12 +6,15 @@
 //! (401 a sign-in to make again, else its words on one line). Neither the app password nor the
 //! poll token ever shows in a log. The same bytes as text: a server's address as it is typed or
 //! read from a file (kept as https, of its own origin, kept again unchanged, its app password's
-//! name the same) and a Talk link (its origin the link's, its token a token).
+//! name the same) and a Talk link (its origin the link's, its token a token). The bytes as a
+//! folder's listing (WebDAV's `PROPFIND`): at most `MAX_ENTRIES` entries, each a plain path right
+//! in the folder listed, its name shown safely, folders first.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use quatrelle_model::job::cloud::MAX_ENTRIES;
 use quatrelle_model::{NextcloudError, nextcloud_secret, same_origin, talk_link_parts, valid_nextcloud_base, valid_talk_token};
-use quatrelle_net::nextcloud::{login_answer_of, login_flow_of, ocs_data, refusal_of};
+use quatrelle_net::nextcloud::{listing_of, login_answer_of, login_flow_of, ocs_data, refusal_of};
 
 /// The servers the answers are read for, the first byte choosing.
 const BASES: [&str; 3] = ["https://cloud.example.org", "https://example.org/nextcloud", "https://[::1]:8443"];
@@ -65,6 +68,22 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
+    // A listing, under the user's files of the base's own path, of the root or of a folder.
+    let under = base.split_once("://").and_then(|(_, rest)| rest.find('/').and_then(|at| rest.get(at..))).unwrap_or_default();
+    let root = format!("{under}/remote.php/dav/files/ana");
+    let folder = if data.get(1).copied().unwrap_or_default() % 2 == 0 { "/" } else { "/Documents" };
+    let listing = listing_of(&String::from_utf8_lossy(body), &root, folder);
+    assert_eq!(listing.path, folder);
+    assert!(listing.entries.len() <= MAX_ENTRIES && (!listing.more || listing.entries.len() == MAX_ENTRIES));
+    for entry in &listing.entries {
+        let (parent, last) = entry.path.rsplit_once('/').unwrap_or_default();
+        assert_eq!(if parent.is_empty() { "/" } else { parent }, folder, "{:?}", entry.path);
+        assert!(!last.is_empty() && last.len() <= 255 && last != "." && last != ".." && !last.contains('\\'), "{:?}", entry.path);
+        assert!(!entry.path.chars().any(char::is_control), "{:?}", entry.path);
+        assert!(!entry.name.is_empty(), "{:?}", entry.path);
+        assert!(!entry.name.chars().any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')), "{:?}", entry.name);
+    }
+    assert!(listing.entries.windows(2).all(|w| w[0].folder >= w[1].folder), "folders first");
     let status = status_of(data);
     match refusal_of(status, body) {
         NextcloudError::SignIn => assert_eq!(status, 401),

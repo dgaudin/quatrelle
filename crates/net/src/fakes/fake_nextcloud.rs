@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::imap::base64;
 use crate::oauth::unpct;
 
+mod cloud;
 mod talk;
 mod webdav;
 
@@ -133,6 +134,9 @@ pub struct Data {
     pub user_id: Option<String>,
     /// Headers the answer to the request being served carries besides the usual ones.
     pub headers_out: Vec<(String, String)>,
+    /// The path the server is installed under (`/nextcloud`), empty at the host's root: every
+    /// request's path starts with it, and so does every address it gives.
+    pub under: String,
 }
 
 /// Who a request comes from.
@@ -201,6 +205,7 @@ impl Data {
         });
         self.headers_out.clear();
         let path = target.split('?').next().unwrap_or_default();
+        let path = if self.under.is_empty() { path } else { path.strip_prefix(self.under.as_str()).unwrap_or(path) };
         if let Ok(v) = serde_json::from_slice::<Value>(body) {
             self.bodies.push(v);
         }
@@ -217,7 +222,7 @@ impl Data {
             if self.who(get("Authorization")) != Who::App {
                 return (401, Value::Null);
             }
-            return self.files_call(method, path, body);
+            return self.files_call(method, path, get("Depth"), body);
         }
         if !path.starts_with("/ocs/v2.php/") {
             return (404, json!({"message": "Page not found"}));

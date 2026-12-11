@@ -63,12 +63,17 @@ pub(crate) fn dav_segments(path: &str) -> Result<Vec<&str>, NextcloudError> {
 }
 
 impl Nextcloud {
-    /// The address of `path` among the user's files.
-    fn dav_url(&self, path: &str) -> Result<String, NextcloudError> {
+    /// The address of the user's files (`<base>/remote.php/dav/files/<user>`, no trailing slash).
+    pub(super) fn dav_root(&self) -> Result<String, NextcloudError> {
         let (login, _) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
         // The user's own id names their files; the login does only until it is known.
         let user = self.user_id.as_deref().unwrap_or(login);
-        let mut url = format!("{}/remote.php/dav/files/{}", self.base, pct(user));
+        Ok(format!("{}/remote.php/dav/files/{}", self.base, pct(user)))
+    }
+
+    /// The address of `path` among the user's files.
+    pub(super) fn dav_url(&self, path: &str) -> Result<String, NextcloudError> {
+        let mut url = self.dav_root()?;
         for segment in dav_segments(path)? {
             url.push('/');
             url.push_str(&pct(segment));
@@ -77,7 +82,7 @@ impl Nextcloud {
     }
 
     /// A request to the user's files, signed in; `within` is the time it may take.
-    fn dav_request(&self, method: &str, url: &str, max: usize) -> Result<Request, NextcloudError> {
+    pub(super) fn dav_request(&self, method: &str, url: &str, max: usize) -> Result<Request, NextcloudError> {
         let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
         let mut req = Request::get(url, max).header("Authorization", &basic(login, password));
         req.method = method.into();
@@ -340,7 +345,7 @@ fn failed_download(e: &NetError) -> NextcloudError {
 /// Why the user's files said no: 401 a sign-in to make again, 404 a file that isn't there, 413 too
 /// big, 507 no room, 429 and 503 busy; the rest by status (a WebDAV answer is XML: none of its
 /// words are kept).
-fn dav_error(r: &Response) -> NextcloudError {
+pub(super) fn dav_error(r: &Response) -> NextcloudError {
     match r.status {
         401 => NextcloudError::SignIn,
         413 => NextcloudError::TooBig,

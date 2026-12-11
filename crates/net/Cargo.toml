@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 quatrelle-model = { workspace = true }
 quatrelle-mime = { workspace = true }
+# The RFC 5322 date reader `quatrelle-mime` reads `Date:` with, for WebDAV's `getlastmodified`.
+mail-parser = { workspace = true }
 quatrelle-smime = { workspace = true }
 quatrelle-pgp = { workspace = true }
 quatrelle-keys = { workspace = true }

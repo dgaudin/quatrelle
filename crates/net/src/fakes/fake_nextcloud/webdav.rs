@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The fake Nextcloud's files: the user's folders and files over WebDAV
-//! (`/remote.php/dav/files/ana/…`: `PROPFIND` of one name, `MKCOL`, `PUT` that never replaces,
-//! `GET`), and the share of a file in a Talk conversation (`shareType=10`). Contents are text
-//! (the fake answers in strings). Every request is in the log like any other.
+//! (`/remote.php/dav/files/ana/…`: `PROPFIND` of one name, or of a folder's entries with
+//! `Depth: 1` (`cloud.rs`), `MKCOL`, `PUT` that never replaces, `GET`), and the share of a file in
+//! a Talk conversation (`shareType=10`). Contents are text (the fake answers in strings). Every
+//! request is in the log like any other.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,6 +21,8 @@ pub struct Files {
     pub shares: Vec<(String, String, String)>,
     /// The next `PUT` is answered with this status, nothing kept.
     pub refuse_put: Option<u16>,
+    /// The permissions of a folder or file (`oc:permissions`), by path; `RGDNVW` when not set.
+    pub perms: BTreeMap<String, String>,
 }
 
 /// The path every call to the user's files starts with.
@@ -31,8 +34,9 @@ impl Data {
         path.starts_with(FILES)
     }
 
-    /// A call to the user's files: `rest` is the path after `/remote.php/dav/files/ana`, decoded.
-    pub(super) fn files_call(&mut self, method: &str, path: &str, body: &[u8]) -> (u16, Value) {
+    /// A call to the user's files: `rest` is the path after `/remote.php/dav/files/ana`, decoded;
+    /// `depth` the request's `Depth`.
+    pub(super) fn files_call(&mut self, method: &str, path: &str, depth: Option<&str>, body: &[u8]) -> (u16, Value) {
         let Some(rest) = path.strip_prefix(FILES).and_then(|r| r.split_once('/')) else {
             return (404, Value::Null);
         };
@@ -44,6 +48,7 @@ impl Data {
         let parent = place.rsplit_once('/').map_or("", |(p, _)| p).to_string();
         let parent_there = parent.is_empty() || self.dav.folders.contains(&parent);
         match method {
+            "PROPFIND" if depth == Some("1") => self.entries(&place),
             "PROPFIND" => {
                 if self.dav.folders.contains(&place) || self.dav.files.contains_key(&place) {
                     (207, Value::String("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"/>".into()))
