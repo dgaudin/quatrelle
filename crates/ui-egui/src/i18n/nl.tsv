@@ -3480,3 +3480,27 @@ kind	Home	Privé
 	protected by a password	beveiligd met een wachtwoord
 	{day}/{month}/{year}	{day}-{month}-{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle kon deze map niet bij Nextcloud opvragen.
+	uploading the file…	bestand wordt geüpload…
+	making the link…	koppeling wordt gemaakt…
+	link not checked	koppeling niet gecontroleerd
+	failed: {why}	mislukt: {why}
+	link · can edit	koppeling · mag bewerken
+	link · read only	koppeling · alleen lezen
+	expires {date}	verloopt op {date}
+	This link is gone	Deze koppeling bestaat niet meer
+	The server didn't keep the limits asked of this link, so it was taken off	De server hield zich niet aan de grenzen die voor deze koppeling gevraagd zijn, dus is ze verwijderd
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	De server hield zich niet aan de grenzen die voor deze koppeling gevraagd zijn, en ze kon niet worden verwijderd: verwijder ze in Nextcloud
+	This isn't the link Quatrelle made	Dit is niet de koppeling die Quatrelle maakte
+	The server put the file where Quatrelle can't link it	De server zette het bestand waar Quatrelle het niet kan koppelen
+	links are being made	er worden koppelingen gemaakt
+	files from Nextcloud are being attached	er worden bestanden uit Nextcloud bijgevoegd
+	Link Rights…	Rechten van de koppeling…
+	Attach a Copy Instead	In plaats daarvan een kopie bijvoegen
+	Try Again	Opnieuw proberen
+	Share a Link Instead	In plaats daarvan een koppeling delen
+	This file is too big to attach	Dit bestand is te groot om bij te voegen
+	{name} is {size}, more than the {max} a message carries.	{name} is {size}, meer dan de {max} die een bericht meeneemt.
+	With {name} ({size}), the message would carry more than {max}.	Met {name} ({size}) zou het bericht groter worden dan {max}.
+	Put it on your Nextcloud and attach a link to it?	Op je Nextcloud zetten en er een koppeling naar bijvoegen?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Het is groter dan wat Quatrelle op Nextcloud zet ({max}).
+	Upload and Share a Link	Uploaden en een koppeling delen

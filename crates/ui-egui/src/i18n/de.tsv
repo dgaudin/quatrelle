@@ -3482,3 +3482,27 @@ kind	Home	Privat
 	protected by a password	mit Passwort geschützt
 	{day}/{month}/{year}	{day}.{month}.{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle konnte diesen Ordner nicht bei Nextcloud anfragen.
+	uploading the file…	Datei wird hochgeladen…
+	making the link…	Link wird erstellt…
+	link not checked	Link nicht geprüft
+	failed: {why}	fehlgeschlagen: {why}
+	link · can edit	Link · darf bearbeiten
+	link · read only	Link · nur lesen
+	expires {date}	läuft ab am {date}
+	This link is gone	Dieser Link existiert nicht mehr
+	The server didn't keep the limits asked of this link, so it was taken off	Der Server hat die für diesen Link verlangten Grenzen nicht eingehalten, daher wurde er entfernt
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	Der Server hat die für diesen Link verlangten Grenzen nicht eingehalten, und er konnte nicht entfernt werden: Entfernen Sie ihn in Nextcloud
+	This isn't the link Quatrelle made	Das ist nicht der Link, den Quatrelle erstellt hat
+	The server put the file where Quatrelle can't link it	Der Server hat die Datei an einem Ort abgelegt, an dem Quatrelle sie nicht verlinken kann
+	links are being made	Links werden erstellt
+	files from Nextcloud are being attached	Dateien aus Nextcloud werden angehängt
+	Link Rights…	Linkrechte…
+	Attach a Copy Instead	Stattdessen eine Kopie anhängen
+	Try Again	Erneut versuchen
+	Share a Link Instead	Stattdessen einen Link teilen
+	This file is too big to attach	Diese Datei ist zu groß zum Anhängen
+	{name} is {size}, more than the {max} a message carries.	{name} ist {size} groß, mehr als die {max}, die eine Nachricht fasst.
+	With {name} ({size}), the message would carry more than {max}.	Mit {name} ({size}) wäre die Nachricht größer als {max}.
+	Put it on your Nextcloud and attach a link to it?	In Ihrer Nextcloud ablegen und einen Link darauf anhängen?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Sie ist größer als das, was Quatrelle in Nextcloud ablegt ({max}).
+	Upload and Share a Link	Hochladen und Link teilen

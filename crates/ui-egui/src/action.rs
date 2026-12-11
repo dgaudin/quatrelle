@@ -90,6 +90,11 @@ pub enum Action {
     AttachItem(quatrelle_engine::ItemKind),
     /// Attach File › Browse Nextcloud: the window over the user's own Nextcloud.
     CloudBrowse,
+    /// Files of this computer for the message being written (dropped, or picked by Attach
+    /// File): attached, or one too big offered as a link to Nextcloud.
+    AttachPaths(Vec<std::path::PathBuf>),
+    /// The rights of the message's link (its number), in their window.
+    LinkRights(u64),
     FocusSearch,
     /// Open the reading pane's find bar (More actions › Find in message).
     FindInMessage,

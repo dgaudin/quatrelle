@@ -3481,3 +3481,27 @@ kind	Home	집
 	protected by a password	암호로 보호됨
 	{day}/{month}/{year}	{year}. {month}. {day}.
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle이 Nextcloud에 이 폴더를 요청하지 못했습니다.
+	uploading the file…	파일 업로드 중…
+	making the link…	링크 만드는 중…
+	link not checked	링크 확인 안 됨
+	failed: {why}	실패: {why}
+	link · can edit	링크 · 편집 가능
+	link · read only	링크 · 읽기 전용
+	expires {date}	{date}에 만료
+	This link is gone	이 링크는 더 이상 없습니다
+	The server didn't keep the limits asked of this link, so it was taken off	서버가 이 링크에 요청한 제한을 지키지 않아 링크를 삭제했습니다
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	서버가 이 링크에 요청한 제한을 지키지 않았고 링크를 삭제할 수 없었습니다: Nextcloud에서 삭제하세요
+	This isn't the link Quatrelle made	Quatrelle이 만든 링크가 아닙니다
+	The server put the file where Quatrelle can't link it	서버가 Quatrelle이 링크할 수 없는 곳에 파일을 두었습니다
+	links are being made	링크를 만드는 중입니다
+	files from Nextcloud are being attached	Nextcloud의 파일을 첨부하는 중입니다
+	Link Rights…	링크 권한…
+	Attach a Copy Instead	대신 사본 첨부
+	Try Again	다시 시도
+	Share a Link Instead	대신 링크 공유
+	This file is too big to attach	이 파일은 너무 커서 첨부할 수 없습니다
+	{name} is {size}, more than the {max} a message carries.	{name}의 크기는 {size}로, 메시지 한도 {max}보다 큽니다.
+	With {name} ({size}), the message would carry more than {max}.	{name}({size})을 넣으면 메시지가 {max}를 넘습니다.
+	Put it on your Nextcloud and attach a link to it?	Nextcloud에 올리고 링크를 첨부할까요?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Quatrelle이 Nextcloud에 올리는 한도({max})보다 큽니다.
+	Upload and Share a Link	업로드하고 링크 공유

@@ -3483,3 +3483,27 @@ kind	Home	Домашний
 	protected by a password	защищено паролем
 	{day}/{month}/{year}	{day}.{month}.{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle не смог запросить эту папку у Nextcloud.
+	uploading the file…	загрузка файла…
+	making the link…	создание ссылки…
+	link not checked	ссылка не проверена
+	failed: {why}	ошибка: {why}
+	link · can edit	ссылка · можно изменять
+	link · read only	ссылка · только чтение
+	expires {date}	истекает {date}
+	This link is gone	Этой ссылки больше нет
+	The server didn't keep the limits asked of this link, so it was taken off	Сервер не соблюл ограничения, заданные для этой ссылки, поэтому она удалена
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	Сервер не соблюл ограничения, заданные для этой ссылки, и её не удалось удалить: удалите её в Nextcloud
+	This isn't the link Quatrelle made	Это не та ссылка, которую создал Quatrelle
+	The server put the file where Quatrelle can't link it	Сервер поместил файл туда, где Quatrelle не может дать на него ссылку
+	links are being made	создаются ссылки
+	files from Nextcloud are being attached	прикрепляются файлы из Nextcloud
+	Link Rights…	Права ссылки…
+	Attach a Copy Instead	Прикрепить копию вместо ссылки
+	Try Again	Повторить
+	Share a Link Instead	Поделиться ссылкой вместо файла
+	This file is too big to attach	Этот файл слишком велик для вложения
+	{name} is {size}, more than the {max} a message carries.	{name}: {size}, больше {max}, допустимых для сообщения.
+	With {name} ({size}), the message would carry more than {max}.	С {name} ({size}) сообщение превысит {max}.
+	Put it on your Nextcloud and attach a link to it?	Загрузить его в ваш Nextcloud и прикрепить ссылку на него?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Он больше того, что Quatrelle загружает в Nextcloud ({max}).
+	Upload and Share a Link	Загрузить и поделиться ссылкой

@@ -408,6 +408,8 @@ pub enum Dialog {
     CloudFiles(Box<CloudForm>),
     /// A link's rights and password, from its piece in the message.
     LinkRights(Box<RightsForm>),
+    /// A file of this computer too big for the message, offered as a link to Nextcloud.
+    BigFile(BigFileForm),
 }
 
 impl Dialog {
@@ -484,6 +486,7 @@ impl Dialog {
                 | Dialog::Templates(_)
                 | Dialog::CloudFiles(_)
                 | Dialog::LinkRights(_)
+                | Dialog::BigFile(_)
                 | Dialog::RiskyComposeAttachment { .. }
         ) || matches!(self, Dialog::Signature(f) if f.insert)
             || matches!(self, Dialog::FollowUp(f) if f.compose)
@@ -786,7 +789,8 @@ fn body(
         | Dialog::Spelling(..)
         | Dialog::Templates(..)
         | Dialog::CloudFiles(..)
-        | Dialog::LinkRights(..) => writing::draw(ui, d, s, people, t, acts),
+        | Dialog::LinkRights(..)
+        | Dialog::BigFile(..) => writing::draw(ui, d, s, people, t, acts),
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }

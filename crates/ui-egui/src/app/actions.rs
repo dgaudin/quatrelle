@@ -683,10 +683,11 @@ impl MailApp {
             }
             Action::CloudBrowse => self.cloud_browse(),
             Action::AttachFiles => {
-                for p in self.file_answer(FileAsk::Attach, Action::AttachFiles).unwrap_or_default() {
-                    self.run("compose.attach", json!({"path": p.to_string_lossy()}));
-                }
+                let paths = self.file_answer(FileAsk::Attach, Action::AttachFiles).unwrap_or_default();
+                self.attach_or_offer(paths);
             }
+            Action::AttachPaths(paths) => self.attach_or_offer(paths),
+            Action::LinkRights(link) => self.link_rights(link),
         }
     }
 

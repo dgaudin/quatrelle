@@ -10,7 +10,7 @@ mod cloud;
 mod templates;
 #[cfg(test)]
 pub(crate) use cloud::CloudStep;
-pub use cloud::{CloudForm, RightsForm};
+pub use cloud::{BigFileForm, CloudForm, RightsForm};
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
@@ -20,6 +20,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
         Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
         Dialog::CloudFiles(f) => cloud::draw_cloud(ui, f, s, t, acts),
         Dialog::LinkRights(f) => cloud::draw_rights(ui, f, t, acts),
+        Dialog::BigFile(f) => cloud::draw_big_file(ui, f, t, acts),
         Dialog::SaveChanges => {
             ui.set_width(380.0);
             title(ui, t, "Want to save your changes?");

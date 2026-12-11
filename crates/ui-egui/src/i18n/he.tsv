@@ -3479,3 +3479,27 @@ kind	Home	בית
 	protected by a password	מוגן בסיסמה
 	{day}/{month}/{year}	{day}/{month}/{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle לא הצליח לבקש את התיקייה הזו מ-Nextcloud.
+	uploading the file…	מעלה את הקובץ…
+	making the link…	יוצר את הקישור…
+	link not checked	הקישור לא נבדק
+	failed: {why}	נכשל: {why}
+	link · can edit	קישור · אפשר לערוך
+	link · read only	קישור · קריאה בלבד
+	expires {date}	פג ב-{date}
+	This link is gone	הקישור הזה כבר לא קיים
+	The server didn't keep the limits asked of this link, so it was taken off	השרת לא שמר על המגבלות שנדרשו לקישור הזה, ולכן הוא הוסר
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	השרת לא שמר על המגבלות שנדרשו לקישור הזה, ולא ניתן היה להסיר אותו: הסירו אותו ב-Nextcloud
+	This isn't the link Quatrelle made	זה לא הקישור ש-Quatrelle יצר
+	The server put the file where Quatrelle can't link it	השרת שם את הקובץ במקום ש-Quatrelle לא יכול לקשר אליו
+	links are being made	נוצרים קישורים
+	files from Nextcloud are being attached	מצורפים קבצים מ-Nextcloud
+	Link Rights…	הרשאות הקישור…
+	Attach a Copy Instead	לצרף עותק במקום
+	Try Again	לנסות שוב
+	Share a Link Instead	לשתף קישור במקום
+	This file is too big to attach	הקובץ הזה גדול מדי לצירוף
+	{name} is {size}, more than the {max} a message carries.	{name} בגודל {size}, יותר מ-{max} שהודעה נושאת.
+	With {name} ({size}), the message would carry more than {max}.	עם {name} ({size}) ההודעה תעבור את {max}.
+	Put it on your Nextcloud and attach a link to it?	להעלות אותו ל-Nextcloud שלך ולצרף קישור אליו?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	הוא גדול ממה ש-Quatrelle מעלה ל-Nextcloud ({max}).
+	Upload and Share a Link	להעלות ולשתף קישור

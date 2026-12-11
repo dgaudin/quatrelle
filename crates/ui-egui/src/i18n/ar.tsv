@@ -3487,3 +3487,27 @@ kind	Home	المنزل
 	protected by a password	محمي بكلمة مرور
 	{day}/{month}/{year}	{day}/{month}/{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	تعذّر على Quatrelle طلب هذا المجلد من Nextcloud.
+	uploading the file…	جارٍ رفع الملف…
+	making the link…	جارٍ إنشاء الرابط…
+	link not checked	لم يُتحقق من الرابط
+	failed: {why}	فشل: {why}
+	link · can edit	رابط · يمكن التعديل
+	link · read only	رابط · للقراءة فقط
+	expires {date}	ينتهي في {date}
+	This link is gone	لم يعد هذا الرابط موجودًا
+	The server didn't keep the limits asked of this link, so it was taken off	لم يلتزم الخادم بالحدود المطلوبة لهذا الرابط، لذا أُزيل
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	لم يلتزم الخادم بالحدود المطلوبة لهذا الرابط، وتعذّرت إزالته: أزله في Nextcloud
+	This isn't the link Quatrelle made	هذا ليس الرابط الذي أنشأه Quatrelle
+	The server put the file where Quatrelle can't link it	وضع الخادم الملف في مكان لا يستطيع Quatrelle ربطه
+	links are being made	يجري إنشاء الروابط
+	files from Nextcloud are being attached	يجري إرفاق ملفات من Nextcloud
+	Link Rights…	صلاحيات الرابط…
+	Attach a Copy Instead	إرفاق نسخة بدلًا من ذلك
+	Try Again	إعادة المحاولة
+	Share a Link Instead	مشاركة رابط بدلًا من ذلك
+	This file is too big to attach	هذا الملف أكبر من أن يُرفق
+	{name} is {size}, more than the {max} a message carries.	حجم {name} هو {size}، أكثر من {max} التي تحملها الرسالة.
+	With {name} ({size}), the message would carry more than {max}.	مع {name} ({size}) ستتجاوز الرسالة {max}.
+	Put it on your Nextcloud and attach a link to it?	وضعه على Nextcloud الخاص بك وإرفاق رابط إليه؟
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	إنه أكبر مما يرفعه Quatrelle إلى Nextcloud ({max}).
+	Upload and Share a Link	الرفع ومشاركة رابط

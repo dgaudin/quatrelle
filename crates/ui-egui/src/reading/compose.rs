@@ -14,6 +14,7 @@ mod across;
 pub(crate) mod dragged;
 mod find;
 mod follow_up;
+mod links;
 mod quote;
 mod sending;
 mod subject;
@@ -156,7 +157,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         s.senders().into_iter().filter(|x| x.account == from || s.send_block(&x.account).is_none()).collect();
     // Mail goes only from an account that can send it (none set up, or a data file, can't).
     let blocked = s.compose_send_block();
-    let blocked_text = blocked.map(send_block_text);
+    let blocked_text = blocked.map(send_block_text).or_else(|| s.compose.as_ref().and_then(|c| s.cloud_busy(c)).map(links::said));
     // The message's fields and From's other address made ready (chips from their text, the
     // names the directory settled, suggestions for what's typed), and the choice a name several
     // people fit waits for (From's menu stays open under it).
@@ -512,6 +513,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                                         acts.push(Action::OpenComposeAttachment(i));
                                         ui.close();
                                     }
+                                    if c.from_cloud.iter().any(|(name, _, _)| *name == a.name) && ui.button(tl!("Share a Link Instead")).clicked() {
+                                        acts.push(Action::Run("compose.copyToLink", json!({"index": i})));
+                                        ui.close();
+                                    }
                                     if ui.button(tl!("Remove")).clicked() {
                                         remove = Some(i);
                                         ui.close();
@@ -543,6 +548,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         }
                     });
                 }
+                links::link_chips(ui, &t, c, acts);
                 ui.add_space(4.0);
                 let sep = ui.available_rect_before_wrap();
                 ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
@@ -718,8 +724,9 @@ fn attach_dropped(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     if hovering {
         ui.painter().rect_stroke(ui.max_rect().shrink(2.0), 6.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
     }
-    for f in dropped.iter().take(100).filter(|f| f.path().is_absolute()) {
-        acts.push(Action::Run("compose.attach", json!({"path": f.path().to_string_lossy()})));
+    let paths: Vec<std::path::PathBuf> = dropped.iter().take(100).filter(|f| f.path().is_absolute()).map(|f| f.path().to_path_buf()).collect();
+    if !paths.is_empty() {
+        acts.push(Action::AttachPaths(paths));
     }
 }
 

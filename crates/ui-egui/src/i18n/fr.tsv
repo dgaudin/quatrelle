@@ -3482,3 +3482,27 @@ kind	Home	Domicile
 	protected by a password	protégé par un mot de passe
 	{day}/{month}/{year}	{day}/{month}/{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle n’a pas pu demander ce dossier à Nextcloud.
+	uploading the file…	dépôt du fichier…
+	making the link…	création du lien…
+	link not checked	lien non vérifié
+	failed: {why}	échec : {why}
+	link · can edit	lien · peut modifier
+	link · read only	lien · lecture seule
+	expires {date}	expire le {date}
+	This link is gone	Ce lien n’existe plus
+	The server didn't keep the limits asked of this link, so it was taken off	Le serveur n’a pas respecté les limites demandées pour ce lien, il a donc été supprimé
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	Le serveur n’a pas respecté les limites demandées pour ce lien, et il n’a pas pu être supprimé : supprimez-le dans Nextcloud
+	This isn't the link Quatrelle made	Ce n’est pas le lien créé par Quatrelle
+	The server put the file where Quatrelle can't link it	Le serveur a placé le fichier là où Quatrelle ne peut pas le partager
+	links are being made	des liens sont en cours de création
+	files from Nextcloud are being attached	des fichiers de Nextcloud sont en cours d’ajout
+	Link Rights…	Droits du lien…
+	Attach a Copy Instead	Joindre une copie à la place
+	Try Again	Réessayer
+	Share a Link Instead	Partager un lien à la place
+	This file is too big to attach	Ce fichier est trop gros pour être joint
+	{name} is {size}, more than the {max} a message carries.	{name} fait {size}, plus que les {max} d’un message.
+	With {name} ({size}), the message would carry more than {max}.	Avec {name} ({size}), le message dépasserait {max}.
+	Put it on your Nextcloud and attach a link to it?	Le déposer sur votre Nextcloud et joindre un lien vers lui ?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Il dépasse ce que Quatrelle dépose sur Nextcloud ({max}).
+	Upload and Share a Link	Déposer et partager un lien

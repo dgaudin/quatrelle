@@ -253,3 +253,227 @@ fn a_folder_refused_is_said_in_words() {
     assert!(text_at(&frame_shapes(&ctx, &mut a, vec![], SIZE), "Loading…").is_some(), "waiting");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// Link pieces, their rights, and big files offered as links.
+
+use quatrelle_engine::model::cloud::{LinkId, LinkRights, SharedLink};
+use quatrelle_engine::{LinkAttachment, LinkState};
+
+fn shared(id: u64, edit: bool, protected: bool, expires: Option<&str>) -> Option<SharedLink> {
+    let at = LinkId { id, token: format!("tok{id}"), path: format!("/f{id}") };
+    Some(SharedLink { at, rights: LinkRights { edit, expires: expires.map(str::to_string), ..LinkRights::default() }, protected })
+}
+
+fn link(local: u64, name: &str, state: LinkState, shared: Option<SharedLink>) -> LinkAttachment {
+    let path = format!("/{name}");
+    LinkAttachment {
+        local,
+        account: ACCOUNT.into(),
+        path,
+        name: name.into(),
+        size: Some(1_000),
+        writable: true,
+        shared,
+        state,
+        ..LinkAttachment::default()
+    }
+}
+
+fn texts(shapes: &[egui::Shape]) -> Vec<String> {
+    shapes
+        .iter()
+        .filter_map(|s| match s {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A right-click at `at`.
+fn right_click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) {
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+    for _ in 0..20 {
+        frame_sized(ctx, a, vec![], SIZE);
+    }
+    frame_sized(ctx, a, vec![Event::PointerMoved(at)], SIZE);
+    frame_sized(ctx, a, vec![press(true)], SIZE);
+    frame_sized(ctx, a, vec![press(false)], SIZE);
+}
+
+/// Each link has its piece under the attachments (though there are none), which says where it
+/// is: being made, its rights (read only, can edit, its last day), or why it failed; the reason
+/// a link failed and why Send waits are said in the interface's language.
+#[test]
+fn a_link_chip_shows_its_rights_and_state() {
+    let (mut a, dir, ctx) = writing("cloud-chips");
+    connected(&mut a, allowed());
+    let c = a.session.compose.as_mut().unwrap();
+    assert!(c.attachments.is_empty());
+    c.links = vec![
+        link(1, "Making.pdf", LinkState::Making, None),
+        link(2, "Read.pdf", LinkState::Ready, shared(2, false, false, None)),
+        link(3, "Edit.pdf", LinkState::Ready, shared(3, true, true, Some("2027-01-20"))),
+        link(4, "Gone.pdf", LinkState::Failed("This link is gone".into()), None),
+    ];
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    for text in [
+        "Making.pdf",
+        "making the link…",
+        "Read.pdf",
+        "link · read only",
+        "Edit.pdf",
+        "link · can edit",
+        "expires 20/01/2027",
+        "failed: This link is gone",
+    ] {
+        assert!(drawn.iter().any(|d| d == text), "{text:?} drawn: {drawn:?}");
+    }
+    // Send waits while a link is made, and says why in the interface's language.
+    assert_eq!(a.session.compose.as_ref().and_then(|c| a.session.cloud_busy(c)), Some("links are being made"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The piece's menu opens the link's rights as the server keeps them (Can edit offered as the
+/// user may change the file); OK changes them on the server; a refusal stays in the window.
+#[test]
+fn the_chip_menu_opens_the_rights_and_sends_link_rights() {
+    let (mut a, dir, ctx) = writing("cloud-chip-menu");
+    connected(&mut a, allowed());
+    let mut l = link(7, "Plan.pdf", LinkState::Ready, shared(7, false, true, Some("2027-02-01")));
+    l.writable = false;
+    a.session.compose.as_mut().unwrap().links = vec![l];
+    let chip = at(&ctx, &mut a, "Plan.pdf");
+    right_click(&ctx, &mut a, chip);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    for item in ["Attach a Copy Instead", "Remove"] {
+        assert!(text_at(&shapes, tl!(item)).is_some(), "{item} in the menu");
+    }
+    assert!(text_at(&shapes, tl!("Try Again")).is_none(), "nothing to try again");
+    let rights = text_at(&shapes, tl!("Link Rights…")).expect("Link Rights… in the menu");
+    click_at(&ctx, &mut a, rights, 1, SIZE);
+    let Some(Dialog::LinkRights(f)) = &a.ui.dialog else { panic!("the link's rights open") };
+    assert_eq!(f.link, Some(7));
+    assert!(!f.can_edit && !f.edit, "the user can't change the file: no Can edit");
+    assert!(f.protect && f.password.is_empty(), "its password kept unless one is typed");
+    assert_eq!(f.expires, "2027-02-01");
+    // Refused at once (the link is being changed): said in the window, which stays.
+    a.session.compose.as_mut().unwrap().links[0].ask = Some(99);
+    let ok = at(&ctx, &mut a, "OK");
+    click_at(&ctx, &mut a, ok, 1, SIZE);
+    let Some(Dialog::LinkRights(f)) = &a.ui.dialog else { panic!("the window stays") };
+    assert!(f.error.is_some(), "the refusal said there");
+    a.session.compose.as_mut().unwrap().links[0].ask = None;
+    a.session.take_jobs();
+    click_at(&ctx, &mut a, ok, 1, SIZE);
+    assert!(a.ui.dialog.is_none(), "closed");
+    let l = &a.session.compose.as_ref().unwrap().links[0];
+    assert!(l.ask.is_some(), "compose.linkRights asked of the server");
+    assert_eq!(a.session.compose.as_ref().and_then(|c| a.session.cloud_busy(c)), Some("links are being made"), "Send waits for it");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A desktop whose file dialog answers what the test says (as `file_dialogs.rs`'s).
+struct Picker(std::rc::Rc<std::cell::RefCell<Option<Vec<std::path::PathBuf>>>>);
+
+impl crate::Services for Picker {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Err("refused".into())
+    }
+    fn ask_file(&mut self, _: crate::FileAsk) -> bool {
+        true
+    }
+    fn take_file_answer(&mut self) -> Option<Vec<std::path::PathBuf>> {
+        self.0.borrow_mut().take()
+    }
+}
+
+/// A file of `size` bytes in `dir` (sparse: nothing written).
+fn big_file(dir: &std::path::Path, name: &str, size: u64) -> std::path::PathBuf {
+    let path = dir.join(name);
+    std::fs::File::create(&path).unwrap().set_len(size).unwrap();
+    path
+}
+
+const OVER: u64 = 26 << 20;
+
+/// Attach File: a file over 25 MB is offered as a link (the small one beside it attached as
+/// ever); Upload and Share a Link puts it up, its piece says so.
+#[test]
+fn a_file_over_25_mb_offers_the_link() {
+    let (mut a, dir, ctx) = writing("cloud-big-file");
+    connected(&mut a, allowed());
+    let answer = std::rc::Rc::new(std::cell::RefCell::new(None));
+    a.services = Box::new(Picker(answer.clone()));
+    let big = big_file(&dir, "film.mov", OVER);
+    let small = dir.join("notes.txt");
+    std::fs::write(&small, "notes").unwrap();
+    a.act(crate::Action::AttachFiles);
+    *answer.borrow_mut() = Some(vec![big.clone(), small]);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let c = a.session.compose.clone().unwrap();
+    assert_eq!(c.attachments.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["notes.txt"], "the small one attached");
+    let Some(Dialog::BigFile(f)) = &a.ui.dialog else { panic!("the big one offered as a link") };
+    assert_eq!((&f.path, f.size), (&big, OVER));
+    assert_eq!(a.ui.dialog_for, Some(c.id), "for the message");
+    assert!(settled_text_at(&ctx, &mut a, "film.mov is 26.0 MB, more than the 25.0 MB a message carries.", SIZE).is_some(), "said why");
+    let upload = at(&ctx, &mut a, "Upload and Share a Link");
+    click_at(&ctx, &mut a, upload, 1, SIZE);
+    assert!(a.ui.dialog.is_none(), "closed");
+    let c = a.session.compose.clone().unwrap();
+    assert!(c.links.len() == 1 && c.links[0].upload.as_deref() == big.to_str(), "put up: {:?}", c.links);
+    assert!(settled_text_at(&ctx, &mut a, "uploading the file…", SIZE).is_some(), "its piece says so");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A big file dropped on the message is offered as a link too.
+#[test]
+fn a_dropped_big_file_offers_the_link_too() {
+    #[derive(Debug)]
+    struct LetGo(std::path::PathBuf);
+    impl egui::DroppedFile for LetGo {
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            Err("not read here".into())
+        }
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+    let (mut a, dir, ctx) = writing("cloud-big-drop");
+    connected(&mut a, allowed());
+    let big = big_file(&dir, "film.mov", OVER);
+    let input = RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)),
+        dropped_files: vec![std::sync::Arc::new(LetGo(big.clone()))],
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let Some(Dialog::BigFile(f)) = &a.ui.dialog else { panic!("offered as a link") };
+    assert_eq!(f.path, big);
+    assert!(a.session.all_composes().all(|c| c.attachments.is_empty()), "nothing attached");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Without a Nextcloud that allows links, a big file is refused as it always was.
+#[test]
+fn without_nextcloud_a_big_file_is_refused_as_before() {
+    let (mut a, dir, _ctx) = writing("cloud-big-refused");
+    let big = big_file(&dir, "film.mov", OVER);
+    a.act(crate::Action::AttachPaths(vec![big.clone()]));
+    assert!(a.ui.dialog.is_none(), "no offer");
+    assert!(a.session.compose.as_ref().unwrap().attachments.is_empty());
+    assert!(a.ui.compose_alert.take().is_some_and(|m| m.contains("25 MB")), "refused as before");
+    // A server that allows no link is the same.
+    connected(&mut a, LinkPolicy::default());
+    a.act(crate::Action::AttachPaths(vec![big]));
+    assert!(a.ui.dialog.is_none(), "no offer");
+    assert!(a.ui.compose_alert.is_some(), "refused");
+    let _ = std::fs::remove_dir_all(dir);
+}

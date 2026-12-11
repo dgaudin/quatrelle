@@ -3481,3 +3481,27 @@ kind	Home	Casa
 	protected by a password	protetto da password
 	{day}/{month}/{year}	{day}/{month}/{year}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle non è riuscito a chiedere questa cartella a Nextcloud.
+	uploading the file…	caricamento del file…
+	making the link…	creazione del link…
+	link not checked	link non verificato
+	failed: {why}	non riuscito: {why}
+	link · can edit	link · può modificare
+	link · read only	link · sola lettura
+	expires {date}	scade il {date}
+	This link is gone	Questo link non esiste più
+	The server didn't keep the limits asked of this link, so it was taken off	Il server non ha rispettato i limiti chiesti per questo link, quindi è stato rimosso
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	Il server non ha rispettato i limiti chiesti per questo link e non è stato possibile rimuoverlo: rimuovilo in Nextcloud
+	This isn't the link Quatrelle made	Questo non è il link creato da Quatrelle
+	The server put the file where Quatrelle can't link it	Il server ha messo il file dove Quatrelle non può collegarlo
+	links are being made	si stanno creando i link
+	files from Nextcloud are being attached	si stanno allegando file da Nextcloud
+	Link Rights…	Diritti del link…
+	Attach a Copy Instead	Allega invece una copia
+	Try Again	Riprova
+	Share a Link Instead	Condividi invece un link
+	This file is too big to attach	Questo file è troppo grande da allegare
+	{name} is {size}, more than the {max} a message carries.	{name} pesa {size}, più dei {max} che un messaggio può contenere.
+	With {name} ({size}), the message would carry more than {max}.	Con {name} ({size}), il messaggio supererebbe {max}.
+	Put it on your Nextcloud and attach a link to it?	Caricarlo sul tuo Nextcloud e allegare un link?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Supera quanto Quatrelle carica su Nextcloud ({max}).
+	Upload and Share a Link	Carica e condividi un link

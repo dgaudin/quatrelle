@@ -4,7 +4,8 @@
 //! own server, or another account's chosen at the top), several files picked (Ctrl, Shift), then
 //! how they go: as a public link (the file stays on the server) or as a copy. A server that
 //! requires a password for links, or offers one, has the link's rights asked first, with a
-//! password drawn already. The rights alone, for a link already made, are [`draw_rights`].
+//! password drawn already. The rights alone, for a link already made, are [`draw_rights`]; a
+//! file of this computer too big for the message is offered as a link by [`draw_big_file`].
 //!
 //! What is hostile here: the names and paths the server lists, drawn on one line, without
 //! control or bidi characters and cut ([`shown`]), never as links. The password typed or drawn
@@ -124,6 +125,25 @@ impl RightsForm {
             error: None,
             today,
         }
+    }
+
+    /// The rights of the message's link `l` as the server keeps them, within its server's rules;
+    /// its password kept unless one is typed. None for a link not made yet.
+    pub(crate) fn for_link(s: &Session, l: &quatrelle_engine::LinkAttachment) -> Option<RightsForm> {
+        let shared = l.shared.as_ref()?;
+        let mut f = RightsForm::for_new(s, &l.account, l.writable);
+        let r = &shared.rights;
+        f.link = Some(l.local);
+        f.edit = r.edit && l.writable;
+        f.download = !r.no_download;
+        f.expires = r.expires.clone().unwrap_or_default();
+        f.note = r.note.chars().take(MAX_LINK_NOTE).collect();
+        f.protect = shared.protected || f.must_protect;
+        // A password set stays unless one is typed; one drawn is offered for a link without.
+        if shared.protected {
+            f.password.clear();
+        }
+        Some(f)
     }
 
     /// What keeps OK from going, in words.
@@ -595,6 +615,42 @@ pub(super) fn draw_rights(ui: &mut Ui, f: &mut RightsForm, t: &Tokens, acts: &mu
         }
         f.error = None;
         acts.push(Action::Submit("compose.linkRights", p));
+    }
+    !cancel
+}
+
+/// A file of this computer too big for the message (alone, or with what it carries), offered as
+/// a link to the account's Nextcloud.
+#[derive(Clone, Debug)]
+pub struct BigFileForm {
+    pub path: std::path::PathBuf,
+    pub size: u64,
+}
+
+/// The big file's question: put up on Nextcloud and linked (on this click only), or not.
+pub(super) fn draw_big_file(ui: &mut Ui, f: &mut BigFileForm, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    use quatrelle_engine::model::pim::talk::FILE_MAX_UPLOAD;
+    ui.set_width(480.0);
+    title(ui, t, "This file is too big to attach");
+    let name: String = f.path.file_name().map(|n| shown(&n.to_string_lossy())).unwrap_or_default().chars().take(80).collect();
+    let max = u64::try_from(quatrelle_engine::ATTACH_MAX).unwrap_or(u64::MAX);
+    let (size, most) = (widgets::size_text(f.size), widgets::size_text(max));
+    let why = if f.size > max {
+        tf!("{name} is {size}, more than the {max} a message carries.", name = name, size = size, max = most)
+    } else {
+        tf!("With {name} ({size}), the message would carry more than {max}.", name = name, size = size, max = most)
+    };
+    ui.add(egui::Label::new(RichText::new(why).color(t.text)).wrap());
+    let fits = f.size <= FILE_MAX_UPLOAD;
+    if fits {
+        ui.label(RichText::new(tl!("Put it on your Nextcloud and attach a link to it?")).color(t.dim));
+    } else {
+        let over = tf!("It's bigger than Quatrelle puts on Nextcloud ({max}).", max = widgets::size_text(FILE_MAX_UPLOAD));
+        ui.add(egui::Label::new(RichText::new(over).color(t.warn)).wrap());
+    }
+    let (ok, cancel) = buttons(ui, t, "Upload and Share a Link", fits);
+    if ok {
+        acts.push(Action::Submit("compose.uploadAndLink", json!({"path": f.path.to_string_lossy()})));
     }
     !cancel
 }

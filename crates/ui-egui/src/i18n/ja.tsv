@@ -3479,3 +3479,27 @@ kind	Home	自宅
 	protected by a password	パスワードで保護
 	{day}/{month}/{year}	{year}/{month}/{day}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle はこのフォルダーを Nextcloud に要求できませんでした。
+	uploading the file…	ファイルをアップロード中…
+	making the link…	リンクを作成中…
+	link not checked	リンク未確認
+	failed: {why}	失敗: {why}
+	link · can edit	リンク · 編集可
+	link · read only	リンク · 読み取り専用
+	expires {date}	{date} に期限切れ
+	This link is gone	このリンクはもうありません
+	The server didn't keep the limits asked of this link, so it was taken off	サーバーがこのリンクに求めた制限を守らなかったため、リンクを削除しました
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	サーバーがこのリンクに求めた制限を守らず、リンクを削除できませんでした: Nextcloud で削除してください
+	This isn't the link Quatrelle made	これは Quatrelle が作成したリンクではありません
+	The server put the file where Quatrelle can't link it	サーバーが Quatrelle からリンクできない場所にファイルを置きました
+	links are being made	リンクを作成中です
+	files from Nextcloud are being attached	Nextcloud のファイルを添付中です
+	Link Rights…	リンクの権限…
+	Attach a Copy Instead	代わりにコピーを添付
+	Try Again	再試行
+	Share a Link Instead	代わりにリンクを共有
+	This file is too big to attach	このファイルは大きすぎて添付できません
+	{name} is {size}, more than the {max} a message carries.	{name} は {size} で、メッセージの上限 {max} を超えています。
+	With {name} ({size}), the message would carry more than {max}.	{name} ({size}) を加えると、メッセージが {max} を超えます。
+	Put it on your Nextcloud and attach a link to it?	Nextcloud に置いて、そのリンクを添付しますか?
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	Quatrelle が Nextcloud に置ける大きさ ({max}) を超えています。
+	Upload and Share a Link	アップロードしてリンクを共有

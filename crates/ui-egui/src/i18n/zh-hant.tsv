@@ -3493,3 +3493,27 @@ kind	Home	住家
 	protected by a password	受密碼保護
 	{day}/{month}/{year}	{year}/{month}/{day}
 	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle 無法向 Nextcloud 要求此資料夾。
+	uploading the file…	正在上傳檔案…
+	making the link…	正在建立連結…
+	link not checked	連結未驗證
+	failed: {why}	失敗：{why}
+	link · can edit	連結 · 可編輯
+	link · read only	連結 · 唯讀
+	expires {date}	{date} 到期
+	This link is gone	此連結已不存在
+	The server didn't keep the limits asked of this link, so it was taken off	伺服器未遵守為此連結要求的限制，因此已將其移除
+	The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud	伺服器未遵守為此連結要求的限制，且無法移除：請在 Nextcloud 中移除
+	This isn't the link Quatrelle made	這不是 Quatrelle 建立的連結
+	The server put the file where Quatrelle can't link it	伺服器把檔案放在 Quatrelle 無法連結的位置
+	links are being made	正在建立連結
+	files from Nextcloud are being attached	正在附加來自 Nextcloud 的檔案
+	Link Rights…	連結權限…
+	Attach a Copy Instead	改為附加複本
+	Try Again	重試
+	Share a Link Instead	改為分享連結
+	This file is too big to attach	此檔案太大，無法附加
+	{name} is {size}, more than the {max} a message carries.	{name} 大小為 {size}，超過郵件可攜帶的 {max}。
+	With {name} ({size}), the message would carry more than {max}.	加上 {name}（{size}）後，郵件將超過 {max}。
+	Put it on your Nextcloud and attach a link to it?	將其放到您的 Nextcloud 上並附加連結？
+	It's bigger than Quatrelle puts on Nextcloud ({max}).	它超過 Quatrelle 上傳到 Nextcloud 的上限（{max}）。
+	Upload and Share a Link	上傳並分享連結

@@ -67,9 +67,7 @@ impl MailApp {
             return;
         }
         acts.push(Action::Run("mail.new", json!({})));
-        for f in files {
-            acts.push(Action::Run("compose.attach", json!({"path": f})));
-        }
+        acts.push(Action::AttachPaths(files.into_iter().map(PathBuf::from).collect()));
     }
 
     /// What message files dropped on a folder did, said; and an Outlook message file opened with
