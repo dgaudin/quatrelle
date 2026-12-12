@@ -96,6 +96,7 @@ fn in_the_browser_quatrelles_keys_are_its_own() {
     for clipboard in ["c", "x", "v"] {
         assert!(!claims(clipboard, true, false, false, false), "Ctrl+{clipboard}");
     }
+    assert!(!claims("v", true, false, true, false), "Ctrl+Shift+V: the browser's, it pastes the text alone (#464)");
     assert!(!claims("e", true, true, false, false), "AltGr+E types €");
     assert!(!claims("Unidentified", true, false, false, false));
     assert!(!claims("", true, false, false, false));
@@ -152,4 +153,26 @@ fn tab_from_the_subject_starts_at_the_texts_top() {
         assert!(c.body.starts_with("Hi Ana"), "reply {reply}: at the text's top: {:?}", c.body);
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// Issue #464: in the text being written, Ctrl+Shift+V pastes the clipboard's text alone — the
+/// key taken out of the window's input (elsewhere it's Move to's), the paste asked of the
+/// system, and the text box's own paste left as it is, as Keep text only.
+#[test]
+fn ctrl_shift_v_in_the_text_pastes_the_text_alone() {
+    let (mut a, dir, ctx) = super::markdown::writing("plain-paste");
+    // The window's input hook (apps/quatrelle's): Ctrl+Shift+V while the text's box has the keyboard.
+    let mut raw = RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+        events: vec![key(Key::V, Modifiers::COMMAND | Modifiers::SHIFT)],
+        ..Default::default()
+    };
+    crate::app::plain_paste_input(&ctx, &mut raw);
+    assert!(raw.events.is_empty(), "the key taken out: not Move to's");
+    // The system's paste comes in the window's input: the text alone goes in.
+    frame(&ctx, &mut a, vec![Event::Paste("budget 2026".into())]);
+    let c = super::markdown::compose(&a);
+    assert!(c.body.contains("budget 2026"), "pasted: {:?}", c.body);
+    assert!(a.ui.dialog.is_none(), "no Move to's dialog: {:?}", a.ui.dialog);
+    let _ = std::fs::remove_dir_all(dir);
 }

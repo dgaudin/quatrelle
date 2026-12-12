@@ -102,6 +102,7 @@ impl eframe::ViewportHooks for WindowInput {
 
     fn raw_input(&self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         quatrelle_ui_egui::picked_input(ctx, raw_input);
+        quatrelle_ui_egui::plain_paste_input(ctx, raw_input);
         #[cfg(windows)]
         quatrelle_ui_egui::alt_codes(ctx, raw_input);
     }

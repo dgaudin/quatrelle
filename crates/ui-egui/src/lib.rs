@@ -61,7 +61,7 @@ use serde_json::{Value, json};
 
 pub use app::{
     AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, FramePart, MIN_WINDOW_SIZE, PrintWhat, WindowPlace, after_open, alt_codes,
-    browser_claims_key, picked_input,
+    browser_claims_key, picked_input, plain_paste_input,
 };
 pub(crate) use app::{SearchDrop, cleaned_on_written_host, junk_menu, meeting_browser, meeting_profile, quick_steps_menu, scope_label};
 pub use dialogs::Dialog;

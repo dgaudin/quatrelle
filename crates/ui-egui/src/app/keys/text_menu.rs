@@ -47,6 +47,59 @@ pub fn picked_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     raw.events.insert(0, event);
 }
 
+/// Where a Ctrl+Shift+V in a text box, taken as "paste the text alone" (issue #464), is kept
+/// until the message's text takes it: the frame it was pressed on.
+fn plain_pasted_id(viewport: egui::ViewportId) -> egui::Id {
+    egui::Id::unique("pasted as plain text").with(viewport)
+}
+
+/// In a text box, Ctrl+Shift+V pastes the clipboard's text alone (issue #464): the key is taken
+/// out of the window's input (elsewhere it's Move to a folder's), the paste asked of the system,
+/// and the press kept for the frame, for the message's text to take ([`take_plain_pasted`]). Run
+/// first in the window's input, with [`picked_input`]; not in a browser page (the browser's own
+/// Ctrl+Shift+V pastes the text alone there).
+pub fn plain_paste_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
+    // A text box has the keyboard (each keeps its state under its own id; nothing else does).
+    let typing = ctx.memory(|m| m.focused()).is_some_and(|id| TextEditState::load(ctx, id).is_some());
+    if !typing {
+        return;
+    }
+    let mut plain = false;
+    raw.events.retain(|e| match e {
+        egui::Event::Key { key: egui::Key::V, pressed: true, modifiers: m, .. } if m.command && m.shift && !m.alt => {
+            plain = true;
+            false
+        }
+        _ => true,
+    });
+    if plain {
+        let frame = ctx.cumulative_frame_nr();
+        ctx.data_mut(|d| d.insert_persisted(plain_pasted_id(raw.viewport_id), frame));
+        ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+    }
+}
+
+/// Whether the message's text takes this frame's Ctrl+Shift+V as "paste the text alone" (issue
+/// #464), kept by [`plain_paste_input`] on the frame of the press: taken once, and only then.
+pub(crate) fn take_plain_pasted(ctx: &egui::Context) -> bool {
+    let id = plain_pasted_id(ctx.viewport_id());
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| {
+        let kept = d.get_persisted::<u64>(id);
+        match kept {
+            // The press's frame or the one after (the hook may run just before the pass begins).
+            Some(f) if f <= frame && frame - f <= 1 => {
+                d.remove::<u64>(id);
+                true
+            }
+            _ => false,
+        }
+    })
+}
+
 /// Says the text box `id` has a right-click menu of its own (the message's text, whose menu has
 /// these items and more): [`text_box_menu`] leaves it alone.
 pub(crate) fn own_menu(ctx: &egui::Context, id: egui::Id) {

@@ -10,8 +10,9 @@ mod text_menu;
 
 use keymap::Bound;
 
-pub use text_menu::picked_input;
+pub(crate) use text_menu::take_plain_pasted;
 pub(crate) use text_menu::{own_menu, text_box_menu};
+pub use text_menu::{picked_input, plain_paste_input};
 
 impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -530,7 +531,7 @@ pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: b
         return false;
     }
     let combo = combo_of(k, egui::Modifiers { alt, ctrl, shift, mac_cmd: meta, command: ctrl || meta });
-    !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V") && REGISTRY.with(|reg| reg.by_shortcut(&combo).is_some())
+    !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V" | "Mod+Shift+V") && REGISTRY.with(|reg| reg.by_shortcut(&combo).is_some())
 }
 
 /// The command a key goes a message at a time with, the user's own or Quatrelle's, if it does:

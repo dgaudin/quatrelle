@@ -186,6 +186,7 @@ impl Editor {
             last_change: 0.0,
             link: None,
             paste: false,
+            paste_plain: false,
             menu_open: false,
             pictures: HashMap::new(),
             picture_sizes: HashMap::new(),
@@ -199,7 +200,6 @@ impl Editor {
             menu_word: None,
             suggestions: Vec::new(),
             tab: ComposeTab::Message,
-            paste_plain: false,
             emoji: emoji::Picker::default(),
             in_quote: false,
             drawn: None,
@@ -629,6 +629,12 @@ pub(crate) fn body(
     }
     if ui.memory(|m| m.has_focus(id)) {
         keys(ui, ed, c, acts);
+        // Ctrl+Shift+V in the text (issue #464): the paste it asked for goes in as text alone, as
+        // Paste › Keep text only; the key itself was taken out of the window's input.
+        if crate::app::take_plain_pasted(ui.ctx()) {
+            ed.paste_plain = true;
+            ed.pastes.ask(ui.ctx(), "Ctrl+Shift+V");
+        }
         pasted(ui, ed, c, id);
     }
     // The mention (`@…`) list open takes the arrows, Enter and Escape before the text box sees
