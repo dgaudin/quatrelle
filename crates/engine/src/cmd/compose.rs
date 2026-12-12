@@ -403,7 +403,7 @@ pub(super) fn attach_messages(s: &mut Session, v: &Value) -> CmdResult {
         if size > ATTACH_MAX {
             return Err(CmdError::Failed("attachments are limited to 25 MB in total".into()));
         }
-        let name = sanitize_filename(&format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() }));
+        let name = title_filename(&format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() }));
         found.push(OutAttachment { name, mime: "message/rfc822".into(), data, ..Default::default() });
     }
     let names: Vec<String> = found.iter().map(|a| a.name.clone()).collect();

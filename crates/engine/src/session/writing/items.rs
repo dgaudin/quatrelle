@@ -110,7 +110,7 @@ impl Session {
     pub fn item_attachment(&self, kind: ItemKind, id: &str) -> Result<OutAttachment, CmdError> {
         let file = |title: &str, empty: &str, ext: &str| {
             let title = title.trim();
-            mime::sanitize_filename(&format!("{}.{ext}", if title.is_empty() { empty } else { title }))
+            mime::title_filename(&format!("{}.{ext}", if title.is_empty() { empty } else { title }))
         };
         match kind {
             ItemKind::Message => {

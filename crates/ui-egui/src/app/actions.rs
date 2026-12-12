@@ -832,7 +832,7 @@ impl MailApp {
 
     pub(crate) fn message_file_name(&self) -> String {
         let subject = self.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.subject.clone()).unwrap_or_default();
-        let name = quatrelle_engine::mime::sanitize_filename(if subject.trim().is_empty() { "message" } else { &subject });
+        let name = quatrelle_engine::mime::title_filename(if subject.trim().is_empty() { "message" } else { &subject });
         name.chars().take(80).collect()
     }
 }

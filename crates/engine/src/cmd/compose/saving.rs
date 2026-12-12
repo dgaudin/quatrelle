@@ -39,7 +39,7 @@ impl Session {
     /// The file a message is saved as: its subject (`message` without one), safe to write.
     pub fn message_file(&self, key: &MessageKey, ext: &str) -> String {
         let subject = self.summary(key).map(|m| m.subject.trim().to_string()).unwrap_or_default();
-        let stem: String = sanitize_filename(if subject.is_empty() { "message" } else { &subject }).chars().take(80).collect();
+        let stem: String = title_filename(if subject.is_empty() { "message" } else { &subject }).chars().take(80).collect();
         format!("{stem}.{ext}")
     }
 

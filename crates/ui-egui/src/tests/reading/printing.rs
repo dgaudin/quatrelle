@@ -182,6 +182,33 @@ fn more_actions_print_asks_the_print_window_and_cancel_says_nothing() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Issue #468: a subject with a slash was printed and saved as a PDF under what followed its
+/// last slash ("Budget 2026/27" as `27.pdf`); a title isn't a path, so its slashes are kept, as
+/// `_`, as the other characters a file name can't have.
+#[test]
+fn a_subjects_slashes_stay_in_its_file_name() {
+    let (mut a, dir, asked) = reading("print-slash", false);
+    // A message with a slash in its subject, opened.
+    let store = a.session.store.clone().unwrap();
+    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
+    let key = quatrelle_engine::model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9981 };
+    let raw = b"From: Ann <ann@news.example>\r\nSubject: Budget 2026/27\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello\r\n".to_vec();
+    inbox.messages.insert(0, quatrelle_engine::mime::summary_from_full(&raw, key.clone(), Default::default(), 0, NOW));
+    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    store.write_body(&key, &raw).unwrap();
+    a.session.apply(quatrelle_engine::model::Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    a.run("list.open", json!({"key": key.to_id()}));
+    assert_eq!(a.message_file_name(), "Budget 2026_27", "Save as PDF and Save as .eml offer it");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    ctrl_p(&ctx, &mut a);
+    let asked = asked.borrow();
+    assert_eq!(asked.saves.len(), 1, "the fallback asked where to save");
+    assert!(asked.saves[0].ends_with("Budget 2026_27.pdf"), "{:?}", asked.saves);
+    drop(asked);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A message being written keeps Ctrl+P as it was: nothing printed (nor asked to save), the
 /// draft as it was; and nor does it print from the Calendar.
 #[test]

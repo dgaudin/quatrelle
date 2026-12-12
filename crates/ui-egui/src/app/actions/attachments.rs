@@ -112,7 +112,7 @@ impl MailApp {
             Action::SaveLoose(key) => {
                 let subject = self.session.loose(&key).map(|l| l.parsed.subject.trim().to_string()).unwrap_or_default();
                 let stem: String =
-                    quatrelle_engine::mime::sanitize_filename(if subject.is_empty() { "message" } else { &subject }).chars().take(80).collect();
+                    quatrelle_engine::mime::title_filename(if subject.is_empty() { "message" } else { &subject }).chars().take(80).collect();
                 if let Some(path) = self.file_answer_one(FileAsk::Save(format!("{stem}.eml")), Action::SaveLoose(key.clone())) {
                     self.run("loose.save", json!({"key": key.to_id(), "path": path.to_string_lossy()}));
                 }
