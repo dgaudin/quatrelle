@@ -153,8 +153,10 @@ fn an_agent_asking_to_set_an_issuer_names_it() {
 /// checks before saving.
 #[test]
 fn unchecking_the_page_saves_without_a_check_and_an_address_change_still_checks() {
-    const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+    const SIZE: egui::Vec2 = egui::vec2(1280.0, 1400.0);
     let (mut a, dir) = app("oidc-uncheck-save");
+    let handed: Handed = Default::default();
+    a.backend = Box::new(Recorder(handed.clone()));
     let ctx = egui::Context::default();
     let id = a.session.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
         .as_str()
@@ -167,17 +169,18 @@ fn unchecking_the_page_saves_without_a_check_and_an_address_change_still_checks(
     a.session.take_jobs();
     let config = a.session.account(&id).unwrap().config.clone();
     assert_eq!(config.oauth.as_deref(), Some("oidc"), "on the page");
-    // The settings, the page unchecked, then the real Save button.
-    let Dialog::EditAccount(mut e) = Dialog::edit_account(&config) else { panic!("the server settings") };
+    // The settings, the page unchecked by clicking its checkbox, then the real Save button.
+    let Dialog::EditAccount(e) = Dialog::edit_account(&config) else { panic!("the server settings") };
     assert!(e.oidc);
-    e.oidc = false;
     a.ui.dialog = Some(Dialog::EditAccount(e));
     for _ in 0..5 {
         frame(&ctx, &mut a, vec![]);
     }
+    uncheck_the_page(&ctx, &mut a, SIZE);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::EditAccount(f)) if !f.oidc), "the click unchecked the page");
+    handed.borrow_mut().clear();
     let before = a.session.account_check().map(|c| c.check);
-    let save = settled_text_at(&ctx, &mut a, "Save", SIZE).expect("the Save button");
-    click_at(&ctx, &mut a, save, 1, SIZE);
+    press_save(&ctx, &mut a, SIZE);
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -185,6 +188,11 @@ fn unchecking_the_page_saves_without_a_check_and_an_address_change_still_checks(
     assert!(a.ui.dialog.is_none(), "the window closed: saved, not checked");
     let c = a.session.account(&id).unwrap().config.clone();
     assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password, pair cleared");
+    // The jobs handed out: no check, the kept sign-in forgotten, a start with no password.
+    let jobs = handed.borrow().clone();
+    assert!(!jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::CheckAccount { .. })), "no check job: {jobs:?}");
+    assert!(jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::ForgetSignIn { .. })), "{jobs:?}");
+    assert!(jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::Start { password: None, .. })), "a start with no password: {jobs:?}");
     // (The ForgetSignIn + Start-without-password jobs of the switch are asserted at the engine
     // level, in an_ews_account_switches_from_password_to_oidc_and_back: the app drains the jobs
     // between frames here.)
@@ -218,6 +226,27 @@ fn unchecking_the_page_saves_without_a_check_and_an_address_change_still_checks(
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The jobs handed to the backend from now on.
+type Handed = std::rc::Rc<std::cell::RefCell<Vec<quatrelle_engine::model::Job>>>;
+
+struct Recorder(Handed);
+
+impl crate::Backend for Recorder {
+    fn submit(&mut self, job: quatrelle_engine::model::Job) {
+        self.0.borrow_mut().push(job);
+    }
+
+    fn poll(&mut self) -> Vec<quatrelle_engine::model::Event> {
+        Vec::new()
+    }
+}
+
+/// Uncheck the organisation's page by clicking its checkbox label.
+fn uncheck_the_page(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
+    let at = settled_text_at(ctx, a, "Sign in on your organisation's own page (OpenID Connect)", size).expect("the page's checkbox");
+    click_at(ctx, a, at, 1, size);
+}
+
 /// Press the dialog's Save button at `size`.
 fn press_save(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
     let at = settled_text_at(ctx, a, "Save", size).expect("the Save button");
@@ -230,8 +259,10 @@ fn press_save(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
 /// asks for it and checks the new servers then.
 #[test]
 fn leaving_the_page_while_changing_the_address_still_saves() {
-    const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+    const SIZE: egui::Vec2 = egui::vec2(1280.0, 1400.0);
     let (mut a, dir) = app("oidc-leave-and-change");
+    let handed: Handed = Default::default();
+    a.backend = Box::new(Recorder(handed.clone()));
     let ctx = egui::Context::default();
     let id = a.session.run("account.add", &json!({"email": "ana@example.org", "ews": "mail.example.org", "password": "pw"})).unwrap()["account"]
         .as_str()
@@ -244,24 +275,41 @@ fn leaving_the_page_while_changing_the_address_still_saves() {
     a.session.take_jobs();
     let config = a.session.account(&id).unwrap().config.clone();
     assert_eq!(config.oauth.as_deref(), Some("oidc"));
-    // The page unchecked and the Exchange address changed, then the real Save button.
-    let Dialog::EditAccount(mut e) = Dialog::edit_account(&config) else { panic!("the server settings") };
-    e.oidc = false;
-    e.ews = Some("other.example.org".into());
+    // The page unchecked by clicking its checkbox, and the Exchange address, the user name and
+    // the User-Agent changed in the same form, then the real Save button.
+    let Dialog::EditAccount(e) = Dialog::edit_account(&config) else { panic!("the server settings") };
+    assert!(e.oidc);
     a.ui.dialog = Some(Dialog::EditAccount(e));
     for _ in 0..5 {
         frame(&ctx, &mut a, vec![]);
     }
+    uncheck_the_page(&ctx, &mut a, SIZE);
+    if let Some(Dialog::EditAccount(f)) = a.ui.dialog.as_mut() {
+        assert!(!f.oidc, "the click unchecked the page");
+        f.ews = Some("other.example.org".into());
+        f.username = "other-user".into();
+        f.user_agent = "OtherAgent/1.0".into();
+    }
+    handed.borrow_mut().clear();
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
     let before = a.session.account_check().map(|c| c.check);
-    let save = settled_text_at(&ctx, &mut a, "Save", SIZE).expect("the Save button");
-    click_at(&ctx, &mut a, save, 1, SIZE);
+    press_save(&ctx, &mut a, SIZE);
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
-    assert_eq!(a.session.account_check().map(|c| c.check), before, "no check: leaving the page saves even with another change");
+    assert_eq!(a.session.account_check().map(|c| c.check), before, "no check: leaving the page saves even with other changes");
     assert!(a.ui.dialog.is_none(), "the window closed: saved, not checked");
     let c = a.session.account(&id).unwrap().config.clone();
     assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password");
     assert!(c.ews.as_deref().is_some_and(|u| u.contains("other.example.org")), "the new address saved: {c:?}");
+    assert_eq!(c.username, "other-user", "the new user name saved");
+    let jobs = handed.borrow().clone();
+    assert!(!jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::CheckAccount { .. })), "no check job: {jobs:?}");
+    assert!(
+        jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::Start { password: None, .. })),
+        "a start with no password asks for it: {jobs:?}"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
