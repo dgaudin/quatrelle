@@ -112,13 +112,19 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
 }
 
 /// Whether a run of base64url/base64/JWT characters (`+` and `/` of the standard alphabet
-/// included) could be a token: long enough not to be a word of the refusal (20), or shorter but
-/// carrying a digit (12), which no message word does. Masked in the log, where a hostile server
-/// could have reflected the `Bearer` it was sent; shown in the window as the server said it, only
-/// logged masked. A run shorter than 12 without a digit in it (a short `Basic …` value, say) is
-/// left as it is: the accepted limit of the heuristic.
+/// included) could be a token, masked in the log where a hostile server could have reflected the
+/// `Bearer` it was sent. A run needs a digit (which no message word — an Exchange error code like
+/// `ErrorInvalidUserInfo`, a word of the refusal — carries) or, from 20 characters on, one of the
+/// token alphabets' own punctuation; 40 and more is masked whatever it is. Left as it is: a run
+/// shorter than 12 without a digit in it (a short `Basic …` value, say), and an all-letter run of
+/// 20–39 (a rare JWT segment) — the accepted limits of the heuristic.
 fn token_like(run: &str) -> bool {
-    run.len() >= 20 || (run.len() >= 12 && run.bytes().any(|b| b.is_ascii_digit()))
+    if run.len() >= 40 {
+        return true;
+    }
+    let has_digit = run.bytes().any(|b| b.is_ascii_digit());
+    let has_token_punct = run.bytes().any(|b| matches!(b, b'-' | b'_' | b'=' | b'.' | b'+' | b'/'));
+    (run.len() >= 12 && has_digit) || (run.len() >= 20 && has_token_punct)
 }
 
 /// The server's words with any token-looking run masked, for the log. A run counts wherever it
@@ -275,6 +281,10 @@ mod tests {
         plain_words("E-3499: code dXNlcjpwYXNz here");
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("code dXNlcjpwYXNz here")), "a short run without a digit stays, the documented limit: {lines:?}");
+        // An Exchange error code is a word, not a token: it stays readable.
+        plain_words("E-3499: ErrorInvalidUserInfo for that folder");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("ErrorInvalidUserInfo for that folder")), "an error code stays: {lines:?}");
     }
 
     /// A token a hostile server reflects in a refusal's `MessageText` never reaches a log, even
