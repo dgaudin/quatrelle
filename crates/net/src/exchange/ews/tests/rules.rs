@@ -175,3 +175,43 @@ proptest! {
         prop_assert_eq!(back.map(|r| r.conditions), Some(edited.conditions.clone()));
     }
 }
+
+/// What the fuzz run found: damaged tags (a quote in one) give an element a name with a `>` in
+/// it. What wasn't changed in an edit goes back as it was (`xml_of`), and such a name written as
+/// it came reads otherwise then (the rule stops no more; its folder is lost), so a rule edited
+/// here would be sent as another. Such a rule isn't offered as Quatrelle's own; one that is
+/// reads back edited, as the fuzz target checks.
+#[test]
+fn a_rule_that_reads_otherwise_written_back_is_kept_as_it_is() {
+    let damaged = "<t:RuleId Id=\"x\"/><t:IsEnabled>true</t:IsEnabled>\
+        <t:Conditions><t:ContainsSubjectStrings><t:String>invoice</t:String></t:ContainsSubjectStrings></t:Conditions>\
+        <t:Actions><t:MarkAsRead>true</t:MarkAsRead><t:StopProcessingRules>true<x\"?><s:E</t:Actions>\"/></t:StopProcessingRules></t:Actions>";
+    let r = server_rule(&element(damaged));
+    assert!(r.rule.is_none(), "a damaged rule isn't offered as Quatrelle's own: {:?}", r.summary);
+
+    // A rule that is offered as Quatrelle's own reads back edited: written over the server's
+    // element with one condition changed, the answer reads the change.
+    let wrapped = format!(
+        "<soap:Envelope><soap:Body><m:ResponseMessages><m:GetInboxRulesResponseMessage>\
+         <m:ResponseCode>NoError</m:ResponseCode><m:InboxRules><t:Rule>{damaged}</t:Rule></m:InboxRules>\
+         </m:GetInboxRulesResponseMessage></m:ResponseMessages></soap:Body></soap:Envelope>"
+    );
+    for answer in [wrapped, include_str!("../../../../../../fuzz/seeds/ews/rules-damaged.xml").to_string()] {
+        let root = parse(&answer);
+        for doc in messages(&root).into_iter().chain([&root]) {
+            let Some(list) = doc.find("InboxRules") else { continue };
+            for el in list.children("Rule") {
+                let Some(mut changed) = server_rule(el).rule else { continue };
+                let Some(first) = changed.conditions.iter_mut().find(|c| !matches!(c, Condition::HasAttachment)) else { continue };
+                *first = match first {
+                    Condition::From(_) => Condition::From("new@fuzz.example".into()),
+                    Condition::To(_) => Condition::To("new@fuzz.example".into()),
+                    _ => Condition::Subject("new".into()),
+                };
+                let written = rule_written_over(el, &changed, None);
+                let back = read_back(&written).into_iter().next().and_then(|r| r.rule);
+                assert_eq!(back.map(|b| b.conditions), Some(changed.conditions), "{written}");
+            }
+        }
+    }
+}

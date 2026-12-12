@@ -26,6 +26,34 @@ fn address_text(a: &El) -> Option<String> {
 
 /// A rule as the server keeps it, in Quatrelle's terms when every part of it can be said there.
 pub(crate) fn server_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
+    use quatrelle_model::organize::ForeignRule;
+    let mut f = read_rule(r);
+    // What isn't changed in an edit is read again from the element and written back (`xml_of`).
+    // Damaged XML (a name with a quote or a `>` in it, written as it came) can read as another
+    // rule there, or come back otherwise each time it's written: such a rule isn't offered as
+    // Quatrelle's own, or an edit would send a rule that isn't the one shown.
+    let once = xml_of(r);
+    let again = parse(&once);
+    let steady = again.kids.len() == 1 && xml_of(&again.kids[0]) == once && same_doing(f.rule.as_ref(), read_rule(&again.kids[0]).rule.as_ref());
+    if !steady {
+        f.rule = None;
+    }
+    f
+}
+
+/// The same rule, read from an element and from the same element written back and read again.
+fn same_doing(a: Option<&quatrelle_model::organize::Rule>, b: Option<&quatrelle_model::organize::Rule>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            a.match_all == b.match_all && a.stop == b.stop && same_conditions(&a.conditions, &b.conditions) && a.actions == b.actions
+        }
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// A rule element read as the server keeps it, without the damaged-XML check of [`server_rule`].
+fn read_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
     use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary};
     let id = rule_id(r);
     let name = r.text_of("DisplayName").unwrap_or("").trim().to_string();
