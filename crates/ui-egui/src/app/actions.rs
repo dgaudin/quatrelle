@@ -528,6 +528,12 @@ impl MailApp {
                     if id != "account.check" {
                         self.ui.dialog = None;
                     }
+                    // An account added says so, and its Inbox opens (issue #466).
+                    if id == "account.add"
+                        && let Some(account) = v.get("account").and_then(Value::as_str)
+                    {
+                        self.account_added(account);
+                    }
                     if let Some(name) = then {
                         self.run("quickStep.run", json!({"name": name}));
                     }
@@ -690,6 +696,19 @@ impl MailApp {
             Action::AttachPaths(paths) => self.attach_or_offer(paths),
             Action::LinkRights(link) => self.link_rights(link),
         }
+    }
+
+    /// An account just added (issue #466: the window closed and nothing said so): a notice says
+    /// it's there, and its Inbox opens, its mail coming in. Added from the File page, that page
+    /// shows it.
+    fn account_added(&mut self, account: &str) {
+        let Some(config) = self.session.account(account).map(|a| a.config.clone()) else { return };
+        self.session.notice(tf!("Account added: {address}", address = config.email), false);
+        if let Some(page) = self.ui.backstage.as_mut() {
+            page.account = Some(account.to_string());
+        }
+        self.run("view.module", json!({"name": "mail"}));
+        self.session.open_view(quatrelle_engine::View::Folder { account: account.to_string(), folder: "INBOX".into() });
     }
 
     /// An appointment was moved (`event.move`'s answer): where to, and that Undo puts it back.

@@ -473,3 +473,18 @@ fn a_pop_accounts_server_settings_warn_without_encryption() {
     assert!(!draw(&mut a, Security::Tls, Security::Tls).contains(warning), "both encrypted");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Issue #466: an account added from the form says so, and its Inbox opens (the window just
+/// closed before, saying nothing).
+#[test]
+fn an_account_added_says_so_and_opens_its_inbox() {
+    let (mut a, dir) = app("account-added-notice");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.act(crate::Action::Submit("account.add", json!({"email": "zoe@example.org", "password": "pw"})));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.notices.iter().any(|n| n.text == "Account added: zoe@example.org" && !n.error), "{:?}", a.session.notices);
+    let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@example.org").map(|x| x.config.id.clone()).unwrap();
+    assert_eq!(&a.session.view, &quatrelle_engine::View::Folder { account: id, folder: "INBOX".into() }, "its Inbox opens");
+    let _ = std::fs::remove_dir_all(dir);
+}
