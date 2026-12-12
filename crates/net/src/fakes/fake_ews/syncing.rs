@@ -56,6 +56,16 @@ impl Data {
             return vec![err("ErrorInvalidOperation")];
         }
         let given = op.child("SyncState").map(|s| s.text.trim().to_string()).unwrap_or_default();
+        // The "what changed since" call (a sync state given) is refused with this text as the
+        // MessageText — a hostile server's words, which must never reach a log.
+        if let Some(t) = &self.sync_refusal_text
+            && !given.is_empty()
+        {
+            return vec![format!(
+                "<m:R ResponseClass=\"Error\"><m:MessageText>{}</m:MessageText><m:ResponseCode>ErrorAccessDenied</m:ResponseCode></m:R>",
+                crate::ews::esc(t)
+            )];
+        }
         if self.pim_folder(op.child("SyncFolderId").and_then(|f| f.kids.first())) {
             return vec![self.sync_pim_items(&folder, &given, op)];
         }

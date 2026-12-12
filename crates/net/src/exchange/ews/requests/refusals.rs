@@ -111,28 +111,30 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
 }
 
-/// Whether a run of base64url/base64/JWT characters could be a token: long enough not to be a
-/// word of the refusal (20), or shorter but carrying a digit (12), which no message word does.
-/// Masked in the log, where a hostile server could have reflected the `Bearer` it was sent; shown
-/// in the window as the server said it, only logged masked.
+/// Whether a run of base64url/base64/JWT characters (`+` and `/` of the standard alphabet
+/// included) could be a token: long enough not to be a word of the refusal (20), or shorter but
+/// carrying a digit (12), which no message word does. Masked in the log, where a hostile server
+/// could have reflected the `Bearer` it was sent; shown in the window as the server said it, only
+/// logged masked. A run shorter than 12 without a digit in it (a short `Basic …` value, say) is
+/// left as it is: the accepted limit of the heuristic.
 fn token_like(run: &str) -> bool {
     run.len() >= 20 || (run.len() >= 12 && run.bytes().any(|b| b.is_ascii_digit()))
 }
 
 /// The server's words with any token-looking run masked, for the log. A run counts wherever it
 /// sits — between quotes, followed by a comma or a semicolon — not only as a whole word. A
-/// control character (a newline a hostile server could forge a log line with) becomes a space:
-/// the log line stays one line.
-fn masked(said: &str) -> String {
+/// control or whitespace character (a newline, U+2028/U+2029, which a terminal or an editor
+/// may show as a line break) becomes a space: the log line stays one line.
+pub(crate) fn masked(said: &str) -> String {
     let mut out = String::with_capacity(said.len().min(320));
     let mut run = String::new();
     for c in said.chars() {
-        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '=' | '.') {
+        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '=' | '.' | '+' | '/') {
             run.push(c);
         } else {
             out.push_str(if token_like(&run) { "<redacted>" } else { &run });
             run.clear();
-            out.push(if c.is_control() { ' ' } else { c });
+            out.push(if c.is_control() || c.is_whitespace() { ' ' } else { c });
         }
     }
     out.push_str(if token_like(&run) { "<redacted>" } else { &run });
@@ -161,16 +163,21 @@ pub(crate) fn plain_words(said: &str) -> &str {
 }
 
 /// What a `…ResponseMessage` said: a refusal in the server's words, with the fields it named
-/// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say). It
-/// reads the server's answer, hostile like any: public for the fuzz target.
+/// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say), the
+/// words masked as for the log — the error is logged as it is by callers, so nothing a hostile
+/// server put in them (a reflected `Bearer`, a newline) survives in it. It reads the server's
+/// answer, hostile like any: public for the fuzz target.
 pub fn check_message(m: &El) -> Result<()> {
     match m.attr("ResponseClass") {
         Some("Error") => {
             let code = m.text_of("ResponseCode").unwrap_or("");
-            let said = plain_words(m.text_of("MessageText").unwrap_or(code));
+            // Masked before it goes in the error: the error is logged as it is by callers
+            // (`changes since the last read refused ({e})`), so a token a hostile server
+            // reflected in its words must not survive in it.
+            let said = masked(plain_words(m.text_of("MessageText").unwrap_or(code)));
             let names = fields_named(m).join(", ");
             let text = match code.trim() {
-                _ if names.is_empty() => said.to_string(),
+                _ if names.is_empty() => said.clone(),
                 c if plain_name(c) => format!("{said} ({c}: {names})"),
                 _ => format!("{said} ({names})"),
             };
@@ -255,6 +262,37 @@ mod tests {
         plain_words("E-3499: denied\nforged: ERROR something");
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("denied forged: ERROR something")), "the newline became a space: {lines:?}");
-        assert!(!lines.iter().any(|l| l.contains('\n')), "one log line, no newline in it: {lines:?}");
+        // Neither can U+2028/U+2029 (Zl/Zp, not control characters).
+        plain_words("E-3499: denied\u{2028}forged\u{2029}again");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("denied forged again")), "the Unicode separators became spaces: {lines:?}");
+        assert!(!lines.iter().any(|l| l.contains('\u{2028}') || l.contains('\u{2029}')), "no separator in the log: {lines:?}");
+        // Base64 standard (+ and /) is a token alphabet too.
+        plain_words("E-3499: denied for abcdefghij+klmnop/qrst== end");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("denied for <redacted> end")), "a base64-standard run masked: {lines:?}");
+        // The accepted limit: a short run without a digit stays (a 12-char Basic value).
+        plain_words("E-3499: code dXNlcjpwYXNz here");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("code dXNlcjpwYXNz here")), "a short run without a digit stays, the documented limit: {lines:?}");
+    }
+
+    /// A token a hostile server reflects in a refusal's `MessageText` never reaches a log, even
+    /// through the error itself: `check_message` puts masked words in the `NetError`, so a
+    /// caller logging the error (as `sync.rs` does with `changes since the last read refused
+    /// ({e})`) can't leak it.
+    #[test]
+    fn a_reflected_token_in_an_ews_error_never_reaches_a_log() {
+        let tap = crate::fakes::logs::tap(|line| line.contains("server's words") || line.contains("worker logs"));
+        let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let doc = parse(&format!(
+            r#"<SyncFolderItemsResponseMessage ResponseClass="Error"><ResponseCode>ErrorAccessDenied</ResponseCode><MessageText>E-3499: denied for {token}</MessageText></SyncFolderItemsResponseMessage>"#
+        ));
+        let err = check_message(&doc.kids[0]).unwrap_err();
+        // What sync.rs does with the error:
+        log::info!("the worker logs the error: changes since the last read refused ({err}); listed in full");
+        let lines = tap.lines();
+        assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
+        assert!(lines.iter().any(|l| l.contains("<redacted>")), "masked in the error itself: {lines:?}");
     }
 }

@@ -216,7 +216,7 @@ fn gone(m: &El) -> Result<()> {
     let code = m.text_of("ResponseCode").unwrap_or_default();
     if m.attr("ResponseClass") == Some("Error") && item_gone_code(code) {
         let text = crate::ews::plain_words(m.text_of("MessageText").unwrap_or_default()).trim();
-        return Err(NetError::Gone(if text.is_empty() { code.trim() } else { text }.to_string()));
+        return Err(NetError::Gone(crate::ews::masked(if text.is_empty() { code.trim() } else { text })));
     }
     Ok(())
 }

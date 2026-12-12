@@ -248,7 +248,8 @@ fn enabled(levels: &Levels, target: &str, level: Level) -> bool {
 /// One line as written: when (UTC), how serious, where from, what (a message over several lines
 /// indented under it). What a server or a file put in a message can't pass for a line of its own
 /// or steer the terminal it's echoed to: a carriage return and every other control character but
-/// a tab are written as escapes (`\r`, `\u{1b}`).
+/// a tab are written as escapes (`\r`, `\u{1b}`), and so are the Unicode line separators
+/// U+2028/U+2029 (`\u{2028}`), which are not control characters but render as line breaks.
 fn line(stamp: &str, level: Level, target: &str, msg: &str) -> String {
     let mut out = format!("{stamp} {level:<5} {target}: ");
     for c in msg.trim_end().replace("\r\n", "\n").chars() {
@@ -256,6 +257,9 @@ fn line(stamp: &str, level: Level, target: &str, msg: &str) -> String {
             '\n' => out.push_str("\n    "),
             '\t' => out.push('\t'),
             c if c.is_control() => out.extend(c.escape_default()),
+            // U+2028/U+2029 are Zl/Zp, not control characters, but a terminal or an editor may
+            // show them as a line break: escaped like the controls.
+            c if c == '\u{2028}' || c == '\u{2029}' => out.extend(c.escape_default()),
             c => out.push(c),
         }
     }
@@ -364,6 +368,15 @@ fn panic_line(thread: Option<&str>, at: Option<(&str, u32)>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A message's line stays one line: control characters are escaped, and so are the Unicode
+    /// separators U+2028/U+2029 (Zl/Zp, not controls, but shown as line breaks by terminals).
+    #[test]
+    fn a_log_line_stays_one_line() {
+        let l = line("2026-12-12 00:00:00.000", Level::Info, "quatrelle", "denied\u{2028}forged\u{2029}again and \u{1b}[31mred");
+        assert!(l.contains("denied\\u{2028}forged\\u{2029}again and \\u{1b}[31mred"), "{l:?}");
+        assert!(!l[..l.len() - 1].contains('\u{2028}') && !l[..l.len() - 1].contains('\u{2029}'), "{l:?}");
+    }
 
     /// A panic's line says where and on which thread, never what it said.
     #[test]

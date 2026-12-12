@@ -614,3 +614,40 @@ fn a_message_file_is_filed_on_exchange_as_received_mail() {
     assert_eq!((item.folder.as_str(), item.draft, item.read), (inbox.as_str(), false, true));
     assert_eq!(item.raw, raw);
 }
+
+/// A hostile server reflecting the `Bearer` it was sent in a `SyncFolderItems` refusal's
+/// `MessageText` (the « what changed since » call, made when a push tells of new mail): the
+/// refusal is logged with the error as it is (`changes since the last read refused ({e})`),
+/// and the token is nowhere in the log.
+#[test]
+fn a_reflected_token_in_a_sync_refusal_never_reaches_a_log() {
+    let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    let tap = crate::fakes::logs::tap(|l| l.contains("ews") || l.contains("refused") || l.contains("denied") || l.contains("words"));
+    let mut d = Data { streaming: true, ..Default::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.deliver(&inbox, &mail("Before", "b1"), false, "2026-10-20T08:00:00Z");
+    d.sync_refusal_text = Some(format!("E-3499: denied for {token}"));
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-sync-refusal-masking");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start {
+        account: AccountConfig {
+            id: "a1".into(),
+            email: "riley@contoso.example".into(),
+            username: format!("{DOMAIN}\\{USER}"),
+            ews: Some(server.url.clone()),
+            ..Default::default()
+        },
+        password: Some(Secret(PASSWORD.into())),
+    });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    eventually("listening", || server.data.lock().unwrap().calls.iter().filter(|c| *c == "GetStreamingEvents").count() >= 2);
+    // New mail on the server: the « what changed since » call is made, and refused with the
+    // token in its words.
+    server.data.lock().unwrap().deliver(&inbox, &mail("Just now", "n1"), false, "2026-10-24T08:00:00Z");
+    eventually("the refusal logged, masked", || tap.lines().iter().any(|l| l.contains("denied for <redacted>")));
+    let lines = tap.lines();
+    assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

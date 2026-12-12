@@ -25,7 +25,7 @@ fn answer<'a>(doc: &'a El, element: &str) -> Result<&'a El> {
     // Some servers put the refusal in the code alone, without the class.
     match m.text_of("ResponseCode").map(str::trim) {
         Some(code) if code != "NoError" && !code.is_empty() => {
-            Err(NetError::No(crate::ews::plain_words(m.text_of("MessageText").unwrap_or(code)).trim().to_string()))
+            Err(NetError::No(crate::ews::masked(crate::ews::plain_words(m.text_of("MessageText").unwrap_or(code)).trim())))
         }
         _ => Ok(m),
     }
@@ -182,7 +182,7 @@ pub fn availability(c: &Client, emails: &[String], from: i64, to: i64) -> Result
         let m = crate::ews::operation(&doc, "GetUserAvailabilityResponse")?;
         crate::ews::check_message(m)?;
         if let Some(code) = m.text_of("ResponseCode").map(str::trim).filter(|c| *c != "NoError" && !c.is_empty()) {
-            return Err(NetError::No(crate::ews::plain_words(m.text_of("MessageText").unwrap_or(code)).trim().to_string()));
+            return Err(NetError::No(crate::ews::masked(crate::ews::plain_words(m.text_of("MessageText").unwrap_or(code)).trim())));
         }
     }
     Ok(parse_availability(&doc, emails, from))

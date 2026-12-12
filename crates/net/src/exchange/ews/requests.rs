@@ -13,9 +13,9 @@ mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
-pub(crate) use refusals::plain_words;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
+pub(crate) use refusals::{masked, plain_words};
 pub(crate) use refusals::{operation, property_refused};
 pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
 
@@ -477,7 +477,9 @@ impl Client {
             let transient = TRANSIENT.contains(&code.as_str());
             let unknown = !transient && not_offered(fault, &code);
             let said = [code, more].into_iter().filter(|s| !s.is_empty() && *s != why).collect::<Vec<_>>().join(": ");
-            let message = if said.is_empty() { why } else { format!("{why} ({said})") };
+            // Masked as for the log: the error is logged as it is by callers, so a token a
+            // hostile server reflected in its faultstring must not survive in it.
+            let message = masked(&if said.is_empty() { why } else { format!("{why} ({said})") });
             // The answer came whole: the connection is fine, and a refusal of one request (a
             // folder it won't list, an item it won't take) isn't a reason to drop it and start
             // the whole sync again — that kept a big mailbox's sync from ever finishing.

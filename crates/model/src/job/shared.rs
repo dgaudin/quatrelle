@@ -46,7 +46,9 @@ pub const REFUSAL_LOG_CHARS: usize = 300;
 /// A server's refusal as the log keeps it: on one line, without control characters, cut to
 /// [`REFUSAL_LOG_CHARS`] characters. Never shown in the window, which says the reason instead.
 pub fn refusal_for_log(text: &str) -> String {
-    text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(REFUSAL_LOG_CHARS).collect()
+    // U+2028/U+2029 (Zl/Zp, not control characters) become a space too: a terminal or an
+    // editor may show them as a line break.
+    text.chars().map(|c| if c.is_control() || c == '\u{2028}' || c == '\u{2029}' { ' ' } else { c }).take(REFUSAL_LOG_CHARS).collect()
 }
 
 #[cfg(test)]
@@ -57,6 +59,7 @@ mod tests {
     #[test]
     fn a_refusal_is_logged_on_one_bounded_line() {
         assert_eq!(refusal_for_log("no\r\naccess\u{1b}[31m"), "no  access [31m");
+        assert_eq!(refusal_for_log("denied\u{2028}forged\u{2029}again"), "denied forged again");
         assert_eq!(refusal_for_log(&"é".repeat(1000)).chars().count(), REFUSAL_LOG_CHARS);
         assert_eq!(serde_json::to_string(&SharedRefusal::ToApprove).ok().as_deref(), Some("\"toApprove\""));
     }

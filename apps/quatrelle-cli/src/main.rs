@@ -91,7 +91,9 @@ pub(crate) fn printable(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        let kept = !c.is_control() || matches!(c, '\n' | '\t') || (c == '\r' && chars.peek() == Some(&'\n'));
+        // U+2028/U+2029 (Zl/Zp, not control characters) are escaped too: a terminal may show
+        // them as a line break.
+        let kept = (!c.is_control() && c != '\u{2028}' && c != '\u{2029}') || matches!(c, '\n' | '\t') || (c == '\r' && chars.peek() == Some(&'\n'));
         if kept {
             out.push(c);
         } else {
@@ -760,6 +762,9 @@ mod tests {
         assert_eq!(printable("Riley\rSpoofed"), "Riley\\rSpoofed");
         assert_eq!(printable("a\u{9b}2Jb\u{7f}c\0d"), "a\\u{9b}2Jb\\u{7f}c\\u{0}d");
         assert_eq!(printable("ends with\r"), "ends with\\r");
+        // The Unicode line/paragraph separators are not control characters but render as line
+        // breaks: escaped too.
+        assert_eq!(printable("denied\u{2028}forged\u{2029}again"), "denied\\u{2028}forged\\u{2029}again");
     }
 
     /// A `--timeout` too large for the clock (u64::MAX seconds overflowed `Instant` and ended the
