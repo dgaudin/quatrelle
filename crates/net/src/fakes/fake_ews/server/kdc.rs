@@ -92,6 +92,17 @@ pub struct FakeKdc {
 impl FakeKdc {
     /// Start the fake on a loopback port; it runs until the test process ends.
     pub fn start(mode: KdcMode) -> FakeKdc {
+        Self::start_serving(mode, false)
+    }
+
+    /// Start the fake, issuing a ticket for any service name asked (the EWS tests sign in to
+    /// `HTTP/127.0.0.1`, not to `mail.example.org`): the ticket is always chiffré with the one
+    /// service key the fake EWS checks with.
+    pub fn start_serving_any_service(mode: KdcMode) -> FakeKdc {
+        Self::start_serving(mode, true)
+    }
+
+    fn start_serving(mode: KdcMode, any_service: bool) -> FakeKdc {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let kdc = FakeKdc {
@@ -104,6 +115,7 @@ impl FakeKdc {
         };
         let state = Arc::new(Mutex::new(KdcState {
             mode,
+            any_service,
             krbtgt_key: random_key(),
             user_key: user_key(),
             as_requests: kdc.as_requests.clone(),
@@ -155,6 +167,7 @@ impl FakeKdc {
 
 struct KdcState {
     mode: KdcMode,
+    any_service: bool,
     krbtgt_key: Vec<u8>,
     user_key: Vec<u8>,
     as_requests: Arc<Mutex<usize>>,
@@ -412,7 +425,7 @@ fn tgs_exchange(st: &KdcState, req: TgsReq) -> Vec<u8> {
     let sname = sname.0.clone().map(|t| t.0).unwrap_or_else(|| principal(2, &["krbtgt", REALM]));
     let sname_said = sname.name_string.0.0.iter().map(|s| s.0.to_string()).collect::<Vec<_>>().join("/");
     st.tgs_snames.lock().unwrap().push(sname_said.clone());
-    if st.mode == KdcMode::UnknownService || sname_said != SERVICE {
+    if st.mode == KdcMode::UnknownService || (!st.any_service && sname_said != SERVICE) {
         return krb_error(KDC_ERR_S_PRINCIPAL_UNKNOWN);
     }
     let padata = padata.0.clone().ok_or_else(|| krb_error(KDC_ERR_PREAUTH_REQUIRED)).unwrap_or_default();

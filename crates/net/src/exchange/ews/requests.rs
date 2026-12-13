@@ -8,10 +8,12 @@ use crate::http::Challenge;
 
 mod gate;
 mod learnt;
+mod negotiate;
 mod refusals;
 mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
+pub(super) use negotiate::{ap_rep_of, failure_error as negotiate_failure, stream_token};
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
@@ -47,6 +49,21 @@ impl Client {
     /// Checked with the Inbox, like [`Client::connect`].
     pub fn connect_bearer(url: &str, user: &str, token: &str, email: &str, agent: Option<&str>) -> Result<Client> {
         let c = Self::bearer_client(url, user, token, email)?.with_agent(agent);
+        c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
+        Ok(c)
+    }
+
+    /// A session that signs in by Kerberos (`Negotiate`) with the account's realm and confirmed
+    /// domain controllers: checked with the Inbox, like [`Client::connect`].
+    pub fn connect_kerberos(
+        url: &str,
+        user: &str,
+        password: &str,
+        email: &str,
+        agent: Option<&str>,
+        kerberos: &quatrelle_model::addr::kerberos::KerberosConfig,
+    ) -> Result<Client> {
+        let c = Client::new(url, user, password, email)?.with_agent(agent).with_kerberos(kerberos);
         c.call("<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>")?;
         Ok(c)
     }
@@ -253,8 +270,8 @@ impl Client {
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
-            let was_signed_in = matches!(scheme, Scheme::Ntlm(_)) && self.signed_in();
-            let signing_in = matches!(scheme, Scheme::Ntlm(_)) && !was_signed_in;
+            let was_signed_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos) && self.signed_in();
+            let signing_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos) && !was_signed_in;
             // Out until this try's answer is read (dropped with the loop's turn): a sign-in waits
             // for it (issue #372).
             let _out = if !signing_in && !matches!(scheme, Scheme::Unknown | Scheme::Bearer) {
@@ -275,7 +292,11 @@ impl Client {
                     answered = verdict;
                     resp
                 }),
-                Scheme::Ntlm(_) | Scheme::Unknown => self.send_on_conn(&base, true),
+                Scheme::Kerberos if signing_in => self.kerberos(&base, &gate, &mut signing).map(|(resp, verdict)| {
+                    answered = verdict;
+                    resp
+                }),
+                Scheme::Ntlm(_) | Scheme::Kerberos | Scheme::Unknown => self.send_on_conn(&base, true),
             };
             let resp = match sent {
                 Ok(resp) => resp,
@@ -338,7 +359,19 @@ impl Client {
             if starts("Bearer") && !starts("NTLM") && !starts("Negotiate") && !starts("Basic") {
                 return Err(NetError::Auth("this server wants your organisation's sign-in page (its 401 offers only Bearer)".into()));
             }
-            let next = if starts("NTLM") {
+            // An account set to Négocier or Kerberos tries Kerberos first when the server
+            // offers `Negotiate`, even beside `NTLM` (Exchange offers both): Kerberos when its
+            // settings are complete and the login name is of the realm; « Kerberos only »
+            // refuses anything less here; Négocier falls back to NTLM under `Negotiate`.
+            let kerberos_account = self.kerberos.as_ref().is_some_and(|k| {
+                matches!(
+                    k.security,
+                    quatrelle_model::addr::kerberos::LogonSecurity::Negotiate | quatrelle_model::addr::kerberos::LogonSecurity::Kerberos
+                )
+            });
+            let next = if starts("Negotiate") && kerberos_account {
+                negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user)?
+            } else if starts("NTLM") {
                 Scheme::Ntlm("NTLM")
             } else if starts("Negotiate") {
                 Scheme::Ntlm("Negotiate")
@@ -367,6 +400,7 @@ impl Client {
             if answered == Some(Verdict::Refused)
                 && again.is_none()
                 && next == scheme
+                && !matches!(scheme, Scheme::Kerberos)
                 && let Some(retry) = gate.retry(&self.user, &self.password)
             {
                 gate.pooling();
@@ -376,7 +410,11 @@ impl Client {
                 continue;
             }
             if scheme == next || attempt >= 3 {
-                return Err(NetError::Auth("the server refused the user name or password".into()));
+                return Err(if matches!(scheme, Scheme::Kerberos) {
+                    NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::TicketRefused)
+                } else {
+                    NetError::Auth("the server refused the user name or password".into())
+                });
             }
             *self.scheme.borrow_mut() = next;
         }

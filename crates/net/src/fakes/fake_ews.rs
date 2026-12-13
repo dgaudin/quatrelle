@@ -102,6 +102,13 @@ pub struct Data {
     /// When set, a refusal for a meeting's recipients says this as its `MessageText` — a hostile
     /// server's words, which must never reach a log or the saved error.
     pub recipient_refusal_text: Option<String>,
+    /// When set, every EWS request is answered 302 with this `Location`, before any sign-in:
+    /// a redirection the client must not carry a ticket to.
+    pub redirect_302: Option<String>,
+    /// When set, the server signs in with Kerberos only (plus NTLM when the mode offers it):
+    /// a `Negotiate` token is checked against the fake KDC's tickets, and the 401 challenges
+    /// are this mode's. The tokens are counted, never kept.
+    pub kerberos: Option<server::KerberosOnly>,
     /// How many operation-named bearer requests were refused.
     pub bearer_op_refusals: usize,
     /// The bearer tokens each request carried, in order (test memory only).
@@ -540,6 +547,8 @@ impl Default for Data {
             recipient_refusal_text: None,
             bearer_op_refusals: 0,
             bearer_seen: Vec::new(),
+            redirect_302: None,
+            kerberos: None,
             bearer_refusals: 0,
             only_agent: None,
             slow_sync: None,
@@ -800,7 +809,7 @@ use fields::{MICROSOFT_FIELDS, fields_named, flag_xml, take_flag_update};
 pub use policy::{
     ARCHIVE_DAY, DELETE_DAY, Policy, TAG_DELETE, TAG_FIVE, TAG_HIDDEN, TAG_MARK, TAG_NEVER, TAG_OFF_ARCHIVE, TAG_OFF_DELETE, TAG_WEEK, TAG_YEAR,
 };
-pub use server::{FakeKdc, KdcMode, PASSWORD_STR, Server, serve};
+pub use server::{FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, Server, accept, binding_md5, serve};
 
 #[cfg(test)]
 mod tests;

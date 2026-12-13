@@ -12,6 +12,7 @@ mod grommunio;
 mod into_itself;
 mod kinds;
 mod listing;
+mod negotiate;
 mod pictures;
 mod pooled;
 mod previews;

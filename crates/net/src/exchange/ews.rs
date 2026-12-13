@@ -82,6 +82,9 @@ enum Scheme {
     Basic,
     /// NTLM, under the name the server offered (`NTLM` or `Negotiate`).
     Ntlm(&'static str),
+    /// Kerberos, under `Negotiate` (an account whose « logon security » is Négocier or Kerberos):
+    /// one token with the AP-REQ, made through the confirmed KDCs, sent with the request whole.
+    Kerberos,
     /// A bearer token (an OpenID Connect account's): every request carries it, no handshake,
     /// and Basic or NTLM is never tried for this client.
     Bearer,
@@ -150,6 +153,12 @@ pub struct Client {
     scheme: RefCell<Scheme>,
     /// The bearer token (scheme [`Scheme::Bearer`]); never logged.
     bearer: RefCell<Option<String>>,
+    /// The account's Kerberos settings (realm and confirmed controllers), when it has any:
+    /// the « logon security » choice decides whether `Negotiate` tries Kerberos.
+    kerberos: Option<quatrelle_model::addr::kerberos::KerberosConfig>,
+    /// The Kerberos context of a streaming connection's own sign-in, waiting for the answer's
+    /// AP-REP to be checked ([`super::requests::negotiate::stream_token`]); never logged.
+    kerberos_pending: RefCell<Option<(crate::exchange::kerberos::KerberosContext, crate::exchange::kerberos::KdcClient)>>,
     /// The account's own address (automatic replies are asked for by it).
     email: String,
     /// The public folder mailbox requests are routed to (`X-AnchorMailbox` and
@@ -322,6 +331,8 @@ impl Client {
             conn: RefCell::new(None),
             scheme: RefCell::new(Scheme::Unknown),
             bearer: RefCell::new(None),
+            kerberos: None,
+            kerberos_pending: RefCell::new(None),
             email: email.to_string(),
             route: RefCell::new(None),
             pf_mailboxes: RefCell::new(HashMap::new()),
@@ -369,6 +380,8 @@ impl Client {
             conn: RefCell::new(None),
             scheme: self.scheme.clone(),
             bearer: self.bearer.clone(),
+            kerberos: self.kerberos.clone(),
+            kerberos_pending: RefCell::new(None),
             email: self.email.clone(),
             route: self.route.clone(),
             pf_mailboxes: self.pf_mailboxes.clone(),
@@ -458,6 +471,15 @@ impl Client {
     #[must_use]
     pub fn with_agent(mut self, agent: Option<&str>) -> Client {
         self.user_agent = agent.and_then(quatrelle_model::user_agent);
+        self
+    }
+
+    /// The account's Kerberos settings: the realm and the confirmed domain controllers, for
+    /// clients made otherwise than [`Client::connect_kerberos`] (Autodiscover's, the
+    /// notifications').
+    #[must_use]
+    pub fn with_kerberos(mut self, kerberos: &quatrelle_model::addr::kerberos::KerberosConfig) -> Client {
+        self.kerberos = Some(kerberos.clone());
         self
     }
 

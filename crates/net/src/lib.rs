@@ -118,6 +118,11 @@ pub enum NetError {
     /// Can't go on, for a reason said in full (what to do included): not a server's words.
     #[error("{0}")]
     Refused(String),
+    /// Kerberos couldn't sign the account in, for this reason
+    /// ([`quatrelle_model::addr::kerberos::KerberosProblem`]); a refused password comes as
+    /// [`NetError::Auth`], like any other.
+    #[error("kerberos: {0:?}")]
+    Kerberos(quatrelle_model::addr::kerberos::KerberosProblem),
     /// A proxy passed the two halves of an NTLM sign-in to two of the server's machines (issue
     /// #372), which refuse it whatever the password: what to change there, in full
     /// ([`quatrelle_model::PROXY_SPLIT`]). Not the password's fault, so it isn't asked for, and

@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! EWS: the Kerberos sign-in under `Negotiate` for an account whose « logon security » is
+//! Négocier or Kerberos. The server's 401 has said it wants `Negotiate`; the connection it came
+//! on is kept open while the KDC exchanges run (holding the [`Gate`]'s sign-in lock, so only one
+//! KDC access at a time per server), then the request goes out whole, with its body, carrying
+//! `Authorization: Negotiate <the SPNEGO token with the AP-REQ>` — one round trip where NTLM
+//! needs three. The answer's `WWW-Authenticate: Negotiate` (the AP-REP) is checked when present.
+//! The ticket is only ever made for the host of this client's own address: the client follows no
+//! redirection.
+
+use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name};
+
+use super::*;
+use crate::exchange::kerberos::KdcClient;
+use crate::exchange::kerberos::context::{KerberosContext, KerberosFailure};
+
+/// Whether this account tries Kerberos on a `Negotiate` offer: it has settings, its security
+/// choice is Négocier or Kerberos, and they are complete. An incomplete setting falls back to
+/// NTLM in Négocier, and is an error in Kerberos only (said at the save, and again here).
+pub(super) fn kerberos_wanted<'a>(kerberos: Option<&'a KerberosConfig>, user: &str) -> Option<&'a KerberosConfig> {
+    let k = kerberos?;
+    match k.security {
+        LogonSecurity::Negotiate | LogonSecurity::Kerberos if !k.incomplete() => {
+            kerberos_name(user, &k.realm).ok()?;
+            Some(k)
+        }
+        _ => None,
+    }
+}
+
+/// The scheme a `Negotiate` challenge gives this account: Kerberos when the settings are
+/// complete and the login name is of the realm; in « Kerberos only » ([`LogonSecurity::Kerberos`])
+/// anything less is an error now, never a fallback; in Négocier, NTLM under `Negotiate` (until
+/// the guard decides Kerberos could not be tried).
+pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str) -> std::result::Result<Scheme, NetError> {
+    if kerberos_wanted(kerberos, user).is_some() {
+        return Ok(Scheme::Kerberos);
+    }
+    if let Some(k) = kerberos
+        && k.security == LogonSecurity::Kerberos
+    {
+        let problem = if k.incomplete() {
+            quatrelle_model::addr::kerberos::KerberosProblem::Incomplete
+        } else {
+            kerberos_name(user, &k.realm).err().unwrap_or(quatrelle_model::addr::kerberos::KerberosProblem::Incomplete)
+        };
+        return Err(NetError::Kerberos(problem));
+    }
+    Ok(Scheme::Ntlm("Negotiate"))
+}
+
+/// The host of `url`, in lower case, without a port: the `HTTP/<host>` of the service ticket.
+pub(super) fn host_of(url: &str) -> String {
+    crate::http::Url::parse(url).map(|u| u.host).unwrap_or_default().split(':').next().unwrap_or_default().to_ascii_lowercase()
+}
+
+impl Client {
+    /// The Kerberos sign-in: `req` is sent on the challenge's connection with the token. The
+    /// KDC exchanges happen first, on the confirmed controllers only ([`KdcClient`]), the
+    /// [`Gate`]'s sign-in lock held (`signing`); the TLS channel's binding goes into the
+    /// authenticator. `Err((e, again))` like [`Client::send_on_conn`].
+    pub(super) fn kerberos(
+        &self,
+        req: &Request,
+        gate: &Gate,
+        signing: &mut Option<SigningIn>,
+    ) -> std::result::Result<(Response, Option<Verdict>), (NetError, bool)> {
+        let Some(k) = self.kerberos.as_ref() else {
+            return Err((NetError::Protocol("no Kerberos settings on this account".into()), false));
+        };
+        let name = kerberos_name(&self.user, &k.realm).map_err(|p| (NetError::Kerberos(p), false))?;
+        let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
+        let kdc = KdcClient::new(kdcs);
+        let host = host_of(&self.url);
+        let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
+        // The channel the 401 came on: its binding goes into the token; the exchanges with the
+        // KDC run while the connection is held open.
+        let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding());
+        let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| (failure_error(f), false))?;
+        let answer = format!("Negotiate {}", b64(&token));
+        let resp = self.send_on_conn(&req.clone().header("Authorization", &answer), false)?;
+        if resp.status != 401 {
+            // The answer's AP-REP, when the server sends one, is checked: a false one is a
+            // refusal. The token itself is never logged.
+            if let Some(t) = Client::challenges_of(&resp)
+                .iter()
+                .find(|c| c.scheme.eq_ignore_ascii_case("negotiate"))
+                .and_then(|c| c.param("").map(str::to_string))
+                .filter(|t| !t.is_empty())
+                .and_then(|t| unb64(&t))
+                && let Err(f) = ctx.finish(&t, &kdc)
+            {
+                return Err((failure_error(f), false));
+            }
+            *signing = None;
+            self.set_signed_in();
+            gate.took(&self.user, &self.password);
+            return Ok((resp, Some(Verdict::Took)));
+        }
+        log::info!("ews: the server refused the Kerberos ticket (401)");
+        Ok((resp, Some(Verdict::Refused)))
+    }
+}
+
+/// The Kerberos handshake of a streaming connection (`open_stream`): Kerberos needs no server
+/// challenge, so the token is made first — the KDC exchanges, the connection's TLS binding in
+/// the authenticator — and the request itself carries it. The answer's AP-REP
+/// (`WWW-Authenticate: Negotiate …`) is checked with the returned context once the stream's
+/// head is read. The token is never logged.
+pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(String, (KerberosContext, KdcClient))> {
+    let Some(k) = c.kerberos.as_ref() else {
+        return Err(NetError::Protocol("no Kerberos settings on this account".into()));
+    };
+    let name = kerberos_name(&c.user, &k.realm).map_err(NetError::Kerberos)?;
+    let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
+    let kdc = KdcClient::new(kdcs);
+    let host = host_of(&c.url);
+    let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
+    let binding = conn.channel_binding();
+    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(failure_error)?;
+    Ok((format!("Negotiate {}", b64(&token)), (ctx, kdc)))
+}
+
+/// The AP-REP token out of answer headers (`WWW-Authenticate: Negotiate <token>`), when there
+/// is one.
+pub(crate) fn ap_rep_of(headers: &[(String, String)]) -> Option<Vec<u8>> {
+    headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("www-authenticate")).find_map(|(_, v)| {
+        v.split_once(' ').filter(|(s, _)| s.eq_ignore_ascii_case("negotiate")).and_then(|(_, t)| unb64(t.trim())).filter(|t| !t.is_empty())
+    })
+}
+
+/// The error a [`KerberosFailure`] becomes: a refused password is an `Auth` (the account asks
+/// for it again, and nothing is sent with it meanwhile — the guard sees to that); anything else
+/// carries its [`KerberosProblem`].
+pub(crate) fn failure_error(f: KerberosFailure) -> NetError {
+    match f {
+        KerberosFailure::PasswordRefused => NetError::Auth("the domain refused the user name or password".into()),
+        KerberosFailure::Problem(p) => NetError::Kerberos(p),
+        KerberosFailure::Unreachable => NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc),
+    }
+}

@@ -240,7 +240,7 @@ impl Client {
         // notifications' answer may wait for something to tell (grommunio sends nothing until it
         // ends), and holds nothing up meanwhile.
         let gate = self.gate.clone();
-        let signing = if matches!(scheme, Scheme::Ntlm(_)) && sign {
+        let signing = if matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos) && sign {
             Some(gate.sign_in())
         } else {
             // Not out for a sign-in to wait for: the notifications' answer may last a minute.
@@ -269,7 +269,17 @@ impl Client {
                     req
                 }
             }
-            Scheme::Ntlm(_) | Scheme::Unknown => req,
+            // A Kerberos sign-in on the stream's own connection: the token is made first
+            // (Kerberos needs no server challenge) and the request carries it; the answer's
+            // AP-REP is checked when the head is read ([`Listener::heard`]).
+            Scheme::Kerberos if sign => match super::requests::stream_token(self, &conn) {
+                Ok((header, pending)) => {
+                    *self.kerberos_pending.borrow_mut() = Some(pending);
+                    req.header("Authorization", &header)
+                }
+                Err(e) => return Err(e),
+            },
+            Scheme::Ntlm(_) | Scheme::Kerberos | Scheme::Unknown => req,
         };
         let opening = conn.stream(&req);
         // Its verdict comes with the notifications' first answer, which may wait for something
@@ -353,6 +363,18 @@ impl Listener {
                             }
                             return Err(NetError::Split(said));
                         }
+                    }
+                    // The stream's own Kerberos sign-in: the AP-REP in the answer's
+                    // `WWW-Authenticate` is checked now that the head is read; a false one is
+                    // a refusal.
+                    if let Some((mut ctx, kdc)) = c.kerberos_pending.borrow_mut().take() {
+                        if answer.status == 200
+                            && let Some(rep) = super::requests::ap_rep_of(&answer.headers)
+                            && let Err(f) = ctx.finish(&rep, &kdc)
+                        {
+                            return Err(super::requests::negotiate_failure(f));
+                        }
+                        c.took_sign_in();
                     }
                     let body = match answered(answer) {
                         Ok(body) => body,

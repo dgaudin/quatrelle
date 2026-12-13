@@ -7,8 +7,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 
 mod kdc;
+mod negotiate;
 
 pub use kdc::{FakeKdc, KdcMode, PASSWORD_STR};
+pub use negotiate::{KerberosOnly, accept, binding_md5};
 
 use super::*;
 
@@ -99,6 +101,9 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
     let mut signed_in = false;
     let mut challenge: Option<crate::ntlm::Challenge> = None;
     let mut answered = 0usize;
+    // The AP-REP of the Kerberos sign-in, to send back with the answer to the request that
+    // carried the AP-REQ (the token is counted, never kept).
+    let mut ap_rep: Option<String> = None;
     loop {
         let mut first = String::new();
         if reader.read_line(&mut first).unwrap_or(0) == 0 {
@@ -159,6 +164,10 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 403, &[], b"Forbidden");
             continue;
         }
+        if let Some(to) = shared.lock().unwrap().redirect_302.clone() {
+            respond(&mut s, chunked, 302, &[("Location", to)], b"");
+            continue;
+        }
         let (grom_auth, bearer_expected, any_bearer, basic) = {
             let d = shared.lock().unwrap();
             (d.grommunio.auth, d.bearer_expected.clone(), d.bearer, d.basic)
@@ -201,6 +210,41 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                 continue;
             }
         } else {
+            // « Kerberos only » mode: a `Negotiate` token on a connection not signed in yet is
+            // checked (the AP-REQ, and the channel binding when one is expected); anything else
+            // is challenged with what this mode offers.
+            let kerberos = shared.lock().unwrap().kerberos.clone();
+            if let Some(k) = kerberos.as_ref() {
+                let token = auth.strip_prefix("Negotiate ").or_else(|| auth.strip_prefix("negotiate ")).and_then(unb64);
+                // NTLM sent under the name `Negotiate` (a Négocier account's fallback): not a
+                // Kerberos token — it goes to the NTLM sign-in below, like `NTLM …`.
+                let ntlm_in_negotiate = token.as_ref().is_some_and(|t| t.starts_with(b"NTLMSSP\0"));
+                if !signed_in && !ntlm_in_negotiate {
+                    match token {
+                        Some(t) => match negotiate::accept(k, &t) {
+                            Ok(rep) => {
+                                signed_in = true;
+                                shared.lock().unwrap().handshakes += 1;
+                                ap_rep = Some(format!("Negotiate {}", crate::imap::base64(&rep)));
+                            }
+                            Err(_) => {
+                                let hs: Vec<(&str, String)> = k.challenges().iter().map(|c| ("WWW-Authenticate", c.clone())).collect();
+                                respond(&mut s, chunked, 401, &hs, b"Sign in");
+                                continue;
+                            }
+                        },
+                        None => {
+                            // NTLM stays reachable when this mode offers it too (the fallback).
+                            let ntlm = k.offer_ntlm_too && auth.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm "));
+                            if !ntlm {
+                                let hs: Vec<(&str, String)> = k.challenges().iter().map(|c| ("WWW-Authenticate", c.clone())).collect();
+                                respond(&mut s, chunked, 401, &hs, b"Sign in");
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
             // A connection the server no longer has signed in (it was recycled, or the session
             // expired): the request is refused once, as Exchange does.
             if signed_in && std::mem::take(&mut shared.lock().unwrap().forget_sign_in) {
@@ -214,11 +258,14 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                 challenge = None;
             }
             if !signed_in {
-                match auth.strip_prefix("NTLM ").and_then(unb64) {
+                match auth.strip_prefix("NTLM ").or_else(|| auth.strip_prefix("Negotiate ")).and_then(unb64) {
                     Some(m) if m.get(8) == Some(&1) => {
+                        // The challenge goes back under the name the client used (`NTLM`, or
+                        // `Negotiate` when it sends its NTLM there).
+                        let name = if auth.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("ntlm ")) { "NTLM" } else { "Negotiate" };
                         let c = crate::ntlm::make_challenge((0x0909_0909_0909_0909u64 ^ number as u64).to_le_bytes(), &[]);
                         challenge = crate::ntlm::challenge(&c).ok();
-                        respond(&mut s, chunked, 401, &[("WWW-Authenticate", format!("NTLM {}", crate::imap::base64(&c)))], b"Sign in with NTLM");
+                        respond(&mut s, chunked, 401, &[("WWW-Authenticate", format!("{name} {}", crate::imap::base64(&c)))], b"Sign in with NTLM");
                         continue;
                     }
                     Some(m) if m.get(8) == Some(&3) => {
@@ -571,6 +618,10 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         let xml = grommunio.worded(format!(
             "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">{header}<s:Body><m:{name} xmlns:m=\"m\" xmlns:t=\"t\">{inner}</m:{name}></s:Body></s:Envelope>"
         ));
-        respond(&mut s, chunked, 200, &[], xml.as_bytes());
+        let mut headers: Vec<(&str, String)> = Vec::new();
+        if let Some(rep) = ap_rep.take() {
+            headers.push(("WWW-Authenticate", rep));
+        }
+        respond(&mut s, chunked, 200, &headers, xml.as_bytes());
     }
 }
