@@ -44,9 +44,11 @@ fn parts(url: &str) -> Option<Parts<'_>> {
         }
         _ => (authority, None),
     };
-    let ok = !host.is_empty()
-        && !host.starts_with(['.', '-'])
-        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '[' | ']' | ':'));
+    // A colon only inside an IPv6 address's brackets: elsewhere it would end the host.
+    let ok = match host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        Some(v6) => !v6.is_empty() && v6.chars().all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.')),
+        None => !host.is_empty() && !host.starts_with(['.', '-']) && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')),
+    };
     ok.then(|| Parts { scheme, host: host.to_ascii_lowercase(), port, rest })
 }
 
@@ -294,6 +296,21 @@ mod tests {
         assert!(!same_origin("https://c.example.org", "https://c.example.org.evil.test"));
         assert!(!same_origin("https://c.example.org", "https://c.example.org:8443"));
         assert!(!same_origin("https://c.example.org", "not a url"));
+    }
+
+    /// A colon belongs in a host only inside the brackets of an IPv6 address: a port left empty
+    /// after another colon made `corgttps:https` a host, and the address kept was no longer read
+    /// as written (the fuzzer found it). Every address kept is read back as itself.
+    #[test]
+    fn a_colon_is_part_of_a_host_only_between_brackets() {
+        for bad in ["https://corgttps:https://corgttps:4<", "https://a:b:/x", "https://a]:/x", "https://[a.org]"] {
+            assert_eq!(valid_nextcloud_base(bad), None, "{bad}");
+            assert!(!same_origin(bad, bad), "{bad}");
+        }
+        for good in ["https://[::1]:8443", "https://[::1]", "https://[fe80::1]/nc", "https://c.example.org:/nc"] {
+            let kept = valid_nextcloud_base(good).unwrap_or_else(|| panic!("{good}"));
+            assert!(same_origin(&kept, &kept) && same_origin(&kept, good), "{good} kept as {kept}");
+        }
     }
 
     #[test]
