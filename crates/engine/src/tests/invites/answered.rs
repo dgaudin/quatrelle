@@ -533,3 +533,49 @@ fn an_answer_refused_before_the_meeting_was_here_isnt_made_again() {
     assert_eq!(refusals(&s).len(), 1, "{:?}", s.notices);
     done(s);
 }
+
+/// Issue #469: the answer to a meeting another of the user's accounts organizes goes in the
+/// answering account's own calendar. The meeting was looked for in every account, the
+/// organizer's copy found first, and the invitation said the meeting was in the calendar already.
+#[test]
+fn an_answer_goes_in_the_answering_accounts_calendar() {
+    let mut s = sample_session("answer-other-account");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw", "pop": true})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let team = ("Team desk", "desk@studio.example");
+    let meeting = CalEvent {
+        uid: "d2@studio.example".into(),
+        summary: "Team lunch".into(),
+        start: NOW + 86_400,
+        end: NOW + 86_400 + 3600,
+        organizer: Some(Attendee { email: team.1.into(), name: team.0.into(), ..Default::default() }),
+        attendees: vec![me("NEEDS-ACTION")],
+        sequence: 1,
+        ..Default::default()
+    };
+    // The organizer's copy, in the other account's calendar with its place on its server.
+    let team_copy = StoredEvent {
+        calendar: "team-calendar".into(),
+        href: "https://desk.example/d2.ics".into(),
+        etag: "e1".into(),
+        event: meeting.clone(),
+        ..Default::default()
+    };
+    s.pim_mut(&desk).events.push(team_copy.clone());
+    deliver(&mut s, 1, team, "REQUEST", std::slice::from_ref(&meeting), NOW);
+    assert!(!s.invite().unwrap().in_calendar, "not in the answering account's calendar yet");
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let mine: Vec<&StoredEvent> = s.pim["sample"].events.iter().filter(|e| e.event.uid == "d2@studio.example").collect();
+    assert_eq!(mine.len(), 1, "the answer made one copy in the answering account");
+    assert!(
+        mine[0].calendar != "team-calendar" && mine[0].href != "https://desk.example/d2.ics",
+        "the answering account's own, not the organizer's: {:?}",
+        (&mine[0].calendar, &mine[0].href)
+    );
+    assert!(mine[0].event.attendees.iter().any(|a| a.email == "riley@studio.example" && a.partstat == "ACCEPTED"));
+    let theirs: Vec<&StoredEvent> = s.pim[&desk].events.iter().filter(|e| e.event.uid == "d2@studio.example").collect();
+    assert_eq!(theirs, [&team_copy], "the organizer's copy as it was");
+    done(s);
+}

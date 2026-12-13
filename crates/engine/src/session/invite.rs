@@ -169,6 +169,15 @@ impl Session {
         })
     }
 
+    /// [`Session::stored_parts`], in `account`'s calendars alone when it's named (another of the
+    /// user's accounts may have its own copy: the organizer's, issue #469).
+    fn stored_parts_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, Vec<&StoredEvent>)> {
+        let Some(account) = account else { return self.stored_parts(uid) };
+        let (a, p) = self.pim.get_key_value(account)?;
+        let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid).collect();
+        (!parts.is_empty()).then_some((a.as_str(), parts))
+    }
+
     /// The UID a meeting a message names (`uid`, at `at`: its start, or the occurrence it names)
     /// is kept under here: `uid` itself, else an Exchange single appointment's `UID#start` — the
     /// one starting at `at` where several share the UID (a series sent as separate items), else
@@ -238,7 +247,9 @@ impl Session {
         let mine = self.my_addresses();
         // An answer or a cancellation finds an appointment kept by its start too.
         let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(&event.uid, named_start(&event)) };
-        let parts = kept.and_then(|k| self.stored_parts(&k).map(|(_, p)| p)).unwrap_or_default();
+        // The copy in the account the invitation came to: another of the user's may have its own
+        // (the organizer's, issue #469).
+        let parts = kept.and_then(|k| self.stored_parts_in(Some(&r.key.account), &k).map(|(_, p)| p)).unwrap_or_default();
         let kept =
             parts.iter().find(|e| e.event.recurrence_id == event.recurrence_id).or_else(|| parts.iter().find(|e| e.event.recurrence_id.is_none()));
         let stored = kept.map(|e| e.event.clone());
