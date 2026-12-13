@@ -130,7 +130,9 @@ fn permission_of(e: &El, calendar: bool) -> Permission {
 /// server's refusal (or an answer without them) as an `Err`, its words on one line.
 pub fn permissions_of(m: &El) -> std::result::Result<PermissionSet, String> {
     if m.attr("ResponseClass") == Some("Error") {
-        let code: String = m.text_of("ResponseCode").unwrap_or("no code").chars().filter(|c| !c.is_control()).take(80).collect();
+        // Masked as for the log: the error is logged as it is by callers, and a hostile server
+        // may reflect a token in its code.
+        let code = crate::ews::masked(m.text_of("ResponseCode").unwrap_or("no code"));
         return Err(format!("the server refused: {}", code.trim()));
     }
     let folder = m.child("Folders").and_then(|f| f.kids.first()).ok_or("the server named no folder")?;

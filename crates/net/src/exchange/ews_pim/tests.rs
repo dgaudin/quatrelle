@@ -10,6 +10,18 @@ use crate::ews::parse;
 mod talk;
 
 #[test]
+fn a_refused_items_code_is_masked_in_the_log() {
+    let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    let mut refused = std::collections::BTreeMap::new();
+    refused.insert("ErrorAccessDenied".to_string(), 1);
+    refused.insert(token.to_string(), 2);
+    let said = refused_said(&refused);
+    assert!(!said.contains(token), "the token is masked: {said}");
+    assert!(said.contains("<redacted> ×2"), "the token is masked: {said}");
+    assert!(said.contains("ErrorAccessDenied ×1"), "the real code is said: {said}");
+}
+
+#[test]
 fn recurrences_both_ways() {
     let start = quatrelle_jmap::utc_date("2026-10-05T09:00:00Z").unwrap_or(0);
     for rule in [

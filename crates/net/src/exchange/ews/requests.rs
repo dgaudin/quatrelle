@@ -15,7 +15,7 @@ pub(super) use learnt::Learnt;
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
-pub(crate) use refusals::{masked, plain_words};
+pub(crate) use refusals::{masked, plain_words, without_secret, without_secret_parsed};
 pub(crate) use refusals::{operation, property_refused};
 pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
 
@@ -444,7 +444,7 @@ impl Client {
         {
             self.clock.set(Some(there.saturating_sub(i64::try_from(here.as_secs()).unwrap_or(i64::MAX))));
         }
-        let answer = Client::answer(&resp);
+        let answer = self.answer(&resp);
         if let Ok(doc) = &answer {
             self.note_version(doc);
         }
@@ -459,10 +459,57 @@ impl Client {
         answer
     }
 
-    /// What an answer says: its elements, or why not (a SOAP fault, a busy server, HTTP).
-    pub(super) fn answer(resp: &Response) -> std::result::Result<El, Busy> {
-        let text = String::from_utf8_lossy(&resp.body);
-        let doc = parse(&text);
+    /// This session's sign-in secrets, cut out in this order: the whole `Basic` header (so it
+    /// reads as one `<redacted>`), its base64 payload alone, then the `Bearer` token.
+    fn secrets(&self) -> Vec<String> {
+        let basic = self.basic();
+        let mut secrets = vec![basic.clone()];
+        if let Some(payload) = basic.strip_prefix("Basic ") {
+            secrets.push(payload.to_string());
+        }
+        if let Some(bearer) = self.bearer.borrow().clone() {
+            secrets.push(bearer);
+        }
+        secrets
+    }
+
+    /// The server's text with this session's own sign-in secrets cut out wherever they sit
+    /// ([`without_secret`]), before it is parsed: whatever their shape, no heuristic has to
+    /// recognise them. [`Client::scrub`] does the same once parsed.
+    pub(super) fn redact(&self, text: &str) -> String {
+        let mut out = text.to_string();
+        for secret in self.secrets() {
+            out = without_secret(&out, Some(&secret));
+        }
+        out
+    }
+
+    /// Cuts this session's sign-in secrets out of an answer's elements, after parsing: a server
+    /// can write a character of a secret as an XML reference (`+` as `&#43;`), so the raw text
+    /// doesn't match, while the parser gives the secret back. The walk is explicit (an answer's
+    /// elements are capped in number and depth, but recursion on a tree from the network is
+    /// avoided all the same).
+    pub(super) fn scrub(&self, doc: &mut El) {
+        let secrets = self.secrets();
+        let mut stack = vec![doc];
+        while let Some(el) = stack.pop() {
+            el.text = cut_all(&el.text, &secrets);
+            for (_, value) in &mut el.attrs {
+                *value = cut_all(value, &secrets);
+            }
+            stack.extend(el.kids.iter_mut());
+        }
+    }
+
+    /// What an answer says: its elements, or why not (a SOAP fault, a busy server, HTTP). The
+    /// body is read with this session's sign-in secrets cut out first ([`Client::redact`]), and
+    /// the parsed elements are scrubbed again ([`Client::scrub`]): a server that reflects the
+    /// `Authorization` header can't put it in an error, a log, or a refusal kept for later.
+    pub(super) fn answer(&self, resp: &Response) -> std::result::Result<El, Busy> {
+        let raw = String::from_utf8_lossy(&resp.body);
+        let text = self.redact(&raw);
+        let mut doc = parse(&text);
+        self.scrub(&mut doc);
         if let Some(wait) = busy(&doc) {
             return Err(Busy::Wait(wait));
         }
@@ -569,6 +616,15 @@ pub(super) fn op_name(body: &str) -> &str {
 /// What an HTTP refusal without a SOAP answer says.
 pub(super) fn answered_http(status: u16) -> String {
     format!("Exchange answered HTTP {status}")
+}
+
+/// [`without_secret_parsed`] for each of this session's secrets, in order.
+fn cut_all(text: &str, secrets: &[String]) -> String {
+    let mut out = text.to_string();
+    for secret in secrets {
+        out = without_secret_parsed(&out, Some(secret));
+    }
+    out
 }
 
 #[cfg(test)]

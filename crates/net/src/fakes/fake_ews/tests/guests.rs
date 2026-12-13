@@ -125,6 +125,28 @@ fn a_refusal_for_recipients_under_another_code_is_treated_the_same() {
     assert_eq!(server.data.lock().unwrap().meeting_sends, ["SendToAllAndSaveCopy", "SendToNone"]);
 }
 
+/// A hostile server reflects the `Bearer` it was sent in its refusal for a meeting's
+/// recipients: the change is saved telling no one, and neither the saved error nor the log
+/// carries the token.
+#[test]
+fn a_reflected_token_in_a_recipient_refusal_never_reaches_a_log_or_the_error() {
+    let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    let tap = crate::fakes::logs::tap(|l| l.contains("saved without telling the guests") || l.contains("test 2"));
+    let (server, c, _) = calendar();
+    server.data.lock().unwrap().recipient_refusal_text = Some(format!("At least one recipient isn't valid: {token}"));
+    let pim = Pim {
+        events: vec![changed("E1", "test-1", vec![person(ME, "ACCEPTED"), person("gone@contoso.example", "NEEDS-ACTION")])],
+        ..Default::default()
+    };
+    let out = crate::ews_pim::sync(&c, &pim, 1_793_600_000).unwrap();
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(!out.errors[0].contains(token), "the saved error is masked: {}", out.errors[0]);
+    assert!(!tap.lines().iter().any(|l| l.contains(token)), "the log is masked: {:?}", tap.lines());
+    assert_eq!(out.pushed_events.len(), 1);
+    assert!(!out.pushed_events[0].dirty && !out.pushed_events[0].notify);
+    assert_eq!(server.data.lock().unwrap().meeting_sends, ["SendToAllAndSaveCopy", "SendToNone"]);
+}
+
 /// A new meeting with a guest the server refuses is created once, telling no one, with one error.
 #[test]
 fn a_new_meeting_with_a_refused_guest_is_created_telling_no_one() {

@@ -399,10 +399,15 @@ fn ask_batch(c: &Client, chunk: &[String], shape: Shape) -> Result<Vec<El>> {
         return Err(NetError::No(refused.keys().cloned().collect::<Vec<_>>().join(", ")));
     }
     if !refused.is_empty() {
-        let said: Vec<String> = refused.iter().map(|(code, n)| format!("{code} ×{n}")).collect();
-        log::info!("ews: {} of {} items not given: {}", refused.values().sum::<usize>(), chunk.len(), said.join(", "));
+        log::info!("ews: {} of {} items not given: {}", refused.values().sum::<usize>(), chunk.len(), refused_said(&refused));
     }
     Ok(out)
+}
+
+/// What a batch's refusals say in the log, each code masked as everywhere else (a server may
+/// reflect a token in a code it makes up).
+fn refused_said(refused: &BTreeMap<String, usize>) -> String {
+    refused.iter().map(|(code, n)| format!("{} ×{n}", crate::ews::masked(code))).collect::<Vec<_>>().join(", ")
 }
 
 fn new_id(m: &El) -> (String, String) {

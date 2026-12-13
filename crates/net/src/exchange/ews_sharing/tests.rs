@@ -146,6 +146,16 @@ fn a_refusal_or_an_answer_without_a_set_is_said() {
          </m:ResponseMessages></m:GetFolderResponse></s:Body></s:Envelope>",
     );
     assert_eq!(permissions_listed(&refused).unwrap_err(), "the server refused: ErrorAccessDenied");
+    // A code the server makes up can hide a token: masked before it is said.
+    let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    let refused = parse(&format!(
+        "<s:Envelope><s:Body><m:GetFolderResponse><m:ResponseMessages><m:GetFolderResponseMessage ResponseClass=\"Error\">\
+         <m:MessageText>no</m:MessageText><m:ResponseCode>{token}</m:ResponseCode></m:GetFolderResponseMessage>\
+         </m:ResponseMessages></m:GetFolderResponse></s:Body></s:Envelope>"
+    ));
+    let said = permissions_listed(&refused).unwrap_err();
+    assert!(!said.contains(token), "the token is masked: {said}");
+    assert!(said.contains("<redacted>"), "the token is masked: {said}");
     let bare = parse(
         "<s:Envelope><s:Body><m:GetFolderResponse><m:ResponseMessages><m:GetFolderResponseMessage ResponseClass=\"Success\">\
          <m:Folders><t:Folder><t:FolderId Id=\"F1\"/></t:Folder></m:Folders></m:GetFolderResponseMessage></m:ResponseMessages>\

@@ -362,7 +362,8 @@ fn call_sending(c: &Client, body: &str, sending: bool) -> Result<std::result::Re
     let (code, text) = (m.text_of("ResponseCode").unwrap_or_default(), crate::ews::plain_words(m.text_of("MessageText").unwrap_or_default()));
     gone(&m)?;
     if sending && m.attr("ResponseClass") == Some("Error") && refuses_recipients(code, text) {
-        return Ok(Err(if text.trim().is_empty() { code } else { text }.trim().to_string()));
+        let why = if text.trim().is_empty() { code } else { text };
+        return Ok(Err(crate::ews::masked(why.trim())));
     }
     crate::ews::check_message(&m)?;
     Ok(Ok(m))

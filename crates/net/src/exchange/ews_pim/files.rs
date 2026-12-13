@@ -175,7 +175,7 @@ fn ask(c: &Client, group: &[&Listed]) -> Result<Vec<(String, Vec<u8>)>> {
     let mut out = Vec::new();
     for (m, f) in crate::ews::messages(&doc).into_iter().zip(group) {
         if m.attr("ResponseClass") == Some("Error") {
-            log::info!("{}: not given ({})", f.name, m.text_of("ResponseCode").unwrap_or("no code").trim());
+            log::info!("{}: not given ({})", f.name, crate::ews::masked(m.text_of("ResponseCode").unwrap_or("no code").trim()));
             continue;
         }
         if let Some(data) = bytes_of(m) {

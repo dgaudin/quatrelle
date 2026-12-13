@@ -51,7 +51,8 @@ fn a_refusal_names_the_fields() {
     assert_eq!(said(&ten), naming("item:F0, item:F1, item:F2"));
     // The server's words: only what looks like a name is said (80 bytes at most, nothing but
     // ASCII letters, digits and `:_-.`).
-    let (long, longest) = ("a".repeat(81), "b".repeat(80));
+    let long = format!("calendar:{}", "a".repeat(72));
+    let longest = format!("calendar:{}", "b".repeat(71));
     let odd = format!(
         "<t:FieldURI FieldURI=\"{long}\"/><t:FieldURI FieldURI=\"a b\"/><t:FieldURI FieldURI=\"x&lt;y\"/>\
          <t:FieldURI FieldURI=\"caf\u{e9}:x\"/><t:FieldURI FieldURI=\"\"/><t:FieldURI/><t:FieldURI FieldURI=\"item:Subject\"/>"
@@ -67,6 +68,18 @@ fn a_refusal_names_the_fields() {
     assert!(said(&deep).starts_with(TEXT));
     let many = "<t:FieldURI FieldURI=\"bad name\"/>".repeat(20_000);
     assert_eq!(said(&many), TEXT);
+}
+
+/// A server that reflects the `Bearer` it was sent in a field's name (a `MessageXml` attribute)
+/// or in the code can't have it said, nor reach a caller that logs the error as it is.
+#[test]
+fn a_token_reflected_in_a_field_name_or_a_code_is_not_said() {
+    let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0";
+    assert_eq!(said(&format!("<t:FieldURI FieldURI=\"{token}\"/>")), TEXT, "a token-shaped name isn't a field");
+    let field = "<t:FieldURI FieldURI=\"calendar:Organizer\"/>";
+    let text = refused(token, field).to_string();
+    assert!(!text.contains(token), "a token-shaped code isn't said: {text}");
+    assert!(text.contains("calendar:Organizer"), "the real field is still said: {text}");
 }
 
 /// Calendar properties are often named by their id in a property set: said as `{set}:{id}`, or

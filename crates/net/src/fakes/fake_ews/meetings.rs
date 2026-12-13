@@ -23,12 +23,13 @@ impl Data {
         let me = format!("{USER}@");
         let guests: Vec<String> = found.iter().map(|e| e.text.trim().to_ascii_lowercase()).filter(|g| !g.starts_with(&me)).collect();
         let text = if guests.is_empty() {
-            "At least one recipient isn't valid., A message can't be sent because it contains no recipients."
+            "At least one recipient isn't valid., A message can't be sent because it contains no recipients.".to_string()
         } else if guests.iter().any(|g| self.refused_guests.contains(g)) {
-            "At least one recipient isn't valid."
+            "At least one recipient isn't valid.".to_string()
         } else {
             return None;
         };
+        let text = self.recipient_refusal_text.clone().unwrap_or(text);
         // A refused guest whose address starts `odd-` is answered under another code, the words
         // the same: the on-premises server's real code was never seen, only its message.
         let code = if guests.iter().any(|g| g.starts_with("odd-") && self.refused_guests.contains(g)) {

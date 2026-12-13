@@ -99,6 +99,9 @@ pub struct Data {
     /// When set, `SyncFolderItems` is refused with this text as the `MessageText` — a hostile
     /// server's words, which must never reach a log.
     pub sync_refusal_text: Option<String>,
+    /// When set, a refusal for a meeting's recipients says this as its `MessageText` — a hostile
+    /// server's words, which must never reach a log or the saved error.
+    pub recipient_refusal_text: Option<String>,
     /// How many operation-named bearer requests were refused.
     pub bearer_op_refusals: usize,
     /// The bearer tokens each request carried, in order (test memory only).
@@ -534,6 +537,7 @@ impl Default for Data {
             bearer_refuse_once: false,
             bearer_refuse_op: None,
             sync_refusal_text: None,
+            recipient_refusal_text: None,
             bearer_op_refusals: 0,
             bearer_seen: Vec::new(),
             bearer_refusals: 0,

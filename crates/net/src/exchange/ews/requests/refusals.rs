@@ -60,7 +60,7 @@ const FIELD_NAME_MAX: usize = 80;
 
 /// The fields a refusal's `MessageXml` names (`FieldURI`, `IndexedFieldURI`, `ExtendedFieldURI`
 /// as [`extended_name`] says it), the first few, in its order. The server's words: only what
-/// looks like a name ([`plain_name`]).
+/// looks like a field's name ([`sayable_name`]).
 fn fields_named(m: &El) -> Vec<String> {
     let mut names = Vec::new();
     // Depth first, without recursion (an answer's elements are capped in number and depth
@@ -70,11 +70,11 @@ fn fields_named(m: &El) -> Vec<String> {
         && names.len() < FIELDS_NAMED
     {
         let name = match el.name.as_str() {
-            "FieldURI" | "IndexedFieldURI" => el.attr("FieldURI").filter(|n| plain_name(n)).map(str::to_string),
+            "FieldURI" | "IndexedFieldURI" => el.attr("FieldURI").filter(|n| sayable_name(n)).map(str::to_string),
             "ExtendedFieldURI" => extended_name(el),
             _ => None,
         };
-        names.extend(name.filter(|n| plain_name(n)));
+        names.extend(name.filter(|n| sayable_name(n)));
         next.extend(el.kids.iter().rev());
     }
     names
@@ -101,6 +101,37 @@ fn plain_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= FIELD_NAME_MAX && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.'))
 }
 
+/// Whether a name may be said: [`plain_name`], and a shape Exchange gives a field — a URI's
+/// `set:name` (a colon is in no token alphabet), or a GUID — or, when it has no colon, a bare
+/// name that doesn't look like a token. A server reflecting the `Bearer` it was sent in a
+/// `MessageXml` attribute names a run of base64: that isn't said.
+fn sayable_name(n: &str) -> bool {
+    if !plain_name(n) {
+        return false;
+    }
+    if n.contains(':') {
+        let (set, name) = n.split_once(':').unwrap_or((n, ""));
+        return !set.is_empty()
+            && !name.is_empty()
+            && !name.contains(':')
+            && set.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
+    }
+    guid_like(n) || !token_like(n)
+}
+
+/// A GUID as Exchange writes one, bare (a property set).
+fn guid_like(n: &str) -> bool {
+    let b = n.as_bytes();
+    b.len() == 36 && b.iter().enumerate().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { *c == b'-' } else { c.is_ascii_hexdigit() })
+}
+
+/// Whether a refusal's code may be said: an Exchange code — ASCII letters and digits only — and
+/// not shaped like a token. A token reflected in `ResponseCode` isn't said.
+fn code_like(c: &str) -> bool {
+    !c.is_empty() && c.len() <= FIELD_NAME_MAX && c.bytes().all(|b| b.is_ascii_alphanumeric()) && !token_like(c)
+}
+
 /// What a refusal to set a field on an item says of itself: its code ([`check_message`] gives it
 /// when the refusal names a field) and the server's own words for it.
 const PROPERTY_REFUSED: [&str; 2] = ["ErrorInvalidPropertySet", "Set action is invalid for property"];
@@ -113,11 +144,14 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
 
 /// Whether a run of base64url/base64/JWT characters (`+` and `/` of the standard alphabet
 /// included) could be a token, masked in the log where a hostile server could have reflected the
-/// `Bearer` it was sent. A run needs a digit (which no message word — an Exchange error code like
-/// `ErrorInvalidUserInfo`, a word of the refusal — carries) or, from 20 characters on, one of the
-/// token alphabets' own punctuation; 40 and more is masked whatever it is. Left as it is: a run
-/// shorter than 12 without a digit in it (a short `Basic …` value, say), and an all-letter run of
-/// 20–39 (a rare JWT segment) — the accepted limits of the heuristic.
+/// `Bearer` it was sent. A run is masked when it is 40 characters or more; or from 12 when it
+/// carries a digit (which no message word — an Exchange error code like `ErrorInvalidUserInfo`, a
+/// word of the refusal — carries); or from 20 when it carries one of the token alphabets' own
+/// punctuation (`- _ = . + /`). Left as they are, by design: a run shorter than 12; one of 12–19
+/// without a digit (a short `Basic …` value, say); and one of 20–39 with neither a digit nor token
+/// punctuation (a rare all-letter JWT segment). The session's own `Bearer` (and `Basic`
+/// credential) is cut out exactly before an answer is read (`Client::redact`), so these limits
+/// only concern text about a token that isn't this session's.
 fn token_like(run: &str) -> bool {
     if run.len() >= 40 {
         return true;
@@ -145,6 +179,32 @@ pub(crate) fn masked(said: &str) -> String {
     }
     out.push_str(if token_like(&run) { "<redacted>" } else { &run });
     out.chars().take(300).collect()
+}
+
+/// What a cut-out secret reads back as once the answer is parsed.
+const REDACTED: &str = "<redacted>";
+
+/// The server's text with this session's own secret (its `Bearer` value, its `Basic` credential)
+/// cut out wherever it sits, before the text is read into an error or a refusal: whatever shape
+/// the secret has, no heuristic has to recognise it. The replacement is XML-escaped, so a token
+/// in text or in an attribute reads back as `<redacted>`. [`masked`] still catches token-shaped
+/// words the server invents, or reflects from another session.
+pub(crate) fn without_secret(said: &str, secret: Option<&str>) -> String {
+    cut_out(said, secret, "&lt;redacted&gt;")
+}
+
+/// [`without_secret`] for an element's text or an attribute value, already parsed: the
+/// placeholder is literal (a server may write a secret's character as an XML reference, which
+/// the parser decodes).
+pub(crate) fn without_secret_parsed(said: &str, secret: Option<&str>) -> String {
+    cut_out(said, secret, REDACTED)
+}
+
+fn cut_out(said: &str, secret: Option<&str>, replacement: &str) -> String {
+    match secret.filter(|s| !s.is_empty()) {
+        Some(secret) => said.replace(secret, replacement),
+        None => said.to_string(),
+    }
 }
 
 /// A refusal's words as they're shown: without the error number a server may put before them
@@ -184,7 +244,7 @@ pub fn check_message(m: &El) -> Result<()> {
             let names = fields_named(m).join(", ");
             let text = match code.trim() {
                 _ if names.is_empty() => said.clone(),
-                c if plain_name(c) => format!("{said} ({c}: {names})"),
+                c if code_like(c) => format!("{said} ({c}: {names})"),
                 _ => format!("{said} ({names})"),
             };
             Err(match code {
@@ -277,10 +337,14 @@ mod tests {
         plain_words("E-3499: denied for abcdefghij+klmnop/qrst== end");
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("denied for <redacted> end")), "a base64-standard run masked: {lines:?}");
-        // The accepted limit: a short run without a digit stays (a 12-char Basic value).
+        // The accepted limits: a 12-char run without a digit stays (a Basic value), and so does
+        // a 14-char one with token punctuation but no digit.
         plain_words("E-3499: code dXNlcjpwYXNz here");
         let lines = tap.lines();
         assert!(lines.iter().any(|l| l.contains("code dXNlcjpwYXNz here")), "a short run without a digit stays, the documented limit: {lines:?}");
+        plain_words("E-3499: code abcdefghij-klm here");
+        let lines = tap.lines();
+        assert!(lines.iter().any(|l| l.contains("code abcdefghij-klm here")), "a 14-char run without a digit stays, the documented limit: {lines:?}");
         // An Exchange error code is a word, not a token: it stays readable.
         plain_words("E-3499: ErrorInvalidUserInfo for that folder");
         let lines = tap.lines();
@@ -304,5 +368,45 @@ mod tests {
         let lines = tap.lines();
         assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
         assert!(lines.iter().any(|l| l.contains("<redacted>")), "masked in the error itself: {lines:?}");
+    }
+
+    /// This session's own secrets are cut out of the answer before it is even parsed, whatever
+    /// their shape: the heuristic's accepted limits never apply to them. The Basic credential is
+    /// a password in base64, and is cut out whole or alone.
+    #[test]
+    fn the_sessions_own_secrets_are_cut_out_before_the_answer_is_read() {
+        let token = "dXNlcjpwYXNz";
+        let c = crate::ews::Client::bearer_client("https://example.org/EWS/Exchange.asmx", "ana@example.org", token, "ana@example.org")
+            .expect("a client");
+        let body = format!(
+            r#"<s:Envelope><s:Body><m:GetFolderResponse><m:ResponseMessages><m:GetFolderResponseMessage ResponseClass="Error"><m:MessageText>denied for {token}</m:MessageText><m:ResponseCode>ErrorAccessDenied</m:ResponseCode></m:GetFolderResponseMessage></m:ResponseMessages></m:GetFolderResponse></s:Body></s:Envelope>"#
+        );
+        let resp = crate::http::Response { status: 200, headers: Vec::new(), body: body.into_bytes(), head_at: None, url: None };
+        let doc = match c.answer(&resp) {
+            Ok(doc) => doc,
+            Err(_) => panic!("an answer is read"),
+        };
+        let m = messages(&doc)[0];
+        assert_eq!(m.text_of("MessageText"), Some("denied for <redacted>"), "the session's token is cut out exactly");
+        let e = check_message(m).unwrap_err();
+        assert!(!e.to_string().contains(token), "{e}");
+        // A server may write a character of the secret as an XML reference: the parser gives
+        // the secret back, so the elements are scrubbed too.
+        let secret = "abcdefghij+k";
+        let c = crate::ews::Client::bearer_client("https://example.org/EWS/Exchange.asmx", "ana@example.org", secret, "ana@example.org")
+            .expect("a client");
+        let body = r#"<s:Envelope><s:Body><m:GetFolderResponse><m:ResponseMessages><m:GetFolderResponseMessage ResponseClass="Error"><m:MessageText>denied for abcdefghij&#43;k</m:MessageText><m:ResponseCode>ErrorAccessDenied</m:ResponseCode></m:GetFolderResponseMessage></m:ResponseMessages></m:GetFolderResponse></s:Body></s:Envelope>"#;
+        let resp = crate::http::Response { status: 200, headers: Vec::new(), body: body.as_bytes().to_vec(), head_at: None, url: None };
+        let doc = match c.answer(&resp) {
+            Ok(doc) => doc,
+            Err(_) => panic!("an answer is read"),
+        };
+        assert_eq!(messages(&doc)[0].text_of("MessageText"), Some("denied for <redacted>"), "an entity-encoded secret is cut out once parsed");
+        // The Basic credential is a secret too, the header or its base64 value alone.
+        let c = crate::ews::Client::new("https://example.org/EWS/Exchange.asmx", "ana@example.org", "pw", "ana@example.org").expect("a client");
+        let basic = c.basic();
+        let payload = basic.strip_prefix("Basic ").expect("the Basic scheme");
+        assert_eq!(c.redact(&format!("sent {basic}")), "sent &lt;redacted&gt;");
+        assert_eq!(c.redact(&format!("sent {payload}")), "sent &lt;redacted&gt;");
     }
 }

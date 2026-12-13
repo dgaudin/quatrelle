@@ -127,7 +127,7 @@ fn answered(doc: &El) -> Result<(Vec<(usize, &El)>, Option<(String, NetError)>)>
         match check_message(m) {
             Ok(()) => ok.push((n, m)),
             Err(e) => {
-                let code = m.text_of("ResponseCode").unwrap_or_default().trim().to_string();
+                let code = crate::ews::masked(m.text_of("ResponseCode").unwrap_or_default().trim());
                 log::info!("ews: a search's folder was refused ({code})");
                 refused.get_or_insert((code, e));
             }
@@ -357,5 +357,31 @@ impl Client {
                 _ => return answer.into_result(),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ews::parse;
+
+    /// A server that puts a token in a search's `ResponseCode` can't have it said in the log,
+    /// nor in the refusal a caller logs as it is.
+    #[test]
+    fn a_refused_search_code_is_masked() {
+        let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let tap = crate::fakes::logs::tap(|l| l.contains("a search's folder was refused"));
+        let doc = parse(&format!(
+            "<Envelope><Body><m:FindItemResponse><m:ResponseMessages><m:FindItemResponseMessage ResponseClass=\"Error\">\
+             <m:MessageText>no</m:MessageText><m:ResponseCode>{token}</m:ResponseCode></m:FindItemResponseMessage>\
+             </m:ResponseMessages></m:FindItemResponse></Body></Envelope>"
+        ));
+        let (ok, refused) = answered(&doc).expect("an answer");
+        assert!(ok.is_empty());
+        let (code, e) = refused.expect("a refusal");
+        assert!(!code.contains(token), "the code is masked: {code}");
+        assert!(!e.to_string().contains(token), "the error is masked: {e}");
+        assert!(!tap.lines().iter().any(|l| l.contains(token)), "the log is masked: {:?}", tap.lines());
+        assert!(tap.lines().iter().any(|l| l.contains("<redacted>")), "the log says it masked: {:?}", tap.lines());
     }
 }

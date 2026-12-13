@@ -305,6 +305,7 @@ fn leaving_the_page_while_changing_the_address_still_saves() {
     assert_eq!((c.oauth.as_deref(), c.oidc()), (None, None), "back to the password");
     assert!(c.ews.as_deref().is_some_and(|u| u.contains("other.example.org")), "the new address saved: {c:?}");
     assert_eq!(c.username, "other-user", "the new user name saved");
+    assert_eq!(c.user_agent.as_deref(), Some("OtherAgent/1.0"), "the new User-Agent saved");
     let jobs = handed.borrow().clone();
     assert!(!jobs.iter().any(|j| matches!(j, quatrelle_engine::model::Job::CheckAccount { .. })), "no check job: {jobs:?}");
     assert!(

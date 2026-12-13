@@ -134,7 +134,7 @@ impl Client {
             .filter_map(|(_, v)| v.split(';').next().map(str::trim))
             .find(|c| c.starts_with("X-BackEndOverrideCookie="))
             .map(str::to_string);
-        let doc = Client::answer(&resp).map_err(|b| match b {
+        let doc = self.answer(&resp).map_err(|b| match b {
             Busy::Wait(_) => NetError::Later("Exchange is busy".into()),
             Busy::Failed(e) | Busy::Unknown(e) => e,
         })?;
@@ -400,7 +400,7 @@ impl Listener {
         }
         loop {
             let Some(body) = self.body.as_mut() else { return Ok(heard) };
-            while let Some(doc) = take_envelope(body.text()) {
+            while let Some(doc) = take_envelope(body.text(), Some(c)) {
                 self.first.get_or_insert_with(Instant::now);
                 let was = heard.folders.len() + heard.tree.len();
                 let ends = told(&doc, &mut heard);
@@ -466,8 +466,9 @@ impl Listener {
 }
 
 /// The first whole envelope that came, taken from `text`: the answer is envelopes one after the
-/// other, cut wherever the connection cut them.
-fn take_envelope(text: &mut Vec<u8>) -> Option<El> {
+/// other, cut wherever the connection cut them. `c` cuts this session's sign-in secrets out
+/// before the envelope is read (a server may reflect the `Authorization` header in a fault).
+fn take_envelope(text: &mut Vec<u8>, c: Option<&Client>) -> Option<El> {
     let mut from = 0;
     loop {
         let at = from + text.get(from..)?.windows(9).position(|w| w == b"Envelope>")?;
@@ -479,7 +480,15 @@ fn take_envelope(text: &mut Vec<u8>) -> Option<El> {
             && (between.len() == 1 || between.last() == Some(&b':'))
             && between.iter().skip(1).all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.'));
         if closing {
-            let doc = parse(&String::from_utf8_lossy(text.get(..end)?));
+            let raw = String::from_utf8_lossy(text.get(..end)?);
+            let read = match c {
+                Some(c) => c.redact(&raw),
+                None => raw.into_owned(),
+            };
+            let mut doc = parse(&read);
+            if let Some(c) = c {
+                c.scrub(&mut doc);
+            }
             text.drain(..end);
             return Some(doc);
         }
@@ -490,7 +499,8 @@ fn take_envelope(text: &mut Vec<u8>) -> Option<El> {
 /// Read one envelope into `heard`; `true` when it ends the answer (the server closes it).
 fn told(doc: &El, heard: &mut Heard) -> Result<bool> {
     if let Some(fault) = doc.find("Fault") {
-        return Err(NetError::No(fault.text_of("faultstring").unwrap_or("the server refused its notifications").to_string()));
+        let why = fault.text_of("faultstring").unwrap_or("the server refused its notifications");
+        return Err(NetError::No(masked(why)));
     }
     let mut closed = false;
     for m in messages(doc) {
@@ -596,7 +606,7 @@ mod tests {
             let mut ends = Vec::new();
             for piece in all.as_bytes().chunks(cut) {
                 text.extend_from_slice(piece);
-                while let Some(doc) = take_envelope(&mut text) {
+                while let Some(doc) = take_envelope(&mut text, None) {
                     ends.push(told(&doc, &mut heard).unwrap());
                 }
             }
@@ -610,11 +620,28 @@ mod tests {
                     <m:MessageText>The subscription was not found.</m:MessageText><m:ResponseCode>ErrorSubscriptionNotFound</m:ResponseCode>\
                     </m:GetStreamingEventsResponseMessage></m:ResponseMessages></m:GetStreamingEventsResponse></Body></Envelope>";
         let mut text = gone.as_bytes().to_vec();
-        let doc = take_envelope(&mut text).unwrap();
+        let doc = take_envelope(&mut text, None).unwrap();
         assert!(told(&doc, &mut Heard::default()).is_err());
         // Half an envelope waits for the rest; an opening tag isn't an end.
         let mut text = b"<s:Envelope><s:Body>".to_vec();
-        assert!(take_envelope(&mut text).is_none());
+        assert!(take_envelope(&mut text, None).is_none());
         assert_eq!(text.len(), 20, "nothing taken");
+    }
+
+    /// A hostile server can reflect the `Bearer` in a streaming `Fault` or a response message:
+    /// the session's token is cut out of the envelope before it's read, and the fault's words
+    /// are masked before they become the error the worker logs.
+    #[test]
+    fn a_reflected_token_in_a_streaming_answer_never_reaches_the_error() {
+        let token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let c = crate::ews::Client::bearer_client("https://example.org/EWS/Exchange.asmx", "ana@example.org", token, "ana@example.org")
+            .expect("a client");
+        let mut fault = format!("<Envelope><Body><Fault><faultstring>denied for {token}</faultstring></Fault></Body></Envelope>").into_bytes();
+        let doc = take_envelope(&mut fault, Some(&c)).expect("an envelope");
+        assert_eq!(doc.find("faultstring").map(|f| f.text.as_str()), Some("denied for <redacted>"), "cut out before parsing");
+        let mut fault = format!("<Envelope><Body><Fault><faultstring>denied for {token}</faultstring></Fault></Body></Envelope>").into_bytes();
+        let doc = take_envelope(&mut fault, None).expect("an envelope");
+        let e = told(&doc, &mut Heard::default()).unwrap_err();
+        assert!(!e.to_string().contains(token), "masked before the error: {e}");
     }
 }

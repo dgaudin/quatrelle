@@ -102,7 +102,7 @@ fn page(c: &Client, folder: &str, state: &str, into: Option<&mut Vec<(String, bo
         if let Err(e @ NetError::Later(_)) = crate::ews::check_message(&m) {
             return Err(e);
         }
-        return Ok(Page::Refused(m.text_of("ResponseCode").unwrap_or("no code").trim().to_string()));
+        return Ok(Page::Refused(crate::ews::masked(m.text_of("ResponseCode").unwrap_or("no code").trim())));
     }
     let Some(next) = m.text_of("SyncState").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
         return Ok(Page::Refused("no sync state in the answer".into()));
