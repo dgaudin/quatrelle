@@ -65,9 +65,13 @@ pub(crate) fn dav_segments(path: &str) -> Result<Vec<&str>, NextcloudError> {
 impl Nextcloud {
     /// The address of the user's files (`<base>/remote.php/dav/files/<user>`, no trailing slash).
     pub(super) fn dav_root(&self) -> Result<String, NextcloudError> {
-        let (login, _) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
-        // The user's own id names their files; the login does only until it is known.
-        let user = self.user_id.as_deref().unwrap_or(login);
+        // The user's own id names their files; the login does only until it is known (a token's
+        // client always has it).
+        let user = match (self.user_id.as_deref(), self.auth.as_ref().ok_or(NextcloudError::SignIn)?) {
+            (Some(id), _) => id,
+            (None, Sign::App { login, .. }) => login,
+            (None, Sign::Token { .. }) => return Err(NextcloudError::SignIn),
+        };
         Ok(format!("{}/remote.php/dav/files/{}", self.base, pct(user)))
     }
 
@@ -83,8 +87,8 @@ impl Nextcloud {
 
     /// A request to the user's files, signed in; `within` is the time it may take.
     pub(super) fn dav_request(&self, method: &str, url: &str, max: usize) -> Result<Request, NextcloudError> {
-        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
-        let mut req = Request::get(url, max).header("Authorization", &basic(login, password));
+        let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
+        let mut req = Request::get(url, max).header("Authorization", &authorization);
         req.method = method.into();
         Ok(req)
     }

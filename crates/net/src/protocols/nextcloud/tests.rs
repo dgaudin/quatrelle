@@ -3,6 +3,8 @@
 //! Tests of the Nextcloud client, over the fake server.
 
 use quatrelle_model::{TalkFields, talk_link, valid_talk_token};
+use std::sync::atomic::AtomicBool;
+
 use serde_json::json;
 
 use super::*;
@@ -429,6 +431,70 @@ fn authorization_never_shows_in_the_fakes_log() {
     for secret in [PASSWORD, APP_PASSWORD, POLL_TOKEN, FLOW_TOKEN, &typed, &kept] {
         assert!(!log.contains(secret), "{secret} in {log}");
     }
+}
+
+/// A client of a fake that takes the bearer token `tok-1`, signed with it for `secs` from now.
+fn token_client(server: &Server, secs: i64, flag: &Arc<AtomicBool>) -> Nextcloud {
+    Nextcloud::on(&server.base).with_token(Secret("tok-1".into()), LOGIN, crate::oauth::now_unix() + secs, flag.clone())
+}
+
+fn bearer_server() -> Server {
+    fake_nextcloud::serve(Data { bearer: Some("tok-1".into()), ..Default::default() })
+}
+
+#[test]
+fn a_token_client_reads_who_it_is_and_lists_files() {
+    let server = bearer_server();
+    let flag = Arc::new(AtomicBool::new(false));
+    let n = token_client(&server, 3600, &flag);
+    assert_eq!(n.user_id().unwrap(), LOGIN);
+    assert!(n.dav_exists("Talk").is_ok());
+    n.capabilities().unwrap();
+    let calls = server.calls();
+    assert_eq!(calls.len(), 3);
+    for c in &calls {
+        assert!(c.shows_bearer("tok-1") && !c.shows(LOGIN, APP_PASSWORD), "{c:?}");
+        assert_eq!(c.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("authorization")).count(), 1, "{c:?}");
+    }
+    assert!(!flag.load(Ordering::Relaxed));
+}
+
+#[test]
+fn a_refused_token_raises_its_flag() {
+    let server = fake_nextcloud::serve(Data::default());
+    let flag = Arc::new(AtomicBool::new(false));
+    assert!(matches!(token_client(&server, 3600, &flag).user_id(), Err(NextcloudError::SignIn)));
+    assert!(flag.load(Ordering::Relaxed));
+    // A token that had expired is no refusal: the next client takes a fresh one.
+    let flag = Arc::new(AtomicBool::new(false));
+    assert!(matches!(token_client(&server, -1, &flag).user_id(), Err(NextcloudError::SignIn)));
+    assert!(!flag.load(Ordering::Relaxed));
+}
+
+#[test]
+fn a_token_client_revokes_nothing() {
+    let server = bearer_server();
+    let flag = Arc::new(AtomicBool::new(false));
+    assert!(token_client(&server, 3600, &flag).revoke().is_ok());
+    assert!(server.calls().is_empty());
+}
+
+#[test]
+fn the_log_never_shows_the_token() {
+    let server = bearer_server();
+    let flag = Arc::new(AtomicBool::new(false));
+    let n = token_client(&server, 3600, &flag);
+    n.user_id().unwrap();
+    n.dav_exists("Talk").unwrap();
+    n.capabilities().unwrap();
+    let log = format!("{:?} {:?}", server.calls(), bodies(&server));
+    assert!(log.contains("Bearer <redacted>"), "{log}");
+    assert!(!log.contains("tok-1"), "{log}");
+    // Nor do the errors it gets back when the token is turned down.
+    server.data.lock().unwrap().bearer = None;
+    let err = format!("{:?}", n.user_id().unwrap_err());
+    assert!(!err.contains("tok-1"), "{err}");
+    assert!(!format!("{:?}", Secret("tok-1".into())).contains("tok-1"));
 }
 
 #[test]

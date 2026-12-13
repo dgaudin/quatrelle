@@ -12,6 +12,8 @@
 //! the status it got.
 
 use std::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use quatrelle_model::job::Secret;
@@ -58,12 +60,21 @@ const EXCHANGE: &str = "app password exchange";
 pub struct Nextcloud {
     /// The server's address, without a trailing slash.
     base: String,
-    /// The login and app password it signs in with.
-    auth: Option<(String, Secret)>,
+    /// What it signs in with.
+    auth: Option<Sign>,
     /// The user's own id on the server, when it was read (`cloud/user`): the name of their files
     /// and of the author of their messages. Behind a sign-in through an identity provider it is not
     /// the login. Until it is known the login stands in for it.
     user_id: Option<String>,
+}
+
+/// How a client signs in.
+enum Sign {
+    /// The login and app password (Basic).
+    App { login: String, password: Secret },
+    /// The account's own access token (Bearer). `expires_at` is when it stops being good (Unix
+    /// seconds); `refused` is raised when the server turns it down before that.
+    Token { token: Secret, expires_at: i64, refused: Arc<AtomicBool> },
 }
 
 /// What an OCS call got: a status the caller reads (2xx, 304, 412), the body, the headers.
@@ -116,7 +127,22 @@ impl Nextcloud {
 
     /// This client, signed in with `login` and an app password.
     pub fn with_app_password(self, login: &str, password: Secret) -> Nextcloud {
-        Nextcloud { auth: Some((login.into(), password)), ..self }
+        Nextcloud { auth: Some(Sign::App { login: login.into(), password }), ..self }
+    }
+
+    /// This client, signed in with the account's access `token` (Bearer), `user` being the user's
+    /// id on the server. A 401 before `expires_at` (Unix seconds) raises `refused`: the token was
+    /// turned down. After it, the token had just expired, and nothing is raised.
+    pub fn with_token(self, token: Secret, user: &str, expires_at: i64, refused: Arc<AtomicBool>) -> Nextcloud {
+        Nextcloud { auth: Some(Sign::Token { token, expires_at, refused }), user_id: Some(user.into()), ..self }
+    }
+
+    /// The `Authorization` of this client's sign-in, if it has one.
+    fn authorization(&self) -> Option<String> {
+        match self.auth.as_ref()? {
+            Sign::App { login, password } => Some(basic(login, password)),
+            Sign::Token { token, .. } => Some(format!("Bearer {}", token.0)),
+        }
     }
 
     /// This client, with the user's own id on the server (as [`Nextcloud::user_id`] read it).
@@ -155,8 +181,10 @@ impl Nextcloud {
     /// from a version number.
     pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
         // Asked signed in when it is: Talk tells only its users what it offers.
-        let auth = self.auth.as_ref().map(|(login, password)| (login.as_str(), password));
-        let mut req = self.ocs_as("GET", "cloud/capabilities", None, auth);
+        let mut req = self.ocs_as("GET", "cloud/capabilities", None, None);
+        if let Some(authorization) = self.authorization() {
+            req = req.header("Authorization", &authorization);
+        }
         req.max = MAX_CAPABILITIES;
         let data = self.answer(&req, "capabilities")?;
         let features: Vec<&str> =
@@ -257,8 +285,11 @@ impl Nextcloud {
 
     /// Revoke the app password this client signs in with.
     pub fn revoke(&self) -> Result<(), NextcloudError> {
-        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
-        self.revoke_app_password(login, password)
+        match self.auth.as_ref().ok_or(NextcloudError::SignIn)? {
+            Sign::App { login, password } => self.revoke_app_password(login, password),
+            // The token is the account's, not an app password of this server's: nothing to revoke.
+            Sign::Token { .. } => Ok(()),
+        }
     }
 
     /// Revoke an app password of this server's other than the one this client signs in with: one
@@ -271,8 +302,8 @@ impl Nextcloud {
     /// An OCS request signed in with the app password; [`NextcloudError::SignIn`], and nothing
     /// sent, without one.
     fn ocs_json(&self, method: &str, path: &str, body: Option<Value>) -> Result<Request, NextcloudError> {
-        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
-        Ok(self.ocs_as(method, path, body, Some((login, password))))
+        let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
+        Ok(self.ocs_as(method, path, body, None).header("Authorization", &authorization))
     }
 
     /// An OCS request (`OCS-APIRequest: true`, `format=json`), in Basic with `auth` if any.
@@ -309,7 +340,7 @@ impl Nextcloud {
         within: Duration,
         what: &str,
     ) -> Result<Answer, NextcloudError> {
-        let (login, password) = self.auth.as_ref().ok_or(NextcloudError::SignIn)?;
+        let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
         let mut body = Vec::new();
         if method == "GET" {
@@ -325,7 +356,7 @@ impl Nextcloud {
             req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".into()));
             req.body = body;
         }
-        let req = req.header("Authorization", &basic(login, password));
+        let req = req.header("Authorization", &authorization);
         let r = self.send_in(&req, what, within)?;
         match r.status {
             200..=299 | 304 | 412 => Ok(Answer { status: r.status, body: r.body, headers: r.headers }),
@@ -359,16 +390,24 @@ impl Nextcloud {
             log::info!("nextcloud: {what} at {origin} failed: {e}");
             failed(e)
         })?;
-        let signed = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("Authorization"));
-        let way = match (signed, what) {
-            (false, _) => "",
-            (true, EXCHANGE) => ", typed password",
-            (true, _) => ", app password",
+        let shown = req.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("Authorization")).map(|(_, v)| v.as_str());
+        let bearer = shown.is_some_and(|v| v.starts_with("Bearer "));
+        let way = match (shown, what) {
+            (None, _) => "",
+            (Some(_), EXCHANGE) => ", typed password",
+            (Some(_), _) if bearer => ", organization sign-in",
+            (Some(_), _) => ", app password",
         };
         // The poll's "not yet" comes every two seconds while the browser is open.
         let level = if r.status == 404 && what == POLL { log::Level::Debug } else { log::Level::Info };
         log::log!(level, "nextcloud: {what} at {origin}{way}: HTTP {}", r.status);
         if r.status == 401 {
+            // A token turned down while it was good is raised; one that had just expired is not.
+            if let (true, Some(Sign::Token { expires_at, refused, .. })) = (bearer, self.auth.as_ref())
+                && crate::oauth::now_unix() < *expires_at
+            {
+                refused.store(true, Ordering::Relaxed);
+            }
             return Err(NextcloudError::SignIn);
         }
         Ok(r)

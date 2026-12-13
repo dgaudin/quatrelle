@@ -38,8 +38,6 @@ pub const APP_PASSWORD: &str = "app-pass-7f3e9a";
 pub const POLL_TOKEN: &str = "poll-token-51c2d8";
 /// The token in the page the Login Flow opens.
 pub const FLOW_TOKEN: &str = "flow-token-b04e6f";
-/// The bearer token it takes when told to ([`Data::accept_bearer`]).
-pub const BEARER: &str = "bearer-token-2a9c";
 
 /// A request as the server noted it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +56,11 @@ pub struct Call {
 impl Call {
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    /// Whether it showed the bearer `token` (compared by digest: the log never keeps it).
+    pub fn shows_bearer(&self, token: &str) -> bool {
+        self.authorization == Some(digest(&format!("Bearer {token}")))
     }
 
     /// Whether it showed the sign-in of `login` with `password`.
@@ -125,8 +128,8 @@ pub struct Data {
     pub two_factor: bool,
     /// The app password was revoked.
     pub revoked: bool,
-    /// [`BEARER`] is taken as a sign-in.
-    pub accept_bearer: bool,
+    /// The access token taken as a sign-in (`Authorization: Bearer <token>`), when there is one.
+    pub bearer: Option<String>,
     /// Talk's chat.
     pub chat: Chat,
     /// The user's files.
@@ -152,6 +155,13 @@ enum Who {
     /// The login and the app password.
     App,
     Bearer,
+}
+
+impl Who {
+    /// Signed in for the user's own data: with the app password or the access token.
+    fn signed(self) -> bool {
+        matches!(self, Who::App | Who::Bearer)
+    }
 }
 
 /// An OCS answer: its envelope, with this status, around `data`.
@@ -202,7 +212,7 @@ impl Data {
         match authorization {
             Some(a) if a == basic(LOGIN, APP_PASSWORD) && !self.revoked => Who::App,
             Some(a) if a == basic(LOGIN, PASSWORD) => Who::Typed,
-            Some(a) if self.accept_bearer && a == format!("Bearer {BEARER}") => Who::Bearer,
+            Some(a) if self.bearer.as_ref().is_some_and(|t| a == format!("Bearer {t}")) => Who::Bearer,
             _ => Who::Nobody,
         }
     }
@@ -234,7 +244,7 @@ impl Data {
             _ => {}
         }
         if Data::is_files(path) {
-            if self.who(get("Authorization")) != Who::App {
+            if !self.who(get("Authorization")).signed() {
                 return (401, Value::Null);
             }
             return self.files_call(method, path, get("Depth"), body);
@@ -247,7 +257,7 @@ impl Data {
         }
         let who = self.who(get("Authorization"));
         if Data::is_chat(method, path) {
-            if who != Who::App {
+            if !who.signed() {
                 return ocs(401, json!({}));
             }
             if self.no_talk {
@@ -256,8 +266,8 @@ impl Data {
             return self.chat_call(method, path, target, body);
         }
         match (method, path) {
-            ("POST", cloud::SHARES) if who == Who::App => self.share(body),
-            _ if who == Who::App && path.starts_with(&format!("{}/", cloud::SHARES)) => {
+            ("POST", cloud::SHARES) if who.signed() => self.share(body),
+            _ if who.signed() && path.starts_with(&format!("{}/", cloud::SHARES)) => {
                 self.share_call(method, path.get(cloud::SHARES.len() + 1..).unwrap_or_default(), body)
             }
             ("GET", "/ocs/v2.php/core/getapppassword") => match who {
@@ -280,7 +290,7 @@ impl Data {
                 _ => ocs(401, json!({})),
             },
             _ if path.starts_with(ROOM) => {
-                if who != Who::App {
+                if !who.signed() {
                     return ocs(401, json!({}));
                 }
                 if self.no_talk {
