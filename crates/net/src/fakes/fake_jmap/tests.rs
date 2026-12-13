@@ -220,6 +220,37 @@ fn a_change_after_a_rename_outlives_a_failed_listing() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A folder renamed by another client since the last listing, then deleted here by its new
+/// name: JMAP knows it by an id only the listing gives, so the first try finds no such folder.
+/// Listed again, the delete is made, not refused for want of the id (a lookup that found
+/// nothing isn't a rights refusal: those alone are not tried again).
+#[test]
+fn a_folder_the_listing_missed_is_found_by_listing_again() {
+    let mut d = Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    d.mailbox("Sent", None, Some("sent"));
+    d.mailbox("Old name", None, None);
+    let server = serve(d);
+    let data = server.data.clone();
+    let dir = std::env::temp_dir().join(format!("quatrelle-jmap-missed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    // Renamed on the server behind the listing's back: no push, no change to read.
+    data.lock().unwrap().mailboxes.iter_mut().filter(|m| m.name == "Old name").for_each(|m| m.name = "Clients".into());
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::DeleteFolder { path: "Clients".into() } });
+    let seen =
+        until(&pool, "the delete done or refused", |e| matches!(e, Event::OpFailed { .. }) || data.lock().unwrap().by_name("Clients").is_none());
+    let refused: Vec<String> = seen.iter().filter_map(|e| if let Event::OpFailed { error, .. } = e { Some(error.clone()) } else { None }).collect();
+    assert!(refused.is_empty(), "{refused:?}");
+    eventually("deleted", || data.lock().unwrap().by_name("Clients").is_none());
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_jmap_account_syncs_changes_and_sends() {
     let mut d = Data::default();

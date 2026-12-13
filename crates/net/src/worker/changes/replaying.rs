@@ -283,8 +283,15 @@ impl Worker {
                 // or made, after a listing that failed): listed again, the change is tried once
                 // more before it counts as refused, rather than dropped for want of its id. Not one
                 // that said it's final (a move between mailboxes that filed a copy already), nor a
-                // rights refusal (ErrorAccessDenied): tried again, those never clear.
-                Err(e) if !matches!(e, NetError::Refused(_)) && !retried && crate::gone(&e) && op_names_folder(&op) && self.relist() => {
+                // rights refusal (ErrorAccessDenied): tried again, those never clear. Only a folder
+                // gone, or one the listing didn't have (JMAP's and Graph's id lookup), is.
+                Err(e)
+                    if !matches!(e, NetError::Refused(_))
+                        && !retried
+                        && (crate::gone(&e) || unlisted(&e))
+                        && op_names_folder(&op)
+                        && self.relist() =>
+                {
                     retried = true
                 }
                 Err(e) => {
@@ -345,6 +352,12 @@ impl Worker {
         self.broken = (n < BROKEN_TRIES).then(|| (op.clone(), n));
         n >= BROKEN_TRIES
     }
+}
+
+/// Whether `e` says the folder a change names isn't in the listing this connection holds (JMAP's
+/// and Graph's lookup of a folder's id), rather than anything the server said.
+fn unlisted(e: &NetError) -> bool {
+    matches!(e, NetError::No(why) if why.starts_with(quatrelle_jmap::NO_FOLDER))
 }
 
 /// Whether a change names a folder by its path (one a listing may not know yet).

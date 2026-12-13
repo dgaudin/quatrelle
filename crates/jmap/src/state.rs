@@ -116,6 +116,10 @@ pub(super) const STATE_DOC: &str = "jmap.json";
 /// Translated whole by `i18n::error`, which cuts at the first `: `: keep it free of one.
 pub const NUMBERING_UNREAD: &str = "this account's message numbering couldn't be read, so its mail isn't synchronized for now";
 
+/// How [`State::mailbox`] says a folder isn't in the listing it holds: not the server's word, and
+/// the listing may only be behind (a folder renamed or made since it was read).
+pub const NO_FOLDER: &str = "there is no folder ";
+
 impl State {
     /// Whose mailbox a folder is in, when it's another one opened in the account.
     pub fn owner(&self, path: &str) -> Option<&str> {
@@ -209,9 +213,10 @@ impl State {
         self.ids.get(id).or_else(|| self.base.as_ref().and_then(|b| b.ids.get(id)))
     }
 
-    /// The mailbox id behind a folder path.
+    /// The mailbox id behind a folder path; one this state doesn't list is refused with words
+    /// starting [`NO_FOLDER`].
     pub fn mailbox(&self, path: &str) -> Result<&str> {
-        self.mailboxes.get(path).map(String::as_str).ok_or_else(|| Error::No(format!("there is no folder {} on the server", utf7::decode(path))))
+        self.mailboxes.get(path).map(String::as_str).ok_or_else(|| Error::No(format!("{NO_FOLDER}{} on the server", utf7::decode(path))))
     }
 
     /// A copy of this state for a connection syncing on its own, with `count` numbers kept for it
