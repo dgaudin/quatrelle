@@ -6,6 +6,10 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 
+mod kdc;
+
+pub use kdc::{FakeKdc, KdcMode, PASSWORD_STR};
+
 use super::*;
 
 pub struct Server {

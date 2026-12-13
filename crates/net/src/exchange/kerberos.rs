@@ -5,8 +5,10 @@
 //! [`kdc::KdcClient`] answers over TCP to the confirmed domain controllers only, within its
 //! bounds, reading itself the error code of every `KRB-ERROR` (`sspi` overwrites them).
 
+pub mod context;
 pub(crate) mod kdc;
 
+pub use context::{KerberosContext, KerberosFailure, channel_bindings_bytes};
 pub use kdc::KdcClient;
 
 /// What one connection to Exchange saw of its KDC exchanges.

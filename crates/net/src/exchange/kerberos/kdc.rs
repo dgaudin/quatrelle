@@ -76,9 +76,10 @@ impl KdcClient {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// One exchange with the next confirmed controller that answers: the request's length as a
-    /// 4-byte big-endian prefix then the message, and the answer read the same way, its prefix
-    /// refused before allocating when it announces more than [`MAX_ANSWER`].
+    /// One exchange with the next confirmed controller that answers. `sspi` frames the KDC
+    /// messages itself (a 4-byte big-endian length prefix), so the request is written as it is
+    /// and the answer is returned with its prefix, as `sspi` reads it; the prefix is refused
+    /// before allocating when it announces more than [`MAX_ANSWER`].
     fn exchange(&self, host: &str, port: u16, data: &[u8]) -> sspi::Result<Vec<u8>> {
         let (connect_timeout, io_timeout) = self.timeouts;
         let to = |e: &str| Error::new(ErrorKind::NoAuthenticatingAuthority, format!("KDC {host}:{port}: {e}"));
@@ -90,8 +91,6 @@ impl KdcClient {
         let mut s = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|e| to(&format!("{e}")))?;
         s.set_read_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
         s.set_write_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
-        let len = u32::try_from(data.len()).map_err(|_| to("the request is too long"))?;
-        s.write_all(&len.to_be_bytes()).map_err(|e| to(&format!("{e}")))?;
         s.write_all(data).map_err(|e| to(&format!("{e}")))?;
         let mut prefix = [0u8; 4];
         s.read_exact(&mut prefix).map_err(|e| to(&format!("{e}")))?;
@@ -99,8 +98,10 @@ impl KdcClient {
         if n > MAX_ANSWER {
             return Err(to(&format!("answers {n} bytes, over the {MAX_ANSWER} cap")));
         }
-        let mut answer = vec![0u8; n];
-        s.read_exact(&mut answer).map_err(|e| to(&format!("{e}")))?;
+        let mut answer = Vec::with_capacity(n + 4);
+        answer.extend_from_slice(&prefix);
+        answer.resize(n + 4, 0);
+        s.read_exact(&mut answer[4..]).map_err(|e| to(&format!("{e}")))?;
         Ok(answer)
     }
 }
@@ -125,14 +126,14 @@ impl NetworkClient for KdcClient {
             }
             st.exchanges += 1;
         }
-        let from_tgs = request.data.first() == Some(&TGS_REQ_TAG);
+        let from_tgs = request.data.get(4) == Some(&TGS_REQ_TAG);
         let mut last: Option<Error> = None;
         for (host, port) in &self.kdcs {
             match self.exchange(host, *port, &request.data) {
                 Ok(answer) => {
                     let mut st = self.lock();
                     st.reached = true;
-                    if let Some(code) = krb_error_code(&answer) {
+                    if let Some(code) = krb_error_code(answer.get(4..).unwrap_or(&answer)) {
                         st.error = Some(KrbErrorSeen { code, from_tgs });
                     }
                     return Ok(answer);
@@ -253,12 +254,24 @@ mod tests {
         picky_asn1_der::to_vec(&e).unwrap()
     }
 
-    fn request(url: &str, data: &[u8]) -> NetworkRequest {
-        NetworkRequest { protocol: NetworkProtocol::Tcp, url: url::Url::parse(url).unwrap(), data: data.to_vec() }
+    /// A KDC request as `sspi` frames it: the message with its 4-byte big-endian length prefix.
+    fn request(url: &str, msg: &[u8]) -> NetworkRequest {
+        framed(NetworkProtocol::Tcp, url, msg)
     }
 
     fn request_protocol(protocol: NetworkProtocol, url: &str) -> NetworkRequest {
-        NetworkRequest { protocol, url: url::Url::parse(url).unwrap(), data: vec![0x6a, 1, 2, 3] }
+        framed(protocol, url, &[0x6a, 1, 2, 3])
+    }
+
+    fn framed(protocol: NetworkProtocol, url: &str, msg: &[u8]) -> NetworkRequest {
+        let mut data = (msg.len() as u32).to_be_bytes().to_vec();
+        data.extend_from_slice(msg);
+        NetworkRequest { protocol, url: url::Url::parse(url).unwrap(), data }
+    }
+
+    /// The answer's message, without its framing prefix.
+    fn unframed(answer: &[u8]) -> &[u8] {
+        answer.get(4..).unwrap_or(answer)
     }
 
     #[test]
@@ -278,7 +291,7 @@ mod tests {
         assert_eq!(*seen.lock().unwrap(), 0, "no connection opened");
         // The saved one: answered.
         let answer = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 9])).unwrap();
-        assert_eq!(krb_error_code(&answer), Some(24));
+        assert_eq!(krb_error_code(unframed(&answer)), Some(24));
         assert_eq!(*seen.lock().unwrap(), 1);
         assert_eq!(c.seen().error, Some(KrbErrorSeen { code: 24, from_tgs: false }));
     }
@@ -293,7 +306,7 @@ mod tests {
         drop(closed);
         let c = KdcClient::new(vec![("127.0.0.1".into(), closed_port), ("127.0.0.1".into(), port)]);
         let answer = c.send(&request(&format!("tcp://127.0.0.1:{closed_port}"), &[0x6a, 1])).unwrap();
-        assert_eq!(krb_error_code(&answer), Some(24), "the second KDC answered");
+        assert_eq!(krb_error_code(unframed(&answer)), Some(24), "the second KDC answered");
         let s = c.seen();
         assert!(s.reached && s.exchanges == 1);
     }

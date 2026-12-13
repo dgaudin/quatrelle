@@ -1,0 +1,13 @@
+# Kerberos over TCP (RFC 4120): the application tags of the messages a KDC sends and gets.
+"\x6a" # AS-REQ
+"\x6b" # AS-REP
+"\x6c" # TGS-REQ
+"\x6d" # TGS-REP
+"\x6e" # AP-REQ
+"\x6f" # AP-REP
+"\x7e" # KRB-ERROR
+"\x30" # SEQUENCE
+"\x1b" # GeneralizedTime tag, inside KerberosString
+"EXAMPLE.ORG"
+"krbtgt"
+"\x02\x01\x05" # pvno 5
