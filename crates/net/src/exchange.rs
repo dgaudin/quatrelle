@@ -8,6 +8,7 @@ pub(crate) mod ews_pim;
 pub mod ews_sharing;
 pub mod graph;
 pub mod graph_pim;
+pub mod kerberos;
 pub mod missed;
 pub mod ntlm;
 

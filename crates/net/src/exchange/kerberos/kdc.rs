@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The KDC exchanges of a Kerberos sign-in, as `sspi`'s `NetworkClient`: TCP only, to the
+//! account's confirmed controllers in their order, each exchange bounded (connect 5 s, I/O
+//! 10 s, answer 256 Kio at most, refused on its 4-byte length prefix before allocating, 8
+//! exchanges at most per Exchange connection), and every request to an address outside the
+//! confirmed list refused whatever its scheme — that is what keeps the promise "only the
+//! confirmed controllers are contacted", even when `sspi` looks for another realm itself.
+
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use sspi::network_client::{NetworkClient, NetworkProtocol};
+use sspi::{Error, ErrorKind, NetworkRequest};
+
+use super::{KdcSeen, KrbErrorSeen, krb_error_code};
+
+/// Connecting to a KDC waits at most this long.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// One exchange (write the request, read the answer) waits at most this long.
+const IO_TIMEOUT: Duration = Duration::from_secs(10);
+/// An answer is at most this many bytes; its 4-byte length prefix is refused past this before
+/// anything is allocated for it.
+const MAX_ANSWER: usize = 256 * 1024;
+/// Exchanges with a KDC at most per connection to Exchange: the AS in two steps, one retry
+/// after a clock skew, then the TGS.
+const MAX_EXCHANGES: usize = 8;
+
+/// The TGS-REQ's application tag, 12 (`0x6c`); an AS-REQ's is 10 (`0x6a`).
+const TGS_REQ_TAG: u8 = 0x6c;
+
+/// One connection's KDC client: where to reach the confirmed controllers, and what was seen.
+pub struct KdcClient {
+    kdcs: Vec<(String, u16)>,
+    state: Mutex<State>,
+    timeouts: (Duration, Duration),
+}
+
+struct State {
+    exchanges: usize,
+    reached: bool,
+    error: Option<KrbErrorSeen>,
+}
+
+impl KdcClient {
+    /// The confirmed controllers, as `kdc_target` read them, in their saved order.
+    pub fn new(kdcs: Vec<(String, u16)>) -> Self {
+        KdcClient { kdcs, state: Mutex::new(State { exchanges: 0, reached: false, error: None }), timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT) }
+    }
+
+    /// The tests set shorter timeouts, so a silent KDC doesn't hold them for 10 s.
+    #[cfg(test)]
+    pub(crate) fn with_timeouts(mut self, connect: Duration, io: Duration) -> Self {
+        self.timeouts = (connect, io);
+        self
+    }
+
+    /// The first confirmed controller as a `tcp://host:port` URL, for `sspi`'s
+    /// `KdcResolution::KdcUrl`, which stops it looking for the account's realm itself.
+    pub fn kdc_url(&self) -> String {
+        match self.kdcs.first() {
+            Some((h, p)) => format!("tcp://{h}:{p}"),
+            None => String::new(),
+        }
+    }
+
+    /// What this connection saw of its KDC exchanges so far.
+    pub fn seen(&self) -> KdcSeen {
+        let st = self.lock();
+        KdcSeen { exchanges: st.exchanges, reached: st.reached, error: st.error }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// One exchange with the next confirmed controller that answers: the request's length as a
+    /// 4-byte big-endian prefix then the message, and the answer read the same way, its prefix
+    /// refused before allocating when it announces more than [`MAX_ANSWER`].
+    fn exchange(&self, host: &str, port: u16, data: &[u8]) -> sspi::Result<Vec<u8>> {
+        let (connect_timeout, io_timeout) = self.timeouts;
+        let to = |e: &str| Error::new(ErrorKind::NoAuthenticatingAuthority, format!("KDC {host}:{port}: {e}"));
+        let addr = (host, port)
+            .to_socket_addrs()
+            .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
+            .next()
+            .ok_or_else(|| to("its name doesn't resolve"))?;
+        let mut s = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|e| to(&format!("{e}")))?;
+        s.set_read_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
+        s.set_write_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
+        let len = u32::try_from(data.len()).map_err(|_| to("the request is too long"))?;
+        s.write_all(&len.to_be_bytes()).map_err(|e| to(&format!("{e}")))?;
+        s.write_all(data).map_err(|e| to(&format!("{e}")))?;
+        let mut prefix = [0u8; 4];
+        s.read_exact(&mut prefix).map_err(|e| to(&format!("{e}")))?;
+        let n = u32::from_be_bytes(prefix) as usize;
+        if n > MAX_ANSWER {
+            return Err(to(&format!("answers {n} bytes, over the {MAX_ANSWER} cap")));
+        }
+        let mut answer = vec![0u8; n];
+        s.read_exact(&mut answer).map_err(|e| to(&format!("{e}")))?;
+        Ok(answer)
+    }
+}
+
+impl NetworkClient for KdcClient {
+    fn send(&self, request: &NetworkRequest) -> sspi::Result<Vec<u8>> {
+        // TCP only, and only to an address of the confirmed list: whatever scheme `sspi` asks
+        // for (its own realm discovery may propose `udp`, `http`…), anything outside the list
+        // is refused without a connection opened.
+        if request.protocol != NetworkProtocol::Tcp {
+            return Err(Error::new(ErrorKind::InvalidParameter, "the KDC is reached over TCP only"));
+        }
+        let host = request.url.host_str().unwrap_or_default().to_ascii_lowercase();
+        let port = request.url.port_or_known_default().unwrap_or(88);
+        if !self.kdcs.iter().any(|(h, p)| *h == host && *p == port) {
+            return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, format!("the KDC {host}:{port} is not one the account confirmed")));
+        }
+        {
+            let mut st = self.lock();
+            if st.exchanges >= MAX_EXCHANGES {
+                return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, format!("more than {MAX_EXCHANGES} KDC exchanges for this connection")));
+            }
+            st.exchanges += 1;
+        }
+        let from_tgs = request.data.first() == Some(&TGS_REQ_TAG);
+        let mut last: Option<Error> = None;
+        for (host, port) in &self.kdcs {
+            match self.exchange(host, *port, &request.data) {
+                Ok(answer) => {
+                    let mut st = self.lock();
+                    st.reached = true;
+                    if let Some(code) = krb_error_code(&answer) {
+                        st.error = Some(KrbErrorSeen { code, from_tgs });
+                    }
+                    return Ok(answer);
+                }
+                Err(e) => last = Some(e),
+            }
+        }
+        self.lock().reached = false;
+        Err(last.unwrap_or_else(|| Error::new(ErrorKind::NoAuthenticatingAuthority, "no confirmed KDC answered")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex as StdMutex};
+
+    /// A KDC of the tests: accepts `connections` connections, reads one framed message on each,
+    /// answers `answer` framed the same way (or does what `mode` says).
+    fn fake_kdc(answer: Vec<u8>, connections: Arc<StdMutex<usize>>) -> u16 {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for conn in l.incoming() {
+                let Ok(mut s) = conn else { continue };
+                *connections.lock().unwrap() += 1;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_err() {
+                    continue;
+                }
+                let n = u32::from_be_bytes(prefix) as usize;
+                let mut req = vec![0u8; n.min(MAX_ANSWER)];
+                if s.read_exact(&mut req).is_err() {
+                    continue;
+                }
+                let n = u32::try_from(answer.len()).unwrap();
+                if s.write_all(&n.to_be_bytes()).is_ok() {
+                    let _ = s.write_all(&answer);
+                }
+            }
+        });
+        port
+    }
+
+    /// A KDC that answers a huge length prefix, then closes.
+    fn huge_length_kdc() -> u16 {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for conn in l.incoming() {
+                let Ok(mut s) = conn else { continue };
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_err() {
+                    continue;
+                }
+                let n = u32::from_be_bytes(prefix) as usize;
+                let mut req = vec![0u8; n.min(MAX_ANSWER)];
+                if s.read_exact(&mut req).is_err() {
+                    continue;
+                }
+                let _ = s.write_all(&0x7fff_ffffu32.to_be_bytes());
+            }
+        });
+        port
+    }
+
+    /// A KDC that accepts and stays silent.
+    fn silent_kdc() -> u16 {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for conn in l.incoming() {
+                let Ok(s) = conn else { continue };
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 64];
+                    let mut s = s;
+                    let _ = s.read(&mut buf);
+                    std::thread::sleep(Duration::from_secs(30));
+                });
+            }
+        });
+        port
+    }
+
+    /// One `KRB-ERROR` with this code, as the wire sends it.
+    fn krb_error(code: u32) -> Vec<u8> {
+        use picky_asn1::date::GeneralizedTime;
+        use picky_asn1::restricted_string::IA5String;
+        use picky_asn1::wrapper::{
+            ExplicitContextTag0, ExplicitContextTag1, ExplicitContextTag4, ExplicitContextTag5, ExplicitContextTag6, ExplicitContextTag9,
+            ExplicitContextTag10, ExplicitContextTag12, IntegerAsn1, OctetStringAsn1, Optional,
+        };
+        use picky_krb::constants::types::KRB_ERROR_MSG_TYPE;
+        use picky_krb::data_types::{KerberosStringAsn1, KerberosTime, Microseconds, PrincipalName, Realm};
+        use picky_krb::messages::{KrbError, KrbErrorInner};
+        let now = time::OffsetDateTime::now_utc();
+        let e = KrbError::from(KrbErrorInner {
+            pvno: ExplicitContextTag0::from(IntegerAsn1::from(vec![5])),
+            msg_type: ExplicitContextTag1::from(IntegerAsn1::from(vec![KRB_ERROR_MSG_TYPE])),
+            ctime: Optional::from(None),
+            cusec: Optional::from(None),
+            stime: ExplicitContextTag4::from(KerberosTime::from(GeneralizedTime::from(now))),
+            susec: ExplicitContextTag5::from(Microseconds::from(now.microsecond().to_be_bytes().to_vec())),
+            error_code: ExplicitContextTag6::from(code),
+            crealm: Optional::from(None),
+            cname: Optional::from(None),
+            realm: ExplicitContextTag9::from(Realm::from(IA5String::from_string("EXAMPLE.ORG".into()).unwrap())),
+            sname: ExplicitContextTag10::from(PrincipalName {
+                name_type: picky_asn1::wrapper::ExplicitContextTag0::from(IntegerAsn1::from(vec![1])),
+                name_string: picky_asn1::wrapper::ExplicitContextTag1::from(picky_asn1::wrapper::Asn1SequenceOf::from(vec![
+                    KerberosStringAsn1::from(IA5String::from_string("krbtgt".into()).unwrap()),
+                ])),
+            }),
+            e_text: Optional::from(None),
+            e_data: Optional::from(Some(ExplicitContextTag12::from(OctetStringAsn1::from(Vec::new())))),
+        });
+        picky_asn1_der::to_vec(&e).unwrap()
+    }
+
+    fn request(url: &str, data: &[u8]) -> NetworkRequest {
+        NetworkRequest { protocol: NetworkProtocol::Tcp, url: url::Url::parse(url).unwrap(), data: data.to_vec() }
+    }
+
+    fn request_protocol(protocol: NetworkProtocol, url: &str) -> NetworkRequest {
+        NetworkRequest { protocol, url: url::Url::parse(url).unwrap(), data: vec![0x6a, 1, 2, 3] }
+    }
+
+    #[test]
+    fn only_the_saved_kdcs_are_reached() {
+        let seen = Arc::new(StdMutex::new(0usize));
+        let port = fake_kdc(krb_error(24), seen.clone());
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]);
+        // Outside the list: refused, no connection opened anywhere.
+        let other = TcpListener::bind("127.0.0.1:0").unwrap();
+        let other_port = other.local_addr().unwrap().port();
+        drop(other);
+        assert!(c.send(&request(&format!("tcp://127.0.0.1:{other_port}"), &[0x6a, 9])).is_err());
+        assert!(c.send(&request("tcp://kdc9.example.org:88", &[0x6a, 9])).is_err());
+        // Another scheme towards a saved controller: refused too.
+        assert!(c.send(&request_protocol(NetworkProtocol::Udp, &format!("udp://127.0.0.1:{port}"))).is_err());
+        assert!(c.send(&request_protocol(NetworkProtocol::Http, &format!("http://127.0.0.1:{port}"))).is_err());
+        assert_eq!(*seen.lock().unwrap(), 0, "no connection opened");
+        // The saved one: answered.
+        let answer = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 9])).unwrap();
+        assert_eq!(krb_error_code(&answer), Some(24));
+        assert_eq!(*seen.lock().unwrap(), 1);
+        assert_eq!(c.seen().error, Some(KrbErrorSeen { code: 24, from_tgs: false }));
+    }
+
+    #[test]
+    fn the_next_kdc_is_tried_when_one_doesnt_answer() {
+        let seen = Arc::new(StdMutex::new(0usize));
+        let port = fake_kdc(krb_error(24), seen.clone());
+        // A closed port first (nothing listens there), the answering one second.
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed_port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let c = KdcClient::new(vec![("127.0.0.1".into(), closed_port), ("127.0.0.1".into(), port)]);
+        let answer = c.send(&request(&format!("tcp://127.0.0.1:{closed_port}"), &[0x6a, 1])).unwrap();
+        assert_eq!(krb_error_code(&answer), Some(24), "the second KDC answered");
+        let s = c.seen();
+        assert!(s.reached && s.exchanges == 1);
+    }
+
+    #[test]
+    fn a_huge_length_is_refused_before_allocating() {
+        let port = huge_length_kdc();
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]);
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1])).unwrap_err();
+        assert!(e.to_string().contains("cap"), "{e}");
+        // 256 Kio + 1: also refused.
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for conn in l.incoming() {
+                let Ok(mut s) = conn else { continue };
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_err() {
+                    continue;
+                }
+                let n = u32::from_be_bytes(prefix) as usize;
+                let mut req = vec![0u8; n.min(MAX_ANSWER)];
+                if s.read_exact(&mut req).is_err() {
+                    continue;
+                }
+                let _ = s.write_all(&(MAX_ANSWER as u32 + 1).to_be_bytes());
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]);
+        assert!(c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1])).is_err());
+    }
+
+    #[test]
+    fn a_silent_kdc_times_out() {
+        let port = silent_kdc();
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]).with_timeouts(Duration::from_millis(200), Duration::from_millis(300));
+        let start = std::time::Instant::now();
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1])).unwrap_err();
+        assert!(start.elapsed() < Duration::from_secs(5), "the test's short timeout was used: {:?}", start.elapsed());
+        assert!(!c.seen().reached);
+        assert!(e.to_string().contains("127.0.0.1"), "{e}");
+    }
+
+    #[test]
+    fn no_more_than_eight_exchanges() {
+        let seen = Arc::new(StdMutex::new(0usize));
+        let port = fake_kdc(krb_error(0), seen.clone());
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]);
+        for _ in 0..MAX_EXCHANGES {
+            assert!(c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1])).is_ok());
+        }
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1])).unwrap_err();
+        assert!(e.to_string().contains("8"), "{e}");
+        assert_eq!(c.seen().exchanges, MAX_EXCHANGES);
+    }
+
+    #[test]
+    fn the_error_code_is_read_from_the_answer() {
+        let seen = Arc::new(StdMutex::new(0usize));
+        let port = fake_kdc(krb_error(24), seen.clone());
+        let c = KdcClient::new(vec![("127.0.0.1".into(), port)]);
+        // An answer to an AS-REQ (tag 10).
+        c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 0, 0])).unwrap();
+        assert_eq!(c.seen().error, Some(KrbErrorSeen { code: 24, from_tgs: false }));
+        // An answer to a TGS-REQ (tag 12).
+        c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6c, 0, 0])).unwrap();
+        assert_eq!(c.seen().error, Some(KrbErrorSeen { code: 24, from_tgs: true }));
+    }
+
+    #[test]
+    fn junk_is_not_an_error_code() {
+        assert_eq!(krb_error_code(&[0x7e, 0xff, 0xff]), None);
+        assert_eq!(krb_error_code(&[0x6a, 0x7e]), None, "not a KRB-ERROR");
+        assert_eq!(krb_error_code(&[]), None);
+        assert_eq!(krb_error_code(&krb_error(37)), Some(37));
+    }
+}

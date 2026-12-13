@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Kerberos sign-in for on-premises Exchange (EWS), in HTTP Negotiate: the `sspi` crate makes
+//! the SPNEGO tokens and hands Quatrelle the KDC exchanges as `NetworkRequest`s, which
+//! [`kdc::KdcClient`] answers over TCP to the confirmed domain controllers only, within its
+//! bounds, reading itself the error code of every `KRB-ERROR` (`sspi` overwrites them).
+
+pub(crate) mod kdc;
+
+pub use kdc::KdcClient;
+
+/// What one connection to Exchange saw of its KDC exchanges.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KdcSeen {
+    /// Exchanges made (the cap is 8).
+    pub exchanges: usize,
+    /// Whether a confirmed KDC answered at all.
+    pub reached: bool,
+    /// The error code read from the last `KRB-ERROR`, if any.
+    pub error: Option<KrbErrorSeen>,
+}
+
+/// A `KRB-ERROR`'s code, read by Quatrelle itself (never from an error's text), and whether it
+/// answered an AS-REQ or a TGS-REQ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KrbErrorSeen {
+    pub code: i32,
+    pub from_tgs: bool,
+}
+
+/// The `KRB-ERROR`'s error code in `answer` (without the TCP length prefix), read with
+/// `picky-krb` behind a `catch_unwind`: the answer is hostile. `None` when there is none or it
+/// doesn't parse. The first byte of a `KRB-ERROR` is its application tag, 30 (`0x7e`).
+pub fn krb_error_code(answer: &[u8]) -> Option<i32> {
+    if answer.first() != Some(&0x7e) {
+        return None;
+    }
+    let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        picky_asn1_der::from_bytes::<picky_krb::messages::KrbError>(answer).ok().map(|e| i32::try_from(e.0.error_code.0).unwrap_or(-1))
+    }));
+    parsed.ok().flatten()
+}
