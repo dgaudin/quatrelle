@@ -23,9 +23,10 @@ const SHARES: &str = "apps/files_sharing/api/v1/shares";
 const SHARE_LINK: &str = "share link";
 /// The share type of a public link.
 const LINK_TYPE: u64 = 3;
-/// The permission to read the file: any other bit (change, create, delete, share) opens the link
-/// more.
-const READ: u64 = 1;
+/// The permissions that open a link to more than reading: change (2), create (4), delete (8).
+/// Sharing (16) doesn't: a server adds it to a link it can read when sharing with other servers
+/// is allowed, and the file stays read-only to whoever opens the link.
+const OPENING: u64 = 2 | 4 | 8;
 /// The attribute that forbids downloads, and the one that allows them again.
 const NO_DOWNLOAD: &str = r#"[{"scope":"permissions","key":"download","value":false}]"#;
 const DOWNLOAD: &str = r#"[{"scope":"permissions","key":"download","value":true}]"#;
@@ -82,7 +83,7 @@ pub fn link_of(data: &Value) -> Option<SharedLink> {
     if data.get("item_type")?.as_str()? != "file" {
         return None;
     }
-    let edit = data.get("permissions").and_then(number).is_none_or(|p| p & !READ != 0);
+    let edit = data.get("permissions").and_then(number).is_none_or(|p| p & OPENING != 0);
     // `YYYY-MM-DD 00:00:00`, or the day alone.
     let expires = data.get("expiration").and_then(Value::as_str).and_then(|e| e.get(..10)).filter(|d| valid_date(d)).map(String::from);
     let protected = data.get("password").and_then(Value::as_str).is_some_and(|p| !p.is_empty());

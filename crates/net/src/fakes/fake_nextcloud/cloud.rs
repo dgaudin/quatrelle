@@ -125,7 +125,9 @@ impl Share {
             token: format!("Lk{id:04}Zq7pW"),
             path: path.into(),
             folder: false,
-            permissions: 1,
+            // Reading, and sharing on: a real server adds sharing to a link it can read when
+            // sharing with other servers is allowed (its default).
+            permissions: 17,
             expiration: None,
             password: None,
             attributes: None,
@@ -247,6 +249,9 @@ impl Data {
         let rules = &self.links;
         if let Some(p) = get("permissions") {
             share.permissions = p.parse().map_err(|_| "Wrong permissions".to_string())?;
+            if share.kind == 3 && share.permissions & 1 != 0 {
+                share.permissions |= 16;
+            }
         }
         if let Some(label) = get("label") {
             share.label = label.into();

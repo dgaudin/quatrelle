@@ -369,11 +369,15 @@ fn a_link_more_open_than_asked_that_cant_be_taken_off_is_kept_with_its_id() {
 }
 
 #[test]
-fn permissions_beyond_reading_are_more_open_than_reading() {
+fn changing_creating_or_deleting_is_more_open_than_reading_sharing_is_not() {
     let share =
         |permissions: u64| json!({"id": 5, "share_type": 3, "token": "abc", "path": "/a.pdf", "item_type": "file", "permissions": permissions});
-    assert!(!link_of(&share(1)).unwrap().rights.edit);
-    for more in [2, 3, 5, 9, 17, 31] {
+    // A real server adds sharing (16) to a link it can read when sharing with other servers is
+    // allowed: the link stays read-only.
+    for read_only in [1, 17] {
+        assert!(!link_of(&share(read_only)).unwrap().rights.edit, "{read_only}");
+    }
+    for more in [2, 3, 5, 9, 19, 31] {
         assert!(link_of(&share(more)).unwrap().rights.edit, "{more}");
     }
 }
