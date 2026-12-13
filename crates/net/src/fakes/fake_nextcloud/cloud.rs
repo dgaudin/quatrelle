@@ -32,6 +32,18 @@ impl Data {
         (207, Value::String(xml))
     }
 
+    /// The answer to a `PROPFIND` with `Depth: 0`: the folder or file at `place` alone.
+    pub(super) fn itself(&self, place: &str) -> String {
+        let user = self.user_id.as_deref().unwrap_or(LOGIN);
+        let root = format!("{}/remote.php/dav/files/{}", self.under, pct(user));
+        let mut xml = String::from(
+            r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">"#,
+        );
+        xml.push_str(&self.entry(&root, place, self.dav.files.get(place).map(String::as_str), 0));
+        xml.push_str("</d:multistatus>");
+        xml
+    }
+
     /// One `<d:response>`: a folder when `content` is `None`.
     fn entry(&self, root: &str, path: &str, content: Option<&str>, id: usize) -> String {
         let mut href = root.to_string();

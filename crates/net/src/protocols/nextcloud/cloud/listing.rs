@@ -51,6 +51,27 @@ impl Nextcloud {
     }
 }
 
+impl Nextcloud {
+    /// Whether `path` is a file, before a link is made to it (`PROPFIND` of itself alone): a
+    /// folder, or an answer that says nothing of it, is refused; a file that isn't there is 404.
+    pub(super) fn dav_check_file(&self, path: &str) -> Result<(), NextcloudError> {
+        let mut req = self
+            .dav_request("PROPFIND", &self.dav_url(path)?, MAX_LISTING)?
+            .header("Depth", "0")
+            .header("Content-Type", "application/xml; charset=utf-8");
+        req.body = PROPERTIES.as_bytes().to_vec();
+        let r = self.send(&req, "webdav look")?;
+        match r.status {
+            200 | 207 => {}
+            404 => return Err(NextcloudError::Refused { status: 404, message: "This file can't be shared by a link".into() }),
+            _ => return Err(webdav::dav_error(&r)),
+        }
+        let items = multistatus(&String::from_utf8_lossy(&r.body));
+        let is_file = !items.is_empty() && items.iter().all(|i| !i.kinds.iter().any(|k| k == "collection"));
+        if is_file { Ok(()) } else { Err(NextcloudError::Failed("Only files can be shared by a link, not folders".into())) }
+    }
+}
+
 /// The entries of the folder `folder` from a PROPFIND answer; `root` is the path of the user's
 /// files on the server (`/remote.php/dav/files/<user>`, after the base's own path, if any).
 ///

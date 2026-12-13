@@ -313,7 +313,7 @@ fn a_server_that_ignores_a_limit_loses_the_link() {
     let rights = LinkRights { no_download: true, ..LinkRights::default() };
     let err = n.link_create(DEVIS, "Quote", &rights, None).unwrap_err();
     assert_eq!(err, NextcloudError::Failed(LINK_LOOSER.into()));
-    assert_eq!(server.routes()[1..], [format!("GET {SHARES}/100"), format!("DELETE {SHARES}/100")]);
+    assert_eq!(server.routes()[2..], [format!("GET {SHARES}/100"), format!("DELETE {SHARES}/100")]);
     assert!(server.data.lock().unwrap().dav.public.iter().all(|s| s.gone));
     // The same when a change isn't kept.
     let got = n.link_create(DEVIS, "Quote", &LinkRights::default(), None).unwrap();
@@ -322,13 +322,69 @@ fn a_server_that_ignores_a_limit_loses_the_link() {
     assert!(server.data.lock().unwrap().dav.public.iter().all(|s| s.gone));
 }
 
+/// What the fake answers to the look at a file before its link is made.
+fn a_file_answer() -> (u16, String) {
+    (207, answer(&[("/remote.php/dav/files/ana/Documents/Devis%202026.pdf", "RGDNVW")]))
+}
+
 #[test]
 fn an_answer_that_cant_be_read_loses_the_link() {
     let server = sharing(open_rules());
     let answer = json!({"ocs": {"meta": {"statuscode": 200}, "data": {"id": 100, "share_type": 3, "token": "bad token!"}}});
-    server.data.lock().unwrap().next.push_back((200, answer.to_string()));
+    server.data.lock().unwrap().next.extend([a_file_answer(), (200, answer.to_string())]);
     assert!(signed_in(&server.base).link_create(DEVIS, "Quote", &LinkRights::default(), None).is_err());
-    assert_eq!(server.routes(), [format!("POST {SHARES}"), format!("DELETE {SHARES}/100")]);
+    assert_eq!(
+        server.routes(),
+        ["PROPFIND /remote.php/dav/files/ana/Documents/Devis%202026.pdf".to_string(), format!("POST {SHARES}"), format!("DELETE {SHARES}/100")]
+    );
+}
+
+#[test]
+fn a_link_made_and_unreadable_that_cant_be_taken_off_is_not_said_taken_off() {
+    let server = sharing(open_rules());
+    let answer = json!({"ocs": {"meta": {"statuscode": 200}, "data": {"id": 100, "share_type": 3, "token": "abc123", "path": "/other.pdf", "item_type": "file"}}});
+    server.data.lock().unwrap().next.extend([a_file_answer(), (200, answer.to_string()), (502, String::new())]);
+    let err = signed_in(&server.base).link_create(DEVIS, "Quote", &LinkRights::default(), None).unwrap_err();
+    let NextcloudError::LinkLeftOpen { link, message } = &err else { panic!("{err:?}") };
+    assert_eq!(*link, LinkId { id: 100, token: "abc123".into(), path: DEVIS.into() });
+    assert!(!message.contains("it was taken off") && message.contains("remove it in Nextcloud"), "{message}");
+}
+
+#[test]
+fn a_link_more_open_than_asked_that_cant_be_taken_off_is_kept_with_its_id() {
+    let server = sharing(open_rules());
+    let n = signed_in(&server.base);
+    let link = Share::link(102, DEVIS);
+    let share = |permissions: u64| {
+        let data = json!({"id": 102, "share_type": 3, "token": link.token, "path": DEVIS, "item_type": "file", "permissions": permissions});
+        json!({"ocs": {"meta": {"statuscode": 200}, "data": data}}).to_string()
+    };
+    // The check, the change that left the link open to edit, the check of the take-off, which fails.
+    server.data.lock().unwrap().next.extend([(200, share(1)), (200, share(3)), (200, share(3)), (502, String::new())]);
+    let at = LinkId { id: 102, token: link.token.clone(), path: DEVIS.into() };
+    let err = n.link_set(&at, &LinkRights::default(), &PasswordChange::Keep).unwrap_err();
+    let NextcloudError::LinkLeftOpen { link: kept, message } = &err else { panic!("{err:?}") };
+    assert_eq!(*kept, at);
+    assert!(message.contains("couldn't be taken off"), "{message}");
+}
+
+#[test]
+fn permissions_beyond_reading_are_more_open_than_reading() {
+    let share =
+        |permissions: u64| json!({"id": 5, "share_type": 3, "token": "abc", "path": "/a.pdf", "item_type": "file", "permissions": permissions});
+    assert!(!link_of(&share(1)).unwrap().rights.edit);
+    for more in [2, 3, 5, 9, 17, 31] {
+        assert!(link_of(&share(more)).unwrap().rights.edit, "{more}");
+    }
+}
+
+#[test]
+fn a_folder_is_never_shared_not_even_for_a_moment() {
+    let server = sharing(open_rules());
+    let err = signed_in(&server.base).link_create("/Documents/Contrats", "Quote", &LinkRights::default(), None).unwrap_err();
+    assert!(matches!(err, NextcloudError::Failed(_)), "{err:?}");
+    assert!(server.routes().iter().all(|r| !r.starts_with("POST ")), "{:?}", server.routes());
+    assert!(server.data.lock().unwrap().dav.public.is_empty());
 }
 
 #[test]

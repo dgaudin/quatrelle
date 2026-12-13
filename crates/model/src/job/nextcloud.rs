@@ -227,6 +227,12 @@ pub enum NextcloudError {
     Busy {
         retry_after: Option<u64>,
     },
+    /// A public link that may still be open on the server couldn't be taken off: which, and why.
+    /// It is kept to be taken off again.
+    LinkLeftOpen {
+        link: super::cloud::LinkId,
+        message: String,
+    },
 }
 
 impl std::fmt::Display for NextcloudError {
@@ -237,6 +243,7 @@ impl std::fmt::Display for NextcloudError {
             NextcloudError::Refused { status, message } => write!(f, "Nextcloud answered {status}: {message}"),
             NextcloudError::PasswordRefused => f.write_str(PASSWORD_REFUSED),
             NextcloudError::Network(text) | NextcloudError::Failed(text) => f.write_str(text),
+            NextcloudError::LinkLeftOpen { message, .. } => f.write_str(message),
             NextcloudError::Gone => f.write_str("This conversation is no longer there"),
             NextcloudError::TooLong => f.write_str("This message is longer than the server takes"),
             NextcloudError::TooBig => f.write_str("This file is bigger than Quatrelle takes"),

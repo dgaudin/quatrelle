@@ -23,8 +23,9 @@ const SHARES: &str = "apps/files_sharing/api/v1/shares";
 const SHARE_LINK: &str = "share link";
 /// The share type of a public link.
 const LINK_TYPE: u64 = 3;
-/// The permission to change the file (`1` is to read it).
-const UPDATE: u64 = 2;
+/// The permission to read the file: any other bit (change, create, delete, share) opens the link
+/// more.
+const READ: u64 = 1;
 /// The attribute that forbids downloads, and the one that allows them again.
 const NO_DOWNLOAD: &str = r#"[{"scope":"permissions","key":"download","value":false}]"#;
 const DOWNLOAD: &str = r#"[{"scope":"permissions","key":"download","value":true}]"#;
@@ -34,6 +35,11 @@ const MAX_ATTRIBUTES: usize = 64 << 10;
 const MAX_LABEL: usize = 255;
 /// The most days a link lasts read from the server's settings (a hundred years).
 const MAX_DAYS: u32 = 36_500;
+/// What is said of a link made, whose answer can't be read, taken off; and not taken off.
+const UNREADABLE: &str = "Nextcloud's answer about the link can't be read; it was taken off";
+const UNREADABLE_OPEN: &str = "Nextcloud's answer about the link can't be read, and it couldn't be taken off: remove it in Nextcloud";
+/// What is said of a link more open than asked that couldn't be taken off.
+const LEFT_OPEN: &str = "The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud";
 /// What is said of a share that isn't the link Quatrelle made.
 const NOT_OURS: &str = "This isn't the link Quatrelle made";
 
@@ -76,7 +82,7 @@ pub fn link_of(data: &Value) -> Option<SharedLink> {
     if data.get("item_type")?.as_str()? != "file" {
         return None;
     }
-    let edit = data.get("permissions").and_then(number).is_none_or(|p| p & UPDATE != 0);
+    let edit = data.get("permissions").and_then(number).is_none_or(|p| p & !READ != 0);
     // `YYYY-MM-DD 00:00:00`, or the day alone.
     let expires = data.get("expiration").and_then(Value::as_str).and_then(|e| e.get(..10)).filter(|d| valid_date(d)).map(String::from);
     let protected = data.get("password").and_then(Value::as_str).is_some_and(|p| !p.is_empty());
@@ -181,6 +187,8 @@ impl Nextcloud {
         if let Some(password) = password {
             fields.push(("password", password.0.clone()));
         }
+        // A folder is never shared, not even for a moment: the file is looked at before the link.
+        self.dav_check_file(&place)?;
         let answer = self.ocs_named("POST", SHARES, &pairs(&fields), WITHIN, SHARE_LINK).map_err(|e| match e {
             NextcloudError::Refused { status: 403, .. } => {
                 NextcloudError::Refused { status: 403, message: "This server doesn't allow public links".into() }
@@ -193,12 +201,7 @@ impl Nextcloud {
         let data = ocs_data(&answer.body)?;
         let share = share_of(&data);
         let Some(got) = link_of(share).filter(|got| got.at.path == place) else {
-            // What was made can't be read, so it can't be checked: taken off by its id, the
-            // answer to this very request.
-            if let Some(id) = share.get("id").and_then(number) {
-                let _ = self.ocs_named("DELETE", &format!("{SHARES}/{id}"), &[], WITHIN, SHARE_LINK);
-            }
-            return Err(NextcloudError::Failed("Nextcloud's answer about the link can't be read; it was taken off".into()));
+            return Err(self.unreadable(share, &place));
         };
         if looser(rights, password.is_some(), &got) {
             return Err(self.taken_off(&got.at));
@@ -264,13 +267,31 @@ impl Nextcloud {
     }
 
     /// A link more open than asked, taken off: why it is gone ([`LINK_LOOSER`]), or that it
-    /// couldn't be.
+    /// couldn't be ([`NextcloudError::LinkLeftOpen`], to be taken off again).
     fn taken_off(&self, link: &LinkId) -> NextcloudError {
         match self.link_delete(link) {
             Ok(()) => NextcloudError::Failed(LINK_LOOSER.into()),
-            Err(_) => NextcloudError::Failed(
-                "The server didn't keep the limits asked of this link, and it couldn't be taken off: remove it in Nextcloud".into(),
-            ),
+            Err(_) => NextcloudError::LinkLeftOpen { link: link.clone(), message: LEFT_OPEN.into() },
+        }
+    }
+
+    /// What a link made whose answer can't be read comes to: taken off by its id (the answer to
+    /// this very request), and said so; or, when that fails, left open and said so, with the link
+    /// when its token can be read (it is kept to be taken off again).
+    fn unreadable(&self, share: &Value, place: &str) -> NextcloudError {
+        let Some(id) = share.get("id").and_then(number) else {
+            return NextcloudError::Failed(UNREADABLE_OPEN.into());
+        };
+        match self.ocs_named("DELETE", &format!("{SHARES}/{id}"), &[], WITHIN, SHARE_LINK) {
+            Ok(_) => return NextcloudError::Failed(UNREADABLE.into()),
+            Err(e) if gone(&e) => return NextcloudError::Failed(UNREADABLE.into()),
+            Err(_) => {}
+        }
+        match share.get("token").and_then(Value::as_str).filter(|t| valid_share_token(t)) {
+            Some(token) => {
+                NextcloudError::LinkLeftOpen { link: LinkId { id, token: token.into(), path: place.into() }, message: UNREADABLE_OPEN.into() }
+            }
+            None => NextcloudError::Failed(UNREADABLE_OPEN.into()),
         }
     }
 }

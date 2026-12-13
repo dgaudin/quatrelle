@@ -193,7 +193,7 @@ pub(crate) fn error_text(e: &NextcloudError) -> String {
             "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings"
         )
         .to_string(),
-        NextcloudError::Network(why) | NextcloudError::Failed(why) => crate::i18n::error(why),
+        NextcloudError::Network(why) | NextcloudError::Failed(why) | NextcloudError::LinkLeftOpen { message: why, .. } => crate::i18n::error(why),
         // The chat's own cases, in the words the Talk screen says them in.
         NextcloudError::Gone => tl!("This conversation is no longer there").to_string(),
         NextcloudError::TooLong => tl!("This message is longer than the server takes").to_string(),

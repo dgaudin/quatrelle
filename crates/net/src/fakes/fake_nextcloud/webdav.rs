@@ -56,7 +56,7 @@ impl Data {
             "PROPFIND" if depth == Some("1") => self.entries(&place),
             "PROPFIND" => {
                 if self.dav.folders.contains(&place) || self.dav.files.contains_key(&place) {
-                    (207, Value::String("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"/>".into()))
+                    (207, Value::String(self.itself(&place)))
                 } else {
                     (404, Value::Null)
                 }
