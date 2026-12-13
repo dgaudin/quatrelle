@@ -227,6 +227,13 @@ pub struct AccountConfig {
     /// OpenID Connect: the public client (application) ID Quatrelle registers with at that issuer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oidc_client_id: Option<String>,
+    /// On-premises Exchange: Kerberos sign-in for EWS — the "logon security" choice, the
+    /// Kerberos realm and the domain controllers the user confirmed
+    /// ([`addr::kerberos::KerberosConfig`]). `None` (a file kept before this could hold it)
+    /// keeps today's NTLM/Basic behaviour. Read through `checked()`: a forged file keeps only
+    /// what validates.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "read_kerberos")]
+    pub kerberos: Option<addr::kerberos::KerberosConfig>,
     /// Other domains whose servers get this account's password or sign-in, besides its own
     /// servers' and the address's: the user allowed them (a server proposed one, or File ›
     /// Account settings added it). Each is a site ([`addr::trust::site`]); the commands keep at
@@ -266,6 +273,10 @@ pub struct AccountConfig {
 
 fn read_nextcloud<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     Ok(Option::<String>::deserialize(d)?.and_then(|s| valid_nextcloud_base(&s)))
+}
+
+fn read_kerberos<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<addr::kerberos::KerberosConfig>, D::Error> {
+    Ok(Option::<addr::kerberos::KerberosConfig>::deserialize(d)?.map(|k| k.checked()))
 }
 
 /// A login name as Nextcloud's Basic sign-in can carry it: not empty, no `:` nor control

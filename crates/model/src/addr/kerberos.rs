@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Kerberos sign-in for an on-premises Exchange account: the "logon security" choice, the
+//! Kerberos realm and the domain controllers the user confirmed. Pure data and checks —
+//! portable, no I/O.
+
+use serde::{Deserialize, Serialize};
+
+/// How the account's Exchange server is signed in to (Outlook's "Logon network security").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogonSecurity {
+    /// Kerberos first; NTLM when Kerberos could not be tried.
+    #[default]
+    Negotiate,
+    /// NTLM or Basic, as the server proposes — today's behaviour.
+    Ntlm,
+    /// Kerberos only, never a fallback.
+    Kerberos,
+}
+
+/// At most this many domain controllers are kept for an account.
+pub const MAX_KDCS: usize = 5;
+
+/// The port a domain-controller entry uses when it names none.
+pub const KDC_PORT: u16 = 88;
+
+/// The account's Kerberos settings. `realm` is the Kerberos realm in capitals (`EXAMPLE.ORG`);
+/// `kdcs` are the confirmed controllers, each `host` or `host:port`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KerberosConfig {
+    pub security: LogonSecurity,
+    pub realm: String,
+    pub kdcs: Vec<String>,
+}
+
+/// Why Kerberos could not be used for an account. Carried to the interface by an event, so it
+/// serializes. A refused password is not one of these: it goes through `NetError::Auth`, which
+/// makes the account ask for the password again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KerberosProblem {
+    /// No valid realm or no controller recorded.
+    Incomplete,
+    /// The login name's suffix is not the realm: the name must be `REALM\user` or `user@REALM`.
+    NameNotInRealm,
+    /// No recorded controller answered.
+    NoKdc,
+    /// The realm doesn't know this user.
+    UnknownUser,
+    /// The computer's clock and the realm's differ by more than five minutes.
+    Skew,
+    /// The account is locked, disabled or expired on the realm.
+    AccountLocked,
+    /// The server has no Kerberos name (`HTTP/<host>`): ask the administrator, or use NTLM.
+    NoServiceName,
+    /// The realm offers only RC4, which is never used.
+    Rc4Only,
+    /// The server refused the ticket.
+    TicketRefused,
+    /// The realm sent the account to another realm: not in this lot.
+    OtherRealm,
+    /// The answer could not be read.
+    BadAnswer,
+}
+
+/// A Kerberos realm as it is written: 1 to 253 characters of capitals, digits, `.` and `-`,
+/// no dot at either end, never two in a row.
+pub fn valid_realm(realm: &str) -> bool {
+    (1..=253).contains(&realm.len())
+        && realm.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'.' || b == b'-')
+        && !realm.starts_with('.')
+        && !realm.ends_with('.')
+        && !realm.contains("..")
+}
+
+/// One confirmed domain controller, as `host` or `host:port` (an IPv6 literal in brackets,
+/// `[2001:db8::1]:88`): the host in lower case and its port, 88 when none is named.
+/// `None` for anything else (`""`, a space, a port out of range…).
+pub fn kdc_target(entry: &str) -> Option<(String, u16)> {
+    let e = entry.trim();
+    if e.is_empty() {
+        return None;
+    }
+    let (raw_host, port) = if let Some(rest) = e.strip_prefix('[') {
+        let end = rest.find(']')?;
+        let after = rest.get(end + 1..)?;
+        let port = match after.strip_prefix(':') {
+            Some(p) => p.parse::<u16>().ok().filter(|p| *p >= 1)?,
+            None if after.is_empty() => KDC_PORT,
+            _ => return None,
+        };
+        (rest.get(..end)?, port)
+    } else {
+        match e.rfind(':') {
+            Some(at) => {
+                let port = e.get(at + 1..)?.parse::<u16>().ok().filter(|p| *p >= 1)?;
+                (e.get(..at)?, port)
+            }
+            None => (e, KDC_PORT),
+        }
+    };
+    let host = raw_host.to_ascii_lowercase();
+    let ok = if e.starts_with('[') {
+        !host.is_empty() && host.bytes().all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.')
+    } else {
+        !host.is_empty()
+            && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+            && !host.starts_with('-')
+            && !host.ends_with('-')
+            && !host.starts_with('.')
+            && !host.ends_with('.')
+            && !host.contains("..")
+    };
+    ok.then_some((host, port))
+}
+
+impl KerberosConfig {
+    /// What a file keeps: a realm that doesn't validate becomes empty, controllers that don't
+    /// parse are dropped, the list is cut to [`MAX_KDCS`]; the security choice is kept. An
+    /// incomplete setting (empty realm or no controller) makes `Negotiate` sign in as NTLM and
+    /// `Kerberos` fail with [`KerberosProblem::Incomplete`].
+    pub fn checked(mut self) -> Self {
+        if !valid_realm(&self.realm) {
+            self.realm = String::new();
+        }
+        self.kdcs.retain(|k| kdc_target(k).is_some());
+        self.kdcs.truncate(MAX_KDCS);
+        self
+    }
+
+    /// Whether realm and controllers are both there.
+    pub fn incomplete(&self) -> bool {
+        self.realm.is_empty() || self.kdcs.is_empty()
+    }
+}
+
+/// The principal `sspi` is given for a login name and a realm (§4.2): `REALM\user` and a bare
+/// `user` become `user@REALM`; `user@suffix` is kept as is when its suffix is the realm
+/// (whatever the case); any other `user@suffix` is refused — Quatrelle does not guess a login
+/// name for another domain.
+pub fn kerberos_name(username: &str, realm: &str) -> Result<String, KerberosProblem> {
+    let u = username.trim();
+    if realm.is_empty() {
+        return Err(KerberosProblem::Incomplete);
+    }
+    if let Some((_, name)) = u.split_once('\\') {
+        let name = name.trim();
+        return if name.is_empty() { Err(KerberosProblem::NameNotInRealm) } else { Ok(format!("{name}@{realm}")) };
+    }
+    if let Some((_, suffix)) = u.split_once('@') {
+        return if suffix.eq_ignore_ascii_case(realm) { Ok(u.to_string()) } else { Err(KerberosProblem::NameNotInRealm) };
+    }
+    if u.is_empty() { Err(KerberosProblem::NameNotInRealm) } else { Ok(format!("{u}@{realm}")) }
+}
+
+/// The realm proposed for an account: the part after `@`, or before `\`, of the login name when
+/// it has a dot, else the address's domain, in capitals. `None` when neither has one.
+pub fn proposed_realm(username: &str, email: &str) -> Option<String> {
+    let u = username.trim();
+    let from_name = if let Some((dom, _)) = u.split_once('\\') { Some(dom) } else { u.split_once('@').map(|(_, dom)| dom) };
+    let dom = from_name.filter(|d| d.contains('.')).or_else(|| email.split_once('@').map(|(_, d)| d))?;
+    if !dom.contains('.') {
+        return None;
+    }
+    let up = dom.to_ascii_uppercase();
+    valid_realm(&up).then_some(up)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::AccountConfig;
+
+    const PLAIN: &str =
+        r#"{"id":"a1","name":"Zoe","email":"zoe@example.org","username":"zoe@example.org","imap":{"host":"","port":0},"smtp":{"host":"","port":0}}"#;
+
+    #[test]
+    fn an_account_without_kerberos_reads_as_before() {
+        let kept: AccountConfig = serde_json::from_str(PLAIN).unwrap();
+        assert_eq!(kept.kerberos, None);
+        assert!(!serde_json::to_string(&kept).unwrap().contains("kerberos"), "left out when there's none");
+    }
+
+    #[test]
+    fn kerberos_settings_round_trip() {
+        let mut a: AccountConfig = serde_json::from_str(PLAIN).unwrap();
+        a.kerberos = Some(KerberosConfig {
+            security: LogonSecurity::Kerberos,
+            realm: "EXAMPLE.ORG".into(),
+            kdcs: vec!["kdc1.example.org".into(), "kdc2.example.org:750".into()],
+        });
+        let text = serde_json::to_string(&a).unwrap();
+        assert!(text.contains("\"kerberos\""));
+        let back: AccountConfig = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.kerberos, a.kerberos);
+        assert_eq!(back.kerberos.as_ref().map(|k| k.security), Some(LogonSecurity::Kerberos));
+    }
+
+    #[test]
+    fn a_forged_file_keeps_only_valid_settings() {
+        let forged = r#"{"id":"a1","name":"Zoe","email":"zoe@example.org","username":"zoe@example.org","imap":{"host":"","port":0},"smtp":{"host":"","port":0},"kerberos":{"security":"negotiate","realm":"EX AMPLE","kdcs":["kdc1.example.org","x:99999","","a b","kdc2.example.org:750","kdc3.example.org","kdc4.example.org","kdc5.example.org","kdc6.example.org"]}}"#;
+        let kept: AccountConfig = serde_json::from_str(forged).unwrap();
+        assert_eq!(
+            kept.kerberos,
+            Some(KerberosConfig {
+                security: LogonSecurity::Negotiate,
+                realm: String::new(),
+                kdcs: vec![
+                    "kdc1.example.org".to_string(),
+                    "kdc2.example.org:750".to_string(),
+                    "kdc3.example.org".to_string(),
+                    "kdc4.example.org".to_string(),
+                    "kdc5.example.org".to_string(),
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn names_become_principals_of_the_realm() {
+        assert_eq!(kerberos_name("EXAMPLE\\ana", "EXAMPLE.ORG"), Ok("ana@EXAMPLE.ORG".to_string()));
+        assert_eq!(kerberos_name("ana@example.org", "EXAMPLE.ORG"), Ok("ana@example.org".to_string()));
+        assert_eq!(kerberos_name("ana", "EXAMPLE.ORG"), Ok("ana@EXAMPLE.ORG".to_string()));
+        assert_eq!(kerberos_name("ana@example.com", "EXAMPLE.ORG"), Err(KerberosProblem::NameNotInRealm));
+    }
+
+    #[test]
+    fn the_realm_proposed() {
+        assert_eq!(proposed_realm("ana@corp.example.org", "ana@example.com"), Some("CORP.EXAMPLE.ORG".to_string()));
+        assert_eq!(proposed_realm("EXAMPLE\\ana", "ana@example.org"), Some("EXAMPLE.ORG".to_string()));
+        assert_eq!(kdc_target("[2001:db8::1]:88"), Some(("2001:db8::1".to_string(), 88)));
+        assert_eq!(kdc_target("kdc2.example.org:750"), Some(("kdc2.example.org".to_string(), 750)));
+        assert_eq!(kdc_target("KDC1.Example.ORG"), Some(("kdc1.example.org".to_string(), KDC_PORT)));
+        assert_eq!(kdc_target("x:99999"), None);
+        assert_eq!(kdc_target(""), None);
+        assert_eq!(kdc_target("a b"), None);
+        assert!(valid_realm("EXAMPLE.ORG"));
+        assert!(!valid_realm("EX AMPLE"));
+        assert!(!valid_realm(".EXAMPLE.ORG"));
+        assert!(!valid_realm("EXAMPLE..ORG"));
+        assert!(!valid_realm(""));
+    }
+}

@@ -261,6 +261,7 @@ impl AccountConfig {
             oauth_tenant: None,
             oidc_issuer: None,
             oidc_client_id: None,
+            kerberos: None,
             trusted_domains: Vec::new(),
             withdrawn_domains: Vec::new(),
             role: None,
