@@ -6,6 +6,7 @@
 use super::*;
 
 mod cloud_drafts;
+mod cloud_fixes;
 mod cloud_links;
 mod files;
 mod fonts;

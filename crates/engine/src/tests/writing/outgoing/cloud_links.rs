@@ -435,7 +435,8 @@ fn a_new_password_has_every_kind_of_character() {
 fn default_rights_follow_the_server() {
     let mut s = started("cloud-rights-default", thirty_days());
     let rights = s.cloud_default_rights("sample");
-    assert_eq!(rights, LinkRights { edit: false, no_download: false, expires: Some(day_in(&s, 30)), note: String::new() });
+    // A day short of the server's days, which it counts from its own today (it may be behind).
+    assert_eq!(rights, LinkRights { edit: false, no_download: false, expires: Some(day_in(&s, 29)), note: String::new() });
     s.run("compose.attachCloud", &json!({"account": "sample", "paths": ["/a.pdf"], "as": "link"})).unwrap();
     let jobs = cloud_jobs(&mut s);
     assert!(matches!(&jobs[..], [cloud::Job::Share { rights: r, .. }] if *r == rights), "{jobs:?}");
@@ -592,11 +593,14 @@ fn a_link_becomes_a_copy_and_back() {
     let local = one_ready(&mut s, json!({}), 3);
     s.run("compose.linkToCopy", &json!({"link": local})).unwrap();
     let jobs = cloud_jobs(&mut s);
-    let [cloud::Job::Unshare { link, .. }, cloud::Job::Fetch { ask, path, .. }] = &jobs[..] else { panic!("Unshare then Fetch: {jobs:?}") };
-    assert_eq!((link.id, path.as_str()), (3, "/a.pdf"));
-    assert!(s.compose.as_ref().unwrap().links.is_empty());
+    let [cloud::Job::Fetch { ask, path, .. }] = &jobs[..] else { panic!("Fetch first: {jobs:?}") };
+    assert_eq!(path.as_str(), "/a.pdf");
     s.apply(ev(cloud::Event::Fetched { ask: *ask, account: "sample".into(), result: Ok(("a.pdf".into(), b"%PDF".to_vec())) }));
     assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 1);
+    // The copy there, the link goes.
+    let jobs = cloud_jobs(&mut s);
+    assert!(matches!(&jobs[..], [cloud::Job::Unshare { link, .. }] if link.id == 3), "{jobs:?}");
+    assert!(s.compose.as_ref().unwrap().links.is_empty());
 
     // A file of the computer has no link to become.
     s.run("compose.attach", &json!({"name": "mine.txt", "data": [104, 105]})).unwrap();

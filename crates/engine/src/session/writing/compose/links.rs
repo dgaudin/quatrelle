@@ -142,8 +142,9 @@ impl Session {
         if !as_link {
             for path in paths {
                 let ask = self.fresh_id();
-                self.cloud.asks.insert(ask, Asked::Fetch { account: account.to_string(), compose: compose_id, path: path.clone() });
-                self.push_job(Job::Cloud { job: cloud::Job::Fetch { ask, account: config.clone(), path: path.clone() } });
+                self.cloud.asks.insert(ask, Asked::Fetch { account: account.to_string(), compose: compose_id, path: path.clone(), link: None });
+                // Past four at a time they wait their turn.
+                self.cloud_transfer(account, ask, cloud::Job::Fetch { ask, account: config.clone(), path: path.clone() });
             }
             return Ok(json!({ "copies": paths.len() }));
         }
@@ -216,26 +217,27 @@ impl Session {
     }
 
     /// A copy fetched for the message `compose`: attached, unless the message would then carry
-    /// more than [`ATTACH_MAX`](crate::ATTACH_MAX) (said).
-    pub(super) fn cloud_fetched(&mut self, account: &str, compose: u64, path: &str, name: &str, data: Vec<u8>) {
+    /// more than [`ATTACH_MAX`](crate::ATTACH_MAX) (said). Whether it is attached.
+    pub(super) fn cloud_fetched(&mut self, account: &str, compose: u64, path: &str, name: &str, data: Vec<u8>) -> bool {
         let mut name = sanitize_filename(name);
         if name.trim().is_empty() {
             name = sanitize_filename(path.rsplit('/').next().unwrap_or_default());
         }
-        let Some(c) = self.all_composes_mut().find(|c| c.id == compose) else { return };
+        let Some(c) = self.all_composes_mut().find(|c| c.id == compose) else { return false };
         if c.sending {
-            return;
+            return false;
         }
         let total = crate::cmd::compose_size(c).saturating_add(data.len());
         if data.len() as u64 > COPY_MAX || total > crate::ATTACH_MAX {
             self.notice_with("{name} wasn't attached: a message carries at most 25 MB", &[("name", &name)], true);
-            return;
+            return false;
         }
         let mime = mime_from_name(&name).to_string();
         c.attachments.push(OutAttachment { name: name.clone(), mime, data, ..Default::default() });
         c.from_cloud.push((name, account.to_string(), path.to_string()));
         let over = c.from_cloud.len().saturating_sub(FROM_CLOUD_MAX);
         c.from_cloud.drain(..over);
+        true
     }
 }
 
@@ -323,8 +325,8 @@ impl Session {
         Ok(json!({ "link": local }))
     }
 
-    /// The link `local` becomes a copy: its link taken off, then the file fetched from the same
-    /// place and attached as it comes.
+    /// The link `local` becomes a copy: the file is fetched from the same place and attached as
+    /// it comes, and the link taken off then; if the copy can't come, the piece stays a link.
     pub(crate) fn cloud_link_to_copy(&mut self, local: u64) -> CmdResult {
         let l = self.cloud_link(local)?;
         if l.path.is_empty() {
@@ -335,15 +337,14 @@ impl Session {
         }
         let config = self.cloud_account(&l.account)?;
         self.cloud_room(1)?;
-        let Some(c) = self.compose.as_mut() else { return Err(CmdError::Disabled("no message is being written".into())) };
+        let Some(c) = self.compose.as_ref() else { return Err(CmdError::Disabled("no message is being written".into())) };
         let compose = c.id;
-        c.links.retain(|x| x.local != local);
-        if let Some(shared) = &l.shared {
-            self.cloud_unshare(&l.account, shared.at.clone());
+        if self.cloud.asks.values().any(|a| matches!(a, Asked::Fetch { link: Some(x), compose: m, .. } if *x == local && *m == compose)) {
+            return Err(CmdError::Disabled("this link is becoming a copy: wait for Nextcloud to answer".into()));
         }
         let ask = self.fresh_id();
-        self.cloud.asks.insert(ask, Asked::Fetch { account: l.account.clone(), compose, path: l.path.clone() });
-        self.push_job(Job::Cloud { job: cloud::Job::Fetch { ask, account: config, path: l.path } });
+        self.cloud.asks.insert(ask, Asked::Fetch { account: l.account.clone(), compose, path: l.path.clone(), link: Some(local) });
+        self.cloud_transfer(&l.account, ask, cloud::Job::Fetch { ask, account: config, path: l.path });
         Ok(json!({ "copy": l.name }))
     }
 
@@ -428,7 +429,11 @@ impl Session {
                 piece.state = LinkState::Making;
             }
         }
-        self.push_job(Job::Cloud { job });
+        if job.is_transfer() {
+            self.cloud_transfer(&l.account, ask, job);
+        } else {
+            self.push_job(Job::Cloud { job });
+        }
         Ok(json!({ "link": local }))
     }
 
@@ -494,8 +499,8 @@ impl Session {
         };
         let Some(c) = self.compose.as_mut() else { return Err(CmdError::Disabled("no message is being written".into())) };
         c.links.push(piece);
-        self.cloud.asks.insert(ask, Asked::Upload { account, folder: folder.clone() });
-        self.push_job(Job::Cloud { job: cloud::Job::Upload { ask, account: config, file: path.to_string(), folder } });
+        self.cloud.asks.insert(ask, Asked::Upload { account: account.clone(), folder: folder.clone() });
+        self.cloud_transfer(&account, ask, cloud::Job::Upload { ask, account: config, file: path.to_string(), folder });
         Ok(json!({ "link": local }))
     }
 

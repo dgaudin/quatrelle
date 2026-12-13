@@ -26,7 +26,7 @@ fn raw_in(s: &mut Session, folder: &str, subject: &str) -> (MessageKey, String) 
 }
 
 /// New mail to someone, about `subject`, with one link made (`/Plans/site.pdf`, share 7), saved.
-fn saved_with_a_link(name: &str, subject: &str) -> Session {
+pub(super) fn saved_with_a_link(name: &str, subject: &str) -> Session {
     let mut s = started(name, allowed());
     s.run("compose.update", &json!({"to": "someone@example.org", "subject": subject, "body": "Here it is"})).unwrap();
     let (_, asks) = attach_links(&mut s, &["/Plans/site.pdf"]);
@@ -36,7 +36,7 @@ fn saved_with_a_link(name: &str, subject: &str) -> Session {
 }
 
 /// The draft `subject` closed, then opened again from Drafts.
-fn reopened(s: &mut Session, subject: &str) {
+pub(super) fn reopened(s: &mut Session, subject: &str) {
     s.compose = None;
     let (key, _) = raw_in(s, "Drafts", subject);
     s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();

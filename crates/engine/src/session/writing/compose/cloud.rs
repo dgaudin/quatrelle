@@ -73,8 +73,9 @@ pub(crate) enum Asked {
     Set { account: String, rights: LinkRights, password: PasswordChange },
     /// A file of the computer put up in `folder`, for the piece with this ask.
     Upload { account: String, folder: String },
-    /// A copy fetched for the message `compose`.
-    Fetch { account: String, compose: u64, path: String },
+    /// A copy fetched for the message `compose`; for the link `link` of it that the copy
+    /// replaces (the link is taken off once the copy is there).
+    Fetch { account: String, compose: u64, path: String, link: Option<u64> },
 }
 
 impl Asked {
@@ -99,6 +100,11 @@ pub struct CloudState {
     pub unshares: Vec<PendingUnshare>,
     /// The passwords to send apart, once sent.
     pub reminders: Vec<PasswordReminder>,
+    /// The transfers ([`cloud::Job::is_transfer`]) sent to the worker and not answered, by ask,
+    /// with their account: at most [`cloud::MAX_TRANSFERS`] of an account.
+    pub(crate) started: HashMap<u64, String>,
+    /// The transfers past them, waiting for one to end: (ask, account, job), in the order asked.
+    pub(crate) queued: std::collections::VecDeque<(u64, String, cloud::Job)>,
     /// The words of the block of links, in the interface's language (the app sets them).
     pub words: mime::LinkWords,
 }
@@ -184,7 +190,10 @@ impl Session {
     pub fn cloud_default_rights(&self, account: &str) -> LinkRights {
         let days = self.cloud_policy(account).and_then(|p| p.expire_days);
         let today = quatrelle_model::dates::today(&self.clock);
-        let expires = days.map(|d| quatrelle_model::dates::day_string(today.saturating_add(i64::from(d))));
+        // A server that requires an end counts its days from its own today, which may be a day
+        // behind ours: a day less keeps within its limit wherever the user is.
+        let margin = i64::from(self.cloud_policy(account).is_some_and(|p| p.expire_enforced));
+        let expires = days.map(|d| quatrelle_model::dates::day_string(today.saturating_add(i64::from(d).saturating_sub(margin))));
         LinkRights { edit: false, no_download: false, expires, note: String::new() }
     }
 
@@ -211,8 +220,11 @@ impl Session {
 
     /// Why the message `c` can't go yet: a link or a copy from Nextcloud is on its way.
     pub fn cloud_busy(&self, c: &Compose) -> Option<&'static str> {
-        // A link put up, made or changed: the message would tell of what isn't so yet.
-        if c.links.iter().any(|l| l.state == LinkState::Making || l.ask.is_some()) {
+        // A link put up, made or changed: the message would tell of what isn't so yet. One taken
+        // from a draft and being read again isn't waited for (the server may not answer for a
+        // while): Send asks about it as a link not checked.
+        let changing = |l: &LinkAttachment| l.ask.is_some_and(|a| matches!(self.cloud.asks.get(&a), Some(Asked::Set { .. })));
+        if c.links.iter().any(|l| l.state == LinkState::Making || changing(l)) {
             return Some("links are being made");
         }
         let copying = self.cloud.asks.values().any(|a| matches!(a, Asked::Fetch { compose, .. } if *compose == c.id));
@@ -232,11 +244,55 @@ impl Session {
         }
     }
 
-    /// Take the link `link` of `account`'s Nextcloud off.
+    /// Take the link `link` of `account`'s Nextcloud off. It is written among the links to take
+    /// off first, and leaves them when the server says it is done: Quatrelle closing before the
+    /// answer leaves the link to be taken off at the next start.
     pub(super) fn cloud_unshare(&mut self, account: &str, link: LinkId) {
         match self.account(account).map(|a| a.config.clone()) {
-            Some(config) => self.push_job(Job::Cloud { job: cloud::Job::Unshare { account: config, link } }),
+            Some(config) => {
+                self.cloud_remember_unshare(account, link.clone());
+                self.push_job(Job::Cloud { job: cloud::Job::Unshare { account: config, link } });
+            }
             None => log::warn!("cloud: a link of an account gone can't be taken off"),
+        }
+    }
+
+    /// The link `link` of `account` is to be taken off, whatever happens to this run: kept in
+    /// [`CLOUD_UNSHARES`] (once), the oldest going past [`UNSHARES_MAX`].
+    pub(super) fn cloud_remember_unshare(&mut self, account: &str, link: LinkId) {
+        if self.account(account).is_none() || self.cloud.unshares.iter().any(|u| u.account == account && u.link == link) {
+            return;
+        }
+        self.cloud.unshares.push(PendingUnshare { account: account.to_string(), link, since: self.clock.now });
+        let over = self.cloud.unshares.len().saturating_sub(UNSHARES_MAX);
+        self.cloud.unshares.drain(..over);
+        self.save_cloud_unshares();
+    }
+
+    /// Send the transfer `job` (`ask`, of `account`) to the worker, or keep it until one of the
+    /// account's [`cloud::MAX_TRANSFERS`] at a time ends.
+    pub(super) fn cloud_transfer(&mut self, account: &str, ask: u64, job: cloud::Job) {
+        self.cloud.queued.push_back((ask, account.to_string(), job));
+        self.cloud_pump();
+    }
+
+    /// A transfer ended (answered, or refused): the places it held are free, the next go.
+    fn cloud_transfer_done(&mut self, ask: u64) {
+        self.cloud.started.remove(&ask);
+        self.cloud_pump();
+    }
+
+    /// Start the transfers waiting, in their order, while their accounts have a place.
+    fn cloud_pump(&mut self) {
+        let waiting = std::mem::take(&mut self.cloud.queued);
+        for (ask, account, job) in waiting {
+            let running = self.cloud.started.values().filter(|a| **a == account).count();
+            if running < cloud::MAX_TRANSFERS {
+                self.cloud.started.insert(ask, account);
+                self.push_job(Job::Cloud { job });
+            } else {
+                self.cloud.queued.push_back((ask, account, job));
+            }
         }
     }
 
@@ -264,6 +320,10 @@ impl Session {
                 if !self.cloud_answer(ask, &account) {
                     return;
                 }
+                // A link that may be open and couldn't be taken off: kept to be taken off again.
+                if let Err(NextcloudError::LinkLeftOpen { link, .. }) = &result {
+                    self.cloud_remember_unshare(&account, link.clone());
+                }
                 let found = self.cloud_piece(ask).is_some();
                 match (found, result) {
                     (true, result) => self.cloud_link_answer(ask, result),
@@ -279,17 +339,28 @@ impl Session {
             }
             cloud::Event::Set { ask, account, result } => {
                 if let Some(Asked::Set { rights, password, .. }) = self.cloud_take(ask, &account) {
+                    if let Err(NextcloudError::LinkLeftOpen { link, .. }) = &result {
+                        self.cloud_remember_unshare(&account, link.clone());
+                    }
                     self.cloud_set_answer(ask, result, rights, password);
                 }
             }
             cloud::Event::Unshared { account, link, result } => self.cloud_unshared(account, link, result),
             cloud::Event::Fetched { ask, account, result } => {
-                let Some(Asked::Fetch { compose, path, .. }) = self.cloud.asks.get(&ask).filter(|a| a.account() == account).cloned() else {
+                self.cloud_transfer_done(ask);
+                let Some(Asked::Fetch { compose, path, link, .. }) = self.cloud.asks.get(&ask).filter(|a| a.account() == account).cloned() else {
                     return;
                 };
                 self.cloud.asks.remove(&ask);
                 match result {
-                    Ok((name, data)) => self.cloud_fetched(&account, compose, &path, &name, data),
+                    Ok((name, data)) => {
+                        // The link a copy replaces goes once the copy is there.
+                        if self.cloud_fetched(&account, compose, &path, &name, data)
+                            && let Some(local) = link
+                        {
+                            self.cloud_drop_link(compose, local);
+                        }
+                    }
                     Err(e) => {
                         let name = path.rsplit('/').next().unwrap_or_default().to_string();
                         let why = said(&e);
@@ -298,10 +369,22 @@ impl Session {
                 }
             }
             cloud::Event::Uploaded { ask, account, result } => {
+                self.cloud_transfer_done(ask);
                 if let Some(Asked::Upload { folder, .. }) = self.cloud_take(ask, &account) {
                     self.cloud_uploaded(ask, &account, &folder, result);
                 }
             }
+        }
+    }
+
+    /// The link `local` of the message `compose`, a copy of which came: taken off the message
+    /// and off the server.
+    fn cloud_drop_link(&mut self, compose: u64, local: u64) {
+        let Some(c) = self.all_composes_mut().find(|c| c.id == compose) else { return };
+        let Some(at) = c.links.iter().position(|l| l.local == local) else { return };
+        let l = c.links.remove(at);
+        if let Some(shared) = l.shared {
+            self.cloud_unshare(&l.account, shared.at);
         }
     }
 
@@ -370,12 +453,15 @@ impl Session {
                 }
             }
             // The server's client said the link went beyond what was asked: gone, or left open
-            // and to be taken off in Nextcloud (its words say which).
+            // (kept to be taken off again, by [`Session::cloud_apply`]); either way it isn't the
+            // message's any more.
             Err(NextcloudError::Failed(why)) if made_looser(&why) => {
-                if why == LINK_LOOSER {
-                    l.shared = None;
-                }
+                l.shared = None;
                 l.state = LinkState::Failed(why);
+            }
+            Err(NextcloudError::LinkLeftOpen { message, .. }) => {
+                l.shared = None;
+                l.state = LinkState::Failed(message);
             }
             Err(e) => {
                 let (name, why) = (l.name.clone(), said(&e));
@@ -390,12 +476,8 @@ impl Session {
         let at = self.cloud.unshares.iter().position(|u| u.account == account && u.link == link);
         match (result, at) {
             (Err(e), None) if try_again(&e) => {
-                if self.account(&account).is_none() {
-                    return;
-                }
-                self.cloud.unshares.push(PendingUnshare { account, link, since: self.clock.now });
-                let over = self.cloud.unshares.len().saturating_sub(UNSHARES_MAX);
-                self.cloud.unshares.drain(..over);
+                self.cloud_remember_unshare(&account, link);
+                return;
             }
             (Err(e), Some(_)) if try_again(&e) => return,
             (result, at) => {
