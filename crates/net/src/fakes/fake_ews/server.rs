@@ -269,8 +269,13 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                         continue;
                     }
                     Some(m) if m.get(8) == Some(&3) => {
-                        let changed = shared.lock().unwrap().password_changed;
-                        let ok = !changed && challenge.as_ref().is_some_and(|c| crate::ntlm::verify(c, &m, USER, DOMAIN, PASSWORD));
+                        let (changed, ntlm_as, ntlm_pw) = {
+                            let d = shared.lock().unwrap();
+                            (d.password_changed, d.ntlm_as.clone(), d.ntlm_password.clone())
+                        };
+                        let (domain, user) = ntlm_as.unwrap_or_else(|| (DOMAIN.to_string(), USER.to_string()));
+                        let pw = ntlm_pw.unwrap_or_else(|| PASSWORD.to_string());
+                        let ok = !changed && challenge.as_ref().is_some_and(|c| crate::ntlm::verify(c, &m, &user, &domain, &pw));
                         if !ok {
                             let text = String::from_utf8_lossy(&body);
                             let op = text

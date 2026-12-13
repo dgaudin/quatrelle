@@ -14,6 +14,7 @@ use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target,
 use super::*;
 use crate::exchange::kerberos::KdcClient;
 use crate::exchange::kerberos::context::{KerberosContext, KerberosFailure};
+use crate::exchange::kerberos::guard;
 
 /// Whether this account tries Kerberos on a `Negotiate` offer: it has settings, its security
 /// choice is Négocier or Kerberos, and they are complete. An incomplete setting falls back to
@@ -31,10 +32,22 @@ pub(super) fn kerberos_wanted<'a>(kerberos: Option<&'a KerberosConfig>, user: &s
 
 /// The scheme a `Negotiate` challenge gives this account: Kerberos when the settings are
 /// complete and the login name is of the realm; in « Kerberos only » ([`LogonSecurity::Kerberos`])
-/// anything less is an error now, never a fallback; in Négocier, NTLM under `Negotiate` (until
-/// the guard decides Kerberos could not be tried).
-pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str) -> std::result::Result<Scheme, NetError> {
-    if kerberos_wanted(kerberos, user).is_some() {
+/// anything less is an error now, never a fallback; in Négocier, NTLM under `Negotiate`. The
+/// guard decides before: a password the realm refused is an `Auth` without anything being sent,
+/// and controllers that went unanswered lately are left alone for
+/// [`guard::UNREACHABLE_FOR`] — NTLM in Négocier, `NoKdc` in Kerberos only.
+pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str, password: &str) -> std::result::Result<Scheme, NetError> {
+    if let Some(k) = kerberos_wanted(kerberos, user) {
+        let name = kerberos_name(user, &k.realm).unwrap_or_default();
+        if guard::refused(&name, password) {
+            return Err(NetError::Auth("the domain refused the user name or password".into()));
+        }
+        if guard::unreachable_lately(&name) {
+            return match k.security {
+                LogonSecurity::Kerberos => Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc)),
+                _ => Ok(Scheme::Ntlm("Negotiate")),
+            };
+        }
         return Ok(Scheme::Kerberos);
     }
     if let Some(k) = kerberos
@@ -48,6 +61,26 @@ pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str)
         return Err(NetError::Kerberos(problem));
     }
     Ok(Scheme::Ntlm("Negotiate"))
+}
+
+/// What a failed Kerberos attempt says to the guard: a refused password is not sent again, and
+/// no controller is tried again for a while. Only fingerprints are kept, never the password.
+fn note_failure(name: &str, password: &str, f: KerberosFailure) {
+    match f {
+        KerberosFailure::PasswordRefused => guard::refuse(name, password),
+        KerberosFailure::Unreachable => guard::unreachable(name),
+        KerberosFailure::Problem(_) => {}
+    }
+}
+
+/// An NTLM sign-in of an account with Kerberos settings was refused: the password is not sent
+/// to the KDC either then.
+pub(crate) fn note_ntlm_refusal(kerberos: Option<&KerberosConfig>, user: &str, password: &str) {
+    if let Some(k) = kerberos_wanted(kerberos, user)
+        && let Ok(name) = kerberos_name(user, &k.realm)
+    {
+        guard::refuse(&name, password);
+    }
 }
 
 /// The host of `url`, in lower case, without a port: the `HTTP/<host>` of the service ticket.
@@ -73,11 +106,20 @@ impl Client {
         let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
         let kdc = KdcClient::new(kdcs);
         let host = host_of(&self.url);
+        if guard::refused(&name, &self.password) {
+            return Err((NetError::Auth("the domain refused the user name or password".into()), false));
+        }
         let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
         // The channel the 401 came on: its binding goes into the token; the exchanges with the
         // KDC run while the connection is held open.
         let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding());
-        let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| (failure_error(f), false))?;
+        let token = match ctx.first_token(&kdc, binding.as_deref()) {
+            Ok(t) => t,
+            Err(f) => {
+                note_failure(&name, &self.password, f);
+                return Err((failure_error(f), false));
+            }
+        };
         let answer = format!("Negotiate {}", b64(&token));
         let resp = self.send_on_conn(&req.clone().header("Authorization", &answer), false)?;
         if resp.status != 401 {
@@ -91,6 +133,7 @@ impl Client {
                 .and_then(|t| unb64(&t))
                 && let Err(f) = ctx.finish(&t, &kdc)
             {
+                note_failure(&name, &self.password, f);
                 return Err((failure_error(f), false));
             }
             *signing = None;

@@ -6,6 +6,7 @@
 //! bounds, reading itself the error code of every `KRB-ERROR` (`sspi` overwrites them).
 
 pub mod context;
+pub mod guard;
 pub(crate) mod kdc;
 
 pub use context::{KerberosContext, KerberosFailure, channel_bindings_bytes};

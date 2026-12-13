@@ -82,6 +82,11 @@ pub struct Data {
     pub oof: (String, String, String, String, String, String),
     /// Sign in with Basic instead of NTLM.
     pub basic: bool,
+    /// The NTLM sign-in's account when it isn't the default one (domain, user): a Kerberos
+    /// account falling back to NTLM signs in with its own name.
+    pub ntlm_as: Option<(String, String)>,
+    /// The NTLM sign-in's password when it isn't the default one.
+    pub ntlm_password: Option<String>,
     /// Sign in with a bearer token instead (an OpenID Connect account): any `Bearer …` is
     /// taken, anything else (no header, Basic, NTLM) is refused with a `Bearer` challenge.
     /// The tokens seen and the refusals are counted, never written anywhere.
@@ -458,6 +463,8 @@ impl Default for Data {
             votes: Vec::new(),
             oof: ("Disabled".into(), String::new(), String::new(), String::new(), String::new(), "All".into()),
             basic: false,
+            ntlm_as: None,
+            ntlm_password: None,
             chunked: false,
             calls: Vec::new(),
             unsettable: Vec::new(),

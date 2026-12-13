@@ -267,6 +267,9 @@ impl Client {
         // ([`SPLIT_TRIES`]); not counted among the attempts, which keep the three rounds the
         // other ways in have.
         let mut splits = 0;
+        // Whether Kerberos already fell back to NTLM in this post (a refused ticket, or no
+        // controller answering): once.
+        let mut kerberos_fell_back = false;
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
@@ -300,6 +303,18 @@ impl Client {
             };
             let resp = match sent {
                 Ok(resp) => resp,
+                // No controller answered, in Négocier: NTLM under `Negotiate`, once (the guard
+                // keeps the next sign-ins off the controllers for a while meanwhile).
+                Err((NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc), _))
+                    if matches!(scheme, Scheme::Kerberos)
+                        && !kerberos_fell_back
+                        && self.kerberos.as_ref().is_some_and(|k| k.security == quatrelle_model::addr::kerberos::LogonSecurity::Negotiate) =>
+                {
+                    kerberos_fell_back = true;
+                    log::info!("ews: no domain controller answered; signing in with NTLM under Negotiate instead");
+                    *self.scheme.borrow_mut() = Scheme::Ntlm("Negotiate");
+                    continue;
+                }
                 Err((e, true)) if !resent => {
                     log::info!("ews: a kept connection was closed by the server ({e}); sent again on a new one");
                     resent = true;
@@ -370,7 +385,7 @@ impl Client {
                 )
             });
             let next = if starts("Negotiate") && kerberos_account {
-                negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user)?
+                negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user, &self.password)?
             } else if starts("NTLM") {
                 Scheme::Ntlm("NTLM")
             } else if starts("Negotiate") {
@@ -410,6 +425,20 @@ impl Client {
                 continue;
             }
             if scheme == next || attempt >= 3 {
+                // A Kerberos ticket refused once in Négocier: NTLM under `Negotiate`, once.
+                if matches!(scheme, Scheme::Kerberos)
+                    && !kerberos_fell_back
+                    && answered == Some(Verdict::Refused)
+                    && self.kerberos.as_ref().is_some_and(|k| k.security == quatrelle_model::addr::kerberos::LogonSecurity::Negotiate)
+                {
+                    kerberos_fell_back = true;
+                    log::info!("ews: the server refused the Kerberos ticket; signing in with NTLM under Negotiate instead");
+                    *self.scheme.borrow_mut() = Scheme::Ntlm("Negotiate");
+                    continue;
+                }
+                if !matches!(scheme, Scheme::Kerberos) {
+                    negotiate::note_ntlm_refusal(self.kerberos.as_ref(), &self.user, &self.password);
+                }
                 return Err(if matches!(scheme, Scheme::Kerberos) {
                     NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::TicketRefused)
                 } else {

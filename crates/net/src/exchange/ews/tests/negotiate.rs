@@ -214,3 +214,108 @@ fn no_secret_in_the_log() {
         assert!(!line.contains("Negotiate g"), "a token in a log: {line}");
     }
 }
+
+// ---- The guard (tâche 5): a refused password once per account, unanswered controllers left
+// alone for ten minutes. Each test uses a principal name of its own, so the guard's entries of
+// the other tests are never in the way.
+
+/// A port nothing listens on: a controller that never answers.
+fn dead_port() -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let p = l.local_addr().unwrap().port();
+    drop(l);
+    p
+}
+
+fn cfg_dead(security: LogonSecurity) -> KerberosConfig {
+    KerberosConfig { security, realm: REALM.into(), kdcs: vec![format!("127.0.0.1:{}", dead_port())] }
+}
+
+#[test]
+fn a_refused_password_is_sent_once_for_the_whole_account() {
+    let kdc = FakeKdc::start(KdcMode::RefusePreauth);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    // Three clients of the account (the requests', Autodiscover's, the notifications'): each is
+    // an Auth, and the password went to the KDC once only.
+    for _ in 0..3 {
+        let e = Client::connect_kerberos(&server.url, "mia", PASSWORD_STR, "mia@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+        assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    }
+    assert_eq!(kdc.as_requests(), 2, "the AS pair of the first client only");
+    assert_eq!(server.data.lock().unwrap().handshakes, 0, "no NTLM was tried with the refused password");
+}
+
+#[test]
+fn a_new_password_lifts_the_refusal() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let e = Client::connect_kerberos(&server.url, "leo", "a wrong password", "leo@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate)).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    assert_eq!(kdc.as_requests(), 2);
+    // The right password is another fingerprint: it is sent, and the sign-in works.
+    let c = Client::connect_kerberos(&server.url, "leo", PASSWORD_STR, "leo@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate)).unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(kdc.as_requests(), 4);
+    assert_eq!(kdc.tgs_requests(), 1);
+}
+
+#[test]
+fn negotiate_without_a_kdc_falls_back_to_ntlm_and_the_next_sign_in_skips_the_kdc() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |k| k.offer_ntlm_too = true);
+    let mut d = server.data.lock().unwrap();
+    d.ntlm_as = Some(("EXAMPLE.ORG".to_string(), "uma".to_string()));
+    d.ntlm_password = Some(PASSWORD_STR.to_string());
+    drop(d);
+    // First client: Kerberos is tried, no controller answers, NTLM under Negotiate takes it.
+    let c = Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\uma", PASSWORD_STR, "uma@example.org", None, &cfg_dead(LogonSecurity::Negotiate))
+        .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1);
+    assert_eq!(kdc.as_requests(), 0, "the saved list had no live controller");
+    // The guard keeps the next sign-in off the controllers for ten minutes: NTLM straight away.
+    let c2 = Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\uma", PASSWORD_STR, "uma@example.org", None, &cfg_dead(LogonSecurity::Negotiate))
+        .unwrap();
+    c2.call(GET_FOLDER).unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 2);
+    assert_eq!(kdc.as_requests(), 0);
+    // Kerberos only: NoKdc, and again NoKdc without any wait.
+    let e = Client::connect_kerberos(&server.url, "zoe", PASSWORD_STR, "zoe@example.org", None, &cfg_dead(LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::NoKdc))), "{e:?}");
+    let e = Client::connect_kerberos(&server.url, "zoe", PASSWORD_STR, "zoe@example.org", None, &cfg_dead(LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::NoKdc))), "{e:?}");
+}
+
+#[test]
+fn a_controller_not_in_the_saved_list_is_never_reached() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let e = Client::connect_kerberos(&server.url, "nia", PASSWORD_STR, "nia@example.org", None, &cfg_dead(LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::NoKdc))), "{e:?}");
+    assert_eq!(kdc.as_requests(), 0, "the running but unsaved KDC was never contacted");
+}
+
+#[test]
+fn a_refused_ticket_falls_back_to_ntlm_once_in_negocier_only() {
+    let tap = crate::fakes::logs::tap(|l| l.contains("refused the Kerberos ticket"));
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, k) = kerberos_server(&kdc, |k| {
+        k.refuse_ticket = true;
+        k.offer_ntlm_too = true;
+    });
+    {
+        let mut d = server.data.lock().unwrap();
+        d.ntlm_as = Some(("EXAMPLE.ORG".to_string(), "tia".to_string()));
+        d.ntlm_password = Some(PASSWORD_STR.to_string());
+    }
+    // Négocier: the ticket is refused, NTLM under Negotiate takes the sign-in, once.
+    let c = Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\tia", PASSWORD_STR, "tia@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate))
+        .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(k.seen().refused, 1);
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "NTLM took it");
+    assert!(tap.lines().iter().any(|l| l.contains("NTLM under Negotiate")), "{:?}", tap.lines());
+    // Kerberos only: no fallback, TicketRefused.
+    let e = Client::connect_kerberos(&server.url, "vic", PASSWORD_STR, "vic@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::TicketRefused))), "{e:?}");
+}
