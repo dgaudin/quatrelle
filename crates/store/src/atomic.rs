@@ -25,8 +25,12 @@ static SCRATCH_SERIAL: AtomicUsize = AtomicUsize::new(0);
 static RENAMES: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
 /// One rename made, known to [`with_none_renaming`] while it lasts.
+/// Never taken again inside itself: a second shared hold waits behind a read queued for it alone
+/// ([`with_none_renaming`]), which waits for the first: the two threads stop for good.
 pub(crate) fn renaming<T>(rename: impl FnOnce() -> T) -> T {
     let _under_way = RENAMES.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[cfg(test)]
+    let _depth = tests::Depth::enter();
     rename()
 }
 
@@ -53,7 +57,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     // the target; either way the scratch file goes.
     let outcome = match filled {
         Err(e) => Err(io_err(&scratch)(e)),
-        Ok(()) => renaming(|| rename(&scratch, path)).map_err(io_err(path)),
+        Ok(()) => rename(&scratch, path).map_err(io_err(path)),
     };
     if outcome.is_err() {
         let _ = fs::remove_file(&scratch);
@@ -226,6 +230,46 @@ fn close_to_others(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// How many [`renaming`] holds this thread has at once, and the most it has had.
+        static DEPTH: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) };
+    }
+
+    /// One [`renaming`] hold, counted on its thread while it lasts.
+    pub(super) struct Depth;
+
+    impl Depth {
+        pub(super) fn enter() -> Self {
+            DEPTH.with(|d| {
+                let (now, most) = d.get();
+                d.set((now + 1, most.max(now + 1)));
+            });
+            Self
+        }
+    }
+
+    impl Drop for Depth {
+        fn drop(&mut self) {
+            DEPTH.with(|d| {
+                let (now, most) = d.get();
+                d.set((now.saturating_sub(1), most));
+            });
+        }
+    }
+
+    /// A write holds the renames' lock once: held twice by one thread, a read of a missing file
+    /// queued between the two holds (it waits for the lock alone) stops both threads for good. Four
+    /// tests seeding the sample mailbox at once stopped so for hours.
+    #[test]
+    fn a_write_holds_the_renames_lock_once() {
+        let root = std::env::temp_dir().join(format!("quatrelle-rename-once-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        DEPTH.with(|d| d.set((0, 0)));
+        write_atomic(&root.join("folders.json"), b"[]").unwrap();
+        assert_eq!(DEPTH.with(std::cell::Cell::get), (0, 1), "held once, and let go");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     /// Written whole or not at all, readable by its owner only on Unix.
     #[test]
