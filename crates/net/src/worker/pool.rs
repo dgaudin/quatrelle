@@ -104,6 +104,12 @@ fn edits_written(edits: Option<Sender<Edit>>) {
 }
 
 impl Pool {
+    /// The sign-ins of the running accounts, for tests outside this module.
+    #[cfg(test)]
+    pub(crate) fn sign_ins(&self) -> &SignIns {
+        &self.sign_ins
+    }
+
     pub fn new(store: Store, creds: Arc<dyn Credentials>) -> Pool {
         let (tx, rx) = mpsc::channel();
         let sink = Sink { tx, wake: Arc::new(Mutex::new(None)), stored: Arc::default() };
@@ -115,6 +121,7 @@ impl Pool {
             edits_thread,
             store,
             creds,
+            sign_ins: SignIns::default(),
             sink,
             rx,
             workers: HashMap::new(),
@@ -715,6 +722,8 @@ impl Pool {
         // channels.
         let (tx, rx) = mpsc::channel();
         let (qtx, qrx) = mpsc::channel();
+        let auth = Auth::shared(pw);
+        self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(account.id.clone(), Arc::clone(&auth));
         let (creds, store, sink, opts, sieve_port, search) =
             (self.creds.clone(), self.store.clone(), self.sink.clone(), self.opts, self.sieve_port, self.search.clone());
         let (acc, main_tx, stop) = (account.clone(), tx.clone(), Arc::<AtomicBool>::default());
@@ -729,7 +738,6 @@ impl Pool {
             }
             // Its servers, whose connections File › Info tells of.
             crate::stream::seen::start(&acc, sieve_port);
-            let auth = Auth::shared(pw);
             let mut w = Worker::new(acc.clone(), auth.clone(), store.clone(), sink.clone(), opts);
             w.creds = Some(creds.clone());
             w.sieve_port = sieve_port;
@@ -752,7 +760,10 @@ impl Pool {
             Ok(thread) => {
                 self.workers.insert(account.id.clone(), Handle { tx, thread: Some(thread), quick: Some(qtx), quick_thread: None, stop, opened });
             }
-            Err(e) => self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::Error { error: e.to_string() } }),
+            Err(e) => {
+                self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&account.id);
+                self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::Error { error: e.to_string() } });
+            }
         }
         self.configs.insert(account.id.clone(), account);
     }
@@ -784,6 +795,7 @@ impl Pool {
     /// channel within half a second (IDLE slices), or once a slow network call ends: never
     /// waited for on the window's thread.
     fn stopping(&mut self, account: &str) -> Vec<JoinHandle<()>> {
+        self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(account);
         let Some(mut h) = self.workers.remove(account) else { return Vec::new() };
         h.stop.store(true, Ordering::SeqCst);
         h.opened.close();

@@ -521,3 +521,40 @@ fn an_ews_address_on_a_subdomain_is_taken() {
     let found = crate::ews::autodiscover_bearer("sub@example.org", "the-token", None, None, &trust).unwrap();
     assert_eq!(found, "https://mail.example.org/EWS/Exchange.asmx");
 }
+
+/// The pool holds the access token the account's connections use: reading it from there gives
+/// the token EWS received, with no second refresh.
+#[test]
+fn the_pool_holds_the_access_token_the_worker_uses() {
+    let oidc = start(Knobs::default());
+    let (server, data) = bearer_server("ews-oidc-held");
+    let store = crate::fake::tests_store("ews-oidc-held");
+    let (pool, acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    eventually("the message synced", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Storyboard")));
+    let auth = crate::worker::sign_in_of(pool.sign_ins(), "a1").expect("the pool holds the account's sign-in");
+    let sink = crate::worker::sink_of(&pool);
+    let token = auth.lock().unwrap().access_within(&acc, None, &sink, Duration::from_secs(120)).unwrap();
+    assert_eq!(token, oidc.access_token());
+    assert!(data.lock().unwrap().bearer_seen.contains(&token), "EWS received the same token");
+    let refreshes = oidc.seen().iter().filter(|r| r.as_str() == "POST /realms/demo/token").count();
+    // One for the browser sign-in's code, one refresh: the pool's read made none.
+    assert_eq!(refreshes, 2, "{:?}", oidc.seen());
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// A removed account leaves no sign-in in the pool, and no token for anything to use.
+#[test]
+fn a_stopped_account_leaves_no_sign_in() {
+    let oidc = start(Knobs::default());
+    let (server, _data) = bearer_server("ews-oidc-gone");
+    let store = crate::fake::tests_store("ews-oidc-gone");
+    let (mut pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert!(crate::worker::sign_in_of(pool.sign_ins(), "a1").is_some());
+    pool.submit(Job::Remove { account: "a1".into() });
+    assert!(crate::worker::sign_in_of(pool.sign_ins(), "a1").is_none());
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

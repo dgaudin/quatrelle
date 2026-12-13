@@ -264,59 +264,15 @@ impl Worker {
     fn secret_within(&mut self, margin: Duration) -> Result<String> {
         // Held while refreshing: the account's other connection waits for the new token rather
         // than refreshing with the same old one.
-        let mut auth = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(id) = self.acc.oauth.clone() else { return Ok(auth.secret.clone()) };
-        if let Some(t) = &auth.access
-            && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
-        {
-            return Ok(t.access.clone());
-        }
-        // An OpenID Connect account's provider comes from its issuer's discovery, read once per
-        // background connection and kept in memory only.
-        let p = if id == "oidc" {
-            let (issuer, client_id) = self
-                .acc
-                .oidc()
-                .ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
-            if auth.discovery.is_none() {
-                auth.discovery = Some(crate::oauth::oidc::discover(issuer)?);
-            }
-            let Some(d) = &auth.discovery else { return Err(NetError::Protocol("no discovery held".into())) };
-            crate::oauth::oidc::oidc_provider(d, client_id, true)
-        } else {
-            crate::oauth::provider_for_account(&self.acc)
-                .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
-        };
-        let t = crate::oauth::refresh(&p, &auth.secret).inspect_err(|e| {
-            // The refresh token itself refused: only signing in again helps.
-            if matches!(e, NetError::Auth(_)) {
-                self.token_retried = true;
-            }
-        })?;
-        // A refresh answer that carries an ID token is re-checked without a nonce: an address
-        // other than the account's means the sign-in changed hands — sign in again.
-        if id == "oidc"
-            && let Some(id_token) = &t.id_token
-            && let Some((issuer, client_id)) = self.acc.oidc()
-            && let Err(e) = crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, self.acc.email.trim(), crate::oauth::now_unix())
-        {
+        let auth = Arc::clone(&self.auth);
+        let mut auth = auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let r = auth.access_within(&self.acc, self.creds.as_ref(), &self.sink, margin);
+        // The refresh token itself refused, or the ID token naming someone else: only signing in
+        // again helps.
+        if matches!(r, Err(NetError::Auth(_))) {
             self.token_retried = true;
-            return Err(e);
         }
-        // Some providers hand out a new refresh token each time: keep the newest.
-        if let Some(r) = t.refresh.clone().filter(|r| *r != auth.secret) {
-            auth.secret = r.clone();
-            if let Some(c) = &self.creds
-                && let Err(e) = c.set(&self.acc, &r)
-            {
-                log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", self.acc.id);
-                self.sink
-                    .emit(Event::Notice { account: self.acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
-            }
-        }
-        let access = t.access.clone();
-        auth.access = Some(t);
-        Ok(access)
+        r
     }
 
     /// Before each job: an OAuth account's Graph, JMAP or EWS connection carries the current
@@ -758,4 +714,61 @@ fn renewed_tokens_connect_at_once_only_so_often() {
     assert!(made.len() <= 19, "{} connections in an hour: {made:?}", made.len());
     let later = now + Duration::from_secs(20 * 60);
     assert_eq!(r.connect_at(later), later);
+}
+
+impl Auth {
+    /// What to sign in with for `acc`: its password, or for an OAuth account the held access
+    /// token while it runs out later than `margin` from now, otherwise one refreshed from the
+    /// stored refresh token (the newest refresh token goes to `creds`). The account's
+    /// connections and the pool read the token through here.
+    pub(crate) fn access_within(
+        &mut self,
+        acc: &AccountConfig,
+        creds: Option<&Arc<dyn Credentials>>,
+        sink: &Sink,
+        margin: Duration,
+    ) -> Result<String> {
+        let Some(id) = acc.oauth.clone() else { return Ok(self.secret.clone()) };
+        if let Some(t) = &self.access
+            && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
+        {
+            return Ok(t.access.clone());
+        }
+        // An OpenID Connect account's provider comes from its issuer's discovery, read once per
+        // background connection and kept in memory only.
+        let p = if id == "oidc" {
+            let (issuer, client_id) =
+                acc.oidc().ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
+            if self.discovery.is_none() {
+                self.discovery = Some(crate::oauth::oidc::discover(issuer)?);
+            }
+            let Some(d) = &self.discovery else { return Err(NetError::Protocol("no discovery held".into())) };
+            crate::oauth::oidc::oidc_provider(d, client_id, true)
+        } else {
+            crate::oauth::provider_for_account(acc)
+                .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
+        };
+        let t = crate::oauth::refresh(&p, &self.secret)?;
+        // A refresh answer that carries an ID token is re-checked without a nonce: an address
+        // other than the account's means the sign-in changed hands — sign in again.
+        if id == "oidc"
+            && let Some(id_token) = &t.id_token
+            && let Some((issuer, client_id)) = acc.oidc()
+        {
+            crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, acc.email.trim(), crate::oauth::now_unix())?;
+        }
+        // Some providers hand out a new refresh token each time: keep the newest.
+        if let Some(r) = t.refresh.clone().filter(|r| *r != self.secret) {
+            self.secret = r.clone();
+            if let Some(c) = creds
+                && let Err(e) = c.set(acc, &r)
+            {
+                log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", acc.id);
+                sink.emit(Event::Notice { account: acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
+            }
+        }
+        let access = t.access.clone();
+        self.access = Some(t);
+        Ok(access)
+    }
 }

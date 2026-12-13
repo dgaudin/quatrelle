@@ -104,7 +104,7 @@ impl Credentials for MemoryCredentials {
 
 /// Sends events and wakes the UI.
 #[derive(Clone)]
-struct Sink {
+pub(crate) struct Sink {
     tx: Sender<Event>,
     wake: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
     /// What each account's syncs made on the server, until the calendars as saved show it.
@@ -150,7 +150,7 @@ pub(crate) struct Auth {
 }
 
 impl Auth {
-    fn shared(secret: impl Into<String>) -> Arc<Mutex<Auth>> {
+    pub(crate) fn shared(secret: impl Into<String>) -> Arc<Mutex<Auth>> {
         Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None }))
     }
 
@@ -162,10 +162,26 @@ impl Auth {
     }
 }
 
+/// Each account's sign-in, as the pool holds it: the one its connections share, so what the pool
+/// does for the account (Nextcloud) uses the same access token. Gone with the account.
+pub(crate) type SignIns = Arc<Mutex<HashMap<String, Arc<Mutex<Auth>>>>>;
+
+/// The sign-in of `account`, while it runs. (Read by Nextcloud's clients from the next task on.)
+#[allow(dead_code)]
+pub(crate) fn sign_in_of(sign_ins: &SignIns, account: &str) -> Option<Arc<Mutex<Auth>>> {
+    sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(account).cloned()
+}
+
 /// A worker on `pool`'s sink, for tests outside this module.
 #[cfg(test)]
 pub(crate) fn worker_on(acc: AccountConfig, auth: Arc<Mutex<Auth>>, store: Store, pool: &Pool) -> Worker {
     Worker::new(acc, auth, store, pool.sink.clone(), SyncOptions::default())
+}
+
+/// The sink of `pool`, for tests outside this module.
+#[cfg(test)]
+pub(crate) fn sink_of(pool: &Pool) -> Sink {
+    pool.sink.clone()
 }
 
 /// [`Worker::connect`], for tests outside this module.
@@ -240,6 +256,8 @@ fn between_folders(j: &Job) -> bool {
 pub struct Pool {
     store: Store,
     creds: Arc<dyn Credentials>,
+    /// Each running account's sign-in (see [`SignIns`]).
+    sign_ins: SignIns,
     sink: Sink,
     rx: Receiver<Event>,
     workers: HashMap<String, Handle>,
