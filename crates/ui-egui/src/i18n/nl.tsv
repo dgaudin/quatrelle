@@ -3512,3 +3512,5 @@ kind	Home	Privé
 	Copy the password	Wachtwoord kopiëren
 	Forget this reminder	Deze herinnering vergeten
 	{count} more passwords to send separately	Nog {count} wachtwoorden om apart te versturen
+	Quatrelle was updated to {version}.	Quatrelle is bijgewerkt naar versie {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} is niet geïnstalleerd: {why}

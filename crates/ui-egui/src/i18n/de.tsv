@@ -3514,3 +3514,5 @@ kind	Home	Privat
 	Copy the password	Kennwort kopieren
 	Forget this reminder	Diese Erinnerung vergessen
 	{count} more passwords to send separately	{count} weitere Kennwörter separat zu senden
+	Quatrelle was updated to {version}.	Quatrelle wurde auf Version {version} aktualisiert.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} wurde nicht installiert: {why}

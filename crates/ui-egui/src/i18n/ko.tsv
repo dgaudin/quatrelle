@@ -3513,3 +3513,5 @@ kind	Home	집
 	Copy the password	암호 복사
 	Forget this reminder	이 알림 지우기
 	{count} more passwords to send separately	따로 보낼 암호 {count}개 더
+	Quatrelle was updated to {version}.	Quatrelle이 {version} 버전으로 업데이트되었습니다.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version}이(가) 설치되지 않았습니다: {why}

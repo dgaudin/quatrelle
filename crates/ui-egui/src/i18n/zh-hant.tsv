@@ -3525,3 +3525,5 @@ kind	Home	住家
 	Copy the password	複製密碼
 	Forget this reminder	忘記此提醒
 	{count} more passwords to send separately	還有 {count} 個密碼需要另行傳送
+	Quatrelle was updated to {version}.	Quatrelle 已更新至 {version}。
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} 未安裝：{why}

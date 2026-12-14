@@ -29,6 +29,9 @@ impl MailApp {
                 self.services.notify(&title, tl!("Restart Quatrelle to install it now, or it installs when you close Quatrelle."));
             }
         }
+        if let Some(said) = self.services.take_update_outcome() {
+            self.ui.update_outcome = Some(said);
+        }
         if let Some(why) = self.services.update_failed() {
             self.ui.update_failed = Some(why);
         }
@@ -77,7 +80,7 @@ impl MailApp {
 
     /// Whether the bar above the panes has something to say.
     pub(crate) fn update_bar_wanted(&self) -> bool {
-        self.ui.update.ready().is_some_and(|v| self.ui.update_later.as_deref() != Some(v))
+        self.ui.update_outcome.is_some() || self.ui.update.ready().is_some_and(|v| self.ui.update_later.as_deref() != Some(v))
     }
 
     /// The bar: a version ready to install (Restart now, Later).
@@ -87,6 +90,20 @@ impl MailApp {
             ui.spacing_mut().item_spacing.x = 10.0;
             let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
             icons::paint(ui.painter(), r, Icon::Sync, t.accent);
+            // How the last update ended comes first: once, until put away.
+            if let Some(said) = &self.ui.update_outcome {
+                let text = match said {
+                    UpdateOutcome::Installed { version } => tf!("Quatrelle was updated to {version}.", version = version),
+                    UpdateOutcome::NotInstalled { version, why } => {
+                        tf!("Quatrelle {version} wasn't installed: {why}", version = version, why = why)
+                    }
+                };
+                ui.label(RichText::new(text).color(t.text));
+                if ui.button(tl!("Dismiss")).clicked() {
+                    self.ui.update_outcome = None;
+                }
+                return;
+            }
             if let UpdateState::Ready { version, admin } = &self.ui.update
                 && self.ui.update_later.as_deref() != Some(version.as_str())
             {

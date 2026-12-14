@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::*;
-use crate::{Action, UpdateState};
+use crate::{Action, UpdateOutcome, UpdateState};
 
 /// What the fake updater was asked.
 #[derive(Default)]
@@ -22,6 +22,8 @@ struct Asked {
     asked_now: usize,
     /// Why the update asked for couldn't be had, until the window takes it.
     failed: Option<String>,
+    /// How the last install ended, until the window takes it.
+    outcome: Option<UpdateOutcome>,
     /// The pages opened.
     opened: Vec<String>,
 }
@@ -53,6 +55,9 @@ impl crate::Services for Updating {
         let mut a = self.0.borrow_mut();
         a.asked_now += 1;
         a.can
+    }
+    fn take_update_outcome(&mut self) -> Option<UpdateOutcome> {
+        self.0.borrow_mut().outcome.take()
     }
     fn update_failed(&mut self) -> Option<String> {
         self.0.borrow_mut().failed.take()
@@ -335,4 +340,36 @@ fn a_failed_download_says_why_and_offers_download_again() {
     let shown = frame_shapes(&ctx, &mut a, vec![], size);
     assert!(text_at(&shown, "Download").is_none(), "none once ready");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The first start after an update: a bar says it went in, or why it didn't; Dismiss puts it away,
+/// and nothing says it again.
+#[test]
+fn the_start_after_an_update_says_how_it_ended() {
+    let size = egui::vec2(1280.0, 800.0);
+    for (outcome, text) in [
+        (UpdateOutcome::Installed { version: "1.10.0".into() }, "Quatrelle was updated to 1.10.0."),
+        (
+            UpdateOutcome::NotInstalled { version: "1.10.0".into(), why: "the installation was cancelled".into() },
+            "Quatrelle 1.10.0 wasn't installed: the installation was cancelled",
+        ),
+    ] {
+        let (mut a, dir) = app("update-outcome");
+        let asked = updating(&mut a);
+        let ctx = egui::Context::default();
+        frame(&ctx, &mut a, vec![]);
+        assert!(!a.update_bar_wanted());
+        asked.borrow_mut().outcome = Some(outcome);
+        frame(&ctx, &mut a, vec![]);
+        assert!(a.update_bar_wanted(), "the bar has something to say");
+        assert!(settled_text_at(&ctx, &mut a, text, size).is_some(), "{text}");
+        let at = settled_text_at(&ctx, &mut a, "Dismiss", size).expect("Dismiss");
+        click_at(&ctx, &mut a, at, 1, size);
+        frame(&ctx, &mut a, vec![]);
+        assert!(!a.update_bar_wanted(), "put away");
+        assert!(asked.borrow().outcome.is_none(), "taken once");
+        frame(&ctx, &mut a, vec![]);
+        assert!(!a.update_bar_wanted(), "not said again");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

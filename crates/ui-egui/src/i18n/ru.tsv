@@ -3515,3 +3515,5 @@ kind	Home	Домашний
 	Copy the password	Копировать пароль
 	Forget this reminder	Забыть это напоминание
 	{count} more passwords to send separately	Ещё паролей для отдельной отправки: {count}
+	Quatrelle was updated to {version}.	Quatrelle обновлён до версии {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} не установлен: {why}

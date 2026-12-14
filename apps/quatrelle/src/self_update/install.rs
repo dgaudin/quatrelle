@@ -9,32 +9,43 @@ use super::Kind;
 
 /// Start the helper that puts `file` in place for `kind` once process `pid` has ended; what it
 /// does is written to `log`.
-pub(super) fn helper(kind: &Kind, file: &Path, pid: u32, restart: bool, log: &Path) -> Result<(), String> {
+pub(super) fn helper(kind: &Kind, file: &Path, pid: u32, restart: bool, log: &Path, why: &Path) -> Result<(), String> {
     match kind {
-        Kind::Msi(exe) => windows_helper(pid, &msi_step(file), exe, restart, log),
+        Kind::Msi(exe) => windows_helper(pid, &msi_step(file, why), exe, restart, log, why),
         Kind::Portable(exe) => {
             let dir = exe.parent().ok_or("the app isn't in a folder")?;
-            windows_helper(pid, &portable_step(file, dir), exe, restart, log)
+            windows_helper(pid, &portable_step(file, dir, why), exe, restart, log, why)
         }
-        Kind::MacApp(bundle) => unix_helper(pid, &mac_step(file, bundle), restart.then(|| format!("open {}", sh_quote(bundle))).as_deref(), log),
+        Kind::MacApp(bundle) => {
+            unix_helper(pid, &mac_step(file, bundle, why), restart.then(|| format!("open {}", sh_quote(bundle))).as_deref(), log, why)
+        }
         Kind::AppImage(path) => {
             // A running AppImage keeps its mounted (now unlinked) file: replace it at once.
             replace_appimage(file, path)?;
             let _ = std::fs::remove_file(file);
-            if restart { unix_helper(pid, "", Some(&sh_quote(path)), log) } else { Ok(()) }
+            if restart { unix_helper(pid, "", Some(&sh_quote(path)), log, why) } else { Ok(()) }
         }
     }
 }
 
 /// The PowerShell step installing an MSI (Windows asks for an administrator: it's per machine).
-pub(super) fn msi_step(file: &Path) -> String {
+pub(super) fn msi_step(file: &Path, why: &Path) -> String {
+    // The reason goes to `why`, short and without a path: 1602 is what the installer says when the
+    // user cancels, which is what an administrator's approval refused comes to.
+    let say = |text: &str| format!("Set-Content -LiteralPath {} -Value {} -Encoding ASCII", ps_quote(&why.display().to_string()), ps_quote(text));
     format!(
-        "$p = Start-Process -FilePath {} -ArgumentList '/i',{},'/passive','/norestart' -Wait -PassThru; \
-         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {} -ErrorAction SilentlyContinue }}",
+        "try {{ $p = Start-Process -FilePath {} -ArgumentList '/i',{},'/passive','/norestart' -Wait -PassThru; \
+         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {} -ErrorAction SilentlyContinue }} \
+         elseif ($p.ExitCode -eq 1602) {{ {c} }} \
+         else {{ Set-Content -LiteralPath {w} -Value ('the installer stopped with code ' + $p.ExitCode) -Encoding ASCII }} }} \
+         catch {{ {f} }}",
         // By its full path where Windows says its folders are, as the other programs are.
         ps_quote(&crate::desktop::windows_programs::path("msiexec.exe").display().to_string()),
         ps_quote(&format!("\"{}\"", file.display())),
         ps_quote(&file.display().to_string()),
+        c = say("the installation was cancelled (Windows asks for an administrator's approval)"),
+        w = ps_quote(&why.display().to_string()),
+        f = say("the installer couldn't be started"),
     )
 }
 
@@ -47,7 +58,7 @@ pub(super) fn msi_step(file: &Path) -> String {
 /// upstream ed33036e4).
 /// It is unpacked by .NET's own `ZipFile`: `Expand-Archive -Force` fails in Windows PowerShell 5.1
 /// with the newer Archive module (it asks .NET for an overload only .NET Core has).
-pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
+pub(super) fn portable_step(zip: &Path, dir: &Path, why: &Path) -> String {
     let tmp = dir.join(".quatrelle-update");
     format!(
         "$t = {t}; $ok = $false; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
@@ -57,10 +68,12 @@ pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
          catch [System.IO.IOException] {{ $n++; if ($n -ge 60) {{ throw }}; Start-Sleep -Milliseconds 500 }} }} }} }} \
          catch {{ Write-Output $_ }}; \
          Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
-         if ($ok) {{ Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }}",
+         if ($ok) {{ Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }} \
+         else {{ Set-Content -LiteralPath {w} -Value 'the new files could not be copied over the old ones (in use, or refused)' -Encoding ASCII }}",
         t = ps_quote(&tmp.display().to_string()),
         z = ps_quote(&zip.display().to_string()),
         d = ps_quote(&dir.display().to_string()),
+        w = ps_quote(&why.display().to_string()),
     )
 }
 
@@ -70,14 +83,15 @@ pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
 /// with (checking it, indexing it) is attached again for about a minute before the update gives
 /// up (craft-libs' updater found that one refusal threw the download away). The disk image goes
 /// only once the new app is in place: one that never attached stays, to be tried again.
-pub(super) fn mac_step(dmg: &Path, bundle: &Path) -> String {
-    let (b, d) = (sh_quote(bundle), sh_quote(dmg));
+pub(super) fn mac_step(dmg: &Path, bundle: &Path, why: &Path) -> String {
+    let (b, d, w) = (sh_quote(bundle), sh_quote(dmg), sh_quote(why));
     format!(
         "rm -rf {b}.new; put=0; att() {{ for w in 1 2 4 8 16 32 0; do hdiutil attach -nobrowse -readonly -mountpoint \"$1\" {d} >/dev/null && return 0; \
          [ $w -eq 0 ] && return 1; sleep $w; done; }}; m=$(mktemp -d) && att \"$m\" && \
          {{ ditto \"$m/Quatrelle.app\" {b}.new; ok=$?; hdiutil detach \"$m\" >/dev/null 2>&1; \
          [ $ok -eq 0 ] && rm -rf {b}.old && mv {b} {b}.old && {{ mv {b}.new {b} && put=1 || mv {b}.old {b}; }}; }}; \
-         rm -rf {b}.new {b}.old; [ $put -eq 1 ] && rm -f {d}"
+         rm -rf {b}.new {b}.old; \
+         if [ $put -eq 1 ]; then rm -f {d}; else echo 'the new app could not be put in place' > {w}; fi"
     )
 }
 
@@ -106,8 +120,8 @@ const WAIT_SECS: u32 = 120;
 
 /// A hidden PowerShell that waits for `pid`, runs `step`, and (when restarting) starts `exe`,
 /// writing a transcript to `log`.
-fn windows_helper(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path) -> Result<(), String> {
-    let script = windows_script(pid, step, exe, restart, log, WAIT_SECS);
+fn windows_helper(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, why: &Path) -> Result<(), String> {
+    let script = windows_script(pid, step, exe, restart, log, why, WAIT_SECS);
     // By its full path: by name, it was looked for in Quatrelle's own folder first.
     let mut cmd = std::process::Command::new(crate::desktop::windows_programs::path(r"WindowsPowerShell\v1.0\powershell.exe"));
     cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", &script]);
@@ -125,20 +139,22 @@ fn windows_helper(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path) -
 /// restarting) start `exe`, with a transcript in `log`. Nothing is installed while `pid` still
 /// runs: files copied over a running Quatrelle would leave some new and some old (as
 /// craft-libs' updater, which stages everything before it replaces anything).
-pub(super) fn windows_script(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, wait: u32) -> String {
+pub(super) fn windows_script(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, why: &Path, wait: u32) -> String {
     let start = if restart { format!("; Start-Process -FilePath {}", ps_quote(&exe.display().to_string())) } else { String::new() };
     format!(
         "Start-Transcript -LiteralPath {} -Force | Out-Null; Wait-Process -Id {pid} -Timeout {wait} -ErrorAction SilentlyContinue; \
-         if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Write-Output 'Quatrelle is still running: the update waits for next time' }} \
+         if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Write-Output 'Quatrelle is still running: the update waits for next time'; \
+         Set-Content -LiteralPath {w} -Value 'Quatrelle was still running when the update was to go in' -Encoding ASCII }} \
          else {{ {step}{start} }}; Stop-Transcript | Out-Null",
-        ps_quote(&log.display().to_string())
+        ps_quote(&log.display().to_string()),
+        w = ps_quote(&why.display().to_string()),
     )
 }
 
 /// `sh` waiting for `pid` to end, then running `step` and `then` (each may be empty), its output
 /// going to `log`.
-fn unix_helper(pid: u32, step: &str, then: Option<&str>, log: &Path) -> Result<(), String> {
-    let script = unix_script(pid, step, then, log, WAIT_SECS);
+fn unix_helper(pid: u32, step: &str, then: Option<&str>, log: &Path, why: &Path) -> Result<(), String> {
+    let script = unix_script(pid, step, then, log, why, WAIT_SECS);
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", &script]);
     spawn(cmd)
@@ -146,12 +162,14 @@ fn unix_helper(pid: u32, step: &str, then: Option<&str>, log: &Path) -> Result<(
 
 /// The helper's shell script: wait up to `wait` seconds for `pid`, then run `step` and `then`;
 /// neither while `pid` still runs (as [`windows_script`]).
-pub(super) fn unix_script(pid: u32, step: &str, then: Option<&str>, log: &Path, wait: u32) -> String {
+pub(super) fn unix_script(pid: u32, step: &str, then: Option<&str>, log: &Path, why: &Path, wait: u32) -> String {
     let ticks = u64::from(wait) * 10;
     let mut script = format!(
         "exec >{} 2>&1; i=0; while kill -0 {pid} 2>/dev/null && [ $i -lt {ticks} ]; do sleep 0.1; i=$((i+1)); done; \
-         if kill -0 {pid} 2>/dev/null; then echo 'Quatrelle is still running: the update waits for next time'; exit 0; fi; ",
-        sh_quote(log)
+         if kill -0 {pid} 2>/dev/null; then echo 'Quatrelle is still running: the update waits for next time'; \
+         echo 'Quatrelle was still running when the update was to go in' > {}; exit 0; fi; ",
+        sh_quote(log),
+        sh_quote(why)
     );
     if !step.is_empty() {
         script.push_str(step);

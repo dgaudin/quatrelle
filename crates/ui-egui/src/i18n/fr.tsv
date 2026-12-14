@@ -3514,3 +3514,5 @@ kind	Home	Domicile
 	Copy the password	Copier le mot de passe
 	Forget this reminder	Oublier ce rappel
 	{count} more passwords to send separately	{count} autres mots de passe à envoyer séparément
+	Quatrelle was updated to {version}.	Quatrelle a été mis à jour vers la version {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} n'a pas été installé : {why}

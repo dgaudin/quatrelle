@@ -3522,3 +3522,5 @@ kind	Home	住宅
 	Copy the password	复制密码
 	Forget this reminder	忘记此提醒
 	{count} more passwords to send separately	还有 {count} 个密码需要另行发送
+	Quatrelle was updated to {version}.	Quatrelle 已更新到 {version}。
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} 未安装：{why}

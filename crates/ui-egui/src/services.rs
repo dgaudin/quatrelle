@@ -96,6 +96,16 @@ impl UpdateState {
     }
 }
 
+/// How the install started as Quatrelle last closed ended, said once at the next start (adapted
+/// from upstream 8fd65475c).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpdateOutcome {
+    /// This start is the version the update was for.
+    Installed { version: String },
+    /// It didn't go in: the version, and why in a few words (no path in it).
+    NotInstalled { version: String, why: String },
+}
+
 /// A system file dialog the window asks for ([`Services::ask_file`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileAsk {
@@ -250,6 +260,10 @@ pub trait Services {
     }
     /// Why the update asked for with [`Services::update_now`] couldn't be had, once.
     fn update_failed(&mut self) -> Option<String> {
+        None
+    }
+    /// How the update installed as Quatrelle last closed ended, once, at the first start after it.
+    fn take_update_outcome(&mut self) -> Option<UpdateOutcome> {
         None
     }
     /// Show a desktop notification (new mail, Teams' new messages): `body` is plain text. The

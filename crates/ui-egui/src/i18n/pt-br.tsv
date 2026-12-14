@@ -3513,3 +3513,5 @@ kind	Home	Residencial
 	Copy the password	Copiar a senha
 	Forget this reminder	Esquecer este lembrete
 	{count} more passwords to send separately	Mais {count} senhas para enviar separadamente
+	Quatrelle was updated to {version}.	O Quatrelle foi atualizado para a versão {version}.
+	Quatrelle {version} wasn't installed: {why}	O Quatrelle {version} não foi instalado: {why}

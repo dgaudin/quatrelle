@@ -3511,3 +3511,5 @@ kind	Home	自宅
 	Copy the password	パスワードをコピー
 	Forget this reminder	このリマインダーを消去
 	{count} more passwords to send separately	別に送るパスワードがあと {count} 件あります
+	Quatrelle was updated to {version}.	Quatrelle をバージョン {version} に更新しました。
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} はインストールされませんでした: {why}

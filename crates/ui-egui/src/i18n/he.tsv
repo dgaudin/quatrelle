@@ -3511,3 +3511,5 @@ kind	Home	בית
 	Copy the password	העתק את הסיסמה
 	Forget this reminder	שכח תזכורת זו
 	{count} more passwords to send separately	עוד {count} סיסמאות לשליחה בנפרד
+	Quatrelle was updated to {version}.	Quatrelle עודכן לגרסה {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} לא הותקן: {why}

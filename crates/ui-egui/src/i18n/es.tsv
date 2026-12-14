@@ -3514,3 +3514,5 @@ kind	Home	Particular
 	Copy the password	Copiar la contraseña
 	Forget this reminder	Olvidar este recordatorio
 	{count} more passwords to send separately	{count} contraseñas más que enviar por separado
+	Quatrelle was updated to {version}.	Quatrelle se actualizó a la versión {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} no se instaló: {why}

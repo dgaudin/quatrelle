@@ -3513,3 +3513,5 @@ kind	Home	Casa
 	Copy the password	Copia la password
 	Forget this reminder	Dimentica questo promemoria
 	{count} more passwords to send separately	Altre {count} password da inviare separatamente
+	Quatrelle was updated to {version}.	Quatrelle è stato aggiornato alla versione {version}.
+	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} non è stato installato: {why}

@@ -299,6 +299,9 @@ impl Services for Desktop {
     fn update_now(&mut self) -> bool {
         self.updater.as_ref().inspect(|u| u.update_now()).is_some()
     }
+    fn take_update_outcome(&mut self) -> Option<quatrelle_ui_egui::UpdateOutcome> {
+        self.updater.as_ref().and_then(self_update::Updater::take_outcome)
+    }
     fn update_failed(&mut self) -> Option<String> {
         self.updater.as_ref().and_then(self_update::Updater::take_failed)
     }

@@ -104,7 +104,7 @@ fn a_partial_download_is_noticed() {
 #[test]
 fn helper_scripts_quote_their_paths() {
     let odd = Path::new(r"C:\Users\O'Brien\My Apps\quatrelle-0.21.0-windows-x64.msi");
-    let msi = msi_step(odd);
+    let msi = msi_step(odd, Path::new("/w/why"));
     // The installer by its full path, never through `%SystemRoot%` (whoever starts Quatrelle may set it).
     // Where Windows says its folders are, in its own case (`system32` on a real Windows).
     let lower = msi.to_lowercase();
@@ -113,12 +113,12 @@ fn helper_scripts_quote_their_paths() {
         "{msi}"
     );
     assert!(msi.contains(r#"'"C:\Users\O''Brien\My Apps\quatrelle-0.21.0-windows-x64.msi"'"#), "{msi}");
-    let zip = portable_step(Path::new(r"C:\Tools\Quatrelle\x.zip"), Path::new(r"C:\Tools\Mail'Craft"));
+    let zip = portable_step(Path::new(r"C:\Tools\Quatrelle\x.zip"), Path::new(r"C:\Tools\Mail'Craft"), Path::new("/w/why"));
     assert!(zip.contains(r"-Destination 'C:\Tools\Mail''Craft'"), "{zip}");
     // PowerShell ends a quoted string at a typographic quote as well: doubled too.
     assert_eq!(ps_quote("D:\\Zoë’s ‘mail’ ‚x‛"), "'D:\\Zoë’’s ‘‘mail’’ ‚‚x‛‛'");
     assert_eq!(sh_quote("/Applications/Mail'Craft.app"), r"'/Applications/Mail'\''Craft.app'");
-    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"));
+    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), Path::new("/w/why"));
     assert!(mac.contains("ditto \"$m/Quatrelle.app\" '/Applications/Quatrelle.app'.new"), "{mac}");
     // Only a whole copy takes the app's place, and a failed move puts the old one back.
     assert!(mac.starts_with("rm -rf '/Applications/Quatrelle.app'.new;"), "a copy left by an earlier try goes first");
@@ -147,11 +147,11 @@ fn nothing_is_installed_while_quatrelle_still_runs() {
         let _ = std::fs::remove_file(&done);
         let status = if cfg!(windows) {
             let step = format!("Set-Content -LiteralPath {} -Value yes", ps_quote(&done.display().to_string()));
-            let script = windows_script(pid, &step, Path::new(r"C:\nowhere\quatrelle.exe"), false, &log, 1);
+            let script = windows_script(pid, &step, Path::new(r"C:\nowhere\quatrelle.exe"), false, &log, &dir.join("why"), 1);
             std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status().unwrap()
         } else {
             let step = format!("echo yes > {}", sh_quote(&done));
-            std::process::Command::new("sh").arg("-c").arg(unix_script(pid, &step, None, &log, 1)).status().unwrap()
+            std::process::Command::new("sh").arg("-c").arg(unix_script(pid, &step, None, &log, &dir.join("why"), 1)).status().unwrap()
         };
         assert!(status.success());
         assert_eq!(done.exists(), installs, "pid {pid}: {}", std::fs::read_to_string(&log).unwrap_or_default());
@@ -219,9 +219,17 @@ fn a_busy_disk_image_is_attached_again() {
         let dmg = dir.join("m.dmg");
         std::fs::write(&dmg, "").unwrap();
         let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
-        std::process::Command::new("sh").arg("-c").arg(mac_step(&dmg, &app)).env("PATH", path).env("REFUSE", refuse).status().unwrap();
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg(mac_step(&dmg, &app, &dir.join("why")))
+            .env("PATH", path)
+            .env("REFUSE", refuse)
+            .status()
+            .unwrap();
         assert_eq!(std::fs::read_to_string(app.join("v")).unwrap().trim(), want, "refused {refuse} times");
         assert_eq!(dmg.exists(), want == "old", "refused {refuse} times: the download is kept only when it wasn't used");
+        assert_eq!(dir.join("why").exists(), want == "old", "refused {refuse} times: the reason is written when the app wasn't put in place");
+        let _ = std::fs::remove_file(dir.join("why"));
         let attempts = std::fs::read_to_string(&tries).unwrap().lines().count();
         assert_eq!(attempts, if refuse == "2" { 3 } else { 7 }, "refused {refuse} times");
     }
@@ -242,7 +250,7 @@ fn a_damaged_portable_zip_is_kept() {
         |script: &str| std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).status().unwrap();
     let bad = dir.join("bad.zip");
     std::fs::write(&bad, b"not a zip").unwrap();
-    ps(&portable_step(&bad, &app));
+    ps(&portable_step(&bad, &app, Path::new("/w/why")));
     assert_eq!(std::fs::read(app.join("quatrelle.exe")).unwrap(), b"old");
     assert!(bad.is_file(), "kept, to be tried again");
     assert!(!app.join(".quatrelle-update").exists());
@@ -252,7 +260,7 @@ fn a_damaged_portable_zip_is_kept() {
     let good = dir.join("good.zip");
     let q = |p: &std::path::Path| ps_quote(&p.display().to_string());
     assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&good))).success());
-    ps(&portable_step(&good, &app));
+    ps(&portable_step(&good, &app, Path::new("/w/why")));
     assert_eq!(std::fs::read(app.join("quatrelle.exe")).unwrap(), b"new");
     assert!(!good.exists(), "installed: the download goes");
     let _ = std::fs::remove_dir_all(&dir);
@@ -411,7 +419,7 @@ fn a_stable_copy_without_keys_never_updates() {
 
 #[test]
 fn the_portable_copy_is_tried_again_while_windows_holds_it() {
-    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\App"));
+    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\App"), Path::new("/w/why"));
     assert!(s.contains("catch [System.IO.IOException]") && s.contains("Start-Sleep -Milliseconds 500") && s.contains("$n -ge 60"), "{s}");
     // Another error isn't retried: it ends the loop at once and the zip stays.
     assert!(s.contains("if ($ok) { Remove-Item -LiteralPath 'C:\\T\\x.zip'"), "{s}");
@@ -447,4 +455,78 @@ fn the_hourly_check_waits_while_the_setting_is_off() {
     assert_eq!(u.take_failed(), None);
     u.follow_choice(true);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A marker as `install` writes it: the tag, when, the build that wrote it, and maybe `told`.
+fn marker(data: &Path, tag: &str, at: u64, by: &str, told: bool) {
+    let told = if told { "told\n" } else { "" };
+    std::fs::write(data.join(MARKER), format!("{tag}\n{at}\n{by}\n{told}")).unwrap();
+}
+
+const THEN: u64 = 1_000_000;
+
+#[test]
+fn an_update_that_went_in_is_told_once() {
+    let dir = scratch("outcome-installed");
+    marker(&dir, "v1.10.0", THEN, "1.9.0 aaaa", false);
+    let said = outcome::outcome(&dir, "1.10.0", "1.10.0 bbbb", THEN + 60);
+    assert_eq!(said, Some(UpdateOutcome::Installed { version: "1.10.0".into() }));
+    assert_eq!(outcome::outcome(&dir, "1.10.0", "1.10.0 bbbb", THEN + 120), None, "said once");
+    // The marker still keeps the version for `just_installed`.
+    assert!(just_installed(&dir, "v1.10.0", THEN + 120, "1.10.0 bbbb"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An administrator's approval refused to the MSI: the helper wrote why, the version is still the
+/// old one, and the next start says it wasn't installed, with that reason.
+#[test]
+fn a_refused_msi_is_told_as_not_installed() {
+    let dir = scratch("outcome-refused");
+    marker(&dir, "v1.10.0", THEN, "1.9.0 aaaa", false);
+    std::fs::write(dir.join(outcome::WHY), "the installer stopped with code 1602 (cancelled)\r\n").unwrap();
+    let said = outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 600);
+    assert_eq!(said, Some(UpdateOutcome::NotInstalled { version: "1.10.0".into(), why: "the installer stopped with code 1602 (cancelled)".into() }));
+    assert_eq!(outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 700), None);
+    // Without a reason from the helper, a plain one; and a hostile file is bounded.
+    marker(&dir, "v1.11.0", THEN, "1.9.0 aaaa", false);
+    std::fs::write(dir.join(outcome::WHY), "x".repeat(10_000)).unwrap();
+    let Some(UpdateOutcome::NotInstalled { why, .. }) = outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 600) else { panic!() };
+    assert!(why.chars().count() <= 200, "{}", why.len());
+    marker(&dir, "v1.12.0", THEN, "1.9.0 aaaa", false);
+    let _ = std::fs::remove_file(dir.join(outcome::WHY));
+    let Some(UpdateOutcome::NotInstalled { why, .. }) = outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 600) else { panic!() };
+    assert!(!why.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_outcome_is_not_told_twice() {
+    let dir = scratch("outcome-twice");
+    marker(&dir, "v1.10.0", THEN, "1.9.0 aaaa", true);
+    assert_eq!(outcome::outcome(&dir, "1.10.0", "1.10.0 bbbb", THEN + 60), None, "already told");
+    assert_eq!(outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 600), None, "already told");
+    // Too soon (the install may still be going), too old, or another build's: nothing said.
+    marker(&dir, "v1.10.0", THEN, "1.9.0 aaaa", false);
+    assert_eq!(outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 30), None, "may still be installing");
+    assert_eq!(outcome::outcome(&dir, "1.10.0", "1.10.0 bbbb", THEN + 2 * 24 * 3600), None, "a day old");
+    assert_eq!(outcome::outcome(&dir, "1.8.0", "1.8.0 cccc", THEN + 600), None, "not this build's install");
+    assert_eq!(outcome::outcome(&dir.join("none"), "1.10.0", "x", THEN), None, "no marker");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What the helper's scripts write when the install doesn't take.
+#[test]
+fn the_helper_scripts_write_why_an_install_failed() {
+    let why = Path::new(r"C:\Data\update-why.txt");
+    let msi = msi_step(Path::new(r"C:\x.msi"), why);
+    assert!(msi.contains("1602") && msi.contains("'C:\\Data\\update-why.txt'") && msi.contains("ExitCode"), "{msi}");
+    let zip = portable_step(Path::new(r"C:\x.zip"), Path::new(r"C:\App"), why);
+    assert!(zip.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{zip}");
+    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), Path::new("/data/update-why.txt"));
+    assert!(mac.contains("/data/update-why.txt"), "{mac}");
+    // Still running: both scripts say it in the same file.
+    let w = windows_script(1, "", Path::new(r"C:\q.exe"), false, Path::new(r"C:\l.txt"), why, 1);
+    assert!(w.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{w}");
+    let u = unix_script(1, "", None, Path::new("/l"), Path::new("/data/update-why.txt"), 1);
+    assert!(u.contains("/data/update-why.txt"), "{u}");
 }

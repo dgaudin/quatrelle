@@ -3519,3 +3519,5 @@ kind	Home	المنزل
 	Copy the password	نسخ كلمة المرور
 	Forget this reminder	تجاهل هذا التذكير
 	{count} more passwords to send separately	{count} كلمات مرور أخرى لإرسالها على حدة
+	Quatrelle was updated to {version}.	تم تحديث Quatrelle إلى الإصدار {version}.
+	Quatrelle {version} wasn't installed: {why}	لم يتم تثبيت Quatrelle {version}: {why}

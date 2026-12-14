@@ -54,6 +54,8 @@ pub struct UiState {
     pub update: UpdateState,
     /// Why the update asked for with File › About's Download couldn't be had.
     pub(crate) update_failed: Option<String>,
+    /// How the install started as Quatrelle last closed ended, said once in the bar until put away.
+    pub(crate) update_outcome: Option<crate::UpdateOutcome>,
     /// The ready version whose bar was put away (Later), and the one the system was told of.
     pub(crate) update_later: Option<String>,
     pub(crate) update_told: Option<String>,

@@ -58,9 +58,10 @@ use std::time::Duration;
 use quatrelle_engine::model::job::Release;
 use quatrelle_engine::newer_release;
 use quatrelle_net::updates::{self, Listing, Progress};
-use quatrelle_ui_egui::UpdateState;
+use quatrelle_ui_egui::{UpdateOutcome, UpdateState};
 
 mod install;
+mod outcome;
 #[cfg(test)]
 mod tests;
 
@@ -276,6 +277,8 @@ struct Shared {
     now: AtomicBool,
     /// Why the update asked for couldn't be had, until the window takes it.
     failed: Mutex<Option<String>>,
+    /// How the install started as Quatrelle last closed ended, until the window takes it.
+    outcome: Mutex<Option<UpdateOutcome>>,
 }
 
 /// What wakes the window.
@@ -305,6 +308,9 @@ impl Updater {
             return None;
         };
         let u = Updater { kind, data, version: current_version(), build_sha: build_sha.clone(), shared: Arc::default() };
+        // Said before the thread can change the marker (an install starts only once it has a download).
+        let said = outcome::outcome(&u.data, &u.version, &u.build(), now());
+        *u.shared.outcome.lock().unwrap_or_else(PoisonError::into_inner) = said;
         let worker = u.clone();
         let spawned = std::thread::Builder::new().name("updates".into()).spawn(move || worker.run(build_sha.as_deref()));
         if let Err(e) = spawned {
@@ -366,6 +372,12 @@ impl Updater {
         self.shared.now.store(true, Ordering::SeqCst);
         let _held = self.shared.asleep.lock().unwrap_or_else(PoisonError::into_inner);
         self.shared.wake.notify_all();
+    }
+
+    /// How the install started as Quatrelle last closed ended ([`outcome::outcome`]), the first
+    /// time it's asked: the first start after an update says so once.
+    pub fn take_outcome(&self) -> Option<UpdateOutcome> {
+        self.shared.outcome.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// Why the update asked for with [`Updater::update_now`] couldn't be had, once.
@@ -569,7 +581,9 @@ impl Updater {
             log::warn!("updates: couldn't note the update: {e}");
         }
         let log = self.data.join(DOWNLOADS).join("install.log");
-        let result = install::helper(&self.kind, &file, std::process::id(), restart, &log);
+        // A reason from an install before this one isn't this one's.
+        let _ = std::fs::remove_file(self.data.join(outcome::WHY));
+        let result = install::helper(&self.kind, &file, std::process::id(), restart, &log, &self.data.join(outcome::WHY));
         if result.is_err() {
             self.shared.started.store(false, Ordering::SeqCst);
         }

@@ -70,8 +70,8 @@ pub use os_windows::APP_ID;
 pub use os_windows::trace_window;
 use os_windows::{first_frame, os_window, window_title};
 pub use services::{
-    Backend, BrowserProfile, FileAsk, Lane, NullBackend, NullServices, PrintOutcome, ReminderAction, Services, TrayAction, TrayIcon, UpdateState,
-    Work,
+    Backend, BrowserProfile, FileAsk, Lane, NullBackend, NullServices, PrintOutcome, ReminderAction, Services, TrayAction, TrayIcon, UpdateOutcome,
+    UpdateState, Work,
 };
 pub use state::UiState;
 use theme::Tokens;
@@ -217,6 +217,7 @@ impl MailApp {
                 close_checked: None,
                 update: UpdateState::None,
                 update_failed: None,
+                update_outcome: None,
                 update_later: None,
                 update_told: None,
                 update_answered: false,
