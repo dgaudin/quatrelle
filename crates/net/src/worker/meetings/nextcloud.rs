@@ -342,6 +342,7 @@ fn check(
     tokens: &OrgTokens,
     make: &dyn Fn(&AccountConfig) -> Answer<Nextcloud>,
 ) -> (Option<NextcloudCaps>, Option<NextcloudError>, Option<String>) {
+    tokens.note_server(account);
     let status = make(account).and_then(|nextcloud| nextcloud.status());
     if let Err(e) = status {
         return (None, Some(e), None);

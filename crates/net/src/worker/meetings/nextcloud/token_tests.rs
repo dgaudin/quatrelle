@@ -47,6 +47,7 @@ fn tokens_expiring_in(access: &str, secs: i64) -> crate::oauth::Tokens {
 fn pool_for(name: &str, account: &AccountConfig) -> (Pool, Arc<MemoryCredentials>) {
     let (mut pool, creds) = super::tests::signed_in(name, account);
     pool.nextcloud_jobs.tokens.make = |base| Some(Nextcloud::on(base));
+    pool.nextcloud_jobs.tokens.set_current(account);
     let tokens = pool.nextcloud_jobs.tokens.clone();
     pool.nextcloud_jobs.client = Arc::new(move |account, creds| token::client_of(account, creds, &tokens));
     hold(&pool, account, Auth::held("refresh-unused", Some(tokens_expiring_in(TOKEN, 3600))));
@@ -179,6 +180,7 @@ fn another_domain_gets_no_token_until_allowed() {
     assert_eq!(shown(&server).0, 0, "no call showed the token: {:?}", server.calls());
     // Allowed by the user.
     account.trusted_domains = vec!["127.0.0.1".into()];
+    pool.nextcloud_jobs.tokens.set_current(&account);
     check(&mut pool, &account);
     assert!(matches!(&answers(&pool, 1)[..], [Event::NextcloudChecked { token_user: Some(_), .. }]));
     assert!(shown(&server).0 >= 1);
@@ -195,6 +197,36 @@ fn a_withdrawn_site_gets_no_token_and_no_question() {
     assert!(matches!(&answers(&pool, 1)[..], [Event::NextcloudChecked { token_user: None, .. }]));
     nothing_more(&pool);
     assert_eq!(shown(&server).0, 0);
+}
+
+#[test]
+fn a_withdrawn_domain_stops_the_token_of_a_running_talk_worker() {
+    let server = server_taking_the_token();
+    let mut account = account(&server, "http://127.0.0.1:9");
+    account.imap.host = "mail.example.org".into();
+    account.trusted_domains = vec!["127.0.0.1".into()];
+    let (mut pool, creds) = pool_for("nextcloud-token-running", &account);
+    pool.submit(Job::Start { account: account.clone(), password: None });
+    assert!(matches!(&answers(&pool, 1)[..], [Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }]));
+    hold(&pool, &account, Auth::held("refresh-unused", Some(tokens_expiring_in(TOKEN, 3600))));
+    pool.nextcloud_jobs.tokens.set_accepted_for_test(&account, LOGIN, Arc::default());
+    // The conversations' worker took the account as it was when it started.
+    let client = pool.nextcloud_jobs.client.clone();
+    let (running, kept): (AccountConfig, Arc<dyn Credentials>) = (account.clone(), creds);
+    let connect = move || client(&running, kept.clone()).unwrap();
+    assert_eq!(connect().user_id().unwrap(), LOGIN);
+    assert_eq!(shown(&server).0, 1, "the token went to the site the user allowed");
+    // The user withdraws the site: the account starts again with its new settings.
+    let mut withdrawn = account.clone();
+    withdrawn.trusted_domains.clear();
+    withdrawn.withdrawn_domains = vec!["127.0.0.1".into()];
+    pool.submit(Job::Start { account: withdrawn, password: None });
+    assert!(matches!(&answers(&pool, 1)[..], [Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }]));
+    hold(&pool, &account, Auth::held("refresh-unused", Some(tokens_expiring_in(TOKEN, 3600))));
+    // A check begun before the start (with the old settings) ends after it: the token is taken again.
+    pool.nextcloud_jobs.tokens.set_accepted_for_test(&account, LOGIN, Arc::default());
+    assert_eq!(connect().user_id().unwrap(), LOGIN);
+    assert_eq!(shown(&server).0, 1, "no token went to the withdrawn site: {:?}", server.calls());
 }
 
 #[test]

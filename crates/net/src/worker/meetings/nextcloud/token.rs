@@ -14,7 +14,7 @@
 
 use quatrelle_model::addr::trust::{Trust, site, url_host, withdrawn};
 
-use quatrelle_model::NextcloudError;
+use quatrelle_model::{NextcloudError, valid_nextcloud_base};
 
 use crate::nextcloud::Nextcloud;
 use crate::worker::*;
@@ -41,6 +41,9 @@ pub(in crate::worker) struct OrgTokens {
     tried: Arc<Mutex<HashMap<String, Tried>>>,
     /// Accounts whose provider couldn't be reached, and when.
     paused: Arc<Mutex<HashMap<String, Instant>>>,
+    /// Each account's settings as the pool last started it (set by every start, removed with the
+    /// account's threads): what a token is judged on, whatever a client was made with.
+    current: Arc<Mutex<HashMap<String, AccountConfig>>>,
     /// The (account, site) pairs already asked about ([`Event::TrustAsked`]).
     asked: Arc<Mutex<HashSet<(String, String)>>>,
     creds: Arc<dyn Credentials>,
@@ -55,6 +58,11 @@ fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// A server's address as two names of it are compared.
+fn same_site_base(base: &str) -> String {
+    valid_nextcloud_base(base).unwrap_or_else(|| base.to_string())
+}
+
 /// The account's server as the sign-in state names it.
 fn base_of(account: &AccountConfig) -> Option<String> {
     let base = account.nextcloud.as_deref()?.trim().trim_end_matches('/');
@@ -67,6 +75,7 @@ impl OrgTokens {
             sign_ins,
             tried: Arc::default(),
             paused: Arc::default(),
+            current: Arc::default(),
             asked: Arc::default(),
             creds,
             sink,
@@ -77,6 +86,28 @@ impl OrgTokens {
 
     pub(in crate::worker) fn set_offline(&self, on: bool) {
         self.offline.store(on, Ordering::Relaxed);
+    }
+
+    /// The account's settings as it starts now: a client made earlier is judged on these.
+    pub(in crate::worker) fn set_current(&self, account: &AccountConfig) {
+        locked(&self.current).insert(account.id.clone(), account.clone());
+    }
+
+    /// The account's threads end: its settings are no longer known, and no token goes.
+    pub(in crate::worker) fn drop_current(&self, account: &str) {
+        locked(&self.current).remove(account);
+    }
+
+    /// The account's server as the engine now names it (a server set after the start): the
+    /// trusted and withdrawn sites stay as the start had them.
+    pub(in crate::worker) fn note_server(&self, account: &AccountConfig) {
+        if let Some(c) = locked(&self.current).get_mut(&account.id) {
+            c.nextcloud = account.nextcloud.clone();
+        }
+    }
+
+    fn current_of(&self, account: &str) -> Option<AccountConfig> {
+        locked(&self.current).get(account).cloned()
     }
 
     /// A new connection (a password or sign-in given): the token is tried afresh.
@@ -198,7 +229,14 @@ impl OrgTokens {
 pub(in crate::worker) fn token_for(account: &AccountConfig, tokens: &OrgTokens) -> Option<(Secret, i64)> {
     account.oidc()?;
     let base = base_of(account)?;
-    if tokens.offline.load(Ordering::Relaxed) || !OrgTokens::permitted(account, &base) || tokens.resting(account, &base) {
+    // Judged on the account's settings as they are now, not as the client was made with: a site
+    // withdrawn since gets nothing, and neither does an account that isn't started.
+    let current = tokens.current_of(&account.id)?;
+    current.oidc()?;
+    if base_of(&current).as_deref().map(same_site_base) != Some(same_site_base(&base)) {
+        return None;
+    }
+    if tokens.offline.load(Ordering::Relaxed) || !OrgTokens::permitted(&current, &base) || tokens.resting(account, &base) {
         return None;
     }
     let auth = sign_in_of(&tokens.sign_ins, &account.id)?;

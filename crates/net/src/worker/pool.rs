@@ -714,6 +714,7 @@ impl Pool {
         // a setting changed, back online; a refusal never starts one, so this never loops): the
         // organization's token is tried afresh. A sign-in by the browser starts with no password.
         self.nextcloud_jobs.tokens.forget(&account.id);
+        self.nextcloud_jobs.tokens.set_current(&account);
         if let Some(p) = &password
             && let Err(e) = self.creds.set(&account, &p.0)
         {
@@ -803,6 +804,7 @@ impl Pool {
     /// channel within half a second (IDLE slices), or once a slow network call ends: never
     /// waited for on the window's thread.
     fn stopping(&mut self, account: &str) -> Vec<JoinHandle<()>> {
+        self.nextcloud_jobs.tokens.drop_current(account);
         self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(account);
         let Some(mut h) = self.workers.remove(account) else { return Vec::new() };
         h.stop.store(true, Ordering::SeqCst);
