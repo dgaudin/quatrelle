@@ -137,9 +137,14 @@ pub(super) fn send_edit(d: &mut ChatDraft, service: Service, chat: &str, full: b
     if d.too_long || full {
         return;
     }
+    // A message still going out is told by its local id (Talk's), another by its number.
+    let which = match e.message.strip_prefix(LOCAL).filter(|_| service == Service::Talk) {
+        Some(local) => ("local", local.to_string()),
+        None => ("message", e.message.clone()),
+    };
     let params = json!({
         "chat": chat,
-        "message": e.message,
+        (which.0): which.1,
         "text": typed.text,
         "bold": pairs(&typed.bold),
         "italic": pairs(&typed.italic),
@@ -167,15 +172,41 @@ pub(super) fn edit_last(s: &Session, d: &mut ChatDraft) {
 /// The open chat's message `message` asked to be edited (from the message itself): edited when
 /// it's in the window and the box can hold it; else nothing. The message being edited already:
 /// what was typed stays, and the keyboard goes back to the box where it was.
-pub(super) fn asked(s: &Session, d: &mut ChatDraft, message: &str) {
+pub(super) fn asked(s: &Session, view: &ChatView, d: &mut ChatDraft, message: &str) {
     if d.editing.as_ref().is_some_and(|e| e.message == message) {
         d.caret_to = Some(d.sel.clone());
+        return;
+    }
+    if view.service == Service::Talk {
+        if let Some(typed) = talk_typed(s, view, message) {
+            begin(d, message, typed);
+        }
         return;
     }
     let me = s.prefs.teams.object_id.as_str();
     let Some(m) = s.teams.window.iter().find(|m| m.id == message) else { return };
     if let Some(typed) = s.teams.editable(m, me).then(|| s.teams.typed_for(m)).flatten() {
         begin(d, &m.id, typed);
+    }
+}
+
+/// What the box loads to edit Talk's message `message` (an id, or `local:` and the local id of
+/// one still going out): the words of the edit going out for it when there is one, else its own;
+/// none when it can't be edited now or the box can't hold its words whole.
+fn talk_typed(s: &Session, view: &ChatView, message: &str) -> Option<Typed> {
+    let t = &s.talk_chats;
+    if let Some(local) = message.strip_prefix(LOCAL) {
+        let o = view.outgoing.iter().find(|o| o.local == local && o.what == OutKind::Send)?;
+        return teams_typed(&o.body, &o.mentions);
+    }
+    let me = t.open.as_deref().and_then(|o| t.account_of(o)).and_then(|a| s.talk_user(a))?;
+    let m = view.window.iter().find(|m| m.id == message)?;
+    if !t.editable(m, me, s.clock.now) {
+        return None;
+    }
+    match view.change_of(&m.id).filter(|o| matches!(o.what, OutKind::Edit { .. })) {
+        Some(o) => teams_typed(&o.body, &o.mentions),
+        None => teams_typed(&m.body, &m.mentions),
     }
 }
 

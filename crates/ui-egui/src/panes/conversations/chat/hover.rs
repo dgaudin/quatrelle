@@ -18,7 +18,7 @@ use egui::{Align2, RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::teams::{ChatMessage, MessageKind, OutKind, QUICK_REACTIONS};
 use serde_json::json;
 
-use super::{ConversationsUi, Pane};
+use super::{ConversationsUi, Pane, Service};
 use crate::icons::Icon;
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
@@ -31,6 +31,7 @@ const OVER: f32 = 6.0;
 /// What the bar offers on a message: reactions, and on the user's own Edit and Delete (Copy
 /// always).
 struct Offers {
+    reply: bool,
     react: bool,
     edit: bool,
     delete: bool,
@@ -45,7 +46,13 @@ fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
     }
     let own = p.writable && p.is_own(m);
     let can = p.view.can;
-    Some(Offers { react: p.writable && can.react, edit: own && can.edit && p.s.teams.editable(m, p.me), delete: own && can.delete })
+    let (edit, delete) = match p.view.service {
+        Service::Teams => (can.edit && p.s.teams.editable(m, p.me), can.delete),
+        Service::Talk => {
+            (can.edit && p.s.talk_chats.editable(m, p.me, p.s.clock.now), can.delete && p.s.talk_chats.deletable(m, p.me, p.s.clock.now))
+        }
+    };
+    Some(Offers { reply: p.writable && can.reply && m.replyable, react: p.writable && can.react, edit: own && edit, delete: own && delete })
 }
 
 /// The bar's id: one at a time.
@@ -61,7 +68,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
     let layer = egui::LayerId::new(egui::Order::Foreground, bar_id());
     let on_bar = was.zip(ctx.pointer_hover_pos()).is_some_and(|(r, at)| r.contains(at) && ctx.layer_id_at(at) == Some(layer));
     // Worked out for the message under the pointer only (whether the box can hold it is a parse).
-    let hovered = (on_bar || ui.rect_contains_pointer(row)) && c.deleting.is_none() && c.viewing.is_none();
+    let hovered = (on_bar || ui.rect_contains_pointer(row)) && c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none();
     let Some(offered) = hovered.then(|| offers(p, m)).flatten() else {
         if was.is_some() {
             c.hovered = None;
@@ -87,12 +94,18 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                 if offered.react {
                     for emoji in QUICK_REACTIONS {
                         if reaction(ui, &t, emoji).clicked() {
-                            acts.extend(p.view.service.act("react", json!({"chat": m.chat, "message": m.id, "emoji": emoji})));
+                            acts.extend(p.view.service.act("react", json!({"chat": p.chat_of(m), "message": m.id, "emoji": emoji})));
                         }
+                    }
+                    if p.view.service == Service::Talk && widgets::bar_icon_button(ui, Icon::Emoji, "More reactions", &t).clicked() {
+                        c.reacting = Some((m.id.clone(), Default::default()));
                     }
                     ui.add_space(2.0);
                     ui.separator();
                     ui.add_space(2.0);
+                }
+                if offered.reply && widgets::bar_icon_button(ui, Icon::Reply, "Reply", &t).clicked() {
+                    c.replying = Some((p.chat_of(m).to_string(), m.id.clone()));
                 }
                 if widgets::bar_icon_button(ui, Icon::Copy, "Copy", &t).clicked() {
                     let words = match p.change_of(&m.id) {
@@ -159,5 +172,31 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
     c.deleting = None;
     if delete {
         acts.extend(p.view.service.act("delete", json!({"chat": chat, "message": message})));
+    }
+}
+
+/// What the window asks before it acts on a message: the deletion's question, and the emoji
+/// chosen for a reaction.
+pub(super) fn questions(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
+    delete_question(p, c, ctx, acts);
+    emoji_question(p, c, ctx, acts);
+}
+
+/// The picker over the window for "More reactions" ([`ConversationsUi::reacting`]): the emoji
+/// clicked is the user's reaction to that message (`react`), Esc or a click outside lets it be.
+/// Not asked for a message the window no longer holds or that takes no reaction now.
+fn emoji_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
+    let Some((message, mut picker)) = c.reacting.take() else { return };
+    let takes = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.react);
+    let Some(chat) = p.view.open.filter(|_| takes) else { return };
+    let t = &p.t;
+    let mut chosen = None;
+    let modal = egui::Modal::new(egui::Id::unique("talk-react-picker")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
+        chosen = crate::rich_edit::picker(ui, t, &p.s.prefs.recent_emoji, &mut picker);
+    });
+    match chosen {
+        Some(emoji) => acts.extend(p.view.service.act("react", json!({"chat": chat, "message": message, "emoji": emoji}))),
+        None if !modal.should_close() => c.reacting = Some((message, picker)),
+        None => {}
     }
 }

@@ -21,6 +21,7 @@ use quatrelle_engine::model::pim::teams::{Picture, Status};
 use serde_json::json;
 
 use crate::Action;
+use crate::rich_edit::Picker;
 use crate::theme::Tokens;
 
 mod chat;
@@ -120,17 +121,40 @@ pub struct ConversationsUi {
     pub hovered: Option<(String, egui::Rect)>,
     /// The user's own message asked to be deleted (its id): the question is asked over the window.
     pub deleting: Option<String>,
+    /// The message the user answers (Talk): its chat and its id; the quote over the box, sent as
+    /// `replyTo` and forgotten.
+    pub replying: Option<(String, String)>,
+    /// The message of the window a quote was clicked for, scrolled to (Talk), and the going-to it
+    /// numbers: the target last told and how many were (`chat/quote.rs`).
+    pub quote_target: Option<String>,
+    pub opening: u64,
+    pub opening_for: Option<String>,
+    /// The message another emoji is chosen for (Talk's "More reactions"), and the picker's state.
+    pub(crate) reacting: Option<(String, Picker)>,
+    /// The message whose "who reacted" was last asked for (Talk): asked once each.
+    pub reactors_asked: Option<String>,
     /// The new conversation written in the open chat's place (`new_chat.rs`), while there is one;
     /// and the one set aside for a chat opened meanwhile, which New conversation brings back.
     pub(crate) new_chat: Option<NewChat>,
     pub(crate) new_chat_aside: Option<NewChat>,
 }
 
+impl ConversationsUi {
+    /// What was for the chat that was open: its quote, its going-to, its emoji picker.
+    pub(crate) fn forget_gestures(&mut self) {
+        self.replying = None;
+        self.quote_target = None;
+        self.opening_for = None;
+        self.reacting = None;
+        self.reactors_asked = None;
+    }
+}
+
 /// Whether Esc is Conversations' own: the delete question's (a no), a new conversation's (a popup
 /// over it closes, the people listed go, else it closes: `app/keys.rs`), or the box's (it closes
 /// the offer, or lets the edit go). The window's own Esc (emptying the search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    c.deleting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
+    c.deleting.is_some() || c.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
 }
 
 /// What a row's picture is: a person's (their photo once it came, else their initials), a

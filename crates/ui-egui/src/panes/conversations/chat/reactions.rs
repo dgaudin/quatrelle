@@ -6,7 +6,9 @@
 //! a chat they're still in, on a message that takes reactions, and of a kind that is an emoji
 //! ([`reactable`]: one Teams names otherwise can't be sent back, so its chip only shows). Hovered,
 //! a chip lists who reacted, by the chat's members' names, the user among them as the chip counts
-//! them. A screen reader names each chip as it's drawn: its emoji and its count.
+//! them. In Talk the chips are the engine's (`TalkChats::shown_reactions`) and the names come from
+//! the server: hovering a chip asks "who reacted" once for the message (`talk.reactors`), and the
+//! answer names them (a guest marked as one). A screen reader names each chip as it's drawn: its emoji and its count.
 //!
 //! What is hostile here: the reactions are the senders' and Teams' (at most [`MAX_REACTIONS`] a
 //! message, the engine's cap): an emoji is drawn without control or bidi characters, a few
@@ -14,10 +16,10 @@
 //! at most [`NAMES_MAX`] (the chips are drawn every frame).
 
 use egui::{Align, Layout, Sense, Ui, vec2};
-use quatrelle_engine::model::pim::teams::{ChatMessage, MAX_REACTIONS, is_bidi, one_line, reactable};
+use quatrelle_engine::model::pim::teams::{ChatMessage, MAX_REACTIONS, NAME_CHARS, Sender, is_bidi, one_line, reactable};
 use serde_json::json;
 
-use super::Pane;
+use super::{ConversationsUi, Pane, Service};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
@@ -29,8 +31,11 @@ const EMOJI_CHARS: usize = 8;
 /// The message's chips; `writable` when a click may set or take back the user's reaction (the
 /// chat not left, the message neither deleted nor being deleted). The user's own message's chips
 /// hug the right, as the message does.
-pub(super) fn reactions(p: &Pane, ui: &mut Ui, m: &ChatMessage, writable: bool, acts: &mut Vec<Action>) {
-    let shown = p.s.teams.shown_reactions(m, p.me);
+pub(super) fn reactions(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, writable: bool, acts: &mut Vec<Action>) {
+    let shown = match p.view.service {
+        Service::Teams => p.s.teams.shown_reactions(m, p.me),
+        Service::Talk => p.s.talk_chats.shown_reactions(m),
+    };
     if shown.is_empty() {
         return;
     }
@@ -53,9 +58,14 @@ pub(super) fn reactions(p: &Pane, ui: &mut Ui, m: &ChatMessage, writable: bool, 
             let clickable = writable && reactable(r.emoji);
             let chip = chip(ui, &p.t, format!("{emoji} {}", r.count), r.mine, clickable);
             if chip.clicked() {
-                acts.extend(p.view.service.act("react", json!({"chat": m.chat, "message": m.id, "emoji": r.emoji})));
+                acts.extend(p.view.service.act("react", json!({"chat": p.chat_of(m), "message": m.id, "emoji": r.emoji})));
             }
-            if chip.hovered() {
+            if chip.hovered() && p.view.service == Service::Talk {
+                let names = talk_names(p, c, m, r.emoji, acts);
+                if !names.is_empty() {
+                    chip.on_hover_text(names.join(", "));
+                }
+            } else if chip.hovered() {
                 let names = names(p, r.users, r.mine);
                 if !names.is_empty() {
                     chip.on_hover_text(names.join(", "));
@@ -95,4 +105,23 @@ fn names(p: &Pane, users: &[String], mine: bool) -> Vec<String> {
     let name = |u: &str| p.members.get(u).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
     let own = mine.then(|| name(p.me).unwrap_or_else(|| one_line(&p.s.prefs.teams.name))).filter(|n| !n.is_empty());
     own.into_iter().chain(users.iter().filter(|u| !me(u)).filter_map(|u| name(u))).take(NAMES_MAX).collect()
+}
+
+/// Who reacted with `emoji` to the Talk message `m`, as the server last said: the names are asked
+/// for once while a chip of the message is hovered, and drawn once they came (none before).
+fn talk_names(p: &Pane, c: &mut ConversationsUi, m: &ChatMessage, emoji: &str, acts: &mut Vec<Action>) -> Vec<String> {
+    let chat = p.chat_of(m);
+    let known = p.s.talk_chats.reactors.as_ref().filter(|(row, message, _)| row == chat && *message == m.id);
+    let Some((_, _, list)) = known else {
+        if c.reactors_asked.as_deref() != Some(m.id.as_str()) {
+            c.reactors_asked = Some(m.id.clone());
+            acts.extend(p.view.service.act("reactors", json!({"chat": chat, "message": m.id})));
+        }
+        return Vec::new();
+    };
+    let named = |s: &Sender| {
+        let name = widgets::shorten(&p.sender_name(s), NAME_CHARS);
+        if matches!(s, Sender::Guest { .. }) { tf!("{name} (guest)", name = name) } else { name }
+    };
+    list.iter().find(|r| r.emoji == emoji).map(|r| r.people.iter().map(named).filter(|n| !n.is_empty()).take(NAMES_MAX).collect()).unwrap_or_default()
 }

@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! A reply's quote, above its words (Talk): the author's name (a guest marked as one), then the
+//! quoted message's first line, on one line each, cut to the bubble, "This message was deleted"
+//! when it was. A click goes to the quoted message: scrolled to when the window holds it
+//! ([`ConversationsUi::quote_target`], tinted a moment as a search's hit is), else asked of the
+//! engine (`talk.openAt`), which reads the messages around it, when the server can
+//! (`chat-get-context`); without that the quote is only read.
+//!
+//! What is hostile here: the quote's name and line are another person's, in a message the server
+//! sent: drawn on one line ([`short_line`]: at most [`LINE_CHARS`] characters, no bidi mark or
+//! break), cut to the bubble's width, and the click asks only for the id the message carries (the
+//! engine takes it only as a number, of the open room).
+
+use egui::{Sense, Ui, vec2};
+use quatrelle_engine::ChatMembers;
+use quatrelle_engine::model::pim::teams::{ChatMessage, Quote, Sender, one_line, short_line};
+use serde_json::json;
+
+use super::{ConversationsUi, Pane, Service};
+use crate::theme;
+use crate::{Action, widgets};
+
+/// The most characters of a quote's line drawn.
+const LINE_CHARS: usize = 200;
+
+/// A message's sender's name, as the chat's members have it when they're one. In Talk a guest
+/// without a name is "Guest", a user of another server has theirs after the name ("name
+/// (server)"), and a user whose account is gone is "Deleted user".
+pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatMembers, sender: &Sender) -> String {
+    let talk = service == Service::Talk;
+    match sender {
+        Sender::User { id, name, .. } => {
+            let member = members.get(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
+            member.unwrap_or_else(|| one_line(name))
+        }
+        Sender::Guest { name, .. } if talk => {
+            let name = one_line(name);
+            if name.is_empty() { tl!("Guest").to_string() } else { name }
+        }
+        Sender::Federated { name, server, .. } if talk => {
+            let (name, server) = (one_line(name), one_line(server));
+            match (name.is_empty(), server.is_empty()) {
+                (_, true) => name,
+                (true, false) => server,
+                (false, false) => tf!("{name} ({server})", name = name, server = server),
+            }
+        }
+        Sender::Deleted if talk => tl!("Deleted user").to_string(),
+        Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => one_line(name),
+        Sender::Nobody | Sender::Deleted => String::new(),
+    }
+}
+
+/// The message to go to: the quote clicked while the window held it, else the one the engine
+/// opened the room at; and which going-to it is (each is scrolled to once).
+pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64) {
+    let go = c.quote_target.clone().or_else(|| p.s.talk_chats.focus.clone());
+    if c.opening_for != go {
+        c.opening_for = go.clone();
+        c.opening = c.opening.saturating_add(1);
+    }
+    (go, c.opening)
+}
+
+/// `m`'s quote, above its words, when it has one.
+pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
+    let Some(q) = &m.quoted else { return };
+    let t = &p.t;
+    let (name, line) = words(p, q);
+    let room = (width - 14.0).max(40.0);
+    let name_g = widgets::one_line(ui, &name, theme::bold(11.5), t.text, room);
+    let guest = matches!(q.sender, Sender::Guest { .. }) && p.view.service == Service::Talk;
+    let mark = guest.then(|| widgets::one_line(ui, tl!("Guest"), theme::regular(11.0), t.dim, 80.0));
+    let line_g = widgets::one_line(ui, &line, theme::regular(12.5), t.dim, room);
+    let head = name_g.size().x + mark.as_ref().map_or(0.0, |g| g.size().x + 6.0);
+    let size = vec2(head.max(line_g.size().x) + 14.0, name_g.size().y + line_g.size().y + 6.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    widgets::named(ui, &resp, &line, true, None);
+    let painter = ui.painter();
+    painter.vline(rect.left() + 1.5, rect.y_range(), egui::Stroke::new(3.0, t.accent));
+    let at = rect.left_top() + vec2(10.0, 2.0);
+    painter.galley(at, name_g.clone(), t.text);
+    if let Some(g) = mark {
+        painter.galley(at + vec2(name_g.size().x + 6.0, 1.0), g, t.dim);
+    }
+    painter.galley(at + vec2(0.0, name_g.size().y + 1.0), line_g, t.dim);
+    ui.add_space(3.0);
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if resp.clicked() {
+        go_to(p, c, q, acts);
+    }
+}
+
+/// A quote's name and its line, each on one line.
+fn words(p: &Pane, q: &Quote) -> (String, String) {
+    let line = if q.deleted { tl!("This message was deleted").to_string() } else { short_line(&q.line, LINE_CHARS) };
+    (p.sender_name(&q.sender), line)
+}
+
+/// A click on a quote: the message in the window is scrolled to; else the engine is asked for the
+/// messages around it, when the server can.
+fn go_to(p: &Pane, c: &mut ConversationsUi, q: &Quote, acts: &mut Vec<Action>) {
+    if q.id.is_empty() {
+        return;
+    }
+    if p.view.window.iter().any(|m| m.id == q.id) {
+        c.quote_target = Some(q.id.clone());
+        // Again, when it's the same one.
+        c.opening_for = None;
+    } else if p.view.can.context
+        && let Some(chat) = p.view.open
+    {
+        c.quote_target = None;
+        acts.extend(p.view.service.act("openAt", json!({"chat": chat, "message": q.id})));
+    }
+}

@@ -114,6 +114,7 @@ pub(crate) fn why_text(why: &str) -> String {
             tl!("Talk isn't installed on this Nextcloud server")
         }
         "This conversation is no longer there" => tl!("This conversation is no longer there"),
+        "This message is older than the page loaded" => tl!("This message is older than the page loaded"),
         "This message is longer than the server takes" => tl!("This message is longer than the server takes"),
         "The Nextcloud server is busy; try again in a moment" => tl!("The Nextcloud server is busy; try again in a moment"),
         "Talk answered with a conversation that can't be used" => tl!("Talk answered with a conversation that can't be used"),

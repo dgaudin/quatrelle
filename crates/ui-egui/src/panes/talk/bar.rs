@@ -54,6 +54,10 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     if p.view.read_only || room.is_some_and(|r| r.read_only) {
         said(ui, tl!("This conversation is read-only"));
     }
+    // What the room says of a quote it couldn't go to, in the interface's words.
+    if let Some(note) = &s.talk_chats.note {
+        said(ui, &super::why_text(note));
+    }
     if room.is_some_and(|r| r.lobby) {
         said(ui, tl!("This conversation is in a waiting room: only moderators can write until the meeting starts"));
     }

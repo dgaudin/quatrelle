@@ -3843,3 +3843,7 @@ kind	Home	自宅
 	cut on read, too long to edit here: edit it in Microsoft To Do	読み込み時に切り捨てられました。ここで編集するには長すぎます: Microsoft To Do で編集してください
 	Another conversation was opened while the files were being picked: they weren't shared.	ファイルを選んでいる間に別の会話が開かれたため、ファイルは共有されませんでした。
 	this message isn't a draft	このメッセージは下書きではありません
+	Replying to {name}	{name} に返信中
+	Remove the quote	引用を削除
+	This message is older than the page loaded	このメッセージは読み込まれたページより古いものです
+	More reactions	その他のリアクション

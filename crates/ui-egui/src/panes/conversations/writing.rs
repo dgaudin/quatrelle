@@ -41,12 +41,12 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{Key, KeyboardShortcut, Modifiers, RichText, Ui};
 use quatrelle_engine::Session;
 use quatrelle_engine::mime::rich::{self, Style, Styles};
-use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_write_mentions};
-use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX};
+use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_typed, teams_write_mentions};
+use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, OutKind};
 use serde_json::{Map, Value, json};
 
 use super::new_chat::{self, NEW, NewChat};
-use super::view::{ChatView, Service};
+use super::view::{ChatView, LOCAL, Service};
 use super::{ConversationsUi, TeamsAct};
 use crate::icons::Icon;
 use crate::rich_edit::{self, Picker};
@@ -57,6 +57,7 @@ mod attach;
 mod editing;
 mod mentions;
 mod params;
+mod reply;
 
 pub(crate) use attach::{add_files, add_picture};
 #[cfg(test)]
@@ -352,10 +353,12 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // The command's caps, the open chat's share then all of it: past them nothing is taken.
     let all = usize::try_from(view.unsent).unwrap_or(usize::MAX) >= OUTBOX_MAX;
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
+    // The quote of a message answered (Talk), put back with the box's state.
+    let mut reply = reply::take(c, chat, new);
     let d = draft(c, chat);
     d.handed = None;
     if let Some(message) = edit_asked {
-        editing::asked(s, d, &message);
+        editing::asked(s, view, d, &message);
     }
     let frame = egui::Frame::new().fill(t.surface).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 10 });
     egui::Panel::bottom("teams-box").resizable(false).show_separator_line(false).frame(frame).show(ui, |ui| {
@@ -369,7 +372,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
         // A box that waits takes no key.
         let key = if ui.is_enabled() && ui.memory(|m| m.has_focus(id)) {
-            let mode = Mode::of(s, d, new || !view.can.edit);
+            let mode = Mode::of(s, d, new || !view.can.edit || view.service != Service::Teams);
             keys(ui, d, id, &mode)
         } else {
             // The keyboard went elsewhere: what was left for the box isn't given to another.
@@ -386,6 +389,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // The offer and the edit's banner over the box, as the frame found them; what's clicked
         // in them acts once the text box has taken this frame's typing. The files and pictures
         // going with the message (set aside with its words while one's own is edited).
+        reply::banner(ui, t, view, &mut reply);
         let picked = if focused { mentions::rows(ui, t, d) } else { None };
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
@@ -418,7 +422,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         match key {
             Some(BoxKey::Send) if new => create(d, who.as_mut(), full, acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, view.service, chat, full, acts),
-            Some(BoxKey::Send) => send(ui, d, id, view.service, chat, full, acts),
+            Some(BoxKey::Send) => send(ui, d, id, (view.service, chat), full, &mut reply, acts),
             // What Talk takes is the words alone: no bold or italic is offered there.
             Some(BoxKey::Bold) if view.service == Service::Talk => {}
             Some(BoxKey::Italic) if view.service == Service::Talk => {}
@@ -475,6 +479,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             ui.label(RichText::new(line).size(12.5).color(t.danger));
         }
     });
+    c.replying = reply;
     if new {
         c.new_chat = who;
     }
@@ -573,9 +578,18 @@ fn create(d: &mut ChatDraft, who: Option<&mut NewChat>, full: bool, acts: &mut V
 
 /// What's written sent with its files and pictures, when it can go ([`message`]): the box emptied,
 /// the keyboard kept. Otherwise it stays.
-fn send(ui: &Ui, d: &mut ChatDraft, id: egui::Id, service: Service, chat: &str, full: bool, acts: &mut Vec<Action>) {
+fn send(
+    ui: &Ui,
+    d: &mut ChatDraft,
+    id: egui::Id,
+    (service, chat): (Service, &str),
+    full: bool,
+    reply: &mut Option<(String, String)>,
+    acts: &mut Vec<Action>,
+) {
     let Some(mut params) = message(d, full) else { return };
     params.insert("chat".into(), json!(chat));
+    reply::attach(&mut params, reply);
     acts.extend(service.act("send", Value::Object(params)));
     d.text.clear();
     d.styles = Styles::default();

@@ -39,6 +39,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 pub(crate) use heights::Heights;
 use heights::Plan;
+pub(super) use quote::name_of;
 
 mod files;
 mod header;
@@ -46,6 +47,7 @@ mod heights;
 mod hover;
 mod outgoing;
 mod parts;
+mod quote;
 mod reactions;
 mod shared;
 #[cfg(test)]
@@ -94,33 +96,21 @@ impl<'a> Pane<'a> {
     /// guest without a name is "Guest", a user of another server has theirs after the name
     /// ("name (server)"), and a user whose account is gone is "Deleted user".
     fn sender_name(&self, sender: &Sender) -> String {
-        let talk = self.view.service == Service::Talk;
-        match sender {
-            Sender::User { id, name, .. } => {
-                let member = self.members.get(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
-                member.unwrap_or_else(|| one_line(name))
-            }
-            Sender::Guest { name, .. } if talk => {
-                let name = one_line(name);
-                if name.is_empty() { tl!("Guest").to_string() } else { name }
-            }
-            Sender::Federated { name, server, .. } if talk => {
-                let (name, server) = (one_line(name), one_line(server));
-                match (name.is_empty(), server.is_empty()) {
-                    (_, true) => name,
-                    (true, false) => server,
-                    (false, false) => tf!("{name} ({server})", name = name, server = server),
-                }
-            }
-            Sender::Deleted if talk => tl!("Deleted user").to_string(),
-            Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => one_line(name),
-            Sender::Nobody | Sender::Deleted => String::new(),
+        quote::name_of(self.view.service, self.members, sender)
+    }
+
+    /// The edit or deletion of message `id` going out.
+    fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
+        match self.view.service {
+            Service::Teams => self.s.teams.change_of(id),
+            Service::Talk => self.view.change_of(id),
         }
     }
 
-    /// The edit or deletion of message `id` going out (Teams only).
-    fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
-        (self.view.service == Service::Teams).then(|| self.s.teams.change_of(id)).flatten()
+    /// The chat the commands on `m` name: the open room's id in Talk (its messages carry the
+    /// server's token), the message's own in Teams.
+    fn chat_of(&self, m: &'a ChatMessage) -> &'a str {
+        self.view.open.filter(|_| self.view.service == Service::Talk).unwrap_or(&m.chat)
     }
 
     fn is_own(&self, m: &ChatMessage) -> bool {
@@ -177,6 +167,7 @@ pub(crate) fn show(
         c.went_to = None;
         c.hovered = None;
         c.deleting = None;
+        c.forget_gestures();
         c.heights = Heights::default();
     }
     // Pictures let go for room: their messages ask for them again once on screen (all of them,
@@ -219,7 +210,7 @@ pub(crate) fn show(
         messages(&pane, c, ui, open, acts);
     }
     viewer(&pane, c, ui.ctx());
-    hover::delete_question(&pane, c, ui.ctx(), acts);
+    hover::questions(&pane, c, ui.ctx(), acts);
 }
 
 /// `teams.picture`'s params for a picture.
@@ -328,7 +319,8 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
     let window = p.view.window;
     let now = ui.input(|i| i.time);
     let teams = p.view.service == Service::Teams;
-    let (go_to, opening) = if teams { (p.s.teams.go_to.as_deref(), p.s.teams.go_to_opening) } else { (None, 0) };
+    let (go_to, opening) = if teams { (p.s.teams.go_to.clone(), p.s.teams.go_to_opening) } else { quote::target(p, c) };
+    let go_to = go_to.as_deref();
     if go_to.is_none() {
         c.went_to = None;
     }
@@ -403,7 +395,7 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
             if p.view.newer_left_out {
                 newest_link(ui, &p.t, p.view.service, chat, acts);
             }
-            outgoing::outgoing(p, ui, chat, acts);
+            outgoing::outgoing(p, c, ui, chat, acts);
             ui.add_space(8.0);
         });
     });
@@ -550,7 +542,7 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
     let writable = p.writable && !change.is_some_and(|o| matches!(o.what, OutKind::Delete { .. }));
     let under = |c: &mut ConversationsUi, ui: &mut Ui, row: egui::Rect, acts: &mut Vec<Action>| {
         hover::bar(p, c, ui, m, row, acts);
-        reactions::reactions(p, ui, m, writable, acts);
+        reactions::reactions(p, c, ui, m, writable, acts);
         if let Some(o) = change {
             outgoing::change_state(p, ui, o, acts);
         }
@@ -666,6 +658,7 @@ fn bubble(
                     return;
                 }
                 let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
+                quote::quote(p, c, ui, m, width - 20.0, acts);
                 let (body, mentions) = edit.map_or((&m.body, &m.mentions), |o| (&o.body, &o.mentions));
                 ui.scope(|ui| {
                     if edit.is_some() {

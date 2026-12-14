@@ -10,10 +10,14 @@
 use std::collections::VecDeque;
 
 use quatrelle_engine::Session;
-use quatrelle_engine::model::pim::teams::{ChatMessage, ChatRow, Outgoing, Status};
+use quatrelle_engine::model::NextcloudCaps;
+use quatrelle_engine::model::pim::teams::{ChatMessage, ChatRow, OutKind, Outgoing, Status};
 use serde_json::Value;
 
 use crate::Action;
+
+/// The prefix of the id the box edits a Talk message still going out by (as the worker reads it).
+pub(super) const LOCAL: &str = "local:";
 
 /// The service a chat is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +42,11 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.download",
     "talk.attach",
     "talk.mentionsFor",
+    "talk.react",
+    "talk.edit",
+    "talk.delete",
+    "talk.reactors",
+    "talk.openAt",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
@@ -81,6 +90,10 @@ impl Service {
 /// What a service lets the screen offer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Abilities {
+    /// A message can be answered with a quote (Talk's `replyTo`).
+    pub reply: bool,
+    /// A quote's message the window doesn't hold can be gone to (Talk's `chat-get-context`).
+    pub context: bool,
     pub react: bool,
     pub edit: bool,
     pub delete: bool,
@@ -97,6 +110,8 @@ pub(crate) struct Abilities {
 impl Abilities {
     /// What Teams offers: all of it.
     pub(crate) const TEAMS: Abilities = Abilities {
+        reply: false,
+        context: false,
         react: true,
         edit: true,
         delete: true,
@@ -113,6 +128,8 @@ impl Abilities {
     /// What Talk offers: reading and writing words, the server's suggestions of who to mention, files shared both ways (`talk.attach`,
     /// `talk.download`), and opening its call on the server's page.
     pub(crate) const TALK: Abilities = Abilities {
+        reply: true,
+        context: false,
         react: false,
         edit: false,
         delete: false,
@@ -125,6 +142,16 @@ impl Abilities {
         open_in_web: false,
         meetings: false,
     };
+}
+
+impl Abilities {
+    /// What Talk offers on an account's server: the base ([`Abilities::TALK`]) and what its
+    /// capabilities add (reactions, edits, deletions, a message's context); none of them while the
+    /// server's capabilities aren't known.
+    pub(crate) fn talk(caps: Option<&NextcloudCaps>) -> Abilities {
+        let Some(c) = caps else { return Abilities::TALK };
+        Abilities { react: c.reactions, edit: c.edit_messages, delete: c.delete_messages, context: c.chat_context, ..Abilities::TALK }
+    }
 }
 
 /// A service's chats as the screen reads them.
@@ -164,6 +191,7 @@ impl<'a> ChatView<'a> {
     /// messages and those going out.
     pub(crate) fn of_talk(s: &'a Session) -> ChatView<'a> {
         let t = &s.talk_chats;
+        let caps = t.open.as_deref().and_then(|o| t.account_of(o)).and_then(|a| s.nextcloud.accounts.get(a)).and_then(|n| n.caps.as_ref());
         ChatView {
             service: Service::Talk,
             status: &t.status,
@@ -174,7 +202,7 @@ impl<'a> ChatView<'a> {
             outgoing: &t.outgoing,
             unsent: t.unsent,
             read_only: t.read_only,
-            can: Abilities::TALK,
+            can: Abilities::talk(caps),
         }
     }
 
@@ -184,6 +212,12 @@ impl<'a> ChatView<'a> {
             Service::Teams => s.teams.row(id),
             Service::Talk => s.talk_chats.row(id),
         }
+    }
+
+    /// The last edit, else the deletion, of message `id` going out; the deletion first.
+    pub(crate) fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
+        let last = |of: fn(&OutKind) -> bool| self.outgoing.iter().rev().find(|o| of(&o.what) && o.what.message() == Some(id));
+        last(|k| matches!(k, OutKind::Delete { .. })).or_else(|| last(|k| matches!(k, OutKind::Edit { .. })))
     }
 
     /// The same view with other rows (the search's hits).
@@ -243,6 +277,7 @@ mod tests {
         assert!(matches!(Service::Teams.act("react", Value::Null), Some(Action::Run("teams.react", _))));
         assert!(Service::Teams.act("nothing", Value::Null).is_none());
         assert!(matches!(Service::Talk.act("send", Value::Null), Some(Action::Run("talk.send", _))));
-        assert!(Service::Talk.act("react", Value::Null).is_none());
+        assert!(matches!(Service::Talk.act("react", Value::Null), Some(Action::Run("talk.react", _))));
+        assert!(Service::Talk.act("picture", Value::Null).is_none());
     }
 }

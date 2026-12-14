@@ -3847,3 +3847,7 @@ kind	Home	Домашний
 	cut on read, too long to edit here: edit it in Microsoft To Do	при чтении усечено, слишком длинное, чтобы править здесь: измените в Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	Пока выбирались файлы, была открыта другая беседа: файлы не отправлены.
 	this message isn't a draft	это сообщение не черновик
+	Replying to {name}	Ответ для {name}
+	Remove the quote	Убрать цитату
+	This message is older than the page loaded	Это сообщение старше загруженной страницы
+	More reactions	Другие реакции

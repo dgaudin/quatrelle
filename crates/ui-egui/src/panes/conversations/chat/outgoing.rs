@@ -25,14 +25,15 @@ use egui::{Align, Layout, RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::teams::{MessageKind, OutKind, OutPart, OutState, Outgoing, PARTS_MAX, Unsent, is_bidi, one_line};
 use serde_json::json;
 
-use super::{DIMMED, Pane, Service, text};
+use super::super::view::LOCAL;
+use super::{ConversationsUi, DIMMED, Pane, Service, text};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
 /// The open chat's messages going out, each under the last; then the edits and deletions of
 /// messages the window doesn't hold.
-pub(super) fn outgoing(p: &Pane, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
+pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
     let t = &p.t;
     let mine = p.view.outgoing.iter().filter(|o| o.chat == chat);
     for o in mine.clone().filter(|o| o.what == OutKind::Send) {
@@ -40,6 +41,7 @@ pub(super) fn outgoing(p: &Pane, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>
         ui.with_layout(Layout::top_down(Align::Max), |ui| {
             going_out(p, ui, o, acts);
             state(ui, t, p.view.service, o, acts);
+            edit_waiting(p, c, ui, o);
         });
     }
     // Drawn under its message when the window holds it (as a message, not a system line).
@@ -54,6 +56,20 @@ pub(super) fn outgoing(p: &Pane, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>
             change_state(p, ui, o, acts);
         });
     }
+}
+
+/// Edit under a Talk message still going out (its words, without files, wait for the user's
+/// change): the box takes them as the edit of that message going out (`talk.edit` with `local`).
+fn edit_waiting(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, o: &Outgoing) {
+    let waiting = !matches!(o.state, OutState::Uploading);
+    if p.view.service != Service::Talk || !p.view.can.edit || !p.writable || o.local.is_empty() || !o.parts.is_empty() || !waiting {
+        return;
+    }
+    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+        if ui.button(tl!("Edit")).clicked() {
+            c.edit_asked = Some(format!("{LOCAL}{}", o.local));
+        }
+    });
 }
 
 /// What goes out, dimmed in a bubble on the user's side: its words, then its parts.

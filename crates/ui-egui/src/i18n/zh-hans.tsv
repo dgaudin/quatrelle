@@ -3854,3 +3854,7 @@ kind	Home	住宅
 	cut on read, too long to edit here: edit it in Microsoft To Do	读取时被截断，在此编辑太长：请在 Microsoft To Do 中编辑
 	Another conversation was opened while the files were being picked: they weren't shared.	选择文件时打开了另一个会话：文件未共享。
 	this message isn't a draft	此邮件不是草稿
+	Replying to {name}	正在回复 {name}
+	Remove the quote	移除引用
+	This message is older than the page loaded	此消息早于已加载的页面
+	More reactions	更多回应

@@ -14,6 +14,7 @@ use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, Preview, Send
 use super::super::*;
 use super::{para, said, words};
 
+mod gestures;
 mod mentions;
 mod ringing;
 
