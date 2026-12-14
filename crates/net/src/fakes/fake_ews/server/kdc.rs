@@ -57,6 +57,9 @@ pub enum KdcMode {
     RefusePreauth,
     /// The clock differs: `KRB_AP_ERR_SKEW`.
     Skew,
+    /// The clock differs once: the first pre-authentication gets `KRB_AP_ERR_SKEW`, the client
+    /// retries with the corrected time and the rest succeeds (sspi's `retried_skew`).
+    SkewOnce,
     /// Only RC4 is offered: `KDC_ERR_ETYPE_NOSUPP` (the client never uses RC4).
     Rc4Only,
     /// The service is unknown: `KDC_ERR_S_PRINCIPAL_UNKNOWN` in the TGS.
@@ -133,6 +136,7 @@ impl FakeKdc {
             tgs_snames: kdc.tgs_snames.clone(),
             offered_etypes: kdc.offered_etypes.clone(),
             service_key: kdc.service_key.clone(),
+            skew_done: std::sync::atomic::AtomicBool::new(false),
         }));
         std::thread::spawn(move || {
             for conn in l.incoming() {
@@ -185,6 +189,8 @@ struct KdcState {
     tgs_snames: Arc<Mutex<Vec<String>>>,
     offered_etypes: Arc<Mutex<Vec<u8>>>,
     service_key: Vec<u8>,
+    /// `SkewOnce`: the skew was already answered once.
+    skew_done: std::sync::atomic::AtomicBool,
 }
 
 fn user_key() -> Vec<u8> {
@@ -401,7 +407,12 @@ fn as_exchange(st: &KdcState, req: AsReq) -> Vec<u8> {
         return krb_error(KDC_ERR_PREAUTH_FAILED);
     };
     let client_time = time::OffsetDateTime::try_from(ts.patimestamp.0.0.clone()).unwrap();
-    if (client_time - now()).abs() > time::Duration::minutes(5) || st.mode == KdcMode::Skew {
+    let skew = (client_time - now()).abs() > time::Duration::minutes(5) || st.mode == KdcMode::Skew;
+    let skew_once = st.mode == KdcMode::SkewOnce && !st.skew_done.load(std::sync::atomic::Ordering::Relaxed);
+    if skew || skew_once {
+        if skew_once {
+            st.skew_done.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         return krb_error(KRB_AP_ERR_SKEW);
     }
     if st.mode == KdcMode::RefusePreauth {

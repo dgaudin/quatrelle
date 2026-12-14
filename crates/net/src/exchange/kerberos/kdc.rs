@@ -8,9 +8,9 @@
 //! confirmed controllers are contacted", even when `sspi` looks for another realm itself.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sspi::network_client::{NetworkClient, NetworkProtocol};
 use sspi::{Error, ErrorKind, NetworkRequest};
@@ -27,6 +27,14 @@ const MAX_ANSWER: usize = 256 * 1024;
 /// Exchanges with a KDC at most per connection to Exchange: the AS in two steps, one retry
 /// after a clock skew, then the TGS.
 const MAX_EXCHANGES: usize = 8;
+/// Resolving a controller's name waits at most this long (it runs on its own thread, so a
+/// resolver that hangs can't hold the exchange).
+const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
+/// One exchange has an absolute deadline, re-read before every read: a controller that answers
+/// one byte at a time can't hold it past this.
+const EXCHANGE_DEADLINE: Duration = Duration::from_secs(15);
+/// One `send` (all the confirmed controllers tried in turn) has an absolute cap on top.
+const SEND_DEADLINE: Duration = Duration::from_secs(30);
 
 /// The TGS-REQ's application tag, 12 (`0x6c`); an AS-REQ's is 10 (`0x6a`).
 const TGS_REQ_TAG: u8 = 0x6c;
@@ -36,6 +44,7 @@ pub struct KdcClient {
     kdcs: Vec<(String, u16)>,
     state: Mutex<State>,
     timeouts: (Duration, Duration),
+    exchange_deadline: Duration,
 }
 
 struct State {
@@ -47,13 +56,25 @@ struct State {
 impl KdcClient {
     /// The confirmed controllers, as `kdc_target` read them, in their saved order.
     pub fn new(kdcs: Vec<(String, u16)>) -> Self {
-        KdcClient { kdcs, state: Mutex::new(State { exchanges: 0, reached: false, error: None }), timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT) }
+        KdcClient {
+            kdcs,
+            state: Mutex::new(State { exchanges: 0, reached: false, error: None }),
+            timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT),
+            exchange_deadline: EXCHANGE_DEADLINE,
+        }
     }
 
     /// The tests set shorter timeouts, so a silent KDC doesn't hold them for 10 s.
     #[cfg(test)]
     pub(crate) fn with_timeouts(mut self, connect: Duration, io: Duration) -> Self {
         self.timeouts = (connect, io);
+        self
+    }
+
+    /// The tests set a shorter absolute deadline, so a trickling KDC doesn't hold them for 15 s.
+    #[cfg(test)]
+    pub(crate) fn with_exchange_deadline(mut self, d: Duration) -> Self {
+        self.exchange_deadline = d;
         self
     }
 
@@ -88,21 +109,38 @@ impl KdcClient {
     /// messages itself (a 4-byte big-endian length prefix), so the request is written as it is
     /// and the answer is returned with its prefix, as `sspi` reads it; the prefix is refused
     /// before allocating when it announces more than [`MAX_ANSWER`].
-    fn exchange(&self, host: &str, port: u16, data: &[u8]) -> sspi::Result<Vec<u8>> {
+    fn exchange(&self, host: &str, port: u16, data: &[u8], deadline: Instant, wrote: &mut bool) -> sspi::Result<Vec<u8>> {
         let (connect_timeout, io_timeout) = self.timeouts;
         let to = |e: &str| Error::new(ErrorKind::NoAuthenticatingAuthority, format!("KDC {host}:{port}: {e}"));
-        let addr = match host.parse::<std::net::IpAddr>() {
-            Ok(ip) => std::net::SocketAddr::new(ip, port),
-            Err(_) => (host, port)
-                .to_socket_addrs()
-                .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
-                .next()
-                .ok_or_else(|| to("its name doesn't resolve"))?,
+        // The absolute deadline, re-read before every step: what's left of it caps each wait.
+        let left = |to: &dyn Fn(&str) -> Error| -> sspi::Result<Duration> {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(to("the exchange ran out of time"));
+            }
+            Ok(left)
         };
-        let mut s = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|e| to(&format!("{e}")))?;
-        s.set_read_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
-        s.set_write_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
+        // The name resolution runs on its own thread with a timeout, so a resolver that hangs
+        // can't hold the exchange either.
+        let addrs: Vec<SocketAddr> = match host.parse::<std::net::IpAddr>() {
+            Ok(ip) => vec![SocketAddr::new(ip, port)],
+            Err(_) => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::scope(|scope| {
+                    scope.spawn(|| {
+                        let _ = tx.send((host, port).to_socket_addrs().map(|i| i.take(64).collect::<Vec<_>>()));
+                    });
+                    rx.recv_timeout(RESOLVE_TIMEOUT).map_err(|_| to("resolving its name timed out"))?
+                })
+                .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
+            }
+        };
+        let addr = addrs.into_iter().next().ok_or_else(|| to("its name doesn't resolve"))?;
+        let mut s = TcpStream::connect_timeout(&addr, left(&to)?.min(connect_timeout)).map_err(|e| to(&format!("{e}")))?;
+        s.set_write_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         s.write_all(data).map_err(|e| to(&format!("{e}")))?;
+        *wrote = true;
+        s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         let mut prefix = [0u8; 4];
         s.read_exact(&mut prefix).map_err(|e| to(&format!("{e}")))?;
         let n = u32::from_be_bytes(prefix) as usize;
@@ -112,6 +150,9 @@ impl KdcClient {
         let mut answer = Vec::with_capacity(n + 4);
         answer.extend_from_slice(&prefix);
         answer.resize(n + 4, 0);
+        // Re-read before the body's read too: a controller trickling one byte at a time is cut
+        // off at the deadline, not held for one I/O timeout per byte.
+        s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         s.read_exact(&mut answer[4..]).map_err(|e| to(&format!("{e}")))?;
         Ok(answer)
     }
@@ -139,18 +180,36 @@ impl NetworkClient for KdcClient {
             st.exchanges += 1;
         }
         let from_tgs = request.data.get(4) == Some(&TGS_REQ_TAG);
+        let send_deadline = Instant::now() + SEND_DEADLINE;
         let mut last: Option<Error> = None;
         for (host, port) in &self.kdcs {
-            match self.exchange(host, *port, &request.data) {
+            if Instant::now() >= send_deadline {
+                last = Some(Error::new(ErrorKind::NoAuthenticatingAuthority, "the KDC exchanges ran out of time"));
+                break;
+            }
+            let mut wrote = false;
+            match self.exchange(host, *port, &request.data, send_deadline.min(Instant::now() + self.exchange_deadline), &mut wrote) {
                 Ok(answer) => {
                     let mut st = self.lock();
                     st.reached = true;
-                    if let Some(code) = krb_error_code(answer.get(4..).unwrap_or(&answer)) {
-                        st.error = Some(KrbErrorSeen { code, from_tgs });
+                    // A KRB-ERROR's code is kept only until an exchange succeeds: a later
+                    // failure (say the AP-REP check) must not be read through a stale code
+                    // (e.g. a skew the client already corrected).
+                    match krb_error_code(answer.get(4..).unwrap_or(&answer)) {
+                        Some(code) => st.error = Some(KrbErrorSeen { code, from_tgs }),
+                        None => st.error = None,
                     }
                     return Ok(answer);
                 }
-                Err(e) => last = Some(e),
+                Err(e) => {
+                    last = Some(e);
+                    // The request was written whole: this controller may have processed it
+                    // (the answer was lost, or it timed out) — the next one is not tried, so a
+                    // request is never sent to two controllers.
+                    if wrote {
+                        break;
+                    }
+                }
             }
         }
         // `reached` is not reset: a controller that answered earlier (even with a KRB-ERROR)
@@ -323,6 +382,70 @@ mod tests {
     }
 
     #[test]
+    fn a_trickling_kdc_is_cut_off_at_the_deadline() {
+        // A controller that answers one byte per second: with a per-read I/O timeout alone the
+        // exchange could be held for one timeout per byte; the absolute deadline cuts it.
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            for s in l.incoming().flatten() {
+                let mut s = s;
+                let mut msg = [0u8; 64];
+                let _ = s.read(&mut msg);
+                for b in 0..40u8 {
+                    if s.write_all(&[b]).is_err() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".to_string(), port)])
+            .with_timeouts(Duration::from_millis(500), Duration::from_secs(60))
+            .with_exchange_deadline(Duration::from_secs(2));
+        let start = std::time::Instant::now();
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1, 2, 3])).unwrap_err();
+        let held = start.elapsed();
+        assert!(held < Duration::from_secs(10), "the exchange was held {held:?} past the 2 s deadline");
+        assert!(format!("{e}").contains("ran out of time"), "{e}");
+        assert!(!c.seen().reached);
+    }
+
+    /// B3: a KRB-ERROR's code is kept only until an exchange succeeds — a later failure must
+    /// not be read through a stale code.
+    #[test]
+    fn a_successful_exchange_clears_the_error_code() {
+        let err = krb_error(37);
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let answers = Arc::new(StdMutex::new(vec![err, vec![0x6b, 1, 2, 3]]));
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            for s in l.incoming().flatten() {
+                let mut s = s;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_ok() {
+                    let n = u32::from_be_bytes(prefix) as usize;
+                    let mut body = vec![0u8; n];
+                    if s.read_exact(&mut body).is_ok() {
+                        let answer = answers.lock().unwrap().remove(0);
+                        let mut framed = (answer.len() as u32).to_be_bytes().to_vec();
+                        framed.extend_from_slice(&answer);
+                        let _ = s.write_all(&framed);
+                    }
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".to_string(), port)]).with_timeouts(Duration::from_millis(500), Duration::from_millis(800));
+        let url = format!("tcp://127.0.0.1:{port}");
+        c.send(&request(&url, &[0x6a, 1])).expect("the KRB-ERROR answer");
+        assert_eq!(c.seen().error.map(|e| e.code), Some(37), "the code was read");
+        c.send(&request(&url, &[0x6a, 2])).expect("the second answer");
+        assert_eq!(c.seen().error, None, "a successful exchange cleared the stale code");
+    }
+
+    #[test]
     fn only_the_saved_kdcs_are_reached() {
         let seen = Arc::new(StdMutex::new(0usize));
         let port = fake_kdc(krb_error(24), seen.clone());
@@ -430,5 +553,68 @@ mod tests {
         assert_eq!(krb_error_code(&[0x6a, 0x7e]), None, "not a KRB-ERROR");
         assert_eq!(krb_error_code(&[]), None);
         assert_eq!(krb_error_code(&krb_error(37)), Some(37));
+    }
+}
+
+#[cfg(test)]
+mod tour3_tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex as StdMutex};
+    use std::time::Duration;
+
+    fn request(url: &str, msg: &[u8]) -> NetworkRequest {
+        let mut data = (msg.len() as u32).to_be_bytes().to_vec();
+        data.extend_from_slice(msg);
+        NetworkRequest { protocol: NetworkProtocol::Tcp, url: url::Url::parse(url).unwrap(), data }
+    }
+
+    /// B8: a controller that read the whole request then closed without answering may have
+    /// processed it — the next confirmed controller is not tried.
+    #[test]
+    fn no_second_controller_after_the_request_was_written_whole() {
+        use std::io::{Read, Write};
+        // KDC 1: reads one framed request, then closes without answering.
+        let l1 = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p1 = l1.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in l1.incoming().flatten() {
+                let mut s = s;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_ok() {
+                    let n = u32::from_be_bytes(prefix) as usize;
+                    let mut body = vec![0u8; n];
+                    let _ = s.read_exact(&mut body);
+                    let _ = s.write_all(&[]); // nothing; close
+                }
+            }
+        });
+        // KDC 2: a normal fake that counts its requests.
+        let l2 = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p2 = l2.local_addr().unwrap().port();
+        let seen2 = Arc::new(StdMutex::new(0usize));
+        let counted = seen2.clone();
+        std::thread::spawn(move || {
+            for s in l2.incoming().flatten() {
+                *counted.lock().unwrap() += 1;
+                let mut s = s;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_ok() {
+                    let n = u32::from_be_bytes(prefix) as usize;
+                    let mut body = vec![0u8; n];
+                    if s.read_exact(&mut body).is_ok() {
+                        let mut answer = Vec::new();
+                        answer.extend_from_slice(&prefix);
+                        answer.extend_from_slice(&body);
+                        let _ = s.write_all(&answer);
+                    }
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".to_string(), p1), ("127.0.0.1".to_string(), p2)])
+            .with_timeouts(Duration::from_millis(500), Duration::from_millis(800));
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[0x6a, 1, 2, 3])).unwrap_err();
+        assert!(format!("{e}").contains("127.0.0.1"), "{e}");
+        assert_eq!(*seen2.lock().unwrap(), 0, "the second controller was never contacted after the first read the request");
     }
 }

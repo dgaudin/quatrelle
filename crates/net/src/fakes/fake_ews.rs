@@ -82,6 +82,8 @@ pub struct Data {
     pub oof: (String, String, String, String, String, String),
     /// Sign in with Basic instead of NTLM.
     pub basic: bool,
+    /// The 401 offers only `NTLM` (no Negotiate): for the « Kerberos only » account's tests.
+    pub ntlm_only: bool,
     /// The NTLM sign-in's account when it isn't the default one (domain, user): a Kerberos
     /// account falling back to NTLM signs in with its own name.
     pub ntlm_as: Option<(String, String)>,
@@ -463,6 +465,7 @@ impl Default for Data {
             votes: Vec::new(),
             oof: ("Disabled".into(), String::new(), String::new(), String::new(), String::new(), "All".into()),
             basic: false,
+            ntlm_only: false,
             ntlm_as: None,
             ntlm_password: None,
             chunked: false,

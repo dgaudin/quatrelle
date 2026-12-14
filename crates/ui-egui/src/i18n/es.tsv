@@ -3551,3 +3551,7 @@ kind	Home	Particular
 	Use these	Usar estos
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	Este servidor puede pedir Kerberos: configure la seguridad de inicio de sesión en la cuenta.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	El 401 del servidor no ofrece Negotiate: no acepta el inicio de sesión con Kerberos.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	El 401 del servidor no ofrece ni Negotiate ni NTLM: esta cuenta no puede iniciar sesión así.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Solo consulta, sin enviar credenciales: lo que encuentre se muestra aquí y solo se adopta con «Usar estos».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Uno de estos controladores está fuera del dominio del realm o en un puerto inusual: compruébelo antes de guardar.

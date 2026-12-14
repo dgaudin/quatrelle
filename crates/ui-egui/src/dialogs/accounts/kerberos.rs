@@ -5,7 +5,18 @@
 //! credential is sent to get them — and the words for each Kerberos problem a check can say.
 
 use super::*;
-use quatrelle_engine::model::addr::kerberos::{KerberosProblem, LogonSecurity, valid_realm};
+use quatrelle_engine::model::addr::kerberos::{KDC_PORT, KerberosProblem, LogonSecurity, kdc_target, valid_realm};
+
+/// Whether a proposed controller looks off: outside the realm's own domain, or on a port other
+/// than 88. The proposal is shown in warning color when one does (a hostile DNS can name
+/// anything in `_kerberos._tcp.<realm>`).
+pub(crate) fn suspicious_controller(kdcs: &[String], realm: &str) -> bool {
+    let dom = realm.to_ascii_lowercase();
+    kdcs.iter().any(|k| match kdc_target(k) {
+        None => true,
+        Some((h, p)) => p != KDC_PORT || (h != dom && !h.ends_with(&format!(".{dom}"))),
+    })
+}
 
 /// The Kerberos part of an account form (EWS accounts, not on the organisation's sign-in page).
 #[derive(Clone, Debug)]
@@ -91,13 +102,32 @@ impl KerberosForm {
                 }
                 acts.push(Action::Run("account.findKdcs", v));
             }
+            // B4: the button only looks; what it finds is shown for the user to adopt with
+            // « Use these » — nothing is adopted by the click itself.
+            ui.label(
+                RichText::new(tl!("It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these »."))
+                    .color(t.faint)
+                    .small(),
+            );
             // The latest proposal for the address, once it came back: use it as it is.
             if let Some(p) = s.kdcs_proposal(email).and_then(|p| p.clone()) {
                 if ui.button(tl!("Use these")).clicked() {
                     self.realm = p.realm.clone();
                     self.kdcs = p.kdcs.join("\n");
                 }
-                ui.label(RichText::new(tf!("Realm {realm}, controllers: {kdcs}", realm = p.realm, kdcs = p.kdcs.join(", "))).color(t.dim).small());
+                let suspicious = suspicious_controller(&p.kdcs, &p.realm);
+                ui.label(
+                    RichText::new(tf!("Realm {realm}, controllers: {kdcs}", realm = p.realm, kdcs = p.kdcs.join(", ")))
+                        .color(if suspicious { t.warn } else { t.dim })
+                        .small(),
+                );
+                if suspicious {
+                    ui.label(
+                        RichText::new(tl!("One of these controllers is outside the realm's domain or on an unusual port: check it before saving."))
+                            .color(t.warn)
+                            .small(),
+                    );
+                }
             } else if s.kdcs_proposal(email).is_some() {
                 ui.label(RichText::new(tl!("No candidate server took Kerberos (Negotiate).")).color(t.dim).small());
             }
@@ -142,4 +172,18 @@ pub(crate) fn note_for_error(error: &str) -> Option<String> {
         _ => return None,
     };
     Some(problem_line(problem).to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_proposed_controller_outside_the_realm_is_suspicious() {
+        assert!(!suspicious_controller(&["kdc1.example.org".to_string(), "kdc2.example.org:88".to_string()], "EXAMPLE.ORG"));
+        assert!(suspicious_controller(&["kdc.pirate.example:22".to_string()], "EXAMPLE.ORG"), "unusual port");
+        assert!(suspicious_controller(&["kdc.other.example".to_string()], "EXAMPLE.ORG"), "outside the realm's domain");
+        assert!(suspicious_controller(&["[2001:db8::1]".to_string()], "EXAMPLE.ORG"), "an address is not the realm's domain");
+        assert!(suspicious_controller(&["not a kdc".to_string()], "EXAMPLE.ORG"));
+    }
 }

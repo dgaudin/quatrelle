@@ -95,7 +95,9 @@ pub(crate) fn note_ntlm_refusal(kerberos: Option<&KerberosConfig>, user: &str, p
     if let Some(k) = kerberos_wanted(kerberos, user)
         && let Ok(name) = kerberos_name(user, &k.realm)
     {
-        guard::refuse(&name, password);
+        // An NTLM refusal comes from the server, not the realm: it expires
+        // ([`guard::NTLM_REFUSAL_FOR`]), unlike a KRB-ERROR's.
+        guard::refuse_ntlm(&name, password);
     }
 }
 
@@ -154,10 +156,15 @@ impl Client {
                 note_failure(&name, &self.password, f);
                 return Err((failure_error(f), false));
             }
-            *signing = None;
-            self.set_signed_in();
-            gate.took(&self.user, &self.password);
-            return Ok((resp, Some(Verdict::Took)));
+            // The connection counts as signed in, and the gate told the server took the
+            // password, only on a success status — never on a 401, a redirect or a 500.
+            if (200..300).contains(&resp.status) {
+                *signing = None;
+                self.set_signed_in();
+                gate.took(&self.user, &self.password);
+                return Ok((resp, Some(Verdict::Took)));
+            }
+            return Ok((resp, None));
         }
         log::info!("ews: the server refused the Kerberos ticket (401)");
         Ok((resp, Some(Verdict::Refused)))

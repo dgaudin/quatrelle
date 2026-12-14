@@ -176,9 +176,9 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 302, &[("Location", to)], b"");
             continue;
         }
-        let (grom_auth, bearer_expected, any_bearer, basic) = {
+        let (grom_auth, bearer_expected, any_bearer, basic, ntlm_only) = {
             let d = shared.lock().unwrap();
-            (d.grommunio.auth, d.bearer_expected.clone(), d.bearer, d.basic)
+            (d.grommunio.auth, d.bearer_expected.clone(), d.bearer, d.basic, d.ntlm_only)
         };
         let bearer_token = auth.get(..7).filter(|p| p.eq_ignore_ascii_case("bearer ")).map(|_| auth[7..].trim().to_string());
         // grommunio's modes: `Oidc` takes only the bearer token it was given, `Mixed` takes that
@@ -237,6 +237,10 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                     match token {
                         Some(t) => match negotiate::accept(k, &t) {
                             Ok(rep) => {
+                                if k.fail_after_ticket {
+                                    respond(&mut s, chunked, 500, &[], b"Server error");
+                                    continue;
+                                }
                                 signed_in = true;
                                 shared.lock().unwrap().handshakes += 1;
                                 ap_rep = Some(format!("Negotiate {}", crate::imap::base64(&rep)));
@@ -296,20 +300,24 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                                 .split_once("<soap:Body><m:")
                                 .map(|(_, o)| o.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>());
                             shared.lock().unwrap().refused_sign_ins.push(op.unwrap_or_default());
-                            respond(
-                                &mut s,
-                                chunked,
-                                401,
-                                &[("WWW-Authenticate", "NTLM".into()), ("WWW-Authenticate", "Negotiate".into())],
-                                b"Sign in",
-                            );
+                            let offers: Vec<(&str, String)> = if ntlm_only {
+                                vec![("WWW-Authenticate", "NTLM".into())]
+                            } else {
+                                vec![("WWW-Authenticate", "NTLM".into()), ("WWW-Authenticate", "Negotiate".into())]
+                            };
+                            respond(&mut s, chunked, 401, &offers, b"Sign in");
                             continue;
                         }
                         signed_in = true;
                         shared.lock().unwrap().handshakes += 1;
                     }
                     _ => {
-                        respond(&mut s, chunked, 401, &[("WWW-Authenticate", "Negotiate".into()), ("WWW-Authenticate", "NTLM".into())], b"Sign in");
+                        let offers: Vec<(&str, String)> = if ntlm_only {
+                            vec![("WWW-Authenticate", "NTLM".into())]
+                        } else {
+                            vec![("WWW-Authenticate", "Negotiate".into()), ("WWW-Authenticate", "NTLM".into())]
+                        };
+                        respond(&mut s, chunked, 401, &offers, b"Sign in");
                         continue;
                     }
                 }

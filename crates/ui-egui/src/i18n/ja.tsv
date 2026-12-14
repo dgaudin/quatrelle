@@ -3548,3 +3548,7 @@ kind	Home	自宅
 	Use these	これを使用
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	このサーバーは Kerberos を求めている可能性があります。アカウントでログオンのセキュリティを設定してください。
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	サーバーの 401 は Negotiate を提示しません: Kerberos でのサインインは受け付けられません。
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	サーバーの 401 は Negotiate も NTLM も提示しません: このアカウントはこの設定ではサインインできません。
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	検索するだけで認証情報は送信しません。見つかったものはここに表示され、「これを使用」でのみ採用されます。
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	これらのコントローラーのいずれかがレルムのドメイン外、または通常と異なるポートにあります。保存する前に確認してください。

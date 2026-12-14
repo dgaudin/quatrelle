@@ -379,7 +379,10 @@ impl Listener {
                                     .unwrap_or_default();
                             return Err(super::requests::note_and_error(&name, &c.password, f));
                         }
-                        c.took_sign_in();
+                        // « The server took the password » only on a success status.
+                        if (200..300).contains(&answer.status) {
+                            c.took_sign_in();
+                        }
                     }
                     let body = match answered(answer) {
                         Ok(body) => body,

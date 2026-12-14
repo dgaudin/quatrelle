@@ -157,7 +157,10 @@ impl KerberosContext {
                 SecurityStatus::Ok => Ok(()),
                 _ => Err(KerberosFailure::Problem(KerberosProblem::TicketRefused)),
             },
-            Err(e) => Err(self.failure_with(kdc, e)),
+            // The AP-REP check's own failure only: a false AP-REP is a refused ticket. The
+            // KDC's last seen code is not read here — it may be stale (a skew already
+            // corrected), and must not turn this into a fallback that resends the request.
+            Err(_) => Err(KerberosFailure::Problem(KerberosProblem::TicketRefused)),
         }
     }
 

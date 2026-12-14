@@ -572,13 +572,19 @@ impl Client {
         for url in urls {
             let c = match Client::new(&url, &self.user, &self.password, &self.email) {
                 Ok(c) => {
-                    let c = c.with_agent(self.user_agent.as_deref());
+                    let mut c = c.with_agent(self.user_agent.as_deref());
                     // A bearer session's own Autodiscover carries the same token.
                     if *self.scheme.borrow() == Scheme::Bearer
                         && let Some(t) = self.bearer.borrow().clone()
                     {
                         c.use_token(&t);
                         *c.scheme.borrow_mut() = Scheme::Bearer;
+                    }
+                    // The account's Kerberos settings go along, with the same rules as the
+                    // requests' client (a « Kerberos only » account sends nothing to a server
+                    // that offers no Negotiate).
+                    if let Some(k) = self.kerberos.as_ref() {
+                        c = c.with_kerberos(k);
                     }
                     c
                 }

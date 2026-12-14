@@ -288,7 +288,19 @@ impl Client {
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
             let was_signed_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos) && self.signed_in();
-            let signing_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos) && !was_signed_in;
+            // A Kerberos sign-in's token goes back on the connection that was challenged
+            // (`fresh` false), so it only begins on a usable one: on a kept connection the
+            // server cut, the request goes again on a new connection first, and no KDC
+            // exchange nor token happens before that new connection's 401. NTLM opens its own
+            // connection for the challenge, so it may begin anywhere.
+            // A Kerberos sign-in's token goes back on the connection that was challenged
+            // (`fresh` false), so it only begins on a usable one: on a kept connection the
+            // server cut, the request goes again on a new connection first, and no KDC
+            // exchange nor token happens before that new connection's 401. NTLM opens its own
+            // connection for the challenge, so it may begin anywhere.
+            let signing_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos)
+                && !was_signed_in
+                && (matches!(scheme, Scheme::Ntlm(_)) || self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable()));
             // Out until this try's answer is read (dropped with the loop's turn): a sign-in waits
             // for it (issue #372).
             let _out = if !signing_in && !matches!(scheme, Scheme::Unknown | Scheme::Bearer) {
@@ -410,6 +422,16 @@ impl Client {
                     quatrelle_model::addr::kerberos::LogonSecurity::Negotiate | quatrelle_model::addr::kerberos::LogonSecurity::Kerberos
                 )
             });
+            let kerberos_only = self.kerberos.as_ref().is_some_and(|k| k.security == quatrelle_model::addr::kerberos::LogonSecurity::Kerberos);
+            // A « Kerberos only » account sends nothing to a server whose 401 offers no
+            // `Negotiate` — neither NTLM nor Basic; a Négocier account never falls back to
+            // Basic either. The error says the server doesn't offer what the account is set to.
+            if kerberos_only && !starts("Negotiate") {
+                return Err(NetError::Refused("the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in".into()));
+            }
+            if kerberos_account && !starts("Negotiate") && !starts("NTLM") {
+                return Err(NetError::Refused("the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set".into()));
+            }
             let next = if starts("Negotiate") && kerberos_account {
                 negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user, &self.password)?
             } else if starts("NTLM") {
@@ -429,12 +451,23 @@ impl Client {
             // A connection that was signed in and is told 401 (the server recycled it, or the
             // session expired) isn't a wrong password: sign in once more, on a new connection,
             // before telling the account to ask for it.
-            if was_signed_in && next == scheme && !signed_again {
+            // `resent` too: the request went again on a new connection (the kept one was cut),
+            // and the server's 401 there isn't a refusal — the sign-in is made again on that
+            // connection before anything is concluded.
+            // `resent` too: the request went again on a new connection (the kept one was cut),
+            // and the server's 401 there isn't a refusal — the sign-in is made again on that
+            // connection before anything is concluded.
+            if (was_signed_in || resent) && next == scheme && !signed_again {
                 // Behind a proxy that pools its connections, the request reached one of the
                 // server's this connection didn't sign in.
                 gate.pooling();
                 signed_again = true;
-                *self.conn.borrow_mut() = None;
+                // NTLM's answer must go on the connection that was challenged, so the sign-in
+                // begins again on a new one. Kerberos keeps the challenged connection: its
+                // token goes back on it, and no KDC exchange happens before that 401.
+                if !matches!(scheme, Scheme::Kerberos) {
+                    *self.conn.borrow_mut() = None;
+                }
                 continue;
             }
             // A sign-in refused with the password the server took before, in this run: its answer

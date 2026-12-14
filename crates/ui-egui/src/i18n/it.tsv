@@ -3550,3 +3550,7 @@ kind	Home	Casa
 	Use these	Usa questi
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	Questo server potrebbe richiedere Kerberos: imposta la sicurezza di accesso nell'account.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	Il 401 del server non offre Negotiate: non accetta l'accesso con Kerberos.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	Il 401 del server non offre né Negotiate né NTLM: questo account non può accedere così com'è impostato.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Solo interroga, senza inviare credenziali: ciò che trova viene mostrato qui e adopté solo con «Usa questi».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Uno di questi controller è fuori dal dominio del realm o su una porta insolita: controllalo prima di salvare.

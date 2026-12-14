@@ -3556,3 +3556,7 @@ kind	Home	المنزل
 	Use these	استخدام هذه
 	kerberos: {error}	kerberos‏: {error}
 	This server may want Kerberos: set the logon security in the account.	قد يريد هذا الخادم Kerberos: عيّن أمان تسجيل الدخول في الحساب.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	رد 401 من الخادم لا يعرض Negotiate: فهو لا يقبل تسجيل الدخول بـ Kerberos.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	رد 401 من الخادم لا يعرض لا Negotiate ولا NTLM: لا يمكن لهذا الحساب تسجيل الدخول بهذا الإعداد.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	هو يبحث فقط دون إرسال بيانات اعتماد: ما يجده يُعرض هنا ولا يُعتمد إلا بـ «استخدام هذه».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	أحد وحدات التحكم هذه خارج نطاق الـ realm أو على منفذ غير معتاد: تحقق منه قبل الحفظ.

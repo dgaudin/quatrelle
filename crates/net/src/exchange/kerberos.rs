@@ -41,5 +41,7 @@ pub fn krb_error_code(answer: &[u8]) -> Option<i32> {
     let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         picky_asn1_der::from_bytes::<picky_krb::messages::KrbError>(answer).ok().map(|e| i32::try_from(e.0.error_code.0).unwrap_or(-1))
     }));
-    parsed.ok().flatten()
+    // A real KRB-ERROR code fits a small range; anything else is a hostile or broken answer
+    // read as "no code", never as a code the mapping could mistake for a refusal.
+    parsed.ok().flatten().filter(|c| (0..=127).contains(c))
 }

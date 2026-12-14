@@ -505,3 +505,147 @@ fn an_ntlm_account_on_a_negotiate_only_server_is_told_it_may_want_kerberos() {
     }
     assert_eq!(kdc.as_requests(), 0, "no KDC was contacted");
 }
+
+// ---- Tour 3, H1: a « Kerberos only » account sends nothing to a server whose 401 offers no
+// ---- Negotiate (no NTLM, no Basic); a Négocier account never gets Basic either.
+
+#[test]
+fn a_kerberos_only_account_sends_nothing_to_a_server_without_negotiate() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    // A server that offers only NTLM.
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.ntlm_only = true;
+    let ntlm_server = serve(d);
+    let e = Client::connect_kerberos(&ntlm_server.url, "ana", PASSWORD_STR, "ana@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    match &e {
+        Some(NetError::Refused(m)) => assert!(m.contains("no Negotiate"), "{m}"),
+        other => panic!("{other:?}"),
+    }
+    {
+        let nd = ntlm_server.data.lock().unwrap();
+        assert_eq!(nd.handshakes, 0, "no NTLM was sent");
+        assert!(nd.authorizations.iter().all(|a| a.is_empty()), "no credential went out: {:?}", nd.authorizations);
+    }
+    assert_eq!(kdc.as_requests(), 0, "no KDC was contacted");
+    // A server that offers only Basic.
+    let mut d2 = Data::default();
+    d2.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d2.basic = true;
+    let basic_server = serve(d2);
+    let e = Client::connect_kerberos(&basic_server.url, "ana", PASSWORD_STR, "ana@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(&e, Some(NetError::Refused(m)) if m.contains("no Negotiate")), "{e:?}");
+    assert!(basic_server.data.lock().unwrap().authorizations.iter().all(|a| a.is_empty()), "no Basic password went out");
+    assert_eq!(kdc.as_requests(), 0);
+}
+
+#[test]
+fn a_negocier_account_never_gets_basic() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    // A Basic-only server: Négocier has no NTLM to fall back to, and never takes Basic.
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.basic = true;
+    let server = serve(d);
+    let e = Client::connect_kerberos(&server.url, "ana", PASSWORD_STR, "ana@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate)).err();
+    assert!(matches!(&e, Some(NetError::Refused(m)) if m.contains("neither Negotiate nor NTLM")), "{e:?}");
+    assert!(
+        server.data.lock().unwrap().authorizations.iter().all(|a| a.is_empty()),
+        "no Basic password went out: {:?}",
+        server.data.lock().unwrap().authorizations
+    );
+    assert_eq!(kdc.as_requests(), 0);
+    // The same account on an NTLM-only server still falls back to NTLM.
+    let mut d2 = Data::default();
+    d2.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d2.ntlm_only = true;
+    let ntlm_server = serve(d2);
+    let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
+    let c = Client::connect_kerberos(
+        &ntlm_server.url,
+        &user,
+        crate::fakes::fake_ews::PASSWORD,
+        "ned@contoso.example",
+        None,
+        &cfg(&kdc, LogonSecurity::Negotiate),
+    )
+    .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(ntlm_server.data.lock().unwrap().handshakes, 1, "NTLM took the sign-in");
+    assert_eq!(kdc.as_requests(), 0, "no KDC was contacted");
+}
+
+// ---- Tour 3, M2: the kept connection is cut by the server; the next request of a Kerberos
+// ---- account succeeds, and nothing goes to the KDC before the new connection's 401.
+
+#[test]
+fn a_kept_connection_cut_by_the_server_is_signed_in_again_after_the_new_401() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let c = connect(&server, &kdc, PASSWORD_STR, LogonSecurity::Negotiate).unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(kdc.as_requests(), 2);
+    // The server cuts the kept connection after answering.
+    server.data.lock().unwrap().drop_kept = 1;
+    c.call(GET_FOLDER).unwrap();
+    // Per connection on the wire: no auth, then the token — the KDC was asked only after the
+    // new connection's 401.
+    let d = server.data.lock().unwrap();
+    // On the new connection the requests went without auth before the token; the KDC was asked
+    // only after its 401.
+    assert_eq!(
+        d.authorizations,
+        vec![String::new(), "Negotiate".to_string(), String::new(), String::new(), "Negotiate".to_string()],
+        "{:?}",
+        d.authorizations
+    );
+    assert_eq!(kdc.as_requests(), 4, "a fresh AS pair, after the new connection's 401 only");
+    assert_eq!(kdc.tgs_requests(), 2);
+}
+
+// ---- Tour 3, M3: the shared.rs Autodiscover clients carry the account's Kerberos settings.
+
+#[test]
+fn shared_autodiscover_signs_in_with_kerberos_too() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let c = connect(&server, &kdc, PASSWORD_STR, LogonSecurity::Kerberos).unwrap();
+    assert_eq!(kdc.tgs_requests(), 1);
+    // Autodiscover on the server's own origin, signed in the same way.
+    let answer = c.ask_autodiscover("ana@example.org").unwrap();
+    assert!(answer.contains("Autodiscover"), "{}", answer.chars().take(80).collect::<String>());
+    assert_eq!(kdc.tgs_requests(), 2, "the Autodiscover client's sign-in was Kerberos too");
+}
+
+// ---- Tour 3, B2: a non-success status after the ticket is not a signed-in connection.
+
+#[test]
+fn a_500_after_the_ticket_is_not_a_signed_in_connection() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, k) = kerberos_server(&kdc, |k| k.fail_after_ticket = true);
+    let c = Client::new(&server.url, "ana", PASSWORD_STR, "ana@example.org").unwrap().with_kerberos(&cfg(&kdc, LogonSecurity::Kerberos));
+    assert!(c.call(GET_FOLDER).is_err(), "the 500 is an error");
+    assert_eq!(k.seen().checked, 1, "the AP-REQ was checked");
+    assert!(!c.signed_in(), "a 500 does not sign the connection in, and the gate is not told the server took the password");
+}
+
+// ---- Tour 3, B3: a false AP-REP after a skew the client already corrected is a refused
+// ---- ticket, not a stale KDC code — and the request is not resent in NTLM.
+
+#[test]
+fn a_false_ap_rep_after_a_skew_is_a_refused_ticket_not_a_resend() {
+    // B3: a false AP-REP after the realm's answers is a refused ticket — never a fallback that
+    // resends the request (which may already have been executed). Kerberos only, so no NTLM
+    // is tried at all, and a user of its own so the guard is never in the way.
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::SkewOnce);
+    let (server, k) = kerberos_server(&kdc, |k| {
+        k.wrong_ap_rep = true;
+        k.offer_ntlm_too = true;
+    });
+    let e = Client::connect_kerberos(&server.url, "skea", PASSWORD_STR, "skea@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(_))), "{e:?}");
+    assert_eq!(k.seen().checked, 1, "the AP-REQ was checked once");
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.handshakes, 0, "no NTLM resend of the request");
+    assert!(d.calls.len() <= 1, "the request was not resent: {:?}", d.calls);
+}

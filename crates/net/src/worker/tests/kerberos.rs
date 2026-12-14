@@ -53,9 +53,11 @@ fn a_worker_of_a_kerberos_account_signs_in_with_kerberos() {
     let acc = account("k1", &server.url, &kdc, LogonSecurity::Negotiate);
     pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    assert_eq!(kdc.as_requests(), 2, "the AS pair");
-    assert_eq!(kdc.tgs_requests(), 1, "one service ticket for the worker's sign-in");
-    assert_eq!(kdc.tgs_snames(), vec!["HTTP/127.0.0.1".to_string()]);
+    // Two AS pairs: the requests' client, and the Autodiscover client, which carries the
+    // account's Kerberos settings too (both sign in with Kerberos now).
+    assert_eq!(kdc.as_requests(), 4, "the AS pair of each client");
+    assert_eq!(kdc.tgs_requests(), 2, "one service ticket per client");
+    assert_eq!(kdc.tgs_snames(), vec!["HTTP/127.0.0.1".to_string(), "HTTP/127.0.0.1".to_string()]);
     pool.submit(Job::Remove { account: "k1".into() });
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
@@ -81,7 +83,7 @@ fn a_new_password_lifts_the_refusal() {
     // The right one: it goes, and the account is online.
     pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    assert_eq!(kdc.tgs_requests(), 1);
+    assert_eq!(kdc.tgs_requests(), 2, "the requests' and the Autodiscover client's tickets");
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
 }

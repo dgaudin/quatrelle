@@ -3548,3 +3548,7 @@ kind	Home	בית
 	Use these	השתמש באלה
 	kerberos: {error}	kerberos‏: {error}
 	This server may want Kerberos: set the logon security in the account.	ייתכן שהשרת הזה מבקש Kerberos: הגדירו את אבטחת ההתחברות בחשבון.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	ה-401 של השרת לא מציע Negotiate: הוא לא מקבל כניסה עם Kerberos.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	ה-401 של השרת לא מציע ни Negotiate ни NTLM: החשבון לא יכול להיכנס godeeral así.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	 Він只是 מחפש, без שליחת privaten: מה שנמצא מוצג כאן ונ adopted רק עם «השתמש באלה».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	אחד מבקרי הדומיין מחוץ לתחום ה-realm או על פורט לא רגיל: בדקו לפני השמירה.

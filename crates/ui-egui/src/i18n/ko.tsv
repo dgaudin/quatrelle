@@ -3550,3 +3550,7 @@ kind	Home	집
 	Use these	이것 사용
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	이 서버는 Kerberos를 원할 수 있습니다. 계정에서 로그온 보안을 설정하세요.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	서버의 401이 Negotiate를 제공하지 않습니다: Kerberos 로그인을 수락하지 않습니다.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	서버의 401이 Negotiate도 NTLM도 제공하지 않습니다: 이 계정은 이 설정으로 로그인할 수 없습니다.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	검색만 하고 자격 증명은 보내지 않습니다. 찾은 것은 여기에 표시되며 «이것 사용»을해야만 적용됩니다.
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	이 컨트롤러 중 하나가 realm 도메인 밖에 있거나 비정상적인 포트에 있습니다. 저장하기 전에 확인하세요.

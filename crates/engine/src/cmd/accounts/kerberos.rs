@@ -12,7 +12,7 @@ use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target,
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![CommandSpec::new("account.findKdcs", "Find the domain controllers", "File › Accounts", find_kdcs).params(
         r#"{"account": string} or {"email": string, "username"?: string, "ews"?: string}: asks what a Kerberos sign-in would need for the address — the realm proposed and the controllers its DNS names — without any credential being sent; returns {"findKdcs": number}, and the answer comes as the session's `KdcsProposed` event"#,
-    )]
+    ).asks()]
 }
 
 /// `account.findKdcs`: queue the lookup; the answer (`Event::KdcsProposed`) is kept as the

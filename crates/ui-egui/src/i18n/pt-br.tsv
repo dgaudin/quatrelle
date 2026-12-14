@@ -3550,3 +3550,7 @@ kind	Home	Residencial
 	Use these	Usar estes
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	Este servidor pode querer Kerberos: defina a segurança de logon na conta.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	O 401 do servidor não oferece Negotiate: ele não aceita logon com Kerberos.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	O 401 do servidor não oferece nem Negotiate nem NTLM: esta conta não pode entrar assim.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Ele apenas procura, sem enviar credenciais: o que encontra é mostrado aqui e só é adotado com «Usar estes».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Um desses controladores está fora do domínio do realm ou em uma porta incomum: verifique antes de salvar.

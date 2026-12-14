@@ -108,3 +108,17 @@ fn a_kerberos_problem_comes_as_an_event_error() {
     assert!(s.run("account.findKdcs", &json!({})).is_err(), "no email, no account");
     done(s);
 }
+
+#[test]
+fn find_kdcs_asks_the_user_first() {
+    // An MCP agent under instruction injection must not trigger the network probe without a
+    // question (the command is `.asks()`).
+    let s = sample_session("find-kdcs-asks");
+    let registry = s.registry();
+    let spec = registry.get("account.findKdcs").expect("the command is registered");
+    assert!(spec.asks.is_some(), "account.findKdcs asks first");
+    let root = s.store.as_ref().map(|s| s.root().to_path_buf());
+    if let Some(r) = root {
+        let _ = std::fs::remove_dir_all(r);
+    }
+}

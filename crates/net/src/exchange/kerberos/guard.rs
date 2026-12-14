@@ -17,6 +17,11 @@ use std::time::{Duration, Instant};
 /// How long a controller that didn't answer is left alone.
 pub const UNREACHABLE_FOR: Duration = Duration::from_secs(10 * 60);
 
+/// How long a refusal noted from an NTLM answer holds. That refusal comes from the server (or a
+/// proxy), not from the realm: it may have been busy, so it expires — unlike the realm's own
+/// refusals (a KRB-ERROR the KDC sent), which hold for the whole run.
+pub const NTLM_REFUSAL_FOR: Duration = Duration::from_secs(30 * 60);
+
 /// Most accounts whose guard is kept.
 const MAX: usize = 256;
 
@@ -24,15 +29,30 @@ const MAX: usize = 256;
 struct Guard {
     /// The fingerprints' keys, this run's own.
     keys: RandomState,
-    /// By principal name: the fingerprint of the password the realm refused, and when the
-    /// controllers last went unanswered.
+    /// By principal name: the fingerprint of the password refused, and when the controllers
+    /// last went unanswered.
     entries: BTreeMap<String, Entry>,
 }
 
-#[derive(Default)]
 struct Entry {
-    refused: Option<u64>,
+    refused: Option<Refusal>,
     unreachable_since: Option<Instant>,
+    /// When this entry was last written: the eviction takes the oldest, never the one just
+    /// written.
+    at: Instant,
+}
+
+impl Default for Entry {
+    fn default() -> Self {
+        Entry { refused: None, unreachable_since: None, at: Instant::now() }
+    }
+}
+
+struct Refusal {
+    fp: u64,
+    /// The refusal came from an NTLM answer (the server's), not from the realm's KRB-ERROR.
+    ntlm: bool,
+    at: Instant,
 }
 
 fn guard() -> &'static Mutex<Guard> {
@@ -44,20 +64,56 @@ fn fingerprint(keys: &RandomState, name: &str, password: &str) -> u64 {
     keys.hash_one((name, password))
 }
 
-/// Whether the realm refused this name with this password earlier in the run.
+/// Whether this name with this password was refused earlier in the run. A refusal from the
+/// realm's KRB-ERROR holds for the whole run; one from an NTLM answer holds
+/// [`NTLM_REFUSAL_FOR`] (the server may just have been busy).
 pub fn refused(name: &str, password: &str) -> bool {
-    let g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    g.entries.get(name).and_then(|e| e.refused).is_some_and(|r| r == fingerprint(&g.keys, name, password))
+    refused_now(name, password, Instant::now())
 }
 
-/// The realm refused this name with this password: not sent again.
+fn refused_now(name: &str, password: &str, now: Instant) -> bool {
+    let g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    g.entries
+        .get(name)
+        .and_then(|e| e.refused.as_ref())
+        .is_some_and(|r| r.fp == fingerprint(&g.keys, name, password) && (!r.ntlm || now.duration_since(r.at) < NTLM_REFUSAL_FOR))
+}
+
+/// [`refused`], with the clock given (tests).
+#[cfg(test)]
+pub fn refused_at(name: &str, password: &str, now: Instant) -> bool {
+    refused_now(name, password, now)
+}
+
+/// The realm refused this name with this password (a KRB-ERROR it sent): not sent again.
 pub fn refuse(name: &str, password: &str) {
+    note_refusal(name, password, false, Instant::now());
+}
+
+/// The server refused an NTLM sign-in with this password: not sent again for
+/// [`NTLM_REFUSAL_FOR`] — not to the KDC, not as NTLM.
+pub fn refuse_ntlm(name: &str, password: &str) {
+    note_refusal(name, password, true, Instant::now());
+}
+
+#[cfg(test)]
+pub fn refuse_ntlm_at(name: &str, password: &str, now: Instant) {
+    note_refusal(name, password, true, now);
+}
+
+fn note_refusal(name: &str, password: &str, ntlm: bool, now: Instant) {
     let mut g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let fp = fingerprint(&g.keys, name, password);
     let e = g.entries.entry(name.to_string()).or_default();
-    e.refused = Some(fp);
+    e.refused = Some(Refusal { fp, ntlm, at: now });
+    e.at = now;
+    evict_if_over(&mut g);
+}
+
+/// Past [`MAX`] entries, the oldest-written one goes — never the one just written.
+fn evict_if_over(g: &mut Guard) {
     if g.entries.len() > MAX {
-        let oldest = g.entries.keys().next().cloned();
+        let oldest = g.entries.iter().min_by_key(|(_, e)| e.at).map(|(k, _)| k.clone());
         if let Some(k) = oldest {
             g.entries.remove(&k);
         }
@@ -83,7 +139,10 @@ pub fn unreachable(name: &str) {
 /// [`unreachable`], with the clock given (tests).
 pub fn unreachable_at(name: &str, now: Instant) {
     let mut g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    g.entries.entry(name.to_string()).or_default().unreachable_since = Some(now);
+    let e = g.entries.entry(name.to_string()).or_default();
+    e.unreachable_since = Some(now);
+    e.at = now;
+    evict_if_over(&mut g);
 }
 
 #[cfg(test)]
@@ -97,6 +156,28 @@ mod tests {
         assert!(refused("guard-unit-1@EXAMPLE.ORG", "first"));
         assert!(!refused("guard-unit-1@EXAMPLE.ORG", "second"), "another password is another fingerprint");
         assert!(!refused("guard-unit-2@EXAMPLE.ORG", "first"), "another name is another entry");
+    }
+
+    #[test]
+    fn an_ntlm_refusal_expires_and_a_realm_refusal_does_not() {
+        let t0 = Instant::now();
+        refuse_ntlm_at("guard-unit-5@EXAMPLE.ORG", "pw", t0);
+        assert!(refused_at("guard-unit-5@EXAMPLE.ORG", "pw", t0 + Duration::from_secs(60)));
+        assert!(!refused_at("guard-unit-5@EXAMPLE.ORG", "pw", t0 + NTLM_REFUSAL_FOR + Duration::from_secs(1)), "the NTLM refusal expired");
+        refuse("guard-unit-6@EXAMPLE.ORG", "pw");
+        assert!(refused_at("guard-unit-6@EXAMPLE.ORG", "pw", t0 + NTLM_REFUSAL_FOR + Duration::from_secs(3600)), "the realm's refusal holds");
+    }
+
+    #[test]
+    fn the_eviction_takes_the_oldest_never_the_one_just_written() {
+        let t0 = Instant::now();
+        for i in 0..300 {
+            refuse(&format!("guard-evict-{i:03}@EXAMPLE.ORG"), "pw");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!refused("guard-evict-000@EXAMPLE.ORG", "pw"), "the oldest was evicted");
+        assert!(refused("guard-evict-299@EXAMPLE.ORG", "pw"), "the one just written stays");
+        let _ = t0;
     }
 
     #[test]

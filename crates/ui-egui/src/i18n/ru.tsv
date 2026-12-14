@@ -3552,3 +3552,7 @@ kind	Home	Домашний
 	Use these	Использовать эти
 	kerberos: {error}	kerberos: {error}
 	This server may want Kerberos: set the logon security in the account.	Возможно, этому серверу нужен Kerberos: задайте безопасность входа в учётной записи.
+	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	401 сервера не предлагает Negotiate: вход по Kerberos не принимается.
+	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	401 сервера не предлагает ни Negotiate, ни NTLM: эта учётная запись не может войти в таком виде.
+	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Он только ищет, не отправляя учётных данных: найденное показывается здесь и принимается только кнопкой «Использовать эти».
+	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Один из этих контроллеров вне домена realm или на необычном порту: проверьте перед сохранением.
