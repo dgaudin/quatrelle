@@ -7,7 +7,7 @@ use quatrelle_mime::rich::talk::talk_text;
 use quatrelle_model::pim::talk::{MAX_TEXT, TalkReactors, valid_token};
 use quatrelle_model::pim::teams::{ChatMessage, Quote, Reaction, reactable, short_line};
 
-use super::messages::{markdown_of, message_of, objects_of};
+use super::messages::{Page, markdown_of, message_of, objects_of, read_of};
 use super::*;
 
 /// The most kinds of reaction kept on a message.
@@ -16,6 +16,9 @@ pub(super) const MAX_KINDS: usize = 50;
 pub(super) const QUOTE_CHARS: usize = 200;
 /// The most names kept of who reacted.
 pub(super) const MAX_REACTORS: usize = 100;
+
+/// How many messages a message's context is asked with.
+pub(super) const CONTEXT: u32 = 50;
 
 /// A reaction's count out of JSON: a whole number from 1 up, saturated at `u32::MAX` (a float
 /// too big is still a count); anything else is `None`.
@@ -137,6 +140,24 @@ impl Nextcloud {
         }
     }
 
+    /// Message `id` of room `token` with the ones around it (Talk's `…/chat/<token>/<id>/context`,
+    /// `chat-get-context`), read as a page of messages. A message the room doesn't have is an empty
+    /// page, a room that is gone is [`NextcloudError::Gone`] as for any read. The messages are not
+    /// the copy's to keep: they leave a hole between its pages.
+    pub fn talk_context(&self, token: &str, id: i64) -> Result<Page, NextcloudError> {
+        let path = format!("{}/{}/context", chat_path(token)?, message_id(id)?);
+        let limit = CONTEXT.to_string();
+        let r = match self.ocs("GET", &path, &[("limit", limit.as_str()), ("setReadMarker", "0")], WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Ok(Page::default()),
+            r => r?,
+        };
+        if matches!(r.status, 304 | 412) {
+            return Ok(Page::default());
+        }
+        let read = read_of(&r.body, token)?;
+        Ok(Page { messages: read.messages, changed: read.changed, reached: read.reached, given: read.given, ..Page::default() })
+    }
+
     /// Who reacted to message `id`, with what; at most [`MAX_REACTORS`] names.
     pub fn talk_reactors(&self, token: &str, id: i64, me: &str) -> Result<Vec<TalkReactors>, NextcloudError> {
         let path = reaction_path(token, id)?;
@@ -168,6 +189,8 @@ fn changed_by(token: &str, r: Answer) -> Result<Option<ChatMessage>, NextcloudEr
 /// The most actors looked through for one reaction.
 const MAX_READ_ACTORS: usize = 10_000;
 
+#[cfg(test)]
+mod around;
 #[cfg(test)]
 mod outgoing;
 #[cfg(test)]

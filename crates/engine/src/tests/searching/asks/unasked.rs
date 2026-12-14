@@ -84,6 +84,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "teams.previous",
             "talk.open",
             "talk.older",
+            "talk.openAt",
             "assistant.close",
         ],
     ),

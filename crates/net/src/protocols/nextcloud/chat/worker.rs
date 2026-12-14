@@ -492,6 +492,7 @@ impl Worker {
                     self.older.push((token, before));
                 }
             }
+            Job::OpenAt { room, message, .. } => self.open_at_job(&room, message),
             Job::Send { room, local, text, reply_to, .. } => self.send_job(&room, local, text, reply_to),
             Job::Change { room, local, what, text, .. } => self.change_job(&room, local, what, text),
             Job::Revise { local, text, .. } => self.revise_job(&local, text),

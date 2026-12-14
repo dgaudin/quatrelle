@@ -318,3 +318,93 @@ fn who_reacted_is_asked_and_only_the_answer_asked_for_is_kept() {
     assert!(s.talk_chats.reactors.is_none());
     done(s);
 }
+
+fn around(s: &mut Session, ids: std::ops::RangeInclusive<i64>, at: i64, found: bool) {
+    let messages = if found { ids.map(|i| said(i, "bob", 1)).collect() } else { Vec::new() };
+    s.apply(event(talk::Event::Around { account: "sample".into(), room: "r1".into(), messages, at: at.to_string(), found }));
+}
+
+fn window(s: &Session) -> Vec<i64> {
+    s.talk_chats.window.iter().map(|m| m.id.parse().unwrap()).collect()
+}
+
+#[test]
+fn a_quote_opens_the_conversation_at_the_message_it_quotes() {
+    let mut s = started("talk-gestures-7");
+    can(&mut s, true, true, true);
+    show(&mut s, vec![said(100, "ana", 1), said(101, "bob", 1)]);
+    let r = s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
+    assert_eq!(r["asked"], true);
+    let jobs = talk_jobs(&mut s);
+    assert!(matches!(&jobs[..], [talk::Job::OpenAt { room, message: 40, .. }] if room == "r1"), "{jobs:?}");
+    // Another message's answer, or one nobody asked for, is not obeyed.
+    around(&mut s, 30..=50, 41, true);
+    around(&mut s, 30..=50, 40, true);
+    assert_eq!(window(&s), (30..=50).collect::<Vec<_>>());
+    assert!(s.talk_chats.newer_left_out && s.talk_chats.more_before);
+    assert_eq!(s.talk_chats.focus.as_deref(), Some("40"));
+    assert!(s.talk_chats.note.is_none());
+    // Asked once: a second answer is dropped.
+    around(&mut s, 60..=70, 40, true);
+    assert_eq!(window(&s), (30..=50).collect::<Vec<_>>());
+    // News of the room don't come in under it.
+    s.apply(event(talk::Event::News { account: "sample".into(), room: "r1".into(), messages: vec![said(200, "bob", 0)] }));
+    assert_eq!(window(&s).last(), Some(&50));
+    done(s);
+}
+
+#[test]
+fn a_quote_older_than_what_the_server_gives_leaves_the_conversation_as_it_is() {
+    let mut s = started("talk-gestures-8");
+    can(&mut s, true, true, true);
+    show(&mut s, vec![said(100, "ana", 1), said(101, "bob", 1)]);
+    s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
+    talk_jobs(&mut s);
+    around(&mut s, 0..=0, 40, false);
+    assert_eq!(window(&s), [100, 101]);
+    assert_eq!(s.talk_chats.open.as_deref(), Some(chat().as_str()));
+    assert!(!s.talk_chats.newer_left_out && s.talk_chats.focus.is_none());
+    assert_eq!(s.talk_chats.note.as_deref(), Some("This message is older than the page loaded"));
+    // Another room opened: the note goes with the room.
+    s.run("talk.open", &json!({"chat": row_id("sample", "r2")})).unwrap();
+    assert!(s.talk_chats.note.is_none());
+    done(s);
+}
+
+#[test]
+fn talk_open_at_refuses_junk_params() {
+    let mut s = started("talk-gestures-9");
+    can(&mut s, true, true, true);
+    show(&mut s, vec![said(100, "ana", 1)]);
+    let huge = "9".repeat(10_000);
+    for p in [
+        json!({}),
+        json!({"chat": chat()}),
+        json!({"message": "40"}),
+        json!({"chat": "x", "message": "40"}),
+        json!({"chat": chat(), "message": 40}),
+        json!({"chat": chat(), "message": "0"}),
+        json!({"chat": chat(), "message": "-4"}),
+        json!({"chat": chat(), "message": "x"}),
+        json!({"chat": chat(), "message": "040"}),
+        json!({"chat": chat(), "message": huge}),
+        json!({"chat": chat(), "message": "99999999999999999999"}),
+    ] {
+        assert!(s.run("talk.openAt", &p).is_err(), "{p}");
+    }
+    assert!(talk_jobs(&mut s).is_empty(), "nothing of it went");
+    done(s);
+}
+
+#[test]
+fn an_answer_for_a_room_no_longer_open_is_dropped() {
+    let mut s = started("talk-gestures-10");
+    can(&mut s, true, true, true);
+    show(&mut s, vec![said(100, "ana", 1)]);
+    s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
+    talk_jobs(&mut s);
+    s.run("talk.open", &json!({"chat": row_id("sample", "r2")})).unwrap();
+    around(&mut s, 30..=50, 40, true);
+    assert!(s.talk_chats.window.is_empty() && s.talk_chats.focus.is_none());
+    done(s);
+}

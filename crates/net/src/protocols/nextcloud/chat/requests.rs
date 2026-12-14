@@ -4,10 +4,15 @@
 
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::Event;
+use quatrelle_model::pim::teams::ChatMessage;
 
+use super::gestures::CONTEXT;
 use super::store::{PAGE, id_of};
 use super::worker::{Worker, short, token_of};
 use super::{Ask, Nextcloud};
+
+/// The most messages shown around a quoted one, whatever the server sends.
+const MAX_AROUND: usize = 100;
 
 impl Worker {
     pub(super) fn create_job(&mut self, ask: u64, name: &str) {
@@ -195,6 +200,56 @@ impl Worker {
             Err(e) => {
                 self.older.push((token.to_string(), before));
                 self.trouble(&e);
+            }
+        }
+    }
+
+    /// The messages around `message` of room `room`, for a quote that names it: the copy's when it
+    /// has the message, else (the server having `chat-get-context`) the server's context of it,
+    /// shown and never kept (they would leave a hole between the copy's pages). Otherwise, and
+    /// when the server doesn't know the message, not found; never an error for that.
+    pub(super) fn open_at_job(&mut self, room: &str, message: i64) {
+        let Some(token) = token_of(room) else { return };
+        let (account, at) = (self.account.clone(), message.to_string());
+        let say = |messages: Vec<ChatMessage>, found: bool| Event::Around {
+            account: account.clone(),
+            room: token.clone(),
+            messages,
+            at: at.clone(),
+            found,
+        };
+        let from_copy = match self.rooms.get(&token) {
+            Some(rec) if message > 0 => self.copy.around(rec, message, usize::try_from(CONTEXT).unwrap_or(50)),
+            _ => Vec::new(),
+        };
+        if !from_copy.is_empty() {
+            return self.emit(say(from_copy, true));
+        }
+        let Ok(n) = (if message > 0 { self.asking() } else { Err(String::new()) }) else { return self.emit(say(Vec::new(), false)) };
+        // Never ahead of what the server says it has.
+        let has = match n.capabilities() {
+            Ok(caps) => caps.chat_context,
+            Err(e) => {
+                self.trouble_unless_refused(&e);
+                false
+            }
+        };
+        if !has {
+            return self.emit(say(Vec::new(), false));
+        }
+        match n.talk_context(&token, message) {
+            Ok(page) => {
+                self.succeeded();
+                self.keep_changes(&token, &page.changed);
+                let mut messages = page.messages;
+                messages.truncate(MAX_AROUND);
+                let found = messages.iter().any(|m| id_of(m) == message);
+                self.emit(say(if found { messages } else { Vec::new() }, found));
+            }
+            Err(NextcloudError::Gone) => self.gone(&token),
+            Err(e) => {
+                self.trouble_unless_refused(&e);
+                self.emit(say(Vec::new(), false));
             }
         }
     }

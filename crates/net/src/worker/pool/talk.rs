@@ -113,6 +113,7 @@ fn account_of(job: &talk::Job) -> &str {
         | Stop { account, .. }
         | Open { account, .. }
         | Older { account, .. }
+        | OpenAt { account, .. }
         | Send { account, .. }
         | Retry { account, .. }
         | Discard { account, .. }

@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! A quote opens the conversation at the message it quotes: the worker is asked for the messages
+//! around it (its copy's, or the server's context of the message), and the window is replaced by
+//! them. They come to be shown and are not kept, so the window stops at them: what comes after is
+//! not added to it until the user goes back to the newest (`newer_left_out`).
+//!
+//! What is hostile here: the params (a message's id: digits, as the server writes them), and the
+//! answer, which is taken only for the message asked for, in the room still open, once. What it
+//! protects: the window is never replaced by what nobody asked for, and a message the server
+//! doesn't have leaves the conversation as it was, with a note, not an error.
+
+use quatrelle_model::pim::teams::MAX_ID;
+
+use super::*;
+
+/// What the open room says when the quoted message is not in what was read.
+const OLDER: &str = "This message is older than the page loaded";
+/// The most messages of the answer the window takes.
+const AROUND_MAX: usize = 100;
+
+impl Session {
+    /// The messages around the open room `chat`'s message `message` asked of the worker; whether
+    /// they were (a message of another room, or one that isn't a number, is refused).
+    pub(crate) fn talk_open_at(&mut self, chat: &str, message: &str) -> Result<bool, CmdError> {
+        if self.talk_chats.open.as_deref() != Some(chat) {
+            return Err(CmdError::Disabled("that isn't the open conversation".into()));
+        }
+        let number = message
+            .parse::<i64>()
+            .ok()
+            .filter(|n| *n > 0 && n.to_string() == message && message.len() <= MAX_ID)
+            .ok_or_else(|| CmdError::Params("`message` is a message's id".into()))?;
+        let (account, room) = self.talk_open_room()?;
+        self.talk_chats.around_ask = Some(number);
+        self.talk_chats.note = None;
+        self.push_job(Job::Talk { job: talk::Job::OpenAt { account, room, message: number } });
+        Ok(true)
+    }
+
+    /// The answer to [`Self::talk_open_at`]: the window is replaced by the messages around the
+    /// one asked for, or, when they aren't there, the room says so and stays as it is.
+    pub(super) fn talk_around(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>, at: &str, found: bool) {
+        let t = &mut self.talk_chats;
+        let asked = t.around_ask.map(|n| n.to_string());
+        if t.open.as_deref() != Some(talk::row_id(account, token).as_str()) || asked.as_deref() != Some(at) {
+            return;
+        }
+        t.around_ask = None;
+        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token).take(AROUND_MAX).collect();
+        if !found || !messages.iter().any(|m| m.id == at) {
+            t.note = Some(OLDER.into());
+            return;
+        }
+        t.window.clear();
+        t.note = None;
+        // Past the window's end the newest go, as when the user went back through the history.
+        t.scrolled_back = true;
+        t.asked_before = None;
+        t.take_messages(token, messages, false);
+        t.newer_left_out = true;
+        t.more_before = true;
+        t.focus = Some(at.to_string());
+    }
+}

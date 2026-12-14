@@ -25,6 +25,7 @@ impl Session {
             | E::UserId { account, .. }
             | E::Rooms { account, .. }
             | E::Messages { account, .. }
+            | E::Around { account, .. }
             | E::News { account, .. }
             | E::Changed { account, .. }
             | E::Gone { account, .. }
@@ -50,6 +51,7 @@ impl Session {
             }
             E::Rooms { rooms, invitations, full, .. } => self.talk_rooms(&account, rooms, invitations, full),
             E::Messages { room, messages, older, more_before, .. } => self.talk_messages(&account, &room, messages, older, more_before),
+            E::Around { room, messages, at, found, .. } => self.talk_around(&account, &room, messages, &at, found),
             E::News { room, messages, .. } => self.talk_news(&account, &room, messages),
             E::Changed { room, messages, .. } => self.talk_changed(&account, &room, messages),
             E::Gone { room, .. } => self.talk_room_gone(&account, &room),

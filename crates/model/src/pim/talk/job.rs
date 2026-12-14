@@ -20,6 +20,9 @@ pub enum Job {
     Open { account: String, room: Option<String>, focused: bool },
     /// The room's messages before the message `before`.
     Older { account: String, room: String, before: i64 },
+    /// The room's messages around the message `message` (one a quote names): answered by
+    /// [`Event::Around`].
+    OpenAt { account: String, room: String, message: i64 },
     /// Send `text` to `room`; `local` is its id until the server numbers it; `reply_to`: the id of
     /// the message it answers.
     Send {
@@ -88,6 +91,15 @@ pub enum Event {
         messages: Vec<ChatMessage>,
         older: bool,
         more_before: bool,
+    },
+    /// The messages around the message `at` of [`Job::OpenAt`], oldest first, shown and not kept
+    /// by the copy; `found`: the message is among them (else `messages` is empty).
+    Around {
+        account: String,
+        room: String,
+        messages: Vec<ChatMessage>,
+        at: String,
+        found: bool,
     },
     /// New messages of a room.
     News {

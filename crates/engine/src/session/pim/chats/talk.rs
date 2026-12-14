@@ -31,6 +31,7 @@ mod files;
 mod gestures;
 mod mail;
 mod notices;
+mod open_at;
 mod ringing;
 mod suggest;
 
@@ -71,6 +72,13 @@ pub struct TalkChats {
     pub open: Option<String>,
     /// Its messages, in creation order, at most [`WINDOW_MAX`].
     pub window: VecDeque<ChatMessage>,
+    /// The message the window is to show first, a quote's (its id), until another room opens or
+    /// the window lets go of it.
+    pub focus: Option<String>,
+    /// What the open room says of what was asked of it, until another room opens or it is said again.
+    pub note: Option<String>,
+    /// The message [`Session::talk_open_at`] asked the worker for, and not answered.
+    pub(super) around_ask: Option<i64>,
     /// The newest end was dropped: messages newer than the window's last aren't taken.
     pub newer_left_out: bool,
     /// There are messages before the window's first.
@@ -253,6 +261,9 @@ impl TalkChats {
         self.open = room;
         self.window.clear();
         self.newer_left_out = false;
+        self.focus = None;
+        self.note = None;
+        self.around_ask = None;
         self.more_before = false;
         self.scrolled_back = false;
         self.asked_before = None;

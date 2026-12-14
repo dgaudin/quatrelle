@@ -170,16 +170,16 @@ const CHANGES: [&str; 5] = ["reaction", "reaction_deleted", "reaction_revoked", 
 const HIDDEN: [&str; 1] = ["poll_voted"];
 
 /// What a chat answer holds.
-struct Read {
-    messages: Vec<ChatMessage>,
-    changed: Vec<ChatMessage>,
-    reached: i64,
-    given: usize,
+pub(super) struct Read {
+    pub(super) messages: Vec<ChatMessage>,
+    pub(super) changed: Vec<ChatMessage>,
+    pub(super) reached: i64,
+    pub(super) given: usize,
 }
 
 /// What [`messages_of`] gives, with the highest id read, how many messages were read (those that
 /// are not shown included) and the messages the system messages speak of.
-fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
+pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
         return Ok(Read { messages: Vec::new(), changed: Vec::new(), reached: 0, given: 0 });

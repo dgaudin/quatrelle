@@ -361,6 +361,30 @@ impl Copy {
         out
     }
 
+    /// The message `id` of the copy with the ones around it, at most `max` in all (about half of
+    /// them before it), oldest first; none when the copy doesn't have the message.
+    pub(crate) fn around(&self, rec: &RoomRecord, id: i64, max: usize) -> Vec<ChatMessage> {
+        if id <= 0 || max == 0 {
+            return Vec::new();
+        }
+        let Some(at) = self.before(rec, id.saturating_add(1), 1).pop().filter(|m| id_of(m) == id) else { return Vec::new() };
+        let mut out = self.before(rec, id, max / 2);
+        out.push(at);
+        // After it: the pages that can hold a message above it, read until there are enough.
+        let want = max.saturating_sub(out.len());
+        let from = rec.pages.iter().rposition(|p| p.first <= id).unwrap_or(0);
+        let mut after: Vec<ChatMessage> = Vec::new();
+        for p in rec.pages.iter().skip(from) {
+            if after.len() >= want {
+                break;
+            }
+            after.extend(self.page(&rec.room.token, p.key).into_iter().filter(|m| id_of(m) > id));
+        }
+        after.truncate(want);
+        out.extend(after);
+        out
+    }
+
     /// `new` put after what the copy has: those numbered above `rec.newest` only, the rest ignored
     /// (a message already there stays as it is). `rec` is changed only when it is all written.
     /// The messages kept, oldest first.

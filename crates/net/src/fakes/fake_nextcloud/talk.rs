@@ -136,6 +136,8 @@ pub struct Invitation {
 pub struct Chat {
     /// The capabilities say the chat can be used (and a few more).
     pub caps: bool,
+    /// The server doesn't have `chat-get-context` (the rest of `caps` is there).
+    pub no_context: bool,
     /// The longest message taken, in characters.
     pub max_length: usize,
     pub rooms: Vec<ChatRoom>,
@@ -166,6 +168,7 @@ impl Default for Chat {
     fn default() -> Chat {
         Chat {
             caps: false,
+            no_context: false,
             max_length: 32_000,
             rooms: Vec::new(),
             invitations: Vec::new(),
@@ -237,6 +240,7 @@ impl Data {
                 match (method, rest) {
                     ("GET", []) => self.receive(at, &sent),
                     ("POST", []) => self.send(at, &sent),
+                    ("GET", [id, "context"]) => self.context(at, id, &sent),
                     ("PUT", [id]) => self.edit_mine(at, id, &sent),
                     ("DELETE", [id]) => self.delete_mine(at, id),
                     ("GET", ["mentions"]) => {
@@ -298,6 +302,19 @@ impl Data {
             self.headers_out.push(("X-Chat-Last-Given".into(), oldest.id.to_string()));
         }
         ocs(200, json!(older.iter().map(|m| m.json(&room.token)).collect::<Vec<_>>()))
+    }
+
+    /// A message with the ones around it, as Talk's `…/chat/<token>/<id>/context`: `limit` of them
+    /// (half before it), 404 for one the room doesn't have.
+    fn context(&mut self, at: usize, id: &str, sent: &[(String, String)]) -> (u16, Value) {
+        let room = &self.chat.rooms[at];
+        let limit = field(sent, "limit").and_then(|n| n.parse::<usize>().ok()).unwrap_or(50).clamp(1, 200);
+        let mut sorted: Vec<&Message> = room.messages.iter().collect();
+        sorted.sort_by_key(|m| m.id);
+        let Some(i) = id.parse::<i64>().ok().and_then(|id| sorted.iter().position(|m| m.id == id)) else { return ocs(404, json!({})) };
+        let from = i.saturating_sub(limit / 2);
+        let around: Vec<Value> = sorted.iter().skip(from).take(limit).map(|m| m.json(&room.token)).collect();
+        ocs(200, json!(around))
     }
 
     fn send(&mut self, at: usize, sent: &[(String, String)]) -> (u16, Value) {

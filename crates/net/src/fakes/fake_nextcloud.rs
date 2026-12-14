@@ -338,8 +338,10 @@ impl Data {
                     "reactions",
                     "edit-messages",
                     "delete-messages",
-                    "chat-get-context",
                 ]);
+                if !self.chat.no_context {
+                    features.push("chat-get-context");
+                }
                 config["chat"] = json!({"max-length": self.chat.max_length});
                 config["attachments"] = json!({"folder": "/Talk"});
             }

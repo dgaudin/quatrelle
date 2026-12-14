@@ -17,6 +17,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("talk.older", "Older messages", MODULE, older)
             .params("() (the open conversation's messages before the first shown)")
             .when(ready),
+        CommandSpec::new("talk.openAt", "Go to the quoted message", MODULE, open_at)
+            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, in the window or not: a quote's)} → {"asked": bool}; the window comes back around it (`TalkChats::focus`), or `TalkChats::note` says it is older than what is loaded"#)
+            .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
             .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "replyTo"?: string (a message of the open conversation that can be answered: this one answers it), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
             .when(ready)
@@ -115,6 +118,10 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
 
 fn older(s: &mut Session, _: &Value) -> CmdResult {
     Ok(json!({"asked": s.talk_older()?}))
+}
+
+fn open_at(s: &mut Session, v: &Value) -> CmdResult {
+    Ok(json!({"asked": s.talk_open_at(id_param(v, "chat")?, id_param(v, "message")?)?}))
 }
 
 fn send(s: &mut Session, v: &Value) -> CmdResult {
