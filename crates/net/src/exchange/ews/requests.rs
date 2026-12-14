@@ -304,11 +304,6 @@ impl Client {
             // server cut, the request goes again on a new connection first, and no KDC
             // exchange nor token happens before that new connection's 401. NTLM opens its own
             // connection for the challenge, so it may begin anywhere.
-            // A Kerberos sign-in's token goes back on the connection that was challenged
-            // (`fresh` false), so it only begins on a usable one: on a kept connection the
-            // server cut, the request goes again on a new connection first, and no KDC
-            // exchange nor token happens before that new connection's 401. NTLM opens its own
-            // connection for the challenge, so it may begin anywhere.
             let signing_in = matches!(scheme, Scheme::Ntlm(_) | Scheme::Kerberos)
                 && !was_signed_in
                 && (matches!(scheme, Scheme::Ntlm(_)) || self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable()));
@@ -462,9 +457,6 @@ impl Client {
             // A connection that was signed in and is told 401 (the server recycled it, or the
             // session expired) isn't a wrong password: sign in once more, on a new connection,
             // before telling the account to ask for it.
-            // `resent` too: the request went again on a new connection (the kept one was cut),
-            // and the server's 401 there isn't a refusal — the sign-in is made again on that
-            // connection before anything is concluded.
             // `resent` too: the request went again on a new connection (the kept one was cut),
             // and the server's 401 there isn't a refusal — the sign-in is made again on that
             // connection before anything is concluded.
