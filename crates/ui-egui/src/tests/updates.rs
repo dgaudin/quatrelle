@@ -294,6 +294,50 @@ fn download_updates_in_place_when_the_copy_can() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Hover over File › About's Download for a while, and the text drawn.
+fn hover_download(ctx: &egui::Context, a: &mut MailApp, from: f64) -> Vec<egui::Shape> {
+    let size = egui::vec2(1280.0, 800.0);
+    let at = settled_text_at(ctx, a, "Download", size).expect("the Download button");
+    let mut shown = Vec::new();
+    for i in 0..30 {
+        let input = RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            time: Some(from + f64::from(i) * 0.1),
+            events: if i == 0 { vec![Event::PointerMoved(at)] } else { Vec::new() },
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        shown.clear();
+        fn flat(s: egui::Shape, out: &mut Vec<egui::Shape>) {
+            match s {
+                egui::Shape::Vec(v) => v.into_iter().for_each(|s| flat(s, out)),
+                s => out.push(s),
+            }
+        }
+        for s in out.shapes {
+            flat(s.shape, &mut shown);
+        }
+    }
+    shown
+}
+
+/// Where Download updates in place, it shows no address; where it opens the page, the address
+/// is its tooltip.
+#[test]
+fn download_shows_its_address_only_when_it_opens_it() {
+    let (mut a, dir) = app("update-download-tooltip");
+    let asked = updating(&mut a);
+    let ctx = egui::Context::default();
+    about_with_a_newer_version(&mut a);
+    let shown = hover_download(&ctx, &mut a, 100.0);
+    assert!(text_at(&shown, INSTALLER).is_some(), "the address is the tooltip when the button opens it");
+    asked.borrow_mut().can = true;
+    let shown = hover_download(&ctx, &mut a, 200.0);
+    assert!(text_at(&shown, INSTALLER).is_none(), "no address when the copy updates itself");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A copy that can't (a developer's build, a .deb): the file opens, as before.
 #[test]
 fn download_opens_the_page_when_it_cannot() {

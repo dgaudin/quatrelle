@@ -7,7 +7,7 @@ use super::*;
 
 /// Check for updates, and what it found: a newer release to download (its installer for this
 /// system, else its page) and what's new in it. Nothing installs by itself.
-fn updates(s: &Session, t: &Tokens, update: &crate::UpdateState, failed: Option<&str>, ui: &mut Ui, acts: &mut Vec<Action>) {
+fn updates(s: &Session, t: &Tokens, update: &crate::UpdateState, failed: Option<&str>, itself: bool, ui: &mut Ui, acts: &mut Vec<Action>) {
     use quatrelle_engine::UpdateCheck;
     if s.jmap_only {
         return;
@@ -33,8 +33,12 @@ fn updates(s: &Session, t: &Tokens, update: &crate::UpdateState, failed: Option<
                 // Where this copy updates itself, the version comes in place (its progress is said
                 // below); once on its way, or ready, there's nothing to download again.
                 let on_its_way = matches!(update, crate::UpdateState::Downloading { .. } | crate::UpdateState::Ready { .. });
-                if !on_its_way && widgets::accent_button(ui, Icon::Sync, "Download", t, true).on_hover_text(&target).clicked() {
-                    acts.push(Action::UpdateNow(target));
+                if !on_its_way {
+                    let button = widgets::accent_button(ui, Icon::Sync, "Download", t, true);
+                    // The address is shown only where the click opens it.
+                    if (if itself { button } else { button.on_hover_text(&target) }).clicked() {
+                        acts.push(Action::UpdateNow(target));
+                    }
                 }
                 if ui.link(tl!("What's new")).on_hover_text(&r.page).clicked() {
                     acts.push(Action::OpenUrl(r.page.clone()));
@@ -51,7 +55,13 @@ fn updates(s: &Session, t: &Tokens, update: &crate::UpdateState, failed: Option<
     }
 }
 
-pub(super) fn about(s: &Session, t: &Tokens, (update, failed): (&crate::UpdateState, Option<&str>), ui: &mut Ui, acts: &mut Vec<Action>) {
+pub(super) fn about(
+    s: &Session,
+    t: &Tokens,
+    (update, failed, itself): (&crate::UpdateState, Option<&str>, bool),
+    ui: &mut Ui,
+    acts: &mut Vec<Action>,
+) {
     heading(ui, t, "About Quatrelle");
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
@@ -64,7 +74,7 @@ pub(super) fn about(s: &Session, t: &Tokens, (update, failed): (&crate::UpdateSt
         });
     });
     ui.add_space(10.0);
-    updates(s, t, update, failed, ui, acts);
+    updates(s, t, update, failed, itself, ui, acts);
     // A test build that updates itself: its next version on the way, or downloaded.
     match update {
         crate::UpdateState::Ready { version, .. } => {

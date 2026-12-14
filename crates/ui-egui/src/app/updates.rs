@@ -38,6 +38,7 @@ impl MailApp {
         if state != UpdateState::None || self.ui.update != UpdateState::None {
             ctx.request_repaint_after(if matches!(state, UpdateState::Downloading { .. }) { std::time::Duration::from_secs(1) } else { LOOK_EVERY });
         }
+        self.ui.updates_itself = self.services.updates_itself();
         self.ui.update = state;
     }
 
