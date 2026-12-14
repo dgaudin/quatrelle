@@ -211,6 +211,8 @@ fn grommunio_through_a_pooling_proxy_signs_in() {
     let server = fake_ews::serve(d);
     let port = crate::http::Url::parse(&server.url).unwrap().port;
     let proxy = Pooling { slow: Duration::from_millis(10), ..Default::default() }.to(port);
+    // Held, so the server's gate isn't let go before it's asked whether it saw the proxy.
+    let gate = requests::Gate::of(&proxy.url());
     let workers: Vec<_> = (0..3)
         .map(|_| {
             let url = proxy.url();
@@ -224,7 +226,11 @@ fn grommunio_through_a_pooling_proxy_signs_in() {
         .collect();
     let failed: Vec<String> = workers.into_iter().flat_map(|w| w.join().unwrap()).collect();
     assert!(failed.is_empty(), "{failed:?}");
-    assert_eq!(refused(&server), 0);
+    // As with Exchange: until the proxy is seen pooling, a request answered between a sign-in's
+    // challenge and its answer may cost a refusal the server sees (never one the account does:
+    // nothing failed, above), and it shows the proxy. macOS's slow runners see one now and then.
+    let refusals = refused(&server);
+    assert!(refusals == 0 || gate.pooled(), "{refusals} refused, and the proxy not seen pooling");
 }
 
 /// Found in review: behind a proxy seen pooling its connections, the notifications' answer was
