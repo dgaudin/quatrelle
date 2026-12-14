@@ -1,0 +1,44 @@
+name: Sign a release
+
+# Signs a release's SHA256SUMS.txt with the project's minisign key (the QUATRELLE_UPDATE_KEY
+# secret) and uploads SHA256SUMS.txt.minisig beside it, for the copies that update themselves
+# (docs/updates.md). release.yml and release-from-run.yml call it after they draft a release; run it
+# by hand, from the release branch, for a draft that was made again. The logic is packaging/sign-sums.sh.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "The release's tag, e.g. v1.10.0"
+        type: string
+        required: true
+    secrets:
+      QUATRELLE_UPDATE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, e.g. v1.10.0"
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    name: Sign the checksums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends minisign
+      - name: Sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: packaging/sign-sums.sh "$TAG"

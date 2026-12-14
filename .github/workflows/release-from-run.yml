@@ -22,6 +22,8 @@ jobs:
     name: Draft the release
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: The run's commit
         id: run
@@ -46,6 +48,7 @@ jobs:
           version=$(awk '/^\[workspace.package\]/ { on = 1; next } /^\[/ { on = 0 } on && /^version *=/ { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)
           test -n "$version"
           echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "tag=v$version" >>"$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
@@ -76,3 +79,14 @@ jobs:
             echo
             sed 's/^/    /' SHA256SUMS.txt
           } >>"$GITHUB_STEP_SUMMARY"
+
+  # The checksums signed with the project's update key (docs/updates.md), once the draft exists.
+  sign:
+    needs: draft
+    permissions:
+      contents: write
+    uses: ./.github/workflows/sign-release.yml
+    with:
+      tag: ${{ needs.draft.outputs.tag }}
+    secrets:
+      QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}

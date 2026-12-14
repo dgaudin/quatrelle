@@ -66,3 +66,16 @@ jobs:
       AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
       AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
       AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
+
+  # The checksums signed with the project's update key once the draft exists (docs/updates.md); only
+  # on the release branch, whose builds are the ones that update themselves.
+  sign:
+    needs: release
+    if: github.ref == 'refs/heads/release'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/sign-release.yml
+    with:
+      tag: v${{ needs.release.outputs.version }}
+    secrets:
+      QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}

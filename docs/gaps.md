@@ -706,7 +706,8 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   `.zip`, macOS `.dmg`, Linux `.AppImage`), accepts it only if its size and SHA-256 match the
   release's record, and installs it as Quatrelle closes, or at once from **Restart to update**
   (status bar, File › About). `.deb`, `.rpm`, Flatpak and FreeBSD copies keep the Download link.
-  `QUATRELLE_NO_AUTO_UPDATE=1` turns it off; signed releases never update themselves this way.
+  `QUATRELLE_NO_AUTO_UPDATE=1` turns it off. Releases update themselves too, once signed:
+  `docs/updates.md`.
 
 ### v0.22 — Outlook's everyday tools
 - **Reminders:** an event's reminder (Outlook's list, None to 2 weeks; 15 minutes for a new
