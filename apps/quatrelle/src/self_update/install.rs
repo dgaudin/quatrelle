@@ -156,10 +156,17 @@ fn windows_helper(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, w
 /// restarting) start `exe`, with a transcript in `log`. Nothing is installed while `pid` still
 /// runs: files copied over a running Quatrelle would leave some new and some old (as
 /// craft-libs' updater, which stages everything before it replaces anything).
+///
+/// `Wait-Process` can fail at once rather than wait (seen upstream on a tester's Windows: the
+/// update put off each time Quatrelle closed, why hidden): what it says goes in the transcript,
+/// and Quatrelle is looked for every quarter second until the time is up, which needs no handle
+/// to its process.
 pub(super) fn windows_script(pid: u32, step: &str, exe: &Path, restart: bool, log: &Path, why: &Path, wait: u32) -> String {
     let start = if restart { format!("; Start-Process -FilePath {}", ps_quote(&exe.display().to_string())) } else { String::new() };
     format!(
-        "Start-Transcript -LiteralPath {} -Force | Out-Null; Wait-Process -Id {pid} -Timeout {wait} -ErrorAction SilentlyContinue; \
+        "Start-Transcript -LiteralPath {} -Force | Out-Null; $end = (Get-Date).AddSeconds({wait}); \
+         try {{ Wait-Process -Id {pid} -Timeout {wait} -ErrorAction Stop }} catch {{ Write-Output ('Wait-Process: ' + $_) }}; \
+         while ((Get-Process -Id {pid} -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) {{ Start-Sleep -Milliseconds 250 }}; \
          if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Write-Output 'Quatrelle is still running: the update waits for next time'; \
          Set-Content -LiteralPath {w} -Value 'Quatrelle was still running when the update was to go in' -Encoding ASCII }} \
          else {{ {step}{start} }}; Stop-Transcript | Out-Null",
