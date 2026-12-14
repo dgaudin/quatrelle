@@ -121,6 +121,9 @@ fn account_of(job: &talk::Job) -> &str {
         | Invitation { account, .. }
         | Download { account, .. }
         | Attach { account, .. }
+        | Change { account, .. }
+        | Revise { account, .. }
+        | Reactors { account, .. }
         | Mentions { account, .. } => account,
     }
 }
@@ -133,6 +136,9 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         talk::Job::Invitation { account, id, .. } => Some(talk::Event::Answered { account: account.clone(), id: *id, error: Some(why()) }),
         talk::Job::Download { account, ask, .. } => Some(talk::Event::Downloaded { account: account.clone(), ask: *ask, result: Err(why()) }),
         talk::Job::Attach { account, ask, .. } => Some(talk::Event::Attached { account: account.clone(), ask: *ask, error: Some(why()) }),
+        talk::Job::Reactors { account, ask, room, message } => {
+            Some(talk::Event::Reactors { account: account.clone(), ask: *ask, room: room.clone(), message: message.to_string(), list: Vec::new() })
+        }
         _ => None,
     }
 }

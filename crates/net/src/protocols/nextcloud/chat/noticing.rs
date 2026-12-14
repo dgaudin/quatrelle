@@ -237,6 +237,11 @@ impl Worker {
         said
     }
 
+    /// The user's id on the server (the login until it is read).
+    pub(super) fn me(&self) -> String {
+        self.user_id.clone().unwrap_or_else(|| self.notes.login.clone())
+    }
+
     fn of_message(&self, m: NoteMessage) -> Noticed {
         let me = self.user_id.as_deref().unwrap_or(&self.notes.login);
         let is_me = |u: &str| u == me;

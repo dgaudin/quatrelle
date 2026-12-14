@@ -140,7 +140,7 @@ fn a_room_token_that_is_not_plain_is_ignored() {
     server.data.lock().unwrap().calls.clear();
     for bad in ["../../x", "a/b", "", "a b"] {
         assert!(matches!(n.talk_messages(bad, &history()), Err(NextcloudError::Failed(_))), "{bad}");
-        assert!(n.talk_send(bad, "hi", "r").is_err() && n.talk_mark_read(bad, 3).is_err() && n.talk_sent(bad, "r", 0).is_err());
+        assert!(n.talk_send(bad, "hi", "r", None).is_err() && n.talk_mark_read(bad, 3).is_err() && n.talk_sent(bad, "r", 0).is_err());
     }
     assert!(server.calls().is_empty());
     // An invitation of such a token is left out as well.
@@ -157,10 +157,10 @@ fn a_lost_send_is_found_by_its_reference() {
     assert_eq!(reference.len(), 64);
     assert!(reference.bytes().all(|b| b.is_ascii_hexdigit()));
     assert_ne!(reference, talk_reference());
-    assert!(matches!(n.talk_send("abc123", "Lost one", &reference), Err(NextcloudError::Network(_))));
+    assert!(matches!(n.talk_send("abc123", "Lost one", &reference, None), Err(NextcloudError::Network(_))));
     let found = n.talk_sent("abc123", &reference, 5).unwrap().unwrap();
     // Asking again with the same reference makes no second message.
-    assert_eq!(n.talk_send("abc123", "Lost one", &reference).unwrap(), Some(found));
+    assert_eq!(n.talk_send("abc123", "Lost one", &reference, None).unwrap(), Some(found));
     assert_eq!(server.data.lock().unwrap().chat.rooms[0].messages.len(), 2);
     // Not found: another reference, or one that was made before `since`.
     assert_eq!(n.talk_sent("abc123", "other", 5).unwrap(), None);
@@ -174,11 +174,11 @@ fn too_long_is_said() {
     let server = serving(vec![room_of("abc123", Vec::new())]);
     server.data.lock().unwrap().chat.max_length = 10;
     let n = signed_in(&server);
-    assert!(n.talk_send("abc123", "short", "r1").unwrap().is_some());
-    assert_eq!(n.talk_send("abc123", &"x".repeat(11), "r2"), Err(NextcloudError::TooLong));
+    assert!(n.talk_send("abc123", "short", "r1", None).unwrap().is_some());
+    assert_eq!(n.talk_send("abc123", &"x".repeat(11), "r2", None), Err(NextcloudError::TooLong));
     // Past Talk's own limit it isn't even sent.
     let before = server.calls().len();
-    assert_eq!(n.talk_send("abc123", &"x".repeat(32_001), "r3"), Err(NextcloudError::TooLong));
+    assert_eq!(n.talk_send("abc123", &"x".repeat(32_001), "r3", None), Err(NextcloudError::TooLong));
     assert_eq!(server.calls().len(), before);
 }
 
@@ -283,7 +283,7 @@ fn a_gone_room_a_lobby_and_a_busy_server_are_told() {
     let n = signed_in(&server);
     assert!(n.talk_messages("lobby1", &history()).unwrap().lobby);
     assert_eq!(n.talk_messages("gone1", &history()), Err(NextcloudError::Gone));
-    assert_eq!(n.talk_send("gone1", "hi", "r"), Err(NextcloudError::Gone));
+    assert_eq!(n.talk_send("gone1", "hi", "r", None), Err(NextcloudError::Gone));
     server.data.lock().unwrap().chat.busy = 1;
     assert_eq!(n.talk_rooms(None, true), Err(NextcloudError::Busy { retry_after: Some(7) }));
     assert!(n.talk_rooms(None, true).is_ok());

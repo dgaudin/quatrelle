@@ -4,7 +4,7 @@
 //! who reacted so. All of it read as hostile JSON.
 
 use quatrelle_mime::rich::talk::talk_text;
-use quatrelle_model::pim::talk::TalkReactors;
+use quatrelle_model::pim::talk::{MAX_TEXT, TalkReactors, valid_token};
 use quatrelle_model::pim::teams::{ChatMessage, Quote, Reaction, reactable, short_line};
 
 use super::messages::{markdown_of, message_of, objects_of};
@@ -98,8 +98,76 @@ pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<TalkReactors>, Nextcloud
     Ok(out)
 }
 
+impl Nextcloud {
+    /// Edit message `id` of room `token`: its text is now `text`. The message as it is now, when
+    /// the server says (`parent` of its answer); none on 202 (done, to be seen later). A refusal
+    /// (too old, not the user's own, unknown) is [`NextcloudError::Refused`], the message's, not the room's.
+    pub fn talk_edit(&self, token: &str, id: i64, text: &str) -> Result<Option<ChatMessage>, NextcloudError> {
+        let path = format!("{}/{}", chat_path(token)?, message_id(id)?);
+        if text.trim().is_empty() {
+            return Err(NextcloudError::Failed("There is nothing to send".into()));
+        }
+        if text.chars().count() > MAX_TEXT {
+            return Err(NextcloudError::TooLong);
+        }
+        match self.ocs("PUT", &path, &[("message", text)], WITHIN) {
+            Err(NextcloudError::Refused { status: 413, .. }) => Err(NextcloudError::TooLong),
+            r => changed_by(token, r?),
+        }
+    }
+
+    /// Delete message `id` of room `token`; as [`talk_edit`](Self::talk_edit) says what it is now.
+    pub fn talk_delete_message(&self, token: &str, id: i64) -> Result<Option<ChatMessage>, NextcloudError> {
+        let path = format!("{}/{}", chat_path(token)?, message_id(id)?);
+        changed_by(token, self.ocs("DELETE", &path, &[], WITHIN)?)
+    }
+
+    /// Set (`on`) or take back the user's (`me`) reaction `emoji` on message `id`; the reactions of
+    /// the message now, with who reacted (at most [`MAX_REACTORS`] names in all). A reaction
+    /// already set is not an error.
+    pub fn talk_react(&self, token: &str, id: i64, emoji: &str, on: bool, me: &str) -> Result<Vec<TalkReactors>, NextcloudError> {
+        let path = reaction_path(token, id)?;
+        if !reactable(emoji) {
+            return Err(NextcloudError::Failed("Not a reaction".into()));
+        }
+        match self.ocs(if on { "POST" } else { "DELETE" }, &path, &[("reaction", emoji)], WITHIN) {
+            Err(NextcloudError::Refused { status: 409, .. }) if on => self.talk_reactors(token, id, me),
+            r => reactors_of(&r?.body, me),
+        }
+    }
+
+    /// Who reacted to message `id`, with what; at most [`MAX_REACTORS`] names.
+    pub fn talk_reactors(&self, token: &str, id: i64, me: &str) -> Result<Vec<TalkReactors>, NextcloudError> {
+        let path = reaction_path(token, id)?;
+        reactors_of(&self.ocs("GET", &path, &[], WITHIN)?.body, me)
+    }
+}
+
+/// A message's number as a path part: positive only.
+fn message_id(id: i64) -> Result<i64, NextcloudError> {
+    if id > 0 { Ok(id) } else { Err(NextcloudError::Failed("not a Talk message".into())) }
+}
+
+fn reaction_path(token: &str, id: i64) -> Result<String, NextcloudError> {
+    if !valid_token(token) {
+        return Err(NextcloudError::Failed("not a Talk conversation".into()));
+    }
+    Ok(format!("apps/spreed/api/v1/reaction/{token}/{}", message_id(id)?))
+}
+
+/// The message an edit or a deletion made, out of its answer: 202 says nothing, 200 gives the
+/// system message with the message as it is now.
+fn changed_by(token: &str, r: Answer) -> Result<Option<ChatMessage>, NextcloudError> {
+    if r.status != 200 {
+        return Ok(None);
+    }
+    Ok(changed_of(token, &ocs_data(&r.body)?))
+}
+
 /// The most actors looked through for one reaction.
 const MAX_READ_ACTORS: usize = 10_000;
 
+#[cfg(test)]
+mod outgoing;
 #[cfg(test)]
 mod tests;

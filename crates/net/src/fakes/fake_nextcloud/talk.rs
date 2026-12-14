@@ -30,6 +30,8 @@ pub struct Message {
     pub parent: Value,
     /// The reactions, emoji and how many; Talk says `[]` for none.
     pub reactions: Vec<(String, u32)>,
+    /// Which of them the user (`LOGIN`) set.
+    pub mine: Vec<String>,
     /// The message was deleted: Talk keeps it as `comment_deleted`, its text and files gone.
     pub deleted: bool,
 }
@@ -49,6 +51,7 @@ impl Message {
             reference: String::new(),
             parent: Value::Null,
             reactions: Vec::new(),
+            mine: Vec::new(),
             deleted: false,
         }
     }
@@ -65,6 +68,9 @@ impl Message {
         }
         v["reactions"] =
             if self.reactions.is_empty() { json!([]) } else { Value::Object(self.reactions.iter().map(|(e, n)| (e.clone(), json!(n))).collect()) };
+        if !self.mine.is_empty() {
+            v["reactionsSelf"] = json!(self.mine);
+        }
         if self.deleted {
             v["messageType"] = json!("comment_deleted");
             v["message"] = json!("");
@@ -146,6 +152,9 @@ pub struct Chat {
     pub redirect_rooms_to: Option<String>,
     /// The id of the next message.
     pub next_message: i64,
+    /// What time it is for the limits on editing (a day) and deleting (six hours) one's own
+    /// message, seconds since 1970; 0: no limit.
+    pub now: i64,
     /// What `…/chat/<token>/mentions` offers, as Talk writes each (`id`, `label`, `source`,
     /// `mentionId`…), those whose label starts with the search first.
     pub mentionable: Vec<Value>,
@@ -164,6 +173,7 @@ impl Default for Chat {
             lose_next_send: false,
             redirect_rooms_to: None,
             next_message: 1_000,
+            now: 0,
             mentionable: Vec::new(),
         }
     }
@@ -218,11 +228,14 @@ impl Data {
                 ocs(200, json!(all))
             }
             (_, ["v1", "federation", "invitation", id]) => self.answer_invitation(method, id),
+            (_, ["v1", "reaction", token, id]) => self.reaction_call(method, token, id, &sent),
             (_, ["v1", "chat", token, rest @ ..]) => {
                 let Some(at) = self.chat.rooms.iter().position(|r| r.token == *token && !r.gone) else { return ocs(404, json!({})) };
                 match (method, rest) {
                     ("GET", []) => self.receive(at, &sent),
                     ("POST", []) => self.send(at, &sent),
+                    ("PUT", [id]) => self.edit_mine(at, id, &sent),
+                    ("DELETE", [id]) => self.delete_mine(at, id),
                     ("GET", ["mentions"]) => {
                         let search = get("search").unwrap_or_default().to_lowercase();
                         let limit = get("limit").and_then(|n| n.parse().ok()).unwrap_or(20);
@@ -298,6 +311,11 @@ impl Data {
         self.chat.next_message += 1;
         let mut message = Message::said(self.chat.next_message, LOGIN, &text);
         message.reference = reference;
+        if let Some(parent) =
+            get("replyTo").and_then(|n| n.parse::<i64>().ok()).and_then(|id| self.chat.rooms[at].messages.iter().find(|m| m.id == id))
+        {
+            message.parent = parent.json(&token);
+        }
         let json = message.json(&token);
         self.chat.rooms[at].messages.push(message);
         if std::mem::take(&mut self.chat.lose_next_send) {

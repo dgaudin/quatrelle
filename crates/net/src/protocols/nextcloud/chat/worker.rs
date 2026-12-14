@@ -492,7 +492,10 @@ impl Worker {
                     self.older.push((token, before));
                 }
             }
-            Job::Send { room, local, text, .. } => self.send_job(&room, local, text),
+            Job::Send { room, local, text, reply_to, .. } => self.send_job(&room, local, text, reply_to),
+            Job::Change { room, local, what, text, .. } => self.change_job(&room, local, what, text),
+            Job::Revise { local, text, .. } => self.revise_job(&local, text),
+            Job::Reactors { room, message, ask, .. } => self.reactors_job(&room, message, ask),
             Job::Retry { local, .. } => self.retry_job(&local),
             Job::Discard { local, .. } => self.discard_job(&local),
             Job::MarkRead { room, last, .. } => {

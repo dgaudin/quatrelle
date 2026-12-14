@@ -82,7 +82,7 @@ fn new_senders_and_attachments_round_trip() {
 
 #[test]
 fn jobs_and_events_round_trip_through_the_common_enums() {
-    let job = AnyJob::Talk { job: Job::Send { account: "a".into(), room: "k9z".into(), local: "l1".into(), text: "hi".into() } };
+    let job = AnyJob::Talk { job: Job::Send { account: "a".into(), room: "k9z".into(), local: "l1".into(), text: "hi".into(), reply_to: None } };
     assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
     let ev = AnyEvent::Talk {
         event: Event::Rooms {
@@ -93,6 +93,17 @@ fn jobs_and_events_round_trip_through_the_common_enums() {
         },
     };
     assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
+    // A send written before replies existed, and the new jobs, read back.
+    let old = r#"{"talk":"send","account":"a","room":"k9z","local":"l1","text":"hi"}"#;
+    assert!(matches!(serde_json::from_str::<Job>(old), Ok(Job::Send { reply_to: None, .. })));
+    let change = Job::Change {
+        account: "a".into(),
+        room: "k9z".into(),
+        local: "g".into(),
+        what: crate::pim::teams::OutKind::Edit { message: "5".into(), created: 0 },
+        text: "t".into(),
+    };
+    assert_eq!(serde_json::from_str::<Job>(&serde_json::to_string(&change).unwrap()).unwrap(), change);
     let made = Event::Created { account: "a".into(), ask: 1, created: Err("no".into()) };
     assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&made).unwrap()).unwrap(), made);
 }

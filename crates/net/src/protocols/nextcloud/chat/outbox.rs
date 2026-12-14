@@ -16,6 +16,8 @@ use super::store::Copy;
 use super::talk_reference;
 use super::worker::{Worker, token_of};
 
+mod changes;
+
 /// The most messages waiting to go out.
 pub(super) const MAX_OUTBOX: usize = 100;
 /// The longest id the engine gives a message.
@@ -38,6 +40,13 @@ pub(crate) struct OutRecord {
     pub(crate) state: OutState,
     /// A request to send it went out (or may have): its answer may have been lost.
     pub(crate) posted: bool,
+    /// What it does: a message sent (`text` is it), or a gesture on one (an edit's `text` is the
+    /// new one).
+    #[serde(default)]
+    pub(crate) what: OutKind,
+    /// The id of the message a sent one answers.
+    #[serde(default)]
+    pub(crate) reply_to: Option<i64>,
 }
 
 fn key(seq: u64) -> String {
@@ -58,7 +67,9 @@ impl Copy {
                     && valid_token(&r.token)
                     && r.text.chars().count() <= MAX_TEXT
                     && r.local.chars().count() <= MAX_LOCAL
-                    && r.reference.len() <= 64;
+                    && r.reference.len() <= 64
+                    && changes::sound(&r.what)
+                    && r.reply_to.is_none_or(|id| id > 0);
                 ok.then_some(r)
             })
             .take(MAX_OUTBOX)
@@ -128,7 +139,7 @@ impl Worker {
             chat: row_id(&self.account, &r.token),
             body: chat_text(&r.text),
             mentions: Vec::new(),
-            what: OutKind::Send,
+            what: r.what.clone(),
             parts: Vec::new(),
             state: r.state.clone(),
         }
@@ -148,7 +159,7 @@ impl Worker {
     }
 
     /// A message to send: kept, then sent in its turn. One that can't be is told as not sent.
-    pub(super) fn send_job(&mut self, room: &str, local: String, text: String) {
+    pub(super) fn send_job(&mut self, room: &str, local: String, text: String, reply_to: Option<i64>) {
         if self.outbox.iter().any(|r| r.local == local) {
             return;
         }
@@ -162,6 +173,8 @@ impl Worker {
             since: 0,
             state: OutState::NotSent { reason, code: None },
             posted: false,
+            what: OutKind::Send,
+            reply_to: None,
         };
         let refused = if text.trim().is_empty() || token.is_none() {
             Some(Unsent::Refused)
@@ -179,7 +192,18 @@ impl Worker {
         }
         let Some(token) = token else { return };
         let since = self.rooms.get(&token).map_or(0, |r| r.newest);
-        let r = OutRecord { seq: self.next_seq, token, local, text, reference: talk_reference(), since, state: OutState::Waiting, posted: false };
+        let r = OutRecord {
+            seq: self.next_seq,
+            token,
+            local,
+            text,
+            reference: talk_reference(),
+            since,
+            state: OutState::Waiting,
+            posted: false,
+            what: OutKind::Send,
+            reply_to: reply_to.filter(|id| *id > 0),
+        };
         self.next_seq = self.next_seq.saturating_add(1);
         self.save_out(&r);
         self.outbox.push(r);
@@ -202,6 +226,7 @@ impl Worker {
         if let Err(e) = self.copy.remove_out(r.seq) {
             log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
         }
+        self.retarget(&r, None);
         self.emit_outbox(None);
     }
 
@@ -229,14 +254,18 @@ impl Worker {
         self.emit_outbox(None);
     }
 
-    /// It is there: out of the outbox. Its room is read at once for it.
-    fn delivered(&mut self, seq: u64) {
+    /// It is there, with the id the server gave it (if it said): out of the outbox. A message sent
+    /// has its room read at once, and the gestures that wait on it go to its id.
+    fn delivered(&mut self, seq: u64, id: Option<i64>) {
         let Some(i) = self.outbox.iter().position(|r| r.seq == seq) else { return };
         let r = self.outbox.remove(i);
         if let Err(e) = self.copy.remove_out(r.seq) {
             log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
         }
-        self.dirty.insert(r.token);
+        self.retarget(&r, id);
+        if r.what == OutKind::Send {
+            self.dirty.insert(r.token);
+        }
         self.emit_outbox(None);
     }
 
@@ -253,12 +282,15 @@ impl Worker {
 
     /// Send one; `false` when it goes on waiting (the server asked, or can't be reached).
     fn deliver(&mut self, r: OutRecord) -> bool {
+        if r.what != OutKind::Send {
+            return self.deliver_change(r);
+        }
         let Some(n) = self.client() else { return false };
         if r.posted {
             match n.talk_sent(&r.token, &r.reference, r.since) {
-                Ok(Some(_)) => {
+                Ok(Some(id)) => {
                     self.succeeded();
-                    self.delivered(r.seq);
+                    self.delivered(r.seq, Some(id));
                     return true;
                 }
                 Ok(None) => self.succeeded(),
@@ -283,10 +315,10 @@ impl Worker {
                 self.emit_outbox(None);
             }
         }
-        match n.talk_send(&r.token, &r.text, &r.reference) {
-            Ok(_) => {
+        match n.talk_send(&r.token, &r.text, &r.reference, r.reply_to) {
+            Ok(id) => {
                 self.succeeded();
-                self.delivered(r.seq);
+                self.delivered(r.seq, id);
             }
             Err(NextcloudError::TooLong) => self.not_sent(r.seq, Unsent::TooLong, None),
             Err(NextcloudError::Gone) => self.gone(&r.token),

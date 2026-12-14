@@ -374,7 +374,7 @@ fn a_lost_send_is_not_sent_twice() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.lose_next_send = true;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into() });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), reply_to: None });
     h.w.work();
     let events = h.take();
     let outboxes: Vec<_> = events.iter().filter_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing.clone()) } else { None }).collect();
@@ -405,8 +405,8 @@ fn a_message_refused_or_too_long_is_not_sent_and_says_why() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.max_length = 5;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Much too long".into() });
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-2".into(), text: "   ".into() });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Much too long".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-2".into(), text: "   ".into(), reply_to: None });
     h.settle();
     let events = h.take();
     let all: Vec<_> =
@@ -499,7 +499,7 @@ fn a_room_that_is_gone_says_so() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.rooms[1].gone = true;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "gone12".into(), local: "l-1".into(), text: "Anyone?".into() });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "gone12".into(), local: "l-1".into(), text: "Anyone?".into(), reply_to: None });
     h.open("gone12", true);
     h.settle();
     let events = h.take();
@@ -724,7 +724,7 @@ fn the_worker_answers_a_search_for_people_and_a_mention_is_sent_in_the_servers_f
     h.job(Job::Mentions { account: ACCOUNT.into(), room: "../x".into(), ask: 5, search: "al".into() });
     assert!(h.take().iter().any(|e| matches!(e, Event::Mentions { ask: 5, list, .. } if list.is_empty())));
     // The message goes as written; the pending one shows `@alice`, without the quotes.
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "@\"alice\" hi, @\"bob\"!".into() });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "@\"alice\" hi, @\"bob\"!".into(), reply_to: None });
     let events = h.take();
     let shown = events.iter().find_map(|e| if let Event::Outbox { outgoing, .. } = e { outgoing.first().map(|o| o.body.plain()) } else { None });
     assert_eq!(shown.as_deref(), Some("@alice hi, @bob!"));

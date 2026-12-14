@@ -98,8 +98,8 @@ impl Nextcloud {
 
     /// Send a message; `reference` ([`talk_reference`]) comes back with it, so a send whose answer
     /// was lost is found again by [`talk_sent`](Self::talk_sent). The id of the message made.
-    /// Longer than the server takes: [`NextcloudError::TooLong`].
-    pub fn talk_send(&self, token: &str, text: &str, reference: &str) -> Result<Option<i64>, NextcloudError> {
+    /// Longer than the server takes: [`NextcloudError::TooLong`]. `reply_to`: the id of the message it answers.
+    pub fn talk_send(&self, token: &str, text: &str, reference: &str, reply_to: Option<i64>) -> Result<Option<i64>, NextcloudError> {
         let path = chat_path(token)?;
         if text.trim().is_empty() {
             return Err(NextcloudError::Failed("There is nothing to send".into()));
@@ -108,7 +108,12 @@ impl Nextcloud {
             return Err(NextcloudError::TooLong);
         }
         let reference = word(reference, 64);
-        let r = match self.ocs("POST", &path, &[("message", text), ("referenceId", &reference)], WITHIN) {
+        let reply = reply_to.filter(|id| *id > 0).map(|id| id.to_string());
+        let mut fields = vec![("message", text), ("referenceId", reference.as_str())];
+        if let Some(reply) = &reply {
+            fields.push(("replyTo", reply));
+        }
+        let r = match self.ocs("POST", &path, &fields, WITHIN) {
             Err(NextcloudError::Refused { status: 413, .. }) => return Err(NextcloudError::TooLong),
             Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
             r => r?,

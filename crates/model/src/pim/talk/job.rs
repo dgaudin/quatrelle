@@ -5,8 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{TalkCreated, TalkInvitation, TalkNotice, TalkRoom, TalkSuggestion};
-use crate::pim::teams::{ChatMessage, Outgoing, Status};
+use super::{TalkCreated, TalkInvitation, TalkNotice, TalkReactors, TalkRoom, TalkSuggestion};
+use crate::pim::teams::{ChatMessage, OutKind, Outgoing, Status};
 
 /// A job for the Talk worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,8 +20,24 @@ pub enum Job {
     Open { account: String, room: Option<String>, focused: bool },
     /// The room's messages before the message `before`.
     Older { account: String, room: String, before: i64 },
-    /// Send `text` to `room`; `local` is its id until the server numbers it.
-    Send { account: String, room: String, local: String, text: String },
+    /// Send `text` to `room`; `local` is its id until the server numbers it; `reply_to`: the id of
+    /// the message it answers.
+    Send {
+        account: String,
+        room: String,
+        local: String,
+        text: String,
+        #[serde(default)]
+        reply_to: Option<i64>,
+    },
+    /// Edit (`what` is `Edit`, `text` the new text), delete or react to a message of `room`, in the
+    /// outbox's order; `local` is the gesture's own id. The message is an id, or `local:<id>` for a
+    /// message still going out.
+    Change { account: String, room: String, local: String, what: OutKind, text: String },
+    /// A new text for a send that has not gone yet.
+    Revise { account: String, local: String, text: String },
+    /// Who reacted to message `message` of `room`; answered by [`Event::Reactors`] with the same `ask`.
+    Reactors { account: String, room: String, message: i64, ask: u64 },
     /// Send again what wasn't sent.
     Retry { account: String, local: String },
     /// Delete from the outbox what wasn't sent.
@@ -129,5 +145,14 @@ pub enum Event {
         account: String,
         ask: u64,
         list: Vec<TalkSuggestion>,
+    },
+    /// Who reacted to the message of [`Job::Reactors`] `ask`, at most a hundred names; empty when
+    /// the server didn't answer.
+    Reactors {
+        account: String,
+        ask: u64,
+        room: String,
+        message: String,
+        list: Vec<TalkReactors>,
     },
 }
