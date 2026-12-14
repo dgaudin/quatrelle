@@ -603,10 +603,8 @@ pub fn serve(data: Data) -> Server {
                 }
             };
             // A big mailbox's listings come slowly, without holding the server's data.
-            if let Some(wait) = slow {
-                if method == "GET" && target.contains("/messages") {
-                    std::thread::sleep(wait);
-                }
+            if let Some(wait) = slow.filter(|_| method == "GET" && target.contains("/messages")) {
+                std::thread::sleep(wait);
             }
             if !cut {
                 respond(&mut s, status, &out, kind, None, None, None);
