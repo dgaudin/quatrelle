@@ -35,6 +35,7 @@ fn reminders_answered_here_are_answered_on_graph() {
         uid: uid.into(),
         occurrence: nov4,
         series,
+        all_day: false,
         snooze_until,
     };
     let pim = Pim {

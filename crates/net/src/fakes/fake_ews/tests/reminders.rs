@@ -13,7 +13,7 @@ use super::*;
 const NOV4: i64 = 1_793_782_800;
 
 fn answer(uid: &str, href: &str, series: bool, snooze_until: Option<i64>) -> ReminderAnswer {
-    ReminderAnswer { calendar: "calendar".into(), href: href.into(), uid: uid.into(), occurrence: NOV4, series, snooze_until }
+    ReminderAnswer { calendar: "calendar".into(), href: href.into(), uid: uid.into(), occurrence: NOV4, series, all_day: false, snooze_until }
 }
 
 /// A mailbox whose server lists a single appointment's reminder and two of a daily series'.
@@ -142,4 +142,49 @@ fn a_server_without_reminders_keeps_the_answers_here() {
     assert_eq!(sync.answered, later.reminder_answers);
     assert_eq!(asked(), 1, "not asked again this session");
     assert!(server.data.lock().unwrap().reminders.done.is_empty());
+}
+
+/// A daily series' reminders listed as given, one answer for the series at `NOV4`.
+fn daily(listed: &[(&str, &str)], all_day: bool) -> (Vec<(String, String, String)>, Vec<(String, String, String)>, usize) {
+    let mut d = mailbox();
+    d.reminders.listed = listed.iter().map(|(id, start)| (id.to_string(), "E-series".to_string(), start.to_string())).collect();
+    let server = serve(d);
+    let c = connect(&server.url);
+    let pim = Pim { reminder_answers: vec![ReminderAnswer { all_day, ..answer("series", "E-series", true, None) }], ..Default::default() };
+    let sync = crate::ews_pim::sync(&c, &pim, NOV4 - 900).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    (d.reminders.listed.clone(), d.reminders.done.clone(), sync.answered.len())
+}
+
+/// The first dismissal reached the server but its answer was lost: told again, the occurrence's
+/// reminder isn't listed, and the next day's, exactly a day later, is not taken for it.
+#[test]
+fn a_replayed_dismiss_never_takes_the_next_days_occurrence() {
+    let (listed, done, answered) = daily(&[("E-series-5", "2026-11-05T09:00:00Z")], false);
+    assert!(done.is_empty(), "{done:?}");
+    assert_eq!(listed.len(), 1, "the next day's reminder stays");
+    assert_eq!(answered, 1, "answered, as one the server doesn't list");
+}
+
+/// Among its neighbours, an occurrence's reminder is the one at its own start.
+#[test]
+fn a_dismiss_takes_its_own_occurrence_among_neighbours() {
+    let (_, done, answered) =
+        daily(&[("E-series-3", "2026-11-03T09:00:00Z"), ("E-series-4", "2026-11-04T09:01:00Z"), ("E-series-5", "2026-11-05T09:00:00Z")], false);
+    assert_eq!(done, [("Dismiss".to_string(), "E-series-4".to_string(), String::new())]);
+    assert_eq!(answered, 1);
+}
+
+/// An all-day occurrence is kept as its local day, so the server may list it at another hour: its
+/// only candidate less than a day away is taken; with a neighbour as near, none is.
+#[test]
+fn an_all_day_dismiss_takes_its_only_candidate_within_a_day() {
+    let (_, done, _) = daily(&[("E-series-4", "2026-11-04T00:00:00Z")], true);
+    assert_eq!(done, [("Dismiss".to_string(), "E-series-4".to_string(), String::new())]);
+    let (listed, done, answered) = daily(&[("E-series-4", "2026-11-04T00:00:00Z"), ("E-series-5", "2026-11-05T00:00:00Z")], true);
+    assert!(done.is_empty(), "{done:?}");
+    assert_eq!((listed.len(), answered), (2, 1));
+    let (_, done, _) = daily(&[("E-series-5", "2026-11-05T09:00:00Z")], true);
+    assert!(done.is_empty(), "a full day away is the next occurrence: {done:?}");
 }

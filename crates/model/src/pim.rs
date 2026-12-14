@@ -485,6 +485,9 @@ pub struct ReminderAnswer {
     /// One occurrence of a series.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub series: bool,
+    /// An all-day occurrence (the server keeps its reminder at its local day, not at `occurrence`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_day: bool,
     /// Snoozed until then; `None`: dismissed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snooze_until: Option<i64>,

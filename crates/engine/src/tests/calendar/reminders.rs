@@ -215,13 +215,22 @@ fn a_dismissed_occurrence_and_a_snooze_go_to_exchange() {
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { account } if *account == id)), "the snooze: the server is told");
     let occurrence = NOW + 3600;
     let waiting = [
-        ReminderAnswer { calendar: "ews:calendar".into(), href: "I1".into(), uid: "m-1".into(), occurrence, series: true, snooze_until: None },
+        ReminderAnswer {
+            calendar: "ews:calendar".into(),
+            href: "I1".into(),
+            uid: "m-1".into(),
+            occurrence,
+            series: true,
+            all_day: false,
+            snooze_until: None,
+        },
         ReminderAnswer {
             calendar: "ews:calendar".into(),
             href: "I2".into(),
             uid: "single".into(),
             occurrence,
             series: false,
+            all_day: false,
             snooze_until: Some(s.clock.now + 300),
         },
     ];

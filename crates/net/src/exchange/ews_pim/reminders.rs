@@ -19,14 +19,32 @@ use crate::ews::{Listed, MAX_REMINDERS, check_message, reminders_listed};
 /// occurrence is kept as its local day).
 const AROUND: i64 = 86_400;
 
-/// The server's reminder for the answer: the event's own, or its series' occurrence that starts
-/// nearest the answer's, within a day.
+/// How far a series reminder's start may be from the occurrence's and still be that occurrence:
+/// the server rounds times to the minute and may shift them a little, never by a few minutes.
+const SAME_START: u64 = 300;
+
+/// The server's reminder for the answer: the event's own, or its series' occurrence, which is the
+/// one starting at the occurrence's start (give or take [`SAME_START`]). A neighbouring
+/// occurrence is never taken: a dismissal told twice (the first answer lost) must not dismiss
+/// the next day's. An all-day occurrence, kept as its local day, may be listed at another hour: it
+/// takes the one candidate less than a day away, and none when several are.
 fn pick<'a>(listed: &'a [Listed], a: &ReminderAnswer) -> Option<&'a Listed> {
-    listed
-        .iter()
-        .filter(|r| (if a.series { r.master == a.href } else { r.item == a.href }) || (!r.uid.is_empty() && r.uid == a.uid))
-        .filter(|r| r.start.abs_diff(a.occurrence) <= AROUND.unsigned_abs())
-        .min_by_key(|r| r.start.abs_diff(a.occurrence))
+    let found = listed.iter().filter(|r| (if a.series { r.master == a.href } else { r.item == a.href }) || (!r.uid.is_empty() && r.uid == a.uid));
+    if !a.series {
+        return found.filter(|r| r.start.abs_diff(a.occurrence) <= AROUND.unsigned_abs()).min_by_key(|r| r.start.abs_diff(a.occurrence));
+    }
+    let found: Vec<&Listed> = found.collect();
+    if let Some(r) = found.iter().filter(|r| r.start.abs_diff(a.occurrence) <= SAME_START).min_by_key(|r| r.start.abs_diff(a.occurrence)) {
+        return Some(r);
+    }
+    if !a.all_day {
+        return None;
+    }
+    let mut near = found.iter().filter(|r| r.start.abs_diff(a.occurrence) < AROUND.unsigned_abs());
+    match (near.next(), near.next()) {
+        (Some(r), None) => Some(r),
+        _ => None,
+    }
 }
 
 /// The reminders the server lists around `at`, from four weeks and a day before (the longest

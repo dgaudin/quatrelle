@@ -81,6 +81,7 @@ fn a_reminder_answer_graph_refuses_is_kept() {
         uid: href.into(),
         occurrence: 1_793_782_800,
         series: false,
+        all_day: false,
         snooze_until: None,
     };
     let kept = Pim { reminder_answers: vec![answer("EV-one")], ..Default::default() };

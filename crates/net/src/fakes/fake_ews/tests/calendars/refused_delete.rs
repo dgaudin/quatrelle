@@ -156,6 +156,7 @@ fn a_reminder_answer_the_server_refuses_is_kept() {
         uid: href.into(),
         occurrence: at,
         series: false,
+        all_day: false,
         snooze_until: None,
     };
     let kept = Pim { reminder_answers: vec![answer("E-one")], ..Default::default() };

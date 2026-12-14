@@ -299,6 +299,7 @@ impl Session {
                 uid: uid.to_string(),
                 occurrence,
                 series: of_series,
+                all_day: stored.event.all_day,
                 snooze_until,
             };
             // Answered again (snoozed, then dismissed): the later answer stands. Those for
