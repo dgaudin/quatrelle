@@ -319,3 +319,85 @@ fn a_refused_ticket_falls_back_to_ntlm_once_in_negocier_only() {
     let e = Client::connect_kerberos(&server.url, "vic", PASSWORD_STR, "vic@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
     assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::TicketRefused))), "{e:?}");
 }
+
+// ---- Tâche 6: the confirmation probe and Autodiscover in Kerberos.
+
+fn trust_for(server: &crate::fakes::fake_ews::Server, email: &str) -> quatrelle_model::addr::trust::Trust {
+    let acc = quatrelle_model::AccountConfig { email: email.into(), ..Default::default() };
+    quatrelle_model::addr::trust::Trust::of(&acc, &[server.url.as_str()])
+}
+
+#[test]
+fn adding_on_a_kerberos_only_server_stops_for_confirmation() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    crate::dns::TEST_SRVS
+        .lock()
+        .unwrap()
+        .push(("_kerberos._tcp.example.org".to_string(), vec![("kdc1.example.org".to_string(), 88u16), ("kdc2.example.org".to_string(), 8800u16)]));
+    let trust = trust_for(&server, "ana@example.org");
+    let p = super::super::autodiscover::kerberos_proposal("ana@example.org", "ana", Some(&server.url), &trust);
+    let p = p.expect("the server offers Negotiate");
+    assert_eq!(p.realm, "EXAMPLE.ORG");
+    assert_eq!(p.kdcs, vec!["kdc1.example.org".to_string(), "kdc2.example.org:8800".to_string()]);
+    assert_eq!(kdc.as_requests(), 0, "nothing was sent to any KDC");
+    assert!(
+        server.data.lock().unwrap().authorizations.iter().all(|a| a.is_empty()),
+        "no credential was sent: {:?}",
+        server.data.lock().unwrap().authorizations
+    );
+    crate::dns::TEST_SRVS.lock().unwrap().pop();
+}
+
+#[test]
+fn autodiscover_goes_on_in_kerberos_once_confirmed() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, k) = kerberos_server(&kdc, |_| {});
+    let trust = trust_for(&server, "ana@example.org");
+    let found = super::super::autodiscover::autodiscover_kerberos(
+        "ana@example.org",
+        "ana",
+        PASSWORD_STR,
+        Some(&server.url),
+        None,
+        &cfg(&kdc, LogonSecurity::Negotiate),
+        &trust,
+    )
+    .unwrap();
+    assert_eq!(found, server.url);
+    assert_eq!(kdc.tgs_requests(), 1, "the Autodiscover sign-in was Kerberos");
+    assert_eq!(k.seen().checked, 1);
+}
+
+#[test]
+fn a_candidate_not_trusted_gets_no_ticket() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let acc = quatrelle_model::AccountConfig { email: "ana@example.org".into(), ..Default::default() };
+    let trust = quatrelle_model::addr::trust::Trust::of(&acc, &[]);
+    let p = super::super::autodiscover::kerberos_proposal("ana@example.org", "ana", Some(&server.url), &trust);
+    assert!(p.is_none(), "127.0.0.1 is not a trusted site for example.org");
+    assert!(server.data.lock().unwrap().authorizations.is_empty(), "the untrusted candidate was not asked at all");
+    assert_eq!(kdc.as_requests(), 0);
+}
+
+#[test]
+fn no_service_name_falls_back_to_ntlm_in_negocier() {
+    // The realm doesn't know HTTP/<host>: in Négocier the sign-in falls back to NTLM.
+    let kdc = FakeKdc::start(KdcMode::UnknownService);
+    let (server, _k) = kerberos_server(&kdc, |k| k.offer_ntlm_too = true);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.ntlm_as = Some(("EXAMPLE.ORG".to_string(), "sania".to_string()));
+        d.ntlm_password = Some(PASSWORD_STR.to_string());
+    }
+    let c =
+        Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\sania", PASSWORD_STR, "sania@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate))
+            .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(kdc.tgs_requests(), 1, "the TGS was asked, and refused");
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "NTLM took the sign-in");
+    // Kerberos only: the same is a NoServiceName, never a fallback.
+    let e = Client::connect_kerberos(&server.url, "sania", PASSWORD_STR, "sania@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::NoServiceName))), "{e:?}");
+}

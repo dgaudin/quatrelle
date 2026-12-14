@@ -154,6 +154,16 @@ pub fn kerberos_name(username: &str, realm: &str) -> Result<String, KerberosProb
     if u.is_empty() { Err(KerberosProblem::NameNotInRealm) } else { Ok(format!("{u}@{realm}")) }
 }
 
+/// What a Kerberos sign-in would need for an account, asked without any credential being
+/// sent: the realm proposed for the account, and the controllers the realm's DNS names
+/// (`_kerberos._tcp.<realm>`), most preferred first, each `host` or `host:port`. The password
+/// goes to them only once the user confirms them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KerberosProposal {
+    pub realm: String,
+    pub kdcs: Vec<String>,
+}
+
 /// The realm proposed for an account: the part after `@`, or before `\`, of the login name when
 /// it has a dot, else the address's domain, in capitals. `None` when neither has one.
 pub fn proposed_realm(username: &str, email: &str) -> Option<String> {

@@ -303,15 +303,25 @@ impl Client {
             };
             let resp = match sent {
                 Ok(resp) => resp,
-                // No controller answered, in Négocier: NTLM under `Negotiate`, once (the guard
-                // keeps the next sign-ins off the controllers for a while meanwhile).
-                Err((NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc), _))
+                // No controller answered, or the server has no Kerberos name, in Négocier:
+                // NTLM under `Negotiate`, once (the guard keeps the next sign-ins off the
+                // controllers for a while meanwhile).
+                Err((e @ NetError::Kerberos(_), _))
                     if matches!(scheme, Scheme::Kerberos)
                         && !kerberos_fell_back
+                        && matches!(
+                            e,
+                            NetError::Kerberos(
+                                quatrelle_model::addr::kerberos::KerberosProblem::NoKdc
+                                    | quatrelle_model::addr::kerberos::KerberosProblem::NoServiceName
+                            )
+                        )
                         && self.kerberos.as_ref().is_some_and(|k| k.security == quatrelle_model::addr::kerberos::LogonSecurity::Negotiate) =>
                 {
                     kerberos_fell_back = true;
-                    log::info!("ews: no domain controller answered; signing in with NTLM under Negotiate instead");
+                    log::info!(
+                        "ews: no domain controller answered, or the server has no Kerberos name; signing in with NTLM under Negotiate instead"
+                    );
                     *self.scheme.borrow_mut() = Scheme::Ntlm("Negotiate");
                     continue;
                 }

@@ -234,10 +234,37 @@ pub fn mx(domain: &str) -> Vec<String> {
     r.into_iter().map(|(_, h)| h).collect()
 }
 
+/// At most this many SRV targets are kept for one name.
+pub const SRV_MAX: usize = 5;
+
 /// The best SRV target of `name` (RFC 2782: lowest priority, then highest weight); `.` means
 /// "not offered".
 pub fn srv(name: &str) -> Option<(String, u16)> {
-    let mut r: Vec<(u16, u16, u16, String)> = lookup(name, SRV)
+    srv_sorted(lookup(name, SRV)).into_iter().next()
+}
+
+/// Tests: SRV answers to give instead of the system resolver's, by name (in lower case).
+#[cfg(test)]
+pub static TEST_SRVS: std::sync::Mutex<Vec<(String, Vec<(String, u16)>)>> = std::sync::Mutex::new(Vec::new());
+
+/// Every SRV target of `name`, most preferred first (RFC 2782: lowest priority, then highest
+/// weight), at most [`SRV_MAX`]; a `.` target means "not offered" (its port is 0) and is
+/// dropped. A truncated (TC) answer's records are what is read — there is no TCP retry.
+pub fn srv_all(name: &str) -> Vec<(String, u16)> {
+    #[cfg(test)]
+    {
+        let asked = name.to_ascii_lowercase();
+        let t = TEST_SRVS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, found)) = t.iter().find(|(n, _)| *n == asked) {
+            return found.clone();
+        }
+    }
+    srv_sorted(lookup(name, SRV))
+}
+
+/// The SRV records sorted most preferred first and capped at [`SRV_MAX`].
+fn srv_sorted(records: Vec<Record>) -> Vec<(String, u16)> {
+    let mut r: Vec<(u16, u16, u16, String)> = records
         .into_iter()
         .filter_map(|r| match r {
             Record::Srv { priority, weight, port, target } => Some((priority, u16::MAX - weight, port, target)),
@@ -245,7 +272,7 @@ pub fn srv(name: &str) -> Option<(String, u16)> {
         })
         .collect();
     r.sort();
-    r.into_iter().find(|(_, _, port, t)| host_name(t) && *port != 0).map(|(_, _, port, t)| (t, port))
+    r.into_iter().filter(|(_, _, port, t)| host_name(t) && *port != 0).take(SRV_MAX).map(|(_, _, port, t)| (t, port)).collect()
 }
 
 #[cfg(test)]
@@ -431,6 +458,78 @@ mod tests {
         let ((missing, a), (other, _)) = (resolver(3), resolver(0));
         assert_eq!(lookup_at(&[missing, other], "example.org", MX), []);
         assert!(a.join().unwrap());
+    }
+
+    /// A resolver on this computer that answers one SRV query with `answers` (priority, weight,
+    /// port, target), with the TC bit set when `tc`.
+    fn srv_resolver(answers: &[(u16, u16, u16, &str)], tc: bool) -> (SocketAddr, std::thread::JoinHandle<bool>) {
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let _ = sock.set_read_timeout(Some(Duration::from_secs(10)));
+        let at = sock.local_addr().unwrap();
+        let answers: Vec<(u16, u16, u16, String)> = answers.iter().map(|(a, b, c, t)| (*a, *b, *c, t.to_string())).collect();
+        let serve = std::thread::spawn(move || {
+            let mut buf = [0u8; 512];
+            let Ok((n, from)) = sock.recv_from(&mut buf) else { return false };
+            let q = &buf[..n];
+            let mut m = q[..2].to_vec();
+            let flags: u16 = 0x8180 | if tc { 0x0200 } else { 0 };
+            m.extend(flags.to_be_bytes());
+            m.extend([0, 1, 0, u8::try_from(answers.len()).unwrap_or(255), 0, 0, 0, 0]);
+            m.extend_from_slice(&q[12..]);
+            for (priority, weight, port, target) in &answers {
+                let mut rdata = priority.to_be_bytes().to_vec();
+                rdata.extend(weight.to_be_bytes());
+                rdata.extend(port.to_be_bytes());
+                for label in target.split('.') {
+                    rdata.push(u8::try_from(label.len()).unwrap_or(0));
+                    rdata.extend(label.as_bytes());
+                }
+                rdata.push(0);
+                m.extend([0xC0, 12, 0, 33, 0, 1, 0, 0, 1, 0]);
+                m.extend(u16::try_from(rdata.len()).unwrap_or(0).to_be_bytes());
+                m.extend(rdata);
+            }
+            sock.send_to(&m, from).is_ok()
+        });
+        (at, serve)
+    }
+
+    #[test]
+    fn srv_all_sorts_and_caps() {
+        let (at, h) = srv_resolver(
+            &[
+                (10, 0, 88, "kdc-b.example.org"),
+                (0, 5, 88, "kdc-c.example.org"),
+                (0, 60, 88, "kdc-a.example.org"),
+                (0, 1, 88, "kdc-d.example.org"),
+                (0, 2, 88, "kdc-e.example.org"),
+                (0, 3, 88, "kdc-f.example.org"),
+                (0, 0, 0, "."),
+            ],
+            false,
+        );
+        let all = srv_sorted(lookup_at(&[at], "_kerberos._tcp.example.org", SRV));
+        assert_eq!(
+            all,
+            vec![
+                ("kdc-a.example.org".to_string(), 88),
+                ("kdc-c.example.org".to_string(), 88),
+                ("kdc-f.example.org".to_string(), 88),
+                ("kdc-e.example.org".to_string(), 88),
+                ("kdc-d.example.org".to_string(), 88),
+            ],
+            "lowest priority first, then highest weight, capped at {SRV_MAX}, the '.' target dropped"
+        );
+        assert!(h.join().unwrap());
+    }
+
+    #[test]
+    fn srv_all_of_a_truncated_answer() {
+        // TC set, two records in the UDP answer: they are what is read, there is no TCP retry.
+        let (at, h) = srv_resolver(&[(0, 10, 88, "kdc-a.example.org"), (0, 20, 88, "kdc-b.example.org")], true);
+        let all = srv_sorted(lookup_at(&[at], "_kerberos._tcp.example.org", SRV));
+        assert_eq!(all, vec![("kdc-b.example.org".to_string(), 88), ("kdc-a.example.org".to_string(), 88)], "highest weight first");
+        assert!(h.join().unwrap());
     }
 
     /// Each query has an id of its own, not one made from the process and the name: with the

@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! EWS: Autodiscover — a server's address found from an email address, and what its answer says about a mailbox.
 
+use quatrelle_model::addr::kerberos::{KDC_PORT, KerberosConfig, KerberosProposal, proposed_realm};
 use quatrelle_model::addr::trust::{Trust, site, url_host};
 
 use super::*;
@@ -154,6 +155,33 @@ pub fn autodiscover(email: &str, user: &str, password: &str, base: Option<&str>,
 
 /// [`autodiscover`], naming itself `agent` to the servers asked.
 pub fn autodiscover_as(email: &str, user: &str, password: &str, base: Option<&str>, agent: Option<&str>, trust: &Trust) -> Result<String> {
+    autodiscover_with(email, user, password, base, agent, None, trust)
+}
+
+/// [`autodiscover_as`], with the account's Kerberos settings: a candidate that offers
+/// `Negotiate` is signed in with Kerberos (a `NoServiceName` there passes to the next
+/// candidate, or to NTLM in Négocier, through the sign-in's own fallbacks).
+pub fn autodiscover_kerberos(
+    email: &str,
+    user: &str,
+    password: &str,
+    base: Option<&str>,
+    agent: Option<&str>,
+    kerberos: &KerberosConfig,
+    trust: &Trust,
+) -> Result<String> {
+    autodiscover_with(email, user, password, base, agent, Some(kerberos), trust)
+}
+
+fn autodiscover_with(
+    email: &str,
+    user: &str,
+    password: &str,
+    base: Option<&str>,
+    agent: Option<&str>,
+    kerberos: Option<&KerberosConfig>,
+    trust: &Trust,
+) -> Result<String> {
     // Where the first round asks instead of the address's domain (tests): `base`, or for a
     // worker's own Autodiscover the addresses a test set for this address.
     let first: Option<Vec<String>> = base.map(|b| vec![b.to_string()]);
@@ -197,7 +225,13 @@ pub fn autodiscover_as(email: &str, user: &str, password: &str, base: Option<&st
                 }
             }
             let c = match Client::new(&url, user, password, email) {
-                Ok(c) => c.with_agent(agent),
+                Ok(c) => {
+                    let c = c.with_agent(agent);
+                    match kerberos {
+                        Some(k) => c.with_kerberos(k),
+                        None => c,
+                    }
+                }
                 Err(e) => {
                     last = e;
                     continue;
@@ -303,4 +337,43 @@ pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: 
         }
     }
     Err(last)
+}
+
+/// What a Kerberos sign-in would need for this address, asked without any credential being
+/// sent: the realm proposed for the account ([`proposed_realm`]), and the controllers the
+/// realm's DNS names for `_kerberos._tcp.<realm>`, most preferred first. `Some` when a
+/// candidate answered 401 offering `Negotiate`; `None` when none did. Nothing is sent to any
+/// KDC here, and no password anywhere: the password goes to the controllers only once the
+/// user confirms them. `base`: where to ask instead of the usual addresses (tests).
+pub fn kerberos_proposal(email: &str, user: &str, base: Option<&str>, trust: &Trust) -> Option<KerberosProposal> {
+    let realm = proposed_realm(user, email)?;
+    let urls: Vec<String> = match base {
+        Some(b) => vec![b.to_string()],
+        None => autodiscover_urls(email),
+    };
+    let body = format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\
+         <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
+        esc(email)
+    );
+    for url in &urls {
+        // Only a host the account trusts is asked at all.
+        match url_host(url).map(|h| allowed(&h, trust)) {
+            Some(Ok(())) => {}
+            _ => continue,
+        }
+        let req = Request::post(url, "text/xml; charset=utf-8", body.clone().into_bytes(), MAX_ANSWER);
+        let Ok(resp) = crate::http::send(&req) else { continue };
+        if resp.status != 401 {
+            continue;
+        }
+        let headers: Vec<String> =
+            resp.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate")).map(|(_, v)| v.trim().to_string()).collect();
+        if crate::http::challenges(&headers).iter().any(|c| c.scheme.eq_ignore_ascii_case("negotiate")) {
+            let name = format!("_kerberos._tcp.{}", realm.to_ascii_lowercase());
+            let kdcs = crate::dns::srv_all(&name).into_iter().map(|(h, p)| if p == KDC_PORT { h } else { format!("{h}:{p}") }).collect();
+            return Some(KerberosProposal { realm: realm.to_string(), kdcs });
+        }
+    }
+    None
 }
