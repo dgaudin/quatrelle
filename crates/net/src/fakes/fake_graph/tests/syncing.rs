@@ -4,6 +4,7 @@
 //! Tests of a folder's sync itself: listed whole, or by what changed (delta queries).
 
 mod delta;
+mod listing;
 mod watching;
 
 use super::*;
