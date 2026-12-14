@@ -601,10 +601,11 @@ pub fn serve(data: Data) -> Server {
                     } else if target.contains("/messages?") {
                         d.saw_listing = true;
                     }
-                    if d.saw_listing && d.saw_delta {
-                        if let Some(on) = d.on_second_phase.take() {
-                            on(&mut d);
-                        }
+                    if d.saw_listing
+                        && d.saw_delta
+                        && let Some(on) = d.on_second_phase.take()
+                    {
+                        on(&mut d);
                     }
                     let (status, out, kind) = d.route(&method, &target, &body, &b);
                     // Sent (or made in a folder), and the connection closed before the answer.
