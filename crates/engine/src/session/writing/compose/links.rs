@@ -94,7 +94,7 @@ impl Session {
     /// The account's Nextcloud, signed in and asked what it offers, or why not.
     pub(super) fn cloud_account(&self, account: &str) -> Result<AccountConfig, CmdError> {
         let a = self.account(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
-        let ready = a.config.nextcloud.is_some() && a.config.nextcloud_user.is_some() && self.nextcloud_of(account).is_some_and(|n| n.caps.is_some());
+        let ready = a.config.nextcloud.is_some() && self.nextcloud_signed_in(account) && self.nextcloud_of(account).is_some_and(|n| n.caps.is_some());
         if !ready {
             return Err(CmdError::Disabled("this account isn't signed in to a Nextcloud server".into()));
         }

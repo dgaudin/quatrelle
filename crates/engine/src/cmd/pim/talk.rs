@@ -39,7 +39,7 @@ fn signed_in(s: &Session, account: &str) -> Result<AccountConfig, CmdError> {
     if config.nextcloud.is_none() {
         return Err(CmdError::Disabled("set the account's Nextcloud server in File › Info first".into()));
     }
-    if config.nextcloud_user.is_none() {
+    if !s.nextcloud_signed_in(account) {
         return Err(CmdError::Disabled("sign in to Nextcloud in File › Info first".into()));
     }
     Ok(config)

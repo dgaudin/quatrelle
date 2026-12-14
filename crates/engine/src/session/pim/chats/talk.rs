@@ -283,13 +283,13 @@ impl Session {
     /// The account's user on its Nextcloud: their own id when the server said it, the login they
     /// signed in with until then. Their messages are the ones whose author it is.
     pub fn talk_user(&self, account: &str) -> Option<&str> {
-        self.talk_chats.user_ids.get(account).map(String::as_str).or_else(|| self.account(account).and_then(|a| a.config.nextcloud_user.as_deref()))
+        self.talk_chats.user_ids.get(account).map(String::as_str).or_else(|| self.nextcloud_user(account))
     }
 
     /// Whether some account has a Nextcloud server it is signed in to: the Talk module is shown
     /// (it says why when that server can't chat).
     pub fn talk_available(&self) -> bool {
-        self.accounts.iter().any(|a| a.config.nextcloud.is_some() && a.config.nextcloud_user.is_some())
+        self.accounts.iter().any(|a| a.config.nextcloud.is_some() && self.nextcloud_signed_in(&a.config.id))
     }
 
     /// At start, and once the settings are read: a worker for each account signed in to a
@@ -307,7 +307,7 @@ impl Session {
         let mut wanted: Vec<(String, String, String)> = Vec::new();
         let (mut connected, mut without) = (0usize, 0usize);
         for a in &self.accounts {
-            let (Some(base), Some(user)) = (a.config.nextcloud.clone(), a.config.nextcloud_user.clone()) else { continue };
+            let (Some(base), Some(user)) = (a.config.nextcloud.clone(), self.nextcloud_user(&a.config.id).map(str::to_string)) else { continue };
             connected += 1;
             match self.nextcloud.accounts.get(&a.config.id).and_then(|n| n.caps.as_ref()) {
                 Some(c) if c.chat => wanted.push((a.config.id.clone(), base, user)),
@@ -320,9 +320,7 @@ impl Session {
             .running
             .keys()
             .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
-            .map(|id| {
-                (id.clone(), !self.accounts.iter().any(|a| a.config.id == *id && a.config.nextcloud.is_some() && a.config.nextcloud_user.is_some()))
-            })
+            .map(|id| (id.clone(), !self.accounts.iter().any(|a| a.config.id == *id && a.config.nextcloud.is_some() && self.nextcloud_signed_in(id))))
             .collect();
         for (account, forget) in gone {
             self.talk_chats.running.remove(&account);

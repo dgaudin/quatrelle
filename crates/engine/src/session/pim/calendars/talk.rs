@@ -32,6 +32,9 @@ pub struct NextcloudAccount {
     pub signing_out: u32,
     /// What went wrong last: the check, the sign-in, the sign-out or a Talk meeting's sign-in.
     pub error: Option<NextcloudError>,
+    /// The user's id on the server when the account's own access token (OpenID Connect) was
+    /// accepted there: the account counts as signed in without an app password.
+    pub token_user: Option<String>,
 }
 
 /// Every account's Nextcloud, by account id.
@@ -85,6 +88,18 @@ impl Session {
         self.nextcloud.accounts.get(account)
     }
 
+    /// Who the account is on its Nextcloud: the user signed in with a password in the browser,
+    /// else the one its organization's token was accepted for.
+    pub fn nextcloud_user(&self, account: &str) -> Option<&str> {
+        let a = self.account(account)?;
+        a.config.nextcloud_user.as_deref().or_else(|| self.nextcloud_of(account)?.token_user.as_deref())
+    }
+
+    /// Whether the account is signed in to its Nextcloud server, by a password or by its token.
+    pub fn nextcloud_signed_in(&self, account: &str) -> bool {
+        self.nextcloud_user(account).is_some()
+    }
+
     /// The account's Nextcloud server, as kept.
     fn nextcloud_server(&self, account: &str) -> Option<&str> {
         self.account(account)?.config.nextcloud.as_deref()
@@ -128,7 +143,7 @@ impl Session {
     pub(crate) fn talk_owner(&self, account: Option<&str>, link: &str) -> Option<AccountConfig> {
         let ids = account.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
         let on: Vec<AccountConfig> = ids.filter_map(|id| self.talk_on(id, link)).collect();
-        on.iter().find(|c| c.nextcloud_user.is_some()).or_else(|| on.first()).cloned()
+        on.iter().find(|c| self.nextcloud_signed_in(&c.id)).or_else(|| on.first()).cloned()
     }
 
     /// An event of `account`'s whose Talk meeting is followed: the user's own, its link on one of
@@ -280,7 +295,13 @@ impl Session {
         Ok(serde_json::json!({}))
     }
 
-    pub(in crate::session) fn nextcloud_checked(&mut self, account: &str, caps: Option<NextcloudCaps>, error: Option<NextcloudError>) {
+    pub(in crate::session) fn nextcloud_checked(
+        &mut self,
+        account: &str,
+        caps: Option<NextcloudCaps>,
+        error: Option<NextcloudError>,
+        token_user: Option<String>,
+    ) {
         if self.account(account).is_none() {
             return;
         }
@@ -288,6 +309,7 @@ impl Session {
         let back = caps.is_some();
         n.caps = caps;
         n.error = error;
+        n.token_user = token_user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
         self.talk_reconcile();
         if back {
             self.cloud_retry_unshares(account);
@@ -297,7 +319,7 @@ impl Session {
     /// A sign-in on `server` is over: who signed in is kept, and the server asked what it offers.
     /// Made on a server the account no longer has (another set since, none, or the account
     /// gone), nothing is kept: it is undone there.
-    pub(in crate::session) fn nextcloud_signed_in(&mut self, account: &str, server: &str, user: Option<String>, error: Option<NextcloudError>) {
+    pub(in crate::session) fn nextcloud_sign_in_done(&mut self, account: &str, server: &str, user: Option<String>, error: Option<NextcloudError>) {
         let user = user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
         if self.nextcloud_server(account) != Some(server) {
             if let (Some(user), None) = (user, &error) {
@@ -368,14 +390,27 @@ impl Session {
         }
         let ids: Vec<String> = self.accounts.iter().filter(|a| self.talk_on(&a.config.id, link).is_some()).map(|a| a.config.id.clone()).collect();
         for id in ids {
-            self.nextcloud.accounts.entry(id).or_default().error = Some(NextcloudError::SignIn);
+            self.nextcloud_lapsed(&id);
+        }
+    }
+
+    /// A Nextcloud answer says the account's sign-in is gone. If the token was what signed it in,
+    /// that is no longer counted and the server is asked once more (the network doesn't try a
+    /// refused token again, so this doesn't loop).
+    fn nextcloud_lapsed(&mut self, account: &str) {
+        let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        n.error = Some(NextcloudError::SignIn);
+        if n.token_user.take().is_some()
+            && let Some(config) = self.account(account).map(|a| a.config.clone())
+        {
+            self.jobs.push(Job::NextcloudCheck { account: config });
         }
     }
 
     pub(in crate::session) fn talk_created(&mut self, ask: u64, meeting: Option<TalkMeeting>, error: Option<NextcloudError>) {
         let Some(asked) = self.talk.asks.remove(&ask) else { return };
         if matches!(error, Some(NextcloudError::SignIn)) && self.account(&asked.account).is_some() {
-            self.nextcloud.accounts.entry(asked.account.clone()).or_default().error = Some(NextcloudError::SignIn);
+            self.nextcloud_lapsed(&asked.account);
         }
         // Only a link on the server asked is taken: nothing is ever sent to another.
         let answer = match (meeting, error) {

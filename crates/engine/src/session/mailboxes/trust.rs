@@ -60,6 +60,12 @@ impl Session {
         self.ask_trust.retain(|p| *p != pair);
         self.save_accounts()?;
         self.restart_account(&id);
+        // The site of its Nextcloud: the token it was refused for is tried there again.
+        if let Some(config) = self.account(&id).map(|a| a.config.clone())
+            && config.nextcloud.as_deref().and_then(url_host).is_some_and(|h| site_of(&h) == site)
+        {
+            self.jobs.push(Job::NextcloudCheck { account: config });
+        }
         Ok(serde_json::json!({ "account": id, "trusted": site }))
     }
 

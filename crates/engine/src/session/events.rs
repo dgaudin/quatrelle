@@ -280,8 +280,8 @@ impl Session {
             Event::WebexCreated { ask, meeting, error } => self.webex_created(ask, meeting, error),
             Event::WebexUpdated { id, meeting, error } => self.webex_updated(&id, meeting, error),
             Event::WebexDeleted { error, .. } => self.webex_deleted(error),
-            Event::NextcloudChecked { account, caps, error, .. } => self.nextcloud_checked(&account, caps, error),
-            Event::NextcloudSignedIn { account, server, user, error } => self.nextcloud_signed_in(&account, &server, user, error),
+            Event::NextcloudChecked { account, caps, error, token_user } => self.nextcloud_checked(&account, caps, error, token_user),
+            Event::NextcloudSignedIn { account, server, user, error } => self.nextcloud_sign_in_done(&account, &server, user, error),
             Event::NextcloudSignedOut { account, error } => self.nextcloud_signed_out(&account, error),
             Event::TalkCreated { ask, meeting, error } => self.talk_created(ask, meeting, error),
             Event::TalkUpdated { link, error } => self.talk_updated(&link, error),
@@ -586,7 +586,12 @@ impl Session {
                             Err(e) => self.notice(e.to_string(), true),
                         }
                     }
-                    self.jobs.push(Job::Start { account: config, password: None });
+                    let nextcloud = config.nextcloud.is_some();
+                    self.jobs.push(Job::Start { account: config.clone(), password: None });
+                    // A new sign-in is a new token: the account's Nextcloud is asked with it once.
+                    if nextcloud {
+                        self.jobs.push(Job::NextcloudCheck { account: config });
+                    }
                     match other {
                         Some(o) => self.notice_with("{who} is signed in (as {user})", &[("who", &who), ("user", &o)], false),
                         None => self.notice_with("{who} is signed in", &[("who", &who)], false),

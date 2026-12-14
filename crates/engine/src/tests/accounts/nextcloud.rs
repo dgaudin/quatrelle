@@ -316,3 +316,84 @@ fn signing_in_waits_for_the_sign_out() {
     assert_eq!(nextcloud_jobs(&mut s).len(), 1);
     done(s);
 }
+
+/// The sample with its server, the organization's token accepted there as `ana`, Talk chatting.
+fn token_signed_in(name: &str) -> Session {
+    let mut s = with_server(name);
+    let caps = NextcloudCaps { talk: true, event_rooms: true, chat: true, ..Default::default() };
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: Some("ana".into()) });
+    s
+}
+
+#[test]
+fn a_token_user_counts_as_signed_in() {
+    let mut s = with_server("nextcloud-token-user");
+    assert!(!s.nextcloud_signed_in("sample"));
+    assert_eq!(s.nextcloud_user("sample"), None);
+    assert!(matches!(s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})), Err(CmdError::Disabled(_))));
+    let mut s = token_signed_in("nextcloud-token-user-2");
+    assert!(s.nextcloud_signed_in("sample"));
+    assert_eq!(s.nextcloud_user("sample"), Some("ana"));
+    assert_eq!(config(&s).nextcloud_user, None, "nothing written to the settings");
+    assert!(s.talk_available());
+    // The Talk meeting button is on.
+    s.take_jobs();
+    s.run("talk.createMeeting", &json!({"summary": "Budget", "start": "2026-10-21T09:00"})).unwrap();
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::TalkCreate { .. })));
+    // The conversations start with that user.
+    let started: Vec<_> = s
+        .take_jobs()
+        .into_iter()
+        .chain(token_signed_in("nextcloud-token-user-3").take_jobs())
+        .filter_map(|j| match j {
+            Job::Talk { job: quatrelle_model::pim::talk::Job::Start { user, .. } } => Some(user),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(started, ["ana"]);
+    // A password sign-in's user comes first.
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("bob".into()), error: None });
+    assert_eq!(s.nextcloud_user("sample"), Some("bob"));
+    // The check that no longer says who: the token isn't counted any more.
+    let mut s = token_signed_in("nextcloud-token-user-4");
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::SignIn), token_user: None });
+    assert!(!s.nextcloud_signed_in("sample"));
+    done(s);
+}
+
+#[test]
+fn a_lapsed_token_asks_again_once() {
+    let mut s = token_signed_in("nextcloud-token-lapsed");
+    s.take_jobs();
+    let p = json!({"summary": "Budget", "start": "2026-10-21T09:00"});
+    let first = s.run("talk.createMeeting", &p).unwrap()["ask"].as_u64().unwrap();
+    let second = s.run("talk.createMeeting", &p).unwrap()["ask"].as_u64().unwrap();
+    s.take_jobs();
+    s.apply(Event::TalkCreated { ask: first, meeting: None, error: Some(NextcloudError::SignIn) });
+    assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
+    assert_eq!(s.nextcloud_user("sample"), None, "the token is no longer counted");
+    s.apply(Event::TalkCreated { ask: second, meeting: None, error: Some(NextcloudError::SignIn) });
+    assert!(nextcloud_jobs(&mut s).is_empty(), "no second check, so no loop");
+    done(s);
+}
+
+#[test]
+fn allowing_the_nextcloud_site_checks_again() {
+    let mut s = with_server("nextcloud-trust-check");
+    s.run("account.trustDomain", &json!({"account": "sample", "domain": "other.example.net"})).unwrap();
+    assert!(nextcloud_jobs(&mut s).is_empty(), "another site: nothing to check");
+    s.run("account.trustDomain", &json!({"account": "sample", "domain": "cloud.example.org"})).unwrap();
+    assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
+    done(s);
+}
+
+#[test]
+fn a_new_browser_sign_in_checks_the_nextcloud_again() {
+    let mut s = with_server("nextcloud-oidc-check");
+    s.apply(Event::SignedIn { account: "sample".into(), user: None });
+    assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
+    let mut s = sample_session("nextcloud-oidc-none");
+    s.apply(Event::SignedIn { account: "sample".into(), user: None });
+    assert!(nextcloud_jobs(&mut s).is_empty(), "no Nextcloud, nothing to check");
+    done(s);
+}
