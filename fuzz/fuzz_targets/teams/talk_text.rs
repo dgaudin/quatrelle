@@ -40,7 +40,9 @@ fuzz_target!(|data: &[u8]| {
     let runs: Vec<_> = t.body.blocks.iter().flat_map(|b| b.runs.iter()).collect();
     for run in &runs {
         if let Some(link) = &run.link {
-            assert!(link.starts_with("http://") || link.starts_with("https://") || link.starts_with("HTTP") || link.starts_with("Http"), "link {link:?}");
+            // A scheme is read in any case (RFC 3986 § 3.1): `hTtps://` is as good as `https://`.
+            let scheme = link.get(..8).unwrap_or(link).to_ascii_lowercase();
+            assert!(scheme.starts_with("http://") || scheme.starts_with("https://"), "link {link:?}");
         }
         if let Some(m) = run.mention {
             assert!(t.mentions.iter().any(|x| x.id == m), "mention {m}");

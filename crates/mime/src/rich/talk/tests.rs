@@ -94,6 +94,18 @@ fn only_web_links() {
     assert_eq!(runs(&t).iter().filter_map(|r| r.link.clone()).collect::<Vec<_>>(), vec!["https://a.example/x".to_string()]);
 }
 
+/// The fuzzer's find (talk_text, 14/12): a scheme written in mixed case is still a web link, as
+/// URLs read their scheme in any case, and nothing else slips through with it.
+#[test]
+fn a_web_link_in_mixed_case_is_still_a_web_link() {
+    let t = talk_text("Hello {mention-user1}, here is {file}.hTtps://cloud.example/call/abc123ereentio", &[], false);
+    let links: Vec<_> = runs(&t).iter().filter_map(|r| r.link.clone()).collect();
+    assert_eq!(links, vec!["hTtps://cloud.example/call/abc123ereentio".to_string()]);
+    assert!(links.iter().all(|l| l.get(..8).unwrap_or(l).to_ascii_lowercase().starts_with("https://")));
+    let t = talk_text("JaVaScRiPt:alert(1) DATA:text/html,x", &[], false);
+    assert!(runs(&t).iter().all(|r| r.link.is_none()));
+}
+
 #[test]
 fn the_text_and_the_objects_are_capped() {
     let t = talk_text(&"a".repeat(40_000), &[], false);
