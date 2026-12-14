@@ -10,7 +10,7 @@ mod kdc;
 mod negotiate;
 
 pub use kdc::{FakeKdc, KdcMode, PASSWORD_STR};
-pub use negotiate::{KerberosOnly, accept, binding_md5};
+pub use negotiate::{KerberosOnly, accept, ap_options, binding_md5};
 
 use super::*;
 

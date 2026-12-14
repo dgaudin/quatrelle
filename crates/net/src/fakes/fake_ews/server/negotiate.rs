@@ -4,7 +4,8 @@
 //! (and `NTLM` too when asked), checks the AP-REQ with the service's key through `sspi`'s
 //! server side, and checks the TLS channel binding itself with `picky-krb` (`sspi`'s acceptor
 //! does not): the MD5 of the channel bindings sits at bytes 4..20 of the authenticator's
-//! checksum (RFC 4121 §4.1.1.1). Test double only — this Kerberos is never in the product.
+//! checksum (RFC 4121 §4.1.1.1). Like MIT krb5, it refuses AP options that aren't four bytes.
+//! Test double only — this Kerberos is never in the product.
 //! Nothing secret is kept: the tokens are counted, not stored.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -104,8 +105,12 @@ fn ap_req_of(token: &[u8]) -> Result<(ApReq, PrincipalName), String> {
     Ok((ap_req, sname))
 }
 
-/// The channel binding the authenticator carries, if any: bytes 4..20 of its checksum.
-fn binding_of(ap_req: &ApReq, service_key: &[u8]) -> Result<Option<[u8; 16]>, String> {
+/// AD-AUTH-DATA-AP-OPTIONS (MS-KILE 3.2.5.8): the authorization data `sspi` puts beside a
+/// channel binding, with `KERB_AP_OPTIONS_CBT`.
+const AD_AP_OPTIONS: u8 = 143;
+
+/// The authenticator, decrypted with the session key of the ticket it comes with.
+fn authenticator_of(ap_req: &ApReq, service_key: &[u8]) -> Result<Authenticator, String> {
     let ticket_enc = &ap_req.0.ticket.0.0.enc_part.0;
     let cipher = CipherSuite::try_from(ticket_enc.etype.0.0.as_slice()).map_err(|e| e.to_string())?.cipher();
     let encoded = cipher.decrypt(service_key, TICKET_REP, &ticket_enc.cipher.0.0).map_err(|e| format!("ticket: {e}"))?;
@@ -114,9 +119,36 @@ fn binding_of(ap_req: &ApReq, service_key: &[u8]) -> Result<Option<[u8; 16]>, St
     let auth_enc = &ap_req.0.authenticator.0;
     let cipher = CipherSuite::try_from(auth_enc.etype.0.0.as_slice()).map_err(|e| e.to_string())?.cipher();
     let encoded = cipher.decrypt(&session_key, AP_REQ_AUTHENTICATOR, &auth_enc.cipher.0.0).map_err(|e| format!("authenticator: {e}"))?;
-    let authenticator: Authenticator = picky_asn1_der::from_bytes(&encoded).map_err(|e| format!("authenticator: {e}"))?;
-    let cksum = authenticator.0.cksum.0.map(|c| c.0.checksum.0.0);
-    Ok(cksum.and_then(|v| <[u8; 16]>::try_from(v.get(4..20)?).ok()))
+    picky_asn1_der::from_bytes(&encoded).map_err(|e| format!("authenticator: {e}"))
+}
+
+/// The channel binding the authenticator carries, if any: bytes 4..20 of its checksum.
+fn binding_of(authenticator: &Authenticator) -> Option<[u8; 16]> {
+    let cksum = authenticator.0.cksum.0.as_ref().map(|c| &c.0.checksum.0.0)?;
+    <[u8; 16]>::try_from(cksum.get(4..20)?).ok()
+}
+
+/// The authenticator's AP options as MIT krb5 reads them (`check_cbt`): an
+/// AD-AUTH-DATA-AP-OPTIONS element is one 32-bit little-endian integer, and any other length
+/// is refused (`KRB5KRB_AP_ERR_MSG_TYPE`, « Invalid message type »). `None` without one.
+fn ap_options_of(authenticator: &Authenticator) -> Result<Option<u32>, String> {
+    let Some(data) = authenticator.0.authorization_data.0.as_ref() else { return Ok(None) };
+    // The type is a DER integer: 143 is `00 8f`.
+    let is_ap_options = |ty: &[u8]| ty.iter().skip_while(|b| **b == 0).eq([AD_AP_OPTIONS].iter());
+    let found: Vec<&Vec<u8>> = data.0.0.iter().filter(|ad| is_ap_options(&ad.ad_type.0.0)).map(|ad| &ad.ad_data.0.0).collect();
+    match found.as_slice() {
+        [] => Ok(None),
+        [one] => <[u8; 4]>::try_from(one.as_slice())
+            .map(|b| Some(u32::from_le_bytes(b)))
+            .map_err(|_| format!("Invalid message type: AD-AUTH-DATA-AP-OPTIONS on {} bytes, not 4", one.len())),
+        _ => Err("Invalid message type: more than one AD-AUTH-DATA-AP-OPTIONS".to_string()),
+    }
+}
+
+/// The AP options a `Negotiate` token's authenticator carries, read as MIT krb5 reads them.
+pub fn ap_options(k: &KerberosOnly, token: &[u8]) -> Result<Option<u32>, String> {
+    let (ap_req, _) = ap_req_of(token)?;
+    ap_options_of(&authenticator_of(&ap_req, &k.service_key)?)
 }
 
 fn principal(name_type: u8, parts: &[String]) -> Result<PrincipalName, String> {
@@ -140,8 +172,17 @@ pub fn accept(k: &KerberosOnly, token: &[u8]) -> Result<Vec<u8>, String> {
         return Err("the server refuses the ticket".to_string());
     }
     let (ap_req, sname) = ap_req_of(token)?;
+    // MIT's acceptor refuses AP options it can't read, whether or not it checks the binding.
+    // An authenticator that doesn't decrypt is left to `sspi`'s acceptor below, as before.
+    let authenticator = authenticator_of(&ap_req, &k.service_key);
+    if let Ok(a) = &authenticator
+        && let Err(e) = ap_options_of(a)
+    {
+        k.seen.lock().unwrap().refused += 1;
+        return Err(e);
+    }
     if let Some(expected) = k.expected_binding {
-        let got = binding_of(&ap_req, &k.service_key)?;
+        let got = binding_of(&authenticator?);
         if got != Some(expected) {
             k.seen.lock().unwrap().refused += 1;
             return Err("the channel binding is wrong".to_string());

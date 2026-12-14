@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::exchange::kerberos::{KdcClient, KerberosContext};
-use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, accept, binding_md5, serve, serve_on};
+use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, accept, ap_options, binding_md5, serve, serve_on};
 use quatrelle_model::addr::kerberos::{KerberosConfig, KerberosProblem, LogonSecurity};
 use std::time::Duration;
 
@@ -113,6 +113,24 @@ fn the_right_channel_binding_is_accepted_and_a_wrong_one_is_not() {
     assert!(accept(&k, &token2).is_err(), "the wrong binding is refused");
     assert_eq!(k.seen().checked, 1);
     assert_eq!(k.seen().refused, 1);
+}
+
+#[test]
+fn a_token_with_a_binding_carries_its_ap_options_on_four_bytes_as_mit_reads_them() {
+    // Beside a channel binding, `sspi` puts KERB_AP_OPTIONS_CBT in the authenticator. MIT krb5
+    // (gromox, among others) refuses it on any length but four bytes (« Invalid message type »):
+    // picky-krb 0.13.3 wrote two, and every such ticket was refused (vendor/picky-krb/PATCHES.md).
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let c = KdcClient::new(vec![("127.0.0.1".to_string(), kdc.port())]).with_timeouts(Duration::from_millis(500), Duration::from_millis(800));
+    let k = KerberosOnly::new(kdc.service_key());
+    let mut ctx = KerberosContext::new("ana@EXAMPLE.ORG", PASSWORD_STR, "mail.example.org", &c).unwrap();
+    let token = ctx.first_token(&c, Some(b"tls-server-end-point: the connection's own")).unwrap();
+    assert_eq!(ap_options(&k, &token), Ok(Some(0x4000)), "KERB_AP_OPTIONS_CBT, as a 32-bit little-endian integer");
+    accept(&k, &token).expect("an MIT-like acceptor takes it");
+    // Without a binding, no AP options at all.
+    let mut ctx2 = KerberosContext::new("ana@EXAMPLE.ORG", PASSWORD_STR, "mail.example.org", &c).unwrap();
+    let token2 = ctx2.first_token(&c, None).unwrap();
+    assert_eq!(ap_options(&k, &token2), Ok(None));
 }
 
 #[test]
