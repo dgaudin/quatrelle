@@ -83,7 +83,10 @@ impl KerberosContext {
     /// port), `kdc` the connection's KDC client — its first confirmed controller is given to
     /// `sspi` as the KDC URL, so it doesn't look for the realm itself.
     pub fn new(name: &str, password: &str, host: &str, kdc: &KdcClient) -> Result<Self, NetError> {
-        let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
+        // The host as given, whole: an IPv6 literal (`2001:db8::1`, brackets stripped by
+        // `host_of`) is one name, not cut at its first `:` — the SPN of an address is
+        // `HTTP/<the address>`, without a port.
+        let host = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
         let target = format!("HTTP/{host}");
         let kerberos = sspi::KerberosConfig::new_with_kdc_url(&kdc.kdc_url(), COMPUTER.to_string());
         let config = NegotiateConfig::new(Box::new(kerberos), Some("kerberos,!ntlm".to_string()), COMPUTER.to_string());
@@ -165,14 +168,16 @@ impl KerberosContext {
         if !seen.reached {
             return KerberosFailure::Unreachable;
         }
-        match seen.error.map(|e| e.code) {
-            Some(24) | Some(31) => KerberosFailure::PasswordRefused,
-            Some(18) | Some(23) => KerberosFailure::Problem(KerberosProblem::AccountLocked),
-            Some(6) => KerberosFailure::Problem(KerberosProblem::UnknownUser),
-            Some(7) => KerberosFailure::Problem(KerberosProblem::NoServiceName),
-            Some(14) => KerberosFailure::Problem(KerberosProblem::Rc4Only),
-            Some(37) => KerberosFailure::Problem(KerberosProblem::Skew),
-            Some(68) => KerberosFailure::Problem(KerberosProblem::OtherRealm),
+        match seen.error.map(|e| (e.code, e.from_tgs)) {
+            Some((24, _)) | Some((31, _)) => KerberosFailure::PasswordRefused,
+            Some((18, _)) | Some((23, _)) => KerberosFailure::Problem(KerberosProblem::AccountLocked),
+            // `KDC_ERR_S_PRINCIPAL_UNKNOWN` in the AS: the user is unknown; in the TGS: the
+            // service (`HTTP/<host>`) is — the realm has no Kerberos name for the server.
+            Some((6, true)) | Some((7, _)) => KerberosFailure::Problem(KerberosProblem::NoServiceName),
+            Some((6, false)) => KerberosFailure::Problem(KerberosProblem::UnknownUser),
+            Some((14, _)) => KerberosFailure::Problem(KerberosProblem::Rc4Only),
+            Some((37, _)) => KerberosFailure::Problem(KerberosProblem::Skew),
+            Some((68, _)) => KerberosFailure::Problem(KerberosProblem::OtherRealm),
             _ => KerberosFailure::Problem(KerberosProblem::BadAnswer),
         }
     }
@@ -186,13 +191,24 @@ impl KerberosContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fakes::fake_ews::{FakeKdc, KdcMode};
+    use crate::fakes::fake_ews::{FakeKdc, KdcMode, PASSWORD_STR};
     use picky_asn1::restricted_string::IA5String;
     use picky_asn1::wrapper::{Asn1SequenceOf, ExplicitContextTag0, ExplicitContextTag1, IntegerAsn1};
     use picky_krb::data_types::{KerberosStringAsn1, PrincipalName};
     use std::time::Duration;
 
     const HOST: &str = "mail.example.org";
+
+    #[test]
+    fn an_ipv6_host_is_one_spn_not_a_truncation() {
+        let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+        let c = client(&kdc);
+        // `host_of` strips the URL's brackets; the SPN is `HTTP/<the whole address>`.
+        let ctx = KerberosContext::new("ana@EXAMPLE.ORG", PASSWORD_STR, "2001:db8::1", &c).unwrap();
+        assert_eq!(ctx.target, "HTTP/2001:db8::1");
+        let ctx = KerberosContext::new("ana@EXAMPLE.ORG", PASSWORD_STR, "[2001:db8::1]", &c).unwrap();
+        assert_eq!(ctx.target, "HTTP/2001:db8::1", "brackets are stripped too");
+    }
 
     fn client(kdc: &FakeKdc) -> KdcClient {
         KdcClient::new(vec![("127.0.0.1".to_string(), kdc.port())]).with_timeouts(Duration::from_millis(500), Duration::from_millis(800))

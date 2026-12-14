@@ -3561,3 +3561,4 @@ kind	Home	住家
 	This computer's clock and the realm's differ by more than five minutes.	此電腦的時鐘與 realm 的時鐘相差超過五分鐘。
 	Use these	使用這些
 	kerberos: {error}	kerberos：{error}
+	This server may want Kerberos: set the logon security in the account.	此伺服器可能需要 Kerberos：請在帳戶中設定登入安全性。

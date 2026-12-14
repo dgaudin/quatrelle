@@ -3555,3 +3555,4 @@ kind	Home	المنزل
 	This computer's clock and the realm's differ by more than five minutes.	ساعة هذا الجهاز وساعة النطاق تختلفان بأكثر من خمس دقائق.
 	Use these	استخدام هذه
 	kerberos: {error}	kerberos‏: {error}
+	This server may want Kerberos: set the logon security in the account.	قد يريد هذا الخادم Kerberos: عيّن أمان تسجيل الدخول في الحساب.

@@ -3547,3 +3547,4 @@ kind	Home	בית
 	This computer's clock and the realm's differ by more than five minutes.	השעון של מחשב זה與 של ה־realm נבדלים ביותר מחמש דקות.
 	Use these	השתמש באלה
 	kerberos: {error}	kerberos‏: {error}
+	This server may want Kerberos: set the logon security in the account.	ייתכן שהשרת הזה מבקש Kerberos: הגדירו את אבטחת ההתחברות בחשבון.

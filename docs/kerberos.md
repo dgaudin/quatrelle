@@ -4,10 +4,13 @@ An Exchange account can sign in with Kerberos under HTTP `Negotiate` instead of 
 Basic. The account's « logon security » (File › Accounts, an EWS account) chooses:
 
 - **Négocier** (the default): Kerberos first; when it can't be tried (no controller answered,
-  the server has no Kerberos name, the ticket refused), NTLM under `Negotiate`, once.
+  the server has no Kerberos name, the user unknown, the clock skew over five minutes, the
+  ticket refused), NTLM under `Negotiate`, once.
 - **Kerberos only**: Kerberos, never a fallback; an incomplete setting is refused at the
   challenge with `Incomplete`.
-- **NTLM or Basic**: today's behaviour, no Kerberos settings kept.
+- **NTLM or Basic**: today's behaviour — the realm and the controllers are kept as they are,
+  so going back to Négocier asks for nothing again. On a server that offers only `Negotiate`
+  and refuses NTLM, the account is told the server may want Kerberos (§4.5's advice).
 
 The realm and the domain controllers are set beside the choice. « Find the domain controllers »
 (`account.findKdcs`) asks the Autodiscover candidates — reading only their 401 — and the realm's
@@ -39,7 +42,8 @@ problem (`UnknownUser`, `Skew`, `AccountLocked`, `NoServiceName`, `Rc4Only`, `Ot
 
 For the whole run, per principal name (so the requests', Autodiscover's and the notifications'
 clients share it): a password the realm refused once is not sent again — not to the KDC, nor to
-the server as NTLM, each refusal counting toward locking the account. Only a keyed fingerprint
+the server as NTLM, whether the 401 offered `Negotiate` or only `NTLM` (§4.4), each refusal
+counting toward locking the account. Only a keyed fingerprint
 of (principal, password) is kept, never either, so a new password (`account.setPassword`) lifts
 the refusal by itself. Controllers that went unanswered are left alone for ten minutes: NTLM in
 Négocier, `NoKdc` in Kerberos only.
@@ -72,5 +76,8 @@ The fake KDC (`crates/net/src/fakes/fake_ews/server/kdc.rs`, `picky-krb`, test-o
 fake EWS's Kerberos-only mode (`server/negotiate.rs`, `sspi`'s server side plus the channel
 binding checked itself): the round trip, the kept connection not going back to the KDC, the
 ticket's host, binding and AP-REP refusals, redirects, NTLM accounts unchanged, the incomplete
-Kerberos-only refusal, the guard's refusals and lifts, the probe, Autodiscover in Kerberos, the
-worker's sign-in, and no secret in the log. Not yet confirmed on a real domain (gaps.md #28).
+Kerberos-only refusal, the guard's refusals and lifts across the three clients (requests,
+Autodiscover, notifications) and on an NTLM-only offer, the fallback on an unknown user and on a
+clock skew, the §4.5 advice, an IPv6 controller and server end to end, the probe, Autodiscover in
+Kerberos, the worker's sign-in, and no secret in the log. Not yet confirmed on a real domain
+(gaps.md #28).

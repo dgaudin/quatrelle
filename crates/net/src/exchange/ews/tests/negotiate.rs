@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::exchange::kerberos::{KdcClient, KerberosContext};
-use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, accept, binding_md5, serve};
+use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, accept, binding_md5, serve, serve_on};
 use quatrelle_model::addr::kerberos::{KerberosConfig, KerberosProblem, LogonSecurity};
 use std::time::Duration;
 
@@ -232,17 +232,48 @@ fn cfg_dead(security: LogonSecurity) -> KerberosConfig {
 }
 
 #[test]
-fn a_refused_password_is_sent_once_for_the_whole_account() {
+fn a_refused_password_goes_out_once_for_the_whole_account() {
     let kdc = FakeKdc::start(KdcMode::RefusePreauth);
     let (server, _k) = kerberos_server(&kdc, |_| {});
-    // Three clients of the account (the requests', Autodiscover's, the notifications'): each is
-    // an Auth, and the password went to the KDC once only.
-    for _ in 0..3 {
-        let e = Client::connect_kerberos(&server.url, "mia", PASSWORD_STR, "mia@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
-        assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
-    }
+    let trust = trust_for(&server, "mia@example.org");
+    let kcfg = cfg(&kdc, LogonSecurity::Kerberos);
+    // The requests' client: the AS pair, the realm refuses, the guard is set.
+    let e = Client::connect_kerberos(&server.url, "mia", PASSWORD_STR, "mia@example.org", None, &kcfg).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
     assert_eq!(kdc.as_requests(), 2, "the AS pair of the first client only");
-    assert_eq!(server.data.lock().unwrap().handshakes, 0, "no NTLM was tried with the refused password");
+    // The Autodiscover client: an Auth without anything being sent.
+    let e = super::super::autodiscover::autodiscover_kerberos("mia@example.org", "mia", PASSWORD_STR, Some(&server.url), None, &kcfg, &trust).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    // The notifications' client: the same, on a stream of its own.
+    let c = Client::new(&server.url, "mia", PASSWORD_STR, "mia@example.org").unwrap().with_kerberos(&kcfg);
+    let conn = crate::http::Conn::open(&server.url).unwrap();
+    let e = super::super::requests::stream_token(&c, &conn).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    assert_eq!(kdc.as_requests(), 2, "the password went to the KDC once only, for the whole account");
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.handshakes, 0, "no NTLM was tried with the refused password");
+    assert!(d.authorizations.iter().all(|a| a.is_empty()), "no credential was sent to the server: {:?}", d.authorizations);
+}
+
+#[test]
+fn an_ntlm_only_server_gets_no_password_the_domain_refused() {
+    // §4.4: while the guard's flag is up, no request goes out with the refused password — not
+    // to the KDC, not as NTLM. A server that offers NTLM alone must not get it either.
+    let kdc = FakeKdc::start(KdcMode::RefusePreauth);
+    let (kerb_server, _k) = kerberos_server(&kdc, |_| {});
+    let e = Client::connect_kerberos(&kerb_server.url, "oli", PASSWORD_STR, "oli@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    assert_eq!(kdc.as_requests(), 2);
+    // The same account on a server that offers only NTLM: an Auth, and no NTLM handshake.
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let ntlm_server = serve(d);
+    let e = Client::connect_kerberos(&ntlm_server.url, "oli", PASSWORD_STR, "oli@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate)).err();
+    assert!(matches!(e, Some(NetError::Auth(_))), "{e:?}");
+    assert_eq!(kdc.as_requests(), 2, "the KDC was not asked again");
+    let nd = ntlm_server.data.lock().unwrap();
+    assert_eq!(nd.handshakes, 0, "no NTLM was sent with the refused password");
+    assert!(nd.authorizations.iter().all(|a| a.is_empty()), "{:?}", nd.authorizations);
 }
 
 #[test]
@@ -400,4 +431,77 @@ fn no_service_name_falls_back_to_ntlm_in_negocier() {
     // Kerberos only: the same is a NoServiceName, never a fallback.
     let e = Client::connect_kerberos(&server.url, "sania", PASSWORD_STR, "sania@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
     assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::NoServiceName))), "{e:?}");
+}
+
+// ---- §4.4: the Négocier fallback also covers an unknown user and a clock skew.
+
+#[test]
+fn an_unknown_user_falls_back_to_ntlm_in_negocier() {
+    let kdc = FakeKdc::start(KdcMode::UnknownClient);
+    let (server, _k) = kerberos_server(&kdc, |k| k.offer_ntlm_too = true);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.ntlm_as = Some(("EXAMPLE.ORG".to_string(), "paz".to_string()));
+        d.ntlm_password = Some(PASSWORD_STR.to_string());
+    }
+    let c = Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\paz", PASSWORD_STR, "paz@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate))
+        .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "NTLM took the sign-in");
+    // Kerberos only: the same is an UnknownUser, never a fallback.
+    let e = Client::connect_kerberos(&server.url, "quim", PASSWORD_STR, "quim@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::UnknownUser))), "{e:?}");
+}
+
+#[test]
+fn a_clock_skew_falls_back_to_ntlm_in_negocier() {
+    let kdc = FakeKdc::start(KdcMode::Skew);
+    let (server, _k) = kerberos_server(&kdc, |k| k.offer_ntlm_too = true);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.ntlm_as = Some(("EXAMPLE.ORG".to_string(), "rex".to_string()));
+        d.ntlm_password = Some(PASSWORD_STR.to_string());
+    }
+    let c = Client::connect_kerberos(&server.url, "EXAMPLE.ORG\\rex", PASSWORD_STR, "rex@example.org", None, &cfg(&kdc, LogonSecurity::Negotiate))
+        .unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(server.data.lock().unwrap().handshakes, 1, "NTLM took the sign-in");
+    // Kerberos only: Skew, never a fallback.
+    let e = Client::connect_kerberos(&server.url, "sol", PASSWORD_STR, "sol@example.org", None, &cfg(&kdc, LogonSecurity::Kerberos)).err();
+    assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::Skew))), "{e:?}");
+}
+
+// ---- IPv6: a controller and a server on an IPv6 literal work end to end.
+
+#[test]
+fn an_ipv6_server_and_controller_sign_in_whole() {
+    let kdc = FakeKdc::start_on_serving_any_service("[::1]:0", KdcMode::Normal);
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.kerberos = Some(KerberosOnly::new(kdc.service_key()));
+    let server = serve_on(d, "[::1]:0");
+    assert!(server.url.starts_with("http://[::1]:"), "the URL carries the brackets: {}", server.url);
+    let kcfg = KerberosConfig { security: LogonSecurity::Negotiate, realm: REALM.into(), kdcs: vec![format!("[::1]:{}", kdc.port())] };
+    let c = Client::connect_kerberos(&server.url, "ana", PASSWORD_STR, "ana@example.org", None, &kcfg).unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(kdc.as_requests(), 2, "the AS pair went to the [::1] controller");
+    assert_eq!(kdc.tgs_requests(), 1);
+    assert_eq!(kdc.tgs_snames(), vec!["HTTP/::1".to_string()], "the SPN is the whole IPv6 address, no port, no truncation");
+}
+
+// ---- §4.5: an NTLM account on a server that offers only Negotiate is told it may want Kerberos.
+
+#[test]
+fn an_ntlm_account_on_a_negotiate_only_server_is_told_it_may_want_kerberos() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |k| k.refuse_ntlm = true);
+    // No Kerberos settings on the account (NTLM): the server offers only Negotiate and refuses
+    // NTLM even under the Negotiate name.
+    let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
+    let e = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "quinn@contoso.example").err();
+    match e {
+        Some(NetError::Auth(m)) => assert!(m.contains("may want Kerberos"), "{m}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(kdc.as_requests(), 0, "no KDC was contacted");
 }

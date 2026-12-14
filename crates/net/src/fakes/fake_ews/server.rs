@@ -65,10 +65,18 @@ pub fn serve(data: Data) -> Server {
     serve_at(data, "127.0.0.1:0")
 }
 
+/// Start the server on an address of its own (an IPv6 loopback for the IPv6 tests).
+pub fn serve_on(data: Data, at: &str) -> Server {
+    serve_at(data, at)
+}
+
 /// Start the server on an address of its own.
 pub(super) fn serve_at(data: Data, at: &str) -> Server {
     let l = TcpListener::bind(at).unwrap();
-    let url = format!("http://127.0.0.1:{}/EWS/Exchange.asmx", l.local_addr().unwrap().port());
+    let a = l.local_addr().unwrap();
+    // An IPv6 literal is written in brackets in a URL.
+    let host = if a.is_ipv6() { format!("[{}]", a.ip()) } else { a.ip().to_string() };
+    let url = format!("http://{host}:{}/EWS/Exchange.asmx", a.port());
     let mut data = data;
     data.url = url.clone();
     let data = Arc::new(Mutex::new(data));
@@ -219,6 +227,12 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                 // NTLM sent under the name `Negotiate` (a Négocier account's fallback): not a
                 // Kerberos token — it goes to the NTLM sign-in below, like `NTLM …`.
                 let ntlm_in_negotiate = token.as_ref().is_some_and(|t| t.starts_with(b"NTLMSSP\0"));
+                if !signed_in && ntlm_in_negotiate && k.refuse_ntlm {
+                    // This server wants Kerberos only: NTLM is refused even under Negotiate.
+                    let hs: Vec<(&str, String)> = k.challenges().iter().map(|c| ("WWW-Authenticate", c.clone())).collect();
+                    respond(&mut s, chunked, 401, &hs, b"Sign in");
+                    continue;
+                }
                 if !signed_in && !ntlm_in_negotiate {
                     match token {
                         Some(t) => match negotiate::accept(k, &t) {

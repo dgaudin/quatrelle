@@ -3548,3 +3548,4 @@ kind	Home	Privé
 	This computer's clock and the realm's differ by more than five minutes.	De klok van deze computer en die van het realm lopen meer dan vijf minuten uiteen.
 	Use these	Deze gebruiken
 	kerberos: {error}	kerberos: {error}
+	This server may want Kerberos: set the logon security in the account.	Deze server wil mogelijk Kerberos: stel de aanmeldingsbeveiliging in bij het account.

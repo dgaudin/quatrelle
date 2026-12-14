@@ -3551,3 +3551,4 @@ kind	Home	Домашний
 	This computer's clock and the realm's differ by more than five minutes.	Часы этого компьютера и realm различаются более чем на пять минут.
 	Use these	Использовать эти
 	kerberos: {error}	kerberos: {error}
+	This server may want Kerberos: set the logon security in the account.	Возможно, этому серверу нужен Kerberos: задайте безопасность входа в учётной записи.

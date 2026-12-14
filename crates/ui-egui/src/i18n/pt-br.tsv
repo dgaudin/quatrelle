@@ -3549,3 +3549,4 @@ kind	Home	Residencial
 	This computer's clock and the realm's differ by more than five minutes.	O relógio deste computador e o do realm diferem em mais de cinco minutos.
 	Use these	Usar estes
 	kerberos: {error}	kerberos: {error}
+	This server may want Kerberos: set the logon security in the account.	Este servidor pode querer Kerberos: defina a segurança de logon na conta.

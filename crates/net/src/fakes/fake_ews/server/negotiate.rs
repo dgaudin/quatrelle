@@ -46,6 +46,9 @@ pub struct KerberosOnly {
     pub wrong_ap_rep: bool,
     /// The 401 also offers `NTLM`, so a Négocier account may fall back to it.
     pub offer_ntlm_too: bool,
+    /// NTLM is refused even under the `Negotiate` name (a server that wants Kerberos only):
+    /// 401 again, offering `Negotiate` alone.
+    pub refuse_ntlm: bool,
     /// The channel binding the server expects (the MD5 of the `SEC_CHANNEL_BINDINGS` whose
     /// application data is the TLS `tls-server-end-point`), when there is one: plain HTTP
     /// has none.
@@ -61,6 +64,7 @@ impl KerberosOnly {
             refuse_ticket: false,
             wrong_ap_rep: false,
             offer_ntlm_too: false,
+            refuse_ntlm: false,
             expected_binding: None,
             seen: Arc::new(Mutex::new(KerbSeen::default())),
         }

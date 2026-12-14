@@ -47,7 +47,8 @@ fn kerberos_fields_are_saved_and_checked() {
     assert_eq!(k.realm, "EXAMPLE.ORG");
     assert_eq!(k.kdcs, vec!["kdc1.example.org".to_string(), "kdc2.example.org:8800".to_string()]);
     assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }]));
-    // Changed: the security alone, then NTLM clears the settings.
+    // Changed: the security alone keeps the rest; NTLM keeps the realm and controllers too, so
+    // the account can go back to Négocier without typing them again.
     s.run("account.update", &json!({"account": id, "logonSecurity": "kerberos"})).unwrap();
     let k = s.account(&id).unwrap().config.kerberos.clone().unwrap();
     assert_eq!(k.security, LogonSecurity::Kerberos);
@@ -55,7 +56,17 @@ fn kerberos_fields_are_saved_and_checked() {
     s.run("account.update", &json!({"account": id, "kerberosKdcs": ["kdc3.example.org"]})).unwrap();
     assert_eq!(s.account(&id).unwrap().config.kerberos.as_ref().unwrap().kdcs, vec!["kdc3.example.org".to_string()]);
     s.run("account.update", &json!({"account": id, "logonSecurity": "ntlm"})).unwrap();
-    assert!(s.account(&id).unwrap().config.kerberos.is_none(), "NTLM keeps no Kerberos settings");
+    let k = s.account(&id).unwrap().config.kerberos.clone().expect("NTLM keeps the realm and controllers");
+    assert_eq!(k.security, LogonSecurity::Ntlm);
+    assert_eq!(k.realm, "EXAMPLE.ORG");
+    assert_eq!(k.kdcs, vec!["kdc3.example.org".to_string()]);
+    // Back to Négocier: nothing to type again.
+    s.run("account.update", &json!({"account": id, "logonSecurity": "negotiate"})).unwrap();
+    let k = s.account(&id).unwrap().config.kerberos.clone().unwrap();
+    assert_eq!((k.security, k.realm.as_str()), (LogonSecurity::Negotiate, "EXAMPLE.ORG"));
+    // A null clears the settings for good.
+    s.run("account.update", &json!({"account": id, "logonSecurity": Value::Null})).unwrap();
+    assert!(s.account(&id).unwrap().config.kerberos.is_none(), "a null clears the settings");
     s.take_jobs();
     let root = s.store.as_ref().unwrap().root().to_path_buf();
     let _ = std::fs::remove_dir_all(root);

@@ -102,8 +102,18 @@ impl FakeKdc {
         Self::start_serving(mode, true)
     }
 
+    /// Start the fake on an address of its own (an IPv6 loopback for the IPv6 tests), issuing a
+    /// ticket for any service name asked.
+    pub fn start_on_serving_any_service(at: &str, mode: KdcMode) -> FakeKdc {
+        Self::start_serving_on(at, mode, true)
+    }
+
     fn start_serving(mode: KdcMode, any_service: bool) -> FakeKdc {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        Self::start_serving_on("127.0.0.1:0", mode, any_service)
+    }
+
+    fn start_serving_on(at: &str, mode: KdcMode, any_service: bool) -> FakeKdc {
+        let l = TcpListener::bind(at).unwrap();
         let port = l.local_addr().unwrap().port();
         let kdc = FakeKdc {
             port,

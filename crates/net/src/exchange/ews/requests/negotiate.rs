@@ -36,11 +36,20 @@ pub(super) fn kerberos_wanted<'a>(kerberos: Option<&'a KerberosConfig>, user: &s
 /// guard decides before: a password the realm refused is an `Auth` without anything being sent,
 /// and controllers that went unanswered lately are left alone for
 /// [`guard::UNREACHABLE_FOR`] — NTLM in Négocier, `NoKdc` in Kerberos only.
+/// The guard's answer when the realm refused this name with this password earlier in the run:
+/// an `Auth`, and nothing is sent with it — not to the KDC, not to the server as NTLM (§4.4).
+/// Every client of the account (the requests', Autodiscover's, the notifications') asks first.
+pub(super) fn refused_auth(kerberos: Option<&KerberosConfig>, user: &str, password: &str) -> Option<NetError> {
+    let k = kerberos_wanted(kerberos, user)?;
+    let name = kerberos_name(user, &k.realm).ok()?;
+    guard::refused(&name, password).then(|| NetError::Auth("the domain refused the user name or password".into()))
+}
+
 pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str, password: &str) -> std::result::Result<Scheme, NetError> {
     if let Some(k) = kerberos_wanted(kerberos, user) {
         let name = kerberos_name(user, &k.realm).unwrap_or_default();
-        if guard::refused(&name, password) {
-            return Err(NetError::Auth("the domain refused the user name or password".into()));
+        if let Some(e) = refused_auth(kerberos, user, password) {
+            return Err(e);
         }
         if guard::unreachable_lately(&name) {
             return match k.security {
@@ -73,6 +82,13 @@ fn note_failure(name: &str, password: &str, f: KerberosFailure) {
     }
 }
 
+/// A Kerberos failure noted to the guard, as the error it becomes: the requests' and the
+/// notifications' paths both go through here, so a refused password is never sent again.
+pub(crate) fn note_and_error(name: &str, password: &str, f: KerberosFailure) -> NetError {
+    note_failure(name, password, f);
+    failure_error(f)
+}
+
 /// An NTLM sign-in of an account with Kerberos settings was refused: the password is not sent
 /// to the KDC either then.
 pub(crate) fn note_ntlm_refusal(kerberos: Option<&KerberosConfig>, user: &str, password: &str) {
@@ -83,9 +99,11 @@ pub(crate) fn note_ntlm_refusal(kerberos: Option<&KerberosConfig>, user: &str, p
     }
 }
 
-/// The host of `url`, in lower case, without a port: the `HTTP/<host>` of the service ticket.
+/// The host of `url`, in lower case, without a port or brackets: the `HTTP/<host>` of the
+/// service ticket. An IPv6 literal stays whole (`2001:db8::1`, not `2001`) — `Url::host` is
+/// already the authority's host alone, brackets stripped.
 pub(super) fn host_of(url: &str) -> String {
-    crate::http::Url::parse(url).map(|u| u.host).unwrap_or_default().split(':').next().unwrap_or_default().to_ascii_lowercase()
+    crate::http::Url::parse(url).map(|u| u.host).unwrap_or_default()
 }
 
 impl Client {
@@ -156,12 +174,21 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
         return Err(NetError::Protocol("no Kerberos settings on this account".into()));
     };
     let name = kerberos_name(&c.user, &k.realm).map_err(NetError::Kerberos)?;
+    // The guard covers the notifications too (§4.4): a password the realm refused is not sent
+    // to the KDC again on a new stream, and controllers that went unanswered lately are left
+    // alone for a while.
+    if let Some(e) = refused_auth(c.kerberos.as_ref(), &c.user, &c.password) {
+        return Err(e);
+    }
+    if guard::unreachable_lately(&name) {
+        return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc));
+    }
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
     let host = host_of(&c.url);
     let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
     let binding = conn.channel_binding();
-    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(failure_error)?;
+    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| note_and_error(&name, &c.password, f))?;
     Ok((format!("Negotiate {}", b64(&token)), (ctx, kdc)))
 }
 

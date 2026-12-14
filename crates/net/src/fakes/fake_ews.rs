@@ -816,7 +816,7 @@ use fields::{MICROSOFT_FIELDS, fields_named, flag_xml, take_flag_update};
 pub use policy::{
     ARCHIVE_DAY, DELETE_DAY, Policy, TAG_DELETE, TAG_FIVE, TAG_HIDDEN, TAG_MARK, TAG_NEVER, TAG_OFF_ARCHIVE, TAG_OFF_DELETE, TAG_WEEK, TAG_YEAR,
 };
-pub use server::{FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, Server, accept, binding_md5, serve};
+pub use server::{FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, Server, accept, binding_md5, serve, serve_on};
 
 #[cfg(test)]
 mod tests;

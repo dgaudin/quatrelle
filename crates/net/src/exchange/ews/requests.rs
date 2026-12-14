@@ -13,7 +13,7 @@ mod refusals;
 mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
-pub(super) use negotiate::{ap_rep_of, failure_error as negotiate_failure, stream_token};
+pub(super) use negotiate::{ap_rep_of, note_and_error, stream_token};
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
@@ -206,7 +206,21 @@ impl Client {
             .find(|c| c.scheme.eq_ignore_ascii_case(name))
             .and_then(|c| c.param("").map(str::to_string))
             .filter(|t| !t.is_empty())
-            .ok_or_else(|| NetError::Auth("the server didn't answer the sign-in".into()))?;
+            .ok_or_else(|| {
+                // §4.5: this account isn't set to Kerberos, and the server's 401 offers only
+                // `Negotiate` — it refused NTLM without challenging it. It may want Kerberos.
+                let cs = Client::challenges_of(first);
+                let only_negotiate = cs.iter().any(|c| c.scheme.eq_ignore_ascii_case("negotiate"))
+                    && !cs.iter().any(|c| c.scheme.eq_ignore_ascii_case("ntlm") || c.scheme.eq_ignore_ascii_case("basic"));
+                if only_negotiate
+                    && name.eq_ignore_ascii_case("negotiate")
+                    && negotiate::kerberos_wanted(self.kerberos.as_ref(), &self.user).is_none()
+                {
+                    NetError::Auth("This server may want Kerberos: set the logon security in the account.".into())
+                } else {
+                    NetError::Auth("the server didn't answer the sign-in".into())
+                }
+            })?;
         let challenge = crate::ntlm::challenge(&unb64(&token).ok_or_else(|| NetError::Protocol("bad NTLM challenge".into()))?)?;
         let mut client_challenge = [0u8; 8];
         ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut client_challenge)
@@ -314,13 +328,15 @@ impl Client {
                             NetError::Kerberos(
                                 quatrelle_model::addr::kerberos::KerberosProblem::NoKdc
                                     | quatrelle_model::addr::kerberos::KerberosProblem::NoServiceName
+                                    | quatrelle_model::addr::kerberos::KerberosProblem::UnknownUser
+                                    | quatrelle_model::addr::kerberos::KerberosProblem::Skew
                             )
                         )
                         && self.kerberos.as_ref().is_some_and(|k| k.security == quatrelle_model::addr::kerberos::LogonSecurity::Negotiate) =>
                 {
                     kerberos_fell_back = true;
                     log::info!(
-                        "ews: no domain controller answered, or the server has no Kerberos name; signing in with NTLM under Negotiate instead"
+                        "ews: Kerberos could not be tried (no controller, no service name, unknown user, clock skew); signing in with NTLM under Negotiate instead"
                     );
                     *self.scheme.borrow_mut() = Scheme::Ntlm("Negotiate");
                     continue;
@@ -397,6 +413,11 @@ impl Client {
             let next = if starts("Negotiate") && kerberos_account {
                 negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user, &self.password)?
             } else if starts("NTLM") {
+                // An offer of NTLM alone: a password the realm refused is not sent as NTLM
+                // either (§4.4) — the guard is asked before, as on a Negotiate offer.
+                if let Some(e) = negotiate::refused_auth(self.kerberos.as_ref(), &self.user, &self.password) {
+                    return Err(e);
+                }
                 Scheme::Ntlm("NTLM")
             } else if starts("Negotiate") {
                 Scheme::Ntlm("Negotiate")
@@ -449,11 +470,18 @@ impl Client {
                 if !matches!(scheme, Scheme::Kerberos) {
                     negotiate::note_ntlm_refusal(self.kerberos.as_ref(), &self.user, &self.password);
                 }
-                return Err(if matches!(scheme, Scheme::Kerberos) {
-                    NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::TicketRefused)
-                } else {
-                    NetError::Auth("the server refused the user name or password".into())
-                });
+                if matches!(scheme, Scheme::Kerberos) {
+                    return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::TicketRefused));
+                }
+                // §4.5: an account not set to Kerberos, on a server that offers only
+                // `Negotiate` and refuses NTLM, is told the server may want Kerberos.
+                let cs = Client::challenges_of(&resp);
+                let only_negotiate = cs.iter().any(|c| c.scheme.eq_ignore_ascii_case("negotiate"))
+                    && !cs.iter().any(|c| c.scheme.eq_ignore_ascii_case("ntlm") || c.scheme.eq_ignore_ascii_case("basic"));
+                if only_negotiate && !kerberos_account {
+                    return Err(NetError::Auth("This server may want Kerberos: set the logon security in the account.".into()));
+                }
+                return Err(NetError::Auth("the server refused the user name or password".into()));
             }
             *self.scheme.borrow_mut() = next;
         }

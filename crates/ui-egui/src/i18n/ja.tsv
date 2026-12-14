@@ -3547,3 +3547,4 @@ kind	Home	自宅
 	This computer's clock and the realm's differ by more than five minutes.	このコンピューターの時計とレルムの時計が 5 分以上ずれています。
 	Use these	これを使用
 	kerberos: {error}	kerberos: {error}
+	This server may want Kerberos: set the logon security in the account.	このサーバーは Kerberos を求めている可能性があります。アカウントでログオンのセキュリティを設定してください。

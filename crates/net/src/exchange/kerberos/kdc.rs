@@ -61,7 +61,15 @@ impl KdcClient {
     /// `KdcResolution::KdcUrl`, which stops it looking for the account's realm itself.
     pub fn kdc_url(&self) -> String {
         match self.kdcs.first() {
-            Some((h, p)) => format!("tcp://{h}:{p}"),
+            // An IPv6 literal is written in brackets in a URL (`tcp://[2001:db8::1]:88`); the
+            // saved host is without them.
+            Some((h, p)) => {
+                if h.contains(':') {
+                    format!("tcp://[{h}]:{p}")
+                } else {
+                    format!("tcp://{h}:{p}")
+                }
+            }
             None => String::new(),
         }
     }
@@ -83,11 +91,14 @@ impl KdcClient {
     fn exchange(&self, host: &str, port: u16, data: &[u8]) -> sspi::Result<Vec<u8>> {
         let (connect_timeout, io_timeout) = self.timeouts;
         let to = |e: &str| Error::new(ErrorKind::NoAuthenticatingAuthority, format!("KDC {host}:{port}: {e}"));
-        let addr = (host, port)
-            .to_socket_addrs()
-            .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
-            .next()
-            .ok_or_else(|| to("its name doesn't resolve"))?;
+        let addr = match host.parse::<std::net::IpAddr>() {
+            Ok(ip) => std::net::SocketAddr::new(ip, port),
+            Err(_) => (host, port)
+                .to_socket_addrs()
+                .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
+                .next()
+                .ok_or_else(|| to("its name doesn't resolve"))?,
+        };
         let mut s = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|e| to(&format!("{e}")))?;
         s.set_read_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
         s.set_write_timeout(Some(io_timeout)).map_err(|e| to(&format!("{e}")))?;
@@ -114,7 +125,8 @@ impl NetworkClient for KdcClient {
         if request.protocol != NetworkProtocol::Tcp {
             return Err(Error::new(ErrorKind::InvalidParameter, "the KDC is reached over TCP only"));
         }
-        let host = request.url.host_str().unwrap_or_default().to_ascii_lowercase();
+        // `url`'s `host_str` keeps an IPv6 literal's brackets; the saved host has none.
+        let host = request.url.host_str().unwrap_or_default().trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
         let port = request.url.port_or_known_default().unwrap_or(88);
         if !self.kdcs.iter().any(|(h, p)| *h == host && *p == port) {
             return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, format!("the KDC {host}:{port} is not one the account confirmed")));
@@ -141,7 +153,8 @@ impl NetworkClient for KdcClient {
                 Err(e) => last = Some(e),
             }
         }
-        self.lock().reached = false;
+        // `reached` is not reset: a controller that answered earlier (even with a KRB-ERROR)
+        // keeps it set, so the failure is mapped from the error code, not read as unreachable.
         Err(last.unwrap_or_else(|| Error::new(ErrorKind::NoAuthenticatingAuthority, "no confirmed KDC answered")))
     }
 }
@@ -272,6 +285,41 @@ mod tests {
     /// The answer's message, without its framing prefix.
     fn unframed(answer: &[u8]) -> &[u8] {
         answer.get(4..).unwrap_or(answer)
+    }
+
+    #[test]
+    fn an_ipv6_controller_is_reached_through_brackets() {
+        // The saved host is without brackets; the URL given to sspi carries them, and the
+        // answer's host (with brackets) is still recognized as a confirmed controller.
+        let l = TcpListener::bind("[::1]:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let answered = Arc::new(StdMutex::new(0usize));
+        let counted = answered.clone();
+        std::thread::spawn(move || {
+            for s in l.incoming().flatten() {
+                use std::io::{Read, Write};
+                let mut s = s;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_ok() {
+                    let n = u32::from_be_bytes(prefix) as usize;
+                    let mut body = vec![0u8; n];
+                    if s.read_exact(&mut body).is_ok() {
+                        *counted.lock().unwrap() += 1;
+                        let mut answer = Vec::new();
+                        answer.extend_from_slice(&prefix);
+                        answer.extend_from_slice(&body);
+                        let _ = s.write_all(&answer);
+                    }
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("::1".to_string(), port)]).with_timeouts(Duration::from_millis(500), Duration::from_millis(800));
+        assert_eq!(c.kdc_url(), format!("tcp://[::1]:{port}"), "the IPv6 literal is bracketed in the URL");
+        c.send(&request(&c.kdc_url(), &[0x6a, 1, 2, 3])).expect("the [::1] controller is one of the confirmed list");
+        assert_eq!(*answered.lock().unwrap(), 1);
+        assert!(c.seen().reached);
+        // An unconfirmed port on the same address is refused without a connection.
+        assert!(c.send(&request(&format!("tcp://[::1]:{}", port + 1), &[0x6a, 1, 2, 3])).is_err());
     }
 
     #[test]

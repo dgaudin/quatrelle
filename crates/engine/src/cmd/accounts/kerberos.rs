@@ -40,8 +40,8 @@ fn find_kdcs(s: &mut Session, v: &Value) -> CmdResult {
 
 /// The Kerberos settings of `account.add` / `account.update`'s params, for an EWS account whose
 /// sign-in isn't an organisation's page. `Ok(None)` when none of the three params is given (the
-/// setting stays as `existing`); `Ok(Some(None))` to clear it (`logonSecurity: "ntlm"`, or a
-/// null); `Ok(Some(Some(_)))` the settings, checked. Refused: a `logonSecurity` that isn't one
+/// setting stays as `existing`); `Ok(Some(None))` to clear it (a null); `Ok(Some(Some(_)))` the
+/// settings, checked — `logonSecurity: "ntlm"` keeps the realm and controllers as they are. Refused: a `logonSecurity` that isn't one
 /// of the three, a realm that isn't one, a controller that doesn't parse, and — when the
 /// security is Négocier or Kerberos and a realm is given — a login name that isn't of the realm
 /// (saved now, not at the first sign-in).
@@ -61,7 +61,13 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
         return Ok(None);
     }
     if security == Some(LogonSecurity::Ntlm) {
-        return Ok(Some(None));
+        // NTLM keeps the realm and the controllers as they are (even empty), so the account
+        // can go back to Négocier without typing them again (the design's « logon security »
+        // rule). With nothing kept before, there is nothing to keep: no settings at all.
+        return Ok(match existing {
+            Some(k) => Some(Some(KerberosConfig { security: LogonSecurity::Ntlm, realm: k.realm, kdcs: k.kdcs }.checked())),
+            None => Some(None),
+        });
     }
     let had_existing = existing.is_some();
     let mut k = existing.unwrap_or_default();

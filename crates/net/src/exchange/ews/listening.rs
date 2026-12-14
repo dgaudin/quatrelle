@@ -372,7 +372,12 @@ impl Listener {
                             && let Some(rep) = super::requests::ap_rep_of(&answer.headers)
                             && let Err(f) = ctx.finish(&rep, &kdc)
                         {
-                            return Err(super::requests::negotiate_failure(f));
+                            // Noted to the guard too: a refused password is not sent again on
+                            // another stream (§4.4).
+                            let name =
+                                quatrelle_model::addr::kerberos::kerberos_name(&c.user, &c.kerberos.as_ref().map(|k| k.realm.as_str()).unwrap_or(""))
+                                    .unwrap_or_default();
+                            return Err(super::requests::note_and_error(&name, &c.password, f));
                         }
                         c.took_sign_in();
                     }
