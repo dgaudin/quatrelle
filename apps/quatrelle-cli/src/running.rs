@@ -252,7 +252,9 @@ fn work_of(j: &Job) -> Work {
         | Job::SealDraft { .. }
         | Job::Pgp { .. } => App("keys and certificates"),
         Job::Apply { .. } | Job::FetchCalendar { .. } => Nothing,
-        Job::Remove { .. } | Job::HandOverOutbox { .. } | Job::WorkOffline { .. } | Job::SetSync { .. } | Job::StopSearch | Job::FindKdcs { .. } => Nothing,
+        Job::Remove { .. } | Job::HandOverOutbox { .. } | Job::WorkOffline { .. } | Job::SetSync { .. } | Job::StopSearch | Job::FindKdcs { .. } => {
+            Nothing
+        }
     }
 }
 
