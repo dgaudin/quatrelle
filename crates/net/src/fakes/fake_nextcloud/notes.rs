@@ -82,6 +82,8 @@ pub struct Notes {
     pub deleted: usize,
     /// Answered as the ETag, in place of the counter's.
     pub etag_out: Option<String>,
+    /// The notifications alone answer 429 with this `Retry-After` (seconds).
+    pub busy: Option<u64>,
     next_id: i64,
     /// Changed at each notification added or removed: it makes the ETag.
     version: u64,
@@ -89,7 +91,7 @@ pub struct Notes {
 
 impl Default for Notes {
     fn default() -> Notes {
-        Notes { app: true, list: Vec::new(), deleted: 0, etag_out: None, next_id: 100, version: 1 }
+        Notes { app: true, list: Vec::new(), deleted: 0, etag_out: None, busy: None, next_id: 100, version: 1 }
     }
 }
 
@@ -103,6 +105,10 @@ impl Data {
     pub(super) fn notes_call(&mut self, method: &str, path: &str, matched: Option<&str>) -> (u16, Value) {
         if !self.notes.app {
             return (404, json!({"message": "Page not found"}));
+        }
+        if let Some(wait) = self.notes.busy {
+            self.headers_out.push(("Retry-After".into(), wait.to_string()));
+            return ocs(429, json!({}));
         }
         match (method, path == NOTIFICATIONS) {
             ("GET", true) => {
@@ -144,6 +150,12 @@ impl Server {
     /// Install the `notifications` app, or take it away (every call is 404).
     pub fn set_notifications_app(&self, installed: bool) {
         self.data.lock().unwrap().notes.app = installed;
+    }
+
+    /// The notifications alone are refused (429, `Retry-After` of this many seconds), or answer
+    /// again (`None`); the rest of the server goes on.
+    pub fn set_notes_busy(&self, retry_after: Option<u64>) {
+        self.data.lock().unwrap().notes.busy = retry_after;
     }
 
     /// How many `DELETE`s of notifications the server was sent.

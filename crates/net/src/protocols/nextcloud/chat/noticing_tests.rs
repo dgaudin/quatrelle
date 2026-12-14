@@ -243,3 +243,42 @@ fn notifications_are_never_deleted() {
     assert_eq!((all.len(), all[0].0.len()), (1, 0), "{all:?}");
     assert_eq!(h.server().notes_deleted(), 0);
 }
+
+#[test]
+fn notifications_back_off_alone_when_busy() {
+    let mut h = harness(vec![ChatRoom { messages: vec![Message::said(1, "bob", "a")], ..room("abc123") }]);
+    h.server().set_notes_busy(Some(100));
+    h.settle();
+    h.take();
+    let asked = |h: &Harness| h.routes_matching("notifications").len();
+    assert_eq!(asked(&h), 1);
+    // The conversations go on while the notifications wait.
+    h.server().data.lock().unwrap().chat.rooms.iter_mut().find(|r| r.token == "abc123").unwrap().messages.push(Message::said(50, "bob", "Hi"));
+    h.advance(31);
+    h.settle();
+    let events = h.take();
+    assert!(events.iter().any(|e| matches!(e, Event::News { room, .. } if room == "abc123")), "{events:?}");
+    assert_eq!(asked(&h), 1, "the server's 100 s are waited, not 30");
+    // Still busy at 100 s: twice the wait, 200 s.
+    h.pass_time(68);
+    assert_eq!(asked(&h), 1);
+    h.pass_time(1);
+    assert_eq!(asked(&h), 2);
+    h.pass_time(199);
+    assert_eq!(asked(&h), 2);
+    h.pass_time(1);
+    assert_eq!(asked(&h), 3);
+    // A hostile Retry-After is believed up to an hour, no more.
+    h.server().set_notes_busy(Some(1_000_000));
+    h.pass_time(300);
+    assert_eq!(asked(&h), 4);
+    h.pass_time(3_599);
+    assert_eq!(asked(&h), 4);
+    h.pass_time(1);
+    assert_eq!(asked(&h), 5);
+    // Not busy: read again, and told.
+    h.server().set_notes_busy(None);
+    h.pass_time(3_600);
+    h.settle();
+    assert_eq!(told(&h.take()).len(), 1);
+}
