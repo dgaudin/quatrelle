@@ -1,9 +1,11 @@
 name: Sign a release
 
 # Signs a release's SHA256SUMS.txt with the project's minisign key (the QUATRELLE_UPDATE_KEY
-# secret) and uploads SHA256SUMS.txt.minisig beside it, for the copies that update themselves
+# secret of the `release` environment) and uploads SHA256SUMS.txt.minisig beside it, for the copies that update themselves
 # (docs/updates.md). release.yml and release-from-run.yml call it after they draft a release; run it
 # by hand, from the release branch, for a draft that was made again. The logic is packaging/sign-sums.sh.
+# The job reads the secret from the `release` environment (not from the caller) and runs only on the
+# release branch, whichever way it is started.
 on:
   workflow_call:
     inputs:
@@ -11,9 +13,6 @@ on:
         description: "The release's tag, e.g. v1.10.0"
         type: string
         required: true
-    secrets:
-      QUATRELLE_UPDATE_KEY:
-        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -27,6 +26,8 @@ permissions:
 jobs:
   sign:
     name: Sign the checksums
+    if: github.ref == 'refs/heads/release'
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

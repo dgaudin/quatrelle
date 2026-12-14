@@ -83,10 +83,9 @@ jobs:
   # The checksums signed with the project's update key (docs/updates.md), once the draft exists.
   sign:
     needs: draft
+    if: github.ref == 'refs/heads/release'
     permissions:
       contents: write
     uses: ./.github/workflows/sign-release.yml
     with:
       tag: ${{ needs.draft.outputs.tag }}
-    secrets:
-      QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}

@@ -49,8 +49,12 @@ downloaded, and Quatrelle says why.
 1. Make a key pair without a password, kept off any repository, with a copy in a safe place (a
    password manager): `minisign -G -W -p quatrelle.pub -s quatrelle.key`. Lost, no build that
    knows its public key takes an update again until it is installed by hand.
-2. Add the secret key file's text, as it is, as the repository secret `QUATRELLE_UPDATE_KEY`.
-   From then on `sign-release.yml` signs each release.
+2. Add the secret key file's text, as it is, as the secret `QUATRELLE_UPDATE_KEY` of the
+   repository's `release` environment (not a repository secret: the signing job reads the secret
+   of that environment). In the environment's settings, restrict it to the `release` branch, so
+   no other branch can read the key. From then on `sign-release.yml` signs each release. It runs
+   only on the `release` branch, also when started by hand: to sign a draft that was made again,
+   start it from the `release` branch.
 3. Then put the second line of `quatrelle.pub` (`RW...`) in `KEYS`. The version built with it is
    the first that updates itself.
 
