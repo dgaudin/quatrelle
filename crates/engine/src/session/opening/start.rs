@@ -230,6 +230,7 @@ impl Session {
             next_id: u64::try_from(clock.now.max(0)).unwrap_or(0).saturating_mul(1000),
             seed: (clock.now as u64) ^ 0x9E37_79B9_7F4A_7C15 ^ process_random(),
             build_sha: None,
+            updates_stable_only: true,
             update: UpdateCheck::NotAsked,
         }
     }

@@ -620,6 +620,8 @@ pub struct Session {
     pub build_sha: Option<String>,
     /// File › About's update check.
     pub update: UpdateCheck,
+    /// File › About's check offers releases only, never a test build (the stable channel).
+    pub updates_stable_only: bool,
 }
 
 const ACCOUNT_COLORS: u8 = 8;

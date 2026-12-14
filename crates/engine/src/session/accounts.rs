@@ -728,18 +728,24 @@ pub enum UpdateCheck {
 /// The newest release `releases` has for a build of `version` made from commit `build_sha`:
 /// `Some` when it's newer. A newer version is; the same version at a later test build is when
 /// this build is one of that version's earlier test builds (by its commit). A build made from
-/// no release (a developer's), ahead or the same, is up to date.
+/// no release (a developer's), ahead or the same, is up to date. A version's release ranks after
+/// its own test builds (`pre`); `stable_only` leaves the pre-releases out.
 pub fn newer_release<'a>(
     version: &str,
     build_sha: Option<&str>,
     releases: &'a [quatrelle_model::job::Release],
+    stable_only: bool,
 ) -> Option<&'a quatrelle_model::job::Release> {
     let parse = |v: &str| -> Option<(u32, u32, u32)> {
         let mut p = v.split('.').map(|n| n.parse::<u32>().ok());
         Some((p.next()??, p.next()??, p.next()??))
     };
     let current = parse(version)?;
-    let newest = releases.iter().filter_map(|r| parse(&r.version).map(|v| (v, r))).max_by_key(|(v, r)| (*v, r.build))?;
+    let newest = releases
+        .iter()
+        .filter(|r| !(stable_only && r.pre))
+        .filter_map(|r| parse(&r.version).map(|v| (v, r)))
+        .max_by_key(|(v, r)| (*v, !r.pre, r.build))?;
     match newest.0.cmp(&current) {
         std::cmp::Ordering::Greater => Some(newest.1),
         std::cmp::Ordering::Less => None,

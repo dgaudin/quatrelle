@@ -488,7 +488,7 @@ fn current_version() -> String {
 /// and one without it is passed over rather than failed on at every check.
 fn pick(version: &str, build_sha: Option<&str>, releases: &[Release]) -> Option<Release> {
     let usable: Vec<Release> = releases.iter().filter(|r| !r.download.is_empty()).cloned().collect();
-    newer_release(version, build_sha, &usable).cloned()
+    newer_release(version, build_sha, &usable, false).cloned()
 }
 
 /// Whether a download was left part way in `dir`.

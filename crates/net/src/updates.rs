@@ -230,6 +230,7 @@ pub fn parse(body: &str, suffix: Option<&str>) -> Result<Vec<Release>> {
             sha256,
             size,
             sums,
+            pre: r.get("prerelease").and_then(Value::as_bool).unwrap_or(false),
         });
     }
     Ok(out)
@@ -238,6 +239,17 @@ pub fn parse(body: &str, suffix: Option<&str>) -> Result<Vec<Release>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_reads_prerelease() {
+        let body = r#"[
+          {"tag_name": "v1.10.0-test.3", "draft": false, "prerelease": true, "assets": []},
+          {"tag_name": "v1.10.0", "draft": false, "prerelease": false, "assets": []},
+          {"tag_name": "v1.9.0", "draft": false, "assets": []}
+        ]"#;
+        let r = parse(body, None).unwrap();
+        assert_eq!(r.iter().map(|r| r.pre).collect::<Vec<_>>(), [true, false, false]);
+    }
 
     #[test]
     fn tags_are_versions_and_test_builds() {
