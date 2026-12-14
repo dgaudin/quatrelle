@@ -91,21 +91,30 @@ fn a_new_password_lifts_the_refusal() {
 fn find_kdcs_proposes_the_realm_and_its_controllers() {
     let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
     let server = kerberos_server(&kdc);
-    crate::dns::TEST_SRVS.lock().unwrap().push(("_kerberos._tcp.example.org".to_string(), vec![("kdc1.example.org".to_string(), 88u16)]));
+    // A dedicated address, and any leftover hook entry for it removed first: other tests push
+    // into TEST_BASES/TEST_SRVS and never take their entry out, and the lookup takes the first
+    // match — in a full run a leftover "ana@example.org" would shadow this test's base.
+    let email = "find.kdcs@probes.example.org";
+    crate::dns::TEST_SRVS.lock().unwrap().retain(|(n, _)| n != "_kerberos._tcp.probes.example.org");
+    crate::dns::TEST_SRVS
+        .lock()
+        .unwrap()
+        .push(("_kerberos._tcp.probes.example.org".to_string(), vec![("kdc1.probes.example.org".to_string(), 88u16)]));
     // The probe asks the Autodiscover candidates (the test's base for the address); the fake
     // answers 401 Negotiate. The account carries the fake's address so the trust allows it.
     let acc = account("k3", &server.url, &kdc, LogonSecurity::Negotiate);
-    crate::exchange::ews::TEST_BASES.lock().unwrap().push(("ana@example.org".to_string(), vec![server.url.clone()]));
+    crate::exchange::ews::TEST_BASES.lock().unwrap().retain(|(a, _)| a != email);
+    crate::exchange::ews::TEST_BASES.lock().unwrap().push((email.to_string(), vec![server.url.clone()]));
     let store = crate::fake::tests_store("worker-find-kdcs");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    pool.submit(Job::FindKdcs { email: "ana@example.org".into(), user: "ana".into(), account: Box::new(acc) });
+    pool.submit(Job::FindKdcs { email: email.into(), user: "ana".into(), account: Box::new(acc) });
     let seen = until(&pool, "the proposal", |e| matches!(e, Event::KdcsProposed { .. }));
     match seen.last() {
-        Some(Event::KdcsProposed { email, proposal }) => {
-            assert_eq!(email, "ana@example.org");
+        Some(Event::KdcsProposed { email: got, proposal }) => {
+            assert_eq!(got, email);
             let p = proposal.clone().expect("the fake offers Negotiate");
-            assert_eq!(p.realm, "EXAMPLE.ORG");
-            assert_eq!(p.kdcs, vec!["kdc1.example.org".to_string()]);
+            assert_eq!(p.realm, "PROBES.EXAMPLE.ORG");
+            assert_eq!(p.kdcs, vec!["kdc1.probes.example.org".to_string()]);
         }
         other => panic!("{other:?}"),
     }
