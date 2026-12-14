@@ -114,3 +114,34 @@ fn hostile_suggestions_are_bounded() {
     assert!(s.run("talk.mentionsFor", &json!({"search": 4})).is_err());
     done(s);
 }
+
+#[test]
+fn a_pending_mention_shows_the_name() {
+    use quatrelle_model::pim::teams::{Block, ChatText, OutKind, OutState, Outgoing, Run};
+    let mut s = started("talk-mentions-5");
+    open(&mut s);
+    let sent = s.run("talk.send", &json!({"text": "Alice hi", "mentions": [[0, 5, "alice"]]})).unwrap();
+    let local = sent["local"].as_str().unwrap().to_string();
+    // What the worker keeps and says back is the text as it goes to the server.
+    let words = |t: &str| ChatText { blocks: vec![Block { runs: vec![Run { text: t.into(), ..Run::default() }], ..Block::default() }] };
+    let out = |local: &str, t: &str| Outgoing {
+        seq: 1,
+        local: local.into(),
+        chat: row_id("sample", "r1"),
+        body: words(t),
+        mentions: vec![],
+        what: OutKind::Send,
+        parts: vec![],
+        state: OutState::Waiting,
+    };
+    s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![out(&local, "@alice hi"), out("other", "@bob yo")] }));
+    let shown: Vec<String> = s.talk_chats.outgoing.iter().map(|o| o.body.plain()).collect();
+    assert_eq!(shown, ["Alice hi", "@bob yo"], "the one written here keeps the name; the other is as the worker said");
+    let jobs = talk_jobs(&mut s);
+    let [talk::Job::Send { text, .. }] = jobs.as_slice() else { panic!("{jobs:?}") };
+    assert_eq!(text, "@\"alice\" hi", "the server still gets Talk's form");
+    // Reopening the room keeps the name too.
+    s.run("talk.open", &json!({"chat": row_id("sample", "r1")})).unwrap();
+    assert_eq!(s.talk_chats.outgoing[0].body.plain(), "Alice hi");
+    done(s);
+}

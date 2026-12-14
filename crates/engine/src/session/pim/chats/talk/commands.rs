@@ -59,8 +59,10 @@ impl Session {
         Ok(true)
     }
 
-    /// `text` sent to the open room; its local id, until the server numbers it.
-    pub(crate) fn talk_send_text(&mut self, text: &str) -> Result<String, CmdError> {
+    /// `text` (as Talk writes it) sent to the open room, `typed` being what the user wrote: a
+    /// mention is shown by name while the message is going out. Its local id, until the server
+    /// numbers it.
+    pub(crate) fn talk_send_text(&mut self, text: &str, typed: &str) -> Result<String, CmdError> {
         let (account, room) = self.talk_open_room()?;
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
@@ -79,6 +81,7 @@ impl Session {
         }
         let local = format!("talk-{}", self.fresh_id());
         self.push_job(Job::Talk { job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string() } });
+        self.talk_chats.keep_shown(&local, typed);
         Ok(local)
     }
 

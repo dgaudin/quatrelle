@@ -103,7 +103,7 @@ fn older(s: &mut Session, _: &Value) -> CmdResult {
 
 fn send(s: &mut Session, v: &Value) -> CmdResult {
     let text = p::req_str(v, "text")?;
-    let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?)?;
+    let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?, text)?;
     Ok(json!({"local": local}))
 }
 

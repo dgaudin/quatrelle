@@ -20,7 +20,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, TalkInvitation, TalkRoom};
-use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Status, WINDOW_MAX, one_line};
+use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Run, Status, WINDOW_MAX, one_line};
 
 use super::super::*;
 use super::announce::{Announced, Announcer, TeamsAnnouncement};
@@ -43,6 +43,9 @@ pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for c
 pub const TALK_INVITATIONS_MAX: usize = 100;
 /// The most messages going out kept of an account.
 const OUTBOX_MAX: usize = 200;
+
+/// The most typed texts kept for showing a message going out.
+const SHOWN_MAX: usize = 50;
 
 /// One account's Talk, as last reported.
 #[derive(Default)]
@@ -75,6 +78,9 @@ pub struct TalkChats {
     pub outgoing: Vec<Outgoing>,
     /// How many messages the outboxes hold in all.
     pub unsent: u32,
+    /// What was typed (a mention as its name) of the messages sent from here, by local id, the
+    /// last [`SHOWN_MAX`]: the outbox keeps Talk's own form (`@"id"`), which isn't what is shown.
+    shown: Vec<(String, String)>,
     /// The invitations from other servers waiting for an answer: (account, invitation).
     pub invitations: Vec<(String, TalkInvitation)>,
     /// The open room can't be written in.
@@ -205,7 +211,24 @@ impl TalkChats {
     fn remake_outgoing(&mut self) {
         let open = self.open.clone();
         self.outgoing = self.accounts.values().flat_map(|a| a.outbox.iter()).filter(|o| Some(&o.chat) == open.as_ref()).cloned().collect();
+        for o in &mut self.outgoing {
+            if let Some((_, typed)) = self.shown.iter().find(|(l, _)| *l == o.local) {
+                o.body = ChatText {
+                    blocks: typed
+                        .split('\n')
+                        .map(|l| Block { kind: BlockKind::Paragraph, runs: vec![Run { text: l.to_string(), ..Run::default() }] })
+                        .collect(),
+                };
+            }
+        }
         self.unsent = u32::try_from(self.accounts.values().map(|a| a.outbox.len()).sum::<usize>()).unwrap_or(u32::MAX);
+    }
+
+    /// Keep what was typed for the message `local`, to show it while it is going out.
+    pub(super) fn keep_shown(&mut self, local: &str, typed: &str) {
+        self.shown.push((local.to_string(), typed.to_string()));
+        let extra = self.shown.len().saturating_sub(SHOWN_MAX);
+        self.shown.drain(..extra);
     }
 
     /// `room` (a row id, or none) is now on screen: its window begins empty, filled by what the
