@@ -9,9 +9,9 @@ use super::Kind;
 
 /// Start the helper that puts `file` in place for `kind` once process `pid` has ended; what it
 /// does is written to `log`.
-pub(super) fn helper(kind: &Kind, file: &Path, pid: u32, restart: bool, log: &Path, why: &Path) -> Result<(), String> {
+pub(super) fn helper(kind: &Kind, file: &Path, sha256: &str, pid: u32, restart: bool, log: &Path, why: &Path) -> Result<(), String> {
     match kind {
-        Kind::Msi(exe) => windows_helper(pid, &msi_step(file, why), exe, restart, log, why),
+        Kind::Msi(exe) => windows_helper(pid, &msi_step(file, sha256, why)?, exe, restart, log, why),
         Kind::Portable(exe) => {
             let dir = exe.parent().ok_or("the app isn't in a folder")?;
             windows_helper(pid, &portable_step(file, dir, why), exe, restart, log, why)
@@ -28,25 +28,42 @@ pub(super) fn helper(kind: &Kind, file: &Path, pid: u32, restart: bool, log: &Pa
     }
 }
 
+/// Why an install is refused when its file isn't the one that was checked.
+pub(super) const CHANGED: &str = "the downloaded update changed since it was checked";
+
+/// Whether `h` is 64 hexadecimal digits: all a script or a comparison takes as a SHA-256.
+pub(super) fn is_sha256(h: &str) -> bool {
+    h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The PowerShell step installing an MSI (Windows asks for an administrator: it's per machine).
-pub(super) fn msi_step(file: &Path, why: &Path) -> String {
+pub(super) fn msi_step(file: &Path, sha256: &str, why: &Path) -> Result<String, String> {
     // The reason goes to `why`, short and without a path: 1602 is what the installer says when the
     // user cancels, which is what an administrator's approval refused comes to.
     let say = |text: &str| format!("Set-Content -LiteralPath {} -Value {} -Encoding ASCII", ps_quote(&why.display().to_string()), ps_quote(text));
-    format!(
-        "try {{ $p = Start-Process -FilePath {} -ArgumentList '/i',{},'/passive','/norestart' -Wait -PassThru; \
-         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {} -ErrorAction SilentlyContinue }} \
+    if !is_sha256(sha256) {
+        return Err("the installer's checksum isn't a SHA-256".into());
+    }
+    // Read again here, just before the elevated installer starts: the file waited in a folder the
+    // user (and so anything running as them) can write. A file that no longer matches goes.
+    Ok(format!(
+        "$h = ''; try {{ $h = (Get-FileHash -Algorithm SHA256 -LiteralPath {f}).Hash }} catch {{ }}; \
+         if ($h -ne {sum}) {{ {changed}; Remove-Item -LiteralPath {f} -ErrorAction SilentlyContinue }} else {{ \
+         try {{ $p = Start-Process -FilePath {exe} -ArgumentList '/i',{arg},'/passive','/norestart' -Wait -PassThru; \
+         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {f} -ErrorAction SilentlyContinue }} \
          elseif ($p.ExitCode -eq 1602) {{ {c} }} \
          else {{ Set-Content -LiteralPath {w} -Value ('the installer stopped with code ' + $p.ExitCode) -Encoding ASCII }} }} \
-         catch {{ {f} }}",
+         catch {{ {fail} }} }}",
+        f = ps_quote(&file.display().to_string()),
+        sum = ps_quote(sha256),
+        changed = say(CHANGED),
         // By its full path where Windows says its folders are, as the other programs are.
-        ps_quote(&crate::desktop::windows_programs::path("msiexec.exe").display().to_string()),
-        ps_quote(&format!("\"{}\"", file.display())),
-        ps_quote(&file.display().to_string()),
+        exe = ps_quote(&crate::desktop::windows_programs::path("msiexec.exe").display().to_string()),
+        arg = ps_quote(&format!("\"{}\"", file.display())),
         c = say("the installation was cancelled (Windows asks for an administrator's approval)"),
         w = ps_quote(&why.display().to_string()),
-        f = say("the installer couldn't be started"),
-    )
+        fail = say("the installer couldn't be started"),
+    ))
 }
 
 /// The PowerShell step unzipping the portable zip over `dir` (its one top folder's contents).

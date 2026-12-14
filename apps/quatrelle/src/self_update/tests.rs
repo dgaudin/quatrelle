@@ -4,6 +4,9 @@
 use super::install::*;
 use super::*;
 
+/// A SHA-256, as the updater keeps it with a file that was checked.
+const SUM: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("quatrelle-update-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -104,7 +107,7 @@ fn a_partial_download_is_noticed() {
 #[test]
 fn helper_scripts_quote_their_paths() {
     let odd = Path::new(r"C:\Users\O'Brien\My Apps\quatrelle-0.21.0-windows-x64.msi");
-    let msi = msi_step(odd, Path::new("/w/why"));
+    let msi = msi_step(odd, SUM, Path::new("/w/why")).unwrap();
     // The installer by its full path, never through `%SystemRoot%` (whoever starts Quatrelle may set it).
     // Where Windows says its folders are, in its own case (`system32` on a real Windows).
     let lower = msi.to_lowercase();
@@ -359,7 +362,7 @@ fn the_window_sees_where_the_update_is() {
     u.shared.progress.done.store(10, Ordering::Relaxed);
     u.shared.progress.total.store(40, Ordering::Relaxed);
     assert_eq!(u.state(), UpdateState::Downloading { version: "0.25.0-test.22".into(), done: 10, total: 40 });
-    u.set_status(Status::Ready { tag: "v0.25.0-test.22".into(), file: dir.join("x.msi") });
+    u.set_status(Status::Ready { tag: "v0.25.0-test.22".into(), file: dir.join("x.msi"), sha256: SUM.into() });
     assert_eq!(u.state(), UpdateState::Ready { version: "0.25.0-test.22".into(), admin: true }, "the MSI asks for an administrator");
     let portable = Updater {
         kind: Kind::Portable(PathBuf::from("m.exe")),
@@ -368,7 +371,7 @@ fn the_window_sees_where_the_update_is() {
         build_sha: Some("bbbb".into()),
         shared: Arc::default(),
     };
-    portable.set_status(Status::Ready { tag: "v0.25.0-test.22".into(), file: dir.join("x.zip") });
+    portable.set_status(Status::Ready { tag: "v0.25.0-test.22".into(), file: dir.join("x.zip"), sha256: SUM.into() });
     assert_eq!(portable.state(), UpdateState::Ready { version: "0.25.0-test.22".into(), admin: false });
     // Closing without updating: nothing is started.
     u.keep_for_later();
@@ -518,7 +521,7 @@ fn the_outcome_is_not_told_twice() {
 #[test]
 fn the_helper_scripts_write_why_an_install_failed() {
     let why = Path::new(r"C:\Data\update-why.txt");
-    let msi = msi_step(Path::new(r"C:\x.msi"), why);
+    let msi = msi_step(Path::new(r"C:\x.msi"), SUM, why).unwrap();
     assert!(msi.contains("1602") && msi.contains("'C:\\Data\\update-why.txt'") && msi.contains("ExitCode"), "{msi}");
     let zip = portable_step(Path::new(r"C:\x.zip"), Path::new(r"C:\App"), why);
     assert!(zip.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{zip}");
@@ -529,4 +532,49 @@ fn the_helper_scripts_write_why_an_install_failed() {
     assert!(w.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{w}");
     let u = unix_script(1, "", None, Path::new("/l"), Path::new("/data/update-why.txt"), 1);
     assert!(u.contains("/data/update-why.txt"), "{u}");
+}
+
+/// What was checked at download is checked again just before the installer runs: the folder it
+/// waits in can be written by anyone running as the user.
+#[test]
+fn install_refuses_a_file_changed_since_it_was_checked() {
+    let dir = scratch("changed");
+    let updates = dir.join(DOWNLOADS);
+    std::fs::create_dir_all(&updates).unwrap();
+    let file = updates.join("quatrelle.msi");
+    std::fs::write(&file, b"the checked installer").unwrap();
+    let sum = updates::sha256_file(&file).unwrap();
+    let u = Updater {
+        kind: Kind::Msi(PathBuf::from(r"C:\Q\quatrelle.exe")),
+        data: dir.clone(),
+        version: "1.0.0".into(),
+        build_sha: None,
+        shared: Arc::default(),
+    };
+    u.set_status(Status::Ready { tag: "v1.1.0".into(), file: file.clone(), sha256: sum });
+    std::fs::write(&file, b"another installer").unwrap();
+    let e = u.install(false).unwrap_err();
+    assert!(e.contains("changed since it was checked"), "{e}");
+    assert!(!file.exists(), "the changed file is removed");
+    assert!(!u.shared.started.load(Ordering::SeqCst), "nothing was started");
+    assert!(!dir.join(MARKER).exists(), "nothing was noted as installing");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The MSI's own script reads the file again before `msiexec`, whose elevation is the point.
+#[test]
+fn the_msi_step_checks_the_hash_before_msiexec() {
+    let why = Path::new(r"C:\Data\update-why.txt");
+    let msi = msi_step(Path::new(r"C:\x.msi"), SUM, why).unwrap();
+    let check = msi.find("Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\\x.msi'").expect(&msi);
+    let start = msi.find("Start-Process").expect(&msi);
+    assert!(check < start, "the check comes first: {msi}");
+    assert!(msi.contains(&format!("'{SUM}'")) && msi.contains("-ne"), "{msi}");
+    assert!(msi.contains("the downloaded update changed since it was checked") && msi.contains("Remove-Item -LiteralPath 'C:\\x.msi'"), "{msi}");
+    // Only 64 hexadecimal digits go into a script.
+    for bad in ["", "abc", "'; calc; '", &SUM.replace('e', "g"), &format!("{SUM}0")] {
+        assert!(msi_step(Path::new(r"C:\x.msi"), bad, why).is_err(), "{bad}");
+    }
+    let upper = SUM.to_uppercase();
+    assert!(msi_step(Path::new(r"C:\x.msi"), &upper, why).is_ok());
 }

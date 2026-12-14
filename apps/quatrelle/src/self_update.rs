@@ -244,8 +244,9 @@ pub enum Status {
     Waiting,
     /// A newer version is downloading: its tag.
     Downloading { tag: String },
-    /// A newer version is downloaded and checked: its tag and file.
-    Ready { tag: String, file: PathBuf },
+    /// A newer version is downloaded and checked: its tag, file and the SHA-256 it was checked
+    /// against (the file is read again against it just before it's installed).
+    Ready { tag: String, file: PathBuf, sha256: String },
 }
 
 /// What the window and the updater's thread share.
@@ -547,7 +548,7 @@ impl Updater {
                     }
                 }
                 log::info!("updates: {} is downloaded and checked; it installs when Quatrelle closes", release.tag);
-                *status = Status::Ready { tag: release.tag.clone(), file };
+                *status = Status::Ready { tag: release.tag.clone(), file, sha256: expected };
                 drop(status);
                 self.wake_window();
                 Ok(())
@@ -570,9 +571,17 @@ impl Updater {
     /// Install what's waiting once this process has ended; `restart` opens the new version then.
     /// Nothing waiting, or started already: nothing to do.
     pub fn install(&self, restart: bool) -> Result<bool, String> {
-        let Status::Ready { tag, file } = self.status() else { return Ok(false) };
+        let Status::Ready { tag, file, sha256 } = self.status() else { return Ok(false) };
         if self.shared.started.swap(true, Ordering::SeqCst) {
             return Ok(false);
+        }
+        // The file waited in a folder anything running as the user can write: it's the one that
+        // was checked, or nothing is run (the MSI's script checks again, being the elevated one).
+        if !install::is_sha256(&sha256) || !updates::sha256_file(&file).is_ok_and(|h| h.eq_ignore_ascii_case(&sha256)) {
+            let _ = std::fs::remove_file(&file);
+            self.shared.started.store(false, Ordering::SeqCst);
+            self.set_status(Status::Waiting);
+            return Err(install::CHANGED.into());
         }
         // With the build that wrote it: that build, still running later (the install refused,
         // failed, or put off while Quatrelle still ran), isn't held back by it.
@@ -583,7 +592,7 @@ impl Updater {
         let log = self.data.join(DOWNLOADS).join("install.log");
         // A reason from an install before this one isn't this one's.
         let _ = std::fs::remove_file(self.data.join(outcome::WHY));
-        let result = install::helper(&self.kind, &file, std::process::id(), restart, &log, &self.data.join(outcome::WHY));
+        let result = install::helper(&self.kind, &file, &sha256, std::process::id(), restart, &log, &self.data.join(outcome::WHY));
         if result.is_err() {
             self.shared.started.store(false, Ordering::SeqCst);
         }
