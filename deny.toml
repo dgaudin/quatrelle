@@ -18,7 +18,8 @@ targets = [
 # otherwise, and the two forks the Craft apps share (egui 0.37 and winit 0.30.13), each pinned to
 # an immutable revision in Cargo.toml's [patch.crates-io]. Nothing else: storytold's shared
 # release refuses git dependencies from anywhere else, so the fixed .pst reader and writer
-# (outlook-pst-rw 1.2.14) is a copy in vendor/ (vendor/README.md), checked here like any crate.
+# (outlook-pst-rw 1.2.14) and the fixed picky-krb 0.13.3 are copies in vendor/ (vendor/README.md),
+# checked here like any crate.
 [sources]
 unknown-git = "deny"
 unknown-registry = "deny"

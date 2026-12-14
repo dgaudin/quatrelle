@@ -63,7 +63,7 @@ const LAYERS: &[(&str, u8)] = &[
 /// Third-party crates built from a fixed copy rather than as crates.io publishes them, taken in
 /// `[patch.crates-io]` from a fork pinned by revision or from their copy in [`VENDOR`]. Each
 /// copy's `PATCHES.md` lists its fixes, and its own tests prove them.
-const FORKED: &[&str] = &["outlook-pst-rw"];
+const FORKED: &[&str] = &["outlook-pst-rw", "picky-krb"];
 
 /// Third-party code copied into the repository as it is (`vendor/README.md`): built as a
 /// dependency, never a workspace member, and outside the repository's own rules (sizes, authors,

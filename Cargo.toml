@@ -113,3 +113,8 @@ winit = { git = "https://github.com/storytold/winit.git", rev = "0a5c099553bbfd2
 # anywhere else (vendor/README.md: where it comes from and how to update it). fuzz/Cargo.toml
 # takes the same copy (`cargo xtask ci` checks both alike). Dropped once a release has the fixes.
 outlook-pst-rw = { path = "vendor/outlook-pst-rw" }
+# picky-krb 0.13.3 (Kerberos messages, under sspi) with KERB_AP_OPTIONS_CBT written on four
+# bytes, as MS-KILE says: MIT servers refuse the two bytes 0.13.3 writes. The owner's fork
+# (dgaudin/picky-rs, branch fix/kerb-ap-options-cbt-length, PATCHES.md) copied into vendor/
+# (vendor/README.md). fuzz/Cargo.toml takes the same copy. Dropped once a release has the fix.
+picky-krb = { path = "vendor/picky-krb" }
