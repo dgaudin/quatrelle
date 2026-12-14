@@ -28,6 +28,23 @@ fn the_stable_channel_skips_pre_releases() {
     assert_eq!(crate::newer_release("1.9.0", None, &both, true).map(|r| r.tag.as_str()), Some("v1.9.1"));
 }
 
+/// GitHub's pre-release flag isn't signed: a tag with a suffix, or a test build's number, is a
+/// pre-release for the stable channel even when the flag says otherwise.
+#[test]
+fn the_stable_channel_skips_a_suffixed_tag_even_unmarked() {
+    use quatrelle_model::job::Release;
+    let rc = Release { tag: "v1.10.0-rc.1".into(), version: "1.10.0".into(), pre: false, ..Default::default() };
+    let test = Release { tag: "v1.10.0-test.3".into(), version: "1.10.0".into(), build: 3, pre: false, ..Default::default() };
+    let numbered = Release { tag: "v1.10.0".into(), version: "1.10.0".into(), build: 3, pre: false, ..Default::default() };
+    for r in [&rc, &test, &numbered] {
+        assert_eq!(crate::newer_release("1.9.0", None, std::slice::from_ref(r), true), None, "{}", r.tag);
+        assert!(crate::newer_release("1.9.0", None, std::slice::from_ref(r), false).is_some());
+    }
+    let plain = Release { tag: "v1.9.1".into(), version: "1.9.1".into(), ..Default::default() };
+    let list = vec![rc, plain];
+    assert_eq!(crate::newer_release("1.9.0", None, &list, true).map(|r| r.tag.as_str()), Some("v1.9.1"));
+}
+
 /// Issue #1 (an Update button): Quatrelle's releases are test builds of a version; a newer
 /// version is an update, and so is a later test build of this one when this build is an earlier
 /// test build (known by its commit). A developer's build, ahead or level, is up to date.
@@ -61,7 +78,7 @@ fn update_checks_tell_newer_releases_and_test_builds() {
     s.run("app.checkUpdates", &json!({})).unwrap();
     assert_eq!(s.update, crate::UpdateCheck::Checking);
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::CheckUpdates)));
-    let ahead = vec![r("v99.0.0-test.1", "99.0.0", 1, "")];
+    let ahead = vec![r("v99.0.0", "99.0.0", 0, "")];
     s.apply(Event::Releases { releases: ahead, error: None });
     assert!(matches!(&s.update, crate::UpdateCheck::Available(r) if r.version == "99.0.0"));
     s.apply(Event::Releases { releases: list.clone(), error: None });

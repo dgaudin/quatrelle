@@ -729,7 +729,8 @@ pub enum UpdateCheck {
 /// `Some` when it's newer. A newer version is; the same version at a later test build is when
 /// this build is one of that version's earlier test builds (by its commit). A build made from
 /// no release (a developer's), ahead or the same, is up to date. A version's release ranks after
-/// its own test builds (`pre`); `stable_only` leaves the pre-releases out.
+/// its own test builds (`pre`); `stable_only` leaves the pre-releases out, GitHub's flag being
+/// unsigned, also a tag with a suffix after the version (`v1.10.0-rc.1`) and a test build's number.
 pub fn newer_release<'a>(
     version: &str,
     build_sha: Option<&str>,
@@ -743,7 +744,7 @@ pub fn newer_release<'a>(
     let current = parse(version)?;
     let newest = releases
         .iter()
-        .filter(|r| !(stable_only && r.pre))
+        .filter(|r| !(stable_only && (r.pre || r.build > 0 || r.tag.contains('-'))))
         .filter_map(|r| parse(&r.version).map(|v| (v, r)))
         .max_by_key(|(v, r)| (*v, !r.pre, r.build))?;
     match newest.0.cmp(&current) {
