@@ -3,7 +3,7 @@
 //! Tests of Talk's chat client, over the fake server. None waits: the fake answers a long poll
 //! at once.
 
-use quatrelle_model::pim::talk::TalkInvitation;
+use quatrelle_model::pim::talk::{NoteActor, NoteKind, TalkInvitation};
 use quatrelle_model::pim::teams::MessageKind;
 
 use super::*;
@@ -328,4 +328,80 @@ fn a_silent_message_is_read_as_silent() {
         {"id":4,"timestamp":13,"message":"d","actorType":"users","actorId":"x","silent":"junk"}]}}"#;
     let got = messages_of(body.as_bytes(), "abc").unwrap();
     assert_eq!(got.iter().map(|m| m.silent).collect::<Vec<_>>(), [true, false, false, false]);
+}
+
+fn note(app: &str, kind: &str, object: &str, extra: &str) -> String {
+    format!(
+        r#"{{"notification_id":7,"app":"{app}","datetime":"2026-12-14T10:00:00+00:00","object_type":"{kind}","object_id":"{object}","subject":"S","link":"http://evil.example/","subjectRichParameters":{{{extra}}}}}"#
+    )
+}
+
+fn notes_answer(items: &[String]) -> String {
+    format!(r#"{{"ocs":{{"meta":{{}},"data":[{}]}}}}"#, items.join(","))
+}
+
+#[test]
+fn notes_keep_talk_calls_chats_and_rooms() {
+    let user = r#""user":{"type":"user","id":"bob","name":"Bob"},"call":{"type":"call","id":"1","name":"Budget"}"#;
+    let guest = r#""guest":{"type":"guest","id":"g1","name":"Visitor","guest":true}"#;
+    let body = notes_answer(&[
+        note("spreed", "call", "abc123", user),
+        note("spreed", "chat", "abc123/42", guest),
+        note("spreed", "room", "def456", ""),
+        note("files", "chat", "abc123/1", ""),
+        note("spreed", "recording", "abc123", ""),
+    ]);
+    let got = notes_of(body.as_bytes()).unwrap();
+    assert_eq!(got.len(), 3);
+    assert_eq!((got[0].kind.clone(), got[0].token.as_str(), got[0].id), (NoteKind::Call, "abc123", 7));
+    assert_eq!(got[0].at, quatrelle_model::pim::talk::iso_seconds("2026-12-14T10:00:00Z").unwrap());
+    assert_eq!(got[0].actor, Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false }));
+    assert_eq!(got[0].room_name, "Budget");
+    assert_eq!(got[1].kind, NoteKind::Chat { message: 42 });
+    assert!(got[1].actor.as_ref().is_some_and(|a| a.guest && a.name == "Visitor"));
+    assert_eq!((got[2].kind.clone(), got[2].actor.clone()), (NoteKind::Room, None));
+}
+
+#[test]
+fn should_notify_missing_means_true() {
+    let body = notes_answer(&[note("spreed", "call", "abc123", "")]);
+    assert!(notes_of(body.as_bytes()).unwrap()[0].should_notify);
+}
+
+#[test]
+fn should_notify_false_is_kept() {
+    let body = notes_answer(&[note("spreed", "call", "abc123", "").replace(r#""subject""#, r#""shouldNotify":false,"subject""#)]);
+    assert!(!notes_of(body.as_bytes()).unwrap()[0].should_notify);
+}
+
+#[test]
+fn hostile_notifications_are_bounded() {
+    let many: Vec<String> = (0..10_000).map(|_| note("spreed", "call", "abc123", "")).collect();
+    assert_eq!(notes_of(notes_answer(&many).as_bytes()).unwrap().len(), 200);
+    for object in ["../x/1", "abc/-3", "abc/x", "abc/0", "abc/"] {
+        let body = notes_answer(&[note("spreed", "chat", object, "")]);
+        assert!(notes_of(body.as_bytes()).unwrap().is_empty(), "{object}");
+    }
+    let long = format!("{}\\u202e\\n{}", "é".repeat(2_500), "x".repeat(2_500));
+    let params = format!(r#""user":{{"type":"user","id":"bob","name":"{long}"}},"call":{{"type":"call","id":"1","name":"{long}"}}"#);
+    let got = notes_of(notes_answer(&[note("spreed", "call", "abc123", &params)]).as_bytes()).unwrap();
+    let actor = got[0].actor.as_ref().unwrap();
+    for name in [&actor.name, &got[0].room_name] {
+        assert_eq!(name.chars().count(), 100);
+        assert!(!name.chars().any(|c| c.is_control() || c == '\u{202e}'));
+    }
+    let late = note("spreed", "call", "abc123", "").replace("2026-12-14T10:00:00+00:00", "hier");
+    assert!(notes_of(notes_answer(&[late]).as_bytes()).unwrap().is_empty());
+    let zero = note("spreed", "call", "abc123", "").replace(r#""notification_id":7"#, r#""notification_id":0"#);
+    assert!(notes_of(notes_answer(&[zero]).as_bytes()).unwrap().is_empty());
+    for junk in ["null", "[]", r#"{"ocs":{"data":[null,1,"x",[],{"app":"spreed"}]}}"#] {
+        let _ = notes_of(junk.as_bytes());
+    }
+}
+
+#[test]
+fn a_room_says_when_its_call_started() {
+    let body = |extra: &str| format!(r#"{{"ocs":{{"meta":{{}},"data":[{{"token":"abc","type":2,"name":"n"{extra}}}]}}}}"#);
+    assert_eq!(rooms_of(body(r#","callStartTime":1765700000"#).as_bytes()).unwrap()[0].call_started, 1_765_700_000);
+    assert_eq!(rooms_of(body("").as_bytes()).unwrap()[0].call_started, 0);
 }

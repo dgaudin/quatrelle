@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use super::teams::{ChatKind, Preview};
 
 mod job;
+mod notes;
 
 pub use job::{Event, Job};
+pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, iso_seconds};
 
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;
@@ -77,6 +79,9 @@ pub struct TalkRoom {
     pub read_only: bool,
     /// A call is going on.
     pub call: bool,
+    /// When the call going on started, in seconds since 1970; 0 without a call.
+    #[serde(default)]
+    pub call_started: i64,
     pub federated: bool,
     /// Only moderators can talk until the meeting starts.
     pub lobby: bool,

@@ -106,3 +106,19 @@ fn the_attachments_folder_falls_back_to_the_default() {
     }
     assert_eq!(attachments_folder_or_default(&"x".repeat(255)).len(), 255);
 }
+
+#[test]
+fn iso_seconds_reads_utc_and_offsets() {
+    let utc = iso_seconds("2026-12-14T10:00:00Z");
+    assert!(utc.is_some());
+    assert_eq!(iso_seconds("2026-12-14T10:00:00+00:00"), utc);
+    assert_eq!(iso_seconds("2026-12-14T11:00:00+01:00"), utc);
+    assert_eq!(iso_seconds("2026-12-14T10:00:00.250Z"), utc);
+    assert_eq!(iso_seconds("1970-01-01T00:00:00Z"), Some(0));
+    assert_eq!(iso_seconds("2026-12-14T10:00:00Z"), Some(1_797_242_400));
+    assert_eq!(iso_seconds("9999-99-99T10:00:00Z"), None);
+    assert_eq!(iso_seconds("hier"), None);
+    assert_eq!(iso_seconds("2026-12-14T10:00:00"), None);
+    assert_eq!(iso_seconds("1969-12-31T23:59:59Z"), None);
+    assert_eq!(iso_seconds(""), None);
+}

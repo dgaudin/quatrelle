@@ -29,7 +29,7 @@ mod talk;
 mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
-pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, rooms_of, talk_reference};
+pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, notes_of, rooms_of, talk_reference};
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 

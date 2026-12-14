@@ -21,6 +21,7 @@ use super::*;
 mod federation;
 mod files;
 mod messages;
+mod notes;
 mod outbox;
 mod reading;
 mod requests;
@@ -32,6 +33,7 @@ mod worker_tests;
 
 pub use federation::invitations_of;
 pub use messages::{Ask, Page, messages_of};
+pub use notes::notes_of;
 pub use rooms::{Rooms, rooms_of};
 
 /// The latest second kept of a date (the end of the year 9999): a stranger's date can't overflow

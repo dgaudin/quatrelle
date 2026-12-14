@@ -80,6 +80,7 @@ fn room_of(v: &Value) -> Option<TalkRoom> {
         kind,
         read_only: flag(v.get("readOnly")),
         call: flag(v.get("hasCall")),
+        call_started: secs(v.get("callStartTime")),
         federated: !text(v.get("remoteServer")).is_empty(),
         lobby: flag(v.get("lobbyState")),
         notification_level: u8::try_from(int(v.get("notificationLevel")).max(0)).unwrap_or(0),
