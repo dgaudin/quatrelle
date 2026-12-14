@@ -3530,3 +3530,28 @@ kind	Home	المنزل
 	Join	انضمام
 	everyone	الجميع
 	(guest)	(ضيف)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	النطاق يتكوّن من أحرف كبيرة وأرقام ونقاط وشرطات، دون نقطة في الطرفين.
+	Domain controllers, one per line	وحدات التحكم بالنطاق، واحدة في كل سطر
+	Find the domain controllers	البحث عن وحدات التحكم بالنطاق
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	لخادم Exchange يسجّل الدخول عبر نطاق مؤسستك: النطاق ووحدات التحكم فيه. لا يُرسل إليها شيء حتى تؤكدها هنا.
+	Kerberos only	Kerberos فقط
+	Kerberos realm	نطاق Kerberos
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos ثم NTLM إن تعذّر استخدامه (Négocier)
+	Logon security	أمان تسجيل الدخول
+	NTLM or Basic, as the server proposes	NTLM أو Basic، حسب ما يعرضه الخادم
+	No candidate server took Kerberos (Negotiate).	لا خادم مرشّح يقبل Kerberos‏ (Negotiate).
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	لم يجب أي وحدة تحكم بالنطاق: تحقق من أنها قابلة للوصول، أو اختر NTLM في الوقت الحالي.
+	Realm {realm}, controllers: {kdcs}	النطاق {realm}، وحدات التحكم: {kdcs}
+	Signs in with Kerberos, realm {realm}	تسجيل الدخول بـ Kerberos، النطاق {realm}
+	The account is locked, disabled or expired on the realm.	الحساب مقفل أو معطّل أو منتهي الصلاحية في النطاق.
+	The realm and the domain controllers aren't both set.	لم يتم تعيين النطاق ووحدات التحكم معًا.
+	The realm doesn't know this user name.	النطاق لا يعرف اسم المستخدم هذا.
+	The realm offers only RC4, which is never used: use NTLM.	لا يعرض النطاق إلا RC4، الذي لا يُستخدم أبدًا: استخدم NTLM.
+	The realm sent the account to another realm; this version doesn't follow it.	أرسل النطاق الحساب إلى نطاق آخر؛ هذا الإصدار لا يتبعه.
+	The realm's answer couldn't be read.	تعذّرت قراءة رد النطاق.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	لا يوجد للخادم اسم Kerberos لنفسه: اسأل مسؤوله، أو استخدم NTLM.
+	The server refused the Kerberos ticket.	رفض الخادم تذكرة Kerberos.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	اسم المستخدم ليس من هذا النطاق: استخدم REALM\\user أو user@REALM.
+	This computer's clock and the realm's differ by more than five minutes.	ساعة هذا الجهاز وساعة النطاق تختلفان بأكثر من خمس دقائق.
+	Use these	استخدام هذه
+	kerberos: {error}	kerberos‏: {error}

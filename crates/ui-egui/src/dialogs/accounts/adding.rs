@@ -170,6 +170,12 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 label(ui, "User name");
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("DOMAIN\\user, or the email address")));
                 user_agent_field(ui, t, w, &mut f.user_agent);
+                // The « logon security », hidden while signing in on the organisation's page.
+                if !f.oidc {
+                    let email = f.email.trim().to_ascii_lowercase();
+                    let username = f.username.trim().to_string();
+                    f.kerberos.ui(ui, t, w, s, acts, &email, &username);
+                }
                 oidc_fields(ui, t, w, &mut f.oidc, &mut f.oidc_issuer, &mut f.oidc_client_id);
                 checking::under(ui, t, &said, Field::Incoming);
                 return;
@@ -279,6 +285,9 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         }
     } else if f.ews && !f.ews_url.trim().is_empty() {
         ui.label(RichText::new(tf!("Server: {url} (EWS)", url = f.ews_url.trim())).color(t.faint).small());
+        if f.kerberos.security != quatrelle_engine::model::addr::kerberos::LogonSecurity::Ntlm && !f.oidc {
+            ui.label(RichText::new(tf!("Signs in with Kerberos, realm {realm}", realm = f.kerberos.realm.trim().to_string())).color(t.faint).small());
+        }
     } else if f.jmap && !f.jmap_url.trim().is_empty() {
         ui.label(RichText::new(tf!("Server: {url} (JMAP)", url = f.jmap_url.trim())).color(t.faint).small());
     } else if f.pop && !f.pop_host.is_empty() {

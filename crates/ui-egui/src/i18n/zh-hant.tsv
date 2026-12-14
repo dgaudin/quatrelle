@@ -3536,3 +3536,28 @@ kind	Home	住家
 	Join	加入
 	everyone	所有人
 	(guest)	(訪客)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	realm 由大寫字母、數字、點與連字號組成，兩端不加點。
+	Domain controllers, one per line	網域控制器，每行一個
+	Find the domain controllers	尋找網域控制器
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	對於透過組織網域登入的 Exchange 伺服器：realm 及其網域控制器。在您於此確認之前，不會傳送任何內容給它們。
+	Kerberos only	僅 Kerberos
+	Kerberos realm	Kerberos realm
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos，無法使用時後備 NTLM（Négocier）
+	Logon security	登入安全性
+	NTLM or Basic, as the server proposes	依伺服器提議使用 NTLM 或 Basic
+	No candidate server took Kerberos (Negotiate).	沒有候選伺服器接受 Kerberos（Negotiate）。
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	沒有網域控制器回應：請確認其可連線，或暫時選擇 NTLM。
+	Realm {realm}, controllers: {kdcs}	realm {realm}，控制器：{kdcs}
+	Signs in with Kerberos, realm {realm}	使用 Kerberos 登入，realm {realm}
+	The account is locked, disabled or expired on the realm.	該帳戶在 realm 中已鎖定、停用或過期。
+	The realm and the domain controllers aren't both set.	realm 與網域控制器未全部設定。
+	The realm doesn't know this user name.	realm 不認識此使用者名稱。
+	The realm offers only RC4, which is never used: use NTLM.	realm 僅提供 RC4，而它從不被使用：請使用 NTLM。
+	The realm sent the account to another realm; this version doesn't follow it.	realm 將帳戶傳送到另一個 realm；此版本不追蹤。
+	The realm's answer couldn't be read.	無法讀取 realm 的回應。
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	伺服器沒有自己的 Kerberos 名稱：請詢問其管理員，或使用 NTLM。
+	The server refused the Kerberos ticket.	伺服器拒絕了 Kerberos 票據。
+	The user name isn't of this realm: use REALM\\user or user@REALM.	使用者名稱不屬於此 realm：請使用 REALM\\user 或 user@REALM。
+	This computer's clock and the realm's differ by more than five minutes.	此電腦的時鐘與 realm 的時鐘相差超過五分鐘。
+	Use these	使用這些
+	kerberos: {error}	kerberos：{error}

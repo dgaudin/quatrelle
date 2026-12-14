@@ -11,6 +11,8 @@ mod adding;
 mod checking;
 mod editing;
 mod forms;
+pub(crate) mod kerberos;
+pub(crate) use kerberos::note_for_error;
 mod nextcloud;
 
 use adding::add_account;

@@ -3523,3 +3523,28 @@ kind	Home	Privé
 	Join	Deelnemen
 	everyone	iedereen
 	(guest)	(gast)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	Een realm bestaat uit hoofdletters, cijfers, punten en koppeltekens, zonder punt aan de uiteinden.
+	Domain controllers, one per line	Domeincontrollers, één per regel
+	Find the domain controllers	Domeincontrollers zoeken
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	Voor een Exchange-server die aanmeldt via het domein van uw organisatie: het realm en de domeincontrollers. Er wordt niets naar verstuurd voordat u ze hier bevestigt.
+	Kerberos only	Alleen Kerberos
+	Kerberos realm	Kerberos-realm
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos, dan NTLM als het niet kan worden gebruikt (Négocier)
+	Logon security	Aanmeldbeveiliging
+	NTLM or Basic, as the server proposes	NTLM of Basic, naar wat de server voorstelt
+	No candidate server took Kerberos (Negotiate).	Geen kandidateserver accepteert Kerberos (Negotiate).
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	Geen domeincontroller heeft geantwoord: controleer of ze bereikbaar zijn, of kies nu NTLM.
+	Realm {realm}, controllers: {kdcs}	Realm {realm}, controllers: {kdcs}
+	Signs in with Kerberos, realm {realm}	Aanmelden met Kerberos, realm {realm}
+	The account is locked, disabled or expired on the realm.	Het account is vergrendeld, uitgeschakeld of verlopen in het realm.
+	The realm and the domain controllers aren't both set.	Realm en domeincontrollers zijn niet beide ingevuld.
+	The realm doesn't know this user name.	Dit realm kent deze gebruikersnaam niet.
+	The realm offers only RC4, which is never used: use NTLM.	Het realm biedt alleen RC4, dat nooit wordt gebruikt: gebruik NTLM.
+	The realm sent the account to another realm; this version doesn't follow it.	Het realm stuurde het account naar een ander realm; deze versie volgt het niet.
+	The realm's answer couldn't be read.	Het antwoord van het realm kon niet worden gelezen.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	De server heeft geen Kerberos-naam voor zichzelf: vraag het zijn beheerder of gebruik NTLM.
+	The server refused the Kerberos ticket.	De server heeft het Kerberos-ticket geweigerd.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	De gebruikersnaam hoort niet bij dit realm: gebruik REALM\\gebruiker of gebruiker@REALM.
+	This computer's clock and the realm's differ by more than five minutes.	De klok van deze computer en die van het realm lopen meer dan vijf minuten uiteen.
+	Use these	Deze gebruiken
+	kerberos: {error}	kerberos: {error}

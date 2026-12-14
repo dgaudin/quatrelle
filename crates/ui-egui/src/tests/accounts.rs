@@ -10,6 +10,7 @@ mod automatic_replies;
 pub(super) mod checking;
 mod connections;
 mod importing;
+mod kerberos;
 mod nextcloud;
 mod oidc;
 mod pgp;

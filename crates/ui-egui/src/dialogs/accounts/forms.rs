@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The account forms: adding an account (every kind of server), and an existing one's settings.
 
+use super::kerberos::KerberosForm;
 use super::*;
 
 #[derive(Clone, Debug, Default)]
@@ -61,6 +62,9 @@ pub struct AccountForm {
     pub oidc: bool,
     pub oidc_issuer: String,
     pub oidc_client_id: String,
+    /// EWS: the « logon security » — Kerberos under Negotiate, with the realm and the confirmed
+    /// domain controllers. Hidden while signing in on the organisation's page.
+    pub kerberos: KerberosForm,
     /// Its settings checked before it's added (Connect).
     pub check: Check,
 }
@@ -276,6 +280,7 @@ impl AccountForm {
                 p["oidcIssuer"] = json!(quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()));
                 p["oidcClientId"] = json!(self.oidc_client_id.trim());
             }
+            self.kerberos.params(&mut p);
             return p;
         }
         if self.jmap {
@@ -371,6 +376,9 @@ pub struct EditForm {
     pub oidc: bool,
     pub oidc_issuer: String,
     pub oidc_client_id: String,
+    /// EWS: the « logon security » — Kerberos under Negotiate, with the realm and the confirmed
+    /// domain controllers. Hidden while signing in on the organisation's page.
+    pub kerberos: KerberosForm,
     /// The domain typed to allow for this account (Other servers allowed); the list itself is the
     /// account's, read from the session.
     pub trust_add: String,
@@ -467,6 +475,7 @@ impl EditForm {
                 v["oidcIssuer"] = serde_json::Value::Null;
                 v["oidcClientId"] = serde_json::Value::Null;
             }
+            self.kerberos.params(&mut v);
             return v;
         }
         if self.jmap {
@@ -552,6 +561,7 @@ impl Dialog {
             oidc: a.oauth.as_deref() == Some("oidc"),
             oidc_issuer: a.oidc_issuer.clone().unwrap_or_default(),
             oidc_client_id: a.oidc_client_id.clone().unwrap_or_default(),
+            kerberos: KerberosForm::of(a),
             trust_add: String::new(),
             error: None,
             check: Check::default(),

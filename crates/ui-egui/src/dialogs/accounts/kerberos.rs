@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! An Exchange account's « logon security » (Kerberos under Negotiate): the form's list and its
+//! realm and domain-controller fields, with a button that asks `account.findKdcs` — no
+//! credential is sent to get them — and the words for each Kerberos problem a check can say.
+
+use super::*;
+use quatrelle_engine::model::addr::kerberos::{KerberosProblem, LogonSecurity, valid_realm};
+
+/// The Kerberos part of an account form (EWS accounts, not on the organisation's sign-in page).
+#[derive(Clone, Debug)]
+pub struct KerberosForm {
+    pub security: LogonSecurity,
+    /// The realm in capitals (`EXAMPLE.ORG`).
+    pub realm: String,
+    /// The confirmed controllers, one per line (`host` or `host:port`).
+    pub kdcs: String,
+}
+
+impl Default for KerberosForm {
+    fn default() -> Self {
+        KerberosForm { security: LogonSecurity::Negotiate, realm: String::new(), kdcs: String::new() }
+    }
+}
+
+impl KerberosForm {
+    pub fn of(c: &AccountConfig) -> Self {
+        match &c.kerberos {
+            Some(k) => KerberosForm { security: k.security, realm: k.realm.clone(), kdcs: k.kdcs.join("\n") },
+            None => KerberosForm::default(),
+        }
+    }
+
+    /// The params `account.add` / `account.update` read: the security choice, and the realm and
+    /// controllers when it isn't NTLM.
+    pub fn params(&self, p: &mut serde_json::Value) {
+        let code = match self.security {
+            LogonSecurity::Negotiate => "negotiate",
+            LogonSecurity::Ntlm => "ntlm",
+            LogonSecurity::Kerberos => "kerberos",
+        };
+        p["logonSecurity"] = json!(code);
+        if self.security != LogonSecurity::Ntlm {
+            p["kerberosRealm"] = json!(self.realm.trim());
+            p["kerberosKdcs"] = json!(self.kdcs.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>());
+        }
+    }
+
+    /// Whether the realm as typed is one.
+    fn realm_ok(&self) -> bool {
+        self.realm.trim().is_empty() || valid_realm(self.realm.trim())
+    }
+
+    /// The section, in an account form. `email`/`username` are what `account.findKdcs` asks
+    /// about; the button queues it and fills the fields from the latest proposal.
+    pub fn ui(&mut self, ui: &mut Ui, t: &Tokens, w: f32, s: &Session, acts: &mut Vec<Action>, email: &str, username: &str) {
+        ui.add_space(6.0);
+        ui.label(RichText::new(tl!("Logon security")).strong().small());
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut self.security, LogonSecurity::Negotiate, tl!("Kerberos, then NTLM if it can't be used (Négocier)"));
+            ui.radio_value(&mut self.security, LogonSecurity::Ntlm, tl!("NTLM or Basic, as the server proposes"));
+            ui.radio_value(&mut self.security, LogonSecurity::Kerberos, tl!("Kerberos only"));
+        });
+        if self.security == LogonSecurity::Ntlm {
+            return;
+        }
+        ui.add(
+            egui::Label::new(
+                RichText::new(tl!(
+                    "For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here."
+                ))
+                .color(t.faint)
+                .small(),
+            )
+            .wrap(),
+        );
+        ui.add_space(4.0);
+        ui.label(RichText::new(tl!("Kerberos realm")).color(t.dim).small());
+        ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut self.realm).hint_text("EXAMPLE.ORG").char_limit(253));
+        if !self.realm_ok() {
+            ui.label(RichText::new(tl!("A realm is capitals, digits, dots and hyphens, no dot at either end.")).color(t.warn).small());
+        }
+        ui.add_space(4.0);
+        ui.label(RichText::new(tl!("Domain controllers, one per line")).color(t.dim).small());
+        ui.add_sized([w, 52.0], egui::TextEdit::multiline(&mut self.kdcs).hint_text("kdc1.example.org\nkdc2.example.org:88").char_limit(1024));
+        ui.horizontal(|ui| {
+            if ui.add_sized([196.0, 26.0], egui::Button::new(tl!("Find the domain controllers"))).clicked() {
+                let mut v = json!({ "email": email });
+                if !username.trim().is_empty() {
+                    v["username"] = json!(username.trim());
+                }
+                acts.push(Action::Run("account.findKdcs", v));
+            }
+            // The latest proposal for the address, once it came back: use it as it is.
+            if let Some(p) = s.kdcs_proposal(email).and_then(|p| p.clone()) {
+                if ui.button(tl!("Use these")).clicked() {
+                    self.realm = p.realm.clone();
+                    self.kdcs = p.kdcs.join("\n");
+                }
+                ui.label(RichText::new(tf!("Realm {realm}, controllers: {kdcs}", realm = p.realm, kdcs = p.kdcs.join(", "))).color(t.dim).small());
+            } else if s.kdcs_proposal(email).is_some() {
+                ui.label(RichText::new(tl!("No candidate server took Kerberos (Negotiate).")).color(t.dim).small());
+            }
+        });
+    }
+}
+
+/// What a Kerberos problem says in the account's window, with what to do about it. The check's
+/// error names it as `kerberos: <variant>`; [`note_for_error`] reads that back.
+pub(crate) fn problem_line(p: KerberosProblem) -> &'static str {
+    match p {
+        KerberosProblem::Incomplete => tl!("The realm and the domain controllers aren't both set."),
+        KerberosProblem::NameNotInRealm => tl!("The user name isn't of this realm: use REALM\\user or user@REALM."),
+        KerberosProblem::NoKdc => tl!("No domain controller answered: check that they are reachable, or choose NTLM for now."),
+        KerberosProblem::UnknownUser => tl!("The realm doesn't know this user name."),
+        KerberosProblem::Skew => tl!("This computer's clock and the realm's differ by more than five minutes."),
+        KerberosProblem::AccountLocked => tl!("The account is locked, disabled or expired on the realm."),
+        KerberosProblem::NoServiceName => tl!("The server has no Kerberos name for itself: ask its administrator, or use NTLM."),
+        KerberosProblem::Rc4Only => tl!("The realm offers only RC4, which is never used: use NTLM."),
+        KerberosProblem::TicketRefused => tl!("The server refused the Kerberos ticket."),
+        KerberosProblem::OtherRealm => tl!("The realm sent the account to another realm; this version doesn't follow it."),
+        KerberosProblem::BadAnswer => tl!("The realm's answer couldn't be read."),
+    }
+}
+
+/// The Kerberos problem named in a check's error (`kerberos: <variant>`), as its line — `None`
+/// when the error isn't a Kerberos one.
+pub(crate) fn note_for_error(error: &str) -> Option<String> {
+    let variant = error.trim().strip_prefix("kerberos: ")?;
+    let problem = match variant {
+        "Incomplete" => KerberosProblem::Incomplete,
+        "NameNotInRealm" => KerberosProblem::NameNotInRealm,
+        "NoKdc" => KerberosProblem::NoKdc,
+        "UnknownUser" => KerberosProblem::UnknownUser,
+        "Skew" => KerberosProblem::Skew,
+        "AccountLocked" => KerberosProblem::AccountLocked,
+        "NoServiceName" => KerberosProblem::NoServiceName,
+        "Rc4Only" => KerberosProblem::Rc4Only,
+        "TicketRefused" => KerberosProblem::TicketRefused,
+        "OtherRealm" => KerberosProblem::OtherRealm,
+        "BadAnswer" => KerberosProblem::BadAnswer,
+        _ => return None,
+    };
+    Some(problem_line(problem).to_string())
+}

@@ -63,6 +63,7 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
     if security == Some(LogonSecurity::Ntlm) {
         return Ok(Some(None));
     }
+    let had_existing = existing.is_some();
     let mut k = existing.unwrap_or_default();
     if let Some(s) = security {
         k.security = s;
@@ -72,10 +73,15 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
         Some(Value::Null) => k.realm = String::new(),
         Some(Value::String(r)) => {
             let r = r.trim();
-            if !valid_realm(r) {
-                return Err(CmdError::Params(format!("`kerberosRealm`: `{r}` isn't a realm (capitals, digits, `.` and `-`, no dot at either end)")));
+            // Empty: not set (the form sends it empty when no realm is given).
+            if !r.is_empty() {
+                if !valid_realm(r) {
+                    return Err(CmdError::Params(format!(
+                        "`kerberosRealm`: `{r}` isn't a realm (capitals, digits, `.` and `-`, no dot at either end)"
+                    )));
+                }
+                k.realm = r.to_string();
             }
-            k.realm = r.to_string();
         }
         Some(_) => return Err(CmdError::Params("`kerberosRealm`: a string is expected".into())),
     }
@@ -97,6 +103,11 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
         Some(_) => return Err(CmdError::Params("`kerberosKdcs`: an array of strings is expected".into())),
     }
     let k = k.checked();
+    // Nothing was set before and nothing complete is given now: no Kerberos settings kept (the
+    // sign-in falls back to NTLM under Negotiate as it did without them).
+    if k.incomplete() && !had_existing {
+        return Ok(Some(None));
+    }
     if matches!(k.security, LogonSecurity::Negotiate | LogonSecurity::Kerberos)
         && !k.realm.is_empty()
         && let Err(problem) = kerberos_name(username, &k.realm)

@@ -3522,3 +3522,28 @@ kind	Home	自宅
 	Join	参加
 	everyone	全員
 	(guest)	(ゲスト)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	レルムは大文字、数字、ピリオド、ハイフンで構成され、両端にピリオドはありません。
+	Domain controllers, one per line	ドメイン コントローラー（1 行に 1 つ）
+	Find the domain controllers	ドメイン コントローラーを検索
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	組織のドメインでサインインする Exchange サーバーの場合: レルムとドメイン コントローラー。ここで確認するまで、それらには何も送信されません。
+	Kerberos only	Kerberos のみ
+	Kerberos realm	Kerberos レルム
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos、使えない場合は NTLM (Négocier)
+	Logon security	ログオン セキュリティ
+	NTLM or Basic, as the server proposes	サーバーの提示に従って NTLM または Basic
+	No candidate server took Kerberos (Negotiate).	候補サーバーで Kerberos (Negotiate) を受け付けるものがありません。
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	ドメイン コントローラーから応答がありません: 到達可能か確認するか、今は NTLM を選んでください。
+	Realm {realm}, controllers: {kdcs}	レルム {realm}、コントローラー: {kdcs}
+	Signs in with Kerberos, realm {realm}	Kerberos でサインイン、レルム {realm}
+	The account is locked, disabled or expired on the realm.	アカウントはレルムでロック、無効化、または期限切れになっています。
+	The realm and the domain controllers aren't both set.	レルムとドメイン コントローラーの両方が設定されていません。
+	The realm doesn't know this user name.	レルムはこのユーザー名を知りません。
+	The realm offers only RC4, which is never used: use NTLM.	レルムは RC4 のみを提供しますが、それは決して使われません: NTLM を使ってください。
+	The realm sent the account to another realm; this version doesn't follow it.	レルムがアカウントを別のレルムに送信しました。このバージョンはそれに従いません。
+	The realm's answer couldn't be read.	レルムの応答を読み取れませんでした。
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	サーバーに自身の Kerberos 名がありません: 管理者に尋ねるか、NTLM を使ってください。
+	The server refused the Kerberos ticket.	サーバーが Kerberos チケットを拒否しました。
+	The user name isn't of this realm: use REALM\\user or user@REALM.	ユーザー名がこのレルムのものではありません: REALM\\user または user@REALM を使ってください。
+	This computer's clock and the realm's differ by more than five minutes.	このコンピューターの時計とレルムの時計が 5 分以上ずれています。
+	Use these	これを使用
+	kerberos: {error}	kerberos: {error}

@@ -3525,3 +3525,28 @@ kind	Home	Privat
 	Join	Beitreten
 	everyone	alle
 	(guest)	(Gast)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	Ein Realm besteht aus Großbuchstaben, Ziffern, Punkten und Bindestrichen, ohne Punkt an den Enden.
+	Domain controllers, one per line	Domänencontroller, einer pro Zeile
+	Find the domain controllers	Domänencontroller suchen
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	Für einen Exchange-Server, der sich über die Domäne Ihrer Organisation anmeldet: Realm und Domänencontroller. Es wird nichts an sie gesendet, bis Sie sie hier bestätigen.
+	Kerberos only	Nur Kerberos
+	Kerberos realm	Kerberos-Realm
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos, dann NTLM, falls es nicht verwendet werden kann (Négocier)
+	Logon security	Anmeldesicherheit
+	NTLM or Basic, as the server proposes	NTLM oder Basic, wie vom Server vorgeschlagen
+	No candidate server took Kerberos (Negotiate).	Kein Kandidatenserver akzeptiert Kerberos (Negotiate).
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	Kein Domänencontroller hat geantwortet: prüfen Sie, ob sie erreichbar sind, oder wählen Sie vorerst NTLM.
+	Realm {realm}, controllers: {kdcs}	Realm {realm}, Controller: {kdcs}
+	Signs in with Kerberos, realm {realm}	Anmeldung mit Kerberos, Realm {realm}
+	The account is locked, disabled or expired on the realm.	Das Konto ist im Realm gesperrt, deaktiviert oder abgelaufen.
+	The realm and the domain controllers aren't both set.	Realm und Domänencontroller sind nicht beide gesetzt.
+	The realm doesn't know this user name.	Dieser Realm kennt den Benutzernamen nicht.
+	The realm offers only RC4, which is never used: use NTLM.	Der Realm bietet nur RC4 an, das niemals verwendet wird: verwenden Sie NTLM.
+	The realm sent the account to another realm; this version doesn't follow it.	Der Realm hat das Konto an einen anderen Realm verwiesen; diese Version folgt ihm nicht.
+	The realm's answer couldn't be read.	Die Antwort des Realm konnte nicht gelesen werden.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	Der Server hat keinen Kerberos-Namen für sich: fragen Sie seinen Administrator oder verwenden Sie NTLM.
+	The server refused the Kerberos ticket.	Der Server hat das Kerberos-Ticket abgelehnt.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	Der Benutzername gehört nicht zu diesem Realm: verwenden Sie REALM\\Benutzer oder Benutzer@REALM.
+	This computer's clock and the realm's differ by more than five minutes.	Die Uhr dieses Computers und die des Realm weichen um mehr als fünf Minuten voneinander ab.
+	Use these	Diese verwenden
+	kerberos: {error}	Kerberos: {error}

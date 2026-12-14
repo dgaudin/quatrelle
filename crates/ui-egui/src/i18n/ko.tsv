@@ -3524,3 +3524,28 @@ kind	Home	집
 	Join	참여
 	everyone	모두
 	(guest)	(게스트)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	realm은 대문자, 숫자, 점, 하이픈으로 이루어지며 양 끝에 점이 없습니다.
+	Domain controllers, one per line	도메인 컨트롤러, 한 줄에 하나씩
+	Find the domain controllers	도메인 컨트롤러 찾기
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	조직 도메인으로 로그인하는 Exchange 서버의場合: realm 및 도메인 컨트롤러. 여기서 확인하기 전까지 해당 항목으로 아무것도 전송되지 않습니다.
+	Kerberos only	Kerberos만
+	Kerberos realm	Kerberos realm
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos, 사용할 수 없으면 NTLM(Négocier)
+	Logon security	로그온 보안
+	NTLM or Basic, as the server proposes	서버가 제안하는 대로 NTLM 또는 Basic
+	No candidate server took Kerberos (Negotiate).	후보 서버 중 Kerberos(Negotiate)를 수락하는 것이 없습니다.
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	도메인 컨트롤러가 응답하지 않습니다: 접근 가능한지 확인하거나 당분간 NTLM을 선택하세요.
+	Realm {realm}, controllers: {kdcs}	realm {realm}, 컨트롤러: {kdcs}
+	Signs in with Kerberos, realm {realm}	Kerberos로 로그인, realm {realm}
+	The account is locked, disabled or expired on the realm.	계정이 realm에서 잠겨 있거나 비활성화되었거나 만료되었습니다.
+	The realm and the domain controllers aren't both set.	realm과 도메인 컨트롤러가 모두 설정되지 않았습니다.
+	The realm doesn't know this user name.	realm이 이 사용자 이름을 모릅니다.
+	The realm offers only RC4, which is never used: use NTLM.	realm이 RC4만 제공하며, 이는 사용되지 않습니다: NTLM을 사용하세요.
+	The realm sent the account to another realm; this version doesn't follow it.	realm이 계정을 다른 realm으로 보냈습니다. 이 버전은 이를 따르지 않습니다.
+	The realm's answer couldn't be read.	realm의 응답을 읽을 수 없습니다.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	서버에 자체 Kerberos 이름이 없습니다: 관리자에게 문의하거나 NTLM을 사용하세요.
+	The server refused the Kerberos ticket.	서버가 Kerberos 티켓을 거부했습니다.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	사용자 이름이 이 realm에 속하지 않습니다: REALM\\user 또는 user@REALM를 사용하세요.
+	This computer's clock and the realm's differ by more than five minutes.	이 컴퓨터의 시계와 realm의 시계가 5분 이상 차이 납니다.
+	Use these	이것 사용
+	kerberos: {error}	kerberos: {error}

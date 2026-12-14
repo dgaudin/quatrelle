@@ -3526,3 +3526,28 @@ kind	Home	Домашний
 	Join	Подключиться
 	everyone	все
 	(guest)	(гость)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	Realm состоит из заглавных букв, цифр, точек и дефисов, без точки на концах.
+	Domain controllers, one per line	Контроллеры домена, по одному в строке
+	Find the domain controllers	Найти контроллеры домена
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	Для сервера Exchange, который входит через домен вашей организации: realm и его контроллеры домена. Ничего им не отправляется, пока вы не подтвердите их здесь.
+	Kerberos only	Только Kerberos
+	Kerberos realm	Realm Kerberos
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos, а если он недоступен — NTLM (Négocier)
+	Logon security	Безопасность входа
+	NTLM or Basic, as the server proposes	NTLM или Basic, как предлагает сервер
+	No candidate server took Kerberos (Negotiate).	Ни один сервер-кандидат не принимает Kerberos (Negotiate).
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	Ни один контроллер домена не ответил: проверьте их доступность или выберите пока NTLM.
+	Realm {realm}, controllers: {kdcs}	Realm {realm}, контроллеры: {kdcs}
+	Signs in with Kerberos, realm {realm}	Вход через Kerberos, realm {realm}
+	The account is locked, disabled or expired on the realm.	Учётная запись заблокирована, отключена или истекла в realm.
+	The realm and the domain controllers aren't both set.	Realm и контроллеры домена заданы не все.
+	The realm doesn't know this user name.	Realm не знает это имя пользователя.
+	The realm offers only RC4, which is never used: use NTLM.	Realm предлагает только RC4, который никогда не используется: используйте NTLM.
+	The realm sent the account to another realm; this version doesn't follow it.	Realm направил учётную запись в другой realm; эта версия за ним не следует.
+	The realm's answer couldn't be read.	Не удалось прочитать ответ realm.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	У сервера нет Kerberos-имени для себя: обратитесь к его администратору или используйте NTLM.
+	The server refused the Kerberos ticket.	Сервер отклонил билет Kerberos.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	Имя пользователя не из этого realm: используйте REALM\\user или user@REALM.
+	This computer's clock and the realm's differ by more than five minutes.	Часы этого компьютера и realm различаются более чем на пять минут.
+	Use these	Использовать эти
+	kerberos: {error}	kerberos: {error}

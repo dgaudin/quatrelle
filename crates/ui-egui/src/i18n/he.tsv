@@ -3522,3 +3522,28 @@ kind	Home	בית
 	Join	הצטרפות
 	everyone	כולם
 	(guest)	(אורח)
+	A realm is capitals, digits, dots and hyphens, no dot at either end.	realm מורכב מאותיות גדולות, ספרות, נקודות ומקפים, בלי נקודה בקצוות.
+	Domain controllers, one per line	בקרי דומיין, אחד בכל שורה
+	Find the domain controllers	חיפוש בקרי דומיין
+	For an Exchange server that signs in through your organisation's domain: the realm and its domain controllers. Nothing is sent to them until you confirm them here.	לשרת Exchange שנכנס דרך הדומיין של הארגון: ה־realm ובקרי הדומיין. שום דבר לא נשלח אליהם עד שתאשרו כאן.
+	Kerberos only	Kerberos בלבד
+	Kerberos realm	realm של Kerberos
+	Kerberos, then NTLM if it can't be used (Négocier)	Kerberos,PowerShell ולאחר מכן NTLM אם לא ניתן להשתמש בו (Négocier)
+	Logon security	אבטחת כניסה
+	NTLM or Basic, as the server proposes	NTLM או Basic, לפי מה שהשרת מציע
+	No candidate server took Kerberos (Negotiate).	אף שרת מועמד לא מקבל Kerberos‏ (Negotiate).
+	No domain controller answered: check that they are reachable, or choose NTLM for now.	אף בקר דומיין לא ענה: בחרו NTLM לעכשיו.
+	Realm {realm}, controllers: {kdcs}	Realm‏ {realm}, בקרים: {kdcs}
+	Signs in with Kerberos, realm {realm}	כניסה עם Kerberos‏, realm‏ {realm}
+	The account is locked, disabled or expired on the realm.	החשבון נעול, מושבת או שפג תוקפו ב־realm.
+	The realm and the domain controllers aren't both set.	ה־realm ובקרי הדומיין לא שניהם הוגדרו.
+	The realm doesn't know this user name.	ה־realm לא מכיר את שם המשתמש הזה.
+	The realm offers only RC4, which is never used: use NTLM.	ה־realm מציע רק RC4, שלעולם לא משתמשים בו: השתמשו ב־NTLM.
+	The realm sent the account to another realm; this version doesn't follow it.	ה־realm שלח את החשבון ל־realm אחר; גרסה זו לא עוקבת אחריו.
+	The realm's answer couldn't be read.	לא ניתן היה לקרוא את תשובת ה־realm.
+	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	לשרת אין שם Kerberos לעצמו: שאלו את המנהל שלו, או השתמשו ב־NTLM.
+	The server refused the Kerberos ticket.	השרת דחה את כרטיס ה־Kerberos.
+	The user name isn't of this realm: use REALM\\user or user@REALM.	שם המשתמש אינו מה־realm הזה: השתמשו ב־REALM\\user או user@REALM.
+	This computer's clock and the realm's differ by more than five minutes.	השעון של מחשב זה與 של ה־realm נבדלים ביותר מחמש דקות.
+	Use these	השתמש באלה
+	kerberos: {error}	kerberos‏: {error}
