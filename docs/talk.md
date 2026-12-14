@@ -49,6 +49,20 @@ settings are not in the browser build, which only speaks JMAP.
   one before is revoked on the server; one Quatrelle received but couldn't keep (the sign-in was
   cancelled as it ended, or the keychain refused it) is revoked too.
 
+**Signing in with the organization's account.** An account that signs in to its mail through
+OpenID Connect (an identity provider such as Keycloak) needs no separate Nextcloud sign-in: once a
+server address is saved, Quatrelle first offers the account's own access token to Nextcloud, as an
+`Authorization: Bearer` header, and when Nextcloud takes it the section says "Signed in with your
+organization's sign-in as" the user it knows, with no button. The token goes only to the account's
+Nextcloud address over `https`, and only if that server is on the account's own site or one the
+account trusts; otherwise Quatrelle asks, naming the Nextcloud server, before the sign-in goes
+there, and "Don't allow" is the default answer. Quatrelle asks for no other token for Nextcloud: it
+is the account's one. Two settings are needed on the server: the provider is registered in the
+`user_oidc` app with bearer-token checking on (`--check-bearer=1`), and the token's audience must include the Nextcloud client of the identity provider. If Nextcloud refuses the
+token, Quatrelle falls back to the app password, tried once per start of the program or per
+sign-in, never in a loop; a request carries one credential, never both. **Sign out** revokes the
+app password only, and never sends the token.
+
 What Quatrelle keeps is the app password, in the system keychain under the account and the
 server's origin (never in a file or a log, and never the typed password), and the login name in
 the account's settings. Each server's app password is kept apart: signing out of one server, or

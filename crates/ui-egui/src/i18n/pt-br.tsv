@@ -3357,6 +3357,8 @@ kind	Home	Residencial
 	A Talk meeting can only be added to an appointment you organize	Uma reunião do Talk só pode ser adicionada a um compromisso que você organiza
 	This appointment has a Talk meeting: remove it first	Este compromisso tem uma reunião do Talk: remova-a primeiro
 	Sign in to Nextcloud again	Entre no Nextcloud novamente
+	Signed in with your organization's sign-in as {user}	Conectado pelo login da sua organização como {user}
+	Use the sign-in of {account} on the Nextcloud server {domain}? That server could then reach your mail with it too.	Usar o login de {account} no servidor Nextcloud {domain}? Esse servidor também poderia acessar seu e-mail com ele.
 	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	O Nextcloud recusou este nome de usuário ou senha. Se sua conta tem verificação em duas etapas, use Entrar, ou uma senha de aplicativo das configurações de segurança do Nextcloud
 	Nextcloud answered {status}: {message}	O Nextcloud respondeu {status}: {message}
 	Sign in to Nextcloud	Entrar no Nextcloud

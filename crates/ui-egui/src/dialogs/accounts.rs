@@ -19,6 +19,18 @@ use editing::edit_account;
 pub use forms::*;
 pub use nextcloud::NextcloudSignIn;
 
+/// Whether `site` is the site of the account's Nextcloud server `base` (its host is the site or
+/// under it).
+fn on_nextcloud(base: Option<&str>, site: &str) -> bool {
+    let host = base.and_then(|b| b.split_once("://")).map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or_default());
+    let host = host
+        .and_then(|h| h.rsplit('@').next())
+        .map(|h| h.rsplit_once(':').filter(|(_, p)| p.bytes().all(|c| c.is_ascii_digit())).map_or(h, |(h, _)| h));
+    host.is_some_and(|h| {
+        h.eq_ignore_ascii_case(site) || h.len() > site.len() && h.to_ascii_lowercase().ends_with(&format!(".{}", site.to_ascii_lowercase()))
+    })
+}
+
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::AddAccount(f) => add_account(ui, f, s, t, acts),
@@ -46,17 +58,21 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             // The account was removed (or the domain allowed some other way) while the question
             // waited: nothing to ask.
             let Some(a) = s.account(account).filter(|a| !a.config.trusted_domains.contains(site)) else { return false };
-            ui.add(
-                egui::Label::new(
-                    RichText::new(tf!(
-                        "The server proposes to set up {account} with {domain}. Your password or sign-in will be sent there. Allow it?",
-                        account = a.config.email,
-                        domain = site
-                    ))
-                    .color(t.dim),
+            // The account's own Nextcloud server asks for its sign-in token: said as such.
+            let text = if on_nextcloud(a.config.nextcloud.as_deref(), site) {
+                tf!(
+                    "Use the sign-in of {account} on the Nextcloud server {domain}? That server could then reach your mail with it too.",
+                    account = a.config.email,
+                    domain = site
                 )
-                .wrap(),
-            );
+            } else {
+                tf!(
+                    "The server proposes to set up {account} with {domain}. Your password or sign-in will be sent there. Allow it?",
+                    account = a.config.email,
+                    domain = site
+                )
+            };
+            ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
             ui.add_space(10.0);
             let (mut allow, mut refuse) = (false, false);
             // The safe answer is the default button: a sign-in goes to another server only by a

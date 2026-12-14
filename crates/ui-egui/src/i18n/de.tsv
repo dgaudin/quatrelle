@@ -3358,6 +3358,8 @@ kind	Home	Privat
 	A Talk meeting can only be added to an appointment you organize	Eine Talk-Besprechung kann nur einem Termin hinzugefügt werden, den Sie organisieren
 	This appointment has a Talk meeting: remove it first	Dieser Termin hat eine Talk-Besprechung: Entfernen Sie sie zuerst
 	Sign in to Nextcloud again	Erneut bei Nextcloud anmelden
+	Signed in with your organization's sign-in as {user}	Angemeldet über die Anmeldung Ihrer Organisation als {user}
+	Use the sign-in of {account} on the Nextcloud server {domain}? That server could then reach your mail with it too.	Die Anmeldung von {account} auf dem Nextcloud-Server {domain} verwenden? Dieser Server könnte damit auch auf Ihre E-Mails zugreifen.
 	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud hat diesen Benutzernamen oder dieses Kennwort abgelehnt. Wenn Ihr Konto eine Bestätigung in zwei Schritten hat, verwenden Sie „Anmelden“ oder ein App-Kennwort aus den Sicherheitseinstellungen von Nextcloud
 	Nextcloud answered {status}: {message}	Nextcloud hat mit {status} geantwortet: {message}
 	Sign in to Nextcloud	Bei Nextcloud anmelden

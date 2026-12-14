@@ -3363,6 +3363,8 @@ kind	Home	المنزل
 	A Talk meeting can only be added to an appointment you organize	لا يمكن إضافة اجتماع Talk إلا إلى موعد تنظّمه أنت
 	This appointment has a Talk meeting: remove it first	لهذا الموعد اجتماع Talk: أزِله أولًا
 	Sign in to Nextcloud again	سجّل الدخول إلى Nextcloud مرة أخرى
+	Signed in with your organization's sign-in as {user}	تم تسجيل الدخول عبر تسجيل دخول مؤسستك باسم {user}
+	Use the sign-in of {account} on the Nextcloud server {domain}? That server could then reach your mail with it too.	هل تريد استخدام تسجيل دخول {account} على خادم Nextcloud ‏{domain}؟ سيتمكن هذا الخادم بعدها من الوصول إلى بريدك به أيضًا.
 	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	رفض Nextcloud اسم المستخدم أو كلمة المرور هذه. إذا كان حسابك يستخدم التحقق بخطوتين، فاستخدم «تسجيل الدخول» أو كلمة مرور تطبيق من إعدادات الأمان في Nextcloud
 	Nextcloud answered {status}: {message}	ردّ Nextcloud بالرمز {status}: {message}
 	Sign in to Nextcloud	تسجيل الدخول إلى Nextcloud

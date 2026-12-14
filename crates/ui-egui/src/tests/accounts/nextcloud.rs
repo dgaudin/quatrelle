@@ -152,3 +152,36 @@ fn the_password_window_sends_once_and_keeps_nothing() {
     assert!(kept.is_none(), "the box's state is gone");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The organization's sign-in accepted by the server: who it is said in File › Info, without a
+/// button, and "Not signed in" isn't there while the token is taken.
+#[test]
+fn file_info_shows_the_organization_sign_in() {
+    let (mut a, dir, ctx, _jobs) = info("nextcloud-org-sign-in");
+    if let Some(x) = a.session.accounts.iter_mut().find(|x| x.config.id == SAMPLE) {
+        x.config.nextcloud = Some(SERVER.into());
+    }
+    assert!(drawn(&ctx, &mut a, "Not signed in"));
+    let caps = NextcloudCaps { talk: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: SAMPLE.into(), caps: Some(caps), error: None, token_user: Some("ana".into()) });
+    assert!(drawn(&ctx, &mut a, "Signed in with your organization's sign-in as ana"));
+    assert!(!drawn(&ctx, &mut a, "Not signed in"));
+    assert!(!drawn(&ctx, &mut a, "Sign in") && !drawn(&ctx, &mut a, "Sign out"), "no button");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The question about the account's own Nextcloud server says it is Nextcloud, and what the
+/// sign-in could reach there.
+#[test]
+fn the_trust_question_names_nextcloud() {
+    let (mut a, dir) = app("nextcloud-trust-question");
+    if let Some(x) = a.session.accounts.iter_mut().find(|x| x.config.id == SAMPLE) {
+        x.config.nextcloud = Some(SERVER.into());
+    }
+    let ctx = egui::Context::default();
+    a.ui.dialog = Some(Dialog::TrustDomain { account: SAMPLE.into(), site: "example.org".into() });
+    let email = a.session.account(SAMPLE).map(|x| x.config.email.clone()).unwrap_or_default();
+    let said = format!("Use the sign-in of {email} on the Nextcloud server example.org? That server could then reach your mail with it too.");
+    assert!(settled_text_at(&ctx, &mut a, &said, SIZE).is_some(), "the question names the Nextcloud server");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -86,7 +86,7 @@ pub(crate) fn without_block(notes: &str, origin: &str) -> String {
 fn owner(s: &Session, first: &[Option<&str>], link: &str) -> Option<String> {
     let ids: Vec<&str> =
         first.iter().flatten().copied().chain(s.accounts.iter().map(|a| a.config.id.as_str())).filter(|id| on_server(s, id, link)).collect();
-    let signed_in = |id: &&&str| s.account(id).is_some_and(|a| a.config.nextcloud_user.is_some());
+    let signed_in = |id: &&&str| s.nextcloud_signed_in(id);
     ids.iter().find(signed_in).or_else(|| ids.first()).map(|id| id.to_string())
 }
 
@@ -214,7 +214,7 @@ fn params(f: &EventForm, account: &str) -> Value {
 fn new_meeting(f: &mut EventForm, s: &Session, account: &str, acts: &mut Vec<Action>) {
     if f.summary.trim().is_empty() || f.date.trim().is_empty() {
         f.error = Some(tl!("A meeting needs a title and a start").to_string());
-    } else if s.account(account).is_none_or(|a| a.config.nextcloud_user.is_none()) {
+    } else if !s.nextcloud_signed_in(account) {
         acts.push(Action::NextcloudInfo(account.to_string()));
     } else {
         f.error = None;

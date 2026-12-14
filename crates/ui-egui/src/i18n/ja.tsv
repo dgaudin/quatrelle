@@ -3355,6 +3355,8 @@ kind	Home	自宅
 	A Talk meeting can only be added to an appointment you organize	Talk 会議は自分が開催する予定にのみ追加できます
 	This appointment has a Talk meeting: remove it first	この予定には Talk 会議があります: 先に削除してください
 	Sign in to Nextcloud again	Nextcloud に再度サインインしてください
+	Signed in with your organization's sign-in as {user}	組織のサインインで {user} としてサインインしています
+	Use the sign-in of {account} on the Nextcloud server {domain}? That server could then reach your mail with it too.	{account} のサインインを Nextcloud サーバー {domain} で使いますか？ このサーバーは、それでメールにもアクセスできるようになります。
 	Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings	Nextcloud がこのユーザー名またはパスワードを拒否しました。アカウントで 2 段階認証を使っている場合は、「サインイン」か、Nextcloud のセキュリティ設定で作るアプリ パスワードを使ってください
 	Nextcloud answered {status}: {message}	Nextcloud の応答 {status}: {message}
 	Sign in to Nextcloud	Nextcloud にサインイン

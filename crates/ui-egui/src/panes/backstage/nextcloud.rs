@@ -48,6 +48,8 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
         if server.is_none() {
             return;
         }
+        // Who the organization's own sign-in (the account's token) was accepted for, if it was.
+        let token = known.and_then(|n| n.token_user.as_deref());
         match a.config.nextcloud_user.as_deref() {
             Some(user) => {
                 // The server no longer takes the sign-in (revoked there): signing in again replaces it.
@@ -67,6 +69,7 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
                     }
                 });
             }
+            None if token.is_some() => {}
             None if known.is_some_and(|n| n.signing_in) => {
                 setting_row(ui, t, false, name(t, tl!("Waiting for the browser…")), None, |ui| {
                     if ui.button(tl!("Cancel")).clicked() {
@@ -85,6 +88,9 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
                     }
                 });
             }
+        }
+        if let Some(user) = token {
+            setting_row(ui, t, false, name(t, &tf!("Signed in with your organization's sign-in as {user}", user = user)), None, |_| {});
         }
         let error = known.and_then(|n| n.error.as_ref());
         let no_talk = known.and_then(|n| n.caps.as_ref()).is_some_and(|c| !c.talk);
