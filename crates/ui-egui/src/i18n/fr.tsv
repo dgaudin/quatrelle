@@ -3681,7 +3681,7 @@ kind	Home	Domicile
 	Unsnooze	Annuler la mise en attente
 	Update the calendar	Mettre à jour le calendrier
 	Use this certificate	Utiliser ce certificat
-	Write to a mailto: link	Écrire à un lien mailto:
+	Write to a mailto: link	Écrire à l'adresse d'un lien mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
 	Sign and encrypt	Signer et chiffrer
@@ -3709,7 +3709,7 @@ kind	Home	Domicile
 	Accept the rules as they are	Accepter les règles telles quelles
 	Add a calendar or contacts file	Ajouter un fichier de calendrier ou de contacts
 	Add a word to the dictionary	Ajouter un mot au dictionnaire
-	Add the ready-made Quick Steps	Ajouter les Quick Steps prêts à l'emploi
+	Add the ready-made Quick Steps	Ajouter les actions rapides prêtes à l'emploi
 	Allow another server	Autoriser un autre serveur
 	Always show a conversation's messages	Toujours afficher les messages d'une conversation
 	Answer the call	Répondre à l'appel
