@@ -590,3 +590,53 @@ fn a_reason_loses_direction_marks_and_invisible_characters() {
     assert_eq!(why, "its no good");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An MSI that no longer matches what was checked (changed while it waited in a folder the user
+/// can write) isn't handed to the elevated installer: it goes, and the reason is left for the
+/// next start.
+#[cfg(windows)]
+#[test]
+fn a_changed_msi_is_not_run_and_says_why() {
+    let dir = scratch("msi-changed");
+    let msi = dir.join("quatrelle-9.9.9-windows-x64.msi");
+    std::fs::write(&msi, b"not what was checked").unwrap();
+    let why = dir.join("why");
+    let script = msi_step(&msi, SUM, &why).unwrap();
+    let status = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status().unwrap();
+    assert!(status.success());
+    assert!(!msi.exists(), "a file that changed goes");
+    assert!(std::fs::read_to_string(&why).unwrap_or_default().contains(CHANGED));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Windows (or an antivirus) can hold the exe a moment after its process has ended: the copy is
+/// tried again until it's let go, and the new version is in place.
+#[cfg(windows)]
+#[test]
+fn a_portable_copy_held_a_moment_is_still_replaced() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = scratch("zip-held");
+    let app = dir.join("Quatrelle");
+    std::fs::create_dir_all(&app).unwrap();
+    let exe = app.join("quatrelle.exe");
+    std::fs::write(&exe, b"old").unwrap();
+    let top = dir.join("pack").join("quatrelle-0.40.0-windows-x64");
+    std::fs::create_dir_all(&top).unwrap();
+    std::fs::write(top.join("quatrelle.exe"), b"new").unwrap();
+    let zip = dir.join("good.zip");
+    let q = |p: &std::path::Path| ps_quote(&p.display().to_string());
+    let ps =
+        |script: &str| std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).status().unwrap();
+    assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&zip))).success());
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&exe).unwrap();
+    let let_go = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        drop(held);
+    });
+    ps(&portable_step(&zip, &app, &dir.join("why")));
+    let_go.join().unwrap();
+    assert_eq!(std::fs::read(&exe).unwrap(), b"new");
+    assert!(!zip.exists(), "installed: the download goes");
+    assert!(!dir.join("why").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
