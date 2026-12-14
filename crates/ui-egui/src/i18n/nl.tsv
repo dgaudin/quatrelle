@@ -1051,6 +1051,8 @@ month	May	mei
 	Checking…	Bezig met controleren…
 	Couldn't check for updates: {error}	Kan niet controleren op updates: {error}
 	Download	Downloaden
+	Update Quatrelle automatically	Quatrelle automatisch bijwerken
+	Couldn't download the update: {error}	De update kon niet worden gedownload: {error}
 	Join meeting	Deelnemen aan vergadering
 	Links:	Koppelingen:
 	Quatrelle {version} is available.	Quatrelle {version} is beschikbaar.

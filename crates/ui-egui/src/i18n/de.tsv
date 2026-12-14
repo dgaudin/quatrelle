@@ -1053,6 +1053,8 @@ month	May	Mai
 	Checking…	Wird geprüft…
 	Couldn't check for updates: {error}	Updates konnten nicht gesucht werden: {error}
 	Download	Herunterladen
+	Update Quatrelle automatically	Quatrelle automatisch aktualisieren
+	Couldn't download the update: {error}	Das Update konnte nicht heruntergeladen werden: {error}
 	Join meeting	An Besprechung teilnehmen
 	Links:	Links:
 	Quatrelle {version} is available.	Quatrelle {version} ist verfügbar.

@@ -1051,6 +1051,8 @@ month	May	5月
 	Checking…	確認しています…
 	Couldn't check for updates: {error}	更新プログラムを確認できませんでした: {error}
 	Download	ダウンロード
+	Update Quatrelle automatically	Quatrelle を自動的に更新する
+	Couldn't download the update: {error}	更新をダウンロードできませんでした: {error}
 	Join meeting	会議に参加
 	Links:	リンク:
 	Quatrelle {version} is available.	Quatrelle {version} を利用できます。

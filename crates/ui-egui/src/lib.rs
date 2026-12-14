@@ -165,6 +165,7 @@ impl MailApp {
         spellcheck::set_personal(session.prefs.spelling.clone());
         let seen = session.notices.len();
         let has_files = !services.downloads();
+        let updates_itself = services.updates_itself();
         let (data_folder, pending_move) = (services.data_folder(), services.pending_data_move());
         let mut session = session;
         // The window reads the address book a slice a frame: the session never reads it whole.
@@ -215,6 +216,7 @@ impl MailApp {
                 attached_sources: Default::default(),
                 close_checked: None,
                 update: UpdateState::None,
+                update_failed: None,
                 update_later: None,
                 update_told: None,
                 update_answered: false,
@@ -223,6 +225,7 @@ impl MailApp {
                 reminders: reminders::State::default(),
                 progress: None,
                 has_files,
+                updates_itself,
                 browsers: None,
                 meeting_profiles: None,
                 data_folder,

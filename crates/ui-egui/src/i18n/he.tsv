@@ -1051,6 +1051,8 @@ month	May	מאי
 	Checking…	בודק…
 	Couldn't check for updates: {error}	לא ניתן היה לחפש עדכונים: {error}
 	Download	הורדה
+	Update Quatrelle automatically	עדכון Quatrelle אוטומטי
+	Couldn't download the update: {error}	לא ניתן להוריד את העדכון: {error}
 	Join meeting	הצטרפות לפגישה
 	Links:	קישורים:
 	Quatrelle {version} is available.	Quatrelle {version} זמין.

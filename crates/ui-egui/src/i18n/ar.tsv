@@ -1051,6 +1051,8 @@ month	May	مايو
 	Checking…	جارٍ التحقق…
 	Couldn't check for updates: {error}	تعذّر التحقق من التحديثات: {error}
 	Download	تنزيل
+	Update Quatrelle automatically	تحديث Quatrelle تلقائيًا
+	Couldn't download the update: {error}	تعذّر تنزيل التحديث: {error}
 	Join meeting	الانضمام إلى الاجتماع
 	Links:	الروابط:
 	Quatrelle {version} is available.	يتوفر Quatrelle {version}.

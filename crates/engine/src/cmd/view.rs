@@ -67,6 +67,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
         })
         .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
+        CommandSpec::new("options.updateAutomatically", "Update Quatrelle automatically", "File › Options › General", |s, v| {
+            s.prefs.update_automatically = p::bool(v, "on").unwrap_or(!s.prefs.update_automatically);
+            Ok(json!({"on": s.prefs.update_automatically}))
+        })
+        .params(r#"{"on"?: bool (a build that updates itself looks for a newer version and downloads it by itself; off: only when File › About's Download asks)}"#),
         CommandSpec::new("view.textSize", "Text size", "File › Options › General", |s, v| {
             s.prefs.text_size = match v.get("percent") {
                 Some(serde_json::Value::Null) | None => crate::NORMAL_TEXT,

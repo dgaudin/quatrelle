@@ -204,7 +204,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     Page::Info => info(s, &t, (st.has_files, &st.agents), ui, &mut b, at, acts),
                     Page::Open => open(s, &t, ui, &mut b, acts),
                     Page::Options => options(s, st, ui, at, acts),
-                    Page::About => about(s, &t, &st.update, ui, acts),
+                    Page::About => about(s, &t, (&st.update, st.update_failed.as_deref()), ui, acts),
                 }
             });
         });

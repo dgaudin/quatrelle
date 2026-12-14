@@ -138,6 +138,9 @@ pub struct Prefs {
     /// Minutes between saves of a message being written while it changes (issue #327), as
     /// Outlook's 3 by default; 0: never.
     pub save_drafts_minutes: u32,
+    /// A build that updates itself looks for a newer version, and downloads it, by itself (File
+    /// › Options › General); off, it does so only when File › About's Download asks. On at first.
+    pub update_automatically: bool,
     /// Show the first line of text under each message.
     pub show_preview: bool,
     /// Tighter rows.
@@ -494,6 +497,7 @@ impl Default for Prefs {
             keep_days: KEEP_DAYS,
             read_after_secs: 0,
             save_drafts_minutes: 3,
+            update_automatically: true,
             show_preview: true,
             compact: false,
             list_layout: ListLayout::Auto,

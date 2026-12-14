@@ -29,10 +29,25 @@ impl MailApp {
                 self.services.notify(&title, tl!("Restart Quatrelle to install it now, or it installs when you close Quatrelle."));
             }
         }
+        if let Some(why) = self.services.update_failed() {
+            self.ui.update_failed = Some(why);
+        }
         if state != UpdateState::None || self.ui.update != UpdateState::None {
             ctx.request_repaint_after(if matches!(state, UpdateState::Downloading { .. }) { std::time::Duration::from_secs(1) } else { LOOK_EVERY });
         }
         self.ui.update = state;
+    }
+
+    /// File › About's Download: where this copy updates itself, the newer version is downloaded
+    /// in place, checked and offered with Restart now, as an automatic update is, whatever
+    /// "Update Quatrelle automatically" says (it decides only whether Quatrelle looks and
+    /// downloads by itself); its progress shows under it. Elsewhere `page` opens (the file to
+    /// download, or the release's page).
+    pub(crate) fn update_now(&mut self, page: String) {
+        self.ui.update_failed = None;
+        if !self.services.update_now() {
+            self.act(Action::OpenUrl(page));
+        }
     }
 
     /// Whether closing now should first say what becomes of the update.

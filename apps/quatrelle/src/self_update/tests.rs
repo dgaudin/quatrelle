@@ -416,3 +416,35 @@ fn the_portable_copy_is_tried_again_while_windows_holds_it() {
     // Another error isn't retried: it ends the loop at once and the zip stays.
     assert!(s.contains("if ($ok) { Remove-Item -LiteralPath 'C:\\T\\x.zip'"), "{s}");
 }
+
+/// With "Update Quatrelle automatically" off the hourly look waits: nothing is asked of the feed
+/// and nothing downloads, but File › About's Download gets the update all the same, and an update
+/// asked for by hand is installed as Quatrelle closes, unless kept for later.
+#[test]
+fn the_hourly_check_waits_while_the_setting_is_off() {
+    assert!(looks_now(true, false), "on: by itself");
+    assert!(!looks_now(false, false), "off: waits");
+    assert!(looks_now(false, true), "off, but Download was clicked");
+    let dir = scratch("setting-off");
+    let u = Updater {
+        kind: Kind::Msi(PathBuf::from(r"C:\Program Files\Quatrelle\quatrelle.exe")),
+        data: dir.clone(),
+        version: "0.21.0".into(),
+        build_sha: None,
+        shared: Arc::default(),
+    };
+    assert!(u.installs_on_close(), "on at first");
+    u.follow_choice(false);
+    let mut etag = None;
+    assert_eq!(u.check(None, &mut etag), Ok(()));
+    assert_eq!(etag, None, "the list wasn't asked for");
+    assert_eq!(u.status(), Status::Waiting);
+    assert!(!u.installs_on_close(), "off: nothing installs as Quatrelle closes");
+    u.update_now();
+    assert!(u.installs_on_close(), "asked for by hand: installed as an automatic one is");
+    u.keep_for_later();
+    assert!(!u.installs_on_close(), "kept for later");
+    assert_eq!(u.take_failed(), None);
+    u.follow_choice(true);
+    let _ = std::fs::remove_dir_all(&dir);
+}

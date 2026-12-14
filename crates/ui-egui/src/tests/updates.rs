@@ -16,6 +16,14 @@ struct Asked {
     notified: Vec<String>,
     later: bool,
     restart: bool,
+    /// This copy can update itself in place: `update_now` says so.
+    can: bool,
+    /// How many times File › About's Download asked the updater.
+    asked_now: usize,
+    /// Why the update asked for couldn't be had, until the window takes it.
+    failed: Option<String>,
+    /// The pages opened.
+    opened: Vec<String>,
 }
 
 struct Updating(Rc<RefCell<Asked>>);
@@ -37,6 +45,21 @@ impl crate::Services for Updating {
     }
     fn keep_update_for_later(&mut self) {
         self.0.borrow_mut().later = true;
+    }
+    fn updates_itself(&self) -> bool {
+        self.0.borrow().can
+    }
+    fn update_now(&mut self) -> bool {
+        let mut a = self.0.borrow_mut();
+        a.asked_now += 1;
+        a.can
+    }
+    fn update_failed(&mut self) -> Option<String> {
+        self.0.borrow_mut().failed.take()
+    }
+    fn open_url(&mut self, url: &str) -> Result<(), String> {
+        self.0.borrow_mut().opened.push(url.to_string());
+        Ok(())
     }
     fn notify(&mut self, title: &str, _body: &str) {
         self.0.borrow_mut().notified.push(title.to_string());
@@ -231,5 +254,85 @@ fn the_window_wakes_when_a_message_shown_is_due_to_be_read() {
     assert!(!a.session.summary(&key).is_some_and(|m| m.flags.seen), "not read yet");
     assert!(waiting <= std::time::Duration::from_millis(2100), "woken within its 2 seconds: {waiting:?} (idle: {idle:?})");
     assert!(idle > std::time::Duration::from_millis(2100), "nothing waiting, it isn't woken that soon: {idle:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+const INSTALLER: &str = "https://example.com/releases/quatrelle-9.9.9-linux-x86_64.AppImage";
+
+/// File › About with a newer version found by Check for updates.
+fn about_with_a_newer_version(a: &mut MailApp) {
+    a.session.update = quatrelle_engine::UpdateCheck::Available(quatrelle_engine::model::job::Release {
+        tag: "v9.9.9".into(),
+        version: "9.9.9".into(),
+        page: "https://example.com/releases/v9.9.9".into(),
+        download: INSTALLER.into(),
+        ..Default::default()
+    });
+    a.act(Action::Backstage(crate::backstage::Page::About));
+}
+
+/// A copy that can update itself: Download asks the updater, whatever the setting says, and
+/// opens no page.
+#[test]
+fn download_updates_in_place_when_the_copy_can() {
+    let (mut a, dir) = app("update-download-in-place");
+    let asked = updating(&mut a);
+    asked.borrow_mut().can = true;
+    a.session.prefs.update_automatically = false;
+    let ctx = egui::Context::default();
+    about_with_a_newer_version(&mut a);
+    let size = egui::vec2(1280.0, 800.0);
+    let at = settled_text_at(&ctx, &mut a, "Download", size).expect("the Download button");
+    click_at(&ctx, &mut a, at, 1, size);
+    assert_eq!(asked.borrow().asked_now, 1, "the updater was asked");
+    assert!(asked.borrow().opened.is_empty(), "no page opened: {:?}", asked.borrow().opened);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A copy that can't (a developer's build, a .deb): the file opens, as before.
+#[test]
+fn download_opens_the_page_when_it_cannot() {
+    let (mut a, dir) = app("update-download-page");
+    let asked = updating(&mut a);
+    let ctx = egui::Context::default();
+    about_with_a_newer_version(&mut a);
+    let size = egui::vec2(1280.0, 800.0);
+    let at = settled_text_at(&ctx, &mut a, "Download", size).expect("the Download button");
+    click_at(&ctx, &mut a, at, 1, size);
+    assert_eq!(asked.borrow().asked_now, 1, "asked, and refused");
+    assert_eq!(asked.borrow().opened, [INSTALLER], "the file opens");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// No network, or GitHub's quota used up: the reason is said under the card and Download stays;
+/// while the download is on its way, or ready, the button goes.
+#[test]
+fn a_failed_download_says_why_and_offers_download_again() {
+    let (mut a, dir) = app("update-download-failed");
+    let asked = updating(&mut a);
+    asked.borrow_mut().can = true;
+    let ctx = egui::Context::default();
+    about_with_a_newer_version(&mut a);
+    let size = egui::vec2(1280.0, 800.0);
+    assert!(settled_text_at(&ctx, &mut a, "Download", size).is_some());
+    assert!(text_at(&frame_shapes(&ctx, &mut a, vec![], size), "Couldn't download the update: GitHub's limit is used up").is_none());
+    asked.borrow_mut().failed = Some("GitHub's limit is used up".into());
+    frame(&ctx, &mut a, vec![]);
+    let shown = frame_shapes(&ctx, &mut a, vec![], size);
+    assert!(text_at(&shown, "Couldn't download the update: GitHub's limit is used up").is_some(), "the reason is said");
+    assert!(text_at(&shown, "Download").is_some(), "Download stays, to try again");
+    // Asked again: the reason goes.
+    a.act(Action::UpdateNow(INSTALLER.into()));
+    let shown = frame_shapes(&ctx, &mut a, vec![], size);
+    assert!(text_at(&shown, "Couldn't download the update: GitHub's limit is used up").is_none(), "forgotten once asked again");
+    // On its way: no button.
+    asked.borrow_mut().state = UpdateState::Downloading { version: "9.9.9".into(), done: 1, total: 4 };
+    frame(&ctx, &mut a, vec![]);
+    let shown = frame_shapes(&ctx, &mut a, vec![], size);
+    assert!(text_at(&shown, "Download").is_none(), "no Download while it downloads");
+    asked.borrow_mut().state = ready(false);
+    frame(&ctx, &mut a, vec![]);
+    let shown = frame_shapes(&ctx, &mut a, vec![], size);
+    assert!(text_at(&shown, "Download").is_none(), "none once ready");
     let _ = std::fs::remove_dir_all(dir);
 }

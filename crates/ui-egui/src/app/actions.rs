@@ -228,6 +228,7 @@ impl MailApp {
                     self.ui.close_now = true;
                 }
             }
+            Action::UpdateNow(page) => self.update_now(page),
             Action::UpdateOnClose(install) => {
                 if !install {
                     self.services.keep_update_for_later();

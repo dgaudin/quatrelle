@@ -10,6 +10,7 @@ mod quick_steps;
 mod root_folder;
 mod row_buttons;
 mod subject;
+mod updating;
 mod view;
 
 #[test]

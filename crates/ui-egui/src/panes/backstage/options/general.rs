@@ -31,6 +31,11 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
                 o.switch(ui, s.prefs.system_title_bar, tl!("Use the system title bar"), "view.systemTitleBar", acts);
             });
         }
+        // A build that updates itself: whether it looks for a newer version and downloads it
+        // without being asked (File › About's Download works either way).
+        if st.updates_itself {
+            o.switch(ui, s.prefs.update_automatically, tl!("Update Quatrelle automatically"), "options.updateAutomatically", acts);
+        }
         o.setting(ui, false, tl!("Language"), None, &mut |ui| {
             let language = st.language.as_str();
             let current = crate::i18n::Lang::from_code(language).map_or_else(|| tl!("Same as the system").to_string(), |l| l.name().to_string());

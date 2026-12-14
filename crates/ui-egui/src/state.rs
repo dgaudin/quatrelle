@@ -52,6 +52,8 @@ pub struct UiState {
     pub(crate) close_checked: Option<f64>,
     /// Where the updater is, from [`Services::update_state`].
     pub update: UpdateState,
+    /// Why the update asked for with File › About's Download couldn't be had.
+    pub(crate) update_failed: Option<String>,
     /// The ready version whose bar was put away (Later), and the one the system was told of.
     pub(crate) update_later: Option<String>,
     pub(crate) update_told: Option<String>,
@@ -68,6 +70,8 @@ pub struct UiState {
     pub tokens: Tokens,
     /// The platform has files (temporary ones for other apps): not in the browser.
     pub has_files: bool,
+    /// This copy updates itself: File › Options › General has the setting for it.
+    pub updates_itself: bool,
     /// The browsers Teams meetings can open in (shown name, program), asked of the system as the
     /// File page opens (its Options say which one), and forgotten as it closes.
     pub(crate) browsers: Option<Vec<(String, String)>>,

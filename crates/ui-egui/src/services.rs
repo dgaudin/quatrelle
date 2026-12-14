@@ -238,6 +238,20 @@ pub trait Services {
     }
     /// Leave the waiting version for later: not installed as Quatrelle closes this time.
     fn keep_update_for_later(&mut self) {}
+    /// Whether this copy updates itself (so File › Options › General offers the setting that
+    /// turns the automatic updates off).
+    fn updates_itself(&self) -> bool {
+        false
+    }
+    /// File › About's Download: have the newer version looked for, downloaded and checked now,
+    /// whatever the setting says. False when this copy can't update itself (the page opens then).
+    fn update_now(&mut self) -> bool {
+        false
+    }
+    /// Why the update asked for with [`Services::update_now`] couldn't be had, once.
+    fn update_failed(&mut self) -> Option<String> {
+        None
+    }
     /// Show a desktop notification (new mail, Teams' new messages): `body` is plain text. The
     /// default does nothing.
     fn notify(&mut self, _title: &str, _body: &str) {}

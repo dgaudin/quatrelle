@@ -1053,6 +1053,8 @@ month	May	Май
 	Checking…	Проверка…
 	Couldn't check for updates: {error}	Не удалось проверить обновления: {error}
 	Download	Скачать
+	Update Quatrelle automatically	Обновлять Quatrelle автоматически
+	Couldn't download the update: {error}	Не удалось скачать обновление: {error}
 	Join meeting	Присоединиться к собранию
 	Links:	Ссылки:
 	Quatrelle {version} is available.	Доступна версия Quatrelle {version}.

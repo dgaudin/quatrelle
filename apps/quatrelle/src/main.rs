@@ -228,6 +228,10 @@ impl App {
         // minimized or hidden, and a close from the taskbar or the Dock then is asked about here,
         // as `ui` doesn't run.
         self.app.logic(ctx);
+        // What File › Options › General says of updating: off, nothing is looked for by itself.
+        if let Some(u) = &self.updater {
+            u.follow_choice(self.app.session.prefs.update_automatically);
+        }
         // AI agents' requests (upstream #255): answered, minimized or hidden too.
         self.agents.follow(&mut self.app, ctx);
         // On a Mac a close nothing held open quits through AppKit (`apple_events::quit`); last, so

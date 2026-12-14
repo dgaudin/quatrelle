@@ -1053,6 +1053,8 @@ month	May	mai
 	Checking…	Vérification…
 	Couldn't check for updates: {error}	Impossible de rechercher des mises à jour : {error}
 	Download	Télécharger
+	Update Quatrelle automatically	Mettre à jour Quatrelle automatiquement
+	Couldn't download the update: {error}	Impossible de télécharger la mise à jour : {error}
 	Join meeting	Rejoindre la réunion
 	Links:	Liens :
 	Quatrelle {version} is available.	Quatrelle {version} est disponible.

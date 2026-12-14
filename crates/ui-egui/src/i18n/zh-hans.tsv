@@ -1051,6 +1051,8 @@ month	May	5月
 	Checking…	正在检查…
 	Couldn't check for updates: {error}	无法检查更新：{error}
 	Download	下载
+	Update Quatrelle automatically	自动更新 Quatrelle
+	Couldn't download the update: {error}	无法下载更新：{error}
 	Join meeting	加入会议
 	Links:	链接：
 	Quatrelle {version} is available.	Quatrelle {version} 已推出。
