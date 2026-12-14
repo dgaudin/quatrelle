@@ -124,12 +124,12 @@ fn a_new_connection_tries_the_token_again() {
     check(&mut pool, &account);
     answers(&pool, 1);
     assert_eq!(shown(&server).0, 1);
-    // A new connection: a password given (working offline, nothing starts: only the memory of
-    // the token's answer goes).
-    pool.submit(Job::WorkOffline { on: true });
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("new-password".into())) });
-    assert!(matches!(&answers(&pool, 1)[..], [Event::Status { status: SyncStatus::Offline, .. }]));
-    pool.nextcloud_jobs.tokens.set_offline(false);
+    // A new connection by the browser: the sign-in is written, and the engine starts the account
+    // with no password (the keychain keeps none here: it says so, and nothing else starts).
+    pool.submit(Job::Start { account: account.clone(), password: None });
+    assert!(matches!(&answers(&pool, 1)[..], [Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }]));
+    // The sign-in that was written is what the account holds now.
+    hold(&pool, &account, Auth::held("refresh-unused", Some(tokens_expiring_in(TOKEN, 3600))));
     check(&mut pool, &account);
     answers(&pool, 1);
     assert_eq!(shown(&server).0, 2, "tried again: {:?}", server.calls());

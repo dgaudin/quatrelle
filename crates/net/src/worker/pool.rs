@@ -452,9 +452,7 @@ impl Pool {
                 }
             }
             Job::Start { account, password } if self.offline => {
-                if password.is_some() {
-                    self.nextcloud_jobs.tokens.forget(&account.id);
-                }
+                self.nextcloud_jobs.tokens.forget(&account.id);
                 // Working offline: remembered (and its password kept) for when that's turned off.
                 if let Some(p) = &password
                     && let Err(e) = self.creds.set(&account, &p.0)
@@ -712,10 +710,10 @@ impl Pool {
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
         let before = self.stopping(&account.id);
-        // A password or a sign-in given is a new connection: the organization's token is tried afresh.
-        if password.is_some() {
-            self.nextcloud_jobs.tokens.forget(&account.id);
-        }
+        // Every start is a new connection (a session's beginning, a password or a sign-in given,
+        // a setting changed, back online; a refusal never starts one, so this never loops): the
+        // organization's token is tried afresh. A sign-in by the browser starts with no password.
+        self.nextcloud_jobs.tokens.forget(&account.id);
         if let Some(p) = &password
             && let Err(e) = self.creds.set(&account, &p.0)
         {
