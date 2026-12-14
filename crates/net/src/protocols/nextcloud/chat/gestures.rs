@@ -4,7 +4,8 @@
 //! who reacted so. All of it read as hostile JSON.
 
 use quatrelle_mime::rich::talk::talk_text;
-use quatrelle_model::pim::teams::{ChatMessage, Quote, Reaction, Sender, one_line, reactable, short_line};
+use quatrelle_model::pim::talk::TalkReactors;
+use quatrelle_model::pim::teams::{ChatMessage, Quote, Reaction, reactable, short_line};
 
 use super::messages::{markdown_of, message_of, objects_of};
 use super::*;
@@ -76,40 +77,26 @@ pub(super) fn changed_of(token: &str, v: &Value) -> Option<ChatMessage> {
 }
 
 /// Who reacted, out of the answer to a read, an add or a removal of a reaction (`reaction/<token>/<id>`):
-/// an object of emoji to the actors. `users` are their names (at most [`MAX_REACTORS`]), `count`
-/// all of them, `mine` whether an actor is the user `me`.
-pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<Reaction>, NextcloudError> {
+/// an object of emoji to the actors. At most [`MAX_REACTORS`] people in all are kept, at most
+/// [`MAX_KINDS`] emoji; `mine` is whether an actor is the user `me`.
+pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<TalkReactors>, NextcloudError> {
     let data = ocs_data(body)?;
     let Value::Object(all) = data else { return Ok(Vec::new()) };
-    let reactions = all
-        .iter()
-        .filter(|(emoji, _)| reactable(emoji))
-        .take(MAX_KINDS)
-        .map(|(emoji, actors)| {
-            let actors: Vec<&Value> = actors.as_array().into_iter().flatten().filter(|a| a.is_object()).take(MAX_READ_ACTORS).collect();
-            let users = actors.iter().take(MAX_REACTORS).map(|a| name_of(a)).collect();
-            let mine = !me.is_empty()
-                && actors.iter().any(|a| text(a.get("actorType")) == "users" && word(text(a.get("actorId")), MAX_WORD).eq_ignore_ascii_case(me));
-            let count = u32::try_from(actors.len()).unwrap_or(u32::MAX);
-            Reaction { emoji: emoji.clone(), users, count, mine }
-        })
-        .filter(|r| r.count > 0)
-        .collect();
-    Ok(reactions)
+    let mut room = MAX_REACTORS;
+    let mut out = Vec::new();
+    for (emoji, actors) in all.iter().filter(|(emoji, _)| reactable(emoji)).take(MAX_KINDS) {
+        let actors: Vec<&Value> = actors.as_array().into_iter().flatten().filter(|a| a.is_object()).take(MAX_READ_ACTORS).collect();
+        let mine = !me.is_empty()
+            && actors.iter().any(|a| text(a.get("actorType")) == "users" && word(text(a.get("actorId")), MAX_WORD).eq_ignore_ascii_case(me));
+        let people: Vec<Sender> =
+            actors.iter().take(room).map(|a| sender_of(text(a.get("actorType")), text(a.get("actorId")), text(a.get("actorDisplayName")))).collect();
+        room -= people.len();
+        if !people.is_empty() {
+            out.push(TalkReactors { emoji: emoji.clone(), people, mine });
+        }
+    }
+    Ok(out)
 }
 
-/// The most actors counted of one reaction.
+/// The most actors looked through for one reaction.
 const MAX_READ_ACTORS: usize = 10_000;
-
-/// An actor's name as it's shown, a guest or a user of another server marked as such.
-fn name_of(actor: &Value) -> String {
-    let sender = sender_of(text(actor.get("actorType")), text(actor.get("actorId")), text(actor.get("actorDisplayName")));
-    let marked = match sender {
-        Sender::User { name, .. } | Sender::App { name, .. } => name,
-        Sender::Guest { name, .. } => format!("{name} (guest)").trim().to_string(),
-        Sender::Federated { name, server, .. } if !server.is_empty() => format!("{name} ({server})"),
-        Sender::Federated { name, .. } => name,
-        Sender::Deleted | Sender::Nobody => String::new(),
-    };
-    one_line(&marked)
-}

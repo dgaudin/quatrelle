@@ -7,13 +7,22 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::teams::{ChatKind, Preview};
+use super::teams::{ChatKind, Preview, Sender};
 
 mod job;
 mod notes;
 
 pub use job::{Event, Job};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
+
+/// Who reacted to a message with one emoji (Talk's `reaction/<token>/<id>`); how many is `people.len()`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkReactors {
+    pub emoji: String,
+    pub people: Vec<Sender>,
+    /// The user is one of them.
+    pub mine: bool,
+}
 
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;

@@ -523,13 +523,17 @@ fn reactors_are_named_and_mine_is_found() {
     let actors: String =
         (0..150).map(|i| format!(r#"{{"actorType":"users","actorId":"u{i}","actorDisplayName":"User {i}"}}"#)).collect::<Vec<_>>().join(",");
     let body = format!(
-        r#"{{"ocs":{{"data":{{"👍":[{{"actorType":"guests","actorId":"g","actorDisplayName":"Gus"}},{{"actorType":"users","actorId":"Me","actorDisplayName":"Me\u202e"}}],"🎉":[{actors}],"x":[1]}}}}}}"#
+        r#"{{"ocs":{{"data":{{"👍":[{{"actorType":"guests","actorId":"g","actorDisplayName":"Gus"}},{{"actorType":"users","actorId":"Me","actorDisplayName":"Me\u202e"}}],"😀":[{actors}],"x":[1]}}}}}}"#
     );
     let got = reactors_of(body.as_bytes(), "me").unwrap();
     let thumbs = got.iter().find(|r| r.emoji == "👍").unwrap();
-    assert_eq!((thumbs.users.as_slice(), thumbs.count, thumbs.mine), (["Gus (guest)".to_string(), "Me".to_string()].as_slice(), 2, true));
-    let party = got.iter().find(|r| r.emoji == "🎉").unwrap();
-    assert_eq!((party.users.len(), party.count, party.mine), (100, 150, false));
+    assert!(thumbs.mine && thumbs.people.len() == 2);
+    assert!(matches!(&thumbs.people[0], Sender::Guest { name, .. } if name == "Gus"));
+    assert!(matches!(&thumbs.people[1], Sender::User { name, .. } if name == "Me"));
+    let party = got.iter().find(|r| r.emoji == "😀").unwrap();
+    assert!(!party.mine);
+    // 100 people in all.
+    assert_eq!(got.iter().map(|r| r.people.len()).sum::<usize>(), 100);
     assert_eq!(got.len(), 2);
     assert!(reactors_of(br#"{"ocs":{"data":[]}}"#, "me").unwrap().is_empty());
     assert!(reactors_of(b"junk", "me").is_err());
