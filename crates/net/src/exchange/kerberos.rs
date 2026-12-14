@@ -5,10 +5,13 @@
 //! [`kdc::KdcClient`] answers over TCP to the confirmed domain controllers only, within its
 //! bounds, reading itself the error code of every `KRB-ERROR` (`sspi` overwrites them).
 
+mod cache;
 pub mod context;
 pub mod guard;
 pub(crate) mod kdc;
+mod replies;
 
+pub use cache::ticket_is_kept;
 pub use context::{KerberosContext, KerberosFailure, channel_bindings_bytes};
 pub use kdc::KdcClient;
 

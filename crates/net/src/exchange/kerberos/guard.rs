@@ -64,6 +64,14 @@ fn fingerprint(keys: &RandomState, name: &str, password: &str) -> u64 {
     keys.hash_one((name, password))
 }
 
+/// The keyed fingerprint of this name with this password, with the guard's keys of this run:
+/// what the ticket cache is keyed by, so a changed password never finds an old ticket and no
+/// password is kept.
+pub(super) fn password_fingerprint(name: &str, password: &str) -> u64 {
+    let g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    fingerprint(&g.keys, name, password)
+}
+
 /// Whether this name with this password was refused earlier in the run. A refusal from the
 /// realm's KRB-ERROR holds for the whole run; one from an NTLM answer holds
 /// [`NTLM_REFUSAL_FOR`] (the server may just have been busy).

@@ -77,7 +77,9 @@ pub use exchange::ews_pim::scheduling::{room_lists_read, rooms_read};
 pub use exchange::ews_pim::{
     card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, shortcuts_checked, task_folders_listed, task_of,
 };
-pub use exchange::kerberos::{KdcClient, KdcSeen, KerberosContext, KerberosFailure, KrbErrorSeen, channel_bindings_bytes, krb_error_code};
+pub use exchange::kerberos::{
+    KdcClient, KdcSeen, KerberosContext, KerberosFailure, KrbErrorSeen, channel_bindings_bytes, krb_error_code, ticket_is_kept,
+};
 pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm};
 #[cfg(feature = "fakes")]
 pub use fakes::{EwsSample, TeamsSample, ews_sample, teams_sample};

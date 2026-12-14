@@ -66,10 +66,11 @@ sspi = { version = "0.24", default-features = false }
 # answers (MIT; the fakes build their messages with picky-krb too).
 picky-krb = "0.13"
 picky-asn1-der = "0.5"
-# The fakes build their KDC answers with picky-krb's message types and read the clock with
-# time (test code and the `fakes` feature only, so optional — dev-dependencies repeat them
-# for the plain test build).
-picky-asn1 = { version = "0.10", optional = true, features = ["time_conversion"] }
+# picky-krb's messages are built on picky-asn1's wrappers, which the ticket cache names to read
+# the KDC's answers. The fakes also build their answers with it and read the clock with time
+# (test code and the `fakes` feature only, so optional — dev-dependencies repeat them for the
+# plain test build).
+picky-asn1 = { version = "0.10", features = ["time_conversion"] }
 time = { version = "0.3", optional = true }
 # NTLM sign-in for on-premises Exchange (EWS): MD4, MD5 and HMAC (RustCrypto, MIT / Apache-2.0).
 md4 = "0.11"
@@ -92,8 +93,8 @@ schannel = "0.1"
 
 [features]
 # The fake servers, for other crates' tests (`teams_sample`, the fake EWS and its KDC): a
-# dev-dependency only, so picky-asn1 and time stay optional dependencies of this feature.
-fakes = ["dep:picky-asn1", "dep:time"]
+# dev-dependency only, so time stays an optional dependency of this feature.
+fakes = ["dep:time"]
 
 [dev-dependencies]
 # The S/MIME round trip reads the test certificates (PEM).

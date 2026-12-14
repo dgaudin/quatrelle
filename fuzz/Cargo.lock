@@ -2990,6 +2990,7 @@ dependencies = [
  "md4",
  "ml-kem",
  "outlook-pst-rw",
+ "picky-asn1",
  "picky-asn1-der",
  "picky-krb",
  "quatrelle-jmap",

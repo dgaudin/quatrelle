@@ -1,0 +1,20 @@
+# The KDC answers the ticket cache reads (RFC 4120): the DER tags and lengths its readers meet.
+"\x6b\x82" # AS-REP, long length
+"\x6d\x82" # TGS-REP, long length
+"\x7e\x82" # KRB-ERROR, long length
+"\x30\x82" # SEQUENCE, long length
+"\xa0\x03\x02\x01\x05" # [0] pvno 5
+"\xa1\x03\x02\x01\x0b" # [1] msg-type 11 (AS-REP)
+"\xa1\x03\x02\x01\x0d" # [1] msg-type 13 (TGS-REP)
+"\xa1\x03\x02\x01\x12" # an etype, AES256
+"\xa1\x03\x02\x01\x11" # an etype, AES128
+"\x61\x82" # Ticket, long length
+"\x1b" # KerberosString tag
+"\x18\x0f" # GeneralizedTime, 15 characters
+"20261214120000Z"
+"EXAMPLE.ORG"
+"krbtgt"
+"HTTP"
+"mail.example.org"
+"\x06\x09\x2a\x86\x48\x86\xf7\x12\x01\x02\x02" # OID 1.2.840.113554.1.2.2 (krb5)
+"\x06\x09\x2a\x86\x48\x82\xf7\x12\x01\x02\x02" # OID 1.2.840.48018.1.2.2 (MS-KRB5)

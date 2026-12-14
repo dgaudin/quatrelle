@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use sspi::network_client::{NetworkClient, NetworkProtocol};
 use sspi::{Error, ErrorKind, NetworkRequest};
 
+use super::replies::Replies;
 use super::{KdcSeen, KrbErrorSeen, krb_error_code};
 
 /// Connecting to a KDC waits at most this long.
@@ -43,6 +44,8 @@ const TGS_REQ_TAG: u8 = 0x6c;
 pub struct KdcClient {
     kdcs: Vec<(String, u16)>,
     state: Mutex<State>,
+    /// The raw answers of the exchange in progress, for the service ticket's cache.
+    replies: Mutex<Replies>,
     timeouts: (Duration, Duration),
     exchange_deadline: Duration,
     resolve_timeout: Duration,
@@ -68,6 +71,7 @@ impl KdcClient {
         KdcClient {
             kdcs,
             state: Mutex::new(State { exchanges: 0, reached: false, error: None }),
+            replies: Mutex::new(Replies::default()),
             timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT),
             exchange_deadline: EXCHANGE_DEADLINE,
             resolve_timeout: RESOLVE_TIMEOUT,
@@ -122,6 +126,13 @@ impl KdcClient {
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The raw answers noted since the last call (or the start), which are no longer kept
+    /// here: whatever the sign-in's outcome, the caller takes them, so nothing stays behind.
+    #[allow(dead_code)] // taken by the EWS sign-in (next commit)
+    pub(crate) fn take_replies(&self) -> Replies {
+        std::mem::take(&mut *self.replies.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// One exchange with the next confirmed controller that answers. `sspi` frames the KDC
@@ -239,10 +250,16 @@ impl NetworkClient for KdcClient {
                     // A KRB-ERROR's code is kept only until an exchange succeeds: a later
                     // failure (say the AP-REP check) must not be read through a stale code
                     // (e.g. a skew the client already corrected).
-                    match krb_error_code(answer.get(4..).unwrap_or(&answer)) {
+                    let body = answer.get(4..).unwrap_or(&answer);
+                    let code = krb_error_code(body);
+                    match code {
                         Some(code) => st.error = Some(KrbErrorSeen { code, from_tgs }),
                         None => st.error = None,
                     }
+                    drop(st);
+                    // The answer is noted (its size is already capped above) for the ticket's
+                    // cache; the AS-REP and TGS-REP come back wiped when taken.
+                    self.replies.lock().unwrap_or_else(PoisonError::into_inner).note(body, code);
                     return Ok(answer);
                 }
                 Err(e) => {

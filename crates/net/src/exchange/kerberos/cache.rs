@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The service tickets of Kerberos sign-ins, kept in memory, so a new Negotiate token for the
+//! same account and host doesn't go to the domain controller again (AS-REQ in two steps, then
+//! TGS-REQ). After a first complete exchange the server accepted, [`extract`] reads the ticket and
+//! its session key from the exchange's raw answers ([`super::replies::Replies`]); [`store`] keeps
+//! it; [`with_ticket`] lends it to whatever makes the next token.
+//!
+//! What is kept is narrow: the ticket of one service, with its session key, for its life at most.
+//! The TGT, its key and the key derived from the password only live in [`extract`], in
+//! `Zeroizing` values. The session key is a fixed-size array wiped when dropped, in a boxed
+//! entry that never moves, so no `Vec` growth leaves a copy of it. Nothing is written to disk or
+//! to a log, no `Debug` shows a byte, an entry is neither `Clone` nor `Copy`. The cache is per
+//! process: at most [`MAX_ENTRIES`] entries, each keyed by the principal name, the host and a
+//! keyed fingerprint of the password (the guard's: a changed password never finds an old ticket).
+//! An entry goes at the first of: 5 minutes before the ticket's end (the controller's clock),
+//! an hour without being used, [`forget`], [`clear`].
+//!
+//! The answers read in [`extract`] are hostile data: every decode and decryption is behind a
+//! `catch_unwind` and bounded, and what doesn't fit (not AES, another service, another realm,
+//! an expired ticket) keeps nothing — the full exchange still works.
+// The EWS sign-in uses these in the next commit; until then only the tests do.
+#![cfg_attr(not(test), allow(dead_code, unused_imports))]
+
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
+
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+use super::guard::password_fingerprint;
+use super::replies::unix_now;
+
+mod extract;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use extract::extract;
+pub use extract::ticket_is_kept;
+
+/// Entries kept at most; past it the least recently used goes.
+pub(crate) const MAX_ENTRIES: usize = 64;
+/// A ticket this close to its end (the controller's clock) is not used any more.
+pub(crate) const MIN_REMAINING: Duration = Duration::from_secs(5 * 60);
+/// An entry not used for this long goes.
+pub(crate) const IDLE_FOR: Duration = Duration::from_secs(60 * 60);
+
+/// The session key of the service ticket: the size is the cipher's, fixed, so it never lives in
+/// a growable buffer. Wiped when dropped.
+pub(crate) enum SessionKey {
+    Aes128([u8; 16]),
+    Aes256([u8; 32]),
+}
+
+impl SessionKey {
+    /// The key's bytes (borrowed: the caller copies them into a `Zeroizing`/`SecretSlice` of
+    /// its own, never into a plain `Vec`).
+    pub(crate) fn as_bytes(&self) -> &[u8] {
+        match self {
+            SessionKey::Aes128(k) => k,
+            SessionKey::Aes256(k) => k,
+        }
+    }
+
+    /// The Kerberos encryption type: 17 (AES128-CTS-HMAC-SHA1-96) or 18 (AES256).
+    pub(crate) fn etype(&self) -> i32 {
+        match self {
+            SessionKey::Aes128(_) => 17,
+            SessionKey::Aes256(_) => 18,
+        }
+    }
+}
+
+impl Zeroize for SessionKey {
+    fn zeroize(&mut self) {
+        match self {
+            SessionKey::Aes128(k) => k.zeroize(),
+            SessionKey::Aes256(k) => k.zeroize(),
+        }
+    }
+}
+
+impl Drop for SessionKey {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for SessionKey {}
+
+/// One service ticket and what makes tokens with it. No `Clone`, no `Copy`; its `Debug` shows
+/// neither the ticket nor the key.
+pub(crate) struct CachedTicket {
+    /// The `Ticket` of the TGS-REP, DER, as the controller gave it.
+    pub(crate) ticket: Zeroizing<Vec<u8>>,
+    /// The ticket's session key.
+    pub(crate) key: SessionKey,
+    /// The encryption type of the session key (17 or 18).
+    pub(crate) etype: i32,
+    /// The ticket's end, seconds since 1970 on the controller's clock.
+    pub(crate) end_time: i64,
+    /// The ticket's flags (the KDC's, as the TGS-REP gives them).
+    #[allow(dead_code)] // read by the token maker (next commit)
+    pub(crate) flags: u32,
+    /// The controller's clock minus the local one, in seconds: the AS-REP's `authtime` minus the
+    /// local time it came in at.
+    pub(crate) clock_offset: i64,
+    /// The service's realm.
+    pub(crate) realm: String,
+    /// The service's name, `HTTP/<host>`.
+    pub(crate) service: String,
+    /// When this entry last served (set by the cache).
+    pub(crate) last_used: Instant,
+}
+
+impl std::fmt::Debug for CachedTicket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CachedTicket").field("realm", &self.realm).field("service", &self.service).finish_non_exhaustive()
+    }
+}
+
+impl CachedTicket {
+    /// Whole seconds before the ticket ends, on the controller's clock, `unix` being the local
+    /// clock now.
+    fn remaining(&self, unix: i64) -> i64 {
+        self.end_time.saturating_sub(unix.saturating_add(self.clock_offset))
+    }
+}
+
+/// The clock of a cache call: a monotonic instant (idle time) and the wall clock in seconds
+/// since 1970 (the ticket's end). The tests give both.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Now {
+    pub(crate) at: Instant,
+    pub(crate) unix: i64,
+}
+
+impl Now {
+    pub(crate) fn real() -> Now {
+        Now { at: Instant::now(), unix: unix_now() }
+    }
+}
+
+struct Entry {
+    name: String,
+    host: String,
+    fp: u64,
+    ticket: CachedTicket,
+}
+
+impl Entry {
+    fn stale(&self, now: Now) -> bool {
+        now.at.saturating_duration_since(self.ticket.last_used) >= IDLE_FOR
+            || self.ticket.remaining(now.unix) <= i64::try_from(MIN_REMAINING.as_secs()).unwrap_or(300)
+    }
+}
+
+/// The entries are boxed: a growing or shrinking `Vec` moves pointers, never a session key.
+struct Cache {
+    #[allow(clippy::vec_box)] // on purpose: removing an entry moves a pointer, never a key
+    entries: Vec<Box<Entry>>,
+}
+
+impl Cache {
+    fn new() -> Cache {
+        Cache { entries: Vec::with_capacity(MAX_ENTRIES + 1) }
+    }
+
+    fn store(&mut self, now: Now, name: &str, host: &str, fp: u64, mut t: CachedTicket) {
+        let host = host_key(host);
+        self.entries.retain(|e| !(e.name == name && e.host == host));
+        t.last_used = now.at;
+        let entry = Box::new(Entry { name: name.to_string(), host, fp, ticket: t });
+        if entry.stale(now) {
+            return;
+        }
+        self.entries.push(entry);
+        while self.entries.len() > MAX_ENTRIES {
+            let oldest = self.entries.iter().enumerate().min_by_key(|(_, e)| e.ticket.last_used).map(|(i, _)| i);
+            match oldest {
+                Some(i) => {
+                    self.entries.remove(i);
+                }
+                None => break,
+            }
+        }
+    }
+
+    fn with_ticket<R>(&mut self, now: Now, name: &str, host: &str, fp: u64, f: impl FnOnce(&CachedTicket) -> R) -> Option<R> {
+        let host = host_key(host);
+        self.entries.retain(|e| !e.stale(now) && !(e.name == name && e.host == host && e.fp != fp));
+        let e = self.entries.iter_mut().find(|e| e.name == name && e.host == host)?;
+        e.ticket.last_used = now.at;
+        log::debug!("Kerberos: ticket from the cache, expires in {} min", e.ticket.remaining(now.unix) / 60);
+        Some(f(&e.ticket))
+    }
+
+    fn forget(&mut self, name: &str, host: &str) {
+        let host = host_key(host);
+        self.entries.retain(|e| !(e.name == name && e.host == host));
+    }
+}
+
+fn cache() -> &'static Mutex<Cache> {
+    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(Cache::new()))
+}
+
+/// The lock, taken back if a panic poisoned it.
+fn locked() -> std::sync::MutexGuard<'static, Cache> {
+    cache().lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The host as the cache keys it: lower case, no brackets.
+fn host_key(host: &str) -> String {
+    host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase()
+}
+
+/// Keep `t` for this name and host (the password only gives the fingerprint). An entry of the
+/// same name and host, whatever its password, is replaced; past [`MAX_ENTRIES`] the least
+/// recently used goes. A ticket already too near its end is not kept.
+pub(crate) fn store(name: &str, host: &str, password: &str, t: CachedTicket) {
+    store_at(Now::real(), name, host, password, t);
+}
+
+pub(crate) fn store_at(now: Now, name: &str, host: &str, password: &str, t: CachedTicket) {
+    let fp = password_fingerprint(name, password);
+    locked().store(now, name, host, fp, t);
+}
+
+/// Lend the ticket kept for this name, host and password to `f` (under the lock: keep `f`
+/// short, and copy nothing into a plain buffer). `None` when there is none, or it is stale. The
+/// stale entries are wiped on every call, and so is an entry of the same name and host whose
+/// password fingerprint differs.
+pub(crate) fn with_ticket<R>(name: &str, host: &str, password: &str, f: impl FnOnce(&CachedTicket) -> R) -> Option<R> {
+    with_ticket_at(Now::real(), name, host, password, f)
+}
+
+pub(crate) fn with_ticket_at<R>(now: Now, name: &str, host: &str, password: &str, f: impl FnOnce(&CachedTicket) -> R) -> Option<R> {
+    let fp = password_fingerprint(name, password);
+    locked().with_ticket(now, name, host, fp, f)
+}
+
+/// A server refused a token made from this entry: it goes.
+pub(crate) fn drop_entry(name: &str, host: &str) {
+    forget(name, host);
+}
+
+/// The account was removed, or its password or Kerberos settings changed: its entry goes.
+pub(crate) fn forget(name: &str, host: &str) {
+    locked().forget(name, host);
+}
+
+/// Every entry goes (the network worker's clean shutdown).
+pub(crate) fn clear() {
+    locked().entries.clear();
+}
