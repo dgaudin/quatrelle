@@ -5,9 +5,136 @@
 //! `message` or `link`: what comes out is ids, a date, a room's token and plain names.
 
 use quatrelle_model::pim::plain_name;
-use quatrelle_model::pim::talk::{MAX_NOTES, NOTE_NAME, NoteActor, NoteKind, TalkNote, iso_seconds};
+use quatrelle_model::pim::talk::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, TalkRoom, iso_seconds};
 
+use super::messages::message_of;
+use super::rooms::room_of;
 use super::*;
+
+/// The notifications' path (the `notifications` app, API v2).
+const NOTIFICATIONS: &str = "apps/notifications/api/v2/notifications";
+/// The longest ETag kept to be sent back.
+const MAX_ETAG: usize = 200;
+/// The messages of a page read to find one: only the one asked for.
+const ONE: &str = "1";
+
+/// What the server answered to a read of the notifications.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotesAnswer {
+    /// Nothing changed since the ETag given (304).
+    Same,
+    /// The whole list, and the ETag to send next time (kept only if it is a plain short word).
+    Listed { etag: Option<String>, notes: Vec<TalkNote> },
+    /// The `notifications` app isn't there (404).
+    Missing,
+}
+
+/// What a notification's message says of the user, read at the server.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoteMessage {
+    /// The ids of the users the message mentions.
+    pub mentioned: Vec<String>,
+    /// It mentions everyone (`@all`).
+    pub everyone: bool,
+    /// The user id of the author of the message it replies to, when that author is a user.
+    pub parent_actor: Option<String>,
+    /// Its first line in plain text, at most [`NOTE_TEXT`] characters.
+    pub text: String,
+}
+
+impl Nextcloud {
+    /// The user's notifications, unless they are as `etag` says. Neither the ETag nor the
+    /// notifications are logged.
+    pub fn talk_notes(&self, etag: Option<&str>) -> Result<NotesAnswer, NextcloudError> {
+        let sent: Vec<(&str, &str)> = etag.filter(|e| usable_etag(e)).map(|e| ("If-None-Match", e)).into_iter().collect();
+        let r = match self.ocs_with("GET", NOTIFICATIONS, &[], WITHIN, "talk notifications", &sent) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Ok(NotesAnswer::Missing),
+            r => r?,
+        };
+        if r.status == 304 {
+            return Ok(NotesAnswer::Same);
+        }
+        let etag = r.header("ETag").filter(|e| usable_etag(e)).map(str::to_string);
+        Ok(NotesAnswer::Listed { etag, notes: notes_of(&r.body)? })
+    }
+
+    /// One conversation, for its call. A conversation that is gone is `None`.
+    pub fn talk_room(&self, token: &str) -> Result<Option<TalkRoom>, NextcloudError> {
+        if !valid_token(token) {
+            return Err(NextcloudError::Failed("not a Talk conversation".into()));
+        }
+        let path = format!("apps/spreed/api/v4/room/{token}");
+        let r = match self.ocs("GET", &path, &[("noStatusUpdate", "1")], WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Ok(None),
+            r => r?,
+        };
+        Ok(room_of(&ocs_data(&r.body)?))
+    }
+
+    /// What message `id` of a conversation says of the user: read alone, as the page just before
+    /// `id + 1`. A message that isn't there (gone, deleted, the room too) is `None`.
+    pub fn talk_note_message(&self, token: &str, id: i64) -> Result<Option<NoteMessage>, NextcloudError> {
+        let path = chat_path(token)?;
+        if id <= 0 {
+            return Ok(None);
+        }
+        let before = id.saturating_add(1).to_string();
+        let fields = [
+            ("lookIntoFuture", "0"),
+            ("limit", ONE),
+            ("lastKnownMessageId", before.as_str()),
+            ("setReadMarker", "0"),
+            ("markNotificationsAsRead", "0"),
+            ("includeLastKnown", "0"),
+            ("noStatusUpdate", "1"),
+        ];
+        let r = match self.ocs("GET", &path, &fields, WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Ok(None),
+            r => r?,
+        };
+        if r.status != 200 {
+            return Ok(None);
+        }
+        Ok(note_message_of(&r.body, token, id))
+    }
+}
+
+/// An ETag worth keeping and sending back: visible ASCII, no longer than [`MAX_ETAG`].
+pub(super) fn usable_etag(etag: &str) -> bool {
+    !etag.is_empty()
+        && etag.len() <= MAX_ETAG
+        && etag.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+        && !etag.starts_with(' ')
+        && !etag.ends_with(' ')
+}
+
+/// Message `id` among those of a chat answer, read as hostile JSON; `None` when it isn't there.
+/// A fuzz target.
+pub fn note_message_of(body: &[u8], token: &str, id: i64) -> Option<NoteMessage> {
+    let data = ocs_data(body).ok()?;
+    let v = data.as_array()?.iter().take(4).find(|m| int(m.get("id")) == id)?;
+    let params = v.get("messageParameters").and_then(Value::as_object);
+    let mut mentioned = Vec::new();
+    let mut everyone = false;
+    for (key, p) in params.into_iter().flatten().take(100) {
+        match text(p.get("type")) {
+            "user" if key.starts_with("mention-") => {
+                let user = word(text(p.get("id")), MAX_WORD);
+                if !user.is_empty() && !mentioned.contains(&user) && mentioned.len() < MAX_NOTES {
+                    mentioned.push(user);
+                }
+            }
+            "call" => everyone = true,
+            _ => {}
+        }
+    }
+    let parent = v.get("parent");
+    let parent_actor =
+        parent.filter(|p| text(p.get("actorType")) == "users").map(|p| word(text(p.get("actorId")), MAX_WORD)).filter(|a| !a.is_empty());
+    let said = message_of(token, v).map(|m| m.body.plain()).unwrap_or_default();
+    let first = said.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    Some(NoteMessage { mentioned, everyone, parent_actor, text: one_line(first).chars().take(NOTE_TEXT).collect() })
+}
 
 /// The Talk notifications of an answer: at most [`MAX_NOTES`], those of another app, of a kind not
 /// shown, with a token out of Talk's pattern, an id not above 0 or a date unreadable left out.

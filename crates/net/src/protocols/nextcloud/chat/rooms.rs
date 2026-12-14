@@ -65,7 +65,7 @@ pub fn rooms_of(body: &[u8]) -> Result<Vec<TalkRoom>, NextcloudError> {
     Ok(data.as_array().map(|rooms| rooms.iter().filter_map(room_of).take(MAX_ROOMS).collect()).unwrap_or_default())
 }
 
-fn room_of(v: &Value) -> Option<TalkRoom> {
+pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
     let token = text(v.get("token"));
     if !valid_token(token) {
         return None;

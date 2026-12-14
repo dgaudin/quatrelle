@@ -24,6 +24,8 @@ pub struct Message {
     /// A system message's kind (`conversation_created`), empty for a comment.
     pub system: String,
     pub reference: String,
+    /// The message this one replies to, as Talk's `parent`; null for none.
+    pub parent: Value,
 }
 
 impl Message {
@@ -39,16 +41,21 @@ impl Message {
             parameters: json!([]),
             system: String::new(),
             reference: String::new(),
+            parent: Value::Null,
         }
     }
 
     fn json(&self, token: &str) -> Value {
-        json!({
+        let mut v = json!({
             "id": self.id, "token": token, "actorType": self.actor_type, "actorId": self.actor_id,
             "actorDisplayName": self.actor_name, "timestamp": self.timestamp, "message": self.text,
             "messageParameters": self.parameters, "systemMessage": self.system,
             "messageType": if self.system.is_empty() { "comment" } else { "system" }, "referenceId": self.reference,
-        })
+        });
+        if !self.parent.is_null() {
+            v["parent"] = self.parent.clone();
+        }
+        v
     }
 }
 
@@ -64,6 +71,8 @@ pub struct ChatRoom {
     /// The room was removed: every call about it is 404.
     pub gone: bool,
     pub last_read: i64,
+    /// When the call in progress began, seconds since 1970; 0: no call.
+    pub call_started: i64,
     pub messages: Vec<Message>,
 }
 
@@ -81,7 +90,7 @@ impl ChatRoom {
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
             "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": 0,
-            "hasCall": false, "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read,
+            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
             "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),
         });
@@ -163,7 +172,9 @@ pub(super) fn form_json(body: &[u8]) -> Value {
 impl Data {
     /// Whether this path is Talk's chat (and not the conversations of an appointment).
     pub(super) fn is_chat(method: &str, path: &str) -> bool {
-        path.starts_with(&format!("{SPREED}v1/")) || (method == "GET" && path == format!("{SPREED}v4/room"))
+        path.starts_with(&format!("{SPREED}v1/"))
+            || (method == "GET" && path == format!("{SPREED}v4/room"))
+            || (method == "GET" && path.strip_prefix(&format!("{SPREED}v4/room/")).is_some_and(|t| !t.is_empty() && !t.contains('/')))
     }
 
     /// A call to Talk's chat.
@@ -179,6 +190,10 @@ impl Data {
         let get = |name: &str| field(&sent, name);
         match (method, parts.as_slice()) {
             ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince")),
+            ("GET", ["v4", "room", token]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
+                Some(room) => ocs(200, room.json()),
+                None => ocs(404, json!({})),
+            },
             ("GET", ["v1", "federation", "invitation"]) => {
                 let all: Vec<Value> = self.chat.invitations.iter().map(invitation_json).collect();
                 ocs(200, json!(all))

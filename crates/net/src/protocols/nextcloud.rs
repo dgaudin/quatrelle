@@ -29,7 +29,7 @@ mod talk;
 mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
-pub use chat::{Ask, Page, Rooms, invitations_of, messages_of, notes_of, rooms_of, talk_reference};
+pub use chat::{Ask, NoteMessage, NotesAnswer, Page, Rooms, invitations_of, messages_of, note_message_of, notes_of, rooms_of, talk_reference};
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
@@ -345,6 +345,20 @@ impl Nextcloud {
         within: Duration,
         what: &str,
     ) -> Result<Answer, NextcloudError> {
+        self.ocs_with(method, path, fields, within, what, &[])
+    }
+
+    /// [`ocs_named`](Self::ocs_named) with `headers` more (`If-None-Match`): their values are
+    /// sent, never logged.
+    pub(crate) fn ocs_with(
+        &self,
+        method: &str,
+        path: &str,
+        fields: &[(&str, &str)],
+        within: Duration,
+        what: &str,
+        headers: &[(&str, &str)],
+    ) -> Result<Answer, NextcloudError> {
         let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
         let mut body = Vec::new();
@@ -361,6 +375,7 @@ impl Nextcloud {
             req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".into()));
             req.body = body;
         }
+        let req = headers.iter().fold(req, |req, (k, v)| req.header(k, v));
         let req = req.header("Authorization", &authorization);
         let r = self.send_in(&req, what, within)?;
         match r.status {

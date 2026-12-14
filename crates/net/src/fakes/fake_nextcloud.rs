@@ -21,10 +21,12 @@ use crate::imap::base64;
 use crate::oauth::unpct;
 
 mod cloud;
+mod notes;
 mod talk;
 mod webdav;
 
 pub use cloud::{LinkRules, Share};
+pub use notes::FakeNote;
 pub use talk::{Chat, ChatRoom, Invitation, Message};
 pub use webdav::Files;
 
@@ -132,6 +134,8 @@ pub struct Data {
     pub bearer: Option<String>,
     /// Talk's chat.
     pub chat: Chat,
+    /// The notifications.
+    pub notes: notes::Notes,
     /// The user's files.
     pub dav: Files,
     /// The user's own id on the server when it isn't the login (`cloud/user` says it, and the
@@ -256,6 +260,12 @@ impl Data {
             return (412, json!({"message": "CSRF check failed"}));
         }
         let who = self.who(get("Authorization"));
+        if Data::is_notes(path) {
+            if !who.signed() {
+                return ocs(401, json!({}));
+            }
+            return self.notes_call(method, path, get("If-None-Match"));
+        }
         if Data::is_chat(method, path) {
             if !who.signed() {
                 return ocs(401, json!({}));
