@@ -42,6 +42,16 @@ pub fn version_line() -> String {
     }
 }
 
+/// `--version`'s second line: the update channel; a stable copy without a key built in says `off`.
+pub fn updates_line() -> String {
+    let word = match crate::self_update::channel() {
+        Some("test") => "test",
+        Some("stable") if crate::self_update::keyed() => "stable",
+        _ => "off",
+    };
+    format!("updates: {word}")
+}
+
 /// Options followed by a value of their own.
 const WITH_VALUE: [&str; 2] = ["--data", "--cmd"];
 /// What the system's entries put before the link or file they hand over: nothing after it is an

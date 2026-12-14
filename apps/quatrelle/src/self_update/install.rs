@@ -40,7 +40,11 @@ pub(super) fn msi_step(file: &Path) -> String {
 
 /// The PowerShell step unzipping the portable zip over `dir` (its one top folder's contents).
 /// The zip goes only once it's copied in, as the MSI goes only once installed: one that can't
-/// be unpacked or copied stays, to be tried again rather than downloaded again.
+/// be unpacked or copied stays, to be tried again rather than downloaded again. A file in use is
+/// tried again for half a minute: Windows may hold the exe a moment after Quatrelle has ended
+/// (Defender looking at it), and copied once, the update failed and the old version reopened. A
+/// copy refused for good (no permission) isn't an `IOException`, and fails at once (adapted from
+/// upstream ed33036e4).
 /// It is unpacked by .NET's own `ZipFile`: `Expand-Archive -Force` fails in Windows PowerShell 5.1
 /// with the newer Archive module (it asks .NET for an overload only .NET Core has).
 pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
@@ -49,7 +53,8 @@ pub(super) fn portable_step(zip: &Path, dir: &Path) -> String {
         "$t = {t}; $ok = $false; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
          try {{ Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory({z}, $t); \
          $top = Get-ChildItem -LiteralPath $t -Directory | Select-Object -First 1; \
-         if ($top) {{ Copy-Item -Path (Join-Path $top.FullName '*') -Destination {d} -Recurse -Force -ErrorAction Stop; $ok = $true }} }} \
+         if ($top) {{ $n = 0; while (-not $ok) {{ try {{ Copy-Item -Path (Join-Path $top.FullName '*') -Destination {d} -Recurse -Force -ErrorAction Stop; $ok = $true }} \
+         catch [System.IO.IOException] {{ $n++; if ($n -ge 60) {{ throw }}; Start-Sleep -Milliseconds 500 }} }} }} }} \
          catch {{ Write-Output $_ }}; \
          Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
          if ($ok) {{ Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }}",

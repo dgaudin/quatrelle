@@ -388,3 +388,31 @@ fn a_test_build_without_this_installer_is_passed_over() {
     let later = [linux_only[0].clone(), linux_only[1].clone(), build(90, "https://example.com/quatrelle-0.22.0-windows-x64.msi")];
     assert_eq!(pick("0.22.0", Some(mine), &later).map(|r| r.tag), Some("v0.22.0-test.90".into()));
 }
+
+#[test]
+fn the_channel_is_the_release_branch_or_the_one_named() {
+    let on = Some("true");
+    assert_eq!(channel_from(None, on, Some("refs/heads/release")), Some("stable"));
+    assert_eq!(channel_from(None, on, Some("refs/heads/main")), None);
+    assert_eq!(channel_from(None, None, Some("refs/heads/release")), None, "outside Actions");
+    assert_eq!(channel_from(Some("test"), on, Some("refs/heads/main")), Some("test"));
+    assert_eq!(channel_from(Some(""), on, Some("refs/heads/release")), Some("stable"), "an empty name names nothing");
+}
+
+#[test]
+fn a_stable_copy_without_keys_never_updates() {
+    assert!(!enabled_from(Some("stable"), &[], false));
+    assert!(enabled_from(Some("stable"), &["RWQkey"], false));
+    assert!(!enabled_from(Some("stable"), &["RWQkey"], true), "opted out");
+    assert!(enabled_from(Some("test"), &[], false), "test builds need no key");
+    assert!(!enabled_from(Some("test"), &[], true));
+    assert!(!enabled_from(None, &["RWQkey"], false), "a developer's build never changes itself");
+}
+
+#[test]
+fn the_portable_copy_is_tried_again_while_windows_holds_it() {
+    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\App"));
+    assert!(s.contains("catch [System.IO.IOException]") && s.contains("Start-Sleep -Milliseconds 500") && s.contains("$n -ge 60"), "{s}");
+    // Another error isn't retried: it ends the loop at once and the zip stays.
+    assert!(s.contains("if ($ok) { Remove-Item -LiteralPath 'C:\\T\\x.zip'"), "{s}");
+}

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Test builds keep themselves up to date.
+//! Stable releases and test builds keep themselves up to date.
 //!
-//! Only a build made by the unsigned test-build workflow has this (it sets
-//! `QUATRELLE_UPDATE_CHANNEL=test` when compiling); signed releases are left to how they were
-//! installed, and a developer's build never changes itself. `QUATRELLE_NO_AUTO_UPDATE=1` turns
-//! it off for a run.
+//! The channel is decided when compiling ([`channel`]): a build made by the release workflow
+//! (`GITHUB_ACTIONS=true` on the `release` branch) is on the stable channel, and one made by the
+//! test-build workflow sets `QUATRELLE_UPDATE_CHANNEL=test`. A stable copy updates itself only
+//! once a minisign key is built in (`quatrelle_net::updates::signed::KEYS`): it installs only what
+//! that key signed. A developer's build never changes itself. `QUATRELLE_NO_AUTO_UPDATE=1`
+//! turns it off for a run.
 //!
 //! The steps, the way browsers and code editors update themselves (fetch quietly, say when it's
 //! ready, install on restart or as the app closes):
@@ -15,7 +17,7 @@
 //!    about hourly while Quatrelle stays open, with jitter; asking GitHub with the last `ETag`
 //!    so an unchanged list costs nothing against its anonymous quota. A check that fails is
 //!    tried again sooner: 5 minutes, doubling up to the hour.
-//! 2. **Pick** the newest test build newer than this one ([`newer_release`]: never an older or
+//! 2. **Pick** the newest release (a stable copy: never a test build) newer than this one ([`newer_release`]: never an older or
 //!    the same one), and its installer of the kind this copy was installed from ([`Kind`]).
 //! 3. **Download** it into `<data>/updates`, resumably (`quatrelle_net::updates::download`): the
 //!    bytes go to a partial file as they come, a download cut off carries on from there with a
@@ -62,8 +64,6 @@ mod install;
 #[cfg(test)]
 mod tests;
 
-/// Set at compile time by the test-build workflow.
-const CHANNEL: Option<&str> = option_env!("QUATRELLE_UPDATE_CHANNEL");
 /// The first check, after start; sooner when a download waits to be carried on.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
 const FIRST_RESUME: Duration = Duration::from_secs(10);
@@ -79,9 +79,45 @@ const MARKER: &str = "update-installed.txt";
 /// Where downloads wait, in the data folder.
 const DOWNLOADS: &str = "updates";
 
+/// The channel from what was set when compiling: the one named (`QUATRELLE_UPDATE_CHANNEL`), else
+/// `stable` for a build the release workflow made (on GitHub Actions, from the `release` branch).
+fn channel_from<'a>(explicit: Option<&'a str>, actions: Option<&str>, git_ref: Option<&str>) -> Option<&'a str> {
+    match explicit.filter(|c| !c.is_empty()) {
+        Some(c) => Some(c),
+        None if actions == Some("true") && git_ref == Some("refs/heads/release") => Some("stable"),
+        None => None,
+    }
+}
+
+/// This build's update channel: `stable`, `test`, or none (a developer's build).
+pub fn channel() -> Option<&'static str> {
+    channel_from(option_env!("QUATRELLE_UPDATE_CHANNEL"), option_env!("GITHUB_ACTIONS"), option_env!("GITHUB_REF"))
+}
+
+/// Whether this build is on the stable channel (it is offered no test build).
+pub fn stable() -> bool {
+    channel() == Some("stable")
+}
+
+/// [`enabled`] for a channel, the keys built in, and whether this run opted out.
+fn enabled_from(channel: Option<&str>, keys: &[&str], opt_out: bool) -> bool {
+    !opt_out
+        && match channel {
+            Some("test") => true,
+            Some("stable") => !keys.is_empty(),
+            _ => false,
+        }
+}
+
+/// Whether a key is built in, for a stable copy to check what it installs against.
+pub fn keyed() -> bool {
+    !quatrelle_net::updates::signed::KEYS.is_empty()
+}
+
 /// Whether this build updates itself.
 pub fn enabled() -> bool {
-    CHANNEL == Some("test") && std::env::var_os("QUATRELLE_NO_AUTO_UPDATE").is_none_or(|v| v.is_empty() || v == "0")
+    let opt_out = std::env::var_os("QUATRELLE_NO_AUTO_UPDATE").is_some_and(|v| !(v.is_empty() || v == "0"));
+    enabled_from(channel(), quatrelle_net::updates::signed::KEYS, opt_out)
 }
 
 /// Whether this run tries the updater out (`QUATRELLE_UPDATE_PRETEND_VERSION`): the sample
@@ -483,12 +519,12 @@ fn current_version() -> String {
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
-/// The newest test build newer than this one with an installer of this copy's kind: since
+/// The newest release (a stable copy's: no test build) newer than this one with an installer of this copy's kind: since
 /// 28/10 the test builds are Linux's only (Windows, macOS and FreeBSD have the stable releases),
 /// and one without it is passed over rather than failed on at every check.
 fn pick(version: &str, build_sha: Option<&str>, releases: &[Release]) -> Option<Release> {
     let usable: Vec<Release> = releases.iter().filter(|r| !r.download.is_empty()).cloned().collect();
-    newer_release(version, build_sha, &usable, false).cloned()
+    newer_release(version, build_sha, &usable, stable()).cloned()
 }
 
 /// Whether a download was left part way in `dir`.

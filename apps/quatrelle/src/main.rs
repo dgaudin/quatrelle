@@ -318,7 +318,7 @@ fn main() -> eframe::Result {
     // Options are read only before what was handed over: a link's text never brings one.
     let args: Vec<String> = args::options(&given).to_vec();
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        say_out(&args::version_line());
+        say_out(&format!("{}\n{}", args::version_line(), args::updates_line()));
         return Ok(());
     }
     // Asking how to start it prints that, and no window opens.
@@ -433,6 +433,7 @@ fn main() -> eframe::Result {
     // other's under names of its own (`desktop/keychain.rs`).
     let store = store.zip(root.as_deref()).map(|(s, r)| (s, keychain::credentials(r, session.portable, base.is_some())));
     // A release build's commit, so File › About can tell its test build from a later one.
+    session.updates_stable_only = self_update::channel() != Some("test");
     session.build_sha = option_env!("QUATRELLE_BUILD_SHA").filter(|s| !s.trim().is_empty()).map(str::to_string);
     let state_path = root.as_ref().map(|r| r.join("ui.json"));
     // Test builds update themselves (`self_update.rs`); not the sample mailbox's run, unless it's
