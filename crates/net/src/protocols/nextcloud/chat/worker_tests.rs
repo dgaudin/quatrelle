@@ -658,3 +658,29 @@ fn a_server_that_says_nothing_of_the_user_leaves_the_login() {
     assert!(h.take().iter().all(|e| !matches!(e, Event::UserId { .. })));
     assert_eq!(h.w.user_id, None);
 }
+
+#[test]
+fn the_worker_answers_a_search_for_people_and_a_mention_is_sent_in_the_servers_form() {
+    let mut h = harness(vec![room("abc123", 1..=3)]);
+    h.settle();
+    h.take();
+    h.server().data.lock().unwrap().chat.mentionable = vec![
+        serde_json::json!({"id": "alice", "label": "Alice", "source": "users", "mentionId": "alice"}),
+        serde_json::json!({"id": "bob", "label": "Bob", "source": "users"}),
+    ];
+    h.job(Job::Mentions { account: ACCOUNT.into(), room: "abc123".into(), ask: 4, search: "al".into() });
+    let events = h.take();
+    let Some(Event::Mentions { ask: 4, list, .. }) = events.iter().find(|e| matches!(e, Event::Mentions { .. })) else { panic!("{events:?}") };
+    assert_eq!(list.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["alice"]);
+    // A room that isn't a token: no list, no request.
+    h.job(Job::Mentions { account: ACCOUNT.into(), room: "../x".into(), ask: 5, search: "al".into() });
+    assert!(h.take().iter().any(|e| matches!(e, Event::Mentions { ask: 5, list, .. } if list.is_empty())));
+    // The message goes as written; the pending one shows `@alice`, without the quotes.
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "@\"alice\" hi, @\"bob\"!".into() });
+    let events = h.take();
+    let shown = events.iter().find_map(|e| if let Event::Outbox { outgoing, .. } = e { outgoing.first().map(|o| o.body.plain()) } else { None });
+    assert_eq!(shown.as_deref(), Some("@alice hi, @bob!"));
+    h.w.work();
+    let said = h.server().data.lock().unwrap().chat.rooms[0].messages.iter().any(|m| m.text == "@\"alice\" hi, @\"bob\"!");
+    assert!(said);
+}

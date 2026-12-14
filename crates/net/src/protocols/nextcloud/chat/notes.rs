@@ -5,7 +5,9 @@
 //! `message` or `link`: what comes out is ids, a date, a room's token and plain names.
 
 use quatrelle_model::pim::plain_name;
-use quatrelle_model::pim::talk::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, TalkRoom, iso_seconds};
+use quatrelle_model::pim::talk::{
+    MAX_NOTES, MAX_SUGGESTIONS, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, TalkRoom, TalkSuggestion, iso_seconds, mention_id_ok,
+};
 
 use super::messages::message_of;
 use super::rooms::room_of;
@@ -99,6 +101,46 @@ impl Nextcloud {
         }
         Ok(note_message_of(&r.body, token, id))
     }
+
+    /// Who the server suggests to @mention in a conversation for `search` (at most
+    /// [`MAX_SUGGESTIONS`]); the search is cut at [`SEARCH_CHARS`] characters.
+    pub fn talk_mentions(&self, token: &str, search: &str) -> Result<Vec<TalkSuggestion>, NextcloudError> {
+        let path = format!("{}/mentions", chat_path(token)?);
+        let search: String = search.chars().filter(|c| !c.is_control()).take(SEARCH_CHARS).collect();
+        let fields = [("search", search.as_str()), ("limit", "20"), ("includeStatus", "0")];
+        let r = match self.ocs("GET", &path, &fields, WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => return Ok(Vec::new()),
+            r => r?,
+        };
+        suggestions_of(&r.body)
+    }
+}
+
+/// The most characters of a search sent to the server.
+const SEARCH_CHARS: usize = 100;
+
+/// The people a server suggests to @mention, read as hostile JSON: only users, guests, federated
+/// users and everyone (`calls`); the id is `mentionId` or, without it, `id`, and one that can't be
+/// written between quotes is left out; at most [`MAX_SUGGESTIONS`]; names on one line. A fuzz
+/// target.
+pub fn suggestions_of(body: &[u8]) -> Result<Vec<TalkSuggestion>, NextcloudError> {
+    let data = ocs_data(body)?;
+    let all = data.as_array().map(Vec::as_slice).unwrap_or_default();
+    Ok(all.iter().take(MAX_SUGGESTIONS.saturating_mul(4)).filter_map(suggestion_of).take(MAX_SUGGESTIONS).collect())
+}
+
+fn suggestion_of(v: &Value) -> Option<TalkSuggestion> {
+    let source = text(v.get("source"));
+    if !["users", "guests", "calls", "federated_users"].contains(&source) {
+        return None;
+    }
+    let mention = text(v.get("mentionId"));
+    let id = if mention.is_empty() { text(v.get("id")) } else { mention };
+    if id.len() > 255 || !mention_id_ok(id) {
+        return None;
+    }
+    let name = short(text(v.get("label")));
+    Some(TalkSuggestion { id: id.to_string(), name, source: source.to_string() })
 }
 
 /// An ETag worth keeping and sending back: visible ASCII, no longer than [`MAX_ETAG`].

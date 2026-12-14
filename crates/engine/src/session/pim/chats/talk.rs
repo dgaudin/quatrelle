@@ -31,6 +31,7 @@ mod files;
 mod mail;
 mod notices;
 mod ringing;
+mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
 pub(crate) use mail::After;
@@ -113,6 +114,8 @@ pub struct TalkChats {
     ringing: ringing::Ringing,
     /// The files going down and up.
     files: files::Files,
+    /// The last search for people to @mention.
+    suggested: suggest::Suggested,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -215,6 +218,7 @@ impl TalkChats {
         self.scrolled_back = false;
         self.asked_before = None;
         self.marked = None;
+        self.suggested = Default::default();
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
     }

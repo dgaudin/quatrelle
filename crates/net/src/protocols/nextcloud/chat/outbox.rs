@@ -77,13 +77,37 @@ impl Copy {
     }
 }
 
+/// A line as the pending message shows it: each mention `@"id"` as `@id`, without the quotes the
+/// server wants (a name isn't kept with the message, the id is what the server takes).
+fn unquoted(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find("@\"") {
+        let (head, tail) = rest.split_at(at);
+        out.push_str(head);
+        match tail.get(2..).and_then(|t| t.split_once('"')) {
+            Some((id, after)) => {
+                out.push('@');
+                out.push_str(id);
+                rest = after;
+            }
+            None => {
+                rest = tail;
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A text as paragraphs, a line each.
 fn chat_text(text: &str) -> ChatText {
     ChatText {
         blocks: text
             .split('\n')
             .take(MAX_TEXT)
-            .map(|l| Block { kind: BlockKind::Paragraph, runs: vec![Run { text: l.to_string(), ..Run::default() }] })
+            .map(|l| Block { kind: BlockKind::Paragraph, runs: vec![Run { text: unquoted(l), ..Run::default() }] })
             .collect(),
     }
 }

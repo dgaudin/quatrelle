@@ -32,7 +32,8 @@ impl Session {
             | E::Answered { account, .. }
             | E::Downloaded { account, .. }
             | E::Attached { account, .. }
-            | E::Notices { account, .. } => account.clone(),
+            | E::Notices { account, .. }
+            | E::Mentions { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -61,6 +62,7 @@ impl Session {
             E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
+            E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
         }
     }
 

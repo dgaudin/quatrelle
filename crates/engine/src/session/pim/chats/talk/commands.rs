@@ -46,7 +46,7 @@ impl Session {
     }
 
     /// The open room, as (account, token).
-    fn talk_open_room(&self) -> Result<(String, String), CmdError> {
+    pub(super) fn talk_open_room(&self) -> Result<(String, String), CmdError> {
         let open = self.talk_chats.open.as_deref().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
         talk::split_row_id(open).map(|(a, t)| (a.to_string(), t.to_string())).ok_or_else(|| CmdError::Disabled("open a conversation first".into()))
     }

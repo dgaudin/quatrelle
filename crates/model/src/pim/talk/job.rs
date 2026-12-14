@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{TalkCreated, TalkInvitation, TalkNotice, TalkRoom};
+use super::{TalkCreated, TalkInvitation, TalkNotice, TalkRoom, TalkSuggestion};
 use crate::pim::teams::{ChatMessage, Outgoing, Status};
 
 /// A job for the Talk worker.
@@ -38,6 +38,9 @@ pub enum Job {
     Download { account: String, ask: u64, room: String, path: String, name: String, to: Option<String>, size: Option<u64> },
     /// Share the local file `file` in `room`; answered by [`Event::Attached`].
     Attach { account: String, room: String, ask: u64, file: String },
+    /// Who the server suggests to @mention in `room` for `search`; answered by
+    /// [`Event::Mentions`] with the same `ask`.
+    Mentions { account: String, room: String, ask: u64, search: String },
 }
 
 /// What the Talk worker reports.
@@ -112,5 +115,12 @@ pub enum Event {
         account: String,
         notices: Vec<TalkNotice>,
         first: bool,
+    },
+    /// The people suggested for the search of [`Job::Mentions`] `ask`; empty when the server
+    /// didn't answer.
+    Mentions {
+        account: String,
+        ask: u64,
+        list: Vec<TalkSuggestion>,
     },
 }

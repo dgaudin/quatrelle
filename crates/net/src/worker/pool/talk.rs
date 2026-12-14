@@ -120,7 +120,8 @@ fn account_of(job: &talk::Job) -> &str {
         | Create { account, .. }
         | Invitation { account, .. }
         | Download { account, .. }
-        | Attach { account, .. } => account,
+        | Attach { account, .. }
+        | Mentions { account, .. } => account,
     }
 }
 

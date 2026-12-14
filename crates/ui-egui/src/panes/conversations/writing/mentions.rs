@@ -10,6 +10,11 @@
 //! changes is text again ([`follow`]), never a mention over other words. Esc closes the offer for
 //! its "@" (until that "@" goes).
 //!
+//! In Talk the people come from the server instead ([`refresh_talk`]): asked ~[`WAIT`] seconds
+//! after the last key, one request in flight at a time, the answer to an older search never
+//! shown; everyone as "everyone", a guest with "(guest)" after the name, a user of another server
+//! with that server; none while the server doesn't answer. Choosing is the same.
+//!
 //! What is hostile here: the members' names and addresses (Graph's): offered and drawn on one
 //! line, a name with nothing left on one line never offered, looked at no further than the query's
 //! [`QUERY_CHARS`] characters when matched; a guest (not proven of the organisation:
@@ -18,8 +23,9 @@
 //! only when its "@" or its query changes, the mentions at [`MAX_MENTIONS`].
 
 use egui::{Sense, pos2, vec2};
-use quatrelle_engine::ChatMembers;
+use quatrelle_engine::model::pim::talk::{TalkSuggestion, mention_id_ok};
 use quatrelle_engine::model::pim::teams::{is_internal, mentionable, one_line};
+use quatrelle_engine::{ChatMembers, Session};
 
 use super::*;
 
@@ -27,6 +33,10 @@ use super::*;
 const OFFER_MAX: usize = 8;
 /// The most characters typed after an "@" that are looked up.
 const QUERY_CHARS: usize = 40;
+/// How long after the last key Talk's people are asked for, in seconds.
+const WAIT: f64 = 0.25;
+/// How long a request of Talk's people is waited for before another may go, in seconds.
+const IN_FLIGHT: f64 = 5.0;
 /// An offered member's row, and the widest the offer is.
 const ROW_H: f32 = 26.0;
 const OFFER_W: f32 = 360.0;
@@ -48,6 +58,11 @@ pub(super) struct Offer {
     people: Vec<Offered>,
     chosen: usize,
     closed: bool,
+    /// Talk: when the next request is due, and the one in flight (its search, and when it went).
+    due: Option<f64>,
+    sent: Option<(String, f64)>,
+    /// Talk: the answer to `sent` is shown.
+    taken: bool,
 }
 
 impl ChatDraft {
@@ -156,7 +171,62 @@ pub(super) fn refresh(d: &mut ChatDraft, members: &ChatMembers, me: &str, tenant
     };
     match d.offer.as_mut() {
         Some(o) if o.at == at && (o.query == query || o.closed) => o.query = query,
-        _ => d.offer = Some(Offer { at, people: offered(members, me, tenant, &query), query, chosen: 0, closed: false }),
+        _ => d.offer = Some(Offer { at, people: offered(members, me, tenant, &query), query, ..Offer::default() }),
+    }
+}
+
+/// Talk's people as offered: those the server suggested, a name left on one line (nothing of an
+/// id that can't be written, nor of a name with nothing left), at most [`OFFER_MAX`].
+fn talk_offered(list: &[TalkSuggestion]) -> Vec<Offered> {
+    let mut out = Vec::new();
+    for p in list.iter().filter(|p| mention_id_ok(&p.id)) {
+        let (name, address) = match p.source.as_str() {
+            "calls" => (tl!("everyone").to_string(), String::new()),
+            "guests" => (one_line(&p.name), tl!("(guest)").to_string()),
+            "federated_users" => (one_line(&p.name), p.id.rsplit_once('@').map(|(_, server)| one_line(server)).unwrap_or_default()),
+            _ => (one_line(&p.name), String::new()),
+        };
+        if !name.is_empty() && out.len() < OFFER_MAX {
+            out.push(Offered { user: p.id.clone(), name, address, external: false });
+        }
+    }
+    out
+}
+
+/// The offer in a Talk conversation: the "@" and its query as for [`refresh`], but the people are
+/// the server's: asked for (`talk.mentionsFor`) [`WAIT`] after the query last changed, unless a
+/// request is in flight (for [`IN_FLIGHT`] at most), shown once answered; those of the last
+/// answer stay while the next is waited for. The first chosen, as the people change.
+pub(super) fn refresh_talk(ctx: &egui::Context, d: &mut ChatDraft, s: &Session, focused: bool, acts: &mut Vec<Action>) {
+    let looked_up = focused && d.sel.is_empty() && d.mentions.len() < MAX_MENTIONS;
+    let Some((at, query)) = looked_up.then(|| query_at(&d.text, d.sel.end)).flatten() else {
+        d.offer = None;
+        return;
+    };
+    let now = ctx.input(|i| i.time);
+    if d.offer.as_ref().is_none_or(|o| o.at != at) {
+        d.offer = Some(Offer { at, query: query.clone(), due: Some(now + WAIT), ..Offer::default() });
+    }
+    let Some(o) = d.offer.as_mut() else { return };
+    if o.closed {
+        o.query = query;
+        return;
+    }
+    if o.query != query {
+        (o.query, o.due) = (query, Some(now + WAIT));
+    }
+    let answered = s.talk_suggestions();
+    if let Some((_, list)) = answered.filter(|(search, _)| !o.taken && o.sent.as_ref().is_some_and(|(sent, _)| sent == search)) {
+        (o.people, o.chosen, o.taken) = (talk_offered(list), 0, true);
+    }
+    let in_flight = o.sent.as_ref().is_some_and(|(sent, at)| answered.is_none_or(|(a, _)| a != sent) && now - at < IN_FLIGHT);
+    match o.due {
+        Some(due) if now >= due && !in_flight => {
+            acts.extend(Service::Talk.act("mentionsFor", json!({"search": o.query})));
+            (o.sent, o.due, o.taken) = (Some((o.query.clone(), now)), None, false);
+        }
+        Some(due) => ctx.request_repaint_after(std::time::Duration::from_secs_f64((due - now).clamp(0.05, WAIT))),
+        None => {}
     }
 }
 

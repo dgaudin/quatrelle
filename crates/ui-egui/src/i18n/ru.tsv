@@ -3524,3 +3524,5 @@ kind	Home	Домашний
 	{name} added you to {chat}	{name} добавил(а) вас в {chat}
 	{count} mentions and missed calls in Talk	Упоминаний и пропущенных звонков в Talk: {count}
 	Join	Подключиться
+	everyone	все
+	(guest)	(гость)

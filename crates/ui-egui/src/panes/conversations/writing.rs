@@ -440,7 +440,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             editing::cancel(d);
         }
         let focused = ui.memory(|m| m.has_focus(id));
-        if !new && view.can.mention {
+        if !new && view.can.mention && view.service == Service::Talk {
+            mentions::refresh_talk(ui.ctx(), d, s, focused, acts);
+        } else if !new && view.can.mention {
             mentions::refresh(d, s.teams.members(), &s.prefs.teams.object_id, &s.prefs.teams.tenant_id, focused);
         }
         // While people are offered or a message is edited, Tab and Esc are the box's (picking,

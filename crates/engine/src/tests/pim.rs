@@ -17,6 +17,7 @@ mod talk;
 mod talk_chats;
 mod talk_files;
 mod talk_mail;
+mod talk_mentions;
 mod talk_notes;
 mod teams;
 

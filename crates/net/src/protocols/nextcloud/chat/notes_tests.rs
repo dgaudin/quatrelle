@@ -154,3 +154,54 @@ fn at_most_twenty_users_are_kept_as_mentioned() {
     let got = note_message_of(body.to_string().as_bytes(), "abc123", 7).unwrap();
     assert_eq!(got.mentioned.len(), 20);
 }
+
+fn body_of(list: Value) -> Vec<u8> {
+    json!({"ocs": {"meta": {"status": "ok", "statuscode": 200}, "data": list}}).to_string().into_bytes()
+}
+
+#[test]
+fn suggestions_are_bounded_and_ids_without_quotes() {
+    let mut all: Vec<Value> = (0..25).map(|i| json!({"id": format!("u{i}"), "label": format!("User {i}"), "source": "users"})).collect();
+    all.insert(0, json!({"id": "a\"b", "label": "Quote", "source": "users"}));
+    all.insert(1, json!({"id": "x", "mentionId": "a\"c", "label": "Quote too", "source": "users"}));
+    all.insert(2, json!({"id": "g", "label": "A group", "source": "groups"}));
+    let got = suggestions_of(&body_of(json!(all))).unwrap();
+    assert_eq!(got.len(), 20);
+    assert!(got.iter().all(|s| !s.id.contains('"') && s.source == "users"));
+    assert_eq!(got[0].id, "u0");
+    // The same through a request: at most 20, asked with a limit.
+    let server = serving(vec![ChatRoom::new("abc123", "Budget", 2)]);
+    server.data.lock().unwrap().chat.mentionable = all;
+    let got = signed_in(&server).talk_mentions("abc123", "user").unwrap();
+    assert_eq!(got.len(), 20);
+    let ask = server.calls().iter().find(|c| c.target.contains("/mentions")).cloned().expect("asked");
+    assert!(ask.target.contains("search=user") && ask.target.contains("limit=20"), "{}", ask.target);
+}
+
+#[test]
+fn a_suggestion_takes_the_mention_id_else_the_id_and_keeps_its_source() {
+    let all = json!([
+        {"id": "alice", "label": "Alice", "source": "users", "mentionId": "alice"},
+        {"id": "old", "label": "Old\nServer", "source": "users"},
+        {"id": "abc123", "label": "Everyone", "source": "calls", "mentionId": "all"},
+        {"id": "guest-1", "label": "Gus", "source": "guests", "mentionId": "guest/0123"},
+        {"id": "bob@far.example", "label": "Bob", "source": "federated_users", "mentionId": "federated_user/bob@far.example"},
+        {"id": "e", "label": "No id", "source": "users", "mentionId": 7},
+        {"id": "", "label": "Empty", "source": "users"},
+    ]);
+    let got = suggestions_of(&body_of(all)).unwrap();
+    let seen: Vec<(&str, &str, &str)> = got.iter().map(|s| (s.id.as_str(), s.name.as_str(), s.source.as_str())).collect();
+    assert_eq!(
+        seen,
+        [
+            ("alice", "Alice", "users"),
+            ("old", "Old Server", "users"),
+            ("all", "Everyone", "calls"),
+            ("guest/0123", "Gus", "guests"),
+            ("federated_user/bob@far.example", "Bob", "federated_users"),
+            ("e", "No id", "users"),
+        ]
+    );
+    // Not a Talk conversation's token: nothing is asked.
+    assert!(signed_in(&serving(Vec::new())).talk_mentions("../x", "a").is_err());
+}

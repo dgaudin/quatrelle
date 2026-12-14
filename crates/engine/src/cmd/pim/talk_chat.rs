@@ -18,9 +18,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params("() (the open conversation's messages before the first shown)")
             .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
-            .params(r#"{"text": string (to the open conversation, at most the server's limit)} → {"local": string}"#)
+            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id")} → {"local": string}"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("talk.mentionsFor", "People to mention", MODULE, mentions_for)
+            .params(r#"{"search": string (what follows an "@" typed, at most 100 characters)} → {"ask": number}; the server's suggestions for the open conversation come back later (`Session::talk_suggestions`)"#)
+            .when(ready),
         CommandSpec::new("talk.retry", "Send again", MODULE, retry)
             .params(r#"{"local": string (a message going out that wasn't sent)}"#)
             .when(ready)
@@ -99,8 +102,18 @@ fn older(s: &mut Session, _: &Value) -> CmdResult {
 }
 
 fn send(s: &mut Session, v: &Value) -> CmdResult {
-    let local = s.talk_send_text(p::req_str(v, "text")?)?;
+    let text = p::req_str(v, "text")?;
+    let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?)?;
     Ok(json!({"local": local}))
+}
+
+fn mentions_for(s: &mut Session, v: &Value) -> CmdResult {
+    let search = match v.get("search") {
+        None | Some(Value::Null) => "",
+        Some(Value::String(t)) => t,
+        Some(_) => return Err(CmdError::Params("`search` must be a string".into())),
+    };
+    Ok(json!({"ask": s.talk_ask_mentions(search)?}))
 }
 
 fn retry(s: &mut Session, v: &Value) -> CmdResult {

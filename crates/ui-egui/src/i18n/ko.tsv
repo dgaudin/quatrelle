@@ -3522,3 +3522,5 @@ kind	Home	집
 	{name} added you to {chat}	{name}님이 나를 {chat}에 추가했습니다
 	{count} mentions and missed calls in Talk	Talk의 멘션 및 부재중 전화 {count}건
 	Join	참여
+	everyone	모두
+	(guest)	(게스트)

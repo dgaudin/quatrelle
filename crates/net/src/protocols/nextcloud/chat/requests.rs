@@ -6,7 +6,7 @@ use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::Event;
 
 use super::store::{PAGE, id_of};
-use super::worker::{Worker, short};
+use super::worker::{Worker, short, token_of};
 use super::{Ask, Nextcloud};
 
 impl Worker {
@@ -27,6 +27,25 @@ impl Worker {
             },
         };
         self.emit(Event::Created { account, ask, created: made });
+    }
+
+    /// The people to suggest for an @ typed: what the server says, none when it doesn't answer.
+    pub(super) fn mentions_job(&mut self, room: &str, ask: u64, search: &str) {
+        let account = self.account.clone();
+        let list = match (token_of(room), self.asking()) {
+            (Some(token), Ok(n)) => match n.talk_mentions(&token, search) {
+                Ok(list) => {
+                    self.succeeded();
+                    list
+                }
+                Err(e) => {
+                    self.trouble_unless_refused(&e);
+                    Vec::new()
+                }
+            },
+            _ => Vec::new(),
+        };
+        self.emit(Event::Mentions { account, ask, list });
     }
 
     pub(super) fn invitation_job(&mut self, id: i64, accept: bool) {

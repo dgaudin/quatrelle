@@ -3,12 +3,13 @@
 //! What a Nextcloud server says in its notifications: never a panic, at most `MAX_NOTES` kept, a
 //! token always plain (it goes into a path), the dates within the calendar, and the names on one
 //! line within their cap. A message read for a notification says a text of one line within its
-//! cap and at most 20 users mentioned.
+//! cap and at most 20 users mentioned. The people suggested for an @ are at most 20, of a known
+//! source, and an id is never empty, never has a quote or a control character.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::pim::talk::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteKind, valid_token};
-use quatrelle_net::nextcloud::{note_message_of, notes_of};
+use quatrelle_model::pim::talk::{MAX_NOTES, MAX_SUGGESTIONS, NOTE_NAME, NOTE_TEXT, NoteKind, mention_id_ok, valid_token};
+use quatrelle_net::nextcloud::{note_message_of, notes_of, suggestions_of};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(notes) = notes_of(data) {
@@ -31,6 +32,14 @@ fuzz_target!(|data: &[u8]| {
             assert!(m.text.chars().count() <= NOTE_TEXT, "{:?}", m.text);
             assert!(!m.text.chars().any(|c| c.is_control() || c == '\n'), "{:?}", m.text);
             assert!(m.mentioned.len() <= 20, "{}", m.mentioned.len());
+        }
+    }
+    if let Ok(list) = suggestions_of(data) {
+        assert!(list.len() <= MAX_SUGGESTIONS, "{}", list.len());
+        for p in &list {
+            assert!(mention_id_ok(&p.id) && !p.id.contains('"'), "{:?}", p.id);
+            assert!(["users", "guests", "calls", "federated_users"].contains(&p.source.as_str()), "{:?}", p.source);
+            assert!(p.name.chars().count() <= NOTE_NAME && !p.name.chars().any(|c| c.is_control()), "{:?}", p.name);
         }
     }
 });

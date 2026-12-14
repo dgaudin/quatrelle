@@ -115,6 +115,29 @@ pub struct TalkCreated {
     pub link: String,
 }
 
+/// The most people the server's suggestions of a mention keep.
+pub const MAX_SUGGESTIONS: usize = 20;
+/// The longest id of a mention, in bytes: it is written between quotes in the text sent.
+pub const MAX_MENTION_ID: usize = 255;
+
+/// Someone the server suggests to @mention in a room.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkSuggestion {
+    /// What goes between the quotes of `@"…"`: never empty, no `"`, no control character, at most
+    /// [`MAX_MENTION_ID`] bytes ([`mention_id_ok`]).
+    pub id: String,
+    /// The name, on one line.
+    pub name: String,
+    /// What it is: `users`, `guests`, `federated_users` or `calls` (everyone).
+    pub source: String,
+}
+
+/// Whether `id` can be written as `@"id"` in a message: not empty, no `"`, no control character,
+/// at most [`MAX_MENTION_ID`] bytes.
+pub fn mention_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.len() <= MAX_MENTION_ID && !id.chars().any(|c| c == '"' || c.is_control())
+}
+
 /// An object a message's text points to (`{file}`, `{mention-user1}`): its key in the text and
 /// what Talk says of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

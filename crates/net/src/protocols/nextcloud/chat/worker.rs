@@ -505,6 +505,7 @@ impl Worker {
             Job::Invitation { id, accept, .. } => self.invitation_job(id, accept),
             Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
             Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
+            Job::Mentions { room, ask, search, .. } => self.mentions_job(&room, ask, &search),
         }
         true
     }

@@ -131,6 +131,9 @@ pub struct Chat {
     pub redirect_rooms_to: Option<String>,
     /// The id of the next message.
     pub next_message: i64,
+    /// What `…/chat/<token>/mentions` offers, as Talk writes each (`id`, `label`, `source`,
+    /// `mentionId`…), those whose label starts with the search first.
+    pub mentionable: Vec<Value>,
 }
 
 impl Default for Chat {
@@ -146,6 +149,7 @@ impl Default for Chat {
             lose_next_send: false,
             redirect_rooms_to: None,
             next_message: 1_000,
+            mentionable: Vec::new(),
         }
     }
 }
@@ -204,6 +208,13 @@ impl Data {
                 match (method, rest) {
                     ("GET", []) => self.receive(at, &sent),
                     ("POST", []) => self.send(at, &sent),
+                    ("GET", ["mentions"]) => {
+                        let search = get("search").unwrap_or_default().to_lowercase();
+                        let limit = get("limit").and_then(|n| n.parse().ok()).unwrap_or(20);
+                        let label = |v: &Value| v["label"].as_str().unwrap_or_default().to_lowercase();
+                        let found: Vec<&Value> = self.chat.mentionable.iter().filter(|v| label(v).starts_with(&search)).take(limit).collect();
+                        ocs(200, json!(found))
+                    }
                     ("POST", ["read"]) => {
                         let last = get("lastReadMessage").and_then(|n| n.parse().ok()).unwrap_or(0);
                         self.chat.rooms[at].last_read = last;
