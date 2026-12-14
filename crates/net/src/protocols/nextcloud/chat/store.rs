@@ -41,6 +41,7 @@ const MAX_PAGES: usize = MAX_KEPT / PAGE + 2;
 const LISTED: &str = "listed.json";
 /// The notifications announced, kept to not announce one twice.
 const NOTIFIED: &str = "notified.json";
+const NOTIFIED_DAMAGED: &str = "notified.damaged.json";
 /// The most ids of announced notifications kept.
 pub(crate) const MAX_ANNOUNCED: usize = 500;
 
@@ -263,9 +264,19 @@ impl Copy {
     }
 
     /// The ids of the notifications announced, oldest first, at most [`MAX_ANNOUNCED`]; a record
-    /// that can't be read is none (and is written over).
+    /// that can't be parsed is set aside (`notified.damaged.json`, in the copy) and none is
+    /// known: it starts again from an empty set.
     pub(crate) fn announced(&self) -> Vec<i64> {
-        let mut ids: Vec<i64> = self.read(NOTIFIED).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut ids: Vec<i64> = match self.read(NOTIFIED) {
+            Some(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+                log::warn!("Talk copy: the announced notifications couldn't be read, set aside");
+                if self.write(&[(NOTIFIED_DAMAGED.to_string(), bytes)]).and_then(|()| self.remove(NOTIFIED)).is_err() {
+                    log::warn!("Talk copy: the damaged record couldn't be set aside");
+                }
+                Vec::new()
+            }),
+            None => Vec::new(),
+        };
         ids.retain(|i| *i > 0);
         let extra = ids.len().saturating_sub(MAX_ANNOUNCED);
         ids.drain(..extra);

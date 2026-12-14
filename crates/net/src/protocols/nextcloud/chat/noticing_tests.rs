@@ -189,6 +189,11 @@ fn announced_ids_unreadable_are_set_aside() {
     assert_eq!(copy.announced(), [3, 4]);
     copy.write(&[("notified.json".to_string(), b"{not json".to_vec())]).unwrap();
     assert!(copy.announced().is_empty());
+    assert_eq!(copy.read("notified.damaged.json").as_deref(), Some(&b"{not json"[..]), "kept aside, unread");
+    assert!(copy.read("notified.json").is_none(), "and no longer where it was read");
+    copy.set_announced(&[5]).unwrap();
+    assert_eq!(copy.announced(), [5]);
+    assert!(copy.read("notified.damaged.json").is_some(), "what was set aside stays");
 }
 
 #[test]
