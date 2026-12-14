@@ -137,14 +137,7 @@ fn damaged_files_start_fresh() {
 #[test]
 fn ops_apply_locally_and_persist() {
     let s = temp_store("ops");
-    let st = FolderState {
-        validity: 3,
-        uid_next: 10,
-        highest_modseq: 0,
-        messages: vec![msg(9, false), msg(4, false), msg(2, false)],
-        window: 0,
-        ..Default::default()
-    };
+    let st = FolderState { validity: 3, uid_next: 10, highest_modseq: 0, messages: vec![msg(9, false), msg(4, false), msg(2, false)], window: 0 };
     s.save_folder("a1", "INBOX", &st).unwrap();
     let k9 = st.messages[0].key.clone();
     let k4 = st.messages[1].key.clone();
@@ -181,14 +174,7 @@ fn ops_apply_locally_and_persist() {
 #[test]
 fn a_folder_saved_from_an_older_read_keeps_the_edits_waiting() {
     let s = temp_store("stale-save");
-    let st = FolderState {
-        validity: 3,
-        uid_next: 10,
-        highest_modseq: 0,
-        messages: vec![msg(9, false), msg(4, false), msg(2, false)],
-        window: 0,
-        ..Default::default()
-    };
+    let st = FolderState { validity: 3, uid_next: 10, highest_modseq: 0, messages: vec![msg(9, false), msg(4, false), msg(2, false)], window: 0 };
     s.save_folder("a1", "INBOX", &st).unwrap();
     // What the sync read, before the edits.
     let read_by_sync = s.load_folder("a1", "INBOX").unwrap();
