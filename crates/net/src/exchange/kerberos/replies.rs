@@ -40,7 +40,6 @@ impl std::fmt::Debug for Replies {
 
 impl Replies {
     /// Whether nothing is noted.
-    #[allow(dead_code)] // the EWS sign-in checks it in the next commit
     pub(crate) fn is_empty(&self) -> bool {
         self.preauth_error.is_none() && self.as_rep.is_none() && self.tgs_rep.is_none()
     }

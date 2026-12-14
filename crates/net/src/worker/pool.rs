@@ -723,6 +723,13 @@ impl Pool {
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
         let before = self.stopping(&account.id);
+        // Its Kerberos service tickets kept in memory go when the credentials or the settings
+        // they were got with may have changed.
+        if let Some(old) = self.configs.get(&account.id)
+            && (password.is_some() || old.kerberos != account.kerberos || old.username != account.username || old.email != account.email)
+        {
+            crate::exchange::kerberos::forget_tickets_of(old);
+        }
         // Every start is a new connection (a session's beginning, a password or a sign-in given,
         // a setting changed, back online; a refusal never starts one, so this never loops): the
         // organization's token is tried afresh. A sign-in by the browser starts with no password.
@@ -794,6 +801,7 @@ impl Pool {
     fn forget(&mut self, account: &str) {
         crate::stream::seen::forget(account);
         if let Some(c) = self.configs.remove(account) {
+            crate::exchange::kerberos::forget_tickets_of(&c);
             self.creds.delete(&c);
             self.creds.delete_smtp(&c);
             smime::forget_all(self.creds.as_ref(), &c);
@@ -837,6 +845,8 @@ impl Pool {
         for id in ids {
             self.stop(&id);
         }
+        // No service ticket stays in memory past the clean stop.
+        crate::exchange::kerberos::clear_tickets();
     }
 
     /// Shut down as [`Pool::shutdown`] does, then wait for every account's threads to end,
@@ -856,6 +866,8 @@ impl Pool {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
+        // The threads are over: nothing can keep one more ticket after this.
+        crate::exchange::kerberos::clear_tickets();
         true
     }
 }

@@ -158,7 +158,7 @@ pub struct Client {
     kerberos: Option<quatrelle_model::addr::kerberos::KerberosConfig>,
     /// The Kerberos context of a streaming connection's own sign-in, waiting for the answer's
     /// AP-REP to be checked ([`super::requests::negotiate::stream_token`]); never logged.
-    kerberos_pending: RefCell<Option<(crate::exchange::kerberos::KerberosContext, crate::exchange::kerberos::KdcClient)>>,
+    kerberos_pending: RefCell<Option<requests::KerberosPending>>,
     /// The account's own address (automatic replies are asked for by it).
     email: String,
     /// The public folder mailbox requests are routed to (`X-AnchorMailbox` and

@@ -41,11 +41,11 @@ fn ticket(lives: i64) -> CachedTicket {
     CachedTicket {
         ticket: Zeroizing::new(vec![1, 2, 3]),
         key: SessionKey::Aes256([7; 32]),
-        etype: 18,
         end_time: unix_now() + lives,
-        flags: 0,
         clock_offset: 0,
         realm: REALM.to_string(),
+        client_realm: REALM.to_string(),
+        client_name: Vec::new(),
         service: format!("HTTP/{HOST}"),
         last_used: Instant::now(),
     }
@@ -62,7 +62,6 @@ fn the_ticket_and_its_key_come_out_of_a_real_exchange() {
     let t = extract(&replies, NAME, REALM, HOST, PASSWORD_STR).expect("a ticket");
     assert_eq!(t.realm, REALM);
     assert_eq!(t.service, "HTTP/mail.example.org");
-    assert_eq!(t.etype, 18);
     assert!(matches!(t.key, SessionKey::Aes256(_)));
     assert!(t.end_time > unix_now() + 23 * 3600, "the fake's tickets live a day");
     assert!(t.clock_offset.abs() <= 2, "the fake's clock is the local one: {}", t.clock_offset);
@@ -175,8 +174,8 @@ fn put(c: &mut Cache, now: Now, name: &str, fp: u64, t: CachedTicket) {
     c.store(now, name, HOST, fp, t);
 }
 
-fn get(c: &mut Cache, now: Now, name: &str, fp: u64) -> Option<i32> {
-    c.with_ticket(now, name, HOST, fp, |t| t.etype)
+fn get(c: &mut Cache, now: Now, name: &str, fp: u64) -> Option<usize> {
+    c.with_ticket(now, name, HOST, fp, |t| t.key.as_bytes().len())
 }
 
 #[test]
@@ -184,8 +183,8 @@ fn an_entry_not_used_for_an_hour_goes() {
     let now = Now::real();
     let mut c = Cache::new();
     put(&mut c, now, "a", 1, ticket(8 * 3600));
-    assert_eq!(get(&mut c, later(now, 59 * 60), "a", 1), Some(18), "used at 59 min, which renews it");
-    assert_eq!(get(&mut c, later(now, 59 * 60 + 3599), "a", 1), Some(18), "an hour after the last use, not yet");
+    assert_eq!(get(&mut c, later(now, 59 * 60), "a", 1), Some(32), "used at 59 min, which renews it");
+    assert_eq!(get(&mut c, later(now, 59 * 60 + 3599), "a", 1), Some(32), "an hour after the last use, not yet");
     assert_eq!(get(&mut c, later(now, 59 * 60 + 3599 + 3600), "a", 1), None, "an hour without use");
     assert!(c.entries.is_empty(), "and it is wiped, not only skipped");
 }
@@ -197,7 +196,7 @@ fn a_ticket_near_its_end_is_not_used() {
     put(&mut c, now, "a", 1, ticket(4 * 60));
     assert!(c.entries.is_empty(), "a ticket of 4 minutes is not kept");
     put(&mut c, now, "a", 1, ticket(6 * 60));
-    assert_eq!(get(&mut c, later(now, 30), "a", 1), Some(18));
+    assert_eq!(get(&mut c, later(now, 30), "a", 1), Some(32));
     assert_eq!(get(&mut c, later(now, 61), "a", 1), None, "under 5 minutes from its end now");
     assert!(c.entries.is_empty());
 }
@@ -215,7 +214,7 @@ fn the_clock_offset_of_the_controller_counts() {
     let mut t = ticket(12 * 60);
     t.clock_offset = -10 * 60;
     put(&mut c, now, "a", 1, t);
-    assert_eq!(get(&mut c, now, "a", 1), Some(18), "the controller's clock is behind: 22 minutes left");
+    assert_eq!(get(&mut c, now, "a", 1), Some(32), "the controller's clock is behind: 22 minutes left");
 }
 
 #[test]
@@ -228,7 +227,7 @@ fn another_password_finds_nothing_and_wipes_the_old_entry() {
     assert_eq!(c.entries.len(), 1, "a's entry is gone, b's stays");
     assert_eq!(get(&mut c, now, "a", 1), None, "and the old password does not bring it back");
     assert_eq!(c.with_ticket(now, "b", "other.example.org", 1, |_| ()), None, "another host never serves");
-    assert_eq!(get(&mut c, now, "b", 1), Some(18));
+    assert_eq!(get(&mut c, now, "b", 1), Some(32));
 }
 
 #[test]
@@ -239,7 +238,7 @@ fn forget_and_clear() {
     put(&mut c, now, "b", 1, ticket(3600));
     c.forget("a", "MAIL.example.org");
     assert_eq!(c.entries.len(), 1);
-    assert_eq!(get(&mut c, now, "b", 1), Some(18));
+    assert_eq!(get(&mut c, now, "b", 1), Some(32));
     // The same name and host stored again replaces the entry, never doubles it.
     put(&mut c, now, "b", 2, ticket(3600));
     assert_eq!(c.entries.len(), 1);
@@ -255,12 +254,12 @@ fn the_sixty_fifth_entry_drops_the_least_recently_used() {
     }
     assert_eq!(c.entries.len(), MAX_ENTRIES);
     // user0 is the oldest, but it serves now: user1 becomes the least recently used.
-    assert_eq!(get(&mut c, later(now, 100), "user0", 1), Some(18));
+    assert_eq!(get(&mut c, later(now, 100), "user0", 1), Some(32));
     put(&mut c, later(now, 101), "newcomer", 1, ticket(8 * 3600));
     assert_eq!(c.entries.len(), MAX_ENTRIES);
     assert_eq!(get(&mut c, later(now, 102), "user1", 1), None, "the least recently used went");
-    assert_eq!(get(&mut c, later(now, 102), "user0", 1), Some(18));
-    assert_eq!(get(&mut c, later(now, 102), "newcomer", 1), Some(18));
+    assert_eq!(get(&mut c, later(now, 102), "user0", 1), Some(32));
+    assert_eq!(get(&mut c, later(now, 102), "newcomer", 1), Some(32));
 }
 
 #[test]
@@ -272,7 +271,7 @@ fn the_global_cache_keys_by_name_host_and_password() {
     assert_eq!(with_ticket(name, HOST, "pw two", |_| ()), None, "another password");
     assert_eq!(with_ticket(name, HOST, "pw one", |_| ()), None, "which wiped the entry");
     store(name, HOST, "pw one", ticket(3600));
-    drop_entry(name, HOST);
+    forget(name, HOST);
     assert_eq!(with_ticket(name, HOST, "pw one", |_| ()), None);
     store(name, HOST, "pw one", ticket(3600));
     clear();
@@ -282,11 +281,12 @@ fn the_global_cache_keys_by_name_host_and_password() {
 #[test]
 fn a_poisoned_lock_is_taken_back() {
     let name = "poison-test@EXAMPLE.ORG";
-    let _ = std::thread::spawn(|| {
+    // The thread's own cache in the tests: poisoned here, on the same thread.
+    let poisoned = std::panic::catch_unwind(|| {
         let _g = locked();
         panic!("poisons the cache's lock");
-    })
-    .join();
+    });
+    assert!(poisoned.is_err());
     store(name, HOST, "pw", ticket(3600));
-    assert_eq!(with_ticket(name, HOST, "pw", |t| t.etype), Some(18));
+    assert_eq!(with_ticket(name, HOST, "pw", |t| t.key.as_bytes().len()), Some(32));
 }

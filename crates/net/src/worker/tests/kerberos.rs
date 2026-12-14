@@ -53,11 +53,13 @@ fn a_worker_of_a_kerberos_account_signs_in_with_kerberos() {
     let acc = account("k1", &server.url, &kdc, LogonSecurity::Negotiate);
     pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    // Two AS pairs: the requests' client, and the Autodiscover client, which carries the
-    // account's Kerberos settings too (both sign in with Kerberos now).
-    assert_eq!(kdc.as_requests(), 4, "the AS pair of each client");
-    assert_eq!(kdc.tgs_requests(), 2, "one service ticket per client");
-    assert_eq!(kdc.tgs_snames(), vec!["HTTP/127.0.0.1".to_string(), "HTTP/127.0.0.1".to_string()]);
+    // The requests' client and the Autodiscover client both sign in with Kerberos; the second
+    // one finds the service ticket the first one kept when they run on one thread (the cache is
+    // per thread in the tests), and asks the controller itself otherwise: one or two full
+    // exchanges, each an AS pair and a TGS.
+    assert!((1..=2).contains(&kdc.tgs_requests()), "{}", kdc.tgs_requests());
+    assert_eq!(kdc.as_requests(), 2 * kdc.tgs_requests(), "the AS pair of each exchange");
+    assert!(kdc.tgs_snames().iter().all(|n| n == "HTTP/127.0.0.1"));
     pool.submit(Job::Remove { account: "k1".into() });
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
@@ -83,7 +85,7 @@ fn a_new_password_lifts_the_refusal() {
     // The right one: it goes, and the account is online.
     pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    assert_eq!(kdc.tgs_requests(), 2, "the requests' and the Autodiscover client's tickets");
+    assert!((1..=2).contains(&kdc.tgs_requests()), "the requests' and the Autodiscover client's tickets: {}", kdc.tgs_requests());
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
 }
@@ -125,5 +127,46 @@ fn find_kdcs_proposes_the_realm_and_its_controllers() {
     crate::exchange::ews::TEST_BASES.lock().unwrap().pop();
     crate::dns::TEST_SRVS.lock().unwrap().pop();
     pool.shutdown();
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// The service tickets kept in memory go with the account's removal, a password given, and a
+/// clean stop. (The cache is per thread in the tests, and these jobs run on the submitting
+/// thread: the test thread's own sign-ins are the ones that find, or don't find, a ticket.)
+#[test]
+fn removing_an_account_giving_a_password_or_stopping_forgets_the_kept_tickets() {
+    use crate::exchange::kerberos::forget_tickets_of;
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let server = kerberos_server(&kdc);
+    let acc = account("k3", &server.url, &kdc, LogonSecurity::Negotiate);
+    let cfg = acc.kerberos.clone().unwrap();
+    // A sign-in of the account's own name on this thread: whether it went to the controller.
+    let asked = |_when: &str| {
+        let before = kdc.tgs_requests();
+        crate::ews::Client::connect_kerberos(&server.url, "ana", PASSWORD_STR, "ana@example.org", None, &cfg).unwrap();
+        kdc.tgs_requests() - before == 1
+    };
+    let store = crate::fake::tests_store("worker-kerberos-forget");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(PASSWORD_STR.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert!(asked("first"), "nothing kept on this thread yet");
+    assert!(!asked("second"), "the ticket is kept");
+    // A password given again: the entry goes.
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(PASSWORD_STR.into())) });
+    until(&pool, "online again", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert!(asked("after the password"), "a password given forgets the kept ticket");
+    assert!(!asked("kept again"));
+    // The account removed: its entry goes.
+    pool.submit(Job::Remove { account: "k3".into() });
+    assert!(asked("after the removal"), "the removal forgets the kept ticket");
+    assert!(!asked("kept once more"));
+    // Directly, by the account's settings.
+    forget_tickets_of(&acc);
+    assert!(asked("after the forgetting"));
+    assert!(!asked("and again"));
+    // A clean stop clears the cache.
+    pool.shutdown();
+    assert!(asked("after the stop"), "the clean stop cleared the cache");
     let _ = std::fs::remove_dir_all(store.root());
 }

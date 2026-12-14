@@ -9,6 +9,7 @@
 //! Nothing secret is kept: the tokens are counted, not stored.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -45,6 +46,11 @@ pub struct KerberosOnly {
     pub refuse_ticket: bool,
     /// The AP-REP sent back is made with another key: the client must refuse it.
     pub wrong_ap_rep: bool,
+    /// The AP-REP sent back is the one of the token accepted before (a replayed answer, for
+    /// another authenticator): the client must refuse it. The first token gets its own.
+    pub replay_ap_rep: bool,
+    /// The AP-REP of the last token accepted (what `replay_ap_rep` sends back).
+    last_ap_rep: Arc<Mutex<Option<Vec<u8>>>>,
     /// The 401 also offers `NTLM`, so a Négocier account may fall back to it.
     pub offer_ntlm_too: bool,
     /// NTLM is refused even under the `Negotiate` name (a server that wants Kerberos only):
@@ -56,6 +62,13 @@ pub struct KerberosOnly {
     /// application data is the TLS `tls-server-end-point`), when there is one: plain HTTP
     /// has none.
     pub expected_binding: Option<[u8; 16]>,
+    /// A gateway that forgets the sign-in after every request (nginx in front of gromox): each
+    /// request on a connection is told 401 again, and wants a new token.
+    pub forget_each: bool,
+    /// The next this-many tokens are refused (401 again), whatever they hold: a server that
+    /// no longer takes a ticket the client kept. Shared by every clone, so a test sets it after
+    /// the server started ([`KerberosOnly::refuse_next`]).
+    pub refuse_tokens: Arc<AtomicUsize>,
     /// What was checked.
     pub seen: Arc<Mutex<KerbSeen>>,
 }
@@ -66,10 +79,14 @@ impl KerberosOnly {
             service_key,
             refuse_ticket: false,
             wrong_ap_rep: false,
+            replay_ap_rep: false,
+            last_ap_rep: Arc::new(Mutex::new(None)),
             offer_ntlm_too: false,
             refuse_ntlm: false,
             fail_after_ticket: false,
             expected_binding: None,
+            forget_each: false,
+            refuse_tokens: Arc::new(AtomicUsize::new(0)),
             seen: Arc::new(Mutex::new(KerbSeen::default())),
         }
     }
@@ -81,6 +98,11 @@ impl KerberosOnly {
             v.push("NTLM".to_string());
         }
         v
+    }
+
+    /// Refuse the next `n` tokens.
+    pub fn refuse_next(&self, n: usize) {
+        self.refuse_tokens.store(n, Ordering::SeqCst);
     }
 
     /// What was checked so far.
@@ -145,6 +167,13 @@ fn ap_options_of(authenticator: &Authenticator) -> Result<Option<u32>, String> {
     }
 }
 
+/// The authenticator a `Negotiate` token carries, decrypted with the service's key (for the
+/// tests: its checksum, its time, its sub-key and sequence number).
+pub fn authenticator_in(k: &KerberosOnly, token: &[u8]) -> Result<Authenticator, String> {
+    let (ap_req, _) = ap_req_of(token)?;
+    authenticator_of(&ap_req, &k.service_key)
+}
+
 /// The AP options a `Negotiate` token's authenticator carries, read as MIT krb5 reads them.
 pub fn ap_options(k: &KerberosOnly, token: &[u8]) -> Result<Option<u32>, String> {
     let (ap_req, _) = ap_req_of(token)?;
@@ -167,7 +196,8 @@ fn principal(name_type: u8, parts: &[String]) -> Result<PrincipalName, String> {
 /// or the refusal.
 pub fn accept(k: &KerberosOnly, token: &[u8]) -> Result<Vec<u8>, String> {
     k.seen.lock().unwrap().tokens.push(crate::imap::base64(token));
-    if k.refuse_ticket {
+    let once = k.refuse_tokens.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok();
+    if k.refuse_ticket || once {
         k.seen.lock().unwrap().refused += 1;
         return Err("the server refuses the ticket".to_string());
     }
@@ -230,7 +260,11 @@ pub fn accept(k: &KerberosOnly, token: &[u8]) -> Result<Vec<u8>, String> {
     if result.status != SecurityStatus::Ok {
         return Err(format!("the acceptor's status: {:?}", result.status));
     }
-    Ok(output.remove(0).buffer)
+    let own = output.remove(0).buffer;
+    let mut last = k.last_ap_rep.lock().unwrap();
+    let answer = if k.replay_ap_rep { last.clone().unwrap_or_else(|| own.clone()) } else { own.clone() };
+    *last = Some(own);
+    Ok(answer)
 }
 
 /// The MD5 of the channel bindings with `app_data` as application data and no addresses —

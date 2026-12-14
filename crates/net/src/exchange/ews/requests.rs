@@ -13,7 +13,7 @@ mod refusals;
 mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
-pub(super) use negotiate::{ap_rep_of, note_and_error, stream_token};
+pub(super) use negotiate::{KerberosPending, stream_answered, stream_token};
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};

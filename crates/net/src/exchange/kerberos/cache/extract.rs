@@ -50,7 +50,7 @@ fn parts(p: &PrincipalName) -> Vec<String> {
 }
 
 /// Seconds since 1970 of a `KerberosTime` (a `GeneralizedTime` without fractions, in UTC).
-fn unix_of(t: &KerberosTime) -> Option<i64> {
+pub(super) fn unix_of(t: &KerberosTime) -> Option<i64> {
     let d = &t.0;
     let (y, m, day) = (i64::from(d.year()), i64::from(d.month()), i64::from(d.day()));
     // Days since 1970-01-01 of a proleptic Gregorian date (Hinnant's algorithm).
@@ -190,16 +190,20 @@ fn read(replies: &Replies, name: &str, realm: &str, host: &str, password: &str) 
         return None;
     }
     let (key, _) = session_key(&mut tgs_part.key.0)?;
-    let flags = tgs_part.flags.0.0.payload_view().iter().take(4).fold(0u32, |a, b| (a << 8) | u32::from(*b));
+    // The client's name and realm as the TGS-REP gives them: the authenticator repeats them.
+    if !text(&rep.crealm.0).eq_ignore_ascii_case(realm) {
+        return None;
+    }
+    let client_name = picky_asn1_der::to_vec(&rep.cname.0).ok().filter(|v| v.len() <= MAX_BYTES)?;
     let der = picky_asn1_der::to_vec(&rep.ticket.0).ok().filter(|v| v.len() <= MAX_BYTES)?;
     Some(CachedTicket {
         ticket: Zeroizing::new(der),
-        etype: key.etype(),
         key,
         end_time,
-        flags,
         clock_offset,
         realm: text(&ticket.realm.0),
+        client_realm: text(&rep.crealm.0),
+        client_name,
         service,
         last_used: Instant::now(),
     })

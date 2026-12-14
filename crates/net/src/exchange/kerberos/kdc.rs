@@ -130,7 +130,6 @@ impl KdcClient {
 
     /// The raw answers noted since the last call (or the start), which are no longer kept
     /// here: whatever the sign-in's outcome, the caller takes them, so nothing stays behind.
-    #[allow(dead_code)] // taken by the EWS sign-in (next commit)
     pub(crate) fn take_replies(&self) -> Replies {
         std::mem::take(&mut *self.replies.lock().unwrap_or_else(PoisonError::into_inner))
     }

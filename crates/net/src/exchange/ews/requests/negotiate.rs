@@ -12,9 +12,8 @@
 use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name};
 
 use super::*;
-use crate::exchange::kerberos::KdcClient;
 use crate::exchange::kerberos::context::{KerberosContext, KerberosFailure};
-use crate::exchange::kerberos::guard;
+use crate::exchange::kerberos::{self, CachedAp, KdcClient, guard};
 
 /// Whether this account tries Kerberos on a `Negotiate` offer: it has settings, its security
 /// choice is Négocier or Kerberos, and they are complete. An incomplete setting falls back to
@@ -108,11 +107,23 @@ pub(super) fn host_of(url: &str) -> String {
     crate::http::Url::parse(url).map(|u| u.host).unwrap_or_default()
 }
 
+/// The AP-REP's token of an answer (`WWW-Authenticate: Negotiate <token>`), when it carries one.
+fn ap_rep_of_response(resp: &Response) -> Option<Vec<u8>> {
+    Client::challenges_of(resp)
+        .iter()
+        .find(|c| c.scheme.eq_ignore_ascii_case("negotiate"))
+        .and_then(|c| c.param("").map(str::to_string))
+        .filter(|t| !t.is_empty())
+        .and_then(|t| unb64(&t))
+}
+
 impl Client {
     /// The Kerberos sign-in: `req` is sent on the challenge's connection with the token. The
-    /// KDC exchanges happen first, on the confirmed controllers only ([`KdcClient`]), the
-    /// [`Gate`]'s sign-in lock held (`signing`); the TLS channel's binding goes into the
-    /// authenticator. `Err((e, again))` like [`Client::send_on_conn`].
+    /// token comes from the service ticket kept in memory when there is one for this account
+    /// and host (no controller is asked); else from the KDC exchanges, on the confirmed
+    /// controllers only ([`KdcClient`]), the [`Gate`]'s sign-in lock held (`signing`), and the
+    /// ticket of an exchange the server accepted is kept for the next token. The TLS channel's
+    /// binding goes into the authenticator. `Err((e, again))` like [`Client::send_on_conn`].
     pub(super) fn kerberos(
         &self,
         req: &Request,
@@ -123,36 +134,68 @@ impl Client {
             return Err((NetError::Protocol("no Kerberos settings on this account".into()), false));
         };
         let name = kerberos_name(&self.user, &k.realm).map_err(|p| (NetError::Kerberos(p), false))?;
-        let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
-        let kdc = KdcClient::new(kdcs);
         let host = host_of(&self.url);
         if guard::refused(&name, &self.password) {
             return Err((NetError::Auth("the domain refused the user name or password".into()), false));
         }
-        let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
-        // The channel the 401 came on: its binding goes into the token; the exchanges with the
-        // KDC run while the connection is held open.
+        // The channel the 401 came on: its binding goes into the token.
         let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding());
+        // The kept ticket first: a token without the controller. Its 401 is not a refused
+        // password (the ticket may just have expired at the server, or the server changed its
+        // key): the entry goes and the full exchange follows, once, on the same connection.
+        if let Some((token, ap)) = self.kept_token(&name, &k.realm, &host, binding.as_deref()) {
+            let resp = self.send_on_conn(&req.clone().header("Authorization", &format!("Negotiate {}", b64(&token))), false)?;
+            if resp.status != 401 {
+                if let Some(t) = ap_rep_of_response(&resp)
+                    && let Err(f) = kerberos::finish_cached(&ap, &t)
+                {
+                    kerberos::forget(&name, &host);
+                    note_failure(&name, &self.password, f);
+                    return Err((failure_error(f), false));
+                }
+                if (200..300).contains(&resp.status) {
+                    *signing = None;
+                    self.set_signed_in();
+                    gate.took(&self.user, &self.password);
+                    return Ok((resp, Some(Verdict::Took)));
+                }
+                return Ok((resp, None));
+            }
+            kerberos::forget(&name, &host);
+            log::info!("ews: the server refused the kept Kerberos ticket (401); signing in with the controller instead");
+            // The connection the 401 came on carries the full exchange's token. One the server
+            // closed with it is a kept connection that was cut: the request goes again on a new
+            // one, and signs in there with the controller (the entry is gone).
+            if !self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable()) {
+                return Err((NetError::Protocol("the server closed the connection with its 401".into()), true));
+            }
+        }
+        let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
+        let kdc = KdcClient::new(kdcs);
+        let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
         let token = match ctx.first_token(&kdc, binding.as_deref()) {
             Ok(t) => t,
             Err(f) => {
+                kerberos::wipe(&kdc);
                 note_failure(&name, &self.password, f);
                 return Err((failure_error(f), false));
             }
         };
         let answer = format!("Negotiate {}", b64(&token));
-        let resp = self.send_on_conn(&req.clone().header("Authorization", &answer), false)?;
+        let resp = match self.send_on_conn(&req.clone().header("Authorization", &answer), false) {
+            Ok(r) => r,
+            Err(e) => {
+                kerberos::wipe(&kdc);
+                return Err(e);
+            }
+        };
         if resp.status != 401 {
             // The answer's AP-REP, when the server sends one, is checked: a false one is a
             // refusal. The token itself is never logged.
-            if let Some(t) = Client::challenges_of(&resp)
-                .iter()
-                .find(|c| c.scheme.eq_ignore_ascii_case("negotiate"))
-                .and_then(|c| c.param("").map(str::to_string))
-                .filter(|t| !t.is_empty())
-                .and_then(|t| unb64(&t))
+            if let Some(t) = ap_rep_of_response(&resp)
                 && let Err(f) = ctx.finish(&t, &kdc)
             {
+                kerberos::wipe(&kdc);
                 note_failure(&name, &self.password, f);
                 return Err((failure_error(f), false));
             }
@@ -162,21 +205,46 @@ impl Client {
                 *signing = None;
                 self.set_signed_in();
                 gate.took(&self.user, &self.password);
+                // The server accepted this exchange: its service ticket is kept.
+                kerberos::keep(&kdc, &name, &k.realm, &host, &self.password);
                 return Ok((resp, Some(Verdict::Took)));
             }
+            kerberos::wipe(&kdc);
             return Ok((resp, None));
         }
+        kerberos::wipe(&kdc);
         log::info!("ews: the server refused the Kerberos ticket (401)");
         Ok((resp, Some(Verdict::Refused)))
     }
+
+    /// A token from the kept ticket for this account and host, with what checks the AP-REP. A
+    /// ticket that makes none is dropped (the controller is asked instead).
+    fn kept_token(&self, name: &str, realm: &str, host: &str, binding: Option<&[u8]>) -> Option<(Vec<u8>, CachedAp)> {
+        match kerberos::kept_token(name, realm, host, &self.password, binding)? {
+            Ok(t) => Some(t),
+            Err(_) => {
+                kerberos::forget(name, host);
+                None
+            }
+        }
+    }
+}
+
+/// What a streaming connection's Kerberos token needs to be checked once the head is read: the
+/// full exchange's context and the controller client that holds its answers, or the kept
+/// ticket's own.
+pub(crate) enum KerberosPending {
+    Full(Box<(KerberosContext, KdcClient)>),
+    Kept(CachedAp),
 }
 
 /// The Kerberos handshake of a streaming connection (`open_stream`): Kerberos needs no server
-/// challenge, so the token is made first — the KDC exchanges, the connection's TLS binding in
-/// the authenticator — and the request itself carries it. The answer's AP-REP
-/// (`WWW-Authenticate: Negotiate …`) is checked with the returned context once the stream's
-/// head is read. The token is never logged.
-pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(String, (KerberosContext, KdcClient))> {
+/// challenge, so the token is made first and the request itself carries it. The token comes
+/// from the kept service ticket when there is one (the TLS binding in the authenticator, no
+/// controller asked); else from the KDC exchanges. The answer's AP-REP
+/// (`WWW-Authenticate: Negotiate …`) is checked with the returned state once the stream's
+/// head is read ([`stream_answered`]). The token is never logged.
+pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(String, KerberosPending)> {
     let Some(k) = c.kerberos.as_ref() else {
         return Err(NetError::Protocol("no Kerberos settings on this account".into()));
     };
@@ -187,16 +255,67 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     if let Some(e) = refused_auth(c.kerberos.as_ref(), &c.user, &c.password) {
         return Err(e);
     }
+    let host = host_of(&c.url);
+    let binding = conn.channel_binding();
+    // The kept ticket needs no controller: it serves even while they are left alone.
+    if let Some((token, ap)) = c.kept_token(&name, &k.realm, &host, binding.as_deref()) {
+        return Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Kept(ap)));
+    }
     if guard::unreachable_lately(&name) {
         return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc));
     }
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
-    let host = host_of(&c.url);
     let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
-    let binding = conn.channel_binding();
-    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| note_and_error(&name, &c.password, f))?;
-    Ok((format!("Negotiate {}", b64(&token)), (ctx, kdc)))
+    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| {
+        kerberos::wipe(&kdc);
+        note_and_error(&name, &c.password, f)
+    })?;
+    Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Full(Box::new((ctx, kdc)))))
+}
+
+/// A stream's answer head read: its Kerberos token's AP-REP checked (a false one is a refusal,
+/// noted to the guard like the requests' are), and the ticket of a full exchange the server
+/// accepted kept. `Ok(true)` when the server refused a token made from the kept ticket (401):
+/// the entry is gone, and the stream is to be opened again, which then asks the controller;
+/// that 401 is not a refused password.
+pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16, headers: &[(String, String)]) -> Result<bool> {
+    let name =
+        quatrelle_model::addr::kerberos::kerberos_name(&c.user, c.kerberos.as_ref().map(|k| k.realm.as_str()).unwrap_or("")).unwrap_or_default();
+    let host = host_of(&c.url);
+    match pending {
+        KerberosPending::Kept(ap) => {
+            if status == 401 {
+                kerberos::forget(&name, &host);
+                log::info!("ews: the server refused the kept Kerberos ticket (401); signing in with the controller instead");
+                return Ok(true);
+            }
+            if status == 200
+                && let Some(rep) = ap_rep_of(headers)
+                && let Err(f) = kerberos::finish_cached(&ap, &rep)
+            {
+                kerberos::forget(&name, &host);
+                return Err(note_and_error(&name, &c.password, f));
+            }
+        }
+        KerberosPending::Full(full) => {
+            let (mut ctx, kdc) = *full;
+            if status == 200
+                && let Some(rep) = ap_rep_of(headers)
+                && let Err(f) = ctx.finish(&rep, &kdc)
+            {
+                kerberos::wipe(&kdc);
+                // Noted to the guard too: a refused password is not sent again on another
+                // stream (§4.4).
+                return Err(note_and_error(&name, &c.password, f));
+            }
+            match c.kerberos.as_ref() {
+                Some(k) if (200..300).contains(&status) => kerberos::keep(&kdc, &name, &k.realm, &host, &c.password),
+                _ => kerberos::wipe(&kdc),
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// The AP-REP token out of answer headers (`WWW-Authenticate: Negotiate <token>`), when there

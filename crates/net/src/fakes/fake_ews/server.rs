@@ -10,7 +10,7 @@ mod kdc;
 mod negotiate;
 
 pub use kdc::{FakeKdc, KdcMode, PASSWORD_STR};
-pub use negotiate::{KerberosOnly, accept, ap_options, binding_md5};
+pub use negotiate::{KerberosOnly, accept, ap_options, authenticator_in, binding_md5};
 
 use super::*;
 
@@ -222,6 +222,8 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             // checked (the AP-REQ, and the channel binding when one is expected); anything else
             // is challenged with what this mode offers.
             let kerberos = shared.lock().unwrap().kerberos.clone();
+            // Signed in before this request: a gateway that forgets after each one tells it 401.
+            let signed_before = signed_in;
             if let Some(k) = kerberos.as_ref() {
                 let token = auth.strip_prefix("Negotiate ").or_else(|| auth.strip_prefix("negotiate ")).and_then(unb64);
                 // NTLM sent under the name `Negotiate` (a Négocier account's fallback): not a
@@ -265,7 +267,8 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             }
             // A connection the server no longer has signed in (it was recycled, or the session
             // expired): the request is refused once, as Exchange does.
-            if signed_in && std::mem::take(&mut shared.lock().unwrap().forget_sign_in) {
+            let forgets_each = signed_before && kerberos.as_ref().is_some_and(|k| k.forget_each);
+            if signed_in && (std::mem::take(&mut shared.lock().unwrap().forget_sign_in) || forgets_each) {
                 signed_in = false;
             }
             // An NTLM sign-in on a connection signed in starts its sign-in again, as IIS does: an

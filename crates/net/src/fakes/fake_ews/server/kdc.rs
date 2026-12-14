@@ -7,6 +7,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -90,6 +91,8 @@ pub struct FakeKdc {
     tgs_snames: Arc<Mutex<Vec<String>>>,
     offered_etypes: Arc<Mutex<Vec<u8>>>,
     service_key: Vec<u8>,
+    /// How long the service tickets it issues live, in seconds (the TGT's stays a day).
+    ticket_secs: Arc<AtomicU64>,
 }
 
 impl FakeKdc {
@@ -125,6 +128,7 @@ impl FakeKdc {
             tgs_snames: Arc::new(Mutex::new(Vec::new())),
             offered_etypes: Arc::new(Mutex::new(Vec::new())),
             service_key: random_key(),
+            ticket_secs: Arc::new(AtomicU64::new(DAY_SECS)),
         };
         let state = Arc::new(Mutex::new(KdcState {
             mode,
@@ -136,6 +140,7 @@ impl FakeKdc {
             tgs_snames: kdc.tgs_snames.clone(),
             offered_etypes: kdc.offered_etypes.clone(),
             service_key: kdc.service_key.clone(),
+            ticket_secs: kdc.ticket_secs.clone(),
             skew_done: std::sync::atomic::AtomicBool::new(false),
         }));
         std::thread::spawn(move || {
@@ -146,6 +151,12 @@ impl FakeKdc {
             }
         });
         kdc
+    }
+
+    /// The service tickets it issues from now on live this long (a day by default).
+    pub fn with_ticket_lifetime(self, lives: std::time::Duration) -> FakeKdc {
+        self.ticket_secs.store(lives.as_secs(), Ordering::SeqCst);
+        self
     }
 
     /// Its port (the account's confirmed controller is `127.0.0.1:<port>`).
@@ -189,6 +200,7 @@ struct KdcState {
     tgs_snames: Arc<Mutex<Vec<String>>>,
     offered_etypes: Arc<Mutex<Vec<u8>>>,
     service_key: Vec<u8>,
+    ticket_secs: Arc<AtomicU64>,
     /// `SkewOnce`: the skew was already answered once.
     skew_done: std::sync::atomic::AtomicBool,
 }
@@ -215,6 +227,13 @@ fn principal(name_type: u8, parts: &[&str]) -> PrincipalName {
 
 fn realm() -> Realm {
     Realm::from(IA5String::from_string(REALM.to_string()).unwrap())
+}
+
+/// A day, in seconds: how long a ticket lives unless a test says otherwise.
+const DAY_SECS: u64 = 86_400;
+
+fn lives_for(secs: u64) -> time::Duration {
+    time::Duration::seconds(i64::try_from(secs).unwrap_or(i64::MAX))
 }
 
 fn now() -> time::OffsetDateTime {
@@ -293,9 +312,16 @@ fn krb_error_preauth(code: u32, etypes: &[usize]) -> Vec<u8> {
 }
 
 /// A ticket for `sname`, its enc-part chiffré with `service_key`, holding `session_key` for `cname`.
-fn make_ticket(session_key: Vec<u8>, service_key: &[u8], kdc_options: KerberosFlags, sname: PrincipalName, cname: PrincipalName) -> Ticket {
+fn make_ticket(
+    session_key: Vec<u8>,
+    service_key: &[u8],
+    kdc_options: KerberosFlags,
+    sname: PrincipalName,
+    cname: PrincipalName,
+    lives: u64,
+) -> Ticket {
     let auth_time = now();
-    let end_time = auth_time + time::Duration::days(1);
+    let end_time = auth_time + lives_for(lives);
     let enc_part = EncTicketPart::from(EncTicketPartInner {
         flags: ExplicitContextTag0::from(kdc_options),
         key: ExplicitContextTag1::from(EncryptionKey {
@@ -330,6 +356,7 @@ fn make_ticket(session_key: Vec<u8>, service_key: &[u8], kdc_options: KerberosFl
 }
 
 /// The enc-part of an AS-REP or TGS-REP, encrypted with `key`.
+#[allow(clippy::too_many_arguments)] // a test double's one-off builder, each argument a field of the part
 fn enc_kdc_rep_part(
     session_key: Vec<u8>,
     nonce: IntegerAsn1,
@@ -338,9 +365,10 @@ fn enc_kdc_rep_part(
     key: &[u8],
     usage: i32,
     as_rep: bool,
+    lives: u64,
 ) -> EncryptedData {
     let auth_time = now();
-    let end_time = auth_time + time::Duration::days(1);
+    let end_time = auth_time + lives_for(lives);
     let part = EncKdcRepPart {
         key: ExplicitContextTag0::from(EncryptionKey {
             key_type: ExplicitContextTag0::from(IntegerAsn1::from(vec![AES256_CTS_HMAC_SHA1_96 as u8])),
@@ -421,8 +449,8 @@ fn as_exchange(st: &KdcState, req: AsReq) -> Vec<u8> {
     // A TGT: a random session key, in a ticket chiffré with the krbtgt key.
     let session_key = random_key();
     let krbtgt = principal(2, &["krbtgt", REALM]);
-    let ticket = make_ticket(session_key.clone(), &st.krbtgt_key, kdc_options.0.clone(), krbtgt, cname.clone());
-    let enc_part = enc_kdc_rep_part(session_key, nonce.0, kdc_options.0, sname, &st.user_key, AS_REP_ENC, true);
+    let ticket = make_ticket(session_key.clone(), &st.krbtgt_key, kdc_options.0.clone(), krbtgt, cname.clone(), DAY_SECS);
+    let enc_part = enc_kdc_rep_part(session_key, nonce.0, kdc_options.0, sname, &st.user_key, AS_REP_ENC, true, DAY_SECS);
     let rep = AsRep::from(KdcRep {
         pvno: ExplicitContextTag0::from(IntegerAsn1::from(vec![5])),
         msg_type: ExplicitContextTag1::from(IntegerAsn1::from(vec![AS_REP_MSG_TYPE])),
@@ -472,8 +500,9 @@ fn tgs_exchange(st: &KdcState, req: TgsReq) -> Vec<u8> {
     // authenticator does (the server checks the two match).
     let cname = authenticator.0.cname.0.clone();
     let session_key = random_key();
-    let ticket = make_ticket(session_key.clone(), &st.service_key, kdc_options.0.clone(), sname.clone(), cname.clone());
-    let enc_part = enc_kdc_rep_part(session_key, nonce.0, kdc_options.0, sname, &reply_key, usage, false);
+    let lives = st.ticket_secs.load(Ordering::SeqCst);
+    let ticket = make_ticket(session_key.clone(), &st.service_key, kdc_options.0.clone(), sname.clone(), cname.clone(), lives);
+    let enc_part = enc_kdc_rep_part(session_key, nonce.0, kdc_options.0, sname, &reply_key, usage, false, lives);
     let rep = TgsRep::from(KdcRep {
         pvno: ExplicitContextTag0::from(IntegerAsn1::from(vec![5])),
         msg_type: ExplicitContextTag1::from(IntegerAsn1::from(vec![TGS_REP_MSG_TYPE])),

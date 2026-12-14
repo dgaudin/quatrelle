@@ -12,6 +12,7 @@ pub(crate) mod kdc;
 mod replies;
 
 pub use cache::ticket_is_kept;
+pub(crate) use cache::{CachedAp, clear as clear_tickets, finish_cached, forget, keep, kept_token, wipe};
 pub use context::{KerberosContext, KerberosFailure, channel_bindings_bytes};
 pub use kdc::KdcClient;
 
@@ -47,4 +48,15 @@ pub fn krb_error_code(answer: &[u8]) -> Option<i32> {
     // A real KRB-ERROR code fits a small range; anything else is a hostile or broken answer
     // read as "no code", never as a code the mapping could mistake for a refusal.
     parsed.ok().flatten().filter(|c| (0..=127).contains(c))
+}
+
+/// The account's service tickets kept in memory go: it was removed, or its password or its
+/// Kerberos settings changed (the network worker).
+pub(crate) fn forget_tickets_of(account: &quatrelle_model::AccountConfig) {
+    let user = if account.username.is_empty() { &account.email } else { &account.username };
+    if let Some(k) = account.kerberos.as_ref()
+        && let Ok(name) = quatrelle_model::addr::kerberos::kerberos_name(user, &k.realm)
+    {
+        cache::forget_name(&name);
+    }
 }

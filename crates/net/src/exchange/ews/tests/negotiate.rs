@@ -57,11 +57,13 @@ fn a_kept_connection_doesnt_go_back_to_the_kdc() {
     c.call(GET_FOLDER).unwrap();
     assert_eq!(kdc.as_requests(), 2, "the kept connection signs no more");
     assert_eq!(kdc.tgs_requests(), 1);
-    // A new client (another connection) signs in again, through the KDC.
+    // A new client (another connection) signs in again, from the service ticket kept in memory:
+    // the controller isn't asked (tests/kerberos_cache.rs).
     let c2 = connect(&server, &kdc, PASSWORD_STR, LogonSecurity::Negotiate).unwrap();
     c2.call(GET_FOLDER).unwrap();
-    assert_eq!(kdc.as_requests(), 4);
-    assert_eq!(kdc.tgs_requests(), 2);
+    assert_eq!(kdc.as_requests(), 2);
+    assert_eq!(kdc.tgs_requests(), 1);
+    assert_eq!(server.data.lock().unwrap().handshakes, 2, "a token of its own, though");
 }
 
 #[test]
@@ -617,8 +619,8 @@ fn a_kept_connection_cut_by_the_server_is_signed_in_again_after_the_new_401() {
         "{:?}",
         d.authorizations
     );
-    assert_eq!(kdc.as_requests(), 4, "a fresh AS pair, after the new connection's 401 only");
-    assert_eq!(kdc.tgs_requests(), 2);
+    assert_eq!(kdc.as_requests(), 2, "the kept ticket made the token, after the new connection's 401 only");
+    assert_eq!(kdc.tgs_requests(), 1);
 }
 
 // ---- Tour 4, M2: a learnt Kerberos scheme without a usable connection, and a 401 on a signed-in
@@ -643,7 +645,7 @@ fn a_sibling_with_the_learnt_scheme_and_no_connection_signs_in_after_its_own_401
         d.authorizations
     );
     assert_eq!(d.handshakes, 2);
-    assert_eq!(kdc.as_requests(), 4, "the KDC was asked once more, after that 401");
+    assert_eq!(kdc.as_requests(), 2, "the kept ticket served, the KDC wasn't asked again");
 }
 
 #[test]
@@ -665,7 +667,7 @@ fn a_401_on_a_signed_in_kerberos_connection_signs_in_again_once() {
         "{:?}",
         d.authorizations
     );
-    assert_eq!(kdc.as_requests(), 4);
+    assert_eq!(kdc.as_requests(), 2, "the kept ticket signed it in again");
 }
 
 // ---- Tour 3, M3: the shared.rs Autodiscover clients carry the account's Kerberos settings.
@@ -679,7 +681,8 @@ fn shared_autodiscover_signs_in_with_kerberos_too() {
     // Autodiscover on the server's own origin, signed in the same way.
     let answer = c.ask_autodiscover("ana@example.org").unwrap();
     assert!(answer.contains("Autodiscover"), "{}", answer.chars().take(80).collect::<String>());
-    assert_eq!(kdc.tgs_requests(), 2, "the Autodiscover client's sign-in was Kerberos too");
+    assert_eq!(kdc.tgs_requests(), 1, "the Autodiscover client's sign-in was Kerberos too, from the kept ticket");
+    assert_eq!(server.data.lock().unwrap().handshakes, 2);
 }
 
 // ---- Tour 3, B2: a non-success status after the ticket is not a signed-in connection.

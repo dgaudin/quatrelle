@@ -366,21 +366,15 @@ impl Listener {
                     }
                     // The stream's own Kerberos sign-in: the AP-REP in the answer's
                     // `WWW-Authenticate` is checked now that the head is read; a false one is
-                    // a refusal.
-                    if let Some((mut ctx, kdc)) = c.kerberos_pending.borrow_mut().take() {
-                        if answer.status == 200
-                            && let Some(rep) = super::requests::ap_rep_of(&answer.headers)
-                            && let Err(f) = ctx.finish(&rep, &kdc)
-                        {
-                            // Noted to the guard too: a refused password is not sent again on
-                            // another stream (§4.4).
-                            let name =
-                                quatrelle_model::addr::kerberos::kerberos_name(&c.user, c.kerberos.as_ref().map(|k| k.realm.as_str()).unwrap_or(""))
-                                    .unwrap_or_default();
-                            return Err(super::requests::note_and_error(&name, &c.password, f));
+                    // a refusal. A kept ticket the server refused (401) is gone, and the stream
+                    // is opened again at the next look, with the controller's ticket.
+                    if let Some(pending) = c.kerberos_pending.borrow_mut().take() {
+                        let status = answer.status;
+                        if super::requests::stream_answered(c, pending, status, &answer.headers)? {
+                            return Ok(heard);
                         }
                         // « The server took the password » only on a success status.
-                        if (200..300).contains(&answer.status) {
+                        if (200..300).contains(&status) {
                             c.took_sign_in();
                         }
                     }

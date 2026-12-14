@@ -19,23 +19,24 @@
 //! The answers read in [`extract`] are hostile data: every decode and decryption is behind a
 //! `catch_unwind` and bounded, and what doesn't fit (not AES, another service, another realm,
 //! an expired ticket) keeps nothing — the full exchange still works.
-// The EWS sign-in uses these in the next commit; until then only the tests do.
-#![cfg_attr(not(test), allow(dead_code, unused_imports))]
 
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use super::guard::password_fingerprint;
+use super::kdc::KdcClient;
 use super::replies::unix_now;
 
 mod extract;
 #[cfg(test)]
 mod tests;
+mod token;
 
 pub(crate) use extract::extract;
 pub use extract::ticket_is_kept;
+pub(crate) use token::{CachedAp, finish_cached};
 
 /// Entries kept at most; past it the least recently used goes.
 pub(crate) const MAX_ENTRIES: usize = 64;
@@ -61,11 +62,11 @@ impl SessionKey {
         }
     }
 
-    /// The Kerberos encryption type: 17 (AES128-CTS-HMAC-SHA1-96) or 18 (AES256).
-    pub(crate) fn etype(&self) -> i32 {
+    /// The cipher suite of the key: AES128-CTS-HMAC-SHA1-96 or AES256.
+    pub(crate) fn suite(&self) -> picky_krb::crypto::CipherSuite {
         match self {
-            SessionKey::Aes128(_) => 17,
-            SessionKey::Aes256(_) => 18,
+            SessionKey::Aes128(_) => picky_krb::crypto::CipherSuite::Aes128CtsHmacSha196,
+            SessionKey::Aes256(_) => picky_krb::crypto::CipherSuite::Aes256CtsHmacSha196,
         }
     }
 }
@@ -94,18 +95,18 @@ pub(crate) struct CachedTicket {
     pub(crate) ticket: Zeroizing<Vec<u8>>,
     /// The ticket's session key.
     pub(crate) key: SessionKey,
-    /// The encryption type of the session key (17 or 18).
-    pub(crate) etype: i32,
     /// The ticket's end, seconds since 1970 on the controller's clock.
     pub(crate) end_time: i64,
-    /// The ticket's flags (the KDC's, as the TGS-REP gives them).
-    #[allow(dead_code)] // read by the token maker (next commit)
-    pub(crate) flags: u32,
     /// The controller's clock minus the local one, in seconds: the AS-REP's `authtime` minus the
     /// local time it came in at.
     pub(crate) clock_offset: i64,
     /// The service's realm.
     pub(crate) realm: String,
+    /// The client's realm as the TGS-REP names it (`crealm`), which the authenticator repeats.
+    pub(crate) client_realm: String,
+    /// The client's name as the TGS-REP gives it (`cname`, the DER of a `PrincipalName`), which
+    /// the authenticator repeats. Not a secret.
+    pub(crate) client_name: Vec<u8>,
     /// The service's name, `HTTP/<host>`.
     pub(crate) service: String,
     /// When this entry last served (set by the cache).
@@ -198,11 +199,27 @@ impl Cache {
         let host = host_key(host);
         self.entries.retain(|e| !(e.name == name && e.host == host));
     }
+
+    fn forget_name(&mut self, name: &str) {
+        self.entries.retain(|e| e.name != name);
+    }
 }
 
+#[cfg(not(test))]
 fn cache() -> &'static Mutex<Cache> {
-    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+    static CACHE: std::sync::OnceLock<Mutex<Cache>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(Cache::new()))
+}
+
+/// In the tests, each thread has a cache of its own (leaked, which a test can afford): the tests
+/// run in parallel with the same account names and hosts against different fake controllers, and
+/// a ticket of one must never be found by another.
+#[cfg(test)]
+fn cache() -> &'static Mutex<Cache> {
+    thread_local! {
+        static CACHE: &'static Mutex<Cache> = Box::leak(Box::new(Mutex::new(Cache::new())));
+    }
+    CACHE.with(|c| *c)
 }
 
 /// The lock, taken back if a panic poisoned it.
@@ -240,17 +257,52 @@ pub(crate) fn with_ticket_at<R>(now: Now, name: &str, host: &str, password: &str
     locked().with_ticket(now, name, host, fp, f)
 }
 
-/// A server refused a token made from this entry: it goes.
-pub(crate) fn drop_entry(name: &str, host: &str) {
-    forget(name, host);
-}
-
-/// The account was removed, or its password or Kerberos settings changed: its entry goes.
+/// A server refused a token made from this entry, or its answer's AP-REP was false: the entry
+/// goes.
 pub(crate) fn forget(name: &str, host: &str) {
     locked().forget(name, host);
+}
+
+/// The account was removed, or its password or Kerberos settings changed: every entry of this
+/// name goes, whatever the host.
+pub(crate) fn forget_name(name: &str) {
+    locked().forget_name(name);
+}
+
+/// A Negotiate token for this name, host and password from the kept ticket, made under the lock
+/// (short: some AES and some random bytes), with what checks the server's AP-REP. `None` when
+/// nothing usable is kept; an `Err` means the kept ticket could not make a token (the caller
+/// drops it and goes to the controller).
+pub(crate) fn kept_token(
+    name: &str,
+    realm: &str,
+    host: &str,
+    password: &str,
+    bindings: Option<&[u8]>,
+) -> Option<Result<(Vec<u8>, CachedAp), crate::NetError>> {
+    with_ticket(name, host, password, |t| token::cached_token(t, realm, bindings))
 }
 
 /// Every entry goes (the network worker's clean shutdown).
 pub(crate) fn clear() {
     locked().entries.clear();
+}
+
+/// After a full exchange the server accepted (a 2xx): keep the service ticket of what `kdc`
+/// noted, when it fits ([`extract`]), and leave nothing noted. Two connections of the same
+/// account doing this at once leave one entry, the later one's ([`Cache::store`] replaces).
+pub(crate) fn keep(kdc: &KdcClient, name: &str, realm: &str, host: &str, password: &str) {
+    let replies = kdc.take_replies();
+    if replies.is_empty() {
+        return;
+    }
+    if let Some(t) = extract(&replies, name, realm, host, password) {
+        store(name, host, password, t);
+    }
+}
+
+/// The exchange did not end in a signed-in connection: what `kdc` noted is wiped, kept for
+/// nothing.
+pub(crate) fn wipe(kdc: &KdcClient) {
+    drop(kdc.take_replies());
 }
