@@ -136,6 +136,27 @@ fn a_new_connection_tries_the_token_again() {
 }
 
 #[test]
+fn a_server_error_on_the_token_falls_back_without_refusing_it() {
+    let server = server_taking_the_token();
+    let account = account(&server, "http://127.0.0.1:9");
+    let (mut pool, _) = pool_for("nextcloud-token-error", &account);
+    // The status answers as it should; the token's first try meets a server error.
+    {
+        let mut data = server.data.lock().unwrap();
+        data.next.push_back((200, r#"{"installed":true,"maintenance":false}"#.into()));
+        data.next.push_back((500, "oops".into()));
+    }
+    check(&mut pool, &account);
+    let events = answers(&pool, 1);
+    assert!(matches!(&events[..], [Event::NextcloudChecked { caps: Some(_), error: None, token_user: None, .. }]), "{events:?}");
+    assert!(server.calls().last().unwrap().shows(LOGIN, APP_PASSWORD), "the app password served: {:?}", server.calls());
+    // No refusal was noted: the next check tries the token again, and it is taken.
+    check(&mut pool, &account);
+    let events = answers(&pool, 1);
+    assert!(matches!(&events[..], [Event::NextcloudChecked { caps: Some(_), error: None, token_user: Some(_), .. }]), "{events:?}");
+}
+
+#[test]
 fn another_domain_gets_no_token_until_allowed() {
     let server = server_taking_the_token();
     let mut account = account(&server, "http://127.0.0.1:9");

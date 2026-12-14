@@ -348,7 +348,10 @@ fn check(
     }
     let token_user = match tokens.probe(account) {
         Ok(user) => user,
-        Err(e) => return (None, Some(e), None),
+        // Neither a refusal nor an acceptance: nothing is noted, and the app password, if the
+        // account has one, goes on; without one, the error is the answer.
+        Err(e) if kept_sign_in(account, creds).is_none() => return (None, Some(e), None),
+        Err(_) => None,
     };
     // Made again: the token's answer decides what signs it.
     let nextcloud = match make(account) {
