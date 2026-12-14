@@ -39,6 +39,9 @@ ml-kem = { version = "0.3.4", features = ["zeroize"] }
 zeroize = "1"
 # SHA-256 and randomness for OAuth's PKCE (already rustls's crypto provider).
 ring = "0.17"
+# Signed updates: a release's minisign signature is Ed25519 (ring, above) over a BLAKE2b-512
+# hash; RustCrypto's BLAKE2, already in the lock file through OpenPGP's argon2 (MIT or Apache-2.0).
+blake2 = "0.10"
 # SHA-256 for the Teams copy's keys: chats by their id's hash, pictures by their bytes'
 # (RustCrypto, MIT / Apache-2.0; already here for the engine and S/MIME).
 sha2 = "0.10"

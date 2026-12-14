@@ -2655,6 +2655,7 @@ dependencies = [
 name = "quatrelle-net"
 version = "1.10.0"
 dependencies = [
+ "blake2",
  "cfb",
  "fs4",
  "getrandom 0.4.3",

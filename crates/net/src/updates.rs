@@ -11,7 +11,8 @@
 //! pages are kept, each file at the one address its own release gives it (anything else falls back
 //! to the release's page, or nothing). A download is
 //! accepted only if its SHA-256 matches the release's record of it: GitHub's per-file `digest`,
-//! else the release's `SHA256SUMS.txt`.
+//! else the release's `SHA256SUMS.txt`. Once Quatrelle is built with the project's public key
+//! ([`signed::KEYS`]), only the release's `SHA256SUMS.txt`, signed with that key, is: [`signed`].
 
 use quatrelle_model::job::Release;
 use serde_json::Value;
@@ -20,6 +21,7 @@ use crate::http::{Request, send};
 use crate::{NetError, Result};
 
 mod download;
+pub mod signed;
 pub use download::{Progress, content_range, download_installer, file_name, part_path, sha256_file};
 
 /// Where Quatrelle is published.
@@ -113,18 +115,58 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// The checksum to hold `release`'s installer to: GitHub's own record, else its line in the
 /// release's `SHA256SUMS.txt`. An error when neither says.
 pub fn expected_sum(release: &Release) -> Result<String> {
-    if is_sha256(&release.sha256) {
+    expected_sum_with(signed::KEYS, release)
+}
+
+/// The checksum to hold `release`'s installer to. With no `keys` (the stable channel is off
+/// then; test builds and local feeds): GitHub's own record, else its line in the release's
+/// `SHA256SUMS.txt`. With keys: its line in the release's `SHA256SUMS.txt` once that file's
+/// signature checks out against one of them ([`signed::verify_sums`]), and GitHub's record, when
+/// there is one, must say the same. An error when it can't be told, so nothing is installed.
+pub fn expected_sum_with(keys: &[&str], release: &Release) -> Result<String> {
+    if keys.is_empty() && is_sha256(&release.sha256) {
         return Ok(release.sha256.to_ascii_lowercase());
     }
-    let file = release.download.rsplit('/').next().unwrap_or_default();
+    // The installer's name as the checksums list it: its address writes a `+` as `%2B`.
+    let file = unescaped(release.download.rsplit('/').next().unwrap_or_default());
     if release.sums.is_empty() || file.is_empty() {
         return Err(NetError::No(format!("{} lists no checksum for its installer", release.tag)));
     }
-    let resp = send(&Request::get(&release.sums, MAX_SUMS).header("User-Agent", concat!("Quatrelle/", env!("CARGO_PKG_VERSION"))))?;
-    if !resp.ok() {
-        return Err(NetError::Protocol(format!("the checksums file answered HTTP {}", resp.status)));
+    if !keys.is_empty() && release.sums_sig.is_empty() {
+        return Err(NetError::No(format!("{} isn't signed; it isn't installed", release.tag)));
     }
-    sum_for(&String::from_utf8_lossy(&resp.body), file).ok_or_else(|| NetError::No(format!("{}'s checksums don't list {file}", release.tag)))
+    let sums = fetch(&release.sums, MAX_SUMS, "checksums file")?;
+    if !keys.is_empty() {
+        let sig = fetch(&release.sums_sig, signed::MAX_SIG, "checksums signature")?;
+        // The release named whole, from the address the checksums came from (`Release::tag` is
+        // cut short for showing).
+        let tag = unescaped(release.sums.rsplit('/').nth(1).unwrap_or_default());
+        signed::verify_sums(keys, &tag, &sums, &String::from_utf8_lossy(&sig))?;
+    }
+    checked_sum(keys, release, &String::from_utf8_lossy(&sums), &file)
+}
+
+/// A part of a release file's address as it's named: [`file_address`] writes `+` as `%2B`.
+fn unescaped(part: &str) -> String {
+    part.replace("%2B", "+").replace("%2b", "+")
+}
+
+/// `file`'s line in `sums` (signed, when there are `keys`), held to GitHub's record of it too then.
+fn checked_sum(keys: &[&str], release: &Release, sums: &str, file: &str) -> Result<String> {
+    let sum = sum_for(sums, file).ok_or_else(|| NetError::No(format!("{}'s checksums don't list {file}", release.tag)))?;
+    if !keys.is_empty() && is_sha256(&release.sha256) && !release.sha256.eq_ignore_ascii_case(&sum) {
+        return Err(NetError::Protocol(format!("{}'s installer isn't the one its signed checksums list; it isn't installed", release.tag)));
+    }
+    Ok(sum)
+}
+
+/// The file at `url` (at most `max` bytes); `what` names it in an error.
+fn fetch(url: &str, max: usize, what: &str) -> Result<Vec<u8>> {
+    let resp = send(&Request::get(url, max).header("User-Agent", concat!("Quatrelle/", env!("CARGO_PKG_VERSION"))))?;
+    if !resp.ok() {
+        return Err(NetError::Protocol(format!("the {what} answered HTTP {}", resp.status)));
+    }
+    Ok(resp.body)
 }
 
 /// What to say when GitHub's quota ran out: `reset` is its `x-ratelimit-reset` header (the Unix
@@ -219,6 +261,7 @@ pub fn parse(body: &str, suffix: Option<&str>) -> Result<Vec<Release>> {
             .unwrap_or_default();
         let size = installer.filter(|_| !download.is_empty()).and_then(|a| a.get("size")?.as_u64()).unwrap_or(0);
         let sums = assets.iter().find(|a| text(a, "name") == "SHA256SUMS.txt").and_then(address).unwrap_or_default();
+        let sums_sig = assets.iter().find(|a| text(a, "name") == "SHA256SUMS.txt.minisig").and_then(address).unwrap_or_default();
         let commit = text(r, "target_commitish");
         out.push(Release {
             tag: tag.chars().take(64).collect(),
@@ -230,6 +273,7 @@ pub fn parse(body: &str, suffix: Option<&str>) -> Result<Vec<Release>> {
             sha256,
             size,
             sums,
+            sums_sig,
             pre: r.get("prerelease").and_then(Value::as_bool).unwrap_or(false),
         });
     }
@@ -249,6 +293,22 @@ mod tests {
         ]"#;
         let r = parse(body, None).unwrap();
         assert_eq!(r.iter().map(|r| r.pre).collect::<Vec<_>>(), [true, false, false]);
+    }
+
+    /// The signature is found beside the checksums, at the address its own release gives it.
+    #[test]
+    fn the_checksums_signature_is_found_beside_them() {
+        let base = "https://github.com/dgaudin/quatrelle/releases/download/v1.10.0";
+        let body = format!(
+            r#"[{{"tag_name": "v1.10.0", "draft": false, "assets": [
+                 {{"name": "SHA256SUMS.txt", "browser_download_url": "{base}/SHA256SUMS.txt"}},
+                 {{"name": "SHA256SUMS.txt.minisig", "browser_download_url": "{base}/SHA256SUMS.txt.minisig"}}]}},
+               {{"tag_name": "v1.9.0", "draft": false, "assets": [
+                 {{"name": "SHA256SUMS.txt.minisig", "browser_download_url": "{base}/SHA256SUMS.txt.minisig"}}]}}]"#
+        );
+        let r = parse(&body, None).unwrap();
+        assert_eq!(r[0].sums_sig, format!("{base}/SHA256SUMS.txt.minisig"));
+        assert_eq!(r[1].sums_sig, "", "another release's signature isn't this one's");
     }
 
     #[test]

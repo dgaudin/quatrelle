@@ -5994,6 +5994,7 @@ dependencies = [
 name = "quatrelle-net"
 version = "1.10.0"
 dependencies = [
+ "blake2",
  "cfb",
  "der 0.7.10",
  "fs4",

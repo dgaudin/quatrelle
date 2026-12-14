@@ -52,5 +52,8 @@ fuzz_target!(|data: &[u8]| {
         let _ = updates::sum_for(text, "quatrelle-0.25.0-windows-x64.msi");
         let _ = updates::tag_version(text);
         let _ = updates::rate_limited(Some(text), 1_800_000_000);
+        // A release's checksums signature, as a key and as a signature (never one that checks out).
+        let key = "RWR9AA6l0wsvIX/2JGXGUxP+1skFenLKXfiPR5nCn/DlP4XQSC5SyqZ2";
+        let _ = updates::signed::verify_sums(&[key, text], "v1.10.0", body, text);
     }
 });
