@@ -11,8 +11,8 @@ pub mod guard;
 pub(crate) mod kdc;
 mod replies;
 
-pub use cache::ticket_is_kept;
-pub(crate) use cache::{CachedAp, clear as clear_tickets, finish_cached, forget, keep, kept_token, wipe};
+pub(crate) use cache::{CachedAp, Stamp, clear as clear_tickets, finish_cached, forget, keep, kept_token, stamp, sweep as sweep_tickets, wipe};
+pub use cache::{server_answer_is_accepted, ticket_is_kept};
 pub use context::{KerberosContext, KerberosFailure, channel_bindings_bytes};
 pub use kdc::KdcClient;
 

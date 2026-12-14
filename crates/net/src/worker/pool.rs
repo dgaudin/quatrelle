@@ -842,11 +842,20 @@ impl Pool {
             let _ = t.join();
         }
         let ids: Vec<String> = self.workers.keys().cloned().collect();
-        for id in ids {
-            self.stop(&id);
-        }
-        // No service ticket stays in memory past the clean stop.
+        let threads: Vec<JoinHandle<()>> = ids.iter().flat_map(|id| self.stopping(id)).collect();
+        // No service ticket stays in memory past the clean stop: now, and again once the threads
+        // that were signing in are over (one that deposits later is refused anyway).
         crate::exchange::kerberos::clear_tickets();
+        if !threads.is_empty()
+            && let Err(e) = std::thread::Builder::new().name("worker-end".into()).spawn(move || {
+                for t in threads {
+                    let _ = t.join();
+                }
+                crate::exchange::kerberos::clear_tickets();
+            })
+        {
+            log::warn!("{e}");
+        }
     }
 
     /// Shut down as [`Pool::shutdown`] does, then wait for every account's threads to end,
@@ -862,6 +871,7 @@ impl Pool {
         let deadline = Instant::now() + within;
         while threads.iter().any(|t| !t.is_finished()) {
             if Instant::now() >= deadline {
+                crate::exchange::kerberos::clear_tickets();
                 return false;
             }
             std::thread::sleep(Duration::from_millis(20));

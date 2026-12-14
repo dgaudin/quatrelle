@@ -227,6 +227,8 @@ impl Worker {
     }
 
     pub(in crate::worker) fn sync_all(&mut self, rx: &Receiver<Job>) {
+        // Whatever account this is: the Kerberos tickets that went stale are wiped (cheap).
+        crate::exchange::kerberos::sweep_tickets();
         let began = Instant::now();
         if !self.relist() {
             return;

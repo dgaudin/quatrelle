@@ -4,7 +4,9 @@
 //! AS-REP and the TGS-REP) for the ticket cache: hostile bytes through the password's key, the
 //! decryption and the DER readers of `picky-krb`, all behind a `catch_unwind` and capped. Whatever
 //! the bytes, the answer is only "kept" or "not kept", never a panic. The input is read two
-//! ways: split in three by two 16-bit lengths, and whole as each of the three answers.
+//! ways: split in three by two 16-bit lengths, and whole as each of the three answers. The first
+//! byte also chooses a third reading: the rest as a server's answer token to a fixed kept
+//! ticket's token (the AP-REP check, `finish_cached`).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -12,6 +14,12 @@ use libfuzzer_sys::fuzz_target;
 const PASSWORD: &str = "a fabricated password for the fuzz target";
 
 fuzz_target!(|data: &[u8]| {
+    // The server's token, checked against a fixed kept ticket (every fourth first byte).
+    if let Some((first, token)) = data.split_first()
+        && first % 4 == 0
+    {
+        let _ = quatrelle_net::server_answer_is_accepted(token);
+    }
     // The whole input as each answer.
     let _ = quatrelle_net::ticket_is_kept(PASSWORD, data, data, data);
     // Three pieces, cut where the first four bytes say.

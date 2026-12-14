@@ -14,31 +14,40 @@ use serde_json::Value;
 /// what it was.
 pub(crate) struct CliLogger;
 
+/// Whether a line is written, given `RUST_LOG`'s value (`want`). What the Kerberos libraries
+/// say (`sspi`, `picky`) never goes below the warnings, whatever `want` says: at the trace level
+/// they write what they return, keys included.
+fn wanted(want: &str, target: &str, level: log::Level) -> bool {
+    if target.starts_with("sspi") || target.starts_with("picky") {
+        return level <= log::Level::Warn;
+    }
+    if want.is_empty() {
+        return level <= log::Level::Warn;
+    }
+    for part in want.split(',') {
+        let (t, l) = match part.split_once('=') {
+            Some((t, l)) => (t.trim(), l.trim().to_ascii_lowercase()),
+            None => ("", part.trim().to_ascii_lowercase()),
+        };
+        let max = match l.as_str() {
+            "error" => log::LevelFilter::Error,
+            "warn" => log::LevelFilter::Warn,
+            "info" => log::LevelFilter::Info,
+            "debug" => log::LevelFilter::Debug,
+            "trace" => log::LevelFilter::Trace,
+            "off" => log::LevelFilter::Off,
+            _ => continue,
+        };
+        if (t.is_empty() || target.starts_with(t)) && level <= max {
+            return true;
+        }
+    }
+    false
+}
+
 impl log::Log for CliLogger {
     fn enabled(&self, m: &log::Metadata) -> bool {
-        let want = std::env::var("RUST_LOG").unwrap_or_default();
-        if want.is_empty() {
-            return m.level() <= log::Level::Warn;
-        }
-        for part in want.split(',') {
-            let (target, level) = match part.split_once('=') {
-                Some((t, l)) => (t.trim(), l.trim().to_ascii_lowercase()),
-                None => ("", part.trim().to_ascii_lowercase()),
-            };
-            let max = match level.as_str() {
-                "error" => log::LevelFilter::Error,
-                "warn" => log::LevelFilter::Warn,
-                "info" => log::LevelFilter::Info,
-                "debug" => log::LevelFilter::Debug,
-                "trace" => log::LevelFilter::Trace,
-                "off" => log::LevelFilter::Off,
-                _ => continue,
-            };
-            if (target.is_empty() || m.target().starts_with(target)) && m.level() <= max {
-                return true;
-            }
-        }
-        false
+        wanted(&std::env::var("RUST_LOG").unwrap_or_default(), m.target(), m.level())
     }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) {
@@ -94,6 +103,18 @@ pub(crate) fn sender_warning_text(w: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// `RUST_LOG=trace` does not write what `sspi` and `picky` trace (their returned values hold keys).
+    #[test]
+    fn the_kerberos_libraries_stay_at_warnings() {
+        use log::Level::{Error, Trace, Warn};
+        assert!(wanted("trace", "quatrelle_net::worker", Trace));
+        assert!(!wanted("trace", "sspi::kerberos", Trace));
+        assert!(!wanted("sspi=trace", "sspi::kerberos::client::generators", Trace));
+        assert!(!wanted("trace", "picky_krb::crypto", log::Level::Debug));
+        assert!(wanted("trace", "sspi::kerberos", Warn) && wanted("trace", "picky_krb", Error));
+        assert!(!wanted("", "quatrelle_net", log::Level::Info) && wanted("", "quatrelle_net", Warn));
+    }
 
     /// A calendar's discovery stopped at another site says so, as a connection stopped there does.
     #[test]

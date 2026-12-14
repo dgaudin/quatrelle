@@ -170,6 +170,9 @@ impl Client {
                 return Err((NetError::Protocol("the server closed the connection with its 401".into()), true));
             }
         }
+        // Read before the exchange begins: an erasure of this account's tickets (removal, new
+        // password) while it runs keeps the ticket out of the cache.
+        let stamp = kerberos::stamp(&name, &host);
         let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
         let kdc = KdcClient::new(kdcs);
         let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
@@ -206,7 +209,7 @@ impl Client {
                 self.set_signed_in();
                 gate.took(&self.user, &self.password);
                 // The server accepted this exchange: its service ticket is kept.
-                kerberos::keep(&kdc, &name, &k.realm, &host, &self.password);
+                kerberos::keep(&kdc, &name, &k.realm, &host, &self.password, stamp);
                 return Ok((resp, Some(Verdict::Took)));
             }
             kerberos::wipe(&kdc);
@@ -234,7 +237,7 @@ impl Client {
 /// full exchange's context and the controller client that holds its answers, or the kept
 /// ticket's own.
 pub(crate) enum KerberosPending {
-    Full(Box<(KerberosContext, KdcClient)>),
+    Full(Box<(KerberosContext, KdcClient, kerberos::Stamp)>),
     Kept(CachedAp),
 }
 
@@ -264,6 +267,8 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     if guard::unreachable_lately(&name) {
         return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc));
     }
+    // Read before the exchange begins, like the requests' (see `Client::kerberos`).
+    let stamp = kerberos::stamp(&name, &host);
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
     let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
@@ -271,7 +276,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
         kerberos::wipe(&kdc);
         note_and_error(&name, &c.password, f)
     })?;
-    Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Full(Box::new((ctx, kdc)))))
+    Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Full(Box::new((ctx, kdc, stamp)))))
 }
 
 /// A stream's answer head read: its Kerberos token's AP-REP checked (a false one is a refusal,
@@ -299,7 +304,7 @@ pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16,
             }
         }
         KerberosPending::Full(full) => {
-            let (mut ctx, kdc) = *full;
+            let (mut ctx, kdc, stamp) = *full;
             if status == 200
                 && let Some(rep) = ap_rep_of(headers)
                 && let Err(f) = ctx.finish(&rep, &kdc)
@@ -310,7 +315,7 @@ pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16,
                 return Err(note_and_error(&name, &c.password, f));
             }
             match c.kerberos.as_ref() {
-                Some(k) if (200..300).contains(&status) => kerberos::keep(&kdc, &name, &k.realm, &host, &c.password),
+                Some(k) if (200..300).contains(&status) => kerberos::keep(&kdc, &name, &k.realm, &host, &c.password, stamp),
                 _ => kerberos::wipe(&kdc),
             }
         }

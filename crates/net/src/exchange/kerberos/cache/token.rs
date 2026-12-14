@@ -258,5 +258,16 @@ pub(crate) fn finish_cached(ap: &CachedAp, server_token: &[u8]) -> Result<(), Ke
     }
 }
 
+/// Whether [`finish_cached`] accepts these bytes as a server's answer to a token of a fixed
+/// kept ticket (a session key and an authenticator time of its own): what the fuzz target
+/// calls, to see that hostile bytes only ever give `true` or `false`.
+pub fn server_answer_is_accepted(server_token: &[u8]) -> bool {
+    let mut params = EncryptionParams::default_for_client();
+    params.encryption_type = Some(picky_krb::crypto::CipherSuite::Aes256CtsHmacSha196);
+    params.session_key = Some(vec![0x5a; 32].into());
+    let Some(ctime) = kerberos_time(1_800_000_000) else { return false };
+    finish_cached(&CachedAp { params, ctime, cusec: 123_456 }, server_token).is_ok()
+}
+
 #[cfg(test)]
 mod tests;

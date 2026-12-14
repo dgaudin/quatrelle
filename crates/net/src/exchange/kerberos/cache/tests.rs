@@ -6,6 +6,8 @@ use super::*;
 use crate::exchange::kerberos::{KdcClient, KerberosContext, replies::Replies};
 use crate::fakes::fake_ews::{FakeKdc, KdcMode, PASSWORD_STR};
 use extract::MAX_BYTES;
+
+mod generations;
 use picky_krb::constants::key_usages::TICKET_REP;
 use picky_krb::crypto::CipherSuite;
 use picky_krb::data_types::{EncTicketPart, Ticket};
@@ -265,15 +267,15 @@ fn the_sixty_fifth_entry_drops_the_least_recently_used() {
 #[test]
 fn the_global_cache_keys_by_name_host_and_password() {
     let name = "global-test@EXAMPLE.ORG";
-    store(name, HOST, "pw one", ticket(3600));
+    assert!(store(name, HOST, "pw one", stamp(name, HOST), ticket(3600)));
     assert_eq!(with_ticket(name, "MAIL.example.org", "pw one", |t| t.service.clone()).as_deref(), Some("HTTP/mail.example.org"));
     assert_eq!(with_ticket(name, "other.example.org", "pw one", |_| ()), None);
     assert_eq!(with_ticket(name, HOST, "pw two", |_| ()), None, "another password");
     assert_eq!(with_ticket(name, HOST, "pw one", |_| ()), None, "which wiped the entry");
-    store(name, HOST, "pw one", ticket(3600));
+    assert!(store(name, HOST, "pw one", stamp(name, HOST), ticket(3600)));
     forget(name, HOST);
     assert_eq!(with_ticket(name, HOST, "pw one", |_| ()), None);
-    store(name, HOST, "pw one", ticket(3600));
+    assert!(store(name, HOST, "pw one", stamp(name, HOST), ticket(3600)));
     clear();
     assert_eq!(with_ticket(name, HOST, "pw one", |_| ()), None);
 }
@@ -287,6 +289,6 @@ fn a_poisoned_lock_is_taken_back() {
         panic!("poisons the cache's lock");
     });
     assert!(poisoned.is_err());
-    store(name, HOST, "pw", ticket(3600));
+    assert!(store(name, HOST, "pw", stamp(name, HOST), ticket(3600)));
     assert_eq!(with_ticket(name, HOST, "pw", |t| t.key.as_bytes().len()), Some(32));
 }

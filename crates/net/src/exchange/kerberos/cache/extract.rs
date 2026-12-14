@@ -97,10 +97,15 @@ fn enc_part(body: &[u8]) -> Option<EncKdcRepPart> {
     }
 }
 
-/// A session key as its fixed-size type; the source buffer is wiped.
-fn session_key(k: &mut EncryptionKey) -> Option<(SessionKey, CipherSuite)> {
+/// A key's bytes taken out of its decoded `EncryptionKey` at once, into a buffer wiped when it
+/// drops, wherever the read leaves from after: the decoded part keeps none of them.
+fn take_bytes(k: &mut EncryptionKey) -> Zeroizing<Vec<u8>> {
+    Zeroizing::new(std::mem::take(&mut k.key_value.0.0))
+}
+
+/// A service ticket's session key as its fixed-size type, from its `bytes` ([`take_bytes`]).
+fn session_key(k: &EncryptionKey, bytes: Zeroizing<Vec<u8>>) -> Option<(SessionKey, CipherSuite)> {
     let suite = CipherSuite::try_from(k.key_type.0.0.as_slice()).ok().filter(is_aes)?;
-    let mut bytes = Zeroizing::new(std::mem::take(&mut k.key_value.0.0));
     match (&suite, bytes.len()) {
         (CipherSuite::Aes128CtsHmacSha196, 16) => {
             let mut a = [0u8; 16];
@@ -112,10 +117,7 @@ fn session_key(k: &mut EncryptionKey) -> Option<(SessionKey, CipherSuite)> {
             a.copy_from_slice(&bytes);
             Some((SessionKey::Aes256(a), suite))
         }
-        _ => {
-            bytes.fill(0);
-            None
-        }
+        _ => None,
     }
 }
 
@@ -151,7 +153,8 @@ fn read(replies: &Replies, name: &str, realm: &str, host: &str, password: &str) 
     drop(password_key);
     let mut as_part = enc_part(&as_plain)?;
     drop(as_plain);
-    let tgt_key = session_key_bytes(&mut as_part.key.0)?;
+    let tgt_bytes = take_bytes(&mut as_part.key.0);
+    let tgt_key = session_key_bytes(&as_part.key.0, tgt_bytes)?;
     let authtime = unix_of(&as_part.auth_time.0)?;
     let received = if replies.as_rep_at > 0 { replies.as_rep_at } else { unix_now() };
     let clock_offset = authtime.saturating_sub(received);
@@ -180,6 +183,8 @@ fn read(replies: &Replies, name: &str, realm: &str, host: &str, password: &str) 
     drop(tgt_key);
     let mut tgs_part = enc_part(&tgs_plain)?;
     drop(tgs_plain);
+    // The service's key leaves the decoded part now: every return below wipes it.
+    let service_bytes = take_bytes(&mut tgs_part.key.0);
     // The body names the same service and realm as the ticket, and the one asked for.
     if !wanted(&tgs_part.sname.0) || !text(&tgs_part.srealm.0).eq_ignore_ascii_case(realm) {
         return None;
@@ -189,7 +194,7 @@ fn read(replies: &Replies, name: &str, realm: &str, host: &str, password: &str) 
     if end_time <= now.saturating_add(clock_offset) {
         return None;
     }
-    let (key, _) = session_key(&mut tgs_part.key.0)?;
+    let (key, _) = session_key(&tgs_part.key.0, service_bytes)?;
     // The client's name and realm as the TGS-REP gives them: the authenticator repeats them.
     if !text(&rep.crealm.0).eq_ignore_ascii_case(realm) {
         return None;
@@ -209,9 +214,8 @@ fn read(replies: &Replies, name: &str, realm: &str, host: &str, password: &str) 
     })
 }
 
-/// The TGT's session key, as a `Zeroizing` buffer; the source buffer is wiped.
-fn session_key_bytes(k: &mut EncryptionKey) -> Option<Zeroizing<Vec<u8>>> {
+/// The TGT's session key from its `bytes` ([`take_bytes`]): any AES type, 1 to 64 bytes.
+fn session_key_bytes(k: &EncryptionKey, bytes: Zeroizing<Vec<u8>>) -> Option<Zeroizing<Vec<u8>>> {
     CipherSuite::try_from(k.key_type.0.0.as_slice()).ok().filter(is_aes)?;
-    let bytes = Zeroizing::new(std::mem::take(&mut k.key_value.0.0));
     (!bytes.is_empty() && bytes.len() <= 64).then_some(bytes)
 }
