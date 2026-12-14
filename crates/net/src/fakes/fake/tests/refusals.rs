@@ -78,6 +78,25 @@ fn failed(seen: &[Event]) -> usize {
     seen.iter().filter(|e| matches!(e, Event::OpFailed { .. })).count()
 }
 
+/// `seen` and what comes until `n` changes are said given up: the journal empties before the
+/// worker says so, and a busy machine (Windows under load) can take longer than [`settle`]'s
+/// moment. Then a moment more, so that one too many is still seen.
+fn until_failed(pool: &crate::worker::Pool, mut seen: Vec<Event>, n: usize) -> Vec<Event> {
+    let end = Instant::now() + Duration::from_secs(20);
+    while failed(&seen) < n && Instant::now() < end {
+        if let Some(e) = pool.wait(Duration::from_millis(50)) {
+            seen.push(e);
+        }
+    }
+    let quiet = Instant::now() + Duration::from_millis(300);
+    while Instant::now() < quiet {
+        if let Some(e) = pool.wait(Duration::from_millis(50)) {
+            seen.push(e);
+        }
+    }
+    seen
+}
+
 /// Gmail answers a delete once `NO System Error (Failure)`: the message stays deleted, nothing is
 /// said, and the server has it in the Trash at the next pass.
 #[test]
@@ -110,6 +129,7 @@ fn three_passing_refusals_drop_the_change_and_the_next_one_goes_through() {
         store.load_ops("a1").is_ok_and(|o| o.is_empty())
             && st.lock().unwrap().mailbox("INBOX").is_some_and(|m| m.msgs.iter().any(|m| m.flags.iter().any(|f| f == "\\Seen")))
     });
+    let seen = until_failed(&pool, seen, 1);
     assert_eq!(failed(&seen), 1, "one OpFailed: {seen:?}");
     assert_eq!(moves(&st), 3, "three tries, no more");
     assert_eq!((count(&st, "INBOX"), count(&st, TRASH)), (2, 0), "the server kept the message");
@@ -127,6 +147,7 @@ fn a_refusal_with_no_perm_is_dropped_at_once() {
     make(&mut pool, Op::SetFlag { keys: vec![first], flag: Flag::Seen, on: true, all: false });
     let stores = |st: &Arc<Mutex<State>>| st.lock().unwrap().log.iter().filter(|l| l.to_ascii_uppercase().starts_with("UID STORE")).count();
     let seen = settle(&pool, "the change dropped", || store.load_ops("a1").is_ok_and(|o| o.is_empty()) && stores(&st) >= 1);
+    let seen = until_failed(&pool, seen, 1);
     assert_eq!(failed(&seen), 1, "{seen:?}");
     assert_eq!(stores(&st), 1);
     pool.submit(Job::Remove { account: "a1".into() });
