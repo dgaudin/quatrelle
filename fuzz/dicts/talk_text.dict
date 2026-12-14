@@ -26,7 +26,7 @@
 "["
 "]("
 ")"
-"\n"
+"\x0A"
 "https://cloud.example/f/42"
 "https://cloud.example/call/abc123"
 "javascript:"
