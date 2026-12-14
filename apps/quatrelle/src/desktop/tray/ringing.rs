@@ -169,6 +169,26 @@ mod linux {
         }
     }
 
+    /// What a response of the desktop to the ring's notification means.
+    #[derive(Debug, PartialEq)]
+    pub(super) enum Answered {
+        Press(RingAction),
+        /// The notification was dismissed or expired.
+        Closed,
+        Nothing,
+    }
+
+    pub(super) fn answer(response: &notify_rust::NotificationResponse) -> Answered {
+        use notify_rust::NotificationResponse as R;
+        match response {
+            R::Action(a) if a == "join" => Answered::Press(RingAction::Join),
+            R::Action(a) if a == "ignore" => Answered::Press(RingAction::Ignore),
+            R::Default => Answered::Press(RingAction::Open),
+            R::Closed(_) => Answered::Closed,
+            _ => Answered::Nothing,
+        }
+    }
+
     /// What a ring says.
     struct Ring<'a> {
         chat: &'a str,
@@ -203,12 +223,15 @@ mod linux {
         let (h, flag, out, chat, wake) = (handle.clone(), stop.clone(), answers.clone(), r.chat.to_string(), waker.clone());
         let waiting = std::thread::Builder::new().name("talk-ring-answer".into()).spawn(move || {
             zbus::block_on(h.wait_for_action_async(|response| {
-                let what = match response {
-                    notify_rust::NotificationResponse::Action(a) if a == "join" => RingAction::Join,
-                    notify_rust::NotificationResponse::Action(a) if a == "ignore" => RingAction::Ignore,
-                    notify_rust::NotificationResponse::Default => RingAction::Open,
-                    // Closed, or timed out by the desktop: the window's bar still shows it.
-                    _ => return,
+                let what = match answer(response) {
+                    Answered::Press(what) => what,
+                    // Closed, or timed out by the desktop: the sound isn't said again; the
+                    // window's bar still shows the ring.
+                    Answered::Closed => {
+                        flag.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                    Answered::Nothing => return,
                 };
                 out.lock().unwrap_or_else(PoisonError::into_inner).push((chat.clone(), what));
                 flag.store(true, Ordering::SeqCst);
@@ -240,6 +263,18 @@ mod linux {
 mod tests {
     #[cfg(all(unix, not(target_os = "macos")))]
     use super::*;
+
+    /// A notification closed by the user ends the sound (it isn't said again every 3 seconds).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn a_dismissed_call_notification_stops_the_ring() {
+        use notify_rust::{CloseReason, NotificationResponse as R};
+        assert_eq!(linux::answer(&R::Closed(CloseReason::Dismissed)), linux::Answered::Closed);
+        assert_eq!(linux::answer(&R::Closed(CloseReason::Expired)), linux::Answered::Closed);
+        assert_eq!(linux::answer(&R::Action("join".into())), linux::Answered::Press(RingAction::Join));
+        assert_eq!(linux::answer(&R::Action("other".into())), linux::Answered::Nothing);
+        assert_eq!(linux::answer(&R::Default), linux::Answered::Press(RingAction::Open));
+    }
 
     /// The call sound is used when a data directory has it (any of its formats), else the new
     /// mail sound; the later directories count too.
