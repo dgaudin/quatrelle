@@ -51,6 +51,22 @@ pub(super) fn sound(what: &OutKind) -> bool {
     }
 }
 
+/// Whether the server lacks what a gesture needs (it says so; one that can't be asked is trusted).
+fn lacks(n: &Nextcloud, what: &OutKind) -> bool {
+    let Ok(caps) = n.capabilities() else { return false };
+    match what {
+        OutKind::Send => false,
+        OutKind::Edit { .. } => !caps.edit_messages,
+        OutKind::Delete { .. } => !caps.delete_messages,
+        OutKind::React { .. } => !caps.reactions,
+    }
+}
+
+/// Whether a gesture ends in something being gone (a deletion, a reaction taken back).
+fn undoes(what: &OutKind) -> bool {
+    matches!(what, OutKind::Delete { .. } | OutKind::React { on: false, .. })
+}
+
 impl Worker {
     /// An edit, a deletion or a reaction: kept, then sent in its turn. One that can't be is told as not sent.
     pub(in super::super) fn change_job(&mut self, room: &str, local: String, what: OutKind, text: String) {
@@ -104,12 +120,16 @@ impl Worker {
         self.emit_outbox(None);
     }
 
-    /// A new text for a message that has not gone yet.
+    /// A new text for a message that is not being sent: one waiting, or one not sent (a refused
+    /// one goes out with the new text when it is sent again). A request that went without an
+    /// answer is still looked for by its reference first ([`Worker::deliver`]): if the room has it,
+    /// that is what was sent, and the room says so.
     pub(in super::super) fn revise_job(&mut self, local: &str, text: String) {
         if text.trim().is_empty() || text.chars().count() > MAX_TEXT {
             return;
         }
-        let Some(i) = self.outbox.iter().position(|r| r.local == local && r.what == OutKind::Send && !r.posted) else { return };
+        let revisable = |r: &OutRecord| matches!(r.state, OutState::Waiting | OutState::NotSent { .. });
+        let Some(i) = self.outbox.iter().position(|r| r.local == local && r.what == OutKind::Send && revisable(r)) else { return };
         self.outbox[i].text = text;
         let r = self.outbox[i].clone();
         self.save_out(&r);
@@ -177,6 +197,11 @@ impl Worker {
     /// Send a gesture; `false` when it goes on waiting (the server asked, or can't be reached).
     pub(in super::super) fn deliver_change(&mut self, r: OutRecord) -> bool {
         let Some(n) = self.client() else { return false };
+        // What the server takes is checked again here: the gesture may have waited a long while.
+        if lacks(&n, &r.what) {
+            self.not_sent(r.seq, Unsent::Refused, None);
+            return true;
+        }
         let id = match self.aimed_at(&n, &r) {
             Err(()) => return false,
             Ok(None) => {
@@ -190,6 +215,8 @@ impl Worker {
         };
         // The id may have just been put in the record: go on from the record, not from the copy of it.
         let Some(r) = self.outbox.iter().find(|o| o.seq == r.seq).cloned() else { return true };
+        // Sending already: the worker ended in the request, or its answer was lost.
+        let replayed = r.state == OutState::Sending;
         if let Some(i) = self.outbox.iter().position(|o| o.seq == r.seq).filter(|i| self.outbox[*i].state != OutState::Sending) {
             self.outbox[i].state = OutState::Sending;
             let kept = self.outbox[i].clone();
@@ -203,6 +230,11 @@ impl Worker {
             }
             Err(NextcloudError::TooLong) => self.not_sent(r.seq, Unsent::TooLong, None),
             Err(NextcloudError::Gone) => self.gone(&r.token),
+            // Taken back or deleted by the request whose answer was lost: nothing is left to do.
+            Err(NextcloudError::Refused { status: 404, .. }) if replayed && undoes(&r.what) => {
+                self.succeeded();
+                self.delivered(r.seq, None);
+            }
             Err(NextcloudError::Refused { status, .. }) if (400..500).contains(&status) => {
                 self.succeeded();
                 self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}")));
@@ -251,6 +283,7 @@ impl Worker {
         let account = self.account.clone();
         let me = self.me();
         let list = match (token_of(room), self.asking()) {
+            (Some(_), Ok(n)) if lacks(&n, &OutKind::React { message: String::new(), created: 0, emoji: String::new(), on: true }) => Vec::new(),
             (Some(token), Ok(n)) => match n.talk_reactors(&token, message, &me) {
                 Ok(list) => {
                     self.succeeded();

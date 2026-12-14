@@ -34,6 +34,8 @@ pub struct Message {
     pub mine: Vec<String>,
     /// The message was deleted: Talk keeps it as `comment_deleted`, its text and files gone.
     pub deleted: bool,
+    /// When it was edited, seconds since 1970 (`lastEditTimestamp`); 0: never.
+    pub edited: i64,
 }
 
 impl Message {
@@ -53,6 +55,7 @@ impl Message {
             reactions: Vec::new(),
             mine: Vec::new(),
             deleted: false,
+            edited: 0,
         }
     }
 
@@ -70,6 +73,9 @@ impl Message {
             if self.reactions.is_empty() { json!([]) } else { Value::Object(self.reactions.iter().map(|(e, n)| (e.clone(), json!(n))).collect()) };
         if !self.mine.is_empty() {
             v["reactionsSelf"] = json!(self.mine);
+        }
+        if self.edited > 0 {
+            v["lastEditTimestamp"] = json!(self.edited);
         }
         if self.deleted {
             v["messageType"] = json!("comment_deleted");

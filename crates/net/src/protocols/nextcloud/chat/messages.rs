@@ -49,8 +49,9 @@ pub struct Page {
     /// The wait ended with nothing new (304).
     pub nothing_new: bool,
     /// The messages the system messages of the page speak of (a reaction, an edit, a deletion),
-    /// as they are now: one per id, the latest word wins, by id. They are not messages of the page.
-    pub changed: Vec<ChatMessage>,
+    /// as they are now, each with the number of the system message that says it: one per id, the
+    /// highest system message wins. They are not messages of the page.
+    pub changed: Vec<(i64, ChatMessage)>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
     pub lobby: bool,
 }
@@ -163,6 +164,35 @@ pub fn messages_of(body: &[u8], token: &str) -> Result<Vec<ChatMessage>, Nextclo
     Ok(read_of(body, token)?.messages)
 }
 
+/// The messages that system messages of a chat answer speak of (a reaction, an edit, a deletion),
+/// as they are now, one per message, at most [`MAX_CHANGES`]. A fuzz target.
+pub fn changes_of(body: &[u8], token: &str) -> Result<Vec<ChatMessage>, NextcloudError> {
+    Ok(read_of(body, token)?.changed.into_iter().map(|(_, m)| m).collect())
+}
+
+/// The most messages of changes kept together (a page's worth).
+pub(super) const MAX_CHANGES: usize = MAX_READ;
+
+/// `more` (each with the number of the system message that says it) put in `kept`, by message:
+/// for one message the change of the highest system message wins, whichever was read first. At
+/// most [`MAX_CHANGES`] messages are kept; one more is left out.
+pub(super) fn merge_changes(kept: &mut std::collections::BTreeMap<i64, (i64, ChatMessage)>, more: Vec<(i64, ChatMessage)>) {
+    for (at, change) in more {
+        let Ok(id) = change.id.parse::<i64>() else { continue };
+        use std::collections::btree_map::Entry;
+        let room = kept.len() < MAX_CHANGES;
+        match kept.entry(id) {
+            Entry::Occupied(mut old) if old.get().0 < at => {
+                old.insert((at, change));
+            }
+            Entry::Vacant(free) if room => {
+                free.insert((at, change));
+            }
+            _ => {}
+        }
+    }
+}
+
 /// System messages that speak of another message and change it: Talk's own site doesn't show
 /// them as lines, nor does Quatrelle; their `parent` is the message as it is now.
 const CHANGES: [&str; 5] = ["reaction", "reaction_deleted", "reaction_revoked", "message_edited", "message_deleted"];
@@ -172,7 +202,7 @@ const HIDDEN: [&str; 1] = ["poll_voted"];
 /// What a chat answer holds.
 pub(super) struct Read {
     pub(super) messages: Vec<ChatMessage>,
-    pub(super) changed: Vec<ChatMessage>,
+    pub(super) changed: Vec<(i64, ChatMessage)>,
     pub(super) reached: i64,
     pub(super) given: usize,
 }
@@ -200,11 +230,9 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
     read.sort_by_key(|(m, ..)| m.id.parse::<i64>().unwrap_or(0));
     let reached = read.last().and_then(|(m, ..)| m.id.parse::<i64>().ok()).unwrap_or(0);
     let given = read.len();
-    let mut latest: std::collections::BTreeMap<i64, ChatMessage> = std::collections::BTreeMap::new();
-    for change in read.iter_mut().filter_map(|(_, change, _)| change.take()) {
-        if let Ok(id) = change.id.parse::<i64>() {
-            latest.insert(id, change);
-        }
+    let mut latest = std::collections::BTreeMap::new();
+    for (at, change) in read.iter_mut().filter_map(|(m, change, _)| Some((m.id.parse::<i64>().ok()?, change.take()?))) {
+        merge_changes(&mut latest, vec![(at, change)]);
     }
     let messages = read.into_iter().filter(|(.., hidden)| !hidden).map(|(m, ..)| m).collect();
     Ok(Read { messages, changed: latest.into_values().collect(), reached, given })
@@ -237,7 +265,7 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         attachments: said.files,
         unshowable: false,
         silent: flag(v.get("silent")),
-        quoted: if system { None } else { quote_of(v) },
+        quoted: if system || deleted { None } else { quote_of(v) },
         replyable: !system && flag(v.get("isReplyable")),
     })
 }

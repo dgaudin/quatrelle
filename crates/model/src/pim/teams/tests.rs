@@ -637,3 +637,14 @@ fn an_object_id_and_an_address_are_checked_to_the_character() {
     let of_len = |n: usize| format!("{}@contoso.example", "a".repeat(n - "@contoso.example".len()));
     assert!(with(of_len(320)) && !with(of_len(321)));
 }
+
+#[test]
+fn a_reaction_made_only_of_invisible_characters_is_none() {
+    for e in ["\u{200B}", "\u{2060}", "\u{FEFF}", "\u{E0067}", "\u{FE0F}", "\u{200D}\u{FE0F}", "\u{200B}\u{FE0F}\u{E0100}", "\u{00AD}"] {
+        assert!(!reactable(e), "{e:?}");
+    }
+    // An emoji with its selector or a joiner still is one.
+    for e in ["\u{2764}\u{FE0F}", "\u{1F468}\u{200D}\u{1F469}", "\u{1F3F4}\u{E0067}\u{E007F}"] {
+        assert!(reactable(e), "{e:?}");
+    }
+}

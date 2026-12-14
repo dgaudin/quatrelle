@@ -512,9 +512,10 @@ fn changes_come_from_the_messages_that_speak_of_another() {
     let page = signed_in(&server).talk_messages("abc123", &history()).unwrap();
     assert!(page.messages.is_empty());
     assert_eq!(page.reached, 13);
-    assert_eq!(page.changed.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["5", "6"]);
-    assert_eq!(page.changed[0].reactions[0].count, 2);
-    let six = &page.changed[1];
+    assert_eq!(page.changed.iter().map(|(_, m)| m.id.as_str()).collect::<Vec<_>>(), ["5", "6"]);
+    assert_eq!(page.changed.iter().map(|(at, _)| *at).collect::<Vec<_>>(), [10, 12], "each with the system message that says it");
+    assert_eq!(page.changed[0].1.reactions[0].count, 2);
+    let six = &page.changed[1].1;
     assert!(six.deleted.is_some() && six.body.plain().is_empty() && six.attachments.is_empty());
 }
 
@@ -539,4 +540,41 @@ fn reactors_are_named_and_mine_is_found() {
     assert_eq!((thumbs.count, party.count), (2, 150));
     assert!(reactors_of(br#"{"ocs":{"data":[]}}"#, "me").unwrap().is_empty());
     assert!(reactors_of(b"junk", "me").is_err());
+}
+
+fn change_of(id: i64, text: &str) -> ChatMessage {
+    use quatrelle_model::pim::teams::{Block, ChatText, Run};
+    let body = ChatText { blocks: vec![Block { runs: vec![Run { text: text.into(), ..Run::default() }], ..Block::default() }] };
+    ChatMessage { id: id.to_string(), chat: "abc123".into(), body, ..Default::default() }
+}
+
+#[test]
+fn the_changes_kept_across_pages_are_bounded_and_the_highest_system_message_wins() {
+    let mut kept = std::collections::BTreeMap::new();
+    // The newer page first (as the pages are read), then an older one: the newer say stays.
+    messages::merge_changes(&mut kept, vec![(90, change_of(5, "newest"))]);
+    messages::merge_changes(&mut kept, vec![(40, change_of(5, "older"))]);
+    assert_eq!(kept[&5].1.body.plain(), "newest");
+    // Whichever the order they come in.
+    let mut kept = std::collections::BTreeMap::new();
+    messages::merge_changes(&mut kept, vec![(40, change_of(5, "older"))]);
+    messages::merge_changes(&mut kept, vec![(90, change_of(5, "newest"))]);
+    assert_eq!(kept[&5].1.body.plain(), "newest");
+    // Never more than a page's worth of messages kept.
+    let mut kept = std::collections::BTreeMap::new();
+    for page in 0..20 {
+        messages::merge_changes(&mut kept, (0..500).map(|i| (1, change_of(page * 500 + i + 1, "x"))).collect());
+    }
+    assert!(kept.len() <= messages::MAX_CHANGES, "{}", kept.len());
+}
+
+#[test]
+fn a_deleted_message_keeps_no_quote_of_its_own() {
+    let body = r#"{"ocs":{"meta":{},"data":[{"id":8,"timestamp":1,"messageType":"comment_deleted","message":"x","actorType":"users","actorId":"a",
+        "parent":{"id":3,"timestamp":1,"message":"someone else's words","actorType":"users","actorId":"b"}},
+        {"id":9,"timestamp":2,"message":"kept","actorType":"users","actorId":"a",
+        "parent":{"id":3,"timestamp":1,"message":"someone else's words","actorType":"users","actorId":"b"}}]}}"#;
+    let all = messages_of(body.as_bytes(), "abc123").unwrap();
+    assert!(all[0].deleted.is_some() && all[0].quoted.is_none(), "{:?}", all[0]);
+    assert!(all[1].quoted.is_some(), "a message that isn't deleted keeps its quote");
 }

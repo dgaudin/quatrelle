@@ -7,6 +7,7 @@ use quatrelle_model::pim::talk::Event;
 use quatrelle_model::pim::teams::ChatMessage;
 
 use super::gestures::CONTEXT;
+use super::messages::merge_changes;
 use super::store::{PAGE, id_of};
 use super::worker::{Worker, short, token_of};
 use super::{Ask, Nextcloud};
@@ -161,7 +162,7 @@ impl Worker {
         };
         let limit = u32::try_from(PAGE).unwrap_or(100);
         // A page of messages not shown (reactions) says nothing: the one before it is read, a few times at most.
-        let (mut at, mut skipped, mut changes) = (before, 0, Vec::new());
+        let (mut at, mut skipped, mut changes) = (before, 0, std::collections::BTreeMap::new());
         let result = loop {
             let ask = Ask { future: false, last_known: Some(at), limit, ..Ask::default() };
             match n.talk_messages(token, &ask) {
@@ -169,7 +170,7 @@ impl Worker {
                 {
                     Some(g) => {
                         (at, skipped) = (g, skipped + 1);
-                        changes.append(&mut page.changed);
+                        merge_changes(&mut changes, std::mem::take(&mut page.changed));
                     }
                     None => break Ok(page),
                 },
@@ -193,7 +194,8 @@ impl Worker {
                 }
                 let account = self.account.clone();
                 self.emit(Event::Messages { account, room: token.to_string(), messages: page.messages, older: true, more_before });
-                changes.extend(page.changed);
+                merge_changes(&mut changes, page.changed);
+                let changes: Vec<ChatMessage> = changes.into_values().map(|(_, m)| m).collect();
                 self.keep_changes(token, &changes);
             }
             Err(NextcloudError::Gone) => self.gone(token),
@@ -240,7 +242,7 @@ impl Worker {
         match n.talk_context(&token, message) {
             Ok(page) => {
                 self.succeeded();
-                self.keep_changes(&token, &page.changed);
+                self.keep_changes(&token, &page.changed.iter().map(|(_, m)| m.clone()).collect::<Vec<_>>());
                 let mut messages = page.messages;
                 messages.truncate(MAX_AROUND);
                 let found = messages.iter().any(|m| id_of(m) == message);

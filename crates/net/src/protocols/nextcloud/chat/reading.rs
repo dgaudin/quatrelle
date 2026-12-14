@@ -39,7 +39,7 @@ impl Worker {
     /// The page's messages put at the copy's tail; those that were new, oldest first. The copy
     /// goes on from the highest id the server gave, the messages not shown (a reaction) included.
     pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
-        let (reached, changed) = (page.reached, page.changed);
+        let (reached, changed) = (page.reached, page.changed.into_iter().map(|(_, m)| m).collect::<Vec<_>>());
         let kept = self.keep_shown(token, page.messages, page.given);
         self.keep_changes(token, &changed);
         if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.newest < reached) {
@@ -53,12 +53,13 @@ impl Worker {
 
     /// The messages that changed elsewhere (a reaction, an edit, a deletion), rewritten in the copy
     /// where it has them, and told as changes. One the copy doesn't have is dropped: a change is
-    /// never a line.
+    /// never a line. The copy's messages that quoted a deleted or edited one are told too (their
+    /// quote brought up to date).
     pub(super) fn keep_changes(&mut self, token: &str, changed: &[ChatMessage]) {
         let Some(rec) = self.rooms.get(token).filter(|_| !changed.is_empty()) else { return };
         match self.copy.replace(rec, changed) {
-            Ok(replaced) if !replaced.is_empty() => {
-                self.emit(Event::Changed { account: self.account.clone(), room: token.to_string(), messages: replaced });
+            Ok(told) if !told.is_empty() => {
+                self.emit(Event::Changed { account: self.account.clone(), room: token.to_string(), messages: told });
             }
             Ok(_) => {}
             Err(e) => log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e)),

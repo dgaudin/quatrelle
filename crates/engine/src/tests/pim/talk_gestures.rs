@@ -299,6 +299,7 @@ fn an_edit_of_a_send_not_gone_revises_it_and_one_gone_waits_for_its_id() {
 #[test]
 fn who_reacted_is_asked_and_only_the_answer_asked_for_is_kept() {
     let mut s = started("talk-gestures-8");
+    can(&mut s, true, true, true);
     show(&mut s, vec![thumbs(2, false)]);
     let ask = s.run("talk.reactors", &json!({"chat": chat(), "message": "3"})).unwrap()["ask"].as_u64().unwrap();
     assert_eq!(talk_jobs(&mut s), [talk::Job::Reactors { account: "sample".into(), room: "r1".into(), message: 3, ask }]);
@@ -406,5 +407,15 @@ fn an_answer_for_a_room_no_longer_open_is_dropped() {
     s.run("talk.open", &json!({"chat": row_id("sample", "r2")})).unwrap();
     around(&mut s, 30..=50, 40, true);
     assert!(s.talk_chats.window.is_empty() && s.talk_chats.focus.is_none());
+    done(s);
+}
+
+#[test]
+fn who_reacted_is_not_asked_where_the_server_takes_no_reaction() {
+    let mut s = started("talk-gestures-reactors-caps");
+    can(&mut s, false, true, true);
+    show(&mut s, vec![thumbs(2, false)]);
+    assert!(s.run("talk.reactors", &json!({"chat": chat(), "message": "3"})).is_err());
+    assert!(talk_jobs(&mut s).is_empty());
     done(s);
 }

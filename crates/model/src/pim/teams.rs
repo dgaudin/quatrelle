@@ -279,6 +279,41 @@ pub struct Quote {
     pub deleted: bool,
 }
 
+/// The longest line of a quoted message, in characters.
+pub const QUOTE_CHARS: usize = 200;
+
+/// What a deletion or an edit of a message does to the quotes of it that other messages carry:
+/// a deleted message leaves no text there, an edited one shows its new beginning.
+pub struct Requote<'a>(std::collections::HashMap<&'a str, &'a ChatMessage>);
+
+impl<'a> Requote<'a> {
+    /// What `changes` (messages as they are now) say: only the deleted and the edited ones count.
+    pub fn of(changes: impl IntoIterator<Item = &'a ChatMessage>) -> Requote<'a> {
+        Requote(changes.into_iter().filter(|m| m.deleted.is_some() || m.edited.is_some()).map(|m| (m.id.as_str(), m)).collect())
+    }
+
+    /// Whether no change has anything to say about a quote.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `m`'s quote brought up to date; whether it changed.
+    pub fn apply(&self, m: &mut ChatMessage) -> bool {
+        let Some(q) = m.quoted.as_mut().filter(|q| !q.deleted) else { return false };
+        let Some(now) = self.0.get(q.id.as_str()) else { return false };
+        if now.deleted.is_some() {
+            (q.deleted, q.line) = (true, String::new());
+            return true;
+        }
+        let line = short_line(&now.body.plain(), QUOTE_CHARS);
+        if q.line == line {
+            return false;
+        }
+        q.line = line;
+        true
+    }
+}
+
 /// What a message carries besides its text.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]

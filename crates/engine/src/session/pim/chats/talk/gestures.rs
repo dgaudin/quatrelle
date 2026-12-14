@@ -273,6 +273,9 @@ impl Session {
 
     /// Who reacted to the open room's message `message` asked of the worker: the ask's number.
     pub(crate) fn talk_ask_reactors(&mut self, chat: &str, message: &str) -> Result<u64, CmdError> {
+        if !self.talk_chats.can_react() {
+            return Err(CmdError::Disabled("this Nextcloud server doesn't take reactions".into()));
+        }
         let (_, number) = self.talk_shown(chat, message)?;
         let (account, room) = self.talk_open_room()?;
         let ask = self.fresh_id();

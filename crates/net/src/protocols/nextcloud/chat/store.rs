@@ -22,7 +22,7 @@
 use std::path::PathBuf;
 
 use quatrelle_model::pim::talk::{MAX_KEPT, MAX_ROOMS, TalkRoom, valid_token};
-use quatrelle_model::pim::teams::ChatMessage;
+use quatrelle_model::pim::teams::{ChatMessage, Requote};
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -429,7 +429,8 @@ impl Copy {
     }
 
     /// The messages of `changed` that the copy already has (same id, the room's), rewritten where
-    /// they are, and rendered. Never an addition: one the copy doesn't have is left out, and the
+    /// they are, and rendered; with the messages whose quote of a deleted or edited one was brought
+    /// up to date (they are told as changed too). Never an addition: one the copy doesn't have is left out, and the
     /// order and the pages stay as they were. The messages replaced, by id.
     pub(crate) fn replace(&self, rec: &RoomRecord, changed: &[ChatMessage]) -> Result<Vec<ChatMessage>> {
         let token = &rec.room.token;
@@ -440,14 +441,21 @@ impl Copy {
         if wanted.is_empty() || !valid_token(token) {
             return Ok(Vec::new());
         }
+        // A deletion or an edit also reaches the quotes of the message in the copy's other messages.
+        let requote = Requote::of(changed.iter().filter(|m| m.chat == *token && id_of(m) > 0));
         let (mut files, mut done) = (Vec::new(), Vec::new());
-        for p in rec.pages.iter().filter(|p| wanted.range(p.first..).next().is_some()) {
+        for p in rec.pages.iter().filter(|p| !requote.is_empty() || wanted.range(p.first..).next().is_some()) {
             let mut page = self.page(token, p.key);
             let mut touched = false;
             for kept in page.iter_mut() {
+                let mut now = false;
                 if let Some(new) = wanted.get(&id_of(kept)) {
                     *kept = (*new).clone();
-                    done.push((*new).clone());
+                    now = true;
+                }
+                now |= requote.apply(kept);
+                if now {
+                    done.push(kept.clone());
                     touched = true;
                 }
             }

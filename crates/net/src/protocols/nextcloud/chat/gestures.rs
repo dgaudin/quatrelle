@@ -5,15 +5,13 @@
 
 use quatrelle_mime::rich::talk::talk_text;
 use quatrelle_model::pim::talk::{MAX_TEXT, TalkReactors, valid_token};
-use quatrelle_model::pim::teams::{ChatMessage, Quote, Reaction, reactable, short_line};
+use quatrelle_model::pim::teams::{ChatMessage, QUOTE_CHARS, Quote, Reaction, reactable, short_line};
 
 use super::messages::{Page, markdown_of, message_of, objects_of, read_of};
 use super::*;
 
 /// The most kinds of reaction kept on a message.
 pub(super) const MAX_KINDS: usize = 50;
-/// The longest line of a quoted message, in characters.
-pub(super) const QUOTE_CHARS: usize = 200;
 /// The most names kept of who reacted.
 pub(super) const MAX_REACTORS: usize = 100;
 

@@ -580,3 +580,51 @@ fn an_edit_elsewhere_replaces_the_text_in_the_window() {
     assert_eq!(window_ids(&s), ["10", "11", "12"]);
     done(s);
 }
+
+fn quoting(id: i64, of: i64, line: &str) -> ChatMessage {
+    let mut m = message("r2", id, user("bob", "Bob"));
+    m.quoted = Some(quatrelle_model::pim::teams::Quote { id: of.to_string(), sender: user("ana", "Ana"), line: line.into(), deleted: false });
+    m
+}
+
+fn quote_of_in_window(s: &Session, id: &str) -> Option<(String, bool)> {
+    s.talk_chats.window.iter().find(|m| m.id == id).and_then(|m| m.quoted.as_ref()).map(|q| (q.line.clone(), q.deleted))
+}
+
+#[test]
+fn a_deleted_message_leaves_the_quotes_that_cite_it_even_when_it_is_not_in_the_window() {
+    let mut s = open_with("talk-changed-3", 10..=10);
+    s.apply(event(talk::Event::Messages {
+        account: "sample".into(),
+        room: "r2".into(),
+        messages: vec![quoting(11, 4, "the secret"), quoting(12, 10, "other")],
+        older: false,
+        more_before: false,
+    }));
+    let mut gone = message("r2", 4, user("ana", "Ana"));
+    gone.deleted = Some(NOW * 1000);
+    changed(&mut s, "r2", vec![gone]);
+    assert_eq!(quote_of_in_window(&s, "11"), Some((String::new(), true)));
+    assert_eq!(quote_of_in_window(&s, "12"), Some(("other".to_string(), false)), "another message's quote is left");
+    assert_eq!(window_ids(&s), ["10", "11", "12"]);
+    done(s);
+}
+
+#[test]
+fn an_edited_message_changes_the_line_of_the_quotes_that_cite_it() {
+    let mut s = open_with("talk-changed-4", 10..=10);
+    s.apply(event(talk::Event::Messages {
+        account: "sample".into(),
+        room: "r2".into(),
+        messages: vec![quoting(11, 4, "old words")],
+        older: false,
+        more_before: false,
+    }));
+    let mut edited = message("r2", 4, user("ana", "Ana"));
+    edited.body = ChatText { blocks: vec![Block { runs: vec![Run { text: "new words ".repeat(40), ..Run::default() }], ..Block::default() }] };
+    edited.edited = Some(NOW * 1000 + 500);
+    changed(&mut s, "r2", vec![edited]);
+    let (line, deleted) = quote_of_in_window(&s, "11").unwrap();
+    assert!(!deleted && line.starts_with("new words new words") && line.chars().count() <= 200 && !line.contains('\n'), "{line:?}");
+    done(s);
+}

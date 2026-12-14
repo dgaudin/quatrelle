@@ -16,7 +16,10 @@ impl Chat {
 
     /// Message `id` is edited elsewhere: its text is now `text`.
     pub fn edit_elsewhere(&mut self, token: &str, id: i64, text: &str) {
-        self.change_elsewhere(token, id, "message_edited", |m| m.text = text.to_string());
+        self.change_elsewhere(token, id, "message_edited", |m| {
+            m.text = text.to_string();
+            m.edited = m.timestamp + 1;
+        });
     }
 
     /// Message `id` is deleted elsewhere.
@@ -72,7 +75,10 @@ impl Data {
             return ocs(413, json!({}));
         }
         let token = self.chat.rooms[at].token.clone();
-        match self.chat.change_by(LOGIN, &token, m.id, "message_edited", |m| m.text = text) {
+        match self.chat.change_by(LOGIN, &token, m.id, "message_edited", |m| {
+            m.text = text;
+            m.edited = m.timestamp + 1;
+        }) {
             Some(_) if std::mem::take(&mut self.chat.answer_202) => ocs(202, json!([])),
             Some(said) => ocs(200, said),
             None => ocs(404, json!({})),

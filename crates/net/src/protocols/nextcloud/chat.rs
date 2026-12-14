@@ -35,7 +35,7 @@ mod worker_tests;
 
 pub use federation::invitations_of;
 pub use gestures::reactors_of;
-pub use messages::{Ask, Page, messages_of};
+pub use messages::{Ask, Page, changes_of, messages_of};
 pub use notes::{NoteMessage, NotesAnswer, note_message_of, notes_of, suggestions_of};
 pub use rooms::{Rooms, rooms_of};
 

@@ -367,3 +367,122 @@ fn an_answer_202_is_a_gesture_done_with_nothing_rewritten() {
     h.settle();
     assert_eq!(h.routes_matching(PUT).len(), 1, "one request");
 }
+
+/// A reply to the user's own message 5 is sent, and the copy has it.
+fn with_a_reply() -> Harness {
+    let mut h = opened(vec![mine()]);
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Agreed".into(), reply_to: Some(5) });
+    h.settle();
+    h.advance(2);
+    h.settle();
+    let copy = copy_of(&h);
+    assert_eq!(copy.last().and_then(|m| m.quoted.as_ref()).map(|q| (q.id.as_str(), q.line.as_str())), Some(("5", "mine")), "{copy:?}");
+    h.take();
+    h
+}
+
+#[test]
+fn a_deleted_message_leaves_the_quotes_that_cite_it() {
+    let mut h = with_a_reply();
+    change(&mut h, "g-1", delete("5"), "");
+    h.settle();
+    let copy = copy_of(&h);
+    let q = copy.last().and_then(|m| m.quoted.clone()).unwrap();
+    assert_eq!((q.deleted, q.line.as_str()), (true, ""), "{copy:?}");
+    assert!(!format!("{copy:?}").contains("mine"), "the text is nowhere in the copy");
+}
+
+#[test]
+fn a_deletion_seen_in_the_room_leaves_the_quotes_too_and_the_window_is_told() {
+    let mut h = with_a_reply();
+    h.server().data.lock().unwrap().chat.delete_elsewhere("abc123", 5);
+    h.advance(2);
+    h.settle();
+    let events = h.take();
+    let told: Vec<_> =
+        events.iter().filter_map(|e| if let Event::Changed { messages, .. } = e { Some(messages.clone()) } else { None }).flatten().collect();
+    assert!(told.iter().any(|m| m.quoted.as_ref().is_some_and(|q| q.deleted && q.line.is_empty())), "{told:?}");
+    let q = copy_of(&h).last().and_then(|m| m.quoted.clone()).unwrap();
+    assert_eq!((q.deleted, q.line.as_str()), (true, ""));
+}
+
+#[test]
+fn an_edited_message_changes_the_line_of_the_quotes_that_cite_it() {
+    let mut h = with_a_reply();
+    change(&mut h, "g-1", edit("5"), "corrected words");
+    h.settle();
+    let q = copy_of(&h).last().and_then(|m| m.quoted.clone()).unwrap();
+    assert_eq!((q.deleted, q.line.as_str()), (false, "corrected words"));
+}
+
+#[test]
+fn a_refused_send_that_is_edited_goes_out_with_the_new_text() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.max_length = 3;
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Too long".into(), reply_to: None });
+    h.settle();
+    assert!(matches!(h.w.outbox[0].state, OutState::NotSent { .. }), "{:?}", h.w.outbox);
+    h.job(Job::Revise { account: ACCOUNT.into(), local: "l-1".into(), text: "Ok".into() });
+    assert_eq!(h.w.outbox[0].text, "Ok", "the text the screen shows is the one that will go");
+    h.job(Job::Retry { account: ACCOUNT.into(), local: "l-1".into() });
+    h.settle();
+    let texts: Vec<String> = h.server().data.lock().unwrap().chat.rooms[0].messages.iter().map(|m| m.text.clone()).collect();
+    assert!(texts.contains(&"Ok".to_string()) && !texts.contains(&"Too long".to_string()), "{texts:?}");
+    assert!(h.w.outbox.is_empty(), "{:?}", h.w.outbox);
+}
+
+#[test]
+fn a_gesture_the_server_takes_no_more_is_refused_without_a_request() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.caps = false;
+    change(&mut h, "g-1", react("3", THUMB, true), "");
+    change(&mut h, "g-2", edit("5"), "x");
+    change(&mut h, "g-3", delete("5"), "");
+    h.settle();
+    let shown = outbox(&h.take());
+    assert_eq!(shown.iter().filter(|o| matches!(o.state, OutState::NotSent { reason: Unsent::Refused, .. })).count(), 3, "{shown:?}");
+    assert!(h.routes_matching("/reaction/").is_empty() && h.routes_matching(PUT).is_empty() && h.routes_matching("DELETE").is_empty());
+}
+
+#[test]
+fn who_reacted_is_not_asked_of_a_server_without_reactions() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.caps = false;
+    h.job(Job::Reactors { account: ACCOUNT.into(), room: "abc123".into(), message: 3, ask: 4 });
+    h.settle();
+    assert!(h.routes_matching(REACTION).is_empty(), "{:?}", h.server().routes());
+    let events = h.take();
+    assert!(events.iter().any(|e| matches!(e, Event::Reactors { list, .. } if list.is_empty())), "{events:?}");
+}
+
+/// A deletion that was in flight when the worker ended: its record says it was sending.
+fn replayed(h: &mut Harness, local: &str, what: OutKind, state: OutState) {
+    let seq = h.w.next_seq;
+    h.w.next_seq += 1;
+    let r = super::super::outbox::OutRecord {
+        seq,
+        token: "abc123".into(),
+        local: local.into(),
+        text: String::new(),
+        reference: String::new(),
+        since: 0,
+        state,
+        posted: false,
+        what,
+        reply_to: None,
+    };
+    h.w.outbox.push(r);
+}
+
+#[test]
+fn a_deletion_replayed_after_a_lost_answer_that_finds_nothing_is_done() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.rooms[0].messages.retain(|m| m.id != 5);
+    replayed(&mut h, "g-1", delete("5"), OutState::Sending);
+    h.settle();
+    assert!(h.w.outbox.is_empty(), "{:?}", h.w.outbox);
+    // The same on a first try is a refusal, told on the message.
+    replayed(&mut h, "g-2", delete("5"), OutState::Waiting);
+    h.settle();
+    assert!(matches!(&h.w.outbox[0].state, OutState::NotSent { code: Some(c), .. } if c == "HTTP 404"), "{:?}", h.w.outbox);
+}

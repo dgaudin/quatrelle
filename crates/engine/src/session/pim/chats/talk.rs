@@ -20,7 +20,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, TalkInvitation, TalkRoom};
-use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Run, Status, WINDOW_MAX, one_line};
+use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Requote, Run, Status, WINDOW_MAX, one_line};
 
 use super::super::*;
 use super::announce::{Announced, Announcer, TeamsAnnouncement};
@@ -289,6 +289,13 @@ impl TalkChats {
     /// Messages that changed elsewhere: each replaces the window's message of the same id. A
     /// message the window doesn't have is dropped, never inserted.
     fn take_changes(&mut self, token: &str, messages: Vec<ChatMessage>) {
+        // A deletion or an edit reaches the quotes of the message, wherever the message is.
+        let requote = Requote::of(messages.iter().filter(|m| m.chat == token));
+        if !requote.is_empty() {
+            self.window.iter_mut().for_each(|w| {
+                requote.apply(w);
+            });
+        }
         for m in messages {
             if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
                 continue;

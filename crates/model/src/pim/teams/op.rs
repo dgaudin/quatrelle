@@ -20,10 +20,14 @@ pub const REACTION_CHARS: usize = 32;
 pub const QUICK_REACTIONS: [&str; 6] = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F606}", "\u{1F62E}", "\u{1F622}", "\u{1F621}"];
 
 /// Whether `emoji` is something a reaction can be sent as: 1 to [`REACTION_CHARS`] characters, none
-/// an ASCII letter (a name such as `like`), a control, a bidi character or white space.
+/// an ASCII letter (a name such as `like`), a control, a bidi character or white space, and one at
+/// least that shows (not a zero-width character, a tag or a variation selector, which only
+/// change the character before them).
 pub fn reactable(emoji: &str) -> bool {
     let n = emoji.chars().count();
-    (1..=REACTION_CHARS).contains(&n) && !emoji.chars().any(|c| c.is_ascii_alphabetic() || c.is_control() || super::is_bidi(c) || c.is_whitespace())
+    (1..=REACTION_CHARS).contains(&n)
+        && !emoji.chars().any(|c| c.is_ascii_alphabetic() || c.is_control() || super::is_bidi(c) || c.is_whitespace())
+        && emoji.chars().any(|c| !super::is_invisible(c) && !matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}'))
 }
 
 /// Whether two reactions are the same emoji, the variation selector U+FE0F apart.
