@@ -68,8 +68,9 @@ impl Session {
     /// `text` (as Talk writes it) sent to the open room, `typed` being what the user wrote: a
     /// mention is shown by name while the message is going out. Its local id, until the server
     /// numbers it.
-    pub(crate) fn talk_send_text(&mut self, text: &str, typed: &str) -> Result<String, CmdError> {
+    pub(crate) fn talk_send_text(&mut self, text: &str, typed: &str, reply_to: Option<&str>) -> Result<String, CmdError> {
         let (account, room) = self.talk_open_room()?;
+        let reply_to = self.talk_reply_target(reply_to)?;
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
@@ -86,7 +87,7 @@ impl Session {
             return Err(CmdError::Params(format!("a message is at most {longest} characters")));
         }
         let local = format!("talk-{}", self.fresh_id());
-        self.push_job(Job::Talk { job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), reply_to: None } });
+        self.push_job(Job::Talk { job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), reply_to } });
         self.talk_chats.keep_shown(&local, typed);
         Ok(local)
     }

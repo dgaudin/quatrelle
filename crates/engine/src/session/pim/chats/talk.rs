@@ -28,6 +28,7 @@ use super::announce::{Announced, Announcer, TeamsAnnouncement};
 mod apply;
 mod commands;
 mod files;
+mod gestures;
 mod mail;
 mod notices;
 mod ringing;
@@ -122,6 +123,16 @@ pub struct TalkChats {
     files: files::Files,
     /// The last search for people to @mention.
     suggested: suggest::Suggested,
+    /// What each running account's server lets be done to a message.
+    gestures: HashMap<String, gestures::Can>,
+    /// The gestures just handed to the worker and not yet in its outbox, drawn with the open
+    /// room's messages going out.
+    drawn: Vec<Outgoing>,
+    /// Who reacted to a message of the open room, as the server last said, once asked for
+    /// (`talk.reactors`): its row id, the message's id, the emojis with their people.
+    pub reactors: Option<(String, String, Vec<talk::TalkReactors>)>,
+    /// The ask of the `reactors` being waited for.
+    reactors_ask: Option<u64>,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -211,6 +222,10 @@ impl TalkChats {
     fn remake_outgoing(&mut self) {
         let open = self.open.clone();
         self.outgoing = self.accounts.values().flat_map(|a| a.outbox.iter()).filter(|o| Some(&o.chat) == open.as_ref()).cloned().collect();
+        // What was just handed over shows until the worker lists it.
+        let held: Vec<Outgoing> =
+            self.drawn.iter().filter(|d| Some(&d.chat) == open.as_ref() && !self.outgoing.iter().any(|o| o.local == d.local)).cloned().collect();
+        self.outgoing.extend(held);
         for o in &mut self.outgoing {
             if let Some((_, typed)) = self.shown.iter().find(|(l, _)| *l == o.local) {
                 o.body = ChatText {
@@ -226,6 +241,7 @@ impl TalkChats {
 
     /// Keep what was typed for the message `local`, to show it while it is going out.
     pub(super) fn keep_shown(&mut self, local: &str, typed: &str) {
+        self.shown.retain(|(l, _)| l != local);
         self.shown.push((local.to_string(), typed.chars().take(MAX_TEXT).collect()));
         let extra = self.shown.len().saturating_sub(SHOWN_MAX);
         self.shown.drain(..extra);
@@ -242,6 +258,8 @@ impl TalkChats {
         self.asked_before = None;
         self.marked = None;
         self.suggested = Default::default();
+        self.reactors = None;
+        self.reactors_ask = None;
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
     }
@@ -354,6 +372,14 @@ impl Session {
     pub(crate) fn talk_reconcile(&mut self) {
         let mut wanted: Vec<(String, String, String)> = Vec::new();
         let (mut connected, mut without) = (0usize, 0usize);
+        self.talk_chats.gestures = self
+            .accounts
+            .iter()
+            .filter_map(|a| {
+                let c = self.nextcloud.accounts.get(&a.config.id)?.caps.as_ref()?;
+                Some((a.config.id.clone(), gestures::Can { reactions: c.reactions, edit: c.edit_messages, delete: c.delete_messages }))
+            })
+            .collect();
         for a in &self.accounts {
             let (Some(base), Some(user)) = (a.config.nextcloud.clone(), self.nextcloud_user(&a.config.id).map(str::to_string)) else { continue };
             connected += 1;

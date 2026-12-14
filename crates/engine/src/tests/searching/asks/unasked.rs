@@ -392,6 +392,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         "takes off the user's own Nextcloud a link made for the message being written (read again before, never one that went with a message), the file attached as a copy instead",
         &["compose.removeLink", "compose.linkToCopy"],
     ),
+    (
+        "asks the user's own Nextcloud server who reacted to a message of the open conversation (the question is sent, nothing is changed or said to anyone)",
+        &["talk.reactors"],
+    ),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];

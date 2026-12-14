@@ -46,6 +46,51 @@ const MENTION_SHAPE: &str = "a mention is a name on one line of the text, apart 
 /// A mention of someone who can't be mentioned here.
 const NOT_A_MEMBER: &str = "a mention names a member of the conversation";
 
+/// `m`'s chips: its reactions, with the user's own going out (`outgoing`, `me` their id) drawn over
+/// them, the last asked of each kind (a reaction not made is none): one set counts the user in, one
+/// taken back counts them out. A kind the message lacks that the user sets comes last (nobody else
+/// in it); a kind left with nobody isn't shown. At most [`MAX_REACTIONS`]. A chip counts as many as
+/// the message says (`count`, or those it names) and is the user's when it says so (`mine`, or `me`
+/// among those it names).
+pub fn shown_reactions<'a>(outgoing: &'a [Outgoing], m: &'a ChatMessage, me: &str) -> Vec<ShownReaction<'a>> {
+    // The user's wishes going out, by kind: the last of each stands (and whether a chip took it).
+    let mut wishes: Vec<(&'a str, bool, bool)> = Vec::new();
+    for o in outgoing {
+        let OutKind::React { message, emoji, on, .. } = &o.what else { continue };
+        if *message != m.id || matches!(o.state, OutState::NotSent { .. }) {
+            continue;
+        }
+        match wishes.iter_mut().find(|(e, ..)| same_reaction(e, emoji)) {
+            Some(wish) => wish.1 = *on,
+            None => wishes.push((emoji.as_str(), *on, false)),
+        }
+    }
+    let mut shown = Vec::new();
+    for r in m.reactions.iter().take(MAX_REACTIONS) {
+        let had = r.mine || (!me.is_empty() && r.users.iter().any(|u| u.eq_ignore_ascii_case(me)));
+        let base = usize::try_from(r.count).unwrap_or(usize::MAX).max(r.users.len());
+        let (count, mine) = match wishes.iter_mut().find(|(e, _, taken)| !*taken && same_reaction(e, &r.emoji)) {
+            Some((_, on, taken)) => {
+                *taken = true;
+                let count = match (*on, had) {
+                    (true, false) => base.saturating_add(1),
+                    (false, true) => base.saturating_sub(1),
+                    _ => base,
+                };
+                (count, *on)
+            }
+            None => (base, had),
+        };
+        if count > 0 {
+            shown.push(ShownReaction { emoji: &r.emoji, count, mine, users: &r.users });
+        }
+    }
+    let added = wishes.iter().filter(|(_, on, taken)| *on && !*taken);
+    shown.extend(added.map(|&(emoji, ..)| ShownReaction { emoji, count: 1, mine: true, users: &[] }));
+    shown.truncate(MAX_REACTIONS);
+    shown
+}
+
 /// Whether `m` is from the user (`me`, their object id, whatever its capitals).
 fn own(m: &ChatMessage, me: &str) -> bool {
     !me.is_empty() && matches!(&m.sender, Sender::User { id, .. } if id.eq_ignore_ascii_case(me))
@@ -57,46 +102,9 @@ fn is_change(o: &Outgoing, message: &str, of: fn(&OutKind) -> bool) -> bool {
 }
 
 impl TeamsState {
-    /// `m`'s chips: its reactions, with the user's own going out (`me` their id) drawn over them,
-    /// the last asked of each kind (a reaction not made is none): one set counts the user in, one
-    /// taken back counts them out. A kind the message lacks that the user sets comes last (nobody
-    /// else in it); a kind left with nobody isn't shown. At most [`MAX_REACTIONS`].
+    /// `m`'s chips ([`shown_reactions`]) over this chat's own outbox.
     pub fn shown_reactions<'a>(&'a self, m: &'a ChatMessage, me: &str) -> Vec<ShownReaction<'a>> {
-        // The user's wishes going out, by kind: the last of each stands (and whether a chip took it).
-        let mut wishes: Vec<(&'a str, bool, bool)> = Vec::new();
-        for o in &self.outgoing {
-            let OutKind::React { message, emoji, on, .. } = &o.what else { continue };
-            if *message != m.id || matches!(o.state, OutState::NotSent { .. }) {
-                continue;
-            }
-            match wishes.iter_mut().find(|(e, ..)| same_reaction(e, emoji)) {
-                Some(wish) => wish.1 = *on,
-                None => wishes.push((emoji.as_str(), *on, false)),
-            }
-        }
-        let mut shown = Vec::new();
-        for r in m.reactions.iter().take(MAX_REACTIONS) {
-            let had = !me.is_empty() && r.users.iter().any(|u| u.eq_ignore_ascii_case(me));
-            let (count, mine) = match wishes.iter_mut().find(|(e, _, taken)| !*taken && same_reaction(e, &r.emoji)) {
-                Some((_, on, taken)) => {
-                    *taken = true;
-                    let count = match (*on, had) {
-                        (true, false) => r.users.len().saturating_add(1),
-                        (false, true) => r.users.len().saturating_sub(1),
-                        _ => r.users.len(),
-                    };
-                    (count, *on)
-                }
-                None => (r.users.len(), had),
-            };
-            if count > 0 {
-                shown.push(ShownReaction { emoji: &r.emoji, count, mine, users: &r.users });
-            }
-        }
-        let added = wishes.iter().filter(|(_, on, taken)| *on && !*taken);
-        shown.extend(added.map(|&(emoji, ..)| ShownReaction { emoji, count: 1, mine: true, users: &[] }));
-        shown.truncate(MAX_REACTIONS);
-        shown
+        shown_reactions(&self.outgoing, m, me)
     }
 
     /// The edit or deletion of the open chat's message `message` going out, as the window draws

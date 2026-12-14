@@ -55,8 +55,9 @@ impl Session {
             E::Gone { room, .. } => self.talk_room_gone(&account, &room),
             E::Outbox { outgoing, .. } => {
                 let t = &mut self.talk_chats;
-                let outgoing =
+                let outgoing: Vec<Outgoing> =
                     outgoing.into_iter().filter(|o| talk::split_row_id(&o.chat).is_some_and(|(a, _)| a == account)).take(OUTBOX_MAX).collect();
+                t.drawn.retain(|d| !outgoing.iter().any(|o| o.local == d.local));
                 t.accounts.entry(account).or_default().outbox = outgoing;
                 t.remake_outgoing();
             }
@@ -66,8 +67,7 @@ impl Session {
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
-            // Asked for by a command of the next task: nothing waits for it yet.
-            E::Reactors { .. } => {}
+            E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }
 
@@ -202,6 +202,8 @@ impl Session {
         if let Some(a) = t.accounts.get_mut(account) {
             a.rooms.remove(token);
         }
+        let row = talk::row_id(account, token);
+        t.drawn.retain(|d| d.chat != row);
         if t.open.as_deref() == Some(talk::row_id(account, token).as_str()) {
             t.open_room(None);
         }

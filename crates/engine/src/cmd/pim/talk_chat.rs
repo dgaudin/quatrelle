@@ -18,9 +18,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params("() (the open conversation's messages before the first shown)")
             .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
-            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
+            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "replyTo"?: string (a message of the open conversation that can be answered: this one answers it), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("talk.react", "React to a message", MODULE, react)
+            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages), "emoji": string (set, or taken back when it's the user's)} → {"local": string, "on": bool}"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.edit", "Edit a message", MODULE, edit)
+            .params(r#"{"chat": string (the open conversation), "message"?: string (one's own message in it, written in the last day) | "local"?: string (one's own message going out), "text": string, "mentions"?: [[from, to, id]] (as talk.send's)} → {"local": string}"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.delete", "Delete a message", MODULE, delete)
+            .params(r#"{"chat": string (the open conversation), "message": string (one's own message in it, written in the last six hours)} → {"local": string}"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.reactors", "Who reacted", MODULE, reactors)
+            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages)} → {"ask": number}; who reacted comes back later (`TalkChats::reactors`)"#)
+            .when(ready),
         CommandSpec::new("talk.mentionsFor", "People to mention", MODULE, mentions_for)
             .params(r#"{"search": string (what follows an "@" typed, at most 100 characters)} → {"ask": number}; the server's suggestions for the open conversation come back later (`Session::talk_suggestions`)"#)
             .when(ready),
@@ -111,8 +126,44 @@ fn send(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(chat) = p::str(v, "chat") {
         s.talk_still_open(chat)?;
     }
-    let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?, text)?;
+    let reply_to = match v.get("replyTo") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(r)) => Some(r.as_str()),
+        Some(_) => return Err(CmdError::Params("`replyTo` must be a message's id".into())),
+    };
+    let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?, text, reply_to)?;
     Ok(json!({"local": local}))
+}
+
+/// A message's or conversation's id from the params: a string of at most 255 bytes.
+fn id_param<'a>(v: &'a Value, k: &str) -> Result<&'a str, CmdError> {
+    p::str(v, k).filter(|x| !x.is_empty() && x.len() <= 255).ok_or_else(|| CmdError::Params(format!("`{k}` (an id) is required")))
+}
+
+fn react(s: &mut Session, v: &Value) -> CmdResult {
+    let (local, on) = s.talk_react(id_param(v, "chat")?, id_param(v, "message")?, p::req_str(v, "emoji")?)?;
+    Ok(json!({"local": local, "on": on}))
+}
+
+fn edit(s: &mut Session, v: &Value) -> CmdResult {
+    let text = p::req_str(v, "text")?;
+    if text.chars().nth(quatrelle_model::pim::talk::MAX_TEXT).is_some() {
+        return Err(CmdError::Params(format!("a message is at most {} characters", quatrelle_model::pim::talk::MAX_TEXT)));
+    }
+    let (message, local) = (p::str(v, "message"), p::str(v, "local"));
+    let written = s.talk_written(text, v.get("mentions"))?;
+    let local = s.talk_edit(id_param(v, "chat")?, message, local, &written, text)?;
+    Ok(json!({"local": local}))
+}
+
+fn delete(s: &mut Session, v: &Value) -> CmdResult {
+    let local = s.talk_delete_message(id_param(v, "chat")?, id_param(v, "message")?)?;
+    Ok(json!({"local": local}))
+}
+
+fn reactors(s: &mut Session, v: &Value) -> CmdResult {
+    let ask = s.talk_ask_reactors(id_param(v, "chat")?, id_param(v, "message")?)?;
+    Ok(json!({"ask": ask}))
 }
 
 fn mentions_for(s: &mut Session, v: &Value) -> CmdResult {

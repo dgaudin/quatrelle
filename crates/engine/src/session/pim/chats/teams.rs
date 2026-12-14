@@ -36,7 +36,7 @@ mod people;
 mod window;
 
 pub use super::announce::TeamsAnnouncement;
-pub use changes::ShownReaction;
+pub use changes::{ShownReaction, shown_reactions};
 pub use files::{TEAMS_FILES_KEPT, TEAMS_TOO_MANY_FILES, TeamsFileState, TeamsOpen, TeamsSaved, teams_could_run, teams_open};
 pub use meetings::{TEAMS_MEETING_ASKS_MAX, TeamsAuto, TeamsAutoAsk, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState};
 pub use members::ChatMembers;
