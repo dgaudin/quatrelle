@@ -79,6 +79,13 @@ pub enum Event {
         room: String,
         messages: Vec<ChatMessage>,
     },
+    /// Messages of a room that changed (a reaction, an edit, a deletion made elsewhere), as they
+    /// are now. Each one is a message the copy already had: a change never adds a line.
+    Changed {
+        account: String,
+        room: String,
+        messages: Vec<ChatMessage>,
+    },
     /// The room is gone (left, deleted).
     Gone {
         account: String,

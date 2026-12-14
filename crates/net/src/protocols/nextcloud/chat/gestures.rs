@@ -100,3 +100,6 @@ pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<TalkReactors>, Nextcloud
 
 /// The most actors looked through for one reaction.
 const MAX_READ_ACTORS: usize = 10_000;
+
+#[cfg(test)]
+mod tests;

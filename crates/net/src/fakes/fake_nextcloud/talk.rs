@@ -7,6 +7,8 @@
 
 use super::*;
 
+mod gestures;
+
 /// The path every chat call starts with.
 const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
 
@@ -26,6 +28,10 @@ pub struct Message {
     pub reference: String,
     /// The message this one replies to, as Talk's `parent`; null for none.
     pub parent: Value,
+    /// The reactions, emoji and how many; Talk says `[]` for none.
+    pub reactions: Vec<(String, u32)>,
+    /// The message was deleted: Talk keeps it as `comment_deleted`, its text and files gone.
+    pub deleted: bool,
 }
 
 impl Message {
@@ -42,6 +48,8 @@ impl Message {
             system: String::new(),
             reference: String::new(),
             parent: Value::Null,
+            reactions: Vec::new(),
+            deleted: false,
         }
     }
 
@@ -54,6 +62,13 @@ impl Message {
         });
         if !self.parent.is_null() {
             v["parent"] = self.parent.clone();
+        }
+        v["reactions"] =
+            if self.reactions.is_empty() { json!([]) } else { Value::Object(self.reactions.iter().map(|(e, n)| (e.clone(), json!(n))).collect()) };
+        if self.deleted {
+            v["messageType"] = json!("comment_deleted");
+            v["message"] = json!("");
+            v["messageParameters"] = json!([]);
         }
         v
     }

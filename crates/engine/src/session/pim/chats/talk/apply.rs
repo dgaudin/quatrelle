@@ -26,6 +26,7 @@ impl Session {
             | E::Rooms { account, .. }
             | E::Messages { account, .. }
             | E::News { account, .. }
+            | E::Changed { account, .. }
             | E::Gone { account, .. }
             | E::Outbox { account, .. }
             | E::Created { account, .. }
@@ -49,6 +50,7 @@ impl Session {
             E::Rooms { rooms, invitations, full, .. } => self.talk_rooms(&account, rooms, invitations, full),
             E::Messages { room, messages, older, more_before, .. } => self.talk_messages(&account, &room, messages, older, more_before),
             E::News { room, messages, .. } => self.talk_news(&account, &room, messages),
+            E::Changed { room, messages, .. } => self.talk_changed(&account, &room, messages),
             E::Gone { room, .. } => self.talk_room_gone(&account, &room),
             E::Outbox { outgoing, .. } => {
                 let t = &mut self.talk_chats;
@@ -116,6 +118,14 @@ impl Session {
         t.more_before = more_before || (!older && t.more_before);
         self.talk_came_on_screen();
         self.talk_mark_window_read();
+    }
+
+    /// Messages that changed elsewhere: those the window has are replaced, none is added.
+    fn talk_changed(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>) {
+        if self.talk_chats.open.as_deref() != Some(talk::row_id(account, token).as_str()) {
+            return;
+        }
+        self.talk_chats.take_changes(token, messages);
     }
 
     fn talk_news(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>) {

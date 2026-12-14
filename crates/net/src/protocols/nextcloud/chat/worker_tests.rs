@@ -119,7 +119,7 @@ impl Harness {
         panic!("the worker never settled");
     }
 
-    fn job(&mut self, job: Job) {
+    pub(super) fn job(&mut self, job: Job) {
         assert!(self.w.job(job));
     }
 
@@ -151,7 +151,7 @@ impl Harness {
         }
     }
 
-    fn open(&mut self, token: &str, focused: bool) {
+    pub(super) fn open(&mut self, token: &str, focused: bool) {
         self.job(Job::Open { account: ACCOUNT.into(), room: Some(token.into()), focused });
     }
 
@@ -161,11 +161,11 @@ impl Harness {
     }
 }
 
-fn room(token: &str, ids: std::ops::RangeInclusive<i64>) -> ChatRoom {
+pub(super) fn room(token: &str, ids: std::ops::RangeInclusive<i64>) -> ChatRoom {
     ChatRoom { messages: ids.map(|i| Message::said(i, "bob", &format!("m{i}"))).collect(), ..ChatRoom::new(token, "Budget", 2) }
 }
 
-fn news_in(events: &[Event], token: &str) -> Vec<String> {
+pub(super) fn news_in(events: &[Event], token: &str) -> Vec<String> {
     events
         .iter()
         .filter_map(|e| match e {
@@ -176,7 +176,7 @@ fn news_in(events: &[Event], token: &str) -> Vec<String> {
         .collect()
 }
 
-fn ids(messages: &[quatrelle_model::pim::teams::ChatMessage]) -> Vec<i64> {
+pub(super) fn ids(messages: &[quatrelle_model::pim::teams::ChatMessage]) -> Vec<i64> {
     messages.iter().map(|m| m.id.parse().unwrap()).collect()
 }
 

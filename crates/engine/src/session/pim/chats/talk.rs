@@ -257,6 +257,19 @@ impl TalkChats {
         Some(before)
     }
 
+    /// Messages that changed elsewhere: each replaces the window's message of the same id. A
+    /// message the window doesn't have is dropped, never inserted.
+    fn take_changes(&mut self, token: &str, messages: Vec<ChatMessage>) {
+        for m in messages {
+            if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
+                continue;
+            }
+            if let Some(w) = self.window.iter_mut().find(|w| w.id == m.id) {
+                *w = m;
+            }
+        }
+    }
+
     /// Messages into the window, each in its place by creation (an edit replaces its message).
     /// Past [`WINDOW_MAX`] the far end goes: the newest when the user went back through the
     /// history, else the oldest.

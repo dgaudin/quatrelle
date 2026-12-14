@@ -404,6 +404,40 @@ impl Copy {
         Ok(new)
     }
 
+    /// The messages of `changed` that the copy already has (same id, the room's), rewritten where
+    /// they are, and rendered. Never an addition: one the copy doesn't have is left out, and the
+    /// order and the pages stay as they were. The messages replaced, by id.
+    pub(crate) fn replace(&self, rec: &RoomRecord, changed: &[ChatMessage]) -> Result<Vec<ChatMessage>> {
+        let token = &rec.room.token;
+        let mut wanted: std::collections::BTreeMap<i64, &ChatMessage> = std::collections::BTreeMap::new();
+        for m in changed.iter().filter(|m| m.chat == *token && id_of(m) > 0) {
+            wanted.insert(id_of(m), m);
+        }
+        if wanted.is_empty() || !valid_token(token) {
+            return Ok(Vec::new());
+        }
+        let (mut files, mut done) = (Vec::new(), Vec::new());
+        for p in rec.pages.iter().filter(|p| wanted.range(p.first..).next().is_some()) {
+            let mut page = self.page(token, p.key);
+            let mut touched = false;
+            for kept in page.iter_mut() {
+                if let Some(new) = wanted.get(&id_of(kept)) {
+                    *kept = (*new).clone();
+                    done.push((*new).clone());
+                    touched = true;
+                }
+            }
+            if touched {
+                files.push((page_key(token, p.key), json("page", &page)?));
+            }
+        }
+        if !files.is_empty() {
+            self.write(&files)?;
+        }
+        done.sort_by_key(id_of);
+        Ok(done)
+    }
+
     /// `older` put before what the copy has: those numbered below its oldest only. Nothing once the
     /// copy is at [`MAX_KEPT`]. `rec` is changed only when it is all written. The messages kept.
     pub(crate) fn prepend(&self, rec: &mut RoomRecord, older: Vec<ChatMessage>) -> Result<Vec<ChatMessage>> {

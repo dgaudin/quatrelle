@@ -156,12 +156,16 @@ impl Worker {
         };
         let limit = u32::try_from(PAGE).unwrap_or(100);
         // A page of messages not shown (reactions) says nothing: the one before it is read, a few times at most.
-        let (mut at, mut skipped) = (before, 0);
+        let (mut at, mut skipped, mut changes) = (before, 0, Vec::new());
         let result = loop {
             let ask = Ask { future: false, last_known: Some(at), limit, ..Ask::default() };
             match n.talk_messages(token, &ask) {
-                Ok(page) if page.messages.is_empty() && page.given >= PAGE && skipped < 20 => match page.last_given.filter(|g| *g > 0 && *g < at) {
-                    Some(g) => (at, skipped) = (g, skipped + 1),
+                Ok(mut page) if page.messages.is_empty() && page.given >= PAGE && skipped < 20 => match page.last_given.filter(|g| *g > 0 && *g < at)
+                {
+                    Some(g) => {
+                        (at, skipped) = (g, skipped + 1);
+                        changes.append(&mut page.changed);
+                    }
                     None => break Ok(page),
                 },
                 other => break other,
@@ -184,6 +188,8 @@ impl Worker {
                 }
                 let account = self.account.clone();
                 self.emit(Event::Messages { account, room: token.to_string(), messages: page.messages, older: true, more_before });
+                changes.extend(page.changed);
+                self.keep_changes(token, &changes);
             }
             Err(NextcloudError::Gone) => self.gone(token),
             Err(e) => {

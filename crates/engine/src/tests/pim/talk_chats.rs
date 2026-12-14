@@ -526,3 +526,54 @@ fn own_messages_are_not_announced_when_the_id_is_not_the_login() {
     assert_eq!(s.talk_user("sample"), Some("5f3a9c"));
     done(s);
 }
+
+fn open_with(name: &str, ids: std::ops::RangeInclusive<i64>) -> Session {
+    let mut s = started(name);
+    open(&mut s, "r2");
+    let all: Vec<ChatMessage> = ids.map(|i| message("r2", i, user("bob", "Bob"))).collect();
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r2".into(), messages: all, older: false, more_before: false }));
+    s
+}
+
+fn changed(s: &mut Session, room: &str, messages: Vec<ChatMessage>) {
+    s.apply(event(talk::Event::Changed { account: "sample".into(), room: room.into(), messages }));
+}
+
+fn window_ids(s: &Session) -> Vec<String> {
+    s.talk_chats.window.iter().map(|m| m.id.clone()).collect()
+}
+
+#[test]
+fn a_change_never_inserts_a_message_in_the_window() {
+    let mut s = open_with("talk-changed-1", 10..=12);
+    let reacted = ChatMessage {
+        reactions: vec![quatrelle_model::pim::teams::Reaction { emoji: "\u{1F44D}".into(), count: 1, ..Default::default() }],
+        ..message("r2", 3, user("bob", "Bob"))
+    };
+    // A message the window doesn't have: not inserted, not even the oldest or the newest.
+    changed(&mut s, "r2", vec![reacted.clone(), message("r2", 99, user("bob", "Bob"))]);
+    assert_eq!(window_ids(&s), ["10", "11", "12"]);
+    // Another room's, a number that is none: passed over.
+    changed(&mut s, "r1", vec![message("r1", 11, user("bob", "Bob"))]);
+    changed(&mut s, "r2", vec![message("r1", 11, user("bob", "Bob")), ChatMessage { id: String::new(), ..reacted }]);
+    assert_eq!(window_ids(&s), ["10", "11", "12"]);
+    assert!(s.talk_chats.window.iter().all(|m| m.reactions.is_empty()));
+    done(s);
+}
+
+#[test]
+fn an_edit_elsewhere_replaces_the_text_in_the_window() {
+    let mut s = open_with("talk-changed-2", 10..=12);
+    let mut edited = message("r2", 11, user("bob", "Bob"));
+    edited.body = ChatText { blocks: vec![Block { runs: vec![Run { text: "Lunch at one?".into(), ..Run::default() }], ..Block::default() }] };
+    edited.edited = Some(NOW * 1000 + 500);
+    changed(&mut s, "r2", vec![edited]);
+    assert_eq!(window_ids(&s), ["10", "11", "12"]);
+    let at = |s: &Session, id: &str| s.talk_chats.window.iter().find(|m| m.id == id).map(|m| (m.body.plain(), m.edited.is_some()));
+    assert_eq!(at(&s, "11"), Some(("Lunch at one?".to_string(), true)));
+    assert_eq!(at(&s, "10"), Some(("Lunch at noon?".to_string(), false)));
+    // A room not on screen takes nothing.
+    changed(&mut s, "r1", vec![message("r1", 11, user("bob", "Bob"))]);
+    assert_eq!(window_ids(&s), ["10", "11", "12"]);
+    done(s);
+}
