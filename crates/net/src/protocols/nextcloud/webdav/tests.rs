@@ -372,3 +372,19 @@ fn an_unusable_user_id_falls_back_to_the_login() {
         assert!(server.calls().last().is_some_and(|c| c.target.starts_with("/remote.php/dav/files/ana/")));
     }
 }
+
+#[test]
+fn a_dot_user_id_is_refused() {
+    for bad in [".", ".."] {
+        let server = fake_nextcloud::serve(Data::default());
+        let body = serde_json::json!({"ocs": {"meta": {"status": "ok", "statuscode": 200}, "data": {"id": bad}}});
+        server.data.lock().unwrap().next.push_back((200, body.to_string()));
+        let n = signed_in(&server.base);
+        assert!(n.user_id().is_err(), "{bad:?}");
+        // No id known: nothing climbs the path, the files are asked for under the login.
+        let _ = n.dav_exists("/Talk");
+        let calls = server.calls();
+        assert!(calls.iter().all(|c| !c.target.contains("/files/..") && !c.target.contains("/files/./")), "{calls:?}");
+        assert!(calls.last().is_some_and(|c| c.target.starts_with("/remote.php/dav/files/ana/")));
+    }
+}

@@ -457,7 +457,7 @@ fn refusal(r: &Response) -> NextcloudError {
 /// A user id of the server's, when it can be put in a path and shown: see [`Nextcloud::user_id`].
 fn usable_user_id(id: Option<&Value>) -> Option<String> {
     let id = id?.as_str()?;
-    let ok = !id.is_empty() && id.chars().count() <= MAX_LOGIN && !id.chars().any(|c| c.is_control() || c == '/');
+    let ok = !id.is_empty() && id != "." && id != ".." && id.chars().count() <= MAX_LOGIN && !id.chars().any(|c| c.is_control() || c == '/');
     ok.then(|| id.to_string())
 }
 
