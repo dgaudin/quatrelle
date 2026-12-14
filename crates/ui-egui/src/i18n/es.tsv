@@ -3556,3 +3556,285 @@ kind	Home	Particular
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	El 401 del servidor no ofrece ni Negotiate ni NTLM: esta cuenta no puede iniciar sesión así.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Solo consulta, sin enviar credenciales: lo que encuentre se muestra aquí y solo se adopta con «Usar estos».
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Uno de estos controladores está fuera del dominio del realm o en un puerto inusual: compruébelo antes de guardar.
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	Botón propio del mensaje en la lista
+	Add account	Agregar cuenta
+	Add message files to a folder	Agregar archivos de mensaje a una carpeta
+	Add sender to contacts	Agregar el remitente a los contactos
+	Address book to open with	Libreta de direcciones al abrir
+	All inboxes	Todas las bandejas de entrada
+	Answer an invitation	Responder a una invitación
+	Answer the invitation	Responder a la invitación
+	Arrange notes	Organizar las notas
+	Ask for read receipts	Pedir confirmaciones de lectura
+	Can it be encrypted?	¿Se puede cifrar?
+	Check account settings	Comprobar la configuración de la cuenta
+	Close shared calendar	Cerrar calendario compartido
+	Close the message source	Cerrar el código fuente del mensaje
+	Close the message window	Cerrar la ventana del mensaje
+	Collapse or expand in the folder pane	Contraer o expandir en el panel de carpetas
+	Collapse or expand the folder open	Contraer o expandir la carpeta abierta
+	Commands agents run without asking	Comandos que los agentes ejecutan sin preguntar
+	Connect through Microsoft Graph	Conectarse a través de Microsoft Graph
+	Customize Search Folder	Personalizar carpeta de búsqueda
+	Day, week or month	Día, semana o mes
+	Delete Quick Step	Eliminar paso rápido
+	Delete category	Eliminar categoría
+	Delete contact	Eliminar contacto
+	Delete event	Eliminar evento
+	Delete note	Eliminar nota
+	Delete rule	Eliminar regla
+	Delete task	Eliminar tarea
+	Delete template	Eliminar plantilla
+	Desktop notifications	Notificaciones de escritorio
+	Do a Quick Step	Ejecutar un paso rápido
+	Don't show pictures from this sender	No mostrar imágenes de este remitente
+	Edit a junk list	Editar una lista de correo no deseado
+	Edit draft	Editar borrador
+	Edit event	Editar evento
+	Edit message	Editar mensaje
+	Edit note	Editar nota
+	Edit queued message	Editar mensaje en espera
+	Edit task	Editar tarea
+	Empty folder	Vaciar carpeta
+	Events	Eventos
+	Find server settings	Buscar la configuración del servidor
+	Focused / Other	Prioritarios / Otros
+	Forget someone's key	Olvidar la clave de alguien
+	Go to a date	Ir a una fecha
+	Ignore conversation	Ignorar la conversación
+	Import key	Importar clave
+	Import someone's key	Importar la clave de alguien
+	Insert picture	Insertar imagen
+	Insert template	Insertar plantilla
+	Junk Email options	Opciones de correo no deseado
+	Keep the messages being written	Conservar los mensajes que se están escribiendo
+	List messages	Listar mensajes
+	Mark as read when opened	Marcar como leído al abrir
+	Messages being written	Mensajes que se están escribiendo
+	Months in the side pane	Meses en el panel lateral
+	Move account	Mover cuenta
+	Move event	Mover evento
+	Move mailbox	Mover buzón
+	Move to Focused	Mover a Prioritarios
+	Move to Other	Mover a Otros
+	New messages in their own window	Mensajes nuevos en su propia ventana
+	Next folder	Carpeta siguiente
+	Next unread message	Siguiente mensaje no leído
+	Online only	Solo en línea
+	Open Search Folder	Abrir carpeta de búsqueda
+	Open message	Abrir mensaje
+	Open shared calendar	Abrir calendario compartido
+	OpenPGP keys	Claves OpenPGP
+	OpenPGP options	Opciones de OpenPGP
+	People's OpenPGP keys	Claves OpenPGP de las personas
+	Picture size	Tamaño de la imagen
+	Pin / Unpin	Anclar / Desanclar
+	Plain text / Formatted	Texto sin formato / Con formato
+	Preview attachment	Vista previa del archivo adjunto
+	Previous folder	Carpeta anterior
+	Previous unread message	Mensaje no leído anterior
+	Quick Step 1	Paso rápido 1
+	Quick Step 2	Paso rápido 2
+	Quick Step 3	Paso rápido 3
+	Quick Step 4	Paso rápido 4
+	Quick Step 5	Paso rápido 5
+	Quick Step 6	Paso rápido 6
+	Quick Step 7	Paso rápido 7
+	Quick Step 8	Paso rápido 8
+	Quick Step 9	Paso rápido 9
+	Quick Steps	Pasos rápidos
+	Read / Unread	Leído / No leído
+	Read message	Leer mensaje
+	Reading pane options	Opciones del panel de lectura
+	Refresh subscribed calendars	Actualizar calendarios suscritos
+	Remember a search	Recordar una búsqueda
+	Reminders	Avisos
+	Remove OpenPGP key	Quitar clave OpenPGP
+	Remove a subscribed calendar	Quitar un calendario suscrito
+	Remove attachment	Quitar archivo adjunto
+	Remove certificate	Quitar certificado
+	Replace rules	Reemplazar las reglas
+	Replies and forwards in their own window	Respuestas y reenvíos en su propia ventana
+	Run rules now	Ejecutar reglas ahora
+	Save all attachments	Guardar todos los datos adjuntos
+	Save as PDF	Guardar como PDF
+	Save attachment	Guardar archivo adjunto
+	Save template	Guardar plantilla
+	Scroll the message down	Desplazar el mensaje hacia abajo
+	Scroll the message up	Desplazar el mensaje hacia arriba
+	Search the calendar	Buscar en el calendario
+	Search the directory	Buscar en el directorio
+	Select to here	Seleccionar hasta aquí
+	Show Favorites	Mostrar Favoritos
+	Show HTML formatted	Mostrar HTML con formato
+	Show as conversations	Mostrar como conversaciones
+	Show more from the server	Mostrar más del servidor
+	Show or hide a calendar	Mostrar u ocultar un calendario
+	Show pictures from a sender	Mostrar imágenes de un remitente
+	Sign in with the browser	Iniciar sesión con el navegador
+	Sign or encrypt new messages	Firmar o cifrar los mensajes nuevos
+	Suggest recipients	Sugerir destinatarios
+	Switch to a message being written	Cambiar a un mensaje que se está escribiendo
+	Turn automatic replies on or off	Activar o desactivar las respuestas automáticas
+	Unsnooze	Dejar de posponer
+	Update the calendar	Actualizar el calendario
+	Use this certificate	Usar este certificado
+	Write to a mailto: link	Escribir a un vínculo mailto:
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	Firmar y cifrar
+	A page down	Una página abajo
+	A page up	Una página arriba
+	Certificates	Certificados
+	Collapse all groups	Contraer todos los grupos
+	First message	Primer mensaje
+	Flag / Unflag	Marcar / Quitar marca
+	Keyboard shortcuts	Métodos abreviados de teclado
+	Larger text	Texto más grande
+	Last message	Último mensaje
+	New data file	Nuevo archivo de datos
+	Open a mail file	Abrir un archivo de correo
+	Select a page down	Seleccionar una página abajo
+	Select a page up	Seleccionar una página arriba
+	Select the next message too	Seleccionar también el mensaje siguiente
+	Select the previous message too	Seleccionar también el mensaje anterior
+	Select to the first message	Seleccionar hasta el primer mensaje
+	Select to the last message	Seleccionar hasta el último mensaje
+	Smaller text	Texto más pequeño
+	Text at its own size	Texto a su tamaño normal
+	A saved file removed	Se eliminó un archivo guardado
+	Accept an invitation	Aceptar una invitación
+	Accept the rules as they are	Aceptar las reglas tal como son
+	Add a calendar or contacts file	Añadir un archivo de calendario o contactos
+	Add a word to the dictionary	Añadir una palabra al diccionario
+	Add the ready-made Quick Steps	Añadir los Quick Steps predefinidos
+	Allow another server	Permitir otro servidor
+	Always show a conversation's messages	Mostrar siempre los mensajes de una conversación
+	Answer the call	Contestar la llamada
+	Apply a view	Aplicar una vista
+	Search on	Buscar en
+	Send a message	Enviar un mensaje
+	Send again	Enviar de nuevo
+	Send calendar by mail	Enviar el calendario por correo
+	Share a file	Compartir un archivo
+	Show a picture	Mostrar una imagen
+	Show new mail	Mostrar el correo nuevo
+	Show or hide a column of the list's table	Mostrar u ocultar una columna de la tabla de la lista
+	Sign in to Nextcloud with a password	Iniciar sesión en Nextcloud con una contraseña
+	Sign in to Teams	Iniciar sesión en Teams
+	Sign out of Nextcloud	Cerrar sesión en Nextcloud
+	Sign out of Webex	Cerrar sesión en Webex
+	Spot scams in external mail	Detectar estafas en el correo externo
+	Start a conversation	Iniciar una conversación
+	Stop signing in to Nextcloud	Dejar de iniciar sesión en Nextcloud
+	Suggest people	Sugerir personas
+	Suggest where it goes	Sugerir dónde va
+	Take back a trusted sender	Quitar un remitente de confianza
+	Talk meeting	Reunión de Talk
+	Task groups	Grupos de tareas
+	Tasks due by day	Tareas por día de vencimiento
+	Teams meeting	Reunión de Teams
+	Teams settings	Configuración de Teams
+	The fraud watch's findings (bank account numbers, vanished messages)	Los hallazgos de la vigilancia de fraude (números de cuenta bancaria, mensajes desaparecidos)
+	The rule watch's audit journal	El diario de auditoría de la vigilancia de reglas
+	To-Do bar parts' heights	Alturas de las partes de la barra de tareas pendientes
+	Trusted domains of the account	Dominios de confianza de la cuenta
+	Try the scam check on examples	Probar la comprobación de estafas con ejemplos
+	Turn a server rule on or off	Activar o desactivar una regla del servidor
+	Update Talk meeting	Actualizar reunión de Talk
+	Update Webex meeting	Actualizar reunión de Webex
+	Use the rewritten text	Usar el texto reescrito
+	Vote	Votar
+	Watch the server's rules for signs of a compromised mailbox	Vigilar las reglas del servidor en busca de señales de una cuenta comprometida
+	Webex meeting	Reunión de Webex
+	Webex settings	Configuración de Webex
+	What the scam check found	Lo que encontró la comprobación de estafas
+	What the server says about the recipients	Lo que el servidor dice sobre los destinatarios
+	Archive old mail	Archivar el correo antiguo
+	Attach item	Adjuntar un elemento
+	Audit the server's mail rules	Auditar las reglas de correo del servidor
+	Bring back to the list	Volver a la lista
+	Browser for Teams meetings	Navegador para reuniones de Teams
+	Browser profile for Teams meetings	Perfil de navegador para reuniones de Teams
+	Calendar color	Color del calendario
+	Change a server rule	Cambiar una regla del servidor
+	Change folder permissions	Cambiar los permisos de la carpeta
+	Choose who a name means	Elegir a quién se refiere un nombre
+	Close another mailbox	Cerrar otro buzón
+	Close folder permissions	Cerrar los permisos de la carpeta
+	Close shared contacts	Cerrar los contactos compartidos
+	Close shared tasks	Cerrar las tareas compartidas
+	Close the deleted items	Cerrar los elementos eliminados
+	Collapse group	Contraer el grupo
+	Column order	Orden de las columnas
+	Confirm someone's key	Confirmar la clave de alguien
+	Contact picture	Foto del contacto
+	Decline an invitation	Rechazar una invitación
+	Delete Talk meeting	Eliminar reunión de Talk
+	Delete Webex meeting	Eliminar reunión de Webex
+	Delete a message	Eliminar un mensaje
+	Delete a message going out	Eliminar un mensaje en envío
+	Delete a view	Eliminar una vista
+	Delete for good	Eliminar definitivamente
+	Delete the copy set aside	Eliminar la copia reservada
+	Don't allow another server	No permitir otro servidor
+	Edit a message	Editar un mensaje
+	Envelope in the notification area	Sobre en el área de notificación
+	Expand a list	Expandir una lista
+	Expand or collapse the list's headings	Expandir o contraer los encabezados de la lista
+	Fold or unfold a calendar group	Plegar o desplegar un grupo de calendarios
+	Hide the not-synced notice	Ocultar el aviso de no sincronizado
+	Ignore the call	Ignorar la llamada
+	Keep running in the notification area	Seguir ejecutándose en el área de notificación
+	Link Settings	Vincular la configuración
+	List a folder of Nextcloud	Listar una carpeta de Nextcloud
+	List the models	Listar los modelos
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	Correo, calendario, personas, tareas, notas, conversaciones o Talk
+	Mention someone in the text	Mencionar a alguien en el texto
+	Message list layout	Diseño de la lista de mensajes
+	Move a calendar to a group	Mover un calendario a un grupo
+	Move calendar group	Mover grupo de calendarios
+	Move task	Mover una tarea
+	Move to another address book	Mover a otra libreta de direcciones
+	New mail notification sound	Sonido de notificación de correo nuevo
+	Next conversation	Siguiente conversación
+	Older messages	Mensajes más antiguos
+	Open a conversation	Abrir una conversación
+	Open a shared file	Abrir un archivo compartido
+	Open an attached email	Abrir un correo adjunto
+	Open or save a shared file	Abrir o guardar un archivo compartido
+	People shown	Personas mostradas
+	People to mention	Personas a mencionar
+	People's view	Vista de personas
+	Previous conversation	Conversación anterior
+	Purge deleted items	Purgar los elementos eliminados
+	React to a message	Reaccionar a un mensaje
+	Read a message's policies	Leer las políticas de un mensaje
+	Nextcloud server	Servidor de Nextcloud
+	Read more deleted items	Leer más elementos eliminados
+	Read the Inbox's hidden rule items (experimental)	Leer los elementos de reglas ocultos de la bandeja de entrada (experimental)
+	Read the permissions again	Volver a leer los permisos
+	Remember the folder	Recordar la carpeta
+	Remove a link	Quitar un enlace
+	Remove a server rule	Quitar una regla del servidor
+	Remove a word from the dictionary	Quitar una palabra del diccionario
+	Remove an allowed server	Quitar un servidor permitido
+	Rename a view	Cambiar el nombre de una vista
+	Reopen the sign-in page	Volver a abrir la página de inicio de sesión
+	Replace a stretch of the message	Reemplazar una parte del mensaje
+	Restore deleted items	Restaurar los elementos eliminados
+	Run a server rule now	Ejecutar una regla del servidor ahora
+	Save a backup	Guardar una copia de seguridad
+	Save a file of a contact	Guardar un archivo de un contacto
+	Save a file of an appointment	Guardar un archivo de una cita
+	Save as email (.eml)	Guardar como correo (.eml)
+	Save current view as a new view	Guardar la vista actual como una vista nueva
+	Save my public key	Guardar mi clave pública
+	Save calendar as PDF	Guardar calendario como PDF
+	Save contact as PDF	Guardar contacto como PDF
+	Save event as PDF	Guardar evento como PDF
+	Save people as PDF	Guardar personas como PDF
+	Save task as PDF	Guardar tarea como PDF
+	Save tasks as PDF	Guardar tareas como PDF

@@ -61,7 +61,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_smime_defaults(&account, p::bool(v, "sign"), p::bool(v, "encrypt"), p::bool(v, "keepSubject"))
         })
         .params(r#"{"sign"?: bool, "encrypt"?: bool, "keepSubject"?: bool (encrypted mail shows its subject on the way, not "[...]"), "account"?: string}"#).asks(),
-        CommandSpec::new("compose.security", "Sign and Encrypt", "Message › Options", |s, v| {
+        CommandSpec::new("compose.security", "Sign and encrypt", "Message › Options", |s, v| {
             let c = s.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
             let (smime, pgp) = (s.identity(&c.account).is_some(), s.pgp_active(&c.account));
             let wants = p::bool(v, "sign") == Some(true) || p::bool(v, "encrypt") == Some(true);

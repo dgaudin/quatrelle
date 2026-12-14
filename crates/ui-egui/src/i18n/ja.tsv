@@ -3553,3 +3553,285 @@ kind	Home	自宅
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	サーバーの 401 は Negotiate も NTLM も提示しません: このアカウントはこの設定ではサインインできません。
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	検索するだけで認証情報は送信しません。見つかったものはここに表示され、「これを使用」でのみ採用されます。
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	これらのコントローラーのいずれかがレルムのドメイン外、または通常と異なるポートにあります。保存する前に確認してください。
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	一覧の各メッセージのボタン
+	Add account	アカウントを追加
+	Add message files to a folder	メッセージ ファイルをフォルダーに追加
+	Add sender to contacts	差出人を連絡先に追加
+	Address book to open with	開くときのアドレス帳
+	All inboxes	すべての受信トレイ
+	Answer an invitation	招待に返信
+	Answer the invitation	この招待に返信
+	Arrange notes	メモを並べ替え
+	Ask for read receipts	開封確認を要求
+	Can it be encrypted?	暗号化できるかどうか
+	Check account settings	アカウント設定を確認
+	Close shared calendar	共有の予定表を閉じる
+	Close the message source	メッセージのソースを閉じる
+	Close the message window	メッセージ ウィンドウを閉じる
+	Collapse or expand in the folder pane	フォルダー ウィンドウで折りたたみまたは展開
+	Collapse or expand the folder open	開いているフォルダーを折りたたみまたは展開
+	Commands agents run without asking	エージェントが確認なしで実行するコマンド
+	Connect through Microsoft Graph	Microsoft Graph で接続
+	Customize Search Folder	検索フォルダーのカスタマイズ
+	Day, week or month	日、週、月
+	Delete Quick Step	クイック操作の削除
+	Delete category	分類の削除
+	Delete contact	連絡先を削除
+	Delete event	予定を削除
+	Delete note	メモを削除
+	Delete rule	ルールを削除
+	Delete task	タスクを削除
+	Delete template	テンプレートの削除
+	Desktop notifications	デスクトップ通知
+	Do a Quick Step	クイック操作を実行
+	Don't show pictures from this sender	この差出人の画像を表示しない
+	Edit a junk list	迷惑メール リストを編集
+	Edit draft	下書きを編集
+	Edit event	予定を編集
+	Edit message	メッセージを編集
+	Edit note	メモを編集
+	Edit queued message	送信待ちのメッセージを編集
+	Edit task	タスクを編集
+	Empty folder	フォルダーを空にする
+	Events	予定
+	Find server settings	サーバー設定を調べる
+	Focused / Other	優先 / その他
+	Forget someone's key	他の人の鍵を消去
+	Go to a date	指定の日付へ移動
+	Ignore conversation	スレッドを無視
+	Import key	鍵を取り込む
+	Import someone's key	他の人の鍵を取り込む
+	Insert picture	画像を挿入
+	Insert template	テンプレートを挿入
+	Junk Email options	迷惑メールのオプション
+	Keep the messages being written	作成中のメッセージを残す
+	List messages	メッセージを一覧表示
+	Mark as read when opened	開いたメッセージを既読にする
+	Messages being written	作成中のメッセージ
+	Months in the side pane	サイド ウィンドウに表示する月数
+	Move account	アカウントを移動
+	Move event	予定を移動
+	Move mailbox	メールボックスを移動
+	Move to Focused	[優先] に移動
+	Move to Other	[その他] に移動
+	New messages in their own window	新しいメッセージを別のウィンドウで開く
+	Next folder	次のフォルダー
+	Next unread message	次の未読メッセージ
+	Online only	オンラインのみ
+	Open Search Folder	検索フォルダーを開く
+	Open message	メッセージを開く
+	Open shared calendar	共有の予定表を開く
+	OpenPGP keys	OpenPGP 鍵
+	OpenPGP options	OpenPGP のオプション
+	People's OpenPGP keys	他の人の OpenPGP 鍵
+	Picture size	画像のサイズ
+	Pin / Unpin	ピン留め / ピン留めを外す
+	Plain text / Formatted	プレーン テキスト / 書式あり
+	Preview attachment	添付ファイルをプレビュー
+	Previous folder	前のフォルダー
+	Previous unread message	前の未読メッセージ
+	Quick Step 1	クイック操作 1
+	Quick Step 2	クイック操作 2
+	Quick Step 3	クイック操作 3
+	Quick Step 4	クイック操作 4
+	Quick Step 5	クイック操作 5
+	Quick Step 6	クイック操作 6
+	Quick Step 7	クイック操作 7
+	Quick Step 8	クイック操作 8
+	Quick Step 9	クイック操作 9
+	Quick Steps	クイック操作
+	Read / Unread	既読 / 未読
+	Read message	メッセージを読む
+	Reading pane options	閲覧ウィンドウのオプション
+	Refresh subscribed calendars	購読しているカレンダーを更新
+	Remember a search	検索を記憶
+	Reminders	アラーム
+	Remove OpenPGP key	OpenPGP 鍵を削除
+	Remove a subscribed calendar	購読しているカレンダーを削除
+	Remove attachment	添付ファイルを削除
+	Remove certificate	証明書を削除
+	Replace rules	ルールを置き換え
+	Replies and forwards in their own window	返信と転送を別のウィンドウで開く
+	Run rules now	今すぐルールを実行
+	Save all attachments	すべての添付ファイルを保存
+	Save as PDF	PDF として保存
+	Save attachment	添付ファイルを保存
+	Save template	テンプレートを保存
+	Scroll the message down	メッセージを下にスクロール
+	Scroll the message up	メッセージを上にスクロール
+	Search the calendar	予定表を検索
+	Search the directory	ディレクトリを検索
+	Select to here	ここまで選択
+	Show Favorites	お気に入りを表示
+	Show HTML formatted	HTML を書式付きで表示
+	Show as conversations	スレッドとして表示
+	Show more from the server	サーバーからさらに表示
+	Show or hide a calendar	予定表を表示または非表示
+	Show pictures from a sender	差出人の画像を表示
+	Sign in with the browser	ブラウザーでサインイン
+	Sign or encrypt new messages	新しいメッセージに署名または暗号化
+	Suggest recipients	宛先の候補を表示
+	Switch to a message being written	作成中のメッセージに切り替え
+	Turn automatic replies on or off	自動応答をオンまたはオフ
+	Unsnooze	再通知を解除
+	Update the calendar	予定表を更新
+	Use this certificate	この証明書を使う
+	Write to a mailto: link	mailto: リンクからメールを作成
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	署名と暗号化
+	A page down	1 ページ下へ
+	A page up	1 ページ上へ
+	Certificates	証明書
+	Collapse all groups	すべてのグループを折りたたむ
+	First message	最初のメッセージ
+	Flag / Unflag	フラグを設定/解除
+	Keyboard shortcuts	キーボード ショートカット
+	Larger text	文字を大きく
+	Last message	最後のメッセージ
+	New data file	新しいデータ ファイル
+	Open a mail file	メール ファイルを開く
+	Select a page down	1 ページ下まで選択
+	Select a page up	1 ページ上まで選択
+	Select the next message too	次のメッセージも選択
+	Select the previous message too	前のメッセージも選択
+	Select to the first message	最初のメッセージまで選択
+	Select to the last message	最後のメッセージまで選択
+	Smaller text	文字を小さく
+	Text at its own size	文字を元のサイズに
+	A saved file removed	保存されたファイルを削除しました
+	Accept an invitation	招待を承諾する
+	Accept the rules as they are	ルールにそのまま同意する
+	Add a calendar or contacts file	カレンダーまたは連絡先のファイルを追加
+	Add a word to the dictionary	辞書に単語を追加
+	Add the ready-made Quick Steps	用意されたクイックステップを追加
+	Allow another server	別のサーバーを許可する
+	Always show a conversation's messages	会話のメッセージを常に表示する
+	Answer the call	通話に応答する
+	Apply a view	ビューを適用する
+	Search on	検索する場所
+	Send a message	メッセージを送信する
+	Send again	もう一度送信する
+	Send calendar by mail	カレンダーをメールで送信する
+	Share a file	ファイルを共有する
+	Show a picture	画像を表示する
+	Show new mail	新着メールを表示する
+	Show or hide a column of the list's table	リストの表の列を表示または非表示にする
+	Sign in to Nextcloud with a password	Nextcloud にパスワードでサインインする
+	Sign in to Teams	Teams にサインインする
+	Sign out of Nextcloud	Nextcloud からサインアウトする
+	Sign out of Webex	Webex からサインアウトする
+	Spot scams in external mail	外部メールの詐欺を見つける
+	Start a conversation	会話を始める
+	Stop signing in to Nextcloud	Nextcloud へのサインインをやめる
+	Suggest people	連絡先を提案する
+	Suggest where it goes	どこに入れるか提案する
+	Take back a trusted sender	信頼する送信者を取り消す
+	Talk meeting	Talk ミーティング
+	Task groups	タスクグループ
+	Tasks due by day	期日別タスク
+	Teams meeting	Teams 会議
+	Teams settings	Teams の設定
+	The fraud watch's findings (bank account numbers, vanished messages)	詐骗监控发现的结果（银行账号、消失的邮件）
+	The rule watch's audit journal	ルール監視の監査ジャーナル
+	To-Do bar parts' heights	To-Do バーの各部分の高さ
+	Trusted domains of the account	アカウントの信頼済みドメイン
+	Try the scam check on examples	例で詐欺チェックを試す
+	Turn a server rule on or off	サーバーのルールをオン/オフにする
+	Update Talk meeting	Talk ミーティングを更新する
+	Update Webex meeting	Webex 会議を更新する
+	Use the rewritten text	書き換えたテキストを使う
+	Vote	投票する
+	Watch the server's rules for signs of a compromised mailbox	侵害されたメールボックスの兆候をサーバーのルールで監視する
+	Webex meeting	Webex 会議
+	Webex settings	Webex の設定
+	What the scam check found	詐欺チェックで見つかったもの
+	What the server says about the recipients	サーバーが受信者について言うこと
+	Archive old mail	古いメールをアーカイブする
+	Attach item	アイテムを添付する
+	Audit the server's mail rules	サーバーのメールルールを監査する
+	Bring back to the list	リストに戻す
+	Browser for Teams meetings	Teams 会議用ブラウザー
+	Browser profile for Teams meetings	Teams 会議用ブラウザープロファイル
+	Calendar color	カレンダーの色
+	Change a server rule	サーバーのルールを変更する
+	Change folder permissions	フォルダーの権限を変更する
+	Choose who a name means	名前が誰を指すか選ぶ
+	Close another mailbox	別のメールボックスを閉じる
+	Close folder permissions	フォルダーの権限を閉じる
+	Close shared contacts	共有連絡先を閉じる
+	Close shared tasks	共有タスクを閉じる
+	Close the deleted items	削除済みアイテムを閉じる
+	Collapse group	グループを折りたたむ
+	Column order	列の順序
+	Confirm someone's key	誰かの鍵を確認する
+	Contact picture	連絡先の写真
+	Decline an invitation	招待を辞退する
+	Delete Talk meeting	Talk ミーティングを削除する
+	Delete Webex meeting	Webex 会議を削除する
+	Delete a message	メッセージを削除する
+	Delete a message going out	送信中のメッセージを削除する
+	Delete a view	ビューを削除する
+	Delete for good	完全に削除する
+	Delete the copy set aside	取っておいたコピーを削除する
+	Don't allow another server	別のサーバーを許可しない
+	Edit a message	メッセージを編集する
+	Envelope in the notification area	通知領域に封筒
+	Expand a list	リストを展開する
+	Expand or collapse the list's headings	リストの見出しを展開または折りたたむ
+	Fold or unfold a calendar group	カレンダーグループを折りたたむ/展開する
+	Hide the not-synced notice	同期されていないことの通知を非表示にする
+	Ignore the call	通話を無視する
+	Keep running in the notification area	通知領域で実行を続ける
+	Link Settings	設定をリンクする
+	List a folder of Nextcloud	Nextcloud のフォルダーを一覧表示する
+	List the models	モデルを一覧表示する
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	メール、カレンダー、連絡先、タスク、メモ、会話、Talk
+	Mention someone in the text	テキストで誰かにメンションする
+	Message list layout	メッセージ一覧のレイアウト
+	Move a calendar to a group	カレンダーをグループに移動する
+	Move calendar group	カレンダーグループを移動する
+	Move task	タスクを移動する
+	Move to another address book	別のアドレス帳に移動する
+	New mail notification sound	新着メールの通知音
+	Next conversation	次の会話
+	Older messages	古いメッセージ
+	Open a conversation	会話を開く
+	Open a shared file	共有ファイルを開く
+	Open an attached email	添付メールを開く
+	Open or save a shared file	共有ファイルを開くか保存する
+	People shown	表示する連絡先
+	People to mention	メンションする連絡先
+	People's view	連絡先ビュー
+	Previous conversation	前の会話
+	Purge deleted items	削除済みアイテムを完全に削除する
+	React to a message	メッセージにリアクションする
+	Read a message's policies	メッセージのポリシーを読む
+	Nextcloud server	Nextcloud サーバー
+	Read more deleted items	削除済みアイテムをもっと読む
+	Read the Inbox's hidden rule items (experimental)	受信トレイの非表示ルール項目を読む（実験的）
+	Read the permissions again	権限をもう一度読む
+	Remember the folder	フォルダーを記憶する
+	Remove a link	リンクを削除する
+	Remove a server rule	サーバーのルールを削除する
+	Remove a word from the dictionary	辞書から単語を削除する
+	Remove an allowed server	許可されたサーバーを削除する
+	Rename a view	ビューの名前を変更する
+	Reopen the sign-in page	サインイン ページを開き直す
+	Replace a stretch of the message	メッセージの一部を置き換える
+	Restore deleted items	削除済みアイテムを復元する
+	Run a server rule now	サーバーのルールを今すぐ実行する
+	Save a backup	バックアップを保存する
+	Save a file of a contact	連絡先のファイルを保存する
+	Save a file of an appointment	約束のファイルを保存する
+	Save as email (.eml)	メールとして保存 (.eml)
+	Save current view as a new view	現在のビューを新しいビューとして保存する
+	Save my public key	自分の公開鍵を保存する
+	Save calendar as PDF	予定表を PDF として保存
+	Save contact as PDF	連絡先を PDF として保存
+	Save event as PDF	予定を PDF として保存
+	Save people as PDF	連絡先一覧を PDF として保存
+	Save task as PDF	タスクを PDF として保存
+	Save tasks as PDF	タスク一覧を PDF として保存

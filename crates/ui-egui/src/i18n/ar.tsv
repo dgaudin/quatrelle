@@ -3561,3 +3561,285 @@ kind	Home	المنزل
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	رد 401 من الخادم لا يعرض لا Negotiate ولا NTLM: لا يمكن لهذا الحساب تسجيل الدخول بهذا الإعداد.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	هو يبحث فقط دون إرسال بيانات اعتماد: ما يجده يُعرض هنا ولا يُعتمد إلا بـ «استخدام هذه».
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	أحد وحدات التحكم هذه خارج نطاق الـ realm أو على منفذ غير معتاد: تحقق منه قبل الحفظ.
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	زر الرسالة الخاص في القائمة
+	Add account	إضافة حساب
+	Add message files to a folder	إضافة ملفات رسائل إلى مجلد
+	Add sender to contacts	إضافة المرسل إلى جهات الاتصال
+	Address book to open with	دفتر العناوين الذي يُفتح أولًا
+	All inboxes	كل علب الوارد
+	Answer an invitation	الرد على دعوة
+	Answer the invitation	الرد على الدعوة
+	Arrange notes	ترتيب الملاحظات
+	Ask for read receipts	طلب إيصالات القراءة
+	Can it be encrypted?	هل يمكن تشفيرها؟
+	Check account settings	التحقق من إعدادات الحساب
+	Close shared calendar	إغلاق التقويم المشترك
+	Close the message source	إغلاق مصدر الرسالة
+	Close the message window	إغلاق نافذة الرسالة
+	Collapse or expand in the folder pane	طي أو توسيع في جزء المجلدات
+	Collapse or expand the folder open	طي المجلد المفتوح أو توسيعه
+	Commands agents run without asking	أوامر يشغّلها الوكلاء دون سؤال
+	Connect through Microsoft Graph	الاتصال عبر Microsoft Graph
+	Customize Search Folder	تخصيص مجلد البحث
+	Day, week or month	يوم أو أسبوع أو شهر
+	Delete Quick Step	حذف الخطوة السريعة
+	Delete category	حذف الفئة
+	Delete contact	حذف جهة الاتصال
+	Delete event	حذف الحدث
+	Delete note	حذف الملاحظة
+	Delete rule	حذف القاعدة
+	Delete task	حذف المهمة
+	Delete template	حذف القالب
+	Desktop notifications	إشعارات سطح المكتب
+	Do a Quick Step	تنفيذ خطوة سريعة
+	Don't show pictures from this sender	عدم عرض الصور من هذا المرسل
+	Edit a junk list	تحرير قائمة البريد العشوائي
+	Edit draft	تحرير المسودة
+	Edit event	تحرير الحدث
+	Edit message	تحرير الرسالة
+	Edit note	تحرير الملاحظة
+	Edit queued message	تحرير رسالة في علبة الصادر
+	Edit task	تحرير المهمة
+	Empty folder	إفراغ المجلد
+	Events	الأحداث
+	Find server settings	البحث عن إعدادات الخادم
+	Focused / Other	المهم / أخرى
+	Forget someone's key	نسيان مفتاح شخص ما
+	Go to a date	الانتقال إلى تاريخ
+	Ignore conversation	تجاهل المحادثة
+	Import key	استيراد مفتاح
+	Import someone's key	استيراد مفتاح شخص ما
+	Insert picture	إدراج صورة
+	Insert template	إدراج قالب
+	Junk Email options	خيارات البريد العشوائي
+	Keep the messages being written	الاحتفاظ بالرسائل قيد الكتابة
+	List messages	سرد الرسائل
+	Mark as read when opened	تعليم كمقروءة عند الفتح
+	Messages being written	الرسائل قيد الكتابة
+	Months in the side pane	الأشهر في الجزء الجانبي
+	Move account	نقل الحساب
+	Move event	نقل الحدث
+	Move mailbox	نقل صندوق البريد
+	Move to Focused	النقل إلى البريد الأهم
+	Move to Other	النقل إلى أخرى
+	New messages in their own window	الرسائل الجديدة في نافذة مستقلة
+	Next folder	المجلد التالي
+	Next unread message	الرسالة غير المقروءة التالية
+	Online only	عبر الإنترنت فقط
+	Open Search Folder	فتح مجلد البحث
+	Open message	فتح الرسالة
+	Open shared calendar	فتح تقويم مشترك
+	OpenPGP keys	مفاتيح OpenPGP
+	OpenPGP options	خيارات OpenPGP
+	People's OpenPGP keys	مفاتيح OpenPGP للأشخاص
+	Picture size	حجم الصورة
+	Pin / Unpin	تثبيت / إلغاء التثبيت
+	Plain text / Formatted	نص عادي / منسّق
+	Preview attachment	معاينة المرفق
+	Previous folder	المجلد السابق
+	Previous unread message	الرسالة غير المقروءة السابقة
+	Quick Step 1	خطوة سريعة 1
+	Quick Step 2	خطوة سريعة 2
+	Quick Step 3	خطوة سريعة 3
+	Quick Step 4	خطوة سريعة 4
+	Quick Step 5	خطوة سريعة 5
+	Quick Step 6	خطوة سريعة 6
+	Quick Step 7	خطوة سريعة 7
+	Quick Step 8	خطوة سريعة 8
+	Quick Step 9	خطوة سريعة 9
+	Quick Steps	الخطوات السريعة
+	Read / Unread	مقروء / غير مقروء
+	Read message	قراءة الرسالة
+	Reading pane options	خيارات جزء القراءة
+	Refresh subscribed calendars	تحديث التقويمات المشترَك فيها
+	Remember a search	تذكّر البحث
+	Reminders	التذكيرات
+	Remove OpenPGP key	إزالة مفتاح OpenPGP
+	Remove a subscribed calendar	إزالة تقويم مشترَك فيه
+	Remove attachment	إزالة المرفق
+	Remove certificate	إزالة الشهادة
+	Replace rules	استبدال القواعد
+	Replies and forwards in their own window	الردود وإعادة التوجيه في نافذة خاصة بها
+	Run rules now	تشغيل القواعد الآن
+	Save all attachments	حفظ كل المرفقات
+	Save as PDF	حفظ كملف PDF
+	Save attachment	حفظ المرفق
+	Save template	حفظ القالب
+	Scroll the message down	تمرير الرسالة لأسفل
+	Scroll the message up	تمرير الرسالة لأعلى
+	Search the calendar	البحث في التقويم
+	Search the directory	البحث في الدليل
+	Select to here	التحديد حتى هنا
+	Show Favorites	إظهار المفضلة
+	Show HTML formatted	عرض HTML منسّقًا
+	Show as conversations	العرض كمحادثات
+	Show more from the server	عرض المزيد من الخادم
+	Show or hide a calendar	إظهار تقويم أو إخفاؤه
+	Show pictures from a sender	عرض الصور من مرسل
+	Sign in with the browser	تسجيل الدخول باستخدام المتصفح
+	Sign or encrypt new messages	توقيع الرسائل الجديدة أو تشفيرها
+	Suggest recipients	اقتراح المستلمين
+	Switch to a message being written	التبديل إلى رسالة قيد الكتابة
+	Turn automatic replies on or off	تشغيل الردود التلقائية أو إيقافها
+	Unsnooze	إلغاء التأجيل
+	Update the calendar	تحديث التقويم
+	Use this certificate	استخدام هذه الشهادة
+	Write to a mailto: link	الكتابة إلى ارتباط mailto:
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	التوقيع والتشفير
+	A page down	صفحة إلى الأسفل
+	A page up	صفحة إلى الأعلى
+	Certificates	الشهادات
+	Collapse all groups	طي كل المجموعات
+	First message	الرسالة الأولى
+	Flag / Unflag	وضع علامة / إزالتها
+	Keyboard shortcuts	اختصارات لوحة المفاتيح
+	Larger text	نص أكبر
+	Last message	الرسالة الأخيرة
+	New data file	ملف بيانات جديد
+	Open a mail file	فتح ملف بريد
+	Select a page down	تحديد صفحة إلى الأسفل
+	Select a page up	تحديد صفحة إلى الأعلى
+	Select the next message too	تحديد الرسالة التالية أيضًا
+	Select the previous message too	تحديد الرسالة السابقة أيضًا
+	Select to the first message	التحديد حتى الرسالة الأولى
+	Select to the last message	التحديد حتى الرسالة الأخيرة
+	Smaller text	نص أصغر
+	Text at its own size	النص بحجمه الأصلي
+	A saved file removed	حُذِف ملف محفوظ
+	Accept an invitation	قبول دعوة
+	Accept the rules as they are	قبول القواعد كما هي
+	Add a calendar or contacts file	إضافة ملف تقويم أو جهات اتصال
+	Add a word to the dictionary	إضافة كلمة إلى القاموس
+	Add the ready-made Quick Steps	إضافة Quick Steps الجاهزة للاستخدام
+	Allow another server	السماح بخادم آخر
+	Always show a conversation's messages	إظهار رسائل المحادثة دائمًا
+	Answer the call	الرد على المكالمة
+	Apply a view	تطبيق عرض
+	Search on	البحث في
+	Send a message	إرسال رسالة
+	Send again	إرسال مرة أخرى
+	Send calendar by mail	إرسال التقويم بالبريد
+	Share a file	مشاركة ملف
+	Show a picture	عرض صورة
+	Show new mail	عرض البريد الجديد
+	Show or hide a column of the list's table	إظهار أو إخفاء عمود في جدول القائمة
+	Sign in to Nextcloud with a password	تسجيل الدخول إلى Nextcloud بكلمة مرور
+	Sign in to Teams	تسجيل الدخول إلى Teams
+	Sign out of Nextcloud	تسجيل الخروج من Nextcloud
+	Sign out of Webex	تسجيل الخروج من Webex
+	Spot scams in external mail	الكشف عن الاحتيال في البريد الخارجي
+	Start a conversation	بدء محادثة
+	Stop signing in to Nextcloud	إيقاف تسجيل الدخول إلى Nextcloud
+	Suggest people	اقتراح أشخاص
+	Suggest where it goes	اقتراح أين يذهب
+	Take back a trusted sender	إزالة مرسل موثوق
+	Talk meeting	اجتماع Talk
+	Task groups	مجموعات المهام
+	Tasks due by day	المهام حسب تاريخ الاستحقاق
+	Teams meeting	اجتماع Teams
+	Teams settings	إعدادات Teams
+	The fraud watch's findings (bank account numbers, vanished messages)	نتائج مراقبة الاحتيال (أرقام حسابات بنكية, رسائل مفقودة)
+	The rule watch's audit journal	سجل تدقيق مراقبة القواعد
+	To-Do bar parts' heights	ارتفاعات أجزاء شريط المهام
+	Trusted domains of the account	المجالات الموثوقة للحساب
+	Try the scam check on examples	تجربة فحص الاحتيال على أمثلة
+	Turn a server rule on or off	تشغيل أو إيقاف قاعدة خادم
+	Update Talk meeting	تحديث اجتماع Talk
+	Update Webex meeting	تحديث اجتماع Webex
+	Use the rewritten text	استخدام النص المعاد صياغته
+	Vote	تصويت
+	Watch the server's rules for signs of a compromised mailbox	مراقبة قواعد الخادم بحثًا عن علامات اختراق الحساب
+	Webex meeting	اجتماع Webex
+	Webex settings	إعدادات Webex
+	What the scam check found	ما وجده فحص الاحتيال
+	What the server says about the recipients	ما يقوله الخادم عن المستلمين
+	Archive old mail	أرشفة البريد القديم
+	Attach item	إرفاق عنصر
+	Audit the server's mail rules	تدقيق قواعد بريد الخادم
+	Bring back to the list	العودة إلى القائمة
+	Browser for Teams meetings	متصفح اجتماعات Teams
+	Browser profile for Teams meetings	ملف تعريف المتصفح لاجتماعات Teams
+	Calendar color	لون التقويم
+	Change a server rule	تغيير قاعدة خادم
+	Change folder permissions	تغيير أذونات المجلد
+	Choose who a name means	اختيار من تعنيه الاسم
+	Close another mailbox	إغلاق صندوق بريد آخر
+	Close folder permissions	إغلاق أذونات المجلد
+	Close shared contacts	إغلاق جهات الاتصال المشتركة
+	Close shared tasks	إغلاق المهام المشتركة
+	Close the deleted items	إغلاق العناصر المحذوفة
+	Collapse group	طي المجموعة
+	Column order	ترتيب الأعمدة
+	Confirm someone's key	تأكيد مفتاح شخص ما
+	Contact picture	صورة جهة الاتصال
+	Decline an invitation	رفض دعوة
+	Delete Talk meeting	حذف اجتماع Talk
+	Delete Webex meeting	حذف اجتماع Webex
+	Delete a message	حذف رسالة
+	Delete a message going out	حذف رسالة قيد الإرسال
+	Delete a view	حذف عرض
+	Delete for good	حذف نهائي
+	Delete the copy set aside	حذف النسخة الاحتياطية
+	Don't allow another server	عدم السماح بخادم آخر
+	Edit a message	تحرير رسالة
+	Envelope in the notification area	مغلف في منطقة التنبيهات
+	Expand a list	توسيع قائمة
+	Expand or collapse the list's headings	توسيع أو طي عناوين القائمة
+	Fold or unfold a calendar group	طي أو فرد مجموعة تقويم
+	Hide the not-synced notice	إخفاء إشعار عدم المزامنة
+	Ignore the call	تجاهل المكالمة
+	Keep running in the notification area	الاستمرار في التشغيل في منطقة التنبيهات
+	Link Settings	ربط الإعدادات
+	List a folder of Nextcloud	عرض مجلد في Nextcloud
+	List the models	عرض النماذج
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	البريد، التقويم، الأشخاص، المهام، الملاحظات، المحادثات أو Talk
+	Mention someone in the text	ذكر شخص في النص
+	Message list layout	تخطيط قائمة الرسائل
+	Move a calendar to a group	نقل تقويم إلى مجموعة
+	Move calendar group	نقل مجموعة التقويم
+	Move task	نقل مهمة
+	Move to another address book	نقل إلى دفتر عناوين آخر
+	New mail notification sound	صوت إشعار البريد الجديد
+	Next conversation	المحادثة التالية
+	Older messages	رسائل أقدم
+	Open a conversation	فتح محادثة
+	Open a shared file	فتح ملف مشترك
+	Open an attached email	فتح بريد مرفق
+	Open or save a shared file	فتح أو حفظ ملف مشترك
+	People shown	الأشخاص المعروضون
+	People to mention	الأشخاص للذكر
+	People's view	عرض الأشخاص
+	Previous conversation	المحادثة السابقة
+	Purge deleted items	تفريغ العناصر المحذوفة
+	React to a message	الرد على رسالة
+	Read a message's policies	قراءة سياسات الرسالة
+	Nextcloud server	خادم Nextcloud
+	Read more deleted items	قراءة المزيد من العناصر المحذوفة
+	Read the Inbox's hidden rule items (experimental)	قراءة عناصر القواعد المخفية في البريد الوارد (تجريبي)
+	Read the permissions again	قراءة الأذونات مرة أخرى
+	Remember the folder	تذكُّر المجلد
+	Remove a link	إزالة رابط
+	Remove a server rule	إزالة قاعدة خادم
+	Remove a word from the dictionary	إزالة كلمة من القاموس
+	Remove an allowed server	إزالة خادم مسموح به
+	Rename a view	إعادة تسمية عرض
+	Reopen the sign-in page	إعادة فتح صفحة تسجيل الدخول
+	Replace a stretch of the message	استبدال جزء من الرسالة
+	Restore deleted items	استعادة العناصر المحذوفة
+	Run a server rule now	تشغيل قاعدة خادم الآن
+	Save a backup	حفظ نسخة احتياطية
+	Save a file of a contact	حفظ ملف جهة اتصال
+	Save a file of an appointment	حفظ ملف موعد
+	Save as email (.eml)	حفظ كبريد (.eml)
+	Save current view as a new view	حفظ العرض الحالي كعرض جديد
+	Save my public key	حفظ مفتاحي العام
+	Save calendar as PDF	حفظ التقويم كملف PDF
+	Save contact as PDF	حفظ جهة الاتصال كملف PDF
+	Save event as PDF	حفظ الحدث كملف PDF
+	Save people as PDF	حفظ الأشخاص كملف PDF
+	Save task as PDF	حفظ المهمة كملف PDF
+	Save tasks as PDF	حفظ المهام كملف PDF

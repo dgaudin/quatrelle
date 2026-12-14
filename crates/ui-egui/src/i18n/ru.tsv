@@ -3557,3 +3557,285 @@ kind	Home	Домашний
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	401 сервера не предлагает ни Negotiate, ни NTLM: эта учётная запись не может войти в таком виде.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Он только ищет, не отправляя учётных данных: найденное показывается здесь и принимается только кнопкой «Использовать эти».
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Один из этих контроллеров вне домена realm или на необычном порту: проверьте перед сохранением.
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	Кнопка письма в списке
+	Add account	Добавить учётную запись
+	Add message files to a folder	Добавить файлы писем в папку
+	Add sender to contacts	Добавить отправителя в контакты
+	Address book to open with	Адресная книга при открытии
+	All inboxes	Все входящие
+	Answer an invitation	Ответить на приглашение
+	Answer the invitation	Ответить на это приглашение
+	Arrange notes	Упорядочить заметки
+	Ask for read receipts	Запрашивать уведомления о прочтении
+	Can it be encrypted?	Можно ли зашифровать?
+	Check account settings	Проверить параметры учётной записи
+	Close shared calendar	Закрыть общий календарь
+	Close the message source	Закрыть исходный текст письма
+	Close the message window	Закрыть окно письма
+	Collapse or expand in the folder pane	Свернуть или развернуть в области папок
+	Collapse or expand the folder open	Свернуть или развернуть открытую папку
+	Commands agents run without asking	Команды, которые агенты выполняют без вопроса
+	Connect through Microsoft Graph	Подключиться через Microsoft Graph
+	Customize Search Folder	Настроить папку поиска
+	Day, week or month	День, неделя или месяц
+	Delete Quick Step	Удалить быстрое действие
+	Delete category	Удалить категорию
+	Delete contact	Удалить контакт
+	Delete event	Удалить событие
+	Delete note	Удалить заметку
+	Delete rule	Удалить правило
+	Delete task	Удалить задачу
+	Delete template	Удалить шаблон
+	Desktop notifications	Уведомления на рабочем столе
+	Do a Quick Step	Выполнить быстрое действие
+	Don't show pictures from this sender	Не показывать изображения от этого отправителя
+	Edit a junk list	Изменить список нежелательной почты
+	Edit draft	Изменить черновик
+	Edit event	Изменить событие
+	Edit message	Изменить письмо
+	Edit note	Изменить заметку
+	Edit queued message	Изменить письмо в «Исходящих»
+	Edit task	Изменить задачу
+	Empty folder	Очистить папку
+	Events	События
+	Find server settings	Найти параметры сервера
+	Focused / Other	Важные / Другие
+	Forget someone's key	Забыть чужой ключ
+	Go to a date	Перейти к дате
+	Ignore conversation	Пропускать беседу
+	Import key	Импортировать ключ
+	Import someone's key	Импортировать чужой ключ
+	Insert picture	Вставить изображение
+	Insert template	Вставить шаблон
+	Junk Email options	Параметры нежелательной почты
+	Keep the messages being written	Сохранить письма, которые пишутся
+	List messages	Показать список писем
+	Mark as read when opened	Отмечать прочитанными при открытии
+	Messages being written	Письма, которые пишутся
+	Months in the side pane	Месяцы в боковой области
+	Move account	Переместить учётную запись
+	Move event	Переместить событие
+	Move mailbox	Переместить почтовый ящик
+	Move to Focused	Переместить в «Важные»
+	Move to Other	Переместить в «Другие»
+	New messages in their own window	Новые письма в отдельном окне
+	Next folder	Следующая папка
+	Next unread message	Следующее непрочитанное сообщение
+	Online only	Только в сети
+	Open Search Folder	Открыть папку поиска
+	Open message	Открыть письмо
+	Open shared calendar	Открыть общий календарь
+	OpenPGP keys	Ключи OpenPGP
+	OpenPGP options	Параметры OpenPGP
+	People's OpenPGP keys	Ключи OpenPGP других людей
+	Picture size	Размер изображения
+	Pin / Unpin	Закрепить / Открепить
+	Plain text / Formatted	Обычный текст / С форматированием
+	Preview attachment	Просмотреть вложение
+	Previous folder	Предыдущая папка
+	Previous unread message	Предыдущее непрочитанное сообщение
+	Quick Step 1	Быстрое действие 1
+	Quick Step 2	Быстрое действие 2
+	Quick Step 3	Быстрое действие 3
+	Quick Step 4	Быстрое действие 4
+	Quick Step 5	Быстрое действие 5
+	Quick Step 6	Быстрое действие 6
+	Quick Step 7	Быстрое действие 7
+	Quick Step 8	Быстрое действие 8
+	Quick Step 9	Быстрое действие 9
+	Quick Steps	Быстрые действия
+	Read / Unread	Прочитано / Не прочитано
+	Read message	Прочитать письмо
+	Reading pane options	Параметры области чтения
+	Refresh subscribed calendars	Обновить календари по подписке
+	Remember a search	Запомнить поиск
+	Reminders	Напоминания
+	Remove OpenPGP key	Удалить ключ OpenPGP
+	Remove a subscribed calendar	Удалить календарь по подписке
+	Remove attachment	Удалить вложение
+	Remove certificate	Удалить сертификат
+	Replace rules	Заменить правила
+	Replies and forwards in their own window	Ответы и пересылки в отдельном окне
+	Run rules now	Выполнить правила сейчас
+	Save all attachments	Сохранить все вложения
+	Save as PDF	Сохранить как PDF
+	Save attachment	Сохранить вложение
+	Save template	Сохранить шаблон
+	Scroll the message down	Прокрутить письмо вниз
+	Scroll the message up	Прокрутить письмо вверх
+	Search the calendar	Искать в календаре
+	Search the directory	Искать в каталоге
+	Select to here	Выделить до этого места
+	Show Favorites	Показывать «Избранное»
+	Show HTML formatted	Показывать HTML с форматированием
+	Show as conversations	Показывать как беседы
+	Show more from the server	Показать ещё с сервера
+	Show or hide a calendar	Показать или скрыть календарь
+	Show pictures from a sender	Показывать изображения от отправителя
+	Sign in with the browser	Войти через браузер
+	Sign or encrypt new messages	Подписывать или шифровать новые письма
+	Suggest recipients	Предлагать получателей
+	Switch to a message being written	Перейти к письму, которое пишется
+	Turn automatic replies on or off	Включить или выключить автоответы
+	Unsnooze	Вернуть из отложенных
+	Update the calendar	Обновить календарь
+	Use this certificate	Использовать этот сертификат
+	Write to a mailto: link	Написать по ссылке mailto:
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	Подписать и зашифровать
+	A page down	На страницу вниз
+	A page up	На страницу вверх
+	Certificates	Сертификаты
+	Collapse all groups	Свернуть все группы
+	First message	Первое сообщение
+	Flag / Unflag	Пометить / Снять пометку
+	Keyboard shortcuts	Сочетания клавиш
+	Larger text	Текст крупнее
+	Last message	Последнее сообщение
+	New data file	Новый файл данных
+	Open a mail file	Открыть файл письма
+	Select a page down	Выделить страницу вниз
+	Select a page up	Выделить страницу вверх
+	Select the next message too	Выделить и следующее сообщение
+	Select the previous message too	Выделить и предыдущее сообщение
+	Select to the first message	Выделить до первого сообщения
+	Select to the last message	Выделить до последнего сообщения
+	Smaller text	Текст мельче
+	Text at its own size	Текст обычного размера
+	A saved file removed	Удалён сохранённый файл
+	Accept an invitation	Принять приглашение
+	Accept the rules as they are	Принять правила как есть
+	Add a calendar or contacts file	Добавить файл календаря или контактов
+	Add a word to the dictionary	Добавить слово в словарь
+	Add the ready-made Quick Steps	Добавить готовые Quick Steps
+	Allow another server	Разрешить другой сервер
+	Always show a conversation's messages	Всегда показывать сообщения переписки
+	Answer the call	Ответить на звонок
+	Apply a view	Применить представление
+	Search on	Искать на
+	Send a message	Отправить сообщение
+	Send again	Отправить снова
+	Send calendar by mail	Отправить календарь по почте
+	Share a file	Поделиться файлом
+	Show a picture	Показать картинку
+	Show new mail	Показать новую почту
+	Show or hide a column of the list's table	Показать или скрыть столбец таблицы списка
+	Sign in to Nextcloud with a password	Войти в Nextcloud с паролем
+	Sign in to Teams	Войти в Teams
+	Sign out of Nextcloud	Выйти из Nextcloud
+	Sign out of Webex	Выйти из Webex
+	Spot scams in external mail	Выявлять мошенничество во внешней почте
+	Start a conversation	Начать беседу
+	Stop signing in to Nextcloud	Прекратить вход в Nextcloud
+	Suggest people	Предлагать людей
+	Suggest where it goes	Предложить, куда его поместить
+	Take back a trusted sender	Отозвать доверенного отправителя
+	Talk meeting	Собрание Talk
+	Task groups	Группы задач
+	Tasks due by day	Задачи по дате выполнения
+	Teams meeting	Собрание Teams
+	Teams settings	Настройки Teams
+	The fraud watch's findings (bank account numbers, vanished messages)	Находки наблюдения за мошенничеством (номера банковских счетов, исчезнувшие сообщения)
+	The rule watch's audit journal	Журнал аудита наблюдения за правилами
+	To-Do bar parts' heights	Высота частей панели To-Do
+	Trusted domains of the account	Доверенные домены аккаунта
+	Try the scam check on examples	Опробовать проверку на мошенничество на примерах
+	Turn a server rule on or off	Включить или выключить правило сервера
+	Update Talk meeting	Обновить собрание Talk
+	Update Webex meeting	Обновить собрание Webex
+	Use the rewritten text	Использовать переписанный текст
+	Vote	Голосовать
+	Watch the server's rules for signs of a compromised mailbox	Следить за правилами сервера на предмет взломанного ящика
+	Webex meeting	Собрание Webex
+	Webex settings	Настройки Webex
+	What the scam check found	Что нашла проверка на мошенничество
+	What the server says about the recipients	Что сервер говорит о получателях
+	Archive old mail	Архивировать старую почту
+	Attach item	Прикрепить элемент
+	Audit the server's mail rules	Проверить правила почты сервера
+	Bring back to the list	Вернуть в список
+	Browser for Teams meetings	Браузер для собраний Teams
+	Browser profile for Teams meetings	Профиль браузера для собраний Teams
+	Calendar color	Цвет календаря
+	Change a server rule	Изменить правило сервера
+	Change folder permissions	Изменить разрешения папки
+	Choose who a name means	Выбрать, кого означает имя
+	Close another mailbox	Закрыть другой почтовый ящик
+	Close folder permissions	Закрыть разрешения папки
+	Close shared contacts	Закрыть общие контакты
+	Close shared tasks	Закрыть общие задачи
+	Close the deleted items	Закрыть удалённые элементы
+	Collapse group	Свернуть группу
+	Column order	Порядок столбцов
+	Confirm someone's key	Подтвердить чей-либо ключ
+	Contact picture	Фото контакта
+	Decline an invitation	Отклонить приглашение
+	Delete Talk meeting	Удалить собрание Talk
+	Delete Webex meeting	Удалить собрание Webex
+	Delete a message	Удалить сообщение
+	Delete a message going out	Удалить исходящее сообщение
+	Delete a view	Удалить представление
+	Delete for good	Удалить навсегда
+	Delete the copy set aside	Удалить отложенную копию
+	Don't allow another server	Не разрешать другой сервер
+	Edit a message	Редактировать сообщение
+	Envelope in the notification area	Конверт в области уведомлений
+	Expand a list	Развернуть список
+	Expand or collapse the list's headings	Развернуть или свернуть заголовки списка
+	Fold or unfold a calendar group	Свернуть или развернуть группу календаря
+	Hide the not-synced notice	Скрыть уведомление о несинхронизированном
+	Ignore the call	Игнорировать звонок
+	Keep running in the notification area	Продолжить работу в области уведомлений
+	Link Settings	Связать настройки
+	List a folder of Nextcloud	Показать папку Nextcloud
+	List the models	Показать модели
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	Почта, календарь, люди, задачи, заметки, беседы или Talk
+	Mention someone in the text	Упомянуть кого-то в тексте
+	Message list layout	Раскладка списка сообщений
+	Move a calendar to a group	Переместить календарь в группу
+	Move calendar group	Переместить группу календарей
+	Move task	Переместить задачу
+	Move to another address book	Переместить в другую адресную книгу
+	New mail notification sound	Звук уведомления о новой почте
+	Next conversation	Следующая беседа
+	Older messages	Более старые сообщения
+	Open a conversation	Открыть беседу
+	Open a shared file	Открыть общий файл
+	Open an attached email	Открыть вложенное письмо
+	Open or save a shared file	Открыть или сохранить общий файл
+	People shown	Показываемые люди
+	People to mention	Кого упомянуть
+	People's view	Представление людей
+	Previous conversation	Предыдущая беседа
+	Purge deleted items	Очистить удалённые элементы
+	React to a message	Отреагировать на сообщение
+	Read a message's policies	Читать политику сообщения
+	Nextcloud server	Сервер Nextcloud
+	Read more deleted items	Читать больше удалённых элементов
+	Read the Inbox's hidden rule items (experimental)	Читать скрытые элементы правил входящих (экспериментально)
+	Read the permissions again	Прочитать разрешения ещё раз
+	Remember the folder	Запомнить папку
+	Remove a link	Удалить ссылку
+	Remove a server rule	Удалить правило сервера
+	Remove a word from the dictionary	Удалить слово из словаря
+	Remove an allowed server	Удалить разрешённый сервер
+	Rename a view	Переименовать представление
+	Reopen the sign-in page	Снова открыть страницу входа
+	Replace a stretch of the message	Заменить часть сообщения
+	Restore deleted items	Восстановить удалённые элементы
+	Run a server rule now	Запустить правило сервера сейчас
+	Save a backup	Сохранить резервную копию
+	Save a file of a contact	Сохранить файл контакта
+	Save a file of an appointment	Сохранить файл встречи
+	Save as email (.eml)	Сохранить как письмо (.eml)
+	Save current view as a new view	Сохранить текущее представление как новое
+	Save my public key	Сохранить мой открытый ключ
+	Save calendar as PDF	Сохранить календарь как PDF
+	Save contact as PDF	Сохранить контакт как PDF
+	Save event as PDF	Сохранить событие как PDF
+	Save people as PDF	Сохранить список людей как PDF
+	Save task as PDF	Сохранить задачу как PDF
+	Save tasks as PDF	Сохранить задачи как PDF

@@ -3556,3 +3556,281 @@ kind	Home	Privat
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	Das 401 des Servers bietet weder Negotiate noch NTLM: Dieses Konto kann sich so nicht anmelden.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Er sucht nur, ohne Zugangsdaten zu senden: Was er findet, wird hier angezeigt und erst mit „Diese verwenden“ übernommen.
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Einer dieser Controller liegt außerhalb der Realm-Domäne oder auf einem ungewöhnlichen Port: prüfen Sie ihn vor dem Speichern.
+	Sign and encrypt	Signieren und verschlüsseln
+	A message's own button in the list	Eigene Schaltfläche einer Nachricht in der Liste
+	A page down	Eine Seite nach unten
+	A page up	Eine Seite nach oben
+	Add account	Konto hinzufügen
+	Add message files to a folder	Nachrichtendateien zu einem Ordner hinzufügen
+	Add sender to contacts	Absender zu Kontakten hinzufügen
+	Address book to open with	Adressbuch beim Öffnen
+	All inboxes	Alle Posteingänge
+	Answer an invitation	Auf eine Einladung antworten
+	Answer the invitation	Auf die Einladung antworten
+	Arrange notes	Notizen anordnen
+	Ask for read receipts	Lesebestätigungen anfordern
+	Can it be encrypted?	Verschlüsselung möglich?
+	Certificates	Zertifikate
+	Check account settings	Kontoeinstellungen prüfen
+	Close shared calendar	Freigegebenen Kalender schließen
+	Close the message source	Nachrichtenquelle schließen
+	Close the message window	Nachrichtenfenster schließen
+	Collapse all groups	Alle Gruppen reduzieren
+	Collapse or expand in the folder pane	Im Ordnerbereich reduzieren oder erweitern
+	Collapse or expand the folder open	Geöffneten Ordner reduzieren oder erweitern
+	Commands agents run without asking	Befehle, die Agenten ohne Nachfrage ausführen
+	Connect through Microsoft Graph	Über Microsoft Graph verbinden
+	Customize Search Folder	Suchordner anpassen
+	Day, week or month	Tag, Woche oder Monat
+	Delete Quick Step	QuickStep löschen
+	Delete category	Kategorie löschen
+	Delete contact	Kontakt löschen
+	Delete event	Termin löschen
+	Delete note	Notiz löschen
+	Delete rule	Regel löschen
+	Delete task	Aufgabe löschen
+	Delete template	Vorlage löschen
+	Desktop notifications	Desktopbenachrichtigungen
+	Do a Quick Step	QuickStep ausführen
+	Don't show pictures from this sender	Bilder dieses Absenders nicht anzeigen
+	Edit a junk list	Junk-E-Mail-Liste bearbeiten
+	Edit draft	Entwurf bearbeiten
+	Edit event	Termin bearbeiten
+	Edit message	Nachricht bearbeiten
+	Edit note	Notiz bearbeiten
+	Edit queued message	Wartende Nachricht bearbeiten
+	Edit task	Aufgabe bearbeiten
+	Empty folder	Ordner leeren
+	Events	Termine
+	Find server settings	Servereinstellungen ermitteln
+	First message	Erste Nachricht
+	Flag / Unflag	Kennzeichnen / Kennzeichnung entfernen
+	Focused / Other	Relevant / Sonstige
+	Forget someone's key	Schlüssel einer Person vergessen
+	Go to a date	Gehe zu Datum
+	Ignore conversation	Unterhaltung ignorieren
+	Import key	Schlüssel importieren
+	Import someone's key	Schlüssel einer Person importieren
+	Insert picture	Bild einfügen
+	Insert template	Vorlage einfügen
+	Junk Email options	Junk-E-Mail-Optionen
+	Keep the messages being written	Nachrichten, die Sie schreiben, behalten
+	Keyboard shortcuts	Tastenkombinationen
+	Larger text	Text größer
+	Last message	Letzte Nachricht
+	List messages	Nachrichten auflisten
+	Mark as read when opened	Beim Öffnen als gelesen markieren
+	Messages being written	Nachrichten, die Sie schreiben
+	Months in the side pane	Monate im Seitenbereich
+	Move account	Konto verschieben
+	Move event	Termin verschieben
+	Move mailbox	Postfach verschieben
+	Move to Focused	In „Relevant“ verschieben
+	Move to Other	In „Sonstige“ verschieben
+	New data file	Neue Datendatei
+	New messages in their own window	Neue Nachrichten in einem eigenen Fenster
+	Next folder	Nächster Ordner
+	Next unread message	Nächste ungelesene Nachricht
+	Online only	Nur online
+	Open Search Folder	Suchordner öffnen
+	Open a mail file	Eine E-Mail-Datei öffnen
+	Open message	Nachricht öffnen
+	Open shared calendar	Freigegebenen Kalender öffnen
+	OpenPGP keys	OpenPGP-Schlüssel
+	OpenPGP options	OpenPGP-Optionen
+	People's OpenPGP keys	OpenPGP-Schlüssel anderer Personen
+	Picture size	Bildgröße
+	Pin / Unpin	Anheften / Lösen
+	Plain text / Formatted	Nur-Text / Formatiert
+	Preview attachment	Anlagenvorschau
+	Previous folder	Vorheriger Ordner
+	Previous unread message	Vorherige ungelesene Nachricht
+	Quick Step 1	QuickStep 1
+	Quick Step 2	QuickStep 2
+	Quick Step 3	QuickStep 3
+	Quick Step 4	QuickStep 4
+	Quick Step 5	QuickStep 5
+	Quick Step 6	QuickStep 6
+	Quick Step 7	QuickStep 7
+	Quick Step 8	QuickStep 8
+	Quick Step 9	QuickStep 9
+	Quick Steps	QuickSteps
+	Read / Unread	Gelesen / Ungelesen
+	Read message	Nachricht lesen
+	Reading pane options	Optionen für den Lesebereich
+	Refresh subscribed calendars	Abonnierte Kalender aktualisieren
+	Remember a search	Suche speichern
+	Reminders	Erinnerungen
+	Remove OpenPGP key	OpenPGP-Schlüssel entfernen
+	Remove a subscribed calendar	Abonnierten Kalender entfernen
+	Remove attachment	Anlage entfernen
+	Remove certificate	Zertifikat entfernen
+	Replace rules	Regeln ersetzen
+	Replies and forwards in their own window	Antworten und Weiterleitungen in einem eigenen Fenster
+	Run rules now	Regeln jetzt ausführen
+	Save all attachments	Alle Anlagen speichern
+	Save as PDF	Als PDF speichern
+	Save attachment	Anlage speichern
+	Save template	Vorlage speichern
+	Scroll the message down	In der Nachricht nach unten blättern
+	Scroll the message up	In der Nachricht nach oben blättern
+	Search the calendar	Kalender durchsuchen
+	Search the directory	Verzeichnis durchsuchen
+	Select a page down	Eine Seite nach unten auswählen
+	Select a page up	Eine Seite nach oben auswählen
+	Select the next message too	Auch die nächste Nachricht auswählen
+	Select the previous message too	Auch die vorherige Nachricht auswählen
+	Select to here	Bis hier auswählen
+	Select to the first message	Bis zur ersten Nachricht auswählen
+	Select to the last message	Bis zur letzten Nachricht auswählen
+	Show Favorites	Favoriten anzeigen
+	Show HTML formatted	HTML-formatiert anzeigen
+	Show as conversations	Als Unterhaltungen anzeigen
+	Show more from the server	Mehr vom Server anzeigen
+	Show or hide a calendar	Kalender ein- oder ausblenden
+	Show pictures from a sender	Bilder eines Absenders anzeigen
+	Sign in with the browser	Im Browser anmelden
+	Sign or encrypt new messages	Neue Nachrichten signieren oder verschlüsseln
+	Smaller text	Text kleiner
+	Suggest recipients	Empfänger vorschlagen
+	Switch to a message being written	Zu einer Nachricht wechseln, die Sie schreiben
+	Text at its own size	Text in normaler Größe
+	Turn automatic replies on or off	Automatische Antworten ein- oder ausschalten
+	Unsnooze	Zurückstellung aufheben
+	Update the calendar	Kalender aktualisieren
+	Use this certificate	Dieses Zertifikat verwenden
+	Write to a mailto: link	An einen mailto:-Link schreiben
+	A saved file removed	Eine gespeicherte Datei entfernt
+	Accept an invitation	Eine Einladung annehmen
+	Accept the rules as they are	Die Regeln so akzeptieren
+	Add a calendar or contacts file	Eine Kalender- oder Kontaktdatei hinzufügen
+	Add a word to the dictionary	Ein Wort zum Wörterbuch hinzufügen
+	Add the ready-made Quick Steps	Die fertigen Quick Steps hinzufügen
+	Allow another server	Einen anderen Server erlauben
+	Always show a conversation's messages	Die Nachrichten einer Konversation immer anzeigen
+	Answer the call	Den Anruf annehmen
+	Apply a view	Eine Ansicht anwenden
+	Search on	Suchen auf
+	Send a message	Eine Nachricht senden
+	Send again	Erneut senden
+	Send calendar by mail	Kalender per E-Mail senden
+	Share a file	Eine Datei teilen
+	Show a picture	Ein Bild anzeigen
+	Show new mail	Neue Post anzeigen
+	Show or hide a column of the list's table	Eine Spalte der Listentabelle ein- oder ausblenden
+	Sign in to Nextcloud with a password	Mit einem Passwort bei Nextcloud anmelden
+	Sign in to Teams	Bei Teams anmelden
+	Sign out of Nextcloud	Bei Nextcloud abmelden
+	Sign out of Webex	Bei Webex abmelden
+	Spot scams in external mail	Betrug in externer Post erkennen
+	Start a conversation	Eine Konversation beginnen
+	Stop signing in to Nextcloud	Die Anmeldung bei Nextcloud beenden
+	Suggest people	Personen vorschlagen
+	Suggest where it goes	Vorschlagen, wohin es gehört
+	Take back a trusted sender	Einen vertrauenswürdigen Absender zurücknehmen
+	Talk meeting	Talk-Besprechung
+	Task groups	Aufgabengruppen
+	Tasks due by day	Aufgaben nach Fälligkeitsdatum
+	Teams meeting	Teams-Besprechung
+	Teams settings	Teams-Einstellungen
+	The fraud watch's findings (bank account numbers, vanished messages)	Die Ergebnisse des Betrugswächters (Bankkontonummern, verschwundene Nachrichten)
+	The rule watch's audit journal	Das Audit-Protokoll des Regelwächters
+	To-Do bar parts' heights	Höhen der To-Do-Balkenabschnitte
+	Trusted domains of the account	Vertrauenswürdige Domänen des Kontos
+	Try the scam check on examples	Die Betrugsprüfung an Beispielen ausprobieren
+	Turn a server rule on or off	Eine Serverregel ein- oder ausschalten
+	Update Talk meeting	Talk-Besprechung aktualisieren
+	Update Webex meeting	Webex-Besprechung aktualisieren
+	Use the rewritten text	Den umgeschriebenen Text verwenden
+	Vote	Abstimmen
+	Watch the server's rules for signs of a compromised mailbox	Die Serverregeln auf Anzeichen eines kompromittierten Postfachs überwachen
+	Webex meeting	Webex-Besprechung
+	Webex settings	Webex-Einstellungen
+	What the scam check found	Was die Betrugsprüfung gefunden hat
+	What the server says about the recipients	Was der Server über die Empfänger sagt
+	Archive old mail	Alte Nachrichten archivieren
+	Attach item	Element anhängen
+	Audit the server's mail rules	Die Mailregeln des Servers prüfen
+	Bring back to the list	Zurück in die Liste
+	Browser for Teams meetings	Browser für Teams-Besprechungen
+	Browser profile for Teams meetings	Browserprofil für Teams-Besprechungen
+	Calendar color	Kalenderfarbe
+	Change a server rule	Eine Serverregel ändern
+	Change folder permissions	Ordnerberechtigungen ändern
+	Choose who a name means	Wählen, wen ein Name meint
+	Close another mailbox	Ein anderes Postfach schließen
+	Close folder permissions	Ordnerberechtigungen schließen
+	Close shared contacts	Freigegebene Kontakte schließen
+	Close shared tasks	Freigegebene Aufgaben schließen
+	Close the deleted items	Die gelöschten Elemente schließen
+	Collapse group	Gruppe reduzieren
+	Column order	Spaltenreihenfolge
+	Confirm someone's key	Den Schlüssel einer Person bestätigen
+	Contact picture	Kontaktbild
+	Decline an invitation	Eine Einladung ablehnen
+	Delete Talk meeting	Talk-Besprechung löschen
+	Delete Webex meeting	Webex-Besprechung löschen
+	Delete a message	Eine Nachricht löschen
+	Delete a message going out	Eine ausgehende Nachricht löschen
+	Delete a view	Eine Ansicht löschen
+	Delete for good	Endgültig löschen
+	Delete the copy set aside	Die beiseitegelegte Kopie löschen
+	Don't allow another server	Einen anderen Server nicht erlauben
+	Edit a message	Eine Nachricht bearbeiten
+	Envelope in the notification area	Umschlag im Infobereich
+	Expand a list	Eine Liste erweitern
+	Expand or collapse the list's headings	Die Überschriften der Liste ein- oder ausklappen
+	Fold or unfold a calendar group	Eine Kalendergruppe ein- oder ausklappen
+	Hide the not-synced notice	Den Hinweis auf nicht synchronisierte Elemente ausblenden
+	Ignore the call	Den Anruf ignorieren
+	Keep running in the notification area	Weiter im Infobereich ausführen
+	Link Settings	Einstellungen verknüpfen
+	List a folder of Nextcloud	Einen Ordner von Nextcloud auflisten
+	List the models	Die Modelle auflisten
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	Mail, Kalender, Personen, Aufgaben, Notizen, Konversationen oder Talk
+	Mention someone in the text	Jemanden im Text erwähnen
+	Message list layout	Layout der Nachrichtenliste
+	Move a calendar to a group	Einen Kalender in eine Gruppe verschieben
+	Move calendar group	Kalendergruppe verschieben
+	Move task	Aufgabe verschieben
+	Move to another address book	In ein anderes Adressbuch verschieben
+	New mail notification sound	Sound für neue Nachrichten
+	Next conversation	Nächste Konversation
+	Older messages	Ältere Nachrichten
+	Open a conversation	Eine Konversation öffnen
+	Open a shared file	Eine freigegebene Datei öffnen
+	Open an attached email	Eine angehängte E-Mail öffnen
+	Open or save a shared file	Eine freigegebene Datei öffnen oder speichern
+	People shown	Angezeigte Personen
+	People to mention	Personen zum Erwähnen
+	People's view	Personenansicht
+	Previous conversation	Vorherige Konversation
+	Purge deleted items	Gelöschte Elemente endgültig entfernen
+	React to a message	Auf eine Nachricht reagieren
+	Read a message's policies	Die Richtlinien einer Nachricht lesen
+	Nextcloud server	Nextcloud-Server
+	Read more deleted items	Mehr gelöschte Elemente lesen
+	Read the Inbox's hidden rule items (experimental)	Die versteckten Regelelemente des Posteingangs lesen (experimentell)
+	Read the permissions again	Die Berechtigungen erneut lesen
+	Remember the folder	Sich den Ordner merken
+	Remove a link	Einen Link entfernen
+	Remove a server rule	Eine Serverregel entfernen
+	Remove a word from the dictionary	Ein Wort aus dem Wörterbuch entfernen
+	Remove an allowed server	Einen erlaubten Server entfernen
+	Rename a view	Eine Ansicht umbenennen
+	Reopen the sign-in page	Die Anmeldeseite wieder öffnen
+	Replace a stretch of the message	Einen Teil der Nachricht ersetzen
+	Restore deleted items	Gelöschte Elemente wiederherstellen
+	Run a server rule now	Eine Serverregel jetzt ausführen
+	Save a backup	Eine Sicherung speichern
+	Save a file of a contact	Eine Datei eines Kontakts speichern
+	Save a file of an appointment	Eine Datei eines Termins speichern
+	Save as email (.eml)	Als E-Mail speichern (.eml)
+	Save current view as a new view	Aktuelle Ansicht als neue Ansicht speichern
+	Save my public key	Meinen öffentlichen Schlüssel speichern
+	Save calendar as PDF	Kalender als PDF speichern
+	Save contact as PDF	Kontakt als PDF speichern
+	Save event as PDF	Termin als PDF speichern
+	Save people as PDF	Personen als PDF speichern
+	Save task as PDF	Aufgabe als PDF speichern
+	Save tasks as PDF	Aufgaben als PDF speichern

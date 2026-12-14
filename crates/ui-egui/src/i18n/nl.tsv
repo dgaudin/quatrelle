@@ -3554,3 +3554,285 @@ kind	Home	Privé
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	De 401 van de server biedt noch Negotiate noch NTLM: dit account kan zich zo niet aanmelden.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	Hij zoekt alleen, zonder inloggegevens te versturen: wat hij vindt wordt hier getoond en alleen übernommen met „Deze gebruiken“.
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	Een van deze controllers valt buiten het domein van het realm of gebruikt een ongebruikelijke poort: controleer dit vóór opslaan.
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	Eigen knop van een bericht in de lijst
+	Add account	Account toevoegen
+	Add message files to a folder	Berichtbestanden aan een map toevoegen
+	Add sender to contacts	Afzender aan contactpersonen toevoegen
+	Address book to open with	Adresboek om mee te openen
+	All inboxes	Alle Postvakken IN
+	Answer an invitation	Een uitnodiging beantwoorden
+	Answer the invitation	De uitnodiging beantwoorden
+	Arrange notes	Notities rangschikken
+	Ask for read receipts	Om leesbevestigingen vragen
+	Can it be encrypted?	Kan het worden versleuteld?
+	Check account settings	Accountinstellingen controleren
+	Close shared calendar	Gedeelde agenda sluiten
+	Close the message source	De berichtbron sluiten
+	Close the message window	Het berichtvenster sluiten
+	Collapse or expand in the folder pane	Samenvouwen of uitvouwen in het mappenvenster
+	Collapse or expand the folder open	De geopende map samenvouwen of uitvouwen
+	Commands agents run without asking	Opdrachten die agents uitvoeren zonder te vragen
+	Connect through Microsoft Graph	Verbinden via Microsoft Graph
+	Customize Search Folder	Zoekmap aanpassen
+	Day, week or month	Dag, week of maand
+	Delete Quick Step	Snelle stap verwijderen
+	Delete category	Categorie verwijderen
+	Delete contact	Contactpersoon verwijderen
+	Delete event	Afspraak verwijderen
+	Delete note	Notitie verwijderen
+	Delete rule	Regel verwijderen
+	Delete task	Taak verwijderen
+	Delete template	Sjabloon verwijderen
+	Desktop notifications	Bureaubladmeldingen
+	Do a Quick Step	Een snelle stap uitvoeren
+	Don't show pictures from this sender	Geen afbeeldingen van deze afzender weergeven
+	Edit a junk list	Een lijst voor ongewenste e-mail bewerken
+	Edit draft	Concept bewerken
+	Edit event	Afspraak bewerken
+	Edit message	Bericht bewerken
+	Edit note	Notitie bewerken
+	Edit queued message	Bericht in de wachtrij bewerken
+	Edit task	Taak bewerken
+	Empty folder	Map leegmaken
+	Events	Afspraken
+	Find server settings	Serverinstellingen zoeken
+	Focused / Other	Prioriteit / Overige
+	Forget someone's key	Sleutel van iemand vergeten
+	Go to a date	Naar een datum gaan
+	Ignore conversation	Gesprek negeren
+	Import key	Sleutel importeren
+	Import someone's key	Sleutel van iemand importeren
+	Insert picture	Afbeelding invoegen
+	Insert template	Sjabloon invoegen
+	Junk Email options	Opties voor ongewenste e-mail
+	Keep the messages being written	Berichten in bewerking bewaren
+	List messages	Berichten weergeven
+	Mark as read when opened	Als gelezen markeren bij openen
+	Messages being written	Berichten in bewerking
+	Months in the side pane	Maanden in het zijvenster
+	Move account	Account verplaatsen
+	Move event	Afspraak verplaatsen
+	Move mailbox	Postvak verplaatsen
+	Move to Focused	Naar Prioriteit verplaatsen
+	Move to Other	Naar Overige verplaatsen
+	New messages in their own window	Nieuwe berichten in een eigen venster
+	Next folder	Volgende map
+	Next unread message	Volgend ongelezen bericht
+	Online only	Alleen online
+	Open Search Folder	Zoekmap openen
+	Open message	Bericht openen
+	Open shared calendar	Gedeelde agenda openen
+	OpenPGP keys	OpenPGP-sleutels
+	OpenPGP options	OpenPGP-opties
+	People's OpenPGP keys	OpenPGP-sleutels van anderen
+	Picture size	Afbeeldingsgrootte
+	Pin / Unpin	Vastmaken / Losmaken
+	Plain text / Formatted	Platte tekst / Opgemaakt
+	Preview attachment	Voorbeeld van bijlage weergeven
+	Previous folder	Vorige map
+	Previous unread message	Vorig ongelezen bericht
+	Quick Step 1	Snelle stap 1
+	Quick Step 2	Snelle stap 2
+	Quick Step 3	Snelle stap 3
+	Quick Step 4	Snelle stap 4
+	Quick Step 5	Snelle stap 5
+	Quick Step 6	Snelle stap 6
+	Quick Step 7	Snelle stap 7
+	Quick Step 8	Snelle stap 8
+	Quick Step 9	Snelle stap 9
+	Quick Steps	Snelle stappen
+	Read / Unread	Gelezen / Ongelezen
+	Read message	Bericht lezen
+	Reading pane options	Opties voor het leesvenster
+	Refresh subscribed calendars	Geabonneerde agenda's vernieuwen
+	Remember a search	Een zoekopdracht onthouden
+	Reminders	Herinneringen
+	Remove OpenPGP key	OpenPGP-sleutel verwijderen
+	Remove a subscribed calendar	Een geabonneerde agenda verwijderen
+	Remove attachment	Bijlage verwijderen
+	Remove certificate	Certificaat verwijderen
+	Replace rules	Regels vervangen
+	Replies and forwards in their own window	Antwoorden en doorgestuurde berichten in een eigen venster
+	Run rules now	Regels nu uitvoeren
+	Save all attachments	Alle bijlagen opslaan
+	Save as PDF	Opslaan als pdf
+	Save attachment	Bijlage opslaan
+	Save template	Sjabloon opslaan
+	Scroll the message down	Het bericht omlaag schuiven
+	Scroll the message up	Het bericht omhoog schuiven
+	Search the calendar	In de agenda zoeken
+	Search the directory	In de adreslijst zoeken
+	Select to here	Tot hier selecteren
+	Show Favorites	Favorieten weergeven
+	Show HTML formatted	HTML met opmaak weergeven
+	Show as conversations	Als gesprekken weergeven
+	Show more from the server	Meer van de server weergeven
+	Show or hide a calendar	Een agenda weergeven of verbergen
+	Show pictures from a sender	Afbeeldingen van een afzender weergeven
+	Sign in with the browser	Aanmelden via de browser
+	Sign or encrypt new messages	Nieuwe berichten ondertekenen of versleutelen
+	Suggest recipients	Ontvangers voorstellen
+	Switch to a message being written	Overschakelen naar een bericht in bewerking
+	Turn automatic replies on or off	Automatische antwoorden in- of uitschakelen
+	Unsnooze	Niet meer uitstellen
+	Update the calendar	De agenda bijwerken
+	Use this certificate	Dit certificaat gebruiken
+	Write to a mailto: link	Schrijven naar een mailto:-koppeling
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	Ondertekenen en versleutelen
+	A page down	Een pagina omlaag
+	A page up	Een pagina omhoog
+	Certificates	Certificaten
+	Collapse all groups	Alle groepen samenvouwen
+	First message	Eerste bericht
+	Flag / Unflag	Markeren / Markering wissen
+	Keyboard shortcuts	Sneltoetsen
+	Larger text	Grotere tekst
+	Last message	Laatste bericht
+	New data file	Nieuw gegevensbestand
+	Open a mail file	Een e-mailbestand openen
+	Select a page down	Een pagina omlaag selecteren
+	Select a page up	Een pagina omhoog selecteren
+	Select the next message too	Ook het volgende bericht selecteren
+	Select the previous message too	Ook het vorige bericht selecteren
+	Select to the first message	Selecteren tot het eerste bericht
+	Select to the last message	Selecteren tot het laatste bericht
+	Smaller text	Kleinere tekst
+	Text at its own size	Tekst op normale grootte
+	A saved file removed	Een opgeslagen bestand verwijderd
+	Accept an invitation	Een uitnodiging accepteren
+	Accept the rules as they are	De regels accepteren zoals ze zijn
+	Add a calendar or contacts file	Een agenda- of contactbestand toevoegen
+	Add a word to the dictionary	Een woord aan het woordenboek toevoegen
+	Add the ready-made Quick Steps	De kant-en-klare Quick Steps toevoegen
+	Allow another server	Een andere server toestaan
+	Always show a conversation's messages	De berichten van een conversatie altijd tonen
+	Answer the call	De oproep beantwoorden
+	Apply a view	Een weergave toepassen
+	Search on	Zoeken op
+	Send a message	Een bericht verzenden
+	Send again	Opnieuw verzenden
+	Send calendar by mail	Kalender per e-mail verzenden
+	Share a file	Een bestand delen
+	Show a picture	Een afbeelding tonen
+	Show new mail	Nieuwe e-mail tonen
+	Show or hide a column of the list's table	Een kolom van de tabel van de lijst tonen of verbergen
+	Sign in to Nextcloud with a password	Bij Nextcloud aanmelden met een wachtwoord
+	Sign in to Teams	Bij Teams aanmelden
+	Sign out of Nextcloud	Bij Nextcloud afmelden
+	Sign out of Webex	Bij Webex afmelden
+	Spot scams in external mail	Oplichting in externe e-mail herkennen
+	Start a conversation	Een gesprek starten
+	Stop signing in to Nextcloud	Stoppen met aanmelden bij Nextcloud
+	Suggest people	Mensen voorstellen
+	Suggest where it goes	Suggestie waar het heen moet
+	Take back a trusted sender	Een vertrouwde afzender ongedaan maken
+	Talk meeting	Talk-vergadering
+	Task groups	Taakgroepen
+	Tasks due by day	Taken per vervaldatum
+	Teams meeting	Teams-vergadering
+	Teams settings	Teams-instellingen
+	The fraud watch's findings (bank account numbers, vanished messages)	De bevindingen van de fraudebewaking (bankrekeningnummers, verdwenen berichten)
+	The rule watch's audit journal	Het auditlogboek van de regelbewaking
+	To-Do bar parts' heights	Hoogtes van de onderdelen van de takenbalk
+	Trusted domains of the account	Vertrouwde domeinen van het account
+	Try the scam check on examples	De scamcontrole op voorbeelden proberen
+	Turn a server rule on or off	Een serverregel in- of uitschakelen
+	Update Talk meeting	Talk-vergadering bijwerken
+	Update Webex meeting	Webex-vergadering bijwerken
+	Use the rewritten text	De herschreven tekst gebruiken
+	Vote	Stemmen
+	Watch the server's rules for signs of a compromised mailbox	De serverregels in de gaten houden op tekenen van een gehackt account
+	Webex meeting	Webex-vergadering
+	Webex settings	Webex-instellingen
+	What the scam check found	Wat de scamcontrole heeft gevonden
+	What the server says about the recipients	Wat de server zegt over de ontvangers
+	Archive old mail	Oude e-mail archiveren
+	Attach item	Item bijvoegen
+	Audit the server's mail rules	De mailregels van de server controleren
+	Bring back to the list	Terug naar de lijst
+	Browser for Teams meetings	Browser voor Teams-vergaderingen
+	Browser profile for Teams meetings	Browserprofiel voor Teams-vergaderingen
+	Calendar color	Agendakleur
+	Change a server rule	Een serverregel wijzigen
+	Change folder permissions	Mapmachtigingen wijzigen
+	Choose who a name means	Kiezen op wie een naam slaat
+	Close another mailbox	Een andere mailbox sluiten
+	Close folder permissions	Mapmachtigingen sluiten
+	Close shared contacts	Gedeelde contacten sluiten
+	Close shared tasks	Gedeelde taken sluiten
+	Close the deleted items	Verwijderde items sluiten
+	Collapse group	Groep inklappen
+	Column order	Kolomvolgorde
+	Confirm someone's key	Iemands sleutel bevestigen
+	Contact picture	Contactfoto
+	Decline an invitation	Een uitnodiging weigeren
+	Delete Talk meeting	Talk-vergadering verwijderen
+	Delete Webex meeting	Webex-vergadering verwijderen
+	Delete a message	Een bericht verwijderen
+	Delete a message going out	Een uitgaand bericht verwijderen
+	Delete a view	Een weergave verwijderen
+	Delete for good	Definitief verwijderen
+	Delete the copy set aside	De opzij gelegde kopie verwijderen
+	Don't allow another server	Een andere server niet toestaan
+	Edit a message	Een bericht bewerken
+	Envelope in the notification area	Envelop in het meldingsgebied
+	Expand a list	Een lijst uitklappen
+	Expand or collapse the list's headings	De koppen van de lijst uit- of inklappen
+	Fold or unfold a calendar group	Een agendagroep in- of uitklappen
+	Hide the not-synced notice	De melding 'niet gesynchroniseerd' verbergen
+	Ignore the call	De oproep negeren
+	Keep running in the notification area	Blijven uitvoeren in het meldingsgebied
+	Link Settings	Instellingen koppelen
+	List a folder of Nextcloud	Een map van Nextcloud weergeven
+	List the models	De modellen weergeven
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	Mail, agenda, personen, taken, notities, conversaties of Talk
+	Mention someone in the text	Iemand in de tekst vermelden
+	Message list layout	Indeling van de berichtenlijst
+	Move a calendar to a group	Een agenda naar een groep verplaatsen
+	Move calendar group	Agendagroep verplaatsen
+	Move task	Taak verplaatsen
+	Move to another address book	Verplaatsen naar een ander adresboek
+	New mail notification sound	Geluid voor nieuwe e-mailmelding
+	Next conversation	Volgend gesprek
+	Older messages	Oudere berichten
+	Open a conversation	Een gesprek openen
+	Open a shared file	Een gedeeld bestand openen
+	Open an attached email	Een bijgevoegde e-mail openen
+	Open or save a shared file	Een gedeeld bestand openen of opslaan
+	People shown	Getoonde personen
+	People to mention	Te vermelden personen
+	People's view	Personenweergave
+	Previous conversation	Vorig gesprek
+	Purge deleted items	Verwijderde items definitief verwijderen
+	React to a message	Reageren op een bericht
+	Read a message's policies	Het beleid van een bericht lezen
+	Nextcloud server	Nextcloud-server
+	Read more deleted items	Meer verwijderde items lezen
+	Read the Inbox's hidden rule items (experimental)	De verborgen regelitems van het postvak in lezen (experimenteel)
+	Read the permissions again	De machtigingen opnieuw lezen
+	Remember the folder	Onthoud de map
+	Remove a link	Een koppeling verwijderen
+	Remove a server rule	Een serverregel verwijderen
+	Remove a word from the dictionary	Een woord uit het woordenboek verwijderen
+	Remove an allowed server	Een toegestane server verwijderen
+	Rename a view	Een weergave hernoemen
+	Reopen the sign-in page	De inlogpagina opnieuw openen
+	Replace a stretch of the message	Een deel van het bericht vervangen
+	Restore deleted items	Verwijderde items herstellen
+	Run a server rule now	Een serverregel nu uitvoeren
+	Save a backup	Een back-up opslaan
+	Save a file of a contact	Een bestand van een contact opslaan
+	Save a file of an appointment	Een bestand van een afspraak opslaan
+	Save as email (.eml)	Opslaan als e-mail (.eml)
+	Save current view as a new view	Huidige weergave opslaan als nieuwe weergave
+	Save my public key	Mijn publieke sleutel opslaan
+	Save calendar as PDF	Agenda opslaan als pdf
+	Save contact as PDF	Contactpersoon opslaan als pdf
+	Save event as PDF	Afspraak opslaan als pdf
+	Save people as PDF	Personen opslaan als pdf
+	Save task as PDF	Taak opslaan als pdf
+	Save tasks as PDF	Taken opslaan als pdf

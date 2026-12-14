@@ -3553,3 +3553,285 @@ kind	Home	בית
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	ה-401 של השרת לא מציע ни Negotiate ни NTLM: החשבון לא יכול להיכנס godeeral así.
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	 Він只是 מחפש, без שליחת privaten: מה שנמצא מוצג כאן ונ adopted רק עם «השתמש באלה».
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	אחד מבקרי הדומיין מחוץ לתחום ה-realm או על פורט לא רגיל: בדקו לפני השמירה.
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	הלחצן של ההודעה ברשימה
+	Add account	הוסף חשבון
+	Add message files to a folder	הוספת קובצי הודעות לתיקייה
+	Add sender to contacts	הוספת השולח לאנשי הקשר
+	Address book to open with	פנקס הכתובות שנפתח תחילה
+	All inboxes	כל תיבות הדואר הנכנס
+	Answer an invitation	מענה להזמנה
+	Answer the invitation	מענה להזמנה הזו
+	Arrange notes	סידור פתקים
+	Ask for read receipts	בקשת אישורי קריאה
+	Can it be encrypted?	האם אפשר להצפין אותה?
+	Check account settings	בדיקת הגדרות החשבון
+	Close shared calendar	סגירת לוח שנה משותף
+	Close the message source	סגירת מקור ההודעה
+	Close the message window	סגירת חלון ההודעה
+	Collapse or expand in the folder pane	כיווץ או הרחבה בחלונית התיקיות
+	Collapse or expand the folder open	כיווץ או הרחבה של התיקייה הפתוחה
+	Commands agents run without asking	פקודות שסוכנים מריצים בלי לשאול
+	Connect through Microsoft Graph	התחברות דרך Microsoft Graph
+	Customize Search Folder	התאם אישית תיקיית חיפוש
+	Day, week or month	יום, שבוע או חודש
+	Delete Quick Step	מחק צעד מהיר
+	Delete category	מחק קטגוריה
+	Delete contact	מחק איש קשר
+	Delete event	מחק אירוע
+	Delete note	מחק פתק
+	Delete rule	מחק כלל
+	Delete task	מחק משימה
+	Delete template	מחק תבנית
+	Desktop notifications	התראות בשולחן העבודה
+	Do a Quick Step	ביצוע צעד מהיר
+	Don't show pictures from this sender	אל תציג תמונות מהשולח הזה
+	Edit a junk list	עריכת רשימת דואר זבל
+	Edit draft	עריכת טיוטה
+	Edit event	עריכת אירוע
+	Edit message	עריכת הודעה
+	Edit note	עריכת פתק
+	Edit queued message	עריכת הודעה בדואר היוצא
+	Edit task	עריכת משימה
+	Empty folder	רוקן תיקייה
+	Events	אירועים
+	Find server settings	חיפוש הגדרות השרת
+	Focused / Other	ממוקד / אחר
+	Forget someone's key	שכחת מפתח של מישהו
+	Go to a date	מעבר לתאריך
+	Ignore conversation	התעלם מהשיחה
+	Import key	ייבוא מפתח
+	Import someone's key	ייבוא מפתח של מישהו
+	Insert picture	הוספת תמונה
+	Insert template	הוספת תבנית
+	Junk Email options	אפשרויות דואר זבל
+	Keep the messages being written	שמירת ההודעות שבכתיבה
+	List messages	הצגת הודעות ברשימה
+	Mark as read when opened	סימון כנקרא בעת הפתיחה
+	Messages being written	הודעות בכתיבה
+	Months in the side pane	חודשים בחלונית הצד
+	Move account	העבר חשבון
+	Move event	העבר אירוע
+	Move mailbox	העבר תיבת דואר
+	Move to Focused	העבר למיקוד
+	Move to Other	העבר לאחר
+	New messages in their own window	הודעות חדשות בחלון נפרד
+	Next folder	התיקייה הבאה
+	Next unread message	ההודעה הבאה שלא נקראה
+	Online only	מקוון בלבד
+	Open Search Folder	פתח תיקיית חיפוש
+	Open message	פתח הודעה
+	Open shared calendar	פתח לוח שנה משותף
+	OpenPGP keys	מפתחות OpenPGP
+	OpenPGP options	אפשרויות OpenPGP
+	People's OpenPGP keys	מפתחות OpenPGP של אנשים
+	Picture size	גודל התמונה
+	Pin / Unpin	הצמד / בטל הצמדה
+	Plain text / Formatted	טקסט רגיל / מעוצב
+	Preview attachment	תצוגה מקדימה של קובץ מצורף
+	Previous folder	התיקייה הקודמת
+	Previous unread message	ההודעה הקודמת שלא נקראה
+	Quick Step 1	צעד מהיר 1
+	Quick Step 2	צעד מהיר 2
+	Quick Step 3	צעד מהיר 3
+	Quick Step 4	צעד מהיר 4
+	Quick Step 5	צעד מהיר 5
+	Quick Step 6	צעד מהיר 6
+	Quick Step 7	צעד מהיר 7
+	Quick Step 8	צעד מהיר 8
+	Quick Step 9	צעד מהיר 9
+	Quick Steps	צעדים מהירים
+	Read / Unread	נקרא / לא נקרא
+	Read message	קריאת הודעה
+	Reading pane options	אפשרויות חלונית הקריאה
+	Refresh subscribed calendars	רענון לוחות השנה שנרשמת אליהם
+	Remember a search	שמירת החיפוש
+	Reminders	תזכורות
+	Remove OpenPGP key	הסרת מפתח OpenPGP
+	Remove a subscribed calendar	הסרת לוח שנה שנרשמת אליו
+	Remove attachment	הסרת קובץ מצורף
+	Remove certificate	הסרת תעודה
+	Replace rules	החלפת הכללים
+	Replies and forwards in their own window	תשובות והעברות בחלון משלהן
+	Run rules now	הפעלת כללים עכשיו
+	Save all attachments	שמור את כל הקבצים המצורפים
+	Save as PDF	שמור כ-PDF
+	Save attachment	שמור קובץ מצורף
+	Save template	שמור תבנית
+	Scroll the message down	גלילת ההודעה למטה
+	Scroll the message up	גלילת ההודעה למעלה
+	Search the calendar	חיפוש בלוח השנה
+	Search the directory	חיפוש בספרייה
+	Select to here	בחירה עד כאן
+	Show Favorites	הצגת מועדפים
+	Show HTML formatted	הצגת HTML מעוצב
+	Show as conversations	הצגה כשיחות
+	Show more from the server	הצג עוד מהשרת
+	Show or hide a calendar	הצגה או הסתרה של לוח שנה
+	Show pictures from a sender	הצגת תמונות משולח
+	Sign in with the browser	כניסה באמצעות הדפדפן
+	Sign or encrypt new messages	חתימה או הצפנה של הודעות חדשות
+	Suggest recipients	הצעת נמענים
+	Switch to a message being written	מעבר להודעה שבכתיבה
+	Turn automatic replies on or off	הפעלה או כיבוי של תשובות אוטומטיות
+	Unsnooze	ביטול נודניק
+	Update the calendar	עדכון לוח השנה
+	Use this certificate	שימוש בתעודה זו
+	Write to a mailto: link	כתיבה לקישור mailto:
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	חתימה והצפנה
+	A page down	עמוד למטה
+	A page up	עמוד למעלה
+	Certificates	אישורים
+	Collapse all groups	כיווץ כל הקבוצות
+	First message	ההודעה הראשונה
+	Flag / Unflag	סימון / ביטול סימון
+	Keyboard shortcuts	קיצורי מקלדת
+	Larger text	טקסט גדול יותר
+	Last message	ההודעה האחרונה
+	New data file	קובץ נתונים חדש
+	Open a mail file	פתח קובץ דואר
+	Select a page down	בחירת עמוד למטה
+	Select a page up	בחירת עמוד למעלה
+	Select the next message too	בחירת ההודעה הבאה גם כן
+	Select the previous message too	בחירת ההודעה הקודמת גם כן
+	Select to the first message	בחירה עד ההודעה הראשונה
+	Select to the last message	בחירה עד ההודעה האחרונה
+	Smaller text	טקסט קטן יותר
+	Text at its own size	טקסט בגודל הרגיל
+	A saved file removed	קובץ שמור נמחק
+	Accept an invitation	לקבל הזמנה
+	Accept the rules as they are	לקבל את החוקים כפי שהם
+	Add a calendar or contacts file	להוסיף קובץ לוח שנה או אנשי קשר
+	Add a word to the dictionary	להוסיף מילה למילון
+	Add the ready-made Quick Steps	להוסיף את ה-Quick Steps המוכנים
+	Allow another server	לאפשר שרת אחר
+	Always show a conversation's messages	תמיד להציג את ההודעות של שיחה
+	Answer the call	לענות לשיחה
+	Apply a view	להחיל תצוגה
+	Search on	חיפוש ב
+	Send a message	לשלוח הודעה
+	Send again	לשלוח שוב
+	Send calendar by mail	לשלוח לוח שנה בדוא״ל
+	Share a file	לשתף קובץ
+	Show a picture	להציג תמונה
+	Show new mail	להציג דואר חדש
+	Show or hide a column of the list's table	להציג או להסתיר עמודת הטבלה
+	Sign in to Nextcloud with a password	להתחבר ל-Nextcloud עם סיסמה
+	Sign in to Teams	להתחבר ל-Teams
+	Sign out of Nextcloud	להתנתק מ-Nextcloud
+	Sign out of Webex	להתנתק מ-Webex
+	Spot scams in external mail	לזהות הונאות בדואר חיצוני
+	Start a conversation	להתחיל שיחה
+	Stop signing in to Nextcloud	להפסיק להתחבר ל-Nextcloud
+	Suggest people	להציע אנשים
+	Suggest where it goes	להציע לאן הוא
+	Take back a trusted sender	להסיר שולח מהימן
+	Talk meeting	פגישת Talk
+	Task groups	קבוצות משימות
+	Tasks due by day	משימות לפי תאריך
+	Teams meeting	פגישת Teams
+	Teams settings	הגדרות Teams
+	The fraud watch's findings (bank account numbers, vanished messages)	הממצאים של מעקב ההונאות (מספרי חשבון בנק, הודעות שנעלמו)
+	The rule watch's audit journal	יומן הביקורת של מעקב הכללים
+	To-Do bar parts' heights	גבהים של חלקי סרגל המשימות
+	Trusted domains of the account	הדומיינים המהימנים של החשבון
+	Try the scam check on examples	לנסות את בדיקת ההונאה על דוגמאות
+	Turn a server rule on or off	להפעיל או לכבות כלל שרת
+	Update Talk meeting	לעדכן פגישת Talk
+	Update Webex meeting	לעדכן פגישת Webex
+	Use the rewritten text	להשתמש בטקסט שנכתב
+	Vote	להצביע
+	Watch the server's rules for signs of a compromised mailbox	לצפות בכללי השרת לאיתותים של תיבת דואר שנפרצה
+	Webex meeting	פגישת Webex
+	Webex settings	הגדרות Webex
+	What the scam check found	מה בדיקת ההונאה מצאה
+	What the server says about the recipients	מה השרת אומר על הנמענים
+	Archive old mail	ארכיון של דואר ישן
+	Attach item	לצרף פריט
+	Audit the server's mail rules	לבדוק את כללי הדואר של השרת
+	Bring back to the list	החזרה לרשימה
+	Browser for Teams meetings	דפדפן לפגישות Teams
+	Browser profile for Teams meetings	פרופיל דפדפן לפגישות Teams
+	Calendar color	צבע היומן
+	Change a server rule	לשנות כלל שרת
+	Change folder permissions	לשנות את הרשאות התיקייה
+	Choose who a name means	לבחור את מי שהשם מתכוון אליו
+	Close another mailbox	לסגור תיבת דואר אחרת
+	Close folder permissions	לסגור את הרשאות התיקייה
+	Close shared contacts	לסגור אנשי קשר משותפים
+	Close shared tasks	לסגור משימות משותפות
+	Close the deleted items	לסגור את הפריטים שנמחקו
+	Collapse group	לכווץ קבוצה
+	Column order	סדר העמודות
+	Confirm someone's key	לאמת את המפתח של מישהו
+	Contact picture	תמונת איש קשר
+	Decline an invitation	לדחות הזמנה
+	Delete Talk meeting	למחוק פגישת Talk
+	Delete Webex meeting	למחוק פגישת Webex
+	Delete a message	למחוק הודעה
+	Delete a message going out	למחוק הודעה
+	Delete a view	למחוק תצוגה
+	Delete for good	למחוק לצמיתות
+	Delete the copy set aside	למחוק את ההעתק שהונח בצד
+	Don't allow another server	לא לאפשר שרת אחר
+	Edit a message	לערוך הודעה
+	Envelope in the notification area	מעטפה באזור ההודעות
+	Expand a list	להרחיב רשימה
+	Expand or collapse the list's headings	להרחיב או לכווץ את כותרות הרשימה
+	Fold or unfold a calendar group	לקפל או לפרוס קבוצת לוח שנה
+	Hide the not-synced notice	להסתיר את ההודעה על חוסר סנכרון
+	Ignore the call	להתעלם מהשיחה
+	Keep running in the notification area	להריץ באזור ההודעות
+	Link Settings	קישור הגדרות
+	List a folder of Nextcloud	להציג תיקייה של Nextcloud
+	List the models	להציג את הדגמים
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	דואר, לוח שנה, אנשים, משימות, הערות, שיחות או Talk
+	Mention someone in the text	להזכיר מישהו בטקסט
+	Message list layout	פריסת רשימת ההודעות
+	Move a calendar to a group	להעביר לוח שנה לקבוצה
+	Move calendar group	להעביר קבוצת לוח שנה
+	Move task	להעביר משימה
+	Move to another address book	להעביר לספר כתובות אחר
+	New mail notification sound	צליל התראה על דואר חדש
+	Next conversation	השיחה הבאה
+	Older messages	הודעות ישנות
+	Open a conversation	לפתוח שיחה
+	Open a shared file	לפתוח קובץ משותף
+	Open an attached email	לפתוח דוא״ל מצורף
+	Open or save a shared file	לפתוח או לשמור קובץ משותף
+	People shown	האנשים המוצגים
+	People to mention	האנשים להזכר
+	People's view	תצוגת אנשים
+	Previous conversation	השיחה הקודמת
+	Purge deleted items	לרוקן פריטים שנמחקו
+	React to a message	להגיב להודעה
+	Read a message's policies	לקרוא את מדיניות ההודעה
+	Nextcloud server	שרת Nextcloud
+	Read more deleted items	לקרוא עוד פריטים שנמחקו
+	Read the Inbox's hidden rule items (experimental)	לקרוא את פריטי הכללים הנסתרים של תיבת הדואר הנכנסת (נסיוני)
+	Read the permissions again	לקרוא את ההרשאות שוב
+	Remember the folder	לזכור את התיקייה
+	Remove a link	להסיר קישור
+	Remove a server rule	להסיר כלל שרת
+	Remove a word from the dictionary	להסיר מילה מהמילון
+	Remove an allowed server	להסיר שרת מורשה
+	Rename a view	לשנות שם תצוגה
+	Reopen the sign-in page	לפתוח מחדש את דף ההתחברות
+	Replace a stretch of the message	להחליף קטע מההודעה
+	Restore deleted items	לשחזר פריטים שנמחקו
+	Run a server rule now	להריץ כלל שרת עכשיו
+	Save a backup	לשמור גיבוי
+	Save a file of a contact	לשמור קובץ של איש קשר
+	Save a file of an appointment	לשמור קובץ של פגישה
+	Save as email (.eml)	לשמור כקובץ .eml
+	Save current view as a new view	לשמור את התצוגה הנוכחית כתצוגה חדשה
+	Save my public key	לשמור את המפתח הציבורי שלי
+	Save calendar as PDF	שמור לוח שנה כ-PDF
+	Save contact as PDF	שמור איש קשר כ-PDF
+	Save event as PDF	שמור אירוע כ-PDF
+	Save people as PDF	שמור אנשים כ-PDF
+	Save task as PDF	שמור משימה כ-PDF
+	Save tasks as PDF	שמור משימות כ-PDF

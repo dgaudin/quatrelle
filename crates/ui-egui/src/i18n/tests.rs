@@ -326,6 +326,9 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
         out.insert(t.label().to_string());
     }
     out.extend(quatrelle_engine::ARRANGE_HEADINGS.map(str::to_string));
+    // Every command's name: Keyboard shortcuts lists what each key does, and the Options pages,
+    // an AI agent's question and the screen reader name a command (issue #474).
+    out.extend(quatrelle_engine::cmd::registry().all().iter().map(|c| c.label.to_string()));
     // The Tasks list's headings, as the engine says them.
     out.extend(quatrelle_engine::TASK_HEADINGS.map(str::to_string));
     // The message editor's ribbon and dialogs, and other labels chosen at run time

@@ -3564,3 +3564,285 @@ kind	Home	住宅
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	服务器的 401 既不提供 Negotiate 也不提供 NTLM：此账户按当前设置无法登录。
 	It only looks, sending no credential: what it finds is shown here, and adopted only with « Use these ».	它只查找，不发送凭据：找到的内容会显示在这里，只有点击“使用这些”才会采用。
 	One of these controllers is outside the realm's domain or on an unusual port: check it before saving.	其中一个控制器在 realm 域之外或使用了异常端口：保存前请检查。
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	A message's own button in the list	列表中邮件自身的按钮
+	Add account	添加帐户
+	Add message files to a folder	将邮件文件添加到文件夹
+	Add sender to contacts	将发件人添加到联系人
+	Address book to open with	打开时使用的通讯簿
+	All inboxes	所有收件箱
+	Answer an invitation	答复邀请
+	Answer the invitation	答复此邀请
+	Arrange notes	排列便笺
+	Ask for read receipts	请求已读回执
+	Can it be encrypted?	能否加密
+	Check account settings	检查帐户设置
+	Close shared calendar	关闭共享日历
+	Close the message source	关闭邮件源文件
+	Close the message window	关闭邮件窗口
+	Collapse or expand in the folder pane	在文件夹窗格中折叠或展开
+	Collapse or expand the folder open	折叠或展开打开的文件夹
+	Commands agents run without asking	代理无需询问即可运行的命令
+	Connect through Microsoft Graph	通过 Microsoft Graph 连接
+	Customize Search Folder	自定义搜索文件夹
+	Day, week or month	日、周或月
+	Delete Quick Step	删除快速步骤
+	Delete category	删除类别
+	Delete contact	删除联系人
+	Delete event	删除事件
+	Delete note	删除便笺
+	Delete rule	删除规则
+	Delete task	删除任务
+	Delete template	删除模板
+	Desktop notifications	桌面通知
+	Do a Quick Step	执行快速步骤
+	Don't show pictures from this sender	不显示此发件人的图片
+	Edit a junk list	编辑垃圾邮件列表
+	Edit draft	编辑草稿
+	Edit event	编辑事件
+	Edit message	编辑邮件
+	Edit note	编辑便笺
+	Edit queued message	编辑待发送的邮件
+	Edit task	编辑任务
+	Empty folder	清空文件夹
+	Events	事件
+	Find server settings	查找服务器设置
+	Focused / Other	重点 / 其他
+	Forget someone's key	忘记别人的密钥
+	Go to a date	转到日期
+	Ignore conversation	忽略对话
+	Import key	导入密钥
+	Import someone's key	导入别人的密钥
+	Insert picture	插入图片
+	Insert template	插入模板
+	Junk Email options	垃圾邮件选项
+	Keep the messages being written	保留正在撰写的邮件
+	List messages	列出邮件
+	Mark as read when opened	打开邮件时标记为已读
+	Messages being written	正在撰写的邮件
+	Months in the side pane	侧窗格中的月份数
+	Move account	移动帐户
+	Move event	移动事件
+	Move mailbox	移动邮箱
+	Move to Focused	移到“重点”
+	Move to Other	移到“其他”
+	New messages in their own window	在单独的窗口中打开新邮件
+	Next folder	下一个文件夹
+	Next unread message	下一封未读邮件
+	Online only	仅联机
+	Open Search Folder	打开搜索文件夹
+	Open message	打开邮件
+	Open shared calendar	打开共享日历
+	OpenPGP keys	OpenPGP 密钥
+	OpenPGP options	OpenPGP 选项
+	People's OpenPGP keys	别人的 OpenPGP 密钥
+	Picture size	图片大小
+	Pin / Unpin	置顶 / 取消置顶
+	Plain text / Formatted	纯文本 / 带格式
+	Preview attachment	预览附件
+	Previous folder	上一个文件夹
+	Previous unread message	上一封未读邮件
+	Quick Step 1	快速步骤 1
+	Quick Step 2	快速步骤 2
+	Quick Step 3	快速步骤 3
+	Quick Step 4	快速步骤 4
+	Quick Step 5	快速步骤 5
+	Quick Step 6	快速步骤 6
+	Quick Step 7	快速步骤 7
+	Quick Step 8	快速步骤 8
+	Quick Step 9	快速步骤 9
+	Quick Steps	快速步骤
+	Read / Unread	已读 / 未读
+	Read message	阅读邮件
+	Reading pane options	阅读窗格选项
+	Refresh subscribed calendars	刷新订阅的日历
+	Remember a search	记住搜索
+	Reminders	提醒
+	Remove OpenPGP key	移除 OpenPGP 密钥
+	Remove a subscribed calendar	移除订阅的日历
+	Remove attachment	移除附件
+	Remove certificate	移除证书
+	Replace rules	替换规则
+	Replies and forwards in their own window	在单独的窗口中打开答复和转发
+	Run rules now	立即运行规则
+	Save all attachments	保存所有附件
+	Save as PDF	另存为 PDF
+	Save attachment	保存附件
+	Save template	保存模板
+	Scroll the message down	向下滚动邮件
+	Scroll the message up	向上滚动邮件
+	Search the calendar	搜索日历
+	Search the directory	搜索目录
+	Select to here	选择到此处
+	Show Favorites	显示收藏夹
+	Show HTML formatted	以格式显示 HTML
+	Show as conversations	按对话显示
+	Show more from the server	从服务器显示更多
+	Show or hide a calendar	显示或隐藏日历
+	Show pictures from a sender	显示发件人的图片
+	Sign in with the browser	用浏览器登录
+	Sign or encrypt new messages	为新邮件签名或加密
+	Suggest recipients	建议收件人
+	Switch to a message being written	切换到正在撰写的邮件
+	Turn automatic replies on or off	打开或关闭自动答复
+	Unsnooze	取消暂停提醒
+	Update the calendar	更新日历
+	Use this certificate	使用此证书
+	Write to a mailto: link	写信给 mailto: 链接
+
+# A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Sign and encrypt	签名和加密
+	A page down	向下一页
+	A page up	向上一页
+	Certificates	证书
+	Collapse all groups	折叠所有组
+	First message	第一封邮件
+	Flag / Unflag	标记/取消标记
+	Keyboard shortcuts	键盘快捷方式
+	Larger text	放大文字
+	Last message	最后一封邮件
+	New data file	新建数据文件
+	Open a mail file	打开邮件文件
+	Select a page down	向下选择一页
+	Select a page up	向上选择一页
+	Select the next message too	同时选择下一封邮件
+	Select the previous message too	同时选择上一封邮件
+	Select to the first message	选择到第一封邮件
+	Select to the last message	选择到最后一封邮件
+	Smaller text	缩小文字
+	Text at its own size	文字恢复原大小
+	A saved file removed	已删除已保存的文件
+	Accept an invitation	接受邀请
+	Accept the rules as they are	接受规则原样
+	Add a calendar or contacts file	添加日历或通讯录文件
+	Add a word to the dictionary	向词典添加单词
+	Add the ready-made Quick Steps	添加现成的快速步骤
+	Allow another server	允许其他服务器
+	Always show a conversation's messages	始终显示对话中的邮件
+	Answer the call	接听来电
+	Apply a view	应用视图
+	Search on	搜索范围
+	Send a message	发送邮件
+	Send again	再次发送
+	Send calendar by mail	通过邮件发送日历
+	Share a file	共享文件
+	Show a picture	显示图片
+	Show new mail	显示新邮件
+	Show or hide a column of the list's table	显示或隐藏列表表格的列
+	Sign in to Nextcloud with a password	使用密码登录 Nextcloud
+	Sign in to Teams	登录 Teams
+	Sign out of Nextcloud	退出 Nextcloud
+	Sign out of Webex	退出 Webex
+	Spot scams in external mail	发现外部邮件中的诈骗
+	Start a conversation	开始对话
+	Stop signing in to Nextcloud	停止登录 Nextcloud
+	Suggest people	推荐人员
+	Suggest where it goes	建议归档位置
+	Take back a trusted sender	取消信任发件人
+	Talk meeting	Talk 会议
+	Task groups	任务组
+	Tasks due by day	按日期列出任务
+	Teams meeting	Teams 会议
+	Teams settings	Teams 设置
+	The fraud watch's findings (bank account numbers, vanished messages)	欺骗监控发现的内容（银行账号、消失的邮件）
+	The rule watch's audit journal	规则监控的审计日志
+	To-Do bar parts' heights	待办栏各部分的高度
+	Trusted domains of the account	账户的信任域
+	Try the scam check on examples	在示例上试用诈骗检查
+	Turn a server rule on or off	启用或禁用服务器规则
+	Update Talk meeting	更新 Talk 会议
+	Update Webex meeting	更新 Webex 会议
+	Use the rewritten text	使用改写后的文本
+	Vote	投票
+	Watch the server's rules for signs of a compromised mailbox	监视服务器规则以发现邮箱被入侵的迹象
+	Webex meeting	Webex 会议
+	Webex settings	Webex 设置
+	What the scam check found	诈骗检查发现的内容
+	What the server says about the recipients	服务器对收件人的说法
+	Archive old mail	归档旧邮件
+	Attach item	附加项目
+	Audit the server's mail rules	审计服务器的邮件规则
+	Bring back to the list	返回列表
+	Browser for Teams meetings	Teams 会议浏览器
+	Browser profile for Teams meetings	Teams 会议浏览器配置文件
+	Calendar color	日历颜色
+	Change a server rule	更改服务器规则
+	Change folder permissions	更改文件夹权限
+	Choose who a name means	选择名字指的是谁
+	Close another mailbox	关闭其他邮箱
+	Close folder permissions	关闭文件夹权限
+	Close shared contacts	关闭共享联系人
+	Close shared tasks	关闭共享任务
+	Close the deleted items	关闭已删除项
+	Collapse group	折叠组
+	Column order	列顺序
+	Confirm someone's key	确认某人的密钥
+	Contact picture	联系人头像
+	Decline an invitation	拒绝邀请
+	Delete Talk meeting	删除 Talk 会议
+	Delete Webex meeting	删除 Webex 会议
+	Delete a message	删除邮件
+	Delete a message going out	删除正在发送的邮件
+	Delete a view	删除视图
+	Delete for good	永久删除
+	Delete the copy set aside	删除备份副本
+	Don't allow another server	不允许其他服务器
+	Edit a message	编辑邮件
+	Envelope in the notification area	通知区域中的信封图标
+	Expand a list	展开列表
+	Expand or collapse the list's headings	展开或折叠列表标题
+	Fold or unfold a calendar group	折叠或展开日历组
+	Hide the not-synced notice	隐藏未同步通知
+	Ignore the call	忽略来电
+	Keep running in the notification area	在通知区域中继续运行
+	Link Settings	链接设置
+	List a folder of Nextcloud	列出 Nextcloud 的文件夹
+	List the models	列出模型
+	Mail, Calendar, People, Tasks, Notes, Conversations or Talk	邮件、日历、人员、任务、笔记、对话或 Talk
+	Mention someone in the text	在文本中提及某人
+	Message list layout	邮件列表布局
+	Move a calendar to a group	将日历移至组
+	Move calendar group	移动日历组
+	Move task	移动任务
+	Move to another address book	移至其他通讯簿
+	New mail notification sound	新邮件通知音
+	Next conversation	下一個對話
+	Older messages	更早的邮件
+	Open a conversation	打开对话
+	Open a shared file	打开共享文件
+	Open an attached email	打开附件邮件
+	Open or save a shared file	打开或保存共享文件
+	People shown	显示的人员
+	People to mention	要提及的人员
+	People's view	人员视图
+	Previous conversation	上一個對話
+	Purge deleted items	清空已删除项
+	React to a message	回应邮件
+	Read a message's policies	阅读邮件的策略
+	Nextcloud server	Nextcloud 服务器
+	Read more deleted items	阅读更多已删除项
+	Read the Inbox's hidden rule items (experimental)	读取收件箱的隐藏规则项（实验性）
+	Read the permissions again	再次读取权限
+	Remember the folder	记住文件夹
+	Remove a link	移除链接
+	Remove a server rule	移除服务器规则
+	Remove a word from the dictionary	从词典中移除单词
+	Remove an allowed server	移除已允许的服务器
+	Rename a view	重命名视图
+	Reopen the sign-in page	重新打开登录页
+	Replace a stretch of the message	替换邮件的一部分
+	Restore deleted items	恢复已删除项
+	Run a server rule now	立即运行服务器规则
+	Save a backup	保存备份
+	Save a file of a contact	保存联系人的文件
+	Save a file of an appointment	保存约会的文件
+	Save as email (.eml)	另存为邮件 (.eml)
+	Save current view as a new view	将当前视图另存为新视图
+	Save my public key	保存我的公钥
+	Save calendar as PDF	将日历另存为 PDF
+	Save contact as PDF	将联系人另存为 PDF
+	Save event as PDF	将事件另存为 PDF
+	Save people as PDF	将联系人列表另存为 PDF
+	Save task as PDF	将任务另存为 PDF
+	Save tasks as PDF	将任务列表另存为 PDF
