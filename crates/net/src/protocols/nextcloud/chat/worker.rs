@@ -34,6 +34,7 @@ use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
 use super::files::Wanted;
+use super::noticing::Noting;
 use super::outbox::OutRecord;
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
@@ -95,6 +96,8 @@ pub(crate) struct Timing {
     pub(crate) back_off_max: Duration,
     /// How long the server may hold a wait, in seconds.
     pub(crate) wait: u32,
+    /// Between two readings of the notifications.
+    pub(crate) notes: Duration,
     /// The soonest a wait that came back empty is made again.
     pub(crate) poll_gap: Duration,
     /// A turn of the loop that took longer than this by the wall clock: the computer slept.
@@ -111,6 +114,7 @@ impl Default for Timing {
             back_off: Duration::from_secs(30),
             back_off_max: Duration::from_secs(300),
             wait: 30,
+            notes: Duration::from_secs(10),
             poll_gap: Duration::from_secs(1),
             sleep_gap: Duration::from_secs(120),
             idle: Duration::from_secs(30),
@@ -216,6 +220,8 @@ pub(crate) struct Worker {
     pub(super) poll_next: Duration,
     /// More is waiting than a turn does.
     pub(super) again: bool,
+    /// The notifications of the server.
+    pub(super) notes: Noting,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -224,7 +230,7 @@ pub(super) fn token_of(room: &str) -> Option<String> {
 }
 
 /// `retry_after` seconds, as far as they're believed.
-fn believed(retry_after: Option<u64>) -> Duration {
+pub(super) fn believed(retry_after: Option<u64>) -> Duration {
     Duration::from_secs(retry_after.unwrap_or(0).min(MAX_RETRY_AFTER))
 }
 
@@ -234,6 +240,7 @@ impl Worker {
         let who = Identity { base: base.to_string(), user: user.to_string() };
         let (copy, opened) =
             Copy::open(d.store.clone(), &who).map_err(|e| format!("The copy of the conversations couldn't be opened: {}", short(&e)))?;
+        let notes = Noting::new(user, copy.announced());
         let w = Worker {
             d,
             account: account.to_string(),
@@ -265,6 +272,7 @@ impl Worker {
             user_id_due: Duration::ZERO,
             poll_next: Duration::ZERO,
             again: false,
+            notes,
         };
         Ok((w, opened))
     }
@@ -350,6 +358,9 @@ impl Worker {
             self.list();
         }
         if !self.blocked() {
+            self.notices();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -383,7 +394,7 @@ impl Worker {
             return MIN_WAKE;
         }
         let now = self.now();
-        let mut due = self.list_due.min(self.full_due);
+        let mut due = self.list_due.min(self.full_due).min(self.notes.due);
         if self.open.as_ref().is_some_and(|o| o.loaded && !o.lobby) && self.poll.is_none() {
             due = due.min(self.poll_next);
         }
@@ -679,7 +690,7 @@ pub(super) fn short(e: &quatrelle_store::StoreError) -> String {
 }
 
 /// How an error of the server reads in the log: no word of its own.
-fn kind(e: &NextcloudError) -> String {
+pub(super) fn kind(e: &NextcloudError) -> String {
     match e {
         NextcloudError::Refused { status, .. } => format!("refused {status}"),
         NextcloudError::Busy { .. } => "busy".into(),

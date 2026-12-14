@@ -31,7 +31,8 @@ impl Session {
             | E::Created { account, .. }
             | E::Answered { account, .. }
             | E::Downloaded { account, .. }
-            | E::Attached { account, .. } => account.clone(),
+            | E::Attached { account, .. }
+            | E::Notices { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -59,6 +60,8 @@ impl Session {
             E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
             E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
+            // What the engine does with the notifications comes with the next task.
+            E::Notices { .. } => {}
         }
     }
 

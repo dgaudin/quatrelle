@@ -22,6 +22,7 @@ mod federation;
 mod files;
 mod messages;
 mod notes;
+mod noticing;
 mod outbox;
 mod reading;
 mod requests;
@@ -118,5 +119,7 @@ pub fn talk_reference() -> String {
 
 #[cfg(test)]
 mod notes_tests;
+#[cfg(test)]
+mod noticing_tests;
 #[cfg(test)]
 mod tests;

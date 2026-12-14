@@ -15,6 +15,8 @@ use super::*;
 const NOTIFICATIONS: &str = "apps/notifications/api/v2/notifications";
 /// The longest ETag kept to be sent back.
 const MAX_ETAG: usize = 200;
+/// The most users kept of those a message mentions.
+pub(super) const MAX_MENTIONED: usize = 20;
 /// The messages of a page read to find one: only the one asked for.
 const ONE: &str = "1";
 
@@ -32,7 +34,7 @@ pub enum NotesAnswer {
 /// What a notification's message says of the user, read at the server.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NoteMessage {
-    /// The ids of the users the message mentions.
+    /// The ids of the users the message mentions, at most [`MAX_MENTIONED`].
     pub mentioned: Vec<String>,
     /// It mentions everyone (`@all`).
     pub everyone: bool,
@@ -120,7 +122,7 @@ pub fn note_message_of(body: &[u8], token: &str, id: i64) -> Option<NoteMessage>
         match text(p.get("type")) {
             "user" if key.starts_with("mention-") => {
                 let user = word(text(p.get("id")), MAX_WORD);
-                if !user.is_empty() && !mentioned.contains(&user) && mentioned.len() < MAX_NOTES {
+                if !user.is_empty() && !mentioned.contains(&user) && mentioned.len() < MAX_MENTIONED {
                     mentioned.push(user);
                 }
             }

@@ -13,7 +13,7 @@ mod job;
 mod notes;
 
 pub use job::{Event, Job};
-pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, iso_seconds};
+pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;

@@ -3,6 +3,8 @@
 //! What Nextcloud's notifications say of Talk: a call, a message that mentions the user or answers
 //! theirs, an invitation to a room. Pure: no clock and no I/O.
 
+use serde::{Deserialize, Serialize};
+
 /// The most notifications kept of one answer.
 pub const MAX_NOTES: usize = 200;
 /// The longest name kept of a notification, in characters.
@@ -11,7 +13,7 @@ pub const NOTE_NAME: usize = 100;
 pub const NOTE_TEXT: usize = 200;
 
 /// A Talk notification of the server, as far as Quatrelle reads it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TalkNote {
     /// The notification's own id (what the server numbers it by); always above 0.
     pub id: i64,
@@ -29,7 +31,7 @@ pub struct TalkNote {
 }
 
 /// What a notification is about.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NoteKind {
     /// A call has started in the room.
     Call,
@@ -40,12 +42,41 @@ pub enum NoteKind {
 }
 
 /// Who a notification comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NoteActor {
     pub id: String,
     pub name: String,
     /// A guest of a public room, not an account.
     pub guest: bool,
+}
+
+/// What the worker made of a notification, for the engine to say.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Noticed {
+    /// A call that is going on and wasn't answered yet.
+    Ringing,
+    /// A call that is over, or was begun before the user's notification.
+    MissedCall,
+    /// A message that mentions the user (or everyone); its first line.
+    Mention { text: String },
+    /// A message that answers the user's own; its first line.
+    Reply { text: String },
+    /// A message that couldn't be read at the server (too many at once, gone, an error).
+    Unreadable,
+    /// Any other message of the room (a reaction, a message about a message).
+    Plain,
+    /// An invitation to a room, or a change of the user's place in one.
+    Invitation,
+}
+
+/// A notification and what it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkNotice {
+    /// `note.at` is never later than the moment the worker first saw it.
+    pub note: TalkNote,
+    pub what: Noticed,
+    /// Never told before (by id) and not older than 24 hours: it may be announced.
+    pub fresh: bool,
 }
 
 /// The latest second kept of a date (the end of the year 9999).

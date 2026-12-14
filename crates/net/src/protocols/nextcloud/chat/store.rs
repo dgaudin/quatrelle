@@ -9,6 +9,7 @@
 //!   that can't be read, is set aside (`talk-<..>-<short hash>.quatrelle.old`), none of its records
 //!   read;
 //! * `listed.json`: the first listing is over (a message after it is news);
+//! * `notified.json`: the ids of the notifications already announced, the newest [`MAX_ANNOUNCED`];
 //! * `rooms/<token>.json`: a room and how far its copy has come ([`RoomRecord`]);
 //! * `msgs/<token>/<n>.json`: its messages, oldest page first, in pages of at most [`PAGE`], at
 //!   most [`MAX_KEPT`] in all (the oldest go first);
@@ -38,6 +39,10 @@ const MAX_WHO: usize = 2_048;
 const MAX_PAGES: usize = MAX_KEPT / PAGE + 2;
 /// The record that says the first listing is over.
 const LISTED: &str = "listed.json";
+/// The notifications announced, kept to not announce one twice.
+const NOTIFIED: &str = "notified.json";
+/// The most ids of announced notifications kept.
+pub(crate) const MAX_ANNOUNCED: usize = 500;
 
 /// Whose copy it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -255,6 +260,20 @@ impl Copy {
 
     pub(crate) fn set_listed(&self) -> Result<()> {
         self.write(&[(LISTED.to_string(), b"true".to_vec())])
+    }
+
+    /// The ids of the notifications announced, oldest first, at most [`MAX_ANNOUNCED`]; a record
+    /// that can't be read is none (and is written over).
+    pub(crate) fn announced(&self) -> Vec<i64> {
+        let mut ids: Vec<i64> = self.read(NOTIFIED).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        ids.retain(|i| *i > 0);
+        let extra = ids.len().saturating_sub(MAX_ANNOUNCED);
+        ids.drain(..extra);
+        ids
+    }
+
+    pub(crate) fn set_announced(&self, ids: &[i64]) -> Result<()> {
+        self.write(&[(NOTIFIED.to_string(), json(NOTIFIED, ids)?)])
     }
 
     /// Every room in the copy, at most [`MAX_ROOMS`].

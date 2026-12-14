@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{TalkCreated, TalkInvitation, TalkRoom};
+use super::{TalkCreated, TalkInvitation, TalkNotice, TalkRoom};
 use crate::pim::teams::{ChatMessage, Outgoing, Status};
 
 /// A job for the Talk worker.
@@ -105,5 +105,12 @@ pub enum Event {
         account: String,
         ask: u64,
         error: Option<String>,
+    },
+    /// The server's notifications of Talk, the whole list (empty too: that is how a ring ends),
+    /// as read; `first`: the first reading since the worker started.
+    Notices {
+        account: String,
+        notices: Vec<TalkNotice>,
+        first: bool,
     },
 }

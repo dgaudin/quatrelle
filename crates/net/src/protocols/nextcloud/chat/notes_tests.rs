@@ -4,7 +4,7 @@
 
 use quatrelle_model::pim::talk::{NoteKind, TalkNote};
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::notes::usable_etag;
 use super::*;
@@ -144,4 +144,13 @@ fn every_kind_of_note_comes_through_and_none_is_deleted() {
     let kinds: Vec<_> = notes.iter().map(|n| n.kind.clone()).collect();
     assert_eq!(kinds, [NoteKind::Chat { message: 7 }, NoteKind::Room]);
     assert_eq!(server.notes_deleted(), 0);
+}
+
+#[test]
+fn at_most_twenty_users_are_kept_as_mentioned() {
+    let params: serde_json::Map<String, Value> =
+        (0..60).map(|i| (format!("mention-user{i}"), json!({"type": "user", "id": format!("u{i}"), "name": "x"}))).collect();
+    let body = json!({"ocs": {"meta": {"status": "ok", "statuscode": 200}, "data": [{"id": 7, "actorType": "users", "actorId": "bob", "message": "hi", "messageParameters": params}]}});
+    let got = note_message_of(body.to_string().as_bytes(), "abc123", 7).unwrap();
+    assert_eq!(got.mentioned.len(), 20);
 }

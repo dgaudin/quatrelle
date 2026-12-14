@@ -18,18 +18,18 @@ use super::worker::{Clock, Connect, Deps, Emit, Msg, Timing, Worker};
 use super::*;
 use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Invitation, LOGIN, Message, Server};
 
-const ACCOUNT: &str = "acc-1";
+pub(super) const ACCOUNT: &str = "acc-1";
 
 /// A clock the test moves: the monotonic time and the wall clock, apart.
-struct Moved(Mutex<(Duration, i64)>);
+pub(super) struct Moved(Mutex<(Duration, i64)>);
 
 impl Moved {
-    fn new() -> Arc<Moved> {
+    pub(super) fn new() -> Arc<Moved> {
         Arc::new(Moved(Mutex::new((Duration::from_secs(1_000), 1_793_000_000))))
     }
 
     /// Both clocks go on.
-    fn advance(&self, secs: u64) {
+    pub(super) fn advance(&self, secs: u64) {
         let mut t = self.0.lock().unwrap();
         t.0 += Duration::from_secs(secs);
         t.1 += i64::try_from(secs).unwrap();
@@ -51,29 +51,29 @@ impl Clock for Moved {
     }
 }
 
-struct Harness {
-    w: Worker,
+pub(super) struct Harness {
+    pub(super) w: Worker,
     rx: Receiver<Msg>,
     events: Arc<Mutex<Vec<Event>>>,
-    clock: Arc<Moved>,
-    server: Option<Arc<Server>>,
-    store: Store,
+    pub(super) clock: Arc<Moved>,
+    pub(super) server: Option<Arc<Server>>,
+    pub(super) store: Store,
 }
 
 fn timing() -> Timing {
     Timing { wait: 0, ..Timing::default() }
 }
 
-fn serving(rooms: Vec<ChatRoom>) -> Arc<Server> {
+pub(super) fn serving(rooms: Vec<ChatRoom>) -> Arc<Server> {
     Arc::new(fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms, ..Chat::default() }, ..Data::default() }))
 }
 
-fn connecting(server: &Arc<Server>) -> Connect {
+pub(super) fn connecting(server: &Arc<Server>) -> Connect {
     let base = server.base.clone();
     Arc::new(move || Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))))
 }
 
-fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clock: Arc<Moved>, base: &str, user: &str) -> Harness {
+pub(super) fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clock: Arc<Moved>, base: &str, user: &str) -> Harness {
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let sink = events.clone();
     let emit: Emit = Arc::new(move |e| sink.lock().unwrap().push(e));
@@ -85,7 +85,7 @@ fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clo
     h
 }
 
-fn harness(rooms: Vec<ChatRoom>) -> Harness {
+pub(super) fn harness(rooms: Vec<ChatRoom>) -> Harness {
     let server = serving(rooms);
     let connect = connecting(&server);
     let base = server.base.clone();
@@ -93,12 +93,12 @@ fn harness(rooms: Vec<ChatRoom>) -> Harness {
 }
 
 impl Harness {
-    fn server(&self) -> &Server {
+    pub(super) fn server(&self) -> &Server {
         self.server.as_ref().unwrap()
     }
 
     /// Do what is due, and hear what the waits answer, until nothing is left.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         for _ in 0..60 {
             self.w.work();
             let mut heard = false;
@@ -123,25 +123,25 @@ impl Harness {
         assert!(self.w.job(job));
     }
 
-    fn take(&self) -> Vec<Event> {
+    pub(super) fn take(&self) -> Vec<Event> {
         std::mem::take(&mut *self.events.lock().unwrap())
     }
 
-    fn calls(&self) -> usize {
+    pub(super) fn calls(&self) -> usize {
         self.server().calls().len()
     }
 
-    fn routes_matching(&self, what: &str) -> Vec<String> {
+    pub(super) fn routes_matching(&self, what: &str) -> Vec<String> {
         self.server().routes().into_iter().filter(|r| r.contains(what)).collect()
     }
 
-    fn advance(&self, secs: u64) {
+    pub(super) fn advance(&self, secs: u64) {
         self.clock.advance(secs);
     }
 
     /// Time goes by as the loop sees it: a turn at least every minute (a longer jump would be
     /// taken for the computer sleeping).
-    fn pass_time(&mut self, secs: u64) {
+    pub(super) fn pass_time(&mut self, secs: u64) {
         let mut left = secs;
         while left > 0 {
             let step = left.min(60);
