@@ -331,7 +331,7 @@ fn window(s: &Session) -> Vec<i64> {
 
 #[test]
 fn a_quote_opens_the_conversation_at_the_message_it_quotes() {
-    let mut s = started("talk-gestures-7");
+    let mut s = started("talk-gestures-11");
     can(&mut s, true, true, true);
     show(&mut s, vec![said(100, "ana", 1), said(101, "bob", 1)]);
     let r = s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
@@ -356,7 +356,7 @@ fn a_quote_opens_the_conversation_at_the_message_it_quotes() {
 
 #[test]
 fn a_quote_older_than_what_the_server_gives_leaves_the_conversation_as_it_is() {
-    let mut s = started("talk-gestures-8");
+    let mut s = started("talk-gestures-12");
     can(&mut s, true, true, true);
     show(&mut s, vec![said(100, "ana", 1), said(101, "bob", 1)]);
     s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
