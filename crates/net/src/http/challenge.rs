@@ -82,6 +82,17 @@ fn parse(b: &[u8], out: &mut Vec<Challenge>) {
                 i += 1;
             }
             if i < b.len() && b[i] == b'=' && i > name_start {
+                // Right after the scheme, '='s up to the end or a delimiter are a token68's
+                // padding (base64 has one or two): the token, whole.
+                let mut k = i;
+                while k < b.len() && b[k] == b'=' {
+                    k += 1;
+                }
+                if !comma && params.is_empty() && (k >= b.len() || matches!(b[k], b' ' | b'\t' | b',')) {
+                    params.push((String::new(), cap(String::from_utf8_lossy(&b[name_start..k]).into_owned())));
+                    i = k;
+                    continue;
+                }
                 // `name=` followed by a value: a parameter. Followed by nothing (or another
                 // delimiter): a token68's padding, in the position right after the scheme.
                 let mut j = i + 1;
@@ -248,6 +259,30 @@ mod tests {
         assert_eq!(cs.len(), 2, "{cs:?}");
         assert_eq!(cs[1].scheme, "Basic");
         assert_eq!(cs[1].param("realm"), Some("r"));
+    }
+
+    /// A token68 ending in two '=' (an NTLM challenge whose length leaves two bytes over) is the
+    /// token, whole: not a parameter named after its start with "=" as its value, which left an
+    /// on-premises Exchange's NTLM sign-in without its challenge.
+    #[test]
+    fn a_token68_padded_with_two_equals_is_kept_whole() {
+        for token in ["dG9rZW5zMQ==", "TlRMTVNTUAACAAAADAAMADgAAAAFgomi==", "YQ==", "dG9rZW4=", "dG9rZW5z"] {
+            for scheme in ["NTLM", "Negotiate"] {
+                let cs = challenges(&[format!("{scheme} {token}")]);
+                assert_eq!(cs.len(), 1, "{cs:?}");
+                assert_eq!(cs[0].param(""), Some(token), "{scheme} {token}: {cs:?}");
+                assert_eq!(cs[0].params.len(), 1, "{cs:?}");
+            }
+        }
+        // Followed by another challenge, in the same header.
+        let cs = challenges(&["NTLM dG9rZW5zMQ==, Basic realm=\"r\"".to_string()]);
+        assert_eq!(cs.len(), 2, "{cs:?}");
+        assert_eq!(cs[0].param(""), Some("dG9rZW5zMQ=="));
+        assert_eq!(cs[1].param("realm"), Some("r"));
+        // A parameter after the scheme is still one.
+        let cs = challenges(&["Bearer error=\"x\"".to_string(), "Basic realm==r".to_string()]);
+        assert_eq!(cs[0].param("error"), Some("x"));
+        assert_eq!(cs[1].param("realm"), Some("=r"), "{cs:?}");
     }
 
     #[test]
