@@ -33,6 +33,17 @@ pub(in crate::worker) enum Tried {
     Refused { base: String },
 }
 
+/// What [`OrgTokens::probe`] found.
+pub(in crate::worker) enum Probe {
+    /// The token isn't to be used (or the server turned it down).
+    Unused,
+    /// The server takes it: who it signs in as.
+    Signed(String),
+    /// The server took it before, but the provider can't be reached now: the same user, no token
+    /// for the moment (nothing is forgotten or refused).
+    Away(String),
+}
+
 /// The token's side of the pool: the accounts' sign-ins, what was tried, and what it takes to
 /// decide whether a token may go.
 #[derive(Clone)]
@@ -132,6 +143,12 @@ impl OrgTokens {
         self.set(&account.id, Tried::Accepted { base, user: user.into(), refused });
     }
 
+    /// Tests: the provider is no longer left alone.
+    #[cfg(test)]
+    pub(in crate::worker) fn forget_pause_for_test(&self, account: &AccountConfig) {
+        locked(&self.paused).remove(&account.id);
+    }
+
     fn set(&self, account: &str, state: Tried) {
         locked(&self.tried).insert(account.to_string(), state);
     }
@@ -180,41 +197,55 @@ impl OrgTokens {
         Some((token, expires_at, user, refused))
     }
 
-    /// Try the token on the account's server once: who it signs in as; `None` when it isn't to be
-    /// used (not an OpenID Connect account, a site not allowed, offline, refused, unavailable).
-    /// An error other than a refusal is returned as it is.
-    pub(in crate::worker) fn probe(&self, account: &AccountConfig) -> std::result::Result<Option<String>, NextcloudError> {
+    /// Whether the token is out of reach only because the provider can't be reached (a pause),
+    /// the server's acceptance standing.
+    fn away(&self, account: &AccountConfig, base: &str) -> bool {
+        let accepted = matches!(locked(&self.tried).get(&account.id), Some(Tried::Accepted { base: b, .. }) if b == base);
+        accepted && locked(&self.paused).get(&account.id).is_some_and(|at| at.elapsed() < PAUSE)
+    }
+
+    /// Try the token on the account's server once: who it signs in as; [`Probe::Unused`] when it
+    /// isn't to be used (not an OpenID Connect account, a site not allowed, offline, refused,
+    /// unavailable), [`Probe::Away`] when the server took it and the provider can't be reached
+    /// now. An error other than a refusal is returned as it is.
+    pub(in crate::worker) fn probe(&self, account: &AccountConfig) -> std::result::Result<Probe, NextcloudError> {
         if account.oidc().is_none() {
-            return Ok(None);
+            return Ok(Probe::Unused);
         }
-        let Some(base) = base_of(account) else { return Ok(None) };
+        let Some(base) = base_of(account) else { return Ok(Probe::Unused) };
         self.ask_if_unallowed(account, &base);
         let state = match locked(&self.tried).get(&account.id) {
             Some(Tried::Accepted { base: b, user, refused }) if *b == base => Some((user.clone(), refused.load(Ordering::Relaxed))),
-            Some(Tried::Refused { base: b }) if *b == base => return Ok(None),
+            Some(Tried::Refused { base: b }) if *b == base => return Ok(Probe::Unused),
             _ => None,
         };
         match state {
             Some((_, true)) => {
                 self.set(&account.id, Tried::Refused { base });
-                return Ok(None);
+                return Ok(Probe::Unused);
             }
-            Some((user, false)) => return Ok(token_for(account, self).map(|_| user)),
+            Some((user, false)) => {
+                return Ok(match token_for(account, self) {
+                    Some(_) => Probe::Signed(user),
+                    None if self.away(account, &base) => Probe::Away(user),
+                    None => Probe::Unused,
+                });
+            }
             None => {}
         }
-        let Some((token, expires_at)) = token_for(account, self) else { return Ok(None) };
-        let Some(bare) = (self.make)(&base) else { return Ok(None) };
+        let Some((token, expires_at)) = token_for(account, self) else { return Ok(Probe::Unused) };
+        let Some(bare) = (self.make)(&base) else { return Ok(Probe::Unused) };
         let refused = Arc::new(AtomicBool::new(false));
         let login = account.nextcloud_user.as_deref().unwrap_or_default();
         match bare.with_token(token, login, expires_at, refused.clone()).user_id() {
             Ok(user) => {
                 self.set(&account.id, Tried::Accepted { base, user: user.clone(), refused });
-                Ok(Some(user))
+                Ok(Probe::Signed(user))
             }
             Err(NextcloudError::SignIn) => {
                 log::info!("{}: nextcloud: the organization's sign-in was turned down; the app password serves", account.id);
                 self.set(&account.id, Tried::Refused { base });
-                Ok(None)
+                Ok(Probe::Unused)
             }
             Err(e) => Err(e),
         }

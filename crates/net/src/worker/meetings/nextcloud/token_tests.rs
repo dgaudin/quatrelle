@@ -328,6 +328,30 @@ fn an_unreachable_provider_is_tried_at_most_once_a_minute() {
 }
 
 #[test]
+fn an_unreachable_provider_keeps_the_accepted_user() {
+    let server = server_taking_the_token();
+    let account = account(&server, "http://127.0.0.1:9");
+    let (mut pool, creds) = pool_for("nextcloud-token-away-keeps", &account);
+    // No app password: the token is all the account has.
+    creds.delete_secret(&account, &secret_name(&account));
+    check(&mut pool, &account);
+    assert!(matches!(&answers(&pool, 1)[..], [Event::NextcloudChecked { token_user: Some(_), .. }]));
+    // The provider can't be reached for the next token: the user stays, the answer says why.
+    hold(&pool, &account, Auth::held("refresh", Some(tokens_expiring_in("about-to-run-out", 5))));
+    check(&mut pool, &account);
+    let events = answers(&pool, 1);
+    match &events[..] {
+        [Event::NextcloudChecked { token_user: Some(user), error: Some(NextcloudError::Network(_)), .. }] => assert_eq!(user, LOGIN),
+        other => panic!("{other:?}"),
+    }
+    // Nothing was turned into a refusal: once the provider is back, the token serves again.
+    pool.nextcloud_jobs.tokens.forget_pause_for_test(&account);
+    hold(&pool, &account, Auth::held("refresh", Some(tokens_expiring_in(TOKEN, 3600))));
+    check(&mut pool, &account);
+    assert!(matches!(&answers(&pool, 1)[..], [Event::NextcloudChecked { caps: Some(_), error: None, token_user: Some(_), .. }]));
+}
+
+#[test]
 fn another_server_is_tried_afresh() {
     let a = server_taking_the_token();
     let b = server_taking_the_token();

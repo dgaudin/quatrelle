@@ -347,18 +347,26 @@ fn check(
     if let Err(e) = status {
         return (None, Some(e), None);
     }
-    let token_user = match tokens.probe(account) {
-        Ok(user) => user,
+    let (token_user, away) = match tokens.probe(account) {
+        Ok(Probe::Signed(user)) => (Some(user), false),
+        Ok(Probe::Away(user)) => (Some(user), true),
+        Ok(Probe::Unused) => (None, false),
         // Neither a refusal nor an acceptance: nothing is noted, and the app password, if the
         // account has one, goes on; without one, the error is the answer.
         Err(e) if kept_sign_in(account, creds).is_none() => return (None, Some(e), None),
-        Err(_) => None,
+        Err(_) => (None, false),
     };
     // Made again: the token's answer decides what signs it.
     let nextcloud = match make(account) {
         Ok(nextcloud) => nextcloud,
         Err(e) => return (None, Some(e), None),
     };
+    if away && kept_sign_in(account, creds).is_none() {
+        // The token took the account in, and the provider can't be reached for the next one: the
+        // user stays (what is kept of the conversations with it), and the answer says why.
+        let why = NextcloudError::Network("The organization's sign-in can't be reached for now".into());
+        return (None, Some(why), token_user);
+    }
     if token_user.is_none() && kept_sign_in(account, creds).is_none() {
         return (None, None, None);
     }
@@ -426,6 +434,7 @@ fn token_on(base: &str, link: &str) -> Option<String> {
 
 mod cloud;
 mod token;
+use token::Probe;
 
 #[cfg(test)]
 mod cloud_tests;
