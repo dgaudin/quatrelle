@@ -341,3 +341,29 @@ fn what_the_copy_keeps_of_a_gesture_is_read_as_hostile() {
     copy.put_out(&bad(react("4", THUMB, true))).unwrap();
     assert_eq!(copy.outbox().len(), 1);
 }
+
+#[test]
+fn a_reaction_past_the_names_cap_keeps_its_count() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.rooms[0].messages[2].reactions = vec![(THUMB.to_string(), 90), (HEART.to_string(), 90)];
+    change(&mut h, "g-1", react("3", "\u{1F600}", true), "");
+    h.settle();
+    let r = copy_of(&h)[2].reactions.clone();
+    let count = |e: &str| r.iter().find(|x| x.emoji == e).map(|x| x.count);
+    assert_eq!((count(THUMB), count(HEART), count("\u{1F600}")), (Some(90), Some(90), Some(1)), "{r:?}");
+}
+
+#[test]
+fn an_answer_202_is_a_gesture_done_with_nothing_rewritten() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.answer_202 = true;
+    change(&mut h, "g-1", edit("5"), "later");
+    h.settle();
+    let events = h.take();
+    assert!(outbox(&events).is_empty() && h.w.outbox.is_empty(), "{events:?}");
+    assert!(!events.iter().any(|e| matches!(e, Event::Changed { .. })), "{events:?}");
+    assert_eq!(copy_of(&h)[4].body.plain(), "mine", "the copy waits for the room to say");
+    h.advance(600);
+    h.settle();
+    assert_eq!(h.routes_matching(PUT).len(), 1, "one request");
+}

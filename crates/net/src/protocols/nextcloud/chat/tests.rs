@@ -535,6 +535,8 @@ fn reactors_are_named_and_mine_is_found() {
     // 100 people in all.
     assert_eq!(got.iter().map(|r| r.people.len()).sum::<usize>(), 100);
     assert_eq!(got.len(), 2);
+    // The counts are of everyone, the names are capped.
+    assert_eq!((thumbs.count, party.count), (2, 150));
     assert!(reactors_of(br#"{"ocs":{"data":[]}}"#, "me").unwrap().is_empty());
     assert!(reactors_of(b"junk", "me").is_err());
 }

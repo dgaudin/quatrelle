@@ -32,6 +32,7 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(reactions) = reactors_of(data, "me") {
         assert!(reactions.len() <= 50 && reactions.iter().map(|r| r.people.len()).sum::<usize>() <= 100);
         for r in &reactions {
+            assert!(r.count > 0 && r.people.len() <= 100 && r.people.len() <= r.count as usize);
             assert!(r.emoji.chars().count() <= 8, "{:?}", r.emoji);
         }
     }

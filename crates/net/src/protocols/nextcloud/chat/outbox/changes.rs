@@ -241,10 +241,7 @@ impl Worker {
     fn keep_reactions(&mut self, token: &str, id: i64, list: &[TalkReactors]) {
         let Some(rec) = self.rooms.get(token) else { return };
         let Some(mut m) = self.copy.before(rec, id.saturating_add(1), 1).pop().filter(|m| id_of(m) == id) else { return };
-        m.reactions = list
-            .iter()
-            .map(|t| Reaction { emoji: t.emoji.clone(), users: Vec::new(), count: u32::try_from(t.people.len()).unwrap_or(u32::MAX), mine: t.mine })
-            .collect();
+        m.reactions = list.iter().map(|t| Reaction { emoji: t.emoji.clone(), users: Vec::new(), count: t.count, mine: t.mine }).collect();
         let changed: Vec<ChatMessage> = vec![m];
         self.keep_changes(token, &changed);
     }

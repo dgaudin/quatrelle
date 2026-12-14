@@ -73,6 +73,7 @@ impl Data {
         }
         let token = self.chat.rooms[at].token.clone();
         match self.chat.change_by(LOGIN, &token, m.id, "message_edited", |m| m.text = text) {
+            Some(_) if std::mem::take(&mut self.chat.answer_202) => ocs(202, json!([])),
             Some(said) => ocs(200, said),
             None => ocs(404, json!({})),
         }
@@ -93,6 +94,7 @@ impl Data {
             m.text.clear();
         });
         match done {
+            Some(_) if std::mem::take(&mut self.chat.answer_202) => ocs(202, json!([])),
             Some(said) => ocs(200, said),
             None => ocs(404, json!({})),
         }

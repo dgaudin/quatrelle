@@ -15,11 +15,15 @@ mod notes;
 pub use job::{Event, Job};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 
-/// Who reacted to a message with one emoji (Talk's `reaction/<token>/<id>`); how many is `people.len()`.
+/// Who reacted to a message with one emoji (Talk's `reaction/<token>/<id>`); how many is `count`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TalkReactors {
     pub emoji: String,
+    /// At most a hundred names in all, over every emoji of the message.
     pub people: Vec<Sender>,
+    /// How many reacted so, counted before the cap on the names (so `people` may be shorter).
+    #[serde(default)]
+    pub count: u32,
     /// The user is one of them.
     pub mine: bool,
 }

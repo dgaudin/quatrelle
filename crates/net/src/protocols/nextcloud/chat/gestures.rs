@@ -77,7 +77,7 @@ pub(super) fn changed_of(token: &str, v: &Value) -> Option<ChatMessage> {
 }
 
 /// Who reacted, out of the answer to a read, an add or a removal of a reaction (`reaction/<token>/<id>`):
-/// an object of emoji to the actors. At most [`MAX_REACTORS`] people in all are kept, at most
+/// an object of emoji to the actors. At most [`MAX_REACTORS`] names in all are kept (`count` is every actor), at most
 /// [`MAX_KINDS`] emoji; `mine` is whether an actor is the user `me`.
 pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<TalkReactors>, NextcloudError> {
     let data = ocs_data(body)?;
@@ -90,9 +90,10 @@ pub fn reactors_of(body: &[u8], me: &str) -> Result<Vec<TalkReactors>, Nextcloud
             && actors.iter().any(|a| text(a.get("actorType")) == "users" && word(text(a.get("actorId")), MAX_WORD).eq_ignore_ascii_case(me));
         let people: Vec<Sender> =
             actors.iter().take(room).map(|a| sender_of(text(a.get("actorType")), text(a.get("actorId")), text(a.get("actorDisplayName")))).collect();
-        room -= people.len();
-        if !people.is_empty() {
-            out.push(TalkReactors { emoji: emoji.clone(), people, mine });
+        room = room.saturating_sub(people.len());
+        let count = u32::try_from(actors.len()).unwrap_or(u32::MAX);
+        if count > 0 {
+            out.push(TalkReactors { emoji: emoji.clone(), people, count, mine });
         }
     }
     Ok(out)

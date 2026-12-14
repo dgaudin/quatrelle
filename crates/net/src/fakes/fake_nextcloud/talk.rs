@@ -155,6 +155,8 @@ pub struct Chat {
     /// What time it is for the limits on editing (a day) and deleting (six hours) one's own
     /// message, seconds since 1970; 0: no limit.
     pub now: i64,
+    /// The next edit or deletion is made but answered 202, with nothing to say of it.
+    pub answer_202: bool,
     /// What `…/chat/<token>/mentions` offers, as Talk writes each (`id`, `label`, `source`,
     /// `mentionId`…), those whose label starts with the search first.
     pub mentionable: Vec<Value>,
@@ -174,6 +176,7 @@ impl Default for Chat {
             redirect_rooms_to: None,
             next_message: 1_000,
             now: 0,
+            answer_202: false,
             mentionable: Vec::new(),
         }
     }
