@@ -111,7 +111,7 @@ fn signing_in_keeps_the_user_and_checks_the_server() {
     assert_eq!(config(&s).nextcloud_user.as_deref(), Some("ana"));
     assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
     let caps = NextcloudCaps { talk: true, event_rooms: true, ..Default::default() };
-    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps.clone()), error: None });
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps.clone()), error: None, token_user: None });
     assert_eq!(s.nextcloud_of("sample").and_then(|n| n.caps.clone()), Some(caps.clone()));
     assert_eq!(reopened(&s).account("sample").unwrap().config.nextcloud_user.as_deref(), Some("ana"), "kept for the next run");
 
@@ -126,7 +126,7 @@ fn signing_in_keeps_the_user_and_checks_the_server() {
     // An answer for an account gone keeps nothing and fails nothing: a sign-in it made is undone
     // at its server.
     s.apply(Event::NextcloudSignedIn { account: "nobody".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
-    s.apply(Event::NextcloudChecked { account: "nobody".into(), caps: Some(caps), error: None });
+    s.apply(Event::NextcloudChecked { account: "nobody".into(), caps: Some(caps), error: None, token_user: None });
     s.apply(Event::NextcloudSignedOut { account: "nobody".into(), error: None });
     assert!(s.nextcloud_of("nobody").is_none());
     let undone = quatrelle_model::AccountConfig {
@@ -161,6 +161,7 @@ fn signing_out_forgets_the_user_here_whatever_the_server_says() {
         account: "sample".into(),
         caps: Some(NextcloudCaps { talk: true, event_rooms: false, ..Default::default() }),
         error: None,
+        token_user: None,
     });
     let signed_in = config(&s);
     nextcloud_jobs(&mut s);

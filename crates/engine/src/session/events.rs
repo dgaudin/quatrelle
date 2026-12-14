@@ -280,7 +280,7 @@ impl Session {
             Event::WebexCreated { ask, meeting, error } => self.webex_created(ask, meeting, error),
             Event::WebexUpdated { id, meeting, error } => self.webex_updated(&id, meeting, error),
             Event::WebexDeleted { error, .. } => self.webex_deleted(error),
-            Event::NextcloudChecked { account, caps, error } => self.nextcloud_checked(&account, caps, error),
+            Event::NextcloudChecked { account, caps, error, .. } => self.nextcloud_checked(&account, caps, error),
             Event::NextcloudSignedIn { account, server, user, error } => self.nextcloud_signed_in(&account, &server, user, error),
             Event::NextcloudSignedOut { account, error } => self.nextcloud_signed_out(&account, error),
             Event::TalkCreated { ask, meeting, error } => self.talk_created(ask, meeting, error),

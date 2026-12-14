@@ -113,6 +113,8 @@ impl Pool {
     pub fn new(store: Store, creds: Arc<dyn Credentials>) -> Pool {
         let (tx, rx) = mpsc::channel();
         let sink = Sink { tx, wake: Arc::new(Mutex::new(None)), stored: Arc::default() };
+        let sign_ins = SignIns::default();
+        let tokens = meetings::OrgTokens::new(sign_ins.clone(), creds.clone(), sink.clone());
         let (etx, erx) = mpsc::channel();
         let (st, sk) = (store.clone(), sink.clone());
         let edits_thread = std::thread::Builder::new().name("mail-edits".into()).spawn(move || edit_writer(st, sk, erx)).ok();
@@ -121,7 +123,7 @@ impl Pool {
             edits_thread,
             store,
             creds,
-            sign_ins: SignIns::default(),
+            sign_ins,
             sink,
             rx,
             workers: HashMap::new(),
@@ -130,7 +132,7 @@ impl Pool {
             sieve_port: crate::sieve::PORT,
             fetcher: None,
             webex_jobs: None,
-            nextcloud_jobs: Default::default(),
+            nextcloud_jobs: meetings::NextcloudJobs::new(tokens),
             offline: false,
             search: Arc::new(AtomicU64::new(0)),
             imports: Arc::default(),
@@ -428,6 +430,7 @@ impl Pool {
             }
             Job::WorkOffline { on } => {
                 self.offline = on;
+                self.nextcloud_jobs.tokens.set_offline(on);
                 // Teams too: its worker asks nothing while it's on.
                 if let Some(teams) = &self.teams {
                     teams.work_offline(on);
@@ -449,6 +452,9 @@ impl Pool {
                 }
             }
             Job::Start { account, password } if self.offline => {
+                if password.is_some() {
+                    self.nextcloud_jobs.tokens.forget(&account.id);
+                }
                 // Working offline: remembered (and its password kept) for when that's turned off.
                 if let Some(p) = &password
                     && let Err(e) = self.creds.set(&account, &p.0)
@@ -706,6 +712,10 @@ impl Pool {
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
         let before = self.stopping(&account.id);
+        // A password or a sign-in given is a new connection: the organization's token is tried afresh.
+        if password.is_some() {
+            self.nextcloud_jobs.tokens.forget(&account.id);
+        }
         if let Some(p) = &password
             && let Err(e) = self.creds.set(&account, &p.0)
         {

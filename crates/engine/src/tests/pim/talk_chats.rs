@@ -24,7 +24,7 @@ pub(super) fn nextcloud(s: &mut Session, id: &str, chat: bool) {
     s.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
     let server = s.account(id).unwrap().config.nextcloud.clone().unwrap();
     s.apply(Event::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
-    s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(caps(chat)), error: None });
+    s.apply(Event::NextcloudChecked { account: id.into(), caps: Some(caps(chat)), error: None, token_user: None });
 }
 
 pub(super) fn talk_jobs(s: &mut Session) -> Vec<talk::Job> {

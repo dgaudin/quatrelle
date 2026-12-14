@@ -226,7 +226,7 @@ fn the_outbox_keeps_the_block_and_no_header() {
     let server = s.account(&account).unwrap().config.nextcloud.clone().unwrap();
     s.apply(Event::NextcloudSignedIn { account: account.clone(), server, user: Some("zoe".into()), error: None });
     let caps = quatrelle_model::NextcloudCaps { links: allowed(), ..quatrelle_model::NextcloudCaps::default() };
-    s.apply(Event::NextcloudChecked { account: account.clone(), caps: Some(caps), error: None });
+    s.apply(Event::NextcloudChecked { account: account.clone(), caps: Some(caps), error: None, token_user: None });
     s.run("mail.new", &json!({})).unwrap();
     s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Later", "body": "Hi", "sendAfter": NOW + 3600})).unwrap();
     s.take_jobs();

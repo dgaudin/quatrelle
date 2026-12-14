@@ -166,8 +166,7 @@ impl Auth {
 /// does for the account (Nextcloud) uses the same access token. Gone with the account.
 pub(crate) type SignIns = Arc<Mutex<HashMap<String, Arc<Mutex<Auth>>>>>;
 
-/// The sign-in of `account`, while it runs. (Read by Nextcloud's clients from the next task on.)
-#[allow(dead_code)]
+/// The sign-in of `account`, while it runs.
 pub(crate) fn sign_in_of(sign_ins: &SignIns, account: &str) -> Option<Arc<Mutex<Auth>>> {
     sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(account).cloned()
 }

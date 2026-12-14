@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The organization's token for Nextcloud: an account signed in through OpenID Connect reaches
+//! its Nextcloud with the access token of that sign-in (`Authorization: Bearer`), the one its
+//! mail connections use, and falls back to the app password when the server turns it down.
+//!
+//! What is hostile here: the token also opens the account's mail. It goes only to the account's
+//! own Nextcloud address (`https`, [`Nextcloud::new`]) and only to a site the account trusts
+//! (the same site as its servers or one the user allowed); another site is asked about, once, and
+//! gets nothing meanwhile. It is tried once per start of a session or per connection; a refusal
+//! sends the app password from then on, a token that had just expired during a long transfer is
+//! no refusal, a provider that can't be reached is tried at most once a minute, and working
+//! offline sends nothing. The token is never written to a log, an error or an event.
+
+use quatrelle_model::addr::trust::{Trust, site, url_host, withdrawn};
+
+use quatrelle_model::NextcloudError;
+
+use crate::nextcloud::Nextcloud;
+use crate::worker::*;
+
+/// How long the token must still be good when a client takes it.
+const MARGIN: Duration = Duration::from_secs(120);
+/// How long a provider that couldn't be reached is left alone.
+const PAUSE: Duration = Duration::from_secs(60);
+
+/// What came of the token on an account's server.
+pub(in crate::worker) enum Tried {
+    /// The server took it: `user` is the user's id there; `refused` is raised by a client the
+    /// server turned it down on while it was good.
+    Accepted { base: String, user: String, refused: Arc<AtomicBool> },
+    /// The server (or the provider) refused it: the app password serves until a new connection.
+    Refused { base: String },
+}
+
+/// The token's side of the pool: the accounts' sign-ins, what was tried, and what it takes to
+/// decide whether a token may go.
+#[derive(Clone)]
+pub(in crate::worker) struct OrgTokens {
+    sign_ins: SignIns,
+    tried: Arc<Mutex<HashMap<String, Tried>>>,
+    /// Accounts whose provider couldn't be reached, and when.
+    paused: Arc<Mutex<HashMap<String, Instant>>>,
+    /// The (account, site) pairs already asked about ([`Event::TrustAsked`]).
+    asked: Arc<Mutex<HashSet<(String, String)>>>,
+    creds: Arc<dyn Credentials>,
+    sink: Sink,
+    /// Working offline (the pool keeps it up to date).
+    pub(in crate::worker) offline: Arc<AtomicBool>,
+    /// A client of a server's address, `https` only; the tests' takes the fake's `http`.
+    pub(in crate::worker) make: fn(&str) -> Option<Nextcloud>,
+}
+
+fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The account's server as the sign-in state names it.
+fn base_of(account: &AccountConfig) -> Option<String> {
+    let base = account.nextcloud.as_deref()?.trim().trim_end_matches('/');
+    (!base.is_empty()).then(|| base.to_string())
+}
+
+impl OrgTokens {
+    pub(in crate::worker) fn new(sign_ins: SignIns, creds: Arc<dyn Credentials>, sink: Sink) -> OrgTokens {
+        OrgTokens {
+            sign_ins,
+            tried: Arc::default(),
+            paused: Arc::default(),
+            asked: Arc::default(),
+            creds,
+            sink,
+            offline: Arc::default(),
+            make: Nextcloud::new,
+        }
+    }
+
+    pub(in crate::worker) fn set_offline(&self, on: bool) {
+        self.offline.store(on, Ordering::Relaxed);
+    }
+
+    /// A new connection (a password or sign-in given): the token is tried afresh.
+    pub(in crate::worker) fn forget(&self, account: &str) {
+        locked(&self.tried).remove(account);
+        locked(&self.paused).remove(account);
+    }
+
+    /// The user's id on the server where the token was accepted, if it was.
+    pub(in crate::worker) fn accepted_user(&self, account: &AccountConfig) -> Option<String> {
+        let base = base_of(account)?;
+        match locked(&self.tried).get(&account.id) {
+            Some(Tried::Accepted { base: b, user, .. }) if *b == base => Some(user.clone()),
+            _ => None,
+        }
+    }
+
+    /// Tests: the token is taken on the account's server already, as `user`.
+    #[cfg(test)]
+    pub(in crate::worker) fn set_accepted_for_test(&self, account: &AccountConfig, user: &str, refused: Arc<AtomicBool>) {
+        let base = base_of(account).unwrap_or_default();
+        self.set(&account.id, Tried::Accepted { base, user: user.into(), refused });
+    }
+
+    fn set(&self, account: &str, state: Tried) {
+        locked(&self.tried).insert(account.to_string(), state);
+    }
+
+    /// Whether the account's credentials may go to its Nextcloud: the site is the account's or
+    /// one allowed, and not withdrawn.
+    fn permitted(account: &AccountConfig, base: &str) -> bool {
+        url_host(base).is_some_and(|host| Trust::of(account, &[]).allows(&host)) && !withdrawn(account, base)
+    }
+
+    /// An OpenID Connect account whose Nextcloud is on a site neither trusted nor withdrawn: asked
+    /// about, once for each account and site.
+    fn ask_if_unallowed(&self, account: &AccountConfig, base: &str) {
+        let Some(host) = url_host(base) else { return };
+        if Trust::of(account, &[]).allows(&host) || withdrawn(account, base) {
+            return;
+        }
+        let site = site(&host);
+        if locked(&self.asked).insert((account.id.clone(), site.clone())) {
+            self.sink.emit(Event::TrustAsked { account: account.id.clone(), site });
+        }
+    }
+
+    /// Whether the token is to be left alone for now: refused on this server, or the provider
+    /// couldn't be reached a moment ago.
+    fn resting(&self, account: &AccountConfig, base: &str) -> bool {
+        if matches!(locked(&self.tried).get(&account.id), Some(Tried::Refused { base: b }) if b == base) {
+            return true;
+        }
+        locked(&self.paused).get(&account.id).is_some_and(|at| at.elapsed() < PAUSE)
+    }
+
+    /// The token and the user to sign a client with: only on a server that took it, not refused
+    /// since, and while a token can be had.
+    fn signing(&self, account: &AccountConfig) -> Option<(Secret, i64, String, Arc<AtomicBool>)> {
+        let base = base_of(account)?;
+        let (user, refused) = match locked(&self.tried).get(&account.id) {
+            Some(Tried::Accepted { base: b, user, refused }) if *b == base => (user.clone(), refused.clone()),
+            _ => return None,
+        };
+        if refused.load(Ordering::Relaxed) {
+            self.set(&account.id, Tried::Refused { base });
+            return None;
+        }
+        let (token, expires_at) = token_for(account, self)?;
+        Some((token, expires_at, user, refused))
+    }
+
+    /// Try the token on the account's server once: who it signs in as; `None` when it isn't to be
+    /// used (not an OpenID Connect account, a site not allowed, offline, refused, unavailable).
+    /// An error other than a refusal is returned as it is.
+    pub(in crate::worker) fn probe(&self, account: &AccountConfig) -> std::result::Result<Option<String>, NextcloudError> {
+        if account.oidc().is_none() {
+            return Ok(None);
+        }
+        let Some(base) = base_of(account) else { return Ok(None) };
+        self.ask_if_unallowed(account, &base);
+        let state = match locked(&self.tried).get(&account.id) {
+            Some(Tried::Accepted { base: b, user, refused }) if *b == base => Some((user.clone(), refused.load(Ordering::Relaxed))),
+            Some(Tried::Refused { base: b }) if *b == base => return Ok(None),
+            _ => None,
+        };
+        match state {
+            Some((_, true)) => {
+                self.set(&account.id, Tried::Refused { base });
+                return Ok(None);
+            }
+            Some((user, false)) => return Ok(token_for(account, self).map(|_| user)),
+            None => {}
+        }
+        let Some((token, expires_at)) = token_for(account, self) else { return Ok(None) };
+        let Some(bare) = (self.make)(&base) else { return Ok(None) };
+        let refused = Arc::new(AtomicBool::new(false));
+        let login = account.nextcloud_user.as_deref().unwrap_or_default();
+        match bare.with_token(token, login, expires_at, refused.clone()).user_id() {
+            Ok(user) => {
+                self.set(&account.id, Tried::Accepted { base, user: user.clone(), refused });
+                Ok(Some(user))
+            }
+            Err(NextcloudError::SignIn) => {
+                log::info!("{}: nextcloud: the organization's sign-in was turned down; the app password serves", account.id);
+                self.set(&account.id, Tried::Refused { base });
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// The access token of the account's sign-in and when it runs out (Unix seconds), when it may
+/// go to its Nextcloud: an OpenID Connect account, a site allowed and not withdrawn, not working
+/// offline, not refused on this server, the provider not unreachable a moment ago. A token
+/// refused by the provider rests until the next connection; one that couldn't be had for want of
+/// a network, a minute.
+pub(in crate::worker) fn token_for(account: &AccountConfig, tokens: &OrgTokens) -> Option<(Secret, i64)> {
+    account.oidc()?;
+    let base = base_of(account)?;
+    if tokens.offline.load(Ordering::Relaxed) || !OrgTokens::permitted(account, &base) || tokens.resting(account, &base) {
+        return None;
+    }
+    let auth = sign_in_of(&tokens.sign_ins, &account.id)?;
+    let mut auth = locked(&auth);
+    // Another call may have found the provider away while this one waited for the sign-in.
+    if tokens.resting(account, &base) {
+        return None;
+    }
+    match auth.access_within(account, Some(&tokens.creds), &tokens.sink, MARGIN) {
+        Ok(token) => {
+            let expires_at = auth.access.as_ref().map(|t| t.expires_at)?;
+            Some((Secret(token), expires_at))
+        }
+        Err(NetError::Auth(_)) => {
+            log::info!("{}: nextcloud: the organization's sign-in can't be renewed; the app password serves", account.id);
+            tokens.set(&account.id, Tried::Refused { base });
+            None
+        }
+        Err(_) => {
+            log::info!("{}: nextcloud: the sign-in provider couldn't be reached; the app password serves for now", account.id);
+            locked(&tokens.paused).insert(account.id.clone(), Instant::now());
+            None
+        }
+    }
+}
+
+/// The client of the account's server (`https` only): signed with the account's token when the
+/// server took it, else with the app password the keychain keeps.
+pub(in crate::worker) fn client_of(account: &AccountConfig, creds: Arc<dyn Credentials>, tokens: &OrgTokens) -> Option<Nextcloud> {
+    let bare = (tokens.make)(account.nextcloud.as_deref()?)?;
+    Some(match tokens.signing(account) {
+        Some((token, expires_at, user, refused)) => bare.with_token(token, &user, expires_at, refused),
+        None => super::with_sign_in(bare, account, &*creds),
+    })
+}

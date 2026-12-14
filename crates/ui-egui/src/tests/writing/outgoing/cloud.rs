@@ -26,6 +26,7 @@ fn connected(a: &mut MailApp, policy: LinkPolicy) {
         account: ACCOUNT.into(),
         caps: Some(NextcloudCaps { links: policy, ..NextcloudCaps::default() }),
         error: None,
+        token_user: None,
     });
     a.session.take_jobs();
 }

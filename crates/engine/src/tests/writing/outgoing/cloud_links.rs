@@ -31,6 +31,7 @@ pub(super) fn signed_in(s: &mut Session, policy: LinkPolicy) {
         account: "sample".into(),
         caps: Some(NextcloudCaps { links: policy, ..NextcloudCaps::default() }),
         error: None,
+        token_user: None,
     });
     s.take_jobs();
 }
@@ -329,13 +330,13 @@ fn a_failed_unshare_is_kept_and_tried_again() {
     signed_in(&mut s2, allowed());
     // signed_in took the jobs: check again.
     let caps = Some(NextcloudCaps { links: allowed(), ..NextcloudCaps::default() });
-    s2.apply(Event::NextcloudChecked { account: "sample".into(), caps: caps.clone(), error: None });
+    s2.apply(Event::NextcloudChecked { account: "sample".into(), caps: caps.clone(), error: None, token_user: None });
     assert_eq!(unshared(&cloud_jobs(&mut s2)), vec![1, 2]);
     answer(&mut s2, &links[0], Ok(()));
     assert_eq!(s2.cloud.unshares.len(), 1, "done, it goes");
     // Thirty days on, the rest is given up.
     s2.set_clock(NOW + 31 * 86_400, 0);
-    s2.apply(Event::NextcloudChecked { account: "sample".into(), caps, error: None });
+    s2.apply(Event::NextcloudChecked { account: "sample".into(), caps, error: None, token_user: None });
     assert!(cloud_jobs(&mut s2).is_empty());
     assert!(s2.cloud.unshares.is_empty());
     let kept = std::fs::read_to_string(root.join(CLOUD_UNSHARES)).unwrap();

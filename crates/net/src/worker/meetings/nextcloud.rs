@@ -16,6 +16,8 @@ use quatrelle_model::{NextcloudCaps, NextcloudError, nextcloud_secret, same_orig
 use crate::nextcloud::{Nextcloud, usable_login};
 use crate::worker::*;
 
+pub(in crate::worker) use token::OrgTokens;
+
 /// What a call to Nextcloud came to.
 type Answer<T> = std::result::Result<T, NextcloudError>;
 
@@ -49,22 +51,25 @@ pub(in crate::worker) struct NextcloudJobs {
     /// The files going down or up, by account: at most `MAX_TRANSFERS` of each at a time.
     transfers: HashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
     pub(in crate::worker) client: Client,
+    /// The organization's token: what the clients and the check read ([`token`]).
+    pub(in crate::worker) tokens: OrgTokens,
     polling: Polling,
 }
 
-impl Default for NextcloudJobs {
-    fn default() -> Self {
+impl NextcloudJobs {
+    /// Clients signed with the account's token when the server takes it, else its app password.
+    pub(in crate::worker) fn new(tokens: OrgTokens) -> NextcloudJobs {
+        let for_clients = tokens.clone();
         NextcloudJobs {
             calls: None,
             sign_ins: HashMap::new(),
             transfers: HashMap::new(),
-            client: Arc::new(client_of),
+            client: Arc::new(move |account, creds| token::client_of(account, creds, &for_clients)),
+            tokens,
             polling: Polling { every: POLL_EVERY, within: SIGN_IN_WAIT },
         }
     }
-}
 
-impl NextcloudJobs {
     /// Stop the account's sign-in waiting on the browser, if one is.
     fn stop_sign_in(&mut self, account: &str) {
         if let Some(stop) = self.sign_ins.remove(account) {
@@ -132,7 +137,8 @@ impl Pool {
         if self.nextcloud_jobs.calls.is_none() {
             let (tx, rx) = mpsc::channel();
             let (sink, creds, client) = (self.sink.clone(), self.creds.clone(), self.nextcloud_jobs.client.clone());
-            match self.own_thread("nextcloud", move || run(&rx, &sink, &creds, &client)) {
+            let tokens = self.nextcloud_jobs.tokens.clone();
+            match self.own_thread("nextcloud", move || run(&rx, &sink, &creds, &client, &tokens)) {
                 Ok(()) => self.nextcloud_jobs.calls = Some(tx),
                 Err(e) => return self.nextcloud_not_run(job, NextcloudError::Failed(e.to_string())),
             }
@@ -154,7 +160,7 @@ impl Pool {
         }
         let error = Some(why);
         let answer = match job {
-            Job::NextcloudCheck { account } => Event::NextcloudChecked { account: account.id, caps: None, error },
+            Job::NextcloudCheck { account } => Event::NextcloudChecked { account: account.id, caps: None, error, token_user: None },
             Job::NextcloudSignInPassword { account, .. } => {
                 Event::NextcloudSignedIn { server: account.nextcloud.unwrap_or_default(), account: account.id, user: None, error }
             }
@@ -169,12 +175,6 @@ impl Pool {
         };
         self.sink.emit(answer);
     }
-}
-
-/// The client of the account's server (`https` only, [`Nextcloud::new`]), signed in with what
-/// the keychain keeps.
-fn client_of(account: &AccountConfig, creds: Arc<dyn Credentials>) -> Option<Nextcloud> {
-    Some(with_sign_in(Nextcloud::new(account.nextcloud.as_deref()?)?, account, &*creds))
 }
 
 /// `nextcloud`, signed in with the account's login and the app password the keychain keeps,
@@ -285,24 +285,21 @@ fn by_browser(
 }
 
 /// Run jobs in the order they came, until the pool goes.
-fn run(rx: &Receiver<Job>, sink: &Sink, creds: &Arc<dyn Credentials>, client: &Client) {
+fn run(rx: &Receiver<Job>, sink: &Sink, creds: &Arc<dyn Credentials>, client: &Client, tokens: &OrgTokens) {
     for job in rx {
-        if let Some(answer) = call(job, creds, client) {
+        if let Some(answer) = call(job, creds, client, tokens) {
             sink.emit(answer);
         }
     }
 }
 
 /// Run a job; what it came to.
-fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event> {
+fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client, tokens: &OrgTokens) -> Option<Event> {
     let make = |account: &AccountConfig| client(account, creds.clone()).ok_or_else(no_server);
     Some(match job {
         Job::NextcloudCheck { account } => {
-            let (caps, error) = match make(&account) {
-                Ok(nextcloud) => check(&account, &**creds, &nextcloud),
-                Err(e) => (None, Some(e)),
-            };
-            Event::NextcloudChecked { account: account.id, caps, error }
+            let (caps, error, token_user) = check(&account, &**creds, tokens, &make);
+            Event::NextcloudChecked { account: account.id, caps, error, token_user }
         }
         Job::NextcloudSignInPassword { account, login, password } => {
             let answer = make(&account).and_then(|nextcloud| by_password(&account, &**creds, &nextcloud, &login, &password));
@@ -313,7 +310,7 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event
             Event::NextcloudSignedOut { account: account.id, error }
         }
         Job::TalkCreate { ask, account, fields, event_room } => {
-            let made = talk(&account, &**creds, make(&account)).and_then(|nextcloud| nextcloud.talk_create(&fields, event_room));
+            let made = talk(make(&account)).and_then(|nextcloud| nextcloud.talk_create(&fields, event_room));
             let (meeting, error) = match made {
                 Ok(meeting) => (Some(meeting), None),
                 // Talk's conversations aren't there: Talk isn't installed.
@@ -323,12 +320,12 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event
             Event::TalkCreated { ask, meeting, error }
         }
         Job::TalkUpdate { account, link, before, after } => {
-            let on = talk_on(&account, &**creds, make(&account), &link);
+            let on = talk_on(&account, make(&account), &link);
             let error = on.and_then(|(nextcloud, token)| nextcloud.talk_update(&token, &before, &after)).err();
             Event::TalkUpdated { link, error }
         }
         Job::TalkDelete { account, link } => {
-            let error = talk_on(&account, &**creds, make(&account), &link).and_then(|(nextcloud, token)| nextcloud.talk_delete(&token)).err();
+            let error = talk_on(&account, make(&account), &link).and_then(|(nextcloud, token)| nextcloud.talk_delete(&token)).err();
             Event::TalkDeleted { link, error }
         }
         Job::Cloud { job } => cloud::cloud_call(job, creds, client),
@@ -336,17 +333,34 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client) -> Option<Event
     })
 }
 
-/// Whether the server is up, and once signed in, what it offers.
-fn check(account: &AccountConfig, creds: &dyn Credentials, nextcloud: &Nextcloud) -> (Option<NextcloudCaps>, Option<NextcloudError>) {
-    if let Err(e) = nextcloud.status() {
-        return (None, Some(e));
+/// Whether the server is up, and once signed in, what it offers. An account of OpenID Connect
+/// tries its token first (once for each connection): the answer says who it signed in as
+/// (`token_user`), and what the server offers is read with it; refused, the app password goes on.
+fn check(
+    account: &AccountConfig,
+    creds: &dyn Credentials,
+    tokens: &OrgTokens,
+    make: &dyn Fn(&AccountConfig) -> Answer<Nextcloud>,
+) -> (Option<NextcloudCaps>, Option<NextcloudError>, Option<String>) {
+    let status = make(account).and_then(|nextcloud| nextcloud.status());
+    if let Err(e) = status {
+        return (None, Some(e), None);
     }
-    if kept_sign_in(account, creds).is_none() {
-        return (None, None);
+    let token_user = match tokens.probe(account) {
+        Ok(user) => user,
+        Err(e) => return (None, Some(e), None),
+    };
+    // Made again: the token's answer decides what signs it.
+    let nextcloud = match make(account) {
+        Ok(nextcloud) => nextcloud,
+        Err(e) => return (None, Some(e), None),
+    };
+    if token_user.is_none() && kept_sign_in(account, creds).is_none() {
+        return (None, None, None);
     }
     match nextcloud.capabilities() {
-        Ok(caps) => (Some(caps), None),
-        Err(e) => (None, Some(e)),
+        Ok(caps) => (Some(caps), None, token_user),
+        Err(e) => (None, Some(e), None),
     }
 }
 
@@ -365,28 +379,30 @@ fn by_password(account: &AccountConfig, creds: &dyn Credentials, nextcloud: &Nex
 }
 
 /// Revoke the app password at the server, then forget it here whatever the server said; why it
-/// couldn't be revoked, if it couldn't. Nothing kept: nothing to revoke.
+/// couldn't be revoked, if it couldn't. Nothing kept: nothing to revoke. Always signed with the
+/// app password, never with the organization's token.
 fn sign_out(account: &AccountConfig, creds: &dyn Credentials, nextcloud: Answer<Nextcloud>) -> Option<NextcloudError> {
     let error = match nextcloud {
         _ if kept_sign_in(account, creds).is_none() => None,
-        Ok(nextcloud) => nextcloud.revoke().err(),
+        Ok(nextcloud) => with_sign_in(nextcloud, account, creds).revoke().err(),
         Err(e) => Some(e),
     };
     creds.delete_secret(account, &secret_name(account));
     error
 }
 
-/// The client for Talk's calls: signed in, or [`NextcloudError::SignIn`] and nothing sent.
-fn talk(account: &AccountConfig, creds: &dyn Credentials, nextcloud: Answer<Nextcloud>) -> Answer<Nextcloud> {
+/// The client for Talk's calls: signed in (with the token or the app password), or
+/// [`NextcloudError::SignIn`] and nothing sent.
+fn talk(nextcloud: Answer<Nextcloud>) -> Answer<Nextcloud> {
     let nextcloud = nextcloud?;
-    kept_sign_in(account, creds).map(|_| nextcloud).ok_or(NextcloudError::SignIn)
+    nextcloud.signed().then_some(nextcloud).ok_or(NextcloudError::SignIn)
 }
 
 /// The client and the token for a call about the conversation `link` names: on the account's
 /// server, signed in.
-fn talk_on(account: &AccountConfig, creds: &dyn Credentials, nextcloud: Answer<Nextcloud>, link: &str) -> Answer<(Nextcloud, String)> {
+fn talk_on(account: &AccountConfig, nextcloud: Answer<Nextcloud>, link: &str) -> Answer<(Nextcloud, String)> {
     let token = conversation(account, link)?;
-    Ok((talk(account, creds, nextcloud)?, token))
+    Ok((talk(nextcloud)?, token))
 }
 
 /// The token of a conversation `link` names on the account's server; one elsewhere (a stranger's
@@ -405,8 +421,11 @@ fn token_on(base: &str, link: &str) -> Option<String> {
 }
 
 mod cloud;
+mod token;
 
 #[cfg(test)]
 mod cloud_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod token_tests;

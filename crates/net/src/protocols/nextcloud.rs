@@ -137,6 +137,11 @@ impl Nextcloud {
         Nextcloud { auth: Some(Sign::Token { token, expires_at, refused }), user_id: Some(user.into()), ..self }
     }
 
+    /// Whether this client is signed in (with an app password or a token).
+    pub fn signed(&self) -> bool {
+        self.auth.is_some()
+    }
+
     /// The `Authorization` of this client's sign-in, if it has one.
     fn authorization(&self) -> Option<String> {
         match self.auth.as_ref()? {

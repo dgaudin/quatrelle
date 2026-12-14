@@ -538,10 +538,14 @@ pub enum Event {
         error: Option<WebexError>,
     },
     /// What the account's Nextcloud server offers ([`Job::NextcloudCheck`]), or why that's unknown.
+    /// `token_user` is the user's id on the server when the account's own access token (OpenID
+    /// Connect) signed the check.
     NextcloudChecked {
         account: String,
         caps: Option<NextcloudCaps>,
         error: Option<NextcloudError>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token_user: Option<String>,
     },
     /// A Nextcloud sign-in is done: who signed in (the server's name for them), or why not.
     /// `server` is the one it was made on, as the job's settings named it: a sign-in that ends

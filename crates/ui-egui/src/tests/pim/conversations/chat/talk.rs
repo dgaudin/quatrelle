@@ -23,7 +23,7 @@ fn signed_in(a: &mut MailApp, id: &str) {
     let server = a.session.account(id).unwrap().config.nextcloud.clone().unwrap();
     a.session.apply(MailEvent::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
     let caps = NextcloudCaps { talk: true, chat: true, ..Default::default() };
-    a.session.apply(MailEvent::NextcloudChecked { account: id.into(), caps: Some(caps), error: None });
+    a.session.apply(MailEvent::NextcloudChecked { account: id.into(), caps: Some(caps), error: None, token_user: None });
 }
 
 fn talk_event(e: talk::Event) -> MailEvent {

@@ -95,10 +95,12 @@ impl Pool {
         // No worker to do it: the copy of the server and user the account names, unless a worker
         // that is ending still holds it (its own `Stop` deletes it).
         let Some(c) = self.configs.get(account) else { return };
-        let (Some(base), Some(user)) = (c.nextcloud.as_deref().and_then(valid_nextcloud_base), c.nextcloud_user.as_deref()) else { return };
+        // The user: the login the account names, else who the organization's token signed in as.
+        let user = c.nextcloud_user.clone().or_else(|| self.nextcloud_jobs.tokens.accepted_user(c));
+        let (Some(base), Some(user)) = (c.nextcloud.as_deref().and_then(valid_nextcloud_base), user) else { return };
         let lock = self.talk_locks.entry(account.to_string()).or_default().clone();
         if let Ok(_free) = lock.try_lock() {
-            worker::forget(&self.store, &base, user);
+            worker::forget(&self.store, &base, &user);
         }
     }
 }

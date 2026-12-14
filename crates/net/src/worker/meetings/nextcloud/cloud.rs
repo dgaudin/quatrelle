@@ -56,7 +56,7 @@ impl Drop for Place {
 /// Upload on their own): its answer.
 pub(super) fn cloud_call(job: cloud::Job, creds: &Arc<dyn Credentials>, client: &Client) -> Event {
     // The client, signed in, or why not: nothing is sent without.
-    let signed = |account: &AccountConfig| talk(account, &**creds, client(account, creds.clone()).ok_or_else(no_server));
+    let signed = |account: &AccountConfig| talk(client(account, creds.clone()).ok_or_else(no_server));
     let event = match job {
         cloud::Job::List { ask, account, path } => {
             let result = signed(&account).and_then(|nextcloud| nextcloud.dav_list(&path));

@@ -543,6 +543,7 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         account: account.into(),
         caps: Some(NextcloudCaps { links, ..NextcloudCaps::default() }),
         error: None,
+        token_user: None,
     });
     a.session.take_jobs();
     a.run("mail.new", json!({}));

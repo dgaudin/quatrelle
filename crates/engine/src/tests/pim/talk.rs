@@ -31,6 +31,7 @@ fn signed_in(s: &mut Session, id: &str, server: &str) {
         account: id.into(),
         caps: Some(NextcloudCaps { talk: true, event_rooms: true, ..Default::default() }),
         error: None,
+        token_user: None,
     });
     s.take_jobs();
 }
@@ -280,10 +281,15 @@ fn no_server_greys_the_meeting() {
     assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
     // Signed in to a server without Talk.
     s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
-    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps::default()), error: None });
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(NextcloudCaps::default()), error: None, token_user: None });
     assert!(matches!(s.run("talk.createMeeting", &p), Err(CmdError::Disabled(_))));
     // What it offers not known yet: asked, as an ordinary conversation.
-    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::Failed("offline".into())) });
+    s.apply(Event::NextcloudChecked {
+        account: "sample".into(),
+        caps: None,
+        error: Some(NextcloudError::Failed("offline".into())),
+        token_user: None,
+    });
     s.take_jobs();
     s.run("talk.createMeeting", &p).unwrap();
     assert!(matches!(&talk_jobs(&mut s)[..], [Job::TalkCreate { event_room: false, .. }]));
