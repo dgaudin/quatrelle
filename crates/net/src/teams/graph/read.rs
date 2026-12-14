@@ -251,7 +251,7 @@ fn reactions_of(v: Option<&Value>) -> Vec<Reaction> {
         let at = match out.iter().position(|x| without_selector(&x.emoji) == bare) {
             Some(i) => i,
             None if out.len() < MAX_REACTIONS => {
-                out.push(Reaction { emoji, users: Vec::new() });
+                out.push(Reaction { emoji, ..Default::default() });
                 out.len().saturating_sub(1)
             }
             None => continue,

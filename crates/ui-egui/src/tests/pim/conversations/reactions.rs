@@ -289,8 +289,10 @@ fn esc_on_the_delete_question_keeps_the_search() {
 #[test]
 fn a_chip_click_toggles_ones_reaction() {
     let mut m = ana("m1", NOW - 60, "Lunch at noon");
-    m.reactions =
-        vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()] }, Reaction { emoji: "custom".into(), users: vec!["u-bruno".into()] }];
+    m.reactions = vec![
+        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()], ..Default::default() },
+        Reaction { emoji: "custom".into(), users: vec!["u-bruno".into()], ..Default::default() },
+    ];
     let (mut a, dir) = writing_app("teams-chips-click", vec![m.clone()]);
     let ctx = egui::Context::default();
     let s = settle(&ctx, &mut a);
@@ -316,8 +318,10 @@ fn a_chip_click_toggles_ones_reaction() {
 #[test]
 fn chips_are_named_for_a_screen_reader() {
     let mut m = ana("m1", NOW - 60, "Lunch at noon");
-    m.reactions =
-        vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()] }, Reaction { emoji: "custom".into(), users: vec!["u-bruno".into()] }];
+    m.reactions = vec![
+        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()], ..Default::default() },
+        Reaction { emoji: "custom".into(), users: vec!["u-bruno".into()], ..Default::default() },
+    ];
     let (mut a, dir) = writing_app("teams-chips-named", vec![m]);
     let ctx = egui::Context::default();
     let s = settle(&ctx, &mut a);
@@ -334,7 +338,7 @@ fn chips_are_named_for_a_screen_reader() {
 #[test]
 fn a_reaction_going_out_counts_at_once() {
     let mut m = ana("m1", NOW - 60, "Lunch at noon");
-    m.reactions = vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()] }];
+    m.reactions = vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into()], ..Default::default() }];
     let (mut a, dir) = writing_app("teams-chips-going", vec![m]);
     let ctx = egui::Context::default();
     let t = a.ui.tokens;
@@ -434,13 +438,13 @@ fn esc_right_after_edit_cancels_the_edit_and_keeps_the_search() {
 fn the_bar_the_chips_and_the_question_in_light_and_dark() {
     let mut m = ana("m1", NOW - 600, "Can you check the figures?");
     m.reactions = vec![
-        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into(), ME.into()] },
-        Reaction { emoji: "\u{2764}\u{FE0F}".into(), users: vec!["u-bruno".into()] },
+        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into(), ME.into()], ..Default::default() },
+        Reaction { emoji: "\u{2764}\u{FE0F}".into(), users: vec!["u-bruno".into()], ..Default::default() },
     ];
     let mut own = mine("m2", NOW - 300, "hello");
     own.reactions = vec![
-        Reaction { emoji: "\u{1F606}".into(), users: vec!["u-ana".into()] },
-        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-bruno".into(), "u-ana".into()] },
+        Reaction { emoji: "\u{1F606}".into(), users: vec!["u-ana".into()], ..Default::default() },
+        Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-bruno".into(), "u-ana".into()], ..Default::default() },
     ];
     let (mut a, dir) = writing_app("teams-bar-frames", vec![m, own]);
     let ctx = egui::Context::default();

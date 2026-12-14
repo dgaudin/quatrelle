@@ -252,6 +252,31 @@ pub struct Mention {
 pub struct Reaction {
     pub emoji: String,
     pub users: Vec<String>,
+    /// How many reacted so when `users` doesn't name them (Talk); 0 means `users.len()`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub count: u32,
+    /// The user reacted so too, when `users` doesn't say (Talk).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mine: bool,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// The message another one answers, as its reply shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quote {
+    pub id: String,
+    pub sender: Sender,
+    /// Its text on one line, cut short.
+    pub line: String,
+    /// The quoted message was deleted.
+    pub deleted: bool,
 }
 
 /// What a message carries besides its text.
@@ -290,6 +315,12 @@ pub struct ChatMessage {
     /// Sent without a notification (Talk's silent message); Teams leaves it false.
     #[serde(default)]
     pub silent: bool,
+    /// The message this one answers (Talk).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted: Option<Quote>,
+    /// This message can be answered (Talk's `isReplyable`).
+    #[serde(default)]
+    pub replyable: bool,
 }
 
 /// What the list shows of a chat.
@@ -408,6 +439,11 @@ pub fn is_invisible(c: char) -> bool {
 /// or bidi characters, cut to [`NAME_CHARS`] characters ending in `…`.
 pub fn one_line(text: &str) -> String {
     shown_line(text, NAME_CHARS)
+}
+
+/// `text` on one line as [`one_line`] makes it, but cut to `max` characters ending in `…`.
+pub fn short_line(text: &str, max: usize) -> String {
+    shown_line(text, max)
 }
 
 /// A message's first line as an announcement shows it: the text up to its first `\n`, then as

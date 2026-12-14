@@ -7,6 +7,7 @@ use quatrelle_mime::rich::talk::talk_text;
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_TEXT, RichObject};
 use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
 
+use super::gestures::{changed_of, quote_of, reactions_of};
 use super::*;
 
 /// The most messages Talk gives at once.
@@ -47,6 +48,9 @@ pub struct Page {
     pub given: usize,
     /// The wait ended with nothing new (304).
     pub nothing_new: bool,
+    /// The messages the system messages of the page speak of (a reaction, an edit, a deletion),
+    /// as they are now: one per id, the latest word wins, by id. They are not messages of the page.
+    pub changed: Vec<ChatMessage>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
     pub lobby: bool,
 }
@@ -86,8 +90,8 @@ impl Nextcloud {
             412 => Ok(Page { lobby: true, ..Page::default() }),
             _ => {
                 let last_given = r.header("X-Chat-Last-Given").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0);
-                let (messages, reached, given) = read_of(&r.body, token)?;
-                Ok(Page { messages, last_given, reached, given, ..Page::default() })
+                let read = read_of(&r.body, token)?;
+                Ok(Page { messages: read.messages, changed: read.changed, last_given, reached: read.reached, given: read.given, ..Page::default() })
             }
         }
     }
@@ -151,28 +155,54 @@ impl Nextcloud {
 /// The messages of a chat answer for room `token`, oldest first, at most [`MAX_READ`]; one that
 /// can't be read is left out. Nothing for a token out of Talk's pattern. A fuzz target.
 pub fn messages_of(body: &[u8], token: &str) -> Result<Vec<ChatMessage>, NextcloudError> {
-    Ok(read_of(body, token)?.0)
+    Ok(read_of(body, token)?.messages)
 }
 
-/// System messages that speak of another message (a reaction, an edit, a vote): Talk's own site
-/// doesn't show them as lines, nor does Quatrelle.
-const HIDDEN: [&str; 6] = ["reaction", "reaction_deleted", "reaction_revoked", "message_edited", "message_deleted", "poll_voted"];
+/// System messages that speak of another message and change it: Talk's own site doesn't show
+/// them as lines, nor does Quatrelle; their `parent` is the message as it is now.
+const CHANGES: [&str; 5] = ["reaction", "reaction_deleted", "reaction_revoked", "message_edited", "message_deleted"];
+/// Other system messages that are not shown (a vote).
+const HIDDEN: [&str; 1] = ["poll_voted"];
 
-/// What [`messages_of`] gives, with the highest id read and how many messages were read, those
-/// that are not shown included.
-fn read_of(body: &[u8], token: &str) -> Result<(Vec<ChatMessage>, i64, usize), NextcloudError> {
+/// What a chat answer holds.
+struct Read {
+    messages: Vec<ChatMessage>,
+    changed: Vec<ChatMessage>,
+    reached: i64,
+    given: usize,
+}
+
+/// What [`messages_of`] gives, with the highest id read, how many messages were read (those that
+/// are not shown included) and the messages the system messages speak of.
+fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
-        return Ok((Vec::new(), 0, 0));
+        return Ok(Read { messages: Vec::new(), changed: Vec::new(), reached: 0, given: 0 });
     }
-    let mut read: Vec<(ChatMessage, bool)> = data
+    let mut read: Vec<(ChatMessage, Option<ChatMessage>, bool)> = data
         .as_array()
-        .map(|all| all.iter().filter_map(|m| Some((message_of(token, m)?, HIDDEN.contains(&text(m.get("systemMessage")))))).take(MAX_READ).collect())
+        .map(|all| {
+            all.iter()
+                .filter_map(|m| {
+                    let system = text(m.get("systemMessage"));
+                    let change = if CHANGES.contains(&system) { changed_of(token, m) } else { None };
+                    Some((message_of(token, m)?, change, CHANGES.contains(&system) || HIDDEN.contains(&system)))
+                })
+                .take(MAX_READ)
+                .collect()
+        })
         .unwrap_or_default();
-    read.sort_by_key(|(m, _)| m.id.parse::<i64>().unwrap_or(0));
-    let reached = read.last().and_then(|(m, _)| m.id.parse::<i64>().ok()).unwrap_or(0);
+    read.sort_by_key(|(m, ..)| m.id.parse::<i64>().unwrap_or(0));
+    let reached = read.last().and_then(|(m, ..)| m.id.parse::<i64>().ok()).unwrap_or(0);
     let given = read.len();
-    Ok((read.into_iter().filter(|(_, hidden)| !hidden).map(|(m, _)| m).collect(), reached, given))
+    let mut latest: std::collections::BTreeMap<i64, ChatMessage> = std::collections::BTreeMap::new();
+    for change in read.iter_mut().filter_map(|(_, change, _)| change.take()) {
+        if let Ok(id) = change.id.parse::<i64>() {
+            latest.insert(id, change);
+        }
+    }
+    let messages = read.into_iter().filter(|(.., hidden)| !hidden).map(|(m, ..)| m).collect();
+    Ok(Read { messages, changed: latest.into_values().collect(), reached, given })
 }
 
 /// One message of room `token`; `None` without a number or for a token out of Talk's pattern.
@@ -186,6 +216,7 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
     let deleted = text(v.get("messageType")) == "comment_deleted";
     let said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, markdown_of(v)) };
     let edited = Some(millis(v.get("lastEditTimestamp"))).filter(|at| *at > 0);
+    let system = !text(v.get("systemMessage")).is_empty();
     Some(ChatMessage {
         id: id.to_string(),
         chat: token.into(),
@@ -194,25 +225,27 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         modified: edited.unwrap_or(created).max(created),
         edited,
         deleted: deleted.then_some(created),
-        kind: if text(v.get("systemMessage")).is_empty() { MessageKind::Message } else { MessageKind::System },
+        kind: if system { MessageKind::System } else { MessageKind::Message },
         body: said.body,
         mentions: said.mentions,
-        reactions: Vec::new(),
+        reactions: if deleted { Vec::new() } else { reactions_of(v) },
         attachments: said.files,
         unshowable: false,
         silent: flag(v.get("silent")),
+        quoted: if system { None } else { quote_of(v) },
+        replyable: !system && flag(v.get("isReplyable")),
     })
 }
 
 /// Whether a message's text is Markdown: its `markdown` flag, true when the server doesn't say
 /// (a server before the flag writes Markdown).
-fn markdown_of(v: &Value) -> bool {
+pub(super) fn markdown_of(v: &Value) -> bool {
     v.get("markdown").is_none_or(|m| flag(Some(m)))
 }
 
 /// The objects a message's `messageParameters` name (an object, `[]` when there are none): at
 /// most [`MAX_OBJECTS`], their keys as they are (the text points at them), the rest cleaned.
-fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
+pub(super) fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
     let Some(Value::Object(all)) = v else { return Vec::new() };
     all.iter()
         .filter(|(key, _)| key.chars().count() <= 128 && !key.chars().any(char::is_control))

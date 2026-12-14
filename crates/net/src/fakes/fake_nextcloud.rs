@@ -335,6 +335,10 @@ impl Data {
                     "federated-shared-items",
                     "chat-keep-notifications",
                     "conversation-subfolders",
+                    "reactions",
+                    "edit-messages",
+                    "delete-messages",
+                    "chat-get-context",
                 ]);
                 config["chat"] = json!({"max-length": self.chat.max_length});
                 config["attachments"] = json!({"folder": "/Talk"});

@@ -354,6 +354,7 @@ fn a_window_with_full_reactions_and_50_changes_going_out_draws_in_time() {
             .map(|r| Reaction {
                 emoji: char::from_u32(0x1F600 + r).unwrap_or('x').to_string(),
                 users: (0..20).map(|k| format!("u-{k:02}")).collect(),
+                ..Default::default()
             })
             .collect();
         m

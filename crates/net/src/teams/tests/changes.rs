@@ -161,7 +161,7 @@ fn a_reaction_goes_as_its_emoji_and_comes_back_as_the_users() {
     assert_eq!((writes[0].0.as_str(), writes[0].2.as_str()), ("setReaction", ANAS));
     assert_eq!(writes[0].3, json!({"reactionType": "👍"}));
     assert!(r.ops().is_empty());
-    let mine = [Reaction { emoji: THUMBS.into(), users: vec![ME.into()] }];
+    let mine = [Reaction { emoji: THUMBS.into(), users: vec![ME.into()], ..Default::default() }];
     assert_eq!(r.kept(CHAT, ANAS, T0).reactions, mine);
     assert!(r.messages_said(CHAT).into_iter().rfind(|m| m.id == ANAS).is_some_and(|m| m.reactions == mine));
     // Read back from Teams: the user's.
@@ -335,7 +335,7 @@ fn a_change_without_an_answer_waits_for_the_network() {
     r.turns(Duration::from_secs(25));
     assert_eq!((r.hits("setReaction"), r.hits("edit")), (cuts + 1, 1));
     assert!(r.ops().is_empty(), "{:?}", r.ops());
-    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()] }]);
+    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()], ..Default::default() }]);
     assert_eq!(r.kept(CHAT, OWN, T0 + MINUTE).body.plain(), "Written on the train");
 }
 
@@ -526,7 +526,7 @@ fn a_reaction_read_by_name_is_the_users_quick_reaction() {
     let mut teams = teams_with(vec![c]);
     teams.reactions_by_name = true;
     let mut r = run(teams);
-    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()] }]);
+    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()], ..Default::default() }]);
     r.op(react(CHAT, "1-1", ANAS, T0, THUMBS, false));
     r.turns(Duration::from_secs(3));
     let writes = r.fake(|t| t.writes.clone());
@@ -655,7 +655,7 @@ fn a_reaction_is_merged_with_the_last_of_its_kind_waiting() {
     r.turns(Duration::from_secs(10));
     assert_eq!(r.routes(), ["setReaction"]);
     assert!(r.ops().is_empty());
-    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()] }]);
+    assert_eq!(r.kept(CHAT, ANAS, T0).reactions, [Reaction { emoji: THUMBS.into(), users: vec![ME.into()], ..Default::default() }]);
 }
 
 /// A message with mentions, sent by the worker: its body carries the `mentions` array its `<at>`

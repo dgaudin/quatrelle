@@ -254,7 +254,7 @@ fn applied(mut m: ChatMessage, op: &OpRecord, at: i64, me: &str) -> ChatMessage 
             match (kind.and_then(|i| m.reactions.get_mut(i)), on) {
                 (Some(r), true) if !r.users.iter().any(mine) => r.users.push(me.to_string()),
                 (Some(_), true) => {}
-                (None, true) => m.reactions.push(Reaction { emoji: emoji.clone(), users: vec![me.to_string()] }),
+                (None, true) => m.reactions.push(Reaction { emoji: emoji.clone(), users: vec![me.to_string()], ..Default::default() }),
                 (_, false) => {
                     for r in m.reactions.iter_mut().filter(|r| same_reaction(&r.emoji, emoji)) {
                         r.users.retain(|u| !mine(u));

@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use serde_json::json;
 
 use super::*;
-use crate::fake_nextcloud::{self, APP_PASSWORD, Data, FLOW_TOKEN, LOGIN, LoginServer, PASSWORD, POLL_TOKEN, Room, Server};
+use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, Data, FLOW_TOKEN, LOGIN, LoginServer, PASSWORD, POLL_TOKEN, Room, Server};
 use crate::imap::base64;
 
 /// Talk's conversations, as the fake's log names them.
@@ -565,4 +565,14 @@ fn a_signed_request_never_follows_a_redirect() {
     assert!(signed.ocs("GET", "cloud/user", &[], Duration::from_secs(5)).is_err());
     let heads = heads.lock().unwrap();
     assert!(!heads.iter().any(|h| h.to_ascii_lowercase().contains("authorization:")), "{heads:?}");
+}
+
+#[test]
+fn gesture_capabilities_are_read() {
+    let server = fake_nextcloud::serve(Data { chat: Chat { caps: true, ..Chat::default() }, ..Data::default() });
+    let caps = signed_in(&server).capabilities().unwrap();
+    assert!(caps.reactions && caps.edit_messages && caps.delete_messages && caps.chat_context);
+    let server = fake_nextcloud::serve(Data::default());
+    let caps = signed_in(&server).capabilities().unwrap();
+    assert!(!caps.reactions && !caps.edit_messages && !caps.delete_messages && !caps.chat_context);
 }

@@ -159,6 +159,14 @@ pub struct NextcloudCaps {
     pub keep_notifications: bool,
     /// Rooms can be put in sub-folders (`conversation-subfolders`).
     pub subfolders: bool,
+    /// Messages can be reacted to (`reactions`).
+    pub reactions: bool,
+    /// Messages can be edited (`edit-messages`).
+    pub edit_messages: bool,
+    /// Messages can be deleted (`delete-messages`).
+    pub delete_messages: bool,
+    /// A message can be read with what surrounds it (`chat-get-context`).
+    pub chat_context: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -185,6 +193,10 @@ impl Default for NextcloudCaps {
             federated_files: false,
             keep_notifications: false,
             subfolders: false,
+            reactions: false,
+            edit_messages: false,
+            delete_messages: false,
+            chat_context: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

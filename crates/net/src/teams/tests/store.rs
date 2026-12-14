@@ -244,7 +244,7 @@ fn a_deleted_message_keeps_only_its_id_times_and_sender() {
         Attachment::File { id: "f".into(), name: "plan.pdf".into(), url: "https://contoso.example/plan.pdf".into(), size: Some(3) },
     ];
     m.mentions = vec![Mention { id: 0, text: "Paul".into(), user_id: Some("u-paul".into()) }];
-    m.reactions = vec![Reaction { emoji: "👍".into(), users: vec!["u-paul".into()] }];
+    m.reactions = vec![Reaction { emoji: "👍".into(), users: vec!["u-paul".into()], ..Default::default() }];
     m.edited = Some(T0 + 2 * MINUTE);
     c.upsert(A, &[m.clone(), msg(A, 2)]).unwrap();
     c.put_hosted(A, &m.id, "h1", b"the picture's bytes").unwrap();
@@ -497,7 +497,7 @@ fn what_is_read_back_keeps_the_readers_rules() {
     let mut m = msg(A, 0);
     m.sender = user("u-ok", "Ana\u{202E} Exemple");
     m.mentions = vec![Mention { id: 0, text: "Paul\nx".into(), user_id: Some(long.clone()) }];
-    m.reactions = vec![Reaction { emoji: "👍".into(), users: vec!["u-ok".into(), String::new(), long.clone()] }];
+    m.reactions = vec![Reaction { emoji: "👍".into(), users: vec!["u-ok".into(), String::new(), long.clone()], ..Default::default() }];
     m.attachments = vec![
         Attachment::File { id: String::new(), name: "a".into(), url: "https://contoso.example/a".into(), size: None },
         Attachment::Hosted { id: long.clone() },

@@ -4,7 +4,7 @@
 //! at once.
 
 use quatrelle_model::pim::talk::{NoteActor, NoteKind, TalkInvitation};
-use quatrelle_model::pim::teams::MessageKind;
+use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
 
 use super::*;
 use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Invitation, LOGIN, Message, Server};
@@ -300,6 +300,7 @@ fn a_public_room_is_made_and_the_capabilities_say_the_chat_is_there() {
     assert_eq!(call.form[0], ("roomType".into(), "3".into()));
     assert!(matches!(n.talk_create_public("  "), Err(NextcloudError::Failed(_))));
     let caps = n.capabilities().unwrap();
+    assert!(caps.reactions && caps.edit_messages && caps.delete_messages && caps.chat_context);
     assert!(caps.chat && caps.federation && caps.federated_files && caps.keep_notifications && caps.subfolders);
     assert_eq!((caps.max_length, caps.attachments_folder.as_str()), (32_000, "/Talk"));
     server.data.lock().unwrap().chat.max_length = 1000;
@@ -427,4 +428,109 @@ fn invisible_characters_make_no_name() {
     let got = notes_of(body.as_bytes()).unwrap();
     assert_eq!(got[0].actor, None, "a name of nothing seen is no name");
     assert_eq!(got[0].room_name, "Direction");
+}
+
+fn page_of(messages: &str) -> Vec<ChatMessage> {
+    let body = format!(r#"{{"ocs":{{"meta":{{}},"data":[{messages}]}}}}"#);
+    messages_of(body.as_bytes(), "abc").unwrap()
+}
+
+#[test]
+fn reactions_are_read_with_their_count_and_the_users_own() {
+    let m =
+        &page_of(r#"{"id":1,"timestamp":1,"message":"x","actorType":"users","actorId":"a","reactions":{"👍":3,"🎉":1},"reactionsSelf":["🎉"]}"#)[0];
+    let mut got: Vec<_> = m.reactions.iter().map(|r| (r.emoji.as_str(), r.count, r.mine)).collect();
+    got.sort();
+    assert_eq!(got, [("🎉", 1, true), ("👍", 3, false)]);
+}
+
+#[test]
+fn reactions_from_php_as_an_empty_list_are_none() {
+    let m = &page_of(r#"{"id":1,"timestamp":1,"message":"x","actorType":"users","actorId":"a","reactions":[],"reactionsSelf":[]}"#)[0];
+    assert!(m.reactions.is_empty());
+}
+
+#[test]
+fn hostile_reactions_are_left_out() {
+    let long = "😀".repeat(40);
+    let reactions = format!(r#"{{"👍":-1,"🎉":"x","{long}":2,"a\u202eb":2,"❤":2,"😀":1e30}}"#);
+    let m = &page_of(&format!(r#"{{"id":1,"timestamp":1,"message":"x","actorType":"users","actorId":"a","reactions":{reactions}}}"#))[0];
+    let mut got: Vec<_> = m.reactions.iter().map(|r| (r.emoji.as_str(), r.count)).collect();
+    got.sort();
+    assert_eq!(got, [("❤", 2), ("😀", u32::MAX)]);
+    let many: String = (0..60).map(|i| format!(r#""{i}\u20e3":1"#)).collect::<Vec<_>>().join(",");
+    let m = &page_of(&format!(r#"{{"id":1,"timestamp":1,"message":"x","actorType":"users","actorId":"a","reactions":{{{many}}}}}"#))[0];
+    assert_eq!(m.reactions.len(), 50);
+}
+
+#[test]
+fn a_reply_carries_its_quote_on_one_line() {
+    let long = "c".repeat(300);
+    let m = &page_of(&format!(
+        r#"{{"id":8,"timestamp":1,"message":"re","actorType":"users","actorId":"a","isReplyable":true,"parent":{{"id":7,"actorType":"guests","actorId":"g","actorDisplayName":"Gus","message":"a\nb{long}"}}}}"#
+    ))[0];
+    let q = m.quoted.as_ref().unwrap();
+    assert_eq!(q.id, "7");
+    assert!(matches!(&q.sender, Sender::Guest { name, .. } if name == "Gus"));
+    assert!(!q.line.contains('\n') && q.line.starts_with("a b") && q.line.chars().count() <= 200, "{:?}", q.line);
+    assert!(m.replyable && !q.deleted);
+    // PHP's empty object, null, a missing parent and a deleted one.
+    for parent in [r#""parent":[]"#, r#""parent":null"#, r#""x":1"#, r#""parent":{"id":0}"#] {
+        let m = &page_of(&format!(r#"{{"id":8,"timestamp":1,"message":"re","actorType":"users","actorId":"a",{parent}}}"#))[0];
+        assert!(m.quoted.is_none() && !m.replyable, "{parent}");
+    }
+    let m = &page_of(
+        r#"{"id":8,"timestamp":1,"message":"re","actorType":"users","actorId":"a","parent":{"id":7,"messageType":"comment_deleted","message":"gone","actorType":"users","actorId":"b"}}"#,
+    )[0];
+    let q = m.quoted.as_ref().unwrap();
+    assert!(q.deleted && q.line.is_empty());
+}
+
+#[test]
+fn a_system_message_has_no_quote() {
+    let v: serde_json::Value = serde_json::from_str(
+        r#"{"id":9,"timestamp":1,"message":"edited","systemMessage":"message_edited","actorType":"users","actorId":"a","isReplyable":true,"parent":{"id":7,"message":"x","actorType":"users","actorId":"a"}}"#,
+    )
+    .unwrap();
+    let m = super::messages::message_of("abc", &v).unwrap();
+    assert!(m.quoted.is_none() && !m.replyable);
+}
+
+#[test]
+fn changes_come_from_the_messages_that_speak_of_another() {
+    let body = r#"{"ocs":{"meta":{},"data":[
+        {"id":10,"timestamp":2,"message":"","systemMessage":"reaction","actorType":"users","actorId":"a",
+         "parent":{"id":5,"timestamp":1,"message":"five","actorType":"users","actorId":"a","reactions":{"👍":2}}},
+        {"id":11,"timestamp":3,"message":"","systemMessage":"message_edited","actorType":"users","actorId":"a",
+         "parent":{"id":6,"timestamp":1,"message":"six edited","actorType":"users","actorId":"a"}},
+        {"id":12,"timestamp":4,"message":"","systemMessage":"message_deleted","actorType":"users","actorId":"a",
+         "parent":{"id":6,"timestamp":1,"messageType":"comment_deleted","message":"six","actorType":"users","actorId":"a",
+                   "messageParameters":{"file":{"type":"file","id":"1","name":"f"}}}},
+        {"id":13,"timestamp":5,"message":"","systemMessage":"poll_voted","actorType":"users","actorId":"a","parent":{"id":4,"message":"p"}}]}}"#;
+    let server = serving(Vec::new());
+    server.data.lock().unwrap().next.push_back((200, body.into()));
+    let page = signed_in(&server).talk_messages("abc123", &history()).unwrap();
+    assert!(page.messages.is_empty());
+    assert_eq!(page.reached, 13);
+    assert_eq!(page.changed.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["5", "6"]);
+    assert_eq!(page.changed[0].reactions[0].count, 2);
+    let six = &page.changed[1];
+    assert!(six.deleted.is_some() && six.body.plain().is_empty() && six.attachments.is_empty());
+}
+
+#[test]
+fn reactors_are_named_and_mine_is_found() {
+    let actors: String =
+        (0..150).map(|i| format!(r#"{{"actorType":"users","actorId":"u{i}","actorDisplayName":"User {i}"}}"#)).collect::<Vec<_>>().join(",");
+    let body = format!(
+        r#"{{"ocs":{{"data":{{"👍":[{{"actorType":"guests","actorId":"g","actorDisplayName":"Gus"}},{{"actorType":"users","actorId":"Me","actorDisplayName":"Me\u202e"}}],"🎉":[{actors}],"x":[1]}}}}}}"#
+    );
+    let got = reactors_of(body.as_bytes(), "me").unwrap();
+    let thumbs = got.iter().find(|r| r.emoji == "👍").unwrap();
+    assert_eq!((thumbs.users.as_slice(), thumbs.count, thumbs.mine), (["Gus (guest)".to_string(), "Me".to_string()].as_slice(), 2, true));
+    let party = got.iter().find(|r| r.emoji == "🎉").unwrap();
+    assert_eq!((party.users.len(), party.count, party.mine), (100, 150, false));
+    assert_eq!(got.len(), 2);
+    assert!(reactors_of(br#"{"ocs":{"data":[]}}"#, "me").unwrap().is_empty());
+    assert!(reactors_of(b"junk", "me").is_err());
 }

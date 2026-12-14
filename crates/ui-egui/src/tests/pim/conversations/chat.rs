@@ -144,7 +144,7 @@ fn a_conversation_with_every_kind_of_content() {
         yesterday + 60,
         para(vec![words("Read "), Run { text: "the plan".into(), link: Some("https://contoso.example/plan".into()), ..Default::default() }]),
     );
-    link.reactions = vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into(), "u-bruno".into()] }];
+    link.reactions = vec![Reaction { emoji: "\u{1F44D}".into(), users: vec!["u-ana".into(), "u-bruno".into()], ..Default::default() }];
     let mut system = said("m4", Sender::Nobody, today - 3600, para(vec![words("Riley renamed the conversation to \"Q3 planning\"")]));
     system.kind = MessageKind::System;
     let mut mention = said(
@@ -613,6 +613,7 @@ fn a_chat_of_5000_members_and_full_reactions_draws_in_time() {
             .map(|r| Reaction {
                 emoji: char::from_u32(0x1F600 + r as u32).unwrap_or('x').to_string(),
                 users: (0..200).map(|k| format!("x-{k:04}")).collect(),
+                ..Default::default()
             })
             .collect();
         m

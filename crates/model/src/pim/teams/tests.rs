@@ -291,7 +291,7 @@ fn every_payload_round_trips_through_json() {
             }],
         },
         mentions: vec![Mention { id: 0, text: "Ana".into(), user_id: Some("u1".into()) }],
-        reactions: vec![Reaction { emoji: "👍".into(), users: vec!["u1".into()] }],
+        reactions: vec![Reaction { emoji: "👍".into(), users: vec!["u1".into()], ..Default::default() }],
         attachments: vec![
             Attachment::File { id: "a".into(), name: "f.docx".into(), url: "https://contoso.example/f.docx".into(), size: Some(3) },
             Attachment::Hosted { id: "h".into() },
@@ -299,6 +299,8 @@ fn every_payload_round_trips_through_json() {
         ],
         unshowable: false,
         silent: false,
+        quoted: None,
+        replyable: false,
     };
     let row = ChatRow {
         id: "19:a@thread.v2".into(),

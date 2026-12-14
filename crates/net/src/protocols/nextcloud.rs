@@ -30,7 +30,8 @@ mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
-    Ask, NoteMessage, NotesAnswer, Page, Rooms, invitations_of, messages_of, note_message_of, notes_of, rooms_of, suggestions_of, talk_reference,
+    Ask, NoteMessage, NotesAnswer, Page, Rooms, invitations_of, messages_of, note_message_of, notes_of, reactors_of, rooms_of, suggestions_of,
+    talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
@@ -218,6 +219,10 @@ impl Nextcloud {
             federated_files: talk && has("federated-shared-items"),
             keep_notifications: talk && has("chat-keep-notifications"),
             subfolders: talk && has("conversation-subfolders"),
+            reactions: talk && has("reactions"),
+            edit_messages: talk && has("edit-messages"),
+            delete_messages: talk && has("delete-messages"),
+            chat_context: talk && has("chat-get-context"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

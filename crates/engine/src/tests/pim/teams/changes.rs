@@ -28,7 +28,7 @@ fn from(id: &str) -> Sender {
 
 /// Ana's message, with her own 👍.
 fn m1() -> ChatMessage {
-    let reactions = vec![Reaction { emoji: THUMBS.into(), users: vec!["u-ana".into()] }];
+    let reactions = vec![Reaction { emoji: THUMBS.into(), users: vec!["u-ana".into()], ..Default::default() }];
     ChatMessage { sender: from("u-ana"), body: teams_compose("hi there", &[], &[]), reactions, ..msg(CHAT, 1) }
 }
 
@@ -150,7 +150,7 @@ fn a_reaction_toggled_back_before_it_went_shows_teams_state() {
     assert!(s.teams.outgoing.is_empty(), "{:?}", s.teams.outgoing);
     // Set while another chip of the user's is taken back: each kind as last asked.
     let mut both = m1();
-    both.reactions.push(Reaction { emoji: "\u{1F606}".into(), users: vec![ME.into()] });
+    both.reactions.push(Reaction { emoji: "\u{1F606}".into(), users: vec![ME.into()], ..Default::default() });
     window(&mut s, vec![both]);
     react(&mut s, "m1", THUMBS).unwrap();
     react(&mut s, "m1", "\u{1F606}").unwrap();
@@ -164,7 +164,7 @@ fn a_reaction_by_name_or_emoji_is_one_chip() {
     let (bare, heart) = ("\u{2764}", "\u{2764}\u{FE0F}");
     let mut s = opened();
     let mut m = m1();
-    m.reactions = vec![Reaction { emoji: bare.into(), users: vec!["u-ana".into()] }];
+    m.reactions = vec![Reaction { emoji: bare.into(), users: vec!["u-ana".into()], ..Default::default() }];
     window(&mut s, vec![m]);
     let (local, on) = react(&mut s, "m1", heart).unwrap();
     assert!(on);
@@ -180,7 +180,7 @@ fn a_reaction_by_name_or_emoji_is_one_chip() {
     assert_eq!(chips(&s, "m1"), [(bare.to_string(), 1, false)]);
     // The user's own read back by the other spelling: theirs.
     let mut m = m1();
-    m.reactions = vec![Reaction { emoji: bare.into(), users: vec!["u-ana".into(), "U-ME".into()] }];
+    m.reactions = vec![Reaction { emoji: bare.into(), users: vec!["u-ana".into(), "U-ME".into()], ..Default::default() }];
     window(&mut s, vec![m]);
     assert_eq!(chips(&s, "m1"), [(bare.to_string(), 2, true)]);
     assert_eq!(react(&mut s, "m1", heart).map(|(_, on)| on), Ok(false));
@@ -191,8 +191,8 @@ fn only_a_quick_reaction_or_one_already_there_may_be_added() {
     let mut s = opened();
     assert!(matches!(react(&mut s, "m1", "\u{1F498}"), Err(CmdError::Disabled(_))), "not one of the six");
     let mut m = m1();
-    m.reactions.push(Reaction { emoji: "custom".into(), users: vec!["u-ana".into()] });
-    m.reactions.push(Reaction { emoji: "\u{1F389}".into(), users: vec!["u-ana".into()] });
+    m.reactions.push(Reaction { emoji: "custom".into(), users: vec!["u-ana".into()], ..Default::default() });
+    m.reactions.push(Reaction { emoji: "\u{1F389}".into(), users: vec!["u-ana".into()], ..Default::default() });
     window(&mut s, vec![m]);
     assert!(matches!(react(&mut s, "m1", "custom"), Err(CmdError::Disabled(_))), "a name, not an emoji");
     for junk in ["", " ", "\u{202E}\u{1F44D}", &"\u{1F44D}".repeat(40)] {
@@ -584,7 +584,9 @@ fn a_refused_edit_sent_again_keeps_its_kind() {
 fn chips_are_bounded_and_a_reaction_not_made_changes_none() {
     let mut s = opened();
     let mut m = m1();
-    m.reactions = (0..teams::MAX_REACTIONS + 20).map(|i| Reaction { emoji: format!("{i}\u{20E3}"), users: vec!["u-ana".into()] }).collect();
+    m.reactions = (0..teams::MAX_REACTIONS + 20)
+        .map(|i| Reaction { emoji: format!("{i}\u{20E3}"), users: vec!["u-ana".into()], ..Default::default() })
+        .collect();
     window(&mut s, vec![m]);
     assert_eq!(chips(&s, "m1").len(), teams::MAX_REACTIONS);
     // A reaction the worker says wasn't made, whatever its number, is no wish.
