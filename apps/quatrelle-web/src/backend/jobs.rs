@@ -292,6 +292,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         // Older mail read online is Exchange's; the browser's accounts keep more instead.
         | Job::Older { .. }
         | Job::ReadOnline { .. }
+        | Job::FindKdcs { .. }
         | Job::Search { .. } => {}
     }
 }
