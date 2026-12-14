@@ -60,8 +60,7 @@ impl Session {
             E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
             E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
-            // What the engine does with the notifications comes with the next task.
-            E::Notices { .. } => {}
+            E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
         }
     }
 
@@ -102,6 +101,7 @@ impl Session {
         }
         t.invitations = bounded_invitations(account, invitations, &t.invitations);
         t.remake_rows();
+        self.talk_ring_rooms(account);
         self.talk_mark_window_read();
     }
 
@@ -173,6 +173,8 @@ impl Session {
                     text: first_line(&m.body.plain(), NEWS_CHARS),
                     count: 1,
                     chats: 1,
+                    kind: Announced::Message,
+                    message: m.id.clone(),
                 };
                 self.talk_chats.announcer.add(a, now);
             }

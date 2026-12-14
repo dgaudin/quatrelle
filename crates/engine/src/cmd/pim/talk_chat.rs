@@ -69,6 +69,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params("() (the open conversation's address, handed to the window to open in the browser)")
             .when(ready)
             .asks(),
+        CommandSpec::new("talk.joinRinging", "Answer the call", MODULE, join_ringing)
+            .params(r#"{"chat": string (the conversation ringing: its row id)} (its address, handed to the window to open in the browser; the ring stops)"#)
+            .when(ready)
+            .asks(),
+        CommandSpec::new("talk.ignoreRinging", "Ignore the call", MODULE, ignore_ringing)
+            .params(r#"{"chat": string (the conversation ringing: its row id)} (the ring stops here, for this call; the server and other devices are not told)"#)
+            .when(ready),
     ]
 }
 
@@ -175,4 +182,26 @@ fn join_call(s: &mut Session, _: &Value) -> CmdResult {
         s.open_urls.push(link.clone());
     }
     Ok(json!({"url": link}))
+}
+
+/// The address of the call that rings, handed to the window to open, as `talk.joinCall` does; the
+/// ring stops.
+fn join_ringing(s: &mut Session, v: &Value) -> CmdResult {
+    let chat = p::req_str(v, "chat")?;
+    let link = s.talk_join_ringing(chat).ok_or_else(|| CmdError::Disabled("no call rings from that conversation".into()))?;
+    if !link.starts_with("https://") {
+        return Err(CmdError::Disabled("this conversation's server address isn't protected".into()));
+    }
+    if s.open_urls.len() < 8 {
+        s.open_urls.push(link.clone());
+    }
+    Ok(json!({"url": link}))
+}
+
+fn ignore_ringing(s: &mut Session, v: &Value) -> CmdResult {
+    let chat = p::req_str(v, "chat")?;
+    if !s.talk_ignore_ringing(chat) {
+        return Err(CmdError::Disabled("no call rings from that conversation".into()));
+    }
+    Ok(json!({}))
 }

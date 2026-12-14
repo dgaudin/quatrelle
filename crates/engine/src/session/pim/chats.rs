@@ -9,8 +9,8 @@ mod announce;
 mod talk;
 mod teams;
 
-pub use announce::TeamsAnnouncement;
-pub use talk::{TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats, TalkSaved, TalkSavedHow};
+pub use announce::{Announced, TeamsAnnouncement};
+pub use talk::{RingChange, TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats, TalkRing, TalkSaved, TalkSavedHow};
 pub(crate) use teams::Created;
 pub(crate) use teams::default_settings;
 #[cfg(test)]

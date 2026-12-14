@@ -384,8 +384,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     ("names one of the browser's own profiles, never a path, for the program the user chose", &["view.meetingProfile"]),
     ("how much mail this computer keeps: the server keeps it all (never a local or POP account's)", &["account.keepMail", "account.onlineOnly"]),
     (
-        "marks a Talk room read up to what the window shows, declines an invitation (nothing is joined, nothing said), or gives the address of the room open",
-        &["talk.markRead", "talk.decline", "talk.link", "talk.mailLink"],
+        "marks a Talk room read up to what the window shows, declines an invitation (nothing is joined, nothing said), gives the address of the room open, or stops a call's ring on this computer (nothing is sent)",
+        &["talk.markRead", "talk.decline", "talk.link", "talk.mailLink", "talk.ignoreRinging"],
     ),
     ("whether an account's new mail asks for a read receipt: a sending default, like a signature's", &["account.readReceipt"]),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),

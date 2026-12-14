@@ -42,6 +42,22 @@ const SEEN_MAX: usize = 2_000;
 /// The most announcements waiting for the window; past it the oldest go.
 const QUEUE_MAX: usize = 20;
 
+/// What an announcement tells of: a new message (the default, Teams' always), or what Nextcloud's
+/// notifications add for Talk.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Announced {
+    #[default]
+    Message,
+    /// A message that answers one of the user's.
+    Reply,
+    /// A call that rang and wasn't answered.
+    MissedCall,
+    /// An invitation to a room.
+    Invitation,
+    /// Many things waiting since the program was closed, said as one.
+    Waiting { count: u32 },
+}
+
 /// A new message to announce, or several (a desktop notification).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TeamsAnnouncement {
@@ -67,6 +83,11 @@ pub struct TeamsAnnouncement {
     pub count: u32,
     /// How many chats: past 1, the summary of a burst.
     pub chats: u32,
+    /// What it tells of; a mention stays a message with `mentioned`.
+    pub kind: Announced,
+    /// The message (or notification) it stands for, to put a later word of the same on it
+    /// ([`Announcer::mark`]); empty for a summary.
+    pub message: String,
 }
 
 impl TeamsAnnouncement {
@@ -82,6 +103,8 @@ impl TeamsAnnouncement {
             text: first_line(&n.text, NEWS_CHARS),
             count: 1,
             chats: 1,
+            kind: Announced::Message,
+            message: String::new(),
             chat: n.chat,
         }
     }
@@ -212,6 +235,26 @@ impl Announcer {
             h.last = Some(now);
             self.offer(a, now);
         }
+    }
+
+    /// A word of a message from another source (Talk's notifications): when the message was taken
+    /// in already, the announcement still held for it is upgraded (its `kind`, a mention kept)
+    /// and this says `true`; when it wasn't, it is taken in now and this says `false`.
+    pub(super) fn mark(&mut self, chat: &str, message: &str, at: i64, upgrade: Announced, mentioned: bool) -> bool {
+        if self.seen.insert(chat, message, at) {
+            return false;
+        }
+        if message.is_empty() {
+            return true;
+        }
+        let held = self.held.get_mut(chat).and_then(|h| h.waiting.as_mut()).map(|(_, a)| a);
+        for a in held.into_iter().chain(self.queue.iter_mut()) {
+            if a.chat == chat && a.message == message {
+                a.kind = upgrade;
+                a.mentioned |= mentioned;
+            }
+        }
+        true
     }
 
     /// `chat` looked at: its news waiting aren't announced. When it was last announced stays (the

@@ -90,6 +90,7 @@ fn a_new_message_is_announced_with_who_and_where() {
             text: "Lunch at noon?".into(),
             count: 1,
             chats: 1,
+            ..TeamsAnnouncement::default()
         }]
     );
     assert!(s.take_teams_announcements().is_empty(), "taken once");

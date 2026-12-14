@@ -46,11 +46,12 @@ pub(crate) use chats::default_settings as default_teams_settings;
 #[cfg(test)]
 pub(crate) use chats::row_scans as teams_row_scans;
 pub use chats::{
-    ChatMembers, PICTURE_BYTES_MAX, PICTURES_MAX, PRESENCE_MAX, ShownReaction, TALK_INVITATIONS_MAX, TALK_NO_CHAT, TEAMS_ATTACH_AGAIN,
-    TEAMS_FILES_KEPT, TEAMS_HITS_MAX, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_MEETING_ASKS_MAX, TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL,
-    TEAMS_NOTHING_LEFT, TEAMS_PEOPLE_KEPT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_DOWNLOADS, TEAMS_TOO_MANY_FILES,
-    TalkChats, TalkSaved, TalkSavedHow, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk,
-    TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved, TeamsState, teams_could_run, teams_open,
+    Announced, ChatMembers, PICTURE_BYTES_MAX, PICTURES_MAX, PRESENCE_MAX, RingChange, ShownReaction, TALK_INVITATIONS_MAX, TALK_NO_CHAT,
+    TEAMS_ATTACH_AGAIN, TEAMS_FILES_KEPT, TEAMS_HITS_MAX, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_MEETING_ASKS_MAX, TEAMS_NEEDS_NETWORK,
+    TEAMS_NO_CALL, TEAMS_NOTHING_LEFT, TEAMS_PEOPLE_KEPT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_DOWNLOADS,
+    TEAMS_TOO_MANY_FILES, TalkChats, TalkRing, TalkSaved, TalkSavedHow, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState,
+    TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved, TeamsState, teams_could_run,
+    teams_open,
 };
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
 pub(crate) use deleting::hold_unsent;

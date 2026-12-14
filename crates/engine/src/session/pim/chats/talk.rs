@@ -23,15 +23,18 @@ use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, TalkInvitation, Talk
 use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Status, WINDOW_MAX, one_line};
 
 use super::super::*;
-use super::announce::{Announcer, TeamsAnnouncement};
+use super::announce::{Announced, Announcer, TeamsAnnouncement};
 
 mod apply;
 mod commands;
 mod files;
 mod mail;
+mod notices;
+mod ringing;
 
 pub use files::{TalkSaved, TalkSavedHow};
 pub(crate) use mail::After;
+pub use ringing::{RingChange, TalkRing};
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -106,6 +109,8 @@ pub struct TalkChats {
     /// The message the open room was last marked read up to (row id, message id).
     marked: Option<(String, i64)>,
     announcer: Announcer,
+    /// The calls ringing and waiting to ring.
+    ringing: ringing::Ringing,
     /// The files going down and up.
     files: files::Files,
 }
