@@ -603,6 +603,53 @@ fn a_kept_connection_cut_by_the_server_is_signed_in_again_after_the_new_401() {
     assert_eq!(kdc.tgs_requests(), 2);
 }
 
+// ---- Tour 4, M2: a learnt Kerberos scheme without a usable connection, and a 401 on a signed-in
+// ---- connection, both redo the 401 -> token cycle; no token before the 401, no NTLM, no Basic.
+
+#[test]
+fn a_sibling_with_the_learnt_scheme_and_no_connection_signs_in_after_its_own_401() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let c = connect(&server, &kdc, PASSWORD_STR, LogonSecurity::Kerberos).unwrap();
+    c.call(GET_FOLDER).unwrap();
+    assert_eq!(kdc.as_requests(), 2);
+    let s = c.sibling();
+    s.call(GET_FOLDER).expect("the sibling signs in after its connection's 401, not TicketRefused");
+    let d = server.data.lock().unwrap();
+    // connect: no header, then the token; the kept connection's call: none (signed in); then the
+    // case's own request without a header, and only after its 401 the token.
+    assert_eq!(
+        d.authorizations,
+        vec![String::new(), "Negotiate".to_string(), String::new(), String::new(), "Negotiate".to_string()],
+        "no token before the new connection's 401, and nothing but Negotiate: {:?}",
+        d.authorizations
+    );
+    assert_eq!(d.handshakes, 2);
+    assert_eq!(kdc.as_requests(), 4, "the KDC was asked once more, after that 401");
+}
+
+#[test]
+fn a_401_on_a_signed_in_kerberos_connection_signs_in_again_once() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = kerberos_server(&kdc, |_| {});
+    let c = connect(&server, &kdc, PASSWORD_STR, LogonSecurity::Kerberos).unwrap();
+    c.call(GET_FOLDER).unwrap();
+    // The server forgets the sign-in of the kept connection (the session expired).
+    server.data.lock().unwrap().forget_sign_in = true;
+    c.call(GET_FOLDER).expect("the connection signs in again after the 401, not TicketRefused");
+    assert!(c.signed_in());
+    let d = server.data.lock().unwrap();
+    // connect: no header, then the token; the kept connection's call: none (signed in); then the
+    // case's own request without a header, and only after its 401 the token.
+    assert_eq!(
+        d.authorizations,
+        vec![String::new(), "Negotiate".to_string(), String::new(), String::new(), "Negotiate".to_string()],
+        "{:?}",
+        d.authorizations
+    );
+    assert_eq!(kdc.as_requests(), 4);
+}
+
 // ---- Tour 3, M3: the shared.rs Autodiscover clients carry the account's Kerberos settings.
 
 #[test]

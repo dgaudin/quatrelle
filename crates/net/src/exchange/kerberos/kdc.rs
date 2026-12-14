@@ -45,6 +45,15 @@ pub struct KdcClient {
     state: Mutex<State>,
     timeouts: (Duration, Duration),
     exchange_deadline: Duration,
+    resolve_timeout: Duration,
+    resolver: Resolver,
+}
+
+/// How a controller's name becomes addresses (the system's, except in the tests).
+type Resolver = std::sync::Arc<dyn Fn(&str, u16) -> std::io::Result<Vec<SocketAddr>> + Send + Sync>;
+
+fn system_resolver(host: &str, port: u16) -> std::io::Result<Vec<SocketAddr>> {
+    (host, port).to_socket_addrs().map(|i| i.take(64).collect())
 }
 
 struct State {
@@ -61,7 +70,17 @@ impl KdcClient {
             state: Mutex::new(State { exchanges: 0, reached: false, error: None }),
             timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT),
             exchange_deadline: EXCHANGE_DEADLINE,
+            resolve_timeout: RESOLVE_TIMEOUT,
+            resolver: std::sync::Arc::new(system_resolver),
         }
+    }
+
+    /// The tests swap the resolver and its timeout, to prove a hung resolver is let go.
+    #[cfg(test)]
+    pub(crate) fn with_resolver(mut self, timeout: Duration, resolver: Resolver) -> Self {
+        self.resolve_timeout = timeout;
+        self.resolver = resolver;
+        self
     }
 
     /// The tests set shorter timeouts, so a silent KDC doesn't hold them for 10 s.
@@ -120,19 +139,18 @@ impl KdcClient {
             }
             Ok(left)
         };
-        // The name resolution runs on its own thread with a timeout, so a resolver that hangs
-        // can't hold the exchange either.
+        // The name resolution runs on a detached thread (owned values, the result back through
+        // a channel), so a resolver that hangs is let go at its timeout: the thread isn't joined.
         let addrs: Vec<SocketAddr> = match host.parse::<std::net::IpAddr>() {
             Ok(ip) => vec![SocketAddr::new(ip, port)],
             Err(_) => {
                 let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::scope(|scope| {
-                    scope.spawn(|| {
-                        let _ = tx.send((host, port).to_socket_addrs().map(|i| i.take(64).collect::<Vec<_>>()));
-                    });
-                    rx.recv_timeout(RESOLVE_TIMEOUT).map_err(|_| to("resolving its name timed out"))?
-                })
-                .map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
+                let (name, resolver) = (host.to_string(), self.resolver.clone());
+                std::thread::spawn(move || {
+                    let _ = tx.send(resolver(&name, port));
+                });
+                let wait = left(&to)?.min(self.resolve_timeout);
+                rx.recv_timeout(wait).map_err(|_| to("resolving its name timed out"))?.map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
             }
         };
         let addr = addrs.into_iter().next().ok_or_else(|| to("its name doesn't resolve"))?;
@@ -140,9 +158,26 @@ impl KdcClient {
         s.set_write_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         s.write_all(data).map_err(|e| to(&format!("{e}")))?;
         *wrote = true;
-        s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         let mut prefix = [0u8; 4];
-        s.read_exact(&mut prefix).map_err(|e| to(&format!("{e}")))?;
+        let mut got = 0;
+        while got < prefix.len() {
+            s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
+            match s.read(&mut prefix[got..]) {
+                Ok(0) => return Err(to("closed before answering")),
+                Ok(k) => got += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => {
+                    // A controller that read the request and then said nothing before the
+                    // timeout is let go: the next one may be tried (within the send's
+                    // deadline). One that closed on us may have processed it, so `wrote`
+                    // stays set.
+                    if got == 0 && matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) {
+                        *wrote = false;
+                    }
+                    return Err(to(&format!("{e}")));
+                }
+            }
+        }
         let n = u32::from_be_bytes(prefix) as usize;
         if n > MAX_ANSWER {
             return Err(to(&format!("answers {n} bytes, over the {MAX_ANSWER} cap")));
@@ -150,10 +185,19 @@ impl KdcClient {
         let mut answer = Vec::with_capacity(n + 4);
         answer.extend_from_slice(&prefix);
         answer.resize(n + 4, 0);
-        // Re-read before the body's read too: a controller trickling one byte at a time is cut
-        // off at the deadline, not held for one I/O timeout per byte.
-        s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
-        s.read_exact(&mut answer[4..]).map_err(|e| to(&format!("{e}")))?;
+        // The body is read in pieces, the absolute deadline re-read before each: a controller
+        // sending one byte every few seconds is cut off at the deadline, not held for a read
+        // timeout per byte.
+        let mut got = 4;
+        while got < answer.len() {
+            s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
+            match s.read(&mut answer[got..]) {
+                Ok(0) => return Err(to("closed in the middle of its answer")),
+                Ok(k) => got += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(to(&format!("{e}"))),
+            }
+        }
         Ok(answer)
     }
 }
@@ -616,5 +660,92 @@ mod tour3_tests {
         let e = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[0x6a, 1, 2, 3])).unwrap_err();
         assert!(format!("{e}").contains("127.0.0.1"), "{e}");
         assert_eq!(*seen2.lock().unwrap(), 0, "the second controller was never contacted after the first read the request");
+    }
+
+    /// M1: a resolver that hangs is let go at its timeout (the thread isn't joined).
+    #[test]
+    fn a_hung_resolver_does_not_hold_the_exchange() {
+        let c = KdcClient::new(vec![("kdc.example.invalid".to_string(), 88)]).with_resolver(
+            Duration::from_millis(300),
+            Arc::new(|_: &str, _: u16| {
+                std::thread::sleep(Duration::from_secs(8));
+                Ok(Vec::new())
+            }),
+        );
+        let start = std::time::Instant::now();
+        let e = c.send(&request("tcp://kdc.example.invalid:88", &[0x6a, 1])).unwrap_err();
+        assert!(start.elapsed() < Duration::from_secs(3), "held {:?} by the resolver", start.elapsed());
+        assert!(format!("{e}").contains("timed out"), "{e}");
+    }
+
+    /// M1: the body of the answer under the absolute deadline: the prefix at once, then one
+    /// byte per second (a read timeout alone is re-armed by every byte).
+    #[test]
+    fn a_kdc_trickling_the_body_is_cut_off_at_the_deadline() {
+        use std::io::{Read, Write};
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in l.incoming().flatten() {
+                let mut s = s;
+                let mut msg = [0u8; 64];
+                let _ = s.read(&mut msg);
+                if s.write_all(&1000u32.to_be_bytes()).is_err() {
+                    continue;
+                }
+                for _ in 0..40 {
+                    if s.write_all(&[7]).is_err() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".to_string(), port)])
+            .with_timeouts(Duration::from_millis(500), Duration::from_secs(60))
+            .with_exchange_deadline(Duration::from_secs(2));
+        let start = std::time::Instant::now();
+        let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1, 2, 3])).unwrap_err();
+        assert!(start.elapsed() < Duration::from_secs(8), "held {:?}", start.elapsed());
+        assert!(format!("{e}").contains("ran out of time"), "{e}");
+    }
+
+    /// M1 (low): a first controller that reads the request then says nothing is let go at the
+    /// timeout, and the next one is tried within the send's deadline.
+    #[test]
+    fn a_controller_silent_after_the_request_lets_the_next_one_answer() {
+        use std::io::{Read, Write};
+        let l1 = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p1 = l1.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in l1.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let mut s = s;
+                    let mut buf = [0u8; 64];
+                    let _ = s.read(&mut buf);
+                    std::thread::sleep(Duration::from_secs(20));
+                });
+            }
+        });
+        let l2 = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p2 = l2.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in l2.incoming().flatten() {
+                let mut s = s;
+                let mut prefix = [0u8; 4];
+                if s.read_exact(&mut prefix).is_ok() {
+                    let mut body = vec![0u8; u32::from_be_bytes(prefix) as usize];
+                    if s.read_exact(&mut body).is_ok() {
+                        let _ = s.write_all(&prefix);
+                        let _ = s.write_all(&body);
+                    }
+                }
+            }
+        });
+        let c = KdcClient::new(vec![("127.0.0.1".to_string(), p1), ("127.0.0.1".to_string(), p2)])
+            .with_timeouts(Duration::from_millis(500), Duration::from_millis(400));
+        let answer = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[0x6a, 1, 2, 3])).expect("the second controller answered");
+        assert_eq!(answer.get(4..), Some(&[0x6a, 1, 2, 3][..]));
+        assert!(c.seen().reached);
     }
 }

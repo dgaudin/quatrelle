@@ -105,7 +105,12 @@ fn note_refusal(name: &str, password: &str, ntlm: bool, now: Instant) {
     let mut g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let fp = fingerprint(&g.keys, name, password);
     let e = g.entries.entry(name.to_string()).or_default();
-    e.refused = Some(Refusal { fp, ntlm, at: now });
+    // A refusal the realm itself made (it holds for the run) is not weakened by an NTLM one
+    // for the same password: that one expires, so it must not take the realm's place.
+    let realm_holds = ntlm && e.refused.as_ref().is_some_and(|r| r.fp == fp && !r.ntlm);
+    if !realm_holds {
+        e.refused = Some(Refusal { fp, ntlm, at: now });
+    }
     e.at = now;
     evict_if_over(&mut g);
 }
@@ -166,6 +171,17 @@ mod tests {
         assert!(!refused_at("guard-unit-5@EXAMPLE.ORG", "pw", t0 + NTLM_REFUSAL_FOR + Duration::from_secs(1)), "the NTLM refusal expired");
         refuse("guard-unit-6@EXAMPLE.ORG", "pw");
         assert!(refused_at("guard-unit-6@EXAMPLE.ORG", "pw", t0 + NTLM_REFUSAL_FOR + Duration::from_secs(3600)), "the realm's refusal holds");
+    }
+
+    #[test]
+    fn an_ntlm_refusal_does_not_overwrite_the_realms_for_the_same_password() {
+        let t0 = Instant::now();
+        refuse("guard-unit-7@EXAMPLE.ORG", "pw");
+        refuse_ntlm_at("guard-unit-7@EXAMPLE.ORG", "pw", t0);
+        assert!(refused_at("guard-unit-7@EXAMPLE.ORG", "pw", t0 + NTLM_REFUSAL_FOR + Duration::from_secs(3600)), "the realm's refusal still holds");
+        // Another password's NTLM refusal replaces it, as before.
+        refuse_ntlm_at("guard-unit-7@EXAMPLE.ORG", "other", t0);
+        assert!(refused_at("guard-unit-7@EXAMPLE.ORG", "other", t0));
     }
 
     #[test]

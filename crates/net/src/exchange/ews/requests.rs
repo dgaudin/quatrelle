@@ -119,6 +119,14 @@ impl Client {
         self.conn.borrow().as_ref().is_some_and(|k| k.signed_in && k.conn.usable())
     }
 
+    /// The kept connection is no longer signed in (it was told 401): its next request begins
+    /// the sign-in again, on that connection.
+    pub(super) fn set_signed_out(&self) {
+        if let Some(k) = self.conn.borrow_mut().as_mut() {
+            k.signed_in = false;
+        }
+    }
+
     pub(super) fn set_signed_in(&self) {
         if let Some(k) = self.conn.borrow_mut().as_mut() {
             k.signed_in = true;
@@ -284,6 +292,9 @@ impl Client {
         // Whether Kerberos already fell back to NTLM in this post (a refused ticket, or no
         // controller answering): once.
         let mut kerberos_fell_back = false;
+        // Whether a learnt Kerberos scheme's request that went without a token (a new connection)
+        // had its 401 taken as the challenge: once.
+        let mut challenged = false;
         let mut attempt = 0;
         while attempt < 3 {
             let scheme = *self.scheme.borrow();
@@ -465,9 +476,19 @@ impl Client {
                 // NTLM's answer must go on the connection that was challenged, so the sign-in
                 // begins again on a new one. Kerberos keeps the challenged connection: its
                 // token goes back on it, and no KDC exchange happens before that 401.
-                if !matches!(scheme, Scheme::Kerberos) {
+                if matches!(scheme, Scheme::Kerberos) {
+                    self.set_signed_out();
+                } else {
                     *self.conn.borrow_mut() = None;
                 }
+                continue;
+            }
+            // A learnt Kerberos scheme on a connection that wasn't signed in nor usable (a
+            // sibling's, or a kept one the server cut): the request went without a token on a
+            // new connection, and this 401 is the challenge. The token follows on that
+            // connection, once — never before the 401.
+            if matches!(scheme, Scheme::Kerberos) && !was_signed_in && !signing_in && !challenged && next == scheme {
+                challenged = true;
                 continue;
             }
             // A sign-in refused with the password the server took before, in this run: its answer
