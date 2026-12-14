@@ -285,6 +285,7 @@ impl Session {
         let Some(config) = self.account(account).map(|a| a.config.clone()) else {
             return Err(CmdError::Params(format!("no account `{account}`")));
         };
+        self.talk_chats.signed_out.insert(account.to_string());
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
         *n = NextcloudAccount { signing_out: n.signing_out.saturating_add(1), ..NextcloudAccount::default() };
         if let Some(a) = self.account_mut(account) {
@@ -370,6 +371,7 @@ impl Session {
             self.nextcloud.accounts.remove(account);
             return;
         };
+        self.talk_chats.signed_out.insert(account.to_string());
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
         n.signing_out = n.signing_out.saturating_sub(1);
         n.caps = None;

@@ -17,7 +17,7 @@
 //! text or reason is put on one line and cut before it's announced or said. An account the
 //! engine isn't running Talk for is never obeyed.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, TalkInvitation, TalkRoom};
 use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Status, WINDOW_MAX, one_line};
@@ -84,6 +84,9 @@ pub struct TalkChats {
     accounts: HashMap<String, AccountTalk>,
     /// The accounts the worker runs for: (server, user) it was started with.
     running: HashMap<String, (String, String)>,
+    /// The accounts whose user signed out of Nextcloud since their worker started: its copy of the
+    /// conversations goes when it stops. Losing the sign-in any other way keeps the copy.
+    pub(in crate::session) signed_out: HashSet<String>,
     /// Each running account's own id on its server, once the worker has read it (the login stands
     /// in until then).
     user_ids: HashMap<String, String>,
@@ -315,14 +318,21 @@ impl Session {
                 None => {}
             }
         }
+        // Its copy is forgotten for a server left (another one, none, the account gone) or a
+        // sign-out the user asked for; a sign-in lost (a token turned down, an app password
+        // revoked) keeps it, as an expired connection does.
         let gone: Vec<(String, bool)> = self
             .talk_chats
             .running
-            .keys()
-            .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
-            .map(|id| (id.clone(), !self.accounts.iter().any(|a| a.config.id == *id && a.config.nextcloud.is_some() && self.nextcloud_signed_in(id))))
+            .iter()
+            .filter(|(id, _)| !wanted.iter().any(|(w, _, _)| w == *id))
+            .map(|(id, (base, _))| {
+                let same_server = self.accounts.iter().any(|a| a.config.id == *id && a.config.nextcloud.as_deref() == Some(base.as_str()));
+                (id.clone(), !same_server || self.talk_chats.signed_out.contains(id))
+            })
             .collect();
         for (account, forget) in gone {
+            self.talk_chats.signed_out.remove(&account);
             self.talk_chats.running.remove(&account);
             self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.remove(&account);
@@ -336,6 +346,7 @@ impl Session {
             if self.talk_chats.running.get(&account) == Some(&(base.clone(), user.clone())) {
                 continue;
             }
+            self.talk_chats.signed_out.remove(&account);
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
             self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.entry(account.clone()).or_default();

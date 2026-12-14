@@ -7,7 +7,7 @@
 
 use quatrelle_model::pim::talk::{self, TalkCreated, TalkInvitation, TalkRoom, row_id};
 use quatrelle_model::pim::teams::{Block, ChatKind, ChatMessage, ChatText, Mention, MessageKind, OutState, Outgoing, Preview, Run, Sender, Status};
-use quatrelle_model::{NextcloudCaps, TALK_MAX_LENGTH};
+use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH};
 
 use super::*;
 use crate::{Module, TeamsAnnouncement};
@@ -271,6 +271,47 @@ fn signing_out_of_nextcloud_stops_and_forgets() {
     // What the stopped worker still says isn't taken.
     rooms(&mut s, "sample", vec![room("r1", "Agenda", 100)]);
     assert!(s.talk_chats.rows.is_empty());
+    done(s);
+}
+
+/// The account signed in to its Nextcloud by its organization's token (no login of its own), its
+/// conversations running.
+fn token_started(name: &str) -> Session {
+    let mut s = sample_session(name);
+    s.set_clock(NOW, 0);
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": SERVER})).unwrap();
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps(true)), error: None, token_user: Some("ana".into()) });
+    assert!(talk_jobs(&mut s).iter().any(|j| matches!(j, talk::Job::Start { .. })), "the conversations started");
+    s
+}
+
+#[test]
+fn losing_the_token_keeps_the_talk_copy() {
+    let mut s = token_started("talk-token-lost");
+    // The token is turned down: the check no longer says who. The worker ends, its copy stays.
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::SignIn), token_user: None });
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Stop { account: "sample".into(), forget: false }]);
+    // Back with the token: the conversations start again.
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps(true)), error: None, token_user: Some("ana".into()) });
+    assert!(talk_jobs(&mut s).iter().any(|j| matches!(j, talk::Job::Start { .. })));
+    done(s);
+}
+
+#[test]
+fn signing_out_still_forgets_the_talk_copy() {
+    let mut s = token_started("talk-token-sign-out");
+    s.run("nextcloud.signOut", &json!({"account": "sample"})).unwrap();
+    s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Stop { account: "sample".into(), forget: true }]);
+    done(s);
+}
+
+#[test]
+fn another_server_forgets_the_talk_copy_of_the_one_before() {
+    let mut s = token_started("talk-token-server");
+    s.run("nextcloud.settings", &json!({"account": "sample", "server": "https://other.example.org"})).unwrap();
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: None, token_user: None });
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Stop { account: "sample".into(), forget: true }]);
     done(s);
 }
 
