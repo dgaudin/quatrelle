@@ -49,7 +49,7 @@ use session::*;
 pub use session::{Client, Http, Request, Response, session_url};
 use state::*;
 pub use state::*;
-pub use syncing::{download_ahead, fetch_body, find_on_server, sync_folder};
+pub use syncing::{download_ahead, fetch_body, find_on_server, still_in, sync_folder};
 
 const CORE: &str = "urn:ietf:params:jmap:core";
 const MAIL: &str = "urn:ietf:params:jmap:mail";

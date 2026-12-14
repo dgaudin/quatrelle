@@ -5,7 +5,7 @@
 //! client (each request waits for its answer, so the transport's futures are ready at once),
 //! plus push over the session's EventSource (RFC 8620 §7.3).
 
-use quatrelle_model::{Folder, MessageKey, Op};
+use quatrelle_model::{Flags, Folder, MessageKey, Op};
 use quatrelle_store::Store;
 
 pub use quatrelle_jmap::{FOUND_MAX, FolderMark, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
@@ -138,6 +138,12 @@ pub fn find_on_server(
 /// Download one message's source (and cache it), with its summary filled from it.
 pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Result<(Vec<u8>, Option<quatrelle_model::Summary>)> {
     Ok(block_on(quatrelle_jmap::fetch_body(&c.0, st, store, key))?)
+}
+
+/// Of `ids`, those still in `folder`, with their flags.
+pub fn still_in(c: &Client, st: &State, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
+    let mailbox = st.mailbox(folder)?.to_string();
+    Ok(block_on(quatrelle_jmap::still_in(&c.0, &mailbox, ids))?)
 }
 
 /// Apply one change on the server.

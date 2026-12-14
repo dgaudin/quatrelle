@@ -349,7 +349,7 @@ impl Client {
     }
 
     /// Of these messages, those still in a folder, with their flags (through `$batch`).
-    fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
+    pub(crate) fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
         let reqs: Vec<(&str, String, Option<Value>)> = ids
             .iter()
             .map(|id| ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{VERB_EXPAND}", seg(id)), None))

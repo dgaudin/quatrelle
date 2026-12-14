@@ -426,7 +426,7 @@ impl Client {
     }
 
     /// Of these messages, those still in a folder, with their flags.
-    pub(super) fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
+    pub(crate) fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
         let mut out = Vec::new();
         for chunk in ids.chunks(BATCH) {
             let list: String = chunk.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();

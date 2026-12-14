@@ -517,3 +517,44 @@ fn an_account_with_no_identity_gets_one_and_sends() {
     drop(pool);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A copy of a draft that another client moved out of the drafts folder isn't destroyed when
+/// a save of the same Message-ID expunges the "earlier copies" (#462): an API server's ids
+/// follow a message from folder to folder, so the local listing can still show it in the
+/// drafts folder — only the copies the server still has there are expunged.
+#[test]
+fn a_draft_copy_moved_out_by_another_client_is_not_expunged() {
+    let mut d = Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    let _drafts = d.mailbox("Drafts", None, Some("drafts"));
+    let archive = d.mailbox("Archive", None, None);
+    let server = serve(d);
+    let data = server.data.clone();
+    let dir = std::env::temp_dir().join(format!("quatrelle-jmap-moved-draft-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let subject_of = |data: &Data, id: &str| data.blobs.get(&data.email(id).unwrap().blob).map(|b| String::from_utf8_lossy(b).contains("Draft one"));
+    // A draft saved, and listed in the local cache of Drafts.
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft one", "d1"), folder: "Drafts".into(), replaces: None });
+    eventually("the draft filed and listed", || store.load_folder("a1", "Drafts").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Draft one")));
+    let filed = data.lock().unwrap().emails.iter().find(|e| e.keywords.contains("$draft")).unwrap().id.clone();
+    assert!(subject_of(&data.lock().unwrap(), &filed).unwrap());
+    // Another client moves the copy to Archive: the server knows, the local listing doesn't yet.
+    data.lock().unwrap().emails.iter_mut().find(|e| e.id == filed).unwrap().mailboxes = [archive.clone()].into();
+    // A save of the same Message-ID, before the folder is listed again: its "earlier copy"
+    // must not be expunged — it isn't in Drafts on the server anymore.
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft two", "d1"), folder: "Drafts".into(), replaces: None });
+    eventually("the new draft filed", || {
+        let d = data.lock().unwrap();
+        d.emails.iter().filter(|e| e.keywords.contains("$draft")).count() == 2
+    });
+    let moved = data.lock().unwrap().email(&filed).cloned();
+    assert!(moved.is_some(), "the moved copy wasn't destroyed");
+    assert_eq!(moved.unwrap().mailboxes, [archive].into(), "still in Archive");
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(dir);
+}

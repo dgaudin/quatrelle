@@ -171,6 +171,13 @@ impl Worker {
                     } else {
                         Vec::new()
                     };
+                    // An API server's ids follow a message from folder to folder: a copy
+                    // another client moved out of the drafts folder is still listed here,
+                    // and must not be expunged (it would be destroyed for good).
+                    let earlier = match self.conn.as_ref() {
+                        Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)) => self.still_in_folder(&folder, &earlier),
+                        _ => earlier,
+                    };
                     if let Some(Conn::Pop) = self.conn.as_ref() {
                         let flags = quatrelle_model::Flags { draft: true, seen: true, ..Default::default() };
                         crate::pop::file_locally(&self.store, &self.acc.id, &folder, &raw, flags, now())?;

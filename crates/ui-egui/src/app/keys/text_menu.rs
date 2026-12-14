@@ -77,7 +77,7 @@ pub fn plain_paste_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     });
     if plain {
         let frame = ctx.cumulative_frame_nr();
-        ctx.data_mut(|d| d.insert_persisted(plain_pasted_id(raw.viewport_id), frame));
+        ctx.data_mut(|d| d.insert_temp(plain_pasted_id(raw.viewport_id), frame));
         ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
     }
 }

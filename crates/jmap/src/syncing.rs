@@ -185,6 +185,11 @@ impl<H: Http> Client<H> {
     }
 }
 
+/// Of `ids`, those still in the mailbox `mailbox` (its id), with their flags.
+pub async fn still_in<H: Http>(c: &Client<H>, mailbox: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
+    c.still_in(mailbox, ids).await
+}
+
 /// The messages of `folder` the server finds for `filter` ([`search_filter`]), the newest `cap`
 /// of them: those not kept yet come into its list, and stay there past the window while the
 /// server has them there (issue #4). Their keys, and how many came in. A folder never synced is

@@ -54,7 +54,6 @@ fn draft_id(raw: &[u8]) -> Option<String> {
     quatrelle_mime::parse(raw).map(|p| p.message_id).filter(|id| !id.trim().is_empty())
 }
 
-/// A draft filed on the server leaves the list kept, and only then (the list is emptied from
 impl Worker {
     /// The copies of a draft (its Message-ID) in `folder` on an API server, as this computer last
     /// listed it (each filing lists it again), but the copy the filing replaces (`but`): its own,
@@ -77,8 +76,28 @@ impl Worker {
             .take(16)
             .collect()
     }
+
+    /// Of `keys`, those still in `folder` on the server (asked, per API server): an API server's
+    /// ids follow a message from folder to folder, so a copy listed here may have been moved
+    /// out by another client — expunging it would destroy it for good. A server that can't be
+    /// asked keeps them all (the expunge then fails or finds nothing, logged, not fatal).
+    pub(super) fn still_in_folder(&self, folder: &str, keys: &[quatrelle_model::MessageKey]) -> Vec<quatrelle_model::MessageKey> {
+        let ids: Vec<String> = keys.iter().filter_map(|k| self.jstate.id(k.uid)).collect();
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let Ok(mailbox) = self.jstate.mailbox(folder) else { return keys.to_vec() };
+        let still: std::collections::HashSet<String> = match self.conn.as_ref() {
+            Some(Conn::Jmap(c)) => jmap::still_in(c, &self.jstate, folder, &ids).map(|v| v.into_iter().map(|(i, _)| i).collect()).unwrap_or_default(),
+            Some(Conn::Graph(c)) => c.still_in(mailbox, &ids).map(|v| v.into_iter().map(|(i, _)| i).collect()).unwrap_or_default(),
+            Some(Conn::Ews(c)) => c.still_in(mailbox, &ids).map(|v| v.into_iter().map(|(i, _)| i).collect()).unwrap_or_default(),
+            _ => return keys.to_vec(),
+        };
+        keys.iter().filter(|k| self.jstate.id(k.uid).is_some_and(|id| still.contains(&id))).cloned().collect()
+    }
 }
 
+/// A draft filed on the server leaves the list kept, and only then (the list is emptied from
 /// the disk one draft at a time, as each is filed). One that can't be taken off stays, and
 /// would be filed again: logged, never fatal.
 pub(in crate::worker) fn forget_draft(store: &Store, account: &str, raw: &[u8]) {
