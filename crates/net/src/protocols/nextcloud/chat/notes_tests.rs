@@ -127,6 +127,20 @@ fn a_note_message_says_mentions_and_parent() {
 }
 
 #[test]
+fn a_federated_mention_or_a_stray_call_parameter_mentions_no_one() {
+    let mut m = Message::said(7, "bob", "{mention-federated-user1} {other} {mention-user2}");
+    m.parameters = json!({
+        "mention-federated-user1": {"type": "user", "id": "me", "name": "Me", "server": "https://far.example"},
+        "mention-user2": {"type": "user", "id": "Me", "name": "Other", "server": ""},
+        "other": {"type": "call", "id": "abc123", "name": "Budget"},
+    });
+    let server = serving(vec![ChatRoom { messages: vec![m], ..ChatRoom::new("abc123", "Budget", 2) }]);
+    let got = signed_in(&server).talk_note_message("abc123", 7).unwrap().unwrap();
+    assert!(!got.everyone, "a call parameter that isn't a mention is no @all");
+    assert_eq!(got.mentioned, ["Me"], "the federated one is another account's");
+}
+
+#[test]
 fn a_parent_who_is_not_a_user_is_no_parent() {
     let mut reply = Message::said(7, "bob", "ok");
     reply.parent = json!({"id": 5, "actorType": "guests", "actorId": "me"});

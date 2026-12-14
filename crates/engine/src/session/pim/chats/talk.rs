@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, TalkInvitation, TalkRoom};
+use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, TalkInvitation, TalkRoom};
 use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Run, Status, WINDOW_MAX, one_line};
 
 use super::super::*;
@@ -226,7 +226,7 @@ impl TalkChats {
 
     /// Keep what was typed for the message `local`, to show it while it is going out.
     pub(super) fn keep_shown(&mut self, local: &str, typed: &str) {
-        self.shown.push((local.to_string(), typed.to_string()));
+        self.shown.push((local.to_string(), typed.chars().take(MAX_TEXT).collect()));
         let extra = self.shown.len().saturating_sub(SHOWN_MAX);
         self.shown.drain(..extra);
     }
@@ -491,6 +491,17 @@ impl Session {
 /// A name or text of a room as it's kept: on one line and bounded.
 fn bounded_name(s: &str) -> String {
     one_line(s).chars().take(MAX_NAME).collect()
+}
+
+/// The name a notification's actor is shown by: bounded, and for an account of another server
+/// followed by that server in brackets (a stranger's name can read like a colleague's). Empty when
+/// the actor has no name to show.
+fn actor_name(a: &quatrelle_model::pim::talk::NoteActor) -> String {
+    let name = bounded_name(&a.name);
+    match a.federated.as_deref().map(bounded_name).filter(|s| !s.is_empty()) {
+        Some(server) if !name.is_empty() => format!("{name} ({server})"),
+        _ => name,
+    }
 }
 
 /// The invitations an event gives, bounded.

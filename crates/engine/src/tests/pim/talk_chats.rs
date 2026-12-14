@@ -343,6 +343,19 @@ fn send_create_and_accept_ask_first() {
 }
 
 #[test]
+fn a_text_far_over_the_limit_is_refused_whatever_the_mention_makes_of_it() {
+    let mut s = started("talk-chats-8b");
+    open(&mut s, "r1");
+    s.take_jobs();
+    let huge = "a".repeat(quatrelle_model::pim::talk::MAX_TEXT * 4);
+    // One mention over all of it writes four characters, which the server would take.
+    let r = s.run("talk.send", &json!({"text": huge, "mentions": [[0, huge.len(), "bob"]]}));
+    assert!(r.is_err(), "refused before it is kept for show");
+    assert!(talk_jobs(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
 fn sending_creating_and_answering() {
     let mut s = started("talk-chats-8");
     assert!(s.run("talk.send", &json!({"text": "hi"})).is_err(), "no room open");

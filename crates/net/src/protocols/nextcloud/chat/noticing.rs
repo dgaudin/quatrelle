@@ -239,7 +239,7 @@ impl Worker {
 
     fn of_message(&self, m: NoteMessage) -> Noticed {
         let me = self.user_id.as_deref().unwrap_or(&self.notes.login);
-        let is_me = |u: &str| u.eq_ignore_ascii_case(me);
+        let is_me = |u: &str| u == me;
         if m.everyone || m.mentioned.iter().any(|u| is_me(u)) {
             Noticed::Mention { text: m.text }
         } else if m.parent_actor.as_deref().is_some_and(is_me) {

@@ -48,6 +48,9 @@ pub struct NoteActor {
     pub name: String,
     /// A guest of a public room, not an account.
     pub guest: bool,
+    /// The account is of another server (federation): that server, as the notification says it.
+    /// The window shows it after the name, as a stranger's name can read like a colleague's.
+    pub federated: Option<String>,
 }
 
 /// What the worker made of a notification, for the engine to say.

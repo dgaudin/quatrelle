@@ -429,6 +429,15 @@ fn delivery_two_jobs_and_events_round_trip_through_json() {
 }
 
 #[test]
+fn invisible_characters_drop_out_of_names_and_extracts() {
+    assert_eq!(one_line("\u{200B}\u{3164}\u{FEFF}\u{2060}\u{E0041}"), "");
+    assert_eq!(one_line("Direction\u{200B}Générale \u{115F}\u{1160}\u{FFA0}"), "DirectionGénérale");
+    assert_eq!(first_line("hi\u{200D}\u{3164} there\nsecond", 200), "hi there");
+    assert_eq!(crate::pim::plain_name("\u{200B}  \u{3164}"), "");
+    assert_eq!(crate::pim::plain_name("A\u{2062}B C"), "AB C");
+}
+
+#[test]
 fn first_line_stops_at_the_line_without_bidi_cut_at_max() {
     assert_eq!(first_line("Lunch\u{202E} at\tnoon?\nsecond line", 200), "Lunch at noon?");
     assert_eq!(first_line(&"é".repeat(300), NEWS_CHARS).chars().count(), NEWS_CHARS);

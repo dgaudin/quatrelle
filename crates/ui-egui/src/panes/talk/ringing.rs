@@ -78,12 +78,14 @@ impl MailApp {
     pub(crate) fn talk_rings(&mut self, ctx: &egui::Context) {
         for change in self.session.take_talk_ring_changes() {
             match change {
-                RingChange::Start(r) => {
+                // Under "do not disturb" (or with notifications off) only the bar shows.
+                RingChange::Start(r) if r.desktop => {
                     let (join, ignore) = (tl!("Join").to_string(), tl!("Ignore").to_string());
                     self.services.ring(&r.chat, &headline(&r), &place(&r), &join, &ignore, r.sound);
                 }
                 // A second call: told on the desktop without the sound, its bar waits.
-                RingChange::Waiting(r) => self.services.notify_chat(&headline(&r), &place(&r), &r.chat, false),
+                RingChange::Waiting(r) if r.desktop => self.services.notify_chat(&headline(&r), &place(&r), &r.chat, false),
+                RingChange::Start(_) | RingChange::Waiting(_) => {}
                 RingChange::Stop { chat } => self.services.stop_ring(&chat),
             }
         }

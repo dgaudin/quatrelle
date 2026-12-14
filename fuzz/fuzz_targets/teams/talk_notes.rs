@@ -9,6 +9,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::pim::talk::{MAX_NOTES, MAX_SUGGESTIONS, NOTE_NAME, NOTE_TEXT, NoteKind, mention_id_ok, valid_token};
+use quatrelle_model::pim::teams::is_invisible;
 use quatrelle_net::nextcloud::{note_message_of, notes_of, suggestions_of};
 
 fuzz_target!(|data: &[u8]| {
@@ -20,17 +21,17 @@ fuzz_target!(|data: &[u8]| {
             if let NoteKind::Chat { message } = n.kind {
                 assert!(message > 0);
             }
-            let names = n.actor.iter().map(|a| a.name.as_str()).chain([n.room_name.as_str()]);
+            let names = n.actor.iter().flat_map(|a| [Some(a.name.as_str()), a.federated.as_deref()]).flatten().chain([n.room_name.as_str()]);
             for name in names {
                 assert!(name.chars().count() <= NOTE_NAME, "{name:?}");
-                assert!(!name.chars().any(|c| c.is_control() || c == '\n'), "{name:?}");
+                assert!(!name.chars().any(|c| c.is_control() || is_invisible(c) || c == '\n'), "{name:?}");
             }
         }
     }
     for (token, id) in [("abc123", 7), ("abc123", 1), ("x", i64::MAX)] {
         if let Some(m) = note_message_of(data, token, id) {
             assert!(m.text.chars().count() <= NOTE_TEXT, "{:?}", m.text);
-            assert!(!m.text.chars().any(|c| c.is_control() || c == '\n'), "{:?}", m.text);
+            assert!(!m.text.chars().any(|c| c.is_control() || is_invisible(c) || c == '\n'), "{:?}", m.text);
             assert!(m.mentioned.len() <= 20, "{}", m.mentioned.len());
         }
     }

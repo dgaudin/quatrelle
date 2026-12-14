@@ -49,12 +49,6 @@ pub(super) fn outcome(data: &Path, version: &str, me: &str, now: u64) -> Option<
     Some(said)
 }
 
-/// A format character that changes how text reads without showing: direction marks and
-/// isolates, zero-width characters, the byte order mark.
-fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
-}
-
 /// What the helper wrote about why the install didn't take: its first line, cleaned and short.
 fn why(data: &Path) -> String {
     use std::io::Read;
@@ -63,7 +57,14 @@ fn why(data: &Path) -> String {
         let _ = f.take(4096).read_to_end(&mut raw);
     }
     let text = String::from_utf8_lossy(&raw);
-    let line: String = text.lines().next().unwrap_or_default().chars().filter(|c| !c.is_control() && !is_invisible(*c)).take(WHY_CHARS).collect();
+    let line: String = text
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| !c.is_control() && !quatrelle_engine::model::pim::teams::is_invisible(*c))
+        .take(WHY_CHARS)
+        .collect();
     let line = line.trim();
     if line.is_empty() { "the installer gave no reason".to_string() } else { line.to_string() }
 }

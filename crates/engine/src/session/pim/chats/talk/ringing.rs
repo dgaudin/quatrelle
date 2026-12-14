@@ -48,7 +48,10 @@ pub struct TalkRing {
     pub chat_name: Option<String>,
     /// When it came, in Unix seconds.
     pub since: i64,
-    /// The call sound plays (notifications on, the sound on, the server asks to tell).
+    /// The desktop is told (notifications on, the server asks to tell): a call under "do not
+    /// disturb" shows only in the window's bar.
+    pub desktop: bool,
+    /// The call sound plays (the desktop is told and the sound is on).
     pub sound: bool,
 }
 
@@ -234,16 +237,20 @@ impl Session {
         let chat_name = name.map(|n| bounded_name(&n)).filter(|n| !n.is_empty()).or_else(|| Some(room_name.clone()).filter(|n| !n.is_empty()));
         let chat_name = chat_name.filter(|_| !matches!(kind, Some(ChatKind::OneOnOne)));
         let (caller, guest) = match &n.note.actor {
-            Some(a) if !bounded_name(&a.name).is_empty() => (bounded_name(&a.name), a.guest),
+            Some(a) if !bounded_name(&a.name).is_empty() => (actor_name(a), a.guest),
             _ => (chat_name.clone().unwrap_or(room_name), false),
         };
-        let sound = self.prefs.teams.notify && self.prefs.notify_sound && n.note.should_notify;
-        let ring = TalkRing { chat: row.clone(), account: account.to_string(), note: n.note.id, caller, guest, chat_name, since: now, sound };
+        let desktop = self.prefs.teams.notify && n.note.should_notify;
+        let sound = desktop && self.prefs.notify_sound;
+        let ring =
+            TalkRing { chat: row.clone(), account: account.to_string(), note: n.note.id, caller, guest, chat_name, since: now, desktop, sound };
         let rg = &mut self.talk_chats.ringing;
         if rg.rung.len() >= RUNG_MAX {
             rg.rung.retain(|_, t| now.saturating_sub(*t) < RING_AGAIN_SECS);
-            if rg.rung.len() >= RUNG_MAX {
-                rg.rung.clear();
+            // Still full: the oldest gives way, not all (the ones that rang just now keep their minute).
+            while rg.rung.len() >= RUNG_MAX {
+                let Some(oldest) = rg.rung.iter().min_by_key(|(_, t)| **t).map(|(k, _)| k.clone()) else { break };
+                rg.rung.remove(&oldest);
             }
         }
         rg.rung.insert(row, now);

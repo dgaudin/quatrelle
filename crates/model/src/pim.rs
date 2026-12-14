@@ -101,7 +101,7 @@ pub const MAX_CALENDAR_NAME: usize = 255;
 pub fn plain_name(text: &str) -> String {
     let mut out = String::new();
     for word in text.split_whitespace() {
-        let word: String = word.chars().filter(|c| !c.is_control() && !teams::is_bidi(*c)).collect();
+        let word: String = word.chars().filter(|c| !c.is_control() && !teams::is_invisible(*c)).collect();
         if word.is_empty() {
             continue;
         }

@@ -391,6 +391,19 @@ pub fn is_bidi(c: char) -> bool {
     matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}')
 }
 
+/// Whether a character shows nothing and only changes how the text around it reads: the bidi
+/// controls, zero-width spaces and joiners, the word joiner and invisible operators, the soft
+/// hyphen, the byte order mark, the Hangul fillers, the Mongolian vowel separator, the tag
+/// characters. (Variation selectors stay: emoji need them.)
+pub fn is_invisible(c: char) -> bool {
+    is_bidi(c)
+        || matches!(
+            c,
+            '\u{00AD}' | '\u{034F}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{206F}'
+                | '\u{3164}' | '\u{FEFF}' | '\u{FFA0}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E007F}'
+        )
+}
+
 /// A name or topic as it's shown: on one line (each run of whitespace one space), without control
 /// or bidi characters, cut to [`NAME_CHARS`] characters ending in `…`.
 pub fn one_line(text: &str) -> String {
@@ -417,7 +430,7 @@ fn shown_line(text: &str, max: usize) -> String {
             space = true;
             continue;
         }
-        if c.is_control() || is_bidi(c) {
+        if c.is_control() || is_invisible(c) {
             continue;
         }
         if space && chars > 0 {

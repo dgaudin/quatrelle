@@ -103,6 +103,10 @@ fn older(s: &mut Session, _: &Value) -> CmdResult {
 
 fn send(s: &mut Session, v: &Value) -> CmdResult {
     let text = p::req_str(v, "text")?;
+    // What is kept to show while it goes out has the message's limit too, whatever the mentions make of it.
+    if text.chars().nth(quatrelle_model::pim::talk::MAX_TEXT).is_some() {
+        return Err(CmdError::Params(format!("a message is at most {} characters", quatrelle_model::pim::talk::MAX_TEXT)));
+    }
     let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?, text)?;
     Ok(json!({"local": local}))
 }

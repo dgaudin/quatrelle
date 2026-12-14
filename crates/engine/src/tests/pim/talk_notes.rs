@@ -20,7 +20,7 @@ fn note(id: i64, token: &str, kind: NoteKind, what: Noticed) -> TalkNotice {
             token: token.into(),
             kind,
             at: NOW,
-            actor: Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false }),
+            actor: Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false, federated: None }),
             should_notify: true,
             room_name: String::new(),
         },
@@ -239,6 +239,65 @@ fn do_not_disturb_neither_sounds_nor_notifies() {
     assert_eq!(s.talk_ringing().map(|r| r.sound), Some(false));
     s.prefs.teams.notify = true;
     assert!(announced(&mut s).is_empty());
+    done(s);
+}
+
+#[test]
+fn a_call_under_do_not_disturb_rings_only_in_the_window() {
+    // The server says not to tell: the bar stays, the desktop is told nothing, no sound.
+    let mut s = started("talk-notes-9c");
+    let mut call = ring(1, "r1");
+    call.note.should_notify = false;
+    notices(&mut s, "sample", vec![call], false);
+    assert_eq!(s.talk_ringing().map(|r| (r.desktop, r.sound)), Some((false, false)));
+    // Notifications off: the same.
+    let mut s = started("talk-notes-9d");
+    s.prefs.teams.notify = false;
+    notices(&mut s, "sample", vec![ring(1, "r1")], false);
+    assert_eq!(s.talk_ringing().map(|r| (r.desktop, r.sound)), Some((false, false)));
+    // Told as usual otherwise.
+    let mut s = started("talk-notes-9e");
+    notices(&mut s, "sample", vec![ring(1, "r1")], false);
+    assert_eq!(s.talk_ringing().map(|r| (r.desktop, r.sound)), Some((true, true)));
+    done(s);
+}
+
+#[test]
+fn a_caller_of_another_server_is_marked_with_it() {
+    let mut s = started("talk-notes-11");
+    let mut call = ring(1, "r1");
+    if let Some(a) = call.note.actor.as_mut() {
+        a.name = "Marie Dupont (DSI)".into();
+        a.federated = Some("far.example".into());
+    }
+    notices(&mut s, "sample", vec![call], false);
+    assert_eq!(s.talk_ringing().map(|r| r.caller.clone()).as_deref(), Some("Marie Dupont (DSI) (far.example)"));
+    // Missed, the announcement says it too.
+    let mut gone = note(1, "r1", NoteKind::Call, Noticed::MissedCall);
+    if let Some(a) = gone.note.actor.as_mut() {
+        a.name = "Marie".into();
+        a.federated = Some("far.example".into());
+    }
+    at(&mut s, 10);
+    notices(&mut s, "sample", vec![gone], false);
+    let said = announced(&mut s);
+    assert_eq!(said.first().map(|a| a.sender.as_str()), Some("Marie Dupont (DSI) (far.example)"), "{said:?}");
+    done(s);
+}
+
+#[test]
+fn a_full_table_of_rings_forgets_the_oldest_not_all() {
+    let mut s = started("talk-notes-12");
+    for i in 0..201i64 {
+        at(&mut s, i / 8);
+        let token = format!("t{i}");
+        notices(&mut s, "sample", vec![ring(i + 1, &token)], false);
+        assert!(s.talk_ignore_ringing(&row_id("sample", &token)), "ring {i} rang");
+    }
+    s.take_talk_ring_changes();
+    // The room that rang a few seconds ago doesn't ring again at once.
+    notices(&mut s, "sample", vec![ring(900, "t199")], false);
+    assert_eq!(starts(&s.take_talk_ring_changes()), 0);
     done(s);
 }
 

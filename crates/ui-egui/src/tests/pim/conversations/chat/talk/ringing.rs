@@ -14,7 +14,7 @@ use super::*;
 use crate::RingAction;
 
 /// What the fake desktop was told, and what it answers.
-#[derive(Default)]
+#[derive(Default, Debug)]
 struct Heard {
     /// (chat, title, body, join, ignore, sound).
     rings: Vec<(String, String, String, String, String, bool)>,
@@ -73,7 +73,7 @@ fn calling(id: i64, token: &str, guest: bool) -> TalkNotice {
             token: token.into(),
             kind: NoteKind::Call,
             at: NOW,
-            actor: Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest }),
+            actor: Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest, federated: None }),
             should_notify: true,
             room_name: String::new(),
         },
@@ -141,6 +141,23 @@ fn a_second_call_is_told_without_sound() {
     assert_eq!(h.told, [("Bob (guest) is calling you".to_string(), "Budget".to_string(), row_id("sample", "r2"), false)]);
     drop(h);
     assert_eq!(a.session.talk_ringing().map(|r| r.note), Some(1));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A call the server says not to tell (do not disturb), or with Talk's notifications off, shows
+/// only in the window's bar: nothing goes to the desktop, ringing or waiting.
+#[test]
+fn a_call_under_do_not_disturb_is_not_told_on_the_desktop() {
+    let (mut a, dir, heard) = ringing_app("talk-ring-dnd");
+    let ctx = egui::Context::default();
+    let (mut first, mut second) = (calling(1, "r1", false), calling(2, "r2", false));
+    first.note.should_notify = false;
+    second.note.should_notify = false;
+    notices(&mut a, vec![first, second]);
+    a.logic(&ctx);
+    a.logic(&ctx);
+    assert!(heard.borrow().rings.is_empty() && heard.borrow().told.is_empty(), "{:?}", heard.borrow());
+    assert_eq!(a.session.talk_ringing().map(|r| r.note), Some(1), "the bar is there");
     let _ = std::fs::remove_dir_all(dir);
 }
 

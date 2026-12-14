@@ -63,7 +63,7 @@ impl Session {
             let named = room.as_ref().filter(|(_, k)| !matches!(k, ChatKind::OneOnOne)).map(|(name, _)| bounded_name(name));
             let chat_name = named.or_else(|| room.is_none().then(|| bounded_name(&n.note.room_name))).filter(|c| !c.is_empty());
             let (sender, guest) = match &n.note.actor {
-                Some(a) => (bounded_name(&a.name), a.guest),
+                Some(a) => (actor_name(a), a.guest),
                 None => (String::new(), false),
             };
             given.push(TeamsAnnouncement {

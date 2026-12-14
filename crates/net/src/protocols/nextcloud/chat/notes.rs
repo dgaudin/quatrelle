@@ -162,13 +162,14 @@ pub fn note_message_of(body: &[u8], token: &str, id: i64) -> Option<NoteMessage>
     let mut everyone = false;
     for (key, p) in params.into_iter().flatten().take(100) {
         match text(p.get("type")) {
-            "user" if key.starts_with("mention-") => {
+            // A user of another server (`server` given, or a federated key) isn't the local account of the same id.
+            "user" if key.starts_with("mention-") && !key.starts_with("mention-federated") && text(p.get("server")).is_empty() => {
                 let user = word(text(p.get("id")), MAX_WORD);
                 if !user.is_empty() && !mentioned.contains(&user) && mentioned.len() < MAX_MENTIONED {
                     mentioned.push(user);
                 }
             }
-            "call" => everyone = true,
+            "call" if key.starts_with("mention-call") => everyone = true,
             _ => {}
         }
     }
@@ -219,7 +220,11 @@ fn note_of(v: &Value) -> Option<TalkNote> {
         .or_else(|| named("guest").filter(|g| text(g.get("type")) == "guest" || flag(g.get("guest"))).map(|g| (g, true)));
     let actor = actor.and_then(|(a, guest)| {
         let name = short(text(a.get("name")));
-        (!name.is_empty()).then(|| NoteActor { id: word(text(a.get("id")), MAX_WORD), name, guest })
+        let id = word(text(a.get("id")), MAX_WORD);
+        // An account of another server: the parameter says its server, or the id is `user@server`.
+        let server = Some(text(a.get("server")).trim()).filter(|s| !s.is_empty()).or_else(|| id.rsplit_once('@').map(|(_, s)| s));
+        let federated = server.map(|s| short(s.trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or_default()));
+        (!name.is_empty()).then(|| NoteActor { id, name, guest, federated: federated.filter(|s| !guest && !s.is_empty()) })
     });
     let room_name = named("call").map(|c| short(text(c.get("name")))).unwrap_or_default();
     let should_notify = v.get("shouldNotify").is_none_or(|s| s.is_null() || flag(Some(s)));

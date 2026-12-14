@@ -355,7 +355,7 @@ fn notes_keep_talk_calls_chats_and_rooms() {
     assert_eq!(got.len(), 3);
     assert_eq!((got[0].kind.clone(), got[0].token.as_str(), got[0].id), (NoteKind::Call, "abc123", 7));
     assert_eq!(got[0].at, quatrelle_model::pim::talk::iso_seconds("2026-12-14T10:00:00Z").unwrap());
-    assert_eq!(got[0].actor, Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false }));
+    assert_eq!(got[0].actor, Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false, federated: None }));
     assert_eq!(got[0].room_name, "Budget");
     assert_eq!(got[1].kind, NoteKind::Chat { message: 42 });
     assert!(got[1].actor.as_ref().is_some_and(|a| a.guest && a.name == "Visitor"));
@@ -404,4 +404,27 @@ fn a_room_says_when_its_call_started() {
     let body = |extra: &str| format!(r#"{{"ocs":{{"meta":{{}},"data":[{{"token":"abc","type":2,"name":"n"{extra}}}]}}}}"#);
     assert_eq!(rooms_of(body(r#","callStartTime":1765700000"#).as_bytes()).unwrap()[0].call_started, 1_765_700_000);
     assert_eq!(rooms_of(body("").as_bytes()).unwrap()[0].call_started, 0);
+}
+
+#[test]
+fn a_caller_of_another_server_says_which() {
+    let user = r#""user":{"type":"user","id":"alice","name":"Marie Dupont (DSI)","server":"https://far.example"}"#;
+    let by_id = r#""user":{"type":"user","id":"alice@other.example","name":"Alice"}"#;
+    let local = r#""user":{"type":"user","id":"bob","name":"Bob","server":""}"#;
+    let body =
+        notes_answer(&[note("spreed", "call", "abc123", user), note("spreed", "call", "abc124", by_id), note("spreed", "call", "abc125", local)]);
+    let got = notes_of(body.as_bytes()).unwrap();
+    let servers: Vec<_> = got.iter().map(|n| n.actor.as_ref().and_then(|a| a.federated.clone())).collect();
+    assert_eq!(servers, [Some("far.example".to_string()), Some("other.example".to_string()), None]);
+}
+
+#[test]
+fn invisible_characters_make_no_name() {
+    let blank = "\u{200B}\u{3164}\u{FEFF}\u{2060}";
+    let room = "Dir\u{200B}ection";
+    let user = format!(r#""user":{{"type":"user","id":"bob","name":"{blank}"}},"call":{{"type":"call","id":"1","name":"{room}"}}"#);
+    let body = notes_answer(&[note("spreed", "call", "abc123", &user)]);
+    let got = notes_of(body.as_bytes()).unwrap();
+    assert_eq!(got[0].actor, None, "a name of nothing seen is no name");
+    assert_eq!(got[0].room_name, "Direction");
 }
