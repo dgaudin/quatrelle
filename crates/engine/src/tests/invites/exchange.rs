@@ -269,3 +269,50 @@ fn an_answer_or_a_cancellation_finds_a_single_appointment_kept_by_its_start() {
     assert!(copies(&s, &grade.uid).is_empty());
     done(s);
 }
+
+/// An Exchange `UID#start` kept in ANOTHER account's calendar doesn't name the meeting here:
+/// a guest's answer to a meeting this account doesn't have is refused ("not in your
+/// calendar"), and nothing is written to the other account.
+#[test]
+fn an_answer_names_no_meeting_of_another_account() {
+    let mut s = on_exchange("exchange-other-account-uid", false);
+    let zoe =
+        |partstat: &str| Attendee { email: "zoe@contoso.example".into(), name: "Zoe Park".into(), partstat: partstat.into(), ..Default::default() };
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw", "pop": true})).unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // The other account keeps a single appointment as `UID#start`, in its own calendar.
+    let foreign = CalEvent {
+        uid: "foreign@studio.example".into(),
+        summary: "Foreign desk".into(),
+        start: NOW + 86_400,
+        end: NOW + 86_400 + 3600,
+        organizer: Some(Attendee { email: "desk@studio.example".into(), name: "Desk".into(), ..Default::default() }),
+        attendees: vec![zoe("NEEDS-ACTION")],
+        ..Default::default()
+    };
+    let mut kept_foreign = foreign.clone();
+    kept_foreign.uid = format!("{}#{}", foreign.uid, foreign.start);
+    s.pim_mut(&desk).events.push(StoredEvent {
+        calendar: "team".into(),
+        href: "F1".into(),
+        etag: "e".into(),
+        event: kept_foreign,
+        ..Default::default()
+    });
+    // A guest's answer to that meeting arrives at THIS account, which has no such meeting.
+    let reply = CalEvent { attendees: vec![zoe("ACCEPTED")], ..foreign };
+    deliver(&mut s, 1, ("Zoe Park", "zoe@contoso.example"), "REPLY", std::slice::from_ref(&reply), NOW);
+    let r = s.run("invite.apply", &json!({}));
+    assert!(r.is_err(), "refused: {r:?}");
+    assert!(s.pim["sample"].events.iter().all(|e| !e.event.uid.starts_with("foreign@")), "nothing made here under its UID");
+    let theirs = &s.pim[&desk].events;
+    assert_eq!(theirs.len(), 1, "{theirs:?}");
+    assert_eq!(
+        theirs[0].event.attendees.iter().find(|a| a.email == "zoe@contoso.example").map(|a| a.partstat.as_str()),
+        Some("NEEDS-ACTION"),
+        "the other account's copy untouched: {theirs:?}"
+    );
+    done(s);
+}

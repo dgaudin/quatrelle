@@ -15,7 +15,9 @@ impl Session {
         let uid = inv.event.uid.clone();
         // The UID it's kept under here: Exchange keeps a single appointment as `UID#start`, which
         // then stands alone for whatever of the meeting the message names.
-        let found = self.kept_uid(&uid, named_start(&inv.event)).and_then(|kept| Some((self.stored_parts(&kept)?.0.to_string(), kept)));
+        let found = self
+            .kept_uid(Some(&key.account), &uid, named_start(&inv.event))
+            .and_then(|kept| self.stored_parts_in(Some(&key.account), &kept).map(|(a, _)| (a.to_string(), kept)));
         let Some((account, kept)) = found else {
             return match inv.method.as_str() {
                 "CANCEL" => Ok(serde_json::json!({"removed": false})),
@@ -23,7 +25,7 @@ impl Session {
                 _ => Err(CmdError::Disabled("answer the invitation instead".into())),
             };
         };
-        if let Some(p) = self.invite_problem(&cal, &sender) {
+        if let Some(p) = self.invite_problem(&cal, &sender, &key.account) {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let single = kept != uid;

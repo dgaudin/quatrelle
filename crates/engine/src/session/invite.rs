@@ -183,8 +183,14 @@ impl Session {
     /// one starting at `at` where several share the UID (a series sent as separate items), else
     /// the only one. An answer or a cancellation names the meeting by its UID alone, and found
     /// nothing kept so.
-    fn kept_uid(&self, uid: &str, at: i64) -> Option<String> {
-        let all = || self.pim.values().flat_map(|p| p.events.iter());
+    fn kept_uid(&self, account: Option<&str>, uid: &str, at: i64) -> Option<String> {
+        // Only the account the message came to: an Exchange `UID#start` kept in another of the
+        // user's accounts must not name the meeting here.
+        let pims: Vec<&quatrelle_model::pim::Pim> = match account {
+            Some(a) => self.pim.get(a).into_iter().collect(),
+            None => self.pim.values().collect(),
+        };
+        let all = || pims.iter().flat_map(|p| p.events.iter());
         if uid.is_empty() {
             return None;
         }
@@ -209,7 +215,7 @@ impl Session {
     }
 
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.
-    fn invite_problem(&self, cal: &ICalendar, sender: &str) -> Option<InviteProblem> {
+    fn invite_problem(&self, cal: &ICalendar, sender: &str, account: &str) -> Option<InviteProblem> {
         let uid = cal.events.first().map(|e| e.uid.as_str())?;
         let msg: Vec<&CalEvent> = cal.events.iter().filter(|e| e.uid == uid).collect();
         match cal.method.as_deref() {
@@ -219,8 +225,8 @@ impl Session {
                 // from its organizer, and only for something newer.
                 // A cancellation finds an appointment kept by its start too (`kept_uid`).
                 let at = msg.iter().find(|e| e.recurrence_id.is_none()).or_else(|| msg.first()).map(|e| named_start(e))?;
-                let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(uid, at)? } else { uid.to_string() };
-                let (_, parts) = self.stored_parts(&kept)?;
+                let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(Some(account), uid, at)? } else { uid.to_string() };
+                let (_, parts) = self.stored_parts_in(Some(account), &kept)?;
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
                 if !master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender)) {
                     return Some(InviteProblem::NotFromOrganizer);
@@ -246,7 +252,7 @@ impl Session {
         let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
         let mine = self.my_addresses();
         // An answer or a cancellation finds an appointment kept by its start too.
-        let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(&event.uid, named_start(&event)) };
+        let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(Some(&r.key.account), &event.uid, named_start(&event)) };
         // The copy in the account the invitation came to: another of the user's may have its own
         // (the organizer's, issue #469).
         let parts = kept.and_then(|k| self.stored_parts_in(Some(&r.key.account), &k).map(|(_, p)| p)).unwrap_or_default();
@@ -266,7 +272,7 @@ impl Session {
         let replier = (method == "REPLY")
             .then(|| event.attendees.iter().find(|a| same_address(&a.email, &sender)).or_else(|| event.attendees.first()).cloned())
             .flatten();
-        let problem = self.invite_problem(&cal, &sender);
+        let problem = self.invite_problem(&cal, &sender, &r.key.account);
         Some(Invite { method, event, answer, in_calendar: !parts.is_empty(), replier, problem })
     }
 
@@ -300,7 +306,7 @@ impl Session {
         if cal.method.as_deref() != Some("REQUEST") {
             return Err(CmdError::Disabled("this message isn't an invitation".into()));
         }
-        if let Some(p) = self.invite_problem(&cal, &sender) {
+        if let Some(p) = self.invite_problem(&cal, &sender, &key.account) {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let account = key.account.clone();
