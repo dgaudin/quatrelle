@@ -20,10 +20,10 @@ impl Worker {
     /// room is told only for what came after its copy was caught up (a room new to the copy: its
     /// last message). One that isn't new — the copy has it — is passed over, so a message comes
     /// whichever way is once only.
-    pub(super) fn arrived(&mut self, token: &str, messages: Vec<ChatMessage>) {
+    pub(super) fn arrived(&mut self, token: &str, page: Page) {
         let Some(rec) = self.rooms.get(token) else { return };
         let (newest, seen) = (rec.newest, rec.seen_activity);
-        let kept = self.keep(token, messages);
+        let kept = self.keep(token, page);
         let told: Vec<ChatMessage> = if newest > 0 {
             kept
         } else if seen > 0 {
@@ -36,10 +36,23 @@ impl Worker {
         }
     }
 
-    /// `messages` put at the copy's tail; those that were new, oldest first.
-    pub(super) fn keep(&mut self, token: &str, messages: Vec<ChatMessage>) -> Vec<ChatMessage> {
+    /// The page's messages put at the copy's tail; those that were new, oldest first. The copy
+    /// goes on from the highest id the server gave, the messages not shown (a reaction) included.
+    pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
+        let reached = page.reached;
+        let kept = self.keep_shown(token, page.messages, page.given);
+        if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.newest < reached) {
+            rec.newest = reached;
+            if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
+                log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+            }
+        }
+        kept
+    }
+
+    fn keep_shown(&mut self, token: &str, messages: Vec<ChatMessage>, given: usize) -> Vec<ChatMessage> {
         let Some(rec) = self.rooms.get_mut(token) else { return Vec::new() };
-        let count = messages.len();
+        let count = given.max(messages.len());
         let mut r = rec.clone();
         r.seen_activity = r.seen_activity.max(messages.iter().map(|m| m.created / 1000).max().unwrap_or(0));
         if r.pages.is_empty() {
@@ -79,20 +92,20 @@ impl Worker {
             Err(e) => self.trouble(&e),
             Ok(page) => {
                 self.succeeded();
-                let full_page = page.messages.len() >= PAGE;
+                let full_page = page.given >= PAGE;
                 if page.lobby {
                     if let Some(o) = self.open.as_mut() {
                         (o.loaded, o.lobby) = (true, true);
                     }
                 } else if newest > 0 {
-                    self.arrived(&token, page.messages);
+                    self.arrived(&token, page);
                     // A full page: there may be more after it.
                     self.again |= full_page;
                     if let Some(o) = self.open.as_mut() {
                         o.loaded = !full_page;
                     }
                 } else {
-                    let kept = self.keep(&token, page.messages);
+                    let kept = self.keep(&token, page);
                     let more_before = self.rooms.get(&token).is_some_and(|r| r.more_before);
                     self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages: kept, older: false, more_before });
                     if let Some(o) = self.open.as_mut() {
@@ -138,8 +151,8 @@ impl Worker {
             Ok(page) => {
                 self.succeeded();
                 // More than a page after the copy: the rest is for the next turn.
-                let more = rec.newest > 0 && page.messages.len() >= PAGE;
-                self.arrived(token, page.messages);
+                let more = rec.newest > 0 && page.given >= PAGE;
+                self.arrived(token, page);
                 if more {
                     self.again = true;
                 } else {
@@ -205,8 +218,8 @@ impl Worker {
                     if let Some(o) = self.open.as_mut().filter(|o| o.token == token) {
                         o.lobby = true;
                     }
-                } else if !page.messages.is_empty() {
-                    self.arrived(token, page.messages);
+                } else if page.given > 0 {
+                    self.arrived(token, page);
                     self.poll_next = now;
                 } else if let Some(started) = started {
                     self.poll_next = now.max(started + self.d.timing.poll_gap);

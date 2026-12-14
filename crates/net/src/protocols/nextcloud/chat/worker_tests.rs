@@ -266,6 +266,54 @@ fn the_open_room_gets_its_messages_by_waiting() {
     assert!(last_wait.is_some_and(|c| c.target.contains("noStatusUpdate=1")));
 }
 
+fn react(h: &Harness, id: i64) {
+    let mut m = Message::said(id, "bob", "\u{1F600}");
+    m.system = "reaction".into();
+    let mut data = h.server().data.lock().unwrap();
+    data.chat.rooms.iter_mut().find(|r| r.token == "abc123").unwrap().messages.push(m);
+}
+
+#[test]
+fn a_reaction_is_not_a_line_of_its_own() {
+    let mut h = harness(vec![room("abc123", 1..=1)]);
+    h.settle();
+    react(&h, 2);
+    h.take();
+    h.open("abc123", true);
+    h.settle();
+    let events = h.take();
+    assert!(matches!(events.last(), Some(Event::Messages { messages, .. }) if ids(messages) == [1]), "{events:?}");
+    // The copy goes on from the reaction: the next ask is after it.
+    let waits: Vec<_> = h.server().calls().into_iter().filter(|c| c.target.contains("lookIntoFuture=1")).collect();
+    assert!(waits.last().is_some_and(|c| c.target.contains("lastKnownMessageId=2")), "{waits:?}");
+    // One that comes later is no news either, and the copy moves on.
+    react(&h, 3);
+    h.advance(2);
+    h.settle();
+    assert!(news_in(&h.take(), "abc123").is_empty());
+    let waits: Vec<_> = h.server().calls().into_iter().filter(|c| c.target.contains("lookIntoFuture=1")).collect();
+    assert!(waits.last().is_some_and(|c| c.target.contains("lastKnownMessageId=3")), "{waits:?}");
+}
+
+#[test]
+fn a_page_of_hidden_messages_still_moves_on() {
+    let mut h = harness(vec![room("abc123", 1..=1)]);
+    h.open("abc123", true);
+    h.settle();
+    h.take();
+    for id in 2..=4 {
+        react(&h, id);
+    }
+    h.advance(2);
+    h.settle();
+    assert!(news_in(&h.take(), "abc123").is_empty());
+    let asked = |h: &Harness, known: i64| h.server().calls().iter().filter(|c| c.target.contains(&format!("lastKnownMessageId={known}"))).count();
+    let before = asked(&h, 1);
+    h.advance(2);
+    h.settle();
+    assert_eq!(asked(&h, 1), before, "the same page was asked again");
+}
+
 #[test]
 fn older_pages_come_back_in_order() {
     let mut h = harness(vec![room("abc123", 1..=250)]);

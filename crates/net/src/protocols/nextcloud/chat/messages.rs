@@ -40,6 +40,11 @@ pub struct Page {
     pub messages: Vec<ChatMessage>,
     /// The id of the last message given (`X-Chat-Last-Given`): where to go on from.
     pub last_given: Option<i64>,
+    /// The highest id of what the server gave, the messages left out as well: the copy goes on
+    /// from there, so a message not shown is not asked for again.
+    pub reached: i64,
+    /// How many messages the server gave, those left out as well (a full page may have more before it).
+    pub given: usize,
     /// The wait ended with nothing new (304).
     pub nothing_new: bool,
     /// The room's lobby is closed to the user (412): there is nothing to read.
@@ -81,7 +86,8 @@ impl Nextcloud {
             412 => Ok(Page { lobby: true, ..Page::default() }),
             _ => {
                 let last_given = r.header("X-Chat-Last-Given").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0);
-                Ok(Page { messages: messages_of(&r.body, token)?, last_given, ..Page::default() })
+                let (messages, reached, given) = read_of(&r.body, token)?;
+                Ok(Page { messages, last_given, reached, given, ..Page::default() })
             }
         }
     }
@@ -145,14 +151,28 @@ impl Nextcloud {
 /// The messages of a chat answer for room `token`, oldest first, at most [`MAX_READ`]; one that
 /// can't be read is left out. Nothing for a token out of Talk's pattern. A fuzz target.
 pub fn messages_of(body: &[u8], token: &str) -> Result<Vec<ChatMessage>, NextcloudError> {
+    Ok(read_of(body, token)?.0)
+}
+
+/// System messages that speak of another message (a reaction, an edit, a vote): Talk's own site
+/// doesn't show them as lines, nor does Quatrelle.
+const HIDDEN: [&str; 6] = ["reaction", "reaction_deleted", "reaction_revoked", "message_edited", "message_deleted", "poll_voted"];
+
+/// What [`messages_of`] gives, with the highest id read and how many messages were read, those
+/// that are not shown included.
+fn read_of(body: &[u8], token: &str) -> Result<(Vec<ChatMessage>, i64, usize), NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), 0, 0));
     }
-    let mut messages: Vec<ChatMessage> =
-        data.as_array().map(|all| all.iter().filter_map(|m| message_of(token, m)).take(MAX_READ).collect()).unwrap_or_default();
-    messages.sort_by_key(|m| m.id.parse::<i64>().unwrap_or(0));
-    Ok(messages)
+    let mut read: Vec<(ChatMessage, bool)> = data
+        .as_array()
+        .map(|all| all.iter().filter_map(|m| Some((message_of(token, m)?, HIDDEN.contains(&text(m.get("systemMessage")))))).take(MAX_READ).collect())
+        .unwrap_or_default();
+    read.sort_by_key(|(m, _)| m.id.parse::<i64>().unwrap_or(0));
+    let reached = read.last().and_then(|(m, _)| m.id.parse::<i64>().ok()).unwrap_or(0);
+    let given = read.len();
+    Ok((read.into_iter().filter(|(_, hidden)| !hidden).map(|(m, _)| m).collect(), reached, given))
 }
 
 /// One message of room `token`; `None` without a number or for a token out of Talk's pattern.

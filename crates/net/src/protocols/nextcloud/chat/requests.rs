@@ -154,11 +154,23 @@ impl Worker {
             self.older.push((token.to_string(), before));
             return;
         };
-        let ask = Ask { future: false, last_known: Some(before), limit: u32::try_from(PAGE).unwrap_or(100), ..Ask::default() };
-        match n.talk_messages(token, &ask) {
+        let limit = u32::try_from(PAGE).unwrap_or(100);
+        // A page of messages not shown (reactions) says nothing: the one before it is read, a few times at most.
+        let (mut at, mut skipped) = (before, 0);
+        let result = loop {
+            let ask = Ask { future: false, last_known: Some(at), limit, ..Ask::default() };
+            match n.talk_messages(token, &ask) {
+                Ok(page) if page.messages.is_empty() && page.given >= PAGE && skipped < 20 => match page.last_given.filter(|g| *g > 0 && *g < at) {
+                    Some(g) => (at, skipped) = (g, skipped + 1),
+                    None => break Ok(page),
+                },
+                other => break other,
+            }
+        };
+        match result {
             Ok(page) => {
                 self.succeeded();
-                let more_before = page.messages.len() >= PAGE;
+                let more_before = page.given >= PAGE;
                 if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.pages.is_empty() || before <= r.oldest()) {
                     let mut r = rec.clone();
                     match self.copy.prepend(&mut r, page.messages.clone()) {
