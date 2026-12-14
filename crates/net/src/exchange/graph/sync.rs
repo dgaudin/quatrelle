@@ -84,6 +84,30 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     let id = st.mailbox(folder)?.to_string();
     let owner = st.owner(folder).map(str::to_string);
     let owner = owner.as_deref();
+    // The first delta round runs BEFORE the folder is listed whole: its link then says what
+    // changed since before the listing, and the next round re-says what changed during it
+    // (applying a change twice is harmless: a message already there is updated, one already
+    // gone left alone). A folder of another mailbox is listed whole, as before: its id is
+    // not under `/me`, no delta link for it.
+    let first = if st.delta_refused || opts.window > delta::DELTA_WINDOW || owner.is_some() {
+        None
+    } else {
+        match delta::first_round(c, &id, opts.window, opts.since(now())) {
+            Ok(w @ delta::Walk::Done { .. }) => Some(w),
+            Ok(delta::Walk::Refused(why)) => {
+                log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
+                st.delta_refused = true;
+                st.deltas.clear();
+                st.delta_since.clear();
+                None
+            }
+            Ok(delta::Walk::Gone) => None,
+            Err(e) => {
+                log::warn!("{account}: a first delta round on {folder} failed: {}", quatrelle_model::job::refusal_for_log(&e.to_string()));
+                None
+            }
+        }
+    };
     let since = opts.since(now());
     let (listed, (total, unread)) = c.newest(&id, opts.window, since, owner)?;
     let newest: Vec<(String, Flags)> = listed.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
@@ -178,20 +202,9 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
     report.total = total;
     report.unread = unread;
-    if !st.delta_refused && opts.window <= delta::DELTA_WINDOW {
-        match delta::first_round(c, &id, opts.window, opts.since(now())) {
-            Ok(delta::Walk::Done { link, .. }) => {
-                delta::keep_link(st, &id, link, opts.since_days);
-            }
-            Ok(delta::Walk::Refused(why)) => {
-                log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
-                st.delta_refused = true;
-                st.deltas.clear();
-                st.delta_since.clear();
-            }
-            Ok(delta::Walk::Gone) => {}
-            Err(e) => log::warn!("{account}: a first delta round on {folder} failed: {}", quatrelle_model::job::refusal_for_log(&e.to_string())),
-        }
+    // The listing succeeded: the first round's link is kept for the next sync.
+    if let Some(delta::Walk::Done { link, .. }) = first {
+        delta::keep_link(st, &id, link, opts.since_days);
     }
     Ok(report)
 }

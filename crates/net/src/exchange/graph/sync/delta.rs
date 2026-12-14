@@ -13,10 +13,13 @@ use super::*;
 /// Preferences sent with a delta query's pages: [`PREFER`]'s, and pages as big as a listing's
 /// (Graph's own are of 10 messages).
 const DELTA_PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\", odata.maxpagesize=1000";
-/// Pages of one delta round, at most (a big window's first, in pages of 10).
-const DELTA_PAGES: usize = 100_000;
-/// Changes one delta round says, at most.
-const DELTA_MAX: usize = 200_000;
+/// Pages of one delta round, at most: a bound on the round's time (a big window's first round
+/// is in pages of 10).
+const DELTA_PAGES: usize = 1_000;
+/// Changes one delta round says, at most (four times the window, the most a filtered round
+/// brings in): past it, this folder alone is listed again — the delta queries aren't cut for
+/// the whole account.
+const DELTA_MAX: usize = 20_000;
 /// The biggest window a first round brings in: a delta query filtered by when mail came says
 /// 5,000 messages at most (Microsoft's documentation), and Keep all messages has no window to
 /// filter by. A bigger one is listed whole, as before.
@@ -39,8 +42,9 @@ pub(super) enum Walk {
 /// link, the cache not filled from this server, or the link gone or refused).
 pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<Option<SyncReport>> {
     let id = st.mailbox(folder)?.to_string();
-    if st.delta_refused || opts.window > DELTA_WINDOW {
-        // (A link of a smaller window's, from before, isn't asked of the list kept now.)
+    if st.delta_refused || opts.window > DELTA_WINDOW || st.owner(folder).is_some() {
+        // (A link of a smaller window's, from before, isn't asked of the list kept now. A
+        // folder of another mailbox is listed whole, as before: its id is not under `/me`.)
         st.deltas.remove(&id);
         st.delta_since.remove(&id);
         return Ok(None);
@@ -113,9 +117,11 @@ fn apply(
     let found_here: HashSet<u32> = fs.messages.iter().filter(|m| st.was_found(folder, m.key.uid)).map(|m| m.key.uid).collect();
     // (A message whose received time isn't known isn't judged here: a full listing tells it.)
     let old = |m: &Summary| since.is_some_and(|t| m.received != 0 && m.received < t) && !found_here.contains(&m.key.uid);
-    // What the round said: each message's id and flags.
+    // What the round said: each message's id and flags, and each item by its number (one lookup
+    // per message of the cache, not a scan of the round's items for each).
     let said: Vec<(String, Flags)> = items.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
     let mut wanted: HashMap<u32, Flags> = said.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    let by_uid: HashMap<u32, &Value> = items.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, m))).collect();
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     let extra_numbers: Vec<u32> = extra.iter().filter_map(|i| st.known(i)).collect();
@@ -152,7 +158,7 @@ fn apply(
                 report.changed += 1;
             }
         }
-        if let Some(item) = items.iter().find(|i| st.known(i.get("id").and_then(Value::as_str).unwrap_or_default()) == Some(m.key.uid)) {
+        if let Some(item) = by_uid.get(&m.key.uid) {
             let (kind, smime) = kind_of(item);
             let (kind, smime) = (m.kind.told_by_server(kind), if m.smime.is_none() { smime } else { m.smime });
             if (kind, smime) != (m.kind, m.smime) {
@@ -171,6 +177,20 @@ fn apply(
         }
     }
     sort_newest_first(&mut fs.messages);
+    // Back to the window wanted: the newest stay, and past it what a search of the server
+    // found (as a full listing keeps); the rest goes, its source with it.
+    if fs.messages.len() > opts.window {
+        let split = opts.window.min(fs.messages.len());
+        let (head, tail) = fs.messages.split_at(split);
+        let mut rest: Vec<Summary> = tail.iter().filter(|m| st.was_found(folder, m.key.uid)).cloned().collect();
+        let dropped: Vec<&Summary> = tail.iter().filter(|m| !st.was_found(folder, m.key.uid)).collect();
+        for m in &dropped {
+            store.remove_body(&m.key);
+        }
+        report.removed += dropped.len();
+        fs.messages = head.to_vec();
+        fs.messages.append(&mut rest);
+    }
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     store.save_folder(account, folder, &fs)?;
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
@@ -202,14 +222,26 @@ pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64
         (a, s) => a.or(s),
     };
     // The round's messages are asked with the listing's fields and properties, so what changed
-    // comes whole (flags, what it is); a server that refused the longer `$expand` for listings
-    // is asked the shorter one.
-    let expand = if c.plain_expand.load(std::sync::atomic::Ordering::Relaxed) { VERB_EXPAND } else { KINDS_VERB_EXPAND };
-    let mut path = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", seg(id));
-    if let Some(at) = at {
-        path.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
+    // comes whole (flags, what it is); a server that refused the longer `$expand` still does
+    // delta queries, by the shorter one (as a listing is asked then).
+    let path = |expand: &str| {
+        let mut p = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", seg(id));
+        if let Some(at) = at {
+            p.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
+        }
+        format!("{}{p}", c.base)
+    };
+    if c.plain_expand.load(std::sync::atomic::Ordering::Relaxed) {
+        return walk(c, path(VERB_EXPAND));
     }
-    walk(c, format!("{}{path}", c.base))
+    match walk(c, path(KINDS_VERB_EXPAND)) {
+        Ok(Walk::Refused(_)) => {
+            c.plain_expand.store(true, std::sync::atomic::Ordering::Relaxed);
+            log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
+            walk(c, path(VERB_EXPAND))
+        }
+        other => other,
+    }
 }
 
 /// A delta round from `url` (a delta link, or a first round's address): its pages followed, on
@@ -243,8 +275,10 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
                 order.push(id.to_string());
             }
         }
+        // Past the round's bound: this folder alone is listed again (the delta queries aren't
+        // cut for the whole account).
         if last.len() > DELTA_MAX {
-            return Ok(Walk::Refused(format!("a round of more than {DELTA_MAX} changes")));
+            return Ok(Walk::Gone);
         }
         if let Some(link) = page.get("@odata.deltaLink").and_then(Value::as_str) {
             if !same(link) {
@@ -265,7 +299,8 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
             _ => return Ok(Walk::Refused("a round that ended without a delta link".into())),
         }
     }
-    Ok(Walk::Refused(format!("a round of more than {DELTA_PAGES} pages")))
+    // A round this long is past its time bound: this folder alone is listed again.
+    Ok(Walk::Gone)
 }
 
 /// How an answer ends a round, other than with its pages: a link Graph no longer knows (410

@@ -78,6 +78,11 @@ impl Data {
         let mut gone: Vec<&String> = before.keys().filter(|id| !now.contains_key(*id)).collect();
         gone.sort();
         said.extend(gone.into_iter().map(|id| json!({"id": id, "@removed": {"reason": "deleted"}})));
+        // A flood of changes, once, as a rule that emptied the folder would say.
+        let flood = std::mem::take(&mut self.delta_flood);
+        for i in 0..flood {
+            said.push(json!({"id": format!("flood{i}"), "@removed": {"reason": "deleted"}}));
+        }
         self.delta_seen.push(Seen { folder, since, verbs, kinds, messages: now });
         let link = format!("{base}{path}?$deltatoken={}", self.delta_seen.len() - 1);
         self.delta_pages.push((said, link));

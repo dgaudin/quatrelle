@@ -214,3 +214,104 @@ fn reading_sent_items_after_a_send_asks_only_what_changed() {
     assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "not listed again: {calls:?}");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// A change made while a first delta round is being read (after the folder was listed) isn't
+/// lost: the round runs before the listing, so its link says what changed since before it, and
+/// the next round re-says what changed during the listing. Applying a change twice is
+/// harmless: a message already there is updated, one already gone left alone.
+#[test]
+fn changes_made_during_a_first_round_are_not_lost() {
+    let (server, inbox, _, ids) = inbox_of(3);
+    let mut s = signed_in(&server, "graph-delta-first-round");
+    {
+        let mut d = server.data.lock().unwrap();
+        let (inbox, ids) = (inbox.clone(), ids.clone());
+        d.on_second_phase = Some(Box::new(move |d: &mut Data| {
+            d.deliver(&inbox, &mail("During the first round", "during"), false, "2024-04-02T09:00:00Z");
+            d.messages.retain(|m| m.id != ids[0]);
+            for m in d.messages.iter_mut() {
+                if m.id == ids[1] {
+                    m.read = true;
+                }
+            }
+        }));
+    }
+    let (first, _) = sync(&server, &mut s, 1000);
+    assert_eq!(first.new, 3, "the listing saw the folder");
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "what changed asked: {calls:?}");
+    let subs = subjects(&s.2);
+    assert!(subs.iter().any(|s| s == "During the first round"), "came in: {subs:?} {r:?}");
+    assert!(!subs.iter().any(|s| s == "Note 0"), "gone: {subs:?}");
+    let read = s.2.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Note 1").map(|m| m.flags.seen);
+    assert_eq!(read, Some(true), "read: {r:?}");
+}
+
+/// A folder of another mailbox (shared with this account) is listed whole, as before: its id
+/// is not under `/me`, no delta query is asked for it.
+#[test]
+fn a_shared_mailbox_folder_is_never_asked_its_delta() {
+    let support = "support@contoso.example";
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.shared = vec![support.into()];
+    let theirs = d.shared_folder(support, "Inbox", None, Some("inbox"));
+    d.deliver(&theirs, &mail("Ticket", "t1"), false, "2024-05-06T10:00:00Z");
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1", &[support.to_string()]).unwrap();
+    let store = crate::fake::store("graph-delta-shared");
+    let path = format!("{support}/Inbox");
+    let opts = options(1000);
+    for _ in 0..2 {
+        server.data.lock().unwrap().calls.clear();
+        crate::graph::sync_folder(&c, &mut st, &store, "a1", &path, &opts).unwrap();
+        let calls = server.data.lock().unwrap().calls.clone();
+        assert!(!calls.iter().any(|c| c.contains(&format!("/me/mailFolders/{theirs}/"))), "nothing under /me for it: {calls:?}");
+        assert!(!calls.iter().any(|c| c.contains("/messages/delta")), "no delta at all for it: {calls:?}");
+        assert!(calls.iter().any(|c| c.contains("/messages?")), "listed whole: {calls:?}");
+    }
+    assert!(!st.deltas.contains_key(&theirs), "no link kept");
+}
+
+/// A round bigger than the bound (20,000 changes, in pages of at most 1,000) doesn't cut the
+/// delta queries for the whole account: this folder alone is listed again, a new link kept.
+#[test]
+fn a_round_past_its_bound_lists_this_folder_again_without_cutting_the_accounts_delta() {
+    let (server, inbox, _, _) = inbox_of(3);
+    let mut s = signed_in(&server, "graph-delta-flood");
+    sync(&server, &mut s, 1000);
+    server.data.lock().unwrap().delta_flood = 20_001;
+    let (r, calls) = sync(&server, &mut s, 1000);
+    assert!(calls.iter().any(|c| listing(c)), "listed again: {calls:?}");
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "the round was read: {calls:?}");
+    assert!(!s.1.delta_refused, "the delta queries aren't cut for the account");
+    assert!(s.1.deltas.contains_key(&inbox), "a new link kept: {:?}", s.1.deltas);
+    assert_eq!(subjects(&s.2).len(), 3, "{r:?}");
+    let (quiet, calls) = sync(&server, &mut s, 1000);
+    assert!(!quiet.touched(), "{quiet:?}");
+    assert!(calls.iter().all(|c| !listing(c)), "and the next asks what changed: {calls:?}");
+}
+
+/// What changed brings the cache back to the window wanted: the newest `window` stay (and what
+/// a search of the server found past it), the older ones go, their sources with them.
+#[test]
+fn a_delta_sync_brings_the_cache_back_to_the_window() {
+    let (server, inbox, _, _) = inbox_of(5);
+    let mut s = signed_in(&server, "graph-delta-window-kept");
+    let (first, _) = sync(&server, &mut s, 3);
+    assert_eq!(subjects(&s.2), ["Note 4", "Note 3", "Note 2"], "the window listed: {:?}", first);
+    {
+        let mut d = server.data.lock().unwrap();
+        d.deliver(&inbox, &mail("Fresh 1", "f1"), false, "2024-04-01T09:00:00Z");
+        d.deliver(&inbox, &mail("Fresh 2", "f2"), false, "2024-04-02T09:00:00Z");
+    }
+    let (r, calls) = sync(&server, &mut s, 3);
+    assert_eq!(r.new, 2, "{r:?} {calls:?}");
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "what changed asked: {calls:?}");
+    let subs = subjects(&s.2);
+    assert_eq!(subs, ["Fresh 2", "Fresh 1", "Note 4"], "back to the newest window: {subs:?}");
+    let fs = s.2.load_folder("a1", "INBOX").unwrap();
+    assert_eq!(fs.messages.len(), 3);
+}

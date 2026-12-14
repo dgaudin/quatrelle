@@ -195,6 +195,15 @@ pub struct Data {
     /// Microsoft's documentation allows).
     pub delta_gone_status: Option<u16>,
     pub delta_refused: bool,
+    /// Run once, when a sync has both listed the folder and begun a delta round, before the
+    /// request being answered sees the data: what a test changes between the listing and the
+    /// round (whichever comes second).
+    pub on_second_phase: Option<Box<dyn FnOnce(&mut Data) + Send>>,
+    saw_listing: bool,
+    saw_delta: bool,
+    /// This many extra messages said gone (`@removed`) in each delta round: a round bigger than
+    /// the client's bound.
+    pub delta_flood: usize,
     /// The `Prefer` header of the request being answered (a delta round's page size).
     cur_prefer: String,
     next: u32,
@@ -587,6 +596,16 @@ pub fn serve(data: Data) -> Server {
                     d.asked_immutable = true;
                     d.cur_prefer = headers.iter().find(|(k, _)| k == "prefer").map(|(_, v)| v.clone()).unwrap_or_default();
                     let slow = d.mail_slow;
+                    if target.contains("/messages/delta") {
+                        d.saw_delta = true;
+                    } else if target.contains("/messages?") {
+                        d.saw_listing = true;
+                    }
+                    if d.saw_listing && d.saw_delta {
+                        if let Some(on) = d.on_second_phase.take() {
+                            on(&mut d);
+                        }
+                    }
                     let (status, out, kind) = d.route(&method, &target, &body, &b);
                     // Sent (or made in a folder), and the connection closed before the answer.
                     let sent = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
