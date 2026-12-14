@@ -10,6 +10,7 @@ mod damaged;
 mod drafts;
 mod edits;
 mod importing;
+mod kerberos;
 mod outbox_once;
 mod read_errors;
 mod removed;

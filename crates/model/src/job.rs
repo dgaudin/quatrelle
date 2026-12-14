@@ -175,6 +175,12 @@ pub enum Job {
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
     /// Look up the server settings for an address (autoconfiguration).
     Discover { email: String },
+    /// Look up what a Kerberos sign-in would need for an account — the realm proposed for the
+    /// address and the domain controllers the realm's DNS names (`_kerberos._tcp.<realm>`) —
+    /// asked of the Autodiscover candidates without any credential being sent. `account` is
+    /// what the trust is built from (it needn't be saved yet). Answered by
+    /// [`Event::KdcsProposed`].
+    FindKdcs { email: String, user: String, account: Box<AccountConfig> },
     /// Check an account's settings before it's added or its servers change: its incoming server
     /// and its outgoing one each signed in to once, nothing read or written, then left. `password`
     /// is what was typed; `None` takes the one kept for `account.id` (its servers changed, the
@@ -579,7 +585,8 @@ impl Job {
             | Job::GetMailTips { account, .. } => account,
             Job::FetchUrl { .. }
             | Job::Discover { .. }
-            // Not an account's yet (or not as it is): checked on a thread of its own.
+            // Not an account's yet (or not as it is): asked on a thread of its own.
+            | Job::FindKdcs { .. }
             | Job::CheckAccount { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }

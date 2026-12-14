@@ -68,6 +68,8 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
     // An OpenID Connect account's token goes to its own autodiscover host only, as a bearer.
     let found = if acc.oauth.as_deref() == Some("oidc") {
         crate::ews::autodiscover_bearer(&acc.email, secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?
+    } else if let Some(k) = &acc.kerberos {
+        crate::ews::autodiscover_kerberos(&acc.email, user, secret, None, acc.user_agent.as_deref(), k, &Trust::of(acc, &[]))?
     } else {
         crate::ews::autodiscover_as(&acc.email, user, secret, None, acc.user_agent.as_deref(), &Trust::of(acc, &[]))?
     };
@@ -444,6 +446,8 @@ impl Worker {
                     log::info!("ews: bearer; issuer {host}; token runs out at {exp}");
                 }
                 crate::ews::Client::connect_bearer(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?
+            } else if let Some(k) = &self.acc.kerberos {
+                crate::ews::Client::connect_kerberos(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref(), k)?
             } else {
                 crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?
             };
@@ -631,6 +635,8 @@ pub(super) fn connect_for_sync(acc: &AccountConfig, store: &Store, secret: &str,
         let url = connect::ews_url(acc, store, &user, secret, seen)?;
         let c = if acc.oauth.as_deref() == Some("oidc") {
             crate::ews::Client::connect_bearer(&url, &user, secret, &acc.email, acc.user_agent.as_deref())?
+        } else if let Some(k) = &acc.kerberos {
+            crate::ews::Client::connect_kerberos(&url, &user, secret, &acc.email, acc.user_agent.as_deref(), k)?
         } else {
             crate::ews::Client::connect(&url, &user, secret, &acc.email)?
         };

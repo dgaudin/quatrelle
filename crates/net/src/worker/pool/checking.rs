@@ -171,11 +171,19 @@ fn incoming(acc: &AccountConfig, secret: &str) -> Result<()> {
         // Found as connecting finds it, asking before an answer leads to a site the account
         // doesn't trust; not kept.
         let url = if url == crate::ews::AUTODISCOVER {
-            crate::ews::autodiscover_as(&acc.email, user, secret, None, agent, &Trust::of(acc, &[]))?
+            if let Some(k) = &acc.kerberos {
+                crate::ews::autodiscover_kerberos(&acc.email, user, secret, None, agent, k, &Trust::of(acc, &[]))?
+            } else {
+                crate::ews::autodiscover_as(&acc.email, user, secret, None, agent, &Trust::of(acc, &[]))?
+            }
         } else {
             url.clone()
         };
-        crate::ews::Client::connect_as(&url, user, secret, &acc.email, agent)?;
+        if let Some(k) = &acc.kerberos {
+            crate::ews::Client::connect_kerberos(&url, user, secret, &acc.email, agent, k)?;
+        } else {
+            crate::ews::Client::connect_as(&url, user, secret, &acc.email, agent)?;
+        }
         return Ok(());
     }
     if let Some(url) = &acc.jmap {

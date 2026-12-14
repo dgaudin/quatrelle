@@ -8,6 +8,7 @@ use super::*;
 mod checking;
 pub use checking::AccountCheck;
 mod downloading;
+mod kerberos;
 pub(crate) use downloading::DownloadAll;
 mod graph;
 pub(crate) use graph::OUTBOX_MOVES;

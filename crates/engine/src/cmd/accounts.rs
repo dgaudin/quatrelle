@@ -6,11 +6,13 @@
 use super::*;
 
 mod checking;
+mod kerberos;
 mod nextcloud;
 mod oidc;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
+    all.extend(kerberos::commands());
     all.extend(nextcloud::commands());
     all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {
@@ -334,6 +336,13 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     let oauth_client_id = oauth_setting(v, "oauthClientId", quatrelle_model::valid_oauth_client_id)?.flatten();
     let oauth_tenant = oauth_setting(v, "oauthTenant", quatrelle_model::valid_oauth_tenant)?.flatten();
     let root_folder = if plain || pop.is_some() { None } else { root_folder_param(v)?.flatten() };
+    // An Exchange account's Kerberos settings (an OpenID Connect account ignores them: it signs
+    // in on its organisation's page).
+    let kerberos = if ews.is_some() && oauth.is_none() {
+        kerberos::kerberos_params(v, p::str(v, "username").map(str::to_string).unwrap_or(guess.username.clone()).as_str(), None)?.flatten()
+    } else {
+        None
+    };
     let config = AccountConfig {
         id: String::new(),
         name: p::str(v, "name").map(str::to_string).unwrap_or(guess.name.clone()),
@@ -383,6 +392,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         root_folder,
         nextcloud: None,
         nextcloud_user: None,
+        kerberos,
     };
     // Servers found through DNS alone get no password until the user has seen them.
     let incoming = config.pop.as_ref().unwrap_or(&config.imap);
@@ -562,6 +572,13 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
     // The organisation's own sign-in page: the pair says the mode (both set, both null, one
     // alone refused) — in accounts/oidc.rs.
     oidc::oidc_pair_on_update(v, &mut c)?;
+    // An Exchange account's Kerberos settings (an OpenID Connect account ignores them).
+    if c.ews.is_some()
+        && c.oauth.is_none()
+        && let Some(k) = kerberos::kerberos_params(v, &c.username, c.kerberos.clone())?
+    {
+        c.kerberos = k;
+    }
     let smtp_password = smtp_sign_in(v, &mut c, false)?;
     Ok((c, smtp_password))
 }

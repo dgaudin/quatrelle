@@ -9,6 +9,7 @@
 
 /// Why, then the commands.
 pub(super) const UNASKED: &[(&str, &[&str])] = &[
+    ("account.findKdcs sends no credential: it reads the Autodiscover candidates' 401 only", &["account.findKdcs"]),
     (
         "moves about the window: folders, messages, conversations and modules opened, selected, shown, folded or closed",
         &[

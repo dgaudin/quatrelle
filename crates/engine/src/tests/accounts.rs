@@ -11,6 +11,7 @@ mod connections;
 mod data_files;
 mod graph;
 mod importing;
+mod kerberos;
 mod nextcloud;
 mod oidc;
 mod read_receipts;

@@ -199,6 +199,13 @@ pub enum Event {
         incoming: Checked,
         outgoing: Checked,
     },
+    /// What a Kerberos sign-in would need for the address ([`Job::FindKdcs`]): the realm proposed
+    /// for it and the controllers the realm's DNS names, most preferred first; `None` when no
+    /// candidate answered offering `Negotiate`. No credential was sent to get this.
+    KdcsProposed {
+        email: String,
+        proposal: Option<crate::addr::kerberos::KerberosProposal>,
+    },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {
         url: String,

@@ -496,6 +496,10 @@ pub struct Session {
     /// The addresses whose settings were found through DNS records nothing vouches for
     /// (`Event::Discovered::unverified`): see `found_unconfirmed`.
     pub discovered_unverified: BTreeSet<String>,
+    /// What a Kerberos sign-in would need, looked up per address (lower case) by
+    /// `account.findKdcs` (`Event::KdcsProposed`): the realm proposed and the controllers, or
+    /// none when no candidate took `Negotiate`.
+    pub kdcs_proposals: HashMap<String, Option<quatrelle_model::addr::kerberos::KerberosProposal>>,
     /// The latest check of an account's settings (Connect and Save in its windows), and the
     /// number the last one was asked with.
     account_check: Option<accounts::AccountCheck>,

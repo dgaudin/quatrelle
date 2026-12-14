@@ -349,7 +349,18 @@ pub fn kerberos_proposal(email: &str, user: &str, base: Option<&str>, trust: &Tr
     let realm = proposed_realm(user, email)?;
     let urls: Vec<String> = match base {
         Some(b) => vec![b.to_string()],
-        None => autodiscover_urls(email),
+        None => {
+            // Where a test asks about an address instead of its domain's servers.
+            #[cfg(test)]
+            {
+                let bases = TEST_BASES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if let Some((_, b)) = bases.iter().find(|(a, _)| a == email) { b.clone() } else { autodiscover_urls(email) }
+            }
+            #[cfg(not(test))]
+            {
+                autodiscover_urls(email)
+            }
+        }
     };
     let body = format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\

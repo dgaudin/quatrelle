@@ -599,6 +599,7 @@ impl Session {
                 }
             }
             Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
+            Event::KdcsProposed { email, proposal } => self.kdcs_proposed(email, proposal),
             Event::Discovered { email, config, source, unverified } => {
                 let email = email.trim().to_ascii_lowercase();
                 if unverified && config.is_some() {

@@ -364,6 +364,19 @@ impl Pool {
                     log::warn!("autoconfiguration: {e}");
                 }
             }
+            // What a Kerberos sign-in would need for the address: asked of the Autodiscover
+            // candidates on a thread of its own, no credential sent anywhere.
+            Job::FindKdcs { email, user, account } => {
+                let sink = self.sink.clone();
+                let spawned = std::thread::Builder::new().name("mail-find-kdcs".into()).spawn(move || {
+                    let trust = Trust::of(&account, &[]);
+                    let proposal = crate::ews::kerberos_proposal(&email, &user, None, &trust);
+                    sink.emit(Event::KdcsProposed { email, proposal });
+                });
+                if let Err(e) = spawned {
+                    log::warn!("kerberos proposal: {e}");
+                }
+            }
             Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
             Job::ImportPst { account, path } => self.import_pst(account, path, None),
             Job::ResumeImport { account, path, allow_changed } => self.import_pst(account, path, Some(allow_changed)),

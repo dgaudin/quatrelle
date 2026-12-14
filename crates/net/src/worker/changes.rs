@@ -351,6 +351,7 @@ impl Worker {
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
+            | Job::FindKdcs { .. }
             | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::ForgetSignIn { .. }
