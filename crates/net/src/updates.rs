@@ -403,7 +403,10 @@ mod tests {
         let msi = &parse(body, Some("-windows-x64.msi")).unwrap()[0];
         assert_eq!((msi.sha256.as_str(), msi.size), ("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", 31_457_280));
         assert!(msi.sums.ends_with("/v0.21.0-test.19/SHA256SUMS.txt"));
-        assert_eq!(expected_sum(msi).unwrap(), msi.sha256);
+        // Without keys, GitHub's digest is taken; with the project's built in, an unsigned
+        // release is refused before anything is fetched.
+        assert_eq!(expected_sum_with(&[], msi).unwrap(), msi.sha256);
+        assert!(expected_sum(msi).unwrap_err().to_string().contains("isn't signed"));
         let zip = &parse(body, Some("-windows-x64-portable.zip")).unwrap()[0];
         assert_eq!((zip.sha256.as_str(), zip.size), ("", 9), "a digest of another kind isn't taken");
         let sums = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  quatrelle-0.21.0-windows-x64.msi\n\
@@ -426,6 +429,7 @@ mod tests {
         assert_eq!(sha256_hex(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         // Nothing to check against: refused before anything is fetched.
         let bare = Release { download: msi.download.clone(), ..Default::default() };
+        assert!(expected_sum_with(&[], &bare).is_err());
         assert!(expected_sum(&bare).is_err());
     }
 

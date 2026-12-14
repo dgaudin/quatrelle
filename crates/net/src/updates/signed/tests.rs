@@ -153,6 +153,26 @@ fn the_minisign_programs_signatures_are_read() {
     assert!(legacy.contains("aren't signed"), "{legacy}");
 }
 
+/// A real signature by the minisign program (0.12) with Quatrelle's own trusted comment, as
+/// `packaging/sign-sums.sh` makes it (`minisign -S -t "Quatrelle v1.10.0"`), from a throwaway key
+/// deleted once it had signed: it checks out for v1.10.0, and for no other release or contents.
+#[test]
+fn a_signature_made_as_the_release_makes_it_checks_out() {
+    const KEY_Q: &str = "RWRF8mIHAlEcXT/PWh6rOt4KYSjfiJilS98umhaKkFYZJL4/Zw6OwU3s";
+    const SUMS_Q: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  quatrelle-1.10.0-windows-x64.msi\n\
+                          e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  quatrelle-1.10.0-windows-x64-portable.zip\n";
+    const BY_MINISIGN: &str = "untrusted comment: signature from minisign secret key\n\
+                               RURF8mIHAlEcXTQX1v70mhPgM96CLhFJI4XYpodLlZPgapRGw/LY6nHTZUyxBD8lJAhUhkHSXmSCRCWSVfemFq+14dPyntvZ7g0=\n\
+                               trusted comment: Quatrelle v1.10.0\n\
+                               CQdSQp/zPo21kSewXLnDFLIjOj3hZFN53zyqent3WX/qswdo39HLb7izfLDCKNso3A7h9HC/HReC7ex43YchAA==\n";
+    verify_sums(&[KEY_Q], "v1.10.0", SUMS_Q.as_bytes(), BY_MINISIGN).unwrap();
+    assert!(refused(&[KEY_Q], "v1.10.1", SUMS_Q, BY_MINISIGN).contains("another release"));
+    let changed = SUMS_Q.replacen("9f86", "9f87", 1);
+    assert!(verify_sums(&[KEY_Q], "v1.10.0", changed.as_bytes(), BY_MINISIGN).is_err());
+    // The project's own key didn't sign it.
+    assert!(refused(KEYS, "v1.10.0", SUMS_Q, BY_MINISIGN).contains("aren't signed"));
+}
+
 #[test]
 fn the_trusted_comment_names_the_release() {
     assert_eq!(trusted_comment(TAG), "Quatrelle v1.10.0");

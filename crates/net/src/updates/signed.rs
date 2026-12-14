@@ -28,9 +28,13 @@ use ring::signature::{ED25519, UnparsedPublicKey};
 use crate::{NetError, Result};
 
 /// The project's minisign public keys (the second line of its `.pub` file, `RW…`) a release's
-/// checksums must be signed with; two are listed while one key takes over from another. None yet,
-/// so the stable channel doesn't update itself: it never installs without a signature.
-pub const KEYS: &[&str] = &[];
+/// checksums must be signed with; two are listed while one key takes over from another. The
+/// stable channel updates itself only while one is listed: it never installs without a signature.
+pub const KEYS: &[&str] = &[
+    // Key id D84B52B785316CDB, made on 14/12/2026; its secret half is the release environment's
+    // QUATRELLE_UPDATE_KEY.
+    "RWTbbDGFt1JL2PVDeyxrkIOOAZ2UkceU68nhWKMuZMpHVTwwcVgqxhFe",
+];
 
 /// The largest signature file read (minisign's are about 300 bytes).
 pub(super) const MAX_SIG: usize = 4 << 10;
