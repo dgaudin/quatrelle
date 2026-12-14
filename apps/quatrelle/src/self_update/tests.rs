@@ -578,3 +578,15 @@ fn the_msi_step_checks_the_hash_before_msiexec() {
     let upper = SUM.to_uppercase();
     assert!(msi_step(Path::new(r"C:\x.msi"), &upper, why).is_ok());
 }
+
+/// The reason is shown in the window: no direction marks or invisible characters (one could make
+/// the text read as something else), as no control characters.
+#[test]
+fn a_reason_loses_direction_marks_and_invisible_characters() {
+    let dir = scratch("outcome-bidi");
+    marker(&dir, "v1.10.0", THEN, "1.9.0 aaaa", false);
+    std::fs::write(dir.join(outcome::WHY), "it\u{202e}s \u{2066}no\u{2069} \u{200b}go\u{200f}od\u{feff}\u{202a}\u{202d}\u{200e}\u{1b}\n").unwrap();
+    let Some(UpdateOutcome::NotInstalled { why, .. }) = outcome::outcome(&dir, "1.9.0", "1.9.0 aaaa", THEN + 600) else { panic!() };
+    assert_eq!(why, "its no good");
+    let _ = std::fs::remove_dir_all(&dir);
+}
