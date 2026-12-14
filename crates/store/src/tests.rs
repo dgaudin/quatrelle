@@ -107,8 +107,7 @@ fn accounts_folders_and_state_round_trip() {
     s.save_folders("a1", std::slice::from_ref(&f)).unwrap();
     assert_eq!(s.load_folders("a1").unwrap(), vec![f]);
 
-    let st =
-        FolderState { validity: 3, uid_next: 10, highest_modseq: 77, messages: vec![msg(9, false), msg(4, true)], window: 0, ..Default::default() };
+    let st = FolderState { validity: 3, uid_next: 10, highest_modseq: 77, messages: vec![msg(9, false), msg(4, true)], window: 0 };
     s.save_folder("a1", "INBOX", &st).unwrap();
     let back = s.load_folder("a1", "INBOX").unwrap();
     assert_eq!(back, st);
@@ -256,12 +255,8 @@ fn folder_ops_move_caches_with_folders() {
     };
     s.save_folders("a1", &[f("INBOX"), f("Projects"), f("Projects/Film")]).unwrap();
     let film = MessageKey { account: "a1".into(), folder: "Projects/Film".into(), validity: 3, uid: 9 };
-    s.save_folder(
-        "a1",
-        "Projects/Film",
-        &FolderState { validity: 3, uid_next: 10, highest_modseq: 0, messages: vec![msg(9, false)], window: 0, ..Default::default() },
-    )
-    .unwrap();
+    s.save_folder("a1", "Projects/Film", &FolderState { validity: 3, uid_next: 10, highest_modseq: 0, messages: vec![msg(9, false)], window: 0 })
+        .unwrap();
     s.write_body(&film, b"Subject: x\r\n\r\nfilm").unwrap();
 
     assert_eq!(s.apply_op("a1", &Op::CreateFolder { path: "Clients".into() }).unwrap(), vec!["Clients".to_string()]);

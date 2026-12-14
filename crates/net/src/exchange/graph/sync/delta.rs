@@ -42,6 +42,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
     if st.delta_refused || opts.window > DELTA_WINDOW {
         // (A link of a smaller window's, from before, isn't asked of the list kept now.)
         st.deltas.remove(&id);
+        st.delta_since.remove(&id);
         return Ok(None);
     }
     // What changed is asked of a list filled from this server, as big as is wanted now, and with
@@ -50,7 +51,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
     // age kept, is listed whole once to learn them — a delta round says only what changed.
     let fs = store.load_folder(account, folder)?;
     let learned = opts.since_days == 0 || fs.messages.iter().all(|m| m.received != 0);
-    let current = fs.validity == VALIDITY && fs.window >= opts.window && fs.since_days == opts.since_days && learned;
+    let current = fs.validity == VALIDITY && fs.window >= opts.window && st.delta_since.get(&id) == Some(&opts.since_days) && learned;
     drop(fs);
     let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() else { return Ok(None) };
     match walk(c, link)? {
@@ -60,14 +61,26 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
         }
         Walk::Gone => {
             st.deltas.remove(&id);
+            st.delta_since.remove(&id);
         }
         Walk::Refused(why) => {
             log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
             st.delta_refused = true;
             st.deltas.clear();
+            st.delta_since.clear();
         }
     }
     Ok(None)
+}
+
+/// The link to ask folder `id` next, kept with the age of mail kept then; those of folders no
+/// longer listed forgotten.
+pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32) {
+    st.deltas.insert(id.to_string(), link);
+    st.delta_since.insert(id.to_string(), since_days);
+    let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
+    st.deltas.retain(|folder, _| listed.contains(folder));
+    st.delta_since.retain(|folder, _| listed.contains(folder));
 }
 
 /// Apply what a delta round said to the folder's cache: those gone out, those new or changed in
@@ -93,7 +106,6 @@ fn apply(
         report.reset = true;
     }
     fs.validity = VALIDITY;
-    fs.since_days = opts.since_days;
     let (total, unread) = c.counts(id)?;
     // Mail older than the age kept goes, as a full listing lets it go (a find of the server
     // stays while the folder has it).
@@ -164,9 +176,7 @@ fn apply(
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
     report.total = total;
     report.unread = unread;
-    st.deltas.insert(id.to_string(), link);
-    let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
-    st.deltas.retain(|folder, _| listed.contains(folder));
+    keep_link(st, id, link, opts.since_days);
     Ok(report)
 }
 

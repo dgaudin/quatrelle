@@ -37,6 +37,9 @@ pub struct State {
     /// in its folder since the last ask.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub deltas: BTreeMap<String, String>,
+    /// The age of mail kept when each delta link was kept: another one lists the folder again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub delta_since: BTreeMap<String, u32>,
     /// The server refused a delta query on this run: its folders are listed whole.
     #[serde(skip)]
     pub delta_refused: bool,
@@ -245,6 +248,7 @@ impl State {
             owners: self.owners.clone(),
             found: BTreeMap::new(),
             deltas: BTreeMap::new(),
+            delta_since: BTreeMap::new(),
             delta_refused: false,
             marks: self.marks.clone(),
             ticks: self.ticks.clone(),

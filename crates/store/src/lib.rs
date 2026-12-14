@@ -114,10 +114,6 @@ pub struct FolderState<M = Summary> {
     /// the older mail is fetched once.
     #[serde(default)]
     pub window: usize,
-    /// The age of mail kept when it was filled (the setting then): another one lists the folder
-    /// again (Graph's delta queries are asked from when the window's oldest message came).
-    #[serde(default)]
-    pub since_days: u32,
 }
 
 /// Folder lists longer than this are kept in pages of this many messages (by number, so new mail
@@ -134,7 +130,6 @@ struct StateFile {
     highest_modseq: u64,
     messages: Vec<Summary>,
     window: usize,
-    since_days: u32,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pages: Vec<u64>,
     /// The first number in each page (a head from before has none): a mark reads the page its
@@ -185,14 +180,7 @@ impl<M: std::borrow::Borrow<Summary>> FolderState<M> {
 
     /// The same state with other messages.
     fn with<N>(&self, messages: Vec<N>) -> FolderState<N> {
-        FolderState {
-            validity: self.validity,
-            uid_next: self.uid_next,
-            highest_modseq: self.highest_modseq,
-            messages,
-            window: self.window,
-            since_days: self.since_days,
-        }
+        FolderState { validity: self.validity, uid_next: self.uid_next, highest_modseq: self.highest_modseq, messages, window: self.window }
     }
 }
 

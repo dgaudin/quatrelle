@@ -96,7 +96,6 @@ impl ListWriter {
             highest_modseq: head.highest_modseq,
             messages: Vec::new(),
             window: head.window,
-            since_days: head.since_days,
             count: self.total,
             pages,
             firsts,

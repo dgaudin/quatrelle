@@ -28,7 +28,6 @@ impl Store {
             highest_modseq: file.highest_modseq,
             messages: file.messages,
             window: file.window,
-            since_days: file.since_days,
         };
         // A big folder's list in pages (by number): put together, newest first again, with the
         // flags marked since its pages were written.
@@ -183,7 +182,6 @@ impl Store {
             highest_modseq: state.highest_modseq,
             messages: Vec::new(),
             window: state.window,
-            since_days: state.since_days,
             pages: Vec::new(),
             firsts: Vec::new(),
             count: 0,

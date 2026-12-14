@@ -96,7 +96,6 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     }
     fs.validity = VALIDITY;
     fs.window = opts.window;
-    fs.since_days = opts.since_days;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
     // What each says it is (nothing, when the server wasn't asked or refused to say).
     let said: HashMap<u32, (MessageKind, Smime)> = listed.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, kind_of(m)))).collect();
@@ -182,12 +181,13 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     if !st.delta_refused && opts.window <= delta::DELTA_WINDOW {
         match delta::first_round(c, &id, opts.window, opts.since(now())) {
             Ok(delta::Walk::Done { link, .. }) => {
-                st.deltas.insert(id.clone(), link);
+                delta::keep_link(st, &id, link, opts.since_days);
             }
             Ok(delta::Walk::Refused(why)) => {
                 log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
                 st.delta_refused = true;
                 st.deltas.clear();
+                st.delta_since.clear();
             }
             Ok(delta::Walk::Gone) => {}
             Err(e) => log::warn!("{account}: a first delta round on {folder} failed: {}", quatrelle_model::job::refusal_for_log(&e.to_string())),
