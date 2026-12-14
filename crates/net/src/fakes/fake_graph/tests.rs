@@ -14,7 +14,6 @@ use super::*;
 mod answers;
 mod cached_mode;
 mod calendars;
-mod delta;
 mod events;
 mod filing;
 mod follow_up;
@@ -26,9 +25,9 @@ mod reminders;
 mod renewal;
 mod replied;
 mod series;
+mod syncing;
 mod teams;
 mod text_first;
-mod watching;
 fn until(pool: &crate::worker::Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
     let end = Instant::now() + Duration::from_secs(20);
     let mut seen = Vec::new();
