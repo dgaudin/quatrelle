@@ -57,6 +57,8 @@ pub struct TalkRing {
 pub enum RingChange {
     /// This ring begins: the call notification and the sound.
     Start(TalkRing),
+    /// A second call comes while one rings: a desktop notification without the sound; its bar waits.
+    Waiting(TalkRing),
     /// The ring of this conversation is over.
     Stop { chat: String },
 }
@@ -251,6 +253,7 @@ impl Session {
             rg.changes.push(RingChange::Start(ring.ring.clone()));
             rg.current = Some(ring);
         } else {
+            rg.changes.push(RingChange::Waiting(ring.ring.clone()));
             rg.waiting.push_back(ring);
         }
     }

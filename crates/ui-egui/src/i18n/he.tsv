@@ -3513,3 +3513,10 @@ kind	Home	בית
 	{count} more passwords to send separately	עוד {count} סיסמאות לשליחה בנפרד
 	Quatrelle was updated to {version}.	Quatrelle עודכן לגרסה {version}.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} לא הותקן: {why}
+	{name} is calling you	{name} מתקשר/ת אליך
+	{name} (guest) is calling you	{name} (אורח/ת) מתקשר/ת אליך
+	Missed call from {name}	שיחה שלא נענתה מאת {name}
+	{name} replied to your message	{name} השיב/ה להודעה שלך
+	{name} added you to {chat}	{name} הוסיף/ה אותך אל {chat}
+	{count} mentions and missed calls in Talk	{count} אזכורים ושיחות שלא נענו ב-Talk
+	Join	הצטרפות

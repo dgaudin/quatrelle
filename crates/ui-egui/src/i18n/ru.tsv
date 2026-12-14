@@ -3517,3 +3517,10 @@ kind	Home	Домашний
 	{count} more passwords to send separately	Ещё паролей для отдельной отправки: {count}
 	Quatrelle was updated to {version}.	Quatrelle обновлён до версии {version}.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} не установлен: {why}
+	{name} is calling you	{name} звонит вам
+	{name} (guest) is calling you	{name} (гость) звонит вам
+	Missed call from {name}	Пропущенный звонок от {name}
+	{name} replied to your message	{name} ответил(а) на ваше сообщение
+	{name} added you to {chat}	{name} добавил(а) вас в {chat}
+	{count} mentions and missed calls in Talk	Упоминаний и пропущенных звонков в Talk: {count}
+	Join	Подключиться

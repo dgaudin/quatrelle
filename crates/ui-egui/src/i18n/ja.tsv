@@ -3513,3 +3513,10 @@ kind	Home	自宅
 	{count} more passwords to send separately	別に送るパスワードがあと {count} 件あります
 	Quatrelle was updated to {version}.	Quatrelle をバージョン {version} に更新しました。
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} はインストールされませんでした: {why}
+	{name} is calling you	{name} さんから着信です
+	{name} (guest) is calling you	{name} さん（ゲスト）から着信です
+	Missed call from {name}	{name} さんからの不在着信
+	{name} replied to your message	{name} さんがあなたのメッセージに返信しました
+	{name} added you to {chat}	{name} さんがあなたを {chat} に追加しました
+	{count} mentions and missed calls in Talk	Talk でのメンションと不在着信 {count} 件
+	Join	参加

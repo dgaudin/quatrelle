@@ -3515,3 +3515,10 @@ kind	Home	Casa
 	{count} more passwords to send separately	Altre {count} password da inviare separatamente
 	Quatrelle was updated to {version}.	Quatrelle è stato aggiornato alla versione {version}.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} non è stato installato: {why}
+	{name} is calling you	{name} ti sta chiamando
+	{name} (guest) is calling you	{name} (ospite) ti sta chiamando
+	Missed call from {name}	Chiamata persa da {name}
+	{name} replied to your message	{name} ha risposto al tuo messaggio
+	{name} added you to {chat}	{name} ti ha aggiunto a {chat}
+	{count} mentions and missed calls in Talk	{count} menzioni e chiamate perse in Talk
+	Join	Partecipa

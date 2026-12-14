@@ -153,6 +153,17 @@ fn one_ring_at_a_time_across_accounts() {
 }
 
 #[test]
+fn a_second_call_while_one_rings_is_told_without_sound() {
+    let mut s = started("talk-notes-5b");
+    notices(&mut s, "sample", vec![ring(1, "r1"), ring(2, "r2")], false);
+    let changes = s.take_talk_ring_changes();
+    let [RingChange::Start(first), RingChange::Waiting(second)] = changes.as_slice() else { panic!("{changes:?}") };
+    assert_eq!((first.note, second.note), (1, 2));
+    assert_eq!(s.talk_ringing().map(|r| r.note), Some(1));
+    done(s);
+}
+
+#[test]
 fn a_caller_ringing_again_and_again_rings_once_a_minute() {
     let mut s = started("talk-notes-6");
     let mut all = 0;

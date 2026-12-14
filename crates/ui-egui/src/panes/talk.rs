@@ -17,7 +17,7 @@
 //! error are never drawn except the few [`why_text`] knows, and the status code.
 
 use egui::Ui;
-use quatrelle_engine::{ChatMembers, Session, TeamsAnnouncement};
+use quatrelle_engine::{Announced, ChatMembers, Session, TeamsAnnouncement};
 
 use super::conversations::{self, ChatView, Reader};
 use crate::{Action, Services, UiState, widgets};
@@ -25,6 +25,7 @@ use crate::{Action, Services, UiState, widgets};
 mod bar;
 mod list;
 pub(crate) mod new;
+pub(crate) mod ringing;
 mod saved;
 
 pub(crate) use list::list;
@@ -52,7 +53,9 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
 pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui::Context, away: bool) {
     s.talk_focus(conversations::looked_at(ctx, away));
     for a in s.take_talk_announcements() {
-        services.notify(&title_of(&a), &conversations::body_of(&a));
+        // A missed call has the new message sound, as the setting says; the rest are silent.
+        let sound = a.kind == Announced::MissedCall && s.prefs.notify_sound && s.prefs.teams.notify;
+        services.notify_chat(&title_of(&a), &body_of(&a), &a.chat, sound);
     }
     if let Some(why) = s.take_talk_error() {
         s.notice(why_text(&why), true);
@@ -66,7 +69,7 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
 /// A notification's title: who sent it, "(guest)" after a guest's name, and where (a group's name);
 /// "Talk" for the summary of a burst.
 pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
-    if a.chats > 1 {
+    if a.chats > 1 || matches!(a.kind, Announced::Waiting { .. }) {
         return tl!("Talk").to_string();
     }
     let name = widgets::shorten(&a.sender, 60);
@@ -75,11 +78,28 @@ pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
     if who.is_empty() {
         return a.chat_name.clone().unwrap_or_else(|| tl!("Talk").to_string());
     }
+    match (a.kind, &a.chat_name) {
+        (Announced::MissedCall, _) => return tf!("Missed call from {name}", name = who),
+        (Announced::Reply, _) => return tf!("{name} replied to your message", name = who),
+        (Announced::Invitation, Some(chat)) => return tf!("{name} added you to {chat}", name = who, chat = chat),
+        (Announced::Invitation, None) => return tf!("{name} added you to {chat}", name = who, chat = tl!("Talk")),
+        _ => {}
+    }
     match (&a.chat_name, a.mentioned) {
         (Some(chat), true) => tf!("{sender} mentioned you in {chat}", sender = who, chat = chat),
         (None, true) => tf!("{sender} mentioned you", sender = who),
         (Some(chat), false) => tf!("{sender} in {chat}", sender = who, chat = chat),
         (None, false) => who.to_string(),
+    }
+}
+
+/// A notification's text: the message's first line; for a missed call or an invitation, the
+/// conversation; for the summary of waiting news, how many.
+pub(crate) fn body_of(a: &TeamsAnnouncement) -> String {
+    match a.kind {
+        Announced::Waiting { count } => tf!("{count} mentions and missed calls in Talk", count = count),
+        Announced::MissedCall | Announced::Invitation => a.chat_name.clone().unwrap_or_default(),
+        _ => conversations::body_of(a),
     }
 }
 

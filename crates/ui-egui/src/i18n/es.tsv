@@ -3516,3 +3516,10 @@ kind	Home	Particular
 	{count} more passwords to send separately	{count} contraseñas más que enviar por separado
 	Quatrelle was updated to {version}.	Quatrelle se actualizó a la versión {version}.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} no se instaló: {why}
+	{name} is calling you	{name} te está llamando
+	{name} (guest) is calling you	{name} (invitado) te está llamando
+	Missed call from {name}	Llamada perdida de {name}
+	{name} replied to your message	{name} respondió a tu mensaje
+	{name} added you to {chat}	{name} te añadió a {chat}
+	{count} mentions and missed calls in Talk	{count} menciones y llamadas perdidas en Talk
+	Join	Unirse

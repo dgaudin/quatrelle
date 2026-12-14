@@ -3524,3 +3524,10 @@ kind	Home	住宅
 	{count} more passwords to send separately	还有 {count} 个密码需要另行发送
 	Quatrelle was updated to {version}.	Quatrelle 已更新到 {version}。
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} 未安装：{why}
+	{name} is calling you	{name} 正在呼叫你
+	{name} (guest) is calling you	{name}（访客）正在呼叫你
+	Missed call from {name}	{name} 的未接来电
+	{name} replied to your message	{name} 回复了你的消息
+	{name} added you to {chat}	{name} 已将你添加到 {chat}
+	{count} mentions and missed calls in Talk	Talk 中有 {count} 条提及和未接来电
+	Join	加入

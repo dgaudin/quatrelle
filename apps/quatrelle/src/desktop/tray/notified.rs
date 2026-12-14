@@ -8,6 +8,9 @@
 //! Windows: the toast's click while it shows. Linux and the BSDs: the notification's default
 //! action, a click on it, while the notification server keeps it (its list of them too). macOS:
 //! a click, in Notification Center too, until it's cleared.
+//!
+//! A Talk notification is about a conversation ([`Target::Chat`]): clicked, the window comes
+//! forward at it ([`Clicks::take_chat`]).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -17,13 +20,15 @@ use super::super::{Desktop, off_thread, shown_as_text};
 #[cfg(windows)]
 use crate::toast;
 
-/// The sound a notification makes: none, the system's new mail sound (issue #308), or its
-/// reminder sound.
+/// The sound a notification makes: none, the system's new mail sound (issue #308), its reminder
+/// sound, or the incoming call's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Chime {
     Silent,
     NewMail,
     Reminder,
+    /// A Talk call ringing.
+    Call,
 }
 
 impl Chime {
@@ -46,10 +51,15 @@ impl Chime {
     fn name_on(self, windows: bool, mac: bool) -> Option<&'static str> {
         match self {
             Chime::Silent => None,
-            _ if windows => Some(if self == Chime::NewMail { "Mail" } else { "Reminder" }),
+            _ if windows => Some(match self {
+                Chime::NewMail => "Mail",
+                Chime::Call => "Call",
+                _ => "Reminder",
+            }),
             _ if mac => Some("NSUserNotificationDefaultSoundName"),
             Chime::NewMail => Some("message-new-email"),
             Chime::Reminder => Some("alarm-clock-elapsed"),
+            Chime::Call => Some("phone-incoming-call"),
         }
     }
 }
@@ -63,6 +73,28 @@ const WAITING_MAX: usize = 32;
 /// Show a notification, off the window's thread (the notification service can be slow, or
 /// missing), sounding `chime`; clicked, Quatrelle comes forward at `opens` (issue #273).
 pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKey>, chime: Chime) {
+    show_for(d, title, body, Target::Message(opens), chime);
+}
+
+/// What a notification is about, brought forward when it's clicked.
+pub(crate) enum Target {
+    /// A message (or nothing in particular).
+    Message(Option<MessageKey>),
+    /// A Talk conversation, by its row id.
+    Chat(String),
+}
+
+impl Clicks {
+    fn click(&self, target: Target) {
+        match target {
+            Target::Message(opens) => self.clicked(opens),
+            Target::Chat(chat) => self.chat_clicked(chat),
+        }
+    }
+}
+
+/// [`show`] for any [`Target`].
+pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chime: Chime) {
     let (title, body) = (title.to_string(), shown_as_text(body));
     let clicks = d.clicks.clone();
     #[cfg(windows)]
@@ -89,7 +121,7 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
                 let _ = shown.wait_for_response(|r: &notify_rust::NotificationResponse| {
                     if matches!(r, notify_rust::NotificationResponse::Default | notify_rust::NotificationResponse::Action(_)) {
                         log::info!("notification clicked");
-                        clicks.clicked(opens);
+                        clicks.click(opens);
                     } else {
                         log::info!("notification gone unclicked: {r:?}");
                     }
@@ -109,7 +141,7 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
                 shown.wait_for_action(|action| {
                     if action == "default" {
                         log::info!("notification clicked");
-                        clicks.clicked(opens);
+                        clicks.click(opens);
                     }
                 });
                 WAITING.fetch_sub(1, Ordering::SeqCst);
@@ -129,6 +161,8 @@ pub(crate) struct Clicks {
 struct Inner {
     /// Clicked: the message it was about (`None`: nothing in particular).
     clicked: Option<Option<MessageKey>>,
+    /// Clicked: the Talk conversation it was about.
+    chat: Option<String>,
     wake: Option<egui::Context>,
 }
 
@@ -149,6 +183,20 @@ impl Clicks {
         }
     }
 
+    /// A Talk notification about `chat` clicked: kept (the latest), the window woken.
+    pub(crate) fn chat_clicked(&self, chat: String) {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.chat = Some(chat);
+        if let Some(ctx) = &inner.wake {
+            ctx.request_repaint();
+        }
+    }
+
+    /// The Talk conversation clicked since last asked, if any.
+    pub(crate) fn take_chat(&self) -> Option<String> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner).chat.take()
+    }
+
     /// The click since last asked, if any.
     pub(crate) fn take(&self) -> Option<Option<MessageKey>> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner).clicked.take()
@@ -163,10 +211,11 @@ mod tests {
     /// sound, the freedesktop theme's new mail and alarm; none for a silent one, anywhere.
     #[test]
     fn each_chime_is_named_as_its_system_names_it() {
-        let names = |windows, mac| [Chime::Silent, Chime::NewMail, Chime::Reminder].map(|c| c.name_on(windows, mac));
-        assert_eq!(names(true, false), [None, Some("Mail"), Some("Reminder")]);
-        assert_eq!(names(false, true), [None, Some("NSUserNotificationDefaultSoundName"), Some("NSUserNotificationDefaultSoundName")]);
-        assert_eq!(names(false, false), [None, Some("message-new-email"), Some("alarm-clock-elapsed")]);
+        let names = |windows, mac| [Chime::Silent, Chime::NewMail, Chime::Reminder, Chime::Call].map(|c| c.name_on(windows, mac));
+        let mac = Some("NSUserNotificationDefaultSoundName");
+        assert_eq!(names(true, false), [None, Some("Mail"), Some("Reminder"), Some("Call")]);
+        assert_eq!(names(false, true), [None, mac, mac, mac]);
+        assert_eq!(names(false, false), [None, Some("message-new-email"), Some("alarm-clock-elapsed"), Some("phone-incoming-call")]);
         assert_eq!((Chime::new_mail(true), Chime::new_mail(false)), (Chime::NewMail, Chime::Silent));
     }
 
@@ -185,7 +234,17 @@ mod tests {
         };
         assert_eq!(hinted(Chime::NewMail).as_deref(), Some("message-new-email"));
         assert_eq!(hinted(Chime::Reminder).as_deref(), Some("alarm-clock-elapsed"));
+        assert_eq!(hinted(Chime::Call).as_deref(), Some("phone-incoming-call"));
         assert_eq!(hinted(Chime::Silent), None);
+    }
+
+    /// A Talk conversation's click is kept apart from a message's, once.
+    #[test]
+    fn a_chat_click_is_taken_once() {
+        let c = Clicks::default();
+        c.click(Target::Chat("a:r1".into()));
+        c.click(Target::Chat("a:r2".into()));
+        assert_eq!((c.take(), c.take_chat(), c.take_chat()), (None, Some("a:r2".into()), None));
     }
 
     /// A click is kept until it's taken, once; the latest of two before then.

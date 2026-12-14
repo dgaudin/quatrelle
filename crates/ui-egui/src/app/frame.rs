@@ -64,6 +64,8 @@ impl MailApp {
         self.file_dialog_answers(ctx);
         // The print window answered: printed, cancelled, or the PDF opened in the viewer instead.
         self.print_answers(ctx);
+        // Talk's calls ring and its notifications are answered, before the announcements below.
+        self.talk_rings(ctx);
         self.announce(ctx);
         // Reminders answered from their notification: as from the window's buttons; clicked:
         // the window comes forward, the Reminders window with it. (Before the due list is
@@ -488,6 +490,12 @@ impl MailApp {
                             .stroke(egui::Stroke::new(1.0, t.border)),
                     )
                     .show(ui, |ui| self.replies_bar(ui, replies, &mut acts));
+            }
+            // A Talk call rings: a bar over whichever module is shown.
+            if let Some(ring) = self.session.talk_ringing().cloned() {
+                egui::Panel::top("call-bar")
+                    .frame(crate::panes::talk::ringing::frame(&t))
+                    .show(ui, |ui| crate::panes::talk::ringing::bar(ui, &t, &ring, &mut acts));
             }
             // The passwords of links sent, to send apart.
             if self.passwords_on() {

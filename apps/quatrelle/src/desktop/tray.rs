@@ -17,6 +17,7 @@
 //! the Unity launcher signal on the session bus ([`Tray::count`]).
 
 pub(crate) mod notified;
+pub(crate) mod ringing;
 use std::sync::Arc;
 #[cfg(all(unix, not(target_os = "macos")))]
 use std::sync::atomic::AtomicBool;

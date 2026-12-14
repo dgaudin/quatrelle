@@ -141,6 +141,9 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
             widgets::avatar(ui, c, 18.0, &initials, theme::avatar_color(&r.id, t.dark))
         }
     }
+    if s.talk_ringing().is_some_and(|g| g.chat == r.id) {
+        super::ringing::dot(&p, t, c);
+    }
     let (left, right) = (rect.left() + 52.0, rect.right() - 8.0);
     let (line1, line2) = (rect.top() + 10.0, rect.top() + 33.0);
     let mut said: Vec<String> = Vec::new();

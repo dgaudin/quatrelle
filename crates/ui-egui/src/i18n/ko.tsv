@@ -3515,3 +3515,10 @@ kind	Home	집
 	{count} more passwords to send separately	따로 보낼 암호 {count}개 더
 	Quatrelle was updated to {version}.	Quatrelle이 {version} 버전으로 업데이트되었습니다.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version}이(가) 설치되지 않았습니다: {why}
+	{name} is calling you	{name}님이 전화를 걸고 있습니다
+	{name} (guest) is calling you	{name}님(게스트)이 전화를 걸고 있습니다
+	Missed call from {name}	{name}님의 부재중 전화
+	{name} replied to your message	{name}님이 내 메시지에 답장했습니다
+	{name} added you to {chat}	{name}님이 나를 {chat}에 추가했습니다
+	{count} mentions and missed calls in Talk	Talk의 멘션 및 부재중 전화 {count}건
+	Join	참여

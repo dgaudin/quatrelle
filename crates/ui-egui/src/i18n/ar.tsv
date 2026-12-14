@@ -3521,3 +3521,10 @@ kind	Home	المنزل
 	{count} more passwords to send separately	{count} كلمات مرور أخرى لإرسالها على حدة
 	Quatrelle was updated to {version}.	تم تحديث Quatrelle إلى الإصدار {version}.
 	Quatrelle {version} wasn't installed: {why}	لم يتم تثبيت Quatrelle {version}: {why}
+	{name} is calling you	{name} يتصل بك
+	{name} (guest) is calling you	{name} (ضيف) يتصل بك
+	Missed call from {name}	مكالمة فائتة من {name}
+	{name} replied to your message	ردّ {name} على رسالتك
+	{name} added you to {chat}	أضافك {name} إلى {chat}
+	{count} mentions and missed calls in Talk	{count} إشارات ومكالمات فائتة في Talk
+	Join	انضمام

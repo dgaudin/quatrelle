@@ -64,6 +64,8 @@ pub(crate) struct Desktop {
     pub(crate) reminder_answers: Arc<std::sync::Mutex<Vec<(String, ReminderAction)>>>,
     /// A notification clicked, for the window's next frame (issue #273).
     pub(crate) clicks: notified::Clicks,
+    /// The Talk calls ringing on the desktop (`tray/ringing.rs`).
+    pub(crate) rings: tray::ringing::Rings,
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(crate) waker: Option<Arc<dyn Fn() + Send + Sync>>,
     /// The reminder notifications up, by reminder: taken back when the reminder is answered
@@ -583,6 +585,7 @@ impl Services for Desktop {
     fn notify_about(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>) {
         notified::show(self, title, body, opens, notified::Chime::Silent);
     }
+    tray::ringing::call_services!();
     fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::model::MessageKey>> {
         self.clicks.take()
     }

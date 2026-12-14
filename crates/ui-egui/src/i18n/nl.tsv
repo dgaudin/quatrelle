@@ -3514,3 +3514,10 @@ kind	Home	Privé
 	{count} more passwords to send separately	Nog {count} wachtwoorden om apart te versturen
 	Quatrelle was updated to {version}.	Quatrelle is bijgewerkt naar versie {version}.
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} is niet geïnstalleerd: {why}
+	{name} is calling you	{name} belt je
+	{name} (guest) is calling you	{name} (gast) belt je
+	Missed call from {name}	Gemiste oproep van {name}
+	{name} replied to your message	{name} reageerde op je bericht
+	{name} added you to {chat}	{name} heeft je toegevoegd aan {chat}
+	{count} mentions and missed calls in Talk	{count} vermeldingen en gemiste oproepen in Talk
+	Join	Deelnemen

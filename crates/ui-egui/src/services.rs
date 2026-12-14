@@ -39,6 +39,17 @@ pub enum ReminderAction {
     Open,
 }
 
+/// What was done on a Talk call's desktop notification ([`Services::ring`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RingAction {
+    /// Its "Join" button: the call opens in the browser.
+    Join,
+    /// Its "Ignore" button: it stops ringing on this computer.
+    Ignore,
+    /// The notification itself was clicked: the window comes forward at the conversation.
+    Open,
+}
+
 /// Quatrelle's icon in the notification area, as [`Services::show_tray`] is told to show it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrayIcon {
@@ -306,6 +317,27 @@ pub trait Services {
     /// another notification) or its time has passed, so its buttons have nothing left to do.
     /// The default does nothing.
     fn withdraw_reminder(&mut self, _key: &str) {}
+    /// A Talk call rings (`chat`: the conversation's row id): a notification that stays up and is
+    /// said again with the call sound every few seconds until [`Services::stop_ring`], where the
+    /// desktop has the buttons `join` and `ignore`; what was pressed comes back through
+    /// [`Services::take_ring_actions`]. `sound` false: no sound. The default does nothing.
+    fn ring(&mut self, _chat: &str, _title: &str, _body: &str, _join: &str, _ignore: &str, _sound: bool) {}
+    /// The ring of this conversation is over: its notification goes. The default does nothing.
+    fn stop_ring(&mut self, _chat: &str) {}
+    /// What was done on call notifications since the last call: (the conversation's row id, what).
+    fn take_ring_actions(&mut self) -> Vec<(String, RingAction)> {
+        Vec::new()
+    }
+    /// A notification about a Talk conversation (`chat`: its row id): clicked, the window comes
+    /// forward at it ([`Services::take_chat_clicked`]). `sound`: with the new message sound. The
+    /// default is a plain notification.
+    fn notify_chat(&mut self, title: &str, body: &str, _chat: &str, _sound: bool) {
+        self.notify(title, body);
+    }
+    /// A Talk notification clicked since the last frame: the conversation's row id.
+    fn take_chat_clicked(&mut self) -> Option<String> {
+        None
+    }
     /// The unread mail in every Inbox, for the count a dock puts on Quatrelle's icon (none at 0),
     /// told as it changes. The default does nothing.
     fn unread_count(&mut self, _n: u32) {}

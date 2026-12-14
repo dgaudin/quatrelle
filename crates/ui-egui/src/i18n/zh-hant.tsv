@@ -3527,3 +3527,10 @@ kind	Home	住家
 	{count} more passwords to send separately	還有 {count} 個密碼需要另行傳送
 	Quatrelle was updated to {version}.	Quatrelle 已更新至 {version}。
 	Quatrelle {version} wasn't installed: {why}	Quatrelle {version} 未安裝：{why}
+	{name} is calling you	{name} 正在呼叫你
+	{name} (guest) is calling you	{name}（訪客）正在呼叫你
+	Missed call from {name}	{name} 的未接來電
+	{name} replied to your message	{name} 回覆了你的訊息
+	{name} added you to {chat}	{name} 已將你加入 {chat}
+	{count} mentions and missed calls in Talk	Talk 中有 {count} 則提及和未接來電
+	Join	加入
