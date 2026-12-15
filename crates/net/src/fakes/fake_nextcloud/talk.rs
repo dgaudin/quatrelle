@@ -227,7 +227,7 @@ impl Default for Chat {
 }
 
 /// The parameters of a request: its query, then its form.
-fn params(target: &str, body: &[u8]) -> Vec<(String, String)> {
+pub(super) fn params(target: &str, body: &[u8]) -> Vec<(String, String)> {
     let query = target.split_once('?').map_or("", |(_, q)| q);
     let form = String::from_utf8_lossy(body);
     query.split('&').chain(form.split('&')).filter_map(|kv| kv.split_once('=')).map(|(k, v)| (unpct(k), unpct(&v.replace('+', " ")))).collect()

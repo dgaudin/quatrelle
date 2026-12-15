@@ -129,7 +129,8 @@ fn account_of(job: &talk::Job) -> &str {
         | Own { account, .. }
         | SetStatus { account, .. }
         | Predefined { account, .. }
-        | Idle { account, .. } => account,
+        | Idle { account, .. }
+        | Search { account, .. } => account,
     }
 }
 
@@ -146,6 +147,9 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         }
         talk::Job::SetStatus { account, ask, .. } => Some(talk::Event::StatusSet { account: account.clone(), ask: *ask, error: Some(why()) }),
         talk::Job::Predefined { account, ask } => Some(talk::Event::Predefined { account: account.clone(), ask: *ask, list: Vec::new() }),
+        talk::Job::Search { account, ask, .. } => {
+            Some(talk::Event::Found { account: account.clone(), ask: *ask, hits: Vec::new(), cursor: None, error: Some(why()) })
+        }
         _ => None,
     }
 }

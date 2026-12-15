@@ -40,6 +40,7 @@ impl Session {
             | E::Own { account, .. }
             | E::StatusSet { account, .. }
             | E::Predefined { account, .. }
+            | E::Found { account, .. }
             | E::Reactors { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
@@ -77,6 +78,8 @@ impl Session {
             E::Own { own, .. } => self.talk_own(&account, own),
             E::StatusSet { ask, error, .. } => self.talk_status_set(&account, ask, error),
             E::Predefined { ask, list, .. } => self.talk_chats.take_predefined(&account, ask, list),
+            // Handled in task 6: the screen shows what a search found.
+            E::Found { .. } => {}
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }

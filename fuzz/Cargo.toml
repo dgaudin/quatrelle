@@ -70,6 +70,7 @@ bin = [
     { name = "talk_text", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_text.rs" }, # a Talk message and its rich objects, read into a chat text
     { name = "talk_rooms", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_rooms.rs" }, # Talk's rooms, messages and invitations as a server says them
     { name = "talk_notes", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_notes.rs" }, # Nextcloud's notifications of Talk as a server says them
+    { name = "talk_search", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_search.rs" }, # the answer of Nextcloud's search of Talk messages, as a server says it
     { name = "teams_index", bench = false, test = false, doc = false, path = "fuzz_targets/teams/index.rs" }, # a chat's search tranche read back, changed, cut and written
     { name = "trust", bench = false, test = false, doc = false, path = "fuzz_targets/trust.rs" }, # the URLs and hosts servers hand out
     { name = "vcard", bench = false, test = false, doc = false, path = "fuzz_targets/vcard.rs" }, # contact cards

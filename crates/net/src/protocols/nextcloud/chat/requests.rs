@@ -12,6 +12,12 @@ use super::store::{PAGE, id_of};
 use super::worker::{Worker, short, token_of};
 use super::{Ask, Nextcloud};
 
+mod search;
+#[cfg(test)]
+mod search_tests;
+
+pub use search::hits_of;
+
 /// The most messages shown around a quoted one, whatever the server sends.
 const MAX_AROUND: usize = 100;
 

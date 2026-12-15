@@ -22,12 +22,14 @@ use crate::oauth::unpct;
 
 mod cloud;
 mod notes;
+mod search;
 mod status;
 mod talk;
 mod webdav;
 
 pub use cloud::{LinkRules, Share};
 pub use notes::FakeNote;
+pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
 pub use webdav::Files;
@@ -140,6 +142,8 @@ pub struct Data {
     pub notes: notes::Notes,
     /// The user status app.
     pub statuses: Statuses,
+    /// The unified search.
+    pub search: Search,
     /// The user's files.
     pub dav: Files,
     /// The user's own id on the server when it isn't the login (`cloud/user` says it, and the
@@ -236,6 +240,9 @@ impl Data {
             authorization: get("authorization").map(digest),
             form: if target.contains("/apps/spreed/") || target.contains("/apps/user_status/") || target.contains("/files_sharing/") {
                 noted_form(body)
+            } else if Data::is_search(target.split('?').next().unwrap_or_default()) {
+                // What was searched for, decoded, to compare with.
+                talk::params(target, b"")
             } else {
                 Vec::new()
             },
@@ -273,6 +280,12 @@ impl Data {
                 return ocs(401, json!({}));
             }
             return self.notes_call(method, path, get("If-None-Match"));
+        }
+        if Data::is_search(path) {
+            if !who.signed() {
+                return ocs(401, json!({}));
+            }
+            return self.search_call(method, path, target);
         }
         if Data::is_status(path) {
             if !who.signed() {

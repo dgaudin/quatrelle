@@ -5,7 +5,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Predefined, StatusChange, TalkCreated, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion};
+use super::{
+    Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion,
+};
 use crate::pim::teams::{ChatMessage, OutKind, Outgoing, Status};
 
 /// A job for the Talk worker.
@@ -70,6 +72,10 @@ pub enum Job {
     /// The user is away (no key or movement for a while) or back; the worker says so to the server
     /// with its heartbeat, unless the user chose a status.
     Idle { account: String, away: bool },
+    /// Search the messages of the user's conversations for `term`, or, with `here`, in the room of
+    /// that token only; `cursor`: the page after the one a [`Event::Found`] gave. Answered by
+    /// [`Event::Found`] with the same `ask`. Nothing is changed on the server.
+    Search { account: String, ask: u64, term: String, here: Option<String>, cursor: Option<String> },
 }
 
 /// What the Talk worker reports.
@@ -193,6 +199,16 @@ pub enum Event {
         account: String,
         ask: u64,
         list: Vec<Predefined>,
+    },
+    /// What the search of [`Job::Search`] `ask` found, at most [`super::MAX_HITS`], and the cursor of
+    /// the next page when there is one; `error` is why it found nothing (the server has no
+    /// search of messages, or didn't answer).
+    Found {
+        account: String,
+        ask: u64,
+        hits: Vec<TalkHit>,
+        cursor: Option<String>,
+        error: Option<String>,
     },
     /// Who reacted to the message of [`Job::Reactors`] `ask`, at most a hundred names; empty when
     /// the server didn't answer.

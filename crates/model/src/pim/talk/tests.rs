@@ -269,3 +269,30 @@ mod own {
         }
     }
 }
+
+#[test]
+fn term_ok_bounds() {
+    assert!(!term_ok(""));
+    assert!(!term_ok("a"));
+    assert!(!term_ok(" a "));
+    assert!(!term_ok("   "));
+    assert!(term_ok("ab"));
+    assert!(term_ok(" ab "));
+    assert!(term_ok("é\u{e9}"));
+    assert!(term_ok(&"é".repeat(SEARCH_MAX)));
+    assert!(!term_ok(&"é".repeat(SEARCH_MAX + 1)));
+    assert!(!term_ok("ab\ncd"));
+    assert!(!term_ok("ab\u{0}"));
+    assert!(term_ok("a&b=c#d+%"));
+}
+
+#[test]
+fn a_cursor_is_a_short_plain_word() {
+    assert!(cursor_ok("20"));
+    assert!(cursor_ok("a.b_c:d-E9"));
+    assert!(cursor_ok(&"x".repeat(CURSOR_MAX)));
+    assert!(!cursor_ok(&"x".repeat(CURSOR_MAX + 1)));
+    for bad in ["", " ", "a b", "a/b", "a?b", "a&b", "é", "a\n", "../x", "%20"] {
+        assert!(!cursor_ok(bad), "{bad:?}");
+    }
+}
