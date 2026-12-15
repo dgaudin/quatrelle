@@ -2767,6 +2767,10 @@ presence	Offline	Offline
 	Type the days as YYYY-MM-DD	Typ de dagen als YYYY-MM-DD
 	Whose	Van wie
 	Working hours	Werktijden
+	Work days	Werkdagen
+	The work week shows these days alone, from the first one worked after a day off	De werkweek toont alleen deze dagen, vanaf de eerste die na een vrije dag wordt gewerkt
+	Different hours each day	Elke dag andere uren
+	A mailbox is given the earliest start and the latest end	Een postvak krijgt de vroegste start en het laatste einde
 	Write message	Bericht opstellen
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Uw afspraken op de gekozen dagen gaan in een agendabestand, in een nieuw bericht dat u zelf adresseert en verzendt.
 	Your own	Van uzelf

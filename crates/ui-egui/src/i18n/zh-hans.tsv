@@ -2769,6 +2769,10 @@ presence	Offline	离线
 	Type the days as YYYY-MM-DD	请按 YYYY-MM-DD 输入日期
 	Whose	归属
 	Working hours	工作时间
+	Work days	工作日
+	The work week shows these days alone, from the first one worked after a day off	工作周只显示这些日子，从休息日后的第一个工作日开始
+	Different hours each day	每天不同的工作时间
+	A mailbox is given the earliest start and the latest end	邮箱会得到最早的开始时间和最晚的结束时间
 	Write message	撰写邮件
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	所选日期的约会将放入一个日历文件，附在新邮件中，由你填写收件人并发送。
 	Your own	你自己的

@@ -136,7 +136,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"minutes"?: 60|30|15|10|6|5 (what a line of the Day and Week views stands for; kept)}"#),
         CommandSpec::new("calendar.workHours", "Working hours", "Calendar › View › Arrangement", work_hours).params(
-            r#"{"only"?: bool (only the working hours drawn in the Day and Week views), "start"?: "HH:MM", "end"?: "HH:MM" (when the working day starts and ends, on the half hour; kept)}"#,
+            r#"{"only"?: bool (only the working hours drawn in the Day and Week views), "start"?: "HH:MM", "end"?: "HH:MM" (when the working day starts and ends, on the half hour; kept; every day's, unless "day" is given), "days"?: [number] (the days worked, 0 Monday … 6 Sunday; the work week shows those alone), "eachDay"?: bool (each day its own hours; off, those most of the days had), "day"?: number (0 Monday … 6 Sunday: the one whose own hours "start" and "end" set; needs eachDay)} → {"only", "start", "end", "days", "eachDay"?: [{"day", "start", "end"}]}"#,
         ),
         CommandSpec::new("calendar.dailyTasks", "Daily task list", "Calendar › View › Layout", |s, v| {
             let look = &mut s.prefs.calendar_look;
@@ -182,30 +182,47 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     ]
 }
 
-/// The working hours set, and whether only they are drawn.
+/// The working hours set, whether only they are drawn, the days worked, and each day's own hours.
+/// A refusal changes nothing.
 fn work_hours(s: &mut Session, v: &Value) -> CmdResult {
-    let look = &mut s.prefs.calendar_look;
-    let (mut start, mut end) = look.work_hours();
     let time = |name: &str| match v.get(name) {
         None => Ok(None),
         Some(t) => {
             t.as_str().and_then(crate::parse_time_of_day).map(Some).ok_or_else(|| CmdError::Params(format!("`{name}` is a time of day, HH:MM")))
         }
     };
-    let (new_start, new_end) = (time("start")?, time("end")?);
-    if new_start.is_some() || new_end.is_some() {
-        start = new_start.unwrap_or(start);
-        end = new_end.unwrap_or(end);
-        if !crate::work_hours_valid(start, end) {
-            return Err(CmdError::Params("the working day starts before it ends, on the half hour".into()));
+    let days = match v.get("days") {
+        None => None,
+        Some(d) => {
+            let list = d.as_array().ok_or_else(|| CmdError::Params("`days` is a list of days, 0 (Monday) to 6 (Sunday)".into()))?;
+            Some(list.iter().map(|x| x.as_u64().and_then(|x| u32::try_from(x).ok()).unwrap_or(u32::MAX)).collect::<Vec<u32>>())
         }
-    }
-    let only = match v.get("only") {
-        None => look.working_hours_only,
-        Some(on) => on.as_bool().ok_or_else(|| CmdError::Params("`only` is true or false".into()))?,
     };
-    (look.work_start, look.work_end, look.working_hours_only) = (start, end, only);
-    Ok(json!({"only": only, "start": crate::time_of_day_text(start), "end": crate::time_of_day_text(end)}))
+    let day = v.get("day").map(|d| d.as_u64().and_then(|d| u32::try_from(d).ok()).unwrap_or(u32::MAX));
+    let each = match v.get("eachDay") {
+        None => None,
+        Some(on) => Some(on.as_bool().ok_or_else(|| CmdError::Params("`eachDay` is true or false".into()))?),
+    };
+    let only = match v.get("only") {
+        None => None,
+        Some(on) => Some(on.as_bool().ok_or_else(|| CmdError::Params("`only` is true or false".into()))?),
+    };
+    let (start, end) = (time("start")?, time("end")?);
+    let was = s.prefs.calendar_look.clone();
+    let done = (|| {
+        if let Some(on) = each {
+            s.set_hours_each_day(on)?;
+        }
+        s.set_work_time(days.as_deref(), start, end, day)?;
+        if let Some(only) = only {
+            s.prefs.calendar_look.working_hours_only = only;
+        }
+        Ok(s.work_json())
+    })();
+    if done.is_err() {
+        s.prefs.calendar_look = was;
+    }
+    done
 }
 
 /// A local day given as `YYYY-MM-DD` (or `today`), when it's given.

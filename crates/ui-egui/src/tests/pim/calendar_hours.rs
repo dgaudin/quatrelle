@@ -40,7 +40,7 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
     crate::tests::scheduling::schedule_view::tour(a, ctx);
 }
 
-fn settle(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
+pub(super) fn settle(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
     for _ in 0..12 {
         frame_sized(ctx, a, vec![], size);
     }

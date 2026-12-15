@@ -2769,6 +2769,10 @@ presence	Offline	Desconectado
 	Type the days as YYYY-MM-DD	Escriba los días como YYYY-MM-DD
 	Whose	De quién
 	Working hours	Horario laboral
+	Work days	Días laborables
+	The work week shows these days alone, from the first one worked after a day off	La semana laboral muestra solo estos días, desde el primero trabajado tras un día libre
+	Different hours each day	Horas distintas cada día
+	A mailbox is given the earliest start and the latest end	A un buzón se le da el inicio más temprano y el final más tardío
 	Write message	Escribir mensaje
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Sus citas de los días elegidos van en un archivo de calendario, en un mensaje nuevo que usted dirige y envía.
 	Your own	Suyo

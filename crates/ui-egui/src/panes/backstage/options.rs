@@ -19,6 +19,7 @@ mod scam;
 mod teams;
 mod webex;
 mod webex_rooms;
+mod work_days;
 mod work_hours;
 
 pub(super) use agents::log as agents_log;

@@ -19,7 +19,10 @@ impl Session {
         days: Vec<(i64, Vec<Vec<print::Run>>)>,
         on: &dyn Fn(i64) -> (Vec<&'a AgendaItem>, usize),
     ) -> print::Block {
-        let (start, end) = self.prefs.calendar_look.work_hours();
+        let (start, end) = {
+            let w = self.work_summary();
+            (w.start, w.end)
+        };
         let (mut first, mut last) = (u32::from(start) / 60, u32::from(end).div_ceil(60));
         let mut out = Vec::new();
         for (d, heading) in days {

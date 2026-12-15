@@ -2768,6 +2768,10 @@ presence	Offline	오프라인
 	Type the days as YYYY-MM-DD	날짜를 YYYY-MM-DD 형식으로 입력하세요
 	Whose	소유자
 	Working hours	근무 시간
+	Work days	근무일
+	The work week shows these days alone, from the first one worked after a day off	근무 주에는 이 요일만 표시되며, 휴일 다음의 첫 근무일부터 시작합니다
+	Different hours each day	요일마다 다른 시간
+	A mailbox is given the earliest start and the latest end	사서함에는 가장 이른 시작 시간과 가장 늦은 종료 시간이 전달됩니다
 	Write message	메시지 작성
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	고른 날의 약속이 일정 파일로 새 메시지에 담깁니다. 받는 사람을 넣고 보내는 것은 직접 하세요.
 	Your own	내 일정

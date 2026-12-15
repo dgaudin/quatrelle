@@ -10,7 +10,8 @@ impl Session {
         self.cal_day.unwrap_or_else(|| quatrelle_model::dates::today(&self.clock))
     }
 
-    /// The local days on screen: a day, the working days or the whole week (Monday first), seven
+    /// The local days on screen: a day, the work week (from its first worked day to its last: `cal_day_list` has those
+    /// alone) or the whole week (Monday first), seven
     /// days from the one shown, or the weeks of the month.
     pub fn cal_days(&self) -> (i64, i64) {
         let d = self.cal_day();
@@ -18,7 +19,11 @@ impl Session {
         match self.cal_mode {
             CalMode::Day | CalMode::Schedule => (d, d + 1),
             CalMode::SevenDays => (d, d + 7),
-            CalMode::WorkWeek => (monday(d), monday(d) + 5),
+            CalMode::WorkWeek => match self.work_week_days()[..] {
+                [first, .., last] => (first, last + 1),
+                [only] => (only, only + 1),
+                [] => (monday(d), monday(d) + 5),
+            },
             CalMode::Week => (monday(d), monday(d) + 7),
             CalMode::Month => {
                 let (y, m, _) = civil_from_days(d);

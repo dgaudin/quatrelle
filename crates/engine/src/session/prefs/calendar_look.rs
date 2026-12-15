@@ -3,8 +3,11 @@
 //! How the calendar's Day and Week views are drawn (Calendar › View): the time scale, the whole
 //! day or only the working hours, the tasks due listed under each day; and the working hours
 //! themselves (File › Options › Calendar). The arrangement shown (Day… Schedule view) and the
-//! calendar group the Schedule view opened are kept too. The settings file may say anything:
+//! calendar group the Schedule view opened are kept too (the days worked and each day's own hours
+//! are in `work_time.rs`). The settings file may say anything:
 //! what isn't one of the choices reads as the choice at first.
+
+use quatrelle_model::pim::work_hours::MONDAY_TO_FRIDAY;
 
 use super::*;
 
@@ -30,6 +33,13 @@ pub struct CalendarLook {
     /// When the working day starts and ends, in minutes from local midnight.
     pub work_start: u16,
     pub work_end: u16,
+    /// The days worked, a bit each (0 Monday … 6 Sunday); none, or one that isn't a day: Monday
+    /// to Friday ([`CalendarLook::work_days`]).
+    pub work_days: u8,
+    /// Hours of each weekday's own (0 Monday … 6 Sunday), when they differ from day to day; none:
+    /// the working hours, every day worked ([`CalendarLook::own_hours`]).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub day_hours: BTreeMap<u8, DayHours>,
     /// The tasks and the flagged mail due on a day listed under it (Outlook's Daily Task List).
     pub daily_tasks: bool,
     /// The arrangement shown ([`crate::CalMode::code`]); empty, or not one: a week.
@@ -50,6 +60,8 @@ impl Default for CalendarLook {
             working_hours_only: false,
             work_start: WORK_HOURS.0,
             work_end: WORK_HOURS.1,
+            work_days: MONDAY_TO_FRIDAY,
+            day_hours: BTreeMap::new(),
             daily_tasks: false,
             mode: String::new(),
             schedule_account: String::new(),

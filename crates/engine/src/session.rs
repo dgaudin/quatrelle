@@ -71,7 +71,7 @@ pub use opening::{
 };
 pub use organize::{RulesScope, junk, quick_steps, search_folders};
 pub use prefs::{
-    AGENTS_ALWAYS_MAX, CalendarLook, CtrlEnter, LIST_COLUMNS, ListLayout, Look, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, OwnView,
+    AGENTS_ALWAYS_MAX, CalendarLook, CtrlEnter, DayHours, LIST_COLUMNS, ListLayout, Look, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, OwnView,
     PEOPLE_COLUMNS_AT_FIRST, PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs, QuatrelleView, READING_ZOOM, RECENT_EMOJI, ReadInPane,
     ReadingPane, SavedViews, SenderAddresses, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX,
     ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom,

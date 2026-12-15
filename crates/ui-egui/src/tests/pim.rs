@@ -11,7 +11,7 @@ mod calendar_groups;
 pub(super) mod calendar_hours;
 mod calendar_list_menu;
 mod calendar_look;
-mod calendar_menu;
+pub(super) mod calendar_menu;
 mod calendar_removed;
 mod calendar_selection;
 mod contact_card;

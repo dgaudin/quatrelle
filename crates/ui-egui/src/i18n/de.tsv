@@ -2769,6 +2769,10 @@ presence	Offline	Offline
 	Type the days as YYYY-MM-DD	Geben Sie die Tage als YYYY-MM-DD ein
 	Whose	Wem gehört er
 	Working hours	Arbeitszeit
+	Work days	Arbeitstage
+	The work week shows these days alone, from the first one worked after a day off	Die Arbeitswoche zeigt nur diese Tage, ab dem ersten nach einem freien Tag
+	Different hours each day	Unterschiedliche Zeiten an jedem Tag
+	A mailbox is given the earliest start and the latest end	Ein Postfach erhält den frühesten Beginn und das späteste Ende
 	Write message	Nachricht verfassen
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Ihre Termine an den gewählten Tagen kommen in eine Kalenderdatei, in einer neuen Nachricht, die Sie selbst adressieren und senden.
 	Your own	Ihr eigener

@@ -2768,6 +2768,10 @@ presence	Offline	Offline
 	Type the days as YYYY-MM-DD	Digite os dias como YYYY-MM-DD
 	Whose	De quem
 	Working hours	Horário de trabalho
+	Work days	Dias de trabalho
+	The work week shows these days alone, from the first one worked after a day off	A semana de trabalho mostra só esses dias, a partir do primeiro trabalhado após um dia de folga
+	Different hours each day	Horários diferentes a cada dia
+	A mailbox is given the earliest start and the latest end	Uma caixa de correio recebe o início mais cedo e o fim mais tarde
 	Write message	Escrever mensagem
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Seus compromissos nos dias escolhidos vão em um arquivo de calendário, em uma nova mensagem que você endereça e envia.
 	Your own	Seu

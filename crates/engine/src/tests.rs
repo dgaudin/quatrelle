@@ -11,15 +11,15 @@ use crate::session::{ListFilter, Row, SearchScope, View};
 use crate::{CmdError, Session, sample};
 use quatrelle_model::{EmailAddress, MessageKey, Summary};
 
-const NOW: i64 = 1_791_979_200;
+pub(crate) const NOW: i64 = 1_791_979_200;
 
-fn temp(name: &str) -> Store {
+pub(crate) fn temp(name: &str) -> Store {
     let dir = std::env::temp_dir().join(format!("quatrelle-engine-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     Store::open(dir).unwrap()
 }
 
-fn sample_session(name: &str) -> Session {
+pub(crate) fn sample_session(name: &str) -> Session {
     let store = temp(name);
     assert!(sample::seed_if_empty(&store, NOW).unwrap());
     assert!(!sample::seed_if_empty(&store, NOW).unwrap());
@@ -28,7 +28,7 @@ fn sample_session(name: &str) -> Session {
     s
 }
 
-fn done(s: Session) {
+pub(crate) fn done(s: Session) {
     if let Some(st) = &s.store {
         let _ = std::fs::remove_dir_all(st.root());
     }

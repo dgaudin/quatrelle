@@ -2768,6 +2768,10 @@ presence	Offline	Offline
 	Type the days as YYYY-MM-DD	Scrivi i giorni come YYYY-MM-DD
 	Whose	Di chi
 	Working hours	Orario di lavoro
+	Work days	Giorni lavorativi
+	The work week shows these days alone, from the first one worked after a day off	La settimana lavorativa mostra solo questi giorni, a partire dal primo lavorato dopo un giorno libero
+	Different hours each day	Orari diversi ogni giorno
+	A mailbox is given the earliest start and the latest end	A una casella vengono dati l'inizio più presto e la fine più tarda
 	Write message	Scrivi messaggio
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	I tuoi appuntamenti nei giorni scelti vanno in un file di calendario, in un nuovo messaggio che indirizzi e invii tu.
 	Your own	Tuo

@@ -2772,6 +2772,10 @@ presence	Offline	離線
 	Type the days as YYYY-MM-DD	請按 YYYY-MM-DD 輸入日期
 	Whose	歸屬
 	Working hours	工作時間
+	Work days	工作日
+	The work week shows these days alone, from the first one worked after a day off	工作週只顯示這些日子，從休息日後的第一個工作日開始
+	Different hours each day	每天不同的工作時間
+	A mailbox is given the earliest start and the latest end	信箱會得到最早的開始時間和最晚的結束時間
 	Write message	撰寫郵件
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	所選日期的約會將放入一個行事曆檔案，附在新郵件中，由你填寫收件者並傳送。
 	Your own	你自己的

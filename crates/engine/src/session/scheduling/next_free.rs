@@ -12,6 +12,7 @@
 //! came): it never asks per time it tries, and reads only what's kept.
 
 use quatrelle_model::ical::ShowAs;
+use quatrelle_model::pim::work_hours::merged;
 
 use crate::AgendaItem;
 
@@ -115,10 +116,14 @@ impl Session {
                 .map(|it| (it.start, it.end.max(it.start + 1))),
         );
         let taken = merged(taken);
-        let (work_from, work_to) = self.prefs.calendar_look.work_hours();
-        let (work_from, work_to) = (i64::from(work_from) * 60, i64::from(work_to) * 60);
-        // A meeting longer than the working day can't fit in one: any time of any day.
-        let whole_days = length > work_to - work_from;
+        let work = self.work_time();
+        let hours = |day: i64| {
+            let (from, to) = self.day_hours(u32::try_from((day + 3).rem_euclid(7)).unwrap_or(0));
+            (i64::from(from) * 60, i64::from(to) * 60)
+        };
+        // A meeting longer than the longest working day can't fit in one: any time of any day.
+        let longest = self.work_periods().iter().map(|p| i64::from(p.end) - i64::from(p.start)).max().unwrap_or(0) * 60;
+        let whole_days = length > longest;
         let first_day = self.clock.local_day(lo);
         for day in first_day..first_day.saturating_add(NEXT_FREE_DAYS + 1) {
             let midnight = self.clock.midnight(day);
@@ -127,7 +132,8 @@ impl Session {
             }
             let (open, close) = if whole_days {
                 (midnight, self.clock.midnight(day + 1))
-            } else if (day + 3).rem_euclid(7) < 5 {
+            } else if work.works(day) {
+                let (work_from, work_to) = hours(day);
                 (self.clock.utc(day * 86_400 + work_from), self.clock.utc(day * 86_400 + work_to))
             } else {
                 continue;
@@ -154,18 +160,4 @@ impl Session {
         let up = local.saturating_add(STEP - 1).div_euclid(STEP).saturating_mul(STEP);
         t.saturating_add(up - local)
     }
-}
-
-/// Stretches merged where they meet or overlap, in order.
-fn merged(mut spans: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
-    spans.retain(|(a, b)| b > a);
-    spans.sort_unstable();
-    let mut out: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
-    for (a, b) in spans {
-        match out.last_mut() {
-            Some(last) if a <= last.1 => last.1 = last.1.max(b),
-            _ => out.push((a, b)),
-        }
-    }
-    out
 }

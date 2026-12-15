@@ -2770,6 +2770,10 @@ presence	Offline	Не в сети
 	Type the days as YYYY-MM-DD	Введите дни в виде YYYY-MM-DD
 	Whose	Чей
 	Working hours	Рабочие часы
+	Work days	Рабочие дни
+	The work week shows these days alone, from the first one worked after a day off	Рабочая неделя показывает только эти дни, начиная с первого рабочего после выходного
+	Different hours each day	Разные часы в каждый день
+	A mailbox is given the earliest start and the latest end	Почтовому ящику передаются самое раннее начало и самое позднее окончание
 	Write message	Написать сообщение
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Ваши встречи за выбранные дни попадут в файл календаря в новом сообщении, которое вы сами адресуете и отправите.
 	Your own	Ваш собственный

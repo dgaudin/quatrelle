@@ -34,6 +34,7 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
                 );
             });
         }
+        super::work_days::work_days(ui, s, &t, acts);
         super::work_hours::work_hours(ui, s, &t, acts);
         super::webex_rooms::webex_rooms(ui, s, &t, acts);
     });

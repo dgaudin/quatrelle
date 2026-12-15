@@ -23,6 +23,7 @@ pub mod talk;
 pub mod task_lists;
 pub mod tasks;
 pub mod teams;
+pub mod work_hours;
 
 pub use books::{BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, is_local_book};
 pub use groups::FoundGroup;

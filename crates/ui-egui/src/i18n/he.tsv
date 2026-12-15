@@ -2766,6 +2766,10 @@ presence	Offline	לא מחובר
 	Type the days as YYYY-MM-DD	הקלד את הימים בתבנית YYYY-MM-DD
 	Whose	של מי
 	Working hours	שעות עבודה
+	Work days	ימי עבודה
+	The work week shows these days alone, from the first one worked after a day off	שבוע העבודה מציג רק את הימים האלה, החל מהראשון שעובדים בו אחרי יום חופש
+	Different hours each day	שעות שונות בכל יום
+	A mailbox is given the earliest start and the latest end	תיבת דואר מקבלת את תחילת העבודה המוקדמת ביותר ואת הסיום המאוחר ביותר
 	Write message	כתוב הודעה
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	הפגישות שלך בימים שנבחרו נכנסות לקובץ לוח שנה, בהודעה חדשה שאתה ממען ושולח.
 	Your own	שלך

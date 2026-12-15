@@ -2769,6 +2769,10 @@ presence	Offline	Hors ligne
 	Type the days as YYYY-MM-DD	Tapez les jours sous la forme YYYY-MM-DD
 	Whose	À qui
 	Working hours	Heures de travail
+	Work days	Jours de travail
+	The work week shows these days alone, from the first one worked after a day off	La semaine de travail montre ces jours seuls, à partir du premier travaillé après un jour de repos
+	Different hours each day	Heures différentes chaque jour
+	A mailbox is given the earliest start and the latest end	Une boîte reçoit le début le plus tôt et la fin la plus tardive
 	Write message	Écrire le message
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Vos rendez-vous des jours choisis vont dans un fichier de calendrier, sur un nouveau message que vous adressez et envoyez vous-même.
 	Your own	À vous
