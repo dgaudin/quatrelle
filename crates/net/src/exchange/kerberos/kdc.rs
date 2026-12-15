@@ -35,7 +35,7 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 /// one byte at a time can't hold it past this.
 const EXCHANGE_DEADLINE: Duration = Duration::from_secs(15);
 /// One `send` (all the confirmed controllers tried in turn) has an absolute cap on top.
-const SEND_DEADLINE: Duration = Duration::from_secs(30);
+pub(super) const SEND_DEADLINE: Duration = Duration::from_secs(30);
 
 /// The TGS-REQ's application tag, 12 (`0x6c`); an AS-REQ's is 10 (`0x6a`).
 const TGS_REQ_TAG: u8 = 0x6c;
@@ -182,16 +182,7 @@ impl KdcClient {
                 Ok(0) => return Err(to("closed before answering")),
                 Ok(k) => got += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => {
-                    // A controller that read the request and then said nothing before the
-                    // timeout is let go: the next one may be tried (within the send's
-                    // deadline). One that closed on us may have processed it, so `wrote`
-                    // stays set.
-                    if got == 0 && timed_out(&e) {
-                        *wrote = false;
-                    }
-                    return Err(failed(&e, wait < io_timeout));
-                }
+                Err(e) => return Err(failed(&e, wait < io_timeout)),
             }
         }
         let n = u32::from_be_bytes(prefix) as usize;
@@ -270,10 +261,13 @@ impl NetworkClient for KdcClient {
                 }
                 Err(e) => {
                     last = Some(e);
-                    // The request was written whole: this controller may have processed it
-                    // (the answer was lost, or it timed out) — the next one is not tried, so a
-                    // request is never sent to two controllers.
-                    if wrote {
+                    // A TGS-REQ written whole may go to the next controller when this one never
+                    // answered it (as Windows and MIT do): it carries a ticket, not a proof of
+                    // the password, and counts for no lockout. An AS-REQ written whole is never
+                    // sent to a second controller: it carries the pre-authentication, the
+                    // controller may have processed it, and each failed one counts toward
+                    // locking the account.
+                    if wrote && !from_tgs {
                         break;
                     }
                 }
@@ -733,10 +727,10 @@ mod tour3_tests {
         assert!(format!("{e}").contains("ran out of time"), "{e}");
     }
 
-    /// M1 (low): a first controller that reads the request then says nothing is let go at the
-    /// timeout, and the next one is tried within the send's deadline.
-    #[test]
-    fn a_controller_silent_after_the_request_lets_the_next_one_answer() {
+    /// Two controllers: the first reads the request then says nothing; the second answers by
+    /// echoing the request and counts its connections. What `send` of a request with this tag
+    /// gives, and how many requests the second one saw.
+    fn first_silent_second_answers(tag: u8) -> (sspi::Result<Vec<u8>>, usize) {
         use std::io::{Read, Write};
         let l1 = TcpListener::bind("127.0.0.1:0").unwrap();
         let p1 = l1.local_addr().unwrap().port();
@@ -752,6 +746,8 @@ mod tour3_tests {
         });
         let l2 = TcpListener::bind("127.0.0.1:0").unwrap();
         let p2 = l2.local_addr().unwrap().port();
+        let seen2 = Arc::new(StdMutex::new(0usize));
+        let counted = seen2.clone();
         std::thread::spawn(move || {
             for s in l2.incoming().flatten() {
                 let mut s = s;
@@ -759,6 +755,7 @@ mod tour3_tests {
                 if s.read_exact(&mut prefix).is_ok() {
                     let mut body = vec![0u8; u32::from_be_bytes(prefix) as usize];
                     if s.read_exact(&mut body).is_ok() {
+                        *counted.lock().unwrap() += 1;
                         let _ = s.write_all(&prefix);
                         let _ = s.write_all(&body);
                     }
@@ -767,9 +764,30 @@ mod tour3_tests {
         });
         let c = KdcClient::new(vec![("127.0.0.1".to_string(), p1), ("127.0.0.1".to_string(), p2)])
             .with_timeouts(Duration::from_millis(500), Duration::from_millis(400));
-        let answer = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[0x6a, 1, 2, 3])).expect("the second controller answered");
-        assert_eq!(answer.get(4..), Some(&[0x6a, 1, 2, 3][..]));
-        assert!(c.seen().reached);
+        let answer = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[tag, 1, 2, 3]));
+        let reached = c.seen().reached;
+        assert_eq!(answer.is_ok(), reached);
+        let n = *seen2.lock().unwrap();
+        (answer, n)
+    }
+
+    /// N3: a TGS-REQ the first controller never answered goes to the next one (it carries a
+    /// ticket, not a proof of the password).
+    #[test]
+    fn a_tgs_request_the_first_controller_never_answered_goes_to_the_next_one() {
+        let (answer, seen2) = first_silent_second_answers(TGS_REQ_TAG);
+        let answer = answer.expect("the second controller answered");
+        assert_eq!(answer.get(4..), Some(&[TGS_REQ_TAG, 1, 2, 3][..]));
+        assert_eq!(seen2, 1);
+    }
+
+    /// N3: an AS-REQ (it carries the pre-authentication) written to one controller is never sent
+    /// to a second, answered or not.
+    #[test]
+    fn an_as_request_written_to_a_silent_controller_never_goes_to_the_next_one() {
+        let (answer, seen2) = first_silent_second_answers(0x6a);
+        assert!(answer.is_err());
+        assert_eq!(seen2, 0, "the second controller never saw the AS-REQ");
     }
 
     /// A wait cut by the absolute deadline, not by the I/O timeout, says the exchange ran out

@@ -780,7 +780,8 @@ pub use super::ews_pim::mailtips::mail_tips_read;
 #[cfg(test)]
 pub(crate) use autodiscover::TEST_BASES;
 use autodiscover::{
-    alternative_mailboxes, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp, autodiscover_urls, address_domain, clean_name,
+    address_domain, alternative_mailboxes, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp, autodiscover_urls,
+    clean_name,
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as, autodiscover_bearer, autodiscover_kerberos, kerberos_proposal};
 pub(crate) use changes::exchange_subject;

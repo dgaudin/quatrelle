@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// How long a controller that didn't answer is left alone.
@@ -126,6 +126,65 @@ fn note_refusal(name: &str, password: &str, ntlm: bool, now: Instant) {
     evict_if_over(&mut g);
 }
 
+/// One identity's sign-in lock: whether an exchange of its own is under way.
+#[derive(Default)]
+struct Slot {
+    busy: Mutex<bool>,
+    freed: Condvar,
+}
+
+fn slots() -> &'static Mutex<BTreeMap<String, Arc<Slot>>> {
+    static SLOTS: OnceLock<Mutex<BTreeMap<String, Arc<Slot>>>> = OnceLock::new();
+    SLOTS.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+
+/// The hold on one identity's sign-in, released when dropped.
+pub(super) struct SignIn {
+    held: Option<(String, Arc<Slot>)>,
+}
+
+impl Drop for SignIn {
+    fn drop(&mut self) {
+        let Some((name, slot)) = self.held.take() else { return };
+        *slot.busy.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
+        slot.freed.notify_one();
+        // Nobody else holds or waits on the slot (the map's reference and this one): it goes.
+        let mut map = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if Arc::strong_count(&slot) <= 2 {
+            map.remove(&name);
+        }
+    }
+}
+
+/// Takes the sign-in lock of this name for the whole process: two clients of the same identity
+/// (the requests', Autodiscover's, the notifications') never send their AS-REQ at the same time,
+/// so the second waits for the first, then reads the guard ([`refused`]) before sending. The
+/// wait is at most `wait`; `None` when it ran out (nothing is to be sent then). A lock poisoned
+/// by a panic is taken over. Past [`MAX`] identities waiting at once the lock isn't taken (the
+/// table stays bounded) and the caller goes on without it.
+pub(super) fn sign_in(name: &str, wait: Duration) -> Option<SignIn> {
+    let until = Instant::now() + wait;
+    let slot = {
+        let mut map = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match map.get(name) {
+            Some(s) => s.clone(),
+            None if map.len() >= MAX => return Some(SignIn { held: None }),
+            None => map.entry(name.to_string()).or_default().clone(),
+        }
+    };
+    let mut busy = slot.busy.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    while *busy {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        busy = slot.freed.wait_timeout(busy, left).unwrap_or_else(std::sync::PoisonError::into_inner).0;
+    }
+    *busy = true;
+    drop(busy);
+    Some(SignIn { held: Some((name.to_string(), slot)) })
+}
+
 /// Past [`MAX`] entries, the oldest-written one goes — never the one just written.
 fn evict_if_over(g: &mut Guard) {
     if g.entries.len() > MAX {
@@ -209,6 +268,17 @@ mod tests {
         refuse("guard-unit-9@EXAMPLE.ORG", "b");
         assert!(refused_at("guard-unit-9@EXAMPLE.ORG", "a", t0 + Duration::from_secs(60)));
         assert!(refused_at("guard-unit-9@EXAMPLE.ORG", "b", late));
+    }
+
+    #[test]
+    fn the_sign_in_lock_waits_its_turn_times_out_and_leaves_nothing_behind() {
+        let name = "guard-lock-1@EXAMPLE.ORG";
+        let first = sign_in(name, Duration::from_millis(50)).expect("the first takes it");
+        assert!(sign_in(name, Duration::from_millis(50)).is_none(), "the second runs out of time without it");
+        assert!(sign_in("guard-lock-2@EXAMPLE.ORG", Duration::from_millis(50)).is_some(), "another name is free");
+        drop(first);
+        assert!(sign_in(name, Duration::from_millis(50)).is_some(), "free again once let go");
+        assert!(!slots().lock().unwrap().contains_key(name), "an idle lock is not kept");
     }
 
     #[test]

@@ -14,7 +14,8 @@ use sspi::{
     Negotiate, NegotiateConfig, SecurityBuffer, SecurityStatus, Sspi, SspiImpl, Username,
 };
 
-use super::kdc::KdcClient;
+use super::guard;
+use super::kdc::{KdcClient, SEND_DEADLINE};
 use crate::NetError;
 
 /// The computer name given to `sspi`; fabricated, it is only in the AS-REQ's cname-adjacent fields.
@@ -146,6 +147,25 @@ impl KerberosContext {
             },
             Err(e) => Err(self.failure_with(kdc, e)),
         }
+    }
+
+    /// [`KerberosContext::first_token`] as the account's clients make it: the identity's sign-in
+    /// lock is held for the whole exchange ([`guard::sign_in`]), so two clients of the same name
+    /// never send their AS-REQ at once. The second waits for the first (at most
+    /// [`SEND_DEADLINE`]; past that, nothing is sent), then reads the guard before sending — and
+    /// the first notes a refusal to the guard before letting go, so the second sees it.
+    pub fn first_token_signed(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
+        let Some(_signing) = guard::sign_in(&self.name, SEND_DEADLINE) else {
+            return Err(KerberosFailure::Problem(KerberosProblem::NoKdc));
+        };
+        if guard::refused(&self.name, &self.password) {
+            return Err(KerberosFailure::PasswordRefused);
+        }
+        let outcome = self.first_token(kdc, bindings);
+        if matches!(outcome, Err(KerberosFailure::PasswordRefused)) {
+            guard::refuse(&self.name, &self.password);
+        }
+        outcome
     }
 
     /// The server's token (`WWW-Authenticate: Negotiate …` of the answer) checked: the AP-REP.
@@ -346,6 +366,72 @@ mod tests {
         let ap_rep_other = server_accept(&other.service_key(), &token2).expect("an AP-REP");
         assert!(ctx.finish(&ap_rep_other, &c).is_err(), "another service's AP-REP is refused");
         let _ = token;
+    }
+
+    /// A TCP relay to `port` that holds each connection for `delay` before forwarding: a KDC
+    /// that is slow to answer.
+    fn slow_relay(port: u16, delay: Duration) -> u16 {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for client in l.incoming().flatten() {
+                std::thread::spawn(move || {
+                    std::thread::sleep(delay);
+                    let Ok(server) = std::net::TcpStream::connect(("127.0.0.1", port)) else { return };
+                    let (mut c_in, mut s_in) = (client, server);
+                    let (Ok(mut c_out), Ok(mut s_out)) = (c_in.try_clone(), s_in.try_clone()) else { return };
+                    std::thread::spawn(move || {
+                        let mut buf = [0u8; 4096];
+                        while let Ok(n) = c_in.read(&mut buf) {
+                            if n == 0 || s_out.write_all(&buf[..n]).is_err() {
+                                break;
+                            }
+                        }
+                    });
+                    let mut buf = [0u8; 4096];
+                    while let Ok(n) = s_in.read(&mut buf) {
+                        if n == 0 || c_out.write_all(&buf[..n]).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        at
+    }
+
+    /// N3: two clients of the same identity, a wrong password, a slow KDC: the KDC sees the
+    /// AS-REQs of one sign-in only, and both fail with a refusal (the second never sends).
+    #[test]
+    fn two_clients_of_one_identity_do_not_send_their_as_request_together() {
+        let wrong = "a wrong password, fabricated for this test";
+        let one = |password: &str| {
+            let kdc = FakeKdc::start(KdcMode::Normal);
+            let (c, mut ctx) = context(&kdc, password);
+            let r = ctx.first_token_signed(&c, None);
+            assert!(matches!(r, Err(KerberosFailure::PasswordRefused)), "{r:?}");
+            kdc.as_requests()
+        };
+        // What one sign-in costs the KDC, alone (a password of its own, so the guard is clean).
+        let alone = one("another wrong password, fabricated for this test");
+        assert!(alone >= 1);
+        let kdc = FakeKdc::start(KdcMode::Normal);
+        let relay = slow_relay(kdc.port(), Duration::from_millis(400));
+        let both: Vec<_> = (0..2)
+            .map(|_| {
+                std::thread::spawn(move || {
+                    let c = KdcClient::new(vec![("127.0.0.1".to_string(), relay)]).with_timeouts(Duration::from_secs(3), Duration::from_secs(5));
+                    let mut ctx = KerberosContext::new("ana@EXAMPLE.ORG", wrong, HOST, &c).expect("a context");
+                    ctx.first_token_signed(&c, None)
+                })
+            })
+            .collect();
+        for t in both {
+            let r = t.join().expect("no panic");
+            assert!(matches!(r, Err(KerberosFailure::PasswordRefused)), "{r:?}");
+        }
+        assert_eq!(kdc.as_requests(), alone, "the KDC saw one sign-in's requests, not two");
     }
 
     #[test]

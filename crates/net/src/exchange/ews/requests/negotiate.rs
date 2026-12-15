@@ -176,7 +176,7 @@ impl Client {
         let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
         let kdc = KdcClient::new(kdcs);
         let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
-        let token = match ctx.first_token(&kdc, binding.as_deref()) {
+        let token = match ctx.first_token_signed(&kdc, binding.as_deref()) {
             Ok(t) => t,
             Err(f) => {
                 kerberos::wipe(&kdc);
@@ -272,7 +272,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
     let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
-    let token = ctx.first_token(&kdc, binding.as_deref()).map_err(|f| {
+    let token = ctx.first_token_signed(&kdc, binding.as_deref()).map_err(|f| {
         kerberos::wipe(&kdc);
         note_and_error(&name, &c.password, f)
     })?;
