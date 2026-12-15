@@ -4,19 +4,32 @@
 //! token always plain (it goes into a path), the counts within their caps, the dates within the
 //! calendar, and a name on one line. A status is read as bounded text, never on a guest and never
 //! on a room that isn't of two; the user's own status and the ready-made messages the same, the
-//! latter at most fifty with plain ids.
+//! latter at most fifty with plain ids and a clear time within 400 days; a message, an icon and a
+//! name never hold a control or an invisible character, and a participant's id stays within its cap.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::pim::talk::{MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token};
-use quatrelle_model::pim::teams::{ChatKind, Sender};
+use quatrelle_model::pim::talk::{
+    CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token,
+};
+use quatrelle_model::pim::teams::{ChatKind, Sender, is_invisible};
 use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, reactors_of, rooms_of};
+
+/// The longest id of a participant or a sender kept.
+const MAX_ID: usize = 2_048;
+
+/// A text without a control or an invisible character.
+fn plain(text: &str) -> bool {
+    !text.chars().any(|c| c.is_control() || is_invisible(c))
+}
 
 /// A status within its bounds: a message and an icon cut, a time inside the calendar.
 fn bounded(s: &TalkStatus) -> bool {
     s.message.chars().count() <= STATUS_TEXT
         && s.icon.chars().count() <= STATUS_ICON
-        && !s.message.chars().chain(s.icon.chars()).any(char::is_control)
+        && plain(&s.message)
+        && plain(&s.icon)
+        && !s.icon.chars().any(char::is_whitespace)
         && (0..=253_402_300_799).contains(&s.clear_at)
 }
 
@@ -26,7 +39,7 @@ fuzz_target!(|data: &[u8]| {
         for r in &rooms {
             assert!(valid_token(&r.token), "{:?}", r.token);
             assert!((0..=253_402_300_799).contains(&r.last_activity) && r.last_read >= 0);
-            assert!(!r.name.chars().any(|c| c.is_control() || c == '\n'), "{:?}", r.name);
+            assert!(plain(&r.name), "{:?}", r.name);
             // Only a room of two says a status, and what it says is bounded.
             assert!(r.status.is_none() || r.kind == ChatKind::OneOnOne);
             assert!(r.status.as_ref().is_none_or(bounded));
@@ -38,8 +51,10 @@ fuzz_target!(|data: &[u8]| {
             // A guest, a federated user or an app has no status.
             assert!(p.status.is_none() || matches!(p.who, Sender::User { .. }));
             assert!(p.status.as_ref().is_none_or(bounded));
-            if let Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } | Sender::App { id, name } = &p.who {
-                assert!(!id.is_empty() && !name.chars().any(|c| c.is_control() || c == '\n'), "{name:?}");
+            if let Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } | Sender::App { id, name } = &p.who
+            {
+                assert!(!id.is_empty() && id.chars().count() <= MAX_ID && !id.chars().any(char::is_control), "{id:?}");
+                assert!(plain(name), "{name:?}");
             }
         }
     }
@@ -50,8 +65,12 @@ fuzz_target!(|data: &[u8]| {
         assert!(list.len() <= MAX_PREDEFINED);
         for p in &list {
             assert!(Predefined::valid_id(&p.id), "{:?}", p.id);
-            assert!(!p.message.is_empty() && !p.message.chars().chain(p.icon.chars()).any(char::is_control));
+            assert!(!p.message.is_empty() && plain(&p.message) && plain(&p.icon));
             assert!(p.message.chars().count() <= STATUS_TEXT && p.icon.chars().count() <= STATUS_ICON);
+            // A time to clear after is never zero minutes nor more than the farthest.
+            if let ClearAfter::Minutes(m) = p.clear {
+                assert!(m > 0 && i64::from(m) * 60 <= CLEAR_MAX_SECS, "{m}");
+            }
         }
     }
     for token in ["abc123", "../x"] {

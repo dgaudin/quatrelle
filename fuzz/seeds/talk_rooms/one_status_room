@@ -1,0 +1,1 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[{"id":9,"token":"duo123","type":1,"name":"bob","displayName":"Bob","lastActivity":1765400000,"lastReadMessage":12,"unreadMessages":0,"participantCount":2,"status":"dnd","statusIcon":"📅","statusMessage":"In a meeting","statusClearAt":1765403600,"readOnly":0,"notificationLevel":1}]}}
