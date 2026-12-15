@@ -102,6 +102,13 @@ fn a_calendar_goes_by_mail_in_a_file_without_guests() {
     s.run("calendar.sendByMail", &json!({"account": "sample", "calendar": crate::sample::STUDIO_CALENDAR, "from": ymd(today), "to": ymd(today + 1)}))
         .unwrap();
     assert_eq!(attached(&s).0, "Studio.ics");
+    // A name with slashes isn't a path: they stay, as `_` (issue #468).
+    for c in s.pim_mut("sample").calendars.iter_mut().filter(|c| c.id == crate::sample::STUDIO_CALENDAR) {
+        c.name = "Studio 2026/27".into();
+    }
+    s.run("calendar.sendByMail", &json!({"account": "sample", "calendar": crate::sample::STUDIO_CALENDAR, "from": ymd(today), "to": ymd(today + 1)}))
+        .unwrap();
+    assert_eq!(attached(&s).0, "Studio 2026_27.ics");
     done(s);
 }
 

@@ -123,7 +123,8 @@ impl MailApp {
             PrintWhat::Task(uid) => (s.task_ref(uid).map(|t| t.task.subject.clone()).unwrap_or_default(), "task.exportPdf", json!({"uid": uid})),
             PrintWhat::Form { name, id, params } => (name.clone(), *id, params.clone()),
         };
-        let name = quatrelle_engine::mime::sanitize_filename(if name.trim().is_empty() { "Quatrelle" } else { &name });
+        // A title isn't a path: its slashes stay, as `_` (issue #468).
+        let name = quatrelle_engine::mime::title_filename(if name.trim().is_empty() { "Quatrelle" } else { &name });
         (name.chars().take(80).collect(), id, params)
     }
 

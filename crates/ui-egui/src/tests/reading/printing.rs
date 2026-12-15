@@ -437,6 +437,19 @@ fn an_open_form_prints_what_it_holds() {
         assert!(text.contains("(Plan the garden)") && text.contains("(Room 4)"), "{text}");
     }
     assert_eq!(a.session.agenda(NOW - 86_400 * 30, NOW + 86_400 * 30).len(), before, "nothing saved");
+    // A title with slashes isn't a path: they stay, as `_` (issue #468), for a form as for a task.
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let made = a.session.run("task.create", &json!({"subject": "Budget 2026/27"})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let form = crate::PrintWhat::Form { name: "Plan 2026/27".into(), id: "event.exportPdf", params: f.params() };
+    for what in [form, crate::PrintWhat::Task(uid)] {
+        asked.borrow_mut().answer = Some(PrintOutcome::Sent);
+        frame(&ctx, &mut a, vec![]);
+        a.act(crate::Action::PrintItem(what));
+    }
+    let titles: Vec<String> = asked.borrow().printed.iter().skip(1).map(|p| p.0.clone()).collect();
+    assert_eq!(titles, ["Plan 2026_27", "Budget 2026_27"]);
     let _ = std::fs::remove_dir_all(dir);
 }
 

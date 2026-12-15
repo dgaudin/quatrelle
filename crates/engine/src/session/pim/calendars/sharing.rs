@@ -137,7 +137,8 @@ impl Session {
             return Err(CmdError::Failed("attachments are limited to 25 MB: choose fewer days".into()));
         }
         let name = if cal.id == LOCAL { String::new() } else { plain_name(&cal.name) };
-        let name = quatrelle_mime::sanitize_filename(&format!("{}.ics", if name.is_empty() { "Calendar" } else { name.as_str() }));
+        // A name isn't a path: its slashes stay, as `_` (issue #468).
+        let name = quatrelle_mime::title_filename(&format!("{}.ics", if name.is_empty() { "Calendar" } else { name.as_str() }));
         Ok((name, data, uids.len()))
     }
 
