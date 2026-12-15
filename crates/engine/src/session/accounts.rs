@@ -596,6 +596,12 @@ impl Session {
             for a in self.accounts.iter_mut().filter(|a| !a.is_local()) {
                 a.status = SyncStatus::Offline;
             }
+        } else {
+            // Back online: a Nextcloud check waiting is asked at the next tick.
+            let ids: Vec<String> = self.accounts.iter().map(|a| a.config.id.clone()).collect();
+            for id in ids {
+                self.nextcloud_check_now(&id);
+            }
         }
     }
 

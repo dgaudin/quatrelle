@@ -257,6 +257,29 @@ fn a_room_gone_closes_the_open_chat() {
     done(s);
 }
 
+/// A check of the server that fails for want of it (the network, a server busy or failing)
+/// leaves the conversations running, the one open open: it stopped them and closed it.
+#[test]
+fn a_check_failed_for_want_of_the_server_leaves_the_conversations_running() {
+    let mut s = started("talk-check-away");
+    open(&mut s, "r1");
+    s.take_jobs();
+    for error in [
+        NextcloudError::Network("no route to the server".into()),
+        NextcloudError::Busy { retry_after: Some(30) },
+        NextcloudError::Refused { status: 502, message: "Bad Gateway".into() },
+    ] {
+        s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(error.clone()), token_user: None });
+        assert!(talk_jobs(&mut s).is_empty(), "nothing stopped for {error:?}");
+    }
+    assert!(s.talk_chats.runs_for("sample"));
+    assert_eq!(s.talk_chats.open.as_deref(), Some(row_id("sample", "r1").as_str()));
+    // The sign-in refused still stops them (the copy kept).
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::SignIn), token_user: None });
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Stop { account: "sample".into(), forget: false }]);
+    done(s);
+}
+
 #[test]
 fn signing_out_of_nextcloud_stops_and_forgets() {
     let mut s = started("talk-chats-6");

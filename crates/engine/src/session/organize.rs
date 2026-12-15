@@ -267,6 +267,8 @@ impl Session {
         self.refresh_rooms_due();
         self.scam_tick();
         self.watch_tick();
+        // A Nextcloud check that failed for want of the server, asked again when due.
+        self.nextcloud_checks_due();
         // A task's message the lane found opens.
         self.task_message_found();
         // A new day moves the list's date headings (before the snoozes' early return).

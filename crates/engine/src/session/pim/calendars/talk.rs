@@ -19,6 +19,10 @@ const USER_MAX: usize = 255;
 pub const TALK_ASKS_MAX: usize = 16;
 /// The most updates of Talk meetings on their way at once.
 const TALK_UPDATES_MAX: usize = 64;
+/// How long a check that failed for want of the server waits to be asked again, the first time
+/// and at most (seconds): twice as long each time in between, as the mail's connection does.
+const CHECK_AGAIN_FIRST: i64 = 30;
+const CHECK_AGAIN_MAX: i64 = 15 * 60;
 
 /// What is known of an account's Nextcloud server and of its sign-in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -35,6 +39,28 @@ pub struct NextcloudAccount {
     /// The user's id on the server when the account's own access token (OpenID Connect) was
     /// accepted there: the account counts as signed in without an app password.
     pub token_user: Option<String>,
+    /// The check failed, and nothing it said is the user's to settle (the network, a server
+    /// busy, failing or in maintenance): when it is asked again (Unix seconds), and how many
+    /// times in a row it failed so.
+    pub check_again: Option<i64>,
+    pub check_failures: u32,
+}
+
+/// Whether a check failed for want of the server (the network, a server busy or failing), not
+/// because of what it said: what the server offered stays known, and a conversation running
+/// goes on.
+fn server_away(e: &NextcloudError) -> bool {
+    match e {
+        NextcloudError::Network(_) | NextcloudError::Busy { .. } => true,
+        NextcloudError::Refused { status, .. } => *status == 429 || *status >= 500,
+        _ => false,
+    }
+}
+
+/// Whether a failed check is asked again by itself: not when the sign-in was refused, which the
+/// user settles (signing in again asks it).
+fn check_again(e: &NextcloudError) -> bool {
+    !matches!(e, NextcloudError::SignIn | NextcloudError::PasswordRefused)
 }
 
 /// Every account's Nextcloud, by account id.
@@ -225,6 +251,41 @@ impl Session {
         Ok(ask)
     }
 
+    /// The checks waiting to be asked again whose time has come ([`NextcloudAccount::check_again`]);
+    /// none while working offline. A time past the longest wait is the clock set back: due.
+    pub(crate) fn nextcloud_checks_due(&mut self) {
+        if self.prefs.work_offline {
+            return;
+        }
+        let now = self.clock.now;
+        let due: Vec<AccountConfig> = self
+            .accounts
+            .iter()
+            .filter(|a| a.config.nextcloud.is_some())
+            .filter(|a| {
+                let at = self.nextcloud.accounts.get(&a.config.id).and_then(|n| n.check_again);
+                at.is_some_and(|t| t <= now || t > now.saturating_add(CHECK_AGAIN_MAX))
+            })
+            .map(|a| a.config.clone())
+            .collect();
+        for config in due {
+            if let Some(n) = self.nextcloud.accounts.get_mut(&config.id) {
+                n.check_again = None;
+            }
+            self.jobs.push(Job::NextcloudCheck { account: config });
+        }
+    }
+
+    /// The account came online, or work offline ended: a check waiting is asked now.
+    pub(in crate::session) fn nextcloud_check_now(&mut self, account: &str) {
+        let now = self.clock.now;
+        if let Some(n) = self.nextcloud.accounts.get_mut(account)
+            && n.check_again.is_some()
+        {
+            n.check_again = Some(now);
+        }
+    }
+
     /// Each account's Nextcloud server is asked what it offers as the session opens.
     pub(in crate::session) fn nextcloud_start(&mut self) {
         let with: Vec<AccountConfig> = self.accounts.iter().filter(|a| a.config.nextcloud.is_some()).map(|a| a.config.clone()).collect();
@@ -306,11 +367,32 @@ impl Session {
         if self.account(account).is_none() {
             return;
         }
+        let now = self.clock.now;
         let n = self.nextcloud.accounts.entry(account.to_string()).or_default();
+        let token_user = token_user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
+        // The server away for a moment: what it offered stays known and the conversations go on
+        // (they stopped, the one open closed, until the next start). Who the token signed in
+        // as, when said, is kept.
+        if caps.is_none() && n.caps.is_some() && error.as_ref().is_some_and(server_away) {
+            if token_user.is_some() {
+                n.token_user = token_user;
+            }
+            return;
+        }
         let back = caps.is_some();
+        let again = caps.is_none() && error.as_ref().is_some_and(check_again);
         n.caps = caps;
         n.error = error;
-        n.token_user = token_user.map(|u| u.chars().take(USER_MAX).collect::<String>()).filter(|u| !u.trim().is_empty());
+        n.token_user = token_user;
+        // Not known yet: asked again later, twice as late each time, and at once as the account
+        // comes online.
+        if again {
+            n.check_failures = n.check_failures.saturating_add(1);
+            let doubled = CHECK_AGAIN_FIRST.saturating_mul(1i64 << n.check_failures.saturating_sub(1).min(16));
+            n.check_again = Some(now.saturating_add(doubled.min(CHECK_AGAIN_MAX)));
+        } else {
+            (n.check_again, n.check_failures) = (None, 0);
+        }
         self.talk_reconcile();
         if back {
             self.cloud_retry_unshares(account);

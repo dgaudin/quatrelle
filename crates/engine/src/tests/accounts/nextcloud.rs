@@ -397,3 +397,59 @@ fn a_new_browser_sign_in_checks_the_nextcloud_again() {
     assert!(nextcloud_jobs(&mut s).is_empty(), "no Nextcloud, nothing to check");
     done(s);
 }
+
+/// The server away as the session opens (no network yet, a VPN still connecting, the server in
+/// maintenance): it is asked again, later each time it fails, and at once as the account comes
+/// online. Nothing asked it again before a restart, and Talk stayed off all session.
+#[test]
+fn a_check_failed_for_want_of_the_server_is_asked_again() {
+    let mut s = with_server("nextcloud-check-again");
+    s.set_clock(NOW, 0);
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
+    nextcloud_jobs(&mut s);
+    let away = |e: NextcloudError| Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(e), token_user: None };
+    let checks = |s: &mut Session, at: i64| {
+        s.set_clock(at, 0);
+        s.tick();
+        nextcloud_jobs(s)
+    };
+    s.apply(away(NextcloudError::Network("no route to the server".into())));
+    assert!(checks(&mut s, NOW).is_empty(), "not at once");
+    assert_eq!(checks(&mut s, NOW + 30), [Job::NextcloudCheck { account: config(&s) }]);
+    assert!(checks(&mut s, NOW + 40).is_empty(), "once");
+    // Failed again: later.
+    s.apply(away(NextcloudError::Failed("The Nextcloud server is in maintenance; try again later".into())));
+    assert!(checks(&mut s, NOW + 80).is_empty());
+    assert_eq!(checks(&mut s, NOW + 100), [Job::NextcloudCheck { account: config(&s) }]);
+    // Failed again; the account's connection comes back: at once.
+    s.apply(away(NextcloudError::Busy { retry_after: None }));
+    s.apply(Event::Status { account: "sample".into(), status: SyncStatus::Offline });
+    s.apply(Event::Status { account: "sample".into(), status: SyncStatus::Online { at: NOW + 101 } });
+    assert_eq!(checks(&mut s, NOW + 101), [Job::NextcloudCheck { account: config(&s) }]);
+    // Back: nothing more is asked.
+    let caps = NextcloudCaps { talk: true, chat: true, ..Default::default() };
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    assert!(checks(&mut s, NOW + 100_000).is_empty());
+    // A refused sign-in is the user's to settle: not asked again by itself.
+    s.apply(away(NextcloudError::SignIn));
+    assert!(checks(&mut s, NOW + 200_000).is_empty());
+    done(s);
+}
+
+/// Working offline, a check waiting isn't asked; back online, it is.
+#[test]
+fn a_check_waiting_is_not_asked_while_working_offline() {
+    let mut s = with_server("nextcloud-check-offline");
+    s.set_clock(NOW, 0);
+    s.apply(Event::NextcloudSignedIn { account: "sample".into(), server: SERVER.into(), user: Some("ana".into()), error: None });
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: None, error: Some(NextcloudError::Network("down".into())), token_user: None });
+    nextcloud_jobs(&mut s);
+    s.set_work_offline(true);
+    s.set_clock(NOW + 3_600, 0);
+    s.tick();
+    assert!(nextcloud_jobs(&mut s).is_empty());
+    s.set_work_offline(false);
+    s.tick();
+    assert_eq!(nextcloud_jobs(&mut s), [Job::NextcloudCheck { account: config(&s) }]);
+    done(s);
+}

@@ -135,6 +135,10 @@ impl Session {
                     self.resend_server_rules(&account);
                     self.refresh_server_rules(&account);
                 }
+                // Its Nextcloud, if a check failed for want of the network, is asked again now.
+                if online {
+                    self.nextcloud_check_now(&account);
+                }
                 // Its automatic replies, once it's connected (issue #330): while they're on, the
                 // window says so, as Outlook does for Exchange. Exchange (on site or grommunio),
                 // Graph and JMAP: asked once, on the account's own connection. Not IMAP's
