@@ -24,8 +24,13 @@ const MAX_CHALLENGES: usize = 16;
 const MAX_PARAMS: usize = 32;
 /// At most this many bytes per parameter value.
 const MAX_VALUE: usize = 1024;
-/// At most this many bytes of headers read in all.
-const MAX_TOTAL: usize = 8 * 1024;
+/// At most this many bytes per token68 (an NTLM challenge with many target-info pairs, a
+/// Kerberos AP-REP): one longer is left out, never cut, as a cut one would be read as a wrong
+/// challenge or a refused ticket.
+const MAX_TOKEN68: usize = 16 * 1024;
+/// At most this many bytes of headers read in all. A header that doesn't fit whole in what is
+/// left isn't read: cut, its last token would be a wrong one.
+const MAX_TOTAL: usize = 32 * 1024;
 
 /// The challenges of `WWW-Authenticate` header values, in order. Never panics, never slices
 /// off a char boundary (only ASCII delimiters are cut at), and stops at the caps.
@@ -37,9 +42,11 @@ pub fn challenges(headers: &[String]) -> Vec<Challenge> {
             break;
         }
         let bytes = h.as_bytes();
-        let limit = bytes.len().min(MAX_TOTAL - read);
-        read += limit;
-        parse(&bytes[..limit], &mut out);
+        if bytes.len() > MAX_TOTAL - read {
+            continue;
+        }
+        read += bytes.len();
+        parse(bytes, &mut out);
     }
     out
 }
@@ -89,7 +96,7 @@ fn parse(b: &[u8], out: &mut Vec<Challenge>) {
                     k += 1;
                 }
                 if !comma && params.is_empty() && (k >= b.len() || matches!(b[k], b' ' | b'\t' | b',')) {
-                    params.push((String::new(), cap(String::from_utf8_lossy(&b[name_start..k]).into_owned())));
+                    push_token68(&mut params, &b[name_start..k]);
                     i = k;
                     continue;
                 }
@@ -116,8 +123,8 @@ fn parse(b: &[u8], out: &mut Vec<Challenge>) {
                     while i < b.len() && !matches!(b[i], b' ' | b'\t' | b',' | b'"') {
                         i += 1;
                     }
-                    if i > tstart && params.len() < MAX_PARAMS {
-                        params.push((String::new(), cap(String::from_utf8_lossy(&b[tstart..i]).into_owned())));
+                    if i > tstart {
+                        push_token68(&mut params, &b[tstart..i]);
                     }
                     continue;
                 }
@@ -132,9 +139,7 @@ fn parse(b: &[u8], out: &mut Vec<Challenge>) {
             }
             if !comma && params.is_empty() && i > name_start {
                 // A bare token right after the scheme: the challenge's token68.
-                if params.len() < MAX_PARAMS {
-                    params.push((String::new(), cap(String::from_utf8_lossy(&b[name_start..i]).into_owned())));
-                }
+                push_token68(&mut params, &b[name_start..i]);
                 continue;
             }
             // Otherwise what follows is the next challenge's scheme.
@@ -142,6 +147,13 @@ fn parse(b: &[u8], out: &mut Vec<Challenge>) {
             break;
         }
         out.push(Challenge { scheme, params });
+    }
+}
+
+/// A challenge's token68, kept whole under [`MAX_TOKEN68`] bytes, left out past it.
+fn push_token68(params: &mut Vec<(String, String)>, raw: &[u8]) {
+    if raw.len() <= MAX_TOKEN68 && params.len() < MAX_PARAMS {
+        params.push((String::new(), String::from_utf8_lossy(raw).into_owned()));
     }
 }
 
@@ -300,12 +312,29 @@ mod tests {
         assert_eq!(cs[0].param("error").map(str::len), Some(1024));
         let cs = challenges(&[format!("Bearer error=\"{}\"", "é".repeat(5000))]);
         assert_eq!(cs[0].param("error").map(str::len), Some(1024), "cut at a char boundary, not inside é");
-        // Over 8 KiB of headers in all: the reading stops there.
+        // Many headers: the reading stops at the challenges' cap, within the bytes' cap.
         let wide: Vec<String> = (0..40).map(|_| "x".repeat(512)).collect();
         let cs = challenges(&wide);
         assert!(cs.len() <= 16);
         let read: usize = cs.iter().map(|c| c.scheme.len()).sum();
         assert!(read <= 8 * 1024, "{read}");
+    }
+
+    /// A token68 longer than a parameter's cap (an NTLM challenge with many target-info pairs,
+    /// a Kerberos AP-REP) comes back whole, never cut into a wrong one; one past its own cap is
+    /// left out rather than cut.
+    #[test]
+    fn a_long_token68_is_read_whole() {
+        let token = "QUJD".repeat(500);
+        let cs = challenges(&[format!("NTLM {token}")]);
+        assert_eq!(cs[0].param(""), Some(token.as_str()), "a 2000-character token");
+        let padded = format!("{token}==");
+        let cs = challenges(&[format!("Negotiate {padded}")]);
+        assert_eq!(cs[0].param(""), Some(padded.as_str()), "with its padding");
+        let huge = "QUJD".repeat(5000);
+        let cs = challenges(&[format!("NTLM {huge}")]);
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].param(""), None, "never a cut token");
     }
 
     #[cfg(test)]
