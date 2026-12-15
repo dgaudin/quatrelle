@@ -248,7 +248,9 @@ pub(super) fn after_sync(p: &mut Pim, sync: &DavSync) {
     // once (they were waiting for the account's To Do to be allowed).
     if p.caldav_home.as_deref() == Some("graph") && (sync.task_lists.is_some() || sync.tasks.is_some()) && !p.todo_read {
         p.todo_read = true;
-        for t in p.tasks.iter_mut().filter(|t| t.href.is_empty()) {
+        // The tasks kept here and never sent go once — but not those of a list kept on this
+        // computer (`local:`), which isn't synced at all.
+        for t in p.tasks.iter_mut().filter(|t| t.href.is_empty() && !is_local_task_list(&t.list)) {
             t.dirty = true;
         }
     }

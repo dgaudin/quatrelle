@@ -809,7 +809,7 @@ impl Data {
                 if !self.task_lists.iter().any(|(id, _)| id == list) {
                     return not_found();
                 }
-                let id = self.id("TD");
+                let id = if self.huge_task_id { "x".repeat(600) } else { self.id("TD") };
                 let mut task = input.clone();
                 task["id"] = json!(id);
                 task["list"] = json!(list);

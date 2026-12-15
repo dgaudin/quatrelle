@@ -35,7 +35,7 @@ pub use task_lists::{
     LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo,
     is_local_task_list, is_todo_task, todo_task_list,
 };
-pub use tasks::{DueGroup, StoredTask, Task, TaskStatus};
+pub use tasks::{DueGroup, StoredTask, Task, TaskCut, TaskStatus};
 
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";

@@ -135,6 +135,32 @@ impl Client {
         Ok(None)
     }
 
+    /// A listing's first `limit` items, and whether it held more (or its pages go on past
+    /// [`MAX_PAGES`]): past the bound, the first ones are still taken — a bound that refused the
+    /// whole listing would leave none of them synced. The next links stay on this server only
+    /// ([`next_link`]), as in [`Client::all`].
+    pub(crate) fn all_capped(&self, path: &str, limit: usize) -> Result<(Vec<Value>, bool)> {
+        let mut out = Vec::new();
+        let mut over = false;
+        let mut url = format!("{}{path}", self.base);
+        for _ in 0..MAX_PAGES {
+            let v = self.request(Request::get(&url, MAX_JSON))?;
+            let items = v.get("value").and_then(Value::as_array).cloned().unwrap_or_default();
+            let room = limit.saturating_sub(out.len());
+            over |= items.len() > room;
+            out.extend(items.iter().take(room).cloned());
+            if out.len() >= limit {
+                over |= next_link(&self.base, &v).is_some();
+                break;
+            }
+            match next_link(&self.base, &v) {
+                Some(next) => url = next,
+                None => break,
+            }
+        }
+        Ok((out, over))
+    }
+
     /// Run requests through `$batch`, [`BATCH`] at a time, returning (status, body) per request
     /// in input order. Entries answered 429 are resubmitted on their own after the longest
     /// `Retry-After` among them, up to [`BUSY_ROUNDS`] times; whatever is still 429 is returned

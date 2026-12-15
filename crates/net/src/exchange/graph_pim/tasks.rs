@@ -17,9 +17,7 @@ mod lists;
 mod reading;
 mod writing;
 
-#[cfg(test)]
-pub(super) use lists::list_of;
-pub(super) use lists::{ToDoList, lists};
+pub(super) use lists::{ToDoList, list_of, lists};
 pub(super) use reading::{moment, read, recurrence_keeps, task_of};
 #[cfg(test)]
 pub(super) use writing::task_json;
@@ -144,22 +142,22 @@ mod tests {
     #[test]
     fn task_rules_keep_every_constraint() {
         let task = Task { uid: "t".into(), rrule: Some("FREQ=DAILY;BYDAY=MO".into()), ..Default::default() };
-        assert!(task_json(&task, false, true).is_err());
+        assert!(task_json(&task, false, quatrelle_model::pim::tasks::CH_ALL, Default::default()).is_err());
         let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
-        assert!(task_json(&daily, false, true).is_ok());
+        assert!(task_json(&daily, false, quatrelle_model::pim::tasks::CH_ALL, Default::default()).is_ok());
         // The same rule written another way is kept: an end as Quatrelle's repeat writes it (the
         // day alone), a number with a nought before it, a list's days in another order.
         let due = Some(1_792_000_000 / 86_400);
         for kept in ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20271231", "FREQ=WEEKLY;BYDAY=MO;INTERVAL=02", "FREQ=WEEKLY;BYDAY=WE,MO", "FREQ=DAILY;COUNT=05"] {
             let t = Task { rrule: Some(kept.into()), due, ..daily.clone() };
-            assert!(task_json(&t, false, true).is_ok(), "{kept}");
+            assert!(task_json(&t, false, quatrelle_model::pim::tasks::CH_ALL, Default::default()).is_ok(), "{kept}");
         }
         for lost in ["FREQ=WEEKLY;BYDAY=MO;BYHOUR=9", "FREQ=MONTHLY;BYMONTHDAY=1,15"] {
             let t = Task { rrule: Some(lost.into()), due, ..daily.clone() };
-            assert!(task_json(&t, false, true).is_err(), "{lost}");
+            assert!(task_json(&t, false, quatrelle_model::pim::tasks::CH_ALL, Default::default()).is_err(), "{lost}");
         }
         let padded = Task { rrule: Some("FREQ=WEEKLY;BYDAY=MO;INTERVAL=02".into()), ..daily };
-        assert!(task_json(&padded, false, true).is_ok());
+        assert!(task_json(&padded, false, quatrelle_model::pim::tasks::CH_ALL, Default::default()).is_ok());
     }
 
     /// A list as Graph gives it: the default one is the account's own, Flagged email isn't a
@@ -179,18 +177,24 @@ mod tests {
         assert!(list_of(&json!({"id": "x".repeat(ID_MAX + 1), "displayName": "Big"}), false).is_none());
     }
 
-    /// A task the read cut (a `partial` one) never writes its body, categories or a cleared
-    /// repeat rule back, so a write doesn't send the server a truncated copy; a rule set here is
-    /// sent all the same.
+    /// A field the read cut is never written back, and a PATCH sends only the fields changed
+    /// here since the read: a change made elsewhere (a phone) to another field isn't overwritten.
     #[test]
-    fn a_partial_task_is_never_written_back_cut() {
-        let task = Task { uid: "t".into(), subject: "S".into(), notes: "cut notes".into(), categories: vec!["C".into()], ..Default::default() };
-        let partial = task_json(&task, true, false).unwrap();
-        assert!(partial.get("body").is_none() && partial.get("categories").is_none(), "{partial}");
-        assert!(partial.get("recurrence").is_none(), "a rule the read couldn't make out is never cleared: {partial}");
-        let full = task_json(&task, true, true).unwrap();
-        assert!(full.get("body").is_some() && full.get("categories").is_some() && full.get("recurrence").is_some(), "{full}");
-        let with_rule = Task { rrule: Some("FREQ=DAILY".into()), ..task };
-        assert!(task_json(&with_rule, true, false).unwrap().get("recurrence").is_some(), "a rule set here is sent even on a partial task");
+    fn a_cut_field_is_never_written_back_and_a_patch_sends_only_what_changed() {
+        use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_NOTES, CH_SUBJECT, TaskCut};
+        let task = Task { uid: "t".into(), subject: "S".into(), notes: "notes".into(), categories: vec!["C".into()], ..Default::default() };
+        let cut = TaskCut { notes: true, ..Default::default() };
+        // A PATCH of the notes on a notes-cut task: the body is never sent back.
+        let v = task_json(&task, true, CH_NOTES, cut).unwrap();
+        assert!(v.get("body").is_none() && v.as_object().unwrap().is_empty(), "{v}");
+        // A PATCH of the subject: only the title goes.
+        let v = task_json(&task, true, CH_SUBJECT, cut).unwrap();
+        assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["title"], "{v}");
+        // A PATCH of the categories on an uncut task: only they go.
+        let v = task_json(&task, true, CH_CATEGORIES, TaskCut::default()).unwrap();
+        assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["categories"], "{v}");
+        // A create sends everything but the cut field.
+        let v = task_json(&task, false, 0, cut).unwrap();
+        assert!(v.get("title").is_some() && v.get("categories").is_some() && v.get("body").is_none(), "{v}");
     }
 }

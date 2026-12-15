@@ -68,6 +68,11 @@ pub struct Data {
     /// The next messages made in a folder from their fields (`POST …/mailFolders/{id}/messages`)
     /// are made, then the connection closed before the answer, this many times.
     pub files_cut: usize,
+    /// The next To Do tasks made (`POST /me/todo/lists/{id}/tasks`) are made, then the connection
+    /// closed before the answer, this many times.
+    pub tasks_post_cut: usize,
+    /// To Do tasks are made with an id past the bound (600 bytes).
+    pub huge_task_id: bool,
     /// Votes sent: (subject, choice).
     pub votes: Vec<(String, String)>,
     pub replies: Value,
@@ -626,13 +631,18 @@ pub fn serve(data: Data) -> Server {
                     let sent = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
                     let filed =
                         method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200 && d.files_cut > 0;
+                    let task_made =
+                        method == "POST" && target.contains("/todo/lists/") && target.ends_with("/tasks") && status == 201 && d.tasks_post_cut > 0;
                     if sent {
                         d.sends_cut -= 1;
                     }
                     if filed {
                         d.files_cut -= 1;
                     }
-                    let cut = sent || filed;
+                    if task_made {
+                        d.tasks_post_cut -= 1;
+                    }
+                    let cut = sent || filed || task_made;
                     (status, out, kind, cut, slow)
                 }
             };

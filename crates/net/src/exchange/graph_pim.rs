@@ -572,6 +572,13 @@ fn owner_path(calendar: &str) -> String {
 
 /// Sync an account's calendars, contacts and tasks with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
+    sync_as(c, pim, now, false)
+}
+
+/// [`sync`], with whether the account is signed in without Microsoft To Do's permission (its
+/// organisation took it away): a 403 on a To Do list change then keeps the change waiting for the
+/// next sign-in, rather than dropping it.
+pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
     // The calendars.
     let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,hexColor,isDefaultCalendar,owner", 200)?;
@@ -814,7 +821,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     }
     // To Do writes come after every fallible calendar and contact read: if one fails, no task
     // acknowledgement made here is lost by returning before the engine can take it in.
-    let task_lists = tasks::lists(c, pim, &mut out);
+    let task_lists = tasks::lists(c, pim, &mut out, without_tasks);
     if let Some(lists) = &task_lists {
         tasks::push_deletions(c, pim, &mut out);
         tasks::push(c, pim, lists, &mut out);

@@ -3837,3 +3837,5 @@ kind	Home	自宅
 	Save tasks as PDF	タスク一覧を PDF として保存
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	Microsoft To Do では、リストは次の同期でそのタスクごと削除されます。
 	This task will be deleted here and on Microsoft To Do.	このタスクはここと Microsoft To Do の両方から削除されます。
+	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	このタスクは全体が読み込まれていません（ファイル、ステップ、リンク、または切り捨てられたフィールド）: Microsoft To Do で移動してください
+	cut on read, too long to edit here: edit it in Microsoft To Do	読み込み時に切り捨てられました。ここで編集するには長すぎます: Microsoft To Do で編集してください

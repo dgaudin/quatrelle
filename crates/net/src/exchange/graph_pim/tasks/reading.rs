@@ -90,16 +90,25 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
                 .collect()
         })
         .unwrap_or_default();
-    // A read that cut anything, or couldn't read the repeat rule, marks the task partial: its
-    // body, categories and recurrence are then never written back (see [`StoredTask::partial`]).
+    // What the read cut, or didn't read, is marked per field ([`TaskCut`]): a cut field is never
+    // written back (a write would send the server the truncated copy), and a task with
+    // anything cut or unread can't be copied whole on a move to another To Do list. The bounds
+    // are strict: a field exactly at its bound wasn't cut.
     let title = s(v, "title");
     let notes = body_text(v);
     let recurrence = v.get("recurrence").filter(|x| !x.is_null());
-    let partial = title.chars().count() > SUBJECT_KEPT
-        || notes.chars().count() >= NOTES_KEPT
-        || raw_categories > CATEGORIES_KEPT
-        || categories.iter().any(|c| c.chars().count() >= CATEGORY_KEPT)
-        || recurrence.is_some() && recurrence.and_then(rrule_of).is_none();
+    let cut = quatrelle_model::pim::tasks::TaskCut {
+        notes: notes.chars().count() > NOTES_KEPT,
+        categories: raw_categories > CATEGORIES_KEPT || categories.iter().any(|c| c.chars().count() > CATEGORY_KEPT),
+        recurrence: recurrence.is_some() && recurrence.and_then(rrule_of).is_none(),
+        // Attachments, checklist items and linked resources are read only as counts (the
+        // listing is asked for them expanded, bounded): any of them means the server has
+        // something Quatrelle doesn't read of the task.
+        unreadable: v.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)
+            || v.get("checklistItems").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+            || v.get("linkedResources").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+            || title.chars().count() > SUBJECT_KEPT,
+    };
     let mut task = Task {
         uid: uid.unwrap_or(location).to_string(),
         subject: title.chars().take(SUBJECT_KEPT).collect(),
@@ -117,7 +126,7 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
         ..Default::default()
     };
     task.settle(false, completed.unwrap_or(day(modified)));
-    Some(StoredTask { task, list: list.to_string(), href: location.to_string(), etag: s(v, "@odata.etag"), dirty: false, partial })
+    Some(StoredTask { task, list: list.to_string(), href: location.to_string(), etag: s(v, "@odata.etag"), dirty: false, cut, ..Default::default() })
 }
 
 /// A rule's part as it means, not as it's written: a list's items in any order, a number by its
@@ -172,7 +181,9 @@ pub(crate) fn read(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
     }
     let mut tasks = Vec::new();
     for list in lists {
-        match c.all_whole(&format!("{}{TOP}", path(&list.raw, None)), MAX_TASKS) {
+        // Asked for the checklist items and linked resources expanded too, so a task that has
+        // them is known unreadable (only their presence is read, never their content).
+        match c.all_whole(&format!("{}{TOP}&$expand=checklistItems,linkedResources", path(&list.raw, None)), MAX_TASKS) {
             Ok(None) => {
                 out.errors.push(format!(
                     "{}: {}: more than {MAX_TASKS} tasks, or more than {} pages, so the list isn't synced",

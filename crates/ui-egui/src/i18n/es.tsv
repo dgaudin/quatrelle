@@ -3840,3 +3840,5 @@ kind	Home	Particular
 	Save tasks as PDF	Guardar tareas como PDF
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	En Microsoft To Do la lista se elimina en la próxima sincronización, con sus tareas.
 	This task will be deleted here and on Microsoft To Do.	Esta tarea se eliminará aquí y en Microsoft To Do.
+	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	esta tarea no se leyó entera (archivos, pasos, vínculos o un campo cortado): muévela en Microsoft To Do
+	cut on read, too long to edit here: edit it in Microsoft To Do	cortado al leer, demasiado largo para editarlo aquí: edítalo en Microsoft To Do

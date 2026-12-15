@@ -138,3 +138,137 @@ fn a_to_do_list_shows_once_read_and_a_new_one_is_made_there() {
     assert_eq!(s.pim[&id].task_list_changes, [TaskListChange::Create { name: "Groceries".into() }], "made on To Do at the next sync");
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { account } if *account == id)), "a sync asked for");
 }
+
+/// A cache written before the To Do read was remembered as its own flag: an account whose cache
+/// already holds a To Do list (or a To Do task) was read on To Do — it stays on To Do when reopened.
+#[test]
+fn an_old_cache_with_a_to_do_list_is_read_as_to_do() {
+    let store = temp("todo-old-cache");
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "graph": "https://graph.example.org/v1.0"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    // A cache as an older Quatrelle wrote it: a To Do list, no `todo_read` flag.
+    let p = s.pim_mut(&id);
+    p.task_lists = vec![TaskListInfo { id: format!("{TODO_TASK_LIST}TL1"), name: "Errands".into(), ..Default::default() }];
+    s.write_pim(&id);
+    drop(s);
+    let s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    assert_eq!(s.task_list_server(&id), Some(crate::TaskListServer::Graph), "the cache's To Do list says To Do was read");
+}
+
+/// A field the read cut isn't editable here (the write would send the server the truncated
+/// copy); the other fields stay editable.
+#[test]
+fn a_cut_field_is_refused_and_the_others_stay_editable() {
+    use quatrelle_model::pim::tasks::{CH_SUBJECT, TaskCut};
+    let (mut s, id) = graph_account("todo-cut");
+    to_do_read(&mut s, &id);
+    // A task read with its notes cut (longer than the bound on the server).
+    let read = StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        task: Task { uid: "cut-1".into(), subject: "Long notes".into(), notes: "cut".into(), ..Default::default() },
+        list: String::new(),
+        dirty: false,
+        cut: TaskCut { notes: true, ..Default::default() },
+        ..Default::default()
+    };
+    to_do_default_only(&mut s, &id, vec![read]);
+    // Editing the notes here is refused, with the reason.
+    let err = s.run("task.update", &json!({"uid": "cut-1", "notes": "new notes"})).unwrap_err();
+    assert!(err.to_string().contains("Microsoft To Do"), "{err}");
+    // Editing the title goes, and only the title is marked changed for the PATCH.
+    s.run("task.update", &json!({"uid": "cut-1", "subject": "Renamed"})).unwrap();
+    let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "cut-1").unwrap();
+    assert!(t.dirty && t.changed == CH_SUBJECT, "changed: {:x}", t.changed);
+}
+
+/// A To Do task that wasn't read whole (files, steps, links, or a field cut) is refused a move to
+/// another To Do list — the server's copy would lose what Quatrelle doesn't read.
+#[test]
+fn a_task_not_read_whole_is_refused_a_move_between_to_do_lists() {
+    use quatrelle_model::pim::tasks::TaskCut;
+    let (mut s, id) = graph_account("todo-move-refused");
+    // Two To Do lists besides the default one.
+    let sync = DavSync {
+        caldav_home: Some("graph".into()),
+        task_lists: Some(vec![
+            TaskListInfo { id: format!("{TODO_TASK_LIST}TL1"), name: "Errands".into(), ..Default::default() },
+            TaskListInfo { id: format!("{TODO_TASK_LIST}TL2"), name: "Groceries".into(), ..Default::default() },
+        ]),
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    // A task on To Do with an attachment (unreadable), in Errands.
+    let p = s.pim_mut(&id);
+    p.tasks.push(StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        list: format!("{TODO_TASK_LIST}TL1"),
+        task: Task { uid: "uncut-1".into(), subject: "With a file".into(), ..Default::default() },
+        dirty: false,
+        cut: TaskCut { unreadable: true, ..Default::default() },
+        ..Default::default()
+    });
+    let groceries = s.task_lists().iter().find(|l| l.name == "Groceries").unwrap().id.clone();
+    let why = s.task_move_refused("uncut-1", &groceries).expect("refused");
+    assert!(why.contains("Microsoft To Do"), "{why}");
+    assert!(s.run("task.move", &json!({"uid": "uncut-1", "list": groceries})).is_err(), "the move isn't made");
+    assert!(s.pim[&id].task_moves.is_empty(), "nothing sent to the server");
+    // A whole task moves fine.
+    let p = s.pim_mut(&id);
+    p.tasks.push(StoredTask {
+        href: "graph-task:TL1/T2".into(),
+        etag: "e1".into(),
+        list: format!("{TODO_TASK_LIST}TL1"),
+        task: Task { uid: "whole-1".into(), subject: "Whole".into(), ..Default::default() },
+        dirty: false,
+        ..Default::default()
+    });
+    assert!(s.task_move_refused("whole-1", &groceries).is_none());
+    s.run("task.move", &json!({"uid": "whole-1", "list": groceries})).unwrap();
+    assert_eq!(s.pim[&id].task_moves.len(), 1, "the move waits for the server");
+}
+
+/// Sync errors are told once per account per session, bounded: past 32 distinct ones, the oldest
+/// fall out and are told again. (A sync carries at most 3 of them.)
+#[test]
+fn sync_errors_are_told_once_bounded() {
+    let (mut s, id) = graph_account("dav-errors-bounded");
+    let mut n = 0;
+    let mut sync = |s: &mut Session, id: &str, count: usize| {
+        let errors: Vec<String> = (0..count)
+            .map(|_| {
+                n += 1;
+                format!("error {n}")
+            })
+            .collect();
+        s.apply(Event::DavSynced {
+            account: id.into(),
+            sync: Box::new(DavSync { caldav_home: Some("graph".into()), errors, checked: NOW, ..Default::default() }),
+        });
+    };
+    let said = |s: &Session| s.notices.iter().filter(|n| n.template == "calendars, contacts and tasks: {error}").count();
+    // 12 syncs of 3 fresh errors each: 36 distinct, told up to the cap.
+    for _ in 0..12 {
+        sync(&mut s, &id, 3);
+    }
+    assert_eq!(said(&s), 36, "each said once when fresh: {}", said(&s));
+    // Past the cap, the oldest were forgotten: the very first error is said again…
+    s.apply(Event::DavSynced {
+        account: id.clone(),
+        sync: Box::new(DavSync {
+            caldav_home: Some("graph".into()),
+            errors: vec!["error 1".into(), "error 36".into()],
+            checked: NOW,
+            ..Default::default()
+        }),
+    });
+    assert_eq!(said(&s), 37, "the evicted oldest is said again, the recent one isn't: {}", said(&s));
+}

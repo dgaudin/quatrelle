@@ -227,7 +227,10 @@ impl Worker {
         // Exchange Online: its calendars, contacts and tasks through Graph.
         if let Some(Conn::Graph(c)) = &self.conn {
             let pim = self.load_pim();
-            match crate::graph_pim::sync(c, &pim, now()) {
+            // Signed in without To Do's permission (a refresh fell back): To Do's refusals keep
+            // their changes waiting for the next sign-in.
+            let without_tasks = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).without_tasks;
+            match crate::graph_pim::sync_as(c, &pim, now(), without_tasks) {
                 Ok(sync) => self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) }),
                 Err(e) => log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id),
             }

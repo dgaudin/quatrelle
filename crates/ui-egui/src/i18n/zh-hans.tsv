@@ -3848,3 +3848,5 @@ kind	Home	住宅
 	Save tasks as PDF	将任务列表另存为 PDF
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	在 Microsoft To Do 中，列表会在下次同步时连同其中的任务一起删除。
 	This task will be deleted here and on Microsoft To Do.	此任务将在这里和 Microsoft To Do 中被删除。
+	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	此任务未完整读取（文件、步骤、链接或被截断的字段）：请在 Microsoft To Do 中移动它
+	cut on read, too long to edit here: edit it in Microsoft To Do	读取时被截断，在此编辑太长：请在 Microsoft To Do 中编辑

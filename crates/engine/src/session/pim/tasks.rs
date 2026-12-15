@@ -162,7 +162,7 @@ impl Session {
         if !list.is_empty() && !p.task_lists.iter().any(|l| l.id == list) {
             return Err(CmdError::Params(format!("no task list `{list}` in that account")));
         }
-        p.tasks.push(StoredTask { task, dirty: remote, list: list.to_string(), ..Default::default() });
+        p.tasks.push(StoredTask { task, dirty: remote, list: list.to_string(), changed: quatrelle_model::pim::tasks::CH_ALL, ..Default::default() });
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
@@ -177,12 +177,48 @@ impl Session {
         let (now, today) = (self.clock.now, quatrelle_model::dates::today(&self.clock));
         let p = self.pim_mut(&account);
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
+        // A field the read cut (a To Do task read past its bound) isn't editable here: the write
+        // would send the server the truncated copy. The other fields stay editable.
+        if t.cut.notes && change.notes.is_some() {
+            return Err(CmdError::Disabled("cut on read, too long to edit here: edit it in Microsoft To Do".into()));
+        }
+        if t.cut.categories && change.categories.is_some() {
+            return Err(CmdError::Disabled("cut on read, too long to edit here: edit it in Microsoft To Do".into()));
+        }
         let before = t.task.clone();
-        apply_change(&mut t.task, change, today);
+        apply_change(&mut t.task, change.clone(), today);
         if t.task == before {
             return Ok(serde_json::json!({"uid": uid, "changed": false}));
         }
         t.task.modified = now;
+        // The fields changed here, as bits: a PATCH to the server sends only those.
+        use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
+        let mut bits = 0;
+        if change.subject.is_some() {
+            bits |= CH_SUBJECT;
+        }
+        if change.notes.is_some() {
+            bits |= CH_NOTES;
+        }
+        if change.start.is_some() {
+            bits |= CH_START;
+        }
+        if change.due.is_some() {
+            bits |= CH_DUE;
+        }
+        if change.status.is_some() || change.percent.is_some() {
+            bits |= CH_STATUS;
+        }
+        if change.importance.is_some() {
+            bits |= CH_IMPORTANCE;
+        }
+        if change.reminder.is_some() {
+            bits |= CH_REMINDER;
+        }
+        if change.categories.is_some() {
+            bits |= CH_CATEGORIES;
+        }
+        t.changed |= bits;
         t.dirty |= remote;
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid}))
@@ -301,6 +337,8 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
             }
             t.etag = x.etag.clone();
             t.dirty &= t.task != x.task;
+            // The fields sent are on the server now: a later PATCH sends only what changes again.
+            t.changed = 0;
             // In the list the server now has it in; moved again here meanwhile (or a move the
             // server didn't make), still to move there.
             p.task_moves.remove(&was);

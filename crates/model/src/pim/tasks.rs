@@ -187,6 +187,55 @@ impl Task {
     }
 }
 
+/// What a read of a task from its server cut or didn't read: those fields are never written
+/// back (a write would send the server the truncated copy), editing them here is refused, and a
+/// move to another To Do list isn't made on the server (the copy wouldn't be complete).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskCut {
+    /// The notes were longer than the bound: the server's copy is longer than what's kept.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub notes: bool,
+    /// More categories than the bound, or one longer than its bound.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub categories: bool,
+    /// The repeat rule was there but couldn't be read: its `recurrence` is never sent back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recurrence: bool,
+    /// The server has something Quatrelle doesn't read of the task (attachments, checklist
+    /// items, linked resources), or its subject was past the bound.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unreadable: bool,
+}
+
+fn cut_is_empty(c: &TaskCut) -> bool {
+    c.is_empty()
+}
+
+fn changed_is_zero(c: &u32) -> bool {
+    *c == 0
+}
+
+impl TaskCut {
+    /// Nothing was cut or unread: the task's server copy is whole.
+    pub fn is_empty(self) -> bool {
+        !(self.notes || self.categories || self.recurrence || self.unreadable)
+    }
+}
+
+/// The fields of a task changed here since it was read from its server, as bits of
+/// [`CH_SUBJECT`] and the rest: a PATCH to Microsoft To Do sends only those, so a change made
+/// elsewhere (a phone) to another field isn't overwritten.
+pub const CH_SUBJECT: u32 = 1;
+pub const CH_NOTES: u32 = 1 << 1;
+pub const CH_START: u32 = 1 << 2;
+pub const CH_DUE: u32 = 1 << 3;
+pub const CH_STATUS: u32 = 1 << 4;
+pub const CH_IMPORTANCE: u32 = 1 << 5;
+pub const CH_REMINDER: u32 = 1 << 6;
+pub const CH_CATEGORIES: u32 = 1 << 7;
+/// Every field: a task made here is sent whole.
+pub const CH_ALL: u32 = (1 << 8) - 1;
+
 /// A task with where it lives: `href` is its item on the server (Exchange's Tasks folder,
 /// or a Microsoft To Do task), empty for one kept on this computer only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,10 +251,15 @@ pub struct StoredTask {
     pub task: Task,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dirty: bool,
-    /// A read cut something (a note, the categories, a subject past its bound) or couldn't read
-    /// the repeat rule: its `body`, `categories` and `recurrence` are then never sent back, so the
-    /// server's longer copy isn't cut by a write.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// What the read cut or didn't read (see [`TaskCut`]).
+    #[serde(default, skip_serializing_if = "cut_is_empty")]
+    pub cut: TaskCut,
+    /// The fields changed here since the read, as [`CH_SUBJECT`] and the rest's bits.
+    #[serde(default, skip_serializing_if = "changed_is_zero")]
+    pub changed: u32,
+    /// Legacy flag of caches written before `cut`: read, mapped to `cut` when the account's PIM
+    /// is loaded, never written.
+    #[serde(default, skip_serializing)]
     pub partial: bool,
 }
 

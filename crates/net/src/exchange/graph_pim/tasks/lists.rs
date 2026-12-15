@@ -29,7 +29,9 @@ pub(crate) fn list_of(v: &Value, default: bool) -> Option<ToDoList> {
 
 /// The changes to task lists made here, done on To Do now: those done, or refused for good
 /// (said in the errors), no longer waiting; one it couldn't be asked about waits for the next sync.
-fn apply_changes(c: &Client, pim: &Pim, out: &mut DavSync) {
+/// A 403 while the account is signed in without To Do's permission (`without_tasks`: the permission
+/// was taken away) keeps the change waiting — the next sign-in may allow it again.
+fn apply_changes(c: &Client, pim: &Pim, out: &mut DavSync, without_tasks: bool) {
     for change in &pim.task_list_changes {
         let r = match change {
             TaskListChange::Create { name } => c.post("/me/todo/lists", &json!({"displayName": name})),
@@ -46,6 +48,14 @@ fn apply_changes(c: &Client, pim: &Pim, out: &mut DavSync) {
                 None => Err(NetError::No(format!("{}: not a Microsoft To Do list: {list}", what()))),
             },
         };
+        // A 403 while signed in without To Do's permission: the permission was taken away, the
+        // change stays in the queue until a sign-in allows it again.
+        if without_tasks && matches!(&r, Err(NetError::No(m)) if m.starts_with("HTTP 403")) {
+            if let Err(e) = &r {
+                out.errors.push(refusal(e));
+            }
+            continue;
+        }
         match r {
             Ok(_) => out.task_list_changes_done.push(change.clone()),
             // Refused for good (a 400, a 403, gone on the server): said once, out of the queue —
@@ -65,10 +75,15 @@ fn apply_changes(c: &Client, pim: &Pim, out: &mut DavSync) {
 /// unless another list is chosen. A missing Tasks permission is reported with the rest of the PIM
 /// sync left intact, so mail, calendars and contacts still sync (`None`: the lists aren't read,
 /// those kept stay).
-pub(crate) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<ToDoList>> {
-    apply_changes(c, pim, out);
-    match c.all_whole(&format!("/me/todo/lists{TOP}"), MAX_LISTS) {
-        Ok(Some(mut values)) => {
+pub(crate) fn lists(c: &Client, pim: &Pim, out: &mut DavSync, without_tasks: bool) -> Option<Vec<ToDoList>> {
+    apply_changes(c, pim, out, without_tasks);
+    // Past the bound, the first lists are still synced, and the bound is said once (the engine
+    // doesn't repeat the same sync error in a session).
+    match c.all_capped(&format!("/me/todo/lists{TOP}"), MAX_LISTS) {
+        Ok((mut values, over)) => {
+            if over {
+                out.errors.push(format!("{}: more than {MAX_LISTS} lists: the first {MAX_LISTS} are synced", what()));
+            }
             values.sort_by_key(|v| !s(v, "wellknownListName").eq_ignore_ascii_case("defaultList"));
             let default =
                 values.first().filter(|v| s(v, "wellknownListName").eq_ignore_ascii_case("defaultList")).map(|v| s(v, "id")).unwrap_or_default();
@@ -79,14 +94,6 @@ pub(crate) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<ToDo
                 }
             }
             Some(out_lists)
-        }
-        Ok(None) => {
-            out.errors.push(format!(
-                "{}: more than {MAX_LISTS} lists, or more than {MAX_PAGES} pages, so tasks aren't synced",
-                what(),
-                MAX_PAGES = crate::graph::MAX_PAGES
-            ));
-            None
         }
         Err(e) => {
             out.errors.push(refusal(&e));

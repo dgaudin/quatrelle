@@ -7,7 +7,7 @@
 
 use quatrelle_model::dates::{civil_from_days, days_from_civil};
 use quatrelle_model::ical::{self, CalEvent};
-use quatrelle_model::pim::{LOCAL, Pim, StoredCard, StoredEvent, Tombstone};
+use quatrelle_model::pim::{LOCAL, Pim, StoredCard, StoredEvent, Tombstone, is_todo_task, todo_task_list};
 use quatrelle_model::vcard::Card;
 
 use super::*;
@@ -223,6 +223,22 @@ impl Session {
             };
             p.read_as(store.load_account_doc(&a.config.id, quatrelle_model::pim::PIM_READING_DOC).unwrap_or_default());
             p.ensure_defaults();
+            // Cached before the To Do read was remembered as its own flag: an account whose cache
+            // already holds a To Do list or a To Do task was read on To Do.
+            if a.config.graph.is_some()
+                && (p.task_lists.iter().any(|l| todo_task_list(&l.id).is_some()) || p.tasks.iter().any(|t| is_todo_task(&t.href)))
+            {
+                p.todo_read = true;
+            }
+            // Caches written before the per-field cut flags: the legacy `partial` meant something
+            // was cut, which field isn't known — none of them is written back, and the task
+            // isn't copied whole on a move.
+            for t in &mut p.tasks {
+                if t.partial {
+                    t.cut = quatrelle_model::pim::tasks::TaskCut { notes: true, categories: true, recurrence: true, unreadable: true };
+                    t.partial = false;
+                }
+            }
             // Cached before Quatrelle read `CONFERENCE`: the line kept becomes the conference.
             p.events.iter_mut().for_each(|e| e.event.adopt_kept_conference());
             // Other people's appointments not among the calendar's: set aside when it was last

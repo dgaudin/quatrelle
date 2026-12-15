@@ -3838,3 +3838,5 @@ kind	Home	Privé
 	Save tasks as PDF	Taken opslaan als pdf
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	In Microsoft To Do wordt de lijst bij de volgende synchronisatie verwijderd, met de taken erin.
 	This task will be deleted here and on Microsoft To Do.	Deze taak wordt hier en in Microsoft To Do verwijderd.
+	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	deze taak is niet volledig gelezen (bestanden, stappen, koppelingen of een afgekapt veld): verplaats deze in Microsoft To Do
+	cut on read, too long to edit here: edit it in Microsoft To Do	afgekapt bij het lezen, te lang om hier te bewerken: bewerk het in Microsoft To Do

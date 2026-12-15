@@ -15,6 +15,9 @@ use std::collections::{HashMap, HashSet};
 
 use quatrelle_model::pim::{HeldKind, is_local_book, is_web_calendar};
 
+/// The most distinct DAV sync errors told per account per session; past it, the oldest fall out.
+pub(crate) const DAV_ERRORS_SAID_MAX: usize = 32;
+
 use super::*;
 
 impl Session {
@@ -286,12 +289,16 @@ impl Session {
         }
         self.drop_lone_occurrences(account);
         // Each distinct error is told once per account per session: a sync every minute or two
-        // wouldn't repeat the same refusal each time.
+        // wouldn't repeat the same refusal each time. Bounded: past the cap, the oldest fall out.
         let mut fresh = Vec::new();
         {
             let said = self.dav_errors_said.entry(account.to_string()).or_default();
             for e in sync.errors.iter().take(3) {
-                if said.insert(e.clone()) {
+                if !said.contains(e) {
+                    if said.len() >= DAV_ERRORS_SAID_MAX {
+                        said.pop_front();
+                    }
+                    said.push_back(e.clone());
                     fresh.push(e.clone());
                 }
             }

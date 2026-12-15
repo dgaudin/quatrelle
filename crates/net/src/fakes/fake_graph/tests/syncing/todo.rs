@@ -81,6 +81,7 @@ fn a_task_gone_on_the_server_is_gone_not_an_error() {
         list: String::new(),
         task: Task { uid: "gone-1".into(), subject: "Deleted elsewhere".into(), ..Default::default() },
         dirty: true,
+        changed: quatrelle_model::pim::tasks::CH_STATUS,
         ..Default::default()
     };
     let sync = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_000).unwrap();
@@ -136,7 +137,7 @@ fn a_task_moved_to_another_to_do_list_moves_on_the_server() {
             etag: "e1".into(),
             list: "graph:todo:TL2".into(),
             task: Task { uid: "moved-1".into(), subject: "Milk".into(), ..Default::default() },
-            dirty: true,
+            dirty: false, // a move alone doesn't mark the task dirty
             ..Default::default()
         }],
         task_moves: [("graph-task:TL1/T9".to_string(), String::new())].into_iter().collect(),
@@ -171,7 +172,10 @@ fn a_task_moved_to_another_to_do_list_moves_on_the_server() {
     let sync = crate::graph_pim::sync(&c, &pim_of(), 1_792_000_000).unwrap();
     assert_eq!(sync.pushed_tasks.len(), 1, "the POST went through");
     assert!(sync.pushed_tasks[0].href.starts_with("graph-task:TL2/"));
-    assert!(sync.errors.iter().any(|e| e.contains("kept in") && e.contains("TL1")), "said: kept in both: {:?}", sync.errors);
+    // The message names the lists, never their raw ids.
+    let e = sync.errors.iter().find(|e| e.contains("kept in")).expect("said: kept in both");
+    assert!(e.contains("Groceries") && e.contains("Tasks"), "{e}");
+    assert!(!e.contains("TL1") && !e.contains("TL2"), "raw ids in the message: {e}");
     let data = server.data.lock().unwrap();
     assert!(data.tasks.iter().any(|t| t["list"] == "TL2" && t["title"] == "Milk"), "in the new list");
     assert!(data.tasks.iter().any(|t| t["list"] == "TL1" && t["id"] == "T9"), "kept in the old one too, never lost");
@@ -223,7 +227,10 @@ fn to_do_listings_ask_for_a_page_size_and_foreign_lists_and_long_ids_are_handled
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     let calls = &server.data.lock().unwrap().calls;
     assert!(calls.iter().any(|c| c == "GET /me/todo/lists?$top=100"), "the lists asked with a page size: {calls:?}");
-    assert!(calls.iter().any(|c| c == "GET /me/todo/lists/TL1/tasks?$top=100"), "the tasks too: {calls:?}");
+    assert!(
+        calls.iter().any(|c| c.starts_with("GET /me/todo/lists/TL1/tasks?$top=100&$expand=checklistItems,linkedResources")),
+        "the tasks too, with the steps and links asked for: {calls:?}"
+    );
     // The shared list is foreign, its name on one line.
     let lists = serde_json::to_value(&sync.task_lists).unwrap();
     let shared = lists.as_array().unwrap().iter().find(|l| l["id"] == "graph:todo:TL2").unwrap();
@@ -233,4 +240,198 @@ fn to_do_listings_ask_for_a_page_size_and_foreign_lists_and_long_ids_are_handled
     let tasks = sync.tasks.as_ref().unwrap();
     assert!(tasks.iter().all(|t| t.task.subject != "Huge id"), "an id past the bound names nothing");
     assert!(tasks.iter().any(|t| t.task.subject == "Kept"));
+}
+
+/// A task that wasn't read whole — it has attachments, checklist items or linked resources, or a
+/// field the read cut — is never moved on the server: no POST into the new list, no DELETE from
+/// the old one, so nothing Quatrelle doesn't read is lost.
+#[test]
+fn a_task_not_read_whole_is_never_moved_on_the_server() {
+    use quatrelle_model::pim::tasks::CH_ALL;
+    use quatrelle_model::pim::{Pim, StoredTask, Task};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.task_lists.push(("TL2".into(), "Groceries".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    // On the server: one task with an attachment, one with steps, one whose rule can't be read.
+    d.tasks.push(json!({"id": "TA", "list": "TL1", "title": "With a file", "status": "notStarted", "importance": "normal", "hasAttachments": true}));
+    d.tasks.push(json!({"id": "TS", "list": "TL1", "title": "With steps", "status": "notStarted", "importance": "normal", "checklistItems": [{"id": "s1", "displayName": "Step", "isChecked": false}]}));
+    d.tasks.push(json!({"id": "TR", "list": "TL1", "title": "Repeats", "status": "notStarted", "importance": "normal",
+        "recurrence": {"pattern": {"type": "aTypeGraphNeverSends"}, "range": {"type": "noEnd"}}}));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    // Read once: the flags land on the tasks.
+    let first = crate::graph_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut cuts = std::collections::HashMap::new();
+    for t in first.tasks.as_ref().unwrap() {
+        cuts.insert(t.href.clone(), t.cut);
+    }
+    assert_eq!(cuts.len(), 3);
+    assert!(cuts.values().all(|c| !c.is_empty()), "each task was cut or has something unread: {cuts:?}");
+    assert!(cuts["graph-task:TL1/TA"].unreadable && cuts["graph-task:TL1/TS"].unreadable, "attachment and steps: unreadable");
+    assert!(cuts["graph-task:TL1/TR"].recurrence, "an unreadable rule: recurrence cut");
+
+    // Each moved here to Groceries (a move alone: not dirty), with the cut flags as the read left them.
+    let mut tasks = Vec::new();
+    let mut moves = std::collections::BTreeMap::new();
+    for (href, cut) in &cuts {
+        let id = href.rsplit('/').next().unwrap();
+        tasks.push(StoredTask {
+            href: href.clone(),
+            etag: "e".into(),
+            list: "graph:todo:TL2".into(),
+            task: Task { uid: format!("u-{id}"), subject: format!("Task {id}"), ..Default::default() },
+            dirty: false,
+            changed: CH_ALL,
+            cut: *cut,
+            ..Default::default()
+        });
+        moves.insert(href.clone(), String::new());
+    }
+    let pim = Pim { tasks, task_moves: moves, ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let data = server.data.lock().unwrap();
+    assert!(sync.pushed_tasks.is_empty(), "nothing moved: {:?}", sync.pushed_tasks);
+    assert!(!data.calls.iter().any(|c| c.starts_with("POST /me/todo/lists/TL2/tasks")), "no POST into the new list: {:?}", data.calls);
+    assert!(!data.calls.iter().any(|c| c.starts_with("DELETE ")), "nothing deleted from the old list: {:?}", data.calls);
+    for id in ["TA", "TS", "TR"] {
+        assert!(data.tasks.iter().any(|t| t["list"] == "TL1" && t["id"] == *id), "{id} still in the old list, never lost");
+    }
+    assert_eq!(sync.errors.len(), 3, "each said, naming the lists: {:?}", sync.errors);
+    assert!(
+        sync.errors.iter().all(|e| e.contains("not moved from Tasks to Groceries") && !e.contains("TL1") && !e.contains("TL2")),
+        "{:?}",
+        sync.errors
+    );
+}
+
+/// A PATCH sends only the fields changed here since the read: a task read on To Do, its title
+/// changed here, is PATCHed with the title alone — a change made meanwhile on a phone to
+/// another field isn't overwritten.
+#[test]
+fn a_patch_sends_only_the_fields_changed_here() {
+    use quatrelle_model::pim::tasks::CH_SUBJECT;
+    use quatrelle_model::pim::{Pim, StoredTask, Task};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    d.tasks.push(json!({
+        "id": "T1", "list": "TL1", "@odata.etag": "old", "title": "From Outlook",
+        "body": {"contentType": "text", "content": "Book a room"},
+        "status": "notStarted", "importance": "normal", "categories": ["Work"],
+        "lastModifiedDateTime": "2026-10-17T12:00:00Z"
+    }));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    // Read once, then changed here: only the title.
+    let first = crate::graph_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let read = first.tasks.as_ref().unwrap().iter().find(|t| t.href == "graph-task:TL1/T1").unwrap().clone();
+    let changed = StoredTask {
+        task: Task { subject: "Edited here".into(), notes: "DIFFERENT NOTES".into(), ..read.task.clone() },
+        dirty: true,
+        changed: CH_SUBJECT,
+        ..read
+    };
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.pushed_tasks.len(), 1);
+    assert_eq!(sync.pushed_tasks[0].changed, 0, "the sent fields are on the server now");
+    let data = server.data.lock().unwrap();
+    let t1 = data.tasks.iter().find(|t| t["id"] == "T1").unwrap();
+    assert_eq!(t1["title"], "Edited here", "the changed field went");
+    assert_eq!(t1["body"]["content"], "Book a room", "the notes were NOT sent: the phone's change isn't overwritten");
+    assert_eq!(t1["categories"], json!(["Work"]), "the categories were NOT sent either");
+    assert_eq!(t1["status"], "notStarted");
+}
+
+/// No idempotency key at Graph: a create whose answer didn't come (the connection closed) may
+/// have made the task — the error says a duplicate can appear.
+#[test]
+fn a_create_whose_answer_didnt_come_says_a_duplicate_can_appear() {
+    use quatrelle_model::pim::{Pim, StoredTask, Task};
+    let mut d = Data { tasks_post_cut: 1, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let local = StoredTask {
+        list: String::new(),
+        task: Task { uid: "local-1".into(), subject: "Typed here".into(), ..Default::default() },
+        dirty: true,
+        ..Default::default()
+    };
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks: vec![local], ..Default::default() }, 1_792_000_000).unwrap();
+    assert!(sync.pushed_tasks.is_empty(), "no answer: nothing acknowledged");
+    assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
+    assert!(sync.errors[0].contains("may have been made") && sync.errors[0].contains("duplicate"), "{:?}", sync.errors);
+    // The server did make it: the next sync reads it back, no second copy is pushed.
+    assert!(server.data.lock().unwrap().tasks.iter().any(|t| t["title"] == "Typed here"), "the task was made despite the cut answer");
+}
+
+/// A task the server made with an id past the bound (600 bytes) is refused: no href is built from it.
+#[test]
+fn a_task_made_with_an_over_long_id_is_refused() {
+    use quatrelle_model::pim::{Pim, StoredTask, Task};
+    let mut d = Data { huge_task_id: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let local = StoredTask {
+        list: String::new(),
+        task: Task { uid: "local-1".into(), subject: "Typed here".into(), ..Default::default() },
+        dirty: true,
+        ..Default::default()
+    };
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks: vec![local], ..Default::default() }, 1_792_000_000).unwrap();
+    assert!(sync.pushed_tasks.is_empty(), "no href built from an over-long id");
+    assert!(sync.errors.iter().any(|e| e.contains("over-long id")), "{:?}", sync.errors);
+}
+
+/// A 403 while the account is signed in without To Do's permission (the organisation took it
+/// away) keeps the list change waiting for the next sign-in, rather than dropping it.
+#[test]
+fn a_403_without_the_tasks_permission_keeps_the_list_change_waiting() {
+    use quatrelle_model::pim::{Pim, TaskListChange};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.task_lists.push(("TL2".into(), "Errands".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    d.forbid.push("PATCH /me/todo/lists/TL2".into());
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let changes = vec![TaskListChange::Rename { list: "graph:todo:TL2".into(), name: "New name".into() }];
+    let pim = Pim { task_list_changes: changes.clone(), ..Default::default() };
+    // Signed in without the permission: the 403 keeps the change in the queue.
+    let sync = crate::graph_pim::sync_as(&c, &pim, 1_792_000_000, true).unwrap();
+    assert!(sync.task_list_changes_done.is_empty(), "kept waiting: {:?}", sync.task_list_changes_done);
+    assert!(sync.errors.iter().any(|e| e.contains("HTTP 403")), "{:?}", sync.errors);
+    // Signed in with it: the same 403 is refused for good, out of the queue.
+    let sync = crate::graph_pim::sync_as(&c, &pim, 1_792_000_000, false).unwrap();
+    assert_eq!(sync.task_list_changes_done, changes, "{:?}", sync.task_list_changes_done);
+}
+
+/// Past 64 lists, the first 64 are synced and the bound is said once.
+#[test]
+fn past_64_lists_the_first_64_are_synced_and_it_is_said_once() {
+    use quatrelle_model::pim::Pim;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TLD".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TLD".into(), "defaultList".into())];
+    for n in 0..70 {
+        d.task_lists.push((format!("TL{n}"), format!("List {n}")));
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    // 64 raw lists were synced; the default one is the account's own (empty id), so 63 are listed.
+    assert_eq!(sync.task_lists.as_ref().map(Vec::len), Some(63), "the first 64 lists synced (the default one included)");
+    assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
+    assert!(sync.errors[0].contains("more than 64 lists") && sync.errors[0].contains("first 64"), "{:?}", sync.errors);
 }

@@ -17,54 +17,65 @@ pub(crate) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
-/// A Quatrelle task as Graph's write shape (`patch`: the task has an item, so fields it hasn't
-/// are taken off it; `full`: the read didn't cut anything — a partial task's body, categories
-/// and recurrence are left out, so a write doesn't send back a truncated copy).
-pub(crate) fn task_json(task: &Task, patch: bool, full: bool) -> Result<Value> {
-    let html = task.notes.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
-    let mut value = json!({
-        "title": task.subject,
-        "importance": importance_name(task.importance),
-        "status": status_code(task.status),
-        "isReminderOn": task.reminder.is_some(),
-    });
-    if full {
-        value["body"] = json!({"contentType": "html", "content": html});
-        value["categories"] = json!(task.categories);
-    }
-    // Days go back as their UTC midnight; a reminder as the moment it comes.
+/// A Quatrelle task as Graph's write shape. On a create (`patch` false) every field goes; on a
+/// PATCH only the fields changed here since the read (`changed`, bits of `CH_SUBJECT` and the
+/// rest), so a change made elsewhere (a phone) to another field isn't overwritten. A field the
+/// read cut (`cut`) is never sent back, so a write doesn't send the server a truncated copy.
+pub(crate) fn task_json(task: &Task, patch: bool, changed: u32, cut: quatrelle_model::pim::tasks::TaskCut) -> Result<Value> {
+    use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
+    // On a PATCH, only the fields changed here; on a create, all of them.
+    let send = |bit: u32| !patch || changed & bit != 0;
+    // Days go back as their UTC midnight; a reminder as the moment it comes. On a create a date
+    // that isn't set isn't sent; on a PATCH a changed one is, as null when it was taken off.
     let day_json = |at: Option<i64>| at.map(|d| date_time(d.saturating_mul(86_400))).unwrap_or(Value::Null);
     let moment_json = |at: Option<i64>| at.map(date_time).unwrap_or(Value::Null);
-    if task.start.is_some() || patch {
-        value["startDateTime"] = day_json(task.start);
+    let mut value = Value::Object(serde_json::Map::new());
+    if send(CH_SUBJECT) {
+        value["title"] = json!(task.subject);
     }
-    if task.due.is_some() || patch {
-        value["dueDateTime"] = day_json(task.due);
+    if send(CH_IMPORTANCE) {
+        value["importance"] = json!(importance_name(task.importance));
     }
-    if task.reminder.is_some() || patch {
-        value["reminderDateTime"] = moment_json(task.reminder);
-    }
-    if task.completed.is_some() || patch {
+    if send(CH_STATUS) {
+        value["status"] = json!(status_code(task.status));
         value["completedDateTime"] = day_json(task.completed);
     }
-    // A repeat rule is sent when it's set here; taken off (null) only on a full read — a rule
+    if send(CH_REMINDER) {
+        value["isReminderOn"] = json!(task.reminder.is_some());
+        value["reminderDateTime"] = moment_json(task.reminder);
+    }
+    if send(CH_START) && (patch || task.start.is_some()) {
+        value["startDateTime"] = day_json(task.start);
+    }
+    if send(CH_DUE) && (patch || task.due.is_some()) {
+        value["dueDateTime"] = day_json(task.due);
+    }
+    // A cut field is never written back: the server's copy is longer than what was read.
+    if send(CH_NOTES) && !cut.notes {
+        let html = task.notes.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
+        value["body"] = json!({"contentType": "html", "content": html});
+    }
+    if send(CH_CATEGORIES) && !cut.categories {
+        value["categories"] = json!(task.categories);
+    }
+    // A repeat rule goes with a create (a move copies it too); never a null on a PATCH — a rule
     // the read couldn't make out never clears the server's.
-    if task.rrule.is_some() || (patch && full) {
+    if !patch
+        && !cut.recurrence
+        && let Some(rule) = &task.rrule
+    {
         let at = task.due.or(task.start).map(|d| d.saturating_mul(86_400)).unwrap_or(task.modified);
-        value["recurrence"] = match task.rrule.as_deref() {
-            Some(rule) => {
-                recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?
-            }
-            None => Value::Null,
-        };
+        value["recurrence"] =
+            recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?;
     }
     Ok(value)
 }
 
 /// Tasks changed here, into their To Do lists: one in the account's own list goes to To Do's
-/// default one. A task moved here to another list is moved on the server (POST into the new
-/// list, then DELETE from the old one, only if the POST went through): if the DELETE fails the
-/// task stays in both, said so — never lost.
+/// default one. A task moved here to another list is moved on the server — but only when its
+/// server copy is whole (nothing cut or unread): made in the new list (POST), then deleted from
+/// the old one, and only if the POST went through and the copy was complete; if the DELETE fails
+/// the task stays in both, said so — never lost.
 pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync) {
     let raw_of = |list: &str| -> Option<String> {
         if let Some(l) = lists.iter().find(|l| l.id == list) {
@@ -74,6 +85,9 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
         // POST to `/me/todo/lists//tasks` then, said once below.
         list.is_empty().then(|| lists.iter().find(|l| l.id.is_empty()).map(|l| l.raw.clone())).flatten()
     };
+    // A list's name for the messages, never its raw id.
+    let name_of =
+        |list: &str, raw: &str| lists.iter().find(|l| l.id == list || l.raw == raw).map(|l| l.name.clone()).unwrap_or_else(|| list.to_string());
     let mut no_default_said = false;
     for stored in pim.tasks.iter().filter(|t| t.dirty || pim.task_moves.contains_key(&t.href)) {
         let Some(raw) = raw_of(&stored.list) else {
@@ -83,7 +97,9 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
             }
             continue;
         };
-        let body = match task_json(&stored.task, !stored.href.is_empty(), !stored.partial) {
+        // Moved here to another list? Then the write is a full create in the new one, not a PATCH.
+        let moving = !stored.href.is_empty() && pim.task_moves.get(&stored.href).is_some_and(|there| *there != stored.list);
+        let body = match task_json(&stored.task, !stored.href.is_empty() && !moving, stored.changed, stored.cut) {
             Ok(body) => body,
             Err(e) => {
                 out.errors.push(format!("{}: {e}", stored.task.subject));
@@ -91,20 +107,25 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
             }
         };
         // Moved here to another list: made in the new one on the server, then deleted from the
-        // old — only if the POST went through, and a failed DELETE leaves it in both, said so.
-        if !stored.href.is_empty()
-            && let Some(there) = pim.task_moves.get(&stored.href)
-            && *there != stored.list
-        {
-            if raw_of(there).is_none() {
+        // old — only if the copy is complete (nothing cut or unread) and the POST went through;
+        // a failed DELETE leaves it in both, said so.
+        if moving {
+            let Some(there) = pim.task_moves.get(&stored.href) else { continue };
+            let Some(old_raw) = raw_of(there) else { continue };
+            if !stored.cut.is_empty() {
+                out.errors.push(format!(
+                    "{}: not moved from {} to {}: the read cut it or didn't read all of it",
+                    stored.task.subject,
+                    name_of(there, &old_raw),
+                    name_of(&stored.list, &raw)
+                ));
                 continue;
-            };
-            let old_list = href_parts(&stored.href).map(|(l, _)| l).unwrap_or_default();
+            }
             match c.post(&path(&raw, None), &body) {
                 Ok(value) => {
                     let id = s(&value, "id");
                     if id.is_empty() || id.len() > ID_MAX {
-                        out.errors.push(format!("{}: Microsoft To Do made a task without an id", stored.task.subject));
+                        out.errors.push(format!("{}: Microsoft To Do made a task without a usable id", stored.task.subject));
                         continue;
                     }
                     if let Ok(old_path) = task_path(&stored.href) {
@@ -114,8 +135,8 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                             Err(e) => out.errors.push(format!(
                                 "{}: moved to {}, and kept in {} too: {}",
                                 stored.task.subject,
-                                stored.list,
-                                old_list,
+                                name_of(&stored.list, &raw),
+                                name_of(there, &old_raw),
                                 refusal(&e)
                             )),
                         }
@@ -125,15 +146,29 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                         etag: s(&value, "@odata.etag"),
                         list: stored.list.clone(),
                         dirty: false,
+                        changed: 0,
                         ..stored.clone()
                     });
                 }
+                // No idempotency key at Graph: an answer that didn't come (the connection closed,
+                // a protocol failure) may have made the task — a duplicate can appear.
+                Err(e) if matches!(e, NetError::Closed(_) | NetError::Protocol(_)) => out.errors.push(format!(
+                    "{}: moved to {}: the answer didn't come, the task may have been made and a duplicate can appear: {e}",
+                    stored.task.subject,
+                    name_of(&stored.list, &raw)
+                )),
                 Err(e) => out.errors.push(format!("{}: {}", stored.task.subject, refusal(&e))),
             }
             continue;
         }
+        // A PATCH sends only the fields changed here; none changed (the server's copy moved on
+        // meanwhile): nothing to send, the server's copy is taken as it is.
+        if !stored.href.is_empty() && stored.changed == 0 {
+            out.pushed_tasks.push(StoredTask { dirty: false, changed: 0, ..stored.clone() });
+            continue;
+        }
         let previous = if stored.href.is_empty() { None } else { href_parts(&stored.href) };
-        let changed = if stored.href.is_empty() {
+        let sent = if stored.href.is_empty() {
             c.post(&path(&raw, None), &body)
         } else {
             match task_path(&stored.href) {
@@ -146,10 +181,14 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                 Err(e) => Err(e),
             }
         };
-        match changed {
+        match sent {
             Ok(value) => {
                 let id = s(&value, "id");
                 let old_id = previous.as_ref().map_or("", |(_, id)| id.as_str());
+                if id.len() > ID_MAX {
+                    out.errors.push(format!("{}: Microsoft To Do answered with an over-long id", stored.task.subject));
+                    continue;
+                }
                 if id.is_empty() && old_id.is_empty() {
                     out.errors.push(format!("{}: Microsoft To Do made a task without an id", stored.task.subject));
                     continue;
@@ -160,10 +199,16 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                     etag: s(&value, "@odata.etag"),
                     list: stored.list.clone(),
                     dirty: false,
+                    changed: 0,
                     ..stored.clone()
                 });
             }
             Err(e) if crate::gone(&e) => out.gone_tasks.push(stored.href.clone()),
+            // No idempotency key at Graph: a create whose answer didn't come may have made the
+            // task — a duplicate can appear.
+            Err(e) if stored.href.is_empty() && matches!(e, NetError::Closed(_) | NetError::Protocol(_)) => out
+                .errors
+                .push(format!("{}: the answer didn't come, the task may have been made and a duplicate can appear: {e}", stored.task.subject)),
             Err(e) => out.errors.push(format!("{}: {}", stored.task.subject, refusal(&e))),
         }
     }
