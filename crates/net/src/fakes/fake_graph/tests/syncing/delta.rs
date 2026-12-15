@@ -428,3 +428,24 @@ fn a_window_emptied_within_the_time_kept_is_filled_only_with_mail_of_that_time()
     assert!(calls.iter().any(listed), "listed again: {calls:?}");
     assert!(s.1.deltas.contains_key(&inbox));
 }
+
+/// A delta round whose pages bring in more bytes than a round may keep is given up as one past
+/// its count is: no link kept, the folder listed whole again at the next sync.
+#[test]
+fn a_round_past_its_bytes_is_given_up() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let long = "word ".repeat(300);
+    for i in 0..40 {
+        d.deliver(&inbox, &mail(&format!("{long}{i}"), &format!("n{i}")), false, &format!("2024-03-{:02}T09:00:00Z", i % 28 + 1));
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_round_bytes(40_000);
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
+    let mut s = (c, st, crate::fake::store("graph-delta-bytes"));
+    let (first, calls) = sync(&server, &mut s, 1000);
+    assert_eq!(first.new, 40, "the listing still brings the folder in");
+    assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
+    assert!(!s.1.deltas.contains_key(&inbox), "no link kept from a round past its bytes");
+}

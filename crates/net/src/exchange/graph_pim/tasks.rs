@@ -70,6 +70,13 @@ fn task_path(href: &str) -> Result<String> {
     Ok(path(&list, Some(&id)))
 }
 
+/// A task's `@odata.etag`, kept as its id is: one past [`ID_MAX`] is dropped (it is only kept,
+/// never sent back), not stored whatever its size.
+fn etag(v: &Value) -> String {
+    let etag = s(v, "@odata.etag");
+    if etag.len() > ID_MAX { String::new() } else { etag }
+}
+
 fn what() -> &'static str {
     "Microsoft To Do"
 }
@@ -137,6 +144,19 @@ mod tests {
         let c = Client::connect(&server.base, crate::fakes::fake_graph::TOKEN).unwrap();
         assert_eq!(c.all_whole(&path("TL", None), 5).unwrap().map(|v| v.len()), Some(5), "three pages of two");
         assert!(c.all_whole(&path("TL", None), 4).unwrap().is_none(), "over the bound: refused, not truncated");
+        // The same past the bytes its pages may bring in together.
+        let small = c.with_round_bytes(300);
+        assert!(small.all_whole(&path("TL", None), 5).unwrap().is_none(), "over the bytes: refused, not truncated");
+    }
+
+    /// An etag is kept as an id is: one past the bound isn't stored whatever its size.
+    #[test]
+    fn a_huge_etag_isnt_kept() {
+        let v = json!({"id": "T1", "title": "x", "status": "notStarted", "@odata.etag": "e".repeat(ID_MAX + 1)});
+        let task = task_of(&v, "", "graph-task:TL/T1", None).unwrap();
+        assert!(task.etag.is_empty(), "{} bytes kept", task.etag.len());
+        let v = json!({"id": "T1", "title": "x", "status": "notStarted", "@odata.etag": "W/\"e1\""});
+        assert_eq!(task_of(&v, "", "graph-task:TL/T1", None).unwrap().etag, "W/\"e1\"");
     }
 
     #[test]

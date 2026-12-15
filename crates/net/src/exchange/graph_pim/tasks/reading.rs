@@ -135,7 +135,7 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
         ..Default::default()
     };
     task.settle(false, completed.unwrap_or(day(modified)));
-    Some(StoredTask { task, list: list.to_string(), href: location.to_string(), etag: s(v, "@odata.etag"), dirty: false, cut, ..Default::default() })
+    Some(StoredTask { task, list: list.to_string(), href: location.to_string(), etag: etag(v), dirty: false, cut, ..Default::default() })
 }
 
 /// A rule's part as it means, not as it's written: a list's items in any order, a number by its

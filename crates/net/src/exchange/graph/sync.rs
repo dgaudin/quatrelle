@@ -93,7 +93,8 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
         None
     } else {
         match delta::first_round(c, &id, opts.window, opts.since(now())) {
-            Ok(w @ delta::Walk::Done { .. }) => Some(w),
+            // Only its link is kept for after the listing, not what it said.
+            Ok(delta::Walk::Done { link, .. }) => Some(link),
             Ok(delta::Walk::Refused(why)) => {
                 log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
                 st.refuse_deltas();
@@ -201,7 +202,7 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     report.total = total;
     report.unread = unread;
     // The listing succeeded: the first round's link is kept for the next sync.
-    if let Some(delta::Walk::Done { link, .. }) = first {
+    if let Some(link) = first {
         delta::keep_link(st, &id, link, opts.since_days);
     }
     Ok(report)

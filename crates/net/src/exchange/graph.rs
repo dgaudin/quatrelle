@@ -147,7 +147,14 @@ pub struct Client {
     /// The server refused the longer `$expand` (what a message is): the shorter one is asked from
     /// then on, for as long as this session lasts, and its copies share it.
     plain_expand: Arc<AtomicBool>,
+    /// Most bytes a delta round's pages, or a whole listing's, take in together ([`ROUND_BYTES`]).
+    round_bytes: usize,
 }
+
+/// Most bytes the pages of one delta round, or of one listing taken whole, bring in together:
+/// past it, the round is given up (the folder listed again) or the listing refused, as past
+/// their counts. Each page is bounded on its own; this bounds what is kept across them.
+pub(crate) const ROUND_BYTES: usize = 256 << 20;
 
 /// Where a mailbox is in Graph: this account's (`/me`), or another opened in it.
 fn who(owner: Option<&str>) -> String {
@@ -205,9 +212,17 @@ impl Client {
         if !url.https && !matches!(url.host.as_str(), "127.0.0.1" | "localhost") {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: format!("Bearer {token}"), plain_expand: Arc::default() };
+        let c = Client { base, auth: format!("Bearer {token}"), plain_expand: Arc::default(), round_bytes: ROUND_BYTES };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
+    }
+
+    /// The same client with another bound on a round's bytes ([`ROUND_BYTES`]), for a test that
+    /// reaches it without serving hundreds of megabytes.
+    #[cfg(test)]
+    pub(crate) fn with_round_bytes(mut self, bytes: usize) -> Client {
+        self.round_bytes = bytes;
+        self
     }
 
     /// Carry a new access token from now on (the old one ran out).
@@ -219,7 +234,7 @@ impl Client {
     /// something on a thread of its own (a message's whole source, while the main session goes
     /// on). A token renewed here later isn't known to the copy.
     pub(crate) fn sibling(&self) -> Client {
-        Client { base: self.base.clone(), auth: self.auth.clone(), plain_expand: self.plain_expand.clone() }
+        Client { base: self.base.clone(), auth: self.auth.clone(), plain_expand: self.plain_expand.clone(), round_bytes: self.round_bytes }
     }
 
     /// The mail folders, with roles for the well-known ones; the Outbox and Exchange's own

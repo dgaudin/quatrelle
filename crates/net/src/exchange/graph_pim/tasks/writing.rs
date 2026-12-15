@@ -160,7 +160,7 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                     }
                     out.pushed_tasks.push(StoredTask {
                         href: href(&raw, &id),
-                        etag: s(&value, "@odata.etag"),
+                        etag: etag(&value),
                         list: stored.list.clone(),
                         dirty: false,
                         changed: 0,
@@ -213,7 +213,7 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                 let id = if id.is_empty() { old_id.to_string() } else { id };
                 out.pushed_tasks.push(StoredTask {
                     href: href(&raw, &id),
-                    etag: s(&value, "@odata.etag"),
+                    etag: etag(&value),
                     list: stored.list.clone(),
                     dirty: false,
                     changed: 0,

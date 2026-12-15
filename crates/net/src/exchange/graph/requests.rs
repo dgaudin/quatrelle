@@ -17,7 +17,12 @@ impl Client {
     }
 
     /// [`Client::request_as`], each attempt sent by `send`.
-    fn request_by(&self, mut r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<Value> {
+    fn request_by(&self, r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<Value> {
+        self.request_counted(r, item, send).map(|(v, _)| v)
+    }
+
+    /// [`Client::request_by`], and how many bytes the answer's body was.
+    fn request_counted(&self, mut r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<(Value, usize)> {
         // Microsoft To Do rejects the mail preferences (`Prefer`), so they aren't sent there.
         let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
         let mut headers = vec![("Authorization", self.auth.as_str()), ("Accept", "application/json")];
@@ -37,9 +42,9 @@ impl Client {
         }
         check(&resp)?;
         if resp.body.iter().all(u8::is_ascii_whitespace) {
-            return Ok(Value::Null);
+            return Ok((Value::Null, resp.body.len()));
         }
-        json_body(&resp.body)
+        Ok((json_body(&resp.body)?, resp.body.len()))
     }
 
     pub(crate) fn get(&self, path: &str) -> Result<Value> {
@@ -114,15 +119,21 @@ impl Client {
     }
 
     /// Every item of a listing, or `None` when it holds more than `limit` items, or its pages
-    /// go on past [`MAX_PAGES`], or its next link leaves this server: taken whole or not at all.
+    /// go on past [`MAX_PAGES`] or bring in more than the bytes a round may ([`super::ROUND_BYTES`]),
+    /// or its next link leaves this server: taken whole or not at all.
     /// A listing cut short would lose the rest (a task list's tasks past a cap taken out of
     /// their list here, say), so one over its bound is refused, not truncated. The next links
     /// stay on this server only ([`next_link`]), as in [`Client::all`].
     pub(crate) fn all_whole(&self, path: &str, limit: usize) -> Result<Option<Vec<Value>>> {
         let mut out = Vec::new();
         let mut url = format!("{}{path}", self.base);
+        let mut bytes = 0usize;
         for _ in 0..MAX_PAGES {
-            let v = self.request(Request::get(&url, MAX_JSON))?;
+            let (v, size) = self.request_counted(Request::get(&url, MAX_JSON), false, http::send)?;
+            bytes = bytes.saturating_add(size);
+            if bytes > self.round_bytes {
+                return Ok(None);
+            }
             out.extend(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default());
             if out.len() > limit {
                 return Ok(None);
