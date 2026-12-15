@@ -60,11 +60,12 @@ fn alone(s: &mut Session, link: &str) -> String {
     uid
 }
 
-/// The appointment `uid`'s Talk meeting kept as `link`.
+/// The appointment `uid`'s Talk meeting kept as `link`, one Quatrelle made (in an earlier run).
 fn with_link(s: &mut Session, uid: &str, link: &str) {
     for e in s.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
         e.event.talk_link = Some(link.to_string());
     }
+    s.talk.made.push_back(link.to_string());
 }
 
 fn add_local(s: &mut Session, email: &str) -> String {
@@ -224,6 +225,25 @@ fn moving_the_appointment_updates_the_room() {
     let jobs = talk_jobs(&mut s);
     let [Job::TalkUpdate { after, .. }] = &jobs[..] else { panic!("{jobs:?}") };
     assert_eq!(after.start, before.start, "undone, it follows back");
+    done(s);
+}
+
+/// An appointment that came by a sync with a Talk link Quatrelle never made (someone else
+/// writing in a shared calendar, without organizer or guests): its changes and its deletion ask
+/// nothing of Talk, which would rename or delete a conversation the user moderates.
+#[test]
+fn a_talk_link_never_made_here_is_not_followed() {
+    let mut s = session("talk-never-made");
+    let made = s.run("event.create", &json!({"summary": "Budget", "start": "2026-10-21T15:00", "end": "2026-10-21T16:00"}));
+    let uid = made.unwrap()["uid"].as_str().unwrap().to_string();
+    for e in s.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == uid) {
+        e.event.talk_link = Some(link());
+    }
+    talk_jobs(&mut s);
+    s.run("event.update", &json!({"uid": uid, "summary": "Renamed"})).unwrap();
+    s.run("event.move", &json!({"uid": uid, "start": "2026-10-22T09:00"})).unwrap();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    assert!(talk_jobs(&mut s).is_empty());
     done(s);
 }
 

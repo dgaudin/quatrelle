@@ -19,6 +19,12 @@ const USER_MAX: usize = 255;
 pub const TALK_ASKS_MAX: usize = 16;
 /// The most updates of Talk meetings on their way at once.
 const TALK_UPDATES_MAX: usize = 64;
+/// The file of the Talk meetings Quatrelle made ([`TalkState::made`]).
+pub const TALK_MADE: &str = "talk-meetings-made.json";
+/// The most meetings made kept: past it, the oldest goes (and is followed no more).
+const TALK_MADE_MAX: usize = 1000;
+/// The largest [`TALK_MADE`] read.
+const TALK_MADE_FILE_MAX: u64 = 1 << 20;
 /// How long a check that failed for want of the server waits to be asked again, the first time
 /// and at most (seconds): twice as long each time in between, as the mail's connection does.
 const CHECK_AGAIN_FIRST: i64 = 30;
@@ -92,6 +98,11 @@ pub struct TalkState {
     /// What each update on its way started from, oldest first: what Talk had before it, put back
     /// in `sent` when the update fails. At most [`TALK_UPDATES_MAX`] in all.
     pub unacknowledged: HashMap<String, VecDeque<TalkFields>>,
+    /// The links of the conversations Quatrelle made for appointments, oldest first, kept from
+    /// one run to the next ([`TALK_MADE`], the latest [`TALK_MADE_MAX`]): only those, and those
+    /// made or changed in this run, are followed. A link an appointment brings by a sync (someone
+    /// else writing in a shared calendar) never renames nor deletes a conversation.
+    pub made: VecDeque<String>,
     /// Conversations being deleted: asked of Nextcloud, not answered yet.
     pub deleting: usize,
     /// Quatrelle is closing with a meeting of an open window to delete.
@@ -175,7 +186,7 @@ impl Session {
     /// An event of `account`'s whose Talk meeting is followed: the user's own, its link on one of
     /// the user's Nextcloud servers. The settings of that server's account, and the link.
     fn talk_followed(&self, account: &str, e: &CalEvent) -> Option<(AccountConfig, String)> {
-        let link = e.talk_link.as_deref().filter(|_| self.talk_can_hold(e))?;
+        let link = e.talk_link.as_deref().filter(|l| self.talk_can_hold(e) && self.talk_made_here(l))?;
         Some((self.talk_owner(Some(account), link)?, link.to_string()))
     }
 
@@ -222,9 +233,60 @@ impl Session {
         self.talk_delete(config, link);
     }
 
+    /// Whether the conversation at `link` was made by Quatrelle here, or made or changed in this
+    /// run.
+    pub(crate) fn talk_made_here(&self, link: &str) -> bool {
+        self.talk.sent.contains_key(link) || self.talk.made.iter().any(|l| l == link)
+    }
+
+    /// The conversation at `link` was made here: kept as one, the oldest going past
+    /// [`TALK_MADE_MAX`].
+    pub(crate) fn talk_note_made(&mut self, link: &str) {
+        if self.talk.made.iter().any(|l| l == link) {
+            return;
+        }
+        self.talk.made.push_back(link.to_string());
+        while self.talk.made.len() > TALK_MADE_MAX {
+            self.talk.made.pop_front();
+        }
+        self.save_talk_made();
+    }
+
+    /// Reads [`TALK_MADE`] as the session opens: a damaged one is read as none (its meetings are
+    /// followed no more) and never saved over.
+    pub(in crate::session) fn load_talk_made(&mut self) {
+        let Some(store) = &self.store else { return };
+        match store.load_doc_within::<VecDeque<String>>(TALK_MADE, TALK_MADE_FILE_MAX) {
+            Ok(mut made) => {
+                while made.len() > TALK_MADE_MAX {
+                    made.pop_front();
+                }
+                self.talk.made = made;
+            }
+            Err(e) => {
+                log::warn!("{TALK_MADE}: {e}");
+                self.docs_unread.insert(TALK_MADE);
+            }
+        }
+    }
+
+    fn save_talk_made(&self) {
+        if self.docs_unread.contains(TALK_MADE) {
+            return;
+        }
+        let Some(store) = &self.store else { return };
+        if let Err(e) = store.save_doc(TALK_MADE, &self.talk.made) {
+            log::warn!("{TALK_MADE}: {e}");
+        }
+    }
+
     /// Ask Nextcloud to delete a conversation: it counts as being deleted until the answer is in.
     pub(crate) fn talk_delete(&mut self, account: AccountConfig, link: String) {
         self.talk.sent.remove(&link);
+        if self.talk.made.iter().any(|l| *l == link) {
+            self.talk.made.retain(|l| *l != link);
+            self.save_talk_made();
+        }
         self.talk.unacknowledged.remove(&link);
         self.talk.deleting = self.talk.deleting.saturating_add(1);
         self.jobs.push(Job::TalkDelete { account, link });
@@ -514,6 +576,7 @@ impl Session {
         let answer = answer.map(|(_, m)| m);
         if let Ok(m) = &answer {
             self.talk.sent.insert(m.link.clone(), asked.fields);
+            self.talk_note_made(&m.link);
         }
         // Answers nobody takes (asked by an agent, whose window never was) don't pile up.
         if self.talk.answers.len() >= TALK_ASKS_MAX
