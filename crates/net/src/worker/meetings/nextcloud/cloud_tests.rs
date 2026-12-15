@@ -163,7 +163,8 @@ fn a_fifth_transfer_of_an_account_is_refused() {
     for event in &events[1..] {
         assert!(matches!(cloud_of(event), cloud::Event::Fetched { ask: 1..=4, result: Ok(_), .. }), "{event:?}");
     }
-    assert_eq!(server.routes().len(), MAX_TRANSFERS);
+    // The files asked for (the user's id read beside them, before the first is known).
+    assert_eq!(server.routes().iter().filter(|r| r.contains("/remote.php/dav/")).count(), MAX_TRANSFERS);
     // Their places given back: the next goes.
     pool.submit(fetch(6, &account, "/Documents/notes.txt"));
     let events = answers(&pool, 1);
@@ -271,4 +272,22 @@ fn a_transfer_that_panics_is_answered() {
     let events = answers(&pool, 1);
     assert!(matches!(cloud_of(&events[0]), cloud::Event::Fetched { ask: 1, result: Err(NextcloudError::Failed(_)), .. }), "{events:?}");
     assert_eq!(pool.nextcloud_jobs.transfers.get("a1").map(|n| n.load(Ordering::Acquire)), Some(0));
+}
+
+/// Signed in with an app password whose login isn't the user's id there (an address, a
+/// directory's own id): the files are found under the id the server says, read once.
+#[test]
+fn an_app_password_whose_login_isnt_the_id_lists_the_users_files() {
+    let server = fake_nextcloud::serve(Data { user_id: Some("9f2c-uuid".into()), ..files() });
+    let account = account(&server);
+    let (mut pool, _) = signed_in("cloud-user-id", &account);
+    for ask in [1, 2] {
+        pool.submit(Job::Cloud { job: cloud::Job::List { ask, account: account.clone(), path: "/Documents".into() } });
+        match cloud_of(&answers(&pool, 1)[0]) {
+            cloud::Event::Listed { result: Ok(listing), .. } => assert_eq!(listing.entries.len(), 2),
+            other => panic!("{other:?}"),
+        }
+    }
+    let asked = server.calls().iter().filter(|c| c.target.contains("cloud/user")).count();
+    assert_eq!(asked, 1, "the id is read once: {:?}", server.routes());
 }

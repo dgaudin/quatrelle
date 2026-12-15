@@ -54,9 +54,12 @@ impl Drop for Place {
 
 /// A call on the user's files (List, Share, Check, Set, Unshare on the ordered thread; Fetch and
 /// Upload on their own): its answer.
-pub(super) fn cloud_call(job: cloud::Job, creds: &Arc<dyn Credentials>, client: &Client) -> Event {
-    // The client, signed in, or why not: nothing is sent without.
-    let signed = |account: &AccountConfig| talk(client(account, creds.clone()).ok_or_else(no_server));
+pub(super) fn cloud_call(job: cloud::Job, creds: &Arc<dyn Credentials>, client: &Client, tokens: &OrgTokens) -> Event {
+    // The client, signed in, or why not: nothing is sent without. The files are named by the
+    // user's id, which an app password's login may not be.
+    let signed = |account: &AccountConfig| {
+        talk(client(account, creds.clone()).ok_or_else(no_server)).map(|nextcloud| tokens.with_app_user_id(account, nextcloud))
+    };
     let event = match job {
         cloud::Job::List { ask, account, path } => {
             let result = signed(&account).and_then(|nextcloud| nextcloud.dav_list(&path));
@@ -118,9 +121,10 @@ impl Pool {
         };
         let unrun = job.clone();
         let (sink, creds, client) = (self.sink.clone(), self.creds.clone(), self.nextcloud_jobs.client.clone());
+        let tokens = self.nextcloud_jobs.tokens.clone();
         let spawned = self.own_thread("nextcloud-transfer", move || {
             let failed = job.clone();
-            let answer = fenced(|| cloud_call(job, &creds, &client))
+            let answer = fenced(|| cloud_call(job, &creds, &client, &tokens))
                 .unwrap_or_else(|| Event::Cloud { event: failed.refused(NextcloudError::Failed(STOPPED.into())) });
             // Given back before the answer: whoever hears it may start the next at once.
             drop(place);

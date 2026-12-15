@@ -157,6 +157,11 @@ impl Nextcloud {
         Nextcloud { user_id: Some(id.into()), ..self }
     }
 
+    /// Whether this client knows the user's id (a token's always does).
+    pub fn knows_user_id(&self) -> bool {
+        self.user_id.is_some()
+    }
+
     /// The user's own id on the server (`GET cloud/user`, signed in): not always the login, which
     /// an identity provider may have chosen. A usable id is a non-empty text of at most
     /// [`MAX_LOGIN`] characters without a control character or a `/`; anything else is refused.

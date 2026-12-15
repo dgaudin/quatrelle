@@ -307,6 +307,7 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client, tokens: &OrgTok
         }
         Job::NextcloudSignOut { account } => {
             let error = sign_out(&account, &**creds, make(&account));
+            tokens.forget_user_id(&account.id);
             Event::NextcloudSignedOut { account: account.id, error }
         }
         Job::TalkCreate { ask, account, fields, event_room } => {
@@ -328,7 +329,7 @@ fn call(job: Job, creds: &Arc<dyn Credentials>, client: &Client, tokens: &OrgTok
             let error = talk_on(&account, make(&account), &link).and_then(|(nextcloud, token)| nextcloud.talk_delete(&token)).err();
             Event::TalkDeleted { link, error }
         }
-        Job::Cloud { job } => cloud::cloud_call(job, creds, client),
+        Job::Cloud { job } => cloud::cloud_call(job, creds, client, tokens),
         _ => return None,
     })
 }

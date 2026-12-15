@@ -44,6 +44,15 @@ pub(in crate::worker) enum Probe {
     Away(String),
 }
 
+/// The user's id where an account's app password signs in, as the server said it: on which
+/// server, for which login, and when it was asked (`None` when it couldn't be read).
+struct AppUser {
+    base: String,
+    login: String,
+    id: Option<String>,
+    at: Instant,
+}
+
 /// The token's side of the pool: the accounts' sign-ins, what was tried, and what it takes to
 /// decide whether a token may go.
 #[derive(Clone)]
@@ -57,6 +66,9 @@ pub(in crate::worker) struct OrgTokens {
     current: Arc<Mutex<HashMap<String, AccountConfig>>>,
     /// The (account, site) pairs already asked about ([`Event::TrustAsked`]).
     asked: Arc<Mutex<HashSet<(String, String)>>>,
+    /// Each account's id on its server, read once with its app password
+    /// ([`OrgTokens::with_app_user_id`]).
+    app_users: Arc<Mutex<HashMap<String, AppUser>>>,
     creds: Arc<dyn Credentials>,
     sink: Sink,
     /// Working offline (the pool keeps it up to date).
@@ -88,6 +100,7 @@ impl OrgTokens {
             paused: Arc::default(),
             current: Arc::default(),
             asked: Arc::default(),
+            app_users: Arc::default(),
             creds,
             sink,
             offline: Arc::default(),
@@ -107,6 +120,39 @@ impl OrgTokens {
     /// The account's threads end: its settings are no longer known, and no token goes.
     pub(in crate::worker) fn drop_current(&self, account: &str) {
         locked(&self.current).remove(account);
+        self.forget_user_id(account);
+    }
+
+    /// The account signed out of its server: the id read with its app password goes too.
+    pub(in crate::worker) fn forget_user_id(&self, account: &str) {
+        locked(&self.app_users).remove(account);
+    }
+
+    /// `n`, a client for the user's files signed in with the account's app password, told the
+    /// user's id on the server: a login may not be it (an address, a directory's own id), and
+    /// the files are named by the id. Read once per account, server and login (a server that
+    /// couldn't say is asked again a minute later), never while working offline; the login
+    /// serves until it is known. A client signed with the token knows the id already.
+    pub(in crate::worker) fn with_app_user_id(&self, account: &AccountConfig, n: Nextcloud) -> Nextcloud {
+        let (Some(base), Some(login)) = (base_of(account), account.nextcloud_user.clone()) else { return n };
+        if !n.signed() || n.knows_user_id() || self.offline.load(Ordering::Relaxed) {
+            return n;
+        }
+        let known = locked(&self.app_users).get(&account.id).filter(|u| u.base == base && u.login == login).map(|u| (u.id.clone(), u.at));
+        match known {
+            Some((Some(id), _)) => return n.with_user_id(&id),
+            Some((None, at)) if at.elapsed() < PAUSE => return n,
+            _ => {}
+        }
+        let id = n.user_id().ok();
+        if id.is_none() {
+            log::info!("{}: nextcloud: the user's id isn't known; the login names the files for now", account.id);
+        }
+        locked(&self.app_users).insert(account.id.clone(), AppUser { base, login, id: id.clone(), at: Instant::now() });
+        match id {
+            Some(id) => n.with_user_id(&id),
+            None => n,
+        }
     }
 
     /// The account's server as the engine now names it (a server set after the start): the
@@ -121,10 +167,12 @@ impl OrgTokens {
         locked(&self.current).get(account).cloned()
     }
 
-    /// A new connection (a password or sign-in given): the token is tried afresh.
+    /// A new connection (a password or sign-in given): the token is tried afresh, and the
+    /// user's id read again.
     pub(in crate::worker) fn forget(&self, account: &str) {
         locked(&self.tried).remove(account);
         locked(&self.paused).remove(account);
+        self.forget_user_id(account);
     }
 
     /// The user's id on the server where the token was accepted, if it was.
