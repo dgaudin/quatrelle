@@ -19,6 +19,26 @@ pub use policy::{ItemPolicy, tags_listed};
 /// The folder an online archive is listed under when the server gives it no name.
 pub use quatrelle_model::ONLINE_ARCHIVE;
 
+/// Where an Autodiscover question about `address` is asked: the Exchange server's own origin
+/// first, then (only when not `own`, and only when `address` is on the account's own domain) the
+/// domain's Autodiscover addresses. This client holds no trust for other sites, so the account's
+/// credentials never leave its domain, as in the discovery at sign-in.
+pub(super) fn autodiscover_targets(server_url: &str, account_email: &str, address: &str, own: bool) -> Vec<String> {
+    let mut urls = Vec::new();
+    if let Ok(u) = http::Url::parse(server_url)
+        && let Some(origin) = server_url.len().checked_sub(u.path.len()).and_then(|end| server_url.get(..end))
+    {
+        urls.push(format!("{origin}/autodiscover/autodiscover.xml"));
+    }
+    if !own {
+        let mine = address_domain(account_email);
+        if mine.is_some() && address_domain(address) == mine {
+            urls.extend(autodiscover_urls(address));
+        }
+    }
+    urls
+}
+
 /// The folders of the account's online archive as last listed: what their `mailbox` says (the
 /// archive's address, or `archive`), and each one's id with the role it has there.
 #[derive(Clone, Debug, Default)]
@@ -524,7 +544,7 @@ impl Client {
     }
 
     /// Ask Autodiscover about an address (at the Exchange server's own Autodiscover first, then
-    /// the domain's): the first answer.
+    /// the domain's when it is the account's own domain): the first answer.
     pub(super) fn ask_autodiscover(&self, address: &str) -> Result<String> {
         self.ask_autodiscover_at(address, false)
     }
@@ -553,21 +573,14 @@ impl Client {
     }
 
     /// [`Client::ask_autodiscover`], at the Exchange server's own Autodiscover only when `own`.
+    /// The account's credentials never go beyond its own domain (see [`autodiscover_targets`]).
     fn ask_autodiscover_at(&self, address: &str, own: bool) -> Result<String> {
         let body = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\
              <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
             esc(address)
         );
-        let mut urls = Vec::new();
-        if let Ok(u) = http::Url::parse(&self.url)
-            && let Some(origin) = self.url.len().checked_sub(u.path.len()).and_then(|end| self.url.get(..end))
-        {
-            urls.push(format!("{origin}/autodiscover/autodiscover.xml"));
-        }
-        if !own {
-            urls.extend(autodiscover_urls(address));
-        }
+        let urls = autodiscover_targets(&self.url, &self.email, address, own);
         let mut last = NetError::No("Autodiscover didn't answer".into());
         for url in urls {
             let c = match Client::new(&url, &self.user, &self.password, &self.email) {

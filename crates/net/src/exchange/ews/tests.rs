@@ -751,3 +751,27 @@ fn the_watch_reads_a_grommunio_rule_list() {
     let f2 = findings.iter().find(|f| f.rule_id == "gromo-2").unwrap();
     assert!(f2.reasons.contains(&Reason::MatchesEverything), "{:?}", f2.reasons);
 }
+
+#[test]
+fn autodiscover_never_leaves_the_accounts_domain() {
+    use super::shared::autodiscover_targets;
+    let server = "https://mail.example.org/EWS/Exchange.asmx";
+    let origin = "https://mail.example.org/autodiscover/autodiscover.xml".to_string();
+    // Another domain: only the server's own origin.
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "bob@other.example", false), vec![origin.clone()]);
+    // The account's domain (any case): the origin, then the domain's two addresses.
+    let own = autodiscover_targets(server, "ana@example.org", "guid@Example.org", false);
+    assert_eq!(
+        own,
+        vec![
+            origin.clone(),
+            "https://autodiscover.example.org/autodiscover/autodiscover.xml".to_string(),
+            "https://example.org/autodiscover/autodiscover.xml".to_string()
+        ]
+    );
+    // No usable domain: only the origin.
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "nobody", false), vec![origin.clone()]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "x@bad/host", false), vec![origin.clone()]);
+    // Asked of the server's own only.
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "guid@example.org", true), vec![origin]);
+}

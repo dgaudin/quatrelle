@@ -94,7 +94,7 @@ pub(super) const MAX_NAME: usize = 120;
 
 /// The domain of an address, when it can name a host (letters, digits, dots and hyphens), in
 /// lower case.
-fn address_domain(email: &str) -> Option<String> {
+pub(super) fn address_domain(email: &str) -> Option<String> {
     let domain = email.rsplit_once('@').map(|(_, d)| d.trim().to_ascii_lowercase()).unwrap_or_default();
     let ok = !domain.is_empty() && domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
     ok.then_some(domain)
