@@ -27,8 +27,9 @@
 //! Every panic counts: the writer reads the file it adds to as its reader does, and a damaged
 //! file is an error (its `PATCHES.md`), so there is no fence here, unlike `pst`'s. So does an
 //! append that succeeds but loses mail: every message that read before it (all of its
-//! properties, as they were) still has to, and the one added has to as well; and so does a
-//! deletion that succeeds but takes another message with it or leaves the one it took.
+//! properties, as they were) still has to, and the one added has to as well; so does an append
+//! that's refused but loses mail; and so does a deletion that succeeds but takes another message
+//! with it or leaves the one it took.
 #![no_main]
 
 use std::collections::{BTreeMap, HashSet};
@@ -193,12 +194,15 @@ fuzz_target!(|data: &[u8]| {
     } else {
         UnicodePstFile::append_many_in_folder_with_attachments(&path, &["Inbox"], &batch).is_ok()
     };
-    let after = if added { messages(&path, ansi) } else { BTreeMap::new() };
+    let after = messages(&path, ansi);
+    let lost = before.iter().filter(|(node, was)| after.get(*node) != Some(*was)).count();
     if added {
         // An append that succeeds keeps what the file held and adds what it says it wrote.
-        let lost = before.iter().filter(|(node, was)| after.get(*node) != Some(*was)).count();
         assert_eq!(lost, 0, "{lost} of {} messages no longer read as they did", before.len());
         assert!(after.keys().any(|node| !before.contains_key(node)), "the added message doesn't read");
+    } else {
+        // One that's refused leaves what the file held as it was.
+        assert_eq!(lost, 0, "{lost} of {} messages no longer read as they did after a refused append", before.len());
     }
     // A message that read before taken out again: the rest stay as they were.
     if let Some(&gone) = before.keys().next().filter(|_| added) {
