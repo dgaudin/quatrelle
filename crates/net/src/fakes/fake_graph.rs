@@ -84,6 +84,16 @@ pub struct Data {
     pub contacts: Vec<Value>,
     /// Contacts that carry a picture (their id), as Outlook's do.
     pub contact_photos: Vec<String>,
+    /// Microsoft To Do task lists (id, name) and their tasks (each with a `list` field).
+    pub task_lists: Vec<(String, String)>,
+    /// The lists To Do makes itself, by their `wellknownListName` (`defaultList`,
+    /// `flaggedEmails`): (list id, that name). Any other is `none`.
+    pub well_known_lists: Vec<(String, String)>,
+    pub tasks: Vec<Value>,
+    /// Microsoft refuses the To Do endpoints because the token lacks `Tasks.ReadWrite`.
+    pub tasks_forbidden: bool,
+    /// Calendar discovery fails before To Do writes can be acknowledged.
+    pub calendars_forbidden: bool,
     /// Every request, as `METHOD path`.
     pub calls: Vec<String>,
     /// The signed-in Microsoft account has no mailbox.
@@ -586,7 +596,9 @@ pub fn serve(data: Data) -> Server {
                 respond(&mut s, 401, br#"{"error": {"code": "InvalidAuthenticationToken"}}"#, "application/json", None, None, None);
                 continue;
             }
-            assert!(immutable, "ids are asked for in their immutable form");
+            // To Do's calls take no `Prefer` (Microsoft rejects the mail preferences there), so
+            // they ask for no immutable ids either.
+            assert!(immutable || target.contains("/todo/"), "ids are asked for in their immutable form");
             let (status, out, kind, cut, slow) = {
                 let mut d = shared.lock().unwrap();
                 if d.throttle > 0 {

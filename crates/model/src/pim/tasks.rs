@@ -187,8 +187,8 @@ impl Task {
     }
 }
 
-/// A task with where it lives: `href` is its item on the server (Exchange's Tasks folder),
-/// empty for one kept on this computer only.
+/// A task with where it lives: `href` is its item on the server (Exchange's Tasks folder,
+/// or a Microsoft To Do task), empty for one kept on this computer only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredTask {
     #[serde(default, skip_serializing_if = "String::is_empty")]

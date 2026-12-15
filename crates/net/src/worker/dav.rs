@@ -219,17 +219,17 @@ impl Worker {
         pim
     }
 
-    /// Sync calendars and address books with the account's CalDAV / CardDAV server (password
-    /// accounts: OAuth tokens are for mail only).
+    /// Sync calendars, address books and tasks with the account's CalDAV / CardDAV server
+    /// (password accounts: OAuth tokens are for mail only).
     pub(super) fn sync_dav(&mut self) {
         let _at_work = self.at_work();
         self.pim_synced();
-        // Exchange Online: its calendars and contacts through Graph.
+        // Exchange Online: its calendars, contacts and tasks through Graph.
         if let Some(Conn::Graph(c)) = &self.conn {
             let pim = self.load_pim();
             match crate::graph_pim::sync(c, &pim, now()) {
                 Ok(sync) => self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) }),
-                Err(e) => log::info!("{}: calendars and contacts: {e}", self.acc.id),
+                Err(e) => log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id),
             }
             return;
         }
@@ -238,7 +238,7 @@ impl Worker {
             let pim = self.load_pim();
             match crate::ews_pim::sync(c, &pim, now()) {
                 Ok(sync) => self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) }),
-                Err(e) => log::info!("{}: calendars and contacts: {e}", self.acc.id),
+                Err(e) => log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id),
             }
             // The categories Outlook offers, with its colours.
             match crate::ews_pim::master_categories(c) {
@@ -316,9 +316,9 @@ impl Worker {
                 self.ask_trust(site);
             }
             Err(e) => {
-                log::info!("{}: calendars and contacts: {e}", self.acc.id);
+                log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id);
                 if e.is_refused_sign_in() {
-                    self.notice(format!("calendars and contacts: {e}"));
+                    self.notice(format!("calendars, contacts and tasks: {e}"));
                 }
             }
         }

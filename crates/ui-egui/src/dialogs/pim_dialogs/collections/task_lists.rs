@@ -61,13 +61,18 @@ impl Dialog {
 /// New task list or Rename task list (its name, one line), or Delete task list (a question that
 /// says what goes with it).
 pub(crate) fn draw_task_list_change(ui: &mut Ui, f: &mut TaskListForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    let on_server = s.task_list_server(&f.account) == Some(quatrelle_engine::TaskListServer::Exchange);
+    let server = s.task_list_server(&f.account);
+    let on_server = server.is_some_and(|x| x != quatrelle_engine::TaskListServer::Here);
     if let TaskListAsk::Delete { list, tasks } = &f.ask {
         ui.set_width(400.0);
         title(ui, t, "Delete task list");
         let text = tf!("Delete the task list {name} and the {count} tasks in it?", name = f.name, count = tasks);
         ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
-        let after = if on_server { tl!("On Exchange they go to Deleted Items.") } else { tl!("They can't be brought back from Quatrelle.") };
+        let after = match server {
+            Some(quatrelle_engine::TaskListServer::Exchange) => tl!("On Exchange they go to Deleted Items."),
+            Some(quatrelle_engine::TaskListServer::Graph) => tl!("On Microsoft To Do the list is deleted at once, with its tasks."),
+            _ => tl!("They can't be brought back from Quatrelle."),
+        };
         ui.add(egui::Label::new(RichText::new(after).color(t.dim).small()).wrap());
         if let Some(e) = &f.error {
             ui.label(RichText::new(e.as_str()).color(t.danger).small());
@@ -120,11 +125,13 @@ pub(crate) fn draw_delete_task(ui: &mut Ui, uid: &str, subject: &str, s: &Sessio
     } else {
         title(ui, t, &tf!("Delete “{name}”?", name = subject));
     }
-    let on_server = s.task_ref(uid).and_then(|r| s.task_list_server(r.account)) == Some(quatrelle_engine::TaskListServer::Exchange);
-    let text = if on_server {
-        tl!("This task will be deleted here and on the Exchange server, where it goes to Deleted Items.")
-    } else {
-        tl!("This task will be deleted. This can't be undone.")
+    let server = s.task_ref(uid).and_then(|r| s.task_list_server(r.account));
+    let text = match server {
+        Some(quatrelle_engine::TaskListServer::Exchange) => {
+            tl!("This task will be deleted here and on the Exchange server, where it goes to Deleted Items.")
+        }
+        Some(quatrelle_engine::TaskListServer::Graph) => tl!("This task will be deleted here and on Microsoft To Do."),
+        _ => tl!("This task will be deleted. This can't be undone."),
     };
     ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
     let (ok, cancel) = danger_buttons(ui, t, "Delete", true);

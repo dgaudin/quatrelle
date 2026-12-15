@@ -172,7 +172,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("taskList.create", "New task list", "Tasks › Folder", |s, v| {
             s.create_task_list(p::req_str(v, "account")?, p::req_str(v, "name")?)
         })
-        .params(r#"{"account": string, "name": string} (kept here at once, or made on the Exchange server at the next sync, which brings it in)"#),
+        .params(r#"{"account": string, "name": string} (kept here at once, or made on the account's task server — Exchange or Microsoft To Do — at the next sync, which brings it in)"#),
         CommandSpec::new("taskList.rename", "Rename task list", "Tasks › Folder", |s, v| {
             s.rename_task_list(p::req_str(v, "list")?, p::req_str(v, "name")?)
         })

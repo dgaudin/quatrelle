@@ -125,7 +125,8 @@ JMAP accounts wait for the main connection as before (their copy would need the 
   attributes, or the usual names), then every selectable folder, Inbox first. Between folders the
   worker serves body fetches and uploads queued edits, so the UI stays responsive during a long
   first sync. The status turns Online when mail is done; CalDAV/EWS calendars and contacts run
-  afterwards.
+  afterwards, and a Microsoft 365 account's tasks sync with its Microsoft To Do lists too
+  (Graph's `/todo` endpoints, with the delegated `Tasks.ReadWrite` permission).
 - Then **wait for mail**: `IDLE` on the Inbox (RFC 2177) in half-second slices, so new jobs interrupt
   it at once; re-issued every 10 minutes (servers drop IDLE after 30). Without IDLE, poll every 2
   minutes. A full sync runs every 15 minutes. When the server can say of other folders (NOTIFY),

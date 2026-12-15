@@ -1876,7 +1876,7 @@ month	May	mai
 	automatic replies weren't changed: {error}	Les réponses automatiques n’ont pas été modifiées : {error}
 	bad parameters: {error}	paramètres incorrects : {error}
 	calendar and contacts could not be saved: {error}	Le calendrier et les contacts n’ont pas pu être enregistrés : {error}
-	calendars and contacts: {error}	calendriers et contacts : {error}
+	calendars, contacts and tasks: {error}	calendriers, contacts et tâches : {error}
 	export: {error}	exportation : {error}
 	import: {error}	importation : {error}
 	network: {error}	réseau : {error}
@@ -3838,3 +3838,5 @@ kind	Home	Domicile
 	Save people as PDF	Enregistrer les contacts en PDF
 	Save task as PDF	Enregistrer la tâche en PDF
 	Save tasks as PDF	Enregistrer les tâches en PDF
+	On Microsoft To Do the list is deleted at once, with its tasks.	Sur Microsoft To Do, la liste est supprimée aussitôt, avec ses tâches.
+	This task will be deleted here and on Microsoft To Do.	Cette tâche sera supprimée ici et sur Microsoft To Do.

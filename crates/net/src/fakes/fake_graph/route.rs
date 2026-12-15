@@ -31,6 +31,16 @@ impl Data {
             let e = json!({"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}});
             return (403, e.to_string().into_bytes(), "application/json");
         }
+        // Microsoft To Do's endpoints: refused when the token lacks `Tasks.ReadWrite`; and they
+        // reject the mail preferences (`Prefer`) and `$select`, which mail calls take.
+        if self.tasks_forbidden && matches!(parts.as_slice(), ["me", "todo", ..]) {
+            let e = json!({"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}});
+            return (403, e.to_string().into_bytes(), "application/json");
+        }
+        if matches!(parts.as_slice(), ["me", "todo", ..]) && (!self.cur_prefer.is_empty() || query.contains("$select=")) {
+            let e = json!({"error": {"code": "InvalidRequest", "message": "To Do requests don't take Outlook mail preferences or this select"}});
+            return (400, e.to_string().into_bytes(), "application/json");
+        }
         // As Graph answers a Microsoft account with no mailbox (one made with a Gmail address).
         if self.no_mailbox && matches!(parts.as_slice(), ["me", "mailFolders" | "messages" | "sendMail" | "mailboxSettings", ..]) {
             let e = json!({"error": {"code": "MailboxNotEnabledForRESTAPI", "message": "The mailbox is either inactive, soft-deleted, or is hosted on-premise."}});
@@ -423,6 +433,10 @@ impl Data {
                 ok(json!({}))
             }
             ("GET", ["me", "calendars"]) => {
+                if self.calendars_forbidden {
+                    let e = json!({"error": {"code": "ServiceUnavailable", "message": "calendar discovery failed"}});
+                    return (503, e.to_string().into_bytes(), "application/json");
+                }
                 let list: Vec<Value> = self
                     .calendars
                     .iter()
@@ -757,6 +771,68 @@ impl Data {
                 } else {
                     not_found()
                 }
+            }
+            // Microsoft To Do's lists and tasks.
+            ("GET", ["me", "todo", "lists"]) => {
+                let known = |id: &str| self.well_known_lists.iter().find(|(l, _)| l == id).map_or("none", |(_, k)| k.as_str());
+                let lists: Vec<Value> = self
+                    .task_lists
+                    .iter()
+                    .map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true, "wellknownListName": known(id)}))
+                    .collect();
+                self.page(lists, path, query, base)
+            }
+            ("POST", ["me", "todo", "lists"]) => {
+                let id = self.id("TL");
+                let name = input.get("displayName").and_then(Value::as_str).unwrap_or("").to_string();
+                self.task_lists.push((id.clone(), name.clone()));
+                (201, json!({"id": id, "displayName": name}).to_string().into_bytes(), "application/json")
+            }
+            ("PATCH", ["me", "todo", "lists", list]) => {
+                let Some(entry) = self.task_lists.iter_mut().find(|(id, _)| id == list) else { return not_found() };
+                if let Some(name) = input.get("displayName").and_then(Value::as_str) {
+                    entry.1 = name.to_string();
+                }
+                ok(json!({"id": list, "displayName": entry.1}))
+            }
+            ("DELETE", ["me", "todo", "lists", list]) => {
+                let before = self.task_lists.len();
+                self.task_lists.retain(|(id, _)| id != list);
+                self.tasks.retain(|t| t["list"] != *list);
+                if before == self.task_lists.len() { not_found() } else { (204, Vec::new(), "text/plain") }
+            }
+            ("GET", ["me", "todo", "lists", list, "tasks"]) => {
+                let tasks: Vec<Value> = self.tasks.iter().filter(|t| t["list"] == *list).cloned().collect();
+                self.page(tasks, path, query, base)
+            }
+            ("POST", ["me", "todo", "lists", list, "tasks"]) => {
+                if !self.task_lists.iter().any(|(id, _)| id == list) {
+                    return not_found();
+                }
+                let id = self.id("TD");
+                let mut task = input.clone();
+                task["id"] = json!(id);
+                task["list"] = json!(list);
+                task["@odata.etag"] = json!("t1");
+                task["lastModifiedDateTime"] = json!("2026-10-20T12:00:00Z");
+                self.tasks.push(task.clone());
+                (201, task.to_string().into_bytes(), "application/json")
+            }
+            ("PATCH", ["me", "todo", "lists", list, "tasks", id]) => {
+                let Some(task) = self.tasks.iter_mut().find(|t| t["list"] == *list && t["id"] == *id) else {
+                    return not_found();
+                };
+                for (k, v) in input.as_object().cloned().unwrap_or_default() {
+                    task[k.as_str()] = v;
+                }
+                task["@odata.etag"] = json!("t2");
+                task["lastModifiedDateTime"] = json!("2026-10-20T13:00:00Z");
+                ok(task.clone())
+            }
+            ("DELETE", ["me", "todo", "lists", list, "tasks", id]) => {
+                let before = self.tasks.len();
+                self.tasks.retain(|t| t["list"] != *list || t["id"] != *id);
+                if before == self.tasks.len() { not_found() } else { (204, Vec::new(), "text/plain") }
             }
             _ => not_found(),
         }

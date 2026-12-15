@@ -286,7 +286,7 @@ impl Session {
         }
         self.drop_lone_occurrences(account);
         for e in sync.errors.iter().take(3) {
-            self.notice_with("calendars and contacts: {error}", &[("error", e)], true);
+            self.notice_with("calendars, contacts and tasks: {error}", &[("error", e)], true);
         }
         let left_out = sync.pushed_cards.iter().filter(|x| sync.ims_kept_first.contains(&x.card.uid));
         for x in left_out.take(3) {

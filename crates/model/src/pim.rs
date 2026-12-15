@@ -32,7 +32,8 @@ pub use others::{
     shared_tasks_owner,
 };
 pub use task_lists::{
-    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TaskListChange, TaskListInfo, is_local_task_list,
+    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo, is_local_task_list,
+    is_todo_task, todo_task_list,
 };
 pub use tasks::{DueGroup, StoredTask, Task, TaskStatus};
 
@@ -402,10 +403,11 @@ pub struct Pim {
     /// Notes (Outlook's Notes): the server's (Exchange) and those kept here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<StoredNote>,
-    /// Tasks (Outlook's Tasks): the server's (Exchange) and those kept here.
+    /// Tasks (Outlook's Tasks): the server's (Exchange, Microsoft To Do) and those kept here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<StoredTask>,
-    /// The account's other task lists (its own is always there: [`StoredTask::list`] empty).
+    /// The account's other task lists (its own is always there: [`StoredTask::list`] empty):
+    /// Exchange's, Microsoft To Do's, or ones kept on this computer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub task_lists: Vec<TaskListInfo>,
     /// Task lists made, renamed or deleted here, for the next sync to do on the server.

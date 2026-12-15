@@ -1876,7 +1876,7 @@ month	May	Mai
 	automatic replies weren't changed: {error}	Die automatischen Antworten wurden nicht geändert: {error}
 	bad parameters: {error}	falsche Parameter: {error}
 	calendar and contacts could not be saved: {error}	Kalender und Kontakte konnten nicht gespeichert werden: {error}
-	calendars and contacts: {error}	Kalender und Kontakte: {error}
+	calendars, contacts and tasks: {error}	Kalender, Kontakte und Aufgaben: {error}
 	export: {error}	Export: {error}
 	import: {error}	Import: {error}
 	network: {error}	Netzwerk: {error}
@@ -3834,3 +3834,5 @@ kind	Home	Privat
 	Save people as PDF	Personen als PDF speichern
 	Save task as PDF	Aufgabe als PDF speichern
 	Save tasks as PDF	Aufgaben als PDF speichern
+	On Microsoft To Do the list is deleted at once, with its tasks.	In Microsoft To Do wird die Liste sofort gelöscht, samt ihrer Aufgaben.
+	This task will be deleted here and on Microsoft To Do.	Diese Aufgabe wird hier und in Microsoft To Do gelöscht.

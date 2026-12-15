@@ -1876,7 +1876,7 @@ month	May	Май
 	automatic replies weren't changed: {error}	Автоответы не изменены: {error}
 	bad parameters: {error}	неверные параметры: {error}
 	calendar and contacts could not be saved: {error}	Не удалось сохранить календарь и контакты: {error}
-	calendars and contacts: {error}	календари и контакты: {error}
+	calendars, contacts and tasks: {error}	календари, контакты и задачи: {error}
 	export: {error}	экспорт: {error}
 	import: {error}	импорт: {error}
 	network: {error}	сеть: {error}
@@ -3839,3 +3839,5 @@ kind	Home	Домашний
 	Save people as PDF	Сохранить список людей как PDF
 	Save task as PDF	Сохранить задачу как PDF
 	Save tasks as PDF	Сохранить задачи как PDF
+	On Microsoft To Do the list is deleted at once, with its tasks.	В Microsoft To Do список удаляется сразу вместе с его задачами.
+	This task will be deleted here and on Microsoft To Do.	Эта задача будет удалена здесь и в Microsoft To Do.

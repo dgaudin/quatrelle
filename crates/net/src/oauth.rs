@@ -137,10 +137,22 @@ pub fn provider_for_account(account: &quatrelle_model::AccountConfig) -> Option<
     Some(p)
 }
 
-/// Graph's permissions: the mailbox, its settings, calendars and contacts — and the shared
-/// mailboxes and calendars the person was given (`*.Shared`), so those open too. A permission
-/// added here makes Microsoft ask everyone to approve the app again on their next sign-in.
-const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Send.Shared https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite offline_access";
+/// Graph's permissions: the mailbox, its settings, calendars, contacts and Microsoft To Do tasks —
+/// and the shared mailboxes and calendars the person was given (`*.Shared`), so those open too.
+/// A permission added here makes Microsoft ask everyone to approve the app again on their next
+/// sign-in.
+const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Send.Shared https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared https://graph.microsoft.com/Contacts.ReadWrite https://graph.microsoft.com/Tasks.ReadWrite offline_access";
+
+/// Microsoft To Do's permission, among [`GRAPH_SCOPE`]'s.
+const TASKS_PERMISSION: &str = "https://graph.microsoft.com/Tasks.ReadWrite";
+
+/// `p` without Microsoft To Do's permission, when it asks for it (`None` when it doesn't).
+fn without_to_do(p: &Provider) -> Option<Provider> {
+    p.scope
+        .split(' ')
+        .any(|s| s == TASKS_PERMISSION)
+        .then(|| Provider { scope: p.scope.split(' ').filter(|s| *s != TASKS_PERMISSION).collect::<Vec<_>>().join(" "), ..p.clone() })
+}
 
 /// Teams' permissions, through Graph: who the person is and the people around them, their chats
 /// (read and write), presence, and the files shared in conversations. They are the
@@ -342,9 +354,20 @@ impl Tokens {
     }
 }
 
-/// A fresh access token from a refresh token.
+/// A fresh access token from a refresh token. A Graph account signed in before Microsoft To Do
+/// was asked for can't be given it so: Microsoft refreshes only what the sign-in asked for, and
+/// refused the whole refresh, which stopped its mail until it signed in again (where its
+/// organisation lets no one consent, until an administrator approved it). Refused, it's asked
+/// again without To Do: the mail, calendars and contacts go on, and its tasks are said to wait
+/// for a sign-in. A refresh token refused that way too is refused as it was.
 pub fn refresh(p: &Provider, refresh_token: &str) -> Result<Tokens> {
-    token_request(p, vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.into())], "")
+    let fields = || vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.to_string())];
+    match (token_request(p, fields(), ""), without_to_do(p)) {
+        (Err(NetError::Auth(why)), Some(before)) => {
+            token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e })
+        }
+        (r, _) => r,
+    }
 }
 
 /// The query parameters of a request target (`/?code=…&state=…`).
@@ -386,8 +409,27 @@ pub(crate) fn unpct(s: &str) -> String {
 
 /// Run the browser sign-in: `open` shows the provider's page (the system browser), the
 /// redirect comes back to a listener on 127.0.0.1, and the code becomes tokens.
+///
+/// A sign-in refused with Microsoft To Do's permission is asked again at once without it
+/// (an organisation that approved Quatrelle before To Do was asked for, and lets no one else
+/// approve an app, showed **Need admin approval** to every new sign-in, and the mail waited on
+/// an administrator). Its tasks then wait for the permission, as a sign-in from before To Do
+/// does. The second asking uses a scope without the permission, so it's asked once, never in a
+/// loop; refused again, it's refused as before. A provider that asks for no To Do (any other
+/// one, a generic OIDC sign-in included) is asked once.
 pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>, timeout: Duration) -> Result<Tokens> {
-    authorize_on(p, 0, login_hint, None, open, timeout)
+    let without = without_to_do(p);
+    match authorize_on(p, 0, login_hint, None, open, timeout) {
+        Ok(t) => Ok(t),
+        Err(NetError::Auth(why)) => match without {
+            Some(before) => match authorize_on(&before, 0, login_hint, None, open, timeout) {
+                Ok(t) => Ok(t),
+                Err(e) => Err(if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e }),
+            },
+            None => Err(NetError::Auth(why)),
+        },
+        Err(e) => Err(e),
+    }
 }
 
 /// The first line of a request on `sock`, or `None` when the connection doesn't send a whole one

@@ -555,3 +555,73 @@ fn an_id_token_is_needed() {
         assert!(oidc::id_token_checked(junk, iss, "quatrelle", None, "ana@example.org", now).is_err(), "{junk}");
     }
 }
+
+/// A Graph account signed in before Microsoft To Do was asked for keeps its mail: its refresh,
+/// refused with To Do's permission, is asked again without it; a refresh token refused both ways is
+/// refused as before, and a provider that asks for no To Do (another account's, a generic OIDC
+/// sign-in's) is asked once.
+#[test]
+fn a_sign_in_from_before_to_do_still_refreshes() {
+    assert!(GRAPH_SCOPE.split(' ').any(|s| s == TASKS_PERMISSION), "{GRAPH_SCOPE}");
+    let json = |status: &str, body: &str| {
+        format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
+    };
+    let not_consented = r#"{"error":"invalid_grant","error_description":"AADSTS65001: The user or administrator has not consented"}"#;
+    let (base, seen) = crate::http::tests::serve(vec![
+        json("400 Bad Request", not_consented),
+        json("200 OK", r#"{"access_token":"mail-only","expires_in":3600}"#),
+        json("400 Bad Request", not_consented),
+        json("400 Bad Request", r#"{"error":"invalid_grant","error_description":"AADSTS70008: expired"}"#),
+        json("400 Bad Request", r#"{"error":"invalid_grant"}"#),
+    ]);
+    let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
+    assert_eq!(refresh(&graph, "r1").unwrap().access, "mail-only");
+    assert!(matches!(refresh(&graph, "r2"), Err(NetError::Auth(m)) if m.contains("AADSTS65001")));
+    assert!(matches!(refresh(&local(&format!("{base}/token")), "r3"), Err(NetError::Auth(_))));
+    let seen = seen.join().unwrap();
+    let tasks = crate::http::pct(TASKS_PERMISSION);
+    let asked: Vec<bool> = seen.iter().map(|r| r.contains(&tasks)).collect();
+    assert_eq!(asked, [true, false, true, false, false], "{seen:?}");
+    assert!(seen[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", seen[1]);
+}
+
+/// A Graph sign-in refused with To Do's permission (an organisation that approved Quatrelle
+/// before it and lets no one else approve it) is asked again without it, and signs in; refused
+/// again, it's refused. A sign-in that asks for no To Do is asked once — never in a loop.
+#[test]
+fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
+    let json =
+        |body: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes();
+    let (base, seen) = crate::http::tests::serve(vec![json(r#"{"access_token":"mail-only","refresh_token":"r1","expires_in":3600}"#)]);
+    let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
+    let tasks = crate::http::pct(TASKS_PERMISSION);
+    // The "browser": refused while To Do is asked for (or always), signed in otherwise.
+    fn browser(opened: &mut Vec<String>, always: bool) -> impl FnMut(&str) -> std::result::Result<(), String> + '_ {
+        move |url: &str| {
+            opened.push(url.to_string());
+            let params = query_params(url);
+            let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
+            let (redirect, state) = (get("redirect_uri"), get("state"));
+            let refused = always || url.contains(&crate::http::pct(TASKS_PERMISSION));
+            let answer = if refused { "error=access_denied" } else { "code=the-code" };
+            std::thread::spawn(move || {
+                let _ = crate::http::get(&format!("{redirect}?{answer}&state={state}"), 10_000);
+            });
+            Ok(())
+        }
+    }
+    let mut opened = Vec::new();
+    let t = authorize(&graph, "", &mut browser(&mut opened, false), Duration::from_secs(10)).unwrap();
+    assert_eq!(t.access, "mail-only");
+    assert_eq!(opened.iter().map(|u| u.contains(&tasks)).collect::<Vec<_>>(), [true, false], "{opened:?}");
+    assert!(opened[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", opened[1]);
+    let mut opened = Vec::new();
+    assert!(
+        matches!(authorize(&graph, "", &mut browser(&mut opened, true), Duration::from_secs(10)), Err(NetError::Auth(m)) if m.contains("access_denied"))
+    );
+    assert_eq!(opened.len(), 2, "asked again once, not in a loop: {opened:?}");
+    let mut opened = Vec::new();
+    assert!(authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true), Duration::from_secs(10)).is_err());
+    assert_eq!(opened.len(), 1);
+    assert_eq!(seen.join().unwrap().len(), 1);
+}

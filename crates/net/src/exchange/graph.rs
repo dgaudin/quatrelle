@@ -71,7 +71,8 @@ const VERB_RESPONSE_ID: &str = "String {00062008-0000-0000-C000-000000000046} Id
 /// expensive for the server to produce per item, and listing pages that include it are slow
 /// enough to hit gateway timeouts. [`fill_from_source`] recovers threading later.
 const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft";
-/// Sent on every call, including inside each `$batch` entry, where the outer header is ignored.
+/// Sent on Exchange mail calls, including inside each `$batch` entry, where the outer header is
+/// ignored; Microsoft To Do rejects these preferences, so `/todo/` calls don't take them.
 const PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\"";
 
 /// A folder as Graph lists it (`id`, `displayName`, `parentFolderId`, counts). `None` without an

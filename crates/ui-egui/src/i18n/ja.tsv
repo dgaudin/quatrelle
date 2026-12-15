@@ -1874,7 +1874,7 @@ month	May	5月
 	automatic replies weren't changed: {error}	自動応答は変更されませんでした: {error}
 	bad parameters: {error}	パラメーターが正しくありません: {error}
 	calendar and contacts could not be saved: {error}	予定表と連絡先を保存できませんでした: {error}
-	calendars and contacts: {error}	予定表と連絡先: {error}
+	calendars, contacts and tasks: {error}	予定表と連絡先とタスク: {error}
 	export: {error}	エクスポート: {error}
 	import: {error}	インポート: {error}
 	network: {error}	ネットワーク: {error}
@@ -3835,3 +3835,5 @@ kind	Home	自宅
 	Save people as PDF	連絡先一覧を PDF として保存
 	Save task as PDF	タスクを PDF として保存
 	Save tasks as PDF	タスク一覧を PDF として保存
+	On Microsoft To Do the list is deleted at once, with its tasks.	Microsoft To Do では、リストはそのタスクごとすぐに削除されます。
+	This task will be deleted here and on Microsoft To Do.	このタスクはここと Microsoft To Do の両方から削除されます。

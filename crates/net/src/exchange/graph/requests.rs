@@ -18,7 +18,13 @@ impl Client {
 
     /// [`Client::request_as`], each attempt sent by `send`.
     fn request_by(&self, mut r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<Value> {
-        for (name, value) in [("Authorization", self.auth.as_str()), ("Accept", "application/json"), ("Prefer", PREFER)] {
+        // Microsoft To Do rejects the mail preferences (`Prefer`), so they aren't sent there.
+        let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
+        let mut headers = vec![("Authorization", self.auth.as_str()), ("Accept", "application/json")];
+        if !todo {
+            headers.push(("Prefer", PREFER));
+        }
+        for (name, value) in headers {
             r = r.header(name, value);
         }
         let resp = through_limits(&r, send)?;
@@ -105,6 +111,28 @@ impl Client {
             }
         }
         Ok(out)
+    }
+
+    /// Every item of a listing, or `None` when it holds more than `limit` items, or its pages
+    /// go on past [`MAX_PAGES`], or its next link leaves this server: taken whole or not at all.
+    /// A listing cut short would lose the rest (a task list's tasks past a cap taken out of
+    /// their list here, say), so one over its bound is refused, not truncated. The next links
+    /// stay on this server only ([`next_link`]), as in [`Client::all`].
+    pub(crate) fn all_whole(&self, path: &str, limit: usize) -> Result<Option<Vec<Value>>> {
+        let mut out = Vec::new();
+        let mut url = format!("{}{path}", self.base);
+        for _ in 0..MAX_PAGES {
+            let v = self.request(Request::get(&url, MAX_JSON))?;
+            out.extend(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default());
+            if out.len() > limit {
+                return Ok(None);
+            }
+            match next_link(&self.base, &v) {
+                Some(next) => url = next,
+                None => return Ok(Some(out)),
+            }
+        }
+        Ok(None)
     }
 
     /// Run requests through `$batch`, [`BATCH`] at a time, returning (status, body) per request

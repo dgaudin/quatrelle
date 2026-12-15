@@ -124,8 +124,10 @@ impl Session {
     }
 
     /// Tasks go to the server only where it keeps them (Exchange's Tasks folder).
+    /// Whether the account's tasks sync with its server (Exchange, or Microsoft To Do through
+    /// Graph once its lists were read): those kept on this computer don't.
     fn tasks_sync(&self, account: &str) -> bool {
-        self.account(account).is_some_and(|a| !a.is_local() && a.config.ews.is_some())
+        matches!(self.task_list_server(account), Some(TaskListServer::Exchange | TaskListServer::Graph))
     }
 
     /// Whether a task in `account` keeps its link to the message it was made from: where its

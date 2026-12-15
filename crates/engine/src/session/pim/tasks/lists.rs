@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Task lists made, renamed and deleted (the Folder tab of Tasks). An account whose server
-//! keeps no tasks (IMAP, Microsoft 365, CalDAV: their tasks stay on this computer) changes its
-//! lists here at once. On-premises Exchange (EWS) changes them here at once and keeps the change
+//! keeps no tasks (IMAP, CalDAV, a Microsoft 365 account whose To Do wasn't allowed yet: their
+//! tasks stay on this computer) changes its lists here at once. On-premises Exchange (EWS) and
+//! Microsoft To Do change them here at once and keep the change
 //! in [`Pim::task_list_changes`] for the next sync to do the same there (a folder of tasks under
-//! its Tasks), which reads the lists again after: a new one shows then, as a new address book
-//! does. The account's own list (its Tasks folder), the online archive's and a shared mailbox's
+//! its Tasks, or a Microsoft To Do list), which reads the lists again after: a new one shows then,
+//! as a new address book does. The account's own list (its Tasks folder), the online archive's and a shared mailbox's
 //! are never renamed or deleted from here.
 
 use quatrelle_model::pim::{
@@ -21,6 +22,9 @@ pub enum TaskListServer {
     Here,
     /// On-premises Exchange (EWS): folders of tasks under its Tasks.
     Exchange,
+    /// Microsoft To Do, through Microsoft Graph: To Do's lists, once they were read (the account
+    /// allowed `Tasks.ReadWrite`); before, its tasks stay on this computer.
+    Graph,
 }
 
 /// Why a task list can't be made, renamed or deleted here.
@@ -84,8 +88,17 @@ impl Session {
     /// Where `account` keeps its task lists (`None`: no such account): on its server where it
     /// keeps the tasks, else here.
     pub fn task_list_server(&self, account: &str) -> Option<TaskListServer> {
-        self.account(account)?;
-        Some(if self.tasks_sync(account) { TaskListServer::Exchange } else { TaskListServer::Here })
+        let a = self.account(account)?;
+        if !a.is_local() && a.config.ews.is_some() {
+            return Some(TaskListServer::Exchange);
+        }
+        // A Microsoft 365 account's lists are on Microsoft To Do once its lists were read
+        // (the sign-in allowed `Tasks.ReadWrite`); until then its tasks stay on this computer.
+        if a.config.graph.is_some() {
+            let read = self.pim.get(account).is_some_and(|p| p.task_lists.iter().any(|l| quatrelle_model::pim::todo_task_list(&l.id).is_some()));
+            return Some(if read { TaskListServer::Graph } else { TaskListServer::Here });
+        }
+        Some(TaskListServer::Here)
     }
 
     /// Whether a task list can be made in `account`. Decided here alone: the ribbon greys what

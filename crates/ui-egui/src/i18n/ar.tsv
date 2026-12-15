@@ -1874,7 +1874,7 @@ month	May	مايو
 	automatic replies weren't changed: {error}	لم تتغيّر الردود التلقائية: {error}
 	bad parameters: {error}	معلمات غير صحيحة: {error}
 	calendar and contacts could not be saved: {error}	تعذّر حفظ التقويم وجهات الاتصال: {error}
-	calendars and contacts: {error}	التقويمات وجهات الاتصال: {error}
+	calendars, contacts and tasks: {error}	التقويمات وجهات الاتصال والمهام: {error}
 	export: {error}	التصدير: {error}
 	import: {error}	الاستيراد: {error}
 	network: {error}	الشبكة: {error}
@@ -3843,3 +3843,5 @@ kind	Home	المنزل
 	Save people as PDF	حفظ الأشخاص كملف PDF
 	Save task as PDF	حفظ المهمة كملف PDF
 	Save tasks as PDF	حفظ المهام كملف PDF
+	On Microsoft To Do the list is deleted at once, with its tasks.	في Microsoft To Do، تُحذف القائمة فورًا مع مهامها.
+	This task will be deleted here and on Microsoft To Do.	ستُحذف هذه المهمة هنا وفي Microsoft To Do.

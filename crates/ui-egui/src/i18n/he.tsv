@@ -1874,7 +1874,7 @@ month	May	מאי
 	automatic replies weren't changed: {error}	התשובות האוטומטיות לא שונו: {error}
 	bad parameters: {error}	פרמטרים שגויים: {error}
 	calendar and contacts could not be saved: {error}	לא ניתן היה לשמור את לוח השנה ואנשי הקשר: {error}
-	calendars and contacts: {error}	לוחות שנה ואנשי קשר: {error}
+	calendars, contacts and tasks: {error}	לוחות שנה, אנשי קשר ומשימות: {error}
 	export: {error}	ייצוא: {error}
 	import: {error}	ייבוא: {error}
 	network: {error}	רשת: {error}
@@ -3835,3 +3835,5 @@ kind	Home	בית
 	Save people as PDF	שמור אנשים כ-PDF
 	Save task as PDF	שמור משימה כ-PDF
 	Save tasks as PDF	שמור משימות כ-PDF
+	On Microsoft To Do the list is deleted at once, with its tasks.	ב-Microsoft To Do הרשימה נמחקת מיד, עם המשימות שבה.
+	This task will be deleted here and on Microsoft To Do.	משימה זו תימחק כאן וב-Microsoft To Do.

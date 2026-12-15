@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Exchange Online calendars and contacts through Microsoft Graph, synced into the same calendars
-//! and address books as CalDAV and CardDAV ([`DavSync`], which the engine merges).
+//! Exchange Online calendars, contacts and tasks through Microsoft Graph, synced into the same
+//! calendars, address books and task lists as CalDAV and CardDAV ([`DavSync`], which the engine
+//! merges).
 //!
 //! Events and contacts are Graph's JSON resources mapped to and from Quatrelle's model: times read
 //! in UTC (`Prefer: outlook.timezone="UTC"`) with the zone each was made in, written in that zone
 //! (a series keeps its time of day there), recurrence patterns as RRULEs (RFC 5545), attendees
 //! with their responses. Changes made here go first (new, changed, deleted), then every calendar
-//! and the contacts are read again. A series' occurrences taken out or changed go both ways
-//! ([`occurrences`]).
+//! and the contacts are read again, and the Microsoft To Do lists and their tasks last of all. A
+//! series' occurrences taken out or changed go both ways ([`occurrences`]).
 
 use quatrelle_model::ical::{Attendee, CalEvent};
-use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent};
+use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, TaskListInfo};
 use quatrelle_model::vcard::{Card, PostalAddress, Typed};
 use quatrelle_model::zone::Zone;
 use serde_json::{Value, json};
@@ -555,6 +556,7 @@ mod occurrences;
 mod reading;
 mod reminders;
 pub mod scheduling;
+mod tasks;
 
 pub use files::attachment;
 
@@ -566,7 +568,7 @@ fn owner_path(calendar: &str) -> String {
     }
 }
 
-/// Sync an account's calendars and contacts with Exchange Online.
+/// Sync an account's calendars, contacts and tasks with Exchange Online.
 pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
     // The calendars.
@@ -666,8 +668,12 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     // Removed from the list on this computer: listed, its events never asked for (what's kept
     // of them stays as it was). Unticked ones are still read, as before.
     events_at.retain(|(id, _)| !pim.removed.contains(id));
-    // What changed here goes first.
+    // What changed here goes first. A To Do task's deletion goes with the task writes, after
+    // every fallible read below ([`tasks::push_deletions`]).
     for t in &pim.deleted {
+        if quatrelle_model::pim::is_todo_task(&t.href) {
+            continue;
+        }
         let path = if t.href.starts_with("contact:") {
             format!("/me/contacts/{}", seg(t.href.trim_start_matches("contact:")))
         } else {
@@ -801,10 +807,19 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     }
     // Then everything, read again. Failing there, what was sent is said all the same, so none of
     // it is sent again (an appointment made twice, its guests invited twice).
-    match reading::read_all(c, pim, calendars, &events_at, &mut out) {
-        Ok(()) => Ok(out),
-        Err(e) => super::ews_pim::salvage(out, &[], e),
+    if let Err(e) = reading::read_all(c, pim, calendars, &events_at, &mut out) {
+        return super::ews_pim::salvage(out, &[], e);
     }
+    // To Do writes come after every fallible calendar and contact read: if one fails, no task
+    // acknowledgement made here is lost by returning before the engine can take it in.
+    let task_lists = tasks::lists(c, pim, &mut out);
+    if let Some(lists) = &task_lists {
+        tasks::push_deletions(c, pim, &mut out);
+        tasks::push(c, pim, lists, &mut out);
+        tasks::read(c, pim, lists, &mut out);
+        out.task_lists = Some(lists.iter().filter(|l| !l.id.is_empty()).map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new() }).collect());
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

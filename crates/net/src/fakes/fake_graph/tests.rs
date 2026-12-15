@@ -27,6 +27,7 @@ mod series;
 mod syncing;
 mod teams;
 mod text_first;
+mod todo;
 fn until(pool: &crate::worker::Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
     let end = Instant::now() + Duration::from_secs(20);
     let mut seen = Vec::new();
@@ -214,6 +215,161 @@ fn exchange_calendars_and_contacts_sync_both_ways() {
     assert_eq!(sync.cards.len(), 2);
     assert_eq!(sync.calendars.as_ref().map(Vec::len), Some(1));
     assert!(server.data.lock().unwrap().calls.iter().all(|c| !c.contains("contacts/p1")), "a local uid is never sent as an id");
+}
+
+/// A Microsoft 365 account gets its Microsoft To Do lists and tasks. Changes go to the task in
+/// their list, and a task deleted here is deleted there.
+#[test]
+fn exchange_tasks_sync_both_ways() {
+    use quatrelle_model::pim::{Pim, StoredTask, Task, TaskStatus, Tombstone};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    d.tasks.push(json!({
+        "id": "T1", "list": "TL1", "@odata.etag": "old", "title": "From Outlook",
+        "body": {"contentType": "text", "content": "Book a room"},
+        "status": "waitingOnOthers", "importance": "high",
+        "startDateTime": {"dateTime": "2026-10-18T23:00:00.0000000", "timeZone": "UTC"},
+        "dueDateTime": {"dateTime": "2026-10-20T23:00:00.0000000", "timeZone": "UTC"},
+        "isReminderOn": true, "reminderDateTime": {"dateTime": "2026-10-20T09:00:00.0000000", "timeZone": "UTC"},
+        "categories": ["Work"], "lastModifiedDateTime": "2026-10-17T12:00:00Z"
+    }));
+    d.tasks.push(json!({
+        "id": "T-OLD", "list": "TL1", "@odata.etag": "old", "title": "Gone",
+        "status": "notStarted", "importance": "normal", "lastModifiedDateTime": "2026-10-17T12:00:00Z"
+    }));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let new = StoredTask {
+        list: String::new(),
+        task: Task {
+            uid: "local-task".into(),
+            subject: "Send the draft".into(),
+            notes: "Before lunch".into(),
+            due: Some(1_792_000_000 / 86_400),
+            importance: -1,
+            ..Default::default()
+        },
+        dirty: true,
+        ..Default::default()
+    };
+    let pim = Pim { tasks: vec![new], deleted: vec![Tombstone { href: "graph-task:TL1/T-OLD".into(), ..Default::default() }], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    // The default To Do list is the account's own: no other list is listed, and its tasks come in
+    // with an empty list.
+    assert_eq!(sync.task_lists.as_deref().map(|l| l.len()), Some(0));
+    let tasks = sync.tasks.as_ref().unwrap();
+    let read = tasks.iter().find(|t| t.task.subject == "From Outlook").unwrap();
+    assert_eq!(read.list.as_str(), "");
+    assert_eq!(read.task.status, TaskStatus::WaitingOnOthers);
+    assert_eq!(read.task.importance, 1);
+    assert_eq!(read.task.categories, ["Work"]);
+    assert!(read.task.start.is_some() && read.task.due.is_some() && read.task.reminder.is_some());
+    assert_eq!(read.task.notes, "Book a room");
+    assert_eq!(sync.pushed_tasks.len(), 1);
+    assert!(sync.pushed_tasks[0].href.starts_with("graph-task:TL1/"));
+    assert_eq!(
+        tasks.iter().find(|task| task.task.subject == "Send the draft").map(|task| task.task.uid.as_str()),
+        Some("local-task"),
+        "the Graph copy keeps the uid of the task made here"
+    );
+    assert_eq!(sync.deleted, ["graph-task:TL1/T-OLD"]);
+    let data = server.data.lock().unwrap();
+    assert!(
+        data.tasks.iter().any(|t| t["title"] == "Send the draft" && t["body"]["contentType"] == "html" && t["body"]["content"] == "Before lunch")
+    );
+    assert!(!data.tasks.iter().any(|t| t["id"] == "T-OLD"));
+
+    // The server's task changed here: PATCH, rather than another item.
+    drop(data);
+    let changed = StoredTask {
+        task: Task { status: TaskStatus::Completed, percent: 100, completed: Some(1_792_000_100 / 86_400), subject: "Finished".into(), ..read.task.clone() },
+        dirty: true,
+        ..read.clone()
+    };
+    let again = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(again.errors.is_empty(), "{:?}", again.errors);
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.tasks.iter().filter(|t| t["id"] == "T1").count(), 1);
+    assert!(data.tasks.iter().any(|t| t["id"] == "T1" && t["title"] == "Finished" && t["status"] == "completed"));
+}
+
+/// A list made here goes to To Do at once, and is said done once it is made.
+#[test]
+fn a_task_list_made_here_goes_to_to_do() {
+    use quatrelle_model::pim::{Pim, TaskListChange};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let pim = Pim { task_list_changes: vec![TaskListChange::Create { name: "Errands".into() }], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.task_list_changes_done, [TaskListChange::Create { name: "Errands".into() }]);
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.task_lists.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(), ["Tasks", "Errands"]);
+    assert!(data.calls.iter().any(|c| c == "POST /me/todo/lists"), "{:?}", data.calls);
+}
+
+/// An old sign-in without `Tasks.ReadWrite` says to sign in again, while the calendar and
+/// contacts it can already read still come through.
+#[test]
+fn graph_without_the_tasks_permission_still_syncs_other_pim() {
+    let mut d = Data { tasks_forbidden: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(json!({
+        "id": "E1", "calendar": "CAL1", "iCalUId": "e1", "subject": "Appointment",
+        "start": {"dateTime": "2026-10-20T09:00:00.0000000"}, "end": {"dateTime": "2026-10-20T10:00:00.0000000"}
+    }));
+    d.contacts.push(json!({"id": "C1", "displayName": "Ana Lima"}));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &quatrelle_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!(sync.events.len(), 1);
+    assert_eq!(sync.cards.len(), 1);
+    assert!(sync.task_lists.is_none());
+    assert!(sync.tasks.is_none());
+    assert!(sync.errors.iter().any(|e| e.contains("sign in again") && e.contains("Microsoft To Do")), "{:?}", sync.errors);
+}
+
+/// To Do writes happen after the other PIM reads, so a failed calendar read cannot leave a task
+/// list or task acknowledged only on the server and posted again on the next pass.
+#[test]
+fn graph_waits_to_write_tasks_until_other_pim_reads_succeed() {
+    use quatrelle_model::pim::{Pim, StoredTask, Task, TaskListChange};
+    let mut d = Data { calendars_forbidden: true, ..Default::default() };
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let pim = Pim {
+        tasks: vec![StoredTask {
+            list: String::new(),
+            task: Task { uid: "local".into(), subject: "Send only once".into(), ..Default::default() },
+            dirty: true,
+            ..Default::default()
+        }],
+        task_list_changes: vec![TaskListChange::Create { name: "Later".into() }],
+        ..Default::default()
+    };
+    assert!(crate::graph_pim::sync(&c, &pim, 1_792_000_000).is_err());
+    {
+        let data = server.data.lock().unwrap();
+        assert!(data.tasks.is_empty(), "the task isn't written before calendar discovery");
+        assert_eq!(data.task_lists, [("TL1".into(), "Tasks".into())], "the new list isn't lost before its acknowledgement");
+    }
+    server.data.lock().unwrap().calendars_forbidden = false;
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.task_list_changes_done, [TaskListChange::Create { name: "Later".into() }]);
+    assert_eq!(sync.pushed_tasks.len(), 1);
+    assert_eq!(server.data.lock().unwrap().tasks.len(), 1);
 }
 
 /// A Microsoft account with no mailbox (signed in with a Gmail address) said "Connecting…" for

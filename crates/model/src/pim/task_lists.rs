@@ -24,6 +24,24 @@ pub fn is_local_task_list(id: &str) -> bool {
     id.strip_prefix(LOCAL_TASK_LIST).is_some_and(|rest| !rest.is_empty())
 }
 
+/// What's put before the Graph id of a Microsoft To Do list kept as a task list
+/// (`graph:todo:<id>`); the default To Do list is the account's own (an empty
+/// [`crate::pim::StoredTask::list`]).
+pub const TODO_TASK_LIST: &str = "graph:todo:";
+
+/// What a Microsoft To Do task's href starts with (`graph-task:<list>/<id>`).
+pub const TODO_TASK_HREF: &str = "graph-task:";
+
+/// The raw Graph id of the To Do list a task list id names, when it is one.
+pub fn todo_task_list(list: &str) -> Option<&str> {
+    list.strip_prefix(TODO_TASK_LIST).filter(|id| !id.is_empty())
+}
+
+/// Whether `href` is a Microsoft To Do task's item.
+pub fn is_todo_task(href: &str) -> bool {
+    href.starts_with(TODO_TASK_HREF)
+}
+
 /// One of an account's other task lists: its id (`local:<n>` for one kept here, the server's
 /// own for one on it), its name, and where its folder was last read up to (Exchange's sync
 /// state; empty: read whole next time).

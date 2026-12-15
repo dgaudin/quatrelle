@@ -35,10 +35,12 @@ one — which stands in for the built-in one (and works where none is built in):
 3. **API permissions:** nothing has to be added. Quatrelle asks for what it needs when someone
    signs in (IMAP and SMTP access at `outlook.office.com` with `offline_access` for an IMAP
    account; Graph's `Mail.ReadWrite`, `Mail.ReadWrite.Shared`, `Mail.Send`, `Mail.Send.Shared`,
-   `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared` and
-   `Contacts.ReadWrite` for Exchange Online through Graph — the `.Shared` ones open the shared
-   mailboxes and calendars the person was given), and the person approves it on Microsoft's
-   page. Listing them here as delegated permissions only shows them in advance.
+   `MailboxSettings.ReadWrite`, `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared`,
+   `Contacts.ReadWrite` and `Tasks.ReadWrite` (Microsoft To Do) for Exchange Online through
+   Graph — the `.Shared` ones open the shared mailboxes and calendars the person was given), and
+   the person approves it on Microsoft's page. A sign-in refused `Tasks.ReadWrite` (an organisation
+   that approved Quatrelle before it) is asked again at once without it, so the mail still
+   signs in; its tasks come once it signs in again with it. Listing them here as delegated permissions only shows them in advance.
 
    A permission added to that list (as the `.Shared` ones were) makes Microsoft ask everyone to
    approve the app **again** at their next sign-in: tokens granted before don't carry it, and

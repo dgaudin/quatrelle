@@ -1874,7 +1874,7 @@ month	May	5月
 	automatic replies weren't changed: {error}	自动答复未更改: {error}
 	bad parameters: {error}	参数错误: {error}
 	calendar and contacts could not be saved: {error}	无法保存日历和联系人: {error}
-	calendars and contacts: {error}	日历和联系人: {error}
+	calendars, contacts and tasks: {error}	日历、联系人和任务: {error}
 	export: {error}	导出: {error}
 	import: {error}	导入: {error}
 	network: {error}	网络: {error}
@@ -3846,3 +3846,5 @@ kind	Home	住宅
 	Save people as PDF	将联系人列表另存为 PDF
 	Save task as PDF	将任务另存为 PDF
 	Save tasks as PDF	将任务列表另存为 PDF
+	On Microsoft To Do the list is deleted at once, with its tasks.	在 Microsoft To Do 中，列表会连同其中的任务一起立即删除。
+	This task will be deleted here and on Microsoft To Do.	此任务将在这里和 Microsoft To Do 中被删除。
