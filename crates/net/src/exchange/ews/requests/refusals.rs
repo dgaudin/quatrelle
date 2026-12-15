@@ -166,18 +166,40 @@ fn token_like(run: &str) -> bool {
 /// control or whitespace character (a newline, U+2028/U+2029, which a terminal or an editor
 /// may show as a line break) becomes a space: the log line stays one line.
 pub(crate) fn masked(said: &str) -> String {
+    mask_runs(said, token_like)
+}
+
+/// Whether a run is shaped like a secret, as the words shown mask it: a JWT (`eyJ…` and two
+/// dots), or 32 characters or more mixing digits, capitals and small letters (random bytes in
+/// base64). A file name, a domain or one of Exchange's long codes stays readable.
+fn secret_shaped(run: &str) -> bool {
+    let jwt = run.starts_with("eyJ") && run.matches('.').count() >= 2;
+    let has = |f: fn(&u8) -> bool| run.as_bytes().iter().any(f);
+    jwt || (run.len() >= 32 && has(u8::is_ascii_digit) && has(u8::is_ascii_uppercase) && has(u8::is_ascii_lowercase))
+}
+
+/// The server's words as a refusal shows them: [`masked`] for what is shaped like a secret only
+/// ([`secret_shaped`]), so the words stay the server's. This session's own secret was cut out
+/// exactly before ([`without_secret`]).
+pub(crate) fn shown(said: &str) -> String {
+    mask_runs(said, secret_shaped)
+}
+
+/// `said` with each run of token characters that `hide` takes for one masked, on one line, 300
+/// characters at most.
+fn mask_runs(said: &str, hide: fn(&str) -> bool) -> String {
     let mut out = String::with_capacity(said.len().min(320));
     let mut run = String::new();
     for c in said.chars() {
         if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '=' | '.' | '+' | '/') {
             run.push(c);
         } else {
-            out.push_str(if token_like(&run) { "<redacted>" } else { &run });
+            out.push_str(if hide(&run) { "<redacted>" } else { &run });
             run.clear();
             out.push(if c.is_control() || c.is_whitespace() { ' ' } else { c });
         }
     }
-    out.push_str(if token_like(&run) { "<redacted>" } else { &run });
+    out.push_str(if hide(&run) { "<redacted>" } else { &run });
     out.chars().take(300).collect()
 }
 
@@ -229,10 +251,11 @@ pub(crate) fn plain_words(said: &str) -> &str {
 }
 
 /// What a `…ResponseMessage` said: a refusal in the server's words, with the fields it named
-/// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say), the
-/// words masked as for the log — the error is logged as it is by callers, so nothing a hostile
-/// server put in them (a reflected `Bearer`, a newline) survives in it. It reads the server's
-/// answer, hostile like any: public for the fuzz target.
+/// (Exchange names the field it refused in its `MessageXml`, which its text doesn't say). The
+/// error is shown, and logged as it is by callers: what is shaped like a secret (a reflected
+/// `Bearer`) is masked and a newline becomes a space ([`shown`]), the rest stays the server's
+/// words (a file name, a domain, a code). It reads the server's answer, hostile like any: public
+/// for the fuzz target.
 pub fn check_message(m: &El) -> Result<()> {
     match m.attr("ResponseClass") {
         Some("Error") => {
@@ -240,7 +263,7 @@ pub fn check_message(m: &El) -> Result<()> {
             // Masked before it goes in the error: the error is logged as it is by callers
             // (`changes since the last read refused ({e})`), so a token a hostile server
             // reflected in its words must not survive in it.
-            let said = masked(plain_words(m.text_of("MessageText").unwrap_or(code)));
+            let said = shown(plain_words(m.text_of("MessageText").unwrap_or(code)));
             let names = fields_named(m).join(", ");
             let text = match code.trim() {
                 _ if names.is_empty() => said.clone(),
@@ -368,6 +391,28 @@ mod tests {
         let lines = tap.lines();
         assert!(!lines.iter().any(|l| l.contains(token)), "the reflected token is nowhere in the log: {lines:?}");
         assert!(lines.iter().any(|l| l.contains("<redacted>")), "masked in the error itself: {lines:?}");
+    }
+
+    /// The words shown keep a file name, a domain and a long Exchange code: only what is shaped
+    /// like a secret (a JWT, a long run of mixed base64) is masked there, the log masking more.
+    #[test]
+    fn the_words_shown_keep_names_and_codes() {
+        let words = "the file Rapport_trimestriel_2026.docx is too big for mail.example-company.com \
+                     (ErrorCalendarOccurrenceIndexIsOutOfRecurrenceRange)";
+        let doc = parse(&format!(
+            r#"<GetItemResponseMessage ResponseClass="Error"><ResponseCode>ErrorItemSave</ResponseCode><MessageText>E-3499: {words}</MessageText></GetItemResponseMessage>"#
+        ));
+        let e = check_message(&doc.kids[0]).unwrap_err().to_string();
+        for kept in ["Rapport_trimestriel_2026.docx", "mail.example-company.com", "ErrorCalendarOccurrenceIndexIsOutOfRecurrenceRange"] {
+            assert!(e.contains(kept), "{kept} shown: {e}");
+        }
+        let jwt = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let opaque = "EwBwA8l6BAAUs5+HQn0N+h2FxWzLS31ZgQVuHsYAAQ3f9k2Bq0v7Lw==";
+        let doc = parse(&format!(
+            r#"<GetItemResponseMessage ResponseClass="Error"><ResponseCode>ErrorAccessDenied</ResponseCode><MessageText>denied for {jwt} and {opaque}</MessageText></GetItemResponseMessage>"#
+        ));
+        let e = check_message(&doc.kids[0]).unwrap_err().to_string();
+        assert!(!e.contains(jwt) && !e.contains(opaque) && e.contains("denied for <redacted> and <redacted>"), "{e}");
     }
 
     /// This session's own secrets are cut out of the answer before it is even parsed, whatever
