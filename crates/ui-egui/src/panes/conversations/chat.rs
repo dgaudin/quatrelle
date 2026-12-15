@@ -48,6 +48,8 @@ mod outgoing;
 mod parts;
 mod reactions;
 mod shared;
+#[cfg(test)]
+mod tests;
 mod text;
 
 /// How near the top (in points) the chat is scrolled for the page before to be asked for.
@@ -304,11 +306,15 @@ fn secs(ms: i64) -> i64 {
     ms.div_euclid(1000)
 }
 
-/// Who sent it, to group one sender's messages in a row: none for a system line.
+/// Who sent it, to group one sender's messages in a row: none for a system line. A user, a
+/// guest and a user of another server are three senders even with the same id: a guest's
+/// message after a user's gets its own name line, marked as a guest's.
 fn sender_key(m: &ChatMessage) -> Option<String> {
     match &m.sender {
         _ if m.kind == MessageKind::System => None,
-        Sender::User { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => Some(format!("u:{}", id.to_ascii_lowercase())),
+        Sender::User { id, .. } => Some(format!("u:{}", id.to_ascii_lowercase())),
+        Sender::Guest { id, .. } => Some(format!("g:{}", id.to_ascii_lowercase())),
+        Sender::Federated { id, server, .. } => Some(format!("f:{}@{}", id.to_ascii_lowercase(), server.to_ascii_lowercase())),
         Sender::App { id, .. } => Some(format!("a:{id}")),
         Sender::Nobody | Sender::Deleted => Some(String::new()),
     }
