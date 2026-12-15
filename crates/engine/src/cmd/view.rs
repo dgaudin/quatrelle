@@ -71,7 +71,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.prefs.update_automatically = p::bool(v, "on").unwrap_or(!s.prefs.update_automatically);
             Ok(json!({"on": s.prefs.update_automatically}))
         })
-        .params(r#"{"on"?: bool (a build that updates itself looks for a newer version and downloads it by itself; off: only when File › About's Download asks)}"#),
+        .params(r#"{"on"?: bool (a build that updates itself looks for a newer version and downloads it by itself; off: only when File › About's Download asks)}"#)
+        // Turned off, security fixes no longer come by themselves.
+        .asks_when(|s, v| !p::bool(v, "on").unwrap_or(!s.prefs.update_automatically)),
         CommandSpec::new("view.textSize", "Text size", "File › Options › General", |s, v| {
             s.prefs.text_size = match v.get("percent") {
                 Some(serde_json::Value::Null) | None => crate::NORMAL_TEXT,
@@ -553,7 +555,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.update_account(c, None)?;
             Ok(json!({"account": id, "on": on}))
         })
-        .params(r#"{"account": string, "on"?: bool (default: the other way; its new messages, replies and forwards start asking for a read receipt)}"#),
+        .params(r#"{"account": string, "on"?: bool (default: the other way; its new messages, replies and forwards start asking for a read receipt)}"#)
+        // A change of the account, as `account.update` and its signature are.
+        .asks(),
         CommandSpec::new("note.arrange", "Arrange notes", "Notes › Arrange by", |s, v| {
             s.prefs.notes_order = match p::req_str(v, "by")? {
                 "modified" => crate::session::NotesOrder::Modified,

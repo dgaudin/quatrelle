@@ -147,7 +147,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "options.composeHtml",
             "options.attachmentReminder",
             "options.saveDrafts",
-            "options.updateAutomatically",
             "view.textSize",
             "view.textBigger",
             "view.textSmaller",
@@ -393,7 +392,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         "takes off the user's own Nextcloud a link made for the message being written (read again before, never one that went with a message), the file attached as a copy instead",
         &["compose.removeLink", "compose.linkToCopy"],
     ),
-    ("whether an account's new mail asks for a read receipt: a sending default, like a signature's", &["account.readReceipt"]),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];

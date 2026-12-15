@@ -44,6 +44,10 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Accounts and passwords.
         ("account.add", json!({"email": "zoe@example.org", "password": "pw"})),
         ("account.update", json!({"account": "sample"})),
+        // Every message written afterwards asks for a read receipt.
+        ("account.readReceipt", json!({"account": "sample", "on": true})),
+        // Turned off, security fixes no longer come by themselves.
+        ("options.updateAutomatically", json!({"on": false})),
         ("account.remove", json!({"account": "sample"})),
         ("account.setPassword", json!({"account": "sample", "password": "pw"})),
         ("account.setVacation", json!({"account": "sample", "enabled": true, "text": "away"})),
@@ -227,6 +231,7 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("contact.update", json!({"uid": "c1", "title": "Editor"})),
         ("compose.close", json!({})),
         ("compose.discard", json!({})),
+        ("options.updateAutomatically", json!({"on": true})),
     ]
 }
 
