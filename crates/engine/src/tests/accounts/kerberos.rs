@@ -5,6 +5,7 @@
 //! (`example.org`, `EXAMPLE.ORG`); no secret is written anywhere.
 
 use super::*;
+use quatrelle_model::AccountConfig;
 use quatrelle_model::addr::kerberos::{KerberosProblem, KerberosProposal, LogonSecurity};
 
 #[test]
@@ -96,6 +97,30 @@ fn find_kdcs_queues_a_job_and_saves_nothing() {
     assert_eq!(s.kdcs_proposal("mia@example.org"), Some(&None));
     // Junk params are a params error, not a panic.
     assert!(s.run("account.findKdcs", &json!({"email": 42})).is_err());
+    done(s);
+}
+
+/// Lookups for ever more addresses keep the latest proposals only, and each lookup has a number
+/// of its own, even for an address asked twice.
+#[test]
+fn kdc_proposals_are_bounded_and_lookups_numbered() {
+    let mut s = sample_session("find-kdcs-bounded");
+    let mut numbers = Vec::new();
+    for i in 0..1000 {
+        let email = format!("u{i}@example.org");
+        numbers.push(s.find_kdcs(email.clone(), email.clone(), AccountConfig::guess(&email)));
+        s.apply(Event::KdcsProposed { email, proposal: None });
+    }
+    assert!(s.kdcs_proposals.len() <= 32, "{} proposals kept", s.kdcs_proposals.len());
+    assert_eq!(s.kdcs_proposal("u999@example.org"), Some(&None), "the latest is kept");
+    assert!(s.kdcs_proposal("u0@example.org").is_none(), "the oldest went");
+    let again = s.find_kdcs("u999@example.org".into(), "u".into(), AccountConfig::guess("u999@example.org"));
+    numbers.push(again);
+    let mut unique = numbers.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), numbers.len(), "every lookup has its own number");
+    let _ = s.take_jobs();
     done(s);
 }
 

@@ -502,8 +502,10 @@ pub struct Session {
     pub discovered_unverified: BTreeSet<String>,
     /// What a Kerberos sign-in would need, looked up per address (lower case) by
     /// `account.findKdcs` (`Event::KdcsProposed`): the realm proposed and the controllers, or
-    /// none when no candidate took `Negotiate`.
-    pub kdcs_proposals: HashMap<String, Option<quatrelle_model::addr::kerberos::KerberosProposal>>,
+    /// none when no candidate took `Negotiate`. The latest `KDCS_PROPOSALS_MAX` addresses,
+    /// oldest first; and how many lookups were asked, each one's number.
+    pub kdcs_proposals: std::collections::VecDeque<(String, Option<quatrelle_model::addr::kerberos::KerberosProposal>)>,
+    kdcs_asked: u64,
     /// The latest check of an account's settings (Connect and Save in its windows), and the
     /// number the last one was asked with.
     account_check: Option<accounts::AccountCheck>,

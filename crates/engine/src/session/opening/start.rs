@@ -32,6 +32,7 @@ impl Session {
             store,
             accounts: Vec::new(),
             kdcs_proposals: Default::default(),
+            kdcs_asked: 0,
             view: View::Empty,
             filter: ListFilter::All,
             filter_keep: None,
