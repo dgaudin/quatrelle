@@ -333,7 +333,10 @@ impl<'de, T: de::DeserializeOwned> de::Deserialize<'de> for ApplicationTag0<T> {
 
         let mut deserializer = picky_asn1_der::Deserializer::new_from_bytes(&raw);
 
-        Ok(Self(T::deserialize(&mut deserializer).unwrap()))
+        // A hostile or broken token is an error, never a panic.
+        T::deserialize(&mut deserializer)
+            .map(Self)
+            .map_err(<D::Error as de::Error>::custom)
     }
 }
 
@@ -1001,5 +1004,23 @@ mod tests {
                 mech_list_mic: Optional::from(Some(ExplicitContextTag3::from(OctetStringAsn1::from(vec![0; 16])))),
             })
         );
+    }
+}
+
+#[cfg(test)]
+mod application_tag0_tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_inner_value_is_an_error_not_a_panic() {
+        // [APPLICATION 3] around bytes that aren't a NegTokenInit: found by fuzzing a
+        // `Negotiate` challenge's token.
+        let token = [
+            0x63, 0x0c, 0x30, 0xc3, 0x0c, 0x30, 0xc3, 0x0c, 0x30, 0x8a, 0x28, 0xa2, 0x8a, 0x28, 0xa2, 0x8a, 0x28, 0xa2,
+            0x8a, 0x28, 0xa2, 0x8a, 0x28, 0xa2, 0x8a, 0x2c, 0x08,
+        ];
+        let read =
+            std::panic::catch_unwind(|| picky_asn1_der::from_bytes::<ApplicationTag0<GssApiNegInit>>(&token).is_err());
+        assert_eq!(read.ok(), Some(true), "the token is refused without a panic");
     }
 }

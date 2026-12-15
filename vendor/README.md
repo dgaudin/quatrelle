@@ -36,17 +36,18 @@ Drop the copy once a crates.io release of `outlook-pst-rw` has all of the fixes.
 ## picky-krb
 
 `picky-krb/` is the Kerberos message crate under `sspi`, `picky-krb` 0.13.3 (MIT OR Apache-2.0,
-`picky-krb/LICENSE-MIT` and `picky-krb/LICENSE-APACHE`), with the fix Quatrelle needs, listed
-in `picky-krb/PATCHES.md`: `KERB_AP_OPTIONS_CBT` written on four bytes, as MS-KILE says. With
-the two bytes of 0.13.3, MIT Kerberos servers refuse every ticket sent with channel bindings.
+`picky-krb/LICENSE-MIT` and `picky-krb/LICENSE-APACHE`), with the fixes Quatrelle needs, listed
+in `picky-krb/PATCHES.md`: `KERB_AP_OPTIONS_CBT` written on four bytes, as MS-KILE says (with
+the two bytes of 0.13.3, MIT Kerberos servers refuse every ticket sent with channel bindings);
+and a broken `Negotiate` token read as an error, not a panic.
 
 - **Where it comes from**: the crate `picky-krb` of
   [dgaudin/picky-rs](https://github.com/dgaudin/picky-rs) (the owner's fork of
   Devolutions/picky-rs), branch `fix/kerb-ap-options-cbt-length`, commit
-  `83c860a17b7f9cc1ff40509cb8c50d392d42908c`, as `cargo package -p picky-krb --no-verify` makes it.
+  `3690a5ef8b8e058c2df7c7580da7fad96eea0400`, as `cargo package -p picky-krb --no-verify` makes it.
   The crate's files are unchanged; `Cargo.toml` is normalized (the original is `Cargo.toml.orig`),
   and `.cargo_vcs_info.json` names the commit. The branch's `PATCHES.md` sits beside them.
-  Against the crates.io 0.13.3 package, only `src/constants.rs` differs.
+  Against the crates.io 0.13.3 package, only `src/constants.rs` and `src/gss_api.rs` differ.
 - **Why it is here**: the same reason as `outlook-pst-rw` (no git dependency from outside
   `github.com/storytold/` in a release).
 - **How to update it**: commit the fix on a branch made from the new release's tag in the fork.
@@ -55,4 +56,4 @@ the two bytes of 0.13.3, MIT Kerberos servers refuse every ticket sent with chan
   `cargo check --bins` in `fuzz/`, and commit the copy on its own. Both `Cargo.toml` and
   `fuzz/Cargo.toml` take this folder.
 
-Drop the copy once a crates.io release of `picky-krb` has the fix.
+Drop the copy once a crates.io release of `picky-krb` has the fixes.
