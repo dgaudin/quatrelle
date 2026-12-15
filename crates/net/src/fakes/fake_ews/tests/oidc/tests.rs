@@ -76,6 +76,38 @@ fn a_token_run_out_overnight_is_refreshed_before_the_first_request() {
     assert!(oidc.seen().contains(&"POST /realms/demo/token".to_string()), "{:?}", oidc.seen());
 }
 
+/// A provider that refuses `offline_access` and gives no refresh token without it: the access
+/// token of the sign-in serves for this session, so the account goes online instead of being
+/// asked to sign in again at once.
+#[test]
+fn a_sign_in_without_a_refresh_token_serves_for_the_session() {
+    let oidc = start(Knobs { refuse_offline: Some("invalid_scope"), no_refresh: true, ..Default::default() });
+    let (server, data) = bearer_server("ews-oidc-session-only");
+    let store = crate::fake::tests_store("ews-oidc-session-only");
+    let creds = Arc::new(crate::worker::MemoryCredentials::default());
+    let mut pool = crate::worker::Pool::new(store.clone(), creds.clone());
+    let acc = oidc_account(&server.url, &oidc, "a1");
+    pool.submit(Job::SignIn { account: acc.clone() });
+    until(&pool, "signed in", |e| {
+        if let Event::OpenUrl { url } = e {
+            let u = url.clone();
+            std::thread::spawn(move || {
+                let _ = crate::http::get(&u, 64 * 1024);
+            });
+        }
+        matches!(e, Event::SignedIn { .. } | Event::Status { status: SyncStatus::NeedsPassword { .. }, .. })
+    });
+    assert!(creds.get(&acc).is_none(), "no refresh token to keep");
+    // What the engine does once signed in.
+    pool.submit(Job::Start { account: acc, password: None });
+    let seen = until(&pool, "online or asked again", |e| {
+        matches!(e, Event::Status { status: SyncStatus::Online { .. } | SyncStatus::NeedsPassword { .. }, .. })
+    });
+    assert!(matches!(seen.last(), Some(Event::Status { status: SyncStatus::Online { .. }, .. })), "{seen:?}");
+    assert!(data.lock().unwrap().bearer_seen.iter().any(|t| *t == oidc.access_token()), "the sign-in's own access token was used");
+    drop(pool);
+}
+
 /// After a refresh, the keychain holds the newest refresh token (the provider hands out a new
 /// one each time).
 #[test]

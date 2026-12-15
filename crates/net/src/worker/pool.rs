@@ -12,6 +12,7 @@ mod importing;
 #[cfg(test)]
 pub(super) use importing::{kept, said_copied};
 mod llm;
+mod signing_in;
 pub(super) mod talk;
 pub(super) mod teams;
 
@@ -154,90 +155,6 @@ impl Pool {
             return Err(std::io::Error::other("no thread can start"));
         }
         std::thread::Builder::new().name(name.into()).spawn(work).map(drop)
-    }
-
-    /// Browser sign-in for an OAuth account, on its own thread: the page opens through the UI
-    /// (`Event::OpenUrl`), the refresh token goes to the keychain, then the account starts.
-    fn sign_in(&mut self, account: AccountConfig) {
-        // An OpenID Connect account signs in through its own issuer, checked against the
-        // account's address.
-        if account.oauth.as_deref() == Some("oidc") {
-            return self.sign_in_oidc(account);
-        }
-        let Some(p) = crate::oauth::provider_for_account(&account) else {
-            let error = format!("signing in with {} isn't set up in this copy of Quatrelle", account.oauth.as_deref().unwrap_or("that provider"));
-            return self.sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error } });
-        };
-        let (sink, creds) = (self.sink.clone(), self.creds.clone());
-        let spawned = std::thread::Builder::new().name("mail-sign-in".into()).spawn(move || {
-            let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
-            };
-            match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
-                Ok(t) => match t.refresh {
-                    Some(r) => match creds.set(&account, &r) {
-                        Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
-                        Err(e) => sink.emit(Event::Status {
-                            account: account.id,
-                            status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
-                        }),
-                    },
-                    None => sink.emit(Event::Status {
-                        account: account.id,
-                        status: SyncStatus::NeedsPassword { error: format!("{} gave no lasting sign-in; try again", p.name) },
-                    }),
-                },
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
-            }
-        });
-        if let Err(e) = spawned {
-            log::warn!("sign-in: {e}");
-        }
-    }
-
-    /// Browser sign-in through the account's OpenID Connect issuer, on its own thread: the page
-    /// opens through the UI, the ID token is checked against the account's address, and the
-    /// refresh token goes to the keychain. A sign-in that came back without a lasting token
-    /// says so once: it will be asked again when the provider's session ends.
-    fn sign_in_oidc(&mut self, account: AccountConfig) {
-        let (sink, creds) = (self.sink.clone(), self.creds.clone());
-        let spawned = std::thread::Builder::new().name("oidc-sign-in".into()).spawn(move || {
-            let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
-            };
-            match crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60)) {
-                Ok(s) => {
-                    if !s.lasting {
-                        sink.emit(Event::Notice {
-                            account: account.id.clone(),
-                            message: "this sign-in isn't lasting: the provider will ask again when its session ends".into(),
-                        });
-                    }
-                    match &s.tokens.refresh {
-                        Some(r) => match creds.set(&account, r) {
-                            Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
-                            Err(e) => sink.emit(Event::Status {
-                                account: account.id,
-                                status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
-                            }),
-                        },
-                        None if s.lasting => sink.emit(Event::Status {
-                            account: account.id,
-                            status: SyncStatus::NeedsPassword { error: "the provider gave no lasting sign-in; try again".into() },
-                        }),
-                        // Not lasting and no refresh token: the access token works for this
-                        // session; the sign-in will be asked again at the next start.
-                        None => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
-                    }
-                }
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
-            }
-        });
-        if let Err(e) = spawned {
-            log::warn!("oidc sign-in: {e}");
-        }
     }
 
     /// Message files into a folder of an account on this computer, after the changes before.
@@ -720,6 +637,10 @@ impl Pool {
     }
 
     fn start(&mut self, account: AccountConfig, password: Option<Secret>) {
+        // A sign-in by the browser that gave no refresh token left its access token
+        // (`sign_in_oidc`): the latest sign-in, it serves while it runs. Taken before the
+        // threads from before are stopped, which forgets the account's sign-in.
+        let held = if password.is_none() { self.held_access(&account.id) } else { None };
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
         let before = self.stopping(&account.id);
@@ -745,10 +666,15 @@ impl Pool {
         {
             self.sink.emit(Event::Notice { account: account.id.clone(), message: format!("the password could not be saved in the keychain: {e}") });
         }
-        let pw = password.map(|p| p.0).or_else(|| self.creds.get(&account));
-        let Some(pw) = pw else {
-            self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
-            return;
+        let auth = match held {
+            Some(auth) => auth,
+            None => {
+                let Some(pw) = password.map(|p| p.0).or_else(|| self.creds.get(&account)) else {
+                    self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
+                    return;
+                };
+                Auth::shared(pw)
+            }
         };
         // The workers are set up on the account's own thread: each reads the account's numbering
         // (tens of megabytes for a big Exchange mailbox), which froze the window at every start,
@@ -756,7 +682,6 @@ impl Pool {
         // channels.
         let (tx, rx) = mpsc::channel();
         let (qtx, qrx) = mpsc::channel();
-        let auth = Auth::shared(pw);
         self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(account.id.clone(), Arc::clone(&auth));
         let (creds, store, sink, opts, sieve_port, search) =
             (self.creds.clone(), self.store.clone(), self.sink.clone(), self.opts, self.sieve_port, self.search.clone());

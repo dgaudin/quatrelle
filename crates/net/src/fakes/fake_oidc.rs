@@ -46,6 +46,9 @@ pub(crate) struct Knobs {
     pub refuse_offline: Option<&'static str>,
     /// Every refresh grant is refused (`invalid_grant`).
     pub refresh_refused: bool,
+    /// No grant answers with a refresh token (a provider that gives none without
+    /// `offline_access`, refused with `refuse_offline`).
+    pub no_refresh: bool,
 }
 
 impl Default for Knobs {
@@ -63,6 +66,7 @@ impl Default for Knobs {
             refresh_email: None,
             refuse_offline: None,
             refresh_refused: false,
+            no_refresh: false,
         }
     }
 }
@@ -120,6 +124,11 @@ impl State {
             "expires_in": 3600,
             "refresh_token": self.refresh,
         });
+        if self.knobs.no_refresh
+            && let Some(o) = out.as_object_mut()
+        {
+            o.remove("refresh_token");
+        }
         if with_id_token {
             let idt = self.id_token(client_id, nonce.as_deref(), email, base);
             self.id_token_issued = idt.clone();

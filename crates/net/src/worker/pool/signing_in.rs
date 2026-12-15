@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Signing in by the browser: an OAuth account through its provider, an OpenID Connect one
+//! through its own issuer; and the access token a sign-in without a lasting one leaves.
+
+use super::*;
+
+impl Pool {
+    /// Browser sign-in for an OAuth account, on its own thread: the page opens through the UI
+    /// (`Event::OpenUrl`), the refresh token goes to the keychain, then the account starts.
+    pub(super) fn sign_in(&mut self, account: AccountConfig) {
+        // An OpenID Connect account signs in through its own issuer, checked against the
+        // account's address.
+        if account.oauth.as_deref() == Some("oidc") {
+            return self.sign_in_oidc(account);
+        }
+        let Some(p) = crate::oauth::provider_for_account(&account) else {
+            let error = format!("signing in with {} isn't set up in this copy of Quatrelle", account.oauth.as_deref().unwrap_or("that provider"));
+            return self.sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error } });
+        };
+        let (sink, creds) = (self.sink.clone(), self.creds.clone());
+        let spawned = std::thread::Builder::new().name("mail-sign-in".into()).spawn(move || {
+            let mut open = |url: &str| -> std::result::Result<(), String> {
+                sink.emit(Event::OpenUrl { url: url.to_string() });
+                Ok(())
+            };
+            match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
+                Ok(t) => match t.refresh {
+                    Some(r) => match creds.set(&account, &r) {
+                        Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
+                        Err(e) => sink.emit(Event::Status {
+                            account: account.id,
+                            status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
+                        }),
+                    },
+                    None => sink.emit(Event::Status {
+                        account: account.id,
+                        status: SyncStatus::NeedsPassword { error: format!("{} gave no lasting sign-in; try again", p.name) },
+                    }),
+                },
+                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+            }
+        });
+        if let Err(e) = spawned {
+            log::warn!("sign-in: {e}");
+        }
+    }
+
+    /// Browser sign-in through the account's OpenID Connect issuer, on its own thread: the page
+    /// opens through the UI, the ID token is checked against the account's address, and the
+    /// refresh token goes to the keychain. A sign-in that came back without a lasting token
+    /// says so once: it will be asked again when the provider's session ends.
+    fn sign_in_oidc(&mut self, account: AccountConfig) {
+        let (sink, creds, sign_ins) = (self.sink.clone(), self.creds.clone(), self.sign_ins.clone());
+        let spawned = std::thread::Builder::new().name("oidc-sign-in".into()).spawn(move || {
+            let mut open = |url: &str| -> std::result::Result<(), String> {
+                sink.emit(Event::OpenUrl { url: url.to_string() });
+                Ok(())
+            };
+            match crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60)) {
+                Ok(s) => {
+                    if !s.lasting {
+                        sink.emit(Event::Notice {
+                            account: account.id.clone(),
+                            message: "this sign-in isn't lasting: the provider will ask again when its session ends".into(),
+                        });
+                    }
+                    match &s.tokens.refresh {
+                        Some(r) => match creds.set(&account, r) {
+                            Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
+                            Err(e) => sink.emit(Event::Status {
+                                account: account.id,
+                                status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
+                            }),
+                        },
+                        None if s.lasting => sink.emit(Event::Status {
+                            account: account.id,
+                            status: SyncStatus::NeedsPassword { error: "the provider gave no lasting sign-in; try again".into() },
+                        }),
+                        // Not lasting and no refresh token: the access token is kept for the
+                        // account's start (`start`), and serves while it runs; the sign-in will
+                        // be asked again after.
+                        None => {
+                            let user = s.tokens.user.clone();
+                            sign_ins
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .insert(account.id.clone(), Auth::access_only(s.tokens));
+                            sink.emit(Event::SignedIn { account: account.id, user })
+                        }
+                    }
+                }
+                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+            }
+        });
+        if let Err(e) = spawned {
+            log::warn!("oidc sign-in: {e}");
+        }
+    }
+
+    /// The account's sign-in held, when it is only an access token still running.
+    pub(super) fn held_access(&self, account: &str) -> Option<Arc<Mutex<Auth>>> {
+        let auth = sign_in_of(&self.sign_ins, account)?;
+        let live = auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).access_only_live();
+        live.then_some(auth)
+    }
+}

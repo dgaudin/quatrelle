@@ -740,6 +740,11 @@ impl Auth {
         {
             return Ok(t.access.clone());
         }
+        // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
+        // isn't asked with an empty one.
+        if self.secret.is_empty() {
+            return Err(NetError::Auth("the sign-in has run out: sign in again".into()));
+        }
         // An OpenID Connect account's provider comes from its issuer's discovery, read once per
         // background connection and kept in memory only.
         let p = if id == "oidc" {

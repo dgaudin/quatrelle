@@ -157,6 +157,18 @@ impl Auth {
         Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None, without_tasks: false }))
     }
 
+    /// A sign-in by the browser that gave an access token and no refresh token (a provider that
+    /// won't give a lasting one): it serves until the token runs out, then the sign-in is asked
+    /// again.
+    pub(crate) fn access_only(tokens: crate::oauth::Tokens) -> Arc<Mutex<Auth>> {
+        Arc::new(Mutex::new(Auth { secret: String::new(), access: Some(tokens), discovery: None, without_tasks: false }))
+    }
+
+    /// Whether this is an [`access_only`](Self::access_only) sign-in whose token still runs.
+    pub(crate) fn access_only_live(&self) -> bool {
+        self.secret.is_empty() && self.access.as_ref().is_some_and(|t| t.expires_at > crate::oauth::now_unix())
+    }
+
     /// A sign-in holding this refresh token and this access token already (one that ran out
     /// overnight), for tests.
     #[cfg(test)]
