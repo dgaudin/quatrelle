@@ -3682,6 +3682,13 @@ kind	Home	Privé
 	Write to a mailto: link	Schrijven naar een mailto:-koppeling
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	Statusbericht wissen
+	Go to the quoted message	Naar het geciteerde bericht gaan
+	Open a search result	Een zoekresultaat openen
+	Ready-made status messages	Kant-en-klare statusberichten
+	Search the conversations	Gesprekken doorzoeken
+	Set a status message	Een statusbericht instellen
+	Who reacted	Wie heeft gereageerd
 	Sign and encrypt	Ondertekenen en versleutelen
 	A page down	Een pagina omlaag
 	A page up	Een pagina omhoog

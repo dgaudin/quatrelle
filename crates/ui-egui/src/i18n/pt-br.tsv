@@ -3683,6 +3683,13 @@ kind	Home	Residencial
 	Write to a mailto: link	Escrever para um link mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	Limpar a mensagem de status
+	Go to the quoted message	Ir para a mensagem citada
+	Open a search result	Abrir um resultado da pesquisa
+	Ready-made status messages	Mensagens de status prontas
+	Search the conversations	Pesquisar nas conversas
+	Set a status message	Definir uma mensagem de status
+	Who reacted	Quem reagiu
 	Sign and encrypt	Assinar e criptografar
 	A page down	Uma página para baixo
 	A page up	Uma página para cima

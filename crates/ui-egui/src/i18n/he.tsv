@@ -3681,6 +3681,13 @@ kind	Home	בית
 	Write to a mailto: link	כתיבה לקישור mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	ניקוי הודעת הסטטוס
+	Go to the quoted message	מעבר להודעה המצוטטת
+	Open a search result	פתיחת תוצאת חיפוש
+	Ready-made status messages	הודעות סטטוס מוכנות
+	Search the conversations	חיפוש בשיחות
+	Set a status message	הגדרת הודעת סטטוס
+	Who reacted	מי הגיב
 	Sign and encrypt	חתימה והצפנה
 	A page down	עמוד למטה
 	A page up	עמוד למעלה

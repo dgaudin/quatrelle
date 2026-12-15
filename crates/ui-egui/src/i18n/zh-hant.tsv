@@ -3695,6 +3695,13 @@ kind	Home	住家
 	Write to a mailto: link	寫信給 mailto: 連結
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	清除狀態訊息
+	Go to the quoted message	移至引用的訊息
+	Open a search result	開啟搜尋結果
+	Ready-made status messages	預設狀態訊息
+	Search the conversations	搜尋對話
+	Set a status message	設定狀態訊息
+	Who reacted	誰做出了回應
 	Sign and encrypt	簽署和加密
 	A page down	向下一頁
 	A page up	向上一頁

@@ -3689,6 +3689,13 @@ kind	Home	المنزل
 	Write to a mailto: link	الكتابة إلى ارتباط mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	مسح رسالة الحالة
+	Go to the quoted message	الانتقال إلى الرسالة المقتبسة
+	Open a search result	فتح نتيجة بحث
+	Ready-made status messages	رسائل حالة جاهزة
+	Search the conversations	البحث في المحادثات
+	Set a status message	تعيين رسالة حالة
+	Who reacted	من تفاعل
 	Sign and encrypt	التوقيع والتشفير
 	A page down	صفحة إلى الأسفل
 	A page up	صفحة إلى الأعلى

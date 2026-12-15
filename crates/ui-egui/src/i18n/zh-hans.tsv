@@ -3692,6 +3692,13 @@ kind	Home	住宅
 	Write to a mailto: link	写信给 mailto: 链接
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	清除状态消息
+	Go to the quoted message	转到引用的消息
+	Open a search result	打开搜索结果
+	Ready-made status messages	预设状态消息
+	Search the conversations	搜索会话
+	Set a status message	设置状态消息
+	Who reacted	谁做出了回应
 	Sign and encrypt	签名和加密
 	A page down	向下一页
 	A page up	向上一页

@@ -3683,6 +3683,13 @@ kind	Home	집
 	Write to a mailto: link	mailto: 링크로 메일 쓰기
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	상태 메시지 지우기
+	Go to the quoted message	인용된 메시지로 이동
+	Open a search result	검색 결과 열기
+	Ready-made status messages	미리 만든 상태 메시지
+	Search the conversations	대화 검색
+	Set a status message	상태 메시지 설정
+	Who reacted	반응한 사람
 	Sign and encrypt	서명 및 암호화
 	A page down	한 페이지 아래로
 	A page up	한 페이지 위로

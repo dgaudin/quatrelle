@@ -3681,6 +3681,13 @@ kind	Home	自宅
 	Write to a mailto: link	mailto: リンクからメールを作成
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	ステータスメッセージをクリア
+	Go to the quoted message	引用されたメッセージへ移動
+	Open a search result	検索結果を開く
+	Ready-made status messages	定型のステータスメッセージ
+	Search the conversations	会話を検索
+	Set a status message	ステータスメッセージを設定
+	Who reacted	リアクションした人
 	Sign and encrypt	署名と暗号化
 	A page down	1 ページ下へ
 	A page up	1 ページ上へ

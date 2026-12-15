@@ -3684,6 +3684,13 @@ kind	Home	Particular
 	Write to a mailto: link	Escribir a la dirección de un enlace mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	Borrar el mensaje de estado
+	Go to the quoted message	Ir al mensaje citado
+	Open a search result	Abrir un resultado de búsqueda
+	Ready-made status messages	Mensajes de estado predefinidos
+	Search the conversations	Buscar en las conversaciones
+	Set a status message	Establecer un mensaje de estado
+	Who reacted	Quién ha reaccionado
 	Sign and encrypt	Firmar y cifrar
 	A page down	Una página abajo
 	A page up	Una página arriba

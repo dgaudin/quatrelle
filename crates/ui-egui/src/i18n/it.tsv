@@ -3683,6 +3683,13 @@ kind	Home	Casa
 	Write to a mailto: link	Scrivi a un collegamento mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	Cancella il messaggio di stato
+	Go to the quoted message	Vai al messaggio citato
+	Open a search result	Apri un risultato della ricerca
+	Ready-made status messages	Messaggi di stato predefiniti
+	Search the conversations	Cerca nelle conversazioni
+	Set a status message	Imposta un messaggio di stato
+	Who reacted	Chi ha reagito
 	Sign and encrypt	Firma e crittografa
 	A page down	Una pagina in giù
 	A page up	Una pagina in su

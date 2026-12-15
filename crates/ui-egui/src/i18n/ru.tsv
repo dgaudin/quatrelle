@@ -3685,6 +3685,13 @@ kind	Home	Домашний
 	Write to a mailto: link	Написать по ссылке mailto:
 
 # A command's name, as Keyboard shortcuts, the Options pages and the screen reader show it.
+	Clear the status message	Очистить сообщение статуса
+	Go to the quoted message	Перейти к цитируемому сообщению
+	Open a search result	Открыть результат поиска
+	Ready-made status messages	Готовые сообщения статуса
+	Search the conversations	Поиск по беседам
+	Set a status message	Задать сообщение статуса
+	Who reacted	Кто отреагировал
 	Sign and encrypt	Подписать и зашифровать
 	A page down	На страницу вниз
 	A page up	На страницу вверх
