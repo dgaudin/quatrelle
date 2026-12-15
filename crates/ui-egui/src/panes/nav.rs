@@ -89,6 +89,39 @@ pub struct DragFolder {
 /// What a dragged account carries (its id).
 pub struct DragAccount(pub String);
 
+/// How long mail or a folder is held over a collapsed folder before it opens (upstream #437).
+const OPEN_WHEN_HELD: f64 = 1.0;
+
+/// Whether mail or a folder (another than this one) has been held over the row `resp` long
+/// enough to open it (upstream #437, as Outlook opens a folder to drop into one inside it). The
+/// time it came over is kept while it's there; one away, or a row not drawn in the pass before
+/// (scrolled out), starts again.
+fn held_over(ui: &Ui, resp: &egui::Response, path: &str) -> bool {
+    let over = resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some_and(|p| p.path != path);
+    let id = resp.id.with("held-over");
+    if !over {
+        ui.data_mut(|d| d.remove::<(f64, u64)>(id));
+        return false;
+    }
+    let now = ui.input(|i| i.time);
+    let pass = ui.ctx().cumulative_pass_nr();
+    let since = ui.data_mut(|d| {
+        let since = match d.get_temp::<(f64, u64)>(id) {
+            Some((since, seen)) if seen.saturating_add(1) >= pass => since,
+            _ => now,
+        };
+        d.insert_temp(id, (since, pass));
+        since
+    });
+    let left = OPEN_WHEN_HELD - (now - since);
+    if left <= 0.0 {
+        ui.data_mut(|d| d.remove::<(f64, u64)>(id));
+        return true;
+    }
+    ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+    false
+}
+
 /// What was dropped on `resp`, if it is a `T`. egui's `dnd_release_payload::<T>()` takes the
 /// payload before it tries the type, so asking for the wrong one loses the drop for the right
 /// one: every drop in this pane asks through here.
@@ -608,6 +641,8 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
         icons::paint(ui.painter(), chev, if collapsed { Icon::ChevronRight } else { Icon::ChevronDown }, if c.hovered() { t.text } else { t.dim });
         if c.clicked() {
             acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path)})));
+        } else if collapsed && held_over(ui, &resp, &f.path) {
+            acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path), "collapsed": false})));
         }
     }
     if f.selectable && resp.clicked() {
