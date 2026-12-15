@@ -196,3 +196,76 @@ fn what_was_written_before_presence_reads_back_the_same() {
     };
     assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
 }
+
+mod own {
+    use super::super::{ClearAfter, StatusChange, StatusKind};
+    use crate::dates::Clock;
+    use crate::zone::Zone;
+
+    /// Tuesday 2026-12-15, 10:00 at +01:00.
+    const TUESDAY: i64 = 1_797_325_200;
+
+    fn paris(now: i64) -> Clock {
+        Clock::new(now, 3600).in_zone(Zone::named("Europe/Paris"))
+    }
+
+    #[test]
+    fn clear_after_follows_the_local_calendar() {
+        let clock = Clock::new(TUESDAY, 3600);
+        assert_eq!(ClearAfter::Never.at(&clock), 0);
+        assert_eq!(ClearAfter::Minutes(30).at(&clock), TUESDAY + 1_800);
+        // The next local midnight, and the next Monday's.
+        assert_eq!(ClearAfter::Today.at(&clock), 1_797_375_600);
+        assert_eq!(ClearAfter::Week.at(&clock), 1_797_807_600);
+        // A Sunday: the next day's midnight is a Monday's.
+        let sunday = Clock::new(1_797_757_200, 3600);
+        assert_eq!(ClearAfter::Week.at(&sunday), 1_797_807_600);
+        // A Monday: the one after (the one now is gone).
+        let monday = Clock::new(1_797_843_600, 3600);
+        assert_eq!(ClearAfter::Week.at(&monday), 1_797_807_600 + 7 * 86_400);
+        // At 23:59 "today" is a minute away.
+        let late = Clock::new(1_797_375_540, 3600);
+        assert_eq!(ClearAfter::Today.at(&late), 1_797_375_600);
+        // The same instant where it is already Wednesday (+02:00): the midnight is Thursday's.
+        let east = Clock::new(1_797_375_540, 2 * 3600);
+        assert_eq!(ClearAfter::Today.at(&east), 1_797_458_400);
+    }
+
+    #[test]
+    fn a_week_across_the_change_of_hour_still_ends_at_a_local_midnight() {
+        // Thursday 2026-03-26 10:00 in Paris: the clocks go forward on the Sunday, so Monday's
+        // midnight is 22:00 UTC the evening before, not 23:00.
+        let clock = paris(1_774_515_600);
+        assert_eq!(ClearAfter::Week.at(&clock), 1_774_821_600);
+        // Saturday the 28th: midnight comes before the change (+01:00); Sunday the 29th, after it.
+        assert_eq!(ClearAfter::Today.at(&paris(1_774_688_400)), 1_774_738_800);
+        assert_eq!(ClearAfter::Today.at(&paris(1_774_771_200)), 1_774_821_600);
+    }
+
+    #[test]
+    fn a_status_kind_is_sent_only_when_settable() {
+        for kind in [StatusKind::Online, StatusKind::Away, StatusKind::Dnd, StatusKind::Invisible] {
+            assert!(kind.settable(), "{kind:?}");
+        }
+        for kind in [StatusKind::Busy, StatusKind::Offline] {
+            assert!(!kind.settable(), "{kind:?}");
+        }
+        // What is sent is the word the server knows, and it reads back as the same kind.
+        for kind in [StatusKind::Online, StatusKind::Away, StatusKind::Dnd, StatusKind::Invisible] {
+            assert_eq!(StatusKind::of_server(kind.code()), Some(kind));
+        }
+    }
+
+    #[test]
+    fn a_change_round_trips_through_json() {
+        for change in [
+            StatusChange::Kind(StatusKind::Dnd),
+            StatusChange::Predefined { id: "meeting".into(), clear_at: 5 },
+            StatusChange::Custom { icon: "x".into(), text: "t".into(), clear_at: 0 },
+            StatusChange::ClearMessage,
+        ] {
+            let back: StatusChange = serde_json::from_str(&serde_json::to_string(&change).unwrap()).unwrap();
+            assert_eq!(back, change);
+        }
+    }
+}

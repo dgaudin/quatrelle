@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::teams::{Presence, Sender};
+use crate::dates;
 
 /// The most characters of a status message kept.
 pub const STATUS_TEXT: usize = 100;
@@ -14,6 +15,12 @@ pub const STATUS_TEXT: usize = 100;
 pub const STATUS_ICON: usize = 8;
 /// The most participants of a conversation read for their presence.
 pub const MAX_PEOPLE: usize = 100;
+/// The farthest a status message may be told to clear itself, in seconds: 400 days.
+pub const CLEAR_MAX_SECS: i64 = 400 * 86_400;
+/// The most characters of a status message sent (the server's own limit).
+pub const SET_TEXT: usize = 80;
+/// The most predefined statuses kept.
+pub const MAX_PREDEFINED: usize = 50;
 
 /// What someone's status says of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,4 +106,75 @@ impl TalkStatus {
 pub struct TalkPerson {
     pub who: Sender,
     pub status: Option<TalkStatus>,
+}
+
+/// When a status message clears itself, as the user or the server's predefined statuses say it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClearAfter {
+    Never,
+    /// This many minutes from now.
+    Minutes(u32),
+    /// At the next local midnight.
+    Today,
+    /// At the next Monday's local midnight.
+    Week,
+}
+
+impl ClearAfter {
+    /// The time it names, seconds since 1970, with `clock` saying what time it is and where; 0
+    /// for [`ClearAfter::Never`]. "Today" is the next local midnight, "this week" the next Monday
+    /// at 00:00 local (a Sunday: the next day), each by the calendar of the clock's zone.
+    pub fn at(self, clock: &dates::Clock) -> i64 {
+        match self {
+            ClearAfter::Never => 0,
+            ClearAfter::Minutes(n) => clock.now.saturating_add(i64::from(n).saturating_mul(60)),
+            ClearAfter::Today => clock.midnight(clock.local_day(clock.now).saturating_add(1)),
+            ClearAfter::Week => {
+                let day = clock.local_day(clock.now);
+                // 1970-01-01 was a Thursday: a day `d` is a Monday when `(d + 3) mod 7 == 0`.
+                let since_monday = day.saturating_add(3).rem_euclid(7);
+                clock.midnight(day.saturating_add(7 - since_monday))
+            }
+        }
+    }
+}
+
+/// The user's own status as the server has it, and whether they chose it themselves (a status
+/// the heartbeat made isn't one).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkOwn {
+    pub status: TalkStatus,
+    pub user_defined: bool,
+}
+
+/// A message the server offers ready made ("In a meeting"); `id` is 1 to 64 characters of
+/// `A-Za-z0-9_-`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Predefined {
+    pub id: String,
+    pub icon: String,
+    pub message: String,
+    pub clear: ClearAfter,
+}
+
+impl Predefined {
+    /// Whether `id` can name a predefined message in a request: 1 to 64 characters of
+    /// `A-Za-z0-9_-`.
+    pub fn valid_id(id: &str) -> bool {
+        (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    }
+}
+
+/// What the user changes of their own status.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StatusChange {
+    /// Be online, away, do not disturb or invisible (a kind that is not
+    /// [`settable`](StatusKind::settable) is refused).
+    Kind(StatusKind),
+    /// A predefined message, clearing itself at `clear_at` (0: never).
+    Predefined { id: String, clear_at: i64 },
+    /// A message of one's own, clearing itself at `clear_at` (0: never).
+    Custom { icon: String, text: String, clear_at: i64 },
+    /// Take the message away.
+    ClearMessage,
 }

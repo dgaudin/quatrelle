@@ -3,13 +3,14 @@
 //! What a Nextcloud server says of Talk's rooms, messages and invitations: never a panic, a
 //! token always plain (it goes into a path), the counts within their caps, the dates within the
 //! calendar, and a name on one line. A status is read as bounded text, never on a guest and never
-//! on a room that isn't of two.
+//! on a room that isn't of two; the user's own status and the ready-made messages the same, the
+//! latter at most fifty with plain ids.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::pim::talk::{MAX_PEOPLE, MAX_ROOMS, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token};
+use quatrelle_model::pim::talk::{MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token};
 use quatrelle_model::pim::teams::{ChatKind, Sender};
-use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, people_of, reactors_of, rooms_of};
+use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, reactors_of, rooms_of};
 
 /// A status within its bounds: a message and an icon cut, a time inside the calendar.
 fn bounded(s: &TalkStatus) -> bool {
@@ -40,6 +41,17 @@ fuzz_target!(|data: &[u8]| {
             if let Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } | Sender::App { id, name } = &p.who {
                 assert!(!id.is_empty() && !name.chars().any(|c| c.is_control() || c == '\n'), "{name:?}");
             }
+        }
+    }
+    if let Ok(Some(own)) = own_of(data) {
+        assert!(bounded(&own.status));
+    }
+    if let Ok(list) = predefined_of(data) {
+        assert!(list.len() <= MAX_PREDEFINED);
+        for p in &list {
+            assert!(Predefined::valid_id(&p.id), "{:?}", p.id);
+            assert!(!p.message.is_empty() && !p.message.chars().chain(p.icon.chars()).any(char::is_control));
+            assert!(p.message.chars().count() <= STATUS_TEXT && p.icon.chars().count() <= STATUS_ICON);
         }
     }
     for token in ["abc123", "../x"] {

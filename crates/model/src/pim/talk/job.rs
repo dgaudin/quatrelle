@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{TalkCreated, TalkInvitation, TalkNotice, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion};
+use super::{Predefined, StatusChange, TalkCreated, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion};
 use crate::pim::teams::{ChatMessage, OutKind, Outgoing, Status};
 
 /// A job for the Talk worker.
@@ -60,6 +60,16 @@ pub enum Job {
     /// Who the server suggests to @mention in `room` for `search`; answered by
     /// [`Event::Mentions`] with the same `ask`.
     Mentions { account: String, room: String, ask: u64, search: String },
+    /// Read the user's own status now; answered by [`Event::Own`].
+    Own { account: String },
+    /// Change the user's own status; answered by [`Event::StatusSet`] with the same `ask`, the
+    /// new status told by [`Event::Own`].
+    SetStatus { account: String, ask: u64, change: StatusChange },
+    /// The messages the server offers ready made; answered by [`Event::Predefined`] with the same `ask`.
+    Predefined { account: String, ask: u64 },
+    /// The user is away (no key or movement for a while) or back; the worker says so to the server
+    /// with its heartbeat, unless the user chose a status.
+    Idle { account: String, away: bool },
 }
 
 /// What the Talk worker reports.
@@ -164,6 +174,25 @@ pub enum Event {
         account: String,
         room: String,
         people: Vec<TalkPerson>,
+    },
+    /// The user's own status, as the server has it, told when it changes; `None`: the server has
+    /// no user status app.
+    Own {
+        account: String,
+        own: Option<TalkOwn>,
+    },
+    /// How the change of [`Job::SetStatus`] `ask` went: `error` is why it didn't.
+    StatusSet {
+        account: String,
+        ask: u64,
+        error: Option<String>,
+    },
+    /// The messages the server offers ready made, at most [`super::MAX_PREDEFINED`]; empty when
+    /// the server didn't answer.
+    Predefined {
+        account: String,
+        ask: u64,
+        list: Vec<Predefined>,
     },
     /// Who reacted to the message of [`Job::Reactors`] `ask`, at most a hundred names; empty when
     /// the server didn't answer.

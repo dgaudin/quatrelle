@@ -15,7 +15,10 @@ mod status;
 
 pub use job::{Event, Job};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
-pub use status::{MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkPerson, TalkStatus};
+pub use status::{
+    CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, Predefined, SET_TEXT, STATUS_ICON, STATUS_TEXT, StatusChange, StatusKind, TalkOwn,
+    TalkPerson, TalkStatus,
+};
 
 /// Who reacted to a message with one emoji (Talk's `reaction/<token>/<id>`); how many is `count`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,9 +3,21 @@
 //! The fake Nextcloud's user status app: what each user's status is. A conversation of two says
 //! the other's status when it is asked for (`includeStatus=1`), and so does the list of a
 //! conversation's participants; a guest never has one. With [`Statuses::app`] off the server
-//! doesn't have the app: its capabilities don't say so.
+//! doesn't have the app: its capabilities don't say so, and its routes are a 404.
+//!
+//! The user's own status is that of [`LOGIN`] (online, not chosen, until something says
+//! otherwise): read, chosen, given a message (predefined or of their own), cleared of it, and
+//! kept up by the heartbeat, which the fake notes (`heartbeats`) and which never undoes a status
+//! the user chose.
 
 use std::collections::BTreeMap;
+
+use super::*;
+
+/// The user status app's path.
+const STATUS: &str = "/ocs/v2.php/apps/user_status/api/v1/";
+/// The longest message the server takes.
+const SET_TEXT: usize = 80;
 
 /// One user's status, as the server keeps it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,11 +39,19 @@ pub struct Statuses {
     pub app: bool,
     /// Each user's status, by id.
     pub users: BTreeMap<String, UserStatus>,
+    /// The `status` of every heartbeat it was sent, in order.
+    pub heartbeats: Vec<String>,
+    /// The ready-made messages it offers, as it writes each (`id`, `icon`, `message`, `clearAt`).
+    pub predefined: Vec<Value>,
+    /// The next this many requests to the app are answered "too many requests".
+    pub busy: u16,
+    /// The user's own status can't be read: this status answers it.
+    pub own_fails: Option<u16>,
 }
 
 impl Default for Statuses {
     fn default() -> Statuses {
-        Statuses { app: true, users: BTreeMap::new() }
+        Statuses { app: true, users: BTreeMap::new(), heartbeats: Vec::new(), predefined: Vec::new(), busy: 0, own_fails: None }
     }
 }
 
@@ -53,5 +73,92 @@ impl Statuses {
             }
         }
         out
+    }
+}
+
+fn own_json(s: &UserStatus) -> Value {
+    let some = |t: &str| if t.is_empty() { Value::Null } else { Value::String(t.into()) };
+    json!({
+        "userId": LOGIN, "message": some(&s.message), "messageId": null, "messageIsPredefined": false, "icon": some(&s.icon),
+        "clearAt": if s.clear_at > 0 { json!(s.clear_at) } else { Value::Null }, "status": s.status,
+        "statusIsUserDefined": s.user_defined,
+    })
+}
+
+impl Data {
+    /// Whether this path is the user status app's.
+    pub(super) fn is_status(path: &str) -> bool {
+        path.starts_with(STATUS)
+    }
+
+    /// The user's own status, `online` and not chosen until something says otherwise.
+    pub(super) fn own(&mut self) -> &mut UserStatus {
+        self.statuses.users.entry(LOGIN.into()).or_insert_with(|| UserStatus { status: "online".into(), ..UserStatus::default() })
+    }
+
+    /// A call to the user status app.
+    pub(super) fn status_call(&mut self, method: &str, path: &str, body: &[u8]) -> (u16, Value) {
+        if !self.statuses.app {
+            return (404, json!({"message": "Page not found"}));
+        }
+        if self.statuses.busy > 0 {
+            self.statuses.busy -= 1;
+            self.headers_out.push(("Retry-After".into(), "7".into()));
+            return ocs(429, json!({}));
+        }
+        let rest = path.strip_prefix(STATUS).unwrap_or_default();
+        let sent = talk::form_pairs(body);
+        let get = |name: &str| sent.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
+        let clear_at = get("clearAt").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+        match (method, rest) {
+            ("GET", "user_status") => match self.statuses.own_fails {
+                Some(status) => ocs(status, json!({})),
+                None => ocs(200, own_json(self.own())),
+            },
+            ("GET", "predefined_statuses") => ocs(200, Value::Array(self.statuses.predefined.clone())),
+            ("PUT", "user_status/status") => match get("statusType") {
+                Some(kind @ ("online" | "away" | "dnd" | "invisible" | "offline")) => {
+                    let own = self.own();
+                    (own.status, own.user_defined) = (kind.into(), true);
+                    ocs(200, own_json(own))
+                }
+                _ => ocs(400, json!({})),
+            },
+            ("PUT", "user_status/message/predefined") => {
+                let found = self.statuses.predefined.iter().find(|p| Some(p["id"].as_str().unwrap_or_default()) == get("messageId")).cloned();
+                let Some(found) = found else { return ocs(400, json!({})) };
+                let own = self.own();
+                own.icon = found["icon"].as_str().unwrap_or_default().into();
+                own.message = found["message"].as_str().unwrap_or_default().into();
+                own.clear_at = clear_at;
+                ocs(200, own_json(own))
+            }
+            ("PUT", "user_status/message/custom") => {
+                let message = get("message").unwrap_or_default();
+                if message.is_empty() || message.chars().count() > SET_TEXT {
+                    return ocs(400, json!({}));
+                }
+                let (icon, message) = (get("statusIcon").unwrap_or_default().to_string(), message.to_string());
+                let own = self.own();
+                (own.icon, own.message, own.clear_at) = (icon, message, clear_at);
+                ocs(200, own_json(own))
+            }
+            ("DELETE", "user_status/message") => {
+                let own = self.own();
+                (own.icon, own.message, own.clear_at) = (String::new(), String::new(), 0);
+                ocs(200, json!([]))
+            }
+            ("PUT", "heartbeat") => {
+                let Some(kind @ ("online" | "away")) = get("status") else { return ocs(400, json!({})) };
+                self.statuses.heartbeats.push(kind.into());
+                let own = self.own();
+                // What the user chose is theirs: the heartbeat only says they are there.
+                if !own.user_defined {
+                    (own.status, own.user_defined) = (kind.into(), false);
+                }
+                ocs(200, own_json(own))
+            }
+            _ => ocs(404, json!({})),
+        }
     }
 }

@@ -15,6 +15,8 @@
 //! * The open room's participants (and their status) are read every [`Timing::people`], and told
 //!   only when they changed; a room of more than a hundred isn't read for its dots, and one that
 //!   can't be listed has none.
+//! * The user's own status is read every [`Timing::beat`] and told when it changes, and the
+//!   heartbeat says the user is there (never over a status they chose): see `rooms/own.rs`.
 //! * Messages are sent one at a time, in order (`outbox.rs`); a send whose answer was lost is looked
 //!   for by its reference before it is sent again. Only [`Job::MarkRead`] moves the read marker.
 //! * Time is a deadline the loop looks at, never a sleep, and comes from an injected [`Clock`]
@@ -102,6 +104,8 @@ pub(crate) struct Timing {
     pub(crate) wait: u32,
     /// Between two readings of the open room's participants.
     pub(crate) people: Duration,
+    /// Between two heartbeats, and two readings of the user's own status.
+    pub(crate) beat: Duration,
     /// Between two readings of the notifications.
     pub(crate) notes: Duration,
     /// The soonest a wait that came back empty is made again.
@@ -121,6 +125,7 @@ impl Default for Timing {
             back_off_max: Duration::from_secs(300),
             wait: 30,
             people: Duration::from_secs(60),
+            beat: Duration::from_secs(300),
             notes: Duration::from_secs(10),
             poll_gap: Duration::from_secs(1),
             sleep_gap: Duration::from_secs(120),
@@ -176,7 +181,6 @@ impl Handle {
 /// The room open, and where its reading stands.
 pub(super) struct OpenRoom {
     pub(super) token: String,
-    pub(super) focused: bool,
     /// Its messages are read up to now.
     pub(super) loaded: bool,
     /// The server keeps its messages from the user for now (412): not waited on.
@@ -374,6 +378,9 @@ impl Worker {
             self.people();
         }
         if !self.blocked() {
+            self.watching();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -398,6 +405,8 @@ impl Worker {
         if self.last_unix != 0 && gap > i64::try_from(self.d.timing.sleep_gap.as_secs()).unwrap_or(i64::MAX) {
             log::info!("{}: talk: back from sleep, listing again", self.account);
             (self.list_due, self.blocked_until, self.delay, self.poll_next, self.poll) = (now, Duration::ZERO, Duration::ZERO, now, None);
+            // The heartbeat goes at once too, whatever the last one was.
+            (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
         }
         self.last_unix = unix;
     }
@@ -407,7 +416,7 @@ impl Worker {
             return MIN_WAKE;
         }
         let now = self.now();
-        let mut due = self.list_due.min(self.full_due).min(self.notes.due);
+        let mut due = self.list_due.min(self.full_due).min(self.notes.due).min(self.watch.own_due.min(self.watch.beat_due));
         if self.open.as_ref().is_some_and(|o| o.loaded && !o.lobby) && self.poll.is_none() {
             due = due.min(self.poll_next);
         }
@@ -426,6 +435,7 @@ impl Worker {
         } else {
             let now = self.now();
             (self.list_due, self.blocked_until, self.delay, self.poll_next) = (now, Duration::ZERO, Duration::ZERO, now);
+            (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
             self.status = None;
         }
     }
@@ -501,7 +511,9 @@ impl Worker {
                 }
                 return false;
             }
-            Job::Open { room, focused, .. } => self.open_job(room.as_deref().and_then(token_of), focused),
+            // Whether the window has the focus no longer matters to the server: the heartbeat says
+            // the user is there.
+            Job::Open { room, .. } => self.open_job(room.as_deref().and_then(token_of)),
             Job::Older { room, before, .. } => {
                 if let Some(token) = token_of(&room) {
                     self.older.retain(|(t, _)| *t != token);
@@ -526,25 +538,28 @@ impl Worker {
             Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
             Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
             Job::Mentions { room, ask, search, .. } => self.mentions_job(&room, ask, &search),
+            Job::Own { .. } => self.own_job(),
+            Job::SetStatus { ask, change, .. } => self.set_status_job(ask, change),
+            Job::Predefined { ask, .. } => self.predefined_job(ask),
+            Job::Idle { away, .. } => self.idle_job(away),
         }
         true
     }
 
-    pub(super) fn open_job(&mut self, token: Option<String>, focused: bool) {
+    pub(super) fn open_job(&mut self, token: Option<String>) {
         let Some(token) = token else {
             self.open = None;
             self.poll = None;
             return;
         };
-        if let Some(o) = self.open.as_mut().filter(|o| o.token == token) {
-            o.focused = focused;
+        if self.open.as_ref().is_some_and(|o| o.token == token) {
             return;
         }
-        self.open = Some(OpenRoom { token: token.clone(), focused, loaded: false, lobby: false });
+        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false });
         self.poll = None;
         self.poll_next = self.now();
         // Another room's participants are read at once, and told again.
-        self.watch = Watch { people_due: self.now(), last: None };
+        (self.watch.people_due, self.watch.last) = (self.now(), None);
         // What the disk has, at once.
         if let Some(rec) = self.rooms.get(&token) {
             let messages = self.copy.newest_page(rec);
@@ -563,8 +578,8 @@ impl Worker {
         }
         let full = now >= self.full_due || self.since.is_none();
         let Some(n) = self.client() else { return };
-        let focused = self.open.as_ref().is_some_and(|o| o.focused);
-        match n.talk_rooms(if full { None } else { self.since }, focused) {
+        // Reading never shows the user as online: the heartbeat does (`rooms/own.rs`).
+        match n.talk_rooms(if full { None } else { self.since }, false) {
             Err(e) => self.trouble(&e),
             Ok(got) => {
                 self.succeeded();

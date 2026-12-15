@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use quatrelle_model::pim::talk::{Event, MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkPerson, TalkStatus};
+use quatrelle_model::pim::talk::{Event, MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkOwn, TalkPerson, TalkStatus};
 use quatrelle_model::pim::teams::{is_invisible, short_line};
 
 use super::super::worker::{Worker, kind};
@@ -69,23 +69,43 @@ fn person_of(v: &Value) -> Option<TalkPerson> {
 /// the message clears within the calendar. `None` without a kind.
 pub(super) fn status_of(v: &Value) -> Option<TalkStatus> {
     let kind = StatusKind::of_server(text(v.get("status")))?;
-    let icon: String = text(v.get("statusIcon"))
+    Some(shaped(kind, text(v.get("statusIcon")), text(v.get("statusMessage")), secs(v.get("statusClearAt"))))
+}
+
+/// A status of `kind` whose icon and message, as a server wrote them, are cut and brought to
+/// one line: the icon without a control, space or invisible character, at most [`STATUS_ICON`]
+/// characters; the message at most [`STATUS_TEXT`].
+pub(super) fn shaped(kind: StatusKind, icon: &str, message: &str, clear_at: i64) -> TalkStatus {
+    let icon: String = icon
         .chars()
         .take(STATUS_ICON.saturating_mul(4))
         .filter(|c| !c.is_control() && !c.is_whitespace() && !is_invisible(*c))
         .take(STATUS_ICON)
         .collect();
-    let message = short_line(&text(v.get("statusMessage")).chars().take(MAX_WORD).collect::<String>(), STATUS_TEXT);
-    Some(TalkStatus { kind, icon, message, clear_at: secs(v.get("statusClearAt")) })
+    let message = short_line(&message.chars().take(MAX_WORD).collect::<String>(), STATUS_TEXT);
+    TalkStatus { kind, icon, message, clear_at }
 }
 
-/// What the worker watches of the open room's participants.
+/// What the worker watches of the presence: the open room's participants, and the user's own
+/// status (`own.rs`).
 #[derive(Default)]
 pub(in super::super) struct Watch {
     /// The soonest the participants are read again.
     pub(in super::super) people_due: Duration,
     /// The room last told of, and the people said then.
     pub(in super::super) last: Option<(String, Vec<TalkPerson>)>,
+    /// The user's own status as last told, none until it is or when the server has no such app.
+    pub(in super::super) own: Option<TalkOwn>,
+    /// The soonest it is read again.
+    pub(in super::super) own_due: Duration,
+    /// The soonest the heartbeat goes out.
+    pub(in super::super) beat_due: Duration,
+    /// The engine says the user is idle.
+    pub(in super::super) away: bool,
+    /// The server has no user status app, and said so.
+    pub(in super::super) missing: bool,
+    /// The wait after a failure of the status's own.
+    pub(in super::super) delay: Duration,
 }
 
 impl Worker {

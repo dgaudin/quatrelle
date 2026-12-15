@@ -97,7 +97,7 @@ fn an_edit_goes_out_and_the_copy_takes_the_new_text() {
     let events = h.take();
     let puts = h.routes_matching(PUT);
     assert_eq!(puts, [format!("{PUT}/5")], "{puts:?}");
-    let call = h.server().calls().into_iter().find(|c| c.method == "PUT").unwrap();
+    let call = h.server().calls().into_iter().find(|c| c.method == "PUT" && c.target.contains("/chat/")).unwrap();
     assert!(call.form.contains(&("message".into(), "fixed".into())), "{:?}", call.form);
     assert!(outbox(&events).is_empty(), "{events:?}");
     let told: Vec<_> =
@@ -253,7 +253,11 @@ fn a_gesture_on_a_send_that_has_no_id_is_refused_and_touches_nothing_else() {
     assert!(matches!(state("l-1"), Some(OutState::NotSent { .. })), "{shown:?}");
     assert_eq!(state("g-1"), Some(OutState::NotSent { reason: Unsent::Refused, code: None }), "{shown:?}");
     assert_eq!(state("g-2"), Some(OutState::NotSent { reason: Unsent::Refused, code: None }), "{shown:?}");
-    assert!(h.routes_matching("DELETE").is_empty() && h.routes_matching("PUT").is_empty(), "{:?}", h.server().routes());
+    assert!(
+        h.routes_matching("DELETE /ocs/v2.php/apps/spreed").is_empty() && h.routes_matching("PUT /ocs/v2.php/apps/spreed").is_empty(),
+        "{:?}",
+        h.server().routes()
+    );
 }
 
 #[test]
@@ -315,7 +319,11 @@ fn a_hostile_gesture_is_refused_at_once_and_sends_nothing() {
     assert!(shown.iter().filter(|o| matches!(o.state, OutState::NotSent { .. })).count() >= 1, "{shown:?}");
     assert!(h.w.outbox.is_empty(), "{:?}", h.w.outbox);
     h.settle();
-    assert!(h.routes_matching("PUT").is_empty() && h.routes_matching("DELETE").is_empty() && h.routes_matching("/reaction/").is_empty());
+    assert!(
+        h.routes_matching("PUT /ocs/v2.php/apps/spreed").is_empty()
+            && h.routes_matching("DELETE /ocs/v2.php/apps/spreed").is_empty()
+            && h.routes_matching("/reaction/").is_empty()
+    );
 }
 
 #[test]
@@ -441,7 +449,11 @@ fn a_gesture_the_server_takes_no_more_is_refused_without_a_request() {
     h.settle();
     let shown = outbox(&h.take());
     assert_eq!(shown.iter().filter(|o| matches!(o.state, OutState::NotSent { reason: Unsent::Refused, .. })).count(), 3, "{shown:?}");
-    assert!(h.routes_matching("/reaction/").is_empty() && h.routes_matching(PUT).is_empty() && h.routes_matching("DELETE").is_empty());
+    assert!(
+        h.routes_matching("/reaction/").is_empty()
+            && h.routes_matching(PUT).is_empty()
+            && h.routes_matching("DELETE /ocs/v2.php/apps/spreed").is_empty()
+    );
 }
 
 #[test]

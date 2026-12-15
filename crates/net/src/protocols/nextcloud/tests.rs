@@ -52,6 +52,8 @@ fn user_status_capability_is_read() {
     let server = fake_nextcloud::serve(Data { no_talk: true, ..Default::default() });
     let caps = signed_in(&server).capabilities().unwrap();
     assert!(caps.user_status && !caps.talk);
+    // Nothing else is switched on by it: the whole of what the server offers, in one look.
+    assert_eq!(caps, NextcloudCaps { user_status: true, links: caps.links.clone(), ..NextcloudCaps::default() });
     // The app is not there.
     let server = fake_nextcloud::serve(Data { statuses: fake_nextcloud::Statuses { app: false, ..Default::default() }, ..Default::default() });
     assert!(!signed_in(&server).capabilities().unwrap().user_status);

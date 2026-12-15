@@ -8,10 +8,14 @@ use quatrelle_model::pim::teams::{ChatKind, Preview};
 use super::messages::message_of;
 use super::*;
 
+mod own;
+#[cfg(test)]
+mod own_tests;
 mod presence;
 #[cfg(test)]
 mod tests;
 
+pub use own::{own_of, predefined_of};
 pub(super) use presence::Watch;
 pub use presence::people_of;
 use presence::status_of;

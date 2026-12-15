@@ -36,7 +36,7 @@ impl Moved {
     }
 
     /// The wall clock alone jumps: the computer slept.
-    fn sleep(&self, secs: i64) {
+    pub(super) fn sleep(&self, secs: i64) {
         self.0.lock().unwrap().1 += secs;
     }
 }
@@ -253,20 +253,20 @@ fn the_open_room_gets_its_messages_by_waiting() {
         matches!(events.last(), Some(Event::Messages { messages, older: false, more_before: false, .. }) if ids(messages) == [1, 2, 3]),
         "{events:?}"
     );
-    // The wait was made: toward what comes next, and the user shown as online (the window has the focus).
+    // The wait was made: toward what comes next, and it never shows the user as online (the
+    // heartbeat does, and the user's own status stays theirs).
     let waits: Vec<_> = h.server().calls().into_iter().filter(|c| c.target.contains("lookIntoFuture=1")).collect();
-    assert!(!waits.is_empty() && waits[0].target.contains("lastKnownMessageId=3") && !waits[0].target.contains("noStatusUpdate"), "{waits:?}");
+    assert!(!waits.is_empty() && waits[0].target.contains("lastKnownMessageId=3") && waits[0].target.contains("noStatusUpdate=1"), "{waits:?}");
     h.add("abc123", 4, "Now");
     h.advance(2);
     h.settle();
     assert_eq!(news_in(&h.take(), "abc123"), ["4"]);
-    // The window lost the focus: the next wait says so.
+    // The window lost the focus: the waits are the same.
     h.open("abc123", false);
     h.add("abc123", 5, "Later");
     h.advance(2);
     h.settle();
     assert_eq!(news_in(&h.take(), "abc123"), ["5"]);
-    assert!(h.server().calls().last().is_some_and(|c| c.target.contains("noStatusUpdate=1")) || h.routes_matching("/chat/").len() > 2);
     let last_wait = h.server().calls().into_iter().rev().find(|c| c.target.contains("lookIntoFuture=1") && c.target.contains("lastKnownMessageId=5"));
     assert!(last_wait.is_some_and(|c| c.target.contains("noStatusUpdate=1")));
 }

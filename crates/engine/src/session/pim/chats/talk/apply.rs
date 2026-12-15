@@ -37,6 +37,9 @@ impl Session {
             | E::Notices { account, .. }
             | E::Mentions { account, .. }
             | E::People { account, .. }
+            | E::Own { account, .. }
+            | E::StatusSet { account, .. }
+            | E::Predefined { account, .. }
             | E::Reactors { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
@@ -71,6 +74,8 @@ impl Session {
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
             E::People { room, people, .. } => self.talk_people(&account, &room, people),
+            // Handled in task 4: the user's own status, its change and the ready-made messages.
+            E::Own { .. } | E::StatusSet { .. } | E::Predefined { .. } => {}
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }

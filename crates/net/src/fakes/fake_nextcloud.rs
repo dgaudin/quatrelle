@@ -53,7 +53,7 @@ pub struct Call {
     pub headers: Vec<(String, String)>,
     /// A digest of its `Authorization` (never the value itself): which sign-in it showed.
     pub authorization: Option<u64>,
-    /// The form of a request to Talk (no secret in it), decoded.
+    /// The form of a request to Talk or the user status app (no secret in it), decoded.
     pub form: Vec<(String, String)>,
 }
 
@@ -234,7 +234,11 @@ impl Data {
             target: target.into(),
             headers: headers.iter().map(|(k, v)| (k.clone(), masked(k, v))).collect(),
             authorization: get("authorization").map(digest),
-            form: if target.contains("/apps/spreed/") || target.contains("/files_sharing/") { noted_form(body) } else { Vec::new() },
+            form: if target.contains("/apps/spreed/") || target.contains("/apps/user_status/") || target.contains("/files_sharing/") {
+                noted_form(body)
+            } else {
+                Vec::new()
+            },
         });
         self.headers_out.clear();
         let path = target.split('?').next().unwrap_or_default();
@@ -269,6 +273,12 @@ impl Data {
                 return ocs(401, json!({}));
             }
             return self.notes_call(method, path, get("If-None-Match"));
+        }
+        if Data::is_status(path) {
+            if !who.signed() {
+                return ocs(401, json!({}));
+            }
+            return self.status_call(method, path, body);
         }
         if Data::is_chat(method, path) {
             if !who.signed() {
@@ -457,6 +467,21 @@ impl Server {
     pub fn set_user_status(&self, user: &str, status: &str, icon: &str, message: &str, clear_at: i64) {
         let given = UserStatus { status: status.into(), icon: icon.into(), message: message.into(), clear_at, user_defined: true };
         self.data.lock().unwrap().statuses.users.insert(user.into(), given);
+    }
+
+    /// The user's own status, as the server has it.
+    pub fn own_status(&self) -> UserStatus {
+        self.data.lock().unwrap().own().clone()
+    }
+
+    /// The `status` of every heartbeat the server was sent, in order.
+    pub fn heartbeats(&self) -> Vec<String> {
+        self.data.lock().unwrap().statuses.heartbeats.clone()
+    }
+
+    /// The user status app is installed, or not (every one of its routes is then a 404).
+    pub fn set_user_status_app(&self, on: bool) {
+        self.data.lock().unwrap().statuses.app = on;
     }
 
     /// Their routes, `METHOD path` without the query.

@@ -93,15 +93,15 @@ impl Worker {
     /// The open room's messages, read up to now: from where the copy stops, or its last page.
     pub(super) fn open_room(&mut self) {
         let Some(open) = self.open.as_ref().filter(|o| !o.loaded) else { return };
-        let (token, focused) = (open.token.clone(), open.focused);
+        let token = open.token.clone();
         let Some(rec) = self.rooms.get(&token) else { return };
         let newest = rec.newest;
         let Some(n) = self.client() else { return };
         let limit = u32::try_from(PAGE).unwrap_or(100);
         let ask = if newest > 0 {
-            Ask { future: true, last_known: Some(newest), timeout: 0, limit, status_update: focused, ..Ask::default() }
+            Ask { future: true, last_known: Some(newest), timeout: 0, limit, status_update: false, ..Ask::default() }
         } else {
-            Ask { future: false, limit, status_update: focused, ..Ask::default() }
+            Ask { future: false, limit, status_update: false, ..Ask::default() }
         };
         match n.talk_messages(&token, &ask) {
             Err(NextcloudError::Gone) => self.gone(&token),
@@ -190,7 +190,7 @@ impl Worker {
         if self.poll.is_some() || now < self.poll_next || self.polls.load(Ordering::SeqCst) >= MAX_POLLS {
             return;
         }
-        let (token, focused) = (open.token.clone(), open.focused);
+        let token = open.token.clone();
         let Some(newest) = self.rooms.get(&token).map(|r| r.newest) else { return };
         let Some(n) = self.client() else { return };
         self.poll_gen += 1;
@@ -200,7 +200,7 @@ impl Worker {
             last_known: Some(newest),
             timeout: self.d.timing.wait,
             limit: u32::try_from(PAGE).unwrap_or(100),
-            status_update: focused,
+            status_update: false,
             keep_notifications: false,
         };
         let (tx, polls, room) = (self.tx.clone(), self.polls.clone(), token);
