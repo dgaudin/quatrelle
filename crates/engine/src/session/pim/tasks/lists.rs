@@ -246,10 +246,7 @@ pub(super) fn after_sync(p: &mut Pim, sync: &DavSync) {
     // keeps only its default list reads tasks and no other list, and syncs all the same): from
     // now on its tasks go to To Do. On that first read, the tasks kept here and never sent go
     // once (they were waiting for the account's To Do to be allowed).
-    if p.caldav_home.as_deref() == Some("graph")
-        && (sync.task_lists.is_some() || sync.tasks.is_some())
-        && !p.todo_read
-    {
+    if p.caldav_home.as_deref() == Some("graph") && (sync.task_lists.is_some() || sync.tasks.is_some()) && !p.todo_read {
         p.todo_read = true;
         for t in p.tasks.iter_mut().filter(|t| t.href.is_empty()) {
             t.dirty = true;

@@ -1122,7 +1122,11 @@ fn without_a_default_list_no_task_is_posted_to_an_empty_list() {
     let sync = crate::graph_pim::sync(&c, &Pim { tasks: vec![local], ..Default::default() }, 1_792_000_000).unwrap();
     assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
     assert!(sync.errors[0].contains("no default list"), "{:?}", sync.errors);
-    assert!(!server.data.lock().unwrap().calls.iter().any(|c| c.contains("/me/todo/lists//tasks")), "no POST to an empty list: {:?}", server.data.lock().unwrap().calls);
+    assert!(
+        !server.data.lock().unwrap().calls.iter().any(|c| c.contains("/me/todo/lists//tasks")),
+        "no POST to an empty list: {:?}",
+        server.data.lock().unwrap().calls
+    );
 }
 
 /// What To Do listings are asked with (`?$top=100`, so a server that pages by ten doesn't cap

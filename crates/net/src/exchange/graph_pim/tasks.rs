@@ -13,7 +13,10 @@
 //! refused rather than cut short — a truncated read would take the tasks past the cap out of
 //! their list), and each field is bounded.
 
-use quatrelle_model::pim::{MAX_TASK_LISTS, Pim, StoredTask, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, Task, TaskListChange, TaskStatus, is_todo_task, plain_name, todo_task_list};
+use quatrelle_model::pim::{
+    MAX_TASK_LISTS, Pim, StoredTask, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, Task, TaskListChange, TaskStatus, is_todo_task,
+    plain_name, todo_task_list,
+};
 
 use super::*;
 
@@ -147,7 +150,11 @@ pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<ToDo
             Some(out_lists)
         }
         Ok(None) => {
-            out.errors.push(format!("{}: more than {MAX_LISTS} lists, or more than {MAX_PAGES} pages, so tasks aren't synced", what(), MAX_PAGES = crate::graph::MAX_PAGES));
+            out.errors.push(format!(
+                "{}: more than {MAX_LISTS} lists, or more than {MAX_PAGES} pages, so tasks aren't synced",
+                what(),
+                MAX_PAGES = crate::graph::MAX_PAGES
+            ));
             None
         }
         Err(e) => {
@@ -402,7 +409,9 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
             && let Some(there) = pim.task_moves.get(&stored.href)
             && *there != stored.list
         {
-            if raw_of(there).is_none() { continue };
+            if raw_of(there).is_none() {
+                continue;
+            };
             let old_list = href_parts(&stored.href).map(|(l, _)| l).unwrap_or_default();
             match c.post(&path(&raw, None), &body) {
                 Ok(value) => {
@@ -417,7 +426,10 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                             Err(e) if crate::gone(&e) => {}
                             Err(e) => out.errors.push(format!(
                                 "{}: moved to {}, and kept in {} too: {}",
-                                stored.task.subject, stored.list, old_list, refusal(&e)
+                                stored.task.subject,
+                                stored.list,
+                                old_list,
+                                refusal(&e)
                             )),
                         }
                     }

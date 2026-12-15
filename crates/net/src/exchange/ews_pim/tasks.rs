@@ -229,7 +229,9 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
                 log::info!("{}: deleted on the server ({why}); the change made here is dropped", s.task.subject);
                 out.gone_tasks.push(s.href.clone());
             }
-            Ok((id, etag, list)) => out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, partial: false }),
+            Ok((id, etag, list)) => {
+                out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, partial: false })
+            }
             Err(x) => out.errors.push(format!("{}: {x}", s.task.subject)),
         }
     }

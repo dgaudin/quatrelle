@@ -614,7 +614,13 @@ fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
     }
     // Consent refused (AADSTS 65001, in the description's words): asked again without To Do.
     let mut opened = Vec::new();
-    let t = authorize(&graph, "", &mut browser(&mut opened, false, "error=access_denied&error_description=AADSTS65001%3A+The+user+or+administrator+has+not+consented"), Duration::from_secs(10)).unwrap();
+    let t = authorize(
+        &graph,
+        "",
+        &mut browser(&mut opened, false, "error=access_denied&error_description=AADSTS65001%3A+The+user+or+administrator+has+not+consented"),
+        Duration::from_secs(10),
+    )
+    .unwrap();
     assert_eq!(t.access, "mail-only");
     assert_eq!(opened.iter().map(|u| u.contains(&tasks)).collect::<Vec<_>>(), [true, false], "{opened:?}");
     assert!(opened[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", opened[1]);
@@ -631,7 +637,9 @@ fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
     );
     assert_eq!(opened.len(), 1, "a voluntary refusal opens one page only: {opened:?}");
     let mut opened = Vec::new();
-    assert!(authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true, "error=access_denied"), Duration::from_secs(10)).is_err());
+    assert!(
+        authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true, "error=access_denied"), Duration::from_secs(10)).is_err()
+    );
     assert_eq!(opened.len(), 1);
     assert_eq!(seen.join().unwrap().len(), 1);
 }
