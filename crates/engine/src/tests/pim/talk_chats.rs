@@ -362,7 +362,10 @@ fn sending_creating_and_answering() {
     open(&mut s, "r1");
     s.take_jobs();
     assert!(s.run("talk.send", &json!({"text": "  "})).is_err());
-    let sent = s.run("talk.send", &json!({"text": "hello"})).unwrap();
+    // Written in another conversation than the one open now: not sent here.
+    assert!(s.run("talk.send", &json!({"text": "hello", "chat": row_id("sample", "r2")})).is_err());
+    assert!(talk_jobs(&mut s).is_empty());
+    let sent = s.run("talk.send", &json!({"text": "hello", "chat": row_id("sample", "r1")})).unwrap();
     let local = sent["local"].as_str().unwrap().to_string();
     assert_eq!(talk_jobs(&mut s), [talk::Job::Send { account: "sample".into(), room: "r1".into(), local: local.clone(), text: "hello".into() }]);
     // The worker's outbox, for the open room.

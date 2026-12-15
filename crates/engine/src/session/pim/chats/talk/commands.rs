@@ -29,6 +29,12 @@ impl Session {
         self.talk_unavailable().is_none()
     }
 
+    /// `chat`, the conversation a box asked for, is the open one: what it asked for (a message,
+    /// the files picked) never goes to another opened since, whose people aren't those meant.
+    pub(crate) fn talk_still_open(&self, chat: &str) -> Result<(), CmdError> {
+        if self.talk_chats.open.as_deref() == Some(chat) { Ok(()) } else { Err(CmdError::Disabled("that isn't the open conversation".into())) }
+    }
+
     /// `room` (a listed room's row id, or none) on screen: its window filled again by the worker,
     /// and the room left told to stop watching.
     pub(crate) fn talk_show(&mut self, room: Option<String>) {

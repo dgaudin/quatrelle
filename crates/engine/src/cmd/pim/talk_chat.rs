@@ -18,7 +18,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params("() (the open conversation's messages before the first shown)")
             .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
-            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id")} → {"local": string}"#)
+            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.mentionsFor", "People to mention", MODULE, mentions_for)
@@ -55,7 +55,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("talk.attach", "Share a file", MODULE, attach)
-            .params(r#"{"path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in the open conversation)} → {"ask": number}"#)
+            .params(r#"{"chat": string (the open conversation, the one the file is for: refused when another is open), "path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in that conversation)} → {"ask": number}"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.accept", "Accept an invitation", MODULE, accept)
@@ -106,6 +106,9 @@ fn send(s: &mut Session, v: &Value) -> CmdResult {
     // What is kept to show while it goes out has the message's limit too, whatever the mentions make of it.
     if text.chars().nth(quatrelle_model::pim::talk::MAX_TEXT).is_some() {
         return Err(CmdError::Params(format!("a message is at most {} characters", quatrelle_model::pim::talk::MAX_TEXT)));
+    }
+    if let Some(chat) = p::str(v, "chat") {
+        s.talk_still_open(chat)?;
     }
     let local = s.talk_send_text(&s.talk_written(text, v.get("mentions"))?, text)?;
     Ok(json!({"local": local}))
@@ -158,7 +161,7 @@ fn download(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn attach(s: &mut Session, v: &Value) -> CmdResult {
-    let ask = s.talk_attach_file(p::req_str(v, "path")?)?;
+    let ask = s.talk_attach_file(p::req_str(v, "chat")?, p::req_str(v, "path")?)?;
     Ok(json!({"ask": ask}))
 }
 

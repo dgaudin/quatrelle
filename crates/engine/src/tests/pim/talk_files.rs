@@ -132,7 +132,7 @@ fn a_room_of_another_server_gives_no_files_without_the_capability() {
     let file = temp("federated").join("a.txt");
     std::fs::write(&file, "a").unwrap();
     assert!(s.run("talk.download", &json!({"message": "7", "attachment": "9"})).is_err());
-    assert!(s.run("talk.attach", &json!({"path": file.to_string_lossy()})).is_err());
+    assert!(s.run("talk.attach", &json!({"chat": row_id("sample", "r9"), "path": file.to_string_lossy()})).is_err());
     assert!(talk_jobs(&mut s).is_empty());
     done(s);
 }
@@ -144,7 +144,12 @@ fn a_local_file_is_shared_in_the_open_room() {
     let file = dir.join("notes.txt");
     std::fs::write(&file, "notes").unwrap();
     let path = file.to_string_lossy().into_owned();
-    let ask = s.run("talk.attach", &json!({"path": path})).unwrap()["ask"].as_u64().unwrap();
+    // Only for the open conversation: one listed but not open, or none named, is refused.
+    for other in [json!({"chat": row_id("sample", "r1"), "path": path}), json!({"path": path})] {
+        assert!(s.run("talk.attach", &other).is_err(), "{other}");
+    }
+    assert!(talk_jobs(&mut s).is_empty());
+    let ask = s.run("talk.attach", &json!({"chat": row_id("sample", "r2"), "path": path})).unwrap()["ask"].as_u64().unwrap();
     assert_eq!(talk_jobs(&mut s), [talk::Job::Attach { account: "sample".into(), room: "r2".into(), ask, file: path.clone() }]);
     // Said to have failed: told once, on one line and cut.
     s.apply(event(talk::Event::Attached { account: "sample".into(), ask, error: Some(format!("It\nfailed {}", "x".repeat(900))) }));
@@ -156,9 +161,13 @@ fn a_local_file_is_shared_in_the_open_room() {
     s.apply(event(talk::Event::Attached { account: "sample".into(), ask: 424_242, error: Some("never asked".into()) }));
     assert!(s.take_talk_file_error().is_none());
     // What can't be shared.
-    for bad in
-        [json!({"path": "relative.txt"}), json!({"path": dir.to_string_lossy()}), json!({"path": dir.join("none").to_string_lossy()}), json!({})]
-    {
+    let open = row_id("sample", "r2");
+    for bad in [
+        json!({"chat": open, "path": "relative.txt"}),
+        json!({"chat": open, "path": dir.to_string_lossy()}),
+        json!({"chat": open, "path": dir.join("none").to_string_lossy()}),
+        json!({"chat": open}),
+    ] {
         assert!(s.run("talk.attach", &bad).is_err(), "{bad}");
     }
     assert!(talk_jobs(&mut s).is_empty());

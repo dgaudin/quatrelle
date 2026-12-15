@@ -160,8 +160,11 @@ impl Session {
         Ok(Some(ask))
     }
 
-    /// The local file at `path` put on the user's server and shared in the open room: its ask.
-    pub(crate) fn talk_attach_file(&mut self, path: &str) -> Result<u64, CmdError> {
+    /// The local file at `path` put on the user's server and shared in the open room, `chat`,
+    /// the one it was picked for: never in another opened while the system's dialog was up, whose
+    /// people aren't those the file was meant for. Its ask.
+    pub(crate) fn talk_attach_file(&mut self, chat: &str, path: &str) -> Result<u64, CmdError> {
+        self.talk_still_open(chat)?;
         let (account, room, federated) = self.talk_files_room()?;
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));

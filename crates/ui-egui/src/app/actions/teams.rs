@@ -51,7 +51,13 @@ impl MailApp {
                 let again = Action::Teams(TeamsAct::Attach { chat: chat.clone() });
                 if let Some(paths) = self.file_answer(FileAsk::Attach, again) {
                     if self.session.talk_chats.row(&chat).is_some() {
-                        self.talk_attach(&paths);
+                        // Another conversation opened while the system's dialog was up: its
+                        // people aren't those the files were picked for.
+                        if self.session.talk_chats.open.as_deref() == Some(chat.as_str()) {
+                            self.talk_attach(&chat, &paths);
+                        } else {
+                            self.session.notice(tl!("Another conversation was opened while the files were being picked: they weren't shared."), true);
+                        }
                     } else {
                         conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
                     }
@@ -71,11 +77,12 @@ impl MailApp {
         }
     }
 
-    /// The files picked for a Talk conversation, each put on the user's Nextcloud and shared in the
-    /// open room (`talk.attach`), at most [`TALK_FILES_AT_ONCE`] at a time; what can't be is said.
-    fn talk_attach(&mut self, paths: &[std::path::PathBuf]) {
+    /// The files picked for Talk conversation `chat`, the open one, each put on the user's
+    /// Nextcloud and shared there (`talk.attach`), at most [`TALK_FILES_AT_ONCE`] at a time; what
+    /// can't be is said.
+    fn talk_attach(&mut self, chat: &str, paths: &[std::path::PathBuf]) {
         for path in paths.iter().take(TALK_FILES_AT_ONCE) {
-            if let Err(e) = self.session.run("talk.attach", &json!({"path": path.to_string_lossy()})) {
+            if let Err(e) = self.session.run("talk.attach", &json!({"chat": chat, "path": path.to_string_lossy()})) {
                 self.session.notice(e.to_string(), true);
             }
         }
