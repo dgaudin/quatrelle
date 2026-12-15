@@ -6,7 +6,7 @@
 //! at a cursor that comes back, a result opens its conversation at its message, a room that is no
 //! longer listed is refused, and junk params are refused before anything is asked.
 
-use quatrelle_model::pim::talk::{HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MISSING, TalkHit};
+use quatrelle_model::pim::talk::{HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkHit};
 
 use super::*;
 
@@ -418,4 +418,37 @@ fn talk_search_commands_refuse_junk_params() {
     }
     done(s);
     done(idle);
+}
+
+#[test]
+fn a_search_nobody_answers_ends_in_an_error_not_in_waiting() {
+    let (mut s, b) = two("talk-search-15");
+    let ask = ask_of(&mut s, "lunch");
+    talk_jobs(&mut s);
+    // One answers, the other's worker never does.
+    found(&mut s, "sample", ask, hits("r1", 1, 2), Some("20"), None);
+    s.set_clock(NOW + 119, 0);
+    s.tick();
+    let busy = |s: &Session, account: &str| s.talk_chats.search.as_ref().and_then(|x| x.groups.iter().find(|g| g.account == account)).map(|g| g.busy);
+    assert_eq!(busy(&s, &b), Some(true), "still waited for before the time");
+    s.set_clock(NOW + 120, 0);
+    s.tick();
+    let search = s.talk_chats.search.as_ref().expect("a search");
+    let g = search.groups.iter().find(|g| g.account == b).expect("a group");
+    assert_eq!((g.busy, g.error.as_deref()), (false, Some(SEARCH_NO_ANSWER)));
+    // The one that answered keeps its hits and its next page.
+    let a = search.groups.iter().find(|g| g.account == "sample").expect("a group");
+    assert!(a.error.is_none() && a.more && a.hits.len() == 2);
+    // An answer that comes too late is dropped.
+    found(&mut s, &b, ask, hits("b1", 9, 1), None, None);
+    assert!(kept(&s, &b).is_empty());
+    // A page asked and never answered ends the same way.
+    assert!(s.run("talk.searchMore", &json!({})).unwrap()["asked"].as_bool().unwrap());
+    talk_jobs(&mut s);
+    s.set_clock(NOW + 240, 0);
+    s.tick();
+    let g = s.talk_chats.search.as_ref().and_then(|x| x.groups.iter().find(|g| g.account == "sample")).expect("a group");
+    assert_eq!((g.busy, g.more, g.error.as_deref()), (false, false, Some(SEARCH_NO_ANSWER)));
+    assert_eq!(g.hits.len(), 2, "what was found stays");
+    done(s);
 }

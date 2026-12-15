@@ -21,6 +21,8 @@ pub const HIT_TEXT: usize = 200;
 pub const CURSOR_MAX: usize = 64;
 /// What is said when the server has no search of messages.
 pub const SEARCH_MISSING: &str = "Search isn't available on this server";
+/// What is said when a search or a page of results was asked and the server never answered.
+pub const SEARCH_NO_ANSWER: &str = "The server didn't answer the search";
 
 /// One message the search found. The conversation and the message are named by a token and an id,
 /// both checked; no address of the server's is kept.

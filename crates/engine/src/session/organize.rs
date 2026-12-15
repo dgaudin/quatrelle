@@ -265,6 +265,7 @@ impl Session {
         self.save_drafts_due();
         self.web_calendars_due();
         self.refresh_rooms_due();
+        self.talk_search_expire();
         self.scam_tick();
         self.watch_tick();
         // A Nextcloud check that failed for want of the server, asked again when due.

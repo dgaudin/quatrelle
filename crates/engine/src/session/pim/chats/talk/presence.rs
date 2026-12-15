@@ -73,10 +73,13 @@ impl Session {
             return;
         }
         let people: Vec<TalkPerson> = people.into_iter().take(MAX_PEOPLE).map(bounded_person).collect();
-        let me = self.talk_user(account).unwrap_or_default().to_string();
+        // The id the server gave for the user, never the login (it may differ): until it is told,
+        // nobody can be told from the user.
+        let me = self.talk_chats.user_ids.get(account).cloned().unwrap_or_default();
         let t = &mut self.talk_chats;
         let one_to_one = t.accounts.get(account).and_then(|a| a.rooms.get(room)).is_some_and(|r| r.kind == ChatKind::OneOnOne);
         if one_to_one
+            && !me.is_empty()
             && let Some(other) = people.iter().find(|p| matches!(&p.who, Sender::User { id, .. } if *id != me))
             && let Some(r) = t.accounts.get_mut(account).and_then(|a| a.rooms.get_mut(room))
         {

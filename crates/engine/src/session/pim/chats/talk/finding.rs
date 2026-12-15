@@ -17,7 +17,7 @@
 //! opened is never shown as if it could (the click is refused unless the room is listed), and a
 //! server that loops can't make the client ask for ever.
 
-use quatrelle_model::pim::talk::{HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MISSING, TalkHit, cursor_ok, term_ok, valid_token};
+use quatrelle_model::pim::talk::{HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkHit, cursor_ok, term_ok, valid_token};
 use quatrelle_model::pim::teams::{Sender, short_line};
 
 use super::*;
@@ -55,6 +55,9 @@ pub struct TalkSearchGroup {
     cursor: Option<String>,
     /// The first page waits for the answer to an older search of this account.
     queued: bool,
+    /// When the page now waited for (or the wait for the older search) began, by the session's
+    /// clock.
+    since: i64,
 }
 
 impl TalkSearchGroup {
@@ -136,7 +139,7 @@ impl Session {
         let mut groups = Vec::new();
         for account in &accounts {
             let queued = self.talk_chats.search_in_flight(account, now);
-            groups.push(TalkSearchGroup { account: account.clone(), busy: true, queued, ..Default::default() });
+            groups.push(TalkSearchGroup { account: account.clone(), busy: true, queued, since: now, ..Default::default() });
         }
         self.talk_chats.search = Some(TalkSearch { ask, term: term.to_string(), here: row, groups });
         let free: Vec<String> = accounts.into_iter().filter(|a| !self.talk_chats.search_in_flight(a, now)).collect();
@@ -151,11 +154,13 @@ impl Session {
         if let Some(why) = self.talk_unavailable() {
             return Err(CmdError::Disabled(why.into()));
         }
+        let now = self.clock.now;
         let Some(search) = self.talk_chats.search.as_mut() else { return Ok(false) };
         let mut next: Vec<(String, Option<String>)> = Vec::new();
         for g in search.groups.iter_mut().filter(|g| g.more && !g.busy) {
             g.busy = true;
             g.more = false;
+            g.since = now;
             next.push((g.account.clone(), g.cursor.clone()));
         }
         let asked = !next.is_empty();
@@ -163,6 +168,18 @@ impl Session {
             self.talk_search_send(&account, cursor);
         }
         Ok(asked)
+    }
+
+    /// A search or a page the server hasn't answered in [`FLIGHT_SECS`] is an error ("no answer"):
+    /// the screen doesn't wait for ever for a worker that lost it. Called from `Session::tick`;
+    /// an answer that comes later is dropped (the group isn't waiting).
+    pub(crate) fn talk_search_expire(&mut self) {
+        let now = self.clock.now;
+        let Some(search) = self.talk_chats.search.as_mut() else { return };
+        for g in search.groups.iter_mut().filter(|g| g.busy && now.saturating_sub(g.since) >= FLIGHT_SECS) {
+            (g.busy, g.queued, g.more, g.cursor) = (false, false, false, None);
+            g.error = Some(SEARCH_NO_ANSWER.to_string());
+        }
     }
 
     /// The job of the current search for `account`, and its flight noted.

@@ -186,3 +186,20 @@ fn an_event_for_an_account_not_running_is_not_obeyed() {
     assert!(s.talk_chats.people.is_none());
     done(s);
 }
+
+#[test]
+fn until_the_users_id_is_told_the_row_keeps_its_status() {
+    let mut s = started("talk-presence-9");
+    rooms(&mut s, "sample", vec![pair("p1", "Bo", 300, Some(status(StatusKind::Away, "Back at two")))]);
+    open(&mut s, "p1");
+    // The server hasn't said who the user is (the login is no stand-in): the first person of the list
+    // may be the user, so the row isn't given theirs.
+    people(&mut s, "p1", vec![person("5f3a9c", "Ana", Some(status(StatusKind::Dnd, "Heads down"))), person("bo", "Bo", None)]);
+    assert_eq!(status_of(&s, "p1"), Some(status(StatusKind::Away, "Back at two")));
+    assert_eq!(s.talk_chats.people_of_open().len(), 2, "the list itself is kept");
+    // Told, the other person's is the row's.
+    s.apply(event(talk::Event::UserId { account: "sample".into(), id: "5f3a9c".into() }));
+    people(&mut s, "p1", vec![person("5f3a9c", "Ana", Some(status(StatusKind::Dnd, "Heads down"))), person("bo", "Bo", None)]);
+    assert_eq!(status_of(&s, "p1"), None);
+    done(s);
+}

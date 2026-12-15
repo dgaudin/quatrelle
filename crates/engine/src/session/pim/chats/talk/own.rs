@@ -155,30 +155,37 @@ impl Session {
             Some(c) => Some(parse_clear(c)?),
             None => None,
         };
-        let change = match predefined {
-            Some(id) => {
-                let ready =
-                    self.talk_chats.predefined.as_ref().and_then(|(_, _, list)| list.iter().find(|p| p.id == id)).ok_or_else(|| {
+        let change =
+            match predefined {
+                Some(id) => {
+                    let (_, from, list) = self.talk_chats.predefined.as_ref().ok_or_else(|| {
                         CmdError::Params("`predefined` is not one of the messages the server offered (talk.predefinedStatuses)".into())
                     })?;
-                let clear_at = self.clear_time(clear.unwrap_or(ready.clear))?;
-                StatusChange::Predefined { id: ready.id.clone(), clear_at }
-            }
-            None => {
-                let text = message.map(str::trim).unwrap_or_default();
-                if text.is_empty() || text.chars().count() > SET_TEXT || text.chars().any(|c| c.is_control() || is_invisible(c)) {
-                    return Err(CmdError::Params(format!("`message` is one line of at most {SET_TEXT} characters")));
+                    // The list is one server's: its ids mean nothing to another's.
+                    if targets.len() != 1 || targets.first() != Some(from) {
+                        return Err(CmdError::Params("`predefined` is a message of one account's server: name that `account`, not `all`".into()));
+                    }
+                    let ready = list.iter().find(|p| p.id == id).ok_or_else(|| {
+                        CmdError::Params("`predefined` is not one of the messages the server offered (talk.predefinedStatuses)".into())
+                    })?;
+                    let clear_at = self.clear_time(clear.unwrap_or(ready.clear))?;
+                    StatusChange::Predefined { id: ready.id.clone(), clear_at }
                 }
-                if icon.chars().count() > STATUS_ICON || icon.chars().any(|c| c.is_control() || c.is_whitespace() || is_invisible(c)) {
-                    return Err(CmdError::Params(format!("`icon` is an emoji of at most {STATUS_ICON} characters")));
+                None => {
+                    let text = message.map(str::trim).unwrap_or_default();
+                    if text.is_empty() || text.chars().count() > SET_TEXT || text.chars().any(|c| c.is_control() || is_invisible(c)) {
+                        return Err(CmdError::Params(format!("`message` is one line of at most {SET_TEXT} characters")));
+                    }
+                    if icon.chars().count() > STATUS_ICON || icon.chars().any(|c| c.is_control() || c.is_whitespace() || is_invisible(c)) {
+                        return Err(CmdError::Params(format!("`icon` is an emoji of at most {STATUS_ICON} characters")));
+                    }
+                    StatusChange::Custom {
+                        icon: icon.to_string(),
+                        text: text.to_string(),
+                        clear_at: self.clear_time(clear.unwrap_or(ClearAfter::Never))?,
+                    }
                 }
-                StatusChange::Custom {
-                    icon: icon.to_string(),
-                    text: text.to_string(),
-                    clear_at: self.clear_time(clear.unwrap_or(ClearAfter::Never))?,
-                }
-            }
-        };
+            };
         self.talk_ask_change(targets, change)
     }
 
@@ -218,7 +225,7 @@ impl Session {
     /// The ready-made messages asked of `account`'s server (else the open room's, else the first):
     /// the ask's number; the list comes back later ([`TalkChats::predefined`]).
     pub(crate) fn talk_ask_predefined(&mut self, account: Option<&str>) -> Result<u64, CmdError> {
-        let account = self.talk_status_targets(account, false)?.remove(0);
+        let account = self.talk_status_targets(account, false)?.into_iter().next().ok_or_else(|| CmdError::Disabled(NO_STATUS_APP.into()))?;
         let ask = self.fresh_id();
         self.talk_chats.predefined = Some((ask, account.clone(), Vec::new()));
         self.talk_chats.predefined_ask = Some(ask);

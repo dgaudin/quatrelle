@@ -325,6 +325,28 @@ fn a_ready_made_message_goes_by_its_id_and_its_own_time() {
 }
 
 #[test]
+fn a_ready_made_message_is_set_on_the_account_its_list_came_from_only() {
+    let (mut s, b) = two("talk-own-11");
+    let r = s.run("talk.predefinedStatuses", &json!({"account": "sample"})).unwrap();
+    let ask = r["ask"].as_u64().unwrap();
+    talk_jobs(&mut s);
+    s.apply(event(talk::Event::Predefined { account: "sample".into(), ask, list: vec![ready("meeting", "In a meeting", ClearAfter::Never)] }));
+    // For all accounts, or for the other one, the list's ids mean nothing: refused, nothing sent.
+    for p in [json!({"predefined": "meeting", "all": true}), json!({"predefined": "meeting", "account": b})] {
+        let refused = s.run("talk.setStatusMessage", &p);
+        assert!(matches!(refused, Err(CmdError::Params(_))), "{p}: {refused:?}");
+    }
+    assert!(changes(talk_jobs(&mut s)).is_empty(), "nothing was sent");
+    // For the account the list came from, it goes; a message of one's own still goes to all.
+    s.run("talk.setStatusMessage", &json!({"predefined": "meeting", "account": "sample"})).unwrap();
+    let asked = changes(talk_jobs(&mut s));
+    assert_eq!(asked.iter().map(|a| a.0.as_str()).collect::<Vec<_>>(), ["sample"]);
+    s.run("talk.setStatusMessage", &json!({"message": "Out", "all": true})).unwrap();
+    assert_eq!(changes(talk_jobs(&mut s)).len(), 2);
+    done(s);
+}
+
+#[test]
 fn the_own_status_is_kept_bounded_and_for_a_running_account() {
     let mut s = one("talk-own-9");
     assert!(s.talk_chats.own("sample").is_none());
