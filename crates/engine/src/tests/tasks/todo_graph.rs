@@ -272,3 +272,26 @@ fn sync_errors_are_told_once_bounded() {
     });
     assert_eq!(said(&s), 37, "the evicted oldest is said again, the recent one isn't: {}", said(&s));
 }
+
+/// On the first To Do read, the local never-sent tasks go once — but not those of a list kept on
+/// this computer (`local:`), which never syncs.
+#[test]
+fn a_local_lists_task_is_never_sent_on_the_first_to_do_read() {
+    let (mut s, id) = graph_account("todo-local-list");
+    assert_eq!(s.task_list_server(&id), Some(crate::TaskListServer::Here));
+    // A list kept here, and a task in it.
+    let p = s.pim_mut(&id);
+    p.task_lists.push(TaskListInfo { id: "local:1".into(), name: "Here".into(), ..Default::default() });
+    p.tasks.push(StoredTask {
+        list: "local:1".into(),
+        task: Task { uid: "local-task".into(), subject: "Kept here".into(), ..Default::default() },
+        dirty: false,
+        ..Default::default()
+    });
+    // And one in the account's own list, never sent.
+    let made = s.run("task.create", &json!({"account": id, "subject": "To send"})).unwrap()["uid"].as_str().unwrap().to_string();
+    to_do_default_only(&mut s, &id, vec![]);
+    let p = &s.pim[&id];
+    assert!(!p.tasks.iter().any(|t| t.task.uid == "local-task" && t.dirty), "a local list's task never syncs");
+    assert!(p.tasks.iter().any(|t| t.task.uid == made && t.dirty), "the account's own never-sent task goes once");
+}
