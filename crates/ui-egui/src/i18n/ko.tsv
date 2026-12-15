@@ -3876,3 +3876,5 @@ kind	Home	집
 	Search isn't available on this server	이 서버에서는 검색을 사용할 수 없습니다
 	The server didn't answer the search	서버가 검색에 응답하지 않았습니다
 	Not in your list	목록에 없음
+tick	Sent	보냄
+tick	Read	읽음

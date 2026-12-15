@@ -55,6 +55,8 @@ pub struct Page {
     /// The messages of the page whose text the server worded for the reader at the time
     /// (`{actor} …`, not a system message): worded again later, they may read differently.
     pub unsettled: Vec<i64>,
+    /// How far the others have read (`X-Chat-Last-Common-Read`), when the server says it.
+    pub common_read: Option<i64>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
     pub lobby: bool,
 }
@@ -99,6 +101,7 @@ impl Nextcloud {
                     messages: read.messages,
                     changed: read.changed,
                     unsettled: read.unsettled,
+                    common_read: r.header("X-Chat-Last-Common-Read").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0),
                     last_given,
                     reached: read.reached,
                     given: read.given,

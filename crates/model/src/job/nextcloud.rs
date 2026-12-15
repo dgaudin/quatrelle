@@ -167,6 +167,8 @@ pub struct NextcloudCaps {
     pub delete_messages: bool,
     /// A message can be read with what surrounds it (`chat-get-context`).
     pub chat_context: bool,
+    /// A room says how far the others have read it (`chat-read-last`: `lastCommonReadMessage`).
+    pub chat_read_last: bool,
     /// The server has the user status app (`capabilities.user_status.enabled`): people's presence
     /// can be read, and the user's own set.
     pub user_status: bool,
@@ -200,6 +202,7 @@ impl Default for NextcloudCaps {
             edit_messages: false,
             delete_messages: false,
             chat_context: false,
+            chat_read_last: false,
             user_status: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),

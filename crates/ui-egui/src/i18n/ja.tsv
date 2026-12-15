@@ -3874,3 +3874,5 @@ kind	Home	自宅
 	Search isn't available on this server	このサーバーでは検索を利用できません
 	The server didn't answer the search	サーバーが検索に応答しませんでした
 	Not in your list	一覧にありません
+tick	Sent	送信済み
+tick	Read	既読

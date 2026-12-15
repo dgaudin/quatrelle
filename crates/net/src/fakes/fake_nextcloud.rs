@@ -369,6 +369,9 @@ impl Data {
                 if !self.chat.no_context {
                     features.push("chat-get-context");
                 }
+                if !self.chat.no_read_last {
+                    features.push("chat-read-last");
+                }
                 config["chat"] = json!({"max-length": self.chat.max_length});
                 config["attachments"] = json!({"folder": "/Talk"});
             }

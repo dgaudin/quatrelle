@@ -223,6 +223,7 @@ impl Nextcloud {
             edit_messages: talk && has("edit-messages"),
             delete_messages: talk && has("delete-messages"),
             chat_context: talk && has("chat-get-context"),
+            chat_read_last: talk && has("chat-read-last"),
             user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),

@@ -98,6 +98,8 @@ pub struct ChatRoom {
     /// The room was removed: every call about it is 404.
     pub gone: bool,
     pub last_read: i64,
+    /// How far the others have read (`lastCommonReadMessage`); 0: the server says nothing of it.
+    pub common_read: i64,
     /// When the call in progress began, seconds since 1970; 0: no call.
     pub call_started: i64,
     pub messages: Vec<Message>,
@@ -127,7 +129,7 @@ impl ChatRoom {
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
             "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": 0,
-            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read,
+            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
             "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),
         });
@@ -179,6 +181,8 @@ pub struct Chat {
     pub caps: bool,
     /// The server doesn't have `chat-get-context` (the rest of `caps` is there).
     pub no_context: bool,
+    /// The server doesn't have `chat-read-last`.
+    pub no_read_last: bool,
     /// The longest message taken, in characters.
     pub max_length: usize,
     pub rooms: Vec<ChatRoom>,
@@ -210,6 +214,7 @@ impl Default for Chat {
         Chat {
             caps: false,
             no_context: false,
+            no_read_last: false,
             max_length: 32_000,
             rooms: Vec::new(),
             invitations: Vec::new(),
@@ -332,6 +337,9 @@ impl Data {
         let room = &self.chat.rooms[at];
         if room.lobby {
             return ocs(412, json!({}));
+        }
+        if room.common_read > 0 {
+            self.headers_out.push(("X-Chat-Last-Common-Read".into(), room.common_read.to_string()));
         }
         let number = |name: &str| get(name).and_then(|n| n.parse::<i64>().ok());
         let limit = usize::try_from(number("limit").unwrap_or(100).clamp(1, 200)).unwrap_or(100);

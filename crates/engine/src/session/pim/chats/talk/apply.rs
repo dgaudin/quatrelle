@@ -123,6 +123,21 @@ impl Session {
             }
         }
         t.invitations = bounded_invitations(account, invitations, &t.invitations);
+        // How far the others read only moves forward, and is kept for the rooms there are.
+        let seen: Vec<(String, i64)> = t
+            .accounts
+            .get(account)
+            .into_iter()
+            .flat_map(|a| a.rooms.values())
+            .map(|r| (talk::row_id(account, &r.token), r.last_common_read.max(0)))
+            .collect();
+        let mut marks = std::mem::take(&mut t.read_marks);
+        marks.retain(|k, _| t.room(k).is_some());
+        for (row, at) in seen {
+            let mark = marks.entry(row).or_insert(0);
+            *mark = (*mark).max(at);
+        }
+        t.read_marks = marks;
         t.remake_rows();
         self.talk_ring_rooms(account);
         self.talk_mark_window_read();

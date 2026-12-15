@@ -110,6 +110,9 @@ pub struct TalkRoom {
     pub notification_level: u8,
     /// The id of the last message the user read.
     pub last_read: i64,
+    /// The id of the last message everyone has read (`lastCommonReadMessage`); 0: unknown.
+    #[serde(default)]
+    pub last_common_read: i64,
     pub unread: u32,
     /// The user is mentioned in what is unread.
     pub mentioned: bool,

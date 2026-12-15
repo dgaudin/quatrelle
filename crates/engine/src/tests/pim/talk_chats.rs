@@ -632,3 +632,19 @@ fn an_edited_message_changes_the_line_of_the_quotes_that_cite_it() {
     assert!(!deleted && line.starts_with("new words new words") && line.chars().count() <= 200 && !line.contains('\n'), "{line:?}");
     done(s);
 }
+
+#[test]
+fn how_far_the_others_read_only_moves_forward() {
+    let mut s = started("talk-read-marks");
+    let row = row_id("sample", "r1");
+    assert_eq!(s.talk_chats.read_mark(&row), 0);
+    let said = |at: i64| TalkRoom { last_common_read: at, ..room("r1", "Budget", 100) };
+    for (told, kept) in [(5, 5), (3, 5), (-9, 5), (8, 8)] {
+        s.apply(event(talk::Event::Rooms { account: "sample".into(), rooms: vec![said(told)], invitations: vec![], full: false }));
+        assert_eq!(s.talk_chats.read_mark(&row), kept);
+    }
+    // A room that is gone leaves no mark behind.
+    s.apply(event(talk::Event::Gone { account: "sample".into(), room: "r1".into() }));
+    s.apply(event(talk::Event::Rooms { account: "sample".into(), rooms: vec![room("r2", "Other", 90)], invitations: vec![], full: false }));
+    assert_eq!(s.talk_chats.read_mark(&row), 0);
+}

@@ -78,6 +78,15 @@ pub fn rooms_of(body: &[u8]) -> Result<Vec<TalkRoom>, NextcloudError> {
     Ok(data.as_array().map(|rooms| rooms.iter().filter_map(room_of).take(MAX_ROOMS).collect()).unwrap_or_default())
 }
 
+/// How far the others have read, out of what the server says: a whole number, or one written as a
+/// string; never below 0 (a value that is none, 0).
+pub(super) fn common_read_of(v: Option<&Value>) -> i64 {
+    match v {
+        Some(Value::String(s)) => s.trim().parse::<i64>().unwrap_or(0).max(0),
+        other => int(other).max(0),
+    }
+}
+
 pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
     let token = text(v.get("token"));
     if !valid_token(token) {
@@ -102,6 +111,7 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         lobby: flag(v.get("lobbyState")),
         notification_level: u8::try_from(int(v.get("notificationLevel")).max(0)).unwrap_or(0),
         last_read: int(v.get("lastReadMessage")).max(0),
+        last_common_read: common_read_of(v.get("lastCommonReadMessage")),
         unread: count(v.get("unreadMessages")),
         mentioned: flag(v.get("unreadMention")) || flag(v.get("unreadMentionDirect")),
         last_activity: secs(v.get("lastActivity")),

@@ -492,6 +492,42 @@ fn system(p: &Pane, ui: &mut Ui, m: &ChatMessage) {
 /// A message's time, and "(edited)" after it when it was; "External" before it on the next
 /// messages of an outsider's row (`external`: the first has it before the name).
 fn time_line(p: &Pane, ui: &mut Ui, m: &ChatMessage, external: bool) {
+    if let Some(read) = tick_state(p, m) {
+        ui.horizontal(|ui| {
+            ticks(ui, &p.t, read);
+            time_label(p, ui, m, false);
+        });
+        return;
+    }
+    time_label(p, ui, m, external);
+}
+
+/// Whether the others have read the user's own Talk message `m`: none when the room says nothing of
+/// it (the server can't, the message isn't the user's own, or it isn't a message shown).
+fn tick_state(p: &Pane, m: &ChatMessage) -> Option<bool> {
+    let mark = p.view.read_mark?;
+    if p.view.service != Service::Talk || !p.is_own(m) || m.kind != MessageKind::Message || m.deleted.is_some() || m.unshowable {
+        return None;
+    }
+    let id = m.id.parse::<i64>().ok().filter(|id| *id > 0)?;
+    Some(id <= mark)
+}
+
+/// One tick (sent) or two (read), drawn as lines, with "Sent" or "Read" on hover.
+fn ticks(ui: &mut Ui, t: &Tokens, read: bool) {
+    let (rect, response) = ui.allocate_exact_size(vec2(if read { 17.0 } else { 11.0 }, 11.0), Sense::hover());
+    let stroke = egui::Stroke::new(1.5, if read { t.accent } else { t.dim });
+    let at = rect.left_center();
+    for dx in if read { vec![0.0, 6.0] } else { vec![0.0] } {
+        ui.painter().add(egui::Shape::line(
+            vec![egui::pos2(at.x + dx + 1.0, at.y), egui::pos2(at.x + dx + 4.0, at.y + 3.5), egui::pos2(at.x + dx + 10.0, at.y - 3.5)],
+            stroke,
+        ));
+    }
+    response.on_hover_text(crate::i18n::tc("tick", if read { "Read" } else { "Sent" }));
+}
+
+fn time_label(p: &Pane, ui: &mut Ui, m: &ChatMessage, external: bool) {
     let c = dates::civil(secs(m.created), &p.s.clock);
     if m.edited.is_some() && m.deleted.is_none() {
         ui.label(RichText::new(tl!("(edited)")).size(11.0).color(p.t.dim));

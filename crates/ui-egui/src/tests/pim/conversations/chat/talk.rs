@@ -20,6 +20,7 @@ mod own;
 mod presence;
 mod ringing;
 mod search;
+mod ticks;
 
 const SERVER: &str = "https://cloud.example";
 const SIZE: (usize, usize) = (1280, 800);

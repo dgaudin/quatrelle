@@ -99,6 +99,9 @@ pub struct TalkChats {
     /// What was typed (a mention as its name) of the messages sent from here, by local id, the
     /// last [`SHOWN_MAX`]: the outbox keeps Talk's own form (`@"id"`), which isn't what is shown.
     shown: Vec<(String, String)>,
+    /// How far the others have read each room, by row id, as the servers last said: the highest
+    /// value seen this session (a room's mark never goes back), for the rooms that exist.
+    read_marks: HashMap<String, i64>,
     /// The invitations from other servers waiting for an answer: (account, invitation).
     pub invitations: Vec<(String, TalkInvitation)>,
     /// The open room can't be written in.
@@ -211,6 +214,12 @@ impl TalkChats {
     /// A row, by its id.
     pub fn row(&self, id: &str) -> Option<&ChatRow> {
         self.rows.iter().find(|r| r.id == id)
+    }
+
+    /// The last message of room `id` (a row id) that everyone has read, as far as the servers said
+    /// this session; 0 when none is known.
+    pub fn read_mark(&self, id: &str) -> i64 {
+        self.read_marks.get(id).copied().unwrap_or(0)
     }
 
     /// A room as the server lists it (its notification level, a mention in what is unread, the

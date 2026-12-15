@@ -45,6 +45,9 @@ impl Worker {
     pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
         let (reached, changed) = (page.reached, page.changed.into_iter().map(|(_, m)| m).collect::<Vec<_>>());
         self.note_unsettled(token, &page.unsettled);
+        if let Some(common) = page.common_read {
+            self.note_common_read(token, common);
+        }
         let kept = self.keep_shown(token, page.messages, page.given);
         self.keep_changes(token, &changed);
         if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.newest < reached) {
@@ -54,6 +57,18 @@ impl Worker {
             }
         }
         kept
+    }
+
+    /// How far the others have read room `token`, as the server last said: kept in the copy's
+    /// room and told as the room, when it moved forward (it never goes back).
+    fn note_common_read(&mut self, token: &str, at: i64) {
+        let Some(rec) = self.rooms.get_mut(token).filter(|r| at > r.room.last_common_read) else { return };
+        rec.room.last_common_read = at;
+        let room = rec.room.clone();
+        if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
+            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+        }
+        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
     }
 
     /// The messages that changed elsewhere (a reaction, an edit, a deletion), rewritten in the copy
@@ -256,5 +271,7 @@ impl Worker {
     }
 }
 
+#[cfg(test)]
+mod read_marks_tests;
 #[cfg(test)]
 mod settling_tests;

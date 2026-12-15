@@ -3878,3 +3878,5 @@ kind	Home	Домашний
 	Search isn't available on this server	Поиск недоступен на этом сервере
 	The server didn't answer the search	Сервер не ответил на поиск
 	Not in your list	Нет в вашем списке
+tick	Sent	Отправлено
+tick	Read	Прочитано

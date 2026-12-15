@@ -3885,3 +3885,5 @@ kind	Home	住宅
 	Search isn't available on this server	此服务器不支持搜索
 	The server didn't answer the search	服务器没有响应搜索
 	Not in your list	不在您的列表中
+tick	Sent	已发送
+tick	Read	已读
