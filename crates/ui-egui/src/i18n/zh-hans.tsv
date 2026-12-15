@@ -3851,3 +3851,4 @@ kind	Home	住宅
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	此任务未完整读取（文件、步骤、链接或被截断的字段）：请在 Microsoft To Do 中移动它
 	cut on read, too long to edit here: edit it in Microsoft To Do	读取时被截断，在此编辑太长：请在 Microsoft To Do 中编辑
 	Another conversation was opened while the files were being picked: they weren't shared.	选择文件时打开了另一个会话：文件未共享。
+	this message isn't a draft	此邮件不是草稿

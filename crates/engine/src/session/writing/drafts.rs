@@ -281,6 +281,13 @@ impl Session {
             self.activate_compose(id);
             return Ok(serde_json::json!({ "compose": id }));
         }
+        // Only a draft: in the account's Drafts, or marked a draft (as opening a message tells
+        // them). A message received is never read as one: its headers would be taken for what
+        // the user saved (links, send options, the message it answers).
+        let in_drafts = self.folder(&key.account, &key.folder).is_some_and(|f| f.role == FolderRole::Drafts);
+        if !in_drafts && !self.summary_where(key).is_some_and(|m| m.flags.draft) {
+            return Err(CmdError::Disabled("this message isn't a draft".into()));
+        }
         let raw = self.readable_raw(key).ok_or_else(|| CmdError::Disabled("the draft is still downloading".into()))?;
         // One kept encrypted (a message to be sent encrypted is, on the server) opens once it's
         // been decrypted, never as what encrypts it.

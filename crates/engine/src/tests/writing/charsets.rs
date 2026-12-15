@@ -7,10 +7,15 @@ use super::*;
 
 /// Put this message in the sample Inbox and open it.
 fn open_raw(s: &mut Session, uid: u32, raw: &[u8]) {
+    open_flagged(s, uid, raw, quatrelle_model::Flags::default());
+}
+
+/// [`open_raw`], the message marked with `flags` (a draft: `\Draft`).
+fn open_flagged(s: &mut Session, uid: u32, raw: &[u8], flags: quatrelle_model::Flags) {
     let store = s.store.clone().unwrap();
     let mut inbox = store.load_folder("sample", "INBOX").unwrap();
     let key = quatrelle_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
-    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), quatrelle_model::Flags::default(), 0, NOW));
+    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), flags, 0, NOW));
     store.save_folder("sample", "INBOX", &inbox).unwrap();
     store.write_body(&key, raw).unwrap();
     s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
@@ -50,7 +55,7 @@ fn a_forward_keeps_a_text_files_charset() {
 #[test]
 fn a_reopened_draft_keeps_a_text_files_charset() {
     let mut s = sample_session("draft-charset");
-    open_raw(&mut s, 9303, MENU);
+    open_flagged(&mut s, 9303, MENU, quatrelle_model::Flags { draft: true, ..Default::default() });
     let key = s.reading.as_ref().unwrap().key.clone();
     s.edit_draft(&key).unwrap();
     let c = s.compose.clone().unwrap();

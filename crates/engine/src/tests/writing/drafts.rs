@@ -314,6 +314,26 @@ fn a_draft_opens_again_as_it_was_saved() {
     done(s);
 }
 
+/// Only a draft is edited: a message received (in the Inbox, not marked a draft) is never read as
+/// one, as its headers would be taken for what the user saved (links, send options, the message
+/// it answers). A draft is, from Drafts.
+#[test]
+fn only_a_draft_is_edited() {
+    let mut s = sample_session("only-drafts-edited");
+    let poster = key_of(&s, "Your proof for the festival poster is ready");
+    let err = s.run("draft.edit", &poster).unwrap_err();
+    assert!(matches!(err, CmdError::Disabled(_)), "{err}");
+    assert!(s.compose.is_none(), "nothing opened");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@x.example", "subject": "Kept"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    let key = draft_key(&mut s, "Kept");
+    s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+    assert!(s.compose.is_some());
+    done(s);
+}
+
 /// Upstream issue #52: a forward begun and left in Drafts marks its message `[Draft]` as a reply
 /// does (the forward names the message only in its own copy), and sent, it no longer does.
 #[test]

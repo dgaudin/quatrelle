@@ -39,10 +39,19 @@ fn riley() -> smime::Identity {
 
 /// Put `raw` in the sample Inbox and open it.
 fn open_raw(s: &mut Session, uid: u32, raw: &[u8]) -> quatrelle_model::MessageKey {
+    open_raw_flagged(s, uid, raw, quatrelle_model::Flags::default())
+}
+
+/// [`open_raw`] for a draft: marked one (`\Draft`), as a draft saved in another folder is.
+fn open_draft_raw(s: &mut Session, uid: u32, raw: &[u8]) -> quatrelle_model::MessageKey {
+    open_raw_flagged(s, uid, raw, quatrelle_model::Flags { draft: true, ..Default::default() })
+}
+
+fn open_raw_flagged(s: &mut Session, uid: u32, raw: &[u8], flags: quatrelle_model::Flags) -> quatrelle_model::MessageKey {
     let store = s.store.clone().unwrap();
     let mut inbox = store.load_folder("sample", "INBOX").unwrap();
     let key = quatrelle_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
-    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), quatrelle_model::Flags::default(), 0, s.clock.now));
+    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), flags, 0, s.clock.now));
     store.save_folder("sample", "INBOX", &inbox).unwrap();
     store.write_body(&key, raw).unwrap();
     s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });

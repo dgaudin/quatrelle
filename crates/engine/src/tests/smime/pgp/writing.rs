@@ -375,7 +375,7 @@ fn encryption_turns_itself_on_only_when_chosen() {
 fn a_draft_kept_encrypted_with_openpgp_is_still_sent_encrypted() {
     let (mut s, riley) = with_key("pgp-draft-sealed");
     let draft = encrypted_mail("Riley Moreno <riley@studio.example>", "", &riley.public, "The figures, as agreed.", NOW);
-    let key = open_raw(&mut s, 9721, &draft);
+    let key = open_draft_raw(&mut s, 9721, &draft);
     let err = s.run("draft.edit", &json!({"key": key.to_id()})).unwrap_err().to_string();
     assert!(err.contains("encrypted") && s.compose.is_none(), "{err}");
     answer_decrypt_with(&mut s, &riley.secret);
@@ -396,7 +396,7 @@ fn a_draft_with_an_encrypted_block_in_its_text_opens() {
 Content-Type: text/plain; charset=utf-8\r\n\r\n{}\r\n",
         block.trim().replace("\r\n", "\n").replace('\n', "\r\n")
     );
-    let key = open_raw(&mut s, 9722, raw.as_bytes());
+    let key = open_draft_raw(&mut s, 9722, raw.as_bytes());
     s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
     let c = s.compose.as_ref().unwrap();
     assert!(c.body.contains("BEGIN PGP MESSAGE") && !c.encrypt, "{}", c.body);

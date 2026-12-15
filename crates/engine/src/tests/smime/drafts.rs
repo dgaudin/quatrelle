@@ -23,7 +23,7 @@ fn a_draft_kept_encrypted_is_still_sent_encrypted() {
     .unwrap();
     let outer = b"From: Riley <riley@studio.example>\r\nTo: ana@posteo.example\r\nSubject: Figures\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMessage-ID: <d1@studio.example>\r\n";
     let raw = quatrelle_mime::smime::encrypted_message(outer, &sealed, true);
-    let key = open_raw(&mut s, 9371, &raw);
+    let key = open_draft_raw(&mut s, 9371, &raw);
     let err = s.run("draft.edit", &json!({"key": key.to_id()})).unwrap_err().to_string();
     assert!(err.contains("encrypted") && s.compose.is_none(), "{err}");
     answer_decrypt(&mut s);
@@ -35,7 +35,7 @@ fn a_draft_kept_encrypted_is_still_sent_encrypted() {
     // One kept in the clear opens as the account's settings say.
     let plain =
         b"From: Riley <riley@studio.example>\r\nTo: ana@posteo.example\r\nSubject: Lunch\r\nMessage-ID: <d2@studio.example>\r\n\r\nAt one?\r\n";
-    let key = open_raw(&mut s, 9372, plain);
+    let key = open_draft_raw(&mut s, 9372, plain);
     s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
     assert!(!s.compose.as_ref().unwrap().encrypt);
     done(s);
