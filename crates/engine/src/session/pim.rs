@@ -238,6 +238,12 @@ impl Session {
                     t.cut = quatrelle_model::pim::tasks::TaskCut { notes: true, categories: true, recurrence: true, unreadable: true };
                     t.partial = false;
                 }
+                // Caches written before the changed-fields bits: a task waiting to be sent has
+                // none, and would be acknowledged without a PATCH. Every field is taken for changed
+                // (the fields the read cut still don't go).
+                if t.dirty && !t.href.is_empty() && t.changed == 0 {
+                    t.changed = quatrelle_model::pim::tasks::CH_ALL;
+                }
             }
             // Cached before Quatrelle read `CONFERENCE`: the line kept becomes the conference.
             p.events.iter_mut().for_each(|e| e.event.adopt_kept_conference());

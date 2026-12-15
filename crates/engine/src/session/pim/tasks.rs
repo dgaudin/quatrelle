@@ -320,6 +320,27 @@ pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
 /// longer to send; the server's list replaces the rest, those changed here (and those never
 /// sent) staying, and the state it was read up to is kept with it. A task made on the server as
 /// it was deleted here is deleted there next (`Pim::held`): how many.
+/// The fields that differ between two copies of a task, as `CH_*` bits: what a PATCH has to send.
+pub(crate) fn changed_fields(before: &Task, after: &Task) -> u32 {
+    use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
+    let mut bits = 0;
+    for (differs, bit) in [
+        (before.subject != after.subject, CH_SUBJECT),
+        (before.notes != after.notes, CH_NOTES),
+        (before.start != after.start, CH_START),
+        (before.due != after.due, CH_DUE),
+        (before.status != after.status || before.percent != after.percent || before.completed != after.completed, CH_STATUS),
+        (before.importance != after.importance, CH_IMPORTANCE),
+        (before.reminder != after.reminder, CH_REMINDER),
+        (before.categories != after.categories, CH_CATEGORIES),
+    ] {
+        if differs {
+            bits |= bit;
+        }
+    }
+    bits
+}
+
 pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
     let buried =
         deleting::settle_held_other(p, HeldKind::Task, sync.pushed_tasks.iter().map(|x| (x.task.uid.as_str(), x.href.as_str(), x.etag.as_str())));
@@ -336,9 +357,12 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
                 left.insert(was.clone());
             }
             t.etag = x.etag.clone();
-            t.dirty &= t.task != x.task;
+            let same = t.task == x.task;
+            t.dirty &= !same;
             // The fields sent are on the server now: a later PATCH sends only what changes again.
-            t.changed = 0;
+            // A task changed again while it was going keeps the bits of what differs from the copy
+            // sent: that change is still to send.
+            t.changed = if same { 0 } else { changed_fields(&x.task, &t.task) };
             // In the list the server now has it in; moved again here meanwhile (or a move the
             // server didn't make), still to move there.
             p.task_moves.remove(&was);

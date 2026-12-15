@@ -295,3 +295,62 @@ fn a_local_lists_task_is_never_sent_on_the_first_to_do_read() {
     assert!(!p.tasks.iter().any(|t| t.task.uid == "local-task" && t.dirty), "a local list's task never syncs");
     assert!(p.tasks.iter().any(|t| t.task.uid == made && t.dirty), "the account's own never-sent task goes once");
 }
+
+/// A change made while a PATCH is in flight isn't lost to its acknowledgement: the fields
+/// changed since the copy that was sent stay marked, and the task stays to send.
+#[test]
+fn a_change_made_during_a_send_is_sent_next() {
+    use quatrelle_model::pim::tasks::{CH_NOTES, CH_SUBJECT};
+    let (mut s, id) = graph_account("todo-change-during-send");
+    to_do_read(&mut s, &id);
+    let read = StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        task: Task { uid: "t-1".into(), subject: "Title".into(), ..Default::default() },
+        list: String::new(),
+        ..Default::default()
+    };
+    to_do_default_only(&mut s, &id, vec![read]);
+    s.run("task.update", &json!({"uid": "t-1", "subject": "Renamed"})).unwrap();
+    // The copy the sync sends: the subject changed.
+    let sent = s.pim[&id].tasks.iter().find(|t| t.task.uid == "t-1").unwrap().clone();
+    // The notes change while it goes.
+    s.run("task.update", &json!({"uid": "t-1", "notes": "More"})).unwrap();
+    let acknowledged = StoredTask { dirty: false, changed: 0, etag: "e2".into(), ..sent };
+    let sync = DavSync { caldav_home: Some("graph".into()), pushed_tasks: vec![acknowledged], checked: NOW, ..Default::default() };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "t-1").unwrap();
+    assert!(t.dirty && t.changed & CH_NOTES != 0, "the notes still go: dirty {} changed {:x}", t.dirty, t.changed);
+    assert_eq!(t.changed & CH_SUBJECT, 0, "the subject went: {:x}", t.changed);
+}
+
+/// A cache written before the changed-fields bits: a task waiting to be sent has none, and one
+/// sent with none is acknowledged without a PATCH, its change lost. Read as all fields changed.
+#[test]
+fn an_old_cache_task_waiting_to_go_is_sent() {
+    use quatrelle_model::pim::tasks::CH_ALL;
+    let store = temp("todo-old-cache-changed");
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "graph": "https://graph.example.org/v1.0"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    let p = s.pim_mut(&id);
+    p.tasks.push(StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        task: Task { uid: "old-1".into(), subject: "Edited offline".into(), ..Default::default() },
+        list: String::new(),
+        dirty: true,
+        changed: 0,
+        ..Default::default()
+    });
+    s.write_pim(&id);
+    drop(s);
+    let s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "old-1").unwrap();
+    assert_eq!(t.changed, CH_ALL, "every field is taken for changed");
+}
