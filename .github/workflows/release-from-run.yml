@@ -4,7 +4,10 @@ name: Release from a run
 # itself because a platform failed for a reason outside the code (no macOS runner for the
 # account, a package missing from FreeBSD's repository): the same files the run would have put
 # there and their checksums, as storytold/craft-common-actions' draft-release makes them, the
-# failed platforms left out. By hand only; the draft stays private until it's published.
+# failed platforms left out. By hand only; the draft stays private until it's published. Only a
+# run that built the release branch is taken (packaging/release-run.sh): a test run on another
+# branch carries the next version's number, and its draft, once signed, would be installed by
+# every stable copy.
 on:
   workflow_dispatch:
     inputs:
@@ -23,32 +26,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      tag: ${{ steps.run.outputs.tag }}
     steps:
-      - name: The run's commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The release branch's history, to tell whether the run built a commit of it.
+          fetch-depth: 0
+      - name: The run's commit and version
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUN: ${{ inputs.run-id }}
         run: |
           set -euo pipefail
-          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .path)
-          if [ "$workflow" != ".github/workflows/release.yml" ]; then
-            echo "::error::run $RUN is $workflow, not a release run"
-            exit 1
-          fi
-          echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)" >>"$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.run.outputs.sha }}
-      - name: Its version
-        id: version
-        run: |
-          set -euo pipefail
-          version=$(awk '/^\[workspace.package\]/ { on = 1; next } /^\[/ { on = 0 } on && /^version *=/ { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)
-          test -n "$version"
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-          echo "tag=v$version" >>"$GITHUB_OUTPUT"
+          packaging/release-run.sh "$RUN" >>"$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
@@ -60,7 +53,8 @@ jobs:
         working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.run.outputs.version }}
           SHA: ${{ steps.run.outputs.sha }}
           RUN: ${{ inputs.run-id }}
         run: |
@@ -86,6 +80,8 @@ jobs:
     if: github.ref == 'refs/heads/release'
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/sign-release.yml
     with:
       tag: ${{ needs.draft.outputs.tag }}
+      run-id: ${{ inputs.run-id }}

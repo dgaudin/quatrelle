@@ -68,12 +68,15 @@ jobs:
       AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
 
   # The checksums signed with the project's update key once the draft exists (docs/updates.md); only
-  # on the release branch, whose builds are the ones that update themselves.
+  # on the release branch, whose builds are the ones that update themselves, and checked against
+  # the packages this run built (its artifacts, hence `actions: read`).
   sign:
     needs: release
     if: github.ref == 'refs/heads/release'
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/sign-release.yml
     with:
       tag: v${{ needs.release.outputs.version }}
+      run-id: ${{ github.run_id }}

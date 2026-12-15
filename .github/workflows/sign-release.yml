@@ -5,12 +5,18 @@ name: Sign a release
 # (docs/updates.md). release.yml and release-from-run.yml call it after they draft a release; run it
 # by hand, from the release branch, for a draft that was made again. The logic is packaging/sign-sums.sh.
 # The job reads the secret from the `release` environment (not from the caller) and runs only on the
-# release branch, whichever way it is started.
+# release branch, whichever way it is started. It signs only a draft not signed yet, of a release
+# run that built the release branch (packaging/release-run.sh), for that run's version, and only
+# when every file the checksums list is the one that run built.
 on:
   workflow_call:
     inputs:
       tag:
         description: "The release's tag, e.g. v1.10.0"
+        type: string
+        required: true
+      run-id:
+        description: "The release run whose packages the draft holds (its id, from its address)"
         type: string
         required: true
   workflow_dispatch:
@@ -19,9 +25,14 @@ on:
         description: "The release's tag, e.g. v1.10.0"
         type: string
         required: true
+      run-id:
+        description: "The release run whose packages the draft holds (its id, from its address)"
+        type: string
+        required: true
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   sign:
@@ -29,11 +40,29 @@ jobs:
     if: github.ref == 'refs/heads/release'
     environment: release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Every system's packages are downloaded again (about 2 GB).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The release branch's history, to tell whether the run built a commit of it.
+          fetch-depth: 0
+      - name: The run that built it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run-id }}
+          TAG: ${{ inputs.tag }}
+        run: packaging/release-run.sh "$RUN" "$TAG"
+      - name: Its packages, as built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: ${{ runner.temp }}/built
+          merge-multiple: true
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
       - name: Install minisign
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends minisign
       - name: Sign
@@ -42,4 +71,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}
           TAG: ${{ inputs.tag }}
-        run: packaging/sign-sums.sh "$TAG"
+        run: packaging/sign-sums.sh "$TAG" "$RUNNER_TEMP/built"

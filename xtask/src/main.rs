@@ -13,6 +13,9 @@ mod fold;
 mod git_sources;
 mod ico;
 mod icons;
+#[cfg(test)]
+#[cfg(target_os = "linux")]
+mod release_scripts;
 mod sizes;
 mod version;
 

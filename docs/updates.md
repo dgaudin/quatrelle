@@ -65,23 +65,40 @@ would install is never left looking ready.
 ### What the workflow does
 
 `.github/workflows/sign-release.yml` runs after `release.yml` drafts a release on the `release`
-branch (and after `release-from-run.yml`). Its logic is `packaging/sign-sums.sh <tag>`:
+branch (and after `release-from-run.yml`), given the tag and the release run whose packages the
+draft holds. What it signs is what the `release` branch built, not whatever the release holds by
+then (a token that may write to releases could have changed it since the draft was made):
+
+1. `packaging/release-run.sh <run> <tag>` checks that the run is one of `release.yml`'s, built
+   this repository's `release` branch (pushed or started by hand, its commit on that branch) and
+   built that tag's version. `release-from-run.yml` takes a run only on the same terms.
+2. It downloads that run's packages (its `release-*` artifacts) as they were built.
+
+Then `packaging/sign-sums.sh <tag> <packages>`:
 
 1. It checks the tag (`vMAJOR.MINOR.PATCH`, with an optional `-suffix`) and reads `KEYS`.
-2. It downloads `SHA256SUMS.txt` from the draft.
-3. It signs it with the secret, written to a file only the runner's user can read and removed on
+2. It refuses a release that is published already (copies may have installed it) and a draft
+   that is signed already.
+3. It downloads `SHA256SUMS.txt` from the draft and refuses it unless every file it lists is one
+   of the run's packages, as built.
+4. It signs it with the secret, written to a file only the runner's user can read and removed on
    exit; the secret is never printed.
-4. It checks the signature as Quatrelle will, against each key in `KEYS`, requiring the trusted
+5. It checks the signature as Quatrelle will, against each key in `KEYS`, requiring the trusted
    comment `Quatrelle <tag>`.
-5. It uploads `SHA256SUMS.txt.minisig` (replacing an older one).
+6. It uploads `SHA256SUMS.txt.minisig` and lists the signed checksums in the job's summary.
 
-Without the secret and with `KEYS` empty, it warns and signs nothing.
+Without the secret and with `KEYS` empty, it warns and signs nothing. The run's packages are
+compared as built: a package changed after the build (the shared workflow signs the Linux
+packages in the draft when it is given `LINUX_SIGNING_KEY`, which `release.yml` doesn't pass)
+isn't signed until this comparison takes it into account.
 
 ### A draft made again
 
 Checksums change when a draft is rebuilt, so an earlier signature no longer matches and Quatrelle
-refuses it, saying the signature doesn't match. Sign again: **Actions > Sign a release > Run
-workflow**, on the `release` branch, with the tag (for example `v1.10.0`).
+refuses it, saying the signature doesn't match. Sign again: delete `SHA256SUMS.txt.minisig` from
+the draft if it is still there, then **Actions > Sign a release > Run workflow**, on the `release`
+branch, with the tag (for example `v1.10.0`) and the id of the release run that built the draft's
+packages (the number in its address). A published release isn't signed again.
 
 ### Changing the key
 
@@ -98,4 +115,5 @@ signs: build a version with a new key alone and install it by hand.
 - `apps/quatrelle/src/self_update.rs`: scheduling, how this copy was installed, the helper.
 - `crates/net/src/updates.rs`, `updates/signed.rs`: the release list, the download, the keys and the
   signature check.
-- `.github/workflows/sign-release.yml`, `packaging/sign-sums.sh`: the signing.
+- `.github/workflows/sign-release.yml`, `packaging/release-run.sh`, `packaging/sign-sums.sh`: the
+  signing (`xtask/src/release_scripts.rs` runs both scripts against a fake `gh`).
