@@ -17,7 +17,7 @@
 //! photos, and one picture whole ([`WHOLE_SIDE`]) while the viewer shows it.
 
 use std::cell::Cell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError, sync_channel};
 
@@ -34,7 +34,7 @@ pub(crate) const MAX_ALLOC: u64 = 64 << 20;
 pub(crate) const CHANNEL: usize = 32;
 /// The longest side an image is kept at (its thumbnail, sharp at twice its size), one opened in
 /// the viewer, and a photo.
-const THUMB_SIDE: u32 = 480;
+pub(crate) const THUMB_SIDE: u32 = 480;
 const WHOLE_SIDE: u32 = 1600;
 const PHOTO_SIDE: u32 = 96;
 /// The most pictures waiting for the thread: past it the oldest is given up (a placeholder).
@@ -222,6 +222,10 @@ pub(crate) struct TeamsPictures {
     /// The account and the chat they were for.
     account: String,
     open: Option<String>,
+    /// The Talk room (its row's id) whose shared images' previews are kept, and those whose bytes
+    /// came and aren't textures yet (waiting for the thread, or with it).
+    talk_open: Option<String>,
+    decoding: HashSet<Picture>,
 }
 
 impl TeamsPictures {
@@ -241,6 +245,27 @@ impl TeamsPictures {
             let other = move |p: &Picture| matches!(p, Picture::Hosted { chat, .. } if Some(chat) != open.as_ref());
             self.waiting.retain(|w| !other(&w.picture));
             self.forget(other);
+        }
+        // Talk's previews: the room left, the previews of its images go with it.
+        if self.talk_open != s.talk_chats.open {
+            self.talk_open.clone_from(&s.talk_chats.open);
+            let open = self.talk_open.clone();
+            let other = move |p: &Picture| matches!(p, Picture::Shared { room, .. } if Some(room) != open.as_ref());
+            self.waiting.retain(|w| !other(&w.picture));
+            self.forget(other);
+        }
+        for (picture, bytes) in s.talk_chats.take_previews() {
+            // Only the open room's; a preview isn't kept to open big (a click opens the file).
+            if self.wanted(&picture) {
+                self.decoding.insert(picture.clone());
+                self.waiting.push_back(Work { picture, bytes: bytes.into(), side: THUMB_SIDE, whole: false });
+            }
+        }
+        for picture in s.talk_chats.take_no_previews() {
+            if self.wanted(&picture) {
+                self.waiting.retain(|w| w.picture != picture);
+                self.keep(picture, Shown::Unavailable, 0);
+            }
         }
         for (picture, bytes) in s.teams.take_pictures() {
             let bytes: Arc<[u8]> = bytes.into();
@@ -274,6 +299,7 @@ impl TeamsPictures {
 
     /// The images `gone` takes let go, with their files and the whole one.
     fn forget(&mut self, gone: impl Fn(&Picture) -> bool) {
+        self.decoding.retain(|p| !gone(p));
         self.images.retain(|p, _| !gone(p));
         self.held = self.images.values().map(|i| i.bytes).sum();
         self.sources.retain(|p, _| !gone(p));
@@ -369,7 +395,13 @@ impl TeamsPictures {
         match p {
             Picture::Hosted { chat, .. } => self.open.as_deref() == Some(chat.as_str()),
             Picture::Photo { .. } | Picture::Outside { .. } => true,
+            Picture::Shared { room, .. } => self.talk_open.as_deref() == Some(room.as_str()),
         }
+    }
+
+    /// Whether a preview's bytes came and it isn't a texture (or a placeholder) yet.
+    pub(crate) fn decoding(&self, p: &Picture) -> bool {
+        self.decoding.contains(p)
     }
 
     fn keep(&mut self, picture: Picture, shown: Shown, bytes: usize) {
@@ -381,6 +413,7 @@ impl TeamsPictures {
             }
             return;
         }
+        self.decoding.remove(&picture);
         let image = Image { shown, bytes, seen: Cell::new(self.frame) };
         if let Some(old) = self.images.insert(picture, image) {
             self.held = self.held.saturating_sub(old.bytes);

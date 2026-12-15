@@ -6,14 +6,17 @@
 //! on a room that isn't of two; the user's own status and the ready-made messages the same, the
 //! latter at most fifty with plain ids and a clear time within 400 days; a message, an icon and a
 //! name never hold a control or an invisible character, and a participant's id stays within its cap.
+//! A shared file has a preview only with a plain number, an image's type and a shape within its
+//! bounds (both sides or none); what an image's first bytes say it is is read without a panic.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::pim::talk::{
     CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token,
 };
-use quatrelle_model::pim::teams::{ChatKind, Sender, is_invisible};
-use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, reactors_of, rooms_of};
+use quatrelle_model::pim::talk::{MAX_SIDE, file_number_ok};
+use quatrelle_model::pim::teams::{Attachment, ChatKind, Sender, SharedPreview, is_invisible};
+use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, preview_kind, reactors_of, rooms_of};
 
 /// The longest id of a participant or a sender kept.
 const MAX_ID: usize = 2_048;
@@ -33,7 +36,15 @@ fn bounded(s: &TalkStatus) -> bool {
         && (0..=253_402_300_799).contains(&s.clear_at)
 }
 
+/// A preview's number and shape as a message may carry them.
+fn previewable(id: &str, p: &SharedPreview) -> bool {
+    file_number_ok(id) && p.width <= MAX_SIDE && p.height <= MAX_SIDE && (p.width == 0) == (p.height == 0)
+}
+
 fuzz_target!(|data: &[u8]| {
+    if let Some(kind) = preview_kind(data) {
+        assert!(matches!(kind, "png" | "jpeg" | "gif" | "webp") && !data.is_empty());
+    }
     if let Ok(rooms) = rooms_of(data) {
         assert!(rooms.len() <= MAX_ROOMS);
         for r in &rooms {
@@ -81,6 +92,15 @@ fuzz_target!(|data: &[u8]| {
                 assert!(m.id.parse::<i64>().is_ok_and(|id| id > 0), "{:?}", m.id);
                 assert!((0..=253_402_300_799_000).contains(&m.created), "{}", m.created);
                 assert!(m.reactions.len() <= 50 && m.quoted.as_ref().is_none_or(|q| q.line.chars().count() <= 200 && !q.line.contains('\n')));
+                for a in &m.attachments {
+                    if let Attachment::Shared { id, preview: Some(p), mime, .. } = a {
+                        assert!(previewable(id, p), "{id:?} {p:?}");
+                        assert!(mime.as_deref().is_some_and(|m| m.to_ascii_lowercase().starts_with("image/")), "{mime:?}");
+                    }
+                }
+                if let Some(i) = m.quoted.as_ref().and_then(|q| q.image.as_ref()) {
+                    assert!(previewable(&i.file, &i.preview), "{:?}", i);
+                }
             }
         }
     }

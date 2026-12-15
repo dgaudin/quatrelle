@@ -17,7 +17,7 @@ use quatrelle_engine::ChatMembers;
 use quatrelle_engine::model::pim::teams::{ChatMessage, Quote, Sender, one_line, short_line};
 use serde_json::json;
 
-use super::{ConversationsUi, Pane, Service};
+use super::{ConversationsUi, Pane, Service, previews};
 use crate::theme;
 use crate::{Action, widgets};
 
@@ -63,28 +63,36 @@ pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64)
     (go, c.opening)
 }
 
-/// `m`'s quote, above its words, when it has one.
+/// `m`'s quote, above its words, when it has one. A quote of an image shows a small preview of it
+/// left of the name (`previews.rs`), its slot held while it comes.
 pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let Some(q) = &m.quoted else { return };
     let t = &p.t;
     let (name, line) = words(p, q);
-    let room = (width - 14.0).max(40.0);
+    let image = q.image.as_ref().filter(|_| !q.deleted).map(|i| i.file.as_str()).filter(|file| previews::has_slot(p, file));
+    let lead = if image.is_some() { previews::SMALL + 6.0 } else { 0.0 };
+    let room = (width - 14.0 - lead).max(40.0);
     let name_g = widgets::one_line(ui, &name, theme::bold(11.5), t.text, room);
     let guest = matches!(q.sender, Sender::Guest { .. }) && p.view.service == Service::Talk;
     let mark = guest.then(|| widgets::one_line(ui, tl!("Guest"), theme::regular(11.0), t.dim, 80.0));
     let line_g = widgets::one_line(ui, &line, theme::regular(12.5), t.dim, room);
     let head = name_g.size().x + mark.as_ref().map_or(0.0, |g| g.size().x + 6.0);
-    let size = vec2(head.max(line_g.size().x) + 14.0, name_g.size().y + line_g.size().y + 6.0);
+    let words_h = name_g.size().y + line_g.size().y + 6.0;
+    let size = vec2(lead + head.max(line_g.size().x) + 14.0, if image.is_some() { words_h.max(previews::SMALL + 6.0) } else { words_h });
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     widgets::named(ui, &resp, &line, true, None);
     let painter = ui.painter();
     painter.vline(rect.left() + 1.5, rect.y_range(), egui::Stroke::new(3.0, t.accent));
-    let at = rect.left_top() + vec2(10.0, 2.0);
+    let at = rect.left_top() + vec2(10.0 + lead, 2.0);
     painter.galley(at, name_g.clone(), t.text);
     if let Some(g) = mark {
         painter.galley(at + vec2(name_g.size().x + 6.0, 1.0), g, t.dim);
     }
     painter.galley(at + vec2(0.0, name_g.size().y + 1.0), line_g, t.dim);
+    if let Some(file) = image {
+        let slot = egui::Rect::from_min_size(rect.left_top() + vec2(10.0, 3.0), vec2(previews::SMALL, previews::SMALL));
+        previews::small(p, c, ui, file, slot, acts);
+    }
     ui.add_space(3.0);
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

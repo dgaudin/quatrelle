@@ -40,6 +40,7 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.joinCall",
     "talk.create",
     "talk.download",
+    "talk.preview",
     "talk.attach",
     "talk.mentionsFor",
     "talk.react",

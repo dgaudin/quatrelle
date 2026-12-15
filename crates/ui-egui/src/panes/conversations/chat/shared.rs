@@ -18,8 +18,9 @@ use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, is_bidi, one_
 use quatrelle_engine::{TeamsOpen, teams_open};
 use serde_json::json;
 
-use super::Pane;
 use super::parts::{openable, shown};
+use super::previews;
+use super::{ConversationsUi, Pane};
 use crate::conversations::TeamsAct;
 use crate::icons::{self, Icon};
 use crate::theme;
@@ -29,13 +30,22 @@ use crate::{Action, widgets};
 const MOST: usize = 20;
 
 /// The message's shared files, each a card.
-pub(super) fn cards(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
+pub(super) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
     for a in m.attachments.iter().filter(|a| matches!(a, Attachment::Shared { .. })).take(MOST) {
-        let Attachment::Shared { id, name, path, link, size, .. } = a else { continue };
+        let Attachment::Shared { id, name, path, link, size, preview, .. } = a else { continue };
         let line: String = one_line(name).chars().filter(|&c| !is_bidi(c)).collect();
         let on_server = path.as_deref().is_some_and(|p| !p.is_empty());
         let busy = p.s.talk_downloading(&m.id, id);
+        // An image of the user's own server: its preview above the card, and a click on it is
+        // "Open".
+        if let Some(shape) = preview
+            && previews::above(p, c, ui, id, *shape, acts)
+            && on_server
+            && !busy
+        {
+            acts.extend(p.view.service.act("download", json!({"message": m.id, "attachment": id})));
+        }
         ui.add_space(4.0);
         egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
             ui.set_max_width(width.min(340.0));

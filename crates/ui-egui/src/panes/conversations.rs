@@ -45,7 +45,7 @@ pub(crate) use new_chat::NEW;
 pub(crate) use new_chat::NewChat;
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};
 #[cfg(test)]
-pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, TeamsPictures, pixels};
+pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};

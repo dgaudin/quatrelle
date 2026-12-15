@@ -18,6 +18,7 @@ mod gestures;
 mod mentions;
 mod own;
 mod presence;
+mod previews;
 mod ringing;
 mod search;
 mod ticks;
@@ -352,6 +353,7 @@ fn shared(id: &str, name: &str, path: Option<&str>, link: Option<&str>) -> Attac
         link: link.map(str::to_string),
         size: Some(2048),
         mime: None,
+        preview: None,
     }
 }
 

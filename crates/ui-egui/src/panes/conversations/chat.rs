@@ -47,6 +47,7 @@ mod heights;
 mod hover;
 mod outgoing;
 mod parts;
+mod previews;
 mod quote;
 mod reactions;
 mod shared;
@@ -219,6 +220,8 @@ fn picture_params(p: &Picture) -> serde_json::Value {
         Picture::Hosted { chat, message, hosted } => json!({"kind": "hosted", "chat": chat, "message": message, "hosted": hosted}),
         Picture::Photo { user } => json!({"kind": "photo", "user": user}),
         Picture::Outside { url } => json!({"kind": "outside", "url": url}),
+        // A Talk preview is never asked for as a Teams picture, nor opened big.
+        Picture::Shared { file, .. } => json!({"kind": "shared", "file": file}),
     }
 }
 
@@ -704,7 +707,7 @@ fn bubble(
                 });
                 parts::pictures(p, c, ui, m, acts);
                 files::files(p, ui, m, width - 20.0, acts);
-                shared::cards(p, ui, m, width - 20.0, acts);
+                shared::cards(p, c, ui, m, width - 20.0, acts);
                 parts::cards(p, ui, m, acts);
             });
         });

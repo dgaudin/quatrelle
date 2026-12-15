@@ -18,11 +18,11 @@ use crate::icons::{self, Icon};
 use crate::theme;
 
 /// The largest a thumbnail is drawn.
-const THUMB: Vec2 = vec2(240.0, 180.0);
+pub(super) const THUMB: Vec2 = vec2(240.0, 180.0);
 /// A placeholder's size.
-const HELD: Vec2 = vec2(160.0, 100.0);
+pub(super) const HELD: Vec2 = vec2(160.0, 100.0);
 /// The narrowest a picture or its place is drawn, however narrow the bubble.
-const PICTURE_MIN: f32 = 40.0;
+pub(super) const PICTURE_MIN: f32 = 40.0;
 /// The most pictures from elsewhere drawn of a message.
 const OUTSIDE_MAX: usize = 20;
 /// The most messages remembered as having had their pictures asked for.
