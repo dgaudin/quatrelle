@@ -28,10 +28,10 @@ pub use quatrelle_model::ONLINE_ARCHIVE;
 /// token opens the whole mailbox, and the discovery at sign-in never sends it there either.
 pub(super) fn autodiscover_targets(server_url: &str, account_email: &str, address: &str, own: bool, bearer: bool) -> Vec<String> {
     let mut urls = Vec::new();
-    if let Ok(u) = http::Url::parse(server_url)
-        && let Some(origin) = server_url.len().checked_sub(u.path.len()).and_then(|end| server_url.get(..end))
-    {
-        urls.push(format!("{origin}/autodiscover/autodiscover.xml"));
+    // The origin as the address parser read it, never cut out of the text by length: a `?`
+    // straight after the host, a space escaped or a space before would cut the host short.
+    if let Ok(u) = http::Url::parse(server_url) {
+        urls.push(format!("{}/autodiscover/autodiscover.xml", u.origin()));
     }
     if !own {
         let mine = address_domain(account_email);

@@ -780,3 +780,16 @@ fn autodiscover_never_leaves_the_accounts_domain() {
     assert_eq!(bearer, vec![origin.clone(), "https://autodiscover.example.org/autodiscover/autodiscover.xml".to_string()]);
     assert_eq!(autodiscover_targets(server, "ana@example.org", "guid@example.org", true, true), vec![origin]);
 }
+
+/// The server's origin is its parsed host and port, never the address cut by a length: a path
+/// the parser lengthens (a query with no path, a space) doesn't cut the host's end off.
+#[test]
+fn autodiscover_asks_the_servers_whole_host() {
+    use super::shared::autodiscover_targets;
+    for server in
+        ["https://mail.example.com?x/EWS/Exchange.asmx", "https://mail.example.com/EWS/Ex change.asmx", " https://mail.example.com/EWS/Exchange.asmx"]
+    {
+        let targets = autodiscover_targets(server, "ana@example.com", "guid@example.com", true, false);
+        assert_eq!(targets, vec!["https://mail.example.com/autodiscover/autodiscover.xml".to_string()], "{server}");
+    }
+}
