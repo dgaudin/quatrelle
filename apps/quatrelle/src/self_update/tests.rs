@@ -74,6 +74,22 @@ fn an_appimage_changed_since_it_was_checked_isnt_put_in_place() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A release whose installer came unlike its checksums isn't downloaded again by the hourly
+/// check in this run (each try was up to two downloads); Download asked for by hand tries again.
+#[test]
+fn a_release_unlike_its_checksums_isnt_downloaded_again_by_the_hour() {
+    let mut kept = Vec::new();
+    remember_mismatch(&mut kept, "v1.10.0");
+    assert!(passed_over(&kept, "v1.10.0", false), "the hourly check passes it over");
+    assert!(!passed_over(&kept, "v1.10.0", true), "asked for by hand: tried again");
+    assert!(!passed_over(&kept, "v1.10.1", false), "a newer one is downloaded");
+    for n in 0..40 {
+        remember_mismatch(&mut kept, &format!("v2.0.{n}"));
+    }
+    remember_mismatch(&mut kept, "v2.0.39");
+    assert!(kept.len() <= 16 && passed_over(&kept, "v2.0.39", false) && !passed_over(&kept, "v1.10.0", false), "{kept:?}");
+}
+
 #[test]
 fn checks_spread_around_the_hour() {
     let waits: Vec<u64> = [0, 1, 599, 600, 1200, u64::MAX].iter().map(|s| next_wait(*s).as_secs()).collect();

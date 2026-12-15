@@ -278,6 +278,10 @@ struct Shared {
     now: AtomicBool,
     /// Why the update asked for couldn't be had, until the window takes it.
     failed: Mutex<Option<String>>,
+    /// The releases whose installer came twice unlike their checksums: not downloaded again by
+    /// the hourly check in this run (each time was up to two downloads of the installer).
+    /// File › About's Download still tries.
+    mismatched: Mutex<Vec<String>>,
     /// How the install started as Quatrelle last closed ended, until the window takes it.
     outcome: Mutex<Option<UpdateOutcome>>,
 }
@@ -510,6 +514,9 @@ impl Updater {
             }
         };
         let Some(release) = pick(&current_version(), build_sha, &releases) else { return Ok(()) };
+        if passed_over(&self.shared.mismatched.lock().unwrap_or_else(PoisonError::into_inner), &release.tag, asked) {
+            return Ok(());
+        }
         if just_installed(&self.data, &release.tag, now(), &self.build()) {
             return Ok(());
         }
@@ -556,6 +563,9 @@ impl Updater {
             // Quatrelle is closing: carried on from next time.
             Ok(None) => Ok(()),
             Err(e) => {
+                if matches!(&e, quatrelle_net::NetError::Protocol(m) if m == updates::NOT_ITS_SUM) {
+                    remember_mismatch(&mut self.shared.mismatched.lock().unwrap_or_else(PoisonError::into_inner), &release.tag);
+                }
                 // Whatever was ready before still is.
                 self.set_status(if matches!(ready, Status::Ready { .. }) { ready } else { Status::Waiting });
                 Err(e.to_string())
@@ -659,6 +669,23 @@ fn seed() -> u64 {
 fn next_wait(seed: u64) -> Duration {
     let spread = seed % (2 * JITTER_SECS + 1);
     Duration::from_secs((EVERY.as_secs() + spread).saturating_sub(JITTER_SECS))
+}
+
+/// Most releases remembered as unlike their checksums in one run.
+const MISMATCHED_KEPT: usize = 16;
+
+/// Whether the hourly check passes over `tag`: its installer came unlike its checksums in this
+/// run. Asked for by hand, it is tried again.
+fn passed_over(mismatched: &[String], tag: &str, asked: bool) -> bool {
+    !asked && mismatched.iter().any(|t| t == tag)
+}
+
+/// Remember `tag` as unlike its checksums, the oldest let go past [`MISMATCHED_KEPT`].
+fn remember_mismatch(mismatched: &mut Vec<String>, tag: &str) {
+    mismatched.retain(|t| t != tag);
+    mismatched.push(tag.to_string());
+    let over = mismatched.len().saturating_sub(MISMATCHED_KEPT);
+    mismatched.drain(..over);
 }
 
 /// The wait after `failed` checks in a row failed: [`RETRY`], doubling, at most [`EVERY`].

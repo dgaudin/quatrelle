@@ -23,8 +23,14 @@ use super::{MAX_INSTALLER, ours};
 use crate::http::{Request, get_into};
 use crate::{NetError, Result};
 
+/// Why a download fetched twice from the start is given up: it isn't what the release's sums say.
+pub const NOT_ITS_SUM: &str = "the download doesn't match the release's checksum, so it isn't installed";
+
 /// Tries in a row that get nowhere before the download waits for a later check.
 const MAX_FRUITLESS: u32 = 5;
+/// Most requests one download makes, however each goes: a server that sends a byte at a time is
+/// given up on (the next check carries on from what came).
+const MAX_ATTEMPTS: u32 = 50;
 
 /// How a download is going, for whoever shows it.
 #[derive(Debug, Default)]
@@ -115,7 +121,7 @@ fn fetch_to(url: &str, dest: &Path, size: u64, expected: &str, progress: &Progre
         }
         let _ = std::fs::remove_file(&part);
         if again {
-            return Err(NetError::Protocol("the download doesn't match the release's checksum, so it isn't installed".into()));
+            return Err(NetError::Protocol(NOT_ITS_SUM.into()));
         }
         log::warn!("updates: {url} didn't match its checksum; downloading it again from the start");
         again = true;
@@ -123,9 +129,11 @@ fn fetch_to(url: &str, dest: &Path, size: u64, expected: &str, progress: &Progre
 }
 
 /// Fill `part` from where it is: true when it's whole (the checksum still to decide), false when
-/// stopped. Tries again while tries make progress, waiting longer each time one doesn't.
+/// stopped. Tries again while tries make progress, waiting longer each time one doesn't, at most
+/// [`MAX_ATTEMPTS`] requests in all; more than the file holds ends it.
 fn resume(url: &str, part: &Path, size: u64, progress: &Progress, stop: &AtomicBool, pause: Duration) -> Result<bool> {
     let mut fruitless = 0u32;
+    let mut attempts = 0u32;
     loop {
         if stop.load(Ordering::Relaxed) {
             return Ok(false);
@@ -135,9 +143,15 @@ fn resume(url: &str, part: &Path, size: u64, progress: &Progress, stop: &AtomicB
         if size > 0 && have == size {
             return Ok(true);
         }
+        // More than the file holds came: what the server sends isn't the file. Asked again from the
+        // start, it was counted as progress every time.
         if size > 0 && have > size {
             std::fs::remove_file(part)?;
-            continue;
+            return Err(NetError::Protocol("the server sent more than the installer holds".into()));
+        }
+        attempts += 1;
+        if attempts > MAX_ATTEMPTS {
+            return Err(NetError::Protocol(format!("the installer didn't come whole in {MAX_ATTEMPTS} requests; carried on at the next check")));
         }
         let error = match attempt(url, part, have, size, progress, stop) {
             Ok(()) => return Ok(true),
@@ -408,6 +422,42 @@ mod tests {
         // Not on Quatrelle's own releases page: refused before anything is fetched.
         let elsewhere = Release { download: "https://evil.example/quatrelle.msi".into(), size: 10, ..Default::default() };
         assert!(download_installer(&elsewhere, &expected, &dir, &progress, &stop).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A server that sends more than the file holds each time is given up on at once, not asked
+    /// again from the start each time (each try counted as progress); one that sends a byte at a
+    /// time is given up on after a bounded number of requests.
+    #[test]
+    fn a_server_that_sends_too_much_or_too_little_is_given_up_on() {
+        let (progress, stop) = (Progress::default(), AtomicBool::new(false));
+        let dir = scratch("too-much");
+        let too_much = b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-9/10\r\nConnection: close\r\n\r\n0123456789012345678901234567890123456789".to_vec();
+        let (base, h) = serve(vec![too_much; 40]);
+        let dest = dir.join("a.msi");
+        std::fs::write(part_path(&dest, 10), b"0123").unwrap();
+        let body = b"0123456789".to_vec();
+        assert!(fetch_to(&format!("{base}/a.msi"), &dest, 10, &sum(&body), &progress, &stop, Duration::ZERO).is_err());
+        assert!(!part_path(&dest, 10).exists(), "what is too much goes");
+        let asked = h.join().unwrap().len();
+        assert!(asked <= 2, "asked {asked} times");
+
+        // A byte at a time: 120 requests for 120 bytes, each one progress.
+        let body: Vec<u8> = (0..120u8).collect();
+        let drip: Vec<Vec<u8>> = (0..120usize)
+            .map(|i| {
+                let mut r = format!("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {i}-{i}/120\r\nContent-Length: 1\r\n\r\n").into_bytes();
+                r.push(body[i]);
+                r
+            })
+            .collect();
+        let (base, h) = serve(drip);
+        let dest = dir.join("b.msi");
+        std::fs::write(part_path(&dest, 120), b"").unwrap();
+        let got = fetch_to(&format!("{base}/b.msi"), &dest, 120, &sum(&body), &progress, &stop, Duration::ZERO);
+        let asked = h.join().unwrap().len();
+        assert!(got.is_err() && asked <= MAX_ATTEMPTS as usize, "asked {asked} times: {got:?}");
+        assert!(part_path(&dest, 120).exists(), "what came is kept, for the next check to carry on from");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
