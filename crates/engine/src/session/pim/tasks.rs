@@ -74,6 +74,9 @@ pub struct TaskChange {
     pub message: Option<String>,
 }
 
+/// Why a To Do task's Private, or a % Complete between 0 and 100, can't be set.
+pub const TODO_DOESNT_KEEP: &str = "Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100";
+
 /// Most tasks an account keeps, most characters in a subject and in the notes.
 const MAX_TASKS: usize = 10_000;
 const MAX_SUBJECT: usize = 255;
@@ -138,6 +141,15 @@ impl Session {
         self.account(account).is_some() && !self.tasks_sync(account)
     }
 
+    /// Whether task `uid` is on Microsoft To Do (a Microsoft 365 account's, in a list that isn't
+    /// kept on this computer): To Do keeps neither Private nor how far along it is, but done or
+    /// not ([`TODO_DOESNT_KEEP`]), so the window doesn't offer them.
+    pub fn task_on_to_do(&self, uid: &str) -> bool {
+        self.task_ref(uid).is_some_and(|t| {
+            matches!(self.task_list_server(t.account), Some(TaskListServer::Graph)) && !quatrelle_model::pim::is_local_task_list(t.list)
+        })
+    }
+
     /// A new task in `list` of `account` (empty: the account's own); returns its uid.
     pub fn create_task(&mut self, account: Option<&str>, list: &str, change: TaskChange) -> CmdResult {
         if change.subject.as_deref().is_none_or(|s| s.trim().is_empty()) {
@@ -174,9 +186,15 @@ impl Session {
         }
         let account = self.task_account(uid)?;
         let remote = self.tasks_sync(&account);
+        let to_do = self.task_on_to_do(uid);
         let (now, today) = (self.clock.now, quatrelle_model::dates::today(&self.clock));
         let p = self.pim_mut(&account);
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
+        // What To Do doesn't keep: taken, the next read undid it without a word. (It reads a
+        // task completed as 100 %, any other as 0 %: those two are kept.)
+        if to_do && (change.private.is_some_and(|on| on != t.task.private) || change.percent.is_some_and(|n| n != t.task.percent && !matches!(n, 0 | 100))) {
+            return Err(CmdError::Disabled(TODO_DOESNT_KEEP.into()));
+        }
         // A field the read cut (a To Do task read past its bound) isn't editable here: the write
         // would send the server the truncated copy. The other fields stay editable.
         if t.cut.notes && change.notes.is_some() {

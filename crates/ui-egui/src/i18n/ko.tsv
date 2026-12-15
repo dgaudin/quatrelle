@@ -3840,6 +3840,8 @@ kind	Home	집
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	Microsoft To Do에서 목록은 다음 동기화 시 작업과 함께 삭제됩니다.
 	This task will be deleted here and on Microsoft To Do.	이 작업은 여기와 Microsoft To Do에서 삭제됩니다.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	이 작업은 전체가 읽히지 않았습니다(파일, 단계, 링크 또는 잘린 필드): Microsoft To Do에서 이동하세요
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do는 '비공개'도, 0이나 100이 아닌 '완료율'도 보관하지 않습니다
+	a Microsoft To Do task moves only to another of the account's To Do lists	Microsoft To Do 작업은 계정의 다른 To Do 목록으로만 이동할 수 있습니다
 	cut on read, too long to edit here: edit it in Microsoft To Do	읽을 때 잘렸으며 여기서 편집하기에 너무 깁니다: Microsoft To Do에서 편집하세요
 	Another conversation was opened while the files were being picked: they weren't shared.	파일을 고르는 동안 다른 대화가 열려 파일을 공유하지 않았습니다.
 	this message isn't a draft	이 메시지는 임시 보관 메시지가 아닙니다

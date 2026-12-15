@@ -3841,6 +3841,8 @@ kind	Home	Domicile
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	Sur Microsoft To Do, la liste est supprimée à la prochaine synchronisation, avec ses tâches.
 	This task will be deleted here and on Microsoft To Do.	Cette tâche sera supprimée ici et sur Microsoft To Do.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	cette tâche n'a pas été lue en entier (fichiers, étapes, liens ou un champ tronqué) : déplacez-la dans Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do ne garde ni « Privé » ni un « % achevé » autre que 0 ou 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	une tâche de Microsoft To Do ne se déplace que vers une autre liste To Do du compte
 	cut on read, too long to edit here: edit it in Microsoft To Do	tronqué à la lecture, trop long à modifier ici : modifiez-le dans Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	Une autre conversation a été ouverte pendant le choix des fichiers : ils n'ont pas été partagés.
 	this message isn't a draft	ce message n'est pas un brouillon

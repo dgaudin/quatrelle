@@ -3841,6 +3841,8 @@ kind	Home	Particular
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	En Microsoft To Do la lista se elimina en la próxima sincronización, con sus tareas.
 	This task will be deleted here and on Microsoft To Do.	Esta tarea se eliminará aquí y en Microsoft To Do.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	esta tarea no se leyó entera (archivos, pasos, vínculos o un campo cortado): muévela en Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do no guarda ni Privado ni un % completado distinto de 0 o 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	una tarea de Microsoft To Do solo se mueve a otra de las listas de To Do de la cuenta
 	cut on read, too long to edit here: edit it in Microsoft To Do	cortado al leer, demasiado largo para editarlo aquí: edítalo en Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	Se abrió otra conversación mientras se elegían los archivos: no se compartieron.
 	this message isn't a draft	este mensaje no es un borrador

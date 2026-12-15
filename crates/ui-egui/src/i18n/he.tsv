@@ -3838,6 +3838,8 @@ kind	Home	בית
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	ב-Microsoft To Do הרשימה נמחקת בסנכרון הבא, עם המשימות שבה.
 	This task will be deleted here and on Microsoft To Do.	משימה זו תימחק כאן וב-Microsoft To Do.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	המשימה לא נקראה במלואה (קבצים, שלבים, קישורים או שדה שנחתך): העבר אותה ב-Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do אינו שומר לא את 'פרטי' ולא '% הושלם' שאינו 0 או 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	משימה של Microsoft To Do עוברת רק לרשימת To Do אחרת של החשבון
 	cut on read, too long to edit here: edit it in Microsoft To Do	נחתך בקריאה, ארוך מדי לעריכה כאן: ערוך אותו ב-Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	שיחה אחרת נפתחה בזמן בחירת הקבצים: הם לא שותפו.
 	this message isn't a draft	הודעה זו אינה טיוטה

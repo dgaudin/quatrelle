@@ -407,3 +407,43 @@ fn a_move_refused_for_a_cut_task_is_dropped_from_the_queue() {
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
     assert!(s.pim[&id].task_moves.is_empty(), "the refused move isn't asked again at every sync");
 }
+
+/// Microsoft To Do keeps neither Private nor how far along a task is (it reads 100 % for a task
+/// completed, 0 % for any other): a change of either is refused (taken, it was undone by the next
+/// read without a word), but to 0 or 100 %; and a To Do task never moves to a list kept on this
+/// computer (it stayed on the server in its old list). A task of a list kept here keeps both.
+#[test]
+fn what_to_do_doesnt_keep_is_refused() {
+    let (mut s, id) = graph_account("todo-not-kept");
+    to_do_read(&mut s, &id);
+    let p = s.pim_mut(&id);
+    p.task_lists.push(TaskListInfo { id: "local:1".into(), name: "Here".into(), ..Default::default() });
+    p.tasks.push(StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        list: format!("{TODO_TASK_LIST}TL1"),
+        task: Task { uid: "todo-1".into(), subject: "On To Do".into(), ..Default::default() },
+        dirty: false,
+        ..Default::default()
+    });
+    p.tasks.push(StoredTask {
+        list: "local:1".into(),
+        task: Task { uid: "local-1".into(), subject: "Kept here".into(), ..Default::default() },
+        ..Default::default()
+    });
+    for change in [json!({"uid": "todo-1", "private": true}), json!({"uid": "todo-1", "percent": 50})] {
+        let err = s.run("task.update", &change).unwrap_err();
+        assert!(matches!(err, CmdError::Disabled(_)), "{change}: {err}");
+    }
+    assert!(!s.pim[&id].tasks.iter().any(|t| t.task.uid == "todo-1" && t.dirty), "nothing to send");
+    // What To Do keeps still changes, and a value left as it is isn't a change.
+    s.run("task.update", &json!({"uid": "todo-1", "status": "Completed", "private": false})).unwrap();
+    s.run("task.update", &json!({"uid": "todo-1", "percent": 0})).unwrap();
+    let here = s.task_lists().iter().find(|l| l.name == "Here").unwrap().id.clone();
+    assert!(s.task_move_refused("todo-1", &here).is_some(), "To Do to a list kept here");
+    assert!(s.run("task.move", &json!({"uid": "todo-1", "list": here})).is_err());
+    assert!(s.pim[&id].task_moves.is_empty(), "no move waits for the server");
+    s.run("task.update", &json!({"uid": "local-1", "private": true, "percent": 50})).unwrap();
+    let local = s.pim[&id].tasks.iter().find(|t| t.task.uid == "local-1").unwrap();
+    assert!(local.task.private && local.task.percent == 50);
+}

@@ -257,9 +257,12 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
                 }
             });
             ui.end_row();
+            // Microsoft To Do keeps neither Private nor how far along a task is, but done or not:
+            // only 0 and 100 % are offered there.
+            let to_do = s.task_on_to_do(&task.uid);
             ui.label(RichText::new(tl!("% Complete")).color(t.dim));
             egui::ComboBox::from_id_salt(("task-percent", &task.uid)).width(190.0).selected_text(format!("{} %", task.percent)).show_ui(ui, |ui| {
-                for p in PERCENTS {
+                for p in PERCENTS.into_iter().filter(|p| !to_do || matches!(p, 0 | 100)) {
                     if ui.selectable_label(task.percent == p, format!("{p} %")).clicked() && task.percent != p {
                         update(acts, json!({"percent": p}));
                     }
@@ -280,7 +283,7 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
             ui.end_row();
             ui.label(RichText::new(tl!("Private")).color(t.dim));
             let mut private = task.private;
-            if ui.checkbox(&mut private, "").changed() {
+            if ui.add_enabled(!to_do, egui::Checkbox::new(&mut private, "")).on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP)).changed() {
                 update(acts, json!({"private": private}));
             }
             ui.end_row();

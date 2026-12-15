@@ -39,6 +39,11 @@ impl Session {
         if account != t.account && kept && self.tasks_sync(t.account) {
             return Some("an Exchange task moves only to another of its mailbox's lists: elsewhere, how it repeats and its files would be lost");
         }
+        // A To Do task stays on To Do: moved to a list kept on this computer, it stayed on the
+        // server in its old list as well.
+        if account == t.account && self.task_on_to_do(uid) && quatrelle_model::pim::is_local_task_list(list.list.as_deref().unwrap_or_default()) {
+            return Some("a Microsoft To Do task moves only to another of the account's To Do lists");
+        }
         // A To Do task that wasn't read whole (attachments, steps, links, or a field cut on
         // read) can't be copied on a move: the server's copy would lose what Quatrelle doesn't
         // read of it. Move it in Microsoft To Do.

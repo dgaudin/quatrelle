@@ -3849,6 +3849,8 @@ kind	Home	住宅
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	在 Microsoft To Do 中，列表会在下次同步时连同其中的任务一起删除。
 	This task will be deleted here and on Microsoft To Do.	此任务将在这里和 Microsoft To Do 中被删除。
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	此任务未完整读取（文件、步骤、链接或被截断的字段）：请在 Microsoft To Do 中移动它
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do 既不保存“私密”，也不保存 0 或 100 以外的“完成率”
+	a Microsoft To Do task moves only to another of the account's To Do lists	Microsoft To Do 任务只能移到该帐户的另一个 To Do 列表
 	cut on read, too long to edit here: edit it in Microsoft To Do	读取时被截断，在此编辑太长：请在 Microsoft To Do 中编辑
 	Another conversation was opened while the files were being picked: they weren't shared.	选择文件时打开了另一个会话：文件未共享。
 	this message isn't a draft	此邮件不是草稿

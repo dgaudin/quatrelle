@@ -226,6 +226,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());
     out.insert(quatrelle_engine::STILL_DOWNLOADING.to_string());
     out.insert(quatrelle_engine::TASK_MESSAGE_GONE.to_string());
+    // Why a Microsoft To Do task's Private and % Complete are greyed.
+    out.insert(quatrelle_engine::TODO_DOESNT_KEEP.to_string());
     out.insert(quatrelle_engine::model::organize::ACROSS_ON_SERVER.to_string());
     out.insert(quatrelle_engine::model::organize::RULE_ACROSS_NOT_YET.to_string());
     // The keychain's refusal, as the network layer puts it before what the system said.

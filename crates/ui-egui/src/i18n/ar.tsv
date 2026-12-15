@@ -3846,6 +3846,8 @@ kind	Home	المنزل
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	في Microsoft To Do، تُحذف القائمة عند المزامنة التالية، مع مهامها.
 	This task will be deleted here and on Microsoft To Do.	ستُحذف هذه المهمة هنا وفي Microsoft To Do.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	لم تُقرأ هذه المهمة بالكامل (مرفقات أو خطوات أو روابط أو حقل مقطوع): انقلها في Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	لا يحتفظ Microsoft To Do بـ «خاص» ولا بـ «% مكتمل» غير 0 أو 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	لا تُنقل مهمة Microsoft To Do إلا إلى قائمة أخرى من قوائم To Do الخاصة بالحساب
 	cut on read, too long to edit here: edit it in Microsoft To Do	مقطوع عند القراءة، طويل جدًا للتحرير هنا: حرّره في Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	فُتحت محادثة أخرى أثناء اختيار الملفات: لم تتم مشاركتها.
 	this message isn't a draft	هذه الرسالة ليست مسودة

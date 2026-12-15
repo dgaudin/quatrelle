@@ -3842,6 +3842,8 @@ kind	Home	Домашний
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	В Microsoft To Do список удаляется при следующей синхронизации вместе с его задачами.
 	This task will be deleted here and on Microsoft To Do.	Эта задача будет удалена здесь и в Microsoft To Do.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	эта задача прочитана не полностью (файлы, шаги, ссылки или усечённое поле): переместите её в Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do не хранит ни «Частное», ни «% завершения», кроме 0 и 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	задачу Microsoft To Do можно переместить только в другой список To Do этой учётной записи
 	cut on read, too long to edit here: edit it in Microsoft To Do	при чтении усечено, слишком длинное, чтобы править здесь: измените в Microsoft To Do
 	Another conversation was opened while the files were being picked: they weren't shared.	Пока выбирались файлы, была открыта другая беседа: файлы не отправлены.
 	this message isn't a draft	это сообщение не черновик

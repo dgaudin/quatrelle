@@ -332,8 +332,11 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&TodoRef>, a
     let why = |r: egui::Response| if matches!(picked, Some(TodoRef::Mail(_))) { r.on_disabled_hover_text(tl!(FOR_TASKS)) } else { r };
     widgets::small_stack(ui, |ui| {
         let private = task.is_some_and(|x| x.task.private);
-        let r = ui.add_enabled_ui(task.is_some(), |ui| widgets::small_toggle(ui, Icon::Lock, "Private", t, private)).inner;
-        if why(r).clicked()
+        // Microsoft To Do doesn't keep it.
+        let to_do = task.is_some_and(|x| s.task_on_to_do(&x.task.uid));
+        let r = ui.add_enabled_ui(task.is_some() && !to_do, |ui| widgets::small_toggle(ui, Icon::Lock, "Private", t, private)).inner;
+        let r = if to_do { r.on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP)) } else { why(r) };
+        if r.clicked()
             && let Some(x) = task
         {
             acts.push(Action::Run("task.update", json!({"uid": x.task.uid, "private": !private})));

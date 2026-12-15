@@ -3837,6 +3837,8 @@ kind	Home	Privat
 	On Microsoft To Do the list is deleted at the next sync, with its tasks.	In Microsoft To Do wird die Liste bei der nächsten Synchronisierung gelöscht, samt ihrer Aufgaben.
 	This task will be deleted here and on Microsoft To Do.	Diese Aufgabe wird hier und in Microsoft To Do gelöscht.
 	this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do	diese Aufgabe wurde nicht vollständig gelesen (Dateien, Schritte, Links oder ein abgeschnittenes Feld): verschieben Sie sie in Microsoft To Do
+	Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100	Microsoft To Do speichert weder „Privat“ noch ein „% erledigt“ außer 0 oder 100
+	a Microsoft To Do task moves only to another of the account's To Do lists	eine Aufgabe aus Microsoft To Do lässt sich nur in eine andere To-Do-Liste des Kontos verschieben
 	cut on read, too long to edit here: edit it in Microsoft To Do	beim Lesen abgeschnitten, hier zu lang zum Bearbeiten: in Microsoft To Do bearbeiten
 	Another conversation was opened while the files were being picked: they weren't shared.	Während der Dateiauswahl wurde eine andere Unterhaltung geöffnet: Die Dateien wurden nicht geteilt.
 	this message isn't a draft	diese Nachricht ist kein Entwurf
