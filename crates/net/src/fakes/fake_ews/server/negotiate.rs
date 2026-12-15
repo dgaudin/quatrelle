@@ -196,7 +196,15 @@ fn principal(name_type: u8, parts: &[String]) -> Result<PrincipalName, String> {
 /// or the refusal.
 pub fn accept(k: &KerberosOnly, token: &[u8]) -> Result<Vec<u8>, String> {
     k.seen.lock().unwrap().tokens.push(crate::imap::base64(token));
-    let once = k.refuse_tokens.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok();
+    // A compare-and-swap loop: `fetch_update` is deprecated in newer toolchains.
+    let mut left = k.refuse_tokens.load(Ordering::SeqCst);
+    let once = loop {
+        let Some(less) = left.checked_sub(1) else { break false };
+        match k.refuse_tokens.compare_exchange_weak(left, less, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => break true,
+            Err(now) => left = now,
+        }
+    };
     if k.refuse_ticket || once {
         k.seen.lock().unwrap().refused += 1;
         return Err("the server refuses the ticket".to_string());
