@@ -364,6 +364,8 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
     }
     lists::after_sync(p, sync);
     let tasks = &p.tasks;
-    p.task_moves.retain(|href, there| tasks.iter().any(|t| t.href == *href && t.list != *there));
+    // A task the read cut or didn't read whole is never moved on the server (the sync said so
+    // once): the move is dropped, not asked again, and told again, at every sync.
+    p.task_moves.retain(|href, there| tasks.iter().any(|t| t.href == *href && t.list != *there && t.cut.is_empty()));
     buried.len()
 }

@@ -378,3 +378,32 @@ fn a_change_marks_every_field_it_moved() {
     let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "t-1").unwrap();
     assert!(t.changed & CH_STATUS != 0, "the status goes with the percent: {:x}", t.changed);
 }
+
+/// A move the server can't make because the task wasn't read whole is told once, then dropped
+/// from the queue: left there it made the same error at every sync.
+#[test]
+fn a_move_refused_for_a_cut_task_is_dropped_from_the_queue() {
+    use quatrelle_model::pim::tasks::TaskCut;
+    let (mut s, id) = graph_account("todo-move-cut-dropped");
+    to_do_read(&mut s, &id);
+    let there = format!("{TODO_TASK_LIST}TL1");
+    let p = s.pim_mut(&id);
+    p.tasks.push(StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        list: String::new(),
+        task: Task { uid: "cut-1".into(), subject: "With a file".into(), ..Default::default() },
+        dirty: true,
+        cut: TaskCut { unreadable: true, ..Default::default() },
+        ..Default::default()
+    });
+    p.task_moves.insert("graph-task:TL1/T1".into(), there);
+    let sync = DavSync {
+        caldav_home: Some("graph".into()),
+        errors: vec!["With a file: not moved: the read cut it or didn't read all of it".into()],
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    assert!(s.pim[&id].task_moves.is_empty(), "the refused move isn't asked again at every sync");
+}
