@@ -77,3 +77,54 @@ fn switching_to_another_signature_switches_its_picture() {
     assert_eq!(shown(&s), (second.clone(), png_b));
     done(s);
 }
+
+/// A signature made in the editor, with a logo, put in with Insert › Signature: its text named
+/// the logo by the account's `cid:` while the picture went in under the message's own, so the
+/// window didn't draw it and the message went without it (unless a stray copy under the
+/// account's `cid:` happened to be there). Put in where the signature already stood, or again,
+/// the logo is there once: a copy no text shows isn't carried (it counts in the message's size).
+#[test]
+fn a_signature_of_the_editor_put_in_keeps_its_picture() {
+    let logo = json!({"cid": "logo@mc", "name": "logo.gif", "mime": "image/gif", "data": [71, 73, 70, 56, 57, 97]});
+    let html = "<p><img src=\"cid:logo@mc\"></p><p><b>Riley MORENO</b></p>";
+    let set = |s: &mut Session, new_messages: bool| {
+        s.run("account.setSignature", &json!({"account": "sample", "signature": "x", "html": html, "pictures": [logo], "newMessages": new_messages}))
+            .unwrap();
+    };
+    let named_and_kept = |s: &Session, case: &str| {
+        let c = s.compose.as_ref().unwrap();
+        let named = quatrelle_mime::rich::pictures(&c.body, &c.styles);
+        let kept: Vec<&String> = c.inline.iter().map(|p| &p.cid).collect();
+        assert_eq!(named.len(), 1, "{case}: {named:?}");
+        assert!(kept.contains(&&named[0]), "{case}: named {named:?}, kept {kept:?}");
+        assert_eq!(kept.len(), 1, "{case}: one copy, {kept:?}");
+        let (_, html, pictures) = c.bodies();
+        assert!(html.unwrap_or_default().contains(&format!("cid:{}", named[0])), "{case}");
+        assert_eq!(pictures.len(), 1, "{case}: it goes with the message");
+    };
+    // Made while the message was being written, then put in.
+    let mut s = sample_session("signature-editor-picture-later");
+    s.run("mail.new", &json!({})).unwrap();
+    set(&mut s, false);
+    s.run("compose.insertSignature", &json!({})).unwrap();
+    named_and_kept(&s, "made later");
+    s.run("compose.insertSignature", &json!({})).unwrap();
+    named_and_kept(&s, "made later, put in again");
+    done(s);
+    // Not added to new messages, put in; added to them, put in where it stands.
+    for new_messages in [false, true] {
+        let mut s = sample_session(&format!("signature-editor-picture-{new_messages}"));
+        set(&mut s, new_messages);
+        s.run("mail.new", &json!({})).unwrap();
+        if new_messages {
+            named_and_kept(&s, "added to a new message");
+        } else {
+            assert!(s.compose.as_ref().unwrap().inline.is_empty(), "nothing carried for a signature not there");
+        }
+        s.run("compose.insertSignature", &json!({})).unwrap();
+        named_and_kept(&s, &format!("added to new messages: {new_messages}"));
+        s.run("compose.insertSignature", &json!({})).unwrap();
+        named_and_kept(&s, &format!("added to new messages: {new_messages}, put in again"));
+        done(s);
+    }
+}

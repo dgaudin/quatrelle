@@ -521,6 +521,8 @@ pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
     let salt = s.random();
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     let old = c.body.clone();
+    // The pictures the text showed before: those of the signature taken out go below.
+    let shown_before = quatrelle_mime::rich::pictures(&old, &c.styles);
     // The signature put in before, still there as it was, is replaced (as choosing a signature
     // in Outlook replaces the one there); otherwise it goes in at the cursor.
     let there = if c.signature.is_empty() { None } else { old.rfind(&c.signature).map(|b| (b, b + c.signature.len())) };
@@ -556,30 +558,42 @@ pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
         tag = format!("{:012x}", salt ^ 0xFFFF_FFFF_FFFF);
     }
     let mut html = html;
+    let mut rich = rich;
     let mut pictures = pictures;
+    let mut renamed: Vec<(String, String)> = Vec::new();
     for p in pictures.iter_mut() {
         let eff = quatrelle_mime::rich::message_signature_cid(&p.cid, &tag);
         if eff != p.cid {
             if let Some(h) = html.as_mut() {
                 *h = h.replace(&format!("cid:{}", p.cid), &format!("cid:{eff}"));
             }
-            p.cid = eff;
+            renamed.push((std::mem::replace(&mut p.cid, eff.clone()), eff));
         }
     }
-    // The pictures of the signature taken out go (those the text still shows stay).
+    // One made in the editor names its pictures in its styles: renamed there too, or its text
+    // would show a picture the message doesn't carry.
+    for st in rich.1.palette.iter_mut() {
+        if let Some(cid) = st.picture.as_mut()
+            && let Some((_, eff)) = renamed.iter().find(|(was, _)| was == cid)
+        {
+            *cid = eff.clone();
+        }
+    }
     let old_html = std::mem::take(&mut c.signature_html);
-    let shown = quatrelle_mime::rich::pictures(&c.body, &c.styles);
-    let new_html = html.clone().unwrap_or_default();
-    c.inline.retain(|p| {
-        let cid = format!("cid:{}\"", p.cid);
-        !old_html.contains(&cid) || new_html.contains(&cid) || shown.contains(&p.cid)
-    });
     c.signature_tag = tag;
     match html {
         Some(html) => c.signature_html = html,
         None => crate::session::style_signature(c, &rich, dashes),
     }
     crate::session::add_pictures(c, pictures);
+    // The pictures of the signature taken out go, named by its HTML or by its styles (those
+    // the text, styled anew, still shows stay).
+    let shown = quatrelle_mime::rich::pictures(&c.body, &c.styles);
+    c.inline.retain(|p| {
+        let cid = format!("cid:{}\"", p.cid);
+        let was_there = old_html.contains(&cid) || shown_before.contains(&p.cid);
+        !was_there || c.signature_html.contains(&cid) || shown.contains(&p.cid)
+    });
     Ok(json!({"inserted": at, "end": end}))
 }
 

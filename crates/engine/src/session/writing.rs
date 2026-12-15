@@ -149,7 +149,10 @@ impl Session {
             } else {
                 style_signature(c, &sig, dashes);
             }
-            add_pictures(c, pictures);
+            // Its pictures go with it: a message started without it doesn't carry them.
+            if !c.signature.is_empty() {
+                add_pictures(c, pictures);
+            }
         }
     }
 
