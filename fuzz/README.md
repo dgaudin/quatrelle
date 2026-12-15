@@ -91,4 +91,5 @@ file as damaged, the right answer for a damaged file: that target aborts only on
 Quatrelle's own code, and a panic in the reader (built from the fixed copy pinned in
 `[patch.crates-io]`) is not one. Its seeds are the patches' starting point and a whole file whose
 first attachment holds a message and whose second is a zero-byte file (as `pst/tests/reader.rs`
-makes it), so the reader's paths for those are fuzzed too.
+makes it), so the reader's paths for those are fuzzed too, and one whose multi-valued property
+counts more values than it holds (`multi-value-count`, as `pst/tests/seeds.rs` makes it).

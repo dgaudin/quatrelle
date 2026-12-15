@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::path::PathBuf;
 
-use outlook_pst::{UnicodePstFile as Writer, UnicodePstMessage};
+use outlook_pst::{UnicodePstFile as Writer, UnicodePstMessage, UnicodePstProperty, UnicodePstPropertyKey, UnicodePstValue};
 
 use super::*;
 
@@ -63,6 +63,85 @@ fn the_pst_seeds_import_without_a_panic() {
         let _ = import(&path, &Store::memory(), "d1", &mut |_| {});
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// CRC-32 as a data file keeps it: the table's polynomial, from 0, nothing XORed after.
+fn pst_crc(data: &[u8]) -> u32 {
+    data.iter().fold(0, |crc, b| (0..8).fold(crc ^ u32::from(*b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 }))
+}
+
+/// A data file with two messages in its Inbox, one of which has a multi-valued property whose
+/// count says four billion GUIDs in a value of 32 bytes: its count patched to `FF FF FF FF` and
+/// its type to `PtypMultipleGuid`, the blocks' CRCs made again.
+fn a_count_past_its_value() -> Vec<u8> {
+    const MARK: &[u8] = b"multi-value-count";
+    let path = std::env::temp_dir().join(format!("quatrelle-pst-count-{}.pst", std::process::id()));
+    let message = |subject, properties| UnicodePstMessage {
+        subject,
+        sender_name: "Riley",
+        sender_email: "riley@example.com",
+        recipients: &[],
+        body: "Hello there.",
+        html_body: None,
+        message_id: "<count@example.com>",
+        delivery_time: 133_485_408_000_000_000,
+        message_class: "IPM.Note",
+        properties,
+    };
+    let counted = [UnicodePstProperty { key: UnicodePstPropertyKey::Tag(0x6F01), value: UnicodePstValue::MultipleBinary(&[MARK]) }];
+    drop(Writer::create(&path, &message("Kept", &[])).unwrap());
+    drop(Writer::append_many(&path, &[message("Counted", &counted)]).unwrap());
+    let mut f = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    // The data blocks, each found from the trailer that ends it on a 64-byte boundary.
+    let mut blocks = Vec::new();
+    for end in (64..=f.len()).step_by(64) {
+        let size = usize::from(u16::from_le_bytes([f[end - 16], f[end - 15]]));
+        let Some(start) = end.checked_sub((size + 16).div_ceil(64) * 64) else { continue };
+        if size > 0 && size <= 8176 && pst_crc(&f[start..start + size]).to_le_bytes() == f[end - 12..end - 8] {
+            blocks.push((start, size, end));
+        }
+    }
+    let find = |f: &[u8], what: &[u8]| {
+        let at: Vec<usize> = f.windows(what.len()).enumerate().filter(|(_, w)| *w == what).map(|(at, _)| at).collect();
+        assert_eq!(at.len(), 1, "{what:?}");
+        at[0]
+    };
+    let value = find(&f, MARK) - 8;
+    assert_eq!(f[value..value + 8], [1, 0, 0, 0, 8, 0, 0, 0], "one value, after its offset");
+    f[value..value + 4].copy_from_slice(&[0xFF; 4]);
+    let record = find(&f, &[0x01, 0x6F, 0x02, 0x11]);
+    f[record + 2..record + 4].copy_from_slice(&0x1048_u16.to_le_bytes());
+    for (start, size, end) in blocks {
+        if [value, record].iter().any(|at| (start..start + size).contains(at)) {
+            let crc = pst_crc(&f[start..start + size]);
+            f[end - 12..end - 8].copy_from_slice(&crc.to_le_bytes());
+        }
+    }
+    f
+}
+
+/// Write `pst`'s seeds the writer makes: `multi-value-count` ([`a_count_past_its_value`]).
+#[test]
+#[ignore = "writes the fuzz target's seeds into the checkout"]
+fn make_the_pst_seeds() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/pst");
+    std::fs::write(dir.join("multi-value-count"), a_count_past_its_value()).unwrap();
+}
+
+/// `pst`'s `multi-value-count`: a message whose multi-valued property counts four billion GUIDs
+/// in a value of 32 bytes. The reader made room for all of them before reading one, more memory
+/// than the machine has, and the import aborted, which no `catch_unwind` stops; now the message
+/// is skipped as damaged, and the other comes in.
+#[test]
+fn a_count_past_its_value_costs_its_message_only() {
+    let (_, file) = seeds("pst").into_iter().find(|(name, _)| name == "multi-value-count").unwrap();
+    let path = std::env::temp_dir().join(format!("quatrelle-pst-count-seed-{}.pst", std::process::id()));
+    std::fs::write(&path, file).unwrap();
+    let done = import(&path, &Store::memory(), "d1", &mut |_| {});
+    let _ = std::fs::remove_file(&path);
+    let done = done.unwrap();
+    assert_eq!((done.messages, done.skipped), (1, 1), "{done:?}");
 }
 
 /// `pst_item`'s input: properties, each an id, a kind, a length and the value (5 starts the next
