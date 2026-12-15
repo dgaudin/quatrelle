@@ -76,6 +76,27 @@ fn next_unread_opens_a_folded_heading() {
     }
 }
 
+/// Folded headings with nothing unread under them are passed without being unfolded one by one:
+/// the rows are built again once for the heading opened, whatever the number passed.
+#[test]
+fn next_unread_passes_folded_headings_without_building_the_rows_for_each() {
+    let mut s = sample_session("unread-folded-builds");
+    s.run("view.conversations", &json!({"on": false})).unwrap();
+    s.run("view.arrange", &json!({"by": "from"})).unwrap();
+    let last = s.row_keys().len() - 1;
+    let want = only_unread(&mut s, &[last]);
+    s.run("list.collapse", &json!({})).unwrap();
+    let headings = s.rows().iter().filter(|r| !matches!(r, Row::Message { .. })).count();
+    assert!(headings >= 5, "headings to pass: {headings}");
+    s.focus = None;
+    let before = s.nav_structure();
+    s.run("list.nextUnread", &json!({})).unwrap();
+    assert_eq!(s.focus.as_ref(), Some(&want[0]));
+    let built = s.nav_structure().wrapping_sub(before);
+    assert!(built <= 2, "rows built {built} times for {headings} headings");
+    done(s);
+}
+
 /// A conversation's unread messages are gone to one by one, the oldest first: opening its newest
 /// left the older ones unread, and the key came back to it for ever.
 #[test]

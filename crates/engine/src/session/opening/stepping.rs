@@ -70,12 +70,18 @@ impl Session {
             return Some(key);
         }
         let len = self.rows().len();
+        // The headings with unread mail under them, found once: unfolding each folded heading in
+        // turn built the rows twice for each one passed.
+        let mut with_unread: Option<std::collections::HashSet<String>> = None;
         for r in round(at, len, back) {
             match self.rows().get(r) {
                 Some(Row::Message { unread, .. }) if *unread > 0 => return self.unread_of_row(r, back, None),
                 // A heading folded away: its mail shows when it has unread, then one is read.
                 Some(row) => {
                     if let Some(heading) = heading_text(row).filter(|h| self.folded.has(h)).map(str::to_string) {
+                        if !with_unread.get_or_insert_with(|| self.headings_with_unread()).contains(&heading) {
+                            continue;
+                        }
                         self.folded.set(&heading, false);
                         self.rebuild_rows();
                         if let Some(key) = self.unread_under(&heading, back) {
@@ -89,6 +95,28 @@ impl Session {
             }
         }
         None
+    }
+
+    /// The headings of the list with unread mail under them, folded or not: from the rows built
+    /// once with every heading open, the rows shown left as they are.
+    fn headings_with_unread(&mut self) -> std::collections::HashSet<String> {
+        let folded = std::mem::take(&mut self.folded);
+        let (rows, ..) = self.build_rows();
+        self.folded = folded;
+        let mut out = std::collections::HashSet::new();
+        let mut under: Option<&str> = None;
+        for row in &rows {
+            match row {
+                Row::Message { unread, .. } if *unread > 0 => {
+                    if let Some(h) = under {
+                        out.insert(h.to_string());
+                    }
+                }
+                Row::Message { .. } => {}
+                heading => under = heading_text(heading),
+            }
+        }
+        out
     }
 
     /// The first unread message under the heading `heading` (the last, when `back`), now that its
