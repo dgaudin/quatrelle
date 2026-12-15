@@ -207,7 +207,7 @@ impl<'a> ChatView<'a> {
             unsent: t.unsent,
             read_only: t.read_only,
             can: Abilities::talk(caps),
-            read_mark: caps.filter(|c| c.chat_read_last).and_then(|_| t.open.as_deref()).map(|o| t.read_mark(o)),
+            read_mark: caps.filter(|c| c.chat_read_last).and(t.open.as_deref()).map(|o| t.read_mark(o)),
         }
     }
 
