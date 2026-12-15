@@ -192,7 +192,9 @@ impl Session {
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         // What To Do doesn't keep: taken, the next read undid it without a word. (It reads a
         // task completed as 100 %, any other as 0 %: those two are kept.)
-        if to_do && (change.private.is_some_and(|on| on != t.task.private) || change.percent.is_some_and(|n| n != t.task.percent && !matches!(n, 0 | 100))) {
+        if to_do
+            && (change.private.is_some_and(|on| on != t.task.private) || change.percent.is_some_and(|n| n != t.task.percent && !matches!(n, 0 | 100)))
+        {
             return Err(CmdError::Disabled(TODO_DOESNT_KEEP.into()));
         }
         // A field the read cut (a To Do task read past its bound) isn't editable here: the write

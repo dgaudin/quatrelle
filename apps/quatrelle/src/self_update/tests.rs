@@ -306,7 +306,13 @@ fn a_busy_disk_image_is_attached_again() {
     let (app, dmg) = (dir.join("Quatrelle.app"), dir.join("m.dmg"));
     std::fs::write(&dmg, "changed").unwrap();
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
-    std::process::Command::new("sh").arg("-c").arg(mac_step(&dmg, &app, SUM, &dir.join("why"))).env("PATH", path).env("REFUSE", "0").status().unwrap();
+    std::process::Command::new("sh")
+        .arg("-c")
+        .arg(mac_step(&dmg, &app, SUM, &dir.join("why")))
+        .env("PATH", path)
+        .env("REFUSE", "0")
+        .status()
+        .unwrap();
     assert_eq!(std::fs::read_to_string(app.join("v")).unwrap().trim(), "old");
     assert!(!tries.exists(), "never attached");
     assert!(!dmg.exists(), "the image that changed goes");

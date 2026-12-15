@@ -255,8 +255,7 @@ fn step_shell(lines: &[&str], step: &str) -> Option<String> {
     let at = lines.iter().position(|l| l.trim() == format!("- name: {step}"))?;
     let run = at + lines.get(at..)?.iter().position(|l| l.trim() == "run: |")?;
     let indent = lines.get(run)?.len() - lines.get(run)?.trim_start().len();
-    let body: Vec<&str> =
-        lines.get(run + 1..)?.iter().take_while(|l| l.is_empty() || l.len() - l.trim_start().len() > indent).copied().collect();
+    let body: Vec<&str> = lines.get(run + 1..)?.iter().take_while(|l| l.is_empty() || l.len() - l.trim_start().len() > indent).copied().collect();
     Some(body.join("\n"))
 }
 

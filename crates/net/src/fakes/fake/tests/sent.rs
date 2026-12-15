@@ -234,7 +234,9 @@ fn drafts_server(name: &str, caps: &'static str) -> (Arc<Mutex<State>>, crate::w
     }
     let (mut pool, store, _log) = online(&st, name);
     let _ = &mut pool;
-    eventually("Drafts listed as Drafts", || store.load_folders("a1").is_ok_and(|f| f.iter().any(|f| f.path == "Drafts" && f.role == FolderRole::Drafts)));
+    eventually("Drafts listed as Drafts", || {
+        store.load_folders("a1").is_ok_and(|f| f.iter().any(|f| f.path == "Drafts" && f.role == FolderRole::Drafts))
+    });
     (st, pool, store)
 }
 

@@ -432,7 +432,9 @@ mod tests {
     fn a_server_that_sends_too_much_or_too_little_is_given_up_on() {
         let (progress, stop) = (Progress::default(), AtomicBool::new(false));
         let dir = scratch("too-much");
-        let too_much = b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-9/10\r\nConnection: close\r\n\r\n0123456789012345678901234567890123456789".to_vec();
+        let too_much =
+            b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-9/10\r\nConnection: close\r\n\r\n0123456789012345678901234567890123456789"
+                .to_vec();
         let (base, h) = serve(vec![too_much; 40]);
         let dest = dir.join("a.msi");
         std::fs::write(part_path(&dest, 10), b"0123").unwrap();

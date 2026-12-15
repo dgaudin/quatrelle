@@ -455,7 +455,8 @@ fn a_list_left_unread_keeps_its_tasks() {
     let (mut s, id) = graph_account("todo-list-unread");
     to_do_read(&mut s, &id);
     let p = s.pim_mut(&id);
-    for (href, list, uid) in [("graph-task:TL1/T1", format!("{TODO_TASK_LIST}TL1"), "in-errands"), ("graph-task:TLD/T2", String::new(), "in-default")] {
+    for (href, list, uid) in [("graph-task:TL1/T1", format!("{TODO_TASK_LIST}TL1"), "in-errands"), ("graph-task:TLD/T2", String::new(), "in-default")]
+    {
         p.tasks.push(StoredTask {
             href: href.into(),
             etag: "e1".into(),

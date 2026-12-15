@@ -64,8 +64,8 @@ pub use people::{BookRefusal, BookServer, FlagChange, KeptGroup, MAX_CONTACT_FLA
 pub use reminders::DueReminder;
 pub(crate) use tasks::apply_change;
 pub use tasks::{
-    CATEGORY_HEADINGS_MAX, DAILY_TASKS_MAX, FlaggedMail, LinkWork, TASK_FOLDS_MAX, TASK_HEADINGS, TASK_MESSAGE_GONE, TODO_DOESNT_KEEP, TaskAt, TaskChange, TaskHeading,
-    TaskLine, TaskList, TaskListRefusal, TaskListServer, TaskRef, TodoRef, due_by_day,
+    CATEGORY_HEADINGS_MAX, DAILY_TASKS_MAX, FlaggedMail, LinkWork, TASK_FOLDS_MAX, TASK_HEADINGS, TASK_MESSAGE_GONE, TODO_DOESNT_KEEP, TaskAt,
+    TaskChange, TaskHeading, TaskLine, TaskList, TaskListRefusal, TaskListServer, TaskRef, TodoRef, due_by_day,
 };
 pub(crate) use tasks::{DiskScan, LinkLook};
 pub use webex::{WebexAsk, WebexState};

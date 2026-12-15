@@ -283,7 +283,8 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
             ui.end_row();
             ui.label(RichText::new(tl!("Private")).color(t.dim));
             let mut private = task.private;
-            if ui.add_enabled(!to_do, egui::Checkbox::new(&mut private, "")).on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP)).changed() {
+            if ui.add_enabled(!to_do, egui::Checkbox::new(&mut private, "")).on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP)).changed()
+            {
                 update(acts, json!({"private": private}));
             }
             ui.end_row();
