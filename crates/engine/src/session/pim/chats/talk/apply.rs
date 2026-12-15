@@ -74,8 +74,9 @@ impl Session {
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
             E::People { room, people, .. } => self.talk_people(&account, &room, people),
-            // Handled in task 4: the user's own status, its change and the ready-made messages.
-            E::Own { .. } | E::StatusSet { .. } | E::Predefined { .. } => {}
+            E::Own { own, .. } => self.talk_own(&account, own),
+            E::StatusSet { ask, error, .. } => self.talk_status_set(&account, ask, error),
+            E::Predefined { ask, list, .. } => self.talk_chats.take_predefined(&account, ask, list),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }

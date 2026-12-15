@@ -171,6 +171,8 @@ pub enum Dialog {
         name: String,
         error: Option<String>,
     },
+    /// Talk: a status message set, its time to clear and the ready-made ones to pick from.
+    TalkStatus(crate::panes::talk::status::StatusBox),
     /// Ctrl+Enter pressed in a message: send it? `remember`: "Don't ask again".
     CtrlEnter {
         remember: bool,
@@ -506,6 +508,7 @@ impl Dialog {
             | Dialog::DeleteFolder { error, .. }
             | Dialog::TalkNew { error, .. }
             | Dialog::NewCategory { error, .. } => *error = Some(e),
+            Dialog::TalkStatus(b) => b.error = Some(e),
             Dialog::EditRule(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
             Dialog::QuickStep(f) => f.error = Some(e),
@@ -757,6 +760,7 @@ fn body(
         | Dialog::EditAccount(..)
         | Dialog::OpenSharedMailbox { .. } => accounts::draw(ui, d, s, people, t, acts),
         Dialog::TalkNew { name, error } => crate::panes::talk::new::draw(ui, name, error, t, acts),
+        Dialog::TalkStatus(b) => crate::panes::talk::status::draw_box(ui, b, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

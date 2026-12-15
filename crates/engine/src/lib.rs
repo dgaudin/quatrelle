@@ -57,7 +57,7 @@ pub use session::{
     pim::{
         ACCOUNT_COLOR, AgendaItem, Announced, BookRefusal, BookServer, CALENDAR_COPY_MAX, CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS,
         CATEGORY_HEADINGS_MAX, CONFLICTS, CalMode, CalendarRefusal, CalendarWay, ChatMembers, ConflictWords, CopyRefusal, DAILY_TASKS_MAX,
-        DueReminder, EVENT_HITS_MAX, EventHit, EventWhen, FlagChange, FlaggedMail, GroupRefusal, KeptGroup, LinkWork, MAX_CONTACT_FLAGS,
+        DueReminder, EVENT_HITS_MAX, EventHit, EventWhen, FlagChange, FlaggedMail, GroupRefusal, IDLE_AWAY_SECS, KeptGroup, LinkWork, MAX_CONTACT_FLAGS,
         MAX_FILE_CARDS, MAX_FILE_EVENTS, Module, NextcloudAccount, NextcloudState, NoteRef, PALETTE_COLOR, PALETTE_COLORS, PICTURE_BYTES_MAX,
         PICTURES_MAX, PRESENCE_MAX, Person, PersonRef, RemovalRefusal, RingChange, SYNC_ISSUES, ShownReaction, TALK_ASKS_MAX, TALK_INVITATIONS_MAX,
         TALK_NO_CHAT, TASK_FOLDS_MAX, TASK_HEADINGS, TASK_MESSAGE_GONE, TEAMS_ATTACH_AGAIN, TEAMS_FILES_KEPT, TEAMS_HITS_MAX, TEAMS_LEFT,

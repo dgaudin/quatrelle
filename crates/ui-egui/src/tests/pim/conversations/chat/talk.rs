@@ -16,6 +16,7 @@ use super::{para, said, words};
 
 mod gestures;
 mod mentions;
+mod own;
 mod presence;
 mod ringing;
 

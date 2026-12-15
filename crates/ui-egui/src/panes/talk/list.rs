@@ -30,6 +30,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     if s.talk_can_chat() && widgets::accent_button(ui, Icon::NewMail, "New conversation with a customer", &t, true).clicked() {
         acts.push(super::new::open());
     }
+    super::status::button(s, ui_state, ui, acts);
     states(s, ui, &t);
     invitations(s, ui, &t, acts);
     let chats = &s.talk_chats;

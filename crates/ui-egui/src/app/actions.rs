@@ -82,6 +82,7 @@ impl MailApp {
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away);
+        crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         self.teams_pages();
         self.teams_files();
         let unread = self.session.inbox_unread();

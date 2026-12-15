@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, TalkInvitation, TalkRoom};
+use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, Predefined, TalkInvitation, TalkOwn, TalkRoom};
 use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Requote, Run, Status, WINDOW_MAX, one_line};
 
 use super::super::*;
@@ -32,12 +32,14 @@ mod gestures;
 mod mail;
 mod notices;
 mod open_at;
+mod own;
 mod presence;
 mod ringing;
 mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
 pub(crate) use mail::After;
+pub use own::IDLE_AWAY_SECS;
 pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
 
@@ -60,6 +62,8 @@ struct AccountTalk {
     /// The first listing is complete (the server answered once): news before aren't announced.
     ready: bool,
     outbox: Vec<Outgoing>,
+    /// The user's own status on its server, as the worker last said.
+    own: Option<TalkOwn>,
 }
 
 /// Talk's conversations in the engine: bounded windows over the worker's copy.
@@ -147,6 +151,18 @@ pub struct TalkChats {
     /// and at most [`talk::MAX_PEOPLE`] people (a guest has no status). Gone when another room
     /// opens.
     pub people: Option<(String, Vec<talk::TalkPerson>)>,
+    /// The ready-made status messages last asked for (`talk.predefinedStatuses`): the ask, the
+    /// account asked and the list, empty until the answer comes; at most
+    /// [`talk::MAX_PREDEFINED`].
+    pub predefined: Option<(u64, String, Vec<Predefined>)>,
+    /// The ask of the `predefined` being waited for.
+    predefined_ask: Option<u64>,
+    /// The accounts whose server has the user status app.
+    status_apps: HashSet<String>,
+    /// Status changes asked and not answered: the ask's account.
+    status_asks: HashMap<u64, String>,
+    /// The window has been quiet for [`IDLE_AWAY_SECS`]: the workers were told.
+    away: bool,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -405,6 +421,12 @@ impl Session {
                 Some((a.config.id.clone(), gestures::Can { reactions: c.reactions, edit: c.edit_messages, delete: c.delete_messages }))
             })
             .collect();
+        self.talk_chats.status_apps = self
+            .accounts
+            .iter()
+            .filter(|a| self.nextcloud.accounts.get(&a.config.id).and_then(|n| n.caps.as_ref()).is_some_and(|c| c.user_status))
+            .map(|a| a.config.id.clone())
+            .collect();
         for a in &self.accounts {
             let (Some(base), Some(user)) = (a.config.nextcloud.clone(), self.nextcloud_user(&a.config.id).map(str::to_string)) else { continue };
             connected += 1;
@@ -433,6 +455,11 @@ impl Session {
             self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.remove(&account);
             self.talk_chats.invitations.retain(|(a, _)| *a != account);
+            self.talk_chats.status_asks.retain(|_, a| *a != account);
+            if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
+                self.talk_chats.predefined = None;
+                self.talk_chats.predefined_ask = None;
+            }
             if self.talk_chats.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account) {
                 self.talk_chats.open_room(None);
             }
@@ -446,7 +473,11 @@ impl Session {
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
             self.talk_chats.user_ids.remove(&account);
             self.talk_chats.accounts.entry(account.clone()).or_default();
-            self.push_job(Job::Talk { job: talk::Job::Start { account, base, user } });
+            self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user } });
+            // A worker starts knowing nothing of the window: told again if it is quiet.
+            if self.talk_chats.away {
+                self.push_job(Job::Talk { job: talk::Job::Idle { account, away: true } });
+            }
         }
         self.talk_chats.no_chat = without > 0 && self.talk_chats.running.is_empty() && connected == without;
         self.talk_chats.remake_rows();

@@ -334,6 +334,13 @@ pub struct UiState {
     pub conversations: conversations::ConversationsUi,
     /// The Teams worker's events, applied a few a frame (a first copy sends thousands).
     pub(crate) teams_queue: conversations::TeamsQueue,
+    /// Talk: the last time (egui's) a key, a movement, a click or the focus came; the window is
+    /// quiet from then on.
+    pub(crate) talk_active_at: f64,
+    /// Talk's status menu: the status is for all the accounts (back to false when the menu closes).
+    pub(crate) talk_status_all: bool,
+    /// Talk's status menu: the account picked in it (back to none when the menu closes).
+    pub(crate) talk_status_account: Option<String>,
 }
 
 /// A notice in the window's corner ([`UiState::toasts`]).

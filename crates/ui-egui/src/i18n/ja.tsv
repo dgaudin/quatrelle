@@ -3849,3 +3849,14 @@ kind	Home	自宅
 	More reactions	その他のリアクション
 	Participants: {n}	参加者: {n}
 	No status	ステータスなし
+	Set your status	ステータスを設定
+	Set a message…	メッセージを設定…
+	Clear the message	メッセージを消去
+	Status message	ステータスメッセージ
+	Clear after	消去までの時間
+	Don't clear	消去しない
+	30 minutes	30 分
+	4 hours	4 時間
+	For all my accounts	すべてのアカウントに適用
+	For {account}	{account} 用
+	Invisible	非表示
