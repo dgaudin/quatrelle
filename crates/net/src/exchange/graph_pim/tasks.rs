@@ -528,6 +528,41 @@ pub(super) fn read(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
     out.tasks = Some(tasks);
 }
 
+/// For the fuzz target: a `todoTask` as Quatrelle's task.
+#[doc(hidden)]
+pub fn task_of_fuzz(data: &[u8]) {
+    if let Ok(v) = serde_json::from_slice::<Value>(data) {
+        let _ = task_of(&v, "TL", "graph-task:TL/x", None);
+    }
+}
+
+/// For the fuzz target: a To Do list as Graph gives it.
+#[doc(hidden)]
+pub fn list_of_fuzz(data: &[u8]) {
+    if let Ok(v) = serde_json::from_slice::<Value>(data) {
+        let _ = list_of(&v, true);
+        let _ = list_of(&v, false);
+    }
+}
+
+/// For the fuzz target: a `dateTimeTimeZone` as To Do gives it.
+#[doc(hidden)]
+pub fn moment_fuzz(data: &[u8]) {
+    if let Ok(v) = serde_json::from_slice::<Value>(data) {
+        let _ = moment(Some(&v));
+    }
+}
+
+/// For the fuzz target: whether a converted rule keeps the one as written (`{"rule": …, "converted": …}`).
+#[doc(hidden)]
+pub fn recurrence_keeps_fuzz(data: &[u8]) {
+    if let Ok(v) = serde_json::from_slice::<Value>(data)
+        && let (Some(rule), Some(converted)) = (v.get("rule").and_then(Value::as_str), v.get("converted"))
+    {
+        let _ = recurrence_keeps(rule, converted);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -600,40 +635,5 @@ mod tests {
         assert!(full.get("body").is_some() && full.get("categories").is_some() && full.get("recurrence").is_some(), "{full}");
         let with_rule = Task { rrule: Some("FREQ=DAILY".into()), ..task };
         assert!(task_json(&with_rule, true, false).unwrap().get("recurrence").is_some(), "a rule set here is sent even on a partial task");
-    }
-}
-
-/// For the fuzz target: a `todoTask` as Quatrelle's task.
-#[doc(hidden)]
-pub fn task_of_fuzz(data: &[u8]) {
-    if let Ok(v) = serde_json::from_slice::<Value>(data) {
-        let _ = task_of(&v, "TL", "graph-task:TL/x", None);
-    }
-}
-
-/// For the fuzz target: a To Do list as Graph gives it.
-#[doc(hidden)]
-pub fn list_of_fuzz(data: &[u8]) {
-    if let Ok(v) = serde_json::from_slice::<Value>(data) {
-        let _ = list_of(&v, true);
-        let _ = list_of(&v, false);
-    }
-}
-
-/// For the fuzz target: a `dateTimeTimeZone` as To Do gives it.
-#[doc(hidden)]
-pub fn moment_fuzz(data: &[u8]) {
-    if let Ok(v) = serde_json::from_slice::<Value>(data) {
-        let _ = moment(Some(&v));
-    }
-}
-
-/// For the fuzz target: whether a converted rule keeps the one as written (`{"rule": …, "converted": …}`).
-#[doc(hidden)]
-pub fn recurrence_keeps_fuzz(data: &[u8]) {
-    if let Ok(v) = serde_json::from_slice::<Value>(data)
-        && let (Some(rule), Some(converted)) = (v.get("rule").and_then(Value::as_str), v.get("converted"))
-    {
-        let _ = recurrence_keeps(rule, converted);
     }
 }
