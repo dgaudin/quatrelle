@@ -149,6 +149,11 @@ impl KdcClient {
             }
             Ok(left)
         };
+        // A wait the deadline cut (its time was what was left, under the I/O timeout) is said
+        // as such: the system's own words for a timed-out read differ (`EAGAIN` on Linux and
+        // macOS, `WSAETIMEDOUT` on Windows).
+        let timed_out = |e: &std::io::Error| matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut);
+        let failed = |e: &std::io::Error, cut: bool| if cut && timed_out(e) { to("the exchange ran out of time") } else { to(&format!("{e}")) };
         // The name resolution runs on a detached thread (owned values, the result back through
         // a channel), so a resolver that hangs is let go at its timeout: the thread isn't joined.
         let addrs: Vec<SocketAddr> = match host.parse::<std::net::IpAddr>() {
@@ -171,7 +176,8 @@ impl KdcClient {
         let mut prefix = [0u8; 4];
         let mut got = 0;
         while got < prefix.len() {
-            s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
+            let wait = left(&to)?;
+            s.set_read_timeout(Some(wait.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
             match s.read(&mut prefix[got..]) {
                 Ok(0) => return Err(to("closed before answering")),
                 Ok(k) => got += k,
@@ -181,10 +187,10 @@ impl KdcClient {
                     // timeout is let go: the next one may be tried (within the send's
                     // deadline). One that closed on us may have processed it, so `wrote`
                     // stays set.
-                    if got == 0 && matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) {
+                    if got == 0 && timed_out(&e) {
                         *wrote = false;
                     }
-                    return Err(to(&format!("{e}")));
+                    return Err(failed(&e, wait < io_timeout));
                 }
             }
         }
@@ -200,12 +206,13 @@ impl KdcClient {
         // timeout per byte.
         let mut got = 4;
         while got < answer.len() {
-            s.set_read_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
+            let wait = left(&to)?;
+            s.set_read_timeout(Some(wait.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
             match s.read(&mut answer[got..]) {
                 Ok(0) => return Err(to("closed in the middle of its answer")),
                 Ok(k) => got += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => return Err(to(&format!("{e}"))),
+                Err(e) => return Err(failed(&e, wait < io_timeout)),
             }
         }
         Ok(answer)
@@ -763,5 +770,35 @@ mod tour3_tests {
         let answer = c.send(&request(&format!("tcp://127.0.0.1:{p1}"), &[0x6a, 1, 2, 3])).expect("the second controller answered");
         assert_eq!(answer.get(4..), Some(&[0x6a, 1, 2, 3][..]));
         assert!(c.seen().reached);
+    }
+
+    /// A wait cut by the absolute deadline, not by the I/O timeout, says the exchange ran out
+    /// of time: the system's own words for a timed-out read differ (`EAGAIN` on Linux and
+    /// macOS, `WSAETIMEDOUT` on Windows), and a trickling controller's last byte may arrive
+    /// just after the deadline or just before.
+    #[test]
+    fn a_wait_cut_by_the_deadline_says_the_exchange_ran_out_of_time() {
+        use std::io::{Read, Write};
+        // Silent after the request (`prefix` false), or after the length prefix (true).
+        for prefix in [false, true] {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = l.local_addr().unwrap().port();
+            std::thread::spawn(move || {
+                for s in l.incoming().flatten() {
+                    let mut s = s;
+                    let mut msg = [0u8; 64];
+                    let _ = s.read(&mut msg);
+                    if prefix && s.write_all(&1000u32.to_be_bytes()).is_err() {
+                        continue;
+                    }
+                    std::thread::sleep(Duration::from_secs(5));
+                }
+            });
+            let c = KdcClient::new(vec![("127.0.0.1".to_string(), port)])
+                .with_timeouts(Duration::from_millis(500), Duration::from_secs(60))
+                .with_exchange_deadline(Duration::from_millis(700));
+            let e = c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1, 2, 3])).unwrap_err();
+            assert!(format!("{e}").contains("ran out of time"), "prefix {prefix}: {e}");
+        }
     }
 }
