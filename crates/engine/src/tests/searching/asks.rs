@@ -130,6 +130,8 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("talk.createMeeting", json!({"summary": "m"})),
         ("talk.updateMeeting", json!({"account": "sample", "link": "l"})),
         ("talk.deleteMeeting", json!({"account": "sample", "link": "l"})),
+        // An invitation declined is deleted on the server, and the inviting server is told.
+        ("talk.decline", json!({"account": "sample", "id": 1})),
         // Where mail goes or what runs, set once and used afterwards without asking: the
         // assistant's server (every message it summarises or checks goes there), the program
         // Teams meetings open in, and the apps Teams and Webex sign in to.

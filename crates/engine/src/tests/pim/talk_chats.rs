@@ -355,11 +355,11 @@ fn without_chat_capabilities_the_module_says_why() {
 fn send_create_and_accept_ask_first() {
     let s = started("talk-chats-7");
     let registry = s.registry();
-    for id in ["talk.send", "talk.retry", "talk.discard", "talk.create", "talk.accept", "talk.joinCall"] {
+    for id in ["talk.send", "talk.retry", "talk.discard", "talk.create", "talk.accept", "talk.decline", "talk.joinCall"] {
         let spec = registry.get(id).unwrap();
         assert!(spec.asks.is_some_and(|f| f(&s, &json!({}))), "{id} asks agents first");
     }
-    for id in ["talk.open", "talk.older", "talk.markRead", "talk.decline", "talk.link"] {
+    for id in ["talk.open", "talk.older", "talk.markRead", "talk.link"] {
         assert!(registry.get(id).unwrap().asks.is_none(), "{id} runs");
     }
     done(s);

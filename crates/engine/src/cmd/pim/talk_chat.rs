@@ -63,8 +63,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("talk.decline", "Decline an invitation", MODULE, decline)
-            .params(r#"{"account": string, "id": number (an invitation waiting)}"#)
-            .when(ready),
+            .params(r#"{"account": string, "id": number (an invitation waiting; it is deleted on the server, and the inviting server is told)}"#)
+            .when(ready)
+            .asks(),
         CommandSpec::new("talk.link", "Copy the link", MODULE, link)
             .params(r#"() → {"link": string} (the open conversation's address on its server)"#)
             .when(ready),
