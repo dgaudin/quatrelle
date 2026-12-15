@@ -96,9 +96,7 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
             Ok(w @ delta::Walk::Done { .. }) => Some(w),
             Ok(delta::Walk::Refused(why)) => {
                 log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
-                st.delta_refused = true;
-                st.deltas.clear();
-                st.delta_since.clear();
+                st.refuse_deltas();
                 None
             }
             Ok(delta::Walk::Gone) => None,

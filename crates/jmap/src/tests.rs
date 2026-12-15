@@ -542,3 +542,32 @@ fn a_try_noted_by_tries_near_the_cap_is_found_after() {
     note_subject_try(&store, noted.clone());
     assert_eq!(subject_try(&store, &key, "Paid"), Some(noted));
 }
+
+/// A reader connection starts from the delta links (Graph), and what it did with those of the
+/// folders it read comes back: a link kept, a link let go; a link this connection set meanwhile
+/// for a folder the reader didn't read stays; a refusal stands for the whole account.
+#[test]
+fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
+    let mut main = State::default();
+    main.keep_delta("inbox", "L-inbox".into(), 0);
+    main.keep_delta("old", "L-old".into(), 0);
+    main.keep_delta("other", "L-other".into(), 0);
+    let numbering = main.numbering();
+    let mut reader = main.reserve(10, &numbering);
+    assert_eq!(reader.deltas, main.deltas, "the reader asks what changed, as this connection would");
+    reader.keep_delta("inbox", "L-inbox-2".into(), 30);
+    reader.drop_delta("old");
+    main.keep_delta("other", "L-other-2".into(), 0);
+    main.absorb(reader);
+    assert_eq!(main.deltas.get("inbox").map(String::as_str), Some("L-inbox-2"));
+    assert_eq!(main.delta_since.get("inbox"), Some(&30));
+    assert!(!main.deltas.contains_key("old") && !main.delta_since.contains_key("old"), "let go");
+    assert_eq!(main.deltas.get("other").map(String::as_str), Some("L-other-2"), "not the reader's to change");
+    // A refusal met by a reader: every folder is listed whole, here too.
+    let mut reader = main.reserve(10, &numbering);
+    reader.refuse_deltas();
+    main.absorb(reader);
+    assert!(main.delta_refused && main.deltas.is_empty() && main.delta_since.is_empty());
+    // And a refusal met here goes to the readers.
+    assert!(main.reserve(10, &numbering).delta_refused);
+}

@@ -45,8 +45,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
     if st.delta_refused || opts.window > DELTA_WINDOW || st.owner(folder).is_some() {
         // (A link of a smaller window's, from before, isn't asked of the list kept now. A
         // folder of another mailbox is listed whole, as before: its id is not under `/me`.)
-        st.deltas.remove(&id);
-        st.delta_since.remove(&id);
+        st.drop_delta(&id);
         return Ok(None);
     }
     // What changed is asked of a list filled from this server, as big as is wanted now, and with
@@ -60,18 +59,16 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
     let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() else { return Ok(None) };
     match walk(c, link)? {
         Walk::Done { items, gone, link } => {
-            let r = apply(c, st, store, account, folder, &id, opts, items, gone, link)?;
-            return Ok(Some(r));
+            if let Some(r) = apply(c, st, store, account, folder, &id, opts, items, gone, link)? {
+                return Ok(Some(r));
+            }
+            // Mail left a window older mail would fill: listed whole, a new link kept.
+            st.drop_delta(&id);
         }
-        Walk::Gone => {
-            st.deltas.remove(&id);
-            st.delta_since.remove(&id);
-        }
+        Walk::Gone => st.drop_delta(&id),
         Walk::Refused(why) => {
             log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
-            st.delta_refused = true;
-            st.deltas.clear();
-            st.delta_since.clear();
+            st.refuse_deltas();
         }
     }
     Ok(None)
@@ -80,8 +77,7 @@ pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, fol
 /// The link to ask folder `id` next, kept with the age of mail kept then; those of folders no
 /// longer listed forgotten.
 pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32) {
-    st.deltas.insert(id.to_string(), link);
-    st.delta_since.insert(id.to_string(), since_days);
+    st.keep_delta(id, link, since_days);
     let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
     st.deltas.retain(|folder, _| listed.contains(folder));
     st.delta_since.retain(|folder, _| listed.contains(folder));
@@ -89,7 +85,9 @@ pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32)
 
 /// Apply what a delta round said to the folder's cache: those gone out, those new or changed in
 /// (their flags, what they are), the counts, the newest sources brought in ahead. The link to ask
-/// next is kept; those of folders no longer listed forgotten.
+/// next is kept; those of folders no longer listed forgotten. `None`, the cache untouched: mail
+/// left a window the server has older mail to fill, which the link never says (it asks from the
+/// window's oldest on): the folder is to be listed whole.
 fn apply(
     c: &Client,
     st: &mut State,
@@ -101,7 +99,7 @@ fn apply(
     items: Vec<Value>,
     gone: Vec<String>,
     link: String,
-) -> Result<SyncReport> {
+) -> Result<Option<SyncReport>> {
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
@@ -132,6 +130,18 @@ fn apply(
     let mut gone_uids: HashSet<u32> = gone.iter().filter_map(|g| st.known(g)).collect();
     gone_uids.extend(extra_numbers.iter().filter(|n| !wanted.contains_key(n)));
     gone_uids.extend(fs.messages.iter().filter(|m| old(m)).map(|m| m.key.uid));
+    // Mail left: what stays, with what comes in, of the time kept (a find of the server older
+    // than it isn't what a listing gives), is it still the window, or all the server has of it?
+    // Short of both, a full listing makes it up with older mail, as it would have.
+    if fs.messages.iter().any(|m| gone_uids.contains(&m.key.uid)) {
+        let of_time = |m: &Summary| !since.is_some_and(|t| m.received != 0 && m.received < t);
+        let stay = fs.messages.iter().filter(|m| !gone_uids.contains(&m.key.uid) && of_time(m)).count();
+        let come = said.iter().filter(|(gid, _)| st.known(gid).is_some_and(|n| fs.find(n).is_none())).count();
+        let after = stay.saturating_add(come);
+        if after < opts.window && usize::try_from(total).unwrap_or(usize::MAX) > after && c.has_beyond(id, after, since)? {
+            return Ok(None);
+        }
+    }
     st.keep_found(folder, |n| !gone_uids.contains(&n));
     let (kept, removed): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| !gone_uids.contains(&m.key.uid));
     for m in &removed {
@@ -197,7 +207,7 @@ fn apply(
     report.total = total;
     report.unread = unread;
     keep_link(st, id, link, opts.since_days);
-    Ok(report)
+    Ok(Some(report))
 }
 
 /// A folder's first delta round (`id`, newest `window` messages): its pages are walked only for
@@ -327,6 +337,18 @@ fn stopped(status: u16, body: Option<&Value>) -> Option<Walk> {
 }
 
 impl Client {
+    /// Whether a folder has more than `count` messages, of those received since `since` when the
+    /// age of mail kept is limited: one message asked past them, as a listing sorts them.
+    fn has_beyond(&self, folder: &str, count: usize, since: Option<i64>) -> Result<bool> {
+        let filter = since
+            .filter(|t| *t > 0)
+            .map(|t| format!("$filter={}&", http::pct(&format!("receivedDateTime ge {}", super::super::utc(t)))))
+            .unwrap_or_default();
+        let past =
+            self.get(&format!("/me/mailFolders/{}/messages?{filter}$top=1&$skip={count}&$orderby=receivedDateTime%20desc&$select=id", seg(folder)))?;
+        Ok(past.get("value").and_then(Value::as_array).is_some_and(|v| !v.is_empty()))
+    }
+
     /// A folder's (total, unread).
     pub(super) fn counts(&self, folder: &str) -> Result<(u32, u32)> {
         let f = self.get(&format!("/me/mailFolders/{}?$select=totalItemCount,unreadItemCount", seg(folder)))?;

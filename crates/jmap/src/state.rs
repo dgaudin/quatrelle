@@ -43,6 +43,10 @@ pub struct State {
     /// The server refused a delta query on this run: its folders are listed whole.
     #[serde(skip)]
     pub delta_refused: bool,
+    /// A reader's ([`State::reserve`]): the folders whose delta link it kept or let go, for
+    /// [`State::absorb`] to take as it left them.
+    #[serde(skip)]
+    delta_touched: std::collections::BTreeSet<String>,
     /// Where each folder was when last read in full (Exchange): a folder found as it was is
     /// left alone — one look at it rather than a listing of up to its whole window, folder after
     /// folder, every pass.
@@ -247,9 +251,13 @@ impl State {
             mailboxes: self.mailboxes.clone(),
             owners: self.owners.clone(),
             found: BTreeMap::new(),
-            deltas: BTreeMap::new(),
-            delta_since: BTreeMap::new(),
-            delta_refused: false,
+            // Its folders are asked what changed, as this connection would ask them: without the
+            // links, every full sync paid a first round and the whole window again, folder after
+            // folder, the reader's new links thrown away with it.
+            deltas: self.deltas.clone(),
+            delta_since: self.delta_since.clone(),
+            delta_refused: self.delta_refused,
+            delta_touched: std::collections::BTreeSet::new(),
             marks: self.marks.clone(),
             ticks: self.ticks.clone(),
             replies: self.replies.clone(),
@@ -304,6 +312,45 @@ impl State {
         self.follow_ups.absorb(other.follow_ups);
         for f in other.kinds_put_off {
             self.put_off_kinds(&f);
+        }
+        // The delta links of the folders it read, as it left them (kept, or let go); a refusal
+        // stands for the whole account, as on this connection.
+        if other.delta_refused {
+            self.refuse_deltas();
+        } else {
+            for id in other.delta_touched {
+                match (other.deltas.get(&id), other.delta_since.get(&id)) {
+                    (Some(link), Some(days)) => self.keep_delta(&id, link.clone(), *days),
+                    _ => self.drop_delta(&id),
+                }
+            }
+        }
+    }
+
+    /// Keep folder `id`'s delta link, with the age of mail kept then.
+    pub fn keep_delta(&mut self, id: &str, link: String, since_days: u32) {
+        self.deltas.insert(id.to_string(), link);
+        self.delta_since.insert(id.to_string(), since_days);
+        self.touch_delta(id);
+    }
+
+    /// Let go of folder `id`'s delta link: it's listed whole next.
+    pub fn drop_delta(&mut self, id: &str) {
+        self.deltas.remove(id);
+        self.delta_since.remove(id);
+        self.touch_delta(id);
+    }
+
+    /// The server refused a delta query: every folder is listed whole on this run.
+    pub fn refuse_deltas(&mut self) {
+        self.delta_refused = true;
+        self.deltas.clear();
+        self.delta_since.clear();
+    }
+
+    fn touch_delta(&mut self, id: &str) {
+        if self.base.is_some() {
+            self.delta_touched.insert(id.to_string());
         }
     }
 

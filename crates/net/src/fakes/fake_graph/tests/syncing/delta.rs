@@ -326,3 +326,105 @@ fn a_delta_sync_brings_the_cache_back_to_the_window() {
     let fs = s.2.load_folder("a1", "INBOX").unwrap();
     assert_eq!(fs.messages.len(), 3);
 }
+
+/// Folders read on connections of their own (as the app reads them, two beside the main one)
+/// keep their links: the next full sync asks each what changed. Each reader started without the
+/// links and its own were thrown away with it, so every full sync paid a first round and the
+/// whole window again, folder after folder.
+#[test]
+fn folders_read_on_connections_of_their_own_keep_their_links() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let mut folders = vec![("INBOX".to_string(), inbox)];
+    for name in ["Projects", "Clients", "Travel"] {
+        folders.push((name.to_string(), d.folder(name, None, None)));
+    }
+    for (i, (_, id)) in folders.iter().enumerate() {
+        d.deliver(id, &mail(&format!("Note {i}"), &format!("n{i}")), false, &format!("2024-03-{:02}T09:00:00Z", i + 1));
+    }
+    let server = serve(d);
+    let store = crate::fake::store("graph-delta-parallel");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.parallel = 2;
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    server.data.lock().unwrap().calls.clear();
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    // Each folder is said once a reader is done with it.
+    let mut left: Vec<String> = folders.iter().map(|(path, _)| path.clone()).collect();
+    until(&pool, "every folder read again", |e| {
+        if let Event::Status { status: SyncStatus::Syncing { folder }, .. } = e {
+            left.retain(|p| p != folder);
+        }
+        left.is_empty()
+    });
+    let calls = server.data.lock().unwrap().calls.clone();
+    let first_rounds = calls.iter().filter(|c| c.contains("/messages/delta?") && !c.contains("$deltatoken=") && !c.contains("$skiptoken=")).count();
+    let listings = calls.iter().filter(|c| listing(c) || (c.contains("/messages?") && c.contains("$skip="))).count();
+    assert_eq!((first_rounds, listings), (0, 0), "what changed asked, nothing listed: {calls:?}");
+    for (path, id) in &folders {
+        assert!(calls.iter().any(|c| c.contains(&format!("/mailFolders/{id}/messages/delta?$deltatoken="))), "{path} asked what changed: {calls:?}");
+    }
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// Mail gone from the newest window (deleted, moved, here or elsewhere) is made up with older
+/// mail, as a full listing makes it up: a delta link filtered from the window's oldest never says
+/// older mail, so the folder is listed again, and a new link kept for the next sync.
+#[test]
+fn a_window_emptied_by_deletions_is_filled_again_with_older_mail() {
+    let (server, inbox, _, ids) = inbox_of(30);
+    let mut s = signed_in(&server, "graph-delta-refill");
+    sync(&server, &mut s, 10);
+    assert_eq!(subjects(&s.2).len(), 10);
+    let newest: Vec<String> = ids[22..].to_vec();
+    server.data.lock().unwrap().messages.retain(|m| !newest.contains(&m.id));
+    let (r, calls) = sync(&server, &mut s, 10);
+    let want: Vec<String> = (12..22).rev().map(|i| format!("Note {i}")).collect();
+    assert_eq!(subjects(&s.2), want, "the window made up again: {r:?} {calls:?}");
+    assert!(s.1.deltas.contains_key(&inbox), "a new link kept: {:?}", s.1.deltas);
+    let (quiet, calls) = sync(&server, &mut s, 10);
+    assert!(!quiet.touched(), "{quiet:?}");
+    assert!(!calls.iter().any(|c| listing(c) || c.contains("$skip=")), "and the next asks what changed: {calls:?}");
+    assert_eq!(subjects(&s.2), want);
+}
+
+/// A window the folder doesn't fill, mail kept for a time: a deletion asks once whether older
+/// mail of that time is left (none: the folder isn't listed again); one the time kept does fill
+/// is made up again with the mail of that time, never with older.
+#[test]
+fn a_window_emptied_within_the_time_kept_is_filled_only_with_mail_of_that_time() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap();
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    // A message a day, `Day 0` today; the time kept is the last 20 days.
+    let ids: Vec<String> = (0..40)
+        .map(|i| d.deliver(&inbox, &mail(&format!("Day {i}"), &format!("d{i}")), false, &crate::ews_pim::utc(now - i * 86_400 - 60)))
+        .collect();
+    let server = serve(d);
+    let mut s = signed_in(&server, "graph-delta-refill-since");
+    let opts = |window: usize| crate::sync::SyncOptions { window, since_days: 20, prefetch: 0, ..Default::default() };
+    let run = |s: &mut (crate::graph::Client, crate::jmap::State, Store), window: usize| {
+        server.data.lock().unwrap().calls.clear();
+        let r = crate::graph::sync_folder(&s.0, &mut s.1, &s.2, "a1", "INBOX", &opts(window)).unwrap();
+        (r, server.data.lock().unwrap().calls.clone())
+    };
+    // (Filtered by the time kept, a listing asks `$filter` first.)
+    let listed = |c: &String| c.contains("/messages?") && c.contains("$orderby=") && !c.contains("$skip=");
+    // A window of 30, the time kept holds 20: the folder doesn't fill it.
+    run(&mut s, 30);
+    assert_eq!(subjects(&s.2).len(), 20);
+    server.data.lock().unwrap().messages.retain(|m| m.id != ids[0]);
+    let (r, calls) = run(&mut s, 30);
+    assert_eq!((r.removed, subjects(&s.2).len()), (1, 19), "{r:?} {calls:?}");
+    assert!(!calls.iter().any(listed), "not listed again: {calls:?}");
+    // A window of 10, filled: the three newest gone, the next three of the time kept come in.
+    let (_, _) = run(&mut s, 10);
+    assert_eq!(subjects(&s.2).len(), 10);
+    server.data.lock().unwrap().messages.retain(|m| !ids[1..4].contains(&m.id));
+    let (r, calls) = run(&mut s, 10);
+    let want: Vec<String> = (4..14).map(|i| format!("Day {i}")).collect();
+    assert_eq!(subjects(&s.2), want, "{r:?} {calls:?}");
+    assert!(calls.iter().any(listed), "listed again: {calls:?}");
+    assert!(s.1.deltas.contains_key(&inbox));
+}
