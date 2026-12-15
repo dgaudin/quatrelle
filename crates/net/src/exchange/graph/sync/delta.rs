@@ -236,9 +236,14 @@ pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64
     }
     match walk(c, path(KINDS_VERB_EXPAND)) {
         Ok(Walk::Refused(_)) => {
-            c.plain_expand.store(true, std::sync::atomic::Ordering::Relaxed);
-            log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
-            walk(c, path(VERB_EXPAND))
+            // Asked again without the kinds: only if that one goes through was the refusal the
+            // kinds' (a delta query refused anyway leaves the listings asking them).
+            let plain = walk(c, path(VERB_EXPAND));
+            if matches!(plain, Ok(Walk::Done { .. })) {
+                c.plain_expand.store(true, std::sync::atomic::Ordering::Relaxed);
+                log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
+            }
+            plain
         }
         other => other,
     }

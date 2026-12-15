@@ -142,6 +142,17 @@ fn a_server_without_delta_queries_is_listed_whole() {
     assert!(calls.iter().any(|c| c.contains(&inbox)));
 }
 
+/// A delta query refused for another reason than the message kinds asked with it: the listing
+/// still asks what each message is (the refusal isn't taken for one of the kinds).
+#[test]
+fn a_refused_delta_query_leaves_the_listing_asking_the_kinds() {
+    let (server, _, _, _) = inbox_of(3);
+    server.data.lock().unwrap().delta_refused = true;
+    let mut s = signed_in(&server, "graph-delta-refused-kinds");
+    let (_, calls) = sync(&server, &mut s, 1000);
+    assert!(calls.iter().any(|c| listing(c) && c.contains("0x001A")), "{calls:?}");
+}
+
 /// A forgotten link answered with another 40X than 410 (Microsoft's documentation says "a
 /// 40X-series error" with a code such as `syncStateNotFound`): the folder is listed again, where
 /// the sync of it failed, at every sync.
