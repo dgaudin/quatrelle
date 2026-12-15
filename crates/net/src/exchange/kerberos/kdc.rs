@@ -182,7 +182,16 @@ impl KdcClient {
                 Ok(0) => return Err(to("closed before answering")),
                 Ok(k) => got += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => return Err(failed(&e, wait < io_timeout)),
+                Err(e) => {
+                    // A controller that read the request and then said nothing before the
+                    // timeout is let go: the next one may be tried (within the send's
+                    // deadline), as Windows and MIT do. One that closed on us may have
+                    // processed it, so `wrote` stays set.
+                    if got == 0 && timed_out(&e) {
+                        *wrote = false;
+                    }
+                    return Err(failed(&e, wait < io_timeout));
+                }
             }
         }
         let n = u32::from_be_bytes(prefix) as usize;
@@ -261,12 +270,13 @@ impl NetworkClient for KdcClient {
                 }
                 Err(e) => {
                     last = Some(e);
-                    // A TGS-REQ written whole may go to the next controller when this one never
-                    // answered it (as Windows and MIT do): it carries a ticket, not a proof of
-                    // the password, and counts for no lockout. An AS-REQ written whole is never
-                    // sent to a second controller: it carries the pre-authentication, the
-                    // controller may have processed it, and each failed one counts toward
-                    // locking the account.
+                    // A controller that stayed silent after reading the request was let go
+                    // (`wrote` reset in `exchange`): the next one is tried, AS-REQ included.
+                    // Past that, a request written whole (the controller closed or cut its
+                    // answer) goes to the next controller only if it is a TGS-REQ: it carries
+                    // a ticket, not a proof of the password, and counts for no lockout. An
+                    // AS-REQ there may have been processed, and each failed pre-authentication
+                    // counts toward locking the account: it is never sent to a second one.
                     if wrote && !from_tgs {
                         break;
                     }
@@ -727,10 +737,10 @@ mod tour3_tests {
         assert!(format!("{e}").contains("ran out of time"), "{e}");
     }
 
-    /// Two controllers: the first reads the request then says nothing; the second answers by
+    /// Two controllers: the first reads the request then says nothing (or closes, when `closes`); the second answers by
     /// echoing the request and counts its connections. What `send` of a request with this tag
     /// gives, and how many requests the second one saw.
-    fn first_silent_second_answers(tag: u8) -> (sspi::Result<Vec<u8>>, usize) {
+    fn first_fails_second_answers(tag: u8, closes: bool) -> (sspi::Result<Vec<u8>>, usize) {
         use std::io::{Read, Write};
         let l1 = TcpListener::bind("127.0.0.1:0").unwrap();
         let p1 = l1.local_addr().unwrap().port();
@@ -740,7 +750,9 @@ mod tour3_tests {
                     let mut s = s;
                     let mut buf = [0u8; 64];
                     let _ = s.read(&mut buf);
-                    std::thread::sleep(Duration::from_secs(20));
+                    if !closes {
+                        std::thread::sleep(Duration::from_secs(20));
+                    }
                 });
             }
         });
@@ -771,21 +783,31 @@ mod tour3_tests {
         (answer, n)
     }
 
-    /// N3: a TGS-REQ the first controller never answered goes to the next one (it carries a
+    /// A controller silent after reading the request is let go for the next one, AS-REQ included.
+    #[test]
+    fn a_controller_silent_after_the_request_lets_the_next_one_answer() {
+        for tag in [0x6a, TGS_REQ_TAG] {
+            let (answer, seen2) = first_fails_second_answers(tag, false);
+            let answer = answer.expect("the second controller answered");
+            assert_eq!(answer.get(4..), Some(&[tag, 1, 2, 3][..]));
+            assert_eq!(seen2, 1);
+        }
+    }
+
+    /// A TGS-REQ the first controller read and then closed on goes to the next one (it carries a
     /// ticket, not a proof of the password).
     #[test]
-    fn a_tgs_request_the_first_controller_never_answered_goes_to_the_next_one() {
-        let (answer, seen2) = first_silent_second_answers(TGS_REQ_TAG);
-        let answer = answer.expect("the second controller answered");
-        assert_eq!(answer.get(4..), Some(&[TGS_REQ_TAG, 1, 2, 3][..]));
+    fn a_tgs_request_a_controller_closed_on_goes_to_the_next_one() {
+        let (answer, seen2) = first_fails_second_answers(TGS_REQ_TAG, true);
+        assert!(answer.is_ok());
         assert_eq!(seen2, 1);
     }
 
-    /// N3: an AS-REQ (it carries the pre-authentication) written to one controller is never sent
-    /// to a second, answered or not.
+    /// An AS-REQ (it carries the pre-authentication) a controller read and closed on is never
+    /// sent to a second one.
     #[test]
-    fn an_as_request_written_to_a_silent_controller_never_goes_to_the_next_one() {
-        let (answer, seen2) = first_silent_second_answers(0x6a);
+    fn an_as_request_a_controller_closed_on_never_goes_to_the_next_one() {
+        let (answer, seen2) = first_fails_second_answers(0x6a, true);
         assert!(answer.is_err());
         assert_eq!(seen2, 0, "the second controller never saw the AS-REQ");
     }

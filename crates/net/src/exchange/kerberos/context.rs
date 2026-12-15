@@ -138,7 +138,7 @@ impl KerberosContext {
 
     /// The first token: the SPNEGO `NegTokenInit` with the AP-REQ, mutual authentication asked,
     /// the TLS channel's `bindings` in the authenticator's checksum when there are any.
-    pub fn first_token(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
+    fn exchange_first_token(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
         let mut input = Vec::new();
         match self.step(kdc, &mut input, bindings) {
             Ok((result, token)) => match result.status {
@@ -149,7 +149,14 @@ impl KerberosContext {
         }
     }
 
-    /// [`KerberosContext::first_token`] as the account's clients make it: the identity's sign-in
+    /// The first token without the sign-in lock or the guard: for the tests only, so that nothing
+    /// in the product can go around [`KerberosContext::first_token_signed`].
+    #[cfg(test)]
+    pub fn first_token(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
+        self.exchange_first_token(kdc, bindings)
+    }
+
+    /// The first token as the account's clients make it: the identity's sign-in
     /// lock is held for the whole exchange ([`guard::sign_in`]), so two clients of the same name
     /// never send their AS-REQ at once. The second waits for the first (at most
     /// [`SEND_DEADLINE`]; past that, nothing is sent), then reads the guard before sending — and
@@ -161,7 +168,7 @@ impl KerberosContext {
         if guard::refused(&self.name, &self.password) {
             return Err(KerberosFailure::PasswordRefused);
         }
-        let outcome = self.first_token(kdc, bindings);
+        let outcome = self.exchange_first_token(kdc, bindings);
         if matches!(outcome, Err(KerberosFailure::PasswordRefused)) {
             guard::refuse(&self.name, &self.password);
         }
