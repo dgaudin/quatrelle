@@ -36,6 +36,13 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 const EXCHANGE_DEADLINE: Duration = Duration::from_secs(15);
 /// One `send` (all the confirmed controllers tried in turn) has an absolute cap on top.
 pub(super) const SEND_DEADLINE: Duration = Duration::from_secs(30);
+/// All the exchanges of one sign-in (one client), counted from the first: a confirmed
+/// controller that answers each one slowly can't hold the identity's lock for eight sends.
+const OVERALL_DEADLINE: Duration = Duration::from_secs(45);
+/// A controller's name resolved to several addresses is tried at this many of them at most, in
+/// the resolver's order (an IPv6 address first on a machine without an IPv6 route, then its
+/// IPv4 one), until one takes the connection.
+const MAX_ADDRESSES: usize = 4;
 
 /// The TGS-REQ's application tag, 12 (`0x6c`); an AS-REQ's is 10 (`0x6a`).
 const TGS_REQ_TAG: u8 = 0x6c;
@@ -48,6 +55,8 @@ pub struct KdcClient {
     replies: Mutex<Replies>,
     timeouts: (Duration, Duration),
     exchange_deadline: Duration,
+    /// [`OVERALL_DEADLINE`], or a test's.
+    overall_deadline: Duration,
     resolve_timeout: Duration,
     resolver: Resolver,
 }
@@ -63,6 +72,8 @@ struct State {
     exchanges: usize,
     reached: bool,
     error: Option<KrbErrorSeen>,
+    /// When the first exchange started: all of them end by [`OVERALL_DEADLINE`] after it.
+    started: Option<Instant>,
 }
 
 impl KdcClient {
@@ -70,10 +81,11 @@ impl KdcClient {
     pub fn new(kdcs: Vec<(String, u16)>) -> Self {
         KdcClient {
             kdcs,
-            state: Mutex::new(State { exchanges: 0, reached: false, error: None }),
+            state: Mutex::new(State { exchanges: 0, reached: false, error: None, started: None }),
             replies: Mutex::new(Replies::default()),
             timeouts: (CONNECT_TIMEOUT, IO_TIMEOUT),
             exchange_deadline: EXCHANGE_DEADLINE,
+            overall_deadline: OVERALL_DEADLINE,
             resolve_timeout: RESOLVE_TIMEOUT,
             resolver: std::sync::Arc::new(system_resolver),
         }
@@ -98,6 +110,14 @@ impl KdcClient {
     #[cfg(test)]
     pub(crate) fn with_exchange_deadline(mut self, d: Duration) -> Self {
         self.exchange_deadline = d;
+        self
+    }
+
+    /// The tests set a shorter deadline for all the exchanges, so a slow KDC doesn't hold them
+    /// for 45 s.
+    #[cfg(test)]
+    pub(crate) fn with_overall_deadline(mut self, d: Duration) -> Self {
+        self.overall_deadline = d;
         self
     }
 
@@ -168,8 +188,22 @@ impl KdcClient {
                 rx.recv_timeout(wait).map_err(|_| to("resolving its name timed out"))?.map_err(|e| to(&format!("its name doesn't resolve: {e}")))?
             }
         };
-        let addr = addrs.into_iter().next().ok_or_else(|| to("its name doesn't resolve"))?;
-        let mut s = TcpStream::connect_timeout(&addr, left(&to)?.min(connect_timeout)).map_err(|e| to(&format!("{e}")))?;
+        // Each address in turn until one takes the connection: nothing is written before, so
+        // a request (an AS-REQ included) is still sent once at most.
+        let mut connected: Option<TcpStream> = None;
+        let mut refused: Option<Error> = None;
+        for addr in addrs.iter().take(MAX_ADDRESSES) {
+            match TcpStream::connect_timeout(addr, left(&to)?.min(connect_timeout)) {
+                Ok(s) => {
+                    connected = Some(s);
+                    break;
+                }
+                Err(e) => refused = Some(to(&format!("{e}"))),
+            }
+        }
+        let Some(mut s) = connected else {
+            return Err(refused.unwrap_or_else(|| to("its name doesn't resolve")));
+        };
         s.set_write_timeout(Some(left(&to)?.min(io_timeout))).map_err(|e| to(&format!("{e}")))?;
         s.write_all(data).map_err(|e| to(&format!("{e}")))?;
         *wrote = true;
@@ -233,15 +267,22 @@ impl NetworkClient for KdcClient {
         if !self.kdcs.iter().any(|(h, p)| *h == host && *p == port) {
             return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, format!("the KDC {host}:{port} is not one the account confirmed")));
         }
-        {
+        let overall = {
             let mut st = self.lock();
             if st.exchanges >= MAX_EXCHANGES {
                 return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, format!("more than {MAX_EXCHANGES} KDC exchanges for this connection")));
             }
+            let started = *st.started.get_or_insert_with(Instant::now);
+            let overall = started.checked_add(self.overall_deadline);
+            if overall.is_some_and(|o| Instant::now() >= o) {
+                return Err(Error::new(ErrorKind::NoAuthenticatingAuthority, "the KDC exchanges ran out of time"));
+            }
             st.exchanges += 1;
-        }
+            overall
+        };
         let from_tgs = request.data.get(4) == Some(&TGS_REQ_TAG);
-        let send_deadline = Instant::now() + SEND_DEADLINE;
+        // A send has its own cap, within what is left of the sign-in's.
+        let send_deadline = overall.map_or(Instant::now() + SEND_DEADLINE, |o| o.min(Instant::now() + SEND_DEADLINE));
         let mut last: Option<Error> = None;
         for (host, port) in &self.kdcs {
             if Instant::now() >= send_deadline {

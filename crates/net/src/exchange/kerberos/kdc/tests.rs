@@ -551,3 +551,55 @@ mod tour3_tests {
         }
     }
 }
+
+/// A controller's name that resolves first to an address that can't be reached (an IPv6 one
+/// on a machine without an IPv6 route): its next address is tried, and answers.
+#[test]
+fn a_controllers_next_address_is_tried() {
+    let connections = Arc::new(StdMutex::new(0usize));
+    let port = fake_kdc(vec![0x6b, 1, 2, 3], connections.clone());
+    let closed = {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let c = KdcClient::new(vec![("kdc.example.test".to_string(), 88)])
+        .with_timeouts(Duration::from_millis(500), Duration::from_millis(800))
+        .with_resolver(
+            Duration::from_secs(2),
+            Arc::new(move |_: &str, _: u16| Ok(vec![SocketAddr::from(([127, 0, 0, 1], closed)), SocketAddr::from(([127, 0, 0, 1], port))])),
+        );
+    let answer = c.send(&request("tcp://kdc.example.test:88", &[0x6a, 1, 2, 3])).expect("the second address answers");
+    assert_eq!(unframed(&answer), &[0x6b, 1, 2, 3]);
+    assert_eq!(*connections.lock().unwrap(), 1);
+}
+
+/// A confirmed controller that answers every exchange slowly, each within its own deadline,
+/// can't hold the sign-in (and the identity's lock) past the deadline of all its exchanges.
+#[test]
+fn a_slow_controller_cant_hold_the_sign_in_past_its_deadline() {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let mut s = s;
+            let mut prefix = [0u8; 4];
+            if s.read_exact(&mut prefix).is_err() {
+                continue;
+            }
+            let mut body = vec![0u8; u32::from_be_bytes(prefix) as usize];
+            if s.read_exact(&mut body).is_err() {
+                continue;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+            let _ = s.write_all(&prefix).and_then(|()| s.write_all(&body));
+        }
+    });
+    let c = KdcClient::new(vec![("127.0.0.1".to_string(), port)])
+        .with_timeouts(Duration::from_millis(500), Duration::from_secs(2))
+        .with_overall_deadline(Duration::from_millis(700));
+    let start = Instant::now();
+    let answered: Vec<bool> = (0..6).map(|_| c.send(&request(&format!("tcp://127.0.0.1:{port}"), &[0x6a, 1, 2, 3])).is_ok()).collect();
+    let held = start.elapsed();
+    assert!(held < Duration::from_millis(1500), "held {held:?} past the 700 ms deadline");
+    assert!(answered.iter().any(|ok| !ok), "an exchange past the deadline is refused: {answered:?}");
+}
