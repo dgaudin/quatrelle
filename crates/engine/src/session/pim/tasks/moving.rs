@@ -43,7 +43,7 @@ impl Session {
         // read) can't be copied on a move: the server's copy would lose what Quatrelle doesn't
         // read of it. Move it in Microsoft To Do.
         if account == t.account
-            && matches!(self.task_list_server(&account), Some(crate::TaskListServer::Graph))
+            && matches!(self.task_list_server(account), Some(crate::TaskListServer::Graph))
             && self.pim.get(account).and_then(|p| p.tasks.iter().find(|s| s.task.uid == uid)).is_some_and(|s| !s.href.is_empty() && !s.cut.is_empty())
         {
             return Some("this task wasn't read whole (files, steps, links or a cut field): move it in Microsoft To Do");
