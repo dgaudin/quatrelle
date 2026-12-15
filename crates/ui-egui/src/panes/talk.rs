@@ -121,6 +121,7 @@ pub(crate) fn why_text(why: &str) -> String {
         }
         "Nextcloud can't be reached right now" => tl!("Nextcloud can't be reached right now"),
         quatrelle_engine::model::pim::talk::SEARCH_MISSING => tl!("Search isn't available on this server"),
+        quatrelle_engine::model::pim::talk::SEARCH_NO_ANSWER => tl!("The server didn't answer the search"),
         "This conversation is no longer there" => tl!("This conversation is no longer there"),
         "This message is older than the page loaded" => tl!("This message is older than the page loaded"),
         "This message is longer than the server takes" => tl!("This message is longer than the server takes"),

@@ -133,6 +133,14 @@ fn a_result_replaces_the_rooms_and_a_click_runs_open_hit_with_its_row() {
     assert!(rect_of(&shown, "Elsewhere").is_some(), "a room not listed: the server's title: {shown:?}");
     assert!(rect_of(&shown, "Agenda").is_none(), "the results take the place of the rooms: {shown:?}");
     assert!(rect_of(&shown, "Searching…").is_none() && rect_of(&shown, "No messages found").is_none(), "{shown:?}");
+    // A result whose conversation isn't in the list says so, and a click on it does nothing.
+    assert!(rect_of(&shown, "Not in your list").is_some(), "{shown:?}");
+    assert_eq!(shown.iter().filter(|(t, _)| t == "Not in your list").count(), 1, "only the one not listed: {shown:?}");
+    let elsewhere = rect_of(&shown, "Elsewhere").expect("its title");
+    jobs.borrow_mut().clear();
+    click_at(&ctx, &mut a, elsewhere.center(), 1, size());
+    frame(&ctx, &mut a, vec![]);
+    assert!(jobs.borrow().is_empty() && a.session.talk_chats.open.is_none(), "nothing was asked: {:?}", jobs.borrow());
     let name = rect_of(&shown, "Budget").expect("the list's name for the room");
     jobs.borrow_mut().clear();
     click_at(&ctx, &mut a, name.center(), 1, size());
@@ -286,5 +294,51 @@ fn talk_search_light_dark() {
         paint(&mut a, dark, theme, "missing", &["Search isn't available on this server"]);
     }
     a.ui.dark = Some(false);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// "In this conversation" asks again when another conversation is opened: the results are its.
+#[test]
+fn the_search_here_follows_the_open_conversation() {
+    let (mut a, dir, jobs, ctx) = focused("talk-search-follow");
+    open(&mut a, "r2");
+    let shown = texts(&ctx, &mut a);
+    let case = rect_of(&shown, "In this conversation").expect("offered while a conversation is open");
+    click_at(&ctx, &mut a, case.center(), 1, size());
+    let at = settled_text_at(&ctx, &mut a, "Search messages", size()).expect("the search box");
+    click_at(&ctx, &mut a, at, 1, size());
+    frame(&ctx, &mut a, vec![text("lunch")]);
+    wait(&ctx, &mut a);
+    let asked = searched(&jobs);
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert_eq!(asked[0].3.as_deref(), Some("r2"));
+    found(&mut a, "sample", asked[0].1, vec![], None, None);
+    // Another conversation opens: the same term is asked again, there.
+    open(&mut a, "r1");
+    wait(&ctx, &mut a);
+    let asked = searched(&jobs);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    assert_eq!((asked[1].2.as_str(), asked[1].3.as_deref()), ("lunch", Some("r1")));
+    // Nothing more while it stays open.
+    found(&mut a, "sample", asked[1].1, vec![], None, None);
+    wait(&ctx, &mut a);
+    assert_eq!(searched(&jobs).len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A search the server never answers ends in words, not in "Searching…".
+#[test]
+fn a_search_nobody_answers_says_so() {
+    let (mut a, dir, jobs, ctx) = focused("talk-search-silent");
+    frame(&ctx, &mut a, vec![text("lunch")]);
+    wait(&ctx, &mut a);
+    assert_eq!(searched(&jobs).len(), 1);
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "Searching…").is_some(), "{shown:?}");
+    a.session.set_clock(NOW + 200, 0);
+    a.session.tick();
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "Searching…").is_none(), "{shown:?}");
+    assert!(rect_of(&shown, "The server didn't answer the search").is_some(), "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

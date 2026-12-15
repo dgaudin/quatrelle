@@ -43,8 +43,11 @@ pub(crate) struct SearchBox {
     pub(crate) here: bool,
     /// When the search is asked (egui's time), after a key.
     due: Option<f64>,
-    /// What the engine was last asked to search (the term, and whether only here).
-    sent: Option<(String, bool)>,
+    /// What the engine was last asked to search: the term, and the conversation (its row) when
+    /// only that one is searched, so that opening another asks again.
+    sent: Option<(String, Option<String>)>,
+    /// The conversation that was open at the last look.
+    seen_open: Option<String>,
 }
 
 /// The box and its case, above the list; asks (or closes) the search when its time comes.
@@ -53,7 +56,8 @@ pub(super) fn bar(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut V
         return;
     }
     let now = ui.input(|i| i.time);
-    let open = s.talk_chats.open.is_some();
+    let open_row = s.talk_chats.open.clone();
+    let open = open_row.is_some();
     let b = &mut ui_state.talk_search;
     let r = ui.add(TextEdit::singleline(&mut b.text).hint_text(tl!("Search messages")).char_limit(SEARCH_MAX).desired_width(f32::INFINITY));
     let mut changed = r.changed();
@@ -68,6 +72,12 @@ pub(super) fn bar(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut V
     if changed {
         b.due = Some(now + WAIT);
     }
+    // Another conversation opened under "In this conversation": the results are its, so they
+    // are asked again.
+    if b.here && b.sent.is_some() && b.seen_open != open_row {
+        b.due = Some(now);
+    }
+    b.seen_open.clone_from(&open_row);
     if at_once {
         b.due = Some(now);
     }
@@ -75,10 +85,10 @@ pub(super) fn bar(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut V
         Some(due) if now >= due => {
             b.due = None;
             let term = b.text.trim();
-            let target = (term.chars().count() >= SEARCH_MIN).then(|| (term.to_string(), b.here && open));
+            let target = (term.chars().count() >= SEARCH_MIN).then(|| (term.to_string(), open_row.clone().filter(|_| b.here)));
             if target != b.sent {
                 match &target {
-                    Some((query, here)) => acts.push(Action::Run("talk.search", json!({"query": query, "here": here}))),
+                    Some((query, here)) => acts.push(Action::Run("talk.search", json!({"query": query, "here": here.is_some()}))),
                     None => acts.push(Action::Run("talk.search", json!({"query": ""}))),
                 }
                 b.sent = target;
@@ -151,15 +161,20 @@ fn note(ui: &mut Ui, text: &str, color: Color32) {
 
 /// One result: the conversation's name and the date, then the marks and the line.
 fn hit(s: &Session, ui: &mut Ui, t: &Tokens, account: &str, h: &TalkHit) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), HIT_H), Sense::click());
-    let listed = s.talk_chats.room(&row_id(account, &h.token)).map(|r| one_line(&r.name)).filter(|n| !n.is_empty());
+    // A result whose conversation isn't in the list can't be opened: it is shown dimmed, says so,
+    // and a click does nothing.
+    let room = s.talk_chats.room(&row_id(account, &h.token));
+    let openable = room.is_some();
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), HIT_H), if openable { Sense::click() } else { Sense::hover() });
+    let listed = room.map(|r| one_line(&r.name)).filter(|n| !n.is_empty());
     let name = listed.unwrap_or_else(|| one_line(&h.title));
+    let (strong, soft) = if openable { (t.text, t.dim) } else { (t.dim, t.dim.gamma_multiply(0.8)) };
     let line = one_line(&h.line);
     let date = (h.at > 0).then(|| crate::i18n::date(&dates::list_time(h.at, &s.clock)));
     let mut said = vec![name.clone()];
     if ui.is_rect_visible(rect) {
         let p = ui.painter_at(rect);
-        if resp.hovered() {
+        if openable && resp.hovered() {
             p.rect_filled(rect.shrink2(vec2(2.0, 1.0)), 6.0, t.hover_row);
         }
         let (left, right) = (rect.left() + 10.0, rect.right() - 8.0);
@@ -172,25 +187,28 @@ fn hit(s: &Session, ui: &mut Ui, t: &Tokens, account: &str, h: &TalkHit) -> egui
             end -= 8.0;
             said.push(time);
         }
-        let g = widgets::one_line(ui, &name, theme::bold(13.5), t.text, end - left);
-        p.galley(pos2(left, line1), g, t.text);
+        let g = widgets::one_line(ui, &name, theme::bold(13.5), strong, end - left);
+        p.galley(pos2(left, line1), g, strong);
         let mut x = left;
         let mut mark = |text: &str, said: &mut Vec<String>| {
             let (w, _) = tag(&p, t, text, x, line2);
             x += w + 6.0;
             said.push(text.to_string());
         };
+        if !openable {
+            mark(tl!("Not in your list"), &mut said);
+        }
         match h.actor {
             Some(Sender::Guest { .. }) => mark(tl!("Guest"), &mut said),
             Some(Sender::Federated { .. }) => mark(tl!("From another server"), &mut said),
             _ => {}
         }
         if !line.is_empty() {
-            let g = widgets::one_line(ui, &line, theme::regular(12.5), t.dim, (right - x).max(10.0));
-            p.galley(pos2(x, line2 + 1.0), g, t.dim);
+            let g = widgets::one_line(ui, &line, theme::regular(12.5), soft, (right - x).max(10.0));
+            p.galley(pos2(x, line2 + 1.0), g, soft);
             said.push(line);
         }
     }
-    widgets::named(ui, &resp, &said.join(", "), true, None);
+    widgets::named(ui, &resp, &said.join(", "), openable, None);
     resp
 }

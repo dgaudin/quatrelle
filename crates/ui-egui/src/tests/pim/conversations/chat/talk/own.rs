@@ -203,6 +203,65 @@ fn the_message_window_sets_a_ready_made_or_a_typed_message() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A message set elsewhere, longer than the 80 characters that can be set here, opens cut to them
+/// (and without the "…" it was cut for showing with); a ready-made message is not offered for all
+/// of several accounts, the server's list being one server's.
+#[test]
+fn the_message_window_opens_within_what_can_be_set() {
+    let (mut a, dir, _) = talk_app("talk-own-long");
+    status_app(&mut a, true);
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    let long = "word ".repeat(40);
+    own(&mut a, StatusKind::Online, "", &long);
+    let ctx = egui::Context::default();
+    let _ = texts(&ctx, &mut a);
+    let at = text_at(&frame_shapes(&ctx, &mut a, vec![], size()), "Available").expect("the button");
+    click_at(&ctx, &mut a, at, 1, size());
+    for _ in 0..6 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let set = text_at(&frame_shapes(&ctx, &mut a, vec![], size()), "Set a message…").expect("in the menu");
+    click_at(&ctx, &mut a, set, 1, size());
+    frame(&ctx, &mut a, vec![]);
+    let Some(crate::dialogs::Dialog::TalkStatus(b)) = &a.ui.dialog else { panic!("the window opens") };
+    let held = b.message.chars().count();
+    assert!(held > 0 && held <= quatrelle_engine::model::pim::talk::SET_TEXT, "{held}: {:?}", b.message);
+    assert!(!b.message.ends_with('…') && b.message.starts_with("word word"), "{:?}", b.message);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_ready_made_message_is_not_offered_for_all_of_several_accounts() {
+    let (mut a, dir, jobs) = talk_app("talk-own-all");
+    status_app(&mut a, true);
+    let b = a.session.run("account.add", &json!({"email": "b@example.org", "local": true})).unwrap()["account"].as_str().unwrap().to_string();
+    signed_in(&mut a, &b);
+    let caps = NextcloudCaps { talk: true, chat: true, user_status: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: b.clone(), caps: Some(caps), error: None, token_user: None });
+    a.act(crate::Action::Run("talk.predefinedStatuses", json!({"account": "sample"})));
+    let _ = texts(&egui::Context::default(), &mut a);
+    let ask = jobs
+        .borrow()
+        .iter()
+        .find_map(|j| match j {
+            Job::Talk { job: talk::Job::Predefined { ask, .. } } => Some(*ask),
+            _ => None,
+        })
+        .expect("asked");
+    a.session.apply(talk_event(talk::Event::Predefined {
+        account: "sample".into(),
+        ask,
+        list: vec![ready("meeting", "\u{1F4C5}", "In a meeting", ClearAfter::Never)],
+    }));
+    let ctx = egui::Context::default();
+    for (all, offered) in [(false, true), (true, false)] {
+        a.ui.dialog = Some(crate::dialogs::Dialog::TalkStatus(crate::panes::talk::status::StatusBox::new("sample", all)));
+        let shown = texts(&ctx, &mut a);
+        assert_eq!(rect_of(&shown, "\u{1F4C5} In a meeting").is_some(), offered, "all={all}: {shown:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A window quiet for five minutes tells the engine; a movement tells it the user is back.
 #[test]
 fn a_quiet_window_tells_the_engine_it_is_away() {

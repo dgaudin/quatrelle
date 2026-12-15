@@ -164,8 +164,11 @@ fn menu(s: &Session, ui_state: &mut UiState, ui: &mut Ui, t: &Tokens, account: &
 fn open(s: &Session, account: &str, all: bool) -> Vec<Action> {
     let mut b = StatusBox::new(account, all);
     if let Some((icon, text)) = s.talk_chats.own(account).and_then(|o| o.status.shown_message(s.clock.now)) {
+        // What was set elsewhere may be longer than what can be set here: cut to it, without the
+        // "…" of a message that was cut for showing.
         b.icon = icon.to_string();
-        b.message = text.to_string();
+        b.message =
+            if text.chars().count() > SET_TEXT { text.chars().take(SET_TEXT).collect::<String>().trim_end().to_string() } else { text.to_string() };
     }
     vec![Action::Run("talk.predefinedStatuses", json!({"account": account})), Action::Dialog(Dialog::TalkStatus(b))]
 }
@@ -286,6 +289,10 @@ pub(crate) fn draw_box(ui: &mut Ui, b: &mut StatusBox, s: &Session, t: &Tokens, 
 /// The server's ready-made messages, one row each (at most [`MAX_PREDEFINED`]): a click fills the
 /// icon, the text and the time from it.
 fn ready_made(ui: &mut Ui, b: &mut StatusBox, s: &Session, t: &Tokens) {
+    // A ready-made message is one server's: it isn't offered for "all my accounts" over several.
+    if b.all && s.talk_chats.status_accounts().len() > 1 {
+        return;
+    }
     let Some((_, _, list)) = s.talk_chats.predefined.as_ref().filter(|(_, a, _)| *a == b.account) else { return };
     if list.is_empty() {
         return;
