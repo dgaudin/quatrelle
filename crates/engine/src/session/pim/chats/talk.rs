@@ -28,6 +28,7 @@ use super::announce::{Announced, Announcer, TeamsAnnouncement};
 mod apply;
 mod commands;
 mod files;
+mod finding;
 mod gestures;
 mod mail;
 mod notices;
@@ -38,7 +39,9 @@ mod ringing;
 mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
+pub use finding::{TalkSearch, TalkSearchGroup};
 pub(crate) use mail::After;
+use open_at::message_number;
 pub use own::IDLE_AWAY_SECS;
 pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
@@ -163,6 +166,12 @@ pub struct TalkChats {
     status_asks: HashMap<u64, String>,
     /// The window has been quiet for [`IDLE_AWAY_SECS`]: the workers were told.
     away: bool,
+    /// What the user searches the conversations for, and what each account's server found; it
+    /// stays while the user opens a conversation, until it is closed.
+    pub search: Option<TalkSearch>,
+    /// The search each account's worker is asked for, and not answered: the ask and when it was
+    /// asked (the clock's seconds).
+    search_flights: HashMap<String, (u64, i64)>,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -456,6 +465,7 @@ impl Session {
             self.talk_chats.accounts.remove(&account);
             self.talk_chats.invitations.retain(|(a, _)| *a != account);
             self.talk_chats.status_asks.retain(|_, a| *a != account);
+            self.talk_search_forget(&account);
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
                 self.talk_chats.predefined_ask = None;

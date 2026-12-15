@@ -85,6 +85,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "talk.open",
             "talk.older",
             "talk.openAt",
+            "talk.openHit",
             "assistant.close",
         ],
     ),
@@ -400,6 +401,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",
         &["talk.predefinedStatuses"],
+    ),
+    (
+        "asks the user's own Nextcloud server to search their conversations (the term is sent, nothing is changed or said to anyone)",
+        &["talk.search", "talk.searchMore"],
     ),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),

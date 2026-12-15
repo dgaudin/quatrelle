@@ -19,6 +19,15 @@ const OLDER: &str = "This message is older than the page loaded";
 /// The most messages of the answer the window takes.
 const AROUND_MAX: usize = 100;
 
+/// A message's id as the server writes it: digits, above 0.
+pub(super) fn message_number(message: &str) -> Result<i64, CmdError> {
+    message
+        .parse::<i64>()
+        .ok()
+        .filter(|n| *n > 0 && n.to_string() == message && message.len() <= MAX_ID)
+        .ok_or_else(|| CmdError::Params("`message` is a message's id".into()))
+}
+
 impl Session {
     /// The messages around the open room `chat`'s message `message` asked of the worker; whether
     /// they were (a message of another room, or one that isn't a number, is refused).
@@ -26,11 +35,7 @@ impl Session {
         if self.talk_chats.open.as_deref() != Some(chat) {
             return Err(CmdError::Disabled("that isn't the open conversation".into()));
         }
-        let number = message
-            .parse::<i64>()
-            .ok()
-            .filter(|n| *n > 0 && n.to_string() == message && message.len() <= MAX_ID)
-            .ok_or_else(|| CmdError::Params("`message` is a message's id".into()))?;
+        let number = message_number(message)?;
         let (account, room) = self.talk_open_room()?;
         self.talk_chats.around_ask = Some(number);
         self.talk_chats.note = None;

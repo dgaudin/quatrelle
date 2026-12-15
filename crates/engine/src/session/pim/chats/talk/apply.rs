@@ -78,8 +78,7 @@ impl Session {
             E::Own { own, .. } => self.talk_own(&account, own),
             E::StatusSet { ask, error, .. } => self.talk_status_set(&account, ask, error),
             E::Predefined { ask, list, .. } => self.talk_chats.take_predefined(&account, ask, list),
-            // Handled in task 6: the screen shows what a search found.
-            E::Found { .. } => {}
+            E::Found { ask, hits, cursor, error, .. } => self.talk_found(&account, ask, hits, cursor, error),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }

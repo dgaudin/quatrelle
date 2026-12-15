@@ -49,9 +49,9 @@ pub use chats::{
     Announced, ChatMembers, IDLE_AWAY_SECS, PICTURE_BYTES_MAX, PICTURES_MAX, PRESENCE_MAX, RingChange, ShownReaction, TALK_INVITATIONS_MAX,
     TALK_NO_CHAT, TEAMS_ATTACH_AGAIN, TEAMS_FILES_KEPT, TEAMS_HITS_MAX, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_MEETING_ASKS_MAX,
     TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_NOTHING_LEFT, TEAMS_PEOPLE_KEPT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY,
-    TEAMS_TOO_MANY_DOWNLOADS, TEAMS_TOO_MANY_FILES, TalkChats, TalkRing, TalkSaved, TalkSavedHow, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk,
-    TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved,
-    TeamsState, bounded_status, teams_could_run, teams_open,
+    TEAMS_TOO_MANY_DOWNLOADS, TEAMS_TOO_MANY_FILES, TalkChats, TalkRing, TalkSaved, TalkSavedHow, TalkSearch, TalkSearchGroup, TeamsAnnouncement,
+    TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage,
+    TeamsPeople, TeamsSaved, TeamsState, bounded_status, teams_could_run, teams_open,
 };
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
 pub(crate) use deleting::hold_unsent;

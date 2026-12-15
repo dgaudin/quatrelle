@@ -14,6 +14,7 @@ use crate::{Module, TeamsAnnouncement};
 
 mod own;
 mod presence;
+mod search;
 
 const SERVER: &str = "https://cloud.example.org";
 const NOW: i64 = 1_763_200_000;

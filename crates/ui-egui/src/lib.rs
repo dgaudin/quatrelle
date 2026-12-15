@@ -351,6 +351,7 @@ impl MailApp {
                 talk_active_at: 0.0,
                 talk_status_all: false,
                 talk_status_account: None,
+                talk_search: Default::default(),
                 agents: Default::default(),
             },
             picture_asks: Vec::new(),

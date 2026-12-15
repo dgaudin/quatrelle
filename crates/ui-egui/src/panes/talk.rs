@@ -11,7 +11,7 @@
 //! menu, and a line when the room is read-only or in a waiting room). The presence of the people
 //! ([`presence`]) is a dot on the row of a conversation of two, a status line under its name in
 //! the bar, and the participants' menu; one's own ([`status`]) is a button at the top of the list
-//! with a menu and a window for a message.
+//! with a menu and a window for a message; the search of the messages ([`search`]) is a box under it.
 //!
 //! What is hostile here: every name, line and server came from the Nextcloud server or from
 //! people on other servers: drawn on one line, cut to the pane, never able to push a mark off its
@@ -31,6 +31,7 @@ pub(crate) mod new;
 pub(crate) mod presence;
 pub(crate) mod ringing;
 mod saved;
+pub(crate) mod search;
 pub(crate) mod status;
 
 pub(crate) use list::list;
@@ -119,6 +120,7 @@ pub(crate) fn why_text(why: &str) -> String {
             tl!("Talk isn't installed on this Nextcloud server")
         }
         "Nextcloud can't be reached right now" => tl!("Nextcloud can't be reached right now"),
+        quatrelle_engine::model::pim::talk::SEARCH_MISSING => tl!("Search isn't available on this server"),
         "This conversation is no longer there" => tl!("This conversation is no longer there"),
         "This message is older than the page loaded" => tl!("This message is older than the page loaded"),
         "This message is longer than the server takes" => tl!("This message is longer than the server takes"),

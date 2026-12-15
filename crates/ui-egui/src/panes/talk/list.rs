@@ -31,8 +31,14 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         acts.push(super::new::open());
     }
     super::status::button(s, ui_state, ui, acts);
+    super::search::bar(s, ui_state, ui, acts);
     states(s, ui, &t);
     invitations(s, ui, &t, acts);
+    // A search that is on takes the place of the rooms.
+    if s.talk_chats.search.is_some() {
+        super::search::results(s, ui_state, ui, acts);
+        return;
+    }
     let chats = &s.talk_chats;
     if chats.rows.is_empty() {
         if matches!(chats.status, Status::UpToDate | Status::NoKeychain | Status::Offline) {

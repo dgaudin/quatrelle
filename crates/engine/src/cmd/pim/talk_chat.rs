@@ -20,6 +20,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("talk.openAt", "Go to the quoted message", MODULE, open_at)
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, in the window or not: a quote's)} → {"asked": bool}; the window comes back around it (`TalkChats::focus`), or `TalkChats::note` says it is older than what is loaded"#)
             .when(ready),
+        CommandSpec::new("talk.search", "Search the conversations", MODULE, search)
+            .params(r#"{"query": string (at least 2 and at most 200 characters, no control character; empty closes the search), "here"?: bool (only the open conversation)} → {"ask": number (0 when closed)}; what each account's server found comes back later (`TalkChats::search`)"#)
+            .when(ready),
+        CommandSpec::new("talk.searchMore", "More results", MODULE, search_more)
+            .params(r#"() → {"asked": bool} (the next page of each account that has one)"#)
+            .when(ready),
+        CommandSpec::new("talk.openHit", "Open a search result", MODULE, open_hit)
+            .params(r#"{"chat": string (a listed conversation's id), "message": string (one of its messages' ids)} → {"asked": bool}; the conversation opens around the message (as talk.openAt)"#)
+            .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
             .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "replyTo"?: string (a message of the open conversation that can be answered: this one answers it), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
             .when(ready)
@@ -122,6 +131,23 @@ fn older(s: &mut Session, _: &Value) -> CmdResult {
 
 fn open_at(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"asked": s.talk_open_at(id_param(v, "chat")?, id_param(v, "message")?)?}))
+}
+
+fn search(s: &mut Session, v: &Value) -> CmdResult {
+    let here = match v.get("here") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(CmdError::Params("`here` must be true or false".into())),
+    };
+    Ok(json!({"ask": s.talk_search(p::req_str(v, "query")?, here)?}))
+}
+
+fn search_more(s: &mut Session, _: &Value) -> CmdResult {
+    Ok(json!({"asked": s.talk_search_more()?}))
+}
+
+fn open_hit(s: &mut Session, v: &Value) -> CmdResult {
+    Ok(json!({"asked": s.talk_open_hit(id_param(v, "chat")?, id_param(v, "message")?)?}))
 }
 
 fn send(s: &mut Session, v: &Value) -> CmdResult {

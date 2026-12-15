@@ -341,6 +341,8 @@ pub struct UiState {
     pub(crate) talk_status_all: bool,
     /// Talk's status menu: the account picked in it (back to none when the menu closes).
     pub(crate) talk_status_account: Option<String>,
+    /// Talk's search box: what is typed, the case, when it asks.
+    pub(crate) talk_search: crate::panes::talk::search::SearchBox,
 }
 
 /// A notice in the window's corner ([`UiState::toasts`]).
