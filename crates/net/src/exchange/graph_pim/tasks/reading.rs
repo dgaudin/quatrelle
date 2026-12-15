@@ -113,10 +113,7 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
         // Attachments, checklist items and linked resources are read only as counts (the
         // listing is asked for them expanded, bounded): any of them means the server has
         // something Quatrelle doesn't read of the task.
-        unreadable: v.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)
-            || v.get("checklistItems").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
-            || v.get("linkedResources").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
-            || title.chars().count() > SUBJECT_KEPT,
+        unreadable: has_parts_unread(v) || title.chars().count() > SUBJECT_KEPT,
     };
     let mut task = Task {
         uid: uid.unwrap_or(location).to_string(),
@@ -151,6 +148,14 @@ fn meaning(key: &str, value: &str) -> Vec<String> {
         value.split(',').map(str::trim).map(|v| v.parse::<i64>().map_or_else(|_| v.to_string(), |n| n.to_string())).collect();
     items.sort();
     items
+}
+
+/// Whether a task read with its checklist items and linked resources expanded has any of them,
+/// or files: parts Quatrelle doesn't read (only their presence), lost to a copy made from here.
+pub(super) fn has_parts_unread(v: &Value) -> bool {
+    v.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)
+        || v.get("checklistItems").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+        || v.get("linkedResources").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
 }
 
 pub(crate) fn recurrence_keeps(rule: &str, converted: &Value) -> bool {

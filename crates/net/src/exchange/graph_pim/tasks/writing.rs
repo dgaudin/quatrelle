@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Writing tasks to To Do: the write shape, the pushes, the moves between lists, the deletions.
 
-use super::reading::{importance_name, recurrence_of_task, status_code};
+use super::reading::{has_parts_unread, importance_name, recurrence_of_task, status_code};
 use super::*;
 
 /// Delete a To Do task; one already gone on the server counts as done.
@@ -71,6 +71,38 @@ pub(crate) fn task_json(task: &Task, patch: bool, changed: u32, cut: quatrelle_m
     Ok(value)
 }
 
+/// What a task moved to another list is made of there: the server's copy `now` (the fields a
+/// new task takes, as To Do has them), with `here` (the fields changed here) on top.
+fn moved_copy(now: &Value, here: &Value) -> Value {
+    const KEPT: [&str; 11] = [
+        "title",
+        "body",
+        "importance",
+        "status",
+        "completedDateTime",
+        "isReminderOn",
+        "reminderDateTime",
+        "startDateTime",
+        "dueDateTime",
+        "categories",
+        "recurrence",
+    ];
+    let mut out = serde_json::Map::new();
+    for key in KEPT {
+        if let Some(v) = now.get(key).filter(|v| !v.is_null()) {
+            out.insert(key.to_string(), v.clone());
+        }
+    }
+    for (key, v) in here.as_object().into_iter().flatten() {
+        if v.is_null() {
+            out.remove(key);
+        } else {
+            out.insert(key.clone(), v.clone());
+        }
+    }
+    Value::Object(out)
+}
+
 /// A list's name for the messages: never its id, which tells the reader nothing.
 fn list_name(lists: &[ToDoList], list: &str, raw: &str) -> String {
     lists.iter().find(|l| l.id == list || l.raw == raw).map(|l| l.name.clone()).unwrap_or_else(|| "another list".to_string())
@@ -130,6 +162,38 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                 ));
                 continue;
             }
+            // The server's copy as it is now: what goes to the new list is that copy, with the
+            // fields changed here on top — a change made there since the read (a phone) isn't
+            // lost to the copy here, nor its notes' formatting. One that has steps, files or
+            // links since isn't moved: Quatrelle doesn't read them, the copy would lose them.
+            let body = if listed.is_some() && !cut {
+                match task_path(&stored.href).and_then(|old| c.get_item(&format!("{old}?$expand=checklistItems,linkedResources"))) {
+                    Ok(now) if has_parts_unread(&now) => {
+                        out.errors.push(format!(
+                            "{}: not moved from {} to {}: it has steps, files or links on Microsoft To Do; move it there",
+                            stored.task.subject,
+                            name_of(there, &old_raw),
+                            name_of(&stored.list, &raw)
+                        ));
+                        continue;
+                    }
+                    Ok(now) => match task_json(&stored.task, true, stored.changed, stored.cut) {
+                        Ok(here) => moved_copy(&now, &here),
+                        Err(e) => {
+                            out.errors.push(format!("{}: {e}", stored.task.subject));
+                            continue;
+                        }
+                    },
+                    // Deleted there since: the copy here is all there is.
+                    Err(e) if crate::gone(&e) => body,
+                    Err(e) => {
+                        out.errors.push(refusal(&e));
+                        continue;
+                    }
+                }
+            } else {
+                body
+            };
             match c.post(&path(&raw, None), &body) {
                 Ok(value) => {
                     let id = s(&value, "id");

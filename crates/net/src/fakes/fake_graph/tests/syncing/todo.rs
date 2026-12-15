@@ -505,3 +505,58 @@ fn a_list_refused_doesnt_keep_the_others_from_being_read() {
     assert_eq!(tasks.iter().map(|t| t.task.subject.as_str()).collect::<Vec<_>>(), ["Call the bank"]);
     assert_eq!(sync.tasks_unread_lists, [format!("{TODO_TASK_LIST}TL-G")], "the list refused keeps its tasks");
 }
+
+/// A task moved here to another list is made there from the server's copy as it is now, the
+/// fields changed here on top: a change made elsewhere since the read (a phone) and the notes'
+/// formatting aren't lost to the copy here. One that has steps since isn't moved, and is said.
+#[test]
+fn a_move_keeps_what_changed_on_the_server_since_the_read() {
+    use quatrelle_model::pim::tasks::CH_SUBJECT;
+    use quatrelle_model::pim::{StoredTask, Task};
+    for steps in [false, true] {
+        let mut d = Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        for (id, name) in [("TL1", "Tasks"), ("TL2", "Errands"), ("TL3", "Garden")] {
+            d.task_lists.push((id.into(), name.into()));
+        }
+        d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+        // As To Do has it now: its notes formatted, a category set on a phone since the read.
+        let mut there = json!({
+            "id": "T9", "list": "TL3", "title": "Prune", "status": "notStarted", "importance": "normal",
+            "body": {"contentType": "html", "content": "<p>Cut <b>low</b></p>"}, "categories": ["Red"],
+        });
+        if steps {
+            there["checklistItems"] = json!([{"id": "C1", "displayName": "Gloves"}]);
+        }
+        d.tasks.push(there);
+        let server = serve(d);
+        // Read before the phone's change, renamed and moved here.
+        let pim = Pim {
+            tasks: vec![StoredTask {
+                href: "graph-task:TL3/T9".into(),
+                etag: "e1".into(),
+                list: "graph:todo:TL2".into(),
+                task: Task { uid: "moved-3".into(), subject: "Prune the roses".into(), notes: "Cut low".into(), ..Default::default() },
+                changed: CH_SUBJECT,
+                ..Default::default()
+            }],
+            task_moves: [("graph-task:TL3/T9".to_string(), "graph:todo:TL3".to_string())].into_iter().collect(),
+            ..Default::default()
+        };
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+        let data = server.data.lock().unwrap();
+        let made = data.tasks.iter().find(|t| t["list"] == "TL2");
+        if steps {
+            assert!(made.is_none(), "not moved: its steps would be lost");
+            assert!(data.tasks.iter().any(|t| t["list"] == "TL3"), "left where it was");
+            assert!(sync.errors.iter().any(|e| e.contains("Prune the roses") && e.contains("steps")), "{:?}", sync.errors);
+            continue;
+        }
+        let made = made.unwrap_or_else(|| panic!("moved: {:?} {:?}", data.calls, sync.errors));
+        assert_eq!(made["title"], "Prune the roses", "the change made here goes");
+        assert_eq!(made["categories"], json!(["Red"]), "the change made there stays: {made}");
+        assert_eq!(made["body"]["content"], "<p>Cut <b>low</b></p>", "the notes as formatted there: {made}");
+        assert!(!data.tasks.iter().any(|t| t["list"] == "TL3"), "gone from the old list");
+    }
+}

@@ -818,6 +818,10 @@ impl Data {
                 self.tasks.push(task.clone());
                 (201, task.to_string().into_bytes(), "application/json")
             }
+            ("GET", ["me", "todo", "lists", list, "tasks", id]) => match self.tasks.iter().find(|t| t["list"] == *list && t["id"] == *id) {
+                Some(task) => ok(task.clone()),
+                None => not_found(),
+            },
             ("PATCH", ["me", "todo", "lists", list, "tasks", id]) => {
                 let Some(task) = self.tasks.iter_mut().find(|t| t["list"] == *list && t["id"] == *id) else {
                     return not_found();
