@@ -349,7 +349,7 @@ impl Session {
     }
 
     /// The attachment `index`, a copy of a file of Nextcloud, becomes a link to that file, with
-    /// the server's default rights (and a password drawn when the server requires one).
+    /// the server's default rights (and a password drawn when the server requires or proposes one).
     pub(crate) fn cloud_copy_to_link(&mut self, index: usize) -> CmdResult {
         let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         let a = c.attachments.get(index).ok_or_else(|| CmdError::Params(format!("no attachment {index}")))?;
@@ -357,7 +357,7 @@ impl Session {
         let Some((_, account, path)) = from.and_then(|at| c.from_cloud.get(at)).cloned() else {
             return Err(CmdError::Params("this attachment didn't come from Nextcloud".into()));
         };
-        let password = self.cloud_drawn_password(&account)?;
+        let password = self.cloud_drawn_password(&account, true)?;
         let made = self.cloud_attach(&account, &[path], true, None, password)?;
         if let Some(c) = self.compose.as_mut()
             && index < c.attachments.len()
@@ -370,10 +370,11 @@ impl Session {
         Ok(made)
     }
 
-    /// A password drawn for a link of `account` when its server requires one (no window asked
-    /// for it: the user is reminded of it as the message goes).
-    fn cloud_drawn_password(&self, account: &str) -> Result<Option<Secret>, CmdError> {
-        if !self.cloud_policy(account).is_some_and(|p| p.password_enforced) {
+    /// A password drawn for a link of `account` when its server requires one, or, for a link
+    /// made without the rights window (`unasked`), when its server proposes one: what the window
+    /// would have ticked. The user is reminded of it as the message goes.
+    fn cloud_drawn_password(&self, account: &str, unasked: bool) -> Result<Option<Secret>, CmdError> {
+        if !self.cloud_policy(account).is_some_and(|p| p.password_enforced || (unasked && p.password_asked)) {
             return Ok(None);
         }
         let drawn = super::cloud::new_link_password().ok_or_else(|| CmdError::Failed("no password could be drawn for the link: give one".into()))?;
@@ -405,7 +406,7 @@ impl Session {
                 let rights = l.asked.clone().unwrap_or_else(|| self.cloud_default_rights(&l.account));
                 let password = match l.password.clone() {
                     Some(p) => Some(p),
-                    None => self.cloud_drawn_password(&l.account)?,
+                    None => self.cloud_drawn_password(&l.account, l.asked.is_none())?,
                 };
                 self.cloud_check_rights(&l.account, &rights, password.is_some())?;
                 if let Some(shared) = shared {
@@ -477,7 +478,7 @@ impl Session {
         }
         self.cloud_room(1)?;
         let rights = self.cloud_default_rights(&account);
-        let password = self.cloud_drawn_password(&account)?;
+        let password = self.cloud_drawn_password(&account, true)?;
         self.cloud_check_rights(&account, &rights, password.is_some())?;
         let folder = self.cloud_upload_folder(&account);
         let (local, ask, group) = (self.fresh_id(), self.fresh_id(), self.fresh_id());

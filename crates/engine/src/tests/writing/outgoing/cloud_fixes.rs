@@ -159,3 +159,22 @@ fn the_default_end_keeps_a_day_within_a_server_that_requires_one() {
     done(s);
     done(s2);
 }
+
+/// A server that proposes a password for every new link (without requiring one): a link made
+/// without the rights window (a big file put up, a copy made a link) gets one drawn, as the
+/// window would have proposed.
+#[test]
+fn a_password_the_server_proposes_is_drawn_for_a_link_made_without_the_window() {
+    let policy = LinkPolicy { allowed: true, password_asked: true, ..LinkPolicy::default() };
+    let mut s = started("cloud-password-proposed", policy);
+    let file = s.store.as_ref().unwrap().root().join("plans.bin");
+    std::fs::write(&file, b"big").unwrap();
+    s.run("compose.uploadAndLink", &json!({"path": file.to_string_lossy()})).unwrap();
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Upload { ask, .. }] = &jobs[..] else { panic!("one Upload: {jobs:?}") };
+    s.apply(ev(cloud::Event::Uploaded { ask: *ask, account: "sample".into(), result: Ok("/Sent attachments/plans.bin".into()) }));
+    let jobs = cloud_jobs(&mut s);
+    let [cloud::Job::Share { password, .. }] = &jobs[..] else { panic!("one Share: {jobs:?}") };
+    assert!(password.is_some(), "the link is made with a password");
+    done(s);
+}
