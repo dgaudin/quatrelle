@@ -817,7 +817,13 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
         tasks::push_deletions(c, pim, &mut out);
         tasks::push(c, pim, lists, &mut out);
         tasks::read(c, pim, lists, &mut out);
-        out.task_lists = Some(lists.iter().filter(|l| !l.id.is_empty()).map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new() }).collect());
+        out.task_lists = Some(
+            lists
+                .iter()
+                .filter(|l| !l.id.is_empty())
+                .map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new() })
+                .collect(),
+        );
     }
     Ok(out)
 }

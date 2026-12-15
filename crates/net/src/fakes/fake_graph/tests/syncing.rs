@@ -5,6 +5,7 @@
 
 mod delta;
 mod listing;
+mod todo;
 mod watching;
 
 use super::*;

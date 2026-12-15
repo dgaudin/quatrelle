@@ -13,7 +13,7 @@
 //! refused rather than cut short — a truncated read would take the tasks past the cap out of
 //! their list), and each field is bounded.
 
-use quatrelle_model::pim::{Pim, StoredTask, Task, TaskListChange, TaskStatus, TODO_TASK_HREF, TODO_TASK_LIST, is_todo_task, todo_task_list};
+use quatrelle_model::pim::{Pim, StoredTask, TODO_TASK_HREF, TODO_TASK_LIST, Task, TaskListChange, TaskStatus, is_todo_task, todo_task_list};
 
 use super::*;
 
@@ -119,7 +119,8 @@ pub(super) fn lists(c: &Client, pim: &Pim, out: &mut DavSync) -> Option<Vec<ToDo
     match c.all_whole("/me/todo/lists", MAX_LISTS) {
         Ok(Some(mut values)) => {
             values.sort_by_key(|v| !s(v, "wellknownListName").eq_ignore_ascii_case("defaultList"));
-            let default = values.first().filter(|v| s(v, "wellknownListName").eq_ignore_ascii_case("defaultList")).map(|v| s(v, "id")).unwrap_or_default();
+            let default =
+                values.first().filter(|v| s(v, "wellknownListName").eq_ignore_ascii_case("defaultList")).map(|v| s(v, "id")).unwrap_or_default();
             let mut out_lists = Vec::new();
             for v in &values {
                 if let Some(l) = list_of(v, s(v, "id") == default) {
@@ -227,11 +228,17 @@ fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) -> Option<S
         .get("categories")
         .and_then(Value::as_array)
         .map(|a| {
-            a.iter().filter_map(Value::as_str).map(str::trim).filter(|x| !x.is_empty()).take(CATEGORIES_KEPT).map(|c| c.chars().take(CATEGORY_KEPT).collect()).collect()
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .take(CATEGORIES_KEPT)
+                .map(|c| c.chars().take(CATEGORY_KEPT).collect())
+                .collect()
         })
         .unwrap_or_default();
     let mut task = Task {
-        uid: uid.unwrap_or(&location).to_string(),
+        uid: uid.unwrap_or(location).to_string(),
         subject: s(v, "title").chars().take(SUBJECT_KEPT).collect(),
         notes: body_text(v),
         start: day_of(v.get("startDateTime")),
@@ -330,7 +337,13 @@ fn task_json(task: &Task, patch: bool) -> Result<Value> {
 /// Tasks changed here, into their To Do lists: one in the account's own list goes to To Do's
 /// default one.
 pub(super) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync) {
-    let raw_of = |list: &str| lists.iter().find(|l| l.id == list).map(|l| l.raw.clone()).or_else(|| list.is_empty().then(|| lists.iter().find(|l| l.id.is_empty()).map(|l| l.raw.clone()).unwrap_or_default()));
+    let raw_of = |list: &str| {
+        lists
+            .iter()
+            .find(|l| l.id == list)
+            .map(|l| l.raw.clone())
+            .or_else(|| list.is_empty().then(|| lists.iter().find(|l| l.id.is_empty()).map(|l| l.raw.clone()).unwrap_or_default()))
+    };
     for stored in pim.tasks.iter().filter(|t| t.dirty) {
         let Some(raw) = raw_of(&stored.list) else { continue };
         let body = match task_json(&stored.task, !stored.href.is_empty()) {

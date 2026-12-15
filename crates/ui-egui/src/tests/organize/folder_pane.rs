@@ -7,8 +7,7 @@ use super::*;
 
 /// A frame at `time` (the drag's hold is counted on it), and what it drew, flattened.
 fn frame_at(ctx: &egui::Context, a: &mut MailApp, time: f64, events: Vec<Event>, size: egui::Vec2) -> Vec<egui::Shape> {
-    let input =
-        RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), time: Some(time), events, ..Default::default() };
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), time: Some(time), events, ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
     let mut shapes = Vec::new();
@@ -31,13 +30,7 @@ fn frame_at(ctx: &egui::Context, a: &mut MailApp, time: f64, events: Vec<Event>,
 fn a_collapsed_folder_opens_when_mail_is_held_over_it() {
     use quatrelle_engine::model::Folder;
     let (mut a, _) = app("folder-opens-held");
-    let folder = |path: &str| Folder {
-        account: "sample".into(),
-        path: path.into(),
-        delimiter: Some('/'),
-        selectable: true,
-        ..Default::default()
-    };
+    let folder = |path: &str| Folder { account: "sample".into(), path: path.into(), delimiter: Some('/'), selectable: true, ..Default::default() };
     a.session.apply(MailEvent::Folders {
         account: "sample".into(),
         folders: vec![
@@ -56,10 +49,13 @@ fn a_collapsed_folder_opens_when_mail_is_held_over_it() {
     let at_time = |a: &mut MailApp, time: f64, events: Vec<Event>| frame_at(&ctx, a, time, events, size);
     let row = |shapes: &[egui::Shape], name: &str| {
         text_at(shapes, name).unwrap_or_else(|| {
-            let all: Vec<String> = shapes.iter().filter_map(|s| match s {
-                egui::Shape::Text(t) => Some(t.galley.text().to_string()),
-                _ => None,
-            }).collect();
+            let all: Vec<String> = shapes
+                .iter()
+                .filter_map(|s| match s {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
             panic!("{name}: no such row; texts: {all:?}")
         })
     };

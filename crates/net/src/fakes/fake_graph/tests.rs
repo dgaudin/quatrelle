@@ -27,7 +27,6 @@ mod series;
 mod syncing;
 mod teams;
 mod text_first;
-mod todo;
 fn until(pool: &crate::worker::Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
     let end = Instant::now() + Duration::from_secs(20);
     let mut seen = Vec::new();
@@ -285,7 +284,13 @@ fn exchange_tasks_sync_both_ways() {
     // The server's task changed here: PATCH, rather than another item.
     drop(data);
     let changed = StoredTask {
-        task: Task { status: TaskStatus::Completed, percent: 100, completed: Some(1_792_000_100 / 86_400), subject: "Finished".into(), ..read.task.clone() },
+        task: Task {
+            status: TaskStatus::Completed,
+            percent: 100,
+            completed: Some(1_792_000_100 / 86_400),
+            subject: "Finished".into(),
+            ..read.task.clone()
+        },
         dirty: true,
         ..read.clone()
     };

@@ -590,8 +590,7 @@ fn a_sign_in_from_before_to_do_still_refreshes() {
 /// again, it's refused. A sign-in that asks for no To Do is asked once — never in a loop.
 #[test]
 fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
-    let json =
-        |body: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes();
+    let json = |body: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes();
     let (base, seen) = crate::http::tests::serve(vec![json(r#"{"access_token":"mail-only","refresh_token":"r1","expires_in":3600}"#)]);
     let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
     let tasks = crate::http::pct(TASKS_PERMISSION);

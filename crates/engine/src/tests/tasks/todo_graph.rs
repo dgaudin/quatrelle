@@ -5,7 +5,7 @@
 //! list is made on To Do at the next sync. Before that, the account's lists stay on this computer.
 
 use quatrelle_model::job::Job;
-use quatrelle_model::pim::{DavSync, TaskListChange, TaskListInfo, TODO_TASK_LIST};
+use quatrelle_model::pim::{DavSync, TODO_TASK_LIST, TaskListChange, TaskListInfo};
 
 use super::*;
 

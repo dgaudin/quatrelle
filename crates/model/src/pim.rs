@@ -32,8 +32,8 @@ pub use others::{
     shared_tasks_owner,
 };
 pub use task_lists::{
-    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo, is_local_task_list,
-    is_todo_task, todo_task_list,
+    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo,
+    is_local_task_list, is_todo_task, todo_task_list,
 };
 pub use tasks::{DueGroup, StoredTask, Task, TaskStatus};
 
