@@ -531,3 +531,43 @@ fn a_predefined_list_the_server_wont_give_is_empty() {
     let events = h.take();
     assert!(events.iter().any(|e| matches!(e, Event::Predefined { ask: 6, list, .. } if list.is_empty())), "{events:?}");
 }
+
+#[test]
+fn an_account_without_a_status_is_not_an_absent_app() {
+    // The app is installed (the capabilities say so) but the account never had a status: the
+    // server answers 404. That is "no status yet", not "no app": nothing waits an hour, and the
+    // heartbeat goes at once, which makes the status.
+    let mut h = harness(vec![]);
+    h.server().data.lock().unwrap().statuses.no_status_yet = true;
+    idle(&mut h, true);
+    h.settle();
+    let events = h.take();
+    assert_eq!(owns(&events).first(), Some(&None), "{events:?}");
+    assert!(!events.iter().any(|e| matches!(e, Event::Status { status: quatrelle_model::pim::teams::Status::Failed { .. }, .. })), "{events:?}");
+    assert_eq!(h.server().heartbeats(), ["away"]);
+    // Read back, it is a status like any other, told; and the beat goes on every five minutes.
+    assert!(matches!(owns(&events).last(), Some(Some(o)) if o.status.kind == StatusKind::Away && !o.user_defined), "{events:?}");
+    idle(&mut h, false);
+    h.settle();
+    h.pass_time(301);
+    assert_eq!(h.server().heartbeats(), ["away", "online", "online"]);
+}
+
+#[test]
+fn when_the_capabilities_cant_be_known_a_missing_status_waits_an_hour() {
+    let mut h = harness(vec![]);
+    h.settle();
+    h.take();
+    let before = h.server().heartbeats().len();
+    {
+        // The status is a 404, and so is what says whether the app is there.
+        let mut data = h.server().data.lock().unwrap();
+        data.next.push_back((404, r#"{"ocs":{"meta":{"statuscode":404},"data":{}}}"#.into()));
+        data.next.push_back((500, String::new()));
+    }
+    h.job(Job::Own { account: ACCOUNT.into() });
+    h.w.work();
+    assert_eq!(owns(&h.take()), [None]);
+    h.pass_time(3_000);
+    assert_eq!(h.server().heartbeats().len(), before, "nothing is sent while the app isn't known to be there");
+}

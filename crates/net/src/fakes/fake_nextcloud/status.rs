@@ -47,11 +47,14 @@ pub struct Statuses {
     pub busy: u16,
     /// The user's own status can't be read: this status answers it.
     pub own_fails: Option<u16>,
+    /// The account has never had a status: the app is there, and reading it is a 404 with its
+    /// OCS answer, as the real server does, until something writes one (a heartbeat, a choice).
+    pub no_status_yet: bool,
 }
 
 impl Default for Statuses {
     fn default() -> Statuses {
-        Statuses { app: true, users: BTreeMap::new(), heartbeats: Vec::new(), predefined: Vec::new(), busy: 0, own_fails: None }
+        Statuses { app: true, users: BTreeMap::new(), heartbeats: Vec::new(), predefined: Vec::new(), busy: 0, own_fails: None, no_status_yet: false }
     }
 }
 
@@ -113,6 +116,9 @@ impl Data {
         match (method, rest) {
             ("GET", "user_status") => match self.statuses.own_fails {
                 Some(status) => ocs(status, json!({})),
+                None if self.statuses.no_status_yet && !self.statuses.users.contains_key(LOGIN) => {
+                    ocs(404, json!({"message": "No status for the current user"}))
+                }
                 None => ocs(200, own_json(self.own())),
             },
             ("GET", "predefined_statuses") => ocs(200, Value::Array(self.statuses.predefined.clone())),

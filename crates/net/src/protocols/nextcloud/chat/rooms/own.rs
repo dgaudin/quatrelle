@@ -38,14 +38,15 @@ const NAMED: &str = "talk status";
 const MISSING_WAIT: Duration = Duration::from_secs(3_600);
 
 impl Nextcloud {
-    /// The user's own status; `None` when the server has no user status app (404) or says a
-    /// status nobody knows.
+    /// The user's own status; `None` when the server says 404: no user status app, or an account
+    /// that never had a status ([`Nextcloud::capabilities`] tells which). A status word nobody
+    /// knows is an error: it is no more a status than a missing one, and nothing is made of it.
     pub fn talk_own_status(&self) -> Result<Option<TalkOwn>, NextcloudError> {
         let r = match self.ocs_named("GET", &format!("{API}/user_status"), &[], WITHIN, NAMED) {
             Err(NextcloudError::Refused { status: 404, .. }) => return Ok(None),
             r => r?,
         };
-        own_of(&r.body)
+        own_of(&r.body)?.map(Some).ok_or_else(|| NextcloudError::Failed("Nextcloud's status answer can't be understood".into()))
     }
 
     /// Be online, away, do not disturb or invisible. A kind that isn't
@@ -219,12 +220,29 @@ impl Worker {
                 Some(own)
             }
             Ok(None) => {
-                // Said once; looked for again in an hour, without a word.
+                // A 404: the app isn't there, or it is and the account never had a status (the
+                // server's own capabilities say which). When they can't be known the wait is the
+                // prudent answer: nothing is sent to a server that may not have the app.
+                let app_here = match n.capabilities() {
+                    Ok(caps) => caps.user_status,
+                    Err(e @ (NextcloudError::Network(_) | NextcloudError::SignIn | NextcloudError::Busy { .. })) => {
+                        self.status_trouble(&e);
+                        return None;
+                    }
+                    Err(_) => false,
+                };
+                // Said once, as "no status of one's own"; no word more for it.
                 if !self.watch.missing {
-                    log::info!("{}: talk: the server has no user status", self.account);
+                    log::info!("{}: talk: the account has no user status ({})", self.account, if app_here { "yet" } else { "no app" });
                     self.watch.missing = true;
                     self.watch.own = None;
                     self.emit(Event::Own { account: self.account.clone(), own: None });
+                }
+                if app_here {
+                    // The app is there: the heartbeat makes the status, so it goes on as under any
+                    // status the user didn't choose (online, and away when idle).
+                    self.watch.own_due = now + self.d.timing.beat;
+                    return Some(TalkOwn::default());
                 }
                 (self.watch.own_due, self.watch.beat_due) = (now + MISSING_WAIT, now + MISSING_WAIT);
                 None
