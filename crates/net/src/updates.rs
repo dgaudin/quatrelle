@@ -22,7 +22,7 @@ use crate::{NetError, Result};
 
 mod download;
 pub mod signed;
-pub use download::{Progress, content_range, download_installer, file_name, part_path, sha256_file};
+pub use download::{Progress, content_range, download_installer, file_name, part_path, sha256_copy, sha256_file};
 
 /// Where Quatrelle is published.
 pub const REPO: &str = "dgaudin/quatrelle";

@@ -71,16 +71,24 @@ pub fn file_name(url: &str) -> Option<&str> {
 
 /// The SHA-256 of a file, in lowercase hex, read a piece at a time.
 pub fn sha256_file(path: &Path) -> std::io::Result<String> {
-    use std::io::Read;
     let mut f = std::fs::File::open(path)?;
+    sha256_copy(&mut f, &mut std::io::sink())
+}
+
+/// Copy `from` into `to`, a piece at a time, and give the SHA-256 of what was copied, in
+/// lowercase hex: the bytes summed are the bytes written (a file checked, then opened again to
+/// be copied, could have changed in between).
+pub fn sha256_copy(from: &mut impl std::io::Read, to: &mut impl std::io::Write) -> std::io::Result<String> {
     let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buf = vec![0u8; 256 << 10];
     loop {
-        let n = f.read(&mut buf)?;
+        let n = from.read(&mut buf)?;
         if n == 0 {
             break;
         }
-        ctx.update(buf.get(..n).unwrap_or_default());
+        let piece = buf.get(..n).unwrap_or_default();
+        ctx.update(piece);
+        to.write_all(piece)?;
     }
     Ok(ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect())
 }

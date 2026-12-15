@@ -7,6 +7,11 @@ use super::*;
 /// A SHA-256, as the updater keeps it with a file that was checked.
 const SUM: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
+/// A file's SHA-256, as the updater checked it.
+fn sum_of(path: &Path) -> String {
+    quatrelle_net::updates::sha256_file(path).unwrap()
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("quatrelle-update-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -35,7 +40,7 @@ fn an_appimage_is_replaced_through_a_file_of_its_own() {
     std::os::unix::fs::symlink(&other, dir.join(".MailCraft.AppImage.new")).unwrap();
     #[cfg(not(unix))]
     std::fs::write(dir.join(".MailCraft.AppImage.new"), b"left over").unwrap();
-    replace_appimage(&new, &image).unwrap();
+    replace_appimage(&new, &image, &sum_of(&new)).unwrap();
     assert_eq!(std::fs::read(&image).unwrap(), b"the new version");
     assert_eq!(std::fs::read(&other).unwrap(), b"not MailCraft's");
     #[cfg(unix)]
@@ -47,9 +52,25 @@ fn an_appimage_is_replaced_through_a_file_of_its_own() {
     left.sort();
     assert_eq!(left, [".MailCraft.AppImage.new", "MailCraft.AppImage", "download.AppImage", "someone-elses"]);
     // A download that can't be read changes nothing, and leaves nothing.
-    assert!(replace_appimage(&dir.join("gone.AppImage"), &image).is_err());
+    assert!(replace_appimage(&dir.join("gone.AppImage"), &image, SUM).is_err());
     assert_eq!(std::fs::read(&image).unwrap(), b"the new version");
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 4);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An AppImage that isn't what was checked (changed in the folder it waited in) never takes the
+/// old one's place: the bytes copied are the bytes summed, and nothing is left beside it.
+#[test]
+fn an_appimage_changed_since_it_was_checked_isnt_put_in_place() {
+    let dir = scratch("appimage-changed");
+    let (new, image) = (dir.join("download.AppImage"), dir.join("Quatrelle.AppImage"));
+    std::fs::write(&image, b"the old version").unwrap();
+    // SUM is the empty file's: what waits now isn't it.
+    std::fs::write(&new, b"something else").unwrap();
+    let err = replace_appimage(&new, &image, SUM).unwrap_err();
+    assert!(err.contains(CHANGED), "{err}");
+    assert_eq!(std::fs::read(&image).unwrap(), b"the old version");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing left beside it");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -116,15 +137,15 @@ fn helper_scripts_quote_their_paths() {
         "{msi}"
     );
     assert!(msi.contains(r#"'"C:\Users\O''Brien\My Apps\quatrelle-0.21.0-windows-x64.msi"'"#), "{msi}");
-    let zip = portable_step(Path::new(r"C:\Tools\Quatrelle\x.zip"), Path::new(r"C:\Tools\Mail'Craft"), Path::new("/w/why"));
+    let zip = portable_step(Path::new(r"C:\Tools\Quatrelle\x.zip"), Path::new(r"C:\Tools\Mail'Craft"), SUM, Path::new("/w/why"));
     assert!(zip.contains(r"-Destination 'C:\Tools\Mail''Craft'"), "{zip}");
     // PowerShell ends a quoted string at a typographic quote as well: doubled too.
     assert_eq!(ps_quote("D:\\Zoë’s ‘mail’ ‚x‛"), "'D:\\Zoë’’s ‘‘mail’’ ‚‚x‛‛'");
     assert_eq!(sh_quote("/Applications/Mail'Craft.app"), r"'/Applications/Mail'\''Craft.app'");
-    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), Path::new("/w/why"));
+    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), SUM, Path::new("/w/why"));
     assert!(mac.contains("ditto \"$m/Quatrelle.app\" '/Applications/Quatrelle.app'.new"), "{mac}");
     // Only a whole copy takes the app's place, and a failed move puts the old one back.
-    assert!(mac.starts_with("rm -rf '/Applications/Quatrelle.app'.new;"), "a copy left by an earlier try goes first");
+    assert!(mac.contains("else rm -rf '/Applications/Quatrelle.app'.new;"), "a copy left by an earlier try goes first: {mac}");
     assert!(mac.contains("[ $ok -eq 0 ] &&") && mac.contains("|| mv '/Applications/Quatrelle.app'.old '/Applications/Quatrelle.app'"), "{mac}");
 }
 
@@ -251,7 +272,7 @@ fn a_busy_disk_image_is_attached_again() {
         let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
         std::process::Command::new("sh")
             .arg("-c")
-            .arg(mac_step(&dmg, &app, &dir.join("why")))
+            .arg(mac_step(&dmg, &app, SUM, &dir.join("why")))
             .env("PATH", path)
             .env("REFUSE", refuse)
             .status()
@@ -263,6 +284,17 @@ fn a_busy_disk_image_is_attached_again() {
         let attempts = std::fs::read_to_string(&tries).unwrap().lines().count();
         assert_eq!(attempts, if refuse == "2" { 3 } else { 7 }, "refused {refuse} times");
     }
+    // A disk image that isn't what was checked (SUM is the empty file's) is never attached: the
+    // app stays, the image goes, and why is said.
+    let _ = std::fs::remove_file(&tries);
+    let (app, dmg) = (dir.join("Quatrelle.app"), dir.join("m.dmg"));
+    std::fs::write(&dmg, "changed").unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    std::process::Command::new("sh").arg("-c").arg(mac_step(&dmg, &app, SUM, &dir.join("why"))).env("PATH", path).env("REFUSE", "0").status().unwrap();
+    assert_eq!(std::fs::read_to_string(app.join("v")).unwrap().trim(), "old");
+    assert!(!tries.exists(), "never attached");
+    assert!(!dmg.exists(), "the image that changed goes");
+    assert!(std::fs::read_to_string(dir.join("why")).unwrap_or_default().contains(CHANGED));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -280,7 +312,7 @@ fn a_damaged_portable_zip_is_kept() {
         |script: &str| std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).status().unwrap();
     let bad = dir.join("bad.zip");
     std::fs::write(&bad, b"not a zip").unwrap();
-    ps(&portable_step(&bad, &app, Path::new("/w/why")));
+    ps(&portable_step(&bad, &app, &sum_of(&bad), Path::new("/w/why")));
     assert_eq!(std::fs::read(app.join("quatrelle.exe")).unwrap(), b"old");
     assert!(bad.is_file(), "kept, to be tried again");
     assert!(!app.join(".quatrelle-update").exists());
@@ -290,7 +322,7 @@ fn a_damaged_portable_zip_is_kept() {
     let good = dir.join("good.zip");
     let q = |p: &std::path::Path| ps_quote(&p.display().to_string());
     assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&good))).success());
-    ps(&portable_step(&good, &app, Path::new("/w/why")));
+    ps(&portable_step(&good, &app, &sum_of(&good), Path::new("/w/why")));
     assert_eq!(std::fs::read(app.join("quatrelle.exe")).unwrap(), b"new");
     assert!(!good.exists(), "installed: the download goes");
     let _ = std::fs::remove_dir_all(&dir);
@@ -447,9 +479,23 @@ fn a_stable_copy_without_keys_never_updates() {
     assert!(!enabled_from(None, &["RWQkey"], false), "a developer's build never changes itself");
 }
 
+/// The portable zip is checked on the handle it is unpacked from, held so nothing writes it
+/// meanwhile (as the MSI is); one that changed goes, said. Its files are copied by their literal
+/// names: `-Path` read `[` and `]` as wildcards, so a folder named `Quatrelle [portable]` matched
+/// nothing, and the update was taken for done with no file changed.
+#[test]
+fn the_portable_zip_is_checked_where_it_is_unpacked_and_copied_by_literal_names() {
+    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\Quatrelle [portable]"), SUM, Path::new("/w/why"));
+    assert!(s.contains("[System.IO.File]::Open('C:\\T\\x.zip', 'Open', 'Read', 'Read')"), "{s}");
+    assert!(s.contains(&format!("if ($h -ne '{SUM}')")) && s.contains(CHANGED), "{s}");
+    assert!(s.contains("[System.IO.Compression.ZipArchive]::new($s"), "unpacked from the handle checked: {s}");
+    assert!(!s.contains("-Path (Join-Path") && !s.contains("ExtractToDirectory('C:"), "{s}");
+    assert!(s.contains("Get-ChildItem -LiteralPath $top.FullName -Force") && s.contains("Copy-Item -LiteralPath $_.FullName"), "{s}");
+}
+
 #[test]
 fn the_portable_copy_is_tried_again_while_windows_holds_it() {
-    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\App"), Path::new("/w/why"));
+    let s = portable_step(Path::new(r"C:\T\x.zip"), Path::new(r"C:\T\App"), SUM, Path::new("/w/why"));
     assert!(s.contains("catch [System.IO.IOException]") && s.contains("Start-Sleep -Milliseconds 500") && s.contains("$n -ge 60"), "{s}");
     // Another error isn't retried: it ends the loop at once and the zip stays.
     assert!(s.contains("if ($ok) { Remove-Item -LiteralPath 'C:\\T\\x.zip'"), "{s}");
@@ -550,9 +596,9 @@ fn the_helper_scripts_write_why_an_install_failed() {
     let why = Path::new(r"C:\Data\update-why.txt");
     let msi = msi_step(Path::new(r"C:\x.msi"), Path::new(r"C:\Data\x.msi"), SUM, why).unwrap();
     assert!(msi.contains("1602") && msi.contains("'C:\\Data\\update-why.txt'") && msi.contains("ExitCode"), "{msi}");
-    let zip = portable_step(Path::new(r"C:\x.zip"), Path::new(r"C:\App"), why);
+    let zip = portable_step(Path::new(r"C:\x.zip"), Path::new(r"C:\App"), SUM, why);
     assert!(zip.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{zip}");
-    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), Path::new("/data/update-why.txt"));
+    let mac = mac_step(Path::new("/tmp/m.dmg"), Path::new("/Applications/Quatrelle.app"), SUM, Path::new("/data/update-why.txt"));
     assert!(mac.contains("/data/update-why.txt"), "{mac}");
     // Still running: both scripts say it in the same file.
     let w = windows_script(1, "", Path::new(r"C:\q.exe"), false, Path::new(r"C:\l.txt"), why, 1);
@@ -743,8 +789,41 @@ fn a_portable_copy_held_a_moment_is_still_replaced() {
         std::thread::sleep(std::time::Duration::from_secs(2));
         drop(held);
     });
-    ps(&portable_step(&zip, &app, &dir.join("why")));
+    ps(&portable_step(&zip, &app, &sum_of(&zip), &dir.join("why")));
     let_go.join().unwrap();
+    assert_eq!(std::fs::read(&exe).unwrap(), b"new");
+    assert!(!zip.exists(), "installed: the download goes");
+    assert!(!dir.join("why").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A portable copy in a folder whose name holds `[` and `]` is updated: its files were copied by a
+/// `-Path` pattern, which read the brackets as wildcards and matched nothing, the update taken for
+/// done. A zip that changed since it was checked isn't unpacked, and goes.
+#[cfg(windows)]
+#[test]
+fn a_portable_copy_in_a_bracketed_folder_is_replaced() {
+    let dir = scratch("zip-brackets");
+    let app = dir.join("Quatrelle [portable]");
+    std::fs::create_dir_all(&app).unwrap();
+    let exe = app.join("quatrelle.exe");
+    std::fs::write(&exe, b"old").unwrap();
+    let top = dir.join("pack").join("quatrelle-0.40.0-windows-x64");
+    std::fs::create_dir_all(&top).unwrap();
+    std::fs::write(top.join("quatrelle.exe"), b"new").unwrap();
+    let zip = dir.join("good.zip");
+    let q = |p: &std::path::Path| ps_quote(&p.display().to_string());
+    let ps =
+        |script: &str| std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).status().unwrap();
+    assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&zip))).success());
+    // Checked as something else: never unpacked, and the zip goes.
+    ps(&portable_step(&zip, &app, SUM, &dir.join("why")));
+    assert_eq!(std::fs::read(&exe).unwrap(), b"old");
+    assert!(!zip.exists(), "a zip that changed goes");
+    assert!(std::fs::read_to_string(dir.join("why")).unwrap().contains(CHANGED));
+    let _ = std::fs::remove_file(dir.join("why"));
+    assert!(ps(&format!("Compress-Archive -Path {} -DestinationPath {}", q(&top), q(&zip))).success());
+    ps(&portable_step(&zip, &app, &sum_of(&zip), &dir.join("why")));
     assert_eq!(std::fs::read(&exe).unwrap(), b"new");
     assert!(!zip.exists(), "installed: the download goes");
     assert!(!dir.join("why").exists());

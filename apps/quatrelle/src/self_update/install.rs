@@ -21,14 +21,14 @@ pub(super) fn helper(kind: &Kind, file: &Path, sha256: &str, pid: u32, restart: 
         }
         Kind::Portable(exe) => {
             let dir = exe.parent().ok_or("the app isn't in a folder")?;
-            windows_helper(pid, &portable_step(file, dir, why), exe, restart, log, why)
+            windows_helper(pid, &portable_step(file, dir, sha256, why), exe, restart, log, why)
         }
         Kind::MacApp(bundle) => {
-            unix_helper(pid, &mac_step(file, bundle, why), restart.then(|| format!("open {}", sh_quote(bundle))).as_deref(), log, why)
+            unix_helper(pid, &mac_step(file, bundle, sha256, why), restart.then(|| format!("open {}", sh_quote(bundle))).as_deref(), log, why)
         }
         Kind::AppImage(path) => {
             // A running AppImage keeps its mounted (now unlinked) file: replace it at once.
-            replace_appimage(file, path)?;
+            replace_appimage(file, path, sha256)?;
             let _ = std::fs::remove_file(file);
             if restart { unix_helper(pid, "", Some(&sh_quote(path)), log, why) } else { Ok(()) }
         }
@@ -162,42 +162,60 @@ fn on_local_disk(path: &Path) -> bool {
 /// (Defender looking at it), and copied once, the update failed and the old version reopened. A
 /// copy refused for good (no permission) isn't an `IOException`, and fails at once (adapted from
 /// upstream ed33036e4).
-/// It is unpacked by .NET's own `ZipFile`: `Expand-Archive -Force` fails in Windows PowerShell 5.1
+/// It is unpacked by .NET's own zip classes: `Expand-Archive -Force` fails in Windows PowerShell 5.1
 /// with the newer Archive module (it asks .NET for an overload only .NET Core has).
-pub(super) fn portable_step(zip: &Path, dir: &Path, why: &Path) -> String {
+///
+/// The zip is checked as the MSI is ([`held_step`]): opened for reading and letting others only
+/// read it, summed on that handle and unpacked from it, so what is unpacked is what was checked
+/// (the folder it waited in may be a share others can write). One that no longer matches goes,
+/// said. Its files are copied by their literal names: `-Path` reads `[` and `]` as wildcards, and
+/// a folder named `Quatrelle [portable]` matched nothing, the update taken for done.
+pub(super) fn portable_step(zip: &Path, dir: &Path, sha256: &str, why: &Path) -> String {
     let tmp = dir.join(".quatrelle-update");
+    let w = ps_quote(&why.display().to_string());
     format!(
-        "$t = {t}; $ok = $false; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
-         try {{ Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory({z}, $t); \
+        "$t = {t}; $ok = $false; $s = $null; $h = ''; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
+         try {{ $s = [System.IO.File]::Open({z}, 'Open', 'Read', 'Read'); \
+         $a = [System.Security.Cryptography.SHA256]::Create(); $h = [System.BitConverter]::ToString($a.ComputeHash($s)).Replace('-', ''); $a.Dispose() }} catch {{ }}; \
+         if ($h -ne {sum}) {{ if ($s) {{ $s.Dispose() }}; Set-Content -LiteralPath {w} -Value {changed} -Encoding ASCII; Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }} else {{ \
+         try {{ Add-Type -AssemblyName System.IO.Compression; Add-Type -AssemblyName System.IO.Compression.FileSystem; $s.Position = 0; \
+         $za = [System.IO.Compression.ZipArchive]::new($s, [System.IO.Compression.ZipArchiveMode]::Read, $true); \
+         try {{ [System.IO.Compression.ZipFileExtensions]::ExtractToDirectory($za, $t) }} finally {{ $za.Dispose() }}; \
          $top = Get-ChildItem -LiteralPath $t -Directory | Select-Object -First 1; \
-         if ($top) {{ $n = 0; while (-not $ok) {{ try {{ Copy-Item -Path (Join-Path $top.FullName '*') -Destination {d} -Recurse -Force -ErrorAction Stop; $ok = $true }} \
+         if ($top) {{ $all = @(Get-ChildItem -LiteralPath $top.FullName -Force); if ($all.Count -eq 0) {{ throw 'the update holds no file' }}; \
+         $n = 0; while (-not $ok) {{ try {{ Get-ChildItem -LiteralPath $top.FullName -Force | ForEach-Object {{ Copy-Item -LiteralPath $_.FullName -Destination {d} -Recurse -Force -ErrorAction Stop }}; $ok = $true }} \
          catch [System.IO.IOException] {{ $n++; if ($n -ge 60) {{ throw }}; Start-Sleep -Milliseconds 500 }} }} }} }} \
          catch {{ Write-Output $_ }}; \
-         Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
+         $s.Dispose(); Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue; \
          if ($ok) {{ Remove-Item -LiteralPath {z} -ErrorAction SilentlyContinue }} \
-         else {{ Set-Content -LiteralPath {w} -Value 'the new files could not be copied over the old ones (in use, or refused)' -Encoding ASCII }}",
+         else {{ Set-Content -LiteralPath {w} -Value 'the new files could not be copied over the old ones (in use, or refused)' -Encoding ASCII }} }}",
         t = ps_quote(&tmp.display().to_string()),
         z = ps_quote(&zip.display().to_string()),
         d = ps_quote(&dir.display().to_string()),
-        w = ps_quote(&why.display().to_string()),
+        sum = ps_quote(sha256),
+        changed = ps_quote(CHANGED),
     )
 }
 
-/// The shell step copying `Quatrelle.app` out of the DMG in place of `bundle`. Only a whole copy
+/// The shell step copying `Quatrelle.app` out of the DMG in place of `bundle`, once the DMG is
+/// summed again and is still the `sha256` checked (one that changed goes, said). Only a whole copy
 /// takes its place (a failed or partial one, or one left by an earlier try, never does), and if
 /// the new one can't be moved in, the old one goes back. A disk image the system is still busy
 /// with (checking it, indexing it) is attached again for about a minute before the update gives
 /// up (craft-libs' updater found that one refusal threw the download away). The disk image goes
 /// only once the new app is in place: one that never attached stays, to be tried again.
-pub(super) fn mac_step(dmg: &Path, bundle: &Path, why: &Path) -> String {
+pub(super) fn mac_step(dmg: &Path, bundle: &Path, sha256: &str, why: &Path) -> String {
     let (b, d, w) = (sh_quote(bundle), sh_quote(dmg), sh_quote(why));
+    // Summed again just before it is attached: one that changed since it was checked goes.
+    let (sum, changed) = (sh_quote(sha256.to_ascii_lowercase()), sh_quote(CHANGED));
     format!(
-        "rm -rf {b}.new; put=0; att() {{ for w in 1 2 4 8 16 32 0; do hdiutil attach -nobrowse -readonly -mountpoint \"$1\" {d} >/dev/null && return 0; \
+        "if [ \"$(shasum -a 256 < {d} 2>/dev/null | cut -c1-64)\" != {sum} ]; then echo {changed} > {w}; rm -f {d}; else \
+         rm -rf {b}.new; put=0; att() {{ for w in 1 2 4 8 16 32 0; do hdiutil attach -nobrowse -readonly -mountpoint \"$1\" {d} >/dev/null && return 0; \
          [ $w -eq 0 ] && return 1; sleep $w; done; }}; m=$(mktemp -d) && att \"$m\" && \
          {{ ditto \"$m/Quatrelle.app\" {b}.new; ok=$?; hdiutil detach \"$m\" >/dev/null 2>&1; \
          [ $ok -eq 0 ] && rm -rf {b}.old && mv {b} {b}.old && {{ mv {b}.new {b} && put=1 || mv {b}.old {b}; }}; }}; \
          rm -rf {b}.new {b}.old; \
-         if [ $put -eq 1 ]; then rm -f {d}; else echo 'the new app could not be put in place' > {w}; fi"
+         if [ $put -eq 1 ]; then rm -f {d}; else echo 'the new app could not be put in place' > {w}; fi; fi"
     )
 }
 
@@ -302,26 +320,29 @@ fn spawn(mut cmd: std::process::Command) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|e| format!("couldn't start the installer ({e})"))
 }
 
-/// Put the new AppImage in place of `path`: copied into a file made new beside it, made runnable,
-/// renamed over it. The copy is a file no one had made yet, under a name of this run's (never
+/// Put the new AppImage in place of `path`: copied into a file made new beside it, summed as it
+/// is copied (only one whose sum is `sha256` goes on), made runnable, renamed over it. The copy is a file no one had made yet, under a name of this run's (never
 /// through a file or link already at a name that could be guessed, which would have written the
 /// update wherever that link led), written and made runnable through its own handle. (Not
 /// craft-atomic's write, which opens the file it replaces first: a running AppImage can't be.)
-pub(super) fn replace_appimage(new: &Path, path: &Path) -> Result<(), String> {
+pub(super) fn replace_appimage(new: &Path, path: &Path, sha256: &str) -> Result<(), String> {
     let dir = path.parent().ok_or("the AppImage isn't in a folder")?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (staged, mut file) = new_file_beside(dir, &name).map_err(|e| format!("couldn't write beside {} ({e})", path.display()))?;
+    // Summed as it is copied: what takes the old one's place is what was checked, whatever
+    // happened to the download since.
     let written = std::fs::File::open(new)
-        .and_then(|mut from| std::io::copy(&mut from, &mut file))
-        .and_then(|_| {
+        .and_then(|mut from| quatrelle_net::updates::sha256_copy(&mut from, &mut file))
+        .and_then(|sum| {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 file.set_permissions(std::fs::Permissions::from_mode(0o755))?;
             }
-            file.sync_all()
+            file.sync_all().map(|()| sum)
         })
-        .map_err(|e| format!("couldn't write beside {} ({e})", path.display()));
+        .map_err(|e| format!("couldn't write beside {} ({e})", path.display()))
+        .and_then(|sum| if is_sha256(sha256) && sum.eq_ignore_ascii_case(sha256) { Ok(()) } else { Err(CHANGED.to_string()) });
     drop(file);
     let put = written.and_then(|()| std::fs::rename(&staged, path).map_err(|e| format!("couldn't replace {} ({e})", path.display())));
     if put.is_err() {
