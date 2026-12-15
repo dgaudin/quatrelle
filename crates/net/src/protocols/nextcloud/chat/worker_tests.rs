@@ -127,6 +127,11 @@ impl Harness {
         std::mem::take(&mut *self.events.lock().unwrap())
     }
 
+    /// What was told, but who is in the room open (the participants are read after the messages).
+    pub(super) fn take_but_people(&self) -> Vec<Event> {
+        self.take().into_iter().filter(|e| !matches!(e, Event::People { .. })).collect()
+    }
+
     pub(super) fn calls(&self) -> usize {
         self.server().calls().len()
     }
@@ -243,7 +248,7 @@ fn the_open_room_gets_its_messages_by_waiting() {
     h.take();
     h.open("abc123", true);
     h.settle();
-    let events = h.take();
+    let events = h.take_but_people();
     assert!(
         matches!(events.last(), Some(Event::Messages { messages, older: false, more_before: false, .. }) if ids(messages) == [1, 2, 3]),
         "{events:?}"
@@ -281,7 +286,7 @@ fn a_reaction_is_not_a_line_of_its_own() {
     h.take();
     h.open("abc123", true);
     h.settle();
-    let events = h.take();
+    let events = h.take_but_people();
     assert!(matches!(events.last(), Some(Event::Messages { messages, .. }) if ids(messages) == [1]), "{events:?}");
     // The copy goes on from the reaction: the next ask is after it.
     let waits: Vec<_> = h.server().calls().into_iter().filter(|c| c.target.contains("lookIntoFuture=1")).collect();

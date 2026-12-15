@@ -22,11 +22,13 @@ use crate::oauth::unpct;
 
 mod cloud;
 mod notes;
+mod status;
 mod talk;
 mod webdav;
 
 pub use cloud::{LinkRules, Share};
 pub use notes::FakeNote;
+pub use status::{Statuses, UserStatus};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
 pub use webdav::Files;
 
@@ -136,6 +138,8 @@ pub struct Data {
     pub chat: Chat,
     /// The notifications.
     pub notes: notes::Notes,
+    /// The user status app.
+    pub statuses: Statuses,
     /// The user's files.
     pub dav: Files,
     /// The user's own id on the server when it isn't the login (`cloud/user` says it, and the
@@ -347,6 +351,9 @@ impl Data {
             }
             caps["spreed"] = json!({"features": features, "config": config, "version": "21.0.0"});
         }
+        if self.statuses.app {
+            caps["user_status"] = json!({"enabled": true, "restore": true, "supports_emoji": true});
+        }
         ocs(200, json!({"version": {"major": 31, "string": "31.0.0"}, "capabilities": caps}))
     }
 
@@ -443,6 +450,13 @@ impl Server {
     /// The requests sent so far.
     pub fn calls(&self) -> Vec<Call> {
         self.data.lock().unwrap().calls.clone()
+    }
+
+    /// Give `user` a status: its kind, icon and message, the message clearing itself at `clear_at`
+    /// (seconds since 1970; 0: never).
+    pub fn set_user_status(&self, user: &str, status: &str, icon: &str, message: &str, clear_at: i64) {
+        let given = UserStatus { status: status.into(), icon: icon.into(), message: message.into(), clear_at, user_defined: true };
+        self.data.lock().unwrap().statuses.users.insert(user.into(), given);
     }
 
     /// Their routes, `METHOD path` without the query.

@@ -167,6 +167,9 @@ pub struct NextcloudCaps {
     pub delete_messages: bool,
     /// A message can be read with what surrounds it (`chat-get-context`).
     pub chat_context: bool,
+    /// The server has the user status app (`capabilities.user_status.enabled`): people's presence
+    /// can be read, and the user's own set.
+    pub user_status: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -197,6 +200,7 @@ impl Default for NextcloudCaps {
             edit_messages: false,
             delete_messages: false,
             chat_context: false,
+            user_status: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

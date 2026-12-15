@@ -101,6 +101,14 @@ pub struct ChatRoom {
     /// When the call in progress began, seconds since 1970; 0: no call.
     pub call_started: i64,
     pub messages: Vec<Message>,
+    /// The other account of a conversation of two (kind 1): its status goes with the room.
+    pub peer: String,
+    /// The participants, as (actor type, actor id, name): what the participants list says.
+    pub members: Vec<(String, String, String)>,
+    /// What `participantCount` says when it isn't what `members` and `peer` make.
+    pub count: Option<u32>,
+    /// The participants list is answered with this status (403…) instead; 0: as usual.
+    pub people_refused: u16,
 }
 
 impl ChatRoom {
@@ -112,7 +120,9 @@ impl ChatRoom {
         self.messages.iter().map(|m| m.timestamp).max().unwrap_or(0)
     }
 
-    fn json(&self) -> Value {
+    /// The room as Talk lists it; `statuses`: the status of the other of a conversation of two
+    /// goes with it (what `includeStatus=1` asks for).
+    fn json(&self, statuses: Option<&Statuses>) -> Value {
         let last = self.messages.iter().max_by_key(|m| m.id);
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
@@ -124,7 +134,32 @@ impl ChatRoom {
         if !self.remote.is_empty() {
             room["remoteServer"] = json!(self.remote);
         }
+        let people = if self.peer.is_empty() { self.members.len() } else { self.members.len().max(2) };
+        room["participantCount"] = json!(self.count.map_or(people, |n| usize::try_from(n).unwrap_or(usize::MAX)));
+        if let (Some(statuses), 1, false) = (statuses, self.kind, self.peer.is_empty()) {
+            for (k, v) in statuses.fields(&self.peer) {
+                room[k] = v;
+            }
+        }
         room
+    }
+
+    /// The participants as Talk lists them, with their status when asked for; a guest has none.
+    fn participants_json(&self, statuses: Option<&Statuses>) -> Value {
+        let people: Vec<Value> = self
+            .members
+            .iter()
+            .map(|(kind, id, name)| {
+                let mut p = json!({"actorType": kind, "actorId": id, "displayName": name});
+                if let (Some(statuses), "users") = (statuses, kind.as_str()) {
+                    for (k, v) in statuses.fields(id) {
+                        p[k] = v;
+                    }
+                }
+                p
+            })
+            .collect();
+        json!(people)
     }
 }
 
@@ -215,7 +250,11 @@ impl Data {
     pub(super) fn is_chat(method: &str, path: &str) -> bool {
         path.starts_with(&format!("{SPREED}v1/"))
             || (method == "GET" && path == format!("{SPREED}v4/room"))
-            || (method == "GET" && path.strip_prefix(&format!("{SPREED}v4/room/")).is_some_and(|t| !t.is_empty() && !t.contains('/')))
+            || (method == "GET"
+                && path.strip_prefix(&format!("{SPREED}v4/room/")).is_some_and(|t| {
+                    let t = t.strip_suffix("/participants").unwrap_or(t);
+                    !t.is_empty() && !t.contains('/')
+                }))
     }
 
     /// A call to Talk's chat.
@@ -230,9 +269,14 @@ impl Data {
         let sent = params(target, body);
         let get = |name: &str| field(&sent, name);
         match (method, parts.as_slice()) {
-            ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince")),
+            ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince"), get("includeStatus") == Some("1")),
             ("GET", ["v4", "room", token]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
-                Some(room) => ocs(200, room.json()),
+                Some(room) => ocs(200, room.json((get("includeStatus") == Some("1")).then_some(&self.statuses))),
+                None => ocs(404, json!({})),
+            },
+            ("GET", ["v4", "room", token, "participants"]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
+                Some(room) if room.people_refused != 0 => ocs(room.people_refused, json!({})),
+                Some(room) => ocs(200, room.participants_json((get("includeStatus") == Some("1")).then_some(&self.statuses))),
                 None => ocs(404, json!({})),
             },
             ("GET", ["v1", "federation", "invitation"]) => {
@@ -268,13 +312,14 @@ impl Data {
         }
     }
 
-    fn rooms_list(&mut self, since: Option<&str>) -> (u16, Value) {
+    fn rooms_list(&mut self, since: Option<&str>, with_status: bool) -> (u16, Value) {
         if let Some(to) = self.chat.redirect_rooms_to.clone() {
             self.headers_out.push(("Location".into(), format!("{to}{SPREED}v4/room?format=json")));
             return (302, Value::Null);
         }
         let since: i64 = since.and_then(|s| s.parse().ok()).unwrap_or(-1);
-        let rooms: Vec<Value> = self.chat.rooms.iter().filter(|r| !r.gone && r.last_activity() > since).map(ChatRoom::json).collect();
+        let statuses = with_status.then_some(&self.statuses);
+        let rooms: Vec<Value> = self.chat.rooms.iter().filter(|r| !r.gone && r.last_activity() > since).map(|r| r.json(statuses)).collect();
         if self.chat.modified_before != 0 {
             self.headers_out.push(("X-Nextcloud-Talk-Modified-Before".into(), self.chat.modified_before.to_string()));
         }
@@ -359,7 +404,7 @@ impl Data {
             "POST" => {
                 let mut room = ChatRoom::new(&invitation.remote_token, &invitation.room, 2);
                 room.remote = invitation.server;
-                let json = room.json();
+                let json = room.json(None);
                 self.chat.rooms.push(room);
                 ocs(200, json)
             }

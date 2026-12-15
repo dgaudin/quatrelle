@@ -314,7 +314,9 @@ impl Copy {
             if !valid_token(&r.room.token) {
                 return Err(refused(&self.account, "a room without a usable token"));
             }
-            files.push((room_key(&r.room.token), json("room", r)?));
+            // Who is online now is not kept on the disk: it would be shown stale at the next start.
+            let kept = RoomRecord { room: TalkRoom { status: None, ..r.room.clone() }, ..r.clone() };
+            files.push((room_key(&r.room.token), json("room", &kept)?));
         }
         if files.is_empty() { Ok(()) } else { self.write(&files) }
     }

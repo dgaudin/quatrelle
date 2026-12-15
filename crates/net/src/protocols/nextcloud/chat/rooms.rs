@@ -3,10 +3,18 @@
 //! Talk's rooms: the list, read as hostile JSON, and a public room made.
 
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_ROOMS, TalkCreated, TalkRoom, call_link, kind_of};
-use quatrelle_model::pim::teams::Preview;
+use quatrelle_model::pim::teams::{ChatKind, Preview};
 
 use super::messages::message_of;
 use super::*;
+
+mod presence;
+#[cfg(test)]
+mod tests;
+
+pub(super) use presence::Watch;
+pub use presence::people_of;
+use presence::status_of;
 
 /// The rooms of an answer, and what the server said beside them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -23,7 +31,8 @@ impl Nextcloud {
     /// `status_update`: the call may show the user as online (Talk's default).
     pub fn talk_rooms(&self, since: Option<i64>, status_update: bool) -> Result<Rooms, NextcloudError> {
         let since = since.map(|s| s.max(0).to_string());
-        let mut fields = Vec::new();
+        // The status of the other of a conversation of two goes with its row.
+        let mut fields = vec![("includeStatus", "1")];
         if let Some(since) = &since {
             fields.push(("modifiedSince", since.as_str()));
         }
@@ -71,6 +80,7 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         return None;
     }
     let kind = kind_of(int(v.get("type")))?;
+    let one_to_one = kind == ChatKind::OneOnOne;
     let shown = [text(v.get("displayName")), text(v.get("name"))].into_iter().map(one_line).find(|n| !n.is_empty()).unwrap_or_default();
     let preview =
         v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview { text: one_line(&m.body.plain()), at: m.created, sender: m.sender });
@@ -89,5 +99,8 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         mentioned: flag(v.get("unreadMention")) || flag(v.get("unreadMentionDirect")),
         last_activity: secs(v.get("lastActivity")),
         preview,
+        // Only a conversation of two says the other's status: a group has none, a guest none.
+        status: if one_to_one { status_of(v) } else { None },
+        participants: count(v.get("participantCount")),
     })
 }

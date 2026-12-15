@@ -36,6 +36,7 @@ impl Session {
             | E::Attached { account, .. }
             | E::Notices { account, .. }
             | E::Mentions { account, .. }
+            | E::People { account, .. }
             | E::Reactors { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
@@ -69,6 +70,8 @@ impl Session {
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
+            // Who is in the open room: kept by task 2 (the engine's states).
+            E::People { .. } => {}
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }

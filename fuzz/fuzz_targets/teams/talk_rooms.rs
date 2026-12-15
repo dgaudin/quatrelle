@@ -2,12 +2,22 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What a Nextcloud server says of Talk's rooms, messages and invitations: never a panic, a
 //! token always plain (it goes into a path), the counts within their caps, the dates within the
-//! calendar, and a name on one line.
+//! calendar, and a name on one line. A status is read as bounded text, never on a guest and never
+//! on a room that isn't of two.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::pim::talk::{MAX_ROOMS, valid_token};
-use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, reactors_of, rooms_of};
+use quatrelle_model::pim::talk::{MAX_PEOPLE, MAX_ROOMS, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token};
+use quatrelle_model::pim::teams::{ChatKind, Sender};
+use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, people_of, reactors_of, rooms_of};
+
+/// A status within its bounds: a message and an icon cut, a time inside the calendar.
+fn bounded(s: &TalkStatus) -> bool {
+    s.message.chars().count() <= STATUS_TEXT
+        && s.icon.chars().count() <= STATUS_ICON
+        && !s.message.chars().chain(s.icon.chars()).any(char::is_control)
+        && (0..=253_402_300_799).contains(&s.clear_at)
+}
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(rooms) = rooms_of(data) {
@@ -16,6 +26,20 @@ fuzz_target!(|data: &[u8]| {
             assert!(valid_token(&r.token), "{:?}", r.token);
             assert!((0..=253_402_300_799).contains(&r.last_activity) && r.last_read >= 0);
             assert!(!r.name.chars().any(|c| c.is_control() || c == '\n'), "{:?}", r.name);
+            // Only a room of two says a status, and what it says is bounded.
+            assert!(r.status.is_none() || r.kind == ChatKind::OneOnOne);
+            assert!(r.status.as_ref().is_none_or(bounded));
+        }
+    }
+    if let Ok(people) = people_of(data) {
+        assert!(people.len() <= MAX_PEOPLE);
+        for p in &people {
+            // A guest, a federated user or an app has no status.
+            assert!(p.status.is_none() || matches!(p.who, Sender::User { .. }));
+            assert!(p.status.as_ref().is_none_or(bounded));
+            if let Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } | Sender::App { id, name } = &p.who {
+                assert!(!id.is_empty() && !name.chars().any(|c| c.is_control() || c == '\n'), "{name:?}");
+            }
         }
     }
     for token in ["abc123", "../x"] {

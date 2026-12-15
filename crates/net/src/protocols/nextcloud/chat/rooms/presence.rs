@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The presence of the people of Talk's conversations: the status a one-to-one room carries, the
+//! list of a room's participants, and the worker's reading of the open room's participants.
+//!
+//! Hostile: a stranger's text is brought to one line and capped, an unknown status word draws no
+//! dot, a guest never has a status, and at most [`MAX_PEOPLE`] participants are read.
+
+use std::time::Duration;
+
+use quatrelle_model::pim::talk::{Event, MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkPerson, TalkStatus};
+use quatrelle_model::pim::teams::{is_invisible, short_line};
+
+use super::super::worker::{Worker, kind};
+use super::*;
+
+impl Nextcloud {
+    /// The participants of a conversation, with their status (at most [`MAX_PEOPLE`]). A
+    /// conversation the user can't list (403) or that is gone (404) has none: it isn't left
+    /// for that.
+    pub fn talk_people(&self, token: &str) -> Result<Vec<TalkPerson>, NextcloudError> {
+        if !valid_token(token) {
+            return Err(NextcloudError::Failed("not a Talk conversation".into()));
+        }
+        let path = format!("apps/spreed/api/v4/room/{token}/participants");
+        let r = match self.ocs_named("GET", &path, &[("includeStatus", "1")], WITHIN, "talk participants") {
+            Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok(Vec::new()),
+            r => r?,
+        };
+        people_of(&r.body)
+    }
+}
+
+/// The participants of a `…/participants` answer: at most [`MAX_PEOPLE`], of the first
+/// `MAX_PEOPLE * 4` entries (what is neither a user, a guest, a federated user nor an app is left
+/// out). Only a user of this server has a status. A fuzz target.
+pub fn people_of(body: &[u8]) -> Result<Vec<TalkPerson>, NextcloudError> {
+    let data = ocs_data(body)?;
+    let all = data.as_array().map(Vec::as_slice).unwrap_or_default();
+    Ok(all.iter().take(MAX_PEOPLE.saturating_mul(4)).filter_map(person_of).take(MAX_PEOPLE).collect())
+}
+
+/// The id a sender is known by.
+fn sender_id(who: &Sender) -> &str {
+    match who {
+        Sender::User { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } | Sender::App { id, .. } => id,
+        Sender::Deleted | Sender::Nobody => "",
+    }
+}
+
+fn person_of(v: &Value) -> Option<TalkPerson> {
+    let actor_type = text(v.get("actorType"));
+    let who = match sender_of(actor_type, text(v.get("actorId")), text(v.get("displayName"))) {
+        Sender::User { id, name, identity_type, tenant_id } if !id.is_empty() => {
+            // A user with no name is called by their id.
+            let name = if name.is_empty() { one_line(&id) } else { name };
+            Sender::User { id, name, identity_type, tenant_id }
+        }
+        who @ (Sender::Guest { .. } | Sender::Federated { .. } | Sender::App { .. }) if !sender_id(&who).is_empty() => who,
+        _ => return None,
+    };
+    // A guest, a federated user or an app has no status here: never a dot, never an "offline".
+    let status = if matches!(who, Sender::User { .. }) { status_of(v) } else { None };
+    Some(TalkPerson { who, status })
+}
+
+/// The status a room or a participant carries: the kind the server's word names (a word nobody
+/// knows draws no dot, so none), the icon and the message cut and brought to one line, the time
+/// the message clears within the calendar. `None` without a kind.
+pub(super) fn status_of(v: &Value) -> Option<TalkStatus> {
+    let kind = StatusKind::of_server(text(v.get("status")))?;
+    let icon: String = text(v.get("statusIcon"))
+        .chars()
+        .take(STATUS_ICON.saturating_mul(4))
+        .filter(|c| !c.is_control() && !c.is_whitespace() && !is_invisible(*c))
+        .take(STATUS_ICON)
+        .collect();
+    let message = short_line(&text(v.get("statusMessage")).chars().take(MAX_WORD).collect::<String>(), STATUS_TEXT);
+    Some(TalkStatus { kind, icon, message, clear_at: secs(v.get("statusClearAt")) })
+}
+
+/// What the worker watches of the open room's participants.
+#[derive(Default)]
+pub(in super::super) struct Watch {
+    /// The soonest the participants are read again.
+    pub(in super::super) people_due: Duration,
+    /// The room last told of, and the people said then.
+    pub(in super::super) last: Option<(String, Vec<TalkPerson>)>,
+}
+
+impl Worker {
+    /// The token of the open room when its participants are worth reading: its messages are
+    /// read, it isn't kept behind a lobby, and it isn't bigger than [`MAX_PEOPLE`] (the server's
+    /// own count says: a room of a thousand isn't read for its dots).
+    pub(in super::super) fn watched(&self) -> Option<String> {
+        let open = self.open.as_ref().filter(|o| o.loaded && !o.lobby)?;
+        let big = self.rooms.get(&open.token).is_some_and(|r| usize::try_from(r.room.participants).unwrap_or(usize::MAX) > MAX_PEOPLE);
+        (!big).then(|| open.token.clone())
+    }
+
+    /// The open room's participants, read every [`Timing::people`](super::super::worker::Timing)
+    /// and told when they differ from what was told last. A room that can't be listed has none;
+    /// a network cut, a busy server or a lost sign-in slow everything down as for any request.
+    pub(in super::super) fn people(&mut self) {
+        let Some(token) = self.watched() else { return };
+        let now = self.now();
+        if now < self.watch.people_due {
+            return;
+        }
+        self.watch.people_due = now + self.d.timing.people;
+        let Some(n) = self.client() else { return };
+        match n.talk_people(&token) {
+            Ok(people) => {
+                self.succeeded();
+                if self.open.as_ref().is_none_or(|o| o.token != token) {
+                    return;
+                }
+                if self.watch.last.as_ref().is_some_and(|(t, last)| *t == token && *last == people) {
+                    return;
+                }
+                self.watch.last = Some((token.clone(), people.clone()));
+                self.emit(Event::People { account: self.account.clone(), room: token, people });
+            }
+            Err(e @ (NextcloudError::Network(_) | NextcloudError::Busy { .. } | NextcloudError::SignIn)) => self.trouble(&e),
+            Err(e) => log::info!("{}: talk: the participants aren't known: {}", self.account, kind(&e)),
+        }
+    }
+}

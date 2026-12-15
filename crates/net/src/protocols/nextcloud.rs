@@ -30,7 +30,7 @@ mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
-    Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, invitations_of, messages_of, note_message_of, notes_of, reactors_of, rooms_of,
+    Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, invitations_of, messages_of, note_message_of, notes_of, people_of, reactors_of, rooms_of,
     suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
@@ -190,8 +190,8 @@ impl Nextcloud {
 
     /// What the server offers: Talk with its conversations of API v4 (`conversation-v4`),
     /// whether a conversation can belong to an event and be unbound from it
-    /// (`unbind-conversation`), and what public links may be ([`link_policy_of`]). Never read
-    /// from a version number.
+    /// (`unbind-conversation`), whether the user status app is on (`user_status`, whatever Talk
+    /// says), and what public links may be ([`link_policy_of`]). Never read from a version number.
     pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
         // Asked signed in when it is: Talk tells only its users what it offers.
         let mut req = self.ocs_as("GET", "cloud/capabilities", None, None);
@@ -223,6 +223,7 @@ impl Nextcloud {
             edit_messages: talk && has("edit-messages"),
             delete_messages: talk && has("delete-messages"),
             chat_context: talk && has("chat-get-context"),
+            user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

@@ -133,3 +133,66 @@ fn iso_seconds_reads_utc_and_offsets() {
     assert_eq!(iso_seconds("1969-12-31T23:59:59Z"), None);
     assert_eq!(iso_seconds(""), None);
 }
+
+#[test]
+fn kinds_map_to_presence_and_unknown_is_none() {
+    use crate::pim::teams::Presence;
+    let all = [
+        ("online", StatusKind::Online, Presence::Available),
+        ("away", StatusKind::Away, Presence::Away),
+        ("dnd", StatusKind::Dnd, Presence::DoNotDisturb),
+        ("busy", StatusKind::Busy, Presence::Busy),
+        ("invisible", StatusKind::Invisible, Presence::Offline),
+        ("offline", StatusKind::Offline, Presence::Offline),
+    ];
+    for (word, kind, presence) in all {
+        assert_eq!(StatusKind::of_server(word), Some(kind), "{word}");
+        assert_eq!(kind.code(), word);
+        assert_eq!(kind.presence(), presence, "{word}");
+    }
+    // A word nobody knows draws no dot: it is never taken for "offline".
+    for word in ["weird", "", "ONLINE", "online ", "\u{202E}online"] {
+        assert_eq!(StatusKind::of_server(word), None, "{word:?}");
+    }
+    // Only these four can be chosen.
+    let settable: Vec<_> = all.iter().filter(|(_, k, _)| k.settable()).map(|(w, _, _)| *w).collect();
+    assert_eq!(settable, ["online", "away", "dnd", "invisible"]);
+    assert_eq!(StatusKind::default(), StatusKind::Online);
+}
+
+#[test]
+fn an_expired_message_is_not_shown() {
+    let status = |message: &str, clear_at: i64| TalkStatus { kind: StatusKind::Dnd, icon: "📅".into(), message: message.into(), clear_at };
+    // Never clearing, or not yet.
+    assert_eq!(status("In a meeting", 0).shown_message(1_000), Some(("📅", "In a meeting")));
+    assert_eq!(status("In a meeting", 1_001).shown_message(1_000), Some(("📅", "In a meeting")));
+    // Past, or just now: the server may still say it, the screen doesn't show it.
+    assert_eq!(status("In a meeting", 1_000).shown_message(1_000), None);
+    assert_eq!(status("In a meeting", 999).shown_message(1_000), None);
+    // No text, no message (an icon alone isn't one).
+    assert_eq!(status("", 0).shown_message(1_000), None);
+    // A time far in the future never overflows anything.
+    assert!(status("x", i64::MAX).shown_message(i64::MAX - 1).is_some());
+}
+
+#[test]
+fn what_was_written_before_presence_reads_back_the_same() {
+    let room: TalkRoom = serde_json::from_str(
+        r#"{"token":"k9z","name":"N","kind":{"kind":"group"},"readOnly":false,"call":false,"federated":false,"lobby":false,"notificationLevel":1,"lastRead":0,"unread":0,"mentioned":false,"lastActivity":0,"preview":null}"#,
+    )
+    .unwrap();
+    assert_eq!((room.status, room.participants), (None, 0));
+    let with = TalkRoom {
+        token: "k9z".into(),
+        status: Some(TalkStatus { kind: StatusKind::Away, ..Default::default() }),
+        participants: 2,
+        ..Default::default()
+    };
+    assert_eq!(serde_json::from_str::<TalkRoom>(&serde_json::to_string(&with).unwrap()).unwrap(), with);
+    let ev = Event::People {
+        account: "a".into(),
+        room: "k9z".into(),
+        people: vec![TalkPerson { who: Sender::Guest { id: "g".into(), name: "G".into() }, status: None }],
+    };
+    assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
+}

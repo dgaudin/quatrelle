@@ -12,6 +12,9 @@
 //!   heard late; one wait at a time, [`MAX_POLLS`] in flight at most (a room just left may still be
 //!   answering). Nothing is copied in the background: the last page when a room is opened, the
 //!   pages before it when the user goes up.
+//! * The open room's participants (and their status) are read every [`Timing::people`], and told
+//!   only when they changed; a room of more than a hundred isn't read for its dots, and one that
+//!   can't be listed has none.
 //! * Messages are sent one at a time, in order (`outbox.rs`); a send whose answer was lost is looked
 //!   for by its reference before it is sent again. Only [`Job::MarkRead`] moves the read marker.
 //! * Time is a deadline the loop looks at, never a sleep, and comes from an injected [`Clock`]
@@ -36,6 +39,7 @@ use quatrelle_store::Store;
 use super::files::Wanted;
 use super::noticing::Noting;
 use super::outbox::OutRecord;
+use super::rooms::Watch;
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
 use crate::worker::connect::fenced;
@@ -96,6 +100,8 @@ pub(crate) struct Timing {
     pub(crate) back_off_max: Duration,
     /// How long the server may hold a wait, in seconds.
     pub(crate) wait: u32,
+    /// Between two readings of the open room's participants.
+    pub(crate) people: Duration,
     /// Between two readings of the notifications.
     pub(crate) notes: Duration,
     /// The soonest a wait that came back empty is made again.
@@ -114,6 +120,7 @@ impl Default for Timing {
             back_off: Duration::from_secs(30),
             back_off_max: Duration::from_secs(300),
             wait: 30,
+            people: Duration::from_secs(60),
             notes: Duration::from_secs(10),
             poll_gap: Duration::from_secs(1),
             sleep_gap: Duration::from_secs(120),
@@ -222,6 +229,8 @@ pub(crate) struct Worker {
     pub(super) again: bool,
     /// The notifications of the server.
     pub(super) notes: Noting,
+    /// What is watched of the open room's participants.
+    pub(super) watch: Watch,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -273,6 +282,7 @@ impl Worker {
             poll_next: Duration::ZERO,
             again: false,
             notes,
+            watch: Watch::default(),
         };
         Ok((w, opened))
     }
@@ -361,6 +371,9 @@ impl Worker {
             self.notices();
         }
         if !self.blocked() {
+            self.people();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -397,6 +410,9 @@ impl Worker {
         let mut due = self.list_due.min(self.full_due).min(self.notes.due);
         if self.open.as_ref().is_some_and(|o| o.loaded && !o.lobby) && self.poll.is_none() {
             due = due.min(self.poll_next);
+        }
+        if self.watched().is_some() {
+            due = due.min(self.watch.people_due);
         }
         due = due.max(self.blocked_until);
         due.saturating_sub(now).clamp(MIN_WAKE, self.d.timing.idle)
@@ -527,6 +543,8 @@ impl Worker {
         self.open = Some(OpenRoom { token: token.clone(), focused, loaded: false, lobby: false });
         self.poll = None;
         self.poll_next = self.now();
+        // Another room's participants are read at once, and told again.
+        self.watch = Watch { people_due: self.now(), last: None };
         // What the disk has, at once.
         if let Some(rec) = self.rooms.get(&token) {
             let messages = self.copy.newest_page(rec);

@@ -11,9 +11,11 @@ use super::teams::{ChatKind, Preview, Sender};
 
 mod job;
 mod notes;
+mod status;
 
 pub use job::{Event, Job};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
+pub use status::{MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkPerson, TalkStatus};
 
 /// Who reacted to a message with one emoji (Talk's `reaction/<token>/<id>`); how many is `count`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +108,13 @@ pub struct TalkRoom {
     pub mentioned: bool,
     pub last_activity: i64,
     pub preview: Option<Preview>,
+    /// The other person's status, in a conversation of two only (a group has no status; a guest
+    /// none).
+    #[serde(default)]
+    pub status: Option<TalkStatus>,
+    /// How many participants the server counts (`participantCount`), saturated.
+    #[serde(default)]
+    pub participants: u32,
 }
 
 /// An invitation to a room of another server, waiting for an answer.

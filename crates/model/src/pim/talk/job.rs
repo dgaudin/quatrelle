@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{TalkCreated, TalkInvitation, TalkNotice, TalkReactors, TalkRoom, TalkSuggestion};
+use super::{TalkCreated, TalkInvitation, TalkNotice, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion};
 use crate::pim::teams::{ChatMessage, OutKind, Outgoing, Status};
 
 /// A job for the Talk worker.
@@ -157,6 +157,13 @@ pub enum Event {
         account: String,
         ask: u64,
         list: Vec<TalkSuggestion>,
+    },
+    /// The participants of the room open, at most [`super::MAX_PEOPLE`], with the status of those
+    /// who have one; said only when the list changes.
+    People {
+        account: String,
+        room: String,
+        people: Vec<TalkPerson>,
     },
     /// Who reacted to the message of [`Job::Reactors`] `ask`, at most a hundred names; empty when
     /// the server didn't answer.

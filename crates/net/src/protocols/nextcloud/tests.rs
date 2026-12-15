@@ -43,6 +43,32 @@ fn forget_calls(server: &Server) {
 }
 
 #[test]
+fn user_status_capability_is_read() {
+    // The server has the app: the capability comes from `capabilities.user_status`, whatever Talk says.
+    let server = fake_nextcloud::serve(Data::default());
+    let caps = signed_in(&server).capabilities().unwrap();
+    assert!(caps.user_status && caps.talk);
+    // Without Talk, the app still counts.
+    let server = fake_nextcloud::serve(Data { no_talk: true, ..Default::default() });
+    let caps = signed_in(&server).capabilities().unwrap();
+    assert!(caps.user_status && !caps.talk);
+    // The app is not there.
+    let server = fake_nextcloud::serve(Data { statuses: fake_nextcloud::Statuses { app: false, ..Default::default() }, ..Default::default() });
+    assert!(!signed_in(&server).capabilities().unwrap().user_status);
+    // A server that says it, but not enabled, or in another shape, has it off.
+    for raw in [
+        r#"{"ocs":{"data":{"capabilities":{"user_status":{"enabled":false}}}}}"#,
+        r#"{"ocs":{"data":{"capabilities":{"user_status":{"enabled":"yes"}}}}}"#,
+        r#"{"ocs":{"data":{"capabilities":{"user_status":true}}}}"#,
+        r#"{"ocs":{"data":{"capabilities":{}}}}"#,
+    ] {
+        let server = fake_nextcloud::serve(Data::default());
+        answer_next(&server, 200, raw);
+        assert!(!signed_in(&server).capabilities().unwrap().user_status, "{raw}");
+    }
+}
+
+#[test]
 fn only_an_https_address_makes_a_client() {
     assert!(Nextcloud::new("https://cloud.example.org/").is_some());
     for bad in ["http://cloud.example.org", "https://u:p@cloud.example.org", "cloud.example.org", ""] {
@@ -55,7 +81,7 @@ fn status_and_capabilities_turn_talk_on() {
     let server = fake_nextcloud::serve(Data::default());
     let n = signed_in(&server);
     n.status().unwrap();
-    assert_eq!(n.capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: true, ..Default::default() });
+    assert_eq!(n.capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: true, user_status: true, ..Default::default() });
     let calls = server.calls();
     assert_eq!(server.routes(), ["GET /status.php", "GET /ocs/v2.php/cloud/capabilities"]);
     // The status is public: no credential goes with it.
@@ -67,7 +93,7 @@ fn status_and_capabilities_turn_talk_on() {
 
     // A Talk that can't unbind a conversation from its event makes ordinary ones only.
     let server = fake_nextcloud::serve(Data { no_unbind: true, ..Default::default() });
-    assert_eq!(signed_in(&server).capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: false, ..Default::default() });
+    assert_eq!(signed_in(&server).capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: false, user_status: true, ..Default::default() });
 
     // A server in maintenance says so.
     let server = fake_nextcloud::serve(Data { maintenance: true, ..Default::default() });
@@ -89,7 +115,8 @@ fn status_and_capabilities_turn_talk_on() {
 fn no_spreed_means_no_talk() {
     let server = fake_nextcloud::serve(Data { no_talk: true, ..Default::default() });
     let n = signed_in(&server);
-    assert_eq!(n.capabilities().unwrap(), NextcloudCaps::default());
+    // The user status app is its own: it says so with no Talk at all.
+    assert_eq!(n.capabilities().unwrap(), NextcloudCaps { user_status: true, ..Default::default() });
     // Talk without the conversations of API v4, or with features that aren't a list of names.
     for spreed in [json!({"features": ["chat-v2", "unbind-conversation"]}), json!({"features": "conversation-v4"}), json!("conversation-v4")] {
         answer_next(&server, 200, json!({"ocs": {"meta": {}, "data": {"capabilities": {"spreed": spreed}}}}).to_string());
