@@ -271,12 +271,62 @@ fn fuzz_dicts(root: &Path) -> Result<(), String> {
     let manifest = std::fs::read_to_string(root.join("fuzz/Cargo.toml")).map_err(|e| format!("fuzz/Cargo.toml: {e}"))?;
     let has = |name: &str| std::fs::metadata(root.join(format!("fuzz/dicts/{name}.dict"))).is_ok_and(|m| m.len() > 0);
     let missing = undictionaried(&manifest, has);
-    if missing.is_empty() {
-        println!("fuzz: every target has its dictionary");
+    if !missing.is_empty() {
+        return Err(format!("fuzz targets without fuzz/dicts/<target>.dict: {}", missing.join(", ")));
+    }
+    // libFuzzer stops at the first line of a dictionary it can't read, and the weekly run fails.
+    let mut unread = Vec::new();
+    let dir = root.join("fuzz/dicts");
+    let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("fuzz/dicts: {e}"))?.flatten().map(|e| e.path()).collect();
+    files.sort();
+    for path in files.iter().filter(|p| p.extension().is_some_and(|x| x == "dict")) {
+        let text = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        for (n, line) in text.split(|&b| b == b'\n').enumerate() {
+            if !dict_line_read(line) {
+                let name = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                unread.push(format!("fuzz/dicts/{name}:{}", n + 1));
+            }
+        }
+    }
+    if unread.is_empty() {
+        println!("fuzz: every target has its dictionary, and libFuzzer reads them");
         Ok(())
     } else {
-        Err(format!("fuzz targets without fuzz/dicts/<target>.dict: {}", missing.join(", ")))
+        Err(format!(
+            "dictionary lines libFuzzer refuses (a comment after the entry, a bad escape, a byte outside printable ASCII): {}",
+            unread.join(", ")
+        ))
     }
+}
+
+/// Whether libFuzzer reads this line of a dictionary (`ParseDictionaryFile`): a blank line or a
+/// `#` line is skipped; an entry is `name="value"` or `"value"`, ending at its closing quote (a
+/// comment after it makes the line unreadable), not empty, in printable ASCII or spaces, with
+/// the escapes `\\`, `\"` and `\xAB` only.
+fn dict_line_read(line: &[u8]) -> bool {
+    let line = line.trim_ascii();
+    if line.is_empty() || line.first() == Some(&b'#') {
+        return true;
+    }
+    let (Some(open), Some(b'"')) = (line.iter().position(|&b| b == b'"'), line.last()) else {
+        return false;
+    };
+    let Some(value) = line.get(open + 1..line.len() - 1).filter(|v| !v.is_empty()) else {
+        return false;
+    };
+    let mut i = 0;
+    while let Some(&b) = value.get(i) {
+        if !(b == b' ' || b.is_ascii_graphic() || b.is_ascii_whitespace()) {
+            return false;
+        }
+        i += match (b, value.get(i + 1)) {
+            (b'\\', Some(b'\\' | b'"')) => 2,
+            (b'\\', Some(b'x')) if value.get(i + 2..i + 4).is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit)) => 4,
+            (b'\\', _) => return false,
+            _ => 1,
+        };
+    }
+    true
 }
 
 /// The targets of a fuzz manifest (its `bin = [ { name = "…", … }, … ]` lines) that `has` says
@@ -402,6 +452,17 @@ mod tests {
         assert_eq!(undictionaried(manifest, |n| n == "a"), ["b"]);
         assert!(undictionaried(manifest, |_| true).is_empty());
         assert!(fuzz_dicts(&root()).is_ok(), "{:?}", fuzz_dicts(&root()));
+    }
+
+    #[test]
+    fn a_dictionary_line_is_read_as_libfuzzer_reads_it() {
+        for ok in ["", "   ", "# a comment", r#""\x6a""#, r#"kw="a b""#, r#""\\ and \"""#, r#""{\"value\":[""#] {
+            assert!(dict_line_read(ok.as_bytes()), "{ok}");
+        }
+        // The lines that stopped the weekly run, and what else libFuzzer refuses.
+        for bad in [r#""\x6a" # AS-REQ"#, r#""\x0g""#, r#""\q""#, r#""""#, "\"\u{e9}\"", r#""\x6""#, "no quotes"] {
+            assert!(!dict_line_read(bad.as_bytes()), "{bad}");
+        }
     }
 
     #[test]

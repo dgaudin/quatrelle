@@ -4,9 +4,15 @@
 "Basic"
 "NegTokenInit"
 "NegTokenResp"
-"a0" # [0] explicit tag of negTokenInit
-"a1" # [1]
-"a2" # [2]
-"60" # APPLICATION 0, the SPNEGO wrapper
-"06\x09\x2a\x86\x48\x86\xf7\x12\x01\x02\x02" # the SPNEGO mech OID 1.2.840.113554.1.2.2
-"06\x0a\x2b\x06\x01\x05\x05\x02" # the Kerberos mech OID 1.3.6.1.5.5.2
+# [0] explicit tag of negTokenInit
+"\xa0"
+# [1]
+"\xa1"
+# [2]
+"\xa2"
+# APPLICATION 0, the SPNEGO wrapper
+"\x60"
+# the Kerberos 5 mech OID 1.2.840.113554.1.2.2
+"\x06\x09\x2a\x86\x48\x86\xf7\x12\x01\x02\x02"
+# the SPNEGO OID 1.3.6.1.5.5.2
+"\x06\x06\x2b\x06\x01\x05\x05\x02"
