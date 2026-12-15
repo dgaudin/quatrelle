@@ -342,3 +342,21 @@ fn a_search_nobody_answers_says_so() {
     assert!(rect_of(&shown, "The server didn't answer the search").is_some(), "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// In Talk the title bar has no search box (it would search the mail): the one over the list is
+/// the only one, and Ctrl+E puts the keyboard in it.
+#[test]
+fn the_title_bar_has_no_mail_search_in_talk_and_ctrl_e_goes_to_the_talk_box() {
+    let (mut a, dir, _) = talk_app("talk-search-bar");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    assert!(rect_of(&shown, "Search messages").is_some(), "{shown:?}");
+    assert!(shown.iter().all(|(t, _)| !t.starts_with("Search mail")), "no mail search over the conversations: {shown:?}");
+    let ctrl_e = Event::Key { key: egui::Key::E, physical_key: Some(egui::Key::E), pressed: true, repeat: false, modifiers: Modifiers::COMMAND };
+    frame(&ctx, &mut a, vec![ctrl_e]);
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![text("zz")]);
+    assert_eq!(a.ui.talk_search.text, "zz");
+    let _ = std::fs::remove_dir_all(dir);
+}

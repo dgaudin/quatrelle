@@ -48,6 +48,8 @@ pub(crate) struct SearchBox {
     sent: Option<(String, Option<String>)>,
     /// The conversation that was open at the last look.
     seen_open: Option<String>,
+    /// The keyboard goes to the box at the next frame (Ctrl+E).
+    pub(crate) focus: bool,
 }
 
 /// The box and its case, above the list; asks (or closes) the search when its time comes.
@@ -60,6 +62,9 @@ pub(super) fn bar(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut V
     let open = open_row.is_some();
     let b = &mut ui_state.talk_search;
     let r = ui.add(TextEdit::singleline(&mut b.text).hint_text(tl!("Search messages")).char_limit(SEARCH_MAX).desired_width(f32::INFINITY));
+    if std::mem::take(&mut b.focus) {
+        r.request_focus();
+    }
     let mut changed = r.changed();
     let mut at_once = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     if r.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) && !b.text.is_empty() {

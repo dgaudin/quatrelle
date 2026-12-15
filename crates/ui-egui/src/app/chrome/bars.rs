@@ -82,8 +82,8 @@ impl MailApp {
                 .stroke(egui::Stroke::new(1.0, t.border))
                 .corner_radius(4)
                 .inner_margin(Margin::symmetric(8, 3));
-            // Conversations has its own box, over its list.
-            if self.session.module != Module::Conversations {
+            // Conversations and Talk have their own box, over their list.
+            if !matches!(self.session.module, Module::Conversations | Module::Talk) {
                 let boxed = frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());

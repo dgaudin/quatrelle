@@ -315,6 +315,7 @@ impl MailApp {
             }
             Action::DeleteMail { for_good } => self.delete_mail(for_good),
             Action::Refuse(why) => self.session.notice(why, true),
+            Action::FocusSearch if self.session.module == Module::Talk => self.ui.talk_search.focus = true,
             Action::FocusSearch => self.ui.focus_search = true,
             Action::FindInMessage => self.ui.find.pane.open(),
             Action::NewNote => match self.session.run("note.create", &json!({})) {

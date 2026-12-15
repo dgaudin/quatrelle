@@ -170,6 +170,8 @@ impl MailApp {
             if combo == "Mod+E" {
                 if self.session.module == Module::Conversations {
                     self.ui.conversations.focus_search = true;
+                } else if self.session.module == Module::Talk {
+                    self.ui.talk_search.focus = true;
                 } else {
                     self.ui.focus_search = true;
                 }
