@@ -10,6 +10,7 @@ use super::*;
 use crate::calendar::{StripLook, chip_id, strip_look, title};
 
 mod month_chips;
+mod work_time;
 
 /// A text drawn: what it says, where its letters are, and the rectangle it's cut to.
 struct Clipped {
