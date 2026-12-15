@@ -87,7 +87,7 @@ jobs:
         with:
           deb-arch: ${{ matrix.deb }}
           nfpm-version: "2.47.0"
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -165,7 +165,7 @@ jobs:
       - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
         with:
           ref: ${{ env.CRAFT_FONTS_REF }}
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
           targets: riscv64gc-unknown-linux-gnu
@@ -214,7 +214,7 @@ jobs:
       - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
         with:
           ref: ${{ env.CRAFT_FONTS_REF }}
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
           targets: wasm32-unknown-unknown
