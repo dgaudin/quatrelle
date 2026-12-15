@@ -241,3 +241,53 @@ fn only_a_draft_holding_what_the_run_built_is_signed() {
     assert!(f.log().contains("gh release upload v1.10.0 SHA256SUMS.txt.minisig"), "{}", f.log());
     assert!(fs::read_to_string(f.dir.join("summary")).unwrap_or_default().contains("windows-x64.msi"));
 }
+
+/// The lines of the job `name` under `jobs:` (its own line left out).
+fn job<'a>(workflow: &'a str, name: &str) -> Vec<&'a str> {
+    let head = format!("  {name}:");
+    let mut lines = workflow.lines().skip_while(|l| *l != head);
+    assert!(lines.next().is_some(), "no job {name}");
+    lines.take_while(|l| l.is_empty() || l.starts_with("   ")).collect()
+}
+
+/// The shell of the step `step` in `lines` (its `run: |` block).
+fn step_shell(lines: &[&str], step: &str) -> Option<String> {
+    let at = lines.iter().position(|l| l.trim() == format!("- name: {step}"))?;
+    let run = at + lines.get(at..)?.iter().position(|l| l.trim() == "run: |")?;
+    let indent = lines.get(run)?.len() - lines.get(run)?.trim_start().len();
+    let body: Vec<&str> =
+        lines.get(run + 1..)?.iter().take_while(|l| l.is_empty() || l.len() - l.trim_start().len() > indent).copied().collect();
+    Some(body.join("\n"))
+}
+
+/// Started from another branch than `release` (the default one is offered first), a workflow
+/// that signs fails before it drafts or signs anything, never skips its signing and looks done: a
+/// release published unsigned updates no copy.
+#[test]
+fn signing_from_another_branch_fails_never_skips() {
+    if Command::new("bash").arg("--version").output().is_err() {
+        eprintln!("skipped: no bash");
+        return;
+    }
+    let read = |path: &str| fs::read_to_string(root().join(path)).unwrap();
+    let from_run = read(".github/workflows/release-from-run.yml");
+    let sign = read(".github/workflows/sign-release.yml");
+    let check = "From the release branch";
+    // release-from-run.yml: checked before the draft is made.
+    let draft = job(&from_run, "draft");
+    let first = draft.iter().position(|l| l.trim() == format!("- name: {check}"));
+    let made = draft.iter().position(|l| l.trim() == "- name: Checksums and the draft");
+    assert!(first.is_some() && first < made, "release-from-run.yml's draft job checks its branch first");
+    // sign-release.yml: the signing job needs the job that checks.
+    assert!(job(&sign, "sign").iter().any(|l| l.trim() == "needs: branch"), "sign-release.yml's signing needs the check");
+    let shells = [step_shell(&draft, check), step_shell(&job(&sign, "branch"), check)];
+    for shell in shells {
+        let shell = shell.expect("the check's shell");
+        let run = |r: &str| Command::new("bash").args(["-euo", "pipefail", "-c", &shell]).env("GITHUB_REF", r).output().unwrap();
+        for other in ["refs/heads/main", "refs/heads/Release", "refs/heads/release-x", "refs/tags/v1.10.0"] {
+            let out = run(other);
+            assert!(!out.status.success() && said(&out).contains("::error::"), "{other}: {}", said(&out));
+        }
+        assert!(run("refs/heads/release").status.success());
+    }
+}

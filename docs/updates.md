@@ -100,6 +100,11 @@ the draft if it is still there, then **Actions > Sign a release > Run workflow**
 branch, with the tag (for example `v1.10.0`) and the id of the release run that built the draft's
 packages (the number in its address). A published release isn't signed again.
 
+Started from another branch, `sign-release.yml` and `release-from-run.yml` fail at once rather
+than skip the signing. Before publishing a draft, check that it holds `SHA256SUMS.txt.minisig`
+(`gh release view <tag> --json assets --jq '.assets[].name'`): a release published without it
+updates no copy.
+
 ### Changing the key
 
 List the new public key beside the old one in `KEYS` for a version or two, then sign with the new

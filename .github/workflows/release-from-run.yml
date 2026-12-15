@@ -28,6 +28,15 @@ jobs:
     outputs:
       tag: ${{ steps.run.outputs.tag }}
     steps:
+      # Started from another branch (the default one is offered first), the draft would be made and
+      # its signing skipped: a release that, published, updates no copy. Compared in the shell:
+      # an expression's `==` ignores case.
+      - name: From the release branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/release ]; then
+            echo "::error::run this workflow from the release branch: only there is the draft signed"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

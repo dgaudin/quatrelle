@@ -5,7 +5,7 @@ name: Sign a release
 # (docs/updates.md). release.yml and release-from-run.yml call it after they draft a release; run it
 # by hand, from the release branch, for a draft that was made again. The logic is packaging/sign-sums.sh.
 # The job reads the secret from the `release` environment (not from the caller) and runs only on the
-# release branch, whichever way it is started. It signs only a draft not signed yet, of a release
+# release branch, whichever way it is started (from another, the run fails). It signs only a draft not signed yet, of a release
 # run that built the release branch (packaging/release-run.sh), for that run's version, and only
 # when every file the checksums list is the one that run built.
 on:
@@ -35,8 +35,24 @@ permissions:
   actions: read
 
 jobs:
+  # Started from another branch (the default one is offered first), the signing job is skipped and
+  # the run would look done: this one fails instead. Compared in the shell: an expression's `==`
+  # ignores case.
+  branch:
+    name: From the release branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: From the release branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/release ]; then
+            echo "::error::run this workflow from the release branch: only there is a release signed"
+            exit 1
+          fi
+
   sign:
     name: Sign the checksums
+    needs: branch
     if: github.ref == 'refs/heads/release'
     environment: release
     runs-on: ubuntu-24.04
