@@ -131,3 +131,49 @@ fn each_accounts_copy_of_a_meeting_is_its_own() {
     assert!(s.pim.get("sample").is_some_and(|p| !p.events.iter().any(|e| e.event.uid == uid)));
     done(s);
 }
+
+/// A copy named by its account that isn't there (deleted already, a second click, an agent
+/// trying again, a calendar not read yet): nothing is found, and another account's copy of the
+/// same meeting, the organizer's, is neither changed, nor deleted, nor cancelled for its guests.
+/// The named account's copy in a calendar shared with it comes before another account's own.
+#[test]
+fn a_copy_named_by_its_account_is_never_another_accounts() {
+    let mut s = sample_session("copy-named");
+    let desk = s.run("account.add", &json!({"email": "desk@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let made = s
+        .run(
+            "event.create",
+            &json!({"account": desk, "summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": "ana@studio.example"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let me = s.account("sample").unwrap().config.email.clone();
+    // The sample account's copy: a guest's, the organizer the desk account.
+    let mut guests = s.find_event_in(Some(&desk), &uid).unwrap().1.clone();
+    guests.calendar = s.pim.get("sample").and_then(|p| p.default_calendar()).map(|c| c.id.clone()).unwrap_or_default();
+    guests.event.attendees.push(Attendee { email: me, partstat: "ACCEPTED".into(), ..Default::default() });
+    s.pim_mut("sample").events.push(guests.clone());
+    s.take_jobs();
+    s.run("event.delete", &json!({"account": "sample", "uid": uid, "notify": false})).unwrap();
+    assert!(s.pim.get("sample").is_some_and(|p| !p.events.iter().any(|e| e.event.uid == uid)));
+    s.take_jobs();
+    let organizers = |s: &Session| s.find_event_in(Some(&desk), &uid).map(|(_, e)| (e.event.summary.clone(), e.event.start));
+    let before = organizers(&s);
+    for (id, params) in [
+        ("event.delete", json!({"account": "sample", "uid": uid})),
+        ("event.update", json!({"account": "sample", "uid": uid, "summary": "Mix, cancelled"})),
+        ("event.move", json!({"account": "sample", "uid": uid, "start": "2026-10-21T10:00"})),
+        ("event.respond", json!({"account": "sample", "uid": uid, "answer": "declined"})),
+    ] {
+        let r = s.run(id, &params);
+        assert!(r.is_err(), "{id} acted on another account's copy: {r:?}");
+        assert_eq!(organizers(&s), before, "{id} changed the organizer's copy");
+        let jobs = s.take_jobs();
+        assert!(!jobs.iter().any(|j| matches!(j, Job::Send { .. })), "{id} told the guests: {jobs:?}");
+    }
+    // The named account's copy in a calendar shared with it, ahead of another account's own.
+    let shared = quatrelle_model::pim::others::shared_calendar_id("ana@studio.example");
+    s.pim_mut("sample").events.push(StoredEvent { calendar: shared.clone(), ..guests });
+    assert_eq!(s.find_event_in(Some("sample"), &uid).map(|(a, e)| (a, e.calendar.clone())), Some(("sample", shared)));
+    done(s);
+}

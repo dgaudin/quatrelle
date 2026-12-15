@@ -568,9 +568,10 @@ impl Session {
         Some((account, self.pim.get(account)?.events.get(at)?))
     }
 
-    /// The event with a uid in `account` when it has it, else the first account's that has it,
-    /// in the accounts' order: a meeting one of the user's accounts organizes and another is
-    /// invited to is in both accounts' calendars, each copy its own (upstream #429).
+    /// The event with a uid in `account` alone when it names one of the user's accounts, else
+    /// the first account's that has it, in the accounts' order: a meeting one of the user's
+    /// accounts organizes and another is invited to is in both accounts' calendars, each copy
+    /// its own (upstream #429).
     pub fn find_event_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, &StoredEvent)> {
         let (a, at) = self.find_event_index_in(account, uid)?;
         Some((a, self.pim.get(a)?.events.get(at)?))
@@ -612,14 +613,21 @@ impl Session {
         self.find_event_index_in(self.event_account.as_deref(), uid)
     }
 
-    /// As [`Session::find_event_index`], of `account`'s copy when it has one, else the first
-    /// account's that has it, in the accounts' order.
+    /// As [`Session::find_event_index`], in `account`'s calendars alone when it names one of
+    /// the user's accounts, else the first account's that has it, in the accounts' order. The
+    /// account named without the copy (deleted already, a second click, a calendar not read
+    /// yet) finds nothing: another account's copy of the same meeting, the organizer's, was
+    /// deleted or changed in its place, its guests told.
     pub(super) fn find_event_index_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, usize)> {
         let own = |e: &StoredEvent| own_calendar(&e.calendar);
         let exact = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id.is_none();
+        let pims: Vec<(&str, &quatrelle_model::pim::Pim)> = match account.filter(|a| self.account(a).is_some()) {
+            Some(a) => self.pim.get_key_value(a).map(|(a, p)| (a.as_str(), p)).into_iter().collect(),
+            None => self.pim_in_order(None),
+        };
         for mine in [true, false] {
             let hit = |e: &StoredEvent| exact(e) && own(e) == mine;
-            if let Some(found) = self.pim_in_order(account).into_iter().find_map(|(a, p)| p.events.iter().position(hit).map(|at| (a, at))) {
+            if let Some(found) = pims.iter().find_map(|(a, p)| p.events.iter().position(hit).map(|at| (*a, at))) {
                 return Some(found);
             }
         }
@@ -629,7 +637,7 @@ impl Session {
         let (base, _) = uid.split_once('#')?;
         for mine in [true, false] {
             let mut found: Option<(&str, usize)> = None;
-            for (account, p) in self.pim_in_order(account) {
+            for &(account, p) in &pims {
                 for (at, e) in p.events.iter().enumerate() {
                     if e.event.recurrence_id.is_some() || e.event.uid.split('#').next() != Some(base) || own(e) != mine {
                         continue;
