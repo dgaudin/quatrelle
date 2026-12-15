@@ -701,6 +701,7 @@ impl Session {
                 self.save_pending_marks();
             }
         }
+        self.cloud_note_sent(c);
         self.remove_saved_copies(c);
         self.remind_link_passwords(c);
         if self.compose.as_ref().is_some_and(|x| x.id == c.id) {

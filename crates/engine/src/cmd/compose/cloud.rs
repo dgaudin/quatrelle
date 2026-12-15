@@ -26,7 +26,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let link = p::u64(v, "link").ok_or_else(|| CmdError::Params("`link` (number) is required".into()))?;
             s.cloud_remove_link(link)
         })
-        .params(r#"{"link": number (a link of the message being written)} (its link is taken off Nextcloud)"#)
+        .params(r#"{"link": number (a link of the message being written)} (its link is taken off Nextcloud, unless it went with a message)"#)
         .when(has_compose),
         CommandSpec::new("compose.linkRights", "Link Settings", "Message › Attachments › Link", |s, v| {
             let link = link_param(v)?;
@@ -45,7 +45,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // It can widen a public link.
         .asks(),
         CommandSpec::new("compose.linkToCopy", "Attach a Copy Instead", "Message › Attachments › Link", |s, v| s.cloud_link_to_copy(link_param(v)?))
-            .params(r#"{"link": number} (its link is taken off Nextcloud and the file attached as a copy)"#)
+            .params(r#"{"link": number} (its link is taken off Nextcloud, unless it went with a message, and the file attached as a copy)"#)
             .when(has_compose),
         CommandSpec::new("compose.copyToLink", "Share a Link Instead", "Message › Attachments", |s, v| {
             let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` (number) is required".into()))?;

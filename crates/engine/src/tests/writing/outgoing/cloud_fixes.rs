@@ -178,3 +178,24 @@ fn a_password_the_server_proposes_is_drawn_for_a_link_made_without_the_window() 
     assert!(password.is_some(), "the link is made with a password");
     done(s);
 }
+
+/// A link that went with a message stays on the server, whatever a copy of its draft left
+/// behind (on another computer, or a copy not removed) does: reopened and discarded, or its link
+/// removed, it takes nothing off. The recipients have the link.
+#[test]
+fn a_link_sent_is_never_taken_off_by_a_copy_left_behind() {
+    let mut s = saved_with_a_link("cloud-sent-stale", "Plans");
+    let left = s.compose.clone().unwrap();
+    assert!(left.links[0].saved);
+    s.run("compose.send", &json!({"checked": true})).unwrap();
+    s.take_jobs();
+    let unshares = |s: &mut Session| cloud_jobs(s).into_iter().filter(|j| matches!(j, cloud::Job::Unshare { .. })).count();
+    s.compose = Some(left.clone());
+    s.run("compose.discard", &json!({})).unwrap();
+    assert_eq!(unshares(&mut s), 0, "discarded");
+    s.compose = Some(left.clone());
+    s.run("compose.removeLink", &json!({"link": left.links[0].local})).unwrap();
+    assert_eq!(unshares(&mut s), 0, "its link removed");
+    assert!(s.cloud.unshares.is_empty(), "nor kept to take off later");
+    done(s);
+}

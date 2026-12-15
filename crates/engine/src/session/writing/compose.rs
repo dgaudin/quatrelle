@@ -8,6 +8,7 @@ use mime::rich::mention::MentionIds;
 
 mod cloud;
 mod links;
+mod sent_links;
 mod templates;
 pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};

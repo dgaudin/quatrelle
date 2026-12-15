@@ -98,6 +98,8 @@ pub struct CloudState {
     pub(crate) asks: HashMap<u64, Asked>,
     /// The links to take off when the server is back ([`CLOUD_UNSHARES`]).
     pub unshares: Vec<PendingUnshare>,
+    /// The links that went with a message, never taken off (`sent_links.rs`).
+    pub(crate) sent: Vec<super::sent_links::SentLink>,
     /// The passwords to send apart, once sent.
     pub reminders: Vec<PasswordReminder>,
     /// The transfers ([`cloud::Job::is_transfer`]) sent to the worker and not answered, by ask,
@@ -248,6 +250,16 @@ impl Session {
     /// off first, and leaves them when the server says it is done: Quatrelle closing before the
     /// answer leaves the link to be taken off at the next start.
     pub(super) fn cloud_unshare(&mut self, account: &str, link: LinkId) {
+        // One that went with a message stays: its recipients have it.
+        if self.cloud_was_sent(account, &link) {
+            log::info!("cloud: a link sent with a message is left on the server");
+            let before = self.cloud.unshares.len();
+            self.cloud.unshares.retain(|u| !(u.account == account && u.link.id == link.id && u.link.token == link.token));
+            if self.cloud.unshares.len() != before {
+                self.save_cloud_unshares();
+            }
+            return;
+        }
         match self.account(account).map(|a| a.config.clone()) {
             Some(config) => {
                 self.cloud_remember_unshare(account, link.clone());
