@@ -71,6 +71,11 @@ pub(crate) fn task_json(task: &Task, patch: bool, changed: u32, cut: quatrelle_m
     Ok(value)
 }
 
+/// A list's name for the messages: never its id, which tells the reader nothing.
+fn list_name(lists: &[ToDoList], list: &str, raw: &str) -> String {
+    lists.iter().find(|l| l.id == list || l.raw == raw).map(|l| l.name.clone()).unwrap_or_else(|| "another list".to_string())
+}
+
 /// Tasks changed here, into their To Do lists: one in the account's own list goes to To Do's
 /// default one. A task moved here to another list is moved on the server — but only when its
 /// server copy is whole (nothing cut or unread): made in the new list (POST), then deleted from
@@ -85,9 +90,7 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
         // POST to `/me/todo/lists//tasks` then, said once below.
         list.is_empty().then(|| lists.iter().find(|l| l.id.is_empty()).map(|l| l.raw.clone())).flatten()
     };
-    // A list's name for the messages, never its raw id.
-    let name_of =
-        |list: &str, raw: &str| lists.iter().find(|l| l.id == list || l.raw == raw).map(|l| l.name.clone()).unwrap_or_else(|| list.to_string());
+    let name_of = |list: &str, raw: &str| list_name(lists, list, raw);
     let mut no_default_said = false;
     for stored in pim.tasks.iter().filter(|t| t.dirty || pim.task_moves.contains_key(&t.href)) {
         let Some(raw) = raw_of(&stored.list) else {
@@ -211,5 +214,19 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                 .push(format!("{}: the answer didn't come, the task may have been made and a duplicate can appear: {e}", stored.task.subject)),
             Err(e) => out.errors.push(format!("{}: {}", stored.task.subject, refusal(&e))),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A list not found is named neutrally in a message, never by its id.
+    #[test]
+    fn a_list_not_found_is_named_without_its_id() {
+        let lists = [ToDoList { raw: "RAW1".into(), id: "graph:todo:RAW1".into(), name: "Errands".into(), foreign: false }];
+        assert_eq!(list_name(&lists, "graph:todo:RAW1", "RAW1"), "Errands");
+        let name = list_name(&lists, "graph:todo:SECRET", "SECRET-RAW");
+        assert!(!name.contains("SECRET") && !name.is_empty(), "{name}");
     }
 }
