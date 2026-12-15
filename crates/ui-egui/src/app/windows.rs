@@ -147,6 +147,7 @@ impl MailApp {
                     .frame(egui::Frame::new().fill(t.surface))
                     .show(ui, |ui| reading::compose_window(session, st, ui, &mut mine_acts))
                     .inner;
+                reading::dragged::label_in_window(ui.ctx());
                 // Esc there closes it as its title bar's close does (upstream #377).
                 let mut closing = requested || escaped;
                 // Something written: ask first, as Outlook does.
