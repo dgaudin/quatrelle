@@ -35,7 +35,11 @@ struct Guard {
 }
 
 struct Entry {
-    refused: Option<Refusal>,
+    /// The fingerprint the realm refused (a KRB-ERROR it sent): holds for the whole run.
+    realm_refused: Option<u64>,
+    /// The password an NTLM answer refused: expires. Its own box, so it never takes the place of
+    /// the realm's refusal.
+    ntlm_refused: Option<Refusal>,
     unreachable_since: Option<Instant>,
     /// When this entry was last written: the eviction takes the oldest, never the one just
     /// written.
@@ -44,14 +48,12 @@ struct Entry {
 
 impl Default for Entry {
     fn default() -> Self {
-        Entry { refused: None, unreachable_since: None, at: Instant::now() }
+        Entry { realm_refused: None, ntlm_refused: None, unreachable_since: None, at: Instant::now() }
     }
 }
 
 struct Refusal {
     fp: u64,
-    /// The refusal came from an NTLM answer (the server's), not from the realm's KRB-ERROR.
-    ntlm: bool,
     at: Instant,
 }
 
@@ -81,10 +83,10 @@ pub fn refused(name: &str, password: &str) -> bool {
 
 fn refused_now(name: &str, password: &str, now: Instant) -> bool {
     let g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    g.entries
-        .get(name)
-        .and_then(|e| e.refused.as_ref())
-        .is_some_and(|r| r.fp == fingerprint(&g.keys, name, password) && (!r.ntlm || now.duration_since(r.at) < NTLM_REFUSAL_FOR))
+    let fp = fingerprint(&g.keys, name, password);
+    g.entries.get(name).is_some_and(|e| {
+        e.realm_refused == Some(fp) || e.ntlm_refused.as_ref().is_some_and(|r| r.fp == fp && now.duration_since(r.at) < NTLM_REFUSAL_FOR)
+    })
 }
 
 /// [`refused`], with the clock given (tests).
@@ -113,11 +115,12 @@ fn note_refusal(name: &str, password: &str, ntlm: bool, now: Instant) {
     let mut g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let fp = fingerprint(&g.keys, name, password);
     let e = g.entries.entry(name.to_string()).or_default();
-    // A refusal the realm itself made (it holds for the run) is not weakened by an NTLM one
-    // for the same password: that one expires, so it must not take the realm's place.
-    let realm_holds = ntlm && e.refused.as_ref().is_some_and(|r| r.fp == fp && !r.ntlm);
-    if !realm_holds {
-        e.refused = Some(Refusal { fp, ntlm, at: now });
+    // Two boxes: an NTLM refusal (it expires) never takes the place of the realm's (it holds
+    // for the run), whatever the password.
+    if ntlm {
+        e.ntlm_refused = Some(Refusal { fp, at: now });
+    } else {
+        e.realm_refused = Some(fp);
     }
     e.at = now;
     evict_if_over(&mut g);
@@ -190,6 +193,22 @@ mod tests {
         // Another password's NTLM refusal replaces it, as before.
         refuse_ntlm_at("guard-unit-7@EXAMPLE.ORG", "other", t0);
         assert!(refused_at("guard-unit-7@EXAMPLE.ORG", "other", t0));
+    }
+
+    #[test]
+    fn an_ntlm_refusal_never_erases_the_realms_whatever_the_password() {
+        let t0 = Instant::now();
+        refuse("guard-unit-8@EXAMPLE.ORG", "pw");
+        refuse_ntlm_at("guard-unit-8@EXAMPLE.ORG", "other", t0);
+        let late = t0 + NTLM_REFUSAL_FOR + Duration::from_secs(3600);
+        assert!(refused_at("guard-unit-8@EXAMPLE.ORG", "other", t0), "the NTLM refusal holds for now");
+        assert!(!refused_at("guard-unit-8@EXAMPLE.ORG", "other", late), "then it expires");
+        assert!(refused_at("guard-unit-8@EXAMPLE.ORG", "pw", late), "the realm's refusal is still there");
+        // And the realm's refusal of another password leaves the NTLM one of this one alone.
+        refuse_ntlm_at("guard-unit-9@EXAMPLE.ORG", "a", t0);
+        refuse("guard-unit-9@EXAMPLE.ORG", "b");
+        assert!(refused_at("guard-unit-9@EXAMPLE.ORG", "a", t0 + Duration::from_secs(60)));
+        assert!(refused_at("guard-unit-9@EXAMPLE.ORG", "b", late));
     }
 
     #[test]
