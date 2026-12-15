@@ -189,6 +189,32 @@ fn a_download_that_is_refused_says_why_and_leaves_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// "Save as" over a file the user has: a download that fails (the file gone from the server,
+/// past its cap, cut on the way) leaves that file as it was, and nothing beside it; one that
+/// comes whole replaces it.
+#[test]
+fn a_download_that_fails_keeps_the_file_it_would_have_replaced() {
+    let server = serving();
+    server.data.lock().unwrap().dav.files.insert("/Talk/ten.txt".into(), "0123456789".into());
+    let dir = scratch("kept");
+    let to = written(&dir, "mine.txt", "my own notes");
+    let n = signed_in(&server.base);
+    let e = n.dav_get("/Talk/missing.txt", &to, 1 << 20).unwrap_err();
+    assert!(matches!(e, NextcloudError::Refused { status: 404, .. }), "{e:?}");
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "my own notes", "the 404 lost it");
+    assert_eq!(n.dav_get("/Talk/ten.txt", &to, 5).unwrap_err(), NextcloudError::TooBig);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "my own notes", "the cap lost it");
+    let cut = b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nshort".to_vec();
+    assert!(signed_in(&raw(cut)).dav_get("/Talk/f", &to, 1 << 20).is_err());
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "my own notes", "the cut lost it");
+    let names = || std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect::<Vec<_>>();
+    assert_eq!(names(), ["mine.txt"], "something was left beside it");
+    assert_eq!(n.dav_get("/Talk/ten.txt", &to, 1 << 20).unwrap(), 10);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "0123456789");
+    assert_eq!(names(), ["mine.txt"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_path_that_could_leave_the_files_is_refused_before_anything_is_sent() {
     let server = serving();

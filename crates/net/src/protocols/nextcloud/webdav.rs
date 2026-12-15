@@ -152,16 +152,21 @@ impl Nextcloud {
         }
     }
 
-    /// The file at `path` saved as `to` (made, or emptied, readable by the user alone): its size.
-    /// At most `max` bytes ([`MAX_DOWNLOAD`] at the most), else [`NextcloudError::TooBig`] and
-    /// nothing is left at `to`.
+    /// The file at `path` saved as `to`, readable by the user alone: its size. At most `max`
+    /// bytes ([`MAX_DOWNLOAD`] at the most), else [`NextcloudError::TooBig`]. The body goes to a
+    /// new file beside `to`, put in its place once whole: a download that fails (refused, past
+    /// its cap, cut) leaves a file the user had at `to` as it was, and nothing beside it.
     pub fn dav_get(&self, path: &str, to: &Path, max: u64) -> Result<u64, NextcloudError> {
-        let mut options = OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        private(&mut options);
-        let file = options.open(to).map_err(unwritable)?;
-        mark_from_internet(to);
-        self.fetch(path, file, to, max)
+        let (file, temp) = temp_beside(to).map_err(unwritable)?;
+        mark_from_internet(&temp);
+        let mut partial = Partial(Some(temp.clone()));
+        // `file` is closed when the transfer is over, before it is moved.
+        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD))?;
+        // `rename` replaces the file there (MoveFileExW with MOVEFILE_REPLACE_EXISTING on
+        // Windows); when it can't (a file held open), `partial` takes the new one away.
+        std::fs::rename(&temp, to).map_err(unwritable)?;
+        partial.0 = None;
+        Ok(got)
     }
 
     /// The file at `path` saved in `dir` under `name` made safe, with a number when that is taken
@@ -304,6 +309,25 @@ fn create_beside(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
     let safe = sanitize_filename(name);
     for n in 1..=NUMBERED_MAX {
         let path = dir.join(numbered(&safe, n));
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        private(&mut options);
+        match options.open(&path) {
+            Ok(file) => return Ok((file, path)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "every numbered name is taken"))
+}
+
+/// A new file beside `to` for its download (`to`'s name, cut, then `.part`, numbered when
+/// taken), readable by the user alone: never a file that is there already.
+fn temp_beside(to: &Path) -> io::Result<(File, PathBuf)> {
+    let name = to.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
+    let stem: String = name.to_string_lossy().chars().take(180).collect();
+    for n in 1..=NUMBERED_MAX {
+        let path = to.with_file_name(if n < 2 { format!("{stem}.part") } else { format!("{stem}.{n}.part") });
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         private(&mut options);
