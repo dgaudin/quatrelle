@@ -320,6 +320,9 @@ impl Session {
         }
         self.nextcloud.accounts.remove(id);
         self.accounts.retain(|a| a.config.id != id);
+        // Its Talk conversations go with it: its worker stopped and its copy forgotten, its rows
+        // and the one open gone, so nothing can be written there any more.
+        self.talk_reconcile();
         self.cache.retain(|(a, _), _| a != id);
         self.forget_echoes(id);
         self.subjects_account_gone(id);

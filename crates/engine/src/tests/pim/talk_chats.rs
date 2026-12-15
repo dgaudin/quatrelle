@@ -280,6 +280,27 @@ fn a_check_failed_for_want_of_the_server_leaves_the_conversations_running() {
     done(s);
 }
 
+/// An account removed takes its conversations with it: its worker is stopped and its copy
+/// forgotten, its rows and the one open go, and nothing can be written there any more.
+#[test]
+fn a_removed_account_takes_its_conversations_away() {
+    let mut s = sample_session("talk-removed");
+    let b = s.run("account.add", &json!({"email": "b@example.org", "local": true})).unwrap()["account"].as_str().unwrap().to_string();
+    nextcloud(&mut s, "sample", true);
+    nextcloud(&mut s, &b, true);
+    rooms(&mut s, "sample", vec![room("r1", "Agenda", 100)]);
+    rooms(&mut s, &b, vec![room("r2", "Budget", 200)]);
+    s.run("talk.open", &json!({"chat": row_id(&b, "r2")})).unwrap();
+    s.take_jobs();
+    s.run("account.remove", &json!({"account": b})).unwrap();
+    assert!(talk_jobs(&mut s).contains(&talk::Job::Stop { account: b.clone(), forget: true }));
+    assert!(s.talk_chats.rows.iter().all(|r| r.source.as_deref() != Some(b.as_str())), "{:?}", s.talk_chats.rows);
+    assert!(s.talk_chats.open.is_none());
+    assert!(s.run("talk.send", &json!({"text": "hi"})).is_err(), "nowhere to write");
+    assert!(talk_jobs(&mut s).iter().all(|j| !matches!(j, talk::Job::Send { .. })));
+    done(s);
+}
+
 #[test]
 fn signing_out_of_nextcloud_stops_and_forgets() {
     let mut s = started("talk-chats-6");
