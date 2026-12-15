@@ -176,9 +176,10 @@ pub(crate) fn recurrence_of_task(rule: &str, start: i64) -> Option<Value> {
     recurrence_keeps(rule, &converted).then_some(converted)
 }
 
-/// Every list's tasks, read again — all of them or none: one list over its bound, or whose pages
-/// leave the account's server, is refused and the whole read is left out, so nothing kept is
-/// taken for deleted.
+/// Every list's tasks, read again — each list all of its tasks or none: one over its bound, whose
+/// pages leave the account's server, or refused (a list shared and no longer, a server error) is
+/// said and named in `tasks_unread_lists`, so its tasks kept here aren't taken for deleted, and
+/// the other lists are read all the same.
 pub(crate) fn read(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync) {
     let mut uids: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
     for task in pim.tasks.iter().filter(|task| !task.href.is_empty()) {
@@ -200,7 +201,7 @@ pub(crate) fn read(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                     list.name,
                     crate::graph::MAX_PAGES
                 ));
-                return;
+                out.tasks_unread_lists.push(list.id.clone());
             }
             Ok(Some(values)) => {
                 for value in values {
@@ -216,8 +217,12 @@ pub(crate) fn read(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                 }
             }
             Err(e) => {
-                out.errors.push(refusal(&e));
-                return;
+                // Said once, however many lists it refused.
+                let said = refusal(&e);
+                if !out.errors.contains(&said) {
+                    out.errors.push(said);
+                }
+                out.tasks_unread_lists.push(list.id.clone());
             }
         }
     }

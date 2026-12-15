@@ -369,9 +369,11 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
     }
     if let Some(server) = &sync.tasks {
         p.tasks_state.clone_from(&sync.tasks_state);
-        // A task moved here, not yet there, stays in the list it went to.
+        // A task moved here, not yet there, stays in the list it went to; one of a list the
+        // server couldn't read this time stays as it was.
         let moving = &p.task_moves;
-        p.tasks.retain(|t| t.dirty || t.href.is_empty() || moving.contains_key(&t.href));
+        let unread = &sync.tasks_unread_lists;
+        p.tasks.retain(|t| t.dirty || t.href.is_empty() || moving.contains_key(&t.href) || unread.contains(&t.list));
         for x in server {
             // Deleted here, the server not told yet (offline): it stays deleted.
             let deleting = p.deleted.iter().any(|d| d.href == x.href);

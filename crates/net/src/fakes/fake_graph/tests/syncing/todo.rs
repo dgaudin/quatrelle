@@ -482,3 +482,26 @@ fn past_64_lists_the_first_64_are_synced_and_it_is_said_once() {
     assert_eq!(sync.errors.len(), 1, "{:?}", sync.errors);
     assert!(sync.errors[0].contains("more than 64 lists") && sync.errors[0].contains("first 64"), "{:?}", sync.errors);
 }
+
+/// A list To Do refuses to read (a list shared, then no longer; a server error) is said and named
+/// as unread, its tasks kept as they are; the other lists are read all the same.
+#[test]
+fn a_list_refused_doesnt_keep_the_others_from_being_read() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    for (id, name) in [("TL-G", "Groceries"), ("TL-T", "Tasks")] {
+        d.task_lists.push((id.into(), name.into()));
+    }
+    d.well_known_lists = vec![("TL-T".into(), "defaultList".into())];
+    for (id, list, subject) in [("T1", "TL-G", "Milk"), ("T2", "TL-T", "Call the bank")] {
+        d.tasks.push(json!({"id": id, "list": list, "title": subject, "status": "notStarted", "importance": "normal"}));
+    }
+    d.forbid = vec!["GET /me/todo/lists/TL-G/tasks".into()];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!(sync.errors.len(), 1, "the refusal is said: {:?}", sync.errors);
+    let tasks = sync.tasks.as_ref().expect("the lists read are read");
+    assert_eq!(tasks.iter().map(|t| t.task.subject.as_str()).collect::<Vec<_>>(), ["Call the bank"]);
+    assert_eq!(sync.tasks_unread_lists, [format!("{TODO_TASK_LIST}TL-G")], "the list refused keeps its tasks");
+}

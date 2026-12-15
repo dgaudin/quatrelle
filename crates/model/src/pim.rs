@@ -572,6 +572,10 @@ pub struct DavSync {
     /// computer), and the tasks stored there this time.
     #[serde(default)]
     pub tasks: Option<Vec<StoredTask>>,
+    /// The task lists `tasks` leaves out: their read failed (refused, or over its bound), so the
+    /// tasks kept here in them stay as they were, never taken for deleted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks_unread_lists: Vec<String>,
     #[serde(default)]
     pub pushed_tasks: Vec<StoredTask>,
     /// The account's other task lists, as the server lists them (`None`: not read, so those

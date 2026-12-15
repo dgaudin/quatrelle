@@ -447,3 +447,34 @@ fn what_to_do_doesnt_keep_is_refused() {
     let local = s.pim[&id].tasks.iter().find(|t| t.task.uid == "local-1").unwrap();
     assert!(local.task.private && local.task.percent == 50);
 }
+
+/// A list the read left out (refused, over its bound) keeps its tasks as they were; a list read
+/// without a task that was there loses it.
+#[test]
+fn a_list_left_unread_keeps_its_tasks() {
+    let (mut s, id) = graph_account("todo-list-unread");
+    to_do_read(&mut s, &id);
+    let p = s.pim_mut(&id);
+    for (href, list, uid) in [("graph-task:TL1/T1", format!("{TODO_TASK_LIST}TL1"), "in-errands"), ("graph-task:TLD/T2", String::new(), "in-default")] {
+        p.tasks.push(StoredTask {
+            href: href.into(),
+            etag: "e1".into(),
+            list,
+            task: Task { uid: uid.into(), subject: uid.into(), ..Default::default() },
+            dirty: false,
+            ..Default::default()
+        });
+    }
+    let sync = DavSync {
+        caldav_home: Some("graph".into()),
+        task_lists: Some(vec![TaskListInfo { id: format!("{TODO_TASK_LIST}TL1"), name: "Errands".into(), ..Default::default() }]),
+        tasks: Some(vec![]),
+        tasks_unread_lists: vec![format!("{TODO_TASK_LIST}TL1")],
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    let kept: Vec<&str> = s.pim[&id].tasks.iter().map(|t| t.task.uid.as_str()).collect();
+    assert!(kept.contains(&"in-errands"), "the list left unread keeps its task: {kept:?}");
+    assert!(!kept.contains(&"in-default"), "the list read without it loses it: {kept:?}");
+}
