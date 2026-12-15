@@ -181,6 +181,53 @@ fn a_task_moved_to_another_to_do_list_moves_on_the_server() {
     assert!(data.tasks.iter().any(|t| t["list"] == "TL1" && t["id"] == "T9"), "kept in the old one too, never lost");
 }
 
+/// A task moved out of a list that is gone from To Do by the time of the sync (deleted here
+/// after the move, or on another device): its copy here is made in the new list, never left
+/// nowhere.
+#[test]
+fn a_task_moved_out_of_a_list_gone_since_is_made_in_the_new_one() {
+    use quatrelle_model::pim::{StoredTask, Task, TaskCut, TaskListChange};
+    for (deleted_here, unreadable) in [(true, false), (false, false), (true, true)] {
+        let mut d = Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        d.task_lists.push(("TL1".into(), "Tasks".into()));
+        d.task_lists.push(("TL2".into(), "Groceries".into()));
+        if deleted_here {
+            d.task_lists.push(("TL3".into(), "Garden".into()));
+            d.tasks.push(json!({"id": "T9", "list": "TL3", "title": "Prune the roses", "status": "notStarted", "importance": "normal"}));
+        }
+        d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+        let server = serve(d);
+        let pim = Pim {
+            tasks: vec![StoredTask {
+                href: "graph-task:TL3/T9".into(),
+                etag: "e1".into(),
+                list: "graph:todo:TL2".into(),
+                task: Task { uid: "moved-2".into(), subject: "Prune the roses".into(), ..Default::default() },
+                cut: TaskCut { unreadable, ..Default::default() },
+                ..Default::default()
+            }],
+            task_moves: [("graph-task:TL3/T9".to_string(), "graph:todo:TL3".to_string())].into_iter().collect(),
+            task_list_changes: if deleted_here { vec![TaskListChange::Delete { list: "graph:todo:TL3".into() }] } else { Vec::new() },
+            ..Default::default()
+        };
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+        let data = server.data.lock().unwrap();
+        assert!(
+            data.tasks.iter().any(|t| t["list"] == "TL2" && t["title"] == "Prune the roses"),
+            "deleted here: {deleted_here}; nowhere on the server: {:?} {:?}",
+            data.calls,
+            sync.errors
+        );
+        assert_eq!(sync.pushed_tasks.len(), 1, "{:?}", sync.errors);
+        assert!(sync.pushed_tasks[0].href.starts_with("graph-task:TL2/"), "{}", sync.pushed_tasks[0].href);
+        assert!(sync.errors.iter().all(|e| !e.contains("TL3")), "raw ids in a message: {:?}", sync.errors);
+        // A copy the read cut is all there is: made all the same, and said.
+        assert_eq!(sync.errors.iter().any(|e| e.contains("Prune the roses") && e.contains("Groceries")), unreadable, "{:?}", sync.errors);
+    }
+}
+
 /// Without a default list (deleted, or never made), no task is POSTed to
 /// `/me/todo/lists//tasks`: the want of one is said once instead.
 #[test]

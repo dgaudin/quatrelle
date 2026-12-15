@@ -80,7 +80,9 @@ fn list_name(lists: &[ToDoList], list: &str, raw: &str) -> String {
 /// default one. A task moved here to another list is moved on the server — but only when its
 /// server copy is whole (nothing cut or unread): made in the new list (POST), then deleted from
 /// the old one, and only if the POST went through and the copy was complete; if the DELETE fails
-/// the task stays in both, said so — never lost.
+/// the task stays in both, said so — never lost. When the old list isn't on To Do any more
+/// (deleted here after the move, or on another device) the copy here is all there is: made in
+/// the new list even when the read cut it, said so then.
 pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync) {
     let raw_of = |list: &str| -> Option<String> {
         if let Some(l) = lists.iter().find(|l| l.id == list) {
@@ -114,8 +116,12 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
         // a failed DELETE leaves it in both, said so.
         if moving {
             let Some(there) = pim.task_moves.get(&stored.href) else { continue };
-            let Some(old_raw) = raw_of(there) else { continue };
-            if !stored.cut.is_empty() {
+            // The old list as To Do names it: from the lists read, else (gone since, or past the
+            // lists read) from the task's own item.
+            let listed = raw_of(there);
+            let Some(old_raw) = listed.clone().or_else(|| href_parts(&stored.href).map(|(list, _)| list)) else { continue };
+            let cut = !stored.cut.is_empty();
+            if cut && listed.is_some() {
                 out.errors.push(format!(
                     "{}: not moved from {} to {}: the read cut it or didn't read all of it",
                     stored.task.subject,
@@ -131,7 +137,15 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
                         out.errors.push(format!("{}: Microsoft To Do made a task without a usable id", stored.task.subject));
                         continue;
                     }
-                    if let Ok(old_path) = task_path(&stored.href) {
+                    if cut {
+                        // Not the whole task, so never deleted from where it was: kept there if
+                        // its list is still on To Do somewhere past those read.
+                        out.errors.push(format!(
+                            "{}: its list wasn't found on Microsoft To Do: made in {} from the copy here, which the read had cut",
+                            stored.task.subject,
+                            name_of(&stored.list, &raw)
+                        ));
+                    } else if let Ok(old_path) = task_path(&stored.href) {
                         match c.delete_item(&old_path) {
                             Ok(_) => {}
                             Err(e) if crate::gone(&e) => {}
