@@ -6,7 +6,7 @@ branch) updates itself from the project's releases on GitHub. A copy built any o
 
 | Copy | Updates from | How it installs |
 |---|---|---|
-| Windows MSI | the `.msi` | `msiexec` as Quatrelle closes; Windows asks an administrator to approve |
+| Windows MSI | the `.msi` | `msiexec` as Quatrelle closes, on a copy on this computer's own disk (`%LOCALAPPDATA%`), checked and held open until it's done; Windows asks an administrator to approve |
 | Windows portable (`portable.txt` beside it) | the portable `.zip` | copied over the folder, the data kept; retried for 30 seconds while Windows holds a file |
 | Linux AppImage | the `.AppImage` | renamed over the old file, if its folder is writable |
 | deb, rpm, Flatpak, tar.gz, FreeBSD, web | nothing | the package manager, or File > About opens the release page |

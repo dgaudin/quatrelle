@@ -107,7 +107,7 @@ fn a_partial_download_is_noticed() {
 #[test]
 fn helper_scripts_quote_their_paths() {
     let odd = Path::new(r"C:\Users\O'Brien\My Apps\quatrelle-0.21.0-windows-x64.msi");
-    let msi = msi_step(odd, SUM, Path::new("/w/why")).unwrap();
+    let msi = msi_step(odd, Path::new(r"C:\Data\x.msi"), SUM, Path::new("/w/why")).unwrap();
     // The installer by its full path, never through `%SystemRoot%` (whoever starts Quatrelle may set it).
     // Where Windows says its folders are, in its own case (`system32` on a real Windows).
     let lower = msi.to_lowercase();
@@ -548,7 +548,7 @@ fn the_outcome_is_not_told_twice() {
 #[test]
 fn the_helper_scripts_write_why_an_install_failed() {
     let why = Path::new(r"C:\Data\update-why.txt");
-    let msi = msi_step(Path::new(r"C:\x.msi"), SUM, why).unwrap();
+    let msi = msi_step(Path::new(r"C:\x.msi"), Path::new(r"C:\Data\x.msi"), SUM, why).unwrap();
     assert!(msi.contains("1602") && msi.contains("'C:\\Data\\update-why.txt'") && msi.contains("ExitCode"), "{msi}");
     let zip = portable_step(Path::new(r"C:\x.zip"), Path::new(r"C:\App"), why);
     assert!(zip.contains("Set-Content -LiteralPath 'C:\\Data\\update-why.txt'"), "{zip}");
@@ -588,22 +588,53 @@ fn install_refuses_a_file_changed_since_it_was_checked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The MSI's own script reads the file again before `msiexec`, whose elevation is the point.
+/// The MSI's script checks the copy again before `msiexec`, whose elevation is the point, on a
+/// handle that lets others only read it, and holds that handle until `msiexec` is done: read by
+/// its path once more (as `Get-FileHash -LiteralPath` did), the file could be swapped between the
+/// check and the install, or while the administrator's approval was awaited.
 #[test]
-fn the_msi_step_checks_the_hash_before_msiexec() {
+fn the_msi_step_holds_the_file_it_checked_until_msiexec_is_done() {
     let why = Path::new(r"C:\Data\update-why.txt");
-    let msi = msi_step(Path::new(r"C:\x.msi"), SUM, why).unwrap();
-    let check = msi.find("Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\\x.msi'").expect(&msi);
-    let start = msi.find("Start-Process").expect(&msi);
-    assert!(check < start, "the check comes first: {msi}");
+    let msi = msi_step(Path::new(r"C:\Local\copy.msi"), Path::new(r"C:\Roaming\x.msi"), SUM, why).unwrap();
+    let at = |what: &str| msi.find(what).unwrap_or_else(|| panic!("no {what}: {msi}"));
+    let open = at("$s = [System.IO.File]::Open('C:\\Local\\copy.msi', 'Open', 'Read', 'Read')");
+    let check = at("ComputeHash($s)");
+    let start = at("Start-Process");
+    let close = at("$s.Dispose()");
+    let gone = at("Remove-Item -LiteralPath 'C:\\Local\\copy.msi'");
+    assert!(open < check && check < start && start < close && close < gone, "opened, checked, installed, let go, removed: {msi}");
+    assert!(!msi.contains("Get-FileHash"), "never read again by its path: {msi}");
+    assert!(msi.contains(r#"'/i','"C:\Local\copy.msi"'"#), "msiexec installs the copy: {msi}");
     assert!(msi.contains(&format!("'{SUM}'")) && msi.contains("-ne"), "{msi}");
-    assert!(msi.contains("the downloaded update changed since it was checked") && msi.contains("Remove-Item -LiteralPath 'C:\\x.msi'"), "{msi}");
+    // A copy that changed: the download it came from goes too; installed, the download goes.
+    assert!(
+        msi.contains("the downloaded update changed since it was checked") && msi.contains("Remove-Item -LiteralPath 'C:\\Roaming\\x.msi'"),
+        "{msi}"
+    );
     // Only 64 hexadecimal digits go into a script.
     for bad in ["", "abc", "'; calc; '", &SUM.replace('e', "g"), &format!("{SUM}0")] {
-        assert!(msi_step(Path::new(r"C:\x.msi"), bad, why).is_err(), "{bad}");
+        assert!(msi_step(Path::new(r"C:\x.msi"), Path::new(r"C:\y.msi"), bad, why).is_err(), "{bad}");
     }
     let upper = SUM.to_uppercase();
-    assert!(msi_step(Path::new(r"C:\x.msi"), &upper, why).is_ok());
+    assert!(msi_step(Path::new(r"C:\x.msi"), Path::new(r"C:\y.msi"), &upper, why).is_ok());
+}
+
+/// The copy the installer reads goes on a disk of this computer's own: the drive of a path as
+/// `canonicalize` gives it, and none for a share.
+#[test]
+fn a_share_has_no_drive_of_its_own() {
+    assert_eq!(drive_letter(Path::new(r"C:\Users\Zoe\AppData\Local\Quatrelle")), Some('C'));
+    assert_eq!(drive_letter(Path::new(r"\\?\d:\Data\copy.msi")), Some('D'));
+    for share in [
+        r"\\server\profiles$\zoe\AppData\Roaming\x.msi",
+        r"\\?\UNC\server\profiles$\x.msi",
+        r"C:relative.msi",
+        r"Quatrelle\x.msi",
+        "/home/zoe/x.msi",
+        "",
+    ] {
+        assert_eq!(drive_letter(Path::new(share)), None, "{share}");
+    }
 }
 
 /// The reason is shown in the window: no direction marks or invisible characters (one could make
@@ -627,12 +658,64 @@ fn a_changed_msi_is_not_run_and_says_why() {
     let dir = scratch("msi-changed");
     let msi = dir.join("quatrelle-9.9.9-windows-x64.msi");
     std::fs::write(&msi, b"not what was checked").unwrap();
+    let download = dir.join("download.msi");
+    std::fs::write(&download, b"the download").unwrap();
     let why = dir.join("why");
-    let script = msi_step(&msi, SUM, &why).unwrap();
+    let script = msi_step(&msi, &download, SUM, &why).unwrap();
     let status = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status().unwrap();
     assert!(status.success());
-    assert!(!msi.exists(), "a file that changed goes");
+    assert!(!msi.exists() && !download.exists(), "a file that changed goes, with its download");
     assert!(std::fs::read_to_string(&why).unwrap_or_default().contains(CHANGED));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// While the installer runs, the copy it reads can't be changed: a program that tries to write
+/// it in the installer's place (here `cmd /c copy NUL`) is refused, says so in its exit code,
+/// and the download stays to be tried again. The copy goes once the program has ended.
+#[cfg(windows)]
+#[test]
+fn the_msi_being_installed_cant_be_changed() {
+    let dir = scratch("msi-held");
+    let copy = dir.join("quatrelle-update.1-0.msi");
+    std::fs::write(&copy, b"the checked installer").unwrap();
+    let sum = updates::sha256_file(&copy).unwrap();
+    let download = dir.join("download.msi");
+    std::fs::write(&download, b"the download").unwrap();
+    let why = dir.join("why");
+    let cmd = crate::desktop::windows_programs::path("cmd.exe");
+    let args = format!("'/c','copy','/y','NUL',{}", ps_quote(&format!("\"{}\"", copy.display())));
+    let script = held_step(&copy, &download, &sum, &why, &cmd, &args).unwrap();
+    let status = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status().unwrap();
+    assert!(status.success());
+    let said = std::fs::read_to_string(&why).unwrap_or_default();
+    assert!(said.contains("the installer stopped with code 1"), "the write was refused: {said:?}");
+    assert!(download.exists(), "not installed: the download stays");
+    assert!(!copy.exists(), "the copy goes in the end");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The copy is made under `%LOCALAPPDATA%`, on this computer's own disk, as checked; one that
+/// doesn't match what was checked isn't left there.
+#[cfg(windows)]
+#[test]
+fn the_msi_is_copied_to_a_local_disk() {
+    let dir = scratch("msi-copy");
+    let download = dir.join("quatrelle-9.9.9-windows-x64.msi");
+    std::fs::write(&download, b"the checked installer").unwrap();
+    let sum = updates::sha256_file(&download).unwrap();
+    let copy = msi_copy(&download, &sum).unwrap();
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap();
+    assert!(copy.starts_with(local.join("Quatrelle").join("updates")), "{}", copy.display());
+    assert!(copy.extension().is_some_and(|e| e == "msi"));
+    assert_eq!(std::fs::read(&copy).unwrap(), b"the checked installer");
+    assert!(download.exists(), "the download stays until it's installed");
+    // Another try: the copy left by this one goes, the new one is made.
+    let again = msi_copy(&download, &sum).unwrap();
+    assert!(!copy.exists() && again.exists());
+    let _ = std::fs::remove_file(&again);
+    assert_eq!(msi_copy(&download, SUM).unwrap_err(), CHANGED);
+    let left = std::fs::read_dir(local.join("Quatrelle").join("updates")).unwrap().flatten();
+    assert!(!left.into_iter().any(|e| e.file_name().to_string_lossy().starts_with("quatrelle-update")), "nothing left");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

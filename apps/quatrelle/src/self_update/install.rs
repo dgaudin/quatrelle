@@ -3,7 +3,7 @@
 //! Putting a downloaded version in place: a small detached helper waits for Quatrelle to end,
 //! installs it the way this copy was installed, and (when restarting) opens it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::Kind;
 
@@ -11,7 +11,14 @@ use super::Kind;
 /// does is written to `log`.
 pub(super) fn helper(kind: &Kind, file: &Path, sha256: &str, pid: u32, restart: bool, log: &Path, why: &Path) -> Result<(), String> {
     match kind {
-        Kind::Msi(exe) => windows_helper(pid, &msi_step(file, sha256, why)?, exe, restart, log, why),
+        Kind::Msi(exe) => {
+            let copy = msi_copy(file, sha256)?;
+            let started = msi_step(&copy, file, sha256, why).and_then(|step| windows_helper(pid, &step, exe, restart, log, why));
+            if started.is_err() {
+                let _ = std::fs::remove_file(&copy);
+            }
+            started
+        }
         Kind::Portable(exe) => {
             let dir = exe.parent().ok_or("the app isn't in a folder")?;
             windows_helper(pid, &portable_step(file, dir, why), exe, restart, log, why)
@@ -36,34 +43,116 @@ pub(super) fn is_sha256(h: &str) -> bool {
     h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// The PowerShell step installing an MSI (Windows asks for an administrator: it's per machine).
-pub(super) fn msi_step(file: &Path, sha256: &str, why: &Path) -> Result<String, String> {
+/// The PowerShell step installing an MSI (Windows asks for an administrator: it's per machine):
+/// `copy`, made by [`msi_copy`], once it is checked again; `original`, the download it was
+/// copied from, goes once it's installed.
+pub(super) fn msi_step(copy: &Path, original: &Path, sha256: &str, why: &Path) -> Result<String, String> {
+    // By its full path where Windows says its folders are, as the other programs are.
+    let msiexec = crate::desktop::windows_programs::path("msiexec.exe");
+    let args = format!("'/i',{},'/passive','/norestart'", ps_quote(&format!("\"{}\"", copy.display())));
+    held_step(copy, original, sha256, why, &msiexec, &args)
+}
+
+/// [`msi_step`] with the program that reads `copy` and its arguments (a PowerShell list).
+///
+/// The installer reads the file by its path, with an administrator's rights, after a wait for
+/// that administrator's approval: the script opens it first, for reading and letting others
+/// only read it, checks it on that handle and holds it so until the program has ended. Nothing
+/// running as the user can write, rename or delete it meanwhile (it waited in a folder they can
+/// write): what is installed is what was checked. The copy goes in the end, whatever happened.
+pub(super) fn held_step(copy: &Path, original: &Path, sha256: &str, why: &Path, program: &Path, args: &str) -> Result<String, String> {
     // The reason goes to `why`, short and without a path: 1602 is what the installer says when the
     // user cancels, which is what an administrator's approval refused comes to.
     let say = |text: &str| format!("Set-Content -LiteralPath {} -Value {} -Encoding ASCII", ps_quote(&why.display().to_string()), ps_quote(text));
     if !is_sha256(sha256) {
         return Err("the installer's checksum isn't a SHA-256".into());
     }
-    // Read again here, just before the elevated installer starts: the file waited in a folder the
-    // user (and so anything running as them) can write. A file that no longer matches goes.
+    // A file that no longer matches goes, with the download it came from.
     Ok(format!(
-        "$h = ''; try {{ $h = (Get-FileHash -Algorithm SHA256 -LiteralPath {f}).Hash }} catch {{ }}; \
-         if ($h -ne {sum}) {{ {changed}; Remove-Item -LiteralPath {f} -ErrorAction SilentlyContinue }} else {{ \
-         try {{ $p = Start-Process -FilePath {exe} -ArgumentList '/i',{arg},'/passive','/norestart' -Wait -PassThru; \
-         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {f} -ErrorAction SilentlyContinue }} \
+        "$s = $null; $h = ''; try {{ $s = [System.IO.File]::Open({f}, 'Open', 'Read', 'Read'); \
+         $a = [System.Security.Cryptography.SHA256]::Create(); $h = [System.BitConverter]::ToString($a.ComputeHash($s)).Replace('-', ''); $a.Dispose() }} catch {{ }}; \
+         if ($h -ne {sum}) {{ {changed}; Remove-Item -LiteralPath {o} -ErrorAction SilentlyContinue }} else {{ \
+         try {{ $p = Start-Process -FilePath {exe} -ArgumentList {args} -Wait -PassThru; \
+         if ($p.ExitCode -eq 0) {{ Remove-Item -LiteralPath {o} -ErrorAction SilentlyContinue }} \
          elseif ($p.ExitCode -eq 1602) {{ {c} }} \
          else {{ Set-Content -LiteralPath {w} -Value ('the installer stopped with code ' + $p.ExitCode) -Encoding ASCII }} }} \
-         catch {{ {fail} }} }}",
-        f = ps_quote(&file.display().to_string()),
+         catch {{ {fail} }} }}; \
+         if ($s) {{ $s.Dispose() }}; Remove-Item -LiteralPath {f} -ErrorAction SilentlyContinue",
+        f = ps_quote(&copy.display().to_string()),
+        o = ps_quote(&original.display().to_string()),
         sum = ps_quote(sha256),
         changed = say(CHANGED),
-        // By its full path where Windows says its folders are, as the other programs are.
-        exe = ps_quote(&crate::desktop::windows_programs::path("msiexec.exe").display().to_string()),
-        arg = ps_quote(&format!("\"{}\"", file.display())),
+        exe = ps_quote(&program.display().to_string()),
         c = say("the installation was cancelled (Windows asks for an administrator's approval)"),
         w = ps_quote(&why.display().to_string()),
         fail = say("the installer couldn't be started"),
     ))
+}
+
+/// How the copies [`msi_copy`] makes are named.
+const COPY_START: &str = "quatrelle-update";
+
+/// The downloaded MSI copied where the installer reads it: `%LOCALAPPDATA%\Quatrelle\updates`.
+/// Downloads wait in the roaming application data, which a domain may keep on a server
+/// (`\\server\profiles$\…`), and nothing is run from a network share: the copy is refused
+/// unless it really is (links followed) on a fixed disk of this computer. It is a file made new
+/// there, checked again once written.
+pub(super) fn msi_copy(file: &Path, sha256: &str) -> Result<PathBuf, String> {
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("no local folder for the installer")?;
+    let dir = base.join("Quatrelle").join("updates");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't make {} ({e})", dir.display()))?;
+    // A copy an earlier try left (Quatrelle still running when it was to go in) goes first.
+    for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(COPY_START) && name.ends_with(".msi") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    let (copy, mut out) = new_file_in(&dir, COPY_START, ".msi").map_err(|e| format!("couldn't write in {} ({e})", dir.display()))?;
+    let written = std::fs::File::open(file).and_then(|mut from| std::io::copy(&mut from, &mut out)).and_then(|_| out.sync_all());
+    drop(out);
+    let refused = match written {
+        Err(e) => Some(format!("couldn't copy the installer to {} ({e})", dir.display())),
+        Ok(()) if !std::fs::canonicalize(&copy).is_ok_and(|real| on_local_disk(&real)) => {
+            Some(format!("{} isn't on a disk of this computer's own: the installer isn't run from there", dir.display()))
+        }
+        Ok(()) if !quatrelle_net::updates::sha256_file(&copy).is_ok_and(|h| h.eq_ignore_ascii_case(sha256)) => Some(CHANGED.into()),
+        Ok(()) => None,
+    };
+    match refused {
+        Some(why) => {
+            let _ = std::fs::remove_file(&copy);
+            Err(why)
+        }
+        None => Ok(copy),
+    }
+}
+
+/// The drive a path is on (`C:\…`, or `\\?\C:\…` as `canonicalize` gives it), upper case; none
+/// for a share (`\\server\…`, `\\?\UNC\…`) or anything else.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(super) fn drive_letter(path: &Path) -> Option<char> {
+    let text = path.to_string_lossy();
+    let rest = text.strip_prefix(r"\\?\").unwrap_or(&text);
+    let mut chars = rest.chars();
+    match (chars.next(), chars.next(), chars.next()) {
+        (Some(d), Some(':'), Some('\\')) if d.is_ascii_alphabetic() => Some(d.to_ascii_uppercase()),
+        _ => None,
+    }
+}
+
+/// Whether `path` is on a fixed disk of this computer: not a share, a mapped network drive or a
+/// removable disk. (An MSI is installed on Windows only.)
+fn on_local_disk(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        drive_letter(path).is_some_and(|d| winsafe::GetDriveType(Some(&format!(r"{d}:\"))) == winsafe::co::DRIVE::FIXED)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        false
+    }
 }
 
 /// The PowerShell step unzipping the portable zip over `dir` (its one top folder's contents).
@@ -243,12 +332,18 @@ pub(super) fn replace_appimage(new: &Path, path: &Path) -> Result<(), String> {
 
 /// A file made new in `dir` for `name`'s replacement, and its path: hidden, named for this
 /// process and a count, and made only where nothing is (a name taken is passed over).
-fn new_file_beside(dir: &Path, name: &str) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
-    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+fn new_file_beside(dir: &Path, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
     let stem: String = name.chars().take(64).collect();
+    new_file_in(dir, &format!(".{stem}"), ".new")
+}
+
+/// A file made new in `dir`, `{start}.{process}-{count}{end}`, and its path: made only where
+/// nothing is (a name taken is passed over, never opened).
+fn new_file_in(dir: &Path, start: &str, end: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     for _ in 0..16 {
         let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let staged = dir.join(format!(".{stem}.{}-{n}.new", std::process::id()));
+        let staged = dir.join(format!("{start}.{}-{n}{end}", std::process::id()));
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&staged) {
             Ok(file) => return Ok((staged, file)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,

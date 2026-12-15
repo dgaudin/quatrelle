@@ -42,7 +42,7 @@
 //!
 //! | Installed from | Installed by the helper |
 //! |---|---|
-//! | Windows `.msi` (Program Files) | `msiexec /i … /passive` (Windows asks for an administrator) |
+//! | Windows `.msi` (Program Files) | `msiexec /i … /passive` on a copy under `%LOCALAPPDATA%`, held open until it's done (Windows asks for an administrator) |
 //! | Windows portable `.zip` | unzipped over the app's folder; `QuatrelleData` stays |
 //! | macOS `.dmg` | `Quatrelle.app` copied out of it in place of this one, where this user may write (`/Applications` for an administrator's account, `~/Applications`) |
 //! | Linux `.AppImage` | the new file renamed over this one, where this user may write |
@@ -576,7 +576,8 @@ impl Updater {
             return Ok(false);
         }
         // The file waited in a folder anything running as the user can write: it's the one that
-        // was checked, or nothing is run (the MSI's script checks again, being the elevated one).
+        // was checked, or nothing is run. (An MSI is checked once more on a copy of this
+        // computer's own, which the script holds open until the elevated installer is done.)
         if !install::is_sha256(&sha256) || !updates::sha256_file(&file).is_ok_and(|h| h.eq_ignore_ascii_case(&sha256)) {
             let _ = std::fs::remove_file(&file);
             self.shared.started.store(false, Ordering::SeqCst);
