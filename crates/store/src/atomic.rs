@@ -79,9 +79,17 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 /// [`patient`] thread) before that counts as a failure (craft-libs' atomic writes found this).
 pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
-    return renaming(|| patiently(|| fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms))));
+    return held_rename(|| fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms)));
     #[cfg(not(windows))]
     renaming(|| fs::rename(from, to))
+}
+
+/// A rename another program may hold ([`patiently`]), each try known to [`with_none_renaming`]
+/// while it lasts, not the waits between: the file is nowhere only inside a rename, and a read of
+/// a missing file (often the window's) would wait out every try, seconds on a [`patient`] thread.
+#[cfg(any(windows, test))]
+fn held_rename(mut attempt: impl FnMut() -> std::io::Result<()>, wait: impl FnMut(u64)) -> std::io::Result<()> {
+    patiently(|| renaming(&mut attempt), wait)
 }
 
 thread_local! {
@@ -320,6 +328,37 @@ mod tests {
         assert_eq!(crate::files::read_settled(&file).unwrap(), b"[1,2,3]", "read in the gap: the file, not \"not found\"");
         replacing.join().unwrap();
         assert!(crate::files::read_settled(&root.join("none.json")).is_err(), "a file really missing stays not found");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A rename another program holds is tried again for up to seconds; a read of a file that
+    /// isn't there (often the window's) doesn't wait out those tries, only a rename under way: the
+    /// file is nowhere only inside one.
+    #[test]
+    fn a_read_of_a_missing_file_doesnt_wait_out_a_held_rename() {
+        let root = std::env::temp_dir().join(format!("quatrelle-rename-held-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let (started, at_start) = std::sync::mpsc::channel();
+        let held = std::thread::spawn(move || {
+            let mut first = Some(started);
+            held_rename(
+                || {
+                    if let Some(s) = first.take() {
+                        s.send(()).unwrap();
+                    }
+                    Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+                },
+                |ms| std::thread::sleep(std::time::Duration::from_millis(ms)),
+            )
+        });
+        at_start.recv().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let asked = std::time::Instant::now();
+        assert!(crate::files::read_settled(&root.join("none.json")).is_err());
+        let waited = asked.elapsed();
+        assert!(held.join().unwrap().is_err());
+        assert!(waited < std::time::Duration::from_millis(200), "waited {waited:?}");
         let _ = fs::remove_dir_all(&root);
     }
 
