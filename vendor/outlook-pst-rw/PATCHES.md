@@ -352,3 +352,53 @@ are the writer's own.
     permute-encoded fixture, one of them listed in its search folder; read back with the reader,
     the counts right, no two blocks or pages sharing space, every block's count the walk's, the
     allocation map trusted and a big message's space taken by the next one).
+28. **A multi-valued property's count held to its bytes** (`ltp/prop_context.rs`,
+    `messaging/named_prop.rs`): a `PtypMultipleString8`, `PtypMultipleString`,
+    `PtypMultipleGuid` or `PtypMultipleBinary` value starts with a count of its items, and the
+    8-bit and binary ones' items end at offsets; `PropertyValue::read` set aside room for that
+    many items, and for each item up to its end, before reading any of it, and a named property's
+    name in the string stream (`StringEntry::read`) for its size. Fix 1 caps a value's bytes, not
+    what they say: a four-byte value of `FF FF FF FF` asked for 64 GB of GUIDs, and an allocation
+    that fails ends the process, which no `catch_unwind` stops. Room is set aside for 1,024 items
+    at most before they are read, and an item's or a name's bytes are taken as they are read
+    (`read_exactly`), so a count, an offset or a size past the bytes is an error once they run
+    out.
+
+    Tests: `ltp::prop_context::tests`, `messaging::named_prop::tests`.
+29. **A table's rows shorter than their ID and version are an error** (`ltp/table_context.rs`):
+    a row of a table's row matrix is its ID and its version (8 bytes), then its columns. A table
+    whose header ended the 4-byte columns before 8 had 8 taken from that end (`TableRowData::read`
+    asked for 2^64 bytes), and one whose rows were no bytes long divided by zero (`rows_of`): both
+    panicked. Each is an `InvalidTableContext4ByteOffset` error.
+
+    Test: `ltp::table_context::tests`.
+30. **A BTH's leaves read once, and every record counted** (`ltp/tree.rs`, `leaf_entries`): fix
+    3 skips a leaf record that doesn't read, and only the records read counted against the
+    budget, so an index that named one leaf of a thousand records of unknown types over and over
+    (65,536 times for a property context) had tens of millions of records read without reaching
+    it, for each message sharing those blocks. Each leaf is read once however often the index
+    names it, and every record's slot counts, read or skipped.
+
+    Tests: `ltp::tree::tests`.
+31. **The end of the file the header declares held to what the file holds** (`lib.rs`,
+    `FileSpace::read`, `reserve_file_range`): fix 11 checks the allocation map only when the
+    header says it is valid; otherwise new blocks go at the header's `ibFileEof`, and the file
+    is cut after them, and nothing compared that end with the blocks and B-tree pages the file
+    holds or with the file's length. An end before a live block put new blocks over it: the
+    append failed with the file already damaged past reading, or succeeded with old mail lost.
+    An end near 2^64 wrapped the next offset to the header's own bytes. An end before the last
+    block or B-tree page the B-trees list, or past the file's length, is an `InvalidData` error
+    before anything is written, and the offsets where new blocks go are checked.
+
+    Test: `create_tests::an_end_of_file_short_of_the_blocks_or_past_the_file_is_refused`.
+32. **A deletion counts every block's references from every node** (`lib.rs`,
+    `commit_unicode_changes_counted`, `extra/delete.rs`): fix 27 took a reference off each
+    block of a deleted message's node from the count the block B-tree holds
+    (`update_block_ref_counts`), and walked from every node only when a count would fall below
+    one. In a damaged file whose count for a block two nodes name is one short (2, where two
+    references make 3), deleting one of them took the block out of the block B-tree, and the
+    other message no longer read, its space taken by the next append. A deletion's counts are
+    now those of the walk from every node (`compact_unicode_block_tree`), whatever the file
+    held; an append's are still counted from what it changed.
+
+    Test: `extra::delete::tests::a_block_another_message_names_stays_whatever_its_count_says`.

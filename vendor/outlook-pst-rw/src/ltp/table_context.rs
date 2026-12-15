@@ -38,6 +38,23 @@ pub const fn existence_bitmap_size(column_count: usize) -> usize {
     column_count / 8 + if column_count % 8 == 0 { 0 } else { 1 }
 }
 
+/// The rows of one block of a table's row matrix, each as long as its table says a row is.
+/// MailCraft: a row too short for its ID and version (8 bytes) is an error, where a row of no
+/// bytes divided by zero.
+fn rows_of(data: Vec<u8>, context: &TableContextInfo) -> io::Result<Vec<TableRowData>> {
+    if context.end_4byte_values() < 8 {
+        return Err(LtpError::InvalidTableContext4ByteOffset(context.end_4byte_values()).into());
+    }
+    let row_count = data.len() / usize::from(context.end_existence_bitmap());
+    let mut cursor = Cursor::new(data);
+    let mut rows = Vec::with_capacity(row_count);
+    for _ in 0..row_count {
+        let row = TableRowData::read(&mut cursor, context)?;
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
 pub const fn check_existence_bitmap(column: usize, existence_bitmap: &[u8]) -> LtpResult<bool> {
     if column >= existence_bitmap.len() * 8 {
         return Err(LtpError::InvalidTableContextColumnCount(column));
@@ -797,7 +814,14 @@ impl TableRowReadWrite for TableRowData {
 
         // rgdwData
         let unique = f.read_u32::<LittleEndian>()?;
-        let mut align_4byte = vec![0; context.end_4byte_values() as usize - 8];
+        // MailCraft: a table whose rows are shorter than this is an error, where 8 was taken from
+        // a smaller end and the row asked for 2^64 bytes.
+        let size = usize::from(context.end_4byte_values())
+            .checked_sub(8)
+            .ok_or(LtpError::InvalidTableContext4ByteOffset(
+                context.end_4byte_values(),
+            ))?;
+        let mut align_4byte = vec![0; size];
         f.read_exact(align_4byte.as_mut_slice())?;
 
         // rgwData
@@ -981,16 +1005,7 @@ where
                 }
             }
             .into_iter()
-            .map(|data| {
-                let row_count = data.len() / context.end_existence_bitmap() as usize;
-                let mut cursor = Cursor::new(data);
-                let mut rows = Vec::with_capacity(row_count);
-                for _ in 0..row_count {
-                    let row = TableRowData::read(&mut cursor, &context)?;
-                    rows.push(row);
-                }
-                Ok(rows)
-            })
+            .map(|data| rows_of(data, &context))
             .collect::<io::Result<Vec<_>>>()?
             .into_iter()
             .flatten()
@@ -1198,5 +1213,23 @@ impl TableContextReadWrite<AnsiPstFile> for AnsiTableContext {
     fn read(store: Rc<AnsiStore>, node: AnsiNodeBTreeEntry) -> io::Result<Rc<dyn TableContext>> {
         let inner = TableContextInner::read(store, node)?;
         Ok(Rc::new(Self { inner }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MailCraft: a table whose rows are shorter than a row's ID and version (8 bytes) is an
+    /// error: a row of no bytes divided by zero, and one of 4 had 8 taken from its length.
+    #[test]
+    fn rows_too_short_for_their_id_and_version_are_an_error() {
+        let empty = TableContextInfo::new(0, 0, 0, 0, HeapId::default(), None, vec![]).unwrap();
+        assert!(rows_of(vec![0; 64], &empty).is_err());
+        let column = TableColumnDescriptor::new(PropertyType::Integer32, 0x3001, 0, 4, 0);
+        let four =
+            TableContextInfo::new(4, 4, 4, 5, HeapId::default(), None, vec![column]).unwrap();
+        assert!(rows_of(vec![0; 64], &four).is_err());
+        assert!(TableRowData::read(&mut Cursor::new([0; 64]), &four).is_err());
     }
 }

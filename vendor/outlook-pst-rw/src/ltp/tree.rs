@@ -3,6 +3,7 @@
 use byteorder::{ReadBytesExt, WriteBytesExt};
 use core::mem;
 use std::{
+    collections::HashSet,
     io::{self, Cursor, Read, Write},
     marker::PhantomData,
 };
@@ -243,17 +244,39 @@ where
             self.heap.find_entry(heap_id)
         })?;
 
-        let mut results = Vec::new();
-        for heap_id in leaves {
-            let records = leaf_records::<K, V>(self.heap.find_entry(heap_id)?);
-            if results.len().saturating_add(records.len()) > max_records::<K>() {
-                return Err(LtpError::HeapTreeTooLarge(max_records::<K>()).into());
-            }
-            results.extend(records);
-        }
-
-        Ok(results)
+        leaf_entries::<K, V>(leaves, |heap_id| self.heap.find_entry(heap_id))
     }
+}
+
+/// The records of a BTH's leaves. MailCraft: each leaf is read once, however often the index
+/// names it, and every record's slot counts against the budget, whether the record reads or is
+/// skipped (fix 3): a leaf of records that don't read, named over and over, used to be read again
+/// each time without ever reaching the budget.
+fn leaf_entries<'a, K, V>(
+    leaves: Vec<HeapId>,
+    find: impl Fn(HeapId) -> io::Result<&'a [u8]>,
+) -> io::Result<Vec<HeapTreeLeafEntry<K, V>>>
+where
+    K: HeapTreeEntryKey + HeapNodePageReadWrite,
+    V: HeapTreeEntryValue + HeapNodePageReadWrite,
+{
+    let size = usize::from(K::SIZE) + usize::from(V::SIZE);
+    let mut read = HashSet::new();
+    let mut slots = 0_usize;
+    let mut results = Vec::new();
+    for heap_id in leaves {
+        if !read.insert(u32::from(heap_id)) {
+            continue;
+        }
+        let data = find(heap_id)?;
+        slots = slots.saturating_add(data.len() / size.max(1));
+        if slots > max_records::<K>() {
+            return Err(LtpError::HeapTreeTooLarge(max_records::<K>()).into());
+        }
+        results.extend(leaf_records::<K, V>(data));
+    }
+
+    Ok(results)
 }
 
 /// MailCraft: the leaves under a BTH's `levels` index levels. Index records that point back up
@@ -497,5 +520,51 @@ mod tests {
         let find = |_: HeapId| -> io::Result<&[u8]> { Ok(&two) };
         let walk = leaves::<PropertyTreeRecordKey>(HeapId::from(root), 1, find).unwrap();
         assert_eq!(walk.iter().map(|h| u32::from(*h)).collect::<Vec<_>>(), [leaf, leaf]);
+    }
+
+    /// A leaf of `count` property records of a type no one knows, each read and skipped.
+    fn unreadable_leaf(count: u16) -> Vec<u8> {
+        (0..count).flat_map(|k| record(k, 0x0099, 0)).collect()
+    }
+
+    /// MailCraft: an index that names one leaf 60,000 times reads it once. Each naming used to
+    /// read the leaf's 447 records again, and none of them counted against the budget, as none
+    /// read: 27 million records for one property context.
+    #[test]
+    fn a_leaf_named_over_and_over_is_read_once() {
+        let leaf = unreadable_leaf(447);
+        let reads = std::cell::Cell::new(0_usize);
+        let find = |_: HeapId| -> io::Result<&[u8]> {
+            reads.set(reads.get() + 1);
+            Ok(&leaf)
+        };
+        let leaves = vec![HeapId::from(0x60_u32); 60_000];
+        let records =
+            leaf_entries::<PropertyTreeRecordKey, PropertyTreeRecordValue>(leaves, find).unwrap();
+        assert!(records.is_empty());
+        assert_eq!(reads.get(), 1);
+    }
+
+    /// MailCraft: records that don't read count against the budget as those that do: 150
+    /// leaves of 447 come to more than a property context's 65,536 ids.
+    #[test]
+    fn records_that_do_not_read_count_against_the_budget() {
+        let leaf = unreadable_leaf(447);
+        let find = |_: HeapId| -> io::Result<&[u8]> { Ok(&leaf) };
+        let leaves = (0..150_u32)
+            .map(|k| HeapId::from(0x20 + 0x20 * k))
+            .collect();
+        let records = leaf_entries::<PropertyTreeRecordKey, PropertyTreeRecordValue>(leaves, find);
+        assert!(records.is_err_and(|e| e.to_string().contains("more than 65536")));
+        // A real tree's leaves, each read once, under the budget.
+        let good = [record(0x0E20, 0x0003, 5), record(0x3001, 0x0099, 0)].concat();
+        let find = |_: HeapId| -> io::Result<&[u8]> { Ok(&good) };
+        let leaves = vec![HeapId::from(0x20_u32), HeapId::from(0x40_u32)];
+        let records =
+            leaf_entries::<PropertyTreeRecordKey, PropertyTreeRecordValue>(leaves, find).unwrap();
+        assert_eq!(
+            records.iter().map(|r| r.key()).collect::<Vec<_>>(),
+            [0x0E20, 0x0E20]
+        );
     }
 }

@@ -485,6 +485,25 @@ impl From<&PropertyValue> for PropertyType {
     }
 }
 
+/// MailCraft: the most items of a multi-valued property set aside room for before they are read.
+/// Its count comes from the file: a count past the value's bytes used to set aside room for every
+/// item first (64 GB of GUIDs for 2^32 - 1), and an allocation that fails ends the process, which
+/// no `catch_unwind` stops. Past this, the items take room as they are read, so a count past the
+/// bytes ends in an error when they run out.
+const MAX_ITEMS_AHEAD: usize = 1024;
+
+/// MailCraft: the next `len` bytes, taking room only as they are read: a length past the bytes
+/// there is an error once they run out, not an allocation of that length first.
+pub(crate) fn read_exactly(f: &mut dyn Read, len: usize) -> io::Result<Vec<u8>> {
+    let mut buffer = Vec::new();
+    let limit = u64::try_from(len).unwrap_or(u64::MAX);
+    Read::take(&mut *f, limit).read_to_end(&mut buffer)?;
+    if buffer.len() != len {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    Ok(buffer)
+}
+
 impl PropertyValueReadWrite for PropertyValue {
     fn read(f: &mut dyn Read, prop_type: PropertyType) -> io::Result<Self> {
         match prop_type {
@@ -620,7 +639,8 @@ impl PropertyValueReadWrite for PropertyValue {
                 let count = f.read_u32::<LittleEndian>()? as usize;
 
                 // rgulDataOffsets
-                let mut offsets = Vec::with_capacity(count);
+                // MailCraft: room for what the count says only as the offsets are read.
+                let mut offsets = Vec::with_capacity(count.min(MAX_ITEMS_AHEAD));
                 for _ in 0..count {
                     offsets.push(f.read_u32::<LittleEndian>()? as usize);
                 }
@@ -641,9 +661,9 @@ impl PropertyValueReadWrite for PropertyValue {
                         }
 
                         if next > start {
-                            let mut buffer = vec![0; next - start];
+                            // MailCraft: as many bytes as are there, not as the offset says.
+                            let buffer = read_exactly(f, next - start)?;
                             start = next;
-                            f.read_exact(&mut buffer)?;
                             buffer
                         } else {
                             Default::default()
@@ -669,7 +689,8 @@ impl PropertyValueReadWrite for PropertyValue {
                 let count = f.read_u32::<LittleEndian>()? as usize;
 
                 // rgulDataOffsets
-                let mut offsets = Vec::with_capacity(count);
+                // MailCraft: room for what the count says only as the offsets are read.
+                let mut offsets = Vec::with_capacity(count.min(MAX_ITEMS_AHEAD));
                 for _ in 0..count {
                     offsets.push(f.read_u32::<LittleEndian>()? as usize);
                 }
@@ -721,7 +742,8 @@ impl PropertyValueReadWrite for PropertyValue {
 
             PropertyType::MultipleGuid => {
                 let count = f.read_u32::<LittleEndian>()? as usize;
-                let mut values = Vec::with_capacity(count);
+                // MailCraft: room for what the count says only as the GUIDs are read.
+                let mut values = Vec::with_capacity(count.min(MAX_ITEMS_AHEAD));
                 for _ in 0..count {
                     let data1 = f.read_u32::<LittleEndian>()?;
                     let data2 = f.read_u16::<LittleEndian>()?;
@@ -744,7 +766,8 @@ impl PropertyValueReadWrite for PropertyValue {
                 let count = f.read_u32::<LittleEndian>()? as usize;
 
                 // rgulDataOffsets
-                let mut offsets = Vec::with_capacity(count);
+                // MailCraft: room for what the count says only as the offsets are read.
+                let mut offsets = Vec::with_capacity(count.min(MAX_ITEMS_AHEAD));
                 for _ in 0..count {
                     offsets.push(f.read_u32::<LittleEndian>()? as usize);
                 }
@@ -765,9 +788,9 @@ impl PropertyValueReadWrite for PropertyValue {
                         }
 
                         if next > start {
-                            let mut buffer = vec![0; next - start];
+                            // MailCraft: as many bytes as are there, not as the offset says.
+                            let buffer = read_exactly(f, next - start)?;
                             start = next;
-                            f.read_exact(&mut buffer)?;
                             buffer
                         } else {
                             Default::default()
@@ -1233,5 +1256,93 @@ impl PropertyContextReadWrite<AnsiPstFile> for AnsiPropertyContext {
     ) -> io::Result<PropertyValue> {
         self.inner
             .read_property(f, encoding, block_btree, page_cache, value, limit)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MailCraft: the multi-valued types whose value starts with a count of the items after it.
+    const COUNTED: [PropertyType; 4] = [
+        PropertyType::MultipleString8,
+        PropertyType::MultipleUnicode,
+        PropertyType::MultipleGuid,
+        PropertyType::MultipleBinary,
+    ];
+
+    fn read(value: &[u8], prop_type: PropertyType) -> io::Result<PropertyValue> {
+        <PropertyValue as PropertyValueReadWrite>::read(&mut Cursor::new(value), prop_type)
+    }
+
+    fn words(words: &[u32]) -> Vec<u8> {
+        words.iter().flat_map(|word| word.to_le_bytes()).collect()
+    }
+
+    /// MailCraft: a value of four bytes whose count says 2^32 - 1 items is an error. Each type
+    /// used to set aside room for that many items before reading one (64 GB of GUIDs, 32 GB of
+    /// offsets), and an allocation that fails ends the process, which no `catch_unwind` stops.
+    #[test]
+    fn a_count_past_the_value_is_an_error() {
+        for prop_type in COUNTED {
+            assert!(read(&[0xFF; 4], prop_type).is_err(), "{prop_type:?}");
+        }
+    }
+
+    /// MailCraft: an item that ends past the value is an error; the item used to be set aside
+    /// whole first, up to 4 GB.
+    #[test]
+    fn an_item_past_the_value_is_an_error() {
+        let value = words(&[2, 12, u32::MAX]);
+        for prop_type in [PropertyType::MultipleString8, PropertyType::MultipleBinary] {
+            assert!(read(&value, prop_type).is_err(), "{prop_type:?}");
+        }
+    }
+
+    /// MailCraft: items within their value read as they did.
+    #[test]
+    fn counted_items_read_as_they_did() {
+        let value = [words(&[3, 16, 18, 18]), b"abcde".to_vec()].concat();
+        match read(&value, PropertyType::MultipleBinary).unwrap() {
+            PropertyValue::MultipleBinary(items) => assert_eq!(
+                items.iter().map(BinaryValue::buffer).collect::<Vec<_>>(),
+                [&b"ab"[..], b"", b"cde"]
+            ),
+            value => panic!("{value:?}"),
+        }
+        match read(&value, PropertyType::MultipleString8).unwrap() {
+            PropertyValue::MultipleString8(items) => assert_eq!(
+                items.iter().map(String8Value::buffer).collect::<Vec<_>>(),
+                [&b"ab"[..], b"", b"cde"]
+            ),
+            value => panic!("{value:?}"),
+        }
+        let text = |text: &str| {
+            text.encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<_>>()
+        };
+        let value = [words(&[2, 12, 16]), text("ab"), text("cde")].concat();
+        match read(&value, PropertyType::MultipleUnicode).unwrap() {
+            PropertyValue::MultipleUnicode(items) => assert_eq!(
+                items.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                ["ab", "cde"]
+            ),
+            value => panic!("{value:?}"),
+        }
+        let guid = [1, 0, 0, 0, 2, 0, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11];
+        let value = [words(&[2]), guid.to_vec(), guid.to_vec()].concat();
+        match read(&value, PropertyType::MultipleGuid).unwrap() {
+            PropertyValue::MultipleGuid(items) => {
+                assert_eq!(items.len(), 2);
+                assert!(items.iter().all(|item| (
+                    item.data1(),
+                    item.data2(),
+                    item.data3(),
+                    *item.data4()
+                ) == (1, 2, 3, [4, 5, 6, 7, 8, 9, 10, 11])));
+            }
+            value => panic!("{value:?}"),
+        }
     }
 }

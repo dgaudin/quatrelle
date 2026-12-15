@@ -13,7 +13,7 @@ reader, with the fixes Quatrelle needs, listed in `outlook-pst-rw/PATCHES.md`.
 
 - **Where it comes from**: `crates/pst` of
   [dgaudin/outlook-pst-rs](https://github.com/dgaudin/outlook-pst-rs) (the owner's copy of
-  MailCraft's `craft/rw-1.2.14` branch), commit `60cefd986b159d5f934d8291e4317dc96e0cd35b`, as
+  MailCraft's `craft/rw-1.2.14` branch), commit `e6690c5b8e7b2229fde15fbe0d34aa069df9dc29`, as
   `cargo package` makes it: the crate's files unchanged, `Cargo.toml` normalized (the source
   workspace's values written in; the original is `Cargo.toml.orig`), `.cargo_vcs_info.json` naming
   the commit, and the repository's `LICENSE` and `PATCHES.md` beside them. Its other crate,

@@ -13,7 +13,7 @@ use crate::{
     crc::compute_crc,
     ltp::{
         heap::HeapNode,
-        prop_context::{GuidValue, PropertyContext, PropertyValue},
+        prop_context::{read_exactly, GuidValue, PropertyContext, PropertyValue},
         prop_type::PropertyType,
         read_write::*,
     },
@@ -146,8 +146,8 @@ impl NamedPropReadWrite for StringEntry {
             );
         }
 
-        let mut buffer = vec![0; size as usize];
-        f.read_exact(&mut buffer)?;
+        // MailCraft: as many bytes as are there, not as the size says (up to 4 GB set aside first).
+        let buffer = read_exactly(f, size as usize)?;
 
         Ok(Self::new(size, buffer)?)
     }
@@ -603,5 +603,25 @@ impl NamedPropertyMapReadWrite<AnsiPstFile> for AnsiNamedPropertyMap {
     fn read(store: Rc<AnsiStore>) -> io::Result<Rc<Self>> {
         let inner = NamedPropertyMapInner::read(store)?;
         Ok(Rc::new(Self { inner }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MailCraft: a name in the string stream whose size runs past the stream is an error; that
+    /// size (up to 4 GB) used to be set aside first.
+    #[test]
+    fn a_name_past_the_stream_is_an_error() {
+        let stream = [&0xFFFF_FFFE_u32.to_le_bytes()[..], b"a\0"].concat();
+        assert!(StringEntry::read(&mut Cursor::new(stream)).is_err());
+        let stream = [&4_u32.to_le_bytes()[..], b"a\0b\0"].concat();
+        assert_eq!(
+            StringEntry::read(&mut Cursor::new(stream))
+                .unwrap()
+                .to_string(),
+            "ab"
+        );
     }
 }

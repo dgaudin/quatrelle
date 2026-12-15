@@ -4,7 +4,9 @@
 //!
 //! In one commit, as an append is: each message's node leaves the node B-tree, so its data and
 //! subnode blocks lose a reference each and those no node names any more leave the block B-tree
-//! (internal blocks' children with them, [`update_block_ref_counts`]); its row leaves its
+//! (internal blocks' children with them), every block's references counted again from every node
+//! ([`compact_unicode_block_tree`]), not from the counts the file holds, which a damaged file may
+//! have one short; its row leaves its
 //! folder's contents table and any search folder's that lists it; the folder's
 //! `PidTagContentCount` and `PidTagContentUnreadCount` (0x3602, 0x3603) are counted again, in
 //! its property context and in its row of its parent's hierarchy table; and a `SUD_MSG_DEL` for
@@ -354,7 +356,7 @@ fn delete_messages(path: &Path, messages: &[NodeId]) -> io::Result<()> {
         }),
     )?;
 
-    commit_unicode_changes(
+    commit_unicode_changes_counted(
         path,
         file,
         header,
@@ -366,6 +368,7 @@ fn delete_messages(path: &Path, messages: &[NodeId]) -> io::Result<()> {
         next_bid,
         next_offset,
         &[],
+        BlockCounts::Walked,
     )
 }
 

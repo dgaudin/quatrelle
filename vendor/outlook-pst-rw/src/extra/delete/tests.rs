@@ -555,3 +555,77 @@ fn what_is_not_a_message_of_the_file_is_refused_before_it_is_touched() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+/// Make the node of `to` in the file at `path` name the property context block of `from`, as a
+/// damaged file may: that block then has two references, and its count in the block B-tree stays
+/// what it was, 2, where two references make 3.
+fn share_property_block(path: &Path, to: NodeId, from: NodeId) {
+    let mut bytes = std::fs::read(path).unwrap();
+    let mut file = File::open(path).unwrap();
+    let header = FileHeader::read(&mut file).unwrap();
+    let nbt = read_node_btree(&mut file, header.format(), header.node_btree()).unwrap();
+    let entries = nbt.entries();
+    let named = |node: NodeId| {
+        entries
+            .iter()
+            .find(|entry| entry.node() == node)
+            .copied()
+            .unwrap()
+    };
+    let block = u64::from(named(from).data());
+    let to = u64::from(u32::from(to));
+    let (page, _) = nbt
+        .leaves
+        .iter()
+        .find(|(_, entries)| entries.iter().any(|entry| entry.key() == to))
+        .unwrap();
+    let page = usize::try_from(page.index().index()).unwrap();
+    let entry = (0..488 / 32)
+        .map(|index| page + index * 32)
+        .find(|at| bytes[*at..*at + 8] == to.to_le_bytes())
+        .unwrap();
+    bytes[entry + 8..entry + 16].copy_from_slice(&block.to_le_bytes());
+    let crc = crate::crc::compute_crc(0, &bytes[page..page + 496]);
+    bytes[page + 500..page + 504].copy_from_slice(&crc.to_le_bytes());
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// A block two messages' nodes name, counted as if one did, as in a damaged file: deleting one
+/// message leaves the block to the other. The count in the file used to decide alone, so the
+/// block left the block B-tree, and the other message no longer read.
+#[test]
+fn a_block_another_message_names_stays_whatever_its_count_says() {
+    let path = temp_pst("delete-shared");
+    drop(UnicodePstFile::create_empty(&path).unwrap());
+    let none = [];
+    drop(
+        UnicodePstFile::append_many_in_folder_with_attachments(
+            &path,
+            &["Notes"],
+            &batch(&["kept", "gone"], &none, &none),
+        )
+        .unwrap(),
+    );
+    let before = seen(&path, &["Notes"]);
+    let (kept, gone) = (ids(&before, &["kept"])[0], ids(&before, &["gone"])[0]);
+    share_property_block(&path, kept, gone);
+    let subject = |path: &Path, node| {
+        let store = AddStore::open(path).unwrap();
+        let entry = store.properties().make_entry_id(node).unwrap();
+        let message = store
+            .open_message(&entry, None)
+            .map_err(|e| e.to_string())?;
+        match message.properties().get(0x0037) {
+            Some(PropertyValue::Unicode(value)) => Ok(value.to_string()),
+            value => Err(format!("{value:?}")),
+        }
+    };
+    assert_eq!(subject(&path, kept), Ok("gone".to_string()));
+
+    drop(UnicodePstFile::delete_messages(&path, &[gone]).unwrap());
+    assert_eq!(subject(&path, kept), Ok("gone".to_string()));
+    let left = seen(&path, &["Notes"]).messages;
+    assert_eq!(left.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [kept]);
+    check_file(&path);
+    std::fs::remove_file(path).unwrap();
+}

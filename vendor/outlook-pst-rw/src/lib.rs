@@ -3003,6 +3003,21 @@ impl FileSpace {
     ) -> io::Result<Self> {
         let eof = header.file_eof();
         let format = header.format();
+        // MailCraft: the end of the file the header declares is where new blocks go when the map
+        // isn't taken, and where the file is cut after the commit. One before a block or a B-tree
+        // page the file holds, or past the file's own end, is a damaged file, an error before
+        // anything is written: new blocks went over live ones, and the file was cut after them.
+        let live = Self::live_end(bbt, nbt, format);
+        let len = file.metadata()?.len();
+        if live.is_none_or(|live| eof < live) || eof > len {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "the data file's header ends it at byte {eof}, but it holds blocks up to \
+                     {live:?} and is {len} bytes long"
+                ),
+            ));
+        }
         if header.amap_status() == AmapStatus::Invalid {
             return Ok(Self::new(eof, format));
         }
@@ -3036,6 +3051,35 @@ impl FileSpace {
             amap = amap.checked_add(AMAP_DATA_SIZE)?;
         }
         Some(space)
+    }
+
+    /// MailCraft: where the last block or B-tree page the B-trees list ends, or `None` past
+    /// `u64::MAX`.
+    fn live_end(
+        bbt: &BTreeLayout<UnicodeBlockBTreeEntry>,
+        nbt: &BTreeLayout<UnicodeNodeBTreeEntry>,
+        format: Format,
+    ) -> Option<u64> {
+        let trailer = u64::from(format.block_trailer_size());
+        let blocks = bbt
+            .leaves
+            .iter()
+            .flat_map(|(_, entries)| entries)
+            .map(|entry| {
+                let size = (u64::from(entry.size()) + trailer).div_ceil(64) * 64;
+                entry.block().index().index().checked_add(size)
+            });
+        let pages = bbt
+            .leaves
+            .iter()
+            .map(|(page_ref, _)| page_ref)
+            .chain(bbt.inner.iter().flatten().map(|(page_ref, _)| page_ref))
+            .chain(nbt.leaves.iter().map(|(page_ref, _)| page_ref))
+            .chain(nbt.inner.iter().flatten().map(|(page_ref, _)| page_ref))
+            .map(|page_ref| page_ref.index().index().checked_add(PAGE_SIZE as u64));
+        blocks
+            .chain(pages)
+            .try_fold(0_u64, |end, next| Some(end.max(next?)))
     }
 
     /// Whether any free range holds a live block, B-tree page or map page.
@@ -3090,7 +3134,8 @@ impl FileSpace {
 /// Where `size` bytes go, aligned to `alignment`. MailCraft: an error past the most a file of
 /// its format can hold (an ANSI file's 2 GB).
 fn reserve_file_range(space: &mut FileSpace, size: u64, alignment: u64) -> io::Result<u64> {
-    let offset = reserve_file_range_unchecked(space, size, alignment);
+    let offset = reserve_file_range_unchecked(space, size, alignment)
+        .ok_or_else(|| io::Error::other("a data file can't grow past 2^64 bytes"))?;
     if offset.saturating_add(size) > space.format.max_file_size() {
         return Err(io::Error::other(
             "an ANSI data file (Outlook 97–2002's format) can't grow past 2 GB",
@@ -3099,46 +3144,49 @@ fn reserve_file_range(space: &mut FileSpace, size: u64, alignment: u64) -> io::R
     Ok(offset)
 }
 
-fn reserve_file_range_unchecked(space: &mut FileSpace, size: u64, alignment: u64) -> u64 {
+/// MailCraft: `None` where an offset would pass `u64::MAX`, which an end of file the header
+/// declares near it made wrap to the header's own bytes.
+fn reserve_file_range_unchecked(space: &mut FileSpace, size: u64, alignment: u64) -> Option<u64> {
+    let align = |offset: u64| offset.checked_next_multiple_of(alignment);
     // ponytail: first-fit linear scan, keep a size index if fragmented files make this hot
     for index in 0..space.free.len() {
         let (start, end) = space.free[index];
-        let offset = start.div_ceil(alignment) * alignment;
-        if offset + size <= end {
-            let rest = [(start, offset), (offset + size, end)];
+        let offset = align(start)?;
+        let offset_end = offset.checked_add(size)?;
+        if offset_end <= end {
+            let rest = [(start, offset), (offset_end, end)];
             space
                 .free
                 .splice(index..=index, rest.into_iter().filter(|(a, b)| a < b));
-            return offset;
+            return Some(offset);
         }
     }
     let next_offset = &mut space.eof;
-    let mut offset = next_offset.div_ceil(alignment) * alignment;
+    let mut offset = align(*next_offset)?;
     loop {
         if offset < AMAP_FIRST_OFFSET {
-            *next_offset = offset + size;
-            return offset;
+            *next_offset = offset.checked_add(size)?;
+            return Some(offset);
         }
 
         let amap_index = (offset - AMAP_FIRST_OFFSET) / AMAP_DATA_SIZE;
         let amap_offset = AMAP_FIRST_OFFSET + amap_index * AMAP_DATA_SIZE;
-        let reserved_end = amap_offset + map_page_count(amap_index) * PAGE_SIZE as u64;
+        let reserved_end =
+            amap_offset.checked_add(map_page_count(amap_index) * PAGE_SIZE as u64)?;
         if offset < reserved_end {
-            offset = reserved_end.div_ceil(alignment) * alignment;
+            offset = align(reserved_end)?;
             continue;
         }
 
-        let next_amap = amap_offset + AMAP_DATA_SIZE;
-        if offset + size > next_amap {
+        let next_amap = amap_offset.checked_add(AMAP_DATA_SIZE)?;
+        if offset.checked_add(size)? > next_amap {
             let next_index = amap_index + 1;
-            offset = (next_amap + map_page_count(next_index) * PAGE_SIZE as u64)
-                .div_ceil(alignment)
-                * alignment;
+            offset = align(next_amap.checked_add(map_page_count(next_index) * PAGE_SIZE as u64)?)?;
             continue;
         }
 
-        *next_offset = offset + size;
-        return offset;
+        *next_offset = offset.checked_add(size)?;
+        return Some(offset);
     }
 }
 
@@ -4232,8 +4280,50 @@ fn compact_unicode_block_tree(
     Ok(())
 }
 
+/// MailCraft: how a commit counts the references to the file's blocks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BlockCounts {
+    /// From what the commit changed, the counts the file holds standing for the rest
+    /// ([`update_block_ref_counts`]), and from every node when they don't add up.
+    Changed,
+    /// From every node, whatever the file holds ([`compact_unicode_block_tree`]): a deletion's.
+    /// A block whose count in a damaged file is one short (two nodes naming it, counted as one)
+    /// left the block B-tree when one of the two went, and the other no longer read.
+    Walked,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn commit_unicode_changes(
+    path: &Path,
+    file: File,
+    header: FileHeader,
+    old_bbt: &BTreeLayout<UnicodeBlockBTreeEntry>,
+    old_nbt: &BTreeLayout<UnicodeNodeBTreeEntry>,
+    bbt_entries: Vec<UnicodeBlockBTreeEntry>,
+    nbt_entries: Vec<UnicodeNodeBTreeEntry>,
+    blocks: Vec<NewBlock>,
+    next_bid: u64,
+    next_offset: FileSpace,
+    reserved_nodes: &[NodeId],
+) -> io::Result<()> {
+    commit_unicode_changes_counted(
+        path,
+        file,
+        header,
+        old_bbt,
+        old_nbt,
+        bbt_entries,
+        nbt_entries,
+        blocks,
+        next_bid,
+        next_offset,
+        reserved_nodes,
+        BlockCounts::Changed,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn commit_unicode_changes_counted(
     path: &Path,
     mut file: File,
     mut header: FileHeader,
@@ -4245,6 +4335,7 @@ fn commit_unicode_changes(
     next_bid: u64,
     mut next_offset: FileSpace,
     reserved_nodes: &[NodeId],
+    counts: BlockCounts,
 ) -> io::Result<()> {
     bbt_entries.extend(blocks.iter().map(|block| {
         UnicodeBlockBTreeEntry::new(
@@ -4267,14 +4358,17 @@ fn commit_unicode_changes(
     writer.flush(&mut file)?;
     #[cfg(test)]
     let before = bbt_entries.clone();
-    if !update_block_ref_counts(
-        &mut file,
-        format,
-        &old_bbt.entries(),
-        &old_nbt.entries(),
-        &mut bbt_entries,
-        &nbt_entries,
-    )? {
+    // MailCraft: a deletion's counts are walked (`BlockCounts::Walked`).
+    if counts == BlockCounts::Walked
+        || !update_block_ref_counts(
+            &mut file,
+            format,
+            &old_bbt.entries(),
+            &old_nbt.entries(),
+            &mut bbt_entries,
+            &nbt_entries,
+        )?
+    {
         compact_unicode_block_tree(&mut file, format, &mut bbt_entries, &nbt_entries)?;
     }
     #[cfg(test)]
@@ -7040,6 +7134,75 @@ mod create_tests {
             );
             std::fs::remove_file(path).unwrap();
         }
+    }
+
+    /// MailCraft: an end of file the header declares before a block the file holds, or past the
+    /// file's own end, with the allocation map marked invalid so new blocks go there.
+    #[test]
+    fn an_end_of_file_short_of_the_blocks_or_past_the_file_is_refused() {
+        let message = |body| UnicodePstMessage {
+            subject: "kept",
+            sender_name: "sender",
+            sender_email: "sender@example.com",
+            recipients: &[],
+            body,
+            html_body: None,
+            message_id: "<kept@example.com>",
+            delivery_time: 133_750_080_000_000_000,
+            message_class: "IPM.Note",
+            properties: &[],
+        };
+        let body = "a body that must survive ".repeat(200);
+        let path = encoded_outlook_pst("eof", NdbCryptMethod::Permute);
+        for _ in 0..60 {
+            drop(UnicodePstFile::append_in_folder(&path, &["Kept"], &message(&body)).unwrap());
+        }
+        let blocks = {
+            let mut file = File::open(&path).unwrap();
+            let header = UnicodeHeader::read(&mut file).unwrap();
+            collect_block_btree_entries(&mut file, Format::Unicode, *header.root().block_btree())
+                .unwrap()
+                .iter()
+                .map(|entry| entry.block().index().index())
+                .collect::<Vec<_>>()
+        };
+        let first = blocks.iter().copied().min().unwrap();
+        let last = blocks.iter().copied().max().unwrap();
+        let len = std::fs::metadata(&path).unwrap().len();
+        for (label, eof) in [
+            ("first-block", first),
+            ("last-block", last),
+            ("past-the-file", len + 64 * 1024),
+            ("past-u64", u64::MAX - 63),
+        ] {
+            let copy = path.with_extension(format!("{label}.pst"));
+            std::fs::copy(&path, &copy).unwrap();
+            {
+                let mut file = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&copy)
+                    .unwrap();
+                let mut header = FileHeader::read(&mut file).unwrap();
+                let amap_last = AMAP_FIRST_OFFSET
+                    + (eof.saturating_sub(AMAP_FIRST_OFFSET + 1) / AMAP_DATA_SIZE) * AMAP_DATA_SIZE;
+                header.set_amap_status(AmapStatus::Invalid);
+                header.set_file_eof(eof, amap_last).unwrap();
+                header.write(&mut file).unwrap();
+            }
+            let before = std::fs::read(&copy).unwrap();
+            // New blocks went over the old ones from the declared end on, and the file was cut
+            // after them: the append succeeded and old mail no longer read.
+            let added = UnicodePstFile::append_in_folder(&copy, &["Kept"], &message(&body)).is_ok();
+            let read = std::panic::catch_unwind(|| bodies_that_read(&copy, &["Kept"], &body));
+            assert!(!added, "{label}: added, then {read:?} of 60 read");
+            assert!(std::fs::read(&copy).unwrap() == before, "{label}");
+            assert_eq!(read.ok(), Some((60, 60)), "{label}");
+            std::fs::remove_file(copy).unwrap();
+        }
+        drop(UnicodePstFile::append_in_folder(&path, &["Kept"], &message(&body)).unwrap());
+        assert_eq!(bodies_that_read(&path, &["Kept"], &body), (61, 61));
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
