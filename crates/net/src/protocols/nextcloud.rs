@@ -372,6 +372,36 @@ impl Nextcloud {
         what: &str,
         headers: &[(&str, &str)],
     ) -> Result<Answer, NextcloudError> {
+        self.ocs_up_to(method, path, fields, within, what, headers, MAX_CHAT)
+    }
+
+    /// [`ocs_named`](Self::ocs_named) for an answer that is small by nature (a status, a list of
+    /// participants, a page of results): one longer than `max` bytes is refused before it is
+    /// read, so that a server can't make a small question cost [`MAX_CHAT`] of memory.
+    pub(crate) fn ocs_small(
+        &self,
+        method: &str,
+        path: &str,
+        fields: &[(&str, &str)],
+        within: Duration,
+        what: &str,
+        max: usize,
+    ) -> Result<Answer, NextcloudError> {
+        self.ocs_up_to(method, path, fields, within, what, &[], max)
+    }
+
+    /// The one OCS call: its answer is read for at most `max` bytes.
+    #[allow(clippy::too_many_arguments)]
+    fn ocs_up_to(
+        &self,
+        method: &str,
+        path: &str,
+        fields: &[(&str, &str)],
+        within: Duration,
+        what: &str,
+        headers: &[(&str, &str)],
+        max: usize,
+    ) -> Result<Answer, NextcloudError> {
         let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
         let mut body = Vec::new();
@@ -382,7 +412,7 @@ impl Nextcloud {
         } else if !fields.is_empty() {
             body = form(fields);
         }
-        let mut req = Request::get(&url, MAX_CHAT).header("OCS-APIRequest", "true").header("Accept", "application/json");
+        let mut req = Request::get(&url, max).header("OCS-APIRequest", "true").header("Accept", "application/json");
         req.method = method.into();
         if !body.is_empty() {
             req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".into()));

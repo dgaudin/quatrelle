@@ -414,3 +414,38 @@ fn offline_a_search_says_nextcloud_cant_be_reached() {
     );
     assert_eq!(h.calls(), before);
 }
+
+#[test]
+fn a_page_of_results_is_read_for_at_most_a_small_answer() {
+    let page = |hits: usize, each: usize| {
+        let entries: Vec<Value> = (0..hits)
+            .map(|i| entry("abc123", json!(i + 1)))
+            .map(|mut e| {
+                e["subline"] = json!("s".repeat(each));
+                e
+            })
+            .collect();
+        String::from_utf8(wire(Value::Array(entries), Value::Null)).unwrap_or_default()
+    };
+    // A page of 50 hits with long excerpts (about 2 kB each) is 100 kB: read, and cut to its most.
+    let server = serving(vec![]);
+    server.data.lock().unwrap().next.push_back((200, page(50, 2_000)));
+    let found = signed_in(&server).talk_search("budget", None, None).unwrap().unwrap();
+    assert_eq!(found.hits.len(), MAX_HITS);
+    // 8 MB of hits are not read into memory to be cut.
+    let server = serving(vec![]);
+    server.data.lock().unwrap().next.push_back((200, page(10, 100_000)));
+    assert!(signed_in(&server).talk_search("budget", None, None).is_err());
+}
+
+#[test]
+fn the_fuzz_seeds_of_the_search_hold_what_they_were_written_for() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/talk_search");
+    let page = hits_of(&std::fs::read(dir.join("one_page")).unwrap()).unwrap();
+    assert_eq!((page.hits.len(), page.cursor.as_deref()), (2, Some("20")));
+    // The last page has no cursor; its second hit has no attributes, so the address says what it is.
+    let last = hits_of(&std::fs::read(dir.join("last_page_without_cursor")).unwrap()).unwrap();
+    assert_eq!((last.hits.len(), last.cursor), (2, None));
+    assert!(matches!(last.hits[0].actor, Some(Sender::Federated { .. })));
+    assert_eq!((last.hits[1].token.as_str(), last.hits[1].message), ("xyz789", 9));
+}

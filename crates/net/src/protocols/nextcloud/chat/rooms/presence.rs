@@ -23,7 +23,7 @@ impl Nextcloud {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let path = format!("apps/spreed/api/v4/room/{token}/participants");
-        let r = match self.ocs_named("GET", &path, &[("includeStatus", "1")], WITHIN, "talk participants") {
+        let r = match self.ocs_small("GET", &path, &[("includeStatus", "1")], WITHIN, "talk participants", MAX_CAPABILITIES) {
             Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok(Vec::new()),
             r => r?,
         };

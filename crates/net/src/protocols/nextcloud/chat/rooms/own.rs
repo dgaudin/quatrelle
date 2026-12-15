@@ -10,8 +10,9 @@
 //! * The heartbeat goes out every five minutes, after the status was read ([`beat_for`] says
 //!   whether and what): "online" while the user is at the machine, "away" when the engine says
 //!   they have been idle, and nothing at all under a status the user chose (Do not disturb,
-//!   Invisible, Away), so that a choice is never undone. Nothing goes out while the status is not
-//!   known.
+//!   Invisible, Away; Available too while they are idle), so that a choice is never undone.
+//!   Nothing goes out while the status is not known. A status the server doesn't say was chosen
+//!   is taken as chosen.
 //! * The status has its own wait after a failure: a server that is busy slows it alone.
 //! * Hostile: the icon and the message are cut and brought to one line, a clear time stays
 //!   within the calendar, a status word nobody knows is no status, a list of predefined messages
@@ -42,7 +43,7 @@ impl Nextcloud {
     /// that never had a status ([`Nextcloud::capabilities`] tells which). A status word nobody
     /// knows is an error: it is no more a status than a missing one, and nothing is made of it.
     pub fn talk_own_status(&self) -> Result<Option<TalkOwn>, NextcloudError> {
-        let r = match self.ocs_named("GET", &format!("{API}/user_status"), &[], WITHIN, NAMED) {
+        let r = match self.ocs_small("GET", &format!("{API}/user_status"), &[], WITHIN, NAMED, MAX_ANSWER) {
             Err(NextcloudError::Refused { status: 404, .. }) => return Ok(None),
             r => r?,
         };
@@ -55,7 +56,7 @@ impl Nextcloud {
         if !kind.settable() {
             return Err(NextcloudError::Failed("That status can't be chosen".into()));
         }
-        self.ocs_named("PUT", &format!("{API}/user_status/status"), &[("statusType", kind.code())], WITHIN, NAMED).map(drop)
+        self.ocs_small("PUT", &format!("{API}/user_status/status"), &[("statusType", kind.code())], WITHIN, NAMED, MAX_ANSWER).map(drop)
     }
 
     /// A message the server offers ready made, clearing itself at `clear_at` (seconds since 1970,
@@ -69,7 +70,7 @@ impl Nextcloud {
         if let Some(at) = &at {
             fields.push(("clearAt", at));
         }
-        self.ocs_named("PUT", &format!("{API}/user_status/message/predefined"), &fields, WITHIN, NAMED).map(drop)
+        self.ocs_small("PUT", &format!("{API}/user_status/message/predefined"), &fields, WITHIN, NAMED, MAX_ANSWER).map(drop)
     }
 
     /// A message of one's own: at most [`SET_TEXT`] characters on one line, an icon (an emoji, at
@@ -90,24 +91,24 @@ impl Nextcloud {
         if let Some(at) = &at {
             fields.push(("clearAt", at));
         }
-        self.ocs_named("PUT", &format!("{API}/user_status/message/custom"), &fields, WITHIN, NAMED).map(drop)
+        self.ocs_small("PUT", &format!("{API}/user_status/message/custom"), &fields, WITHIN, NAMED, MAX_ANSWER).map(drop)
     }
 
     /// Take the message away.
     pub fn talk_clear_message(&self) -> Result<(), NextcloudError> {
-        self.ocs_named("DELETE", &format!("{API}/user_status/message"), &[], WITHIN, NAMED).map(drop)
+        self.ocs_small("DELETE", &format!("{API}/user_status/message"), &[], WITHIN, NAMED, MAX_ANSWER).map(drop)
     }
 
     /// The messages the server offers ready made (at most [`MAX_PREDEFINED`]).
     pub fn talk_predefined(&self) -> Result<Vec<Predefined>, NextcloudError> {
-        let r = self.ocs_named("GET", &format!("{API}/predefined_statuses"), &[], WITHIN, NAMED)?;
+        let r = self.ocs_small("GET", &format!("{API}/predefined_statuses"), &[], WITHIN, NAMED, MAX_ANSWER)?;
         predefined_of(&r.body)
     }
 
     /// Tell the server the user is there (`away`: but idle). It says nothing else.
     pub fn talk_heartbeat(&self, away: bool) -> Result<(), NextcloudError> {
         let status = if away { "away" } else { "online" };
-        self.ocs_named("PUT", &format!("{API}/heartbeat"), &[("status", status)], WITHIN, NAMED).map(drop)
+        self.ocs_small("PUT", &format!("{API}/heartbeat"), &[("status", status)], WITHIN, NAMED, MAX_ANSWER).map(drop)
     }
 }
 
@@ -127,7 +128,9 @@ pub fn own_of(body: &[u8]) -> Result<Option<TalkOwn>, NextcloudError> {
     let data = ocs_data(body)?;
     let Some(kind) = StatusKind::of_server(text(data.get("status"))) else { return Ok(None) };
     let status = shaped(kind, text(data.get("icon")), text(data.get("message")), secs(data.get("clearAt")));
-    Ok(Some(TalkOwn { status, user_defined: flag(data.get("statusIsUserDefined")) }))
+    // A server that doesn't say whether the user chose it is taken to say yes: the safe side, under
+    // which the heartbeat never undoes a Do not disturb.
+    Ok(Some(TalkOwn { status, user_defined: data.get("statusIsUserDefined").filter(|v| !v.is_null()).is_none_or(|v| flag(Some(v))) }))
 }
 
 /// The ready-made messages of the answer of `…/predefined_statuses`: at most [`MAX_PREDEFINED`],
@@ -171,11 +174,12 @@ fn clear_of(v: Option<&Value>) -> ClearAfter {
 ///
 /// * A status the user chose other than "Available" (Do not disturb, Invisible, Away) is theirs:
 ///   nothing is sent.
-/// * Under a chosen "Available" only "online" goes out, never "away".
+/// * Under a chosen "Available" "online" goes out while the user is there, never "away", and
+///   nothing while they are idle: the server keeps the status they chose.
 /// * Under no choice, "online" while the user is there and "away" when they are idle.
 pub(in super::super) fn beat_for(own: &TalkOwn, away: bool) -> Option<bool> {
     match (own.user_defined, own.status.kind) {
-        (true, StatusKind::Online) => Some(false),
+        (true, StatusKind::Online) => (!away).then_some(false),
         (true, _) => None,
         (false, _) => Some(away),
     }

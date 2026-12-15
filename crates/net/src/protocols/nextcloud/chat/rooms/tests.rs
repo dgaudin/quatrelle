@@ -289,3 +289,49 @@ fn a_room_that_is_gone_or_refuses_is_not_a_failure() {
     assert_eq!(told(&events), vec![Vec::<TalkPerson>::new()], "{events:?}");
     assert!(!events.iter().any(|e| matches!(e, Event::Gone { .. } | Event::Status { .. })), "{events:?}");
 }
+
+/// A body of `n` participants of about `each` bytes.
+fn participants_of_size(n: usize, each: usize) -> String {
+    let one = |i: usize| {
+        json!({"actorType": "users", "actorId": format!("user{i}"), "displayName": format!("User {i}"), "status": "away", "statusMessage": "m",
+            "sessionIds": ["x".repeat(each)]})
+    };
+    wire_of(json!((0..n).map(one).collect::<Vec<_>>()))
+}
+
+fn wire_of(data: Value) -> String {
+    String::from_utf8(wire(data)).unwrap_or_default()
+}
+
+#[test]
+fn the_participants_are_read_for_at_most_a_small_answer() {
+    // 100 participants of a real server (about 1.5 kB each) are an answer of 150 kB: read.
+    let server = serving(vec![team("abc123")]);
+    server.data.lock().unwrap().next.push_back((200, participants_of_size(100, 1_400)));
+    let people = signed_in(&server).talk_people("abc123").unwrap();
+    assert_eq!(people.len(), MAX_PEOPLE);
+    // An answer of 300 kB is refused as too large, not read into memory and cut.
+    let server = serving(vec![team("abc123")]);
+    server.data.lock().unwrap().next.push_back((200, participants_of_size(3, 100_000)));
+    assert!(signed_in(&server).talk_people("abc123").is_err());
+}
+
+/// A seed of a fuzz target (`fuzz/seeds/talk_rooms`).
+fn seed(name: &str) -> Vec<u8> {
+    std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/talk_rooms").join(name)).unwrap()
+}
+
+#[test]
+fn the_fuzz_seeds_hold_what_they_were_written_for() {
+    // A room of two with a status, the participants (a user with one, a guest and a user of another
+    // server without), the own status and the ready-made messages: each reader gets its valid start.
+    let rooms = rooms_of(&seed("one_status_room")).unwrap();
+    assert_eq!(rooms[0].status.as_ref().map(|s| (s.kind, s.message.as_str())), Some((StatusKind::Dnd, "In a meeting")));
+    let people = people_of(&seed("participants")).unwrap();
+    assert_eq!(people.iter().map(|p| p.status.is_some()).collect::<Vec<_>>(), [true, false, false]);
+    let own = own_of(&seed("own_status")).unwrap().expect("a status");
+    assert!(own.user_defined && own.status.kind == StatusKind::Dnd);
+    let ready = predefined_of(&seed("predefined")).unwrap();
+    assert_eq!(ready.len(), 5);
+    assert_eq!(ready[1].clear, quatrelle_model::pim::talk::ClearAfter::Minutes(30));
+}

@@ -570,6 +570,38 @@ fn a_damaged_copy_is_set_aside() {
 }
 
 #[test]
+fn what_others_are_doing_is_never_written_to_the_disk() {
+    use quatrelle_model::pim::talk::{StatusKind, TalkRoom, TalkStatus};
+    use quatrelle_model::pim::teams::ChatMessage;
+    let t = std::env::temp_dir().join(format!("quatrelle-talk-presence-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&t);
+    let store = Store::open_packed(t.join("app"), t.join("files")).unwrap();
+    let who = Identity { base: "https://cloud.example".into(), user: "ana".into() };
+    let name = account_name(&who.base, &who.user);
+    let (copy, _) = Copy::open(store.clone(), &who).unwrap();
+    let status = TalkStatus { kind: StatusKind::Dnd, icon: "📅".into(), message: "Secret plans".into(), clear_at: 0 };
+    let mut rec = super::store::RoomRecord::new(TalkRoom { token: "abc123".into(), status: Some(status.clone()), ..Default::default() });
+    let on_disk = || String::from_utf8(store.account_file(&name, "rooms/abc123.json").unwrap().unwrap_or_default()).unwrap_or_default();
+    let message = |id: i64| ChatMessage { id: id.to_string(), chat: "abc123".into(), ..Default::default() };
+    // Each way of writing the record leaves the status out, and the one in memory keeps it.
+    copy.put_rooms(std::slice::from_ref(&rec)).unwrap();
+    assert!(!on_disk().contains("Secret plans"), "put_rooms: {}", on_disk());
+    copy.append(&mut rec, vec![message(10), message(11)]).unwrap();
+    assert!(on_disk().contains("\"newest\":11") && !on_disk().contains("Secret plans"), "append: {}", on_disk());
+    copy.prepend(&mut rec, vec![message(5)]).unwrap();
+    assert!(on_disk().contains("\"pages\"") && !on_disk().contains("Secret plans"), "prepend: {}", on_disk());
+    assert_eq!(rec.room.status, Some(status));
+    // A copy written before this was so is read without it.
+    let mut old: serde_json::Value = serde_json::from_slice(&store.account_file(&name, "rooms/abc123.json").unwrap().unwrap_or_default()).unwrap();
+    old["room"]["status"] = serde_json::to_value(rec.room.status.clone()).unwrap();
+    let with = old.to_string();
+    assert!(with.contains("Secret plans"));
+    store.write_account_files(&name, &[("rooms/abc123.json".to_string(), with.into_bytes())]).unwrap();
+    assert_eq!(copy.room("abc123").map(|r| r.room.status), Some(None));
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+#[test]
 fn an_invitation_is_listed_and_answered() {
     let mut h = harness(vec![room("abc123", 1..=3)]);
     h.server().data.lock().unwrap().chat.invitations.push(Invitation {

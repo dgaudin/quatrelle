@@ -365,16 +365,67 @@ fn a_chosen_status_is_never_undone_by_the_heartbeat() {
 }
 
 #[test]
-fn a_chosen_online_is_never_made_away() {
+fn a_chosen_online_is_never_made_away_and_says_nothing_while_idle() {
     let mut h = harness(vec![]);
     h.server().set_user_status(LOGIN, "online", "", "", 0);
     h.settle();
-    idle(&mut h, true);
-    h.settle();
+    // At the machine: online goes out, as it always did.
     h.pass_time(700);
     let beats = h.server().heartbeats();
     assert!(!beats.is_empty() && beats.iter().all(|b| b == "online"), "{beats:?}");
+    // Idle: nothing goes out for as long as it lasts (the server keeps the status that was chosen).
+    idle(&mut h, true);
+    h.settle();
+    let before = h.server().heartbeats().len();
+    for _ in 0..4 {
+        h.pass_time(400);
+    }
+    assert_eq!(h.server().heartbeats().len(), before, "{:?}", h.server().heartbeats());
     assert_eq!(h.server().own_status().status, "online");
+    // Back: online at once.
+    idle(&mut h, false);
+    h.settle();
+    assert_eq!(h.server().heartbeats().len(), before + 1);
+}
+
+#[test]
+fn a_status_the_server_does_not_call_chosen_is_taken_as_chosen() {
+    // A server that leaves the flag out (or null) can't be trusted to say it was not chosen.
+    for data in [json!({"status": "dnd"}), json!({"status": "dnd", "statusIsUserDefined": null})] {
+        let own = own_of(&wire(data)).unwrap().unwrap();
+        assert!(own.user_defined);
+        assert_eq!(beat_for(&own, false), None);
+        assert_eq!(beat_for(&own, true), None);
+    }
+    // One that says it was not is not.
+    let own = own_of(&wire(json!({"status": "online", "statusIsUserDefined": false}))).unwrap().unwrap();
+    assert!(!own.user_defined);
+    // Through the worker: a Do not disturb without the flag is never undone.
+    let mut h = harness(vec![]);
+    h.server().set_user_status(LOGIN, "dnd", "", "", 0);
+    h.server().data.lock().unwrap().statuses.omit_user_defined = true;
+    h.settle();
+    h.pass_time(900);
+    assert!(h.server().heartbeats().is_empty(), "{:?}", h.server().heartbeats());
+}
+
+#[test]
+fn the_small_answers_are_read_for_at_most_64_kb() {
+    let big = "x".repeat(100_000);
+    let server = crate::fake_nextcloud::serve(crate::fake_nextcloud::Data::default());
+    let n = signed_in(&server);
+    for what in 0..3 {
+        let body = String::from_utf8(wire(json!({"status": "online", "message": big, "id": "a"}))).unwrap_or_default();
+        server.data.lock().unwrap().next.push_back((200, body));
+        match what {
+            0 => assert!(n.talk_own_status().is_err()),
+            1 => assert!(n.talk_predefined().is_err()),
+            _ => assert!(n.talk_heartbeat(false).is_err()),
+        }
+    }
+    // What fits is read as before.
+    server.data.lock().unwrap().statuses.predefined = vec![meeting()];
+    assert_eq!(n.talk_predefined().unwrap().len(), 1);
 }
 
 #[test]
@@ -505,9 +556,9 @@ fn beat_for_follows_the_rule() {
         (own(StatusKind::Away, false), true, Some(true)),
         (own(StatusKind::Offline, false), true, Some(true)),
         (own(StatusKind::Busy, false), false, Some(false)),
-        // Chosen "online": online, never away.
+        // Chosen "online": online while there, never away, nothing while idle.
         (own(StatusKind::Online, true), false, Some(false)),
-        (own(StatusKind::Online, true), true, Some(false)),
+        (own(StatusKind::Online, true), true, None),
         // Chosen anything else: nothing.
         (own(StatusKind::Dnd, true), false, None),
         (own(StatusKind::Dnd, true), true, None),

@@ -50,11 +50,22 @@ pub struct Statuses {
     /// The account has never had a status: the app is there, and reading it is a 404 with its
     /// OCS answer, as the real server does, until something writes one (a heartbeat, a choice).
     pub no_status_yet: bool,
+    /// The own status leaves `statusIsUserDefined` out, as a server that doesn't have it does.
+    pub omit_user_defined: bool,
 }
 
 impl Default for Statuses {
     fn default() -> Statuses {
-        Statuses { app: true, users: BTreeMap::new(), heartbeats: Vec::new(), predefined: Vec::new(), busy: 0, own_fails: None, no_status_yet: false }
+        Statuses {
+            app: true,
+            users: BTreeMap::new(),
+            heartbeats: Vec::new(),
+            predefined: Vec::new(),
+            busy: 0,
+            own_fails: None,
+            no_status_yet: false,
+            omit_user_defined: false,
+        }
     }
 }
 
@@ -79,13 +90,17 @@ impl Statuses {
     }
 }
 
-fn own_json(s: &UserStatus) -> Value {
+fn own_json(s: &UserStatus, omit_user_defined: bool) -> Value {
     let some = |t: &str| if t.is_empty() { Value::Null } else { Value::String(t.into()) };
-    json!({
+    let mut own = json!({
         "userId": LOGIN, "message": some(&s.message), "messageId": null, "messageIsPredefined": false, "icon": some(&s.icon),
         "clearAt": if s.clear_at > 0 { json!(s.clear_at) } else { Value::Null }, "status": s.status,
         "statusIsUserDefined": s.user_defined,
-    })
+    });
+    if omit_user_defined && let Some(map) = own.as_object_mut() {
+        map.remove("statusIsUserDefined");
+    }
+    own
 }
 
 impl Data {
@@ -119,14 +134,17 @@ impl Data {
                 None if self.statuses.no_status_yet && !self.statuses.users.contains_key(LOGIN) => {
                     ocs(404, json!({"message": "No status for the current user"}))
                 }
-                None => ocs(200, own_json(self.own())),
+                None => {
+                    let omit = self.statuses.omit_user_defined;
+                    ocs(200, own_json(self.own(), omit))
+                }
             },
             ("GET", "predefined_statuses") => ocs(200, Value::Array(self.statuses.predefined.clone())),
             ("PUT", "user_status/status") => match get("statusType") {
                 Some(kind @ ("online" | "away" | "dnd" | "invisible" | "offline")) => {
                     let own = self.own();
                     (own.status, own.user_defined) = (kind.into(), true);
-                    ocs(200, own_json(own))
+                    ocs(200, own_json(own, false))
                 }
                 _ => ocs(400, json!({})),
             },
@@ -137,7 +155,7 @@ impl Data {
                 own.icon = found["icon"].as_str().unwrap_or_default().into();
                 own.message = found["message"].as_str().unwrap_or_default().into();
                 own.clear_at = clear_at;
-                ocs(200, own_json(own))
+                ocs(200, own_json(own, false))
             }
             ("PUT", "user_status/message/custom") => {
                 let message = get("message").unwrap_or_default();
@@ -147,7 +165,7 @@ impl Data {
                 let (icon, message) = (get("statusIcon").unwrap_or_default().to_string(), message.to_string());
                 let own = self.own();
                 (own.icon, own.message, own.clear_at) = (icon, message, clear_at);
-                ocs(200, own_json(own))
+                ocs(200, own_json(own, false))
             }
             ("DELETE", "user_status/message") => {
                 let own = self.own();
@@ -162,7 +180,7 @@ impl Data {
                 if !own.user_defined {
                     (own.status, own.user_defined) = (kind.into(), false);
                 }
-                ocs(200, own_json(own))
+                ocs(200, own_json(own, false))
             }
             _ => ocs(404, json!({})),
         }

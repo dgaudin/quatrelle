@@ -52,7 +52,7 @@ impl Nextcloud {
         let mut fields = vec![("term", term.trim()), ("limit", PAGE_ASKED)];
         fields.extend(cursor.map(|c| ("cursor", c)));
         fields.extend(from.as_deref().map(|f| ("from", f)));
-        match self.ocs_named("GET", &format!("search/providers/{provider}/search"), &fields, WITHIN, NAMED) {
+        match self.ocs_small("GET", &format!("search/providers/{provider}/search"), &fields, WITHIN, NAMED, MAX_CAPABILITIES) {
             Err(NextcloudError::Refused { status: 404, .. }) => Ok(None),
             answer => hits_of(&answer?.body).map(Some),
         }

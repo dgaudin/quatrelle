@@ -160,6 +160,14 @@ fn page_key(token: &str, key: u32) -> String {
     format!("msgs/{token}/{key}.json")
 }
 
+/// A room's record as it is written: without who is online now (the status of someone else, a
+/// message of theirs), which would be shown stale at the next start. The one way a record is
+/// written.
+fn json_room(r: &RoomRecord) -> Result<Vec<u8>> {
+    let kept = RoomRecord { room: TalkRoom { status: None, ..r.room.clone() }, ..r.clone() };
+    json("room", &kept)
+}
+
 fn json<T: Serialize + ?Sized>(what: &str, v: &T) -> Result<Vec<u8>> {
     serde_json::to_vec(v).map_err(|source| StoreError::Json { path: what.into(), source })
 }
@@ -304,6 +312,8 @@ impl Copy {
             return None;
         }
         r.pages.truncate(MAX_PAGES);
+        // A copy written before the status was left out keeps none.
+        r.room.status = None;
         Some(r)
     }
 
@@ -314,9 +324,7 @@ impl Copy {
             if !valid_token(&r.room.token) {
                 return Err(refused(&self.account, "a room without a usable token"));
             }
-            // Who is online now is not kept on the disk: it would be shown stale at the next start.
-            let kept = RoomRecord { room: TalkRoom { status: None, ..r.room.clone() }, ..r.clone() };
-            files.push((room_key(&r.room.token), json("room", &kept)?));
+            files.push((room_key(&r.room.token), json_room(r)?));
         }
         if files.is_empty() { Ok(()) } else { self.write(&files) }
     }
@@ -420,7 +428,7 @@ impl Copy {
             gone.push(r.pages.remove(0).key);
             r.more_before = true;
         }
-        files.push((room_key(&token), json("room", &r)?));
+        files.push((room_key(&token), json_room(&r)?));
         self.write(&files)?;
         for key in gone {
             // A page left behind is an orphan, never read again.
@@ -511,7 +519,7 @@ impl Copy {
         }
         fresh.append(&mut r.pages);
         r.pages = fresh;
-        files.push((room_key(&token), json("room", &r)?));
+        files.push((room_key(&token), json_room(&r)?));
         self.write(&files)?;
         *rec = r;
         Ok(older)
