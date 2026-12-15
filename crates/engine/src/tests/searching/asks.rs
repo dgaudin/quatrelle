@@ -296,3 +296,13 @@ fn every_command_is_marked_or_said_to_run_unasked() {
     }
     done(s);
 }
+
+/// A command that takes a link off the user's Nextcloud runs unasked only in a family whose why
+/// says so: never among those that only move about the window.
+#[test]
+fn unasked_commands_that_take_a_link_off_say_so() {
+    for id in ["compose.removeLink", "compose.linkToCopy"] {
+        let (why, _) = unasked::UNASKED.iter().find(|(_, ids)| ids.contains(&id)).unwrap_or_else(|| panic!("{id} in UNASKED"));
+        assert!(why.contains("Nextcloud"), "{id}: {why}");
+    }
+}

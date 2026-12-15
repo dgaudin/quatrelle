@@ -237,8 +237,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "compose.resizePicture",
             "compose.format",
             "compose.removeAttachment",
-            "compose.removeLink",
-            "compose.linkToCopy",
             "compose.hideRecipients",
             "compose.saveDraft",
             "compose.replace",
@@ -390,6 +388,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "asks the user's own Nextcloud server whom to suggest for an @ typed (the search is sent, nothing is changed or said to anyone)",
         &["talk.mentionsFor"],
+    ),
+    (
+        "takes off the user's own Nextcloud a link made for the message being written (read again before, never one that went with a message), the file attached as a copy instead",
+        &["compose.removeLink", "compose.linkToCopy"],
     ),
     ("whether an account's new mail asks for a read receipt: a sending default, like a signature's", &["account.readReceipt"]),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
