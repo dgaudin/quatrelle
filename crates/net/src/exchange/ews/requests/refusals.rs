@@ -409,4 +409,32 @@ mod tests {
         assert_eq!(c.redact(&format!("sent {basic}")), "sent &lt;redacted&gt;");
         assert_eq!(c.redact(&format!("sent {payload}")), "sent &lt;redacted&gt;");
     }
+
+    /// A session signed in with a token has no password: the base64 of `address:` is no secret
+    /// (anyone writing to the account can compute it), and a message carrying it comes back
+    /// whole, its MIME content unbroken.
+    #[test]
+    fn a_token_sessions_empty_basic_is_no_secret() {
+        let c = crate::ews::Client::bearer_client(
+            "https://example.org/EWS/Exchange.asmx",
+            "ana@example.org",
+            "a-long-token-value-123",
+            "ana@example.org",
+        )
+        .expect("a client");
+        let public = "YW5hQGV4YW1wbGUub3JnOg=="; // base64 of `ana@example.org:`
+        let body = format!(
+            r#"<s:Envelope><s:Body><m:GetItemResponse><m:ResponseMessages><m:GetItemResponseMessage ResponseClass="Success"><m:MessageText>see {public}</m:MessageText><m:ResponseCode>NoError</m:ResponseCode></m:GetItemResponseMessage></m:ResponseMessages></m:GetItemResponse></s:Body></s:Envelope>"#
+        );
+        let resp = crate::http::Response { status: 200, headers: Vec::new(), body: body.into_bytes(), head_at: None, url: None };
+        let doc = match c.answer(&resp) {
+            Ok(doc) => doc,
+            Err(_) => panic!("an answer is read"),
+        };
+        let said = format!("see {public}");
+        assert_eq!(messages(&doc)[0].text_of("MessageText"), Some(said.as_str()), "a public string isn't cut out");
+        // Nor with no user name at all (an account check before the name is known).
+        let c = crate::ews::Client::bearer_client("https://example.org/EWS/Exchange.asmx", "", "a-long-token-value-123", "").expect("a client");
+        assert_eq!(c.redact("Og== stays"), "Og== stays");
+    }
 }

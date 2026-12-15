@@ -611,28 +611,40 @@ impl Client {
     }
 
     /// This session's sign-in secrets, cut out in this order: the whole `Basic` header (so it
-    /// reads as one `<redacted>`), its base64 payload alone, then the `Bearer` token.
+    /// reads as one `<redacted>`), its base64 payload alone, then the `Bearer` token. A session
+    /// without a password (signed in by a token) has no `Basic` secret: it would be the base64 of
+    /// the user's name and a colon, which anyone can write, and cutting it would cut a sender's
+    /// words out of the mail.
     fn secrets(&self) -> Vec<String> {
-        let basic = self.basic();
-        let mut secrets = vec![basic.clone()];
-        if let Some(payload) = basic.strip_prefix("Basic ") {
-            secrets.push(payload.to_string());
+        let mut secrets = Vec::new();
+        if !self.password.is_empty() && *self.scheme.borrow() != Scheme::Bearer {
+            let basic = self.basic();
+            if let Some(payload) = basic.strip_prefix("Basic ") {
+                let payload = payload.to_string();
+                secrets.push(basic);
+                secrets.push(payload);
+            }
         }
         if let Some(bearer) = self.bearer.borrow().clone() {
             secrets.push(bearer);
         }
+        secrets.retain(|s| !s.is_empty());
         secrets
     }
 
     /// The server's text with this session's own sign-in secrets cut out wherever they sit
     /// ([`without_secret`]), before it is parsed: whatever their shape, no heuristic has to
-    /// recognise them. [`Client::scrub`] does the same once parsed.
+    /// recognise them. [`Client::scrub`] does the same once parsed. The text is copied only
+    /// where a secret is found in it (an answer may be tens of megabytes).
     pub(super) fn redact(&self, text: &str) -> String {
-        let mut out = text.to_string();
+        let mut out: Option<String> = None;
         for secret in self.secrets() {
-            out = without_secret(&out, Some(&secret));
+            let now = out.as_deref().unwrap_or(text);
+            if now.contains(secret.as_str()) {
+                out = Some(without_secret(now, Some(&secret)));
+            }
         }
-        out
+        out.unwrap_or_else(|| text.to_string())
     }
 
     /// Cuts this session's sign-in secrets out of an answer's elements, after parsing: a server
@@ -642,11 +654,14 @@ impl Client {
     /// avoided all the same).
     pub(super) fn scrub(&self, doc: &mut El) {
         let secrets = self.secrets();
+        if secrets.is_empty() {
+            return;
+        }
         let mut stack = vec![doc];
         while let Some(el) = stack.pop() {
-            el.text = cut_all(&el.text, &secrets);
+            cut_all(&mut el.text, &secrets);
             for (_, value) in &mut el.attrs {
-                *value = cut_all(value, &secrets);
+                cut_all(value, &secrets);
             }
             stack.extend(el.kids.iter_mut());
         }
@@ -770,12 +785,12 @@ pub(super) fn answered_http(status: u16) -> String {
 }
 
 /// [`without_secret_parsed`] for each of this session's secrets, in order.
-fn cut_all(text: &str, secrets: &[String]) -> String {
-    let mut out = text.to_string();
+fn cut_all(text: &mut String, secrets: &[String]) {
     for secret in secrets {
-        out = without_secret_parsed(&out, Some(secret));
+        if text.contains(secret.as_str()) {
+            *text = without_secret_parsed(text, Some(secret));
+        }
     }
-    out
 }
 
 #[cfg(test)]
