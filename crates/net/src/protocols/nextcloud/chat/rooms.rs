@@ -86,8 +86,11 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
     let kind = kind_of(int(v.get("type")))?;
     let one_to_one = kind == ChatKind::OneOnOne;
     let shown = [text(v.get("displayName")), text(v.get("name"))].into_iter().map(one_line).find(|n| !n.is_empty()).unwrap_or_default();
-    let preview =
-        v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview { text: one_line(&m.body.plain()), at: m.created, sender: m.sender });
+    let preview = v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview {
+        text: one_line(&m.plain_or_files()),
+        at: m.created,
+        sender: m.sender,
+    });
     Some(TalkRoom {
         token: token.into(),
         name: shown,

@@ -512,3 +512,30 @@ fn files_picked_for_a_room_never_go_to_another_opened_meanwhile() {
     assert!(a.session.notices.len() > notices, "nothing said");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A message that is only a file, read as Talk's text is, shows the name once: on the card, not on
+/// a line of text above it.
+#[test]
+fn a_message_that_is_only_a_file_shows_its_name_once() {
+    use quatrelle_engine::mime::rich::talk::talk_text;
+    use quatrelle_engine::model::pim::talk::RichObject;
+    let (mut a, dir, _) = talk_app("talk-file-once");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    open(&mut a, "r1");
+    let file = RichObject {
+        key: "file".into(),
+        kind: "file".into(),
+        id: "9".into(),
+        name: "plan.pdf".into(),
+        path: Some("/Talk/plan.pdf".into()),
+        ..RichObject::default()
+    };
+    let said = talk_text("{file}", &[file], true);
+    let bob = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
+    let m = ChatMessage { body: said.body, attachments: said.files, ..from("r1", 5, bob, "") };
+    messages(&mut a, "r1", vec![m]);
+    let ctx = egui::Context::default();
+    let shown = texts(&ctx, &mut a);
+    assert_eq!(super::texts_with(&shown, "plan.pdf").len(), 1, "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

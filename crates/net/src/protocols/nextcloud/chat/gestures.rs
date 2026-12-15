@@ -62,7 +62,7 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
         String::new()
     } else {
         let said = talk_text(text(parent.get("message")), &objects_of(parent.get("messageParameters")), markdown_of(parent));
-        short_line(&said.body.plain(), QUOTE_CHARS)
+        short_line(&if said.body.plain().trim().is_empty() { names_of(&said.files) } else { said.body.plain() }, QUOTE_CHARS)
     };
     Some(Quote {
         id: id.to_string(),
@@ -70,6 +70,18 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
         line,
         deleted,
     })
+}
+
+/// The names of the files a message shares, for a line that has no words.
+fn names_of(files: &[quatrelle_model::pim::teams::Attachment]) -> String {
+    let names: Vec<&str> = files
+        .iter()
+        .filter_map(|a| match a {
+            quatrelle_model::pim::teams::Attachment::Shared { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    names.join(", ")
 }
 
 /// The message a system message speaks of (a reaction, an edit, a deletion), as it is now.

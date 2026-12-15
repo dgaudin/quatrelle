@@ -152,3 +152,53 @@ fn hostile_texts_do_not_panic() {
         }
     }
 }
+
+fn shared_names(t: &TalkText) -> Vec<&str> {
+    t.files
+        .iter()
+        .filter_map(|a| match a {
+            Attachment::Shared { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_line_of_only_a_file_is_the_card_and_no_text() {
+    let file = object("file", "file", "17", "devis.pdf");
+    for markdown in [false, true] {
+        let t = talk_text("{file}", std::slice::from_ref(&file), markdown);
+        assert!(t.body.blocks.is_empty(), "{:?}", t.body);
+        assert_eq!(shared_names(&t), ["devis.pdf"]);
+        let t = talk_text("Voici\n  {file}  \n{file}", std::slice::from_ref(&file), markdown);
+        assert_eq!(t.body.plain(), "Voici", "the card says the rest");
+        assert_eq!(shared_names(&t), ["devis.pdf"], "one card, however often the text names the file");
+    }
+}
+
+#[test]
+fn a_file_in_a_sentence_keeps_its_name_in_the_text() {
+    let file = object("file", "file", "17", "devis.pdf");
+    let t = talk_text("Voir {file}, merci", &[file], false);
+    assert_eq!(t.body.plain(), "Voir devis.pdf, merci");
+    assert_eq!(shared_names(&t), ["devis.pdf"]);
+}
+
+#[test]
+fn a_file_the_text_doesnt_name_is_a_card_once() {
+    let (a, b) = (object("file", "file", "1", "a.txt"), object("file2", "file", "2", "b.txt"));
+    let t = talk_text("A caption", &[a.clone(), b.clone()], true);
+    assert_eq!(t.body.plain(), "A caption");
+    assert_eq!(shared_names(&t), ["a.txt", "b.txt"]);
+    let t = talk_text("{file2} and the rest", &[a, b], false);
+    assert_eq!(t.body.plain(), "b.txt and the rest");
+    assert_eq!(shared_names(&t), ["b.txt", "a.txt"], "each file once");
+    let many: Vec<RichObject> = (0..100).map(|i| object(&format!("file{i}"), "file", &i.to_string(), "f")).collect();
+    assert_eq!(talk_text("caption", &many, false).files.len(), MAX_OBJECTS);
+}
+
+#[test]
+fn a_nameless_file_is_not_a_card_that_empties_the_line() {
+    let t = talk_text("{file}", &[object("file", "file", "1", "")], false);
+    assert_eq!(t.body.plain(), "{file}");
+}

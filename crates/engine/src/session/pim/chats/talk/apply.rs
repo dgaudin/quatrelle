@@ -201,7 +201,7 @@ impl Session {
                     app: matches!(m.sender, Sender::App { .. }),
                     guest,
                     mentioned,
-                    text: first_line(&m.body.plain(), NEWS_CHARS),
+                    text: first_line(&m.plain_or_files(), NEWS_CHARS),
                     count: 1,
                     chats: 1,
                     kind: Announced::Message,

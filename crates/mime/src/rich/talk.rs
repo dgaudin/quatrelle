@@ -51,6 +51,13 @@ pub fn talk_text(message: &str, objects: &[RichObject], markdown: bool) -> TalkT
             reader.push(&mut blocks, BlockKind::Paragraph, line, false);
         }
     }
+    // A file the text doesn't name is a card all the same (Talk puts a caption in the text and the
+    // file only beside it).
+    for object in reader.objects {
+        if object.kind == "file" && !one_line(&object.name).is_empty() {
+            reader.share(object);
+        }
+    }
     TalkText { body: ChatText { blocks }, mentions: reader.mentions, files: reader.files }
 }
 
@@ -119,6 +126,9 @@ fn kept(text: &Option<String>, web: bool) -> Option<String> {
 
 impl<'a> Reader<'a> {
     fn push(&mut self, blocks: &mut Vec<Block>, kind: BlockKind, line: &str, md: bool) {
+        if kind == BlockKind::Paragraph && self.is_card_only(line) {
+            return;
+        }
         let runs = self.inline(line, md);
         if !runs.is_empty() {
             blocks.push(Block { kind, runs });
@@ -163,6 +173,36 @@ impl<'a> Reader<'a> {
         objects.iter().find(|o| o.key == key && !one_line(&o.name).is_empty())
     }
 
+    /// Whether `line` is only the marker of a file that is, or now becomes, a card: the card says
+    /// it, the text has no line for it.
+    fn is_card_only(&mut self, line: &str) -> bool {
+        let Some(key) = line.trim().strip_prefix('{').and_then(|l| l.strip_suffix('}')) else { return false };
+        match self.object(key) {
+            Some(object) if object.kind == "file" => self.share(object),
+            _ => false,
+        }
+    }
+
+    /// The file `object` as a shared file, once; whether it is one (made now or before).
+    fn share(&mut self, object: &'a RichObject) -> bool {
+        if self.shared.contains(&object.key.as_str()) {
+            return true;
+        }
+        if self.files.len() >= MAX_OBJECTS {
+            return false;
+        }
+        self.shared.push(&object.key);
+        self.files.push(Attachment::Shared {
+            id: object.id.clone(),
+            name: one_line(&object.name),
+            path: kept(&object.path, false),
+            link: kept(&object.link, true),
+            size: object.size,
+            mime: object.mime.clone().filter(|m| m.chars().count() <= 255 && !m.chars().any(char::is_control)),
+        });
+        true
+    }
+
     /// The run an object stands for; a file also becomes a shared file.
     fn object_run(&mut self, object: &'a RichObject, style: Style) -> Run {
         let name = one_line(&object.name);
@@ -173,16 +213,8 @@ impl<'a> Reader<'a> {
             self.mentions.push(Mention { id, text: text.clone(), user_id: Some(object.id.clone()).filter(|i| !i.is_empty()) });
             return Run { mention: Some(id), ..run(&text, style) };
         }
-        if object.kind == "file" && !self.shared.contains(&object.key.as_str()) && self.files.len() < MAX_OBJECTS {
-            self.shared.push(&object.key);
-            self.files.push(Attachment::Shared {
-                id: object.id.clone(),
-                name: name.clone(),
-                path: kept(&object.path, false),
-                link: kept(&object.link, true),
-                size: object.size,
-                mime: object.mime.clone().filter(|m| m.chars().count() <= 255 && !m.chars().any(char::is_control)),
-            });
+        if object.kind == "file" {
+            self.share(object);
         }
         run(&name, style)
     }

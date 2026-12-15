@@ -38,7 +38,7 @@ pub(super) fn banner(ui: &mut Ui, t: &Tokens, view: &ChatView, reply: &mut Optio
         return;
     };
     let name = widgets::shorten(&name_of(view.service, &ChatMembers::default(), &m.sender), 60);
-    let line = short_line(&m.body.plain(), LINE_CHARS);
+    let line = short_line(&m.plain_or_files(), LINE_CHARS);
     let mut removed = false;
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(3.0, 30.0), egui::Sense::hover());

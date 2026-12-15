@@ -578,3 +578,15 @@ fn a_deleted_message_keeps_no_quote_of_its_own() {
     assert!(all[0].deleted.is_some() && all[0].quoted.is_none(), "{:?}", all[0]);
     assert!(all[1].quoted.is_some(), "a message that isn't deleted keeps its quote");
 }
+
+#[test]
+fn a_room_whose_last_message_is_only_a_file_previews_the_files_name() {
+    let body = |text: &str| {
+        format!(
+            r#"{{"ocs":{{"meta":{{}},"data":[{{"token":"abc","type":2,"name":"n","lastMessage":{{"id":5,"actorType":"users","actorId":"bob","actorDisplayName":"Bob","timestamp":1793520000,"message":{text},"messageType":"comment","messageParameters":{{"file":{{"type":"file","id":"9","name":"plan.pdf","path":"Talk/plan.pdf"}}}}}}}}]}}}}"#
+        )
+    };
+    let preview = |text: &str| rooms_of(body(text).as_bytes()).unwrap()[0].preview.clone().unwrap().text;
+    assert_eq!(preview(r#""{file}""#), "plan.pdf");
+    assert_eq!(preview(r#""A caption""#), "A caption");
+}

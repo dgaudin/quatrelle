@@ -358,6 +358,26 @@ pub struct ChatMessage {
     pub replyable: bool,
 }
 
+impl ChatMessage {
+    /// What a one-line summary of the message says: its words, or when it has none the names of
+    /// the files it shares (a Talk message that is only a file).
+    pub fn plain_or_files(&self) -> String {
+        let text = self.body.plain();
+        if !text.trim().is_empty() {
+            return text;
+        }
+        let names: Vec<&str> = self
+            .attachments
+            .iter()
+            .filter_map(|a| match a {
+                Attachment::Shared { name, .. } | Attachment::File { name, .. } if !name.is_empty() => Some(name.as_str()),
+                _ => None,
+            })
+            .collect();
+        names.join(", ")
+    }
+}
+
 /// What the list shows of a chat.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRow {
