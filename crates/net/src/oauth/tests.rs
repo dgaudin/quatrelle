@@ -554,6 +554,18 @@ fn an_id_token_is_needed() {
     for junk in ["", "a", "a.b.c", "a.!!!.c", "a.e30"] {
         assert!(oidc::id_token_checked(junk, iss, "quatrelle", None, "ana@example.org", now).is_err(), "{junk}");
     }
+    // The address the provider wrote is shown on one line, cut short: a line break in it
+    // can't forge a line of the log, nor 10 000 characters fill the account's status.
+    let forged = format!("bob@example.org\\nwarn: forged{}", "x".repeat(10_000));
+    let token = jwt(&format!(r#"{{"iss":"{iss}","aud":"quatrelle","exp":{},"nonce":"n1","email":"{forged}"}}"#, now + 60));
+    match oidc::id_token_checked(&token, iss, "quatrelle", Some("n1"), "ana@example.org", now) {
+        Err(NetError::Auth(m)) => {
+            assert!(!m.chars().any(char::is_control), "{m:?}");
+            assert!(m.chars().count() < 300, "{} characters", m.chars().count());
+            assert!(m.contains("bob@example.org"), "{m}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
 }
 
 /// A Graph account signed in before Microsoft To Do was asked for keeps its mail: its refresh,

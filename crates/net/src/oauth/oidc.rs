@@ -182,7 +182,12 @@ pub(crate) fn id_token_checked(id_token: &str, issuer: &str, client_id: &str, no
     }
     match claim("email") {
         Some(found) if found.eq_ignore_ascii_case(email) => Ok(()),
-        Some(found) => Err(NetError::Auth(format!("the sign-in page signed in {found}, not {email}"))),
+        Some(found) => {
+            // The provider's words, said back in the error the window and the log show: no
+            // control character (a line that would pass for another), at most 80 characters.
+            let shown: String = found.chars().filter(|c| !c.is_control()).take(80).collect();
+            Err(NetError::Auth(format!("the sign-in page signed in {shown}, not {email}")))
+        }
         None => Err(NetError::Auth("the ID token says no address (no email claim)".into())),
     }
 }
