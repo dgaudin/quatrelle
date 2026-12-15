@@ -8,8 +8,10 @@ impl Pim {
     /// The calendar server changed (an account moving to Microsoft Graph): what came from the
     /// old one goes, except what was changed here and not yet sent, which is kept in the calendar,
     /// contacts and tasks on this computer (it would otherwise go to the old server with the new
-    /// account's password, or be lost). Calendars subscribed to by their links and other people's
-    /// opened here aren't the server's: they stay. Where the homes are is looked for again.
+    /// account's password, or be lost). Calendars subscribed to by their links, other people's
+    /// opened here, and the task lists and address books made on this computer (`local:<n>`, an
+    /// IMAP account's) aren't the server's: they stay with what's in them, as this computer has
+    /// their only copy. Where the homes are is looked for again.
     pub fn leave_server(&mut self) {
         let mut kept_any = false;
         let stays = |calendar: &str| calendar == LOCAL || calendar.starts_with("shared:") || is_web_calendar(calendar);
@@ -27,8 +29,9 @@ impl Pim {
             kept_any = true;
             true
         });
+        let book_stays = |book: &str| is_local_book(book) || book.starts_with("shared-book:");
         self.cards.retain_mut(|c| {
-            if c.book == LOCAL || c.book.starts_with("shared-book:") {
+            if book_stays(&c.book) {
                 return true;
             }
             if !c.dirty {
@@ -41,9 +44,9 @@ impl Pim {
             kept_any = true;
             true
         });
-        // Those of its task lists; one in none is kept here.
+        // Those of its task lists; one in none, or in a list made here, is kept here.
         self.tasks.retain_mut(|t| {
-            if t.list.is_empty() {
+            if t.list.is_empty() || is_local_task_list(&t.list) {
                 return true;
             }
             t.list.clear();
@@ -59,7 +62,7 @@ impl Pim {
         self.deleted.clear();
         self.cancel_occurrences.clear();
         self.held.clear();
-        self.task_lists.clear();
+        self.task_lists.retain(|l| is_local_task_list(&l.id));
         self.task_list_changes.clear();
         self.task_moves.clear();
         self.others_tasks.clear();
@@ -67,7 +70,7 @@ impl Pim {
         self.notes_state.clear();
         self.tasks_state.clear();
         self.calendars.retain(|c| stays(&c.id));
-        self.books.retain(|b| b.id == LOCAL || b.id.starts_with("shared-book:"));
+        self.books.retain(|b| book_stays(&b.id));
         if kept_any || self.calendars.is_empty() {
             if !self.calendars.iter().any(|c| c.id == LOCAL) {
                 self.calendars.insert(
@@ -121,6 +124,11 @@ mod tests {
             books: vec![
                 BookInfo { id: "/book/work/".into(), name: "Work".into(), ..Default::default() },
                 BookInfo { id: LOCAL.into(), name: "Contacts".into(), ..Default::default() },
+                BookInfo { id: "local:b1".into(), name: "Family".into(), ..Default::default() },
+            ],
+            task_lists: vec![
+                TaskListInfo { id: "list-1".into(), name: "Work".into(), ..Default::default() },
+                TaskListInfo { id: "local:x1".into(), name: "Garden".into(), ..Default::default() },
             ],
             events: vec![
                 event("/cal/work/", false),
@@ -133,11 +141,13 @@ mod tests {
                 StoredCard { book: "/book/work/".into(), card: Card { name: "Bo".into(), ..Default::default() }, dirty: false, ..Default::default() },
                 StoredCard { book: "/book/work/".into(), card: Card { name: "Cy".into(), ..Default::default() }, dirty: true, ..Default::default() },
                 StoredCard { book: LOCAL.into(), card: Card { name: "Dee".into(), ..Default::default() }, ..Default::default() },
+                StoredCard { book: "local:b1".into(), card: Card { name: "Eve".into(), ..Default::default() }, ..Default::default() },
             ],
             tasks: vec![
                 StoredTask { list: "list-1".into(), dirty: false, ..Default::default() },
                 StoredTask { list: "list-1".into(), dirty: true, ..Default::default() },
                 StoredTask { list: String::new(), ..Default::default() },
+                StoredTask { list: "local:x1".into(), ..Default::default() },
             ],
             deleted: vec![Tombstone { href: "gone".into(), ..Default::default() }],
             caldav_home: Some("https://dav.example/".into()),
@@ -147,7 +157,7 @@ mod tests {
         p.leave_server();
         let cals: Vec<&str> = p.calendars.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(cals, [LOCAL, web.as_str(), shared_calendar_id("ann@studio.example").as_str()], "{cals:?}");
-        assert_eq!(p.books.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), [LOCAL]);
+        assert_eq!(p.books.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), [LOCAL, "local:b1"], "the book made here stays");
         let events: Vec<(&str, bool)> = p.events.iter().map(|e| (e.calendar.as_str(), e.dirty)).collect();
         assert_eq!(
             events,
@@ -155,9 +165,10 @@ mod tests {
             "the dirty one on the server's calendar moved here, not dirty any more; the unchanged one there went"
         );
         let books: Vec<&str> = p.cards.iter().map(|c| c.book.as_str()).collect();
-        assert_eq!(books, [LOCAL, LOCAL], "the dirty one on the server's book moved here; the unchanged one there went");
-        assert_eq!(p.tasks.len(), 2, "the task of the server's list went unless changed here");
-        assert!(p.tasks.iter().all(|t| t.list.is_empty()));
+        assert_eq!(books, [LOCAL, LOCAL, "local:b1"], "the dirty one on the server's book moved here; the unchanged one there went");
+        let tasks: Vec<&str> = p.tasks.iter().map(|t| t.list.as_str()).collect();
+        assert_eq!(tasks, ["", "", "local:x1"], "the task of the server's list went unless changed here; the list made here kept its own");
+        assert_eq!(p.task_lists.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), ["local:x1"], "the list made here stays");
         assert!(p.deleted.is_empty() && p.caldav_home.is_none() && p.notes_state.is_empty());
     }
 }

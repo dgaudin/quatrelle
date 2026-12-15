@@ -141,3 +141,32 @@ fn moving_to_graph_keeps_whats_on_this_computer() {
     assert_eq!((p.cards.len(), p.tasks.len(), p.notes.len()), (1, 1, 1), "{:?}", (p.cards.len(), p.tasks.len(), p.notes.len()));
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// The task lists and address books made on an account that keeps them on this computer (one
+/// connected over IMAP) go with it to Microsoft Graph, with their tasks and contacts: this
+/// computer had the only copy, and the old account's files go once the move is done.
+#[test]
+fn moving_to_graph_keeps_the_lists_and_books_made_here() {
+    let store = temp("graph-keeps-lists");
+    let mut s = session(&store);
+    let zoe = add(&mut s, json!({"email": "zoe@example.com", "oauth": "microsoft"}));
+    let list = s.run("taskList.create", &json!({"account": zoe, "name": "Garden"})).unwrap()["list"].as_str().unwrap().to_string();
+    s.run("task.create", &json!({"list": list, "subject": "Prune the roses"})).unwrap();
+    let book = s.run("book.create", &json!({"account": zoe, "name": "Family"})).unwrap()["book"].as_str().unwrap().to_string();
+    let uid = s.run("contact.create", &json!({"account": zoe, "name": "Grandma"})).unwrap()["uid"].as_str().unwrap().to_string();
+    s.run("contact.move", &json!({"uid": uid, "book": book})).unwrap();
+    let own = s.pim[&zoe].task_lists.iter().find(|l| l.name == "Garden").map(|l| l.id.clone()).unwrap();
+    assert!(quatrelle_model::pim::is_local_task_list(&own) && quatrelle_model::pim::is_local_book(&book), "{own} {book}");
+    let new = s.run("account.useGraph", &json!({"account": zoe})).unwrap()["account"].as_str().unwrap().to_string();
+    drop(s);
+    let s = session(&store);
+    let p = &s.pim[&new];
+    let lists: Vec<(&str, &str)> = p.task_lists.iter().map(|l| (l.id.as_str(), l.name.as_str())).collect();
+    assert_eq!(lists, [(own.as_str(), "Garden")], "the list made here");
+    let tasks: Vec<(&str, &str)> = p.tasks.iter().map(|t| (t.task.subject.as_str(), t.list.as_str())).collect();
+    assert_eq!(tasks, [("Prune the roses", own.as_str())], "its task");
+    assert!(p.books.iter().any(|b| b.id == book && b.name == "Family"), "the book made here: {:?}", p.books);
+    let cards: Vec<(&str, &str)> = p.cards.iter().map(|c| (c.card.name.as_str(), c.book.as_str())).collect();
+    assert_eq!(cards, [("Grandma", book.as_str())], "its contact");
+    let _ = std::fs::remove_dir_all(store.root());
+}
