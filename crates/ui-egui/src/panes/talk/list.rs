@@ -147,6 +147,12 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
     let (left, right) = (rect.left() + 52.0, rect.right() - 8.0);
     let (line1, line2) = (rect.top() + 10.0, rect.top() + 33.0);
     let mut said: Vec<String> = Vec::new();
+    // A conversation of two: the other person's presence, at the avatar's edge.
+    if let Some(status) = s.talk_chats.status_of(&r.id) {
+        super::presence::dot(&p, t, c + vec2(13.0, 13.0), status.kind);
+        said.push(super::presence::word(status.kind).to_string());
+        said.extend(super::presence::message_of(status, s.clock.now));
+    }
 
     // First line: the name and the time.
     let mut end = right;

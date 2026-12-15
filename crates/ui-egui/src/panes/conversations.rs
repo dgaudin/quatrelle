@@ -39,7 +39,7 @@ pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
 pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
 pub(crate) use events::{body_of, looked_at, repaint_in};
-pub(crate) use list::{list, list_not_drawn, picture_of, tag};
+pub(crate) use list::{list, list_not_drawn, picture_of, presence_color, tag};
 #[cfg(test)]
 pub(crate) use new_chat::NEW;
 pub(crate) use new_chat::NewChat;

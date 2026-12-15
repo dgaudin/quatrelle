@@ -32,11 +32,13 @@ mod gestures;
 mod mail;
 mod notices;
 mod open_at;
+mod presence;
 mod ringing;
 mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
 pub(crate) use mail::After;
+pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
 
 /// What the module says when no account's Nextcloud server can chat.
@@ -141,6 +143,10 @@ pub struct TalkChats {
     pub reactors: Option<(String, String, Vec<talk::TalkReactors>)>,
     /// The ask of the `reactors` being waited for.
     reactors_ask: Option<u64>,
+    /// The open room's participants with their presence, as the server last said: its row id
+    /// and at most [`talk::MAX_PEOPLE`] people (a guest has no status). Gone when another room
+    /// opens.
+    pub people: Option<(String, Vec<talk::TalkPerson>)>,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -271,6 +277,7 @@ impl TalkChats {
         self.suggested = Default::default();
         self.reactors = None;
         self.reactors_ask = None;
+        self.people = None;
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
     }

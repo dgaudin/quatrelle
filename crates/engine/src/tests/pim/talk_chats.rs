@@ -12,6 +12,8 @@ use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH};
 use super::*;
 use crate::{Module, TeamsAnnouncement};
 
+mod presence;
+
 const SERVER: &str = "https://cloud.example.org";
 const NOW: i64 = 1_763_200_000;
 

@@ -16,6 +16,7 @@ use super::{para, said, words};
 
 mod gestures;
 mod mentions;
+mod presence;
 mod ringing;
 
 const SERVER: &str = "https://cloud.example";

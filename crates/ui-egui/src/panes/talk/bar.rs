@@ -21,7 +21,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     let t = &p.t;
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
-        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 520.0).max(60.0));
+        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 660.0).max(60.0));
         ui.label(g);
         if row.call {
             tag(ui, t, tl!("Call in progress"));
@@ -46,8 +46,16 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             {
                 ui.ctx().copy_text(link);
             }
+            let (people, count) = (s.talk_chats.people_of_open(), room.map_or(0, |r| r.participants));
+            let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && (!people.is_empty() || count > 0);
+            if listed {
+                super::presence::participants(ui, t, people, count, s.clock.now);
+            }
         });
     });
+    if let Some(status) = s.talk_chats.status_of(&row.id) {
+        super::presence::status_line(ui, t, status, s.clock.now);
+    }
     let said = |ui: &mut Ui, text: &str| {
         ui.label(RichText::new(text).size(12.5).color(t.dim));
     };

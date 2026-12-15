@@ -7,8 +7,10 @@
 //! from other servers first (Accept, Decline), then one row per room with its marks (a call going
 //! on, public, from another server, the account when there are several); the open room is drawn
 //! by the screen Teams' chats use (`conversations/chat.rs`, through [`ChatView::of_talk`]), under
-//! its own bar (`bar.rs`: its name and marks, Copy the link, Join the call, and a line when the
-//! room is read-only or in a waiting room).
+//! its own bar (`bar.rs`: its name and marks, Copy the link, Join the call, the participants'
+//! menu, and a line when the room is read-only or in a waiting room). The presence of the people
+//! ([`presence`]) is a dot on the row of a conversation of two, a status line under its name in
+//! the bar, and the participants' menu.
 //!
 //! What is hostile here: every name, line and server came from the Nextcloud server or from
 //! people on other servers: drawn on one line, cut to the pane, never able to push a mark off its
@@ -25,6 +27,7 @@ use crate::{Action, Services, UiState, widgets};
 mod bar;
 mod list;
 pub(crate) mod new;
+pub(crate) mod presence;
 pub(crate) mod ringing;
 mod saved;
 

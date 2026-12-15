@@ -301,7 +301,7 @@ pub(crate) fn tag(p: &egui::Painter, t: &Tokens, text: &str, left: f32, top: f32
 }
 
 /// A presence's colour; none when it isn't known.
-fn presence_color(p: Presence, t: &Tokens) -> Option<Color32> {
+pub(crate) fn presence_color(p: Presence, t: &Tokens) -> Option<Color32> {
     match p {
         Presence::Available => Some(t.ok),
         Presence::Busy | Presence::DoNotDisturb => Some(t.danger),

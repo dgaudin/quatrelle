@@ -70,8 +70,7 @@ impl Session {
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
-            // Who is in the open room: kept by task 2 (the engine's states).
-            E::People { .. } => {}
+            E::People { room, people, .. } => self.talk_people(&account, &room, people),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
         }
     }
@@ -89,7 +88,11 @@ impl Session {
     fn talk_rooms(&mut self, account: &str, rooms: Vec<TalkRoom>, invitations: Vec<TalkInvitation>, full: bool) {
         let t = &mut self.talk_chats;
         let a = t.accounts.entry(account.to_string()).or_default();
-        let given = rooms.into_iter().filter(|r| valid_token(&r.token)).map(|r| TalkRoom { name: bounded_name(&r.name), ..r });
+        // Only the other person of a one-to-one room has a status (a group's isn't kept).
+        let given = rooms.into_iter().filter(|r| valid_token(&r.token)).map(|r| {
+            let status = r.status.filter(|_| r.kind == ChatKind::OneOnOne).map(bounded_status);
+            TalkRoom { name: bounded_name(&r.name), status, ..r }
+        });
         if full {
             let kept: HashMap<String, TalkRoom> = given.take(MAX_ROOMS).map(|r| (r.token.clone(), r)).collect();
             // A list cut or empty doesn't say the others are gone (the worker's Gone does).
