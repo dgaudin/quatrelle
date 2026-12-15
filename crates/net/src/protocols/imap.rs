@@ -672,10 +672,12 @@ impl<S: Read + Write> Client<S> {
     }
 
     /// The messages of the folder marked `\Deleted` besides those of `set` (`UID SEARCH DELETED NOT
-    /// UID set`). A server that answers without saying what it found isn't taken to have found
-    /// nothing: an `EXPUNGE` may go by this.
+    /// UID set`; all of them when `set` is empty, as a set holds at least one number). A server
+    /// that answers without saying what it found isn't taken to have found nothing: an `EXPUNGE`
+    /// may go by this.
     pub fn others_deleted(&mut self, set: &str) -> Result<Vec<u32>> {
-        let rs = self.cmd(&[Part::Text(&format!("UID SEARCH DELETED NOT UID {set}"))])?;
+        let cmd = if set.is_empty() { "UID SEARCH DELETED".to_string() } else { format!("UID SEARCH DELETED NOT UID {set}") };
+        let rs = self.cmd(&[Part::Text(&cmd)])?;
         if !rs.iter().any(|r| matches!(r, Response::MailboxData(MailboxDatum::Search(_)))) {
             return Err(NetError::No("the server didn't say which messages are marked deleted".into()));
         }

@@ -301,15 +301,19 @@ impl Fake {
                     if let Some(l) = &literal {
                         keys.push(String::from_utf8_lossy(l).into_owned());
                     }
-                    let exists = u32::try_from(b.msgs.len()).unwrap_or(u32::MAX);
-                    let hits: Vec<String> = b
-                        .msgs
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, m)| search_matches(m, u32::try_from(*i + 1).unwrap_or(0), &keys, max, exists))
-                        .map(|(_, m)| m.uid.to_string())
-                        .collect();
-                    lines.push(format!("* SEARCH {}\r\n", hits.join(" ")).trim_end().as_bytes().to_vec());
+                    if search_well_formed(&keys) {
+                        let exists = u32::try_from(b.msgs.len()).unwrap_or(u32::MAX);
+                        let hits: Vec<String> = b
+                            .msgs
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, m)| search_matches(m, u32::try_from(*i + 1).unwrap_or(0), &keys, max, exists))
+                            .map(|(_, m)| m.uid.to_string())
+                            .collect();
+                        lines.push(format!("* SEARCH {}\r\n", hits.join(" ")).trim_end().as_bytes().to_vec());
+                    } else {
+                        extra = "BAD".into();
+                    }
                 } else if verb == "FETCH" {
                     let set = words.get(2).copied().unwrap_or("");
                     let since: u64 = rest.split("CHANGEDSINCE ").nth(1).and_then(|s| s.trim_end_matches(')').trim().parse().ok()).unwrap_or(0);

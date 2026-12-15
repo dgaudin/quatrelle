@@ -32,6 +32,15 @@ pub(super) fn search_tokens(s: &str) -> Vec<String> {
     out
 }
 
+/// Whether a `SEARCH`'s `UID` keys each have their set: RFC 3501's `sequence-set` holds at least
+/// one number, and a real server answers `BAD` to `UID SEARCH DELETED NOT UID ` with none.
+pub(super) fn search_well_formed(keys: &[String]) -> bool {
+    keys.iter().enumerate().all(|(i, k)| {
+        !k.eq_ignore_ascii_case("UID")
+            || keys.get(i + 1).is_some_and(|set| !set.is_empty() && set.chars().all(|c| c.is_ascii_digit() || matches!(c, ':' | ',' | '*')))
+    })
+}
+
 /// What a `SEARCH` key is checked against.
 struct SearchCtx<'a> {
     m: &'a Msg,

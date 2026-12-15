@@ -218,16 +218,41 @@ fn a_draft_on_a_server_without_drafts_makes_the_folder() {
 /// program's mail too. A save that replaces its copy only marks it, and it's expunged when what is
 /// left marked there is only Quatrelle's own copies.
 fn drafts_server_without_uidplus(name: &str) -> (Arc<Mutex<State>>, crate::worker::Pool, Store) {
+    drafts_server(name, "IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA")
+}
+
+/// A server with `caps`, a Drafts, a Trash and a Done folder, and an account online on it, its
+/// folders listed (the worker knows which is Drafts).
+fn drafts_server(name: &str, caps: &'static str) -> (Arc<Mutex<State>>, crate::worker::Pool, Store) {
     let st = State::new();
     {
         let mut s = st.lock().unwrap();
-        s.caps = "IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA";
+        s.caps = caps;
         s.boxes.push(Mailbox { name: "Drafts".into(), attr: "\\Drafts", validity: 500, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
         s.boxes.push(Mailbox { name: "Trash".into(), attr: "\\Trash", validity: 600, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
+        s.boxes.push(Mailbox { name: "Done".into(), attr: "", validity: 700, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
     }
     let (mut pool, store, _log) = online(&st, name);
     let _ = &mut pool;
+    eventually("Drafts listed as Drafts", || store.load_folders("a1").is_ok_and(|f| f.iter().any(|f| f.path == "Drafts" && f.role == FolderRole::Drafts)));
     (st, pool, store)
+}
+
+/// A message put straight into `folder` on the server, with `flags`: its UID.
+fn put(st: &Arc<Mutex<State>>, folder: &str, raw: &[u8], flags: &[&str]) -> u32 {
+    let mut s = st.lock().unwrap();
+    s.modseq += 1;
+    let modseq = s.modseq;
+    let b = s.mailbox(folder).unwrap();
+    let uid = b.uid_next;
+    b.uid_next += 1;
+    b.msgs.push(Msg { uid, flags: flags.iter().map(|f| f.to_string()).collect(), raw: raw.to_vec(), modseq, received: 0 });
+    uid
+}
+
+/// Whether the server was sent an expunge of any kind.
+fn expunged(st: &Arc<Mutex<State>>) -> bool {
+    st.lock().unwrap().log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE") || l.starts_with("UID EXPUNGE"))
 }
 
 /// The drafts in `st`'s Drafts, with their flags.
@@ -310,5 +335,58 @@ fn without_uidplus_own_copies_go_when_nothing_else_is_marked() {
     let log = st.lock().unwrap().log.clone();
     assert!(log.iter().any(|l| l.eq_ignore_ascii_case("EXPUNGE")), "expunged: {log:?}");
     assert!(String::from_utf8_lossy(&drafts_in(&st)[0].2).contains("two"), "the newest alone: {:?}", drafts_in(&st));
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// Without UIDPLUS or MOVE, a draft moved out of Drafts goes by COPY and a mark: never a plain
+/// `EXPUNGE`, which would take another program's marked mail with it.
+#[test]
+fn without_uidplus_or_move_a_draft_moved_out_never_expunges_anothers_mail() {
+    let (st, mut pool, _store) = drafts_server("draft-no-uidplus-no-move", "IMAP4rev1 CONDSTORE ENABLE QUOTA");
+    st.lock().unwrap().add("Drafts", "old", &[r"\Deleted"]);
+    let uid = put(&st, "Drafts", &draft_raw("one"), &[r"\Draft"]);
+    let key = MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid };
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "Done".into() } });
+    eventually("the draft copied to Done", || st.lock().unwrap().mailbox("Done").is_some_and(|b| !b.msgs.is_empty()));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!expunged(&st), "no expunge: {:?}", st.lock().unwrap().log);
+    assert!(drafts_in(&st).iter().any(|m| String::from_utf8_lossy(&m.2).contains("old-")), "the other's message stays");
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// With MOVE but without UIDPLUS, a draft moved out of Drafts takes its earlier copies left
+/// marked there with it, when they are all that's marked: they're known by the draft's
+/// Message-ID, read before it leaves.
+#[test]
+fn without_uidplus_a_draft_moved_out_takes_its_marked_copies() {
+    let (st, mut pool, _store) = drafts_server("draft-no-uidplus-move-copies", "IMAP4rev1 MOVE CONDSTORE ENABLE QUOTA");
+    let earlier = put(&st, "Drafts", &draft_raw("one"), &[r"\Draft", r"\Deleted"]);
+    let uid = put(&st, "Drafts", &draft_raw("two"), &[r"\Draft"]);
+    let key = MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid };
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::Move { keys: vec![key], to: "Done".into() } });
+    eventually("the draft moved and its earlier copy expunged", || {
+        let done = st.lock().unwrap().mailbox("Done").is_some_and(|b| !b.msgs.is_empty());
+        done && !drafts_in(&st).iter().any(|m| m.0 == earlier)
+    });
+    pool.submit(Job::Remove { account: "a1".into() });
+}
+
+/// Without UIDPLUS, more marked messages than are looked at: nothing is expunged, as one of those
+/// not looked at may be another program's.
+#[test]
+fn without_uidplus_too_many_marked_to_look_at_expunges_nothing() {
+    let (st, mut pool, _store) = drafts_server_without_uidplus("draft-no-uidplus-too-many");
+    // Another program's, oldest; then 256 earlier copies of the draft, all marked.
+    st.lock().unwrap().add("Drafts", "old", &[r"\Deleted"]);
+    for _ in 0..256 {
+        put(&st, "Drafts", &draft_raw("earlier"), &[r"\Draft", r"\Deleted"]);
+    }
+    let uid = put(&st, "Drafts", &draft_raw("one"), &[r"\Draft"]);
+    let replaces = Some(MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid });
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft_raw("two"), folder: "Drafts".into(), replaces });
+    eventually("the replaced copy marked", || drafts_in(&st).iter().any(|m| m.0 == uid && m.1.iter().any(|f| f == r"\Deleted")));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!expunged(&st), "no expunge: {:?}", st.lock().unwrap().log.iter().rev().take(8).collect::<Vec<_>>());
+    assert!(drafts_in(&st).iter().any(|m| String::from_utf8_lossy(&m.2).contains("old-")), "the other's message stays");
     pool.submit(Job::Remove { account: "a1".into() });
 }

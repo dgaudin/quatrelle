@@ -14,7 +14,7 @@ use super::*;
 use crate::imap::uid_set;
 
 /// How many marked-deleted messages are looked at, at most, to tell our copies from another
-/// program's.
+/// program's: past that, nothing is expunged.
 const MAX_COPIES: usize = 256;
 
 /// The Message-IDs of `going` (UIDs of the folder open), read from their headers only.
@@ -44,12 +44,12 @@ fn own_among<S: std::io::Read + std::io::Write>(c: &mut Client<S>, deleted: &[u3
         .collect())
 }
 
-/// The marked-deleted messages of the folder open besides `going`, at most [`MAX_COPIES`].
-fn others_deleted<S: std::io::Read + std::io::Write>(c: &mut Client<S>, going: &[u32]) -> Result<Vec<u32>> {
-    let mut deleted = c.others_deleted(&uid_set(going))?;
-    deleted.sort_unstable_by(|a, b| b.cmp(a));
-    deleted.truncate(MAX_COPIES);
-    Ok(deleted)
+/// The marked-deleted messages of the folder open besides `going` (all of them when it's empty);
+/// `None` past [`MAX_COPIES`]: those not looked at may be another program's, so a plain `EXPUNGE`
+/// can't go.
+fn others_deleted<S: std::io::Read + std::io::Write>(c: &mut Client<S>, going: &[u32]) -> Result<Option<Vec<u32>>> {
+    let deleted = c.others_deleted(&uid_set(going))?;
+    Ok((deleted.len() <= MAX_COPIES).then_some(deleted))
 }
 
 /// `keys` (of the folder open) only marked `\Deleted`, expunged only when what else is marked
@@ -65,7 +65,7 @@ fn mark_and_maybe_expunge<S: std::io::Read + std::io::Write>(
 ) -> Result<()> {
     c.uid_store(set, true, Flag::Deleted.imap())?;
     let gone = (|| {
-        let others = others_deleted(c, going)?;
+        let Some(others) = others_deleted(c, going)? else { return Ok(()) };
         if others.is_empty() {
             return c.expunge(set);
         }
@@ -122,22 +122,35 @@ pub(super) fn apply_leaving_drafts<S: std::io::Read + std::io::Write>(
             let ids = ids_of(c, &going).unwrap_or_default();
             mark_and_maybe_expunge(c, folder, set, &going, &ids)
         }),
-        // A move expunges nothing: the draft goes, and the earlier copies left marked go when
-        // what's left marked is only theirs.
-        Op::Move { keys, to } => {
-            by_folder(c, keys, |c, folder, set| if folder == to { Ok(()) } else { c.uid_move(set, to) })?;
-            by_folder(c, keys, |c, folder, _set| {
-                let sel = c.select(folder, false)?;
-                let going: Vec<u32> = keys.iter().filter(|k| k.folder == folder && k.validity == sel.validity).map(|k| k.uid).collect();
-                let ids = ids_of(c, &going).unwrap_or_default();
-                let mut others = c.uid_search("DELETED")?;
-                others.truncate(MAX_COPIES);
+        // The drafts go, and the earlier copies left marked go when what's left marked is only
+        // theirs. Their IDs are read before they leave (after, they aren't there to read). With
+        // MOVE nothing is expunged by the move itself; without it, a COPY and a mark, never the
+        // plain `EXPUNGE` the COPY fallback of a move would send.
+        Op::Move { keys, to } => by_folder(c, keys, |c, folder, set| {
+            if folder == to {
+                return Ok(());
+            }
+            let sel = c.select(folder, false)?;
+            let going: Vec<u32> = keys.iter().filter(|k| k.folder == folder && k.validity == sel.validity).map(|k| k.uid).collect();
+            let ids = ids_of(c, &going).unwrap_or_default();
+            if !c.has("MOVE") {
+                c.uid_copy(set, to)?;
+                return mark_and_maybe_expunge(c, folder, set, &going, &ids);
+            }
+            c.uid_move(set, to)?;
+            // Moved: a failure past here leaves the earlier copies marked, never fails the move.
+            let tidied = (|| -> Result<()> {
+                let Some(others) = others_deleted(c, &[])? else { return Ok(()) };
                 if !others.is_empty() && own_among(c, &others, &ids)?.len() == others.len() {
-                    c.expunge("1:*")?;
+                    c.expunge(&uid_set(&others))?;
                 }
                 Ok(())
-            })
-        }
+            })();
+            if let Err(e) = tidied {
+                log::info!("{folder}: a draft's earlier copies are marked deleted, but still there: {e}");
+            }
+            Ok(())
+        }),
         _ => apply_remote_with(c, op, trash),
     }
 }

@@ -606,7 +606,7 @@ mod search;
 mod structure;
 
 pub(crate) use holding::Hold;
-use search::{in_set, search_matches, search_tokens};
+use search::{in_set, search_matches, search_tokens, search_well_formed};
 
 #[cfg(test)]
 mod tests;
