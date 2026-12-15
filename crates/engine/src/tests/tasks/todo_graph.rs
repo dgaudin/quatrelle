@@ -354,3 +354,27 @@ fn an_old_cache_task_waiting_to_go_is_sent() {
     let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "old-1").unwrap();
     assert_eq!(t.changed, CH_ALL, "every field is taken for changed");
 }
+
+/// A change moves more fields than it names: a start after the due day moves the due day, a
+/// status the completion. The PATCH carries every field that differs, not the named one alone.
+#[test]
+fn a_change_marks_every_field_it_moved() {
+    use quatrelle_model::pim::tasks::{CH_DUE, CH_START, CH_STATUS};
+    let (mut s, id) = graph_account("todo-moved-fields");
+    to_do_read(&mut s, &id);
+    let read = StoredTask {
+        href: "graph-task:TL1/T1".into(),
+        etag: "e1".into(),
+        task: Task { uid: "t-1".into(), subject: "Title".into(), start: Some(19_000), due: Some(19_010), ..Default::default() },
+        list: String::new(),
+        ..Default::default()
+    };
+    to_do_default_only(&mut s, &id, vec![read]);
+    s.run("task.update", &json!({"uid": "t-1", "start": "2022-01-30"})).unwrap();
+    let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "t-1").unwrap();
+    assert!(t.task.due >= t.task.start, "the due day follows: {:?}", t.task);
+    assert!(t.changed & CH_START != 0 && t.changed & CH_DUE != 0, "start and due both go: {:x}", t.changed);
+    s.run("task.update", &json!({"uid": "t-1", "percent": 100})).unwrap();
+    let t = s.pim[&id].tasks.iter().find(|t| t.task.uid == "t-1").unwrap();
+    assert!(t.changed & CH_STATUS != 0, "the status goes with the percent: {:x}", t.changed);
+}

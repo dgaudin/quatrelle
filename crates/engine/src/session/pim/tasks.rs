@@ -191,33 +191,10 @@ impl Session {
             return Ok(serde_json::json!({"uid": uid, "changed": false}));
         }
         t.task.modified = now;
-        // The fields changed here, as bits: a PATCH to the server sends only those.
-        use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
-        let mut bits = 0;
-        if change.subject.is_some() {
-            bits |= CH_SUBJECT;
-        }
-        if change.notes.is_some() {
-            bits |= CH_NOTES;
-        }
-        if change.start.is_some() {
-            bits |= CH_START;
-        }
-        if change.due.is_some() {
-            bits |= CH_DUE;
-        }
-        if change.status.is_some() || change.percent.is_some() {
-            bits |= CH_STATUS;
-        }
-        if change.importance.is_some() {
-            bits |= CH_IMPORTANCE;
-        }
-        if change.reminder.is_some() {
-            bits |= CH_REMINDER;
-        }
-        if change.categories.is_some() {
-            bits |= CH_CATEGORIES;
-        }
+        // The fields changed here, as bits (found by comparing the copies, as a change moves more
+        // than it names: a start moves the due day, a status the completion): a PATCH to the
+        // server sends only those.
+        let bits = changed_fields(&before, &t.task);
         t.changed |= bits;
         t.dirty |= remote;
         self.after_pim_change(&account, remote);
@@ -316,10 +293,6 @@ pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
     }
 }
 
-/// Merge the tasks a sync found: those stored on the server get their item there and are no
-/// longer to send; the server's list replaces the rest, those changed here (and those never
-/// sent) staying, and the state it was read up to is kept with it. A task made on the server as
-/// it was deleted here is deleted there next (`Pim::held`): how many.
 /// The fields that differ between two copies of a task, as `CH_*` bits: what a PATCH has to send.
 pub(crate) fn changed_fields(before: &Task, after: &Task) -> u32 {
     use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
@@ -341,6 +314,10 @@ pub(crate) fn changed_fields(before: &Task, after: &Task) -> u32 {
     bits
 }
 
+/// Merge the tasks a sync found: those stored on the server get their item there and are no
+/// longer to send; the server's list replaces the rest, those changed here (and those never
+/// sent) staying, and the state it was read up to is kept with it. A task made on the server as
+/// it was deleted here is deleted there next (`Pim::held`): how many.
 pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
     let buried =
         deleting::settle_held_other(p, HeldKind::Task, sync.pushed_tasks.iter().map(|x| (x.task.uid.as_str(), x.href.as_str(), x.etag.as_str())));
