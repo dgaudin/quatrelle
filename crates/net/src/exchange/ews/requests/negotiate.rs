@@ -12,7 +12,7 @@
 use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name};
 
 use super::*;
-use crate::exchange::kerberos::context::{KerberosContext, KerberosFailure};
+use crate::exchange::kerberos::context::{KerberosContext, KerberosFailure, sign_in_wait};
 use crate::exchange::kerberos::{self, CachedAp, KdcClient, guard};
 
 /// Whether this account tries Kerberos on a `Negotiate` offer: it has settings, its security
@@ -76,8 +76,9 @@ pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str,
 fn note_failure(name: &str, password: &str, f: KerberosFailure) {
     match f {
         KerberosFailure::PasswordRefused => guard::refuse(name, password),
-        KerberosFailure::Unreachable => guard::unreachable(name),
-        KerberosFailure::Problem(_) => {}
+        // Noted by `first_token_held` before it let the lock go; noted again here, it would
+        // also renew a note read after a wait.
+        KerberosFailure::Unreachable | KerberosFailure::Problem(_) | KerberosFailure::Busy | KerberosFailure::AlreadyRefused => {}
     }
 }
 
@@ -140,35 +141,9 @@ impl Client {
         }
         // The channel the 401 came on: its binding goes into the token.
         let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding());
-        // The kept ticket first: a token without the controller. Its 401 is not a refused
-        // password (the ticket may just have expired at the server, or the server changed its
-        // key): the entry goes and the full exchange follows, once, on the same connection.
-        if let Some((token, ap)) = self.kept_token(&name, &k.realm, &host, binding.as_deref()) {
-            let resp = self.send_on_conn(&req.clone().header("Authorization", &format!("Negotiate {}", b64(&token))), false)?;
-            if resp.status != 401 {
-                if let Some(t) = ap_rep_of_response(&resp)
-                    && let Err(f) = kerberos::finish_cached(&ap, &t)
-                {
-                    kerberos::forget(&name, &host);
-                    note_failure(&name, &self.password, f);
-                    return Err((failure_error(f), false));
-                }
-                if (200..300).contains(&resp.status) {
-                    *signing = None;
-                    self.set_signed_in();
-                    gate.took(&self.user, &self.password);
-                    return Ok((resp, Some(Verdict::Took)));
-                }
-                return Ok((resp, None));
-            }
-            kerberos::forget(&name, &host);
-            log::info!("ews: the server refused the kept Kerberos ticket (401); signing in with the controller instead");
-            // The connection the 401 came on carries the full exchange's token. One the server
-            // closed with it is a kept connection that was cut: the request goes again on a new
-            // one, and signs in there with the controller (the entry is gone).
-            if !self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable()) {
-                return Err((NetError::Protocol("the server closed the connection with its 401".into()), true));
-            }
+        // The kept ticket first: a token without the controller.
+        if let Some(done) = self.send_kept(req, gate, signing, &name, &k.realm, &host, binding.as_deref())? {
+            return Ok(done);
         }
         // Read before the exchange begins: an erasure of this account's tickets (removal, new
         // password) while it runs keeps the ticket out of the cache.
@@ -176,7 +151,18 @@ impl Client {
         let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
         let kdc = KdcClient::new(kdcs);
         let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
-        let token = match ctx.first_token_signed(&kdc, binding.as_deref()) {
+        let held = match ctx.sign_in(sign_in_wait()) {
+            Ok(h) => h,
+            Err(f) => return Err((failure_error(f), false)),
+        };
+        // Another client of the identity had the lock: what it got meanwhile (a service ticket
+        // kept) serves before any controller is asked.
+        if held.waited()
+            && let Some(done) = self.send_kept(req, gate, signing, &name, &k.realm, &host, binding.as_deref())?
+        {
+            return Ok(done);
+        }
+        let token = match ctx.first_token_held(held, &kdc, binding.as_deref()) {
             Ok(t) => t,
             Err(f) => {
                 kerberos::wipe(&kdc);
@@ -218,6 +204,54 @@ impl Client {
         kerberos::wipe(&kdc);
         log::info!("ews: the server refused the Kerberos ticket (401)");
         Ok((resp, Some(Verdict::Refused)))
+    }
+
+    /// The request sent with the kept ticket's token, when there is one for this account and
+    /// host: `Ok(Some(..))` when that settled it, `Ok(None)` when there is none (or the server
+    /// refused it, the entry gone) and the full exchange is to follow.
+    #[allow(clippy::too_many_arguments)]
+    fn send_kept(
+        &self,
+        req: &Request,
+        gate: &Gate,
+        signing: &mut Option<SigningIn>,
+        name: &str,
+        realm: &str,
+        host: &str,
+        binding: Option<&[u8]>,
+    ) -> std::result::Result<Option<(Response, Option<Verdict>)>, (NetError, bool)> {
+        // Its 401 is not a refused password (the ticket may just have expired at the server, or
+        // the server changed its key): the entry goes and the full exchange follows, once, on
+        // the same connection.
+        let Some((token, ap)) = self.kept_token(name, realm, host, binding) else {
+            return Ok(None);
+        };
+        let resp = self.send_on_conn(&req.clone().header("Authorization", &format!("Negotiate {}", b64(&token))), false)?;
+        if resp.status != 401 {
+            if let Some(t) = ap_rep_of_response(&resp)
+                && let Err(f) = kerberos::finish_cached(&ap, &t)
+            {
+                kerberos::forget(name, host);
+                note_failure(name, &self.password, f);
+                return Err((failure_error(f), false));
+            }
+            if (200..300).contains(&resp.status) {
+                *signing = None;
+                self.set_signed_in();
+                gate.took(&self.user, &self.password);
+                return Ok(Some((resp, Some(Verdict::Took))));
+            }
+            return Ok(Some((resp, None)));
+        }
+        kerberos::forget(name, host);
+        log::info!("ews: the server refused the kept Kerberos ticket (401); signing in with the controller instead");
+        // The connection the 401 came on carries the full exchange's token. One the server
+        // closed with it is a kept connection that was cut: the request goes again on a new
+        // one, and signs in there with the controller (the entry is gone).
+        if !self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable()) {
+            return Err((NetError::Protocol("the server closed the connection with its 401".into()), true));
+        }
+        Ok(None)
     }
 
     /// A token from the kept ticket for this account and host, with what checks the AP-REP. A
@@ -272,7 +306,15 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
     let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
-    let token = ctx.first_token_signed(&kdc, binding.as_deref()).map_err(|f| {
+    let held = ctx.sign_in(sign_in_wait()).map_err(failure_error)?;
+    // Another client of the identity had the lock: the ticket it kept serves before any
+    // controller is asked.
+    if held.waited()
+        && let Some((token, ap)) = c.kept_token(&name, &k.realm, &host, binding.as_deref())
+    {
+        return Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Kept(ap)));
+    }
+    let token = ctx.first_token_held(held, &kdc, binding.as_deref()).map_err(|f| {
         kerberos::wipe(&kdc);
         note_and_error(&name, &c.password, f)
     })?;
@@ -339,5 +381,32 @@ pub(crate) fn failure_error(f: KerberosFailure) -> NetError {
         KerberosFailure::PasswordRefused => NetError::Auth("the domain refused the user name or password".into()),
         KerberosFailure::Problem(p) => NetError::Kerberos(p),
         KerberosFailure::Unreachable => NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc),
+        KerberosFailure::AlreadyRefused => NetError::Auth("the domain refused the user name or password".into()),
+        // Another sign-in of this identity is under way: a passing condition, tried again later,
+        // never the "no controller" that makes Négocier fall back to NTLM.
+        KerberosFailure::Busy => NetError::Later("another sign-in of this account is under way".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// B1: a refusal the guard already knew (an NTLM one, which expires) is noted to nobody
+    /// again: it never becomes the realm's, which holds for the whole run.
+    #[test]
+    fn a_refusal_the_guard_already_knew_is_not_noted_again() {
+        let (name, pw) = ("known-2@EXAMPLE.ORG", "a fabricated test password");
+        guard::refuse_ntlm(name, pw);
+        let e = note_and_error(name, pw, KerberosFailure::AlreadyRefused);
+        assert!(matches!(e, NetError::Auth(_)), "{e:?}");
+        assert!(!guard::refused_at(name, pw, Instant::now() + guard::NTLM_REFUSAL_FOR + Duration::from_secs(60)));
+    }
+
+    /// M1: a wait that ran out is a passing error, not one of the fallback's.
+    #[test]
+    fn a_busy_sign_in_is_a_later_not_a_kerberos_problem() {
+        assert!(matches!(failure_error(KerberosFailure::Busy), NetError::Later(_)));
     }
 }

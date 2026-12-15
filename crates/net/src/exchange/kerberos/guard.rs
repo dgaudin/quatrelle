@@ -141,6 +141,14 @@ fn slots() -> &'static Mutex<BTreeMap<String, Arc<Slot>>> {
 /// The hold on one identity's sign-in, released when dropped.
 pub(super) struct SignIn {
     held: Option<(String, Arc<Slot>)>,
+    /// The lock was busy when asked for.
+    waited: bool,
+}
+
+impl SignIn {
+    pub(super) fn waited(&self) -> bool {
+        self.waited
+    }
 }
 
 impl Drop for SignIn {
@@ -148,11 +156,17 @@ impl Drop for SignIn {
         let Some((name, slot)) = self.held.take() else { return };
         *slot.busy.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
         slot.freed.notify_one();
-        // Nobody else holds or waits on the slot (the map's reference and this one): it goes.
-        let mut map = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if Arc::strong_count(&slot) <= 2 {
-            map.remove(&name);
-        }
+        leave(&name, &slot);
+    }
+}
+
+/// A client done with `slot` (let go of it, or run out of waiting) takes its entry out of the
+/// table when nobody else holds or waits on it (the map's reference and this one). The count is
+/// read under the table's lock, which is also where every clone is made, so none is missed.
+fn leave(name: &str, slot: &Arc<Slot>) {
+    let mut map = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if Arc::strong_count(slot) <= 2 {
+        map.remove(name);
     }
 }
 
@@ -168,21 +182,31 @@ pub(super) fn sign_in(name: &str, wait: Duration) -> Option<SignIn> {
         let mut map = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match map.get(name) {
             Some(s) => s.clone(),
-            None if map.len() >= MAX => return Some(SignIn { held: None }),
+            None if map.len() >= MAX => {
+                // No name here: the table is full of other identities' locks.
+                log::warn!("kerberos: too many sign-ins waiting at once; one goes on without the identity's lock");
+                return Some(SignIn { held: None, waited: false });
+            }
             None => map.entry(name.to_string()).or_default().clone(),
         }
     };
     let mut busy = slot.busy.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut waited = false;
     while *busy {
+        waited = true;
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
+            // The holder may have let go while this one still counted: nobody is left on the
+            // entry, and it must not stay in the table.
+            drop(busy);
+            leave(name, &slot);
             return None;
         }
         busy = slot.freed.wait_timeout(busy, left).unwrap_or_else(std::sync::PoisonError::into_inner).0;
     }
     *busy = true;
     drop(busy);
-    Some(SignIn { held: Some((name.to_string(), slot)) })
+    Some(SignIn { held: Some((name.to_string(), slot)), waited })
 }
 
 /// Past [`MAX`] entries, the oldest-written one goes — never the one just written.
@@ -279,6 +303,19 @@ mod tests {
         drop(first);
         assert!(sign_in(name, Duration::from_millis(50)).is_some(), "free again once let go");
         assert!(!slots().lock().unwrap().contains_key(name), "an idle lock is not kept");
+    }
+
+    /// B2: an entry whose holder let go while a waiter still counted is taken out when the
+    /// waiter leaves, whatever way it leaves.
+    #[test]
+    fn a_waiter_that_leaves_takes_an_idle_entry_out() {
+        let name = "guard-lock-3@EXAMPLE.ORG";
+        let held = sign_in(name, Duration::from_millis(50)).expect("the first takes it");
+        let waiter = slots().lock().unwrap().get(name).cloned().expect("the entry");
+        drop(held);
+        assert!(slots().lock().unwrap().contains_key(name), "the waiter still counted: the entry stays for now");
+        leave(name, &waiter);
+        assert!(!slots().lock().unwrap().contains_key(name), "idle once the waiter leaves");
     }
 
     #[test]

@@ -11,6 +11,8 @@ use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR,
 use quatrelle_model::addr::kerberos::{KerberosConfig, KerberosProblem, LogonSecurity};
 use std::time::Duration;
 
+mod waits;
+
 const REALM: &str = "EXAMPLE.ORG";
 const GET_FOLDER: &str = "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>";
 

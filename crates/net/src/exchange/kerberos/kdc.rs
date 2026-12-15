@@ -183,10 +183,10 @@ impl KdcClient {
                 Ok(k) => got += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(e) => {
-                    // A controller that read the request and then said nothing before the
+                    // A controller that read the request and then said nothing until the
                     // timeout is let go: the next one may be tried (within the send's
-                    // deadline), as Windows and MIT do. One that closed on us may have
-                    // processed it, so `wrote` stays set.
+                    // deadline), as Windows and MIT do — an AS-REQ included. One that closed
+                    // on us may have processed it, so `wrote` stays set.
                     if got == 0 && timed_out(&e) {
                         *wrote = false;
                     }
@@ -270,13 +270,16 @@ impl NetworkClient for KdcClient {
                 }
                 Err(e) => {
                     last = Some(e);
-                    // A controller that stayed silent after reading the request was let go
-                    // (`wrote` reset in `exchange`): the next one is tried, AS-REQ included.
-                    // Past that, a request written whole (the controller closed or cut its
-                    // answer) goes to the next controller only if it is a TGS-REQ: it carries
-                    // a ticket, not a proof of the password, and counts for no lockout. An
-                    // AS-REQ there may have been processed, and each failed pre-authentication
-                    // counts toward locking the account: it is never sent to a second one.
+                    // Two cases, said as they are. A controller that stayed silent until the
+                    // timeout after reading the request is let go (`wrote` reset in
+                    // `exchange`) and the next one is tried, AS-REQ included — as Windows does,
+                    // which Outlook relies on; the proof it carries may count as one failed
+                    // pre-authentication at each. A request written whole whose controller
+                    // then closed or cut its answer goes to the next one only if it is a
+                    // TGS-REQ (a ticket, not a proof of the password, counting for no
+                    // lockout): an AS-REQ there may have been processed, and each failed
+                    // pre-authentication counts toward locking the account, so it never goes
+                    // to a second controller.
                     if wrote && !from_tgs {
                         break;
                     }

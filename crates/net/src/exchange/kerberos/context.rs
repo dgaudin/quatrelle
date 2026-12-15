@@ -33,6 +33,14 @@ pub enum KerberosFailure {
     Problem(KerberosProblem),
     /// No confirmed controller answered.
     Unreachable,
+    /// Another client of the same identity held the sign-in lock until the wait ran out:
+    /// nothing was sent, nothing is noted, and it is tried again later. Not a reason to fall
+    /// back to NTLM — no controller was asked.
+    Busy,
+    /// The guard already knew this password was refused (read after the wait): nothing was sent,
+    /// and the caller notes nothing again — an NTLM refusal, which expires, must not become the
+    /// realm's, which does not.
+    AlreadyRefused,
 }
 
 /// The channel bindings as `sspi` reads them back (`SEC_CHANNEL_BINDINGS`): no addresses, the
@@ -52,6 +60,47 @@ pub fn channel_bindings_bytes(app_data: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&32u32.to_le_bytes()); // application data offset
     out.extend_from_slice(&app_data[..app]);
     out
+}
+
+/// How long a client waits for another of the same identity to finish its sign-in.
+const SIGN_IN_WAIT: std::time::Duration = SEND_DEADLINE;
+
+#[cfg(test)]
+thread_local! {
+    /// A shorter wait for the tests of this thread.
+    static WAIT: std::cell::Cell<Option<std::time::Duration>> = const { std::cell::Cell::new(None) };
+}
+
+/// [`SIGN_IN_WAIT`], or the wait a test of this thread chose.
+pub fn sign_in_wait() -> std::time::Duration {
+    #[cfg(test)]
+    if let Some(w) = WAIT.with(std::cell::Cell::get) {
+        return w;
+    }
+    SIGN_IN_WAIT
+}
+
+/// The sign-in lock of `name` held by the test, as another client of the identity would.
+#[cfg(test)]
+pub fn hold_for_test(name: &str) -> Option<Held> {
+    guard::sign_in(name, std::time::Duration::from_secs(1)).map(Held)
+}
+
+/// The next waits on this thread are `wait` long (tests).
+#[cfg(test)]
+pub fn wait_for_test(wait: std::time::Duration) {
+    WAIT.with(|w| w.set(Some(wait)));
+}
+
+/// The hold on an identity's sign-in lock, let go when dropped.
+pub struct Held(guard::SignIn);
+
+impl Held {
+    /// Whether the lock was waited for: another client of the identity had it. What it did
+    /// meanwhile (a ticket kept, a refusal noted) is read again then.
+    pub fn waited(&self) -> bool {
+        self.0.waited()
+    }
 }
 
 /// One Kerberos sign-in towards `HTTP/<host>`: the `sspi` context and the identity it was given.
@@ -150,28 +199,38 @@ impl KerberosContext {
     }
 
     /// The first token without the sign-in lock or the guard: for the tests only, so that nothing
-    /// in the product can go around [`KerberosContext::first_token_signed`].
+    /// in the product can go around [`KerberosContext::first_token_held`].
     #[cfg(test)]
     pub fn first_token(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
         self.exchange_first_token(kdc, bindings)
     }
 
-    /// The first token as the account's clients make it: the identity's sign-in
-    /// lock is held for the whole exchange ([`guard::sign_in`]), so two clients of the same name
-    /// never send their AS-REQ at once. The second waits for the first (at most
-    /// [`SEND_DEADLINE`]; past that, nothing is sent), then reads the guard before sending — and
-    /// the first notes a refusal to the guard before letting go, so the second sees it.
-    pub fn first_token_signed(&mut self, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
-        let Some(_signing) = guard::sign_in(&self.name, SEND_DEADLINE) else {
-            return Err(KerberosFailure::Problem(KerberosProblem::NoKdc));
-        };
+    /// The identity's sign-in lock ([`guard::sign_in`]), waited for at most `wait`: two clients of
+    /// the same name never send their AS-REQ at once. [`KerberosFailure::Busy`] when the wait ran
+    /// out: nothing was sent, nothing is noted, and it is not "no controller".
+    pub fn sign_in(&self, wait: std::time::Duration) -> Result<Held, KerberosFailure> {
+        guard::sign_in(&self.name, wait).map(Held).ok_or(KerberosFailure::Busy)
+    }
+
+    /// The first token as the account's clients make it, the lock `held` for the whole exchange.
+    /// What another client noted while this one waited is read first (a password the realm
+    /// refused, controllers left unanswered) and nothing is sent then. What this exchange shows
+    /// — a refusal, no controller — is noted to the guard **before** the lock is let go, so the
+    /// next client of the identity sees it.
+    pub fn first_token_held(&mut self, held: Held, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
         if guard::refused(&self.name, &self.password) {
-            return Err(KerberosFailure::PasswordRefused);
+            return Err(KerberosFailure::AlreadyRefused);
+        }
+        if guard::unreachable_lately(&self.name) {
+            return Err(KerberosFailure::Unreachable);
         }
         let outcome = self.exchange_first_token(kdc, bindings);
-        if matches!(outcome, Err(KerberosFailure::PasswordRefused)) {
-            guard::refuse(&self.name, &self.password);
+        match outcome {
+            Err(KerberosFailure::PasswordRefused) => guard::refuse(&self.name, &self.password),
+            Err(KerberosFailure::Unreachable) => guard::unreachable(&self.name),
+            _ => {}
         }
+        drop(held);
         outcome
     }
 
@@ -225,7 +284,7 @@ mod tests {
     use picky_asn1::restricted_string::IA5String;
     use picky_asn1::wrapper::{Asn1SequenceOf, ExplicitContextTag0, ExplicitContextTag1, IntegerAsn1};
     use picky_krb::data_types::{KerberosStringAsn1, PrincipalName};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const HOST: &str = "mail.example.org";
 
@@ -245,9 +304,25 @@ mod tests {
     }
 
     fn context(kdc: &FakeKdc, password: &str) -> (KdcClient, KerberosContext) {
+        context_as("ana@EXAMPLE.ORG", kdc, password)
+    }
+
+    fn context_as(name: &str, kdc: &FakeKdc, password: &str) -> (KdcClient, KerberosContext) {
         let c = client(kdc);
-        let ctx = KerberosContext::new("ana@EXAMPLE.ORG", password, HOST, &c).expect("a context");
+        let ctx = KerberosContext::new(name, password, HOST, &c).expect("a context");
         (c, ctx)
+    }
+
+    /// The first token as the clients make it: the lock, then the exchange.
+    fn signed(ctx: &mut KerberosContext, c: &KdcClient) -> Result<Vec<u8>, KerberosFailure> {
+        let held = ctx.sign_in(Duration::from_secs(10))?;
+        ctx.first_token_held(held, c, None)
+    }
+
+    /// A client for a controller that is off: a port nothing listens on.
+    fn dead_client() -> KdcClient {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        KdcClient::new(vec![("127.0.0.1".to_string(), port)]).with_timeouts(Duration::from_millis(300), Duration::from_millis(300))
     }
 
     /// The fake EWS's check: `sspi`'s server side, with the service's key, accepts the token and
@@ -409,14 +484,15 @@ mod tests {
     }
 
     /// N3: two clients of the same identity, a wrong password, a slow KDC: the KDC sees the
-    /// AS-REQs of one sign-in only, and both fail with a refusal (the second never sends).
+    /// AS-REQs of one sign-in only, and the first is refused, the second reads that refusal and never sends.
     #[test]
     fn two_clients_of_one_identity_do_not_send_their_as_request_together() {
         let wrong = "a wrong password, fabricated for this test";
         let one = |password: &str| {
             let kdc = FakeKdc::start(KdcMode::Normal);
-            let (c, mut ctx) = context(&kdc, password);
-            let r = ctx.first_token_signed(&c, None);
+            let name = format!("n3-one-{}@EXAMPLE.ORG", password.len());
+            let (c, mut ctx) = context_as(&name, &kdc, password);
+            let r = signed(&mut ctx, &c);
             assert!(matches!(r, Err(KerberosFailure::PasswordRefused)), "{r:?}");
             kdc.as_requests()
         };
@@ -429,16 +505,88 @@ mod tests {
             .map(|_| {
                 std::thread::spawn(move || {
                     let c = KdcClient::new(vec![("127.0.0.1".to_string(), relay)]).with_timeouts(Duration::from_secs(3), Duration::from_secs(5));
-                    let mut ctx = KerberosContext::new("ana@EXAMPLE.ORG", wrong, HOST, &c).expect("a context");
-                    ctx.first_token_signed(&c, None)
+                    let mut ctx = KerberosContext::new("n3-two@EXAMPLE.ORG", wrong, HOST, &c).expect("a context");
+                    signed(&mut ctx, &c)
                 })
             })
             .collect();
-        for t in both {
-            let r = t.join().expect("no panic");
-            assert!(matches!(r, Err(KerberosFailure::PasswordRefused)), "{r:?}");
-        }
+        let results: Vec<_> = both.into_iter().map(|t| t.join().expect("no panic")).collect();
+        let sent = results.iter().filter(|r| matches!(r, Err(KerberosFailure::PasswordRefused))).count();
+        let known = results.iter().filter(|r| matches!(r, Err(KerberosFailure::AlreadyRefused))).count();
+        assert_eq!((sent, known), (1, 1), "one sign-in was refused, the other read the refusal: {results:?}");
         assert_eq!(kdc.as_requests(), alone, "the KDC saw one sign-in's requests, not two");
+    }
+
+    /// The lock alone, no refusal noted: the second client of an identity sends nothing while
+    /// the first holds it, and goes on once it is let go. (A behaviour that was already right.)
+    #[test]
+    fn the_lock_alone_keeps_the_second_client_from_sending() {
+        let name = "lock-alone@EXAMPLE.ORG";
+        let kdc = FakeKdc::start(KdcMode::Normal);
+        let (c, mut ctx) = context_as(name, &kdc, crate::fakes::fake_ews::PASSWORD_STR);
+        let held = hold_for_test(name).expect("the first holds it");
+        let second = std::thread::spawn(move || signed(&mut ctx, &c));
+        std::thread::sleep(Duration::from_millis(400));
+        assert_eq!(kdc.as_requests(), 0, "nothing sent while the first holds the lock");
+        drop(held);
+        let r = second.join().expect("no panic");
+        assert!(r.is_ok(), "{r:?}");
+        assert_eq!(kdc.as_requests(), 2);
+    }
+
+    /// M1: a wait that runs out is a passing condition, never "no controller" (which makes
+    /// Négocier fall back to NTLM), and nothing is noted to the guard.
+    #[test]
+    fn a_wait_that_runs_out_is_busy_and_notes_nothing() {
+        let name = "busy-1@EXAMPLE.ORG";
+        let kdc = FakeKdc::start(KdcMode::Normal);
+        let (c, mut ctx) = context_as(name, &kdc, crate::fakes::fake_ews::PASSWORD_STR);
+        let held = hold_for_test(name).expect("the first holds it");
+        let r = ctx.sign_in(Duration::from_millis(100)).map(|h| ctx.first_token_held(h, &c, None));
+        assert!(matches!(r, Err(KerberosFailure::Busy)), "{:?}", r.map(|_| ()));
+        assert_eq!(kdc.as_requests(), 0);
+        assert!(!guard::unreachable_lately(name) && !guard::refused(name, crate::fakes::fake_ews::PASSWORD_STR));
+        drop(held);
+    }
+
+    /// M2: the controller is off, a second client of the identity waits. The first notes the
+    /// controller as unreachable before letting go, and the second, once it has the lock, sends
+    /// nothing to any controller.
+    #[test]
+    fn a_controller_found_off_is_noted_before_the_lock_is_let_go() {
+        let name = "off-1@EXAMPLE.ORG";
+        let live = FakeKdc::start(KdcMode::Normal);
+        let (lc, mut second_ctx) = context_as(name, &live, crate::fakes::fake_ews::PASSWORD_STR);
+        let dead = dead_client();
+        let mut first_ctx = KerberosContext::new(name, crate::fakes::fake_ews::PASSWORD_STR, HOST, &dead).expect("a context");
+        let held = first_ctx.sign_in(Duration::from_secs(1)).expect("the first holds it");
+        let second = std::thread::spawn(move || signed(&mut second_ctx, &lc));
+        std::thread::sleep(Duration::from_millis(300));
+        let r = first_ctx.first_token_held(held, &dead, None);
+        assert_eq!(r, Err(KerberosFailure::Unreachable));
+        let r = second.join().expect("no panic");
+        assert_eq!(r, Err(KerberosFailure::Unreachable), "the second is left alone too");
+        assert_eq!(live.as_requests(), 0, "no controller was tried by the second");
+    }
+
+    /// B1: a refusal noted (here an NTLM one) while a client waited is read after the wait as
+    /// already known, not as a new refusal of the realm.
+    #[test]
+    fn a_refusal_noted_during_the_wait_is_already_known() {
+        let name = "known-1@EXAMPLE.ORG";
+        let pw = crate::fakes::fake_ews::PASSWORD_STR;
+        let kdc = FakeKdc::start(KdcMode::Normal);
+        let (c, mut ctx) = context_as(name, &kdc, pw);
+        let held = hold_for_test(name).expect("the first holds it");
+        let second = std::thread::spawn(move || signed(&mut ctx, &c));
+        std::thread::sleep(Duration::from_millis(300));
+        guard::refuse_ntlm(name, pw);
+        drop(held);
+        let r = second.join().expect("no panic");
+        assert_eq!(r, Err(KerberosFailure::AlreadyRefused));
+        assert_eq!(kdc.as_requests(), 0);
+        // It stays an NTLM refusal: it expires.
+        assert!(!guard::refused_at(name, pw, Instant::now() + guard::NTLM_REFUSAL_FOR + Duration::from_secs(60)));
     }
 
     #[test]
