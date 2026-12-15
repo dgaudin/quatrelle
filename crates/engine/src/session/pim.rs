@@ -313,29 +313,6 @@ impl Session {
 
     // ----- the calendar view -----
 
-    /// The local day (days since the epoch) the calendar shows.
-    pub fn cal_day(&self) -> i64 {
-        self.cal_day.unwrap_or_else(|| quatrelle_model::dates::today(&self.clock))
-    }
-
-    /// The local days on screen: a day, the working days or the whole week (Monday first), seven
-    /// days from the one shown, or the weeks of the month.
-    pub fn cal_days(&self) -> (i64, i64) {
-        let d = self.cal_day();
-        let monday = |x: i64| x - (x + 3).rem_euclid(7);
-        match self.cal_mode {
-            CalMode::Day | CalMode::Schedule => (d, d + 1),
-            CalMode::SevenDays => (d, d + 7),
-            CalMode::WorkWeek => (monday(d), monday(d) + 5),
-            CalMode::Week => (monday(d), monday(d) + 7),
-            CalMode::Month => {
-                let (y, m, _) = civil_from_days(d);
-                let first = monday(days_from_civil(y, m, 1));
-                (first, first + 42)
-            }
-        }
-    }
-
     /// Show the calendar arranged so (Day… Schedule view), kept in the settings for next time.
     pub fn set_cal_mode(&mut self, mode: CalMode) {
         self.cal_mode = mode;

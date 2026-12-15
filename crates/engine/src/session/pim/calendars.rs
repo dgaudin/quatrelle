@@ -15,6 +15,7 @@ use super::*;
 mod copying;
 mod found_groups;
 mod saved_group;
+mod shown_days;
 mod sharing;
 mod talk;
 mod way;
