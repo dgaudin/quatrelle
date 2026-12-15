@@ -13,6 +13,10 @@ use super::worker::{CATCH_UP, MAX_POLLS, Msg, Poll, Worker, short};
 use super::{Ask, Page};
 use crate::worker::connect::fenced;
 
+mod settling;
+
+pub(super) use settling::Unsettled;
+
 impl Worker {
     // ---- the messages ----
 
@@ -40,6 +44,7 @@ impl Worker {
     /// goes on from the highest id the server gave, the messages not shown (a reaction) included.
     pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
         let (reached, changed) = (page.reached, page.changed.into_iter().map(|(_, m)| m).collect::<Vec<_>>());
+        self.note_unsettled(token, &page.unsettled);
         let kept = self.keep_shown(token, page.messages, page.given);
         self.keep_changes(token, &changed);
         if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.newest < reached) {
@@ -122,6 +127,10 @@ impl Worker {
                     }
                 } else {
                     let kept = self.keep(&token, page);
+                    if let Some(o) = self.open.as_mut() {
+                        // This page is the server's newest: no need to read it again.
+                        o.repaired = true;
+                    }
                     let more_before = self.rooms.get(&token).is_some_and(|r| r.more_before);
                     self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages: kept, older: false, more_before });
                     if let Some(o) = self.open.as_mut() {
@@ -246,3 +255,6 @@ impl Worker {
         }
     }
 }
+
+#[cfg(test)]
+mod settling_tests;

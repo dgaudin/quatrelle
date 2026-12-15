@@ -185,6 +185,8 @@ pub(super) struct OpenRoom {
     pub(super) loaded: bool,
     /// The server keeps its messages from the user for now (412): not waited on.
     pub(super) lobby: bool,
+    /// Its newest page was read once more and the copy's older versions replaced.
+    pub(super) repaired: bool,
 }
 
 /// The wait in flight.
@@ -235,6 +237,8 @@ pub(crate) struct Worker {
     pub(super) notes: Noting,
     /// What is watched of the open room's participants.
     pub(super) watch: Watch,
+    /// Messages the server worded for the reader that may read differently later.
+    pub(super) unsettled: Vec<super::reading::Unsettled>,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -287,6 +291,7 @@ impl Worker {
             again: false,
             notes,
             watch: Watch::default(),
+            unsettled: Vec::new(),
         };
         Ok((w, opened))
     }
@@ -384,10 +389,16 @@ impl Worker {
             self.open_room();
         }
         if !self.blocked() {
+            self.repair_open();
+        }
+        if !self.blocked() {
             self.history();
         }
         if !self.blocked() {
             self.catch_up();
+        }
+        if !self.blocked() {
+            self.settling();
         }
         if !self.blocked() {
             self.start_poll();
@@ -422,6 +433,9 @@ impl Worker {
         }
         if self.watched().is_some() {
             due = due.min(self.watch.people_due);
+        }
+        if let Some(settle) = self.settle_due() {
+            due = due.min(settle);
         }
         due = due.max(self.blocked_until);
         due.saturating_sub(now).clamp(MIN_WAKE, self.d.timing.idle)
@@ -556,7 +570,7 @@ impl Worker {
         if self.open.as_ref().is_some_and(|o| o.token == token) {
             return;
         }
-        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false });
+        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false, repaired: false });
         self.poll = None;
         self.poll_next = self.now();
         // Another room's participants are read at once, and told again.
@@ -668,6 +682,7 @@ impl Worker {
         }
         self.pending_read.remove(token);
         self.dirty.remove(token);
+        self.unsettled.retain(|u| !u.is_in(token));
         self.older.retain(|(t, _)| t != token);
         if self.open.as_ref().is_some_and(|o| o.token == token) {
             self.open = None;

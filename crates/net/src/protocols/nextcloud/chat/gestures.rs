@@ -153,7 +153,14 @@ impl Nextcloud {
             return Ok(Page::default());
         }
         let read = read_of(&r.body, token)?;
-        Ok(Page { messages: read.messages, changed: read.changed, reached: read.reached, given: read.given, ..Page::default() })
+        Ok(Page {
+            messages: read.messages,
+            changed: read.changed,
+            unsettled: read.unsettled,
+            reached: read.reached,
+            given: read.given,
+            ..Page::default()
+        })
     }
 
     /// Who reacted to message `id`, with what; at most [`MAX_REACTORS`] names.

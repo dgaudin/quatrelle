@@ -52,6 +52,9 @@ pub struct Page {
     /// as they are now, each with the number of the system message that says it: one per id, the
     /// highest system message wins. They are not messages of the page.
     pub changed: Vec<(i64, ChatMessage)>,
+    /// The messages of the page whose text the server worded for the reader at the time
+    /// (`{actor} …`, not a system message): worded again later, they may read differently.
+    pub unsettled: Vec<i64>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
     pub lobby: bool,
 }
@@ -92,7 +95,15 @@ impl Nextcloud {
             _ => {
                 let last_given = r.header("X-Chat-Last-Given").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0);
                 let read = read_of(&r.body, token)?;
-                Ok(Page { messages: read.messages, changed: read.changed, last_given, reached: read.reached, given: read.given, ..Page::default() })
+                Ok(Page {
+                    messages: read.messages,
+                    changed: read.changed,
+                    unsettled: read.unsettled,
+                    last_given,
+                    reached: read.reached,
+                    given: read.given,
+                    ..Page::default()
+                })
             }
         }
     }
@@ -203,6 +214,7 @@ const HIDDEN: [&str; 1] = ["poll_voted"];
 pub(super) struct Read {
     pub(super) messages: Vec<ChatMessage>,
     pub(super) changed: Vec<(i64, ChatMessage)>,
+    pub(super) unsettled: Vec<i64>,
     pub(super) reached: i64,
     pub(super) given: usize,
 }
@@ -212,7 +224,7 @@ pub(super) struct Read {
 pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
-        return Ok(Read { messages: Vec::new(), changed: Vec::new(), reached: 0, given: 0 });
+        return Ok(Read { messages: Vec::new(), changed: Vec::new(), unsettled: Vec::new(), reached: 0, given: 0 });
     }
     let mut read: Vec<(ChatMessage, Option<ChatMessage>, bool)> = data
         .as_array()
@@ -228,6 +240,17 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
         })
         .unwrap_or_default();
     read.sort_by_key(|(m, ..)| m.id.parse::<i64>().unwrap_or(0));
+    let mut unsettled: Vec<i64> = data
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_READ)
+        .filter(|m| worded_for_reader(m))
+        .map(|m| int(m.get("id")))
+        .filter(|id| *id > 0)
+        .collect();
+    unsettled.sort_unstable();
+    unsettled.dedup();
     let reached = read.last().and_then(|(m, ..)| m.id.parse::<i64>().ok()).unwrap_or(0);
     let given = read.len();
     let mut latest = std::collections::BTreeMap::new();
@@ -235,7 +258,19 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
         merge_changes(&mut latest, vec![(at, change)]);
     }
     let messages = read.into_iter().filter(|(.., hidden)| !hidden).map(|(m, ..)| m).collect();
-    Ok(Read { messages, changed: latest.into_values().collect(), reached, given })
+    Ok(Read { messages, changed: latest.into_values().collect(), unsettled, reached, given })
+}
+
+/// The marker Talk leaves in a text it words for the reader at the time it is read.
+const ACTOR_MARKER: &str = "{actor}";
+
+/// Whether a message's text was worded by the server for its reader: not a system message, not
+/// deleted, and the text names the `{actor}`. What it says can change (a file shared a moment
+/// ago may not be visible to this account yet), so it is read again later.
+pub(super) fn worded_for_reader(v: &Value) -> bool {
+    text(v.get("systemMessage")).is_empty()
+        && !matches!(text(v.get("messageType")), "system" | "comment_deleted")
+        && text(v.get("message")).contains(ACTOR_MARKER)
 }
 
 /// One message of room `token`; `None` without a number or for a token out of Talk's pattern.
