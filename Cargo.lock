@@ -6117,6 +6117,8 @@ dependencies = [
  "tikv-jemallocator",
  "tray-icon",
  "uds_windows",
+ "wayland-client",
+ "wayland-protocols",
  "windows-registry",
  "winit",
  "winresource",
