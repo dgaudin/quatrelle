@@ -3838,5 +3838,5 @@ kind	Home	Domicile
 	Save people as PDF	Enregistrer les contacts en PDF
 	Save task as PDF	Enregistrer la tâche en PDF
 	Save tasks as PDF	Enregistrer les tâches en PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	Sur Microsoft To Do, la liste est supprimée aussitôt, avec ses tâches.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	Sur Microsoft To Do, la liste est supprimée à la prochaine synchronisation, avec ses tâches.
 	This task will be deleted here and on Microsoft To Do.	Cette tâche sera supprimée ici et sur Microsoft To Do.

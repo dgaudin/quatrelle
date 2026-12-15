@@ -22,10 +22,10 @@ fn exchange(name: &str) -> (Session, String) {
         .to_string();
     s.take_jobs();
     let p = s.pim_mut(&id);
-    p.task_lists = vec![TaskListInfo { id: "ews:tasks:F1".into(), name: "Errands".into(), state: "s1".into() }];
+    p.task_lists = vec![TaskListInfo { id: "ews:tasks:F1".into(), name: "Errands".into(), state: "s1".into(), ..Default::default() }];
     for (list, uid, subject) in [("", "task:T1", "Call the bank"), ("ews:tasks:F1", "task:T2", "Buy stamps")] {
         let task = Task { uid: uid.into(), subject: subject.into(), ..Default::default() };
-        p.tasks.push(StoredTask { href: uid.into(), etag: "k".into(), list: list.into(), task, dirty: false });
+        p.tasks.push(StoredTask { href: uid.into(), etag: "k".into(), list: list.into(), task, dirty: false, ..Default::default() });
     }
     s.mail_stamp = s.mail_stamp.wrapping_add(1); // as the sync that read them does
     (s, id)
@@ -102,8 +102,8 @@ fn task_lists_on_exchange_wait_for_the_next_sync() {
     assert_eq!(s.pim[&id].task_list_changes.len(), 2, "the last name given is the one sent");
     // A sync that made Garden and still lists Errands under its old name.
     let listed = vec![
-        TaskListInfo { id: "ews:tasks:F1".into(), name: "Errands".into(), state: "s2".into() },
-        TaskListInfo { id: "ews:tasks:F9".into(), name: "Garden".into(), state: String::new() },
+        TaskListInfo { id: "ews:tasks:F1".into(), name: "Errands".into(), state: "s2".into(), ..Default::default() },
+        TaskListInfo { id: "ews:tasks:F9".into(), name: "Garden".into(), ..Default::default() },
     ];
     let server = s.pim[&id].tasks.clone();
     let sync = DavSync {

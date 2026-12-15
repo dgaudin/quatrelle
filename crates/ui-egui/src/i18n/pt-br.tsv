@@ -3837,5 +3837,5 @@ kind	Home	Residencial
 	Save people as PDF	Salvar pessoas como PDF
 	Save task as PDF	Salvar tarefa como PDF
 	Save tasks as PDF	Salvar tarefas como PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	No Microsoft To Do a lista é excluída na hora, com as tarefas dela.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	No Microsoft To Do a lista é excluída na próxima sincronização, com as tarefas dela.
 	This task will be deleted here and on Microsoft To Do.	Esta tarefa será excluída aqui e no Microsoft To Do.

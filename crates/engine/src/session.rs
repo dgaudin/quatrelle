@@ -352,6 +352,9 @@ pub struct Session {
     /// The last reason each account's server gave for refusing its rules that was told this
     /// session: the same one isn't told again on every try.
     rules_refused_told: HashMap<String, String>,
+    /// The DAV (calendar/contacts/tasks) sync errors already told this session, per account:
+    /// the same error isn't noticed again on every sync.
+    dav_errors_said: HashMap<String, HashSet<String>>,
     /// The accounts (from, to) between which a rule couldn't move mail, told this session: a
     /// rule that can't, on every message it matches, isn't told again each time.
     rules_across_told: HashSet<(String, String)>,

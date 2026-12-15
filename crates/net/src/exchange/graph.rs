@@ -45,7 +45,7 @@ const BUSY_WAIT_CAP: u64 = 20;
 /// it the listing's own fields are used.
 const FEW: usize = 20;
 /// Pages followed for one listing.
-const MAX_PAGES: usize = 200;
+pub(crate) const MAX_PAGES: usize = 200;
 /// Folders listed at most.
 const MAX_FOLDERS: usize = 5000;
 const FOLDER_FIELDS: &str = "id,displayName,parentFolderId,childFolderCount,totalItemCount,unreadItemCount";
@@ -700,6 +700,7 @@ mod between;
 mod filing;
 mod recoverable;
 mod requests;
+pub(crate) use requests::gone_on_404;
 mod rules;
 mod sync;
 mod text_first;

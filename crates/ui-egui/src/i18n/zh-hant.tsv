@@ -3849,5 +3849,5 @@ kind	Home	住家
 	Save people as PDF	將連絡人清單另存為 PDF
 	Save task as PDF	將任務另存為 PDF
 	Save tasks as PDF	將任務清單另存為 PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	在 Microsoft To Do 中，清單會連同其中的工作一起立即刪除。
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	在 Microsoft To Do 中，清單會在下次同步時連同其中的工作一起刪除。
 	This task will be deleted here and on Microsoft To Do.	這項工作將在這裡和 Microsoft To Do 中被刪除。

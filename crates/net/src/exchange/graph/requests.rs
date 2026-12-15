@@ -243,7 +243,7 @@ pub(crate) fn backoff_secs(hint: Option<&str>, round: u32) -> u64 {
 }
 
 /// An answer about one item (or calendar) whose HTTP 404 says it isn't on the server: `Gone`.
-fn gone_on_404(r: Result<Value>) -> Result<Value> {
+pub(crate) fn gone_on_404(r: Result<Value>) -> Result<Value> {
     match r {
         Err(NetError::No(why)) if why.starts_with("HTTP 404") => Err(NetError::Gone(why)),
         r => r,

@@ -557,6 +557,8 @@ mod reading;
 mod reminders;
 pub mod scheduling;
 mod tasks;
+#[doc(hidden)]
+pub use tasks::{list_of_fuzz, moment_fuzz, recurrence_keeps_fuzz, task_of_fuzz};
 
 pub use files::attachment;
 
@@ -821,7 +823,7 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
             lists
                 .iter()
                 .filter(|l| !l.id.is_empty())
-                .map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new() })
+                .map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new(), foreign: l.foreign })
                 .collect(),
         );
     }

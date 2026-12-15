@@ -778,7 +778,7 @@ impl Data {
                 let lists: Vec<Value> = self
                     .task_lists
                     .iter()
-                    .map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": true, "wellknownListName": known(id)}))
+                    .map(|(id, name)| json!({"id": id, "displayName": name, "isOwner": !self.not_owned.iter().any(|o| o == id), "wellknownListName": known(id)}))
                     .collect();
                 self.page(lists, path, query, base)
             }

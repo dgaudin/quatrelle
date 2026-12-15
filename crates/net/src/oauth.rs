@@ -147,7 +147,7 @@ const GRAPH_SCOPE: &str = "https://graph.microsoft.com/Mail.ReadWrite https://gr
 const TASKS_PERMISSION: &str = "https://graph.microsoft.com/Tasks.ReadWrite";
 
 /// `p` without Microsoft To Do's permission, when it asks for it (`None` when it doesn't).
-fn without_to_do(p: &Provider) -> Option<Provider> {
+pub(crate) fn without_to_do(p: &Provider) -> Option<Provider> {
     p.scope
         .split(' ')
         .any(|s| s == TASKS_PERMISSION)
@@ -361,13 +361,32 @@ impl Tokens {
 /// again without To Do: the mail, calendars and contacts go on, and its tasks are said to wait
 /// for a sign-in. A refresh token refused that way too is refused as it was.
 pub fn refresh(p: &Provider, refresh_token: &str) -> Result<Tokens> {
+    refresh_with_note(p, refresh_token).0
+}
+
+/// [`refresh`], and whether it had to ask again without Microsoft To Do's permission: the worker
+/// then keeps asking without it (until the next sign-in), so the account's mail doesn't stop on
+/// a permission its organisation won't give.
+pub fn refresh_with_note(p: &Provider, refresh_token: &str) -> (Result<Tokens>, bool) {
     let fields = || vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.to_string())];
     match (token_request(p, fields(), ""), without_to_do(p)) {
         (Err(NetError::Auth(why)), Some(before)) => {
-            token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e })
+            let again = token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e });
+            (again, true)
         }
-        (r, _) => r,
+        (r, _) => (r, false),
     }
+}
+
+/// Whether a sign-in refusal's words are about consent: the organisation has to approve the app
+/// (Microsoft's AADSTS 65001, 65002, 70011, 90094) or the sign-in needs an interaction Quatrelle
+/// can't do (OAuth2's `consent_required`, `interaction_required`, `invalid_scope`). A plain
+/// `access_denied` — the person chose not to sign in — isn't one: asking again at once wouldn't
+/// change the answer.
+fn consent_refused(why: &str) -> bool {
+    ["AADSTS65001", "AADSTS65002", "AADSTS70011", "AADSTS90094", "consent_required", "interaction_required", "invalid_scope"]
+        .iter()
+        .any(|c| why.contains(c))
 }
 
 /// The query parameters of a request target (`/?code=…&state=…`).
@@ -410,23 +429,26 @@ pub(crate) fn unpct(s: &str) -> String {
 /// Run the browser sign-in: `open` shows the provider's page (the system browser), the
 /// redirect comes back to a listener on 127.0.0.1, and the code becomes tokens.
 ///
-/// A sign-in refused with Microsoft To Do's permission is asked again at once without it
-/// (an organisation that approved Quatrelle before To Do was asked for, and lets no one else
-/// approve an app, showed **Need admin approval** to every new sign-in, and the mail waited on
-/// an administrator). Its tasks then wait for the permission, as a sign-in from before To Do
-/// does. The second asking uses a scope without the permission, so it's asked once, never in a
-/// loop; refused again, it's refused as before. A provider that asks for no To Do (any other
+/// A sign-in refused for lack of consent — the organisation has to approve the app, or the
+/// sign-in needs an interaction Quatrelle can't do ([`consent_refused`]) — is asked again at
+/// once without Microsoft To Do's permission (an organisation that approved Quatrelle before To
+/// Do was asked for, and lets no one else approve an app, showed **Need admin approval** to
+/// every new sign-in, and the mail waited on an administrator). Its tasks then wait for the
+/// permission, as a sign-in from before To Do does. Any other refusal (a plain `access_denied`,
+/// the person choosing not to sign in) opens one page only: asking again wouldn't change the
+/// answer. The second asking uses a scope without the permission, so it's asked once, never in
+/// a loop; refused again, it's refused as before. A provider that asks for no To Do (any other
 /// one, a generic OIDC sign-in included) is asked once.
 pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>, timeout: Duration) -> Result<Tokens> {
     let without = without_to_do(p);
     match authorize_on(p, 0, login_hint, None, open, timeout) {
         Ok(t) => Ok(t),
         Err(NetError::Auth(why)) => match without {
-            Some(before) => match authorize_on(&before, 0, login_hint, None, open, timeout) {
+            Some(before) if consent_refused(&why) => match authorize_on(&before, 0, login_hint, None, open, timeout) {
                 Ok(t) => Ok(t),
                 Err(e) => Err(if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e }),
             },
-            None => Err(NetError::Auth(why)),
+            _ => Err(NetError::Auth(why)),
         },
         Err(e) => Err(e),
     }

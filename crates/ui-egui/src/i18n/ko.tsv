@@ -3837,5 +3837,5 @@ kind	Home	집
 	Save people as PDF	사람 목록을 PDF로 저장
 	Save task as PDF	작업을 PDF로 저장
 	Save tasks as PDF	작업 목록을 PDF로 저장
-	On Microsoft To Do the list is deleted at once, with its tasks.	Microsoft To Do에서 목록이 작업과 함께 즉시 삭제됩니다.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	Microsoft To Do에서 목록은 다음 동기화 시 작업과 함께 삭제됩니다.
 	This task will be deleted here and on Microsoft To Do.	이 작업은 여기와 Microsoft To Do에서 삭제됩니다.

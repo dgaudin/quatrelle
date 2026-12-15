@@ -143,3 +143,44 @@ fn a_renewed_token_refused_after_signing_in_is_renewed_again() {
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Like [`token_service`], but the provider's scope asks for Microsoft To Do, as Graph's does.
+fn graph_token_service(id: &str, answers: &[Option<&str>]) -> std::thread::JoinHandle<Vec<String>> {
+    let requests = token_service(id, answers);
+    crate::oauth::TEST_PROVIDERS.lock().unwrap().last_mut().unwrap().scope =
+        "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Tasks.ReadWrite offline_access".into();
+    requests
+}
+
+/// After a refresh fell back to without Microsoft To Do's permission, the next renewals ask
+/// without it at once: no request with the permission refused again at every renewal — until the
+/// next sign-in.
+#[test]
+fn a_refresh_that_fell_back_without_to_do_keeps_asking_without_it() {
+    let tasks = crate::http::pct("https://graph.microsoft.com/Tasks.ReadWrite");
+    // The full scope refused once (no consent), then tokens.
+    let token_requests = graph_token_service("test-graph-no-tasks", &[None, Some("t2"), Some("t3")]);
+    let mut d = Data { token: Some("t2".into()), ..Default::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.deliver(&inbox, &mail("One", "m1"), true, "2024-05-06T09:00:00Z");
+    let server = serve(d);
+    let store = crate::fake::tests_store("graph-no-tasks");
+    let mut pool = started("test-graph-no-tasks", &server, &store);
+
+    // t2 refused by the server: renewed, without To Do at once.
+    {
+        let mut d = server.data.lock().unwrap();
+        d.token = Some("t3".into());
+        d.deliver(&inbox, &mail("Two", "m2"), false, "2024-05-06T10:00:00Z");
+    }
+    pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
+    until(&pool, "the Inbox synced with the renewed token", |e| {
+        asked(e) || matches!(e, Event::FolderChanged { folder, .. } | Event::FolderSynced { folder, .. } if folder == "INBOX")
+    });
+    let seen = token_requests.join().unwrap();
+    assert_eq!(seen.len(), 3, "the full scope asked once, then without To Do: {seen:?}");
+    assert!(seen[0].contains(&tasks), "the first renewal asks with To Do: {}", seen[0]);
+    assert!(!seen[1].contains(&tasks) && !seen[2].contains(&tasks), "the later ones go without it at once: {seen:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(store.root());
+}

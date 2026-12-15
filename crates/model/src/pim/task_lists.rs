@@ -51,6 +51,10 @@ pub struct TaskListInfo {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub state: String,
+    /// Someone else's (a Microsoft To Do list shared with the account, not owned by it): shown,
+    /// never renamed or deleted from here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub foreign: bool,
 }
 
 /// A change to an account's task lists made here, done on its server by the next sync, which

@@ -3837,5 +3837,5 @@ kind	Home	Casa
 	Save people as PDF	Salva persone come PDF
 	Save task as PDF	Salva attività come PDF
 	Save tasks as PDF	Salva attività come PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	In Microsoft To Do l'elenco viene eliminato subito, con le sue attività.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	In Microsoft To Do l'elenco viene eliminato alla prossima sincronizzazione, con le sue attività.
 	This task will be deleted here and on Microsoft To Do.	Questa attività verrà eliminata qui e in Microsoft To Do.

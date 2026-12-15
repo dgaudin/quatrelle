@@ -754,7 +754,15 @@ impl Auth {
             crate::oauth::provider_for_account(acc)
                 .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
         };
-        let t = crate::oauth::refresh(&p, &self.secret)?;
+        // The last refresh had to go without Microsoft To Do's permission: keep asking
+        // without it (until the next sign-in), so the account's mail doesn't stop on a
+        // permission its organisation won't give.
+        let p = if self.without_tasks { crate::oauth::without_to_do(&p).unwrap_or(p) } else { p };
+        let (t, fell_back) = crate::oauth::refresh_with_note(&p, &self.secret);
+        let t = t?;
+        if fell_back {
+            self.without_tasks = true;
+        }
         // A refresh answer that carries an ID token is re-checked without a nonce: an address
         // other than the account's means the sign-in changed hands — sign in again.
         if id == "oidc"

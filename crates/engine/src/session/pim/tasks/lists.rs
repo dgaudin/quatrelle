@@ -22,8 +22,10 @@ pub enum TaskListServer {
     Here,
     /// On-premises Exchange (EWS): folders of tasks under its Tasks.
     Exchange,
-    /// Microsoft To Do, through Microsoft Graph: To Do's lists, once they were read (the account
-    /// allowed `Tasks.ReadWrite`); before, its tasks stay on this computer.
+    /// Microsoft To Do, through Microsoft Graph: To Do's lists, once its To Do was read — the
+    /// signal is `Pim::todo_read`, not how many lists were read, as an account whose To Do keeps
+    /// only its default list syncs its tasks all the same (the sign-in allowed
+    /// `Tasks.ReadWrite`); before, its tasks stay on this computer.
     Graph,
 }
 
@@ -92,10 +94,11 @@ impl Session {
         if !a.is_local() && a.config.ews.is_some() {
             return Some(TaskListServer::Exchange);
         }
-        // A Microsoft 365 account's lists are on Microsoft To Do once its lists were read
-        // (the sign-in allowed `Tasks.ReadWrite`); until then its tasks stay on this computer.
+        // A Microsoft 365 account's lists are on Microsoft To Do once its To Do was read —
+        // even when it keeps only its default list, whose tasks then sync (the sign-in allowed
+        // `Tasks.ReadWrite`); until then its tasks stay on this computer.
         if a.config.graph.is_some() {
-            let read = self.pim.get(account).is_some_and(|p| p.task_lists.iter().any(|l| quatrelle_model::pim::todo_task_list(&l.id).is_some()));
+            let read = self.pim.get(account).is_some_and(|p| p.todo_read);
             return Some(if read { TaskListServer::Graph } else { TaskListServer::Here });
         }
         Some(TaskListServer::Here)
@@ -135,6 +138,11 @@ impl Session {
         }
         let account = list.account.ok_or(TaskListRefusal::Unknown)?;
         let own = list.list.ok_or(TaskListRefusal::Main)?;
+        // A list the account doesn't own (shared with it on Microsoft To Do): read here, never
+        // renamed or deleted from here.
+        if self.pim.get(&account).is_some_and(|p| p.task_lists.iter().any(|l| l.id == own && l.foreign)) {
+            return Err(TaskListRefusal::Colleague);
+        }
         let server = self.task_list_server(&account).ok_or(TaskListRefusal::NoAccount)?;
         let waiting = self.pim.get(&account).map_or(0, |p| p.task_list_changes.len());
         // A list of another kind than the account's (one kept here) is changed here, as it lives
@@ -160,7 +168,7 @@ impl Session {
         if server == TaskListServer::Here {
             let own = format!("{LOCAL_TASK_LIST}{}", self.new_uid());
             let p = self.pim_mut(account);
-            p.task_lists.push(TaskListInfo { id: own.clone(), name: name.clone(), state: String::new() });
+            p.task_lists.push(TaskListInfo { id: own.clone(), name: name.clone(), state: String::new(), foreign: false });
             self.task_lists_changed();
             self.after_pim_change(account, false);
             return Ok(serde_json::json!({"account": account, "list": todo::list_id(account, &own), "name": name}));
@@ -234,6 +242,19 @@ impl Session {
 /// made here in a list no longer kept goes to the account's own list (nothing typed here is
 /// lost); one the server had goes with its list, as the server deleted it.
 pub(super) fn after_sync(p: &mut Pim, sync: &DavSync) {
+    // A Microsoft To Do account's To Do was read (the lists, or the tasks — an account whose To Do
+    // keeps only its default list reads tasks and no other list, and syncs all the same): from
+    // now on its tasks go to To Do. On that first read, the tasks kept here and never sent go
+    // once (they were waiting for the account's To Do to be allowed).
+    if p.caldav_home.as_deref() == Some("graph")
+        && (sync.task_lists.is_some() || sync.tasks.is_some())
+        && !p.todo_read
+    {
+        p.todo_read = true;
+        for t in p.tasks.iter_mut().filter(|t| t.href.is_empty()) {
+            t.dirty = true;
+        }
+    }
     p.task_list_changes.retain(|c| !sync.task_list_changes_done.contains(c));
     if let Some(listed) = &sync.task_lists {
         let mut lists: Vec<TaskListInfo> = listed.iter().take(MAX_TASK_LISTS).cloned().collect();

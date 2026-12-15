@@ -3843,5 +3843,5 @@ kind	Home	المنزل
 	Save people as PDF	حفظ الأشخاص كملف PDF
 	Save task as PDF	حفظ المهمة كملف PDF
 	Save tasks as PDF	حفظ المهام كملف PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	في Microsoft To Do، تُحذف القائمة فورًا مع مهامها.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	في Microsoft To Do، تُحذف القائمة عند المزامنة التالية، مع مهامها.
 	This task will be deleted here and on Microsoft To Do.	ستُحذف هذه المهمة هنا وفي Microsoft To Do.

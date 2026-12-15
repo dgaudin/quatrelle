@@ -104,6 +104,7 @@ impl Session {
             policy: Default::default(),
             followed_public: HashMap::new(),
             rules_refused_told: HashMap::new(),
+            dav_errors_said: HashMap::new(),
             rules_across_told: HashSet::new(),
             outlook_rules_copy: HashSet::new(),
             refused_once: HashSet::new(),

@@ -3835,5 +3835,5 @@ kind	Home	בית
 	Save people as PDF	שמור אנשים כ-PDF
 	Save task as PDF	שמור משימה כ-PDF
 	Save tasks as PDF	שמור משימות כ-PDF
-	On Microsoft To Do the list is deleted at once, with its tasks.	ב-Microsoft To Do הרשימה נמחקת מיד, עם המשימות שבה.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	ב-Microsoft To Do הרשימה נמחקת בסנכרון הבא, עם המשימות שבה.
 	This task will be deleted here and on Microsoft To Do.	משימה זו תימחק כאן וב-Microsoft To Do.

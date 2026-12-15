@@ -4,13 +4,14 @@
 //! listing's `@odata.nextLink` (followed only on the same server), a message's headers and marks,
 //! a calendar event with its recurrence (written back and read again), a contact, calendars and
 //! `calendarGroups`, and MailTips. Every id, name, list and count stays within its cap; a
-//! recurrence Graph can't say is `None`, never half an event.
+//! recurrence Graph can't say is `None`, never half an event; a To Do list and task, a moment in
+//! its zone, a repeat rule kept by its converted form.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::MessageKey;
 use quatrelle_net::graph;
-use quatrelle_net::graph_pim::{card_of, event_json, event_of, mailtips::mail_tips_read, recurrence_of, rrule_of};
+use quatrelle_net::graph_pim::{card_of, event_json, event_of, list_of_fuzz, mailtips::mail_tips_read, moment_fuzz, recurrence_keeps_fuzz, recurrence_of, rrule_of, task_of_fuzz};
 use serde_json::{json, Value};
 
 /// The Graph endpoint the answers are for.
@@ -72,6 +73,12 @@ fuzz_target!(|data: &[u8]| {
     }
     // A contact as a card.
     let _ = card_of(&v);
+    // A Microsoft To Do list and task as Graph gives them, a moment in its zone, and a repeat
+    // rule kept or not by its converted form.
+    list_of_fuzz(data);
+    task_of_fuzz(data);
+    moment_fuzz(data);
+    recurrence_keeps_fuzz(data);
     // MailTips, each for an address and within their texts.
     let tips = mail_tips_read(&v);
     assert!(tips.len() <= quatrelle_model::scheduling::MAX_MAIL_TIPS);

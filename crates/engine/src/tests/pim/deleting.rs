@@ -104,7 +104,7 @@ fn made(kind: Kind, saved: &Pim) -> (Items, Items) {
         made.tasks.push(StoredTask { href: href.clone(), etag: etag.clone(), dirty: false, ..t.clone() });
         let mut copy = t.task.clone();
         copy.uid.clone_from(&href);
-        read.tasks.push(StoredTask { href: href.clone(), etag: etag.clone(), task: copy, dirty: false, list: t.list.clone() });
+        read.tasks.push(StoredTask { href: href.clone(), etag: etag.clone(), task: copy, dirty: false, list: t.list.clone(), ..Default::default() });
     }
     for n in saved.notes.iter().filter(|n| n.dirty && n.href.is_empty()) {
         made.notes.push(StoredNote { href: href.clone(), etag: etag.clone(), dirty: false, ..n.clone() });

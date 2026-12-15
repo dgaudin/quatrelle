@@ -147,18 +147,21 @@ pub(crate) struct Auth {
     /// kept in memory only (nothing is written): the provider is rebuilt from it for each
     /// refresh.
     discovery: Option<crate::oauth::oidc::Discovery>,
+    /// The last refresh had to go without Microsoft To Do's permission (its organisation won't
+    /// give it): keep asking without it until the next sign-in, so the account's mail goes on.
+    without_tasks: bool,
 }
 
 impl Auth {
     pub(crate) fn shared(secret: impl Into<String>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None }))
+        Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None, without_tasks: false }))
     }
 
     /// A sign-in holding this refresh token and this access token already (one that ran out
     /// overnight), for tests.
     #[cfg(test)]
     pub(crate) fn held(secret: &str, access: Option<crate::oauth::Tokens>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: secret.into(), access, discovery: None }))
+        Arc::new(Mutex::new(Auth { secret: secret.into(), access, discovery: None, without_tasks: false }))
     }
 }
 

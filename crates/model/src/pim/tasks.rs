@@ -202,6 +202,11 @@ pub struct StoredTask {
     pub task: Task,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dirty: bool,
+    /// A read cut something (a note, the categories, a subject past its bound) or couldn't read
+    /// the repeat rule: its `body`, `categories` and `recurrence` are then never sent back, so the
+    /// server's longer copy isn't cut by a write.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial: bool,
 }
 
 /// Where a task falls in Outlook's To-Do List, grouped by its due date (weeks from Monday).

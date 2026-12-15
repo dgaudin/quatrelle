@@ -585,42 +585,53 @@ fn a_sign_in_from_before_to_do_still_refreshes() {
     assert!(seen[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", seen[1]);
 }
 
-/// A Graph sign-in refused with To Do's permission (an organisation that approved Quatrelle
-/// before it and lets no one else approve it) is asked again without it, and signs in; refused
-/// again, it's refused. A sign-in that asks for no To Do is asked once — never in a loop.
+/// A Graph sign-in refused for lack of consent — an organisation that approved Quatrelle before
+/// To Do was asked for and lets no one else approve it (AADSTS 65001) — is asked again without
+/// To Do's permission, and signs in. A refusal that isn't about consent (a plain `access_denied`,
+/// the person choosing not to sign in) opens one page only: asking again wouldn't change the
+/// answer. A sign-in that asks for no To Do is asked once — never in a loop.
 #[test]
 fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
     let json = |body: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes();
     let (base, seen) = crate::http::tests::serve(vec![json(r#"{"access_token":"mail-only","refresh_token":"r1","expires_in":3600}"#)]);
     let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
     let tasks = crate::http::pct(TASKS_PERMISSION);
-    // The "browser": refused while To Do is asked for (or always), signed in otherwise.
-    fn browser(opened: &mut Vec<String>, always: bool) -> impl FnMut(&str) -> std::result::Result<(), String> + '_ {
+    // The "browser": refused while To Do is asked for (or always), signed in otherwise. The
+    // refusal's answer is `refusal`.
+    fn browser<'a>(opened: &'a mut Vec<String>, always: bool, refusal: &'static str) -> impl FnMut(&str) -> std::result::Result<(), String> + 'a {
         move |url: &str| {
             opened.push(url.to_string());
             let params = query_params(url);
             let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
             let (redirect, state) = (get("redirect_uri"), get("state"));
             let refused = always || url.contains(&crate::http::pct(TASKS_PERMISSION));
-            let answer = if refused { "error=access_denied" } else { "code=the-code" };
+            let answer = if refused { refusal } else { "code=the-code" };
             std::thread::spawn(move || {
                 let _ = crate::http::get(&format!("{redirect}?{answer}&state={state}"), 10_000);
             });
             Ok(())
         }
     }
+    // Consent refused (AADSTS 65001, in the description's words): asked again without To Do.
     let mut opened = Vec::new();
-    let t = authorize(&graph, "", &mut browser(&mut opened, false), Duration::from_secs(10)).unwrap();
+    let t = authorize(&graph, "", &mut browser(&mut opened, false, "error=access_denied&error_description=AADSTS65001%3A+The+user+or+administrator+has+not+consented"), Duration::from_secs(10)).unwrap();
     assert_eq!(t.access, "mail-only");
     assert_eq!(opened.iter().map(|u| u.contains(&tasks)).collect::<Vec<_>>(), [true, false], "{opened:?}");
     assert!(opened[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", opened[1]);
+    // Consent refused on both: refused as before, asked twice at most — never in a loop.
     let mut opened = Vec::new();
     assert!(
-        matches!(authorize(&graph, "", &mut browser(&mut opened, true), Duration::from_secs(10)), Err(NetError::Auth(m)) if m.contains("access_denied"))
+        matches!(authorize(&graph, "", &mut browser(&mut opened, true, "error=access_denied&error_description=AADSTS65001%3A+no+consent"), Duration::from_secs(10)), Err(NetError::Auth(m)) if m.contains("AADSTS65001"))
     );
     assert_eq!(opened.len(), 2, "asked again once, not in a loop: {opened:?}");
+    // A plain refusal (the person chose not to): one page only, no second asking.
     let mut opened = Vec::new();
-    assert!(authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true), Duration::from_secs(10)).is_err());
+    assert!(
+        matches!(authorize(&graph, "", &mut browser(&mut opened, true, "error=access_denied"), Duration::from_secs(10)), Err(NetError::Auth(m)) if m.contains("access_denied"))
+    );
+    assert_eq!(opened.len(), 1, "a voluntary refusal opens one page only: {opened:?}");
+    let mut opened = Vec::new();
+    assert!(authorize(&local(&format!("{base}/token")), "", &mut browser(&mut opened, true, "error=access_denied"), Duration::from_secs(10)).is_err());
     assert_eq!(opened.len(), 1);
     assert_eq!(seen.join().unwrap().len(), 1);
 }

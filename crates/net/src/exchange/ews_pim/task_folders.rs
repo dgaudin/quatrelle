@@ -86,12 +86,12 @@ pub(super) fn read_all(c: &Client, pim: &Pim, refused: &[Tombstone], tasks: &mut
         match tasks_read_in(c, pim, &folder, &id, &state, &again_in(refused, &id)) {
             Ok((found, state)) => {
                 tasks.extend(found);
-                lists.push(TaskListInfo { id, name, state });
+                lists.push(TaskListInfo { id, name, state, foreign: false });
             }
             Err(e) => {
                 log::info!("one of the account's other task lists wasn't read: {e}");
                 kept_as_were(&id, tasks);
-                lists.push(TaskListInfo { id, name, state });
+                lists.push(TaskListInfo { id, name, state, foreign: false });
             }
         }
     }

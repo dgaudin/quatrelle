@@ -88,7 +88,7 @@ pub fn task_of(it: &El) -> Option<StoredTask> {
         // Exchange keeps the message a task was made from in it, as a file: no link is read.
         message: String::new(),
     };
-    Some(StoredTask { href, etag: id.attr("ChangeKey").unwrap_or("").to_string(), task, dirty: false, list: String::new() })
+    Some(StoredTask { href, etag: id.attr("ChangeKey").unwrap_or("").to_string(), task, dirty: false, list: String::new(), partial: false })
 }
 
 /// A task's fields in the order EWS's schema wants them (the item's, then the task's), each
@@ -229,7 +229,7 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
                 log::info!("{}: deleted on the server ({why}); the change made here is dropped", s.task.subject);
                 out.gone_tasks.push(s.href.clone());
             }
-            Ok((id, etag, list)) => out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list }),
+            Ok((id, etag, list)) => out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, partial: false }),
             Err(x) => out.errors.push(format!("{}: {x}", s.task.subject)),
         }
     }

@@ -70,7 +70,7 @@ pub(crate) fn draw_task_list_change(ui: &mut Ui, f: &mut TaskListForm, s: &Sessi
         ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());
         let after = match server {
             Some(quatrelle_engine::TaskListServer::Exchange) => tl!("On Exchange they go to Deleted Items."),
-            Some(quatrelle_engine::TaskListServer::Graph) => tl!("On Microsoft To Do the list is deleted at once, with its tasks."),
+            Some(quatrelle_engine::TaskListServer::Graph) => tl!("On Microsoft To Do the list is deleted at the next sync, with its tasks."),
             _ => tl!("They can't be brought back from Quatrelle."),
         };
         ui.add(egui::Label::new(RichText::new(after).color(t.dim).small()).wrap());

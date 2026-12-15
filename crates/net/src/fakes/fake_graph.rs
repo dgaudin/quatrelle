@@ -86,6 +86,8 @@ pub struct Data {
     pub contact_photos: Vec<String>,
     /// Microsoft To Do task lists (id, name) and their tasks (each with a `list` field).
     pub task_lists: Vec<(String, String)>,
+    /// The lists of `task_lists` the account doesn't own (shared with it: `isOwner: false`).
+    pub not_owned: Vec<String>,
     /// The lists To Do makes itself, by their `wellknownListName` (`defaultList`,
     /// `flaggedEmails`): (list id, that name). Any other is `none`.
     pub well_known_lists: Vec<(String, String)>,

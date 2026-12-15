@@ -332,6 +332,11 @@ pub const MAX_HELD: usize = 200;
 /// An account's calendars and address books.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pim {
+    /// The account's Microsoft To Do was read (a Graph sync brought its lists or tasks): its task
+    /// lists are on To Do, not on this computer — whatever the number of lists, the default one
+    /// alone counts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub todo_read: bool,
     #[serde(default)]
     pub calendars: Vec<CalendarInfo>,
     /// The calendar groups the server keeps, in its order (empty: none, or a server without

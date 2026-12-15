@@ -285,8 +285,19 @@ impl Session {
             p.version = quatrelle_model::pim::PIM_VERSION;
         }
         self.drop_lone_occurrences(account);
-        for e in sync.errors.iter().take(3) {
-            self.notice_with("calendars, contacts and tasks: {error}", &[("error", e)], true);
+        // Each distinct error is told once per account per session: a sync every minute or two
+        // wouldn't repeat the same refusal each time.
+        let mut fresh = Vec::new();
+        {
+            let said = self.dav_errors_said.entry(account.to_string()).or_default();
+            for e in sync.errors.iter().take(3) {
+                if said.insert(e.clone()) {
+                    fresh.push(e.clone());
+                }
+            }
+        }
+        for e in &fresh {
+            self.notice_with("calendars, contacts and tasks: {error}", &[("error", e.as_str())], true);
         }
         let left_out = sync.pushed_cards.iter().filter(|x| sync.ims_kept_first.contains(&x.card.uid));
         for x in left_out.take(3) {

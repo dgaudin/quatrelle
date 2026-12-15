@@ -3836,5 +3836,5 @@ kind	Home	Privé
 	Save people as PDF	Personen opslaan als pdf
 	Save task as PDF	Taak opslaan als pdf
 	Save tasks as PDF	Taken opslaan als pdf
-	On Microsoft To Do the list is deleted at once, with its tasks.	In Microsoft To Do wordt de lijst direct verwijderd, met de taken erin.
+	On Microsoft To Do the list is deleted at the next sync, with its tasks.	In Microsoft To Do wordt de lijst bij de volgende synchronisatie verwijderd, met de taken erin.
 	This task will be deleted here and on Microsoft To Do.	Deze taak wordt hier en in Microsoft To Do verwijderd.
