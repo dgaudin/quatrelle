@@ -475,7 +475,11 @@ pub fn serve(mut data: Data) -> Server {
                 }
             }
             let mut body = vec![0u8; len];
-            let _ = reader.read_exact(&mut body);
+            // A body shorter than its length (the connection cut) is no request: Nextcloud
+            // refuses an upload that didn't come whole.
+            if reader.read_exact(&mut body).is_err() {
+                continue;
+            }
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
             let (status, out, extra) = {

@@ -12,7 +12,8 @@
 //! * What is written is the user's alone (0600), under a name made safe with `sanitize_filename`,
 //!   never over a file that was there (a numbered name instead, ` (2)` up to ` (99)`).
 //! * Nothing follows a redirect with the app password: a redirected download is refused.
-//! * An upload is at most [`MAX_UPLOAD`] bytes and never replaces a file (`If-None-Match: *`).
+//! * An upload is at most [`MAX_UPLOAD`] bytes, sent as it is read (never held whole), and never
+//!   replaces a file (`If-None-Match: *`).
 //! * Every transfer has a time limit for the whole of it, so a server that trickles can't hold a
 //!   thread. The log names the request and the status, never a path or a name.
 
@@ -117,9 +118,7 @@ impl Nextcloud {
     /// The file `from` put at `path`, at most `max` bytes (and [`MAX_UPLOAD`] at the most), never
     /// over a file that is there. [`NextcloudError::TooBig`] past the cap, before it is read whole.
     pub fn dav_put(&self, path: &str, from: &Path, max: u64) -> Result<(), NextcloudError> {
-        let url = self.dav_url(path)?;
         let max = max.min(MAX_UPLOAD);
-        let unreadable = |e: io::Error| NextcloudError::Failed(format!("The file couldn't be read: {}", e.kind()));
         let file = File::open(from).map_err(unreadable)?;
         let meta = file.metadata().map_err(unreadable)?;
         if !meta.is_file() {
@@ -128,23 +127,35 @@ impl Nextcloud {
         if meta.len() > max {
             return Err(NextcloudError::TooBig);
         }
-        // Read at most one byte more than the cap: a file that grew since is too big as well.
-        let mut body = Vec::new();
-        file.take(max.saturating_add(1)).read_to_end(&mut body).map_err(unreadable)?;
-        if u64::try_from(body.len()).unwrap_or(u64::MAX) > max {
+        self.dav_put_from(path, file, meta.len(), max)
+    }
+
+    /// [`dav_put`](Self::dav_put) of the `len` bytes `from` reads (at most `max`): sent as they
+    /// are read, a piece at a time, never held whole. A file that ends sooner or goes on longer
+    /// than `len` (changed while it was sent) is stopped before its last piece.
+    pub(crate) fn dav_put_from(&self, path: &str, from: impl Read, len: u64, max: u64) -> Result<(), NextcloudError> {
+        if len > max {
             return Err(NextcloudError::TooBig);
         }
-        let mut req = self
-            .dav_request("PUT", &url, MAX_DAV_ANSWER)?
-            .header("Content-Type", "application/octet-stream")
-            .header("If-None-Match", "*")
-            .header("Content-Length", &body.len().to_string());
-        // The request writes a length of its own when there is a body: not twice.
-        if !body.is_empty() {
-            req.headers.retain(|(k, _)| !k.eq_ignore_ascii_case("Content-Length"));
+        let url_text = self.dav_url(path)?;
+        let url = Url::parse(&url_text).map_err(failed)?;
+        let req = self.dav_request("PUT", &url_text, MAX_DAV_ANSWER)?.header("Content-Type", "application/octet-stream").header("If-None-Match", "*");
+        let until = Instant::now().checked_add(TRANSFER_WITHIN).ok_or_else(|| NextcloudError::Failed("No time for an upload".into()))?;
+        let (read, broke) = (Cell::new(0u64), Cell::new(None));
+        let watched = Watched { inner: from, read: &read, broke: &broke };
+        let sent = stream::tcp_within(&url.host, url.port, until)
+            .and_then(
+                |sock| if url.https { stream::tls_within(sock, &url.host, until) } else { Ok(Stream::PlainWithin(stream::Timed::new(sock, until))) },
+            )
+            .and_then(|mut s| http::exchange_from(&mut s, &req, &url, watched, len));
+        // The file's own failures are said as the file's, never as the network's.
+        if let Some(kind) = broke.get() {
+            return Err(unreadable(io::Error::from(kind)));
         }
-        req.body = body;
-        let r = self.send_in(&req, "webdav upload", TRANSFER_WITHIN)?;
+        if matches!(&sent, Err(NetError::Protocol(_))) && read.get() != len {
+            return Err(NextcloudError::Failed("The file changed while it was sent".into()));
+        }
+        let r = self.answered(&req, "webdav upload", sent)?;
         match r.status {
             200..=299 => Ok(()),
             412 => Err(NextcloudError::Failed("A file of that name is on the server already".into())),
@@ -255,6 +266,31 @@ impl Nextcloud {
             Ok(_) => Ok(()),
             Err(NextcloudError::Refused { status: 413, .. }) => Err(NextcloudError::TooBig),
             Err(e) => Err(e),
+        }
+    }
+}
+
+/// A file being sent: the bytes read from it counted, and the kind of a failure to read it
+/// noted (said as the file's, not the network's).
+struct Watched<'a, R: Read> {
+    inner: R,
+    read: &'a Cell<u64>,
+    broke: &'a Cell<Option<io::ErrorKind>>,
+}
+
+impl<R: Read> Read for Watched<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self.inner.read(buf) {
+            Ok(n) => {
+                self.read.set(self.read.get().saturating_add(u64::try_from(n).unwrap_or(u64::MAX)));
+                Ok(n)
+            }
+            Err(e) => {
+                if e.kind() != io::ErrorKind::Interrupted {
+                    self.broke.set(Some(e.kind()));
+                }
+                Err(e)
+            }
         }
     }
 }
@@ -397,3 +433,8 @@ pub(super) fn dav_error(r: &Response) -> NextcloudError {
 
 #[cfg(test)]
 mod tests;
+
+/// A file of the computer that couldn't be read, in words.
+fn unreadable(e: io::Error) -> NextcloudError {
+    NextcloudError::Failed(format!("The file couldn't be read: {}", e.kind()))
+}

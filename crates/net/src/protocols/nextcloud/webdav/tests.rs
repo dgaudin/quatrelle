@@ -349,6 +349,35 @@ fn an_upload_past_the_cap_or_not_a_file_is_refused_before_it_is_sent() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file put up is read a piece at a time as it is sent, never held whole: four transfers of a
+/// 100 MB file at once would hold 400 MB otherwise.
+#[test]
+fn an_upload_is_read_as_it_is_sent() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    struct Noted<R> {
+        inner: R,
+        largest: Rc<Cell<usize>>,
+    }
+    impl<R: Read> Read for Noted<R> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.largest.set(self.largest.get().max(buf.len()));
+            self.inner.read(buf)
+        }
+    }
+    let server = serving();
+    let body = "0123456789abcdef".repeat(256 * 1024);
+    let largest = Rc::new(Cell::new(0));
+    let from = Noted { inner: io::Cursor::new(body.clone().into_bytes()), largest: largest.clone() };
+    signed_in(&server.base).dav_put_from("/Talk/big.txt", from, body.len() as u64, MAX_UPLOAD).unwrap();
+    assert!(largest.get() <= 64 * 1024, "{} bytes asked at once", largest.get());
+    assert_eq!(server.data.lock().unwrap().dav.files.get("/Talk/big.txt").map(|f| f.len()), Some(body.len()));
+    // A file shorter than said (cut while it was read) is never sent as if whole.
+    let short = Noted { inner: io::Cursor::new(b"0123".to_vec()), largest: largest.clone() };
+    assert!(signed_in(&server.base).dav_put_from("/Talk/short.txt", short, 10, MAX_UPLOAD).is_err());
+    assert!(!server.data.lock().unwrap().dav.files.contains_key("/Talk/short.txt"));
+}
+
 #[test]
 fn a_shared_file_without_path_only_links() {
     use quatrelle_model::pim::teams::Attachment;

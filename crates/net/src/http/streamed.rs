@@ -4,7 +4,8 @@
 //! A GET whose body goes to a writer as it comes, for a download too big to hold in memory (an
 //! update's installer): the answer's head first, so the caller can choose where the body goes
 //! (a partial file continued, or started again), then its bytes. Hostile input as every answer
-//! is: the head and the body are capped, and chunk sizes checked.
+//! is: the head and the body are capped, and chunk sizes checked. And the other way, a request
+//! whose body is read from a file as it is sent ([`exchange_from`]).
 
 use super::*;
 
@@ -56,6 +57,50 @@ pub fn exchange_into<S: Read + Write, W: Write>(
         out.flush()?;
     }
     Ok(head)
+}
+
+/// How much of a body sent from a reader is read and written at once.
+const SENT_PIECE: usize = 64 * 1024;
+
+/// Write `req` on an open connection with the `len` bytes `body` reads as its body, a piece at a
+/// time ([`SENT_PIECE`]), never held whole (a file put on a server), then read the answer
+/// (`req.max` bytes at most). A body that ends before `len`, or goes on past it (a file that
+/// changed while it was read), is an error before its last piece is written: the server never
+/// gets a whole request with the wrong bytes. Nothing is followed.
+pub fn exchange_from<S: Read + Write, R: Read>(s: &mut S, req: &Request, url: &Url, mut body: R, len: u64) -> Result<Response> {
+    let mut head = Some(request_head(req, url, false, Some(len))?);
+    let mut piece = vec![0u8; SENT_PIECE];
+    let mut left = len;
+    loop {
+        let want = usize::try_from(left).map_or(SENT_PIECE, |l| l.min(SENT_PIECE));
+        let n = if want == 0 { 0 } else { read_some(&mut body, piece.get_mut(..want).unwrap_or_default())? };
+        if n == 0 && left > 0 {
+            return Err(NetError::Protocol("the body ended before its length".into()));
+        }
+        left = left.saturating_sub(u64::try_from(n).unwrap_or(u64::MAX));
+        if left == 0 && read_some(&mut body, &mut [0u8; 1])? > 0 {
+            return Err(NetError::Protocol("the body goes on past its length".into()));
+        }
+        if let Some(head) = head.take() {
+            s.write_all(head.as_bytes())?;
+        }
+        s.write_all(piece.get(..n).unwrap_or_default())?;
+        if left == 0 {
+            break;
+        }
+    }
+    s.flush()?;
+    read_response(s, req.max, false)
+}
+
+/// One read of `from`, again when interrupted.
+fn read_some<R: Read>(from: &mut R, buf: &mut [u8]) -> Result<usize> {
+    loop {
+        match from.read(buf) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            r => return Ok(r?),
+        }
+    }
 }
 
 /// Where a redirect sends a GET, if `head` is one.

@@ -23,7 +23,7 @@ mod within;
 pub use challenge::{Challenge, challenges};
 pub use events::{BodyStream, EventStream, Opening, Sse, Streamed, open_events};
 use redirect::Chain;
-pub use streamed::{exchange_into, get_into};
+pub use streamed::{exchange_from, exchange_into, get_into};
 pub use within::{get_public_within, send_within, send_within_unfollowed};
 
 /// Longest header block accepted.
@@ -491,6 +491,16 @@ fn timed_out(e: NetError) -> NetError {
 }
 
 fn write_request<S: Write>(s: &mut S, req: &Request, url: &Url, keep: bool) -> Result<()> {
+    let length = (!req.body.is_empty() || req.method == "POST").then(|| u64::try_from(req.body.len()).unwrap_or(u64::MAX));
+    let head = request_head(req, url, keep, length)?;
+    s.write_all(head.as_bytes())?;
+    s.write_all(&req.body)?;
+    s.flush()?;
+    Ok(())
+}
+
+/// The request's head, its blank line included, saying `length` as its body's when given.
+fn request_head(req: &Request, url: &Url, keep: bool, length: Option<u64>) -> Result<String> {
     let host = if url.port == default_port(url.https) { url.host.clone() } else { format!("{}:{}", url.host, url.port) };
     let mut head = format!("{} {} HTTP/1.1\r\nHost: {host}\r\nConnection: {}\r\n", req.method, url.path, if keep { "keep-alive" } else { "close" });
     // Quatrelle's own name, unless the request gives another (an account's own User-Agent).
@@ -506,14 +516,11 @@ fn write_request<S: Write>(s: &mut S, req: &Request, url: &Url, keep: bool) -> R
         }
         head.push_str(&format!("{k}: {v}\r\n"));
     }
-    if !req.body.is_empty() || req.method == "POST" {
-        head.push_str(&format!("Content-Length: {}\r\n", req.body.len()));
+    if let Some(length) = length {
+        head.push_str(&format!("Content-Length: {length}\r\n"));
     }
     head.push_str("\r\n");
-    s.write_all(head.as_bytes())?;
-    s.write_all(&req.body)?;
-    s.flush()?;
-    Ok(())
+    Ok(head)
 }
 
 /// The status, headers and whatever of the body came with them.
