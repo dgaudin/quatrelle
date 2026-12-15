@@ -558,3 +558,40 @@ fn a_draft_copy_moved_out_by_another_client_is_not_expunged() {
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The copy a save replaces, sent from another device meanwhile (in Sent on the server, under the
+/// same id): an API server's ids follow a message from folder to folder, so it isn't expunged —
+/// it would be the message sent, destroyed for good.
+#[test]
+fn a_replaced_copy_moved_out_by_another_client_is_not_expunged() {
+    let mut d = Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    let _drafts = d.mailbox("Drafts", None, Some("drafts"));
+    let sent = d.mailbox("Sent", None, Some("sent"));
+    let server = serve(d);
+    let data = server.data.clone();
+    let dir = std::env::temp_dir().join(format!("quatrelle-jmap-replaced-moved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft one", "d1"), folder: "Drafts".into(), replaces: None });
+    eventually("the draft filed and listed", || store.load_folder("a1", "Drafts").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Draft one")));
+    let key = store.load_folder("a1", "Drafts").unwrap().messages.iter().find(|m| m.subject == "Draft one").unwrap().key.clone();
+    let filed = data.lock().unwrap().emails.iter().find(|e| e.keywords.contains("$draft")).unwrap().id.clone();
+    // Sent from another device: in Sent on the server, the local listing doesn't know yet.
+    data.lock().unwrap().emails.iter_mut().find(|e| e.id == filed).unwrap().mailboxes = [sent.clone()].into();
+    pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft two", "d1"), folder: "Drafts".into(), replaces: Some(key) });
+    eventually("the new draft filed", || {
+        let d = data.lock().unwrap();
+        d.emails.iter().any(|e| d.blobs.get(&e.blob).is_some_and(|b| String::from_utf8_lossy(b).contains("Draft two")))
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    let moved = data.lock().unwrap().email(&filed).cloned();
+    assert!(moved.is_some(), "the message sent from elsewhere wasn't destroyed");
+    assert_eq!(moved.unwrap().mailboxes, [sent].into(), "still in Sent");
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(dir);
+}

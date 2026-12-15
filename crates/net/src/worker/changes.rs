@@ -178,6 +178,14 @@ impl Worker {
                         Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)) => self.still_in_folder(&folder, &earlier),
                         _ => earlier,
                     };
+                    // The copy this save replaces, the same way: sent from another device since
+                    // it was listed, it's in Sent Items under the same id, and stays.
+                    let replaces = match self.conn.as_ref() {
+                        Some(Conn::Jmap(_) | Conn::Graph(_) | Conn::Ews(_)) => {
+                            replaces.filter(|k| !self.still_in_folder(&k.folder, std::slice::from_ref(k)).is_empty())
+                        }
+                        _ => replaces,
+                    };
                     if let Some(Conn::Pop) = self.conn.as_ref() {
                         let flags = quatrelle_model::Flags { draft: true, seen: true, ..Default::default() };
                         crate::pop::file_locally(&self.store, &self.acc.id, &folder, &raw, flags, now())?;

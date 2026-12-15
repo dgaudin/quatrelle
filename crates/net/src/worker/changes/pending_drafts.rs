@@ -80,13 +80,14 @@ impl Worker {
     /// Of `keys`, those still in `folder` on the server (asked, per API server): an API server's
     /// ids follow a message from folder to folder, so a copy listed here may have been moved
     /// out by another client — expunging it would destroy it for good. A server that can't be
-    /// asked keeps them all (the expunge then fails or finds nothing, logged, not fatal).
+    /// asked, or a folder it doesn't know, keeps them all on the server: none is said to be
+    /// still there.
     pub(super) fn still_in_folder(&self, folder: &str, keys: &[quatrelle_model::MessageKey]) -> Vec<quatrelle_model::MessageKey> {
         let ids: Vec<String> = keys.iter().filter_map(|k| self.jstate.id(k.uid)).collect();
         if ids.is_empty() {
             return Vec::new();
         }
-        let Ok(mailbox) = self.jstate.mailbox(folder) else { return keys.to_vec() };
+        let Ok(mailbox) = self.jstate.mailbox(folder) else { return Vec::new() };
         let still: std::collections::HashSet<String> = match self.conn.as_ref() {
             Some(Conn::Jmap(c)) => jmap::still_in(c, &self.jstate, folder, &ids).map(|v| v.into_iter().map(|(i, _)| i).collect()).unwrap_or_default(),
             Some(Conn::Graph(c)) => c.still_in(mailbox, &ids).map(|v| v.into_iter().map(|(i, _)| i).collect()).unwrap_or_default(),
