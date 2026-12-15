@@ -4,14 +4,18 @@
 
 use super::*;
 
-fn body_text(v: &Value) -> String {
+/// A task's notes as text, cut to the bound, and whether they were longer than it.
+fn body_text(v: &Value) -> (String, bool) {
     let body = v.get("body").cloned().unwrap_or(Value::Null);
     let content = s(&body, "content");
-    if s(&body, "contentType").eq_ignore_ascii_case("html") { quatrelle_mime::html_to_text(&content) } else { content }
-        .trim_end()
-        .chars()
-        .take(NOTES_KEPT)
-        .collect()
+    let text = if s(&body, "contentType").eq_ignore_ascii_case("html") { quatrelle_mime::html_to_text(&content) } else { content };
+    // Measured before it is cut: one character past the bound says the server holds more.
+    let mut kept: String = text.trim_end().chars().take(NOTES_KEPT + 1).collect();
+    let cut = kept.chars().count() > NOTES_KEPT;
+    if cut {
+        kept = kept.chars().take(NOTES_KEPT).collect();
+    }
+    (kept, cut)
 }
 
 /// A moment as To Do gives it (`dateTimeTimeZone`), in the zone it names: To Do's requests go
@@ -77,6 +81,8 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
     let status = status(&s(v, "status"));
     let completed = moment(v.get("completedDateTime")).map(day).filter(|_| status == TaskStatus::Completed);
     let raw_categories = v.get("categories").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+    // A category longer than its bound is cut, and said so before the cut.
+    let mut category_cut = false;
     let categories: Vec<String> = v
         .get("categories")
         .and_then(Value::as_array)
@@ -86,7 +92,10 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
                 .map(str::trim)
                 .filter(|x| !x.is_empty())
                 .take(CATEGORIES_KEPT)
-                .map(|c| c.chars().take(CATEGORY_KEPT).collect())
+                .map(|c| {
+                    category_cut |= c.chars().nth(CATEGORY_KEPT).is_some();
+                    c.chars().take(CATEGORY_KEPT).collect()
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -95,11 +104,11 @@ pub(crate) fn task_of(v: &Value, list: &str, location: &str, uid: Option<&str>) 
     // anything cut or unread can't be copied whole on a move to another To Do list. The bounds
     // are strict: a field exactly at its bound wasn't cut.
     let title = s(v, "title");
-    let notes = body_text(v);
+    let (notes, notes_cut) = body_text(v);
     let recurrence = v.get("recurrence").filter(|x| !x.is_null());
     let cut = quatrelle_model::pim::tasks::TaskCut {
-        notes: notes.chars().count() > NOTES_KEPT,
-        categories: raw_categories > CATEGORIES_KEPT || categories.iter().any(|c| c.chars().count() > CATEGORY_KEPT),
+        notes: notes_cut,
+        categories: raw_categories > CATEGORIES_KEPT || category_cut,
         recurrence: recurrence.is_some() && recurrence.and_then(rrule_of).is_none(),
         // Attachments, checklist items and linked resources are read only as counts (the
         // listing is asked for them expanded, bounded): any of them means the server has

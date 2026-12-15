@@ -197,4 +197,20 @@ mod tests {
         let v = task_json(&task, false, 0, cut).unwrap();
         assert!(v.get("title").is_some() && v.get("categories").is_some() && v.get("body").is_none(), "{v}");
     }
+
+    /// What the read cut is marked, the bounds strict: a note of 20 001 characters is cut, one
+    /// of 20 000 isn't, and likewise a category's length and the categories' count.
+    #[test]
+    fn what_a_read_cut_is_marked_with_strict_bounds() {
+        let read = |v: Value| task_of(&v, "TL", "graph-task:TL/x", None).unwrap();
+        let with_notes = |n: usize| json!({"id": "x", "title": "t", "body": {"contentType": "text", "content": "a".repeat(n)}});
+        assert!(read(with_notes(NOTES_KEPT + 1)).cut.notes);
+        assert!(!read(with_notes(NOTES_KEPT)).cut.notes);
+        let with_categories = |n: usize, len: usize| json!({"id": "x", "title": "t", "categories": vec!["c".repeat(len); n]});
+        assert!(read(with_categories(CATEGORIES_KEPT + 1, 1)).cut.categories);
+        assert!(!read(with_categories(CATEGORIES_KEPT, 1)).cut.categories);
+        assert!(read(with_categories(1, CATEGORY_KEPT + 1)).cut.categories);
+        assert!(!read(with_categories(1, CATEGORY_KEPT)).cut.categories);
+        assert_eq!(read(with_notes(NOTES_KEPT + 1)).task.notes.chars().count(), NOTES_KEPT);
+    }
 }
