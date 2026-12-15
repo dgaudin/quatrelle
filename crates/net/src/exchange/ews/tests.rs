@@ -758,9 +758,9 @@ fn autodiscover_never_leaves_the_accounts_domain() {
     let server = "https://mail.example.org/EWS/Exchange.asmx";
     let origin = "https://mail.example.org/autodiscover/autodiscover.xml".to_string();
     // Another domain: only the server's own origin.
-    assert_eq!(autodiscover_targets(server, "ana@example.org", "bob@other.example", false), vec![origin.clone()]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "bob@other.example", false, false), vec![origin.clone()]);
     // The account's domain (any case): the origin, then the domain's two addresses.
-    let own = autodiscover_targets(server, "ana@example.org", "guid@Example.org", false);
+    let own = autodiscover_targets(server, "ana@example.org", "guid@Example.org", false, false);
     assert_eq!(
         own,
         vec![
@@ -770,8 +770,13 @@ fn autodiscover_never_leaves_the_accounts_domain() {
         ]
     );
     // No usable domain: only the origin.
-    assert_eq!(autodiscover_targets(server, "ana@example.org", "nobody", false), vec![origin.clone()]);
-    assert_eq!(autodiscover_targets(server, "ana@example.org", "x@bad/host", false), vec![origin.clone()]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "nobody", false, false), vec![origin.clone()]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "x@bad/host", false, false), vec![origin.clone()]);
     // Asked of the server's own only.
-    assert_eq!(autodiscover_targets(server, "ana@example.org", "guid@example.org", true), vec![origin]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "guid@example.org", true, false), vec![origin.clone()]);
+    // Signed in with a token (OpenID Connect): the server's own origin and the domain's
+    // `autodiscover.` address, never the domain's plain address, often another party's web site.
+    let bearer = autodiscover_targets(server, "ana@example.org", "guid@example.org", false, true);
+    assert_eq!(bearer, vec![origin.clone(), "https://autodiscover.example.org/autodiscover/autodiscover.xml".to_string()]);
+    assert_eq!(autodiscover_targets(server, "ana@example.org", "guid@example.org", true, true), vec![origin]);
 }

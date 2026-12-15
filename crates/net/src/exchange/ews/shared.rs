@@ -22,8 +22,11 @@ pub use quatrelle_model::ONLINE_ARCHIVE;
 /// Where an Autodiscover question about `address` is asked: the Exchange server's own origin
 /// first, then (only when not `own`, and only when `address` is on the account's own domain) the
 /// domain's Autodiscover addresses. This client holds no trust for other sites, so the account's
-/// credentials never leave its domain, as in the discovery at sign-in.
-pub(super) fn autodiscover_targets(server_url: &str, account_email: &str, address: &str, own: bool) -> Vec<String> {
+/// credentials never leave its domain, as in the discovery at sign-in. A session signed in with
+/// a token (`bearer`, OpenID Connect) asks only at `https://autodiscover.<domain>/…` after its
+/// server's own, never the domain's plain address, often a web site another party runs: the
+/// token opens the whole mailbox, and the discovery at sign-in never sends it there either.
+pub(super) fn autodiscover_targets(server_url: &str, account_email: &str, address: &str, own: bool, bearer: bool) -> Vec<String> {
     let mut urls = Vec::new();
     if let Ok(u) = http::Url::parse(server_url)
         && let Some(origin) = server_url.len().checked_sub(u.path.len()).and_then(|end| server_url.get(..end))
@@ -33,7 +36,7 @@ pub(super) fn autodiscover_targets(server_url: &str, account_email: &str, addres
     if !own {
         let mine = address_domain(account_email);
         if mine.is_some() && address_domain(address) == mine {
-            urls.extend(autodiscover_urls(address));
+            urls.extend(autodiscover_urls(address).into_iter().filter(|u| !bearer || u.starts_with("https://autodiscover.")));
         }
     }
     urls
@@ -580,7 +583,7 @@ impl Client {
              <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
             esc(address)
         );
-        let urls = autodiscover_targets(&self.url, &self.email, address, own);
+        let urls = autodiscover_targets(&self.url, &self.email, address, own, *self.scheme.borrow() == Scheme::Bearer);
         let mut last = NetError::No("Autodiscover didn't answer".into());
         for url in urls {
             let c = match Client::new(&url, &self.user, &self.password, &self.email) {
