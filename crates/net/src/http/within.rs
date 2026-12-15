@@ -13,6 +13,15 @@ pub fn send_within(req: &Request, within: Duration) -> Result<Response> {
     send_to(req, false, Instant::now().checked_add(within))
 }
 
+/// [`send_within`] without following a redirect: a request that carries a password or a token
+/// goes to the address it was made for and nowhere else, a redirect coming back as its answer.
+pub fn send_within_unfollowed(req: &Request, within: Duration) -> Result<Response> {
+    let url = Url::parse(&req.url)?;
+    let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
+    let r = once(req, &url, false, until)?;
+    Ok(Response { url: Some(format!("{}{}", url.origin(), url.path)), ..r })
+}
+
 /// [`get_public`] within `within`, its redirects included.
 pub fn get_public_within(url: &str, max: usize, within: Duration) -> Result<Response> {
     send_to(&Request::get(url, max), true, Instant::now().checked_add(within))

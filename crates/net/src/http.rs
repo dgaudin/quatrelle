@@ -24,7 +24,7 @@ pub use challenge::{Challenge, challenges};
 pub use events::{BodyStream, EventStream, Opening, Sse, Streamed, open_events};
 use redirect::Chain;
 pub use streamed::{exchange_into, get_into};
-pub use within::{get_public_within, send_within};
+pub use within::{get_public_within, send_within, send_within_unfollowed};
 
 /// Longest header block accepted.
 const MAX_HEAD: usize = 64 << 10;

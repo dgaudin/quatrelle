@@ -410,10 +410,21 @@ impl Nextcloud {
         self.send_in(req, what, WITHIN)
     }
 
-    /// [`send`](Self::send) within `within`.
+    /// [`send`](Self::send) within `within`. A request that carries the password, the app
+    /// password or the token follows no redirect, not even to the same site: Nextcloud has none
+    /// to make on these calls, and the sign-in stays with the server it was given to (an
+    /// unsigned one, the login flow's, follows as any request does).
     fn send_in(&self, req: &Request, what: &str, within: Duration) -> Result<Response, NextcloudError> {
+        let signed = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("Authorization"));
+        let sent = if signed { http::send_within_unfollowed(req, within) } else { http::send_within(req, within) };
+        self.answered(req, what, sent)
+    }
+
+    /// What came back for `req` (`what`), logged; 401 is [`NextcloudError::SignIn`], a redirect
+    /// of a signed request an error that says it wasn't followed.
+    pub(super) fn answered(&self, req: &Request, what: &str, sent: Result<Response, NetError>) -> Result<Response, NextcloudError> {
         let origin = Url::parse(&self.base).map(|u| u.origin()).unwrap_or_default();
-        let r = http::send_within(req, within).map_err(|e| {
+        let r = sent.map_err(|e| {
             log::info!("nextcloud: {what} at {origin} failed: {e}");
             failed(e)
         })?;
@@ -436,6 +447,9 @@ impl Nextcloud {
                 refused.store(true, Ordering::Relaxed);
             }
             return Err(NextcloudError::SignIn);
+        }
+        if shown.is_some() && matches!(r.status, 301 | 302 | 303 | 307 | 308) {
+            return Err(NextcloudError::Failed("Nextcloud sent the request elsewhere; it wasn't followed".into()));
         }
         Ok(r)
     }

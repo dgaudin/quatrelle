@@ -268,9 +268,9 @@ fn credentials_never_follow_a_redirect_to_another_host() {
     let n = signed_in(&server);
     assert!(n.talk_rooms(None, true).is_err());
     assert!(server.calls()[0].header("Authorization").is_some());
+    // A signed request follows no redirect at all: nothing reaches the other site.
     let seen = elsewhere.calls();
-    assert!(!seen.is_empty(), "the redirect was not followed");
-    assert!(seen.iter().all(|c| c.header("Authorization").is_none()), "{seen:?}");
+    assert!(seen.is_empty(), "{seen:?}");
 }
 
 #[test]

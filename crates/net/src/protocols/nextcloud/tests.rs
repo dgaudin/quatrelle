@@ -517,3 +517,52 @@ fn hostile_answers_are_read_without_panic() {
         assert!(login_answer_of(body.as_bytes(), base).is_err(), "{login:?} {password:?}");
     }
 }
+
+/// The headers of a request, read off `s` up to their blank line.
+fn head_of(s: &mut std::net::TcpStream) -> String {
+    use std::io::Read;
+    let mut seen = Vec::new();
+    let mut buf = [0u8; 4096];
+    while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => seen.extend_from_slice(&buf[..n]),
+        }
+    }
+    String::from_utf8_lossy(&seen).into_owned()
+}
+
+/// A signed request isn't followed where its answer sends it, not even to the same site: the
+/// password typed and the app password stay with the server they were given to.
+#[test]
+fn a_signed_request_never_follows_a_redirect() {
+    use std::io::Write;
+    use std::net::TcpListener;
+    let elsewhere = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = elsewhere.local_addr().unwrap().port();
+    let heads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = heads.clone();
+    std::thread::spawn(move || {
+        for s in elsewhere.incoming().flatten() {
+            let mut s = s;
+            seen.lock().unwrap().push(head_of(&mut s));
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+        }
+    });
+    let first = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}", first.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        for s in first.incoming().flatten() {
+            let mut s = s;
+            let _ = head_of(&mut s);
+            let moved =
+                format!("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{port}/ocs/v2.php/moved\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = s.write_all(moved.as_bytes());
+        }
+    });
+    assert!(Nextcloud::on(&base).app_password_from(LOGIN, &Secret(PASSWORD.into())).is_err());
+    let signed = Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
+    assert!(signed.ocs("GET", "cloud/user", &[], Duration::from_secs(5)).is_err());
+    let heads = heads.lock().unwrap();
+    assert!(!heads.iter().any(|h| h.to_ascii_lowercase().contains("authorization:")), "{heads:?}");
+}
