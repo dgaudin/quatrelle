@@ -41,12 +41,14 @@ problem (`UnknownUser`, `Skew`, `AccountLocked`, `NoServiceName`, `Rc4Only`, `Ot
 ## The guard
 
 For the whole run, per principal name (so the requests', Autodiscover's and the notifications'
-clients share it): a password the realm refused once is not sent again — not to the KDC, nor to
-the server as NTLM, whether the 401 offered `Negotiate` or only `NTLM` (§4.4), each refusal
-counting toward locking the account. Only a keyed fingerprint
-of (principal, password) is kept, never either, so a new password (`account.setPassword`) lifts
-the refusal by itself. Controllers that went unanswered are left alone for ten minutes: NTLM in
-Négocier, `NoKdc` in Kerberos only.
+clients share it): a password the realm refused once is not sent again on its own — not to the
+KDC, nor to the server as NTLM, whether the 401 offered `Negotiate` or only `NTLM` (§4.4), each
+refusal counting toward locking the account. Only a keyed fingerprint
+of (principal, password) is kept, never either, so a new password lifts the refusal by itself;
+the user typing the password (`account.setPassword`), even the same one, lifts it too, and that
+password is sent once (a refusal that wasn't the password's — a busy server, a controller not
+up to date yet — held the right one back otherwise). Controllers that went unanswered are left
+alone for ten minutes: NTLM in Négocier, `NoKdc` in Kerberos only.
 
 ## What a network observer sees
 

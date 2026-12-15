@@ -5,8 +5,9 @@
 //! toward locking the account), and a controller that didn't answer lately is not tried again
 //! for a while (in Négocier the sign-in falls back to NTLM; in Kerberos only it is a `NoKdc`).
 //! Only fingerprints are kept — a keyed hash of the name and the password, never either — so a
-//! new password lifts the refusal by itself. Keyed by the principal name, so every client of the
-//! account (the requests', Autodiscover's, the notifications') shares it.
+//! new password lifts the refusal by itself, and the user typing one, even the same, lifts it
+//! too ([`lift`]). Keyed by the principal name, so every client of the account (the requests',
+//! Autodiscover's, the notifications') shares it.
 
 use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
@@ -124,6 +125,19 @@ fn note_refusal(name: &str, password: &str, ntlm: bool, now: Instant) {
     }
     e.at = now;
     evict_if_over(&mut g);
+}
+
+/// The user typed the password again: its refusals go, the realm's and the NTLM answer's alike,
+/// so the password typed is sent once more, whatever the fingerprint. A refusal that wasn't the
+/// password's (a busy server, a proxy, a controller not up to date yet) held the right password
+/// back for half an hour, or for the whole run. What isn't typed (a reconnection, the account's
+/// other clients) still reads the guard; when the controllers went unanswered is kept.
+pub fn lift(name: &str) {
+    let mut g = guard().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(e) = g.entries.get_mut(name) {
+        e.realm_refused = None;
+        e.ntlm_refused = None;
+    }
 }
 
 /// One identity's sign-in lock: whether an exchange of its own is under way.
@@ -255,6 +269,19 @@ mod tests {
         assert!(refused("guard-unit-1@EXAMPLE.ORG", "first"));
         assert!(!refused("guard-unit-1@EXAMPLE.ORG", "second"), "another password is another fingerprint");
         assert!(!refused("guard-unit-2@EXAMPLE.ORG", "first"), "another name is another entry");
+    }
+
+    #[test]
+    fn a_password_typed_again_lifts_both_refusals_and_keeps_the_unanswered_controllers() {
+        let t0 = Instant::now();
+        refuse("guard-unit-10@EXAMPLE.ORG", "pw");
+        refuse_ntlm_at("guard-unit-10@EXAMPLE.ORG", "other", t0);
+        unreachable_at("guard-unit-10@EXAMPLE.ORG", t0);
+        lift("guard-unit-10@EXAMPLE.ORG");
+        assert!(!refused_at("guard-unit-10@EXAMPLE.ORG", "pw", t0) && !refused_at("guard-unit-10@EXAMPLE.ORG", "other", t0));
+        assert!(unreachable_lately_at("guard-unit-10@EXAMPLE.ORG", t0 + Duration::from_secs(1)));
+        lift("guard-unit-11@EXAMPLE.ORG");
+        assert!(!refused("guard-unit-11@EXAMPLE.ORG", "pw"), "a name never refused stays so");
     }
 
     #[test]

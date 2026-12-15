@@ -50,13 +50,26 @@ pub fn krb_error_code(answer: &[u8]) -> Option<i32> {
     parsed.ok().flatten().filter(|c| (0..=127).contains(c))
 }
 
+/// The account's principal name, when it has Kerberos settings: what its guard and its kept
+/// tickets are keyed by.
+fn principal_of(account: &quatrelle_model::AccountConfig) -> Option<String> {
+    let user = if account.username.is_empty() { &account.email } else { &account.username };
+    let k = account.kerberos.as_ref()?;
+    quatrelle_model::addr::kerberos::kerberos_name(user, &k.realm).ok()
+}
+
 /// The account's service tickets kept in memory go: it was removed, or its password or its
 /// Kerberos settings changed (the network worker).
 pub(crate) fn forget_tickets_of(account: &quatrelle_model::AccountConfig) {
-    let user = if account.username.is_empty() { &account.email } else { &account.username };
-    if let Some(k) = account.kerberos.as_ref()
-        && let Ok(name) = quatrelle_model::addr::kerberos::kerberos_name(user, &k.realm)
-    {
+    if let Some(name) = principal_of(account) {
         cache::forget_name(&name);
+    }
+}
+
+/// The user typed the account's password: the refusals the guard holds for it go
+/// ([`guard::lift`]), so that password is sent, once.
+pub(crate) fn lift_refusals_of(account: &quatrelle_model::AccountConfig) {
+    if let Some(name) = principal_of(account) {
+        guard::lift(&name);
     }
 }

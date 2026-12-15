@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Tests of a Kerberos account's worker: it signs EWS in with Kerberos under `Negotiate`, and a
-//! new password lifts a refused one (the guard keeps fingerprints only). Everything is the
+//! password typed, new or the same, lifts a refused one (the guard keeps fingerprints only). Everything is the
 //! fakes' fabricated data (`EXAMPLE.ORG`, `ana`, `PASSWORD_STR`); no secret is written anywhere.
 
 use super::*;
@@ -65,8 +65,9 @@ fn a_worker_of_a_kerberos_account_signs_in_with_kerberos() {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
-/// A password the realm refused once is asked for again (an `Auth` status), and a new password
-/// — another fingerprint — signs in.
+/// A password the realm refused once is asked for again (an `Auth` status) and never sent again
+/// on its own (a reconnection takes it from the keychain); typed again, it is sent once more;
+/// a new password — another fingerprint — signs in.
 #[test]
 fn a_new_password_lifts_the_refusal() {
     let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
@@ -78,14 +79,44 @@ fn a_new_password_lifts_the_refusal() {
     until(&pool, "needs the password", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     let refused = kdc.as_requests();
     assert!(refused >= 1);
-    // The same wrong password again: not sent again (the guard), asked for instead.
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("a wrong password".into())) });
+    // A reconnection, the password from the keychain: not sent again (the guard), asked for.
+    pool.submit(Job::Start { account: acc.clone(), password: None });
     until(&pool, "needs the password again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
-    assert_eq!(kdc.as_requests(), refused, "the refused password was not sent again");
+    assert_eq!(kdc.as_requests(), refused, "the refused password was sent again on its own");
+    // The same wrong password typed again: the user's own try, sent once, refused again.
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("a wrong password".into())) });
+    until(&pool, "needs the password once more", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
+    let typed = kdc.as_requests();
+    assert!(typed > refused, "the password typed again wasn't sent");
+    pool.submit(Job::Start { account: acc.clone(), password: None });
+    until(&pool, "needs the password after that", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
+    assert_eq!(kdc.as_requests(), typed, "refused again, it isn't sent again on its own");
     // The right one: it goes, and the account is online.
     pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!((1..=2).contains(&kdc.tgs_requests()), "the requests' and the Autodiscover client's tickets: {}", kdc.tgs_requests());
+    pool.shutdown();
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// A refusal that wasn't the password's (an NTLM answer a busy server or a proxy refused, a
+/// controller not up to date yet) is lifted by the user typing the password again, the same
+/// one: a password typed is sent, once. A name of its own: the guard is the whole process's.
+#[test]
+fn the_same_password_typed_again_is_sent() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let server = kerberos_server(&kdc);
+    let store = crate::fake::tests_store("worker-kerberos-typed-again");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let acc = AccountConfig { username: "guard-typed".into(), ..account("k5", &server.url, &kdc, LogonSecurity::Negotiate) };
+    crate::exchange::kerberos::guard::refuse_ntlm("guard-typed@EXAMPLE.ORG", PASSWORD_STR);
+    pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
+    let seen = until(&pool, "online or asked for the password", |e| {
+        matches!(e, Event::Status { status: SyncStatus::Online { .. } | SyncStatus::NeedsPassword { .. }, .. })
+    });
+    assert!(kdc.as_requests() >= 1, "the password typed again went nowhere");
+    assert!(matches!(seen.last(), Some(Event::Status { status: SyncStatus::Online { .. }, .. })), "{seen:?}");
+    pool.submit(Job::Remove { account: "k5".into() });
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
 }

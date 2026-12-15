@@ -730,6 +730,11 @@ impl Pool {
         {
             crate::exchange::kerberos::forget_tickets_of(old);
         }
+        // A password typed is sent, the same as the one refused or not: a refusal held from
+        // before (a busy server's, a controller not up to date yet) doesn't keep it back.
+        if password.is_some() {
+            crate::exchange::kerberos::lift_refusals_of(&account);
+        }
         // Every start is a new connection (a session's beginning, a password or a sign-in given,
         // a setting changed, back online; a refusal never starts one, so this never loops): the
         // organization's token is tried afresh. A sign-in by the browser starts with no password.
