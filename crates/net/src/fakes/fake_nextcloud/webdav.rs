@@ -28,6 +28,30 @@ pub struct Files {
     /// How long a `GET` of a file waits before it is answered, in milliseconds: a transfer
     /// still going when the next comes.
     pub wait_ms: u64,
+    /// What `/index.php/core/preview` answers, by file number: a file with none is a 404.
+    pub previews: BTreeMap<String, FakePreview>,
+}
+
+/// What the preview of a file is answered with: the status, the content type, the bytes, and
+/// where a redirect sends (the status is then a 3xx).
+#[derive(Clone, Debug)]
+pub struct FakePreview {
+    pub status: u16,
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+    pub location: Option<String>,
+}
+
+impl FakePreview {
+    /// A preview that is found: `bytes` of `content_type`.
+    pub fn found(content_type: &str, bytes: Vec<u8>) -> FakePreview {
+        FakePreview { status: 200, content_type: content_type.into(), bytes, location: None }
+    }
+
+    /// A redirect to `location`.
+    pub fn redirect(location: &str) -> FakePreview {
+        FakePreview { status: 302, content_type: "text/plain".into(), bytes: Vec::new(), location: Some(location.into()) }
+    }
 }
 
 /// The path every call to the user's files starts with.
@@ -89,6 +113,21 @@ impl Data {
             }
             _ => (405, Value::Null),
         }
+    }
+
+    /// `GET /index.php/core/preview?fileId=…`: the preview a test put there, as raw bytes (in
+    /// `raw_out`), for a sign-in with the app password or the token; 404 for a file with none.
+    pub(super) fn preview_call(&mut self, target: &str, signed: bool) -> (u16, Value) {
+        if !signed {
+            return (401, Value::Null);
+        }
+        let id = talk::params(target, b"").into_iter().find(|(k, _)| k == "fileId").map(|(_, v)| v).unwrap_or_default();
+        let Some(found) = self.dav.previews.get(&id).cloned() else { return (404, Value::Null) };
+        if let Some(location) = &found.location {
+            self.headers_out.push(("Location".into(), location.clone()));
+        }
+        self.raw_out = Some((found.content_type, found.bytes));
+        (found.status, Value::Null)
     }
 
     /// `POST …/files_sharing/api/v1/shares`: a share of a file with a conversation, or a public

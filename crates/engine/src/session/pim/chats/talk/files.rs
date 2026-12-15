@@ -101,7 +101,7 @@ fn in_open_folder(path: &str) -> Option<String> {
 
 impl Session {
     /// The room open and its account, token and whether it is on another server.
-    fn talk_files_room(&self) -> Result<(String, String, bool), CmdError> {
+    pub(super) fn talk_files_room(&self) -> Result<(String, String, bool), CmdError> {
         let open = self.talk_chats.open.as_deref().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
         let (account, token) = talk::split_row_id(open).ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
         if !self.talk_chats.running.contains_key(account) {

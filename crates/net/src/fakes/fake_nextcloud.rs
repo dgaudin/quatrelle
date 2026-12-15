@@ -32,7 +32,7 @@ pub use notes::FakeNote;
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
-pub use webdav::Files;
+pub use webdav::{FakePreview, Files};
 
 /// The login the server knows the user by.
 pub const LOGIN: &str = "ana";
@@ -151,6 +151,9 @@ pub struct Data {
     pub user_id: Option<String>,
     /// Headers the answer to the request being served carries besides the usual ones.
     pub headers_out: Vec<(String, String)>,
+    /// The raw body (its content type and bytes) of the answer to the request being served, in
+    /// place of the JSON one.
+    pub raw_out: Option<(String, Vec<u8>)>,
     /// The path the server is installed under (`/nextcloud`), empty at the host's root: every
     /// request's path starts with it, and so does every address it gives.
     pub under: String,
@@ -248,6 +251,7 @@ impl Data {
             },
         });
         self.headers_out.clear();
+        self.raw_out = None;
         let path = target.split('?').next().unwrap_or_default();
         let path = if self.under.is_empty() { path } else { path.strip_prefix(self.under.as_str()).unwrap_or(path) };
         if let Ok(v) = serde_json::from_slice::<Value>(body) {
@@ -261,6 +265,10 @@ impl Data {
             ("POST", "/index.php/login/v2") => return self.flow(),
             ("POST", "/login/v2/poll") => return self.poll(body),
             _ => {}
+        }
+        if method == "GET" && path == "/index.php/core/preview" {
+            let signed = self.who(get("Authorization")).signed();
+            return self.preview_call(target, signed);
         }
         if Data::is_files(path) {
             if !self.who(get("Authorization")).signed() {
@@ -543,22 +551,27 @@ pub fn serve(mut data: Data) -> Server {
             }
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-            let (status, out, extra) = {
+            let (status, out, extra, raw) = {
                 let mut data = shared.lock().unwrap();
                 let (status, out) = data.answer(method, target, &headers, &body);
-                (status, out, std::mem::take(&mut data.headers_out))
+                (status, out, std::mem::take(&mut data.headers_out), data.raw_out.take())
             };
             if status == 0 {
                 continue;
             }
-            let out = match out {
-                Value::Null => Vec::new(),
-                Value::String(raw) => raw.into_bytes(),
-                json => json.to_string().into_bytes(),
+            let (kind, out) = match raw {
+                Some(raw) => raw,
+                None => {
+                    let out = match out {
+                        Value::Null => Vec::new(),
+                        Value::String(raw) => raw.into_bytes(),
+                        json => json.to_string().into_bytes(),
+                    };
+                    ("application/json".to_string(), out)
+                }
             };
             let extra: String = extra.iter().map(|(k, v)| format!("{k}: {v}\r\n")).collect();
-            let head =
-                format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let head = format!("HTTP/1.1 {status} X\r\nContent-Type: {kind}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n", out.len());
             let _ = s.write_all(head.as_bytes());
             let _ = s.write_all(&out);
         }

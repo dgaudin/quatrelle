@@ -277,6 +277,27 @@ pub struct Quote {
     pub line: String,
     /// The quoted message was deleted.
     pub deleted: bool,
+    /// The quoted message shares an image whose preview may be shown (Talk): its file's number
+    /// and shape, the first such image of the message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<QuotedImage>,
+}
+
+/// An image a quoted message shares, as a quote shows it small: its file's number on the user's
+/// own server and its shape.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuotedImage {
+    pub file: String,
+    pub preview: SharedPreview,
+}
+
+/// The shape of a shared image's preview, as its message says it: `width` and `height` are both
+/// non-zero, or both zero when the server gave none or something unusable (the place held for
+/// it is then a fixed one).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SharedPreview {
+    pub width: u32,
+    pub height: u32,
 }
 
 /// The longest line of a quoted message, in characters.
@@ -322,7 +343,19 @@ pub enum Attachment {
     File { id: String, name: String, url: String, size: Option<u64> },
     /// A file shared through Talk: where it lives on the server (`path`), a link to it, never
     /// fetched without the user's action.
-    Shared { id: String, name: String, path: Option<String>, link: Option<String>, size: Option<u64>, mime: Option<String> },
+    ///
+    /// `preview`: the file is an image of the user's own server whose preview the window may ask
+    /// for without a click (never one of another server's, nor one the server doesn't preview).
+    Shared {
+        id: String,
+        name: String,
+        path: Option<String>,
+        link: Option<String>,
+        size: Option<u64>,
+        mime: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        preview: Option<SharedPreview>,
+    },
     /// An image kept with the message (its hosted content).
     Hosted { id: String },
     /// A card, not shown.
@@ -440,9 +473,23 @@ impl Presence {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "camelCase")]
 pub enum Picture {
-    Hosted { chat: String, message: String, hosted: String },
-    Photo { user: String },
-    Outside { url: String },
+    Hosted {
+        chat: String,
+        message: String,
+        hosted: String,
+    },
+    Photo {
+        user: String,
+    },
+    Outside {
+        url: String,
+    },
+    /// The preview of an image shared in a Talk room (`room`: its row's id), asked of the user's
+    /// own server by the file's number, for what the window shows.
+    Shared {
+        room: String,
+        file: String,
+    },
 }
 
 /// Where the connection to Teams stands.

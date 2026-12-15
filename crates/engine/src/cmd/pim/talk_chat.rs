@@ -81,6 +81,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"message": string (a message of the open conversation), "attachment": string (its shared file's id), "to"?: string (a full path to save it at; without it, it is opened with the system's app)} → {"asked": bool}"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("talk.preview", "Show a shared image's preview", MODULE, preview)
+            .params(r#"{"file": string (the number of an image the open conversation shares, or quotes, whose preview the server has: one to nineteen digits)} → {"asked": bool}; the preview comes without a click, only from the user's own server, only for what the window shows"#)
+            .when(ready),
         CommandSpec::new("talk.attach", "Share a file", MODULE, attach)
             .params(r#"{"chat": string (the open conversation, the one the file is for: refused when another is open), "path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in that conversation)} → {"ask": number}"#)
             .when(ready)
@@ -243,6 +246,11 @@ fn reply_by_talk(s: &mut Session, v: &Value) -> CmdResult {
 fn download(s: &mut Session, v: &Value) -> CmdResult {
     let asked = s.talk_download(p::req_str(v, "message")?, p::req_str(v, "attachment")?, p::str(v, "to"))?;
     Ok(json!({"asked": asked.is_some()}))
+}
+
+fn preview(s: &mut Session, v: &Value) -> CmdResult {
+    let asked = s.talk_preview(p::req_str(v, "file")?)?;
+    Ok(json!({"asked": asked}))
 }
 
 fn attach(s: &mut Session, v: &Value) -> CmdResult {

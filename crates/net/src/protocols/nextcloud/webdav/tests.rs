@@ -389,6 +389,7 @@ fn a_shared_file_without_path_only_links() {
         link: Some("https://cloud.example/f/9".into()),
         size: Some(10),
         mime: None,
+        preview: None,
     };
     let Attachment::Shared { path, link, .. } = &a else { panic!("shared") };
     assert!(path.is_none() && link.is_some());

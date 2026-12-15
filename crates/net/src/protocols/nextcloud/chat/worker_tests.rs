@@ -123,6 +123,30 @@ impl Harness {
         assert!(self.w.job(job));
     }
 
+    /// What the threads of the previews say, heard by the worker, until `wanted` is told (or
+    /// five seconds go by): the event.
+    pub(super) fn hear_until(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
+        for _ in 0..500 {
+            {
+                let mut events = self.events.lock().unwrap();
+                if let Some(i) = events.iter().position(&wanted) {
+                    return events.remove(i);
+                }
+            }
+            if let Ok(m) = self.rx.recv_timeout(Duration::from_millis(10)) {
+                self.w.hear(m);
+            }
+        }
+        panic!("the event never came");
+    }
+
+    /// Whatever the threads said so far, heard by the worker (waiting a moment for the last).
+    pub(super) fn hear_all(&mut self, wait: Duration) {
+        while let Ok(m) = self.rx.recv_timeout(wait) {
+            self.w.hear(m);
+        }
+    }
+
     pub(super) fn take(&self) -> Vec<Event> {
         std::mem::take(&mut *self.events.lock().unwrap())
     }

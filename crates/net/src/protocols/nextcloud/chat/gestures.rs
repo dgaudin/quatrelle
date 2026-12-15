@@ -5,7 +5,7 @@
 
 use quatrelle_mime::rich::talk::talk_text;
 use quatrelle_model::pim::talk::{MAX_TEXT, TalkReactors, valid_token};
-use quatrelle_model::pim::teams::{ChatMessage, QUOTE_CHARS, Quote, Reaction, reactable, short_line};
+use quatrelle_model::pim::teams::{Attachment, ChatMessage, QUOTE_CHARS, Quote, QuotedImage, Reaction, reactable, short_line};
 
 use super::messages::{Page, markdown_of, message_of, objects_of, read_of};
 use super::*;
@@ -58,10 +58,15 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
         return None;
     }
     let deleted = text(parent.get("messageType")) == "comment_deleted";
+    let mut image = None;
     let line = if deleted {
         String::new()
     } else {
         let said = talk_text(text(parent.get("message")), &objects_of(parent.get("messageParameters")), markdown_of(parent));
+        image = said.files.iter().find_map(|a| match a {
+            Attachment::Shared { id, preview: Some(preview), .. } => Some(QuotedImage { file: id.clone(), preview: *preview }),
+            _ => None,
+        });
         short_line(&if said.body.plain().trim().is_empty() { names_of(&said.files) } else { said.body.plain() }, QUOTE_CHARS)
     };
     Some(Quote {
@@ -69,6 +74,7 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
         sender: sender_of(text(parent.get("actorType")), text(parent.get("actorId")), text(parent.get("actorDisplayName"))),
         line,
         deleted,
+        image,
     })
 }
 

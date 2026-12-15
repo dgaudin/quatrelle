@@ -34,6 +34,7 @@ impl Session {
             | E::Answered { account, .. }
             | E::Downloaded { account, .. }
             | E::Attached { account, .. }
+            | E::Preview { account, .. }
             | E::Notices { account, .. }
             | E::Mentions { account, .. }
             | E::People { account, .. }
@@ -46,6 +47,17 @@ impl Session {
         if !self.talk_chats.running.contains_key(&account) {
             return;
         }
+        // What shows the server answering: the previews it couldn't be asked for are asked again.
+        let alive = matches!(e, E::Status { status: Status::UpToDate, .. } | E::Rooms { .. } | E::Messages { .. } | E::News { .. });
+        self.talk_apply_one(&account, e);
+        if alive {
+            self.talk_previews_again(&account);
+        }
+    }
+
+    fn talk_apply_one(&mut self, account: &str, e: talk::Event) {
+        use talk::Event as E;
+        let account = account.to_string();
         match e {
             E::Status { status, .. } => self.talk_status(&account, status),
             E::UserId { id, .. } => {
@@ -72,6 +84,7 @@ impl Session {
             E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
             E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
             E::Attached { ask, error, .. } => self.talk_attached(&account, ask, error),
+            E::Preview { room, file, answer, .. } => self.talk_previewed(&account, &room, file, answer),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
             E::People { room, people, .. } => self.talk_people(&account, &room, people),

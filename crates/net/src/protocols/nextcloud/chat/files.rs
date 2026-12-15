@@ -17,6 +17,11 @@ use std::path::{Path, PathBuf};
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::Event;
 
+mod previews;
+
+pub(super) use previews::Previews;
+pub use previews::preview_kind;
+
 use super::worker::{Worker, token_of};
 use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud};
 use crate::worker::connect::fenced;

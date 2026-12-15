@@ -4,7 +4,7 @@
 //! reference, the read marker; and a message read as hostile JSON.
 
 use quatrelle_mime::rich::talk::talk_text;
-use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_TEXT, RichObject};
+use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, RichObject};
 use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
 
 use super::gestures::{changed_of, quote_of, reactions_of};
@@ -343,7 +343,22 @@ pub(super) fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
                 size,
                 mime: optional("mimetype").map(|m| m.chars().take(255).collect()),
                 server: optional("server"),
+                // Only the word `yes`: a preview is not asked for on anything else.
+                preview: text(o.get("preview-available")) == "yes",
+                width: side(o.get("width")),
+                height: side(o.get("height")),
             }
         })
         .collect()
+}
+
+/// An image's side out of JSON: a whole number from 1 to [`MAX_SIDE`], as a number or a string of
+/// digits; anything else (zero, a negative, a fraction, a huge number, a word) is none.
+fn side(v: Option<&Value>) -> Option<u32> {
+    let n = match v {
+        Some(Value::Number(n)) => n.as_u64()?,
+        Some(Value::String(s)) if !s.is_empty() && s.len() <= 10 && s.bytes().all(|b| b.is_ascii_digit()) => s.parse().ok()?,
+        _ => return None,
+    };
+    u32::try_from(n).ok().filter(|n| (1..=MAX_SIDE).contains(n))
 }

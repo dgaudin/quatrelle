@@ -57,6 +57,9 @@ pub enum Job {
     /// by what the message says) to `to`, or, without it, to the folder of files handed to other
     /// apps under its own name; answered by [`Event::Downloaded`] with where it was saved.
     Download { account: String, ask: u64, room: String, path: String, name: String, to: Option<String>, size: Option<u64> },
+    /// The preview of the image `file` (its number on the server) shared in `room`, fetched from
+    /// the user's own server; answered by [`Event::Preview`].
+    Preview { account: String, room: String, file: String },
     /// Share the local file `file` in `room`; answered by [`Event::Attached`].
     Attach { account: String, room: String, ask: u64, file: String },
     /// Who the server suggests to @mention in `room` for `search`; answered by
@@ -160,6 +163,13 @@ pub enum Event {
         ask: u64,
         error: Option<String>,
     },
+    /// What came of [`Job::Preview`] for `file` of `room`.
+    Preview {
+        account: String,
+        room: String,
+        file: String,
+        answer: PreviewAnswer,
+    },
     /// The server's notifications of Talk, the whole list (empty too: that is how a ring ends),
     /// as read; `first`: the first reading since the worker started.
     Notices {
@@ -219,4 +229,17 @@ pub enum Event {
         message: String,
         list: Vec<TalkReactors>,
     },
+}
+
+/// What a preview asked for came to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "answer", rename_all = "camelCase")]
+pub enum PreviewAnswer {
+    /// The image's bytes: a PNG, JPEG, GIF or WebP, at most [`super::PREVIEW_MAX`].
+    Bytes { bytes: Vec<u8> },
+    /// It can't be had (refused, too big, not an image): not asked again in this run.
+    Refused,
+    /// Nothing was asked (offline, waiting on the server, no sign-in, or the answer was lost):
+    /// it may be asked again.
+    Later,
 }

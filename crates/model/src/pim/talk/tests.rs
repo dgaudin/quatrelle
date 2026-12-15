@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 use super::*;
 use crate::ical::is_meeting_link;
-use crate::pim::teams::{Attachment, ChatRow, Sender};
+use crate::pim::teams::{Attachment, ChatRow, Quote, QuotedImage, Sender, SharedPreview};
 use crate::{Event as AnyEvent, Job as AnyJob, NextcloudCaps, attachments_folder_or_default};
 
 #[test]
@@ -76,8 +76,69 @@ fn new_senders_and_attachments_round_trip() {
         link: Some("https://cloud.example/f/1".into()),
         size: Some(9),
         mime: Some("application/vnd.oasis.opendocument.text".into()),
+        preview: None,
     };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&a).unwrap()).unwrap(), a);
+    // One written before previews existed reads back without one, and one with a preview round trips.
+    let old = r#"{"type":"shared","id":"1","name":"a.png","path":null,"link":null,"size":null,"mime":"image/png"}"#;
+    assert!(matches!(serde_json::from_str::<Attachment>(old), Ok(Attachment::Shared { preview: None, .. })));
+    let b = Attachment::Shared {
+        id: "1".into(),
+        name: "a.png".into(),
+        path: None,
+        link: None,
+        size: None,
+        mime: Some("image/png".into()),
+        preview: Some(SharedPreview { width: 640, height: 480 }),
+    };
+    assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&b).unwrap()).unwrap(), b);
+}
+
+#[test]
+fn a_preview_is_asked_and_answered_through_the_common_enums() {
+    let job = AnyJob::Talk { job: Job::Preview { account: "a".into(), room: "k9z".into(), file: "42".into() } };
+    assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
+    for answer in [PreviewAnswer::Bytes { bytes: vec![0, 255, 7] }, PreviewAnswer::Refused, PreviewAnswer::Later] {
+        let ev = AnyEvent::Talk { event: Event::Preview { account: "a".into(), room: "k9z".into(), file: "42".into(), answer } };
+        assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
+    }
+    // A quote without an image (written before) reads back without one.
+    let written = serde_json::to_string(&Quote::default()).unwrap();
+    assert!(!written.contains("image"), "{written}");
+    assert!(serde_json::from_str::<Quote>(&written).is_ok_and(|q| q.image.is_none()));
+    let with = Quote { image: Some(QuotedImage { file: "7".into(), preview: SharedPreview { width: 3, height: 2 } }), ..Default::default() };
+    assert_eq!(serde_json::from_str::<Quote>(&serde_json::to_string(&with).unwrap()).unwrap(), with);
+}
+
+#[test]
+fn a_file_has_a_preview_only_from_its_own_server_as_an_image_with_a_plain_number() {
+    let file = RichObject {
+        key: "file".into(),
+        kind: "file".into(),
+        id: "42".into(),
+        name: "cat.png".into(),
+        mime: Some("IMAGE/PNG".into()),
+        preview: true,
+        width: Some(640),
+        height: Some(480),
+        ..Default::default()
+    };
+    assert_eq!(preview_of(&file), Some(SharedPreview { width: 640, height: 480 }));
+    // A shape gone wrong keeps the preview and loses the shape; a side alone is no shape.
+    assert_eq!(preview_of(&RichObject { width: Some(MAX_SIDE + 1), ..file.clone() }), Some(SharedPreview::default()));
+    assert_eq!(preview_of(&RichObject { height: None, ..file.clone() }), Some(SharedPreview::default()));
+    assert_eq!(preview_of(&RichObject { width: Some(0), ..file.clone() }), Some(SharedPreview::default()));
+    // No preview of: a file of another server, a server that has none, a document, a file that
+    // isn't one, a number that isn't a number.
+    assert_eq!(preview_of(&RichObject { server: Some("https://far.example".into()), ..file.clone() }), None);
+    assert_eq!(preview_of(&RichObject { preview: false, ..file.clone() }), None);
+    assert_eq!(preview_of(&RichObject { mime: Some("application/pdf".into()), ..file.clone() }), None);
+    assert_eq!(preview_of(&RichObject { mime: None, ..file.clone() }), None);
+    assert_eq!(preview_of(&RichObject { kind: "user".into(), ..file.clone() }), None);
+    for id in ["", "4a", "../x", "-1", " 1", "12345678901234567890"] {
+        assert_eq!(preview_of(&RichObject { id: id.into(), ..file.clone() }), None, "{id:?}");
+    }
+    assert!(file_number_ok("1") && file_number_ok("9223372036854775807") && !file_number_ok("0x1"));
 }
 
 #[test]

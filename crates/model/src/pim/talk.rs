@@ -14,7 +14,7 @@ mod notes;
 mod search;
 mod status;
 
-pub use job::{Event, Job};
+pub use job::{Event, Job, PreviewAnswer};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use search::{
     CURSOR_MAX, HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MIN, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkFound, TalkHit, cursor_ok, term_ok,
@@ -184,6 +184,46 @@ pub struct RichObject {
     pub size: Option<u64>,
     pub mime: Option<String>,
     pub server: Option<String>,
+    /// The server says it has a preview of the file (`preview-available` is `yes`).
+    #[serde(default)]
+    pub preview: bool,
+    /// The file's shape as an image, when the server says it (whole numbers from 1 to
+    /// [`MAX_SIDE`]; anything else is none).
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+}
+
+/// The longest side of an image's shape taken from a message: a bigger number, or none, is not
+/// a shape.
+pub const MAX_SIDE: u32 = 65_535;
+/// How big a shared image's preview is asked for, on a side: the thumbnails of the conversations'
+/// screen.
+pub const PREVIEW_SIDE: u32 = 480;
+/// The most bytes a preview's answer is read for: 2 MiB.
+pub const PREVIEW_MAX: usize = 2 << 20;
+/// The most previews being asked of a server at once, for an account.
+pub const PREVIEWS_AT_ONCE: usize = 2;
+
+/// Whether `id` could be the number of a file on the server: one to nineteen digits (it goes
+/// into an address).
+pub fn file_number_ok(id: &str) -> bool {
+    (1..=19).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// What a shared file's preview may be asked for from a message's object: the object is a file
+/// of the user's own server (it names none), the server says it has a preview, it is an image
+/// and its number is plain. The shape is its `width` and `height` when both are given.
+pub fn preview_of(o: &RichObject) -> Option<super::teams::SharedPreview> {
+    let image = o.mime.as_deref().is_some_and(|m| m.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("image/")));
+    if o.kind != "file" || o.server.is_some() || !o.preview || !image || !file_number_ok(&o.id) {
+        return None;
+    }
+    Some(match (o.width, o.height) {
+        (Some(width @ 1..=MAX_SIDE), Some(height @ 1..=MAX_SIDE)) => super::teams::SharedPreview { width, height },
+        _ => super::teams::SharedPreview::default(),
+    })
 }
 
 #[cfg(test)]

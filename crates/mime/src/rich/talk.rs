@@ -6,7 +6,7 @@
 //! addresses become links, the text and the objects read are capped, and every name is brought
 //! to one line. Never a panic.
 
-use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, RichObject};
+use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, RichObject, preview_of};
 use quatrelle_model::pim::teams::{Attachment, Block, BlockKind, ChatText, Mention, Run, is_bidi, one_line};
 
 /// Most mentions kept; the ones after are shown as their plain name.
@@ -199,6 +199,7 @@ impl<'a> Reader<'a> {
             link: kept(&object.link, true),
             size: object.size,
             mime: object.mime.clone().filter(|m| m.chars().count() <= 255 && !m.chars().any(char::is_control)),
+            preview: preview_of(object),
         });
         true
     }

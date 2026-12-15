@@ -590,3 +590,75 @@ fn a_room_whose_last_message_is_only_a_file_previews_the_files_name() {
     assert_eq!(preview(r#""{file}""#), "plan.pdf");
     assert_eq!(preview(r#""A caption""#), "A caption");
 }
+
+/// A chat answer holding one message whose `{file}` object is `object` (JSON), and the shared
+/// files of that message as the window gets them.
+fn shared_of(object: &str) -> Vec<quatrelle_model::pim::teams::Attachment> {
+    let body = format!(
+        r#"{{"ocs":{{"meta":{{}},"data":[{{"id":7,"actorType":"users","actorId":"bob","actorDisplayName":"Bob","timestamp":1793520000,"message":"{{file}}","messageType":"comment","messageParameters":{{"file":{object}}}}}]}}}}"#
+    );
+    messages_of(body.as_bytes(), "abc123").unwrap().remove(0).attachments
+}
+
+/// The preview a message's file has, `None` when it has no right to one.
+fn preview_of(object: &str) -> Option<(u32, u32)> {
+    use quatrelle_model::pim::teams::Attachment;
+    match shared_of(object).first() {
+        Some(Attachment::Shared { preview, .. }) => preview.map(|p| (p.width, p.height)),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_files_preview_is_read_only_when_the_server_says_yes_for_an_image_of_its_own() {
+    let file = |extra: &str| format!(r#"{{"type":"file","id":"42","name":"cat.png","mimetype":"image/png","path":"Talk/cat.png"{extra}}}"#);
+    // The flag: absent, `no` and anything else are no preview; `yes` is one.
+    assert_eq!(preview_of(&file("")), None);
+    assert_eq!(preview_of(&file(r#","preview-available":"no""#)), None);
+    assert_eq!(preview_of(&file(r#","preview-available":"YES""#)), None);
+    assert_eq!(preview_of(&file(r#","preview-available":true"#)), None);
+    assert_eq!(preview_of(&file(r#","preview-available":"yes""#)), Some((0, 0)));
+    // The shape: numbers or digits in a string, from 1 to 65535; the rest is no shape (the preview stays).
+    let shaped = |w: &str, h: &str| preview_of(&file(&format!(r#","preview-available":"yes","width":{w},"height":{h}"#)));
+    assert_eq!(shaped("640", "480"), Some((640, 480)));
+    assert_eq!(shaped(r#""640""#, r#""480""#), Some((640, 480)));
+    for (w, h) in [("-1", "480"), ("640", "-3"), ("0", "480"), ("640", "0"), ("65536", "480"), ("1e9", "480"), ("99999999999999999999", "480")] {
+        assert_eq!(shaped(w, h), Some((0, 0)), "{w} x {h}");
+    }
+    for (w, h) in [(r#""wide""#, r#""480""#), (r#""6 40""#, "480"), (r#""-5""#, "480"), ("640.5", "480"), ("null", "480"), ("[640]", "480")] {
+        assert_eq!(shaped(w, h), Some((0, 0)), "{w} x {h}");
+    }
+    // One side alone is no shape.
+    assert_eq!(preview_of(&file(r#","preview-available":"yes","width":640"#)), Some((0, 0)));
+}
+
+#[test]
+fn a_file_of_another_server_or_not_an_image_or_with_an_odd_number_has_no_preview() {
+    let yes = r#","preview-available":"yes""#;
+    let with =
+        |id: &str, mime: &str, server: &str| format!(r#"{{"type":"file","id":{id},"name":"a","mimetype":"{mime}","path":"Talk/a"{yes}{server}}}"#);
+    assert_eq!(preview_of(&with(r#""42""#, "image/jpeg", "")), Some((0, 0)));
+    assert_eq!(preview_of(&with("42", "image/jpeg", "")), Some((0, 0)), "a number is as good as digits in a string");
+    // A federated file (it names its server): never.
+    assert_eq!(preview_of(&with(r#""42""#, "image/jpeg", r#","server":"https://other.example""#)), None);
+    // Not an image.
+    assert_eq!(preview_of(&with(r#""42""#, "application/pdf", "")), None);
+    assert_eq!(preview_of(&with(r#""42""#, "", "")), None);
+    // A number that is not made of digits only, or too long, or none.
+    for id in [r#""4a""#, r#""../x""#, r#""""#, r#""12345678901234567890""#, r#""-4""#, r#""4 2""#, "null", "4.5"] {
+        assert_eq!(preview_of(&with(id, "image/png", "")), None, "{id}");
+    }
+}
+
+#[test]
+fn a_quote_of_an_image_keeps_its_file_and_shape() {
+    let body = r#"{"ocs":{"meta":{},"data":[{"id":8,"actorType":"users","actorId":"ana","actorDisplayName":"Ana","timestamp":1793520001,"message":"nice","messageType":"comment","messageParameters":[],
+        "parent":{"id":7,"actorType":"users","actorId":"bob","actorDisplayName":"Bob","timestamp":1793520000,"message":"{file}","messageType":"comment",
+        "messageParameters":{"file":{"type":"file","id":"42","name":"cat.png","mimetype":"image/png","preview-available":"yes","width":640,"height":480}}}}]}}"#;
+    let message = messages_of(body.as_bytes(), "abc123").unwrap().remove(0);
+    let image = message.quoted.and_then(|q| q.image).expect("the quote's image");
+    assert_eq!((image.file.as_str(), image.preview.width, image.preview.height), ("42", 640, 480));
+    // A quote of words has none.
+    let words = body.replace(r#""message":"{file}""#, r#""message":"hello""#).replace(r#""mimetype":"image/png""#, r#""mimetype":"text/plain""#);
+    assert!(messages_of(words.as_bytes(), "abc123").unwrap().remove(0).quoted.is_some_and(|q| q.image.is_none()));
+}

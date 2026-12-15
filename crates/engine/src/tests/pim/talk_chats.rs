@@ -587,7 +587,8 @@ fn an_edit_elsewhere_replaces_the_text_in_the_window() {
 
 fn quoting(id: i64, of: i64, line: &str) -> ChatMessage {
     let mut m = message("r2", id, user("bob", "Bob"));
-    m.quoted = Some(quatrelle_model::pim::teams::Quote { id: of.to_string(), sender: user("ana", "Ana"), line: line.into(), deleted: false });
+    m.quoted =
+        Some(quatrelle_model::pim::teams::Quote { id: of.to_string(), sender: user("ana", "Ana"), line: line.into(), deleted: false, image: None });
     m
 }
 

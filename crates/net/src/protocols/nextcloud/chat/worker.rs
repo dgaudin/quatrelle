@@ -152,6 +152,12 @@ pub(crate) enum Msg {
     Job(Job),
     /// Working offline: nothing is asked while it is on.
     Offline(bool),
+    /// A preview's fetch ended (`files/previews.rs`).
+    Previewed {
+        room: String,
+        file: String,
+        result: Result<Vec<u8>, NextcloudError>,
+    },
     /// A wait of a room ended.
     Polled {
         generation: u64,
@@ -225,6 +231,8 @@ pub(crate) struct Worker {
     pub(super) polls: Arc<AtomicUsize>,
     /// The files going up or down.
     pub(super) transfers: Arc<AtomicUsize>,
+    /// The previews of shared images, asked for and under way.
+    pub(super) previews: super::files::Previews,
     pub(super) poll_gen: u64,
     /// The user's own id on the server, once read (the login stands in until then).
     pub(super) user_id: Option<String>,
@@ -284,6 +292,7 @@ impl Worker {
             poll: None,
             polls: Arc::new(AtomicUsize::new(0)),
             transfers: Arc::new(AtomicUsize::new(0)),
+            previews: Default::default(),
             poll_gen: 0,
             user_id: None,
             user_id_due: Duration::ZERO,
@@ -551,6 +560,7 @@ impl Worker {
             Job::Invitation { id, accept, .. } => self.invitation_job(id, accept),
             Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
             Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
+            Job::Preview { room, file, .. } => self.preview_job(&room, &file),
             Job::Mentions { room, ask, search, .. } => self.mentions_job(&room, ask, &search),
             Job::Own { .. } => self.own_job(),
             Job::SetStatus { ask, change, .. } => self.set_status_job(ask, change),
@@ -723,6 +733,12 @@ impl Worker {
             Msg::Job(job) => fenced(|| self.job(job)).unwrap_or(true),
             Msg::Offline(on) => {
                 self.set_offline(on);
+                true
+            }
+            Msg::Previewed { room, file, result } => {
+                if fenced(|| self.previewed(room, file, result)).is_none() {
+                    self.back_off(None);
+                }
                 true
             }
             Msg::Polled { generation, token, result } => {

@@ -12,6 +12,8 @@ use super::talk_chats::{event, started, talk_jobs};
 use super::*;
 use crate::{TalkSavedHow, TeamsOpen};
 
+mod previews;
+
 fn shared(id: &str, name: &str, path: Option<&str>) -> Attachment {
     Attachment::Shared {
         id: id.into(),
@@ -20,6 +22,7 @@ fn shared(id: &str, name: &str, path: Option<&str>) -> Attachment {
         link: Some("https://cloud.example.org/f/9".into()),
         size: Some(8),
         mime: None,
+        preview: None,
     }
 }
 

@@ -399,6 +399,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.reactors"],
     ),
     (
+        "asks the user's own Nextcloud server for the preview of an image the open conversation shows (only the file's number is sent, only for what the window shows; nothing is changed or said to anyone)",
+        &["talk.preview"],
+    ),
+    (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",
         &["talk.predefinedStatuses"],
     ),

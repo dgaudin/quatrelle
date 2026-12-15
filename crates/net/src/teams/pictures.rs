@@ -124,6 +124,8 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
         Picture::Hosted { chat, message, hosted } => [chat, message, hosted].into_iter().all(|id| id_ok(id)),
         Picture::Photo { user } => id_ok(user),
         Picture::Outside { url } => return outside(w, url),
+        // A Talk preview is the Talk worker's, never Graph's.
+        Picture::Shared { .. } => return log::info!("teams: a Talk preview isn't Teams' to fetch"),
     };
     if !usable {
         return log::info!("teams: a picture without a usable id passed over");
@@ -183,7 +185,7 @@ pub(crate) fn step(w: &mut Worker, now: Instant) -> bool {
     match w.pictures.pending.remove(at) {
         Some((Picture::Hosted { chat, message, hosted }, tries)) => fetch_hosted(w, chat, message, hosted, tries, now),
         Some((Picture::Photo { user }, tries)) => fetch_photo(w, user, tries, now),
-        Some((Picture::Outside { .. }, _)) | None => false,
+        Some((Picture::Outside { .. } | Picture::Shared { .. }, _)) | None => false,
     }
 }
 
@@ -239,7 +241,7 @@ pub(crate) fn presence(w: &mut Worker, now: Instant) -> bool {
 fn route(w: &Worker, p: &Picture) -> Route {
     match p {
         Picture::Hosted { chat, .. } => Route::Hosted(w.key_of(chat)),
-        Picture::Photo { .. } | Picture::Outside { .. } => Route::Photo,
+        Picture::Photo { .. } | Picture::Outside { .. } | Picture::Shared { .. } => Route::Photo,
     }
 }
 
@@ -249,7 +251,7 @@ fn kept(w: &Worker, picture: &Picture) -> Option<Vec<u8>> {
     match picture {
         Picture::Hosted { chat, message, hosted } => copy.hosted(chat, message, hosted),
         Picture::Photo { user } => copy.photo(user).0,
-        Picture::Outside { .. } => None,
+        Picture::Outside { .. } | Picture::Shared { .. } => None,
     }
 }
 

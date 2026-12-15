@@ -35,6 +35,7 @@ mod notices;
 mod open_at;
 mod own;
 mod presence;
+mod previews;
 mod ringing;
 mod suggest;
 
@@ -141,6 +142,8 @@ pub struct TalkChats {
     ringing: ringing::Ringing,
     /// The files going down and up.
     files: files::Files,
+    /// The previews of the open room's shared images.
+    previews: previews::Previews,
     /// The last search for people to @mention.
     suggested: suggest::Suggested,
     /// What each running account's server lets be done to a message.
@@ -312,6 +315,7 @@ impl TalkChats {
         self.reactors = None;
         self.reactors_ask = None;
         self.people = None;
+        self.forget_previews();
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
     }
