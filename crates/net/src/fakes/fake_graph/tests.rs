@@ -294,6 +294,7 @@ fn exchange_tasks_sync_both_ways() {
             ..read.task.clone()
         },
         dirty: true,
+        changed: quatrelle_model::pim::tasks::CH_SUBJECT | quatrelle_model::pim::tasks::CH_STATUS,
         ..read.clone()
     };
     let again = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
