@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The Talk worker's list of rooms: what changed since the last listing, or all of them, kept in
-//! the copy and told; a room the whole list no longer has is gone.
+//! the copy and told, with the settings still on their way shown as wanted (and sent after it);
+//! a room the whole list no longer has is gone.
 
 use quatrelle_model::pim::talk::{MAX_ROOMS, TalkRoom};
 
@@ -20,7 +21,11 @@ impl Worker {
             Err(e) => self.trouble(&e),
             Ok(got) => {
                 self.succeeded();
-                self.took_list(&n, got.rooms, got.modified_before, got.invitations, full);
+                // A setting still on its way shows as wanted, whatever the server says yet.
+                let mut rooms = got.rooms;
+                self.pending.overlay(&mut rooms);
+                self.took_list(&n, rooms, got.modified_before, got.invitations, full);
+                self.send_pending();
             }
         }
     }
@@ -103,6 +108,7 @@ impl Worker {
             log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
         }
         self.pending_read.remove(token);
+        self.drop_pending(token);
         self.dirty.remove(token);
         self.unsettled.retain(|u| !u.is_in(token));
         self.older.retain(|(t, _)| t != token);

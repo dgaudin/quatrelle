@@ -96,7 +96,6 @@ impl Nextcloud {
 
 /// How the service answered: done; the room gone (404); refused with its status (0 when Quatrelle
 /// refused before asking); or nothing asked or answered, the network or a wait.
-#[cfg_attr(not(test), expect(dead_code, reason = "the worker of the next task answers with it"))]
 pub(crate) fn outcome_of(r: &Result<(), NextcloudError>) -> Outcome {
     match r {
         Ok(()) => Outcome::Done,

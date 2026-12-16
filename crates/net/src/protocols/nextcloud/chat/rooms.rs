@@ -11,6 +11,9 @@ use super::*;
 mod own;
 #[cfg(test)]
 mod own_tests;
+mod pending;
+#[cfg(test)]
+mod pending_tests;
 mod presence;
 mod settings;
 #[cfg(test)]
@@ -19,6 +22,7 @@ mod settings_tests;
 mod tests;
 
 pub use own::{own_of, predefined_of};
+pub(super) use pending::Pending;
 pub(super) use presence::Watch;
 pub use presence::people_of;
 use presence::status_of;

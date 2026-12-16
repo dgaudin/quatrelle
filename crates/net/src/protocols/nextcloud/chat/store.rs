@@ -14,6 +14,8 @@
 //! * `msgs/<token>/<n>.json`: its messages, oldest page first, in pages of at most [`PAGE`], at
 //!   most [`MAX_KEPT`] in all (the oldest go first);
 //! * `outbox/<seq>.json`: a message going out, by its number in 20 digits (`outbox.rs`).
+//! * `pending-settings.json`: the last value wanted of each room's settings, until the server has
+//!   it (`rooms/pending.rs`).
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's
 //! key is passed over), is read within a size cap, and a record that can't be read is left out,

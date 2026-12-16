@@ -44,7 +44,7 @@ use quatrelle_store::Store;
 use super::files::Wanted;
 use super::noticing::Noting;
 use super::outbox::OutRecord;
-use super::rooms::Watch;
+use super::rooms::{Pending, Watch};
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
 use crate::nextcloud::PushNews;
@@ -278,6 +278,8 @@ pub(crate) struct Worker {
     pub(super) unsettled: Vec<super::reading::Unsettled>,
     /// Client Push's channel.
     pub(super) push: Pushing,
+    /// The last value wanted of each room's settings, until the server has it (`rooms/pending.rs`).
+    pub(super) pending: Pending,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -297,6 +299,7 @@ impl Worker {
         let (copy, opened) =
             Copy::open(d.store.clone(), &who).map_err(|e| format!("The copy of the conversations couldn't be opened: {}", short(&e)))?;
         let notes = Noting::new(user, copy.announced());
+        let pending = Pending::load(&copy);
         let w = Worker {
             d,
             account: account.to_string(),
@@ -333,6 +336,7 @@ impl Worker {
             watch: Watch::default(),
             unsettled: Vec::new(),
             push: Pushing::default(),
+            pending,
         };
         Ok((w, opened))
     }
@@ -617,8 +621,8 @@ impl Worker {
             Job::Predefined { ask, .. } => self.predefined_job(ask),
             Job::Idle { away, .. } => self.idle_job(away),
             Job::Search { ask, term, here, cursor, .. } => self.search_job(ask, &term, here.as_deref(), cursor.as_deref()),
-            // The settings and removals of the conversation menus are sent by a later task.
-            Job::Setting { .. } | Job::Remove { .. } => {}
+            Job::Setting { room, setting, .. } => self.setting_job(&room, setting),
+            Job::Remove { room, what, .. } => self.remove_job(&room, what),
         }
         true
     }
