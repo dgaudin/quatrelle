@@ -9,7 +9,8 @@
 //!
 //! Each request is counted in [`FakeTeams::hits`] and its headers kept in
 //! [`FakeTeams::last_headers`] under its route name: `me`, `chats`, `members`, `messages`,
-//! `post`, `edit`, `setReaction`, `unsetReaction`, `softDelete`, `markChatReadForUser`,
+//! `post`, `edit`, `setReaction`, `unsetReaction`, `softDelete`, `undoSoftDelete`,
+//! `markChatReadForUser`, `markChatUnreadForUser`, `hideForUser`, `unhideForUser`, `updateChat`, `removeMember`, `pins`, `pin`, `unpin` (`settings.rs`),
 //! `shares`, `download`, `hosted`, `photo`, `presence`, `drive`, `uploadSession`, `upload`,
 //! `item`, `deleteItem`, `invite`, `users`, `createChat`, `createMeeting`, `updateMeeting`,
 //! `deleteMeeting`, the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
@@ -28,6 +29,7 @@ mod chats;
 mod drive;
 mod meetings;
 mod people;
+mod settings;
 
 /// A Microsoft Entra user, as the fake knows one.
 #[derive(Clone, Debug, Default)]
@@ -75,6 +77,8 @@ pub(crate) struct FakeChat {
     pub(crate) updated: Option<String>,
     /// Hidden by the user (`viewpoint.isHidden`).
     pub(crate) hidden: bool,
+    /// The ids of its pinned messages, in the order they were pinned.
+    pub(crate) pinned: Vec<String>,
     /// Its `webUrl` as the list gives it: `None`, Teams' own link to it; `Some(None)`: none.
     pub(crate) link: Option<Option<String>>,
 }
@@ -91,6 +95,7 @@ impl FakeChat {
             messages: Vec::new(),
             updated: None,
             hidden: false,
+            pinned: Vec::new(),
             link: None,
         }
     }
@@ -291,6 +296,9 @@ pub(crate) struct FakeTeams {
     pub(crate) asked_enums: bool,
     /// The `Retry-After` (seconds) of the 429s of `throttle_once` and `throttle_every`; `None`: 1.
     pub(crate) throttle_retry_after: Option<u64>,
+    /// A permission the token lacks (`ChatMember.ReadWrite`, `Chat.ReadWrite`…): the routes that
+    /// want it answer 403 (`settings.rs`).
+    pub(crate) missing_scope: Option<&'static str>,
 }
 
 impl FakeTeams {
@@ -386,6 +394,15 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("POST", ["chats", _, "messages", _, "unsetReaction"]) => "unsetReaction",
         ("POST", ["chats", _, "messages", _, "softDelete"]) => "softDelete",
         ("POST", ["chats", _, "markChatReadForUser"]) => "markChatReadForUser",
+        ("POST", ["chats", _, "markChatUnreadForUser"]) => "markChatUnreadForUser",
+        ("POST", ["chats", _, "hideForUser"]) => "hideForUser",
+        ("POST", ["chats", _, "unhideForUser"]) => "unhideForUser",
+        ("PATCH", ["chats", _]) => "updateChat",
+        ("DELETE", ["chats", _, "members", _]) => "removeMember",
+        ("GET", ["chats", _, "pinnedMessages"]) => "pins",
+        ("POST", ["chats", _, "pinnedMessages"]) => "pin",
+        ("DELETE", ["chats", _, "pinnedMessages", _]) => "unpin",
+        ("POST", ["chats", _, "messages", _, "undoSoftDelete"]) => "undoSoftDelete",
         ("GET", ["shares", _, "driveItem", "content"]) => "shares",
         ("GET", ["download", _]) => "download",
         ("GET", ["chats", _, "messages", _, "hostedContents", _, "$value"]) => "hosted",
@@ -558,6 +575,9 @@ impl FakeTeams {
         if let Some(r) = self.channel_route(name, p, &q, raw_path, query, base) {
             return r;
         }
+        if let Some(r) = self.state_route(name, p, query, input) {
+            return r;
+        }
         self.chat_route(name, p, query, raw_path, input, base)
     }
 }
@@ -668,7 +688,7 @@ impl Data {
         if matches!(name, "createMeeting" | "updateMeeting" | "deleteMeeting") {
             t.meeting_writes.push((name.to_string(), p.get(2).copied().unwrap_or_default().to_string(), input.clone()));
         }
-        if matches!(name, "post" | "edit" | "setReaction" | "unsetReaction" | "softDelete") {
+        if matches!(name, "post" | "edit" | "setReaction" | "unsetReaction" | "softDelete" | "undoSoftDelete") {
             let (chat, msg) = (p.get(1).copied().unwrap_or_default(), p.get(3).copied().unwrap_or_default());
             t.writes.push((name.to_string(), chat.to_string(), msg.to_string(), input.clone()));
         }
@@ -726,6 +746,9 @@ impl FakeTeams {
         }
         if someone_else {
             return Some(Reply::error(403, "Forbidden", "Only the signed-in user's chats."));
+        }
+        if self.lacks_scope(name) {
+            return Some(Reply::error(403, "Forbidden", "The token lacks the permission this route wants."));
         }
         if let Some(n) = self.fail_next.get_mut(name).filter(|n| **n > 0) {
             *n -= 1;

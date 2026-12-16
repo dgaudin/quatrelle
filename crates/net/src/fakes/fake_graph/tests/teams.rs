@@ -522,3 +522,153 @@ fn every_meeting_request_is_kept_and_counted() {
     assert_eq!(t.meeting_writes.len(), 7, "the cut request is counted in hits only");
     assert_eq!((t.hits["createMeeting"], t.hits["updateMeeting"], t.hits["deleteMeeting"], t.hits["unknown"]), (4, 2, 2, 1));
 }
+
+fn send_as_me(server: &Server, method: &str, path: &str, body: &str) -> Resp {
+    send(&format!("{}{path}", server.base), method, &[BEARER, ("Content-Type", "application/json")], body)
+}
+
+fn user_body() -> String {
+    format!(r#"{{"user": {{"id": "{ME}", "tenantId": "{TENANT}"}}}}"#)
+}
+
+fn group(id: &str, start: i64) -> FakeChat {
+    let mut c = chat(id, start, 3);
+    c.kind = "group";
+    c.topic = Some("Team".into());
+    c
+}
+
+#[test]
+fn the_fake_hides_unhides_and_marks_unread() {
+    let id = "19:g@thread.v2";
+    let server = serve_teams(teams_with(vec![group(id, T0)]));
+    let state = || {
+        let d = server.data.lock().unwrap();
+        let c = d.teams.as_ref().unwrap().chat(id).unwrap().clone();
+        (c.hidden, c.read_time)
+    };
+    let base = format!("/chats/{}", enc(id));
+    // Hiding is for the signed-in user only.
+    let other = format!(r#"{{"user": {{"id": "u-ana", "tenantId": "{TENANT}"}}}}"#);
+    assert_eq!(post(&server, &format!("{base}/hideForUser"), &other).status, 400);
+    assert!(!state().0);
+    assert_eq!(post(&server, &format!("{base}/hideForUser"), &user_body()).status, 204);
+    assert!(state().0);
+    let listed = get(&server, "/me/chats").json();
+    assert_eq!(listed["value"][0]["viewpoint"]["isHidden"], json!(true));
+    // A message from someone else doesn't show it again; the user's own post does.
+    server.data.lock().unwrap().teams.as_mut().unwrap().chat_mut(id).unwrap().messages.push(FakeMessage::new(
+        "1",
+        Some("u-ana"),
+        &rfc3339(T0 + 9 * MINUTE),
+        "<p>News</p>",
+    ));
+    assert!(state().0);
+    assert_eq!(post(&server, &format!("{base}/unhideForUser"), &user_body()).status, 204);
+    assert!(!state().0);
+    assert_eq!(post(&server, &format!("{base}/hideForUser"), &user_body()).status, 204);
+    let body = r#"{"body": {"contentType": "html", "content": "<p>Hi</p>"}}"#;
+    assert_eq!(post(&server, &format!("{base}/messages"), body).status, 201);
+    assert!(!state().0, "sending unhides the chat");
+    // Unread: at the time given, or just before the newest message.
+    let at = rfc3339(T0 + MINUTE);
+    let unread = |b: String| post(&server, &format!("{base}/markChatUnreadForUser"), &b);
+    assert_eq!(unread(format!(r#"{{"user": {{"id": "{ME}", "tenantId": "{TENANT}"}}, "lastMessageReadDateTime": "{at}"}}"#)).status, 204);
+    assert_eq!(state().1, at);
+    assert_eq!(unread(format!(r#"{{"user": {{"id": "{ME}", "tenantId": "{TENANT}"}}, "lastMessageReadDateTime": "junk"}}"#)).status, 400);
+    assert_eq!(state().1, at);
+    assert_eq!(unread(other.clone()).status, 400);
+    assert_eq!(unread(user_body()).status, 204);
+    let newest = server.data.lock().unwrap().teams.as_ref().unwrap().chat(id).unwrap().messages.iter().map(|m| ms(&m.created)).max().unwrap();
+    assert!(ms(&state().1) < newest);
+    let missing = format!("/chats/{}/hideForUser", enc("19:none@thread.v2"));
+    assert_eq!(post(&server, &missing, &user_body()).status, 404);
+}
+
+#[test]
+fn the_fake_renames_and_removes_a_member() {
+    let (g, one) = ("19:g@thread.v2", "19:o@thread.v2");
+    let server = serve_teams(teams_with(vec![group(g, T0), chat(one, T0, 2)]));
+    let path = |id: &str| format!("/chats/{}", enc(id));
+    let patch = |id: &str, body: &str| send_as_me(&server, "PATCH", &path(id), body);
+    let ok = patch(g, r#"{"topic": "Renamed"}"#);
+    assert_eq!((ok.status, ok.json()["topic"].as_str()), (200, Some("Renamed")));
+    assert_eq!(get(&server, "/me/chats").json()["value"][0]["topic"], json!("Renamed"));
+    assert_eq!(patch(g, &format!(r#"{{"topic": "{}"}}"#, "a".repeat(250))).status, 200);
+    assert_eq!(patch(g, &format!(r#"{{"topic": "{}"}}"#, "a".repeat(251))).status, 400);
+    assert_eq!(patch(g, r#"{"topic": "a:b"}"#).status, 400);
+    assert_eq!(patch(g, r#"{"other": 1}"#).status, 400);
+    assert_eq!(patch(one, r#"{"topic": "No"}"#).status, 400, "only a group has a topic");
+    assert_eq!(patch("19:none@thread.v2", r#"{"topic": "x"}"#).status, 404);
+    // Members, with the id of each membership; the user's own is read, then removed.
+    let members = get(&server, &format!("{}/members", path(g))).json();
+    let mine = members["value"].as_array().unwrap().iter().find(|m| m["userId"] == json!(ME)).unwrap()["id"].as_str().unwrap().to_string();
+    let url = |m: &str| format!("{}/members/{}", path(g), enc(m));
+    assert_eq!(send_as_me(&server, "DELETE", &url("unknown"), "").status, 404);
+    assert_eq!(send_as_me(&server, "DELETE", &format!("{}/members/{}", path(one), enc(&mine)), "").status, 400, "a 1:1 keeps its two");
+    assert_eq!(send_as_me(&server, "DELETE", &url(&mine), "").status, 204);
+    let left = get(&server, &format!("{}/members", path(g))).json();
+    assert!(left["value"].as_array().unwrap().iter().all(|m| m["userId"] != json!(ME)));
+    assert_eq!(send_as_me(&server, "DELETE", &url(&mine), "").status, 404);
+}
+
+#[test]
+fn the_fake_pins_and_undeletes() {
+    let id = "19:g@thread.v2";
+    let server = serve_teams(teams_with(vec![group(id, T0)]));
+    let base = format!("/chats/{}", enc(id));
+    let pins = format!("{base}/pinnedMessages");
+    let bind = |m: &str| format!(r#"{{"message@odata.bind": "https://graph.microsoft.com/v1.0/chats/{}/messages/{m}"}}"#, enc(id));
+    let first = T0.to_string();
+    let made = post(&server, &pins, &bind(&first));
+    assert_eq!((made.status, made.json()["id"].as_str()), (201, Some(first.as_str())));
+    assert_eq!(post(&server, &pins, &bind("999")).status, 404, "no such message");
+    assert_eq!(post(&server, &pins, r#"{"other": 1}"#).status, 400);
+    assert_eq!(post(&server, &pins, &bind(&first)).status, 201, "pinning again changes nothing");
+    let listed = get(&server, &pins).json();
+    assert_eq!(listed["value"], json!([{"@odata.type": "#microsoft.graph.pinnedChatMessageInfo", "id": first}]));
+    let expanded = get(&server, &format!("{pins}?$expand=message")).json();
+    assert_eq!(expanded["value"][0]["message"]["id"], json!(first));
+    assert_eq!(send_as_me(&server, "DELETE", &format!("{pins}/{first}"), "").status, 204);
+    assert_eq!(send_as_me(&server, "DELETE", &format!("{pins}/{first}"), "").status, 404);
+    assert_eq!(get(&server, &pins).json()["value"], json!([]));
+    // Undo a soft delete: the user's own message only, through `/users/{me}` as Graph says.
+    let (mine, theirs) = ((T0 + MINUTE).to_string(), T0.to_string());
+    let user = format!("/users/{ME}{base}/messages");
+    assert_eq!(post(&server, &format!("{user}/{mine}/softDelete"), "").status, 204);
+    let deleted = |m: &str| {
+        let d = server.data.lock().unwrap();
+        d.teams.as_ref().unwrap().chat(id).unwrap().messages.iter().find(|x| x.id == m).unwrap().deleted.is_some()
+    };
+    assert!(deleted(&mine));
+    assert_eq!(post(&server, &format!("{user}/{theirs}/undoSoftDelete"), "").status, 403);
+    assert_eq!(post(&server, &format!("{user}/{mine}/undoSoftDelete"), "").status, 204);
+    assert!(!deleted(&mine));
+    assert_eq!(post(&server, &format!("{user}/{mine}/undoSoftDelete"), "").status, 204, "nothing to undo is no error");
+    assert_eq!(post(&server, &format!("{user}/nope/undoSoftDelete"), "").status, 404);
+}
+
+#[test]
+fn the_fake_refuses_without_the_scope() {
+    let id = "19:g@thread.v2";
+    let mut t = teams_with(vec![group(id, T0)]);
+    t.missing_scope = Some("ChatMember.ReadWrite");
+    let server = serve_teams(t);
+    let base = format!("/chats/{}", enc(id));
+    let leave = || send_as_me(&server, "DELETE", &format!("{base}/members/{}", enc(&format!("{id}#{ME}"))), "");
+    let r = leave();
+    assert_eq!((r.status, r.json()["error"]["code"].as_str()), (403, Some("Forbidden")));
+    let members = get(&server, &format!("{base}/members")).json();
+    assert!(members["value"].as_array().unwrap().iter().any(|m| m["userId"] == json!(ME)), "nothing changed");
+    let bind = format!(r#"{{"message@odata.bind": "https://graph.microsoft.com/v1.0/chats/{}/messages/{T0}"}}"#, enc(id));
+    assert_eq!(post(&server, &format!("{base}/pinnedMessages"), &bind).status, 201, "pinning is allowed by Chat.ReadWrite");
+    assert_eq!(post(&server, &format!("{base}/hideForUser"), &user_body()).status, 204);
+    // Without the chat permission, neither pinning (no ChatMessage.Send either) nor hiding.
+    server.data.lock().unwrap().teams.as_mut().unwrap().missing_scope = Some("Chat.ReadWrite");
+    assert_eq!(post(&server, &format!("{base}/pinnedMessages"), &bind).status, 403);
+    assert_eq!(post(&server, &format!("{base}/hideForUser"), &user_body()).status, 403);
+    assert_eq!(get(&server, &format!("{base}/pinnedMessages")).status, 403);
+    // The scope back: leaving works.
+    server.data.lock().unwrap().teams.as_mut().unwrap().missing_scope = None;
+    assert_eq!(leave().status, 204);
+}

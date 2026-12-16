@@ -305,6 +305,7 @@ impl FakeTeams {
             }
             "post" if forbidden => Reply::error(403, "Forbidden", "Posting in this chat is not allowed."),
             "post" => {
+                chat.hidden = false;
                 if let Some(refused) = refused_body(input, post_limit) {
                     return refused;
                 }
@@ -342,7 +343,9 @@ impl FakeTeams {
                 let kind = input["reactionType"].as_str().unwrap_or_default().to_string();
                 let own = m.from.as_deref() == Some(mine.as_str());
                 match name {
-                    "edit" | "softDelete" if !own => return Reply::error(403, "Forbidden", "Only the sender changes or deletes a message."),
+                    "edit" | "softDelete" | "undoSoftDelete" if !own => {
+                        return Reply::error(403, "Forbidden", "Only the sender changes or deletes a message.");
+                    }
                     "edit" => {
                         if let Some(refused) = refused_body(input, post_limit) {
                             return refused;
@@ -364,6 +367,7 @@ impl FakeTeams {
                     }
                     "softDelete" if m.deleted.is_some() => return Reply::empty(204),
                     "softDelete" => m.deleted = Some(now.clone()),
+                    "undoSoftDelete" => m.deleted = None,
                     _ => return not_found(),
                 }
                 m.modified = now;
