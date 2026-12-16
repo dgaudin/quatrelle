@@ -34,7 +34,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, Job, MAX_ROOMS, TalkInvitation, TalkRoom, split_row_id, valid_token};
+use quatrelle_model::pim::talk::{Event, Job, TalkInvitation, split_row_id, valid_token};
 use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
@@ -45,6 +45,8 @@ use super::rooms::Watch;
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
 use crate::worker::connect::fenced;
+
+mod listing;
 
 /// The rooms of the copy whose last page is told at the start, the most recently active first.
 const START_ROOMS: usize = 10;
@@ -592,113 +594,6 @@ impl Worker {
                 self.emit(Event::Messages { account: self.account.clone(), room: token, messages, older: false, more_before: rec.more_before });
             }
         }
-    }
-
-    // ---- the list ----
-
-    pub(super) fn list(&mut self) {
-        let now = self.now();
-        if now < self.list_due && now < self.full_due {
-            return;
-        }
-        let full = now >= self.full_due || self.since.is_none();
-        let Some(n) = self.client() else { return };
-        // Reading never shows the user as online: the heartbeat does (`rooms/own.rs`).
-        match n.talk_rooms(if full { None } else { self.since }, false) {
-            Err(e) => self.trouble(&e),
-            Ok(got) => {
-                self.succeeded();
-                self.took_list(&n, got.rooms, got.modified_before, got.invitations, full);
-            }
-        }
-    }
-
-    pub(super) fn took_list(&mut self, n: &Nextcloud, rooms: Vec<TalkRoom>, modified_before: Option<i64>, invitations: u32, full: bool) {
-        let now = self.now();
-        self.list_due = now + self.d.timing.list;
-        if full {
-            self.full_due = now + self.d.timing.full;
-        }
-        let first = self.fresh;
-        let listed: BTreeSet<String> = rooms.iter().map(|r| r.token.clone()).collect();
-        let newest_activity = rooms.iter().map(|r| r.last_activity).max().unwrap_or(0);
-        let cut = rooms.len() >= MAX_ROOMS;
-        let (mut changed, mut records) = (Vec::new(), Vec::new());
-        for room in rooms {
-            match self.rooms.get_mut(&room.token) {
-                Some(rec) if rec.room == room => {}
-                Some(rec) => {
-                    rec.room = room.clone();
-                    records.push(rec.clone());
-                    changed.push(room);
-                }
-                None => {
-                    let mut rec = RoomRecord::new(room.clone());
-                    if first {
-                        rec.seen_activity = room.last_activity;
-                    }
-                    records.push(rec.clone());
-                    self.rooms.insert(room.token.clone(), rec);
-                    changed.push(room);
-                }
-            }
-        }
-        // A room the whole list doesn't have is gone (unless the list was cut short or empty).
-        let gone: Vec<String> =
-            if full && !cut && !listed.is_empty() { self.rooms.keys().filter(|t| !listed.contains(*t)).cloned().collect() } else { Vec::new() };
-        if let Err(e) = self.copy.put_rooms(&records) {
-            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
-        }
-        if first && self.copy.set_listed().is_ok() {
-            self.fresh = false;
-        }
-        let invites_changed = invitations != self.invite_count;
-        if invites_changed || (full && invitations > 0) {
-            if invitations == 0 {
-                self.invites.clear();
-            } else if let Ok(all) = n.talk_invitations() {
-                self.invites = all;
-            }
-            self.invite_count = invitations;
-        }
-        self.since = Some(modified_before.filter(|t| *t > 0).unwrap_or_else(|| self.since.unwrap_or(0).max(newest_activity)));
-        if full || !changed.is_empty() || invites_changed {
-            let rooms = if full { self.room_list() } else { changed };
-            self.emit(Event::Rooms { account: self.account.clone(), rooms, invitations: self.invites.clone(), full });
-        }
-        for token in gone {
-            self.forget_room(&token);
-        }
-        self.set_status(Status::UpToDate);
-    }
-
-    /// Every room, the most recently active first.
-    pub(super) fn room_list(&self) -> Vec<TalkRoom> {
-        let mut all: Vec<TalkRoom> = self.rooms.values().map(|r| r.room.clone()).collect();
-        all.sort_by(|a, b| b.last_activity.cmp(&a.last_activity).then_with(|| a.token.cmp(&b.token)));
-        all
-    }
-
-    /// A room that is gone: out of the copy, told, and what waited on it ended.
-    pub(super) fn gone(&mut self, token: &str) {
-        self.forget_room(token);
-        self.room_left(token);
-    }
-
-    pub(super) fn forget_room(&mut self, token: &str) {
-        self.rooms.remove(token);
-        if let Err(e) = self.copy.remove_room(token) {
-            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
-        }
-        self.pending_read.remove(token);
-        self.dirty.remove(token);
-        self.unsettled.retain(|u| !u.is_in(token));
-        self.older.retain(|(t, _)| t != token);
-        if self.open.as_ref().is_some_and(|o| o.token == token) {
-            self.open = None;
-            self.poll = None;
-        }
-        self.emit(Event::Gone { account: self.account.clone(), room: token.to_string() });
     }
 
     /// Whether a wait is in flight (tests wait for it).
