@@ -3938,3 +3938,14 @@ tick	Read	既読
 	The server refused the private reply: nothing was sent	サーバーが個別の返信を拒否しました: 何も送信されていません
 	Reminder: message from {sender} — {conversation}	リマインダー: {sender} からのメッセージ — {conversation}
 	Reminder: message in {conversation}	リマインダー: {conversation} のメッセージ
+	Date and time…	日付と時刻…
+	Drop the private reply	非公開の返信を破棄
+	Go to the pinned message	固定されたメッセージへ移動
+	In 3 hours	3 時間後
+	Next Monday at 9:00	来週の月曜日 9:00
+	Pinned: {n}	固定: {n}
+	Private reply to {name}	{name} への非公開の返信
+	That time has passed	その時刻は過ぎています
+	That time is more than a year away	その時刻は 1 年以上先です
+	Tomorrow at 9:00	明日 9:00
+	Write the date and time as 2026-12-31 09:00	日付と時刻は 2026-12-31 09:00 の形で入力してください

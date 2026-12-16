@@ -23,8 +23,12 @@ use crate::icons::Icon;
 use crate::{Action, widgets};
 
 mod asks;
+mod forward;
+mod message;
 
 pub(crate) use asks::{Ask, draw_asks};
+pub(crate) use forward::{PrivateDraft, each_frame};
+pub(crate) use message::message_menu;
 
 /// What the user picked in a conversation's menu: the service, the conversation (a row's id),
 /// for a message's menu the message, the entry and the params it runs with.
@@ -201,6 +205,9 @@ pub(super) fn is_public(s: &Session, service: ChatService, chat: &str) -> bool {
 /// text (kept in `c.asking`, drawn by [`draw_asks`]), the link copied at the next frame
 /// (`c.to_copy`: nothing is opened), else the command to run (the caller runs it).
 pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Option<Action> {
+    if p.message.is_some() {
+        return message::picked(c, s, p);
+    }
     let a = s.chat_actions(p.service, Some(&p.chat)).into_iter().find(|a| a.id == p.id && a.possible)?;
     match p.id {
         ChatActionId::ClearHistory | ChatActionId::Leave | ChatActionId::DeleteConversation => {

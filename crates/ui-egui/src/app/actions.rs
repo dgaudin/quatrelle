@@ -79,6 +79,7 @@ impl MailApp {
         // Nobody looks at the open chat while the window is put away or minimized, nor while the
         // File page or a new conversation (closed or set aside first) is drawn in its place.
         conversations::new_chat_each_frame(&mut self.session, &mut self.ui.conversations);
+        conversations::prepared_each_frame(&mut self.session, &mut self.ui.conversations);
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away);

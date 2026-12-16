@@ -8,6 +8,8 @@
 //! dropped when the conversation is gone or the module is no longer shown.
 
 use egui::{RichText, Ui};
+use quatrelle_engine::model::dates;
+use quatrelle_engine::model::pim::teams::check_ahead;
 use quatrelle_engine::{ChatActionId, ChatService, Module, Session};
 use serde_json::Value;
 
@@ -28,19 +30,25 @@ pub(crate) enum Ask {
     Confirm { pick: Pick, name: String },
     /// A name or a description to type, `text` as it stands, and what is wrong with it.
     Name { pick: Pick, text: String, error: Option<String> },
+    /// A date and time to type for a reminder, `text` as it stands, and what is wrong with it.
+    When { pick: Pick, text: String, error: Option<String> },
 }
 
 impl Ask {
     fn pick(&self) -> &Pick {
         match self {
-            Ask::Confirm { pick, .. } | Ask::Name { pick, .. } => pick,
+            Ask::Confirm { pick, .. } | Ask::Name { pick, .. } | Ask::When { pick, .. } => pick,
         }
     }
 }
 
 /// The command a pick runs now, with `params`.
 fn run_of(s: &Session, pick: &Pick, params: Value) -> Option<Action> {
-    let a = s.chat_actions(pick.service, Some(&pick.chat)).into_iter().find(|a| a.id == pick.id && a.possible)?;
+    let list = match &pick.message {
+        Some(m) => s.message_actions(pick.service, &pick.chat, m),
+        None => s.chat_actions(pick.service, Some(&pick.chat)),
+    };
+    let a = list.into_iter().find(|a| a.id == pick.id && a.possible)?;
     a.command.map(|cmd| Action::Run(cmd, params))
 }
 
@@ -62,6 +70,7 @@ pub(crate) fn draw_asks(ui: &mut Ui, c: &mut ConversationsUi, s: &Session, t: &T
     c.asking = match ask {
         Ask::Confirm { pick, name } => confirm(ui, s, t, pick, name, acts),
         Ask::Name { pick, text, error } => name_box(ui, t, pick, text, error, s, acts),
+        Ask::When { pick, text, error } => when_box(ui, t, pick, text, error, s, acts),
     };
 }
 
@@ -157,5 +166,80 @@ fn name_box(ui: &mut Ui, t: &Tokens, pick: Pick, mut text: String, mut error: Op
         Some(false) => None,
         None if modal.should_close() => None,
         None => Some(Ask::Name { pick, text, error }),
+    }
+}
+
+/// The time typed as `YYYY-MM-DD HH:MM`, local, as seconds since 1970; none when it isn't one
+/// (a date that doesn't exist, a trailing word).
+fn parse_when(text: &str, clock: &dates::Clock) -> Option<i64> {
+    let (date, time) = text.trim().split_once(' ')?;
+    let num = |part: Option<&str>| part?.trim().parse::<u32>().ok();
+    let mut d = date.split('-');
+    let (year, month, day) = (i64::from(num(d.next())?), num(d.next())?, num(d.next())?);
+    let mut h = time.split(':');
+    let (hour, minute) = (num(h.next())?, num(h.next())?);
+    if d.next().is_some() || h.next().is_some() || hour > 23 || minute > 59 || !(1970..=9999).contains(&year) {
+        return None;
+    }
+    let days = dates::days_from_civil(year, month, day);
+    // A day that doesn't exist (the 31st of June) comes out as another date.
+    if dates::civil_from_days(days) != (year, month, day) {
+        return None;
+    }
+    Some(clock.utc(days.saturating_mul(86_400).saturating_add(i64::from(hour) * 3_600 + i64::from(minute) * 60)))
+}
+
+/// The box for a reminder's date and time: Save asks for it when it is after now and at most a
+/// year away (said here, before anything goes); Cancel, Esc or a click outside let it be.
+fn when_box(ui: &mut Ui, t: &Tokens, pick: Pick, mut text: String, mut error: Option<String>, s: &Session, acts: &mut Vec<Action>) -> Option<Ask> {
+    let mut answer = None;
+    let modal = egui::Modal::new(egui::Id::unique("chat-menu-when")).frame(crate::dialogs::dialog_frame(t)).show(ui.ctx(), |ui| {
+        ui.set_width(380.0);
+        ui.label(RichText::new(tl!("Remind me")).font(theme::bold(18.0)).color(t.text));
+        ui.add_space(6.0);
+        let resp = ui.add(egui::TextEdit::singleline(&mut text).char_limit(16).hint_text("2026-12-31 09:00").desired_width(f32::INFINITY));
+        resp.request_focus();
+        let entered = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if let Some(e) = &error {
+            ui.label(RichText::new(e.as_str()).color(t.danger));
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button(tl!("Save")).clicked() || entered {
+                answer = Some(true);
+            }
+            if ui.button(tl!("Cancel")).clicked() {
+                answer = Some(false);
+            }
+        });
+    });
+    match answer {
+        Some(true) => {
+            let now = s.clock.now;
+            let at = match parse_when(&text, &s.clock) {
+                None => Err(tl!("Write the date and time as 2026-12-31 09:00")),
+                Some(at) => check_ahead(at, now).map_err(|why| match why {
+                    "That time has passed" => tl!("That time has passed"),
+                    _ => tl!("That time is more than a year away"),
+                }),
+            };
+            match at {
+                Ok(at) => {
+                    let mut params = pick.params.clone();
+                    if let Some(o) = params.as_object_mut() {
+                        o.insert("at".into(), Value::from(at));
+                    }
+                    acts.extend(run_of(s, &pick, params));
+                    None
+                }
+                Err(said) => {
+                    error = Some(said.to_string());
+                    Some(Ask::When { pick, text, error })
+                }
+            }
+        }
+        Some(false) => None,
+        None if modal.should_close() => None,
+        None => Some(Ask::When { pick, text, error }),
     }
 }

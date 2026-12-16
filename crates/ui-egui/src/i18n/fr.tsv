@@ -3941,3 +3941,14 @@ tick	Read	Lu
 	The server refused the private reply: nothing was sent	Le serveur a refusé la réponse privée : rien n’a été envoyé
 	Reminder: message from {sender} — {conversation}	Rappel : message envoyé par {sender} — {conversation}
 	Reminder: message in {conversation}	Rappel : message dans {conversation}
+	Date and time…	Date et heure…
+	Drop the private reply	Abandonner la réponse privée
+	Go to the pinned message	Aller au message épinglé
+	In 3 hours	Dans 3 heures
+	Next Monday at 9:00	Lundi prochain à 9 h
+	Pinned: {n}	Épinglés : {n}
+	Private reply to {name}	Réponse privée à {name}
+	That time has passed	Cette heure est passée
+	That time is more than a year away	Cette heure est dans plus d’un an
+	Tomorrow at 9:00	Demain à 9 h
+	Write the date and time as 2026-12-31 09:00	Écrivez la date et l’heure ainsi : 2026-12-31 09:00

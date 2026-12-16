@@ -3940,3 +3940,14 @@ tick	Read	읽음
 	The server refused the private reply: nothing was sent	서버가 비공개 회신을 거부했습니다: 아무것도 보내지 않았습니다
 	Reminder: message from {sender} — {conversation}	미리 알림: {sender}님의 메시지 — {conversation}
 	Reminder: message in {conversation}	미리 알림: {conversation}의 메시지
+	Date and time…	날짜 및 시간…
+	Drop the private reply	개인 답장 버리기
+	Go to the pinned message	고정된 메시지로 이동
+	In 3 hours	3시간 후
+	Next Monday at 9:00	다음 주 월요일 9:00
+	Pinned: {n}	고정됨: {n}
+	Private reply to {name}	{name}에게 개인 답장
+	That time has passed	그 시간은 이미 지났습니다
+	That time is more than a year away	그 시간은 1년 넘게 남았습니다
+	Tomorrow at 9:00	내일 9:00
+	Write the date and time as 2026-12-31 09:00	날짜와 시간을 2026-12-31 09:00 형식으로 입력하세요

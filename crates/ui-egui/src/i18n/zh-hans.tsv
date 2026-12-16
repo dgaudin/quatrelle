@@ -3949,3 +3949,14 @@ tick	Read	已读
 	The server refused the private reply: nothing was sent	服务器拒绝了私下回复：未发送任何内容
 	Reminder: message from {sender} — {conversation}	提醒：来自 {sender} 的消息 — {conversation}
 	Reminder: message in {conversation}	提醒：{conversation} 中的消息
+	Date and time…	日期和时间…
+	Drop the private reply	放弃私下回复
+	Go to the pinned message	转到固定的消息
+	In 3 hours	3 小时后
+	Next Monday at 9:00	下周一 9:00
+	Pinned: {n}	已固定：{n}
+	Private reply to {name}	私下回复 {name}
+	That time has passed	该时间已过
+	That time is more than a year away	该时间在一年以后
+	Tomorrow at 9:00	明天 9:00
+	Write the date and time as 2026-12-31 09:00	请按 2026-12-31 09:00 的格式填写日期和时间

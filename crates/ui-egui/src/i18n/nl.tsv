@@ -3939,3 +3939,14 @@ tick	Read	Gelezen
 	The server refused the private reply: nothing was sent	De server heeft het privéantwoord geweigerd: er is niets verzonden
 	Reminder: message from {sender} — {conversation}	Herinnering: bericht van {sender} — {conversation}
 	Reminder: message in {conversation}	Herinnering: bericht in {conversation}
+	Date and time…	Datum en tijd…
+	Drop the private reply	Privéantwoord verwerpen
+	Go to the pinned message	Naar het vastgezette bericht gaan
+	In 3 hours	Over 3 uur
+	Next Monday at 9:00	Volgende maandag om 9:00
+	Pinned: {n}	Vastgezet: {n}
+	Private reply to {name}	Privéantwoord aan {name}
+	That time has passed	Dat tijdstip is voorbij
+	That time is more than a year away	Dat tijdstip ligt meer dan een jaar verderop
+	Tomorrow at 9:00	Morgen om 9:00
+	Write the date and time as 2026-12-31 09:00	Schrijf de datum en tijd zo: 2026-12-31 09:00

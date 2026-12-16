@@ -60,6 +60,7 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.deleteConversation",
     "talk.mailLink",
     "talk.filter",
+    "talk.sendPrivately",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
@@ -85,6 +86,14 @@ impl Service {
             Service::Talk => "talk",
         };
         format!("{prefix}.{verb}")
+    }
+
+    /// The engine's name of the service.
+    pub(crate) fn chat_service(self) -> quatrelle_engine::ChatService {
+        match self {
+            Service::Teams => quatrelle_engine::ChatService::Teams,
+            Service::Talk => quatrelle_engine::ChatService::Talk,
+        }
     }
 
     /// The action asking this service's command for `verb`, when the screen knows it for the

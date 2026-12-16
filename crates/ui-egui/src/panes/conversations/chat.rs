@@ -47,6 +47,7 @@ mod heights;
 mod hover;
 mod outgoing;
 mod parts;
+mod pinned;
 mod previews;
 mod quote;
 mod reactions;
@@ -204,6 +205,7 @@ pub(crate) fn show(
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| header(&pane, ui, acts));
     let line = ui.available_rect_before_wrap();
     ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0, pane.t.border));
+    pinned::pinned_band(ui, s, pane.view.service.chat_service(), &pane.t, acts);
     if row.unreadable {
         unreadable(&pane, ui, row, acts);
     } else {
@@ -581,6 +583,7 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
     // Chips take a click as the engine takes a reaction: not while the message is being deleted.
     let writable = p.writable && !change.is_some_and(|o| matches!(o.what, OutKind::Delete { .. }));
     let under = |c: &mut ConversationsUi, ui: &mut Ui, row: egui::Rect, acts: &mut Vec<Action>| {
+        hover::context(p, c, ui, m, row, acts);
         hover::bar(p, c, ui, m, row, acts);
         reactions::reactions(p, c, ui, m, writable, acts);
         if let Some(o) = change {

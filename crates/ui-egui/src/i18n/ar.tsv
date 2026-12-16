@@ -3946,3 +3946,14 @@ tick	Read	تمت القراءة
 	The server refused the private reply: nothing was sent	رفض الخادم الرد الخاص: لم يُرسَل شيء
 	Reminder: message from {sender} — {conversation}	تذكير: رسالة من {sender} — {conversation}
 	Reminder: message in {conversation}	تذكير: رسالة في {conversation}
+	Date and time…	التاريخ والوقت…
+	Drop the private reply	تجاهل الرد الخاص
+	Go to the pinned message	الانتقال إلى الرسالة المثبتة
+	In 3 hours	خلال 3 ساعات
+	Next Monday at 9:00	الاثنين القادم الساعة 9:00
+	Pinned: {n}	المثبتة: {n}
+	Private reply to {name}	رد خاص إلى {name}
+	That time has passed	هذا الوقت قد مضى
+	That time is more than a year away	هذا الوقت بعد أكثر من سنة
+	Tomorrow at 9:00	غدًا الساعة 9:00
+	Write the date and time as 2026-12-31 09:00	اكتب التاريخ والوقت هكذا: 2026-12-31 09:00

@@ -68,6 +68,7 @@ pub(crate) use mentions::BoxMention;
 use mentions::Offer;
 pub(crate) use params::refused;
 use params::{Refusal, mention_pairs, mentions_of, pairs, ranges_of, styled};
+pub(crate) use reply::{PRIVATE, prepare};
 
 /// The most chats whose drafts are kept: past it, the one drawn longest ago goes (an empty one
 /// first).
@@ -295,7 +296,12 @@ pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatD
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
         let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty();
-        let oldest = c.drafts.iter().filter(|(k, _)| k.as_str() != NEW).min_by_key(|(_, d)| (written(d), d.used)).map(|(k, _)| k.clone());
+        let oldest = c
+            .drafts
+            .iter()
+            .filter(|(k, _)| k.as_str() != NEW && k.as_str() != PRIVATE)
+            .min_by_key(|(_, d)| (written(d), d.used))
+            .map(|(k, _)| k.clone());
         // Its pasted pictures' files go with it.
         if let Some(gone) = oldest.and_then(|k| c.drafts.remove(&k)) {
             gone.parts.iter().for_each(|p| attach::let_go(&p.path));
@@ -344,7 +350,10 @@ fn span(out: &mut Vec<Range<usize>>, open: &mut Option<usize>, on: bool, at: usi
 /// one Teams won't let be read. The new conversation's ([`NEW`]) while its pane is open.
 pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
     let new = chat == NEW;
-    let edit_asked = if new { None } else { c.edit_asked.take() };
+    // A private reply being written is what the open room's box holds, under its own key.
+    let private = c.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
+    let (key_of, mut dropped) = (if private.is_some() { PRIVATE } else { chat }, false);
+    let edit_asked = if new || private.is_some() { None } else { c.edit_asked.take() };
     // The pane's people and name, for Enter: put back once the box is drawn.
     let mut who = if new { c.new_chat.take() } else { None };
     if view.read_only || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
@@ -355,14 +364,14 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
     // The quote of a message answered (Talk), put back with the box's state.
     let mut reply = reply::take(c, chat, new);
-    let d = draft(c, chat);
+    let d = draft(c, key_of);
     d.handed = None;
     if let Some(message) = edit_asked {
         editing::asked(s, view, d, &message);
     }
     let frame = egui::Frame::new().fill(t.surface).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 10 });
     egui::Panel::bottom("teams-box").resizable(false).show_separator_line(false).frame(frame).show(ui, |ui| {
-        let id = box_id(chat);
+        let id = box_id(key_of);
         if let Some(r) = d.caret_to.take() {
             rich_edit::set_caret(ui.ctx(), id, r.start, r.end);
             ui.memory_mut(|m| m.request_focus(id));
@@ -372,7 +381,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
         // A box that waits takes no key.
         let key = if ui.is_enabled() && ui.memory(|m| m.has_focus(id)) {
-            let mode = Mode::of(s, d, new || !view.can.edit || view.service != Service::Teams);
+            let mode = Mode::of(s, d, new || private.is_some() || !view.can.edit || view.service != Service::Teams);
             keys(ui, d, id, &mode)
         } else {
             // The keyboard went elsewhere: what was left for the box isn't given to another.
@@ -389,7 +398,11 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // The offer and the edit's banner over the box, as the frame found them; what's clicked
         // in them acts once the text box has taken this frame's typing. The files and pictures
         // going with the message (set aside with its words while one's own is edited).
-        reply::banner(ui, t, view, &mut reply);
+        if let Some((_, name)) = &private {
+            dropped = reply::private_banner(ui, t, name);
+        } else {
+            reply::banner(ui, t, view, &mut reply);
+        }
         let picked = if focused { mentions::rows(ui, t, d) } else { None };
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
@@ -403,10 +416,10 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         border.show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 // Files go with a message, not with an edit; the browser has none.
-                let clip = d.editing.is_none() && view.can.attach && !cfg!(target_arch = "wasm32");
+                let clip = d.editing.is_none() && private.is_none() && view.can.attach && !cfg!(target_arch = "wasm32");
                 let room = (ui.available_width() - if clip { 66.0 } else { 36.0 }).max(80.0);
                 egui::ScrollArea::vertical()
-                    .id_salt(("teams-box-scroll", chat))
+                    .id_salt(("teams-box-scroll", key_of))
                     .max_height(TALLEST)
                     .max_width(room)
                     .auto_shrink([false, true])
@@ -421,6 +434,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // frame was given to the text box just now.
         match key {
             Some(BoxKey::Send) if new => create(d, who.as_mut(), full, acts),
+            Some(BoxKey::Send) if private.is_some() => reply::send_private(s, d, private.as_ref().map(|(o, _)| o), acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, view.service, chat, full, acts),
             Some(BoxKey::Send) => send(ui, d, id, (view.service, chat), full, &mut reply, acts),
             // What Talk takes is the words alone: no bold or italic is offered there.
@@ -444,9 +458,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             editing::cancel(d);
         }
         let focused = ui.memory(|m| m.has_focus(id));
-        if !new && view.can.mention && view.service == Service::Talk {
+        if !new && private.is_none() && view.can.mention && view.service == Service::Talk {
             mentions::refresh_talk(ui.ctx(), d, s, focused, acts);
-        } else if !new && view.can.mention {
+        } else if !new && private.is_none() && view.can.mention {
             mentions::refresh(d, s.teams.members(), &s.prefs.teams.object_id, &s.prefs.teams.tenant_id, focused);
         }
         // While people are offered or a message is edited, Tab and Esc are the box's (picking,
@@ -480,6 +494,10 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
     });
     c.replying = reply;
+    c.private_cancel |= dropped;
+    if let (Some(p), Some(d)) = (c.private_draft.as_mut().filter(|_| private.is_some()), c.drafts.get(PRIVATE)) {
+        p.text.clone_from(&d.text);
+    }
     if new {
         c.new_chat = who;
     }

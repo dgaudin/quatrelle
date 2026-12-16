@@ -3941,3 +3941,14 @@ tick	Read	Leído
 	The server refused the private reply: nothing was sent	El servidor rechazó la respuesta privada: no se envió nada
 	Reminder: message from {sender} — {conversation}	Recordatorio: mensaje de {sender} — {conversation}
 	Reminder: message in {conversation}	Recordatorio: mensaje en {conversation}
+	Date and time…	Fecha y hora…
+	Drop the private reply	Descartar la respuesta privada
+	Go to the pinned message	Ir al mensaje fijado
+	In 3 hours	Dentro de 3 horas
+	Next Monday at 9:00	El próximo lunes a las 9:00
+	Pinned: {n}	Fijados: {n}
+	Private reply to {name}	Respuesta privada a {name}
+	That time has passed	Esa hora ya pasó
+	That time is more than a year away	Esa hora queda a más de un año
+	Tomorrow at 9:00	Mañana a las 9:00
+	Write the date and time as 2026-12-31 09:00	Escriba la fecha y la hora así: 2026-12-31 09:00

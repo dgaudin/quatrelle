@@ -59,11 +59,11 @@ pub(super) fn talk_app(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>)
     (a, dir, jobs)
 }
 
-fn from(token: &str, id: i64, sender: Sender, text: &str) -> ChatMessage {
+pub(super) fn from(token: &str, id: i64, sender: Sender, text: &str) -> ChatMessage {
     ChatMessage { chat: token.into(), ..said(&id.to_string(), sender, NOW - 3000 + id, para(vec![words(text)])) }
 }
 
-fn messages(a: &mut MailApp, token: &str, messages: Vec<ChatMessage>) {
+pub(super) fn messages(a: &mut MailApp, token: &str, messages: Vec<ChatMessage>) {
     a.session.apply(talk_event(talk::Event::Messages { account: "sample".into(), room: token.into(), messages, older: false, more_before: false }));
 }
 

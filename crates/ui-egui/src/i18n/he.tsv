@@ -3938,3 +3938,14 @@ tick	Read	נקרא
 	The server refused the private reply: nothing was sent	השרת דחה את התשובה הפרטית: דבר לא נשלח
 	Reminder: message from {sender} — {conversation}	תזכורת: הודעה מאת {sender} — {conversation}
 	Reminder: message in {conversation}	תזכורת: הודעה ב{conversation}
+	Date and time…	תאריך ושעה…
+	Drop the private reply	ביטול התשובה הפרטית
+	Go to the pinned message	מעבר להודעה המוצמדת
+	In 3 hours	בעוד 3 שעות
+	Next Monday at 9:00	ביום שני הבא ב-9:00
+	Pinned: {n}	מוצמדות: {n}
+	Private reply to {name}	תשובה פרטית אל {name}
+	That time has passed	השעה הזו כבר עברה
+	That time is more than a year away	השעה הזו רחוקה ביותר משנה
+	Tomorrow at 9:00	מחר ב-9:00
+	Write the date and time as 2026-12-31 09:00	כתבו את התאריך והשעה כך: 2026-12-31 09:00

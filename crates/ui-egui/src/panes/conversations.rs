@@ -9,7 +9,8 @@
 //! with the box to write in at its foot (`writing.rs`: the people offered after "@", the edit of
 //! one's own message, the files and pictures going with a message, which the window picks or
 //! writes when the box asks: [`TeamsAct`]); a message the pointer is on offers
-//! its bar (reactions, Copy, Edit and Delete), a deletion is asked first. A new conversation is
+//! its bar (reactions, Copy, Edit, Delete and ⋯, which opens the menu of its right-click), a
+//! deletion is asked first. A new conversation is
 //! written in the open chat's place (`new_chat.rs`: people from the directory, its first message
 //! in the same box). Pictures are decoded on a thread of their own (`pictures.rs`).
 
@@ -36,7 +37,9 @@ mod writing;
 pub use menus::Pick;
 #[cfg(test)]
 pub(crate) use menus::entries as menu_entries;
-pub(crate) use menus::{chat_menu, draw_asks, icon_of, notifications_items, pick_of, picked, row_menu};
+pub(crate) use menus::{
+    PrivateDraft, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked, row_menu,
+};
 pub(crate) use view::ChatView;
 
 pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
@@ -148,6 +151,12 @@ pub struct ConversationsUi {
     pub(crate) to_copy: Option<String>,
     /// Shift+F10 was pressed: the open conversation's menu opens at its row.
     pub menu_on_open: bool,
+    /// The message whose ⋯ menu is open (its id) and the menu's id: the bar stays while it is.
+    pub(crate) more_open: Option<(String, egui::Id)>,
+    /// A private reply being written in the open room's box, and the user dropped it: the engine
+    /// is told at the next frame.
+    pub private_draft: Option<PrivateDraft>,
+    pub private_cancel: bool,
 }
 
 impl ConversationsUi {

@@ -3942,3 +3942,14 @@ tick	Read	Прочитано
 	The server refused the private reply: nothing was sent	Сервер отклонил личный ответ: ничего не отправлено
 	Reminder: message from {sender} — {conversation}	Напоминание: сообщение от {sender} — {conversation}
 	Reminder: message in {conversation}	Напоминание: сообщение в беседе {conversation}
+	Date and time…	Дата и время…
+	Drop the private reply	Отменить личный ответ
+	Go to the pinned message	Перейти к закреплённому сообщению
+	In 3 hours	Через 3 часа
+	Next Monday at 9:00	В следующий понедельник в 9:00
+	Pinned: {n}	Закреплено: {n}
+	Private reply to {name}	Личный ответ для {name}
+	That time has passed	Это время уже прошло
+	That time is more than a year away	Это время больше чем через год
+	Tomorrow at 9:00	Завтра в 9:00
+	Write the date and time as 2026-12-31 09:00	Напишите дату и время так: 2026-12-31 09:00

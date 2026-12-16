@@ -295,3 +295,5 @@ fn talk_confirmations_render() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+mod messages;

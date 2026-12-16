@@ -15,6 +15,10 @@ use quatrelle_engine::model::pim::teams::{ChatMessage, short_line};
 use super::super::chat::name_of;
 use super::*;
 
+/// The key of the box of a private reply being written ([`ConversationsUi::private_draft`]): not a
+/// chat's id.
+pub(crate) const PRIVATE: &str = "\u{1}private";
+
 /// The most characters of the quoted line drawn.
 const LINE_CHARS: usize = 120;
 
@@ -62,4 +66,48 @@ pub(super) fn attach(params: &mut Map<String, Value>, reply: &mut Option<(String
     if let Some((_, message)) = reply.take() {
         params.insert("replyTo".into(), json!(message));
     }
+}
+
+/// `text` put in the box of `chat`, after what it holds (a blank line between), the caret at its
+/// end and the keyboard given to the box: a message forwarded, a private reply's quote.
+pub(crate) fn prepare(c: &mut ConversationsUi, chat: &str, text: &str) {
+    let d = draft(c, chat);
+    let new = if d.text.trim().is_empty() { text.to_string() } else { format!("{}\n\n{text}", d.text.trim_end()) };
+    let end = new.chars().count();
+    d.styles = Styles::default();
+    d.mentions.clear();
+    d.text = new;
+    d.sel = end..end;
+    d.caret_to = Some(end..end);
+    d.changed();
+}
+
+/// The line over the box of a private reply: whom it is for, and a cross to drop it. True when
+/// the cross was clicked.
+pub(super) fn private_banner(ui: &mut Ui, t: &Tokens, name: &str) -> bool {
+    let name = widgets::shorten(name, 60);
+    let mut dropped = false;
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(3.0, 20.0), egui::Sense::hover());
+        ui.painter().rect_filled(rect, 1.0, t.accent);
+        ui.label(RichText::new(tf!("Private reply to {name}", name = name)).size(12.5).color(t.dim));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            dropped = widgets::bar_icon_button(ui, Icon::Close, "Drop the private reply", t).clicked();
+        });
+    });
+    ui.add_space(2.0);
+    dropped
+}
+
+/// Enter in a private reply's box: what is written goes to the one it is for, `talk.sendPrivately`,
+/// which makes the conversation of two with them as it sends. The words stay in the box until the
+/// server has answered (a refusal leaves them to send again); nothing goes while one is on its way.
+pub(super) fn send_private(s: &Session, d: &ChatDraft, origin: Option<&(String, String)>, acts: &mut Vec<Action>) {
+    let Some((chat, of)) = origin else { return };
+    if s.talk_chats.private_reply.as_ref().is_some_and(|p| p.sending.is_some()) {
+        return;
+    }
+    let Some(params) = message(d, false) else { return };
+    let text = params.get("text").cloned().unwrap_or_default();
+    acts.extend(Service::Talk.act("sendPrivately", json!({"chat": chat, "message": of, "text": text})));
 }

@@ -3940,3 +3940,14 @@ tick	Read	Lida
 	The server refused the private reply: nothing was sent	O servidor recusou a resposta particular: nada foi enviado
 	Reminder: message from {sender} — {conversation}	Lembrete: mensagem de {sender} — {conversation}
 	Reminder: message in {conversation}	Lembrete: mensagem em {conversation}
+	Date and time…	Data e hora…
+	Drop the private reply	Descartar a resposta privada
+	Go to the pinned message	Ir para a mensagem fixada
+	In 3 hours	Em 3 horas
+	Next Monday at 9:00	Próxima segunda-feira às 9:00
+	Pinned: {n}	Fixadas: {n}
+	Private reply to {name}	Resposta privada para {name}
+	That time has passed	Esse horário já passou
+	That time is more than a year away	Esse horário está a mais de um ano
+	Tomorrow at 9:00	Amanhã às 9:00
+	Write the date and time as 2026-12-31 09:00	Escreva a data e a hora assim: 2026-12-31 09:00

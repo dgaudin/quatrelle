@@ -20,6 +20,7 @@ use serde_json::json;
 
 use super::{ConversationsUi, Pane, Service};
 use crate::icons::Icon;
+use crate::panes::conversations::menus;
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
@@ -67,12 +68,15 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
     let ctx = ui.ctx().clone();
     let layer = egui::LayerId::new(egui::Order::Foreground, bar_id());
     let on_bar = was.zip(ctx.pointer_hover_pos()).is_some_and(|(r, at)| r.contains(at) && ctx.layer_id_at(at) == Some(layer));
+    // The bar stays while the menu of its ⋯ is open (the pointer is on the menu then).
+    let menu_here = c.more_open.as_ref().is_some_and(|(id, popup)| *id == m.id && egui::Popup::is_id_open(&ctx, *popup));
     // Worked out for the message under the pointer only (whether the box can hold it is a parse).
-    let hovered = (on_bar || ui.rect_contains_pointer(row)) && c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none();
+    let hovered = (on_bar || menu_here || ui.rect_contains_pointer(row)) && c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none();
     let Some(offered) = hovered.then(|| offers(p, m)).flatten() else {
         if was.is_some() {
             c.hovered = None;
         }
+        c.more_open = None;
         return;
     };
     let t = p.t;
@@ -87,6 +91,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
         .corner_radius(6)
         .inner_margin(egui::Margin::symmetric(4, 2))
         .shadow(egui::epaint::Shadow { offset: [0, 2], blur: 6, spread: 0, color: egui::Color32::from_black_alpha(if t.dark { 90 } else { 40 }) });
+    let mut more_popup = None;
     let shown = egui::Area::new(bar_id()).order(egui::Order::Foreground).pivot(pivot).fixed_pos(at).constrain_to(ui.clip_rect()).show(&ctx, |ui| {
         frame.show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -120,10 +125,45 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                 if offered.delete && widgets::bar_icon_button(ui, Icon::Delete, "Delete", &t).clicked() {
                     c.deleting = Some(m.id.clone());
                 }
+                // ⋯ opens the menu of the secondary click, for the pointer that has none.
+                if p.view.service == Service::Talk {
+                    let more = more_button(ui, &t);
+                    more_popup = Some(egui::Popup::default_response_id(&more));
+                    egui::Popup::menu(&more).show(|ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
+                }
             });
         });
     });
     c.hovered = Some((m.id.clone(), shown.response.rect));
+    c.more_open = more_popup.map(|popup| (m.id.clone(), popup));
+}
+
+/// The secondary click on a message's bubble opens its menu where the pointer is, as the ⋯ of its
+/// bar does: not on a system line, a deleted message, nor under a question or a picture shown big
+/// (the menu is the engine's list, and closes at once when it has nothing for the message).
+pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
+    if p.view.service != Service::Talk {
+        return;
+    }
+    let resp = ui.interact(row, egui::Id::unique(("message-menu", &m.id)), Sense::hover());
+    let free = c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none() && c.asking.is_none();
+    let at = (free && ui.rect_contains_pointer(row))
+        .then(|| ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary).then(|| i.pointer.interact_pos()).flatten()))
+        .flatten();
+    menus::row_menu(ui, &resp, at, |ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
+}
+
+/// The ⋯ button at the bar's end: three dots, tinted under the pointer.
+fn more_button(ui: &mut Ui, t: &Tokens) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(BUTTON, BUTTON), Sense::click());
+    widgets::named(ui, &resp, tl!("More actions"), true, None);
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 4.0, t.hover);
+    }
+    for dx in [-5.0, 0.0, 5.0] {
+        ui.painter().circle_filled(rect.center() + vec2(dx, 0.0), 1.6, if resp.hovered() { t.text } else { t.dim });
+    }
+    resp.on_hover_text(tl!("More actions"))
 }
 
 /// One of the quick reactions: the emoji, tinted under the pointer.
