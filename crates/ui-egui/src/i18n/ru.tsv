@@ -3907,3 +3907,14 @@ tick	Read	Прочитано
 	Archived	Архивные
 	Hidden	Скрытые
 	Conversation actions	Действия с беседой
+	Mark as read or unread	Отметить как прочитанное или непрочитанное
+	Add to or remove from Favorites	Добавить в избранное или убрать из него
+	Notifications of calls	Уведомления о звонках
+	Archive or unarchive	Архивировать или вернуть из архива
+	Edit the description	Изменить описание
+	Clear the history	Очистить историю
+	Leave the conversation	Покинуть беседу
+	Delete the conversation	Удалить беседу
+	This change was refused by the server: {name}	Сервер отклонил это изменение: {name}
+	Offline: nothing was done	Нет сети: ничего не сделано
+	This conversation is gone	Этой беседы больше нет

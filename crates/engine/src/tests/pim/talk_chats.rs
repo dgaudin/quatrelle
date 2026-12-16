@@ -18,6 +18,8 @@ mod own;
 mod presence;
 mod push;
 mod search;
+/// A room's settings and removals, put back on a refusal; the rule of an announcement.
+mod settings;
 
 const SERVER: &str = "https://cloud.example.org";
 const NOW: i64 = 1_763_200_000;

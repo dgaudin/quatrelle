@@ -3905,3 +3905,14 @@ tick	Read	Letto
 	Archived	Archiviate
 	Hidden	Nascoste
 	Conversation actions	Azioni della conversazione
+	Mark as read or unread	Segna come letto o da leggere
+	Add to or remove from Favorites	Aggiungi ai preferiti o rimuovi dai preferiti
+	Notifications of calls	Notifiche delle chiamate
+	Archive or unarchive	Archivia o ripristina dall'archivio
+	Edit the description	Modifica la descrizione
+	Clear the history	Cancella la cronologia
+	Leave the conversation	Lascia la conversazione
+	Delete the conversation	Elimina la conversazione
+	This change was refused by the server: {name}	Il server ha rifiutato questa modifica: {name}
+	Offline: nothing was done	Offline: non è stato fatto nulla
+	This conversation is gone	Questa conversazione non esiste più

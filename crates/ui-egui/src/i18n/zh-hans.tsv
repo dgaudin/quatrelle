@@ -3914,3 +3914,14 @@ tick	Read	已读
 	Archived	已存档
 	Hidden	已隐藏
 	Conversation actions	对话操作
+	Mark as read or unread	标记为已读或未读
+	Add to or remove from Favorites	添加到收藏夹或从中移除
+	Notifications of calls	通话通知
+	Archive or unarchive	存档或取消存档
+	Edit the description	编辑说明
+	Clear the history	清除历史记录
+	Leave the conversation	离开对话
+	Delete the conversation	删除对话
+	This change was refused by the server: {name}	服务器拒绝了此更改：{name}
+	Offline: nothing was done	脱机：未执行任何操作
+	This conversation is gone	此对话已不存在

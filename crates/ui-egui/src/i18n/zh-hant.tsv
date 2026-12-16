@@ -3917,3 +3917,14 @@ tick	Read	已讀
 	Archived	已封存
 	Hidden	已隱藏
 	Conversation actions	對話動作
+	Mark as read or unread	標示為已讀或未讀
+	Add to or remove from Favorites	加到我的最愛或從中移除
+	Notifications of calls	通話通知
+	Archive or unarchive	封存或取消封存
+	Edit the description	編輯描述
+	Clear the history	清除歷程記錄
+	Leave the conversation	離開對話
+	Delete the conversation	刪除對話
+	This change was refused by the server: {name}	伺服器拒絕了此變更：{name}
+	Offline: nothing was done	離線：未執行任何動作
+	This conversation is gone	此對話已不存在

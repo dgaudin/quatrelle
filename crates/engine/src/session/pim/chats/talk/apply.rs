@@ -4,14 +4,16 @@
 //! the news (announced by the rules below, or marked read), the outbox, and the answers to a
 //! room made or an invitation.
 //!
-//! The rules of an announcement, as Teams': nothing with notifications off, nothing for the
-//! open room looked at (it's marked read instead), for one's own messages, system messages, silent ones, a
-//! room whose notifications are off (level 3), one that only tells of mentions (level 2) unless
-//! the message names the user, or, when only direct messages and mentions are asked for, for
-//! the others; none before the account's first listing is complete; each message once.
+//! The rules of an announcement: nothing for the open room looked at (it's marked read instead),
+//! for one's own messages, system messages, silent ones, none before the account's first listing
+//! is complete, each message once; then the room's level decides ([`should_announce`]): nothing
+//! with notifications off or for a room whose level is "Nothing" (3), a mention only for one of
+//! "Mentions only" (2), everything for one of "All messages" (1), even when only what is said
+//! to the user is asked for, and, by default, that account's rule (a conversation of two or a
+//! mention is said to the user). Client Push only brings the news sooner: the rule is the same.
 
 use quatrelle_model::pim::talk::{TalkCreated, valid_token};
-use quatrelle_model::pim::teams::{EVENT_ITEMS, MessageKind, NEWS_CHARS, Sender, first_line};
+use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, MessageKind, NEWS_CHARS, Sender, first_line, should_announce};
 
 use super::*;
 
@@ -98,8 +100,8 @@ impl Session {
             E::Found { ask, hits, cursor, error, .. } => self.talk_found(&account, ask, hits, cursor, error),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
             E::Push { state, .. } => self.talk_chats.accounts.entry(account).or_default().push = Some(state),
-            // What the menus changed is taken in by a later task.
-            E::SettingDone { .. } | E::RemovalDone { .. } => {}
+            E::SettingDone { room, setting, outcome, .. } => self.talk_setting_done(&account, &room, &setting, outcome),
+            E::RemovalDone { room, what, outcome, .. } => self.talk_removal_done(&account, &room, what, outcome),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);
@@ -206,15 +208,10 @@ impl Session {
         self.talk_chats.announcer.release(now, self.talk_chats.looked.as_deref());
         let on_screen = self.talk_on_screen(&row);
         if !on_screen && let Some(room) = room {
-            let level_never = room.notification_level == 3;
             let direct = matches!(room.kind, ChatKind::OneOnOne | ChatKind::NoteToSelf);
+            let (level, muted) = (room.level(), room.muted_until > now);
             for m in announcable {
-                if level_never
-                    || m.kind == MessageKind::System
-                    || m.silent
-                    || m.chat != token
-                    || m.id.is_empty()
-                    || m.id.len() > quatrelle_model::pim::teams::MAX_ID
+                if m.kind == MessageKind::System || m.silent || m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID
                 {
                     continue;
                 }
@@ -226,7 +223,7 @@ impl Session {
                     Sender::Deleted | Sender::Nobody => continue,
                 };
                 let mentioned = m.mentions.iter().any(|x| !user.is_empty() && x.user_id.as_deref() == Some(user.as_str()));
-                if (room.notification_level == 2 || only_direct && !direct) && !mentioned {
+                if !should_announce(&Announce { notify, level, muted, only_direct, direct: direct || mentioned, mentioned }) {
                     continue;
                 }
                 if !self.talk_chats.announcer.seen.insert(&row, &m.id, m.created) {
@@ -252,13 +249,16 @@ impl Session {
         self.talk_mark_window_read();
     }
 
-    fn talk_room_gone(&mut self, account: &str, token: &str) {
+    /// Room `token` is gone (left, deleted, or no longer the user's): its row, what waited for it
+    /// and, open, its thread.
+    pub(super) fn talk_room_gone(&mut self, account: &str, token: &str) {
         let t = &mut self.talk_chats;
         if let Some(a) = t.accounts.get_mut(account) {
             a.rooms.remove(token);
         }
         let row = talk::row_id(account, token);
         t.drawn.retain(|d| d.chat != row);
+        t.settling.remove(&row);
         if t.open.as_deref() == Some(talk::row_id(account, token).as_str()) {
             t.open_room(None);
         }

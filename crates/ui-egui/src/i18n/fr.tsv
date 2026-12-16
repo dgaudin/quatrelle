@@ -3906,3 +3906,14 @@ tick	Read	Lu
 	Archived	Archivés
 	Hidden	Masqués
 	Conversation actions	Actions de la conversation
+	Mark as read or unread	Marquer comme lu ou non lu
+	Add to or remove from Favorites	Ajouter aux favoris ou en retirer
+	Notifications of calls	Notifications des appels
+	Archive or unarchive	Archiver ou désarchiver
+	Edit the description	Modifier la description
+	Clear the history	Effacer l’historique
+	Leave the conversation	Quitter la conversation
+	Delete the conversation	Supprimer la conversation
+	This change was refused by the server: {name}	Le serveur a refusé ce changement : {name}
+	Offline: nothing was done	Hors connexion : rien n’a été fait
+	This conversation is gone	Cette conversation n’existe plus

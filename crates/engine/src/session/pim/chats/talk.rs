@@ -39,6 +39,7 @@ mod own;
 mod presence;
 mod previews;
 mod ringing;
+mod settings;
 mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
@@ -48,6 +49,7 @@ use open_at::message_number;
 pub use own::IDLE_AWAY_SECS;
 pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
+pub use settings::Settling;
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -114,6 +116,12 @@ pub struct TalkChats {
     pub invitations: Vec<(String, TalkInvitation)>,
     /// The open room can't be written in.
     pub read_only: bool,
+    /// The rooms whose settings are on their way to the server, by row id: what a refusal puts
+    /// back (`settings.rs`).
+    pub settling: HashMap<String, Settling>,
+    /// The open room, once the user marked it unread: being on screen doesn't mark it read again
+    /// until it is opened again (its row id).
+    pub unread_kept: Option<String>,
     /// What the last creation, answer to an invitation or send refusal said went wrong, until
     /// the window takes it ([`Session::take_talk_error`]).
     error: Option<String>,
@@ -309,6 +317,7 @@ impl TalkChats {
     /// worker sends.
     fn open_room(&mut self, room: Option<String>) {
         self.open = room;
+        self.unread_kept = None;
         self.window.clear();
         self.newer_left_out = false;
         self.focus = None;
@@ -494,6 +503,7 @@ impl Session {
             self.talk_chats.accounts.remove(&account);
             self.talk_chats.invitations.retain(|(a, _)| *a != account);
             self.talk_chats.status_asks.retain(|_, a| *a != account);
+            self.talk_chats.settling.retain(|row, _| talk::split_row_id(row).is_none_or(|(a, _)| a != account));
             self.talk_search_forget(&account);
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
@@ -576,9 +586,10 @@ impl Session {
     /// message is past the room's mark (once for each last message). A window that stops short of
     /// the newest (opened at a quote or a search's result, or gone far back) marks nothing: its end
     /// can be under the mark, which Talk would take and so make the newer messages unread again.
+    /// Nor does the room the user marked unread, until it is opened again.
     pub(crate) fn talk_mark_window_read(&mut self) {
         let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
-        if self.talk_chats.newer_left_out {
+        if self.talk_chats.newer_left_out || self.talk_chats.unread_kept.as_deref() == Some(room.as_str()) {
             return;
         }
         let Some(last) = self.talk_chats.window.back().and_then(|m| m.id.parse::<i64>().ok()) else { return };

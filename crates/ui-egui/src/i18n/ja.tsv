@@ -3903,3 +3903,14 @@ tick	Read	既読
 	Archived	アーカイブ済み
 	Hidden	非表示
 	Conversation actions	会話の操作
+	Mark as read or unread	既読または未読にする
+	Add to or remove from Favorites	お気に入りに追加または削除
+	Notifications of calls	通話の通知
+	Archive or unarchive	アーカイブまたはアーカイブ解除
+	Edit the description	説明を編集
+	Clear the history	履歴を消去
+	Leave the conversation	会話から退出
+	Delete the conversation	会話を削除
+	This change was refused by the server: {name}	この変更はサーバーに拒否されました: {name}
+	Offline: nothing was done	オフライン: 何も行われませんでした
+	This conversation is gone	この会話はもう存在しません

@@ -3911,3 +3911,14 @@ tick	Read	تمت القراءة
 	Archived	المؤرشفة
 	Hidden	المخفية
 	Conversation actions	إجراءات المحادثة
+	Mark as read or unread	تعليم كمقروء أو غير مقروء
+	Add to or remove from Favorites	إضافة إلى المفضلة أو إزالة منها
+	Notifications of calls	إشعارات المكالمات
+	Archive or unarchive	أرشفة أو إلغاء الأرشفة
+	Edit the description	تحرير الوصف
+	Clear the history	مسح السجل
+	Leave the conversation	مغادرة المحادثة
+	Delete the conversation	حذف المحادثة
+	This change was refused by the server: {name}	رفض الخادم هذا التغيير: {name}
+	Offline: nothing was done	غير متصل: لم يتم تنفيذ أي شيء
+	This conversation is gone	لم تعد هذه المحادثة موجودة

@@ -3902,3 +3902,14 @@ tick	Read	Gelesen
 	Archived	Archiviert
 	Hidden	Ausgeblendet
 	Conversation actions	Aktionen der Unterhaltung
+	Mark as read or unread	Als gelesen oder ungelesen markieren
+	Add to or remove from Favorites	Zu Favoriten hinzufügen oder daraus entfernen
+	Notifications of calls	Benachrichtigungen bei Anrufen
+	Archive or unarchive	Archivieren oder aus dem Archiv holen
+	Edit the description	Beschreibung bearbeiten
+	Clear the history	Verlauf löschen
+	Leave the conversation	Unterhaltung verlassen
+	Delete the conversation	Unterhaltung löschen
+	This change was refused by the server: {name}	Diese Änderung wurde vom Server abgelehnt: {name}
+	Offline: nothing was done	Offline: Es wurde nichts ausgeführt
+	This conversation is gone	Diese Unterhaltung gibt es nicht mehr

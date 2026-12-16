@@ -58,7 +58,7 @@ impl Session {
         out.push(ChatAction::new(A::Rename, Some("talk.rename"), p(json!({"name": name})), G::Manage, manages));
         let description = room.map_or("", |r| r.description.as_str());
         let describes = manages && has(|c| c.room_description);
-        out.push(ChatAction::new(A::Describe, Some("talk.describe"), p(json!({"description": description})), G::Manage, describes));
+        out.push(ChatAction::new(A::Describe, Some("talk.describe"), p(json!({"text": description})), G::Manage, describes));
         out.push(ChatAction::new(A::CopyLink, Some("talk.link"), p(json!({})), G::Share, link.is_some()));
         let public = on(&|r, _| r.kind == ChatKind::Public && !r.federated);
         out.push(ChatAction::new(A::MailLink, Some("talk.mailLink"), p(json!({})), G::Share, public && link.is_some()));

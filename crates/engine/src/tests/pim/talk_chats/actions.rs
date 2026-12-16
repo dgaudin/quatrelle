@@ -13,7 +13,7 @@ use crate::{ActionGroup, ChatAction, ChatActionId, ChatService};
 use ChatActionId as A;
 
 /// Every capability of a room's menu announced (`mute` too: Talk's mute is never offered).
-fn full_caps() -> NextcloudCaps {
+pub(super) fn full_caps() -> NextcloudCaps {
     NextcloudCaps {
         favorites: true,
         notification_levels: true,
@@ -31,7 +31,7 @@ fn full_caps() -> NextcloudCaps {
 }
 
 /// The sample account's server checked again, announcing `caps`.
-fn checked(s: &mut Session, caps: NextcloudCaps) {
+pub(super) fn checked(s: &mut Session, caps: NextcloudCaps) {
     s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
 }
 

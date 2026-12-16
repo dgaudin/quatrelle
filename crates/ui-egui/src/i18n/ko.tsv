@@ -3905,3 +3905,14 @@ tick	Read	읽음
 	Archived	보관됨
 	Hidden	숨김
 	Conversation actions	대화 작업
+	Mark as read or unread	읽음 또는 읽지 않음으로 표시
+	Add to or remove from Favorites	즐겨찾기에 추가 또는 제거
+	Notifications of calls	통화 알림
+	Archive or unarchive	보관 또는 보관 해제
+	Edit the description	설명 편집
+	Clear the history	기록 지우기
+	Leave the conversation	대화 나가기
+	Delete the conversation	대화 삭제
+	This change was refused by the server: {name}	서버가 이 변경을 거부했습니다: {name}
+	Offline: nothing was done	오프라인: 아무 작업도 수행되지 않았습니다
+	This conversation is gone	이 대화는 더 이상 없습니다

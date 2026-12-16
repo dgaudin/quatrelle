@@ -3903,3 +3903,14 @@ tick	Read	נקרא
 	Archived	בארכיון
 	Hidden	מוסתרות
 	Conversation actions	פעולות שיחה
+	Mark as read or unread	סמן כנקרא או כלא נקרא
+	Add to or remove from Favorites	הוסף למועדפים או הסר מהם
+	Notifications of calls	התראות על שיחות קוליות
+	Archive or unarchive	העבר לארכיון או הוצא מהארכיון
+	Edit the description	ערוך את התיאור
+	Clear the history	נקה את ההיסטוריה
+	Leave the conversation	עזוב את השיחה
+	Delete the conversation	מחק את השיחה
+	This change was refused by the server: {name}	השרת דחה את השינוי הזה: {name}
+	Offline: nothing was done	לא מחובר: לא בוצע דבר
+	This conversation is gone	השיחה הזו כבר לא קיימת

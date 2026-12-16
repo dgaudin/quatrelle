@@ -3904,3 +3904,14 @@ tick	Read	Gelezen
 	Archived	Gearchiveerd
 	Hidden	Verborgen
 	Conversation actions	Gespreksacties
+	Mark as read or unread	Als gelezen of ongelezen markeren
+	Add to or remove from Favorites	Toevoegen aan of verwijderen uit favorieten
+	Notifications of calls	Meldingen van oproepen
+	Archive or unarchive	Archiveren of uit archief halen
+	Edit the description	Beschrijving bewerken
+	Clear the history	Geschiedenis wissen
+	Leave the conversation	Gesprek verlaten
+	Delete the conversation	Gesprek verwijderen
+	This change was refused by the server: {name}	Deze wijziging is door de server geweigerd: {name}
+	Offline: nothing was done	Offline: er is niets gedaan
+	This conversation is gone	Dit gesprek bestaat niet meer
