@@ -3879,3 +3879,6 @@ kind	Home	Casa
 	Not in your list	Non è nel tuo elenco
 tick	Sent	Inviato
 tick	Read	Letto
+	Instant notifications: connected	Notifiche istantanee: connesse
+	Instant notifications: not offered by the server	Notifiche istantanee: non offerte dal server
+	Instant notifications: reconnecting	Notifiche istantanee: riconnessione in corso

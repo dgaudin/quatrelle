@@ -42,7 +42,9 @@ impl Session {
             | E::StatusSet { account, .. }
             | E::Predefined { account, .. }
             | E::Found { account, .. }
-            | E::Reactors { account, .. } => account.clone(),
+            | E::Reactors { account, .. }
+            | E::Push { account, .. }
+            | E::FilesChanged { account } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -93,6 +95,11 @@ impl Session {
             E::Predefined { ask, list, .. } => self.talk_chats.take_predefined(&account, ask, list),
             E::Found { ask, hits, cursor, error, .. } => self.talk_found(&account, ask, hits, cursor, error),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
+            E::Push { state, .. } => self.talk_chats.accounts.entry(account).or_default().push = Some(state),
+            E::FilesChanged { .. } => {
+                let n = self.cloud.changes.entry(account).or_insert(0);
+                *n = n.saturating_add(1);
+            }
         }
     }
 

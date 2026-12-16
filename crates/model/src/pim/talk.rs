@@ -14,7 +14,7 @@ mod notes;
 mod search;
 mod status;
 
-pub use job::{Event, Job, PreviewAnswer};
+pub use job::{Event, Job, PreviewAnswer, PushState};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use search::{
     CURSOR_MAX, HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MIN, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkFound, TalkHit, cursor_ok, term_ok,

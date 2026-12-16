@@ -3877,3 +3877,6 @@ kind	Home	自宅
 	Not in your list	一覧にありません
 tick	Sent	送信済み
 tick	Read	既読
+	Instant notifications: connected	即時通知: 接続済み
+	Instant notifications: not offered by the server	即時通知: サーバーが対応していません
+	Instant notifications: reconnecting	即時通知: 再接続中

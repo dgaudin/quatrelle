@@ -185,3 +185,26 @@ fn the_trust_question_names_nextcloud() {
     assert!(settled_text_at(&ctx, &mut a, &said, SIZE).is_some(), "the question names the Nextcloud server");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The account's Nextcloud says where Client Push stands, once the Talk worker told: a line for
+/// each state, none while nothing is known.
+#[test]
+fn nextcloud_card_says_the_instant_notifications_state() {
+    use quatrelle_engine::model::pim::talk::{Event as TalkEvent, PushState};
+    let (mut a, dir, ctx, _jobs) = info("nextcloud-push-state");
+    a.session.run("nextcloud.settings", &json!({"account": SAMPLE, "server": SERVER})).unwrap();
+    a.session.apply(MailEvent::NextcloudSignedIn { account: SAMPLE.into(), server: SERVER.into(), user: Some("ana".into()), error: None });
+    let caps = NextcloudCaps { talk: true, chat: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: SAMPLE.into(), caps: Some(caps), error: None, token_user: None });
+    assert!(!drawn(&ctx, &mut a, "Instant notifications: connected"), "nothing known yet");
+    let cases = [
+        (PushState::Connected, "Instant notifications: connected"),
+        (PushState::NotOffered, "Instant notifications: not offered by the server"),
+        (PushState::Reconnecting, "Instant notifications: reconnecting"),
+    ];
+    for (state, text) in cases {
+        a.session.apply(MailEvent::Talk { event: TalkEvent::Push { account: SAMPLE.into(), state } });
+        assert!(drawn(&ctx, &mut a, text), "{text}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

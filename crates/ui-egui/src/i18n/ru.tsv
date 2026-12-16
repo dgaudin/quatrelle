@@ -3881,3 +3881,6 @@ kind	Home	Домашний
 	Not in your list	Нет в вашем списке
 tick	Sent	Отправлено
 tick	Read	Прочитано
+	Instant notifications: connected	Мгновенные уведомления: подключены
+	Instant notifications: not offered by the server	Мгновенные уведомления: сервер их не предоставляет
+	Instant notifications: reconnecting	Мгновенные уведомления: повторное подключение

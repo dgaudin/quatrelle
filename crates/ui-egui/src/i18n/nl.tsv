@@ -3878,3 +3878,6 @@ kind	Home	Privé
 	Not in your list	Niet in je lijst
 tick	Sent	Verzonden
 tick	Read	Gelezen
+	Instant notifications: connected	Directe meldingen: verbonden
+	Instant notifications: not offered by the server	Directe meldingen: niet aangeboden door de server
+	Instant notifications: reconnecting	Directe meldingen: opnieuw verbinden

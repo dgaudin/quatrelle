@@ -68,6 +68,8 @@ struct AccountTalk {
     outbox: Vec<Outgoing>,
     /// The user's own status on its server, as the worker last said.
     own: Option<TalkOwn>,
+    /// Where Client Push stands, as the worker last said.
+    push: Option<talk::PushState>,
 }
 
 /// Talk's conversations in the engine: bounded windows over the worker's copy.
@@ -409,6 +411,12 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
 }
 
 impl Session {
+    /// Where the account's Client Push stands, once its worker said; none when Talk isn't run
+    /// for it.
+    pub fn talk_push(&self, account: &str) -> Option<talk::PushState> {
+        self.talk_chats.accounts.get(account)?.push
+    }
+
     /// The account's user on its Nextcloud: their own id when the server said it, the login they
     /// signed in with until then. Their messages are the ones whose author it is.
     pub fn talk_user(&self, account: &str) -> Option<&str> {
@@ -495,7 +503,8 @@ impl Session {
             self.talk_chats.signed_out.remove(&account);
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
             self.talk_chats.user_ids.remove(&account);
-            self.talk_chats.accounts.entry(account.clone()).or_default();
+            // A worker starts knowing nothing of its push: it says when it does.
+            self.talk_chats.accounts.entry(account.clone()).or_default().push = None;
             self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user } });
             // A worker starts knowing nothing of the window: told again if it is quiet.
             if self.talk_chats.away {

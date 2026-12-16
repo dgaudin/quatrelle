@@ -3880,3 +3880,6 @@ kind	Home	Domicile
 	Not in your list	Absente de votre liste
 tick	Sent	Envoyé
 tick	Read	Lu
+	Instant notifications: connected	Notifications instantanées : connectées
+	Instant notifications: not offered by the server	Notifications instantanées : non proposées par le serveur
+	Instant notifications: reconnecting	Notifications instantanées : en reconnexion

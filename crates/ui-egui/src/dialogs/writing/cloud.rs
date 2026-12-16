@@ -59,6 +59,12 @@ pub struct CloudForm {
     pub error: Option<String>,
     /// The message the files go to (its size bounds the copies).
     pub compose: u64,
+    /// How many times the account's server said files changed, as of the last listing asked
+    /// (Client Push, [`Session::cloud_changes`]): when it moves, the folder is read again.
+    pub changes: u64,
+    /// The least ask of the folder read again for a change, until it is answered: the listing
+    /// shown stays the one before meanwhile.
+    pub(crate) rereading: Option<u64>,
 }
 
 /// A link's rights and password: before links are made (`link` none), or for the link `link`
@@ -181,7 +187,8 @@ impl Dialog {
         let accounts = s.cloud_accounts(&c.account);
         let account = accounts.first().cloned().unwrap_or_default();
         let path = s.cloud_folder(&account);
-        Dialog::CloudFiles(Box::new(CloudForm { account, accounts, path, as_link: true, compose: c.id, ..CloudForm::default() }))
+        let changes = s.cloud_changes(&account);
+        Dialog::CloudFiles(Box::new(CloudForm { account, accounts, path, as_link: true, compose: c.id, changes, ..CloudForm::default() }))
     }
 }
 
@@ -222,6 +229,8 @@ impl CloudForm {
         // Its ask is newer than every listing kept now.
         self.ask = s.cloud.listings.keys().next_back().map_or(0, |k| k.saturating_add(1));
         self.path = path;
+        self.changes = s.cloud_changes(&self.account);
+        self.rereading = None;
         self.picked.clear();
         self.anchor = None;
         self.error = None;
@@ -231,7 +240,30 @@ impl CloudForm {
 
     /// The listing of the folder shown, once asked: the newest.
     fn listed<'a>(&self, s: &'a Session) -> Option<&'a quatrelle_engine::Listed> {
-        s.cloud.listings.range(self.ask..).rev().map(|(_, l)| l).find(|l| l.account == self.account && l.path == self.path)
+        // The folder read again isn't shown until it is here: the one before stays.
+        let to = self.rereading.unwrap_or(u64::MAX);
+        s.cloud.listings.range(self.ask..to).rev().map(|(_, l)| l).find(|l| l.account == self.account && l.path == self.path)
+    }
+
+    /// Read the folder shown again when its server said files changed, once the listing being
+    /// waited for is here: what is picked stays, and the list shown stays until the new one
+    /// comes. One reading at a time, and one more for all the changes said meanwhile.
+    fn reread(&mut self, s: &Session, acts: &mut Vec<Action>) {
+        if let Some(from) = self.rereading {
+            let newest = s.cloud.listings.range(from..).rev().map(|(_, l)| l).find(|l| l.account == self.account && l.path == self.path);
+            if newest.is_none_or(|l| l.listing.is_none() && l.error.is_none()) {
+                return;
+            }
+            self.ask = from;
+            self.rereading = None;
+        }
+        let answered = self.listed(s).is_some_and(|l| l.listing.is_some() || l.error.is_some());
+        let now = s.cloud_changes(&self.account);
+        if now != self.changes && answered {
+            self.changes = now;
+            self.rereading = Some(s.cloud.listings.keys().next_back().map_or(0, |k| k.saturating_add(1)));
+            acts.push(Action::Run("cloud.list", json!({"account": self.account, "path": self.path})));
+        }
     }
 
     /// The files picked as the listing has them (one it no longer has: its path alone).
@@ -323,6 +355,7 @@ fn browse(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Ve
     // Where to go is applied once the list is drawn: the list drawn is the one asked for
     // before this frame (the ask made now is answered after it).
     let mut to = None;
+    f.reread(s, acts);
     if f.accounts.len() > 1 {
         ui.horizontal(|ui| {
             ui.label(RichText::new(tl!("Account")).strong());

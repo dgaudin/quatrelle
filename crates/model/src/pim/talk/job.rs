@@ -81,6 +81,18 @@ pub enum Job {
     Search { account: String, ask: u64, term: String, here: Option<String>, cursor: Option<String> },
 }
 
+/// Where an account's Client Push (the server's instant notifications) stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PushState {
+    /// The channel is open: changes come as they happen.
+    Connected,
+    /// The server doesn't offer it (or its addresses aren't usable): the worker asks at intervals.
+    NotOffered,
+    /// The channel was lost, or isn't open yet: tried again, the worker asks at intervals meanwhile.
+    Reconnecting,
+}
+
 /// What the Talk worker reports.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "talk", rename_all = "camelCase")]
@@ -228,6 +240,16 @@ pub enum Event {
         room: String,
         message: String,
         list: Vec<TalkReactors>,
+    },
+    /// Where Client Push stands for the account, told when it changes.
+    Push {
+        account: String,
+        state: PushState,
+    },
+    /// Files changed on the account's Nextcloud (as the server's push says): a window listing
+    /// them reads again.
+    FilesChanged {
+        account: String,
     },
 }
 

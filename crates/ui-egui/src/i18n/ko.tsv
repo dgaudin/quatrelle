@@ -3879,3 +3879,6 @@ kind	Home	집
 	Not in your list	목록에 없음
 tick	Sent	보냄
 tick	Read	읽음
+	Instant notifications: connected	즉시 알림: 연결됨
+	Instant notifications: not offered by the server	즉시 알림: 서버에서 제공하지 않음
+	Instant notifications: reconnecting	즉시 알림: 다시 연결하는 중

@@ -3876,3 +3876,6 @@ kind	Home	Privat
 	Not in your list	Nicht in Ihrer Liste
 tick	Sent	Gesendet
 tick	Read	Gelesen
+	Instant notifications: connected	Sofortbenachrichtigungen: verbunden
+	Instant notifications: not offered by the server	Sofortbenachrichtigungen: vom Server nicht angeboten
+	Instant notifications: reconnecting	Sofortbenachrichtigungen: Verbindung wird neu aufgebaut

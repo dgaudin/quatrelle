@@ -3879,3 +3879,6 @@ kind	Home	Residencial
 	Not in your list	Não está na sua lista
 tick	Sent	Enviada
 tick	Read	Lida
+	Instant notifications: connected	Notificações instantâneas: conectadas
+	Instant notifications: not offered by the server	Notificações instantâneas: não oferecidas pelo servidor
+	Instant notifications: reconnecting	Notificações instantâneas: reconectando

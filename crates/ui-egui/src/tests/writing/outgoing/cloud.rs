@@ -573,3 +573,54 @@ fn the_bar_never_draws_the_password() {
     assert!(drawn.iter().any(|d| *d == tf!("{count} more passwords to send separately", count = 3)), "the others counted");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The folders asked for (by `cloud.list`) beyond the `before` first, as their paths: the
+/// window's backend takes the jobs, but the engine keeps each listing asked.
+fn listed_again(a: &MailApp, before: &mut usize) -> Vec<String> {
+    let all: Vec<String> = a.session.cloud.listings.values().map(|l| l.path.clone()).collect();
+    let new = all.iter().skip(*before).cloned().collect();
+    *before = all.len();
+    new
+}
+
+/// The server says files changed: the folder shown is read again, once, with what is picked kept;
+/// changes said while that is waited for make one more reading when it is here, no more.
+#[test]
+fn cloud_dialog_lists_again_on_files_changed_keeping_picks() {
+    let (mut a, dir, ctx) = browsing("cloud-changes", allowed(), two_files());
+    // Talk runs for the account, so that its worker's word is obeyed.
+    let caps = NextcloudCaps { talk: true, chat: true, links: allowed(), ..NextcloudCaps::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: ACCOUNT.into(), caps: Some(caps), error: None, token_user: None });
+    frame(&ctx, &mut a, vec![]);
+    let first = at(&ctx, &mut a, "Plan.pdf");
+    click_at(&ctx, &mut a, first, 1, SIZE);
+    assert_eq!(form(&a).picked, ["/Plan.pdf"]);
+    let mut seen = a.session.cloud.listings.len();
+    let changed = |a: &mut MailApp| {
+        a.session.apply(MailEvent::Talk { event: quatrelle_engine::model::pim::talk::Event::FilesChanged { account: ACCOUNT.into() } })
+    };
+    changed(&mut a);
+    assert_eq!(a.session.cloud_changes(ACCOUNT), 1);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(listed_again(&a, &mut seen), ["/"], "one reading");
+    assert_eq!(form(&a).picked, ["/Plan.pdf"], "the pick stays");
+    // Changes said while it is waited for: nothing more, however many frames.
+    changed(&mut a);
+    changed(&mut a);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(listed_again(&a, &mut seen).is_empty(), "waiting for the answer");
+    // The list shown stays meanwhile.
+    let _ = at(&ctx, &mut a, "Plan.pdf");
+    answer(&mut a, two_files());
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(listed_again(&a, &mut seen), ["/"], "one more for what was said meanwhile");
+    assert_eq!(form(&a).picked, ["/Plan.pdf"], "the pick stays");
+    answer(&mut a, two_files());
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(listed_again(&a, &mut seen).is_empty(), "nothing left to read");
+    let _ = std::fs::remove_dir_all(dir);
+}

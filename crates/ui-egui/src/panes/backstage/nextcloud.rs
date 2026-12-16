@@ -92,6 +92,16 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
         if let Some(user) = token {
             setting_row(ui, t, false, name(t, &tf!("Signed in with your organization's sign-in as {user}", user = user)), None, |_| {});
         }
+        if let Some(state) = s.talk_push(id) {
+            use quatrelle_engine::model::pim::talk::PushState;
+            let said = match state {
+                PushState::Connected => tl!("Instant notifications: connected"),
+                PushState::NotOffered => tl!("Instant notifications: not offered by the server"),
+                PushState::Reconnecting => tl!("Instant notifications: reconnecting"),
+            };
+            ui.label(RichText::new(said).color(t.dim).size(12.5));
+            ui.add_space(4.0);
+        }
         let error = known.and_then(|n| n.error.as_ref());
         let no_talk = known.and_then(|n| n.caps.as_ref()).is_some_and(|c| !c.talk);
         if no_talk && !matches!(error, Some(quatrelle_engine::model::NextcloudError::NoTalk)) {

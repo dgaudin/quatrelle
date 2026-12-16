@@ -3891,3 +3891,6 @@ kind	Home	住家
 	Not in your list	不在您的清單中
 tick	Sent	已傳送
 tick	Read	已讀
+	Instant notifications: connected	即時通知：已連線
+	Instant notifications: not offered by the server	即時通知：伺服器未提供
+	Instant notifications: reconnecting	即時通知：正在重新連線

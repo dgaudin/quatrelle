@@ -357,3 +357,15 @@ fn a_cursor_is_a_short_plain_word() {
         assert!(!cursor_ok(bad), "{bad:?}");
     }
 }
+
+#[test]
+fn talk_push_events_round_trip() {
+    let push = Event::Push { account: "a".into(), state: PushState::NotOffered };
+    let json = serde_json::to_string(&push).unwrap();
+    assert!(json.contains(r#""state":"notOffered""#), "{json}");
+    assert_eq!(serde_json::from_str::<Event>(&json).unwrap(), push);
+    let files = Event::FilesChanged { account: "a".into() };
+    assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&files).unwrap()).unwrap(), files);
+    let any = AnyEvent::Talk { event: push };
+    assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&any).unwrap()).unwrap(), any);
+}

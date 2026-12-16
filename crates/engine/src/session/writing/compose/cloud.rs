@@ -109,6 +109,9 @@ pub struct CloudState {
     pub(crate) queued: std::collections::VecDeque<(u64, String, cloud::Job)>,
     /// The words of the block of links, in the interface's language (the app sets them).
     pub words: mime::LinkWords,
+    /// How many times the server said files changed, by account (Client Push): a window listing
+    /// files reads again when its count moves.
+    pub(crate) changes: BTreeMap<String, u64>,
 }
 
 /// The server's word on a failure, on one line and cut.
@@ -180,6 +183,11 @@ impl Session {
             ids.insert(0, id);
         }
         ids
+    }
+
+    /// How many times `account`'s Nextcloud said files changed since this run began.
+    pub fn cloud_changes(&self, account: &str) -> u64 {
+        self.cloud.changes.get(account).copied().unwrap_or(0)
     }
 
     /// What `account`'s Nextcloud lets links be, once it said.

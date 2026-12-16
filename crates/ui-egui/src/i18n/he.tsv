@@ -3877,3 +3877,6 @@ kind	Home	בית
 	Not in your list	לא ברשימה שלך
 tick	Sent	נשלח
 tick	Read	נקרא
+	Instant notifications: connected	התראות מיידיות: מחובר
+	Instant notifications: not offered by the server	התראות מיידיות: השרת אינו מציע
+	Instant notifications: reconnecting	התראות מיידיות: מתחבר מחדש
