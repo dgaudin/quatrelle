@@ -12,6 +12,8 @@ use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH};
 use super::*;
 use crate::{Module, TeamsAnnouncement};
 
+/// What a conversation offers, the filters, favourites first, a link of a room not open.
+mod actions;
 mod own;
 mod presence;
 mod push;

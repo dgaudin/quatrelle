@@ -323,6 +323,13 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for a in quatrelle_engine::RowAction::ALL {
         out.insert(a.label().to_string());
     }
+    // The menus of a conversation and of a message (Talk and Teams), and their lists' filters.
+    for a in quatrelle_engine::ChatActionId::ALL {
+        out.insert(a.label().to_string());
+    }
+    for f in quatrelle_engine::model::pim::teams::ChatFilter::ALL {
+        out.insert(f.label().to_string());
+    }
     // A rule's conditions: `tl!(match …)` isn't seen by the literal scan.
     for t in crate::dialogs::RuleTest::ALL {
         out.insert(t.label().to_string());

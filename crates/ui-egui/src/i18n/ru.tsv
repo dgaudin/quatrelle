@@ -3885,3 +3885,25 @@ tick	Read	Прочитано
 	Instant notifications: not offered by the server	Мгновенные уведомления: сервер их не предоставляет
 	Instant notifications: reconnecting	Мгновенные уведомления: повторное подключение
 	Instant notifications: refused by the server	Мгновенные уведомления: отклонены сервером
+	Notifications	Уведомления
+	Calls	Звонки
+	Mute	Отключить звук
+	Unmute	Включить звук
+	Unarchive	Вернуть из архива
+	Edit the description…	Изменить описание…
+	Show again	Показать снова
+	Clear the history…	Очистить историю…
+	Leave the conversation…	Покинуть беседу…
+	Delete the conversation…	Удалить беседу…
+	Reply privately	Ответить лично
+	React	Отреагировать
+	Copy the text	Копировать текст
+	Copy the message link	Копировать ссылку на сообщение
+	Forward…	Переслать…
+	Remind me	Напомнить
+	Remove the reminder	Удалить напоминание
+	Mark unread from here	Отметить непрочитанным отсюда
+	Delete…	Удалить…
+	Archived	Архивные
+	Hidden	Скрытые
+	Conversation actions	Действия с беседой

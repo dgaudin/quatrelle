@@ -24,9 +24,10 @@ pub(crate) fn row_scans() -> usize {
     SCANS.with(std::cell::Cell::get)
 }
 
-/// A row's place in the list: newest activity first (none last), then by id.
-fn order(r: &ChatRow) -> (Reverse<i64>, &str) {
-    (Reverse(r.at.unwrap_or(i64::MIN)), r.id.as_str())
+/// A row's place in the list: favourites first, then newest activity first (none last), then by
+/// id.
+fn order(r: &ChatRow) -> (bool, Reverse<i64>, &str) {
+    (!r.favorite, Reverse(r.at.unwrap_or(i64::MIN)), r.id.as_str())
 }
 
 /// A message's place in the window: by creation, then by id.
@@ -41,8 +42,8 @@ fn usable(id: &str) -> bool {
 impl TeamsState {
     /// Rows new or changed. Each is found by its id and changed where it is while it keeps its
     /// place; when some move (new activity) or come in among the others, the list is sorted and
-    /// indexed again, once. Past [`MAX_CHATS`] the least recently active go (a new row older than
-    /// all of them isn't taken).
+    /// indexed again, once. Past [`MAX_CHATS`] the last in the list's order go, the least recently
+    /// active of those that aren't favourites (a new row after all of them isn't taken).
     pub(super) fn upsert_rows(&mut self, rows: Vec<ChatRow>) {
         let mut moved = false;
         for row in rows {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Talk and mail: a conversation made for a customer whose link goes in a new mail or in the
-//! reply to a mail received, and the link of the open conversation sent by mail. Nothing is
+//! reply to a mail received, and the link of a conversation sent by mail. Nothing is
 //! ever sent: the mail only opens, written, for the user to read and send.
 //!
 //! What is hostile here: the subject of a received mail (it names the room: cut to the room's
@@ -85,10 +85,15 @@ impl Session {
         self.talk_make_then(&account, &name, Some(After::Reply { intro: intro_of(intro), answered: Box::new(answered) }))
     }
 
-    /// A new mail with the open conversation's link.
-    pub(crate) fn talk_mail_link(&mut self, intro: Option<&str>) -> CmdResult {
-        let link = self.talk_link().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
-        let row = self.talk_chats.open.clone().unwrap_or_default();
+    /// A new mail with the link of `chat` (a listed room), else of the open conversation.
+    pub(crate) fn talk_mail_link(&mut self, chat: Option<&str>, intro: Option<&str>) -> CmdResult {
+        let (row, link) = match chat {
+            Some(c) => (c.to_string(), self.talk_link_of(c).ok_or_else(|| CmdError::Params("that conversation isn't listed".into()))?),
+            None => {
+                let open = self.talk_chats.open.clone().unwrap_or_default();
+                (open, self.talk_link().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?)
+            }
+        };
         let name = self.talk_chats.row(&row).map(|r| r.name.clone()).unwrap_or_default();
         let account = talk::split_row_id(&row).map(|(a, _)| self.sending_account(a.to_string()));
         let id = self.new_compose(account.as_deref())?.id;

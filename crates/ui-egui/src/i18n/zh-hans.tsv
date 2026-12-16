@@ -3892,3 +3892,25 @@ tick	Read	已读
 	Instant notifications: not offered by the server	即时通知：服务器未提供
 	Instant notifications: reconnecting	即时通知：正在重新连接
 	Instant notifications: refused by the server	即时通知：被服务器拒绝
+	Notifications	通知
+	Calls	通话
+	Mute	静音
+	Unmute	取消静音
+	Unarchive	取消存档
+	Edit the description…	编辑说明…
+	Show again	重新显示
+	Clear the history…	清除历史记录…
+	Leave the conversation…	离开对话…
+	Delete the conversation…	删除对话…
+	Reply privately	私下回复
+	React	回应
+	Copy the text	复制文本
+	Copy the message link	复制消息链接
+	Forward…	转发…
+	Remind me	提醒我
+	Remove the reminder	删除提醒
+	Mark unread from here	从此处标记为未读
+	Delete…	删除…
+	Archived	已存档
+	Hidden	已隐藏
+	Conversation actions	对话操作

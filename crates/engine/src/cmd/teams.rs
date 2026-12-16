@@ -29,8 +29,10 @@ const QUERY_CHARS: usize = 200;
 /// The longest address of a picture from elsewhere.
 const PICTURE_URL_MAX: usize = 2048;
 
+mod chats;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = vec![
         CommandSpec::new("teams.settings", "Teams settings", OPTIONS, settings).params(
             r#"{"on"?: bool (use Teams in Quatrelle), "clientId"?: string (the application (client) ID; "" for none), "tenant"?: string (the directory (tenant) ID or domain; "" for none), "notify"?: bool, "notifyOnlyDirect"?: bool, "showUnreadable"?: bool (list the conversations whose messages Teams refuses)}"#,
         )
@@ -102,7 +104,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .asks_when(|_, v| v.get("add").is_some() || v.get("remove").is_none()),
         CommandSpec::new("teams.next", "Next conversation", MODULE, |s, _| step(s, true)).key("Alt+Down").when(in_module),
         CommandSpec::new("teams.previous", "Previous conversation", MODULE, |s, _| step(s, false)).key("Alt+Up").when(in_module),
-    ]
+    ];
+    all.extend(chats::commands());
+    all
 }
 
 fn on(s: &Session) -> Option<&'static str> {

@@ -3881,3 +3881,25 @@ tick	Read	既読
 	Instant notifications: not offered by the server	即時通知: サーバーが対応していません
 	Instant notifications: reconnecting	即時通知: 再接続中
 	Instant notifications: refused by the server	即時通知: サーバーに拒否されました
+	Notifications	通知
+	Calls	通話
+	Mute	ミュート
+	Unmute	ミュート解除
+	Unarchive	アーカイブ解除
+	Edit the description…	説明を編集…
+	Show again	再表示
+	Clear the history…	履歴を消去…
+	Leave the conversation…	会話から退出…
+	Delete the conversation…	会話を削除…
+	Reply privately	個別に返信
+	React	リアクション
+	Copy the text	テキストをコピー
+	Copy the message link	メッセージのリンクをコピー
+	Forward…	転送…
+	Remind me	リマインド
+	Remove the reminder	リマインダーを削除
+	Mark unread from here	ここから未読にする
+	Delete…	削除…
+	Archived	アーカイブ済み
+	Hidden	非表示
+	Conversation actions	会話の操作

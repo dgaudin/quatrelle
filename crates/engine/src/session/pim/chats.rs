@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The chat modules, Teams and Talk, which share the announcer of their new messages
-//! (`announce.rs`). The paths outside this folder are the same as before the move.
+//! (`announce.rs`) and the list of what a conversation offers (`actions.rs`). The paths outside
+//! this folder are the same as before the move.
 
 use super::*;
 
+mod actions;
 mod announce;
 mod talk;
 mod teams;
 
+pub use actions::*;
 pub use announce::{Announced, TeamsAnnouncement};
 pub use talk::{
     IDLE_AWAY_SECS, RingChange, TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats, TalkRing, TalkSaved, TalkSavedHow, TalkSearch, TalkSearchGroup,

@@ -3895,3 +3895,25 @@ tick	Read	已讀
 	Instant notifications: not offered by the server	即時通知：伺服器未提供
 	Instant notifications: reconnecting	即時通知：正在重新連線
 	Instant notifications: refused by the server	即時通知：被伺服器拒絕
+	Notifications	通知
+	Calls	通話
+	Mute	靜音
+	Unmute	取消靜音
+	Unarchive	取消封存
+	Edit the description…	編輯描述…
+	Show again	重新顯示
+	Clear the history…	清除歷程記錄…
+	Leave the conversation…	離開對話…
+	Delete the conversation…	刪除對話…
+	Reply privately	私下回覆
+	React	回應
+	Copy the text	複製文字
+	Copy the message link	複製訊息連結
+	Forward…	轉寄…
+	Remind me	提醒我
+	Remove the reminder	移除提醒
+	Mark unread from here	從這裡標示為未讀
+	Delete…	刪除…
+	Archived	已封存
+	Hidden	已隱藏
+	Conversation actions	對話動作

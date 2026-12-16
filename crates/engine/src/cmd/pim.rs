@@ -14,6 +14,7 @@ mod sharing;
 mod talk;
 mod talk_chat;
 mod talk_presence;
+mod talk_rooms;
 
 pub(super) use card::card_from;
 use card::picture_kept;
@@ -27,6 +28,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(talk::commands());
     all.extend(talk_chat::commands());
     all.extend(talk_presence::commands());
+    all.extend(talk_rooms::commands());
     all.extend(vec![
         // Accounts
         // Calendar and People

@@ -20,7 +20,9 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, Predefined, TalkInvitation, TalkOwn, TalkRoom};
-use quatrelle_model::pim::teams::{Block, BlockKind, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Requote, Run, Status, WINDOW_MAX, one_line};
+use quatrelle_model::pim::teams::{
+    Block, BlockKind, ChatFilter, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Requote, Run, Status, WINDOW_MAX, one_line,
+};
 
 use super::super::*;
 use super::announce::{Announced, Announcer, TeamsAnnouncement};
@@ -77,9 +79,12 @@ struct AccountTalk {
 pub struct TalkChats {
     /// The worst of the accounts' states, for the module.
     pub status: Status,
-    /// The rows of the list, all accounts together, newest activity first; at most
-    /// [`talk::MAX_ROOMS`] an account.
+    /// The rows of the list, all accounts together, favourites first, then newest activity first;
+    /// at most [`talk::MAX_ROOMS`] an account. The list shows those of the `filter`
+    /// ([`Session::talk_listed`]).
     pub rows: Vec<ChatRow>,
+    /// Which rooms the list shows (`talk.filter`).
+    pub filter: ChatFilter,
     /// The open room's row id.
     pub open: Option<String>,
     /// Its messages, in creation order, at most [`WINDOW_MAX`].
@@ -195,9 +200,9 @@ fn badness(s: &Status) -> u8 {
     }
 }
 
-/// A row's place in the list: newest activity first, then by id.
-fn order(r: &ChatRow) -> (std::cmp::Reverse<i64>, &str) {
-    (std::cmp::Reverse(r.at.unwrap_or(i64::MIN)), r.id.as_str())
+/// A row's place in the list: favourites first, then newest activity first, then by id.
+fn order(r: &ChatRow) -> (bool, std::cmp::Reverse<i64>, &str) {
+    (!r.favorite, std::cmp::Reverse(r.at.unwrap_or(i64::MIN)), r.id.as_str())
 }
 
 /// A message's place in the window: by creation, then by id.
@@ -528,11 +533,9 @@ impl Session {
         }
     }
 
-    /// The open room's link on its server, to join its call or copy.
+    /// The open room's link on its server, to join its call or copy ([`Session::talk_link_of`]).
     pub fn talk_link(&self) -> Option<String> {
-        let (account, token) = talk::split_row_id(self.talk_chats.open.as_deref()?)?;
-        let base = self.account(account)?.config.nextcloud.as_deref()?;
-        Some(talk::call_link(base, token))
+        self.talk_link_of(self.talk_chats.open.as_deref()?)
     }
 
     /// Whether `room` (a row id) is on screen, looked at: open in the Talk module, in a window

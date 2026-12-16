@@ -5,6 +5,7 @@
 //! [`Session::talk_apply`]. Every param is checked before anything changes. Agents are asked
 //! before what Teams' jumelle asks them for (send, create) and before accepting an invitation.
 
+use super::talk_rooms::chat_param;
 use super::*;
 
 const MODULE: &str = "Talk";
@@ -75,8 +76,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(|s| s.talk_reply_unavailable())
             .asks(),
         CommandSpec::new("talk.mailLink", "Send the link by mail", MODULE, mail_link)
-            .params(r#"{"intro"?: string (the sentence before the link)} → {"compose": number}; a new mail with the open conversation's link (nothing is sent)"#)
-            .when(|s| s.talk_unavailable().or_else(|| s.talk_chats.open.is_none().then_some("open a conversation first"))),
+            .params(r#"{"intro"?: string (the sentence before the link), "chat"?: string (a listed conversation's id; without it, the open one)} → {"compose": number}; a new mail with the conversation's link (nothing is sent)"#)
+            .when(ready),
         CommandSpec::new("talk.download", "Open or save a shared file", MODULE, download)
             .params(r#"{"message": string (a message of the open conversation), "attachment": string (its shared file's id), "to"?: string (a full path to save it at; without it, it is opened with the system's app)} → {"asked": bool}"#)
             .when(ready)
@@ -97,10 +98,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("talk.link", "Copy the link", MODULE, link)
-            .params(r#"() → {"link": string} (the open conversation's address on its server)"#)
+            .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one)} → {"link": string} (the conversation's address on its server; nothing is opened)"#)
             .when(ready),
         CommandSpec::new("talk.joinCall", "Join the call", MODULE, join_call)
-            .params("() (the open conversation's address, handed to the window to open in the browser)")
+            .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one)} (the conversation's address, handed to the window to open in the browser)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.joinRinging", "Answer the call", MODULE, join_ringing)
@@ -259,7 +260,7 @@ fn attach(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn mail_link(s: &mut Session, v: &Value) -> CmdResult {
-    s.talk_mail_link(p::str(v, "intro"))
+    s.talk_mail_link(chat_param(v)?, p::str(v, "intro"))
 }
 
 /// The invitation's account and id from the params.
@@ -280,14 +281,21 @@ fn decline(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({}))
 }
 
-fn link(s: &mut Session, _: &Value) -> CmdResult {
-    let link = s.talk_link().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
-    Ok(json!({"link": link}))
+/// The link of the conversation `chat` names (a listed one), else of the open one.
+fn link_of(s: &Session, v: &Value) -> Result<String, CmdError> {
+    match chat_param(v)? {
+        Some(chat) => s.talk_link_of(chat).ok_or_else(|| CmdError::Params("that conversation isn't listed".into())),
+        None => s.talk_link().ok_or_else(|| CmdError::Disabled("open a conversation first".into())),
+    }
 }
 
-/// The open conversation's address handed to the window to open (a call opens on its page).
-fn join_call(s: &mut Session, _: &Value) -> CmdResult {
-    let link = s.talk_link().ok_or_else(|| CmdError::Disabled("open a conversation first".into()))?;
+fn link(s: &mut Session, v: &Value) -> CmdResult {
+    Ok(json!({"link": link_of(s, v)?}))
+}
+
+/// The conversation's address handed to the window to open (a call opens on its page).
+fn join_call(s: &mut Session, v: &Value) -> CmdResult {
+    let link = link_of(s, v)?;
     if !link.starts_with("https://") {
         return Err(CmdError::Disabled("this conversation's server address isn't protected".into()));
     }

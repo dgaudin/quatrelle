@@ -3883,3 +3883,25 @@ tick	Read	읽음
 	Instant notifications: not offered by the server	즉시 알림: 서버에서 제공하지 않음
 	Instant notifications: reconnecting	즉시 알림: 다시 연결하는 중
 	Instant notifications: refused by the server	즉시 알림: 서버에서 거부됨
+	Notifications	알림
+	Calls	통화
+	Mute	음소거
+	Unmute	음소거 해제
+	Unarchive	보관 해제
+	Edit the description…	설명 편집…
+	Show again	다시 표시
+	Clear the history…	기록 지우기…
+	Leave the conversation…	대화 나가기…
+	Delete the conversation…	대화 삭제…
+	Reply privately	비공개로 회신
+	React	반응
+	Copy the text	텍스트 복사
+	Copy the message link	메시지 링크 복사
+	Forward…	전달…
+	Remind me	다시 알림
+	Remove the reminder	미리 알림 제거
+	Mark unread from here	여기부터 읽지 않음으로 표시
+	Delete…	삭제…
+	Archived	보관됨
+	Hidden	숨김
+	Conversation actions	대화 작업

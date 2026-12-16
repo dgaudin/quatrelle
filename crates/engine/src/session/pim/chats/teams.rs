@@ -21,7 +21,9 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::ical::{is_microsoft_sign_in, is_teams_chat_link};
-use quatrelle_model::pim::teams::{self, ChatMessage, ChatRow, MAX_ID, Member, Op, Outgoing, Picture, Presence, Status, TeamsSettings, one_line};
+use quatrelle_model::pim::teams::{
+    self, ChatFilter, ChatMessage, ChatRow, MAX_ID, Member, Op, Outgoing, Picture, Presence, Status, TeamsSettings, one_line,
+};
 use quatrelle_model::{valid_oauth_client_id, valid_oauth_tenant};
 
 use super::*;
@@ -91,8 +93,11 @@ pub struct TeamsState {
     /// The sign-in won't be remembered (no keychain): said once by the worker, kept until signed
     /// out, whatever status follows.
     pub not_remembered: bool,
-    /// The rows of the list, at most [`teams::MAX_CHATS`], newest activity first.
+    /// The rows of the list, at most [`teams::MAX_CHATS`], favourites first, then newest activity
+    /// first. The list shows those of the `filter` ([`Session::teams_listed`]).
     pub rows: Vec<ChatRow>,
+    /// Which chats the list shows (`teams.filter`).
+    pub filter: ChatFilter,
     /// Each row's place in `rows`, by chat id.
     index: HashMap<String, usize>,
     /// The chat on screen.
