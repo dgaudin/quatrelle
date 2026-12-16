@@ -8,10 +8,11 @@ use quatrelle_model::pim::teams::{EVENT_ITEMS, News};
 use super::*;
 
 impl TeamsState {
-    /// Whether `chat` may be marked read in Teams from here: listed, the user still in it, and
-    /// Teams letting it be read here (one it doesn't keeps its unread mark there).
+    /// Whether `chat` may be marked read in Teams from here: listed, the user still in it, Teams
+    /// letting it be read here (one it doesn't keeps its unread mark there), and not marked unread
+    /// by the user since it was opened ([`TeamsState::unread_kept`]).
     pub(super) fn may_mark_read(&self, chat: &str) -> bool {
-        self.row(chat).is_some_and(|r| !r.left && !r.unreadable)
+        self.row(chat).is_some_and(|r| !r.left && !r.unreadable) && self.unread_kept.as_deref() != Some(chat)
     }
 
     /// Whether `chat` has messages unread, as its row says, that may be marked read from here.

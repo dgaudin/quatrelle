@@ -5,7 +5,8 @@
 //!
 //! The permission to make Teams meetings is asked for apart from the chats' (`oauth.rs`), only
 //! when the user wants meetings: refused or taken back, it is let go, and the chats go on without
-//! a new sign-in.
+//! a new sign-in. The permission to leave a chat ([`TEAMS_LEAVE_SCOPE`]) the same way, apart from
+//! both, when the user asks for it.
 //!
 //! What is hostile here: the answers of the sign-in service and of Graph (ids, names, the
 //! permissions said granted), the Options as read back from disk, and a chat's own fields, which
@@ -20,7 +21,7 @@ use quatrelle_store::{DATA_FILE_EXTENSION, StoreError};
 use super::super::graph::{chat_of, member_of};
 use super::super::store::{Identity, Opened};
 use super::*;
-use crate::oauth::{TEAMS_MEETINGS_SCOPE, TEAMS_SCOPE};
+use crate::oauth::{TEAMS_LEAVE_SCOPE, TEAMS_MEETINGS_SCOPE, TEAMS_SCOPE};
 
 /// Where the keychain keeps the Teams sign-in: an entry of its own, no account's.
 pub fn keyring() -> AccountConfig {
@@ -48,7 +49,7 @@ const BAD_IDS: &str = "The application or directory ID in the Options can't be o
 const INTERRUPTED: &str = "The sign-in stopped unexpectedly; try again";
 
 /// Who signs the account in and renews its tokens: Microsoft, or the tests' own. `meetings`: the
-/// permission to make Teams meetings asked for too.
+/// permission to make Teams meetings asked for too; `leave`: the one to leave a chat.
 pub(crate) trait Authority: Send + Sync {
     /// Sign in through the browser (`open` shows the page) to the application `client_id` at the
     /// directory `tenant`.
@@ -57,17 +58,22 @@ pub(crate) trait Authority: Send + Sync {
         client_id: &str,
         tenant: &str,
         meetings: bool,
+        leave: bool,
         open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     ) -> Result<Tokens>;
     /// A new access token from a refresh token.
-    fn refresh(&self, client_id: &str, tenant: &str, meetings: bool, refresh: &str) -> Result<Tokens>;
+    fn refresh(&self, client_id: &str, tenant: &str, meetings: bool, leave: bool, refresh: &str) -> Result<Tokens>;
 }
 
 /// Microsoft's sign-in, with Teams' permissions.
 pub(crate) struct Microsoft;
 
-fn provider(client_id: &str, tenant: &str, meetings: bool) -> Result<oauth::Provider> {
-    oauth::teams_provider(client_id, tenant, meetings).ok_or_else(|| NetError::Refused(BAD_IDS.into()))
+fn provider(client_id: &str, tenant: &str, meetings: bool, leave: bool) -> Result<oauth::Provider> {
+    let mut p = oauth::teams_provider(client_id, tenant, meetings).ok_or_else(|| NetError::Refused(BAD_IDS.into()))?;
+    if leave {
+        p.scope = format!("{} {TEAMS_LEAVE_SCOPE}", p.scope);
+    }
+    Ok(p)
 }
 
 impl Authority for Microsoft {
@@ -76,13 +82,14 @@ impl Authority for Microsoft {
         client_id: &str,
         tenant: &str,
         meetings: bool,
+        leave: bool,
         open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     ) -> Result<Tokens> {
-        oauth::authorize(&provider(client_id, tenant, meetings)?, "", open, SIGN_IN_WAIT)
+        oauth::authorize(&provider(client_id, tenant, meetings, leave)?, "", open, SIGN_IN_WAIT)
     }
 
-    fn refresh(&self, client_id: &str, tenant: &str, meetings: bool, refresh: &str) -> Result<Tokens> {
-        oauth::refresh(&provider(client_id, tenant, meetings)?, refresh)
+    fn refresh(&self, client_id: &str, tenant: &str, meetings: bool, leave: bool, refresh: &str) -> Result<Tokens> {
+        oauth::refresh(&provider(client_id, tenant, meetings, leave)?, refresh)
     }
 }
 
@@ -93,6 +100,7 @@ pub(super) struct Authorized {
     client_id: String,
     tenant: String,
     meetings: bool,
+    leave: bool,
     tokens: Result<Tokens>,
 }
 
@@ -127,9 +135,20 @@ pub(crate) fn missing_scope(granted: &str) -> Option<String> {
 /// Teams meetings: by its address or by its short name, as a whole permission of the list, in
 /// any case. Granted when it says nothing (not judged, as [`missing_scope`]).
 pub(crate) fn meetings_granted(granted: &str) -> bool {
-    let short = TEAMS_MEETINGS_SCOPE.rsplit('/').next().unwrap_or(TEAMS_MEETINGS_SCOPE);
+    scope_granted(granted, TEAMS_MEETINGS_SCOPE)
+}
+
+/// Whether `granted` holds the permission to leave a chat, as [`meetings_granted`] judges.
+fn leave_granted(granted: &str) -> bool {
+    scope_granted(granted, TEAMS_LEAVE_SCOPE)
+}
+
+/// Whether `granted` holds `scope` by its address or by its short name, as a whole permission of
+/// the list, in any case; granted when it says nothing.
+fn scope_granted(granted: &str, scope: &str) -> bool {
+    let short = scope.rsplit('/').next().unwrap_or(scope);
     let mut said = granted.split_whitespace().peekable();
-    said.peek().is_none() || said.any(|g| g.eq_ignore_ascii_case(TEAMS_MEETINGS_SCOPE) || g.eq_ignore_ascii_case(short))
+    said.peek().is_none() || said.any(|g| g.eq_ignore_ascii_case(scope) || g.eq_ignore_ascii_case(short))
 }
 
 /// Why a sign-in in the browser didn't end, as the status says it: the worker's own sentence, with
@@ -182,9 +201,9 @@ impl Worker {
     /// own ([`teams::Event::SignInPage`]), which opens it only when it's Microsoft's, never as the
     /// mail's `OpenUrl`. Whatever was signed in stops being polled; its copy stays open to read.
     /// The answer is taken by [`Worker::authorized`]. `meetings`: the permission to make Teams
-    /// meetings asked for too; asked while signed in and going, what goes is kept ([`Resume`]) to
-    /// go on from if the page is closed or refused.
-    pub(super) fn sign_in(&mut self, client_id: &str, tenant: &str, meetings: bool) {
+    /// meetings asked for too, `leave` the one to leave a chat; either asked while signed in and
+    /// going, what goes is kept ([`Resume`]) to go on from if the page is closed or refused.
+    pub(super) fn sign_in(&mut self, client_id: &str, tenant: &str, meetings: bool, leave: bool) {
         let (client_id, tenant) = (client_id.trim().to_string(), tenant.trim().to_string());
         if !quatrelle_model::valid_oauth_client_id(&client_id) || !quatrelle_model::valid_oauth_tenant(&tenant) {
             return self.refuse(BAD_IDS);
@@ -195,7 +214,7 @@ impl Worker {
         }
         // Taken before `halt` lets the refresh token go; kept only once the page's thread is under
         // way (a sign-in that never began keeps no token for itself).
-        let resume = (meetings && self.polling).then(|| Resume { settings: self.settings.clone(), refresh: self.refresh.clone() });
+        let resume = ((meetings || leave) && self.polling).then(|| Resume { settings: self.settings.clone(), refresh: self.refresh.clone() });
         self.halt();
         self.sign_ins = self.sign_ins.saturating_add(1);
         let sign_in = self.sign_ins;
@@ -206,9 +225,9 @@ impl Worker {
                 emit(Event::Teams { event: teams::Event::SignInPage { url: url.to_string() } });
                 Ok(())
             };
-            let tokens = fenced(|| authority.authorize(&client_id, &tenant, meetings, &mut open))
+            let tokens = fenced(|| authority.authorize(&client_id, &tenant, meetings, leave, &mut open))
                 .unwrap_or_else(|| Err(NetError::Refused(INTERRUPTED.into())));
-            let _ = answer.send(Authorized { sign_in, client_id, tenant, meetings, tokens });
+            let _ = answer.send(Authorized { sign_in, client_id, tenant, meetings, leave, tokens });
         };
         #[cfg(test)]
         let spawned = if self.hooks.no_sign_in_thread {
@@ -255,33 +274,43 @@ impl Worker {
 
     /// The browser's sign-in ended: what it granted is checked, Graph says who it is, the
     /// organisation is told, the copy is opened for that identity; only then is the refresh token
-    /// kept. A refusal at any step keeps nothing. One that asked for the meetings' permission
-    /// while signed in and that didn't end goes on from the sign-in before, meetings not allowed,
-    /// with the Options as they are now; with nothing to go on from, it lets the permission go
-    /// (D6).
+    /// kept. A refusal at any step keeps nothing. One that asked for the meetings' permission (or
+    /// the one to leave) while signed in and that didn't end goes on from the sign-in before, that
+    /// permission not allowed, with the Options as they are now; with nothing to go on from, it
+    /// lets the permission go (D6).
     fn signed(&mut self, answer: Authorized, now: Instant) {
         #[cfg(test)]
         Hooks::trip_on(&self.hooks.trip_sign_in);
         let resume = self.resume.take();
-        let Authorized { client_id, tenant, meetings, tokens, .. } = answer;
+        let Authorized { client_id, tenant, meetings, leave, tokens, .. } = answer;
         let tokens = match tokens {
             Ok(tokens) => tokens,
             Err(e) => {
                 log::warn!("teams: the sign-in didn't end: {}", kind(&e));
                 if let Some(Resume { settings, refresh }) = resume {
-                    log::info!("teams: the meetings' permission wasn't given; going on from the sign-in before");
-                    self.meetings_lost();
+                    log::info!("teams: a permission asked for apart wasn't given; going on from the sign-in before");
+                    if meetings {
+                        self.meetings_lost();
+                    }
+                    if leave {
+                        self.leave_lost();
+                    }
                     // The Options as they are now: changed while the page was open, they were
                     // taken by `start_with` (the announcements), not by the sign-in kept.
                     let now = &self.settings;
                     let (notify, notify_only_direct, show_unreadable) = (now.notify, now.notify_only_direct, now.show_unreadable);
-                    let settings = TeamsSettings { meetings: false, notify, notify_only_direct, show_unreadable, ..settings };
+                    let (kept_meetings, kept_leave) = (settings.meetings && !meetings, settings.leave && !leave);
+                    let settings =
+                        TeamsSettings { meetings: kept_meetings, leave: kept_leave, notify, notify_only_direct, show_unreadable, ..settings };
                     return self.start_with(settings, refresh);
                 }
                 // D6: nothing to go on from, the permission asked for is let go with the rest: the
                 // next plain sign-in asks for the chats' permissions alone.
                 if meetings {
                     self.meetings_lost();
+                }
+                if leave {
+                    self.leave_lost();
                 }
                 return self.refuse(&why_not(&e));
             }
@@ -354,6 +383,10 @@ impl Worker {
         if meetings && !allowed {
             log::warn!("teams: the sign-in didn't grant the meetings' permission");
         }
+        let leaving = leave && leave_granted(&tokens.granted);
+        if leave && !leaving {
+            log::warn!("teams: the sign-in didn't grant the permission to leave a conversation");
+        }
         self.settings = TeamsSettings {
             on: true,
             client_id,
@@ -368,6 +401,7 @@ impl Worker {
             notify_only_direct: self.settings.notify_only_direct,
             show_unreadable: self.settings.show_unreadable,
             meetings: allowed,
+            leave: leaving,
         };
         let s = &self.settings;
         self.say(teams::Event::Account {
@@ -378,6 +412,7 @@ impl Worker {
             drive_host: s.drive_host.clone(),
         });
         self.say(teams::Event::Meetings { allowed });
+        self.say(teams::Event::Leaving { allowed: leaving });
         self.client = Some(client);
         self.copy = Some(copy);
         self.tokens = Some(tokens);
@@ -491,6 +526,7 @@ impl Worker {
             self.settings.notify = settings.notify;
             self.settings.notify_only_direct = settings.notify_only_direct;
             self.settings.meetings = settings.meetings;
+            self.settings.leave = settings.leave;
             return;
         }
         self.halt();
@@ -612,21 +648,27 @@ impl Worker {
     /// A new access token from the refresh token: the one renewal there is, on this thread. A
     /// newer refresh token handed with it replaces the one kept. Refused, it is "sign in again"
     /// (and an error, so that what asked stops); anything else is the network's and tried again.
-    /// Asked with the meetings' permission and refused, it is asked once more without it: given
-    /// then, meetings are no longer allowed and the chats go on.
+    /// Asked with the meetings' permission (or the one to leave) and refused, it is asked once more
+    /// without them: given then, neither is allowed any more and the chats go on.
     pub(super) fn renew(&mut self, now: Instant) -> Result<()> {
         let refused = || NetError::Auth("the Teams sign-in is no longer good; sign in again".into());
         let Some(refresh) = self.refresh.clone() else {
             self.sign_in_again();
             return Err(refused());
         };
-        let (client_id, tenant, wide) = (self.settings.client_id.clone(), self.settings.tenant.clone(), self.settings.meetings);
-        let mut renewed = self.authority.refresh(&client_id, &tenant, wide, &refresh.0);
-        if wide && matches!(renewed, Err(NetError::Auth(_) | NetError::Refused(_))) {
-            log::warn!("teams: the renewal with the meetings' permission was refused; renewing without it");
-            renewed = self.authority.refresh(&client_id, &tenant, false, &refresh.0);
+        let (client_id, tenant) = (self.settings.client_id.clone(), self.settings.tenant.clone());
+        let (meetings, leave) = (self.settings.meetings, self.settings.leave);
+        let mut renewed = self.authority.refresh(&client_id, &tenant, meetings, leave, &refresh.0);
+        if (meetings || leave) && matches!(renewed, Err(NetError::Auth(_) | NetError::Refused(_))) {
+            log::warn!("teams: the renewal with a permission asked for apart was refused; renewing without it");
+            renewed = self.authority.refresh(&client_id, &tenant, false, false, &refresh.0);
             if renewed.is_ok() {
-                self.meetings_lost();
+                if meetings {
+                    self.meetings_lost();
+                }
+                if leave {
+                    self.leave_lost();
+                }
             }
         }
         let tokens = match renewed {
@@ -661,6 +703,13 @@ impl Worker {
     pub(crate) fn meetings_lost(&mut self) {
         self.settings.meetings = false;
         self.say(teams::Event::Meetings { allowed: false });
+    }
+
+    /// The permission to leave a chat is gone (refused, or taken back): the renewals no longer ask
+    /// for it, and the engine is told. The chats go on.
+    fn leave_lost(&mut self) {
+        self.settings.leave = false;
+        self.say(teams::Event::Leaving { allowed: false });
     }
 
     /// Whether `who` is the identity signed in until now (ignoring case).

@@ -418,6 +418,14 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         "asks the user's own Nextcloud server to search their conversations (the term is sent, nothing is changed or said to anyone)",
         &["talk.search", "talk.searchMore"],
     ),
+    (
+        "gives the link of a Teams conversation or of one of its messages, only one of Teams' own (nothing is sent nor opened)",
+        &["teams.link", "teams.messageLink"],
+    ),
+    (
+        "opens a Teams conversation with a message's text prepared in its box, forwarded or quoted for a private reply (or names whom to begin one with): nothing is sent nor made, the user sends it",
+        &["teams.forward", "teams.replyPrivately"],
+    ),
     ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];

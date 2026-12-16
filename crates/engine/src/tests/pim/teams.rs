@@ -8,6 +8,8 @@ use quatrelle_model::pim::teams::{self, ChatKind, ChatMessage, ChatRow, MAX_CHAT
 use super::*;
 use crate::Module;
 
+/// What a chat and a message offer, and their commands: settings, leaving, pins, the Hidden view.
+mod actions;
 mod announce;
 /// Changes to messages already there: reactions, edits, deletions; and mentions sent.
 mod changes;
@@ -188,7 +190,7 @@ fn the_window_keeps_at_most_500_and_takes_only_the_open_chat() {
     let mut s = signed_in(vec![row(1, 10), row(2, 5)]);
     let chat = "19:chat1@thread.v2";
     open(&mut s, chat);
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some(chat.into()) }]);
+    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some(chat.into()) }, teams::Job::Pinned { chat: chat.into() }]);
     // The history read while the chat is open, newest pages first: the newest 500 kept.
     for page in (0..6).rev() {
         messages(&mut s, chat, page * 100..(page + 1) * 100);
@@ -263,7 +265,7 @@ fn sign_in_needs_both_ids() {
     assert!(teams_jobs(&mut s).is_empty());
     s.run("teams.settings", &json!({"tenant": TENANT})).unwrap();
     s.run("teams.signIn", &json!({})).unwrap();
-    assert_eq!(teams_jobs(&mut s), [teams::Job::SignIn { client_id: CLIENT.into(), tenant: TENANT.into(), meetings: false }]);
+    assert_eq!(teams_jobs(&mut s), [teams::Job::SignIn { client_id: CLIENT.into(), tenant: TENANT.into(), meetings: false, leave: false }]);
     assert_eq!(s.teams.status, Status::SigningIn);
     assert!(s.run("teams.signIn", &json!({})).is_err(), "already signing in");
     assert!(teams_jobs(&mut s).is_empty());
@@ -366,7 +368,11 @@ fn teams_open_refuses_an_unknown_chat() {
     assert_eq!(s.teams.open, None);
     open(&mut s, "19:chat1@thread.v2");
     s.run("teams.open", &json!({"chat": null})).unwrap();
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some("19:chat1@thread.v2".into()) }, teams::Job::Open { chat: None }]);
+    let chat1 = "19:chat1@thread.v2";
+    assert_eq!(
+        teams_jobs(&mut s),
+        [teams::Job::Open { chat: Some(chat1.into()) }, teams::Job::Pinned { chat: chat1.into() }, teams::Job::Open { chat: None }]
+    );
     assert_eq!(s.teams.open, None);
 }
 
@@ -562,7 +568,7 @@ fn teams_commands_survive_junk_params_while_on() {
     let mut s = signed_in((0..5).map(|i| row(i, 100 - i as i64)).collect());
     s.module = Module::Conversations;
     let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("teams.")).collect();
-    assert_eq!(ids.len(), 26, "{ids:?}");
+    assert_eq!(ids.len(), 37, "{ids:?}");
     let junk = [
         json!(null),
         json!({}),
@@ -584,6 +590,7 @@ fn teams_commands_survive_junk_params_while_on() {
         json!({"people": "u", "topic": "x".repeat(10_000), "text": "x".repeat(100_000), "video": null, "files": ["\u{0}"]}),
         json!({"path": "/run/\u{0}\u{202E}".repeat(2_000), "chat": 5}),
         json!({"path": ["/a"], "message": null}),
+        json!({"chat": "19:chat1@thread.v2", "message": "m1", "name": "a:b\u{0}", "read": "no", "on": [], "to": {"chat": 1}}),
     ];
     for _ in 0..2 {
         for id in &ids {

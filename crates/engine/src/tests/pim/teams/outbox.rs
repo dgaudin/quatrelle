@@ -180,10 +180,14 @@ fn opening_a_chat_with_unread_marks_it_read() {
     left.left = true;
     let mut s = signed_in(vec![unread, row(2, 20), left]);
     open(&mut s, CHAT);
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some(CHAT.into()) }, teams::Job::Op { op: Op::MarkRead { chat: CHAT.into() } }]);
+    let pins = |chat: &str| teams::Job::Pinned { chat: chat.into() };
+    assert_eq!(
+        teams_jobs(&mut s),
+        [teams::Job::Open { chat: Some(CHAT.into()) }, pins(CHAT), teams::Job::Op { op: Op::MarkRead { chat: CHAT.into() } }]
+    );
     assert_eq!(s.teams.row(CHAT).map(|r| r.unread), Some(3), "the row stays unread until the worker says so");
     open(&mut s, OTHER);
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some(OTHER.into()) }], "nothing unread");
+    assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some(OTHER.into()) }, pins(OTHER)], "nothing unread");
     open(&mut s, "19:chat3@thread.v2");
     assert_eq!(teams_jobs(&mut s), [teams::Job::Open { chat: Some("19:chat3@thread.v2".into()) }], "left: not marked");
     s.run("teams.open", &json!({"chat": null})).unwrap();

@@ -150,8 +150,21 @@ impl TeamsState {
     }
 
     /// Whether a deletion of the open chat's message `message` is going out (in any state).
-    pub(super) fn deleting(&self, message: &str) -> bool {
+    pub(crate) fn deleting(&self, message: &str) -> bool {
         self.outgoing.iter().any(|o| is_change(o, message, |k| matches!(k, OutKind::Delete { .. })))
+    }
+
+    /// Whether the open chat's message `m` may be deleted by the user (`me` their id): their own
+    /// message, not deleted nor being deleted.
+    pub(crate) fn deletable(&self, m: &ChatMessage, me: &str) -> bool {
+        own(m, me) && m.kind == MessageKind::Message && m.deleted.is_none() && !self.deleting(&m.id)
+    }
+
+    /// Whether the open chat's message `m` may be brought back by the user (`me` their id): their
+    /// own message, deleted, its restore not going out already.
+    pub(crate) fn restorable(&self, m: &ChatMessage, me: &str) -> bool {
+        let restoring = self.outgoing.iter().any(|o| is_change(o, &m.id, |k| matches!(k, OutKind::Undelete { .. })));
+        own(m, me) && m.kind == MessageKind::Message && m.deleted.is_some() && !restoring
     }
 
     /// The last edit of the open chat's message `message` going out.
@@ -239,11 +252,24 @@ impl Session {
     pub fn teams_delete(&mut self, chat: &str, message: &str) -> Result<String, CmdError> {
         let t = &self.teams;
         let m = t.shown_message(chat, message)?;
-        if !own(m, &self.prefs.teams.object_id) || m.kind != MessageKind::Message || m.deleted.is_some() || t.deleting(message) {
+        if !t.deletable(m, &self.prefs.teams.object_id) {
             return Err(CmdError::Disabled("only one's own message can be deleted, once".into()));
         }
         let created = m.created;
         self.teams_queue(chat, OutKind::Delete { message: message.to_string(), created }, ChatText::default(), Vec::new(), Vec::new())
+    }
+
+    /// [`teams::Job::Op`] of [`Op::Undelete`]: the user's own deleted message `message` of the open
+    /// chat brought back, once; Teams' word stands (the window shows it back when Teams says so).
+    /// Its local id is returned.
+    pub fn teams_undelete(&mut self, chat: &str, message: &str) -> Result<String, CmdError> {
+        let t = &self.teams;
+        let m = t.shown_message(chat, message)?;
+        if !t.restorable(m, &self.prefs.teams.object_id) {
+            return Err(CmdError::Disabled("only one's own deleted message can be restored, once".into()));
+        }
+        let created = m.created;
+        self.teams_queue(chat, OutKind::Undelete { message: message.to_string(), created }, ChatText::default(), Vec::new(), Vec::new())
     }
 
     /// [`teams::Job::Op`] of [`Op::React`]: the user's reaction `emoji` on the open chat's

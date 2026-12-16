@@ -207,7 +207,8 @@ fn spawn(w: Worker) -> std::io::Result<Handle> {
     })
 }
 
-/// The sign-in going when "Allow Teams meetings" signs in anew, kept until that sign-in ends: its
+/// The sign-in going when "Allow Teams meetings" (or the permission to leave a chat) signs in
+/// anew, kept until that sign-in ends: its
 /// page closed or refused, the chats go on from it as before, without another sign-in. The
 /// refresh token is the one the worker held, the only one without a keychain; a [`Secret`], it
 /// never shows in a log or an event.
@@ -256,7 +257,7 @@ pub(crate) struct Worker {
     /// The sign-in awaited from the browser (its number), and where its thread answers.
     signing: Option<u64>,
     /// What that sign-in goes on from if it doesn't end, when it asked for the meetings'
-    /// permission while signed in and going ([`Resume`]).
+    /// permission or the one to leave while signed in and going ([`Resume`]).
     resume: Option<Resume>,
     sign_ins: u64,
     answers: (Sender<signing::Authorized>, Receiver<signing::Authorized>),
@@ -422,7 +423,7 @@ impl Worker {
     pub(crate) fn job(&mut self, job: Job) {
         match job {
             Job::Start { settings } => self.start(settings),
-            Job::SignIn { client_id, tenant, meetings } => self.sign_in(&client_id, &tenant, meetings),
+            Job::SignIn { client_id, tenant, meetings, leave } => self.sign_in(&client_id, &tenant, meetings, leave),
             Job::SignOut { delete_copy } => self.sign_out(delete_copy),
             // Switched off: nothing asked, no file, no token; the thread stays for what comes
             // next. No status stands (what a start says after is said again).

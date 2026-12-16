@@ -37,7 +37,7 @@ fn found(s: &mut Session, chat: &str, range: std::ops::Range<i64>) {
 fn a_hit_opens_its_chat_at_the_message() {
     let mut s = signed_in(vec![row(1, 10), row(2, 20)]);
     find(&mut s, CHAT, "m340");
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Find { chat: CHAT.into(), message: "m340".into() }]);
+    assert_eq!(teams_jobs(&mut s), [teams::Job::Find { chat: CHAT.into(), message: "m340".into() }, teams::Job::Pinned { chat: CHAT.into() }]);
     assert_eq!(s.teams.open.as_deref(), Some(CHAT));
     assert_eq!(s.teams.go_to.as_deref(), Some("m340"), "to scroll to once the window holds it");
     // Its page and the next, short of the newest: newer ones aren't taken (they'd follow a gap).
@@ -126,7 +126,11 @@ fn a_hit_opens_as_any_chat_does() {
     find(&mut s, CHAT, "m1");
     assert_eq!(
         teams_jobs(&mut s),
-        [teams::Job::Find { chat: CHAT.into(), message: "m1".into() }, teams::Job::Op { op: Op::MarkRead { chat: CHAT.into() } }]
+        [
+            teams::Job::Find { chat: CHAT.into(), message: "m1".into() },
+            teams::Job::Pinned { chat: CHAT.into() },
+            teams::Job::Op { op: Op::MarkRead { chat: CHAT.into() } }
+        ]
     );
     for chat in ["19:chat3@thread.v2", "19:chat4@thread.v2"] {
         find(&mut s, chat, "m1");

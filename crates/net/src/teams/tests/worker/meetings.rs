@@ -83,7 +83,7 @@ fn signed(teams: FakeTeams) -> Meet {
     let server = serve_teams(teams);
     let (mut w, desk, seen, creds) = by_hand(&server, grant(Some(TENANT)));
     let t0 = Instant::now();
-    w.job(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: true });
+    w.job(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: true, leave: false });
     turn_until(&mut w, t0, "the account", |_| account(&teams_of(&seen)).is_some());
     let mut r = Run { w, server, seen, t0, at: Duration::ZERO, creds };
     r.turns(Duration::from_secs(5));
@@ -647,7 +647,7 @@ fn an_error_is_told_by_graphs_status_and_code() {
 fn a_panic_on_the_way_still_answers() {
     let hooks = Hooks { trip_meeting: Arc::new(AtomicU32::new(1)), panic_wait: Some(Duration::from_millis(10)), ..Hooks::default() };
     let r = rig_with(teams_with(Vec::new()), grant(Some(TENANT)), Store::memory(), Arc::new(Kept::default()), hooks);
-    r.handle.submit(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: true });
+    r.handle.submit(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: true, leave: false });
     r.wait("the first list", listed);
     r.handle.submit(Job::MeetingCreate { ask: 5, fields: budget() });
     let seen = r.wait("the answer", |seen| !answers(seen).is_empty());

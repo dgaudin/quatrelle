@@ -3,14 +3,30 @@
 //! The permission to make Teams meetings: asked for apart from the chats', at a sign-in that asks
 //! for it (Authorize Teams meetings) and at the renewals that follow; granted or not; taken back
 //! at a renewal (the chats go on with their own); and a page for it closed or refused, with or
-//! without a sign-in to go on from, with or without a keychain.
+//! without a sign-in to go on from, with or without a keychain. The permission to leave a chat
+//! the same way, apart from both.
 
 use super::sign_in::NoKeychain;
 use super::*;
 
 /// Signing in, asking for the permission to make Teams meetings too or not.
 fn signing_in(meetings: bool) -> Job {
-    Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings }
+    Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings, leave: false }
+}
+
+/// Signing in, asking for the permission to leave a chat too.
+fn signing_in_to_leave() -> Job {
+    Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: false, leave: true }
+}
+
+/// Whether each request to the sign-in service asked for the permission to leave, in order.
+fn leaves(desk: &Desk) -> Vec<bool> {
+    desk.leaves.lock().unwrap().clone()
+}
+
+/// What the worker said of leaving, allowed or not, in order.
+fn leaving_of(seen: &[model::Event]) -> Vec<bool> {
+    seen.iter().filter_map(|e| if let model::Event::Leaving { allowed } = e { Some(*allowed) } else { None }).collect()
 }
 
 /// What the sign-in service of the tests was asked, in order.
@@ -378,4 +394,94 @@ fn a_consent_page_refused_goes_on_with_the_options_changed_meanwhile() {
     turn_until(&mut w, t0, "going on", |w| w.polling());
     assert!(!w.settings.notify && w.settings.notify_only_direct, "the Options as they are now");
     assert!(!w.settings.meetings);
+}
+
+/// The permission to leave a chat: asked for at a sign-in that asks for it, apart from the
+/// meetings', said allowed after who signed in, and asked for at the renewals after; a plain
+/// sign-in says it isn't allowed.
+#[test]
+fn the_permission_to_leave_is_asked_apart_and_at_the_renewals_after() {
+    let server = serve_teams(one_chat());
+    let (mut w, desk, seen, _) = by_hand(&server, grant(Some(TENANT)));
+    let t0 = Instant::now();
+    w.job(signing_in_to_leave());
+    turn_until(&mut w, t0, "the account", |_| account(&teams_of(&seen)).is_some());
+    assert_eq!((asked(&desk), leaves(&desk)), (vec![("authorize", false)], vec![true]));
+    let said_so = teams_of(&seen);
+    assert_eq!(leaving_of(&said_so), [true], "{said_so:?}");
+    assert!(w.settings.leave && !w.settings.meetings);
+    run_out(&mut w);
+    w.turn(t0 + Duration::from_secs(60));
+    assert_eq!(leaves(&desk), [true, true]);
+
+    let server = serve_teams(one_chat());
+    let (mut w, desk, seen, _) = by_hand(&server, grant(Some(TENANT)));
+    w.job(signing_in(false));
+    turn_until(&mut w, t0, "the account", |_| account(&teams_of(&seen)).is_some());
+    assert_eq!((leaves(&desk), leaving_of(&teams_of(&seen))), (vec![false], vec![false]));
+    assert!(!w.settings.leave);
+}
+
+/// Microsoft granted every permission of the chats and not the one to leave: signed in all the
+/// same, leaving not allowed, and the renewals ask for the chats' alone.
+#[test]
+fn a_grant_without_the_permission_to_leave_is_not_allowed() {
+    let server = serve_teams(one_chat());
+    let mut tokens = grant(Some(TENANT));
+    tokens.granted = TEAMS_SCOPE.into();
+    let (mut w, desk, seen, _) = by_hand(&server, tokens);
+    let t0 = Instant::now();
+    w.job(signing_in_to_leave());
+    turn_until(&mut w, t0, "the first list", |_| listed(&teams_of(&seen)) || failed(&teams_of(&seen)));
+    let said_so = teams_of(&seen);
+    assert!(account(&said_so).is_some() && !failed(&said_so), "{said_so:?}");
+    assert_eq!(leaving_of(&said_so), [false], "{said_so:?}");
+    assert!(!w.settings.leave);
+    run_out(&mut w);
+    w.turn(t0 + Duration::from_secs(60));
+    assert_eq!(leaves(&desk), [true, false]);
+}
+
+/// The permission to leave taken back: the renewal asking for it refused, renewed without it,
+/// leaving no longer allowed, the chats going on; the meetings' kept apart.
+#[test]
+fn a_renewal_refused_with_the_permission_to_leave_falls_back_and_goes_on() {
+    let server = serve_teams(one_chat());
+    let (mut w, desk, seen, _) = by_hand(&server, grant(Some(TENANT)));
+    let t0 = Instant::now();
+    w.job(signing_in_to_leave());
+    turn_until(&mut w, t0, "the first pass", |_| teams_of(&seen).iter().any(|e| matches!(e, model::Event::Chats { .. })));
+    assert!(w.settings.leave);
+    desk.refuse_wide.store(true, Ordering::SeqCst);
+    run_out(&mut w);
+    w.turn(t0 + Duration::from_secs(3600));
+    let said_so = teams_of(&seen);
+    assert_eq!(leaves(&desk), [true, true, false]);
+    assert_eq!(leaving_of(&said_so), [true, false], "{said_so:?}");
+    assert_eq!(meetings_of(&said_so), [false], "meetings weren't asked: nothing more said of them: {said_so:?}");
+    assert!(!said(&said_so, &Status::SignInAgain) && !failed(&said_so), "{said_so:?}");
+    assert!(!w.settings.leave && w.polling());
+}
+
+/// The page asking for the permission to leave closed while signed in: the sign-in before goes
+/// on, leaving not allowed; the meetings allowed before stay so.
+#[test]
+fn a_leave_page_refused_goes_on_with_the_sign_in_kept() {
+    let r = rig(one_chat(), grant(Some(TENANT)));
+    r.sign_in("organizations");
+    r.wait("the first list", |e| said(e, &Status::UpToDate));
+    let lists = r.hits("chats");
+    *r.desk.authorize_fails.lock().unwrap() = Some("Microsoft Teams: AADSTS65004: User declined to consent to access the app.".into());
+    let before = teams_of(&r.seen).len();
+    r.handle.submit(signing_in_to_leave());
+    let seen = r.wait("the list read again", |e| {
+        let after = e.get(before..).unwrap_or_default();
+        failed(after) || said(after, &Status::SignInAgain) || (r.hits("chats") > lists && listed(after))
+    });
+    let after = seen.get(before..).unwrap_or_default();
+    assert_eq!(leaving_of(after), [false], "{after:?}");
+    assert!(meetings_of(after).is_empty(), "{after:?}");
+    assert!(!failed(after) && !said(after, &Status::SignInAgain), "{after:?}");
+    assert!(account(after).is_none(), "the same sign-in, not a new one: {after:?}");
+    assert_eq!(leaves(&r.desk), [false, true, false], "gone on with the chats' permissions alone");
 }

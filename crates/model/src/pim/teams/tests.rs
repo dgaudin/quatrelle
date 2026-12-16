@@ -218,7 +218,7 @@ fn settings_without_meetings_read_as_not_allowed() {
 #[test]
 fn a_sign_in_job_without_meetings_reads_false() {
     let job: teams::Job = serde_json::from_str(r#"{"teams":"signIn","client_id":"c","tenant":"organizations"}"#).unwrap();
-    assert_eq!(job, teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: false });
+    assert_eq!(job, teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: false, leave: false });
 }
 
 #[test]
@@ -238,7 +238,8 @@ fn meeting_jobs_and_events_round_trip_through_json() {
         options_url: "https://teams.microsoft.com/meetingOptions/?organizerId=o".into(),
     };
     for job in [
-        teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: true },
+        teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: true, leave: false },
+        teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: false, leave: true },
         teams::Job::MeetingCreate { ask: 7, fields: fields("Budget") },
         teams::Job::MeetingUpdate { id: meeting.id.clone(), before: fields("Budget"), after: fields("Budget 2027") },
         teams::Job::MeetingDelete { id: meeting.id.clone() },
@@ -256,6 +257,7 @@ fn meeting_jobs_and_events_round_trip_through_json() {
         teams::Event::MeetingUpdated { id: meeting.id.clone(), meeting: None, error: Some(TeamsMeetingError::Untrusted) },
         teams::Event::MeetingDeleted { id: meeting.id.clone(), error: Some(TeamsMeetingError::Offline) },
         teams::Event::Meetings { allowed: true },
+        teams::Event::Leaving { allowed: false },
         teams::Event::SettingDone { chat: "19:a@thread.v2".into(), setting: ChatSetting::Hidden(true), outcome: Outcome::Refused { code: 403 } },
         teams::Event::RemovalDone { chat: "19:a@thread.v2".into(), what: Removal::Leave, outcome: Outcome::Offline },
         teams::Event::Pinned {
@@ -338,7 +340,7 @@ fn every_payload_round_trips_through_json() {
     };
     let jobs = vec![
         teams::Job::Start { settings: TeamsSettings::default() },
-        teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: false },
+        teams::Job::SignIn { client_id: "c".into(), tenant: "organizations".into(), meetings: false, leave: false },
         teams::Job::SignOut { delete_copy: true },
         teams::Job::Stop,
         teams::Job::Open { chat: None },

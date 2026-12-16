@@ -2371,6 +2371,9 @@ module	Conversations	会話
 	Teams didn't take your reaction in {chat}	{chat} でのリアクションは Teams に受け付けられませんでした
 	Your edit in {chat} wasn't made	{chat} での編集は反映されませんでした
 	Your deletion in {chat} wasn't made	{chat} での削除は反映されませんでした
+	Hide or show again	非表示または再表示
+	Your restore in {chat} wasn't made	{chat} での復元は反映されませんでした
+	Leaving a conversation needs a permission Teams hasn't given: see File › Options › Teams	会話から退出するには Teams が付与していないアクセス許可が必要です: ファイル › オプション › Teams を参照してください
 	Your message to the new conversation wasn't sent	新しい会話へのメッセージは送信されませんでした
 	Write a message	メッセージを入力
 	This message is too long for Teams	このメッセージは Teams には長すぎます

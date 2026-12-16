@@ -144,6 +144,12 @@ impl Session {
         quoted(m, &m.body.plain(), max, &self.clock)
     }
 
+    /// `m` quoted for a private reply in another service's conversation: its author, its date and
+    /// its text (or its files' names) after `> `, at most `max` characters ([`quoted`]).
+    pub(crate) fn chat_quote(&self, m: &ChatMessage, max: usize) -> Option<String> {
+        quoted(m, &m.plain_or_files(), max, &self.clock)
+    }
+
     /// The rooms a message of room `chat` can be forwarded to: those of its account that can be
     /// written in, in the list's order.
     pub fn talk_forward_targets(&self, chat: &str) -> Vec<&ChatRow> {

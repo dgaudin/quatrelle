@@ -2372,6 +2372,9 @@ module	Conversations	对话
 	Teams didn't take your reaction in {chat}	Teams 未接受你在 {chat} 中的回应
 	Your edit in {chat} wasn't made	你在 {chat} 中的编辑未完成
 	Your deletion in {chat} wasn't made	你在 {chat} 中的删除未完成
+	Hide or show again	隐藏或重新显示
+	Your restore in {chat} wasn't made	你在 {chat} 中的恢复未完成
+	Leaving a conversation needs a permission Teams hasn't given: see File › Options › Teams	离开对话需要 Teams 未授予的权限：请参阅 文件 › 选项 › Teams
 	Your message to the new conversation wasn't sent	你发给新对话的消息未发送
 	Write a message	输入消息
 	This message is too long for Teams	此消息对 Teams 来说太长

@@ -2374,6 +2374,9 @@ module	Conversations	Conversations
 	Teams didn't take your reaction in {chat}	Teams n’a pas accepté votre réaction dans {chat}
 	Your edit in {chat} wasn't made	Votre modification dans {chat} n’a pas été effectuée
 	Your deletion in {chat} wasn't made	Votre suppression dans {chat} n’a pas été effectuée
+	Hide or show again	Masquer ou réafficher
+	Your restore in {chat} wasn't made	Votre restauration dans {chat} n’a pas été effectuée
+	Leaving a conversation needs a permission Teams hasn't given: see File › Options › Teams	Quitter une conversation demande une autorisation que Teams n’a pas donnée : voir Fichier › Options › Teams
 	Your message to the new conversation wasn't sent	Votre message à la nouvelle conversation n’a pas été envoyé
 	Write a message	Écrivez un message
 	This message is too long for Teams	Ce message est trop long pour Teams

@@ -23,6 +23,11 @@ pub use text::{Block, BlockKind, ChatText, Run};
 
 /// The store's pseudo-account the Teams copy is kept under: its file is `Teams.quatrelle`.
 pub const TEAMS_ACCOUNT: &str = "Teams";
+/// The permission to leave a Teams chat (the user's own membership removed; the administrator's
+/// to grant, maybe). Never part of the chats' own, for the reason the meetings' isn't: asked for
+/// apart, at a sign-in the user asks it at ([`Job::SignIn`]'s `leave`). While it is missing, the
+/// worker says so ([`Status::PermissionMissing`] with it) and leaving isn't offered.
+pub const TEAMS_LEAVE_SCOPE: &str = "https://graph.microsoft.com/ChatMember.ReadWrite";
 /// The most characters of a name or topic shown ([`one_line`]).
 pub const NAME_CHARS: usize = 80;
 /// The longest id (chat, message, user, hosted content) kept; a longer one is refused.
@@ -92,6 +97,8 @@ pub struct TeamsSettings {
     pub show_unreadable: bool,
     /// Teams meetings are allowed: the permission to make them was given.
     pub meetings: bool,
+    /// Leaving a group chat is allowed: the permission to ([`LEAVE_SCOPE`]) was given.
+    pub leave: bool,
 }
 
 impl Default for TeamsSettings {
@@ -110,6 +117,7 @@ impl Default for TeamsSettings {
             notify_only_direct: false,
             show_unreadable: false,
             meetings: false,
+            leave: false,
         }
     }
 }

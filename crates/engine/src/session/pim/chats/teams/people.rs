@@ -107,8 +107,13 @@ impl TeamsState {
         *t = TeamsPeople { query: t.query.clone(), people, failed, waiting: false };
     }
 
+    /// `p` remembered as one a conversation may be made with (a private reply's author).
+    pub(super) fn remember(&mut self, p: &Person) {
+        self.known.remember(p);
+    }
+
     /// The listed one-to-one chat with `person`, the user still in it and Teams letting it be read.
-    fn chat_with(&self, person: &str) -> Option<&str> {
+    pub(super) fn chat_with(&self, person: &str) -> Option<&str> {
         let row = self.rows.iter().find(|r| {
             r.kind == ChatKind::OneOnOne && !r.left && !r.unreadable && r.person.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(person))
         });

@@ -39,7 +39,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // The app Teams signs in to, and whose directory.
         .asks_when(|_, v| v.get("clientId").is_some() || v.get("tenant").is_some()),
         CommandSpec::new("teams.signIn", "Sign in to Teams", OPTIONS, sign_in)
-            .params(r#"{"meetings"?: bool (ask for the permission to make Teams meetings too; asked anyway once it was given)} (opens the browser to sign in)"#)
+            .params(r#"{"meetings"?: bool (ask for the permission to make Teams meetings too; asked anyway once it was given), "leave"?: bool (the same for the permission to leave a conversation)} (opens the browser to sign in)"#)
             .when(on).asks(),
         CommandSpec::new("teams.reopenSignIn", "Reopen the sign-in page", OPTIONS, reopen_sign_in)
             .params("() (while signing in: Microsoft's page opened again)")
@@ -95,8 +95,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"path": string (a file of the open conversation the window was handed, no longer there)} (forgotten, so that the next Open downloads it again; asked again at once when an Open handed it)"#)
             .when(ready),
         CommandSpec::new("teams.openInTeams", "Open in Teams", MODULE, open_in_teams)
-            .params("() (the open conversation in Teams, when its link is a Teams chat link)")
-            .when(has_teams_link).asks(),
+            .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one)} → {"url": string} (the conversation in Teams, in the meetings browser's window, when its link is one of Teams' own chat links)"#)
+            .when(ready).asks(),
         CommandSpec::new("event.teamsMeeting", "Teams meeting", "Appointment › Meeting", meeting)
             .params(r#"{"add": {"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "account": string, "calendar": string} → {"ask": number}, answered later: see teams_meeting_take_answer; or, in a Microsoft 365 mailbox's calendar, {"path": "mailbox"} at once, nothing asked of Teams, signed in or not, nor its permission: the appointment saved with "teamsOnline": true is made a Teams meeting by Exchange Online} | {"remove": {"id": string (a meeting made in this session and never saved)} | {"ask": number (its window closed before the answer was taken)}}"#)
             // A meeting made at Microsoft, with the appointment's title and times; what a window
@@ -133,11 +133,6 @@ fn has_set_aside(s: &Session) -> Option<&'static str> {
 /// Signing in, Microsoft's page known.
 fn has_sign_in_page(s: &Session) -> Option<&'static str> {
     on(s).or(if s.teams.status == Status::SigningIn && s.teams.sign_in_page.is_some() { None } else { Some("no sign-in page is waiting") })
-}
-
-/// A conversation open whose link is a Teams chat link.
-fn has_teams_link(s: &Session) -> Option<&'static str> {
-    ready(s).or(if s.teams.teams_link().is_some() { None } else { Some("this conversation has no link to Teams") })
 }
 
 /// An id from the params: given, a string, 1 to [`MAX_ID`] bytes.
@@ -185,14 +180,15 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     }
     let t = &s.prefs.teams;
     Ok(
-        json!({"on": t.on, "clientId": t.client_id, "tenant": t.tenant, "notify": t.notify, "notifyOnlyDirect": t.notify_only_direct, "showUnreadable": t.show_unreadable, "signedIn": t.signed_in, "meetings": t.meetings}),
+        json!({"on": t.on, "clientId": t.client_id, "tenant": t.tenant, "notify": t.notify, "notifyOnlyDirect": t.notify_only_direct, "showUnreadable": t.show_unreadable, "signedIn": t.signed_in, "meetings": t.meetings, "leave": t.leave}),
     )
 }
 
-/// The sign-in asks for the meetings' permission when it's asked for (Authorize), and when the
-/// settings say it was given: a plain sign-in keeps it.
+/// The sign-in asks for the meetings' permission, and the one to leave a conversation, when it's
+/// asked for (Authorize), and when the settings say it was given: a plain sign-in keeps them.
 fn sign_in(s: &mut Session, v: &Value) -> CmdResult {
     let asked = p::bool(v, "meetings").unwrap_or(false);
+    let asked_leave = p::bool(v, "leave").unwrap_or(false);
     let t = &s.prefs.teams;
     if t.client_id.is_empty() || t.tenant.is_empty() {
         return Err(CmdError::Disabled("set the application (client) ID and the directory (tenant) ID in File › Options › Teams first".into()));
@@ -200,7 +196,8 @@ fn sign_in(s: &mut Session, v: &Value) -> CmdResult {
     if s.teams.status == Status::SigningIn {
         return Err(CmdError::Disabled("already signing in to Teams".into()));
     }
-    let job = teams::Job::SignIn { client_id: t.client_id.clone(), tenant: t.tenant.clone(), meetings: asked || t.meetings };
+    let job =
+        teams::Job::SignIn { client_id: t.client_id.clone(), tenant: t.tenant.clone(), meetings: asked || t.meetings, leave: asked_leave || t.leave };
     s.teams.status = Status::SigningIn;
     s.push_job(Job::Teams { job });
     Ok(json!({}))
@@ -464,10 +461,10 @@ fn discard(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({}))
 }
 
-/// The open conversation in Teams: its link, only when it's a Teams chat link, for the window to
-/// open in the meetings browser's window.
-fn open_in_teams(s: &mut Session, _: &Value) -> CmdResult {
-    let url = s.teams.teams_link().map(str::to_string).ok_or_else(|| CmdError::Disabled("this conversation has no link to Teams".into()))?;
+/// A conversation in Teams (the one named, or the open one): its link, only when it's a Teams chat
+/// link, for the window to open in the meetings browser's window.
+fn open_in_teams(s: &mut Session, v: &Value) -> CmdResult {
+    let url = chats::link_of(s, v)?;
     s.teams.open_page(TeamsPage::Chat(url.clone()));
     Ok(json!({"url": url}))
 }

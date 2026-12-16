@@ -2372,6 +2372,9 @@ module	Conversations	Gesprekken
 	Teams didn't take your reaction in {chat}	Teams heeft je reactie in {chat} niet aangenomen
 	Your edit in {chat} wasn't made	Je bewerking in {chat} is niet doorgevoerd
 	Your deletion in {chat} wasn't made	Je verwijdering in {chat} is niet doorgevoerd
+	Hide or show again	Verbergen of weer tonen
+	Your restore in {chat} wasn't made	Je herstel in {chat} is niet doorgevoerd
+	Leaving a conversation needs a permission Teams hasn't given: see File › Options › Teams	Een gesprek verlaten vraagt een machtiging die Teams niet heeft gegeven: zie Bestand › Opties › Teams
 	Your message to the new conversation wasn't sent	Je bericht aan het nieuwe gesprek is niet verstuurd
 	Write a message	Schrijf een bericht
 	This message is too long for Teams	Dit bericht is te lang voor Teams

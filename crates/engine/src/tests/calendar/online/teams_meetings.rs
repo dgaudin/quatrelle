@@ -479,7 +479,7 @@ fn authorizing_asks_the_wider_sign_in() {
         s.teams.status = Status::SignedOut;
         s.run("teams.signIn", &p).unwrap();
         match &teams_jobs(s)[..] {
-            [teams::Job::SignIn { client_id, tenant, meetings }] if client_id == CLIENT && tenant == TENANT => *meetings,
+            [teams::Job::SignIn { client_id, tenant, meetings, .. }] if client_id == CLIENT && tenant == TENANT => *meetings,
             jobs => panic!("{jobs:?}"),
         }
     };

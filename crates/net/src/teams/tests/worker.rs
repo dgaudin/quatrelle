@@ -63,7 +63,9 @@ pub(super) struct Desk {
     /// What it was asked, in order: `"authorize"` or `"refresh"`, and whether with the permission
     /// to make Teams meetings.
     pub(super) asked: Mutex<Vec<(&'static str, bool)>>,
-    /// Renewals that ask for the meetings' permission are refused (it was taken back).
+    /// Whether each of those asked for the permission to leave a chat too, in the same order.
+    pub(super) leaves: Mutex<Vec<bool>>,
+    /// Renewals that ask for the meetings' permission or the one to leave are refused (taken back).
     pub(super) refuse_wide: AtomicBool,
 }
 
@@ -75,10 +77,12 @@ impl Authority for AtDesk {
         _client_id: &str,
         _tenant: &str,
         meetings: bool,
+        leave: bool,
         open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     ) -> Result<Tokens> {
         self.0.authorized.fetch_add(1, Ordering::SeqCst);
         self.0.asked.lock().unwrap().push(("authorize", meetings));
+        self.0.leaves.lock().unwrap().push(leave);
         open(SIGN_IN_PAGE).map_err(NetError::Refused)?;
         if let Some(words) = self.0.authorize_fails.lock().unwrap().clone() {
             return Err(NetError::Auth(words));
@@ -86,17 +90,18 @@ impl Authority for AtDesk {
         Ok(self.0.grant.lock().unwrap().clone())
     }
 
-    fn refresh(&self, _client_id: &str, _tenant: &str, meetings: bool, refresh: &str) -> Result<Tokens> {
+    fn refresh(&self, _client_id: &str, _tenant: &str, meetings: bool, leave: bool, refresh: &str) -> Result<Tokens> {
         if self.0.offline.load(Ordering::SeqCst) {
             return Err(NetError::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused)));
         }
         self.0.renewed.fetch_add(1, Ordering::SeqCst);
         self.0.presented.lock().unwrap().push(refresh.to_string());
         self.0.asked.lock().unwrap().push(("refresh", meetings));
+        self.0.leaves.lock().unwrap().push(leave);
         if self.0.refuse.load(Ordering::SeqCst) {
             return Err(NetError::Auth("Microsoft Teams: the sign-in was revoked".into()));
         }
-        if meetings && self.0.refuse_wide.load(Ordering::SeqCst) {
+        if (meetings || leave) && self.0.refuse_wide.load(Ordering::SeqCst) {
             return Err(NetError::Auth("Microsoft Teams: AADSTS65001: consent_required".into()));
         }
         let lasts = if self.0.short.load(Ordering::SeqCst) { 0 } else { 3600 };
@@ -131,6 +136,7 @@ pub(super) fn desk(tokens: Tokens) -> Arc<Desk> {
         authorize_fails: Mutex::new(None),
         rotate: Mutex::new(None),
         asked: Mutex::new(Vec::new()),
+        leaves: Mutex::new(Vec::new()),
         refuse_wide: AtomicBool::new(false),
     })
 }
@@ -204,7 +210,7 @@ fn rig_with(teams: FakeTeams, tokens: Tokens, store: Store, creds: Arc<dyn Crede
 
 impl Rig {
     fn sign_in(&self, tenant: &str) {
-        self.handle.submit(Job::SignIn { client_id: CLIENT.into(), tenant: tenant.into(), meetings: false });
+        self.handle.submit(Job::SignIn { client_id: CLIENT.into(), tenant: tenant.into(), meetings: false, leave: false });
     }
 
     /// Wait until what the worker reported of Teams satisfies `done`; all of it.

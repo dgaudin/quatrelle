@@ -100,6 +100,7 @@ struct NotMade {
     sends: bool,
     edits: bool,
     deletions: bool,
+    restores: bool,
     reactions: bool,
 }
 
@@ -108,8 +109,9 @@ impl NotMade {
         match what {
             OutKind::Send => self.sends = true,
             OutKind::Edit { .. } => self.edits = true,
-            // A message brought back is the undoing of a deletion: said as one.
-            OutKind::Delete { .. } | OutKind::Undelete { .. } => self.deletions = true,
+            OutKind::Delete { .. } => self.deletions = true,
+            // A message brought back: said apart from a deletion.
+            OutKind::Undelete { .. } => self.restores = true,
             OutKind::React { .. } => self.reactions = true,
         }
     }
@@ -246,8 +248,8 @@ impl Session {
 
     /// What wasn't made in `chat`, said: a notice for each kind.
     fn teams_not_made(&mut self, chat: &str, new: NotMade) {
-        let NotMade { sends, edits, deletions, reactions } = new;
-        if !(sends || edits || deletions || reactions) {
+        let NotMade { sends, edits, deletions, restores, reactions } = new;
+        if !(sends || edits || deletions || restores || reactions) {
             return;
         }
         // A chat not listed (or without a name) is named as Teams is.
@@ -261,6 +263,9 @@ impl Session {
         }
         if deletions {
             self.notice_with("Your deletion in {chat} wasn't made", &named, true);
+        }
+        if restores {
+            self.notice_with("Your restore in {chat} wasn't made", &named, true);
         }
         if reactions {
             self.notice_with("Teams didn't take your reaction in {chat}", &named, true);

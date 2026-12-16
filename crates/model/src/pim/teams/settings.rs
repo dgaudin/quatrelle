@@ -283,6 +283,22 @@ pub fn check_name(name: &str) -> Result<String, &'static str> {
     Ok(name.to_string())
 }
 
+/// The longest name of a Teams group chat, in characters (Graph's `topic`).
+pub const MAX_TEAMS_TOPIC: usize = 250;
+
+/// A Teams group chat's name written by the user: [`check_name`], at most [`MAX_TEAMS_TOPIC`]
+/// characters and no colon, which Teams refuses in a chat's name.
+pub fn check_topic(name: &str) -> Result<String, &'static str> {
+    let name = check_name(name)?;
+    if name.chars().count() > MAX_TEAMS_TOPIC {
+        return Err("The name is too long");
+    }
+    if name.contains(':') {
+        return Err("A Teams conversation's name can't have a colon");
+    }
+    Ok(name)
+}
+
 /// A description written by the user: at most [`MAX_DESCRIPTION`] characters; a control
 /// character other than a new line is refused.
 pub fn check_description(text: &str) -> Result<String, &'static str> {

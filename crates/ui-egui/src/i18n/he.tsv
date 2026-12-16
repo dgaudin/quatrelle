@@ -2371,6 +2371,9 @@ module	Conversations	שיחות
 	Teams didn't take your reaction in {chat}	Teams לא קיבל את התגובה שלך בשיחה {chat}
 	Your edit in {chat} wasn't made	העריכה שלך בשיחה {chat} לא בוצעה
 	Your deletion in {chat} wasn't made	המחיקה שלך בשיחה {chat} לא בוצעה
+	Hide or show again	הסתרה או הצגה מחדש
+	Your restore in {chat} wasn't made	השחזור שלך בשיחה {chat} לא בוצע
+	Leaving a conversation needs a permission Teams hasn't given: see File › Options › Teams	עזיבת שיחה דורשת הרשאה ש-Teams לא נתן: ראה קובץ › אפשרויות › Teams
 	Your message to the new conversation wasn't sent	ההודעה שלך לשיחה החדשה לא נשלחה
 	Write a message	כתוב הודעה
 	This message is too long for Teams	הודעה זו ארוכה מדי עבור Teams

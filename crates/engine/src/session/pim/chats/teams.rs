@@ -5,8 +5,9 @@
 //! `files.rs`) and the changes to them going out, shown at once over them (`changes.rs`: edits,
 //! deletions, reactions), the files shared asked for and saved (`files.rs`), presence, search
 //! hits and pictures waiting for the window, what is announced of new messages (`announce.rs`),
-//! the Teams pages the window opens in the meetings browser's window ([`TeamsPage`]), and the
-//! Teams meetings made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only
+//! the Teams pages the window opens in the meetings browser's window ([`TeamsPage`]), a chat's
+//! settings, leaving it and its pins (`settings.rs`), a message forwarded or answered privately
+//! and the links copied (`sharing.rs`), and the Teams meetings made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only
 //! the Teams worker (`net::teams`) talks to Graph and holds the copy and the outbox; the engine
 //! sends it jobs and applies what it reports, in windows that never grow with the copy
 //! (`window.rs`).
@@ -22,7 +23,7 @@ use std::collections::VecDeque;
 
 use quatrelle_model::ical::{is_microsoft_sign_in, is_teams_chat_link};
 use quatrelle_model::pim::teams::{
-    self, ChatFilter, ChatMessage, ChatRow, MAX_ID, Member, Op, Outgoing, Picture, Presence, Status, TeamsSettings, one_line,
+    self, ChatFilter, ChatMessage, ChatRow, MAX_ID, Member, Op, Outgoing, Picture, PinnedMessage, Presence, Status, TeamsSettings, one_line,
 };
 use quatrelle_model::{valid_oauth_client_id, valid_oauth_tenant};
 
@@ -35,6 +36,8 @@ mod meetings;
 mod members;
 mod outbox;
 mod people;
+mod settings;
+mod sharing;
 mod window;
 
 pub use super::announce::TeamsAnnouncement;
@@ -48,6 +51,8 @@ pub use outbox::{
 };
 pub(crate) use people::Created;
 pub use people::{TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
+pub use settings::{TEAMS_LEAVE_MISSING, TEAMS_LEAVE_NEEDS, TeamsSettling};
+pub(crate) use sharing::TeamsPrivately;
 
 #[cfg(test)]
 pub(crate) use window::row_scans;
@@ -183,6 +188,21 @@ pub struct TeamsState {
     first: Option<people::FirstMessage>,
     /// The chat a creation ended in, for the window once ([`Session::take_teams_created`]).
     created: Option<String>,
+    /// The chats whose settings are on their way to Teams, by chat id: what a refusal puts back.
+    pub settling: HashMap<String, TeamsSettling>,
+    /// The open chat marked unread from here: not marked read by being on screen until it is
+    /// opened again.
+    pub unread_kept: Option<String>,
+    /// The open chat's pinned messages, as the worker last read them (the chat's id, the list,
+    /// newest pin first), with the pins made here shown at once.
+    pub pinned: Option<(String, Vec<PinnedMessage>)>,
+    /// The text for the box of the chat just opened (a message forwarded, a private reply's
+    /// quote), taken once ([`Session::take_teams_prepared`]).
+    prepared: Option<(String, String)>,
+    /// Leaving a chat wants a permission Teams hasn't given (the worker said so): Leave isn't
+    /// offered, and File › Options › Teams says why, until a sign-in gives it
+    /// ([`teams::Event::Leaving`]).
+    pub leave_missing: bool,
 }
 
 impl TeamsState {
@@ -246,6 +266,7 @@ impl TeamsState {
         if self.open != chat {
             self.switch_outgoing(chat.as_deref());
             self.files.chat_left();
+            self.pinned = None;
         }
         self.open = chat;
         self.window.clear();
@@ -431,7 +452,12 @@ impl Session {
     /// the worker is asked to find it ([`teams::Job::Find`]) instead of the chat's newest, and the
     /// window goes to it once it holds it.
     pub(crate) fn teams_show_at(&mut self, chat: Option<String>, at: Option<String>) {
+        // Opened again: a chat kept unread is marked read as any other.
+        self.teams.unread_kept = None;
         let unread = chat.as_deref().is_some_and(|c| self.teams.to_mark_read(c));
+        // Its pinned messages are asked for as it opens (not shown again at its newest), in a chat
+        // the user is still in and can read.
+        let pins = chat.clone().filter(|c| self.teams.open.as_deref() != Some(c) && self.teams.row(c).is_some_and(|r| !r.left && !r.unreadable));
         self.teams.open_chat(chat.clone());
         let at = at.filter(|_| chat.is_some());
         if at.is_some() {
@@ -446,6 +472,9 @@ impl Session {
             (chat, _) => teams::Job::Open { chat },
         };
         self.push_job(Job::Teams { job });
+        if let Some(chat) = pins {
+            self.push_job(Job::Teams { job: teams::Job::Pinned { chat } });
+        }
         if let Some(chat) = mark {
             self.teams_mark_read(chat);
         }
@@ -557,11 +586,10 @@ impl Session {
             teams::Event::MeetingUpdated { id, meeting, error } => self.teams_meeting_updated(&id, meeting, error),
             teams::Event::MeetingDeleted { error, .. } => self.teams_meeting_deleted(error),
             teams::Event::Meetings { allowed } => self.prefs.teams.meetings = allowed,
-            // A chat's settings, leaving it and its pins: taken by the conversations' menus
-            // (the next task); until then only the log says them, by kind.
-            teams::Event::SettingDone { outcome, .. } => log::info!("teams: a conversation's setting: {outcome:?}"),
-            teams::Event::RemovalDone { outcome, .. } => log::info!("teams: leaving a conversation: {outcome:?}"),
-            teams::Event::Pinned { messages, .. } => log::info!("teams: {} pinned messages read", messages.len()),
+            teams::Event::Leaving { allowed } => self.teams_leaving(allowed),
+            teams::Event::SettingDone { chat, setting, outcome } => self.teams_setting_done(&chat, &setting, outcome),
+            teams::Event::RemovalDone { chat, what, outcome } => self.teams_removal_done(&chat, what, outcome),
+            teams::Event::Pinned { chat, messages } => self.teams_pinned(chat, messages),
         }
     }
 
@@ -584,6 +612,10 @@ impl Session {
     }
 
     fn teams_status(&mut self, status: Status) {
+        // Leaving's own permission missing: kept apart, the status as it was.
+        if self.teams_leave_missing(&status) {
+            return;
+        }
         // The sign-in over (or never begun): its page is forgotten, and not opened if it waits.
         if status != Status::SigningIn {
             self.teams.sign_in_page = None;

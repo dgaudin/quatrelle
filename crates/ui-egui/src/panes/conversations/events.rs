@@ -111,6 +111,7 @@ fn class(e: &Event) -> Class {
             | teams::Event::MeetingUpdated { .. }
             | teams::Event::MeetingDeleted { .. }
             | teams::Event::Meetings { .. }
+            | teams::Event::Leaving { .. }
             // A setting's or a leave's answer is said once.
             | teams::Event::SettingDone { .. }
             | teams::Event::RemovalDone { .. },

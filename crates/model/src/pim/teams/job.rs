@@ -23,6 +23,9 @@ pub enum Job {
         tenant: String,
         #[serde(default)]
         meetings: bool,
+        /// Ask for the permission to leave group chats ([`super::LEAVE_SCOPE`]) too.
+        #[serde(default)]
+        leave: bool,
     },
     /// Forget the sign-in; `delete_copy`: delete the local copy too.
     SignOut { delete_copy: bool },
@@ -222,6 +225,11 @@ pub enum Event {
     },
     /// Whether Teams meetings are allowed: the permission given, or found missing.
     Meetings {
+        allowed: bool,
+    },
+    /// Whether leaving group chats is allowed after a sign-in that asked for it, or no longer
+    /// (a renewal Microsoft refused with it): the permission ([`super::LEAVE_SCOPE`]) given or not.
+    Leaving {
         allowed: bool,
     },
     /// How [`Job::Setting`] ended: done, refused (the screen goes back to Teams' own), `Gone` (the

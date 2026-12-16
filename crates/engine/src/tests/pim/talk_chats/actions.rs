@@ -211,20 +211,24 @@ fn teams_has_no_describe_nor_clear_history() {
     let mut s = teams_tests::signed_in(vec![teams_tests::row(1, 100), teams_tests::row(2, 200)]);
     teams_tests::open(&mut s, &chat(1));
     let all = s.chat_actions(ChatService::Teams, Some(&chat(1)));
-    for never in [A::Describe, A::ClearHistory, A::MailLink, A::JoinCall, A::DeleteConversation, A::Calls, A::Rename] {
+    for never in [A::Describe, A::ClearHistory, A::MailLink, A::JoinCall, A::DeleteConversation, A::Calls] {
         assert!(!listed(&all).contains(&never), "{never:?}");
     }
-    assert_eq!(listed(&all), [A::NewChat, A::CopyLink, A::Call, A::OpenInTeams, A::Filter]);
-    assert_eq!(offered(&s, ChatService::Teams, Some(&chat(1))), [A::NewChat, A::Filter], "no link known, no member to call");
+    assert_eq!(listed(&all), [A::NewChat, A::MarkUnread, A::Rename, A::CopyLink, A::Call, A::OpenInTeams, A::Hide, A::Leave, A::Filter]);
+    let settings = [A::NewChat, A::MarkUnread, A::Rename, A::Hide, A::Leave, A::Filter];
+    assert_eq!(offered(&s, ChatService::Teams, Some(&chat(1))), settings, "no link known, no member to call");
     // Its link said: copied (by the screen) and opened in Teams.
     let link = "https://teams.microsoft.com/l/chat/19%3Achat1%40thread.v2/0";
     s.apply(teams_tests::teams_event(teams::Event::Members { chat: chat(1), members: vec![], web_url: Some(link.into()), first: true }));
-    assert_eq!(offered(&s, ChatService::Teams, Some(&chat(1))), [A::NewChat, A::CopyLink, A::OpenInTeams, A::Filter]);
+    assert_eq!(
+        offered(&s, ChatService::Teams, Some(&chat(1))),
+        [A::NewChat, A::MarkUnread, A::Rename, A::CopyLink, A::OpenInTeams, A::Hide, A::Leave, A::Filter]
+    );
     let copy = entry(&s, ChatService::Teams, Some(&chat(1)), A::CopyLink);
-    assert_eq!((copy.command, copy.params), (None, json!({"chat": chat(1), "link": link})));
+    assert_eq!((copy.command, copy.params), (Some("teams.link"), json!({"chat": chat(1), "link": link})));
     assert_eq!(entry(&s, ChatService::Teams, Some(&chat(1)), A::OpenInTeams).command, Some("teams.openInTeams"));
-    // Another chat's link isn't known: nothing of it is offered but what the service has.
-    assert_eq!(offered(&s, ChatService::Teams, Some(&chat(2))), [A::NewChat, A::Filter]);
+    // Another chat's link isn't known: nothing of it is offered but its settings.
+    assert_eq!(offered(&s, ChatService::Teams, Some(&chat(2))), settings);
     assert!(s.run("teams.actions", &json!({"chat": "19:nope@thread.v2"})).is_err(), "only a listed chat");
 }
 
@@ -249,7 +253,10 @@ fn no_open_chat_still_lists_the_service_entries() {
     done(s);
 
     let t = teams_tests::signed_in(vec![teams_tests::row(1, 100)]);
-    assert_eq!(listed(&t.chat_actions(ChatService::Teams, None)), [A::NewChat, A::CopyLink, A::Call, A::OpenInTeams, A::Filter]);
+    assert_eq!(
+        listed(&t.chat_actions(ChatService::Teams, None)),
+        [A::NewChat, A::MarkRead, A::Rename, A::CopyLink, A::Call, A::OpenInTeams, A::Hide, A::Leave, A::Filter]
+    );
     assert_eq!(offered(&t, ChatService::Teams, None), [A::NewChat, A::Filter]);
 
     // Signed out, or off: the places are there, none possible (the ribbon is never empty).
@@ -346,10 +353,12 @@ fn the_filter_shows_unread_favorites_or_archived() {
     assert_eq!(teams_ids(&t), [chat(2), chat(1)]);
     t.run("teams.filter", &json!({"filter": "unread"})).unwrap();
     assert_eq!(teams_ids(&t), [chat(1)], "a hidden chat stays out");
-    for later in ["favorites", "archived", "hidden"] {
+    for later in ["favorites", "archived"] {
         assert!(t.run("teams.filter", &json!({"filter": later})).is_err(), "{later}: not yet");
     }
     assert_eq!(t.teams.filter, ChatFilter::Unread);
+    t.run("teams.filter", &json!({"filter": "hidden"})).unwrap();
+    assert_eq!(teams_ids(&t), [chat(3)], "the hidden alone");
     t.run("teams.filter", &json!({"filter": "all"})).unwrap();
     assert_eq!(teams_ids(&t), [chat(2), chat(1)]);
 }

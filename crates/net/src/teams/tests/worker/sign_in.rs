@@ -8,7 +8,7 @@
 use quatrelle_model::ical::is_microsoft_sign_in;
 
 use super::*;
-use crate::oauth::TEAMS_MEETINGS_SCOPE;
+use crate::oauth::{TEAMS_LEAVE_SCOPE, TEAMS_MEETINGS_SCOPE};
 use crate::teams::worker::Microsoft;
 
 #[test]
@@ -137,7 +137,7 @@ fn a_missing_scope_is_said() {
 fn ids_that_cant_be_ids_open_no_browser() {
     for (client_id, tenant) in [("", "organizations"), (CLIENT, ""), ("not an id", "organizations"), (CLIENT, "contoso/../evil")] {
         let r = rig(one_chat(), grant(Some(TENANT)));
-        r.handle.submit(Job::SignIn { client_id: client_id.into(), tenant: tenant.into(), meetings: false });
+        r.handle.submit(Job::SignIn { client_id: client_id.into(), tenant: tenant.into(), meetings: false, leave: false });
         let seen = r.wait("the refusal", failed);
         assert!(!said(&seen, &Status::SigningIn), "{seen:?}");
         std::thread::sleep(Duration::from_millis(200));
@@ -155,19 +155,27 @@ fn the_sign_in_page_really_opened_is_one_the_engine_lets_open() {
     let longest = format!("{}.example", "a".repeat(245));
     assert!(longest.len() == 253 && quatrelle_model::valid_oauth_tenant(&longest));
     for tenant in ["organizations", "contoso.onmicrosoft.com", "00000000-0000-0000-0000-000000000001", longest.as_str()] {
-        // The meetings' permission asked for too ("Allow Teams meetings"): the page still opens.
-        for meetings in [false, true] {
+        // The meetings' permission asked for too ("Allow Teams meetings"), the one to leave a chat
+        // too, or both: the page still opens.
+        for (meetings, leave) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut opened = None;
             let mut open = |url: &str| {
                 opened = Some(url.to_string());
                 Err("the test opens nothing".to_string())
             };
-            assert!(Microsoft.authorize(CLIENT, tenant, meetings, &mut open).is_err(), "stopped where the browser would open");
+            assert!(Microsoft.authorize(CLIENT, tenant, meetings, leave, &mut open).is_err(), "stopped where the browser would open");
             let url = opened.unwrap_or_else(|| panic!("no page opened for {tenant}"));
             assert!(is_microsoft_sign_in(&url), "{} bytes: {url}", url.len());
-            let scope = if meetings { format!("{TEAMS_SCOPE} {TEAMS_MEETINGS_SCOPE}") } else { TEAMS_SCOPE.to_string() };
+            let mut scope = TEAMS_SCOPE.to_string();
+            if meetings {
+                scope = format!("{scope} {TEAMS_MEETINGS_SCOPE}");
+            }
+            if leave {
+                scope = format!("{scope} {TEAMS_LEAVE_SCOPE}");
+            }
             assert!(url.contains(&format!("scope={}", crate::http::pct(&scope))), "Teams' permissions asked: {url}");
             assert_eq!(url.contains("OnlineMeetings"), meetings, "{url}");
+            assert_eq!(url.contains("ChatMember.ReadWrite"), leave, "{url}");
         }
     }
 }
@@ -259,7 +267,7 @@ fn a_sign_in_nobody_waits_for_any_more_keeps_nothing() {
         let server = serve_teams(one_chat());
         let (mut w, desk, seen, creds) = by_hand(&server, grant(Some(TENANT)));
         let t0 = Instant::now();
-        w.job(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: false });
+        w.job(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: false, leave: false });
         w.job(then);
         let until = Instant::now() + WAIT;
         while desk.authorized.load(Ordering::SeqCst) == 0 {
