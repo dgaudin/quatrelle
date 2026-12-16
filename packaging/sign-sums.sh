@@ -58,6 +58,8 @@ gh release download "$tag" --pattern SHA256SUMS.txt --clobber
 
 # Every file it lists is one the run built, as built.
 listed=0
+# The list is only read here (each name is compared with it, never written): SC2094 is a false alarm.
+# shellcheck disable=SC2094
 while IFS= read -r line || [ -n "$line" ]; do
   if ! [[ "$line" =~ ^([0-9a-f]{64})\ [\ *]([A-Za-z0-9._+-]+)$ ]]; then
     refuse "SHA256SUMS.txt of $tag has a line that isn't a file's checksum"
