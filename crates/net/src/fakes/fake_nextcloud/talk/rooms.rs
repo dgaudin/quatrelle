@@ -13,14 +13,14 @@ const MAX_NAME: usize = 255;
 const MAX_DESCRIPTION: usize = 2000;
 
 /// An answer `{"error": what}` with this status, as Talk gives a refusal.
-fn error(status: u16, what: &str) -> (u16, Value) {
+pub(super) fn error(status: u16, what: &str) -> (u16, Value) {
     ocs(status, json!({ "error": what }))
 }
 
 impl ChatRoom {
     /// The user can change the room's name and description, delete it and clear its history
     /// (owner, moderator, guest moderator).
-    fn moderated(&self) -> bool {
+    pub(super) fn moderated(&self) -> bool {
         matches!(self.participant_type, 1 | 2 | 6)
     }
 }
@@ -44,11 +44,11 @@ impl Data {
         matches!(method, "PUT" | "DELETE") && self.chat.rooms.iter().any(|r| r.token == token)
     }
 
-    fn lacks(&self, feature: &str) -> bool {
+    pub(super) fn lacks(&self, feature: &str) -> bool {
         self.chat.features_off.contains(&feature) || (feature == "mute-conversations" && !self.chat.mute)
     }
 
-    fn now_seconds(&self) -> i64 {
+    pub(super) fn now_seconds(&self) -> i64 {
         if self.chat.now > 0 {
             return self.chat.now;
         }
@@ -140,6 +140,34 @@ impl Data {
             _ => return ocs(405, json!({})),
         }
         ocs(200, room.json(None, &off))
+    }
+
+    /// Whether this is `POST …/room` for a conversation of two, which is Talk's chat (the other
+    /// conversations of that route belong to the appointments).
+    pub(in super::super) fn is_one_to_one(method: &str, path: &str, body: &[u8]) -> bool {
+        method == "POST" && path == format!("{SPREED}v4/room") && field(&params("", body), "roomType") == Some("1")
+    }
+
+    /// `POST …/room` with `roomType=1` and `invite`: the conversation of two with that user, 201
+    /// when it is made and 200 with the same token when it was there (`createOneToOneRoom`).
+    pub(super) fn one_to_one(&mut self, sent: &[(String, String)]) -> (u16, Value) {
+        let who = field(sent, "invite").unwrap_or_default().to_string();
+        if who.is_empty() || who.contains('/') {
+            return error(404, "invite");
+        }
+        if who == LOGIN {
+            return error(403, "invite");
+        }
+        let off = self.chat.absent();
+        if let Some(room) = self.chat.rooms.iter().find(|r| r.kind == 1 && r.peer == who && !r.gone) {
+            return ocs(200, room.json(None, &off));
+        }
+        self.chat.rooms_made += 1;
+        let mut room = ChatRoom::new(&format!("dm{:06}", self.chat.rooms_made), &who, 1);
+        room.peer = who;
+        let json = room.json(None, &off);
+        self.chat.rooms.push(room);
+        ocs(201, json)
     }
 
     /// `DELETE …/chat/<token>`: the comments go, the room gets a system message that says so.

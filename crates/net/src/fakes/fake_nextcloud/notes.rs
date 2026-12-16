@@ -26,6 +26,10 @@ pub struct FakeNote {
     /// ISO 8601, as the server writes it.
     pub datetime: String,
     pub should_notify: bool,
+    /// The raw subject (`reminder` for a reminder that is due), empty: `A notification`.
+    pub subject: String,
+    /// The message a reminder is about, 0 for none.
+    pub message_id: i64,
 }
 
 impl FakeNote {
@@ -40,7 +44,15 @@ impl FakeNote {
             room_name: "Budget".into(),
             datetime: "2026-12-14T10:00:00+00:00".into(),
             should_notify: true,
+            subject: String::new(),
+            message_id: 0,
         }
+    }
+
+    /// A reminder of message `message` of `actor` in the room `token`, which Talk makes
+    /// `object_type` `reminder` with the token as `object_id` (`ReminderService`).
+    pub fn reminder(token: &str, message: i64, actor: &str) -> FakeNote {
+        FakeNote { subject: "reminder".into(), message_id: message, ..FakeNote::of("reminder", token.into(), actor) }
     }
 
     /// A call of `actor` in the room `token`.
@@ -64,9 +76,13 @@ impl FakeNote {
             let kind = if self.guest { "guest" } else { "user" };
             params[kind] = json!({"type": kind, "id": self.actor, "name": self.actor});
         }
+        if self.message_id > 0 {
+            params["message"] = json!({"type": "highlight", "id": self.message_id.to_string(), "name": ""});
+        }
+        let subject = if self.subject.is_empty() { "A notification" } else { self.subject.as_str() };
         json!({
             "notification_id": self.id, "app": self.app, "user": LOGIN, "datetime": self.datetime,
-            "object_type": self.object_type, "object_id": self.object_id, "subject": "A notification",
+            "object_type": self.object_type, "object_id": self.object_id, "subject": subject,
             "message": "", "link": "http://127.0.0.1:1/never-opened", "subjectRichParameters": params,
             "shouldNotify": self.should_notify,
         })
@@ -92,6 +108,26 @@ pub struct Notes {
 impl Default for Notes {
     fn default() -> Notes {
         Notes { app: true, list: Vec::new(), deleted: 0, etag_out: None, busy: None, next_id: 100, version: 1 }
+    }
+}
+
+impl Notes {
+    /// Add a notification; its id.
+    pub(super) fn add(&mut self, mut note: FakeNote) -> i64 {
+        self.next_id += 1;
+        note.id = self.next_id;
+        self.version += 1;
+        self.list.push(note);
+        self.next_id
+    }
+
+    /// Remove the notifications for which `gone` says so.
+    pub(super) fn remove_where(&mut self, gone: impl Fn(&FakeNote) -> bool) {
+        let before = self.list.len();
+        self.list.retain(|n| !gone(n));
+        if self.list.len() != before {
+            self.version += 1;
+        }
     }
 }
 

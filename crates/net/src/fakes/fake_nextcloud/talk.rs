@@ -8,6 +8,7 @@
 use super::*;
 
 mod gestures;
+mod pins;
 mod rooms;
 
 /// The path every chat call starts with.
@@ -126,6 +127,10 @@ pub struct ChatRoom {
     pub description: String,
     /// When the sourdine ends, seconds since 1970; 0: none.
     pub muted_until: i64,
+    /// The ids of the pinned messages, in the order they were pinned (the last is the newest).
+    pub pinned: Vec<i64>,
+    /// The reminders the user set here, as (message id, when it is due in seconds since 1970).
+    pub reminders: Vec<(i64, i64)>,
     /// Every write to this room (a setting, leaving, deleting, clearing) is answered with this status.
     pub refuse: Option<u16>,
 }
@@ -156,6 +161,8 @@ impl Default for ChatRoom {
             can_delete: false,
             description: String::new(),
             muted_until: 0,
+            pinned: Vec::new(),
+            reminders: Vec::new(),
             refuse: None,
         }
     }
@@ -200,6 +207,9 @@ impl ChatRoom {
         }
         if has("room-description") {
             room["description"] = json!(self.description);
+        }
+        if has("pinned-messages") {
+            room["lastPinnedId"] = json!(self.pinned.last().copied().unwrap_or(0));
         }
         if has("mute-conversations") {
             room["muteUntil"] = json!(self.muted_until);
@@ -285,6 +295,8 @@ pub struct Chat {
     pub mute: bool,
     /// Every write asked for, as (method, path after `…/api/`), refused or not.
     pub written: Vec<(String, String)>,
+    /// How many conversations of two the server has made (a second `POST` finds the first).
+    pub rooms_made: u32,
 }
 
 impl Chat {
@@ -325,6 +337,7 @@ impl Default for Chat {
             features_off: Vec::new(),
             mute: false,
             written: Vec::new(),
+            rooms_made: 0,
         }
     }
 }
@@ -386,6 +399,7 @@ impl Data {
                 Some(room) => ocs(200, room.participants_json((get("includeStatus") == Some("1")).then_some(&self.statuses))),
                 None => ocs(404, json!({})),
             },
+            ("POST", ["v4", "room"]) => self.one_to_one(&sent),
             ("GET", ["v1", "federation", "invitation"]) => {
                 let all: Vec<Value> = self.chat.invitations.iter().map(invitation_json).collect();
                 ocs(200, json!(all))
@@ -399,6 +413,10 @@ impl Data {
                     ("GET", []) => self.receive(at, &sent),
                     ("POST", []) => self.send(at, &sent),
                     ("GET", [id, "context"]) => self.context(at, id, &sent),
+                    ("POST" | "DELETE", [id, "pin"]) => self.pin_call(at, method, id, &sent),
+                    ("DELETE", [id, "pin", "self"]) => self.hide_pin(at, id),
+                    ("GET", ["share"]) => self.shared(at, &sent),
+                    ("POST" | "GET" | "DELETE", [id, "reminder"]) => self.reminder_call(at, method, id, &sent),
                     ("PUT", [id]) => self.edit_mine(at, id, &sent),
                     ("DELETE", []) => self.clear_history(at),
                     ("DELETE", ["read"]) => self.mark_unread(at),

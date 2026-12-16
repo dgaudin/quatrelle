@@ -310,7 +310,7 @@ impl Data {
             }
             return self.status_call(method, path, body);
         }
-        if Data::is_chat(method, path) || self.is_chat_room_write(method, path) {
+        if Data::is_chat(method, path) || self.is_chat_room_write(method, path) || Data::is_one_to_one(method, path, body) {
             if !who.signed() {
                 return ocs(401, json!({}));
             }
