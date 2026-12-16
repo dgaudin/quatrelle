@@ -3,7 +3,7 @@
 //! Talk's rooms: the list, read as hostile JSON, and a public room made.
 
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_ROOMS, TalkCreated, TalkRoom, call_link, kind_of};
-use quatrelle_model::pim::teams::{ChatKind, Preview};
+use quatrelle_model::pim::teams::{ChatKind, Preview, clean_description};
 
 use super::messages::message_of;
 use super::*;
@@ -12,6 +12,9 @@ mod own;
 #[cfg(test)]
 mod own_tests;
 mod presence;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod tests;
 
@@ -119,7 +122,15 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         // Only a conversation of two says the other's status: a group has none, a guest none.
         status: if one_to_one { status_of(v) } else { None },
         participants: count(v.get("participantCount")),
-        // The fields the menus use are read by a later task.
+        favorite: flag(v.get("isFavorite")),
+        archived: flag(v.get("isArchived")),
+        notify_calls: flag(v.get("notificationCalls")),
+        participant_type: u8::try_from(int(v.get("participantType")).max(0)).ok().filter(|n| *n <= 6).unwrap_or(0),
+        can_leave: flag(v.get("canLeaveConversation")),
+        can_delete: flag(v.get("canDeleteConversation")),
+        description: clean_description(text(v.get("description"))),
+        // A conversation of two is named by the other person's id.
+        peer: one_to_one.then(|| word(text(v.get("name")), MAX_WORD)).filter(|p| !p.is_empty()),
         ..Default::default()
     })
 }

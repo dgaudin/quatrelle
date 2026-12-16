@@ -223,11 +223,20 @@ impl Nextcloud {
             chat_context: talk && has("chat-get-context"),
             chat_read_last: talk && has("chat-read-last"),
             user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
-            // The capabilities of the conversation menus are read by a later task.
+            favorites: talk && has("favorites"),
+            notification_levels: talk && has("notification-levels"),
+            notification_calls: talk && has("notification-calls"),
+            archived: talk && has("archived-conversations-v2"),
+            chat_unread: talk && has("chat-unread"),
+            room_description: talk && has("room-description"),
+            clear_history: talk && has("clear-history"),
+            remind_me_later: talk && has("remind-me-later"),
+            pinned_messages: talk && has("pinned-messages"),
+            mute: talk && has("mute-conversations"),
+            private_reply: talk && has("private-reply"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),
-            ..NextcloudCaps::default()
         })
     }
 

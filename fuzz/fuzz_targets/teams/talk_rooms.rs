@@ -6,6 +6,7 @@
 //! on a room that isn't of two; the user's own status and the ready-made messages the same, the
 //! latter at most fifty with plain ids and a clear time within 400 days; a message, an icon and a
 //! name never hold a control or an invisible character, and a participant's id stays within its cap.
+//! A room's description keeps no control but a new line and is cut; its peer is on one line, only on a room of two.
 //! A shared file has a preview only with a plain number, an image's type and a shape within its
 //! bounds (both sides or none); what an image's first bytes say it is is read without a panic.
 #![no_main]
@@ -15,7 +16,7 @@ use quatrelle_model::pim::talk::{
     CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token,
 };
 use quatrelle_model::pim::talk::{MAX_SIDE, file_number_ok};
-use quatrelle_model::pim::teams::{Attachment, ChatKind, Sender, SharedPreview, is_invisible};
+use quatrelle_model::pim::teams::{Attachment, ChatKind, MAX_DESCRIPTION, Sender, SharedPreview, is_invisible};
 use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, preview_kind, reactors_of, rooms_of};
 
 /// The longest id of a participant or a sender kept.
@@ -51,6 +52,11 @@ fuzz_target!(|data: &[u8]| {
             assert!(valid_token(&r.token), "{:?}", r.token);
             assert!((0..=253_402_300_799).contains(&r.last_activity) && r.last_read >= 0);
             assert!(plain(&r.name), "{:?}", r.name);
+            // A description keeps new lines only, is cut, and a room of two names its peer on one line.
+            assert!(r.description.chars().count() <= MAX_DESCRIPTION, "{}", r.description.chars().count());
+            assert!(r.description.chars().all(|c| (!c.is_control() || c == '\n') && !is_invisible(c)), "{:?}", r.description);
+            assert!(r.peer.as_ref().is_none_or(|p| r.kind == ChatKind::OneOnOne && p.chars().count() <= MAX_ID && !p.chars().any(char::is_control)));
+            assert!(r.participant_type <= 6);
             // Only a room of two says a status, and what it says is bounded.
             assert!(r.status.is_none() || r.kind == ChatKind::OneOnOne);
             assert!(r.status.as_ref().is_none_or(bounded));
