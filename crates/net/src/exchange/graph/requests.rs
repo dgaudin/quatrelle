@@ -219,13 +219,19 @@ impl Client {
 
     /// Run requests as batches and fail on the first refusal.
     pub(super) fn batch_ok(&self, requests: &[(&str, String, Option<Value>)]) -> Result<()> {
+        let mut gone = 0usize;
         for (status, body) in self.batch(requests)? {
-            // Already gone is fine for a delete or a move.
+            // Already gone is fine for a delete, a move or a mark (read, a flag, its follow-up):
+            // the server wins, its next sync takes the message off the list. Said in the log only.
             if status == 404 {
+                gone = gone.saturating_add(1);
                 continue;
             }
             let bytes = serde_json::to_vec(&body).unwrap_or_default();
             status_error(status, &bytes)?;
+        }
+        if gone > 0 {
+            log::info!("graph: {gone} item(s) not on the server any more, passed over");
         }
         Ok(())
     }

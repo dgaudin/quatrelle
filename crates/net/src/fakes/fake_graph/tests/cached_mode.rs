@@ -8,6 +8,7 @@ use crate::sync::{SyncOptions, WordQuery};
 
 use super::*;
 
+mod gone_marks;
 mod subject;
 
 fn now() -> i64 {
