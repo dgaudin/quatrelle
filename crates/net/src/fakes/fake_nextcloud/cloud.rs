@@ -299,3 +299,27 @@ impl Data {
         self.dav.public.iter().any(|s| s.id == id && s.password == Some(digest(password)))
     }
 }
+
+impl Data {
+    /// The capabilities of a room's settings the server has: those Talk 25 has, but for
+    /// [`Chat::features_off`], and the sourdine (Talk 26) when [`Chat::mute`] says it is there.
+    pub(super) fn chat_settings_features(&self) -> Vec<&'static str> {
+        let all = [
+            "favorites",
+            "notification-levels",
+            "notification-calls",
+            "archived-conversations-v2",
+            "chat-unread",
+            "room-description",
+            "clear-history",
+            "remind-me-later",
+            "pinned-messages",
+            "private-reply",
+        ];
+        let mut features: Vec<&'static str> = all.into_iter().filter(|f| !self.chat.features_off.contains(f)).collect();
+        if self.chat.mute && !self.chat.features_off.contains(&"mute-conversations") {
+            features.push("mute-conversations");
+        }
+        features
+    }
+}

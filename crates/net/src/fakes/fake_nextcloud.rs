@@ -310,7 +310,7 @@ impl Data {
             }
             return self.status_call(method, path, body);
         }
-        if Data::is_chat(method, path) {
+        if Data::is_chat(method, path) || self.is_chat_room_write(method, path) {
             if !who.signed() {
                 return ocs(401, json!({}));
             }
@@ -383,6 +383,7 @@ impl Data {
                     "edit-messages",
                     "delete-messages",
                 ]);
+                features.extend(self.chat_settings_features());
                 if !self.chat.no_context {
                     features.push("chat-get-context");
                 }

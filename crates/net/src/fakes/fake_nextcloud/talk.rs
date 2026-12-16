@@ -8,6 +8,7 @@
 use super::*;
 
 mod gestures;
+mod rooms;
 
 /// The path every chat call starts with.
 const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
@@ -87,7 +88,7 @@ impl Message {
 }
 
 /// A room with its messages.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ChatRoom {
     pub token: String,
     pub name: String,
@@ -111,6 +112,53 @@ pub struct ChatRoom {
     pub count: Option<u32>,
     /// The participants list is answered with this status (403…) instead; 0: as usual.
     pub people_refused: u16,
+    /// The user's settings of the room, as Talk keeps them for a participant.
+    pub favorite: bool,
+    pub archived: bool,
+    /// `notificationLevel` as set: 0 default (shown as 1), 1 always, 2 mentions, 3 never.
+    pub level: u8,
+    /// `notificationCalls` on.
+    pub calls: bool,
+    /// The user's `participantType`: 1 owner, 2 moderator, 3 user, 4 guest, 5 link guest, 6 guest moderator.
+    pub participant_type: u8,
+    pub can_leave: bool,
+    pub can_delete: bool,
+    pub description: String,
+    /// When the sourdine ends, seconds since 1970; 0: none.
+    pub muted_until: i64,
+    /// Every write to this room (a setting, leaving, deleting, clearing) is answered with this status.
+    pub refuse: Option<u16>,
+}
+
+impl Default for ChatRoom {
+    fn default() -> ChatRoom {
+        ChatRoom {
+            token: String::new(),
+            name: String::new(),
+            kind: 0,
+            remote: String::new(),
+            lobby: false,
+            gone: false,
+            last_read: 0,
+            common_read: 0,
+            call_started: 0,
+            messages: Vec::new(),
+            peer: String::new(),
+            members: Vec::new(),
+            count: None,
+            people_refused: 0,
+            favorite: false,
+            archived: false,
+            level: 0,
+            calls: true,
+            participant_type: 3,
+            can_leave: true,
+            can_delete: false,
+            description: String::new(),
+            muted_until: 0,
+            refuse: None,
+        }
+    }
 }
 
 impl ChatRoom {
@@ -123,18 +171,38 @@ impl ChatRoom {
     }
 
     /// The room as Talk lists it; `statuses`: the status of the other of a conversation of two
-    /// goes with it (what `includeStatus=1` asks for).
-    fn json(&self, statuses: Option<&Statuses>) -> Value {
+    /// goes with it (what `includeStatus=1` asks for); `off`: the features the server lacks, whose
+    /// fields it doesn't write.
+    fn json(&self, statuses: Option<&Statuses>, off: &[&str]) -> Value {
         let last = self.messages.iter().max_by_key(|m| m.id);
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
             "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": 0,
-            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": 1, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
+            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": if self.level == 0 { 1 } else { self.level }, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
             "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),
         });
         if !self.remote.is_empty() {
             room["remoteServer"] = json!(self.remote);
+        }
+        room["participantType"] = json!(self.participant_type);
+        room["canLeaveConversation"] = json!(self.can_leave);
+        room["canDeleteConversation"] = json!(self.can_delete);
+        let has = |feature: &str| !off.contains(&feature);
+        if has("favorites") {
+            room["isFavorite"] = json!(self.favorite);
+        }
+        if has("archived-conversations-v2") {
+            room["isArchived"] = json!(self.archived);
+        }
+        if has("notification-calls") {
+            room["notificationCalls"] = json!(i32::from(self.calls));
+        }
+        if has("room-description") {
+            room["description"] = json!(self.description);
+        }
+        if has("mute-conversations") {
+            room["muteUntil"] = json!(self.muted_until);
         }
         let people = if self.peer.is_empty() { self.members.len() } else { self.members.len().max(2) };
         room["participantCount"] = json!(self.count.map_or(people, |n| usize::try_from(n).unwrap_or(usize::MAX)));
@@ -209,6 +277,30 @@ pub struct Chat {
     /// What `…/chat/<token>/mentions` offers, as Talk writes each (`id`, `label`, `source`,
     /// `mentionId`…), those whose label starts with the search first.
     pub mentionable: Vec<Value>,
+    /// The features (capabilities) this server lacks: its capabilities leave them out, their
+    /// routes are a 404 and the room's fields for them are not written.
+    pub features_off: Vec<&'static str>,
+    /// The server is Talk 26 or later and has `mute-conversations` (only the development branch
+    /// does, as of Talk 25.0.9).
+    pub mute: bool,
+    /// Every write asked for, as (method, path after `…/api/`), refused or not.
+    pub written: Vec<(String, String)>,
+}
+
+impl Chat {
+    /// The writes asked for, (method, path), in order.
+    /// The features the server lacks, the sourdine (Talk 26) among them unless [`Chat::mute`].
+    pub(super) fn absent(&self) -> Vec<&'static str> {
+        let mut off = self.features_off.clone();
+        if !self.mute {
+            off.push("mute-conversations");
+        }
+        off
+    }
+
+    pub(crate) fn writes(&self) -> Vec<(String, String)> {
+        self.written.clone()
+    }
 }
 
 impl Default for Chat {
@@ -230,6 +322,9 @@ impl Default for Chat {
             answer_202: false,
             lose_next_change: false,
             mentionable: Vec::new(),
+            features_off: Vec::new(),
+            mute: false,
+            written: Vec::new(),
         }
     }
 }
@@ -263,6 +358,7 @@ impl Data {
                     let t = t.strip_suffix("/participants").unwrap_or(t);
                     !t.is_empty() && !t.contains('/')
                 }))
+            || (method != "GET" && Data::is_room_write(method, path))
     }
 
     /// A call to Talk's chat.
@@ -273,13 +369,16 @@ impl Data {
             return ocs(429, json!({}));
         }
         let rest = path.strip_prefix(SPREED).unwrap_or_default();
+        if method != "GET" {
+            self.chat.written.push((method.to_string(), rest.to_string()));
+        }
         let parts: Vec<&str> = rest.split('/').collect();
         let sent = params(target, body);
         let get = |name: &str| field(&sent, name);
         match (method, parts.as_slice()) {
             ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince"), get("includeStatus") == Some("1")),
             ("GET", ["v4", "room", token]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
-                Some(room) => ocs(200, room.json((get("includeStatus") == Some("1")).then_some(&self.statuses))),
+                Some(room) => ocs(200, room.json((get("includeStatus") == Some("1")).then_some(&self.statuses), &self.chat.absent())),
                 None => ocs(404, json!({})),
             },
             ("GET", ["v4", "room", token, "participants"]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
@@ -292,6 +391,7 @@ impl Data {
                 ocs(200, json!(all))
             }
             (_, ["v1", "federation", "invitation", id]) => self.answer_invitation(method, id),
+            (_, ["v4", "room", token, rest @ ..]) => self.room_write(method, token, rest, &sent),
             (_, ["v1", "reaction", token, id]) => self.reaction_call(method, token, id, &sent),
             (_, ["v1", "chat", token, rest @ ..]) => {
                 let Some(at) = self.chat.rooms.iter().position(|r| r.token == *token && !r.gone) else { return ocs(404, json!({})) };
@@ -300,6 +400,8 @@ impl Data {
                     ("POST", []) => self.send(at, &sent),
                     ("GET", [id, "context"]) => self.context(at, id, &sent),
                     ("PUT", [id]) => self.edit_mine(at, id, &sent),
+                    ("DELETE", []) => self.clear_history(at),
+                    ("DELETE", ["read"]) => self.mark_unread(at),
                     ("DELETE", [id]) => self.delete_mine(at, id),
                     ("GET", ["mentions"]) => {
                         let search = get("search").unwrap_or_default().to_lowercase();
@@ -327,7 +429,8 @@ impl Data {
         }
         let since: i64 = since.and_then(|s| s.parse().ok()).unwrap_or(-1);
         let statuses = with_status.then_some(&self.statuses);
-        let rooms: Vec<Value> = self.chat.rooms.iter().filter(|r| !r.gone && r.last_activity() > since).map(|r| r.json(statuses)).collect();
+        let rooms: Vec<Value> =
+            self.chat.rooms.iter().filter(|r| !r.gone && r.last_activity() > since).map(|r| r.json(statuses, &self.chat.absent())).collect();
         if self.chat.modified_before != 0 {
             self.headers_out.push(("X-Nextcloud-Talk-Modified-Before".into(), self.chat.modified_before.to_string()));
         }
@@ -415,7 +518,7 @@ impl Data {
             "POST" => {
                 let mut room = ChatRoom::new(&invitation.remote_token, &invitation.room, 2);
                 room.remote = invitation.server;
-                let json = room.json(None);
+                let json = room.json(None, &self.chat.absent());
                 self.chat.rooms.push(room);
                 ocs(200, json)
             }
