@@ -339,26 +339,31 @@ mod tests {
         let root = std::env::temp_dir().join(format!("quatrelle-rename-held-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        let (started, at_start) = std::sync::mpsc::channel();
+        let (paused, at_pause) = std::sync::mpsc::channel();
+        let (read, was_read) = std::sync::mpsc::channel::<()>();
         let held = std::thread::spawn(move || {
-            let mut first = Some(started);
-            held_rename(
-                || {
-                    if let Some(s) = first.take() {
-                        s.send(()).unwrap();
+            let mut pause = Some((paused, was_read));
+            let mut read_meanwhile = false;
+            let outcome = held_rename(
+                || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+                |_| {
+                    // The first pause between tries lasts until the read is made: ten seconds if
+                    // the read waits for the tries to end. The others are skipped.
+                    if let Some((p, w)) = pause.take() {
+                        p.send(()).unwrap();
+                        read_meanwhile = w.recv_timeout(std::time::Duration::from_secs(10)).is_ok();
                     }
-                    Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
                 },
-                |ms| std::thread::sleep(std::time::Duration::from_millis(ms)),
-            )
+            );
+            (outcome, read_meanwhile)
         });
-        at_start.recv().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        let asked = std::time::Instant::now();
+        at_pause.recv().unwrap();
         assert!(crate::files::read_settled(&root.join("none.json")).is_err());
-        let waited = asked.elapsed();
-        assert!(held.join().unwrap().is_err());
-        assert!(waited < std::time::Duration::from_millis(200), "waited {waited:?}");
+        // Gone if the read only ended with the tries.
+        let _ = read.send(());
+        let (outcome, read_meanwhile) = held.join().unwrap();
+        assert!(outcome.is_err());
+        assert!(read_meanwhile, "the read waited for the held rename's tries to end");
         let _ = fs::remove_dir_all(&root);
     }
 
