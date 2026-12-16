@@ -114,7 +114,10 @@ fn class(e: &Event) -> Class {
             | teams::Event::Leaving { .. }
             // A setting's or a leave's answer is said once.
             | teams::Event::SettingDone { .. }
-            | teams::Event::RemovalDone { .. },
+            | teams::Event::RemovalDone { .. }
+            // The settings kept on this computer, and a refusal of one.
+            | teams::Event::LocalSettings { .. }
+            | teams::Event::LocalRefused { .. },
         ) => Class::Kept,
     }
 }

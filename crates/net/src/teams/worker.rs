@@ -35,6 +35,7 @@ use super::backfill::{self, Backfill};
 use super::files::{self, Transfers};
 use super::graph::TeamsClient;
 use super::limits::{Cadence, Limiter, Route, retry_wait};
+use super::local::{self, Held};
 use super::meetings::{self, Meetings};
 use super::outbox::{self, Outbox};
 use super::people::{self, People};
@@ -285,6 +286,8 @@ pub(crate) struct Worker {
     pub(crate) people: People,
     /// The Teams meetings asked for, waiting for their request (`meetings.rs`).
     pub(crate) meetings: Meetings,
+    /// The settings kept on this computer, their file open while the copy is (`local.rs`).
+    pub(crate) local: Held,
     #[cfg(test)]
     pub(crate) hooks: Hooks,
 }
@@ -324,6 +327,7 @@ impl Worker {
             transfers: Transfers::default(),
             people: People::default(),
             meetings: Meetings::default(),
+            local: Held::default(),
             signing: None,
             resume: None,
             sign_ins: 0,
@@ -454,6 +458,7 @@ impl Worker {
             Job::Setting { chat, setting } => outbox::setting(self, chat, setting),
             Job::Remove { chat, what } => outbox::remove(self, chat, what),
             Job::Pinned { chat } => outbox::pinned(self, chat),
+            Job::Local { chat, setting } => local::change(self, chat, setting),
         }
     }
 
@@ -464,6 +469,7 @@ impl Worker {
     pub(crate) fn turn(&mut self, now: Instant) {
         meetings::expire(self, now);
         self.authorized(now);
+        local::follow(self);
         search::load(self);
         files::done(self, now);
         if self.offline {

@@ -613,6 +613,37 @@ fn a_damaged_list_finds_the_teams_copy_again() {
     let _ = std::fs::remove_dir_all(t);
 }
 
+/// The settings of Teams kept on this computer are data files of their own, under pseudo-accounts
+/// no list of accounts names either (`TeamsLocal-` and 8 hex digits): with the list damaged they
+/// are found again by their names too, a numbered one as well. Left out, each started again
+/// empty beside the old one, and the user's favourites, mutes and reminders were lost.
+#[test]
+fn a_damaged_list_finds_the_teams_local_settings_again() {
+    let t = temp("names-teams-local");
+    let (app, files) = (t.join("app"), t.join("Files"));
+    let s = Store::open_packed(&app, &files).unwrap();
+    s.save_accounts(&[account("a1", "zoe@studio.example")]).unwrap();
+    let (one, two) = ("TeamsLocal-1a2b3c4d", "TeamsLocal-5e6f7a8b");
+    for a in [one, two] {
+        s.write_account_files(a, &[("chats/1f0c.json".into(), b"{\"favorite\": true}".to_vec())]).unwrap();
+    }
+    let first = s.data_file(one).unwrap();
+    let second = s.data_file(two).unwrap();
+    drop(s);
+    let numbered = files.join("TeamsLocal-5e6f7a8b (2).quatrelle");
+    std::fs::rename(&second, &numbered).unwrap();
+    // Not of the pattern: never taken for one.
+    std::fs::write(files.join("TeamsLocal-xyz.quatrelle"), b"").unwrap();
+    std::fs::write(app.join(super::super::NAMES), b"{\"a1\": ").unwrap();
+    let s = Store::open_packed(&app, &files).unwrap();
+    assert_eq!(s.data_file(one), Some(first), "found again");
+    assert_eq!(s.data_file(two), Some(numbered), "a numbered one found again");
+    assert_eq!(s.account_file(one, "chats/1f0c.json").unwrap().as_deref(), Some(&b"{\"favorite\": true}"[..]));
+    assert_eq!(s.data_file("TeamsLocal-xyz"), None);
+    drop(s);
+    let _ = std::fs::remove_dir_all(t);
+}
+
 /// Two accounts with one address, added together before either wrote anything (neither was
 /// numbered then), and only the first wrote: one file of that name, but two accounts it could be
 /// for. Neither is given it, and it stays as it was.

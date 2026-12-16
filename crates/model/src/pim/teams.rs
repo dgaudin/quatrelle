@@ -23,6 +23,9 @@ pub use text::{Block, BlockKind, ChatText, Run};
 
 /// The store's pseudo-account the Teams copy is kept under: its file is `Teams.quatrelle`.
 pub const TEAMS_ACCOUNT: &str = "Teams";
+/// What the store's pseudo-accounts of the settings kept on this computer start with: one per
+/// Teams identity, `TeamsLocal-` and eight hex digits of a hash of it (never the identity itself).
+pub const TEAMS_LOCAL_PREFIX: &str = "TeamsLocal-";
 /// The permission to leave a Teams chat (the user's own membership removed; the administrator's
 /// to grant, maybe). Never part of the chats' own, for the reason the meetings' isn't: asked for
 /// apart, at a sign-in the user asks it at ([`Job::SignIn`]'s `leave`). While it is missing, the

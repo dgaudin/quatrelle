@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ChatMessage, ChatRow, ChatSetting, FileOutcome, Member, News, NotCreated, Op, Outcome, Outgoing, Person, Picture, PinnedMessage, Presence,
-    Removal, Status, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, TeamsSettings,
+    ChatMessage, ChatRow, ChatSetting, FileOutcome, LocalChat, Member, News, NotCreated, Op, Outcome, Outgoing, Person, Picture, PinnedMessage,
+    Presence, Removal, Status, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, TeamsSettings,
 };
 
 /// A job for the Teams worker.
@@ -84,6 +84,10 @@ pub enum Job {
     /// Read the pinned messages of `chat`, [`super::MAX_PINNED`] at most; answered by
     /// [`Event::Pinned`].
     Pinned { chat: String },
+    /// A setting of `chat` that Teams doesn't keep, kept on this computer only (a favourite, its
+    /// notifications, a mute, archived, a message's reminder): at once, with no network; answered
+    /// by [`Event::LocalSettings`], or [`Event::LocalRefused`]. The others are refused.
+    Local { chat: String, setting: ChatSetting },
 }
 
 /// What the Teams worker reports.
@@ -249,5 +253,15 @@ pub enum Event {
     Pinned {
         chat: String,
         messages: Vec<PinnedMessage>,
+    },
+    /// Every conversation's settings kept on this computer (the plain ones left out): once the
+    /// copy is open, and after each change.
+    LocalSettings {
+        chats: Vec<LocalChat>,
+    },
+    /// A [`Job::Local`] refused, with why, in English (nothing was changed).
+    LocalRefused {
+        chat: String,
+        why: String,
     },
 }

@@ -14,6 +14,9 @@ use super::*;
 pub(super) const FILES_MAX: usize = 4096;
 /// How many damaged lists are kept aside (`.bad`, `.bad.2`… `.bad.9`).
 const ASIDE_MAX: u32 = 9;
+/// The most files of Teams settings kept on this computer found again ([`teams_local`]): one per
+/// identity that used Teams here, a few at most.
+const LOCALS_MAX: usize = 64;
 
 /// An account as the list of accounts has it.
 struct Listed {
@@ -123,7 +126,8 @@ fn aside(path: &Path) -> PathBuf {
 /// accounts of one address: only the list said which was which, so none is guessed (an account
 /// read another's mail). One left without starts a new file; the old ones stay where they are.
 /// One kept online only has none. The Teams copy's pseudo-account, which no list of accounts
-/// names, is looked for the same way. A folder that can't be listed is an error, and so is one
+/// names, is looked for the same way, and so are those of the Teams settings kept on this
+/// computer, one per file named as theirs ([`teams_local`]). A folder that can't be listed is an error, and so is one
 /// not there while an account is to have a file (a drive not plugged in, a share not mounted):
 /// taken for one with none, the list was written again empty and its files forgotten for good.
 fn found_again(listed: &[Listed], dir: &Path) -> Result<BTreeMap<String, String>> {
@@ -144,8 +148,20 @@ fn found_again(listed: &[Listed], dir: &Path) -> Result<BTreeMap<String, String>
         }
         files.push((name, e.path().is_file()));
     }
-    let teams = Listed { account: crate::safe_segment(quatrelle_model::pim::teams::TEAMS_ACCOUNT), email: String::new(), online: false };
-    let accounts: Vec<&Listed> = listed.iter().chain(Some(&teams).filter(|t| listed.iter().all(|a| a.account != t.account))).collect();
+    let pseudo = |account: String| Listed { account: crate::safe_segment(&account), email: String::new(), online: false };
+    let mut locals: Vec<String> = files.iter().filter_map(|(n, _)| teams_local(n)).collect();
+    locals.sort();
+    locals.dedup();
+    if locals.len() > LOCALS_MAX {
+        log::warn!("{}: more than {LOCALS_MAX} files of Teams settings; the others not found again", dir.display());
+        locals.truncate(LOCALS_MAX);
+    }
+    let pseudos: Vec<Listed> = std::iter::once(quatrelle_model::pim::teams::TEAMS_ACCOUNT.to_string())
+        .chain(locals)
+        .map(pseudo)
+        .filter(|p| listed.iter().all(|a| a.account != p.account))
+        .collect();
+    let accounts: Vec<&Listed> = listed.iter().chain(&pseudos).collect();
     let stems: Vec<(&str, String)> = accounts.iter().map(|a| (a.account.as_str(), stem_of(Some(&a.email), &a.account))).collect();
     let mut names = BTreeMap::new();
     let mut unsure = 0usize;
@@ -166,6 +182,19 @@ fn found_again(listed: &[Listed], dir: &Path) -> Result<BTreeMap<String, String>
         log::warn!("{unsure} accounts' data files not told apart by their names: not guessed");
     }
     Ok(names)
+}
+
+/// The pseudo-account of a file of Teams settings kept on this computer, by its name alone:
+/// `TeamsLocal-<8 hex digits>.quatrelle`, or ` (2)`… after the digits, in any case.
+fn teams_local(name: &str) -> Option<String> {
+    let prefix = quatrelle_model::pim::teams::TEAMS_LOCAL_PREFIX;
+    let base = Path::new(name).file_stem().and_then(|s| s.to_str()).filter(|_| is_data_file(name))?;
+    let end = prefix.len().checked_add(8)?;
+    let (head, hex, rest) = (base.get(..prefix.len())?, base.get(prefix.len()..end)?, base.get(end..)?);
+    let numbered = rest.is_empty()
+        || rest.strip_prefix(" (").and_then(|r| r.strip_suffix(')')).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    (head.eq_ignore_ascii_case(prefix) && hex.bytes().all(|b| b.is_ascii_hexdigit()) && numbered)
+        .then(|| format!("{prefix}{}", hex.to_ascii_lowercase()))
 }
 
 /// Write the list whole; a failure is said in the log (the next change writes it whole again).

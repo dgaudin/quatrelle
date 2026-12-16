@@ -61,7 +61,7 @@ pub(crate) struct Identity {
 }
 
 impl Identity {
-    fn same(&self, other: &Identity) -> bool {
+    pub(crate) fn same(&self, other: &Identity) -> bool {
         self.tenant_id.eq_ignore_ascii_case(&other.tenant_id) && self.object_id.eq_ignore_ascii_case(&other.object_id)
     }
 }
@@ -199,7 +199,7 @@ pub(crate) struct Copy {
 }
 
 /// The first 32 hex digits of the SHA-256 of `bytes`.
-fn hash32(bytes: &[u8]) -> String {
+pub(crate) fn hash32(bytes: &[u8]) -> String {
     let mut out = hex(&Sha256::digest(bytes));
     out.truncate(32);
     out
@@ -416,6 +416,18 @@ impl Copy {
             .collect()
     }
 
+    /// The hashes ([`chat_hash`]) of the chats the copy keeps, by their records' names alone
+    /// (one damaged among them too), [`quatrelle_model::pim::teams::MAX_CHATS`] at most.
+    pub(crate) fn hashes(&self) -> std::collections::HashSet<String> {
+        let names = self.store.account_files(TEAMS_ACCOUNT, "chats").unwrap_or_default();
+        names
+            .iter()
+            .filter_map(|n| n.strip_suffix(".json").filter(|h| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))))
+            .take(quatrelle_model::pim::teams::MAX_CHATS)
+            .map(str::to_string)
+            .collect()
+    }
+
     /// The chats in the copy whose hash ([`chat_hash`]) isn't among `listed`: those the server's
     /// list no longer has. At most [`quatrelle_model::pim::teams::MAX_CHATS`] are looked at.
     pub(crate) fn absent(&self, listed: &std::collections::HashSet<String>) -> Vec<ChatRecord> {
@@ -445,12 +457,18 @@ impl Copy {
 
     /// The copy in `store` deleted, open or not (signing out before anything was
     /// read): the data file, then every copy of it the store set aside as damaged, whichever
-    /// name the file had then. A copy set aside for the user (`.old`) stays.
+    /// name the file had then, and the settings kept on this computer for whose it was
+    /// (`local.rs`). A copy set aside for the user (`.old`) stays.
     pub(crate) fn delete_in(store: &Store) -> Result<()> {
+        let whose = store
+            .account_file_within(TEAMS_ACCOUNT, "identity.json", MAX_IDENTITY)
+            .ok()
+            .flatten()
+            .and_then(|b| serde_json::from_slice::<Identity>(&b).ok());
         let beside = store.data_file(TEAMS_ACCOUNT).map(|f| f.with_extension(format!("{DATA_FILE_EXTENSION}.damaged")));
         store.delete_account(TEAMS_ACCOUNT)?;
-        let mut failed = None;
-        for d in beside.into_iter().chain(damaged_copies(store)) {
+        let mut failed = whose.and_then(|who| super::local::Local::delete(store, &who).err());
+        for d in beside.into_iter().chain(damaged_copies(store, TEAMS_ACCOUNT)) {
             match std::fs::remove_file(&d) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => failed = Some(StoreError::Io { path: d.display().to_string(), source: e }),
                 _ => {}
@@ -496,16 +514,16 @@ fn set_aside_name(name: &str) -> bool {
 /// The most entries looked at in the folder of the data files.
 const MAX_DIR_ENTRIES: usize = 10_000;
 
-/// The copies of the Teams file set aside as damaged in the folder of the data files: the file
-/// is `Teams.quatrelle`, or `Teams (2).quatrelle`… when that name was taken, and a damaged one
-/// gets `.damaged` after its name. One whose data file is still there isn't the copy's (the copy's
-/// own is deleted by now): it's of an account that has that name.
-fn damaged_copies(store: &Store) -> Vec<PathBuf> {
+/// The copies of a file of Teams set aside as damaged in the folder of the data files: the file
+/// is `<stem>.quatrelle` (`Teams`, the copy's), or `<stem> (2).quatrelle`… when that name was
+/// taken, and a damaged one gets `.damaged` after its name. One whose data file is still there
+/// isn't the file's (its own is deleted by now): it's of an account that has that name.
+pub(super) fn damaged_copies(store: &Store, stem: &str) -> Vec<PathBuf> {
     let Some(dir) = store.data_files_dir() else { return Vec::new() };
     let Ok(entries) = std::fs::read_dir(&dir) else { return Vec::new() };
     let tail = format!(".{DATA_FILE_EXTENSION}.damaged");
-    let numbered = |stem: &str| {
-        stem.strip_prefix(TEAMS_ACCOUNT).is_some_and(|n| {
+    let numbered = |name: &str| {
+        name.strip_prefix(stem).is_some_and(|n| {
             n.is_empty()
                 || n.strip_prefix(" (")
                     .and_then(|n| n.strip_suffix(')'))

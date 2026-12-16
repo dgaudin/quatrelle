@@ -228,6 +228,41 @@ pub struct SetReminder {
     pub at: i64,
 }
 
+/// A Teams conversation's settings that Graph doesn't keep, kept on this computer only: in a
+/// file of their own beside the copy, one per Teams identity.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocalChat {
+    /// The conversation's id.
+    pub chat: String,
+    pub favorite: bool,
+    pub archived: bool,
+    pub level: NotifyLevel,
+    /// Seconds since 1970; 0 when not muted.
+    pub muted_until: i64,
+    /// Its messages' reminders, one per message.
+    pub reminders: Vec<SetReminder>,
+}
+
+impl LocalChat {
+    /// Nothing set: no record is kept for it.
+    pub fn is_plain(&self) -> bool {
+        !self.favorite && !self.archived && self.level == NotifyLevel::Default && self.muted_until == 0 && self.reminders.is_empty()
+    }
+}
+
+/// The most Teams conversations with settings kept on this computer.
+pub const MAX_LOCAL_CHATS: usize = 5_000;
+/// The most reminders kept on this computer, over every Teams conversation.
+pub const MAX_LOCAL_REMINDERS: usize = 500;
+/// Why a setting kept on this computer was refused ([`super::Event::LocalRefused`]).
+pub const LOCAL_TOO_MANY_CHATS: &str = "Quatrelle keeps its own settings for 5,000 Teams conversations at most";
+pub const LOCAL_TOO_MANY_REMINDERS: &str = "Quatrelle keeps 500 reminders at most";
+pub const LOCAL_NOT_KEPT: &str = "This setting isn't kept on this computer";
+pub const LOCAL_UNWRITTEN: &str = "The setting couldn't be kept on this computer";
+/// Signed out of Teams, or the file couldn't be opened.
+pub const LOCAL_NOT_OPEN: &str = "The settings kept on this computer can't be read now";
+
 /// A pinned message as the list shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinnedMessage {

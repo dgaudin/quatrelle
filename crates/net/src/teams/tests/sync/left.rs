@@ -116,3 +116,28 @@ fn absent_from_two_ended_whole_lists_is_left() {
     hourly(&mut r);
     assert_eq!(removed(&r, from), [OTHER]);
 }
+
+/// The settings kept on this computer follow the whole list (`local.rs`): a chat left keeps them
+/// (it stays in the copy, read-only); one in neither the list nor the copy loses them.
+#[test]
+fn the_settings_kept_here_follow_the_whole_list() {
+    use quatrelle_model::pim::teams::ChatSetting;
+    const GONE: &str = "19:e5f6@thread.v2";
+    let mut r = run(teams_with(vec![chat(CHAT, T0, 2), chat(OTHER, T0 + MINUTE, 2)]));
+    r.turns(Duration::from_secs(20));
+    for c in [CHAT, OTHER] {
+        r.w.job(Job::Local { chat: c.into(), setting: ChatSetting::Favorite(true) });
+    }
+    // Kept by an earlier run for a chat the copy no longer has.
+    r.w.local.file.as_mut().unwrap().set(GONE, &ChatSetting::Archived(true)).unwrap();
+    r.fake(|t| t.chats.retain(|c| c.id != OTHER));
+    let from = r.events().len();
+    hourly(&mut r);
+    hourly(&mut r);
+    assert!(r.row(OTHER).left);
+    let held: Vec<String> = r.w.local.file.as_ref().unwrap().all().into_iter().map(|c| c.chat).collect();
+    assert_eq!(held, [CHAT, OTHER]);
+    let said = r.events().into_iter().skip(from).find_map(|e| if let model::Event::LocalSettings { chats } = e { Some(chats) } else { None });
+    let said: Vec<String> = said.expect("said once forgotten").into_iter().map(|c| c.chat).collect();
+    assert_eq!(said, [CHAT, OTHER]);
+}

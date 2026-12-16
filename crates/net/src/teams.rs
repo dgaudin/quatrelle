@@ -12,6 +12,8 @@
 //!   apart, the teams and channels (`--channels`), read only.
 //! * `store`: the local copy of the chats (`Teams.quatrelle`), bound to the identity it was made
 //!   for, its messages in pages.
+//! * `local`: the settings Graph doesn't keep (a favourite, the notifications, a mute, archived,
+//!   reminders), kept on this computer only, in a file of their own for each identity.
 //! * `limits`: the limiter (Microsoft's per-second limits), the approved cadences and the
 //!   slow-down after a 429.
 //! * `worker`: the Teams worker, the one thread that talks to Teams: sign-in, the tokens (the
@@ -37,6 +39,7 @@ pub mod check;
 pub(crate) mod files;
 pub mod graph;
 pub(crate) mod limits;
+pub(crate) mod local;
 pub(crate) mod meetings;
 pub(crate) mod outbox;
 pub(crate) mod people;
@@ -48,6 +51,8 @@ pub(crate) mod worker;
 
 pub use check::{ChannelCheck, CheckOptions, run_channel_check, run_check};
 pub use graph::{Me, Page, Range, Stats, TeamsClient, chat_of, member_of, message_of, presence_of};
+#[doc(hidden)]
+pub use local::fuzz_teams_local;
 #[doc(hidden)]
 pub use search::fuzz_teams_index;
 #[doc(hidden)]

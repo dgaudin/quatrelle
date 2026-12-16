@@ -590,6 +590,9 @@ impl Session {
             teams::Event::SettingDone { chat, setting, outcome } => self.teams_setting_done(&chat, &setting, outcome),
             teams::Event::RemovalDone { chat, what, outcome } => self.teams_removal_done(&chat, what, outcome),
             teams::Event::Pinned { chat, messages } => self.teams_pinned(chat, messages),
+            // For now said in the log only: the conversations' rows take them in a later step.
+            teams::Event::LocalSettings { chats } => log::info!("teams: settings kept on this computer for {} conversations", chats.len()),
+            teams::Event::LocalRefused { .. } => log::info!("teams: a setting kept on this computer was refused"),
         }
     }
 

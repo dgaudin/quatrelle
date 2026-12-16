@@ -334,6 +334,7 @@ fn left_behind(w: &mut Worker) {
     let Some((hashes, before)) = w.sync.pass.as_mut().map(|p| (std::mem::take(&mut p.hashes), std::mem::take(&mut p.lacked))) else {
         return;
     };
+    crate::teams::local::forget(w, &hashes);
     let gone: Vec<ChatRecord> = match &w.copy {
         Some(c) => c.absent(&hashes).into_iter().filter(|r| !r.chat.left).collect(),
         None => return,
