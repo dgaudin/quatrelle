@@ -236,6 +236,18 @@ fn push_token_refused_is_sign_in() {
     assert!(server.push_tokens().is_empty());
 }
 
+/// Probe (an organization's sign-in): a 401 on the token's request alone, as a proxy in front of
+/// Client Push may answer, doesn't mark the account's token as turned down.
+#[test]
+fn push_token_refused_leaves_the_organization_token_alone() {
+    let server = pushing(FakePush { pre_auth_status: 401, ..FakePush::default() });
+    server.data.lock().unwrap().bearer = Some("oidc-access-1".into());
+    let refused = Arc::new(AtomicBool::new(false));
+    let n = Nextcloud::on(&server.base).with_token(Secret("oidc-access-1".into()), LOGIN, i64::MAX, Arc::clone(&refused));
+    assert_eq!(n.push_token(&fake_endpoints(&server)), Err(NextcloudError::SignIn));
+    assert!(!refused.load(Ordering::SeqCst), "the account's token taken for turned down");
+}
+
 #[test]
 fn push_token_answer_too_long_or_blank_is_refused() {
     for body in ["t".repeat(5 << 10), String::new(), "  \r\n".into(), "a b".into(), "a\u{7}b".into(), "tok\u{0}".into()] {

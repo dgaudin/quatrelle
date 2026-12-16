@@ -36,13 +36,15 @@ fn pushing(push: FakePush) -> Harness {
     pushing_with(push, Store::memory())
 }
 
-/// The worker with its channel open, and what it read when it was told so: nothing left to hear.
+/// The worker with its channel open, and what it read when it was told so: nothing left to hear,
+/// and a second gone by since that reading (a signal is read within [`GATHER_IN`]).
 fn connected(push: FakePush) -> Harness {
     let mut h = pushing(push);
     h.settle();
     h.hear_until(|e| told(e, PushState::Connected));
     h.settle();
     h.take();
+    advance_by(&h, GATHER);
     h
 }
 
@@ -257,7 +259,8 @@ fn push_refused_address_is_logged_without_it() {
     assert_eq!(h.server().push_sockets(), 0);
 }
 
-/// Review focus 3: offline, nothing is tried; back online, and back from sleep, a new channel.
+/// Review focus 3: offline, nothing is tried; back online, and back from sleep, a new channel
+/// (once the one stopped has ended).
 #[test]
 fn push_after_sleep_or_offline_reconnects() {
     let mut h = connected(FakePush::default());
@@ -270,7 +273,7 @@ fn push_after_sleep_or_offline_reconnects() {
     assert!(h.w.push.run.is_none());
     assert_eq!(h.server().push_sockets(), sockets, "nothing tried offline");
     assert!(h.w.hear(Msg::Offline(false)));
-    h.w.work();
+    h.settle();
     h.hear_until(|e| told(e, PushState::Connected));
     assert_eq!(h.server().push_sockets(), sockets + 1);
     // The computer slept an hour: the old channel is stopped, a new one opens at once.
@@ -280,6 +283,7 @@ fn push_after_sleep_or_offline_reconnects() {
     h.advance(1);
     h.w.work();
     assert!(stop.load(Ordering::SeqCst), "the old channel is stopped");
+    h.settle();
     hear_while(&mut h, |w| w.push.generation > generation + 1 && w.push.connected_at.is_some());
     assert_eq!(h.server().push_sockets(), sockets + 2);
 }
@@ -297,23 +301,11 @@ fn push_news_of_an_old_channel_is_ignored() {
     assert!(h.w.push.run.is_some());
 }
 
-/// Review focus 5: a sign-in refused (401 on the token) is the usual "sign in again", and the
-/// token isn't asked again until the account signs in again; a sign-in lost while the channel
-/// holds closes it; an account removed closes it within the second.
+/// Review focus 5: a sign-in lost while the channel holds closes it, and the token isn't asked
+/// while signed out; an account removed closes it within the second. (A token refused alone:
+/// [`push_token_refused_leaves_the_account_signed_in`].)
 #[test]
 fn push_closes_when_the_account_is_signed_out_or_removed() {
-    let mut h = pushing(FakePush { pre_auth_status: 401, ..FakePush::default() });
-    h.settle();
-    h.hear_until(|e| matches!(e, Event::Status { status: Status::SignInAgain, .. }));
-    h.pass_time(3_000);
-    h.settle();
-    assert!(!h.take().iter().any(|e| told(e, PushState::Connected)));
-    assert_eq!(pre_auths(&h), 1, "the token isn't asked again");
-    let base = h.server().base.clone();
-    h.job(Job::Start { account: ACCOUNT.into(), base, user: "ana".into() });
-    h.settle();
-    assert_eq!(pre_auths(&h), 2, "asked again once the account is started again");
-
     let mut h = connected(FakePush::default());
     h.server().data.lock().unwrap().revoked = true;
     h.advance(31);
@@ -397,6 +389,7 @@ fn push_message_text_never_reaches_an_event() {
     h.settle();
     hear_while(&mut h, |w| w.push.connected_at.is_some());
     h.settle();
+    advance_by(&h, GATHER);
     let reads = readings(&h);
     say(&h, "custom {\"x\":\"MARK-7Q\"}");
     say(&h, "notify_notification");
@@ -410,4 +403,118 @@ fn push_message_text_never_reaches_an_event() {
     let events = h.take();
     assert!(events.iter().any(|e| told(e, PushState::Connected)), "{events:?}");
     assert!(!events.iter().any(|e| format!("{e:?}").contains("MARK-7Q")), "{events:?}");
+}
+
+/// Probe (the pace, whatever holds the notifications back): the notifications app missing, or
+/// the notifications put off by the server, ten signals 100 ms apart list the conversations once
+/// in the second, and the next listing comes a second after it.
+#[test]
+fn push_signals_list_at_most_once_a_second_while_the_notifications_wait() {
+    for missing in [true, false] {
+        let mut h = pushing(FakePush::default());
+        if missing {
+            h.server().set_notifications_app(false);
+        } else {
+            h.server().set_notes_busy(Some(60));
+        }
+        h.settle();
+        h.hear_until(|e| told(e, PushState::Connected));
+        h.settle();
+        let lists = listings(&h);
+        for _ in 0..10 {
+            say(&h, "notify_notification");
+            burst_heard(&mut h);
+            h.w.work();
+            advance_by(&h, GATHER / 10);
+        }
+        assert_eq!(listings(&h), lists + 1, "one listing in the second (app missing: {missing})");
+        advance_by(&h, GATHER_IN);
+        h.w.work();
+        assert_eq!(listings(&h), lists + 2, "the next, a second after it (app missing: {missing})");
+    }
+}
+
+/// Probe (back from sleep): the channel that slept is stopped at once and said to be
+/// reconnecting, never connected, until the new one signs in.
+#[test]
+fn push_back_from_sleep_says_reconnecting_until_signed_in_again() {
+    let mut h = connected(FakePush::default());
+    h.clock.sleep(3_600);
+    h.advance(1);
+    h.w.work();
+    assert_eq!(h.w.push.told, Some(PushState::Reconnecting), "the screen still says connected");
+    assert!(h.take().iter().any(|e| told(e, PushState::Reconnecting)));
+    h.settle();
+    h.hear_until(|e| told(e, PushState::Connected));
+}
+
+/// Probe (a token refused, 401 on its request alone, as a proxy in front of Client Push may
+/// answer): the account isn't signed out, the notifications are read every 10 seconds, and the
+/// token is asked again after the hour, or once the account is started again.
+#[test]
+fn push_token_refused_leaves_the_account_signed_in() {
+    let mut h = pushing(FakePush { pre_auth_status: 401, ..FakePush::default() });
+    h.settle();
+    let events = h.take();
+    assert!(!events.iter().any(|e| matches!(e, Event::Status { status: Status::SignInAgain, .. })), "{events:?}");
+    assert!(events.iter().any(|e| told(e, PushState::NotOffered)), "{events:?}");
+    for _ in 0..3 {
+        let reads = readings(&h);
+        h.advance(10);
+        h.w.work();
+        assert_eq!(readings(&h), reads + 1, "read every 10 s");
+    }
+    h.pass_time(3_560);
+    assert_eq!(pre_auths(&h), 1, "not asked again within the hour");
+    h.advance(10);
+    h.settle();
+    assert_eq!(pre_auths(&h), 2, "asked again after the hour");
+    let base = h.server().base.clone();
+    h.job(Job::Start { account: ACCOUNT.into(), base, user: "ana".into() });
+    h.settle();
+    assert_eq!(pre_auths(&h), 3, "asked again once the account is started again");
+}
+
+/// Probe (the network comes and goes): the next channel waits as after any loss, 30 seconds,
+/// then twice as long once the one cut was still opening; never at once on the network's return.
+#[test]
+fn push_network_back_waits_as_after_any_loss() {
+    let mut h = connected(FakePush::default());
+    for wait in [30, 60] {
+        assert!(h.w.hear(Msg::Offline(true)));
+        assert!(h.w.hear(Msg::Offline(false)));
+        h.settle();
+        assert!(h.w.push.run.is_none(), "opened again at once");
+        h.advance(wait - 1);
+        h.settle();
+        assert!(h.w.push.run.is_none(), "opened before {wait} s");
+        h.advance(1);
+        h.w.work();
+        assert!(h.w.push.run.is_some(), "not opened after {wait} s");
+    }
+}
+
+/// Probe (one opening at a time): an opening that waits on its server is stopped by the
+/// computer's sleep, then by the network going and coming back; no other channel opens while it
+/// lives, and the next opens once it has ended.
+#[test]
+fn push_opens_one_channel_at_a_time() {
+    let mut h = pushing(FakePush { mute: true, ..FakePush::default() });
+    // Its reads wait a second each: a stop is seen that late.
+    (h.w.d.timing.push_slice, h.w.d.timing.push_open) = (Duration::from_secs(1), Duration::from_secs(10));
+    h.w.work();
+    wait_for(h.server(), |s| s.push_sockets() == 1);
+    h.clock.sleep(3_600);
+    h.advance(1);
+    h.w.work();
+    assert!(h.w.push.run.is_none(), "another opened while the first lived (sleep)");
+    assert!(h.w.hear(Msg::Offline(true)));
+    assert!(h.w.hear(Msg::Offline(false)));
+    h.w.work();
+    assert!(h.w.push.run.is_none(), "another opened while the first lived (network)");
+    wait_for(h.server(), |s| s.push_ended() == 1);
+    h.hear_all(Duration::from_millis(100));
+    h.w.work();
+    assert!(h.w.push.run.is_some(), "the next didn't open");
+    wait_for(h.server(), |s| s.push_sockets() == 2);
 }

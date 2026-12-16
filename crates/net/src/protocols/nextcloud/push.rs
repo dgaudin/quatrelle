@@ -24,8 +24,8 @@ pub(crate) use channel::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
 
 /// The longest answer to the token's request read: the token is a word of a few dozen bytes.
 const MAX_PUSH_TOKEN: usize = 4096;
-/// The token's request, as the log names it.
-const PUSH_TOKEN: &str = "push token";
+/// The token's request, as the log names it (and `answered` knows it).
+pub(super) const PUSH_TOKEN: &str = "push token";
 
 /// Where Client Push listens (`websocket`) and where its token is asked for (`pre_auth`), as the
 /// server announced them.
@@ -153,8 +153,10 @@ impl Nextcloud {
 
     /// A new token for Client Push's channel (`POST pre_auth`, signed in as every request of the
     /// account is): one for each connection. Asked only of the account's own server, following
-    /// no redirect; 401 is [`NextcloudError::SignIn`]. The answer is the token alone, as text:
-    /// once trimmed, one word of at most 1024 bytes, or it is refused.
+    /// no redirect; 401 is [`NextcloudError::SignIn`], though it never marks an organization's
+    /// token as turned down (a proxy in front of Client Push may answer it, not the account's
+    /// server). The answer is the token alone, as text: once trimmed, one word of at most 1024
+    /// bytes, or it is refused.
     pub fn push_token(&self, at: &PushEndpoints) -> Result<Secret, NextcloudError> {
         self.push_token_in(at, WITHIN)
     }

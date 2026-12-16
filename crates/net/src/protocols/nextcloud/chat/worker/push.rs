@@ -5,20 +5,26 @@
 //! generation so that what an old channel says once another took its place is ignored.
 //!
 //! * `notify_notification` makes the notifications and the list read within [`GATHER_IN`], a burst
-//!   once, and at most one such reading every [`GATHER`]; while the channel holds, the
-//!   notifications are read only every [`Timing::notes_pushed`] otherwise (the safety net).
+//!   once. Every reading the channel brings forward (its signals, its sign-in, its loss) comes at
+//!   least [`GATHER`] after the last one it brought, whatever holds the notifications themselves
+//!   back (their app missing, the server busy). While the channel holds, the notifications are
+//!   read only every [`Timing::notes_pushed`] otherwise (the safety net).
 //! * `notify_file` is told ([`Event::FilesChanged`]) at most once every [`GATHER`], a change that
 //!   comes sooner told when the second is over.
-//! * A channel lost makes the notifications read at once and every 10 seconds again; the next
-//!   channel waits 30 seconds, twice as long after each one that didn't hold five minutes, up to
-//!   five minutes. A server that doesn't offer it is asked again after an hour, a token refused
-//!   (401) is the account's sign-in to make again, and asked again after an hour or once the
-//!   account is started again.
-//! * Offline, signed out or stopped, the channel is closed; back from sleep, a new one opens at once.
+//! * A channel lost, by the server or the network, makes the notifications read at once and every
+//!   10 seconds again; the next channel waits 30 seconds, twice as long after each one that didn't
+//!   hold five minutes, up to five minutes. A server that doesn't offer it, or that refuses its
+//!   token (401 to that request alone: the account's own requests say whether its sign-in
+//!   holds), is asked again after an hour or once the account is started again; capabilities
+//!   refused (401) are the account's sign-in to make again.
+//! * One channel at a time: a stopped one that may still be opening (a request under way) has
+//!   ended before the next opens.
+//! * Offline, signed out or stopped, the channel is closed and no longer said to be connected;
+//!   back from sleep too, and a new one opens at once.
 //! * What the engine is told is where it stands ([`Event::Push`]), when it changes. The log says why
 //!   it isn't used, never an address or a token: the channel's news carry neither.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_model::pim::talk::PushState;
 
@@ -45,12 +51,14 @@ pub(crate) struct Pushing {
     pub(super) delay: Duration,
     /// When the channel running signed in.
     pub(super) connected_at: Option<Duration>,
-    /// When the notifications were last made to be read by a wake.
-    pub(super) notes_read: Duration,
+    /// When the last reading the channel brought forward was set for.
+    pub(super) read_at: Option<Duration>,
     /// The soonest the files' change is told again.
     pub(super) files_next: Duration,
     /// The files changed since they were last told.
     pub(super) files_waiting: bool,
+    /// A stopped channel's end, raised by its thread: none other opens before.
+    pub(super) ending: Option<Arc<AtomicBool>>,
 }
 
 impl Drop for Pushing {
@@ -76,7 +84,7 @@ impl Worker {
         if self.push.files_waiting && now >= self.push.files_next {
             self.files_changed(now);
         }
-        if self.push.run.is_none() && now >= self.push.due {
+        if self.push.run.is_none() && !self.push_ending() && now >= self.push.due {
             self.push_open(now);
         }
     }
@@ -112,7 +120,7 @@ impl Worker {
                 self.push.connected_at = Some(now);
                 self.push_tell(PushState::Connected);
                 // What came before it listened is read now; then every five minutes.
-                self.notes.hurry(now);
+                self.push_read(now, Duration::ZERO, false);
             }
             PushNews::Wake => self.woken(now),
             PushNews::Ended(end) => self.push_ended(end, now),
@@ -123,15 +131,7 @@ impl Worker {
     fn woken(&mut self, now: Duration) {
         let Some(flags) = self.push.run.as_ref().map(|r| Arc::clone(&r.flags)) else { return };
         if flags.notes.swap(false, Ordering::AcqRel) {
-            let at = (now + GATHER_IN).max(self.push.notes_read + GATHER);
-            // A reading already due by then reads this change too, and one the server put off
-            // stays put off.
-            let due = self.notes.due;
-            self.notes.hurry(at);
-            if self.notes.due < due {
-                self.push.notes_read = at;
-            }
-            self.list_due = self.list_due.min(at);
+            self.push_read(now, GATHER_IN, true);
         }
         if flags.files.swap(false, Ordering::AcqRel) {
             if now >= self.push.files_next {
@@ -139,6 +139,23 @@ impl Worker {
             } else {
                 self.push.files_waiting = true;
             }
+        }
+    }
+
+    /// The notifications, and with `list` the conversations, read by `now + lead`, though never
+    /// sooner than [`GATHER`] after the last reading the channel brought forward: the pace holds
+    /// whether or not the notifications themselves can be read sooner (their app missing, the
+    /// server busy). A reading already due by then reads this change too, and one the server put
+    /// off stays put off.
+    fn push_read(&mut self, now: Duration, lead: Duration, list: bool) {
+        let at = self.push.read_at.map_or(now + lead, |last| (now + lead).max(last + GATHER));
+        let before = (self.notes.due, self.list_due);
+        self.notes.hurry(at);
+        if list {
+            self.list_due = self.list_due.min(at);
+        }
+        if (self.notes.due, self.list_due) != before {
+            self.push.read_at = Some(at);
         }
     }
 
@@ -160,6 +177,11 @@ impl Worker {
                 self.push_tell(PushState::NotOffered);
                 self.push.due = now + t.push_offer_again;
             }
+            PushEnd::Denied => {
+                log::info!("{}: talk: client push isn't used for now: its token was refused (401)", self.account);
+                self.push_tell(PushState::NotOffered);
+                self.push.due = now + t.push_offer_again;
+            }
             PushEnd::SignIn => {
                 self.trouble(&NextcloudError::SignIn);
                 // Not asked again before the hour, unless the account is started again.
@@ -170,21 +192,29 @@ impl Worker {
                     log::warn!("{}: talk: client push's channel failed unexpectedly", self.account);
                 }
                 if held.is_some() {
-                    self.notes.hurry(now);
+                    self.push_read(now, Duration::ZERO, false);
                 }
-                self.push.delay = if held.is_some_and(|h| h >= t.notes_pushed) || self.push.delay.is_zero() {
-                    t.back_off
-                } else {
-                    self.push.delay.saturating_mul(2).min(t.back_off_max)
-                };
-                self.push.due = now + self.push.delay;
+                self.push_wait(held, now);
                 self.push_tell(PushState::Reconnecting);
             }
         }
     }
 
-    /// Stop the channel, if one runs: what it says from now on is ignored. One that held leaves the
-    /// notifications to be read at once, as they were before it.
+    /// The next channel's wait, the last one lost (after holding for `held`, if it signed in):
+    /// 30 seconds, twice as long after each one that didn't hold five minutes, up to five minutes.
+    fn push_wait(&mut self, held: Option<Duration>, now: Duration) {
+        let t = self.d.timing;
+        self.push.delay = if held.is_some_and(|h| h >= t.notes_pushed) || self.push.delay.is_zero() {
+            t.back_off
+        } else {
+            self.push.delay.saturating_mul(2).min(t.back_off_max)
+        };
+        self.push.due = now + self.push.delay;
+    }
+
+    /// Stop the channel, if one runs: what it says from now on is ignored, and no other opens
+    /// before its thread has ended (it may be in a request that has yet to end). One that held
+    /// leaves the notifications to be read at once, as they were before it.
     pub(crate) fn push_stop(&mut self) {
         if self.push.connected_at.take().is_some() {
             let now = self.now();
@@ -192,12 +222,24 @@ impl Worker {
         }
         if let Some(run) = self.push.run.take() {
             run.stop.store(true, Ordering::Release);
+            self.push.ending = Some(run.done);
         }
         self.push.generation = self.push.generation.wrapping_add(1);
     }
 
-    /// Offline or signed out: the channel is stopped, and no longer said to be connected.
+    /// A stopped channel's thread hasn't ended yet. Its last news, ignored, wakes the loop.
+    fn push_ending(&self) -> bool {
+        self.push.ending.as_ref().is_some_and(|done| !done.load(Ordering::Acquire))
+    }
+
+    /// Offline, signed out or back from sleep: the channel is stopped, and no longer said to be
+    /// connected. One that ran (signed in or opening) is lost: the next waits as after any loss.
     pub(super) fn push_lost_for_now(&mut self) {
+        if self.push.run.is_some() {
+            let now = self.now();
+            let held = self.push.connected_at.map(|at| now.saturating_sub(at));
+            self.push_wait(held, now);
+        }
         self.push_stop();
         if self.push.told == Some(PushState::Connected) {
             self.push_tell(PushState::Reconnecting);
@@ -217,7 +259,8 @@ impl Worker {
 
     /// When the loop looks at the channel next, if it has to.
     pub(super) fn push_due(&self) -> Option<Duration> {
-        let open = (self.push.run.is_none() && !self.offline).then_some(self.push.due);
+        // A stopped channel that hasn't ended wakes the loop when it does.
+        let open = (self.push.run.is_none() && !self.offline && !self.push_ending()).then_some(self.push.due);
         let files = self.push.files_waiting.then_some(self.push.files_next);
         match (open, files) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -232,9 +275,10 @@ impl Worker {
         }
     }
 
-    /// A channel is opening: it hasn't said yet whether it holds (tests wait for it).
+    /// A channel is opening, and hasn't said yet whether it holds, or a stopped one hasn't ended:
+    /// news are to come (tests wait for them).
     #[cfg(test)]
     pub(crate) fn push_opening(&self) -> bool {
-        self.push.run.is_some() && self.push.connected_at.is_none()
+        (self.push.run.is_some() && self.push.connected_at.is_none()) || self.push_ending()
     }
 }

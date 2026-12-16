@@ -54,7 +54,10 @@ pub(crate) enum PushEnd {
     NotOffered(Option<PushRefused>),
     /// The token wasn't given, or the channel refused it.
     Refused,
-    /// The account must sign in again.
+    /// The token's request alone was turned down (401), as a proxy in front of Client Push may
+    /// answer: the account's own requests say whether its sign-in holds.
+    Denied,
+    /// The account must sign in again (its capabilities were refused, 401).
     SignIn,
     /// The connection failed, was closed, or said what isn't read.
     Lost,
@@ -88,9 +91,11 @@ pub(crate) struct PushFlags {
 
 /// A channel's thread, as the worker holds it.
 pub(crate) struct PushRun {
-    /// Raised, the channel closes within two slices.
+    /// Raised, the channel closes within two slices, or once the request under way has ended.
     pub(crate) stop: Arc<AtomicBool>,
     pub(crate) flags: Arc<PushFlags>,
+    /// Raised by the thread as it ends, before its last news: until then it may still be opening.
+    pub(crate) done: Arc<AtomicBool>,
 }
 
 /// Starts the thread: offer → token → dial → auth → read. `now` is the worker's clock (silence);
@@ -101,11 +106,14 @@ pub(crate) fn spawn_channel(
     now: Box<dyn Fn() -> Duration + Send>,
     tell: Box<dyn Fn(PushNews) -> bool + Send>,
 ) -> io::Result<PushRun> {
-    let run = PushRun { stop: Arc::new(AtomicBool::new(false)), flags: Arc::new(PushFlags::default()) };
-    let (stop, flags) = (Arc::clone(&run.stop), Arc::clone(&run.flags));
+    let run = PushRun { stop: Arc::new(AtomicBool::new(false)), flags: Arc::new(PushFlags::default()), done: Arc::new(AtomicBool::new(false)) };
+    let (stop, flags, done) = (Arc::clone(&run.stop), Arc::clone(&run.flags), Arc::clone(&run.done));
     std::thread::Builder::new().name("talk-push".into()).spawn(move || {
         let channel = Channel { n: &n, limits: &limits, now: &*now, tell: &*tell, stop: &stop, flags: &flags };
-        let end = match fenced(|| channel.run()) {
+        let end = fenced(|| channel.run());
+        // Ended before it says so: the worker that hears it may open the next channel.
+        done.store(true, Ordering::Release);
+        let end = match end {
             Some(Some(end)) => end,
             // Nobody listens any more.
             Some(None) => return,
@@ -225,7 +233,7 @@ impl Channel<'_> {
         self.going_on(until)?;
         let token = match self.n.push_token_in(&at, left()) {
             Ok(token) => token,
-            Err(NextcloudError::SignIn) => return Err(PushEnd::SignIn),
+            Err(NextcloudError::SignIn) => return Err(PushEnd::Denied),
             Err(_) => return Err(PushEnd::Refused),
         };
         self.going_on(until)?;

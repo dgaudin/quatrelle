@@ -339,9 +339,10 @@ fn push_token_never_reaches_the_log() {
     o.run.stop.store(true, Ordering::SeqCst);
     assert_eq!(o.next(), PushNews::Ended(PushEnd::Stopped));
 
+    // The capabilities are read without a sign-in: the token's request alone is refused.
     server.data.lock().unwrap().revoked = true;
     let o = open(&server);
-    assert_eq!(o.next(), PushNews::Ended(PushEnd::SignIn));
+    assert_eq!(o.next(), PushNews::Ended(PushEnd::Denied));
 
     let tokens = server.push_tokens();
     assert_eq!(tokens.len(), 1);

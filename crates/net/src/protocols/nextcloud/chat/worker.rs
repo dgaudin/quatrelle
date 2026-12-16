@@ -462,8 +462,9 @@ impl Worker {
             (self.list_due, self.blocked_until, self.delay, self.poll_next, self.poll) = (now, Duration::ZERO, Duration::ZERO, now, None);
             // The heartbeat goes at once too, whatever the last one was.
             (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
-            // The channel slept too: a new one, at once.
-            self.push_stop();
+            // The channel slept too: stopped, no longer said to be connected, and a new one at
+            // once (once the one stopped has ended).
+            self.push_lost_for_now();
             (self.push.due, self.push.delay) = (now, Duration::ZERO);
         }
         self.last_unix = unix;
@@ -501,8 +502,8 @@ impl Worker {
             let now = self.now();
             (self.list_due, self.blocked_until, self.delay, self.poll_next) = (now, Duration::ZERO, Duration::ZERO, now);
             (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
+            // Client Push's next channel keeps the wait its loss set (`push_lost_for_now`).
             self.status = None;
-            self.push.due = now;
         }
     }
 

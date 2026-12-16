@@ -496,8 +496,11 @@ impl Nextcloud {
         let level = if r.status == 404 && what == POLL { log::Level::Debug } else { log::Level::Info };
         log::log!(level, "nextcloud: {what} at {origin}{way}: HTTP {}", r.status);
         if r.status == 401 {
-            // A token turned down while it was good is raised; one that had just expired is not.
+            // A token turned down while it was good is raised; one that had just expired is not,
+            // nor one Client Push's token request was refused with: that answer may be a proxy's
+            // in front of it, and the account's own requests judge its sign-in.
             if let (true, Some(Sign::Token { expires_at, refused, .. })) = (bearer, self.auth.as_ref())
+                && what != push::PUSH_TOKEN
                 && crate::oauth::now_unix() < *expires_at
             {
                 refused.store(true, Ordering::Relaxed);
