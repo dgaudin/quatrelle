@@ -25,6 +25,9 @@
 //!   to 300 seconds, longer if the server's `Retry-After` is, and nothing is asked before it ends.
 //!   A clock that jumped (the computer slept) lists again at once, and a message is announced once
 //!   whichever way it came.
+//! * Client Push (Nextcloud's notify_push), when the server offers it, says at once that the
+//!   notifications or the files changed (`worker/push.rs`): the notifications and the list are read
+//!   within the second, and only every [`Timing::notes_pushed`] otherwise while it holds.
 //! * The log says counts and statuses, never a name, a text or a token.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,9 +47,14 @@ use super::outbox::OutRecord;
 use super::rooms::Watch;
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
+use crate::nextcloud::PushNews;
 use crate::worker::connect::fenced;
+use push::Pushing;
 
 mod listing;
+mod push;
+#[cfg(test)]
+mod push_tests;
 
 /// The rooms of the copy whose last page is told at the start, the most recently active first.
 const START_ROOMS: usize = 10;
@@ -110,6 +118,15 @@ pub(crate) struct Timing {
     pub(crate) beat: Duration,
     /// Between two readings of the notifications.
     pub(crate) notes: Duration,
+    /// Between two readings of the notifications while Client Push holds: the safety net.
+    pub(crate) notes_pushed: Duration,
+    /// Client Push's channel: the longest its opening takes, the slice each read waits (how soon
+    /// a stop is seen), the silence after which it is opened again, and how long a server that
+    /// doesn't offer it is left before it is asked again.
+    pub(crate) push_open: Duration,
+    pub(crate) push_slice: Duration,
+    pub(crate) push_silence: Duration,
+    pub(crate) push_offer_again: Duration,
     /// The soonest a wait that came back empty is made again.
     pub(crate) poll_gap: Duration,
     /// A turn of the loop that took longer than this by the wall clock: the computer slept.
@@ -129,6 +146,11 @@ impl Default for Timing {
             people: Duration::from_secs(60),
             beat: Duration::from_secs(300),
             notes: Duration::from_secs(10),
+            notes_pushed: Duration::from_secs(300),
+            push_open: Duration::from_secs(20),
+            push_slice: Duration::from_secs(1),
+            push_silence: Duration::from_secs(600),
+            push_offer_again: Duration::from_secs(3_600),
             poll_gap: Duration::from_secs(1),
             sleep_gap: Duration::from_secs(120),
             idle: Duration::from_secs(30),
@@ -165,6 +187,11 @@ pub(crate) enum Msg {
         generation: u64,
         token: String,
         result: Result<Page, NextcloudError>,
+    },
+    /// Client Push's channel said something; `generation` names the channel.
+    Push {
+        generation: u64,
+        news: PushNews,
     },
 }
 
@@ -249,6 +276,8 @@ pub(crate) struct Worker {
     pub(super) watch: Watch,
     /// Messages the server worded for the reader that may read differently later.
     pub(super) unsettled: Vec<super::reading::Unsettled>,
+    /// Client Push's channel.
+    pub(super) push: Pushing,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -303,6 +332,7 @@ impl Worker {
             notes,
             watch: Watch::default(),
             unsettled: Vec::new(),
+            push: Pushing::default(),
         };
         Ok((w, opened))
     }
@@ -414,6 +444,9 @@ impl Worker {
         if !self.blocked() {
             self.start_poll();
         }
+        if !self.blocked() {
+            self.push_turn();
+        }
     }
 
     pub(super) fn blocked(&self) -> bool {
@@ -429,6 +462,9 @@ impl Worker {
             (self.list_due, self.blocked_until, self.delay, self.poll_next, self.poll) = (now, Duration::ZERO, Duration::ZERO, now, None);
             // The heartbeat goes at once too, whatever the last one was.
             (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
+            // The channel slept too: a new one, at once.
+            self.push_stop();
+            (self.push.due, self.push.delay) = (now, Duration::ZERO);
         }
         self.last_unix = unix;
     }
@@ -448,6 +484,9 @@ impl Worker {
         if let Some(settle) = self.settle_due() {
             due = due.min(settle);
         }
+        if let Some(push) = self.push_due() {
+            due = due.min(push);
+        }
         due = due.max(self.blocked_until);
         due.saturating_sub(now).clamp(MIN_WAKE, self.d.timing.idle)
     }
@@ -457,11 +496,13 @@ impl Worker {
         if on {
             self.poll = None;
             self.set_status(Status::Offline);
+            self.push_lost_for_now();
         } else {
             let now = self.now();
             (self.list_due, self.blocked_until, self.delay, self.poll_next) = (now, Duration::ZERO, Duration::ZERO, now);
             (self.watch.own_due, self.watch.beat_due, self.watch.delay) = (now, now, Duration::ZERO);
             self.status = None;
+            self.push.due = now;
         }
     }
 
@@ -498,7 +539,10 @@ impl Worker {
         match e {
             NextcloudError::Busy { retry_after } => return self.back_off(*retry_after),
             NextcloudError::Network(_) => self.set_status(Status::Offline),
-            NextcloudError::SignIn => self.set_status(Status::SignInAgain),
+            NextcloudError::SignIn => {
+                self.set_status(Status::SignInAgain);
+                self.push_lost_for_now();
+            }
             NextcloudError::Refused { status, .. } if *status >= 500 => {}
             other => self.set_status(Status::Failed { why: other.to_string() }),
         }
@@ -514,6 +558,7 @@ impl Worker {
             }),
             None => {
                 self.set_status(Status::SignInAgain);
+                self.push_lost_for_now();
                 self.back_off(None);
                 None
             }
@@ -529,8 +574,10 @@ impl Worker {
                 // Gone on with: ask now.
                 let now = self.now();
                 (self.list_due, self.blocked_until, self.delay) = (now, Duration::ZERO, Duration::ZERO);
+                self.push_started(now);
             }
             Job::Stop { forget, .. } => {
+                self.push_stop();
                 if forget {
                     let _ = Copy::delete_in(&self.d.store, self.copy.account());
                 }
@@ -638,6 +685,12 @@ impl Worker {
             }
             Msg::Polled { generation, token, result } => {
                 if fenced(|| self.polled(generation, &token, result)).is_none() {
+                    self.back_off(None);
+                }
+                true
+            }
+            Msg::Push { generation, news } => {
+                if fenced(|| self.pushed(generation, news)).is_none() {
                     self.back_off(None);
                 }
                 true

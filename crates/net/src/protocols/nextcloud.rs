@@ -36,8 +36,7 @@ pub use chat::{
     predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
-#[allow(unused_imports)]
-pub(crate) use push::{PushEnd, PushFlags, PushLimits, PushNews, PushRun, dial, spawn_channel};
+pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
 pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_frames_of, push_signal_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
@@ -232,13 +231,18 @@ impl Nextcloud {
 
     /// The capabilities' data (`ocs.data`: `version` and `capabilities`), as hostile JSON.
     fn capabilities_data(&self) -> Result<Value, NextcloudError> {
+        self.capabilities_data_in(WITHIN)
+    }
+
+    /// [`capabilities_data`](Self::capabilities_data), answered within `within`.
+    fn capabilities_data_in(&self, within: Duration) -> Result<Value, NextcloudError> {
         // Asked signed in when it is: Talk tells only its users what it offers.
         let mut req = self.ocs_as("GET", "cloud/capabilities", None, None);
         if let Some(authorization) = self.authorization() {
             req = req.header("Authorization", &authorization);
         }
         req.max = MAX_CAPABILITIES;
-        self.answer(&req, "capabilities")
+        self.answer_in(&req, "capabilities", within)
     }
 
     /// Start a sign-in through the browser (Login Flow v2): the page to open and where to poll,
@@ -444,7 +448,12 @@ impl Nextcloud {
 
     /// Send an OCS request and read its data; a refusal is an `Err`.
     fn answer(&self, req: &Request, what: &str) -> Result<Value, NextcloudError> {
-        let r = self.send(req, what)?;
+        self.answer_in(req, what, WITHIN)
+    }
+
+    /// [`answer`](Self::answer) within `within`.
+    fn answer_in(&self, req: &Request, what: &str, within: Duration) -> Result<Value, NextcloudError> {
+        let r = self.send_in(req, what, within)?;
         if !r.ok() {
             return Err(refusal(&r));
         }

@@ -58,7 +58,8 @@ pub struct FakePush {
     /// The tokens a WebSocket was opened with.
     pub used: Vec<String>,
     /// What the WebSocket says once the token is taken, taken from the front as it goes: a test
-    /// adds to it while the channel is open.
+    /// adds to it while the channel is open. A close ends a connection's part: what follows it is
+    /// the next connection's.
     pub script: VecDeque<Said>,
     /// What the WebSockets heard, in order: the name, then the token (`<token>` for one handed
     /// out and not used yet, `<token again>` for one used, anything else as it is).
@@ -71,6 +72,8 @@ pub struct FakePush {
     pub mute: bool,
     /// The WebSocket requests taken.
     pub sockets: usize,
+    /// The WebSockets that ended: the client closed or left, or the fake did.
+    pub ended: usize,
 }
 
 /// The token's path, after the path the server is installed under.
@@ -136,6 +139,11 @@ impl Server {
         self.data.lock().unwrap().push.sockets
     }
 
+    /// How many of Client Push's WebSockets ended ([`FakePush::ended`]).
+    pub fn push_ended(&self) -> usize {
+        self.data.lock().unwrap().push.ended
+    }
+
     /// What Client Push's WebSockets heard ([`FakePush::heard`]).
     pub fn push_heard(&self) -> Vec<String> {
         self.data.lock().unwrap().push.heard.clone()
@@ -154,7 +162,10 @@ pub(super) fn upgrade(method: &str, target: &str, headers: &[(String, String)]) 
 /// Take a WebSocket's request on a thread of its own: its connection, the bytes read past the
 /// request, its key.
 pub(super) fn websocket(s: TcpStream, read: Vec<u8>, key: String, data: Arc<Mutex<Data>>) {
-    std::thread::spawn(move || hold(s, read, &key, &data));
+    std::thread::spawn(move || {
+        hold(s, read, &key, &data);
+        data.lock().unwrap().push.ended += 1;
+    });
 }
 
 /// The WebSocket's life: the sign-in, then the script, until the client goes.
@@ -206,10 +217,15 @@ fn hold(mut s: TcpStream, read: Vec<u8>, key: &str, data: &Mutex<Data>) -> Optio
         return Some(());
     }
     ws.get_mut().set_read_timeout(Some(Duration::from_millis(20))).ok()?;
+    // Once it closed, nothing more of the script: the next connection says the rest.
+    let mut closed = false;
     loop {
-        let next = data.lock().unwrap().push.script.pop_front();
+        let next = if closed { None } else { data.lock().unwrap().push.script.pop_front() };
         match next {
-            Some(said) => play(&mut ws, said)?,
+            Some(said) => {
+                closed = matches!(said, Said::Close);
+                play(&mut ws, said)?;
+            }
             // The client's pongs and close, read as they come.
             None => match ws.read() {
                 Ok(_) => {}

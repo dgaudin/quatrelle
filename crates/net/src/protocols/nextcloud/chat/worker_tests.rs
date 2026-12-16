@@ -21,7 +21,7 @@ use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Invitation
 pub(super) const ACCOUNT: &str = "acc-1";
 
 /// A clock the test moves: the monotonic time and the wall clock, apart.
-pub(super) struct Moved(Mutex<(Duration, i64)>);
+pub(super) struct Moved(pub(super) Mutex<(Duration, i64)>);
 
 impl Moved {
     pub(super) fn new() -> Arc<Moved> {
@@ -53,15 +53,15 @@ impl Clock for Moved {
 
 pub(super) struct Harness {
     pub(super) w: Worker,
-    rx: Receiver<Msg>,
-    events: Arc<Mutex<Vec<Event>>>,
+    pub(super) rx: Receiver<Msg>,
+    pub(super) events: Arc<Mutex<Vec<Event>>>,
     pub(super) clock: Arc<Moved>,
     pub(super) server: Option<Arc<Server>>,
     pub(super) store: Store,
 }
 
 fn timing() -> Timing {
-    Timing { wait: 0, ..Timing::default() }
+    Timing { wait: 0, push_slice: Duration::from_millis(20), push_open: Duration::from_secs(2), ..Timing::default() }
 }
 
 pub(super) fn serving(rooms: Vec<ChatRoom>) -> Arc<Server> {
@@ -105,12 +105,13 @@ impl Harness {
             while let Ok(m) = self.rx.try_recv() {
                 heard |= self.w.hear(m);
             }
-            if self.w.waiting() {
+            // A wait, or Client Push's channel opening: what it says first.
+            if self.w.waiting() || self.w.push_opening() {
                 let m = self.rx.recv_timeout(Duration::from_secs(5)).expect("a wait ended");
                 self.w.hear(m);
                 heard = true;
             }
-            if !heard && !self.w.waiting() {
+            if !heard && !self.w.waiting() && !self.w.push_opening() {
                 // One more look: a job just heard may have left work.
                 self.w.work();
                 return;

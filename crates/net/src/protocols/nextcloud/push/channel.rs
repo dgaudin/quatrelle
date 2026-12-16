@@ -25,7 +25,7 @@ use tungstenite::client::client_with_config;
 use tungstenite::protocol::{Role, WebSocket, WebSocketConfig};
 use tungstenite::{HandshakeError, Message};
 
-use super::{PushEndpoints, PushOffer, PushRefused, PushSignal, as_http, push_signal_of};
+use super::{PushEndpoints, PushOffer, PushRefused, PushSignal, WITHIN, as_http, push_signal_of};
 use crate::NetError;
 use crate::http::Url;
 use crate::nextcloud::Nextcloud;
@@ -210,9 +210,11 @@ impl Channel<'_> {
         Ok(())
     }
 
-    /// The channel signed in, by `until`.
+    /// The channel signed in, by `until`: each request is given what is left, so a server that
+    /// takes one and never answers holds the opening no longer than its bound.
     fn open(&self, until: Instant) -> Result<Socket, PushEnd> {
-        let at = match self.n.push_offer() {
+        let left = || until.saturating_duration_since(Instant::now()).clamp(Duration::from_millis(1), WITHIN);
+        let at = match self.n.push_offer_in(left()) {
             Ok(PushOffer::Offered(at)) => at,
             Ok(PushOffer::NotOffered) => return Err(PushEnd::NotOffered(None)),
             Ok(PushOffer::Refused(why)) => return Err(PushEnd::NotOffered(Some(why))),
@@ -221,7 +223,7 @@ impl Channel<'_> {
             Err(_) => return Err(PushEnd::Lost),
         };
         self.going_on(until)?;
-        let token = match self.n.push_token(&at) {
+        let token = match self.n.push_token_in(&at, left()) {
             Ok(token) => token,
             Err(NextcloudError::SignIn) => return Err(PushEnd::SignIn),
             Err(_) => return Err(PushEnd::Refused),

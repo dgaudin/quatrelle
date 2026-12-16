@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Tests of Client Push's channel, over the fake server's WebSocket: its sign-in, what wakes it
-//! and what doesn't, its bounds (a message's length, the opening's time, the silence), its stop,
-//! a panic behind its fence, its certificates, and the token kept out of the log.
+//! and what doesn't, its bounds (a message's length, the opening's time, a server that never
+//! answers, the silence), its stop, a panic behind its fence, its certificates, and the token
+//! kept out of the log.
 
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicU64, AtomicUsize};
@@ -246,6 +247,51 @@ fn push_channel_gives_up_on_a_server_that_never_upgrades() {
     assert!(start.elapsed() < limits().open + Duration::from_secs(1), "{:?}", start.elapsed());
     assert_eq!(server.push_sockets(), 1);
     assert_eq!(server.push_heard(), Vec::<String>::new());
+}
+
+/// A server that answers its first `answers` requests with capabilities offering Client Push at
+/// its own address, then holds every later connection without a word: its address.
+fn stalling(answers: usize) -> String {
+    use std::io::{Read, Write};
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    let ws = base.replacen("http://", "ws://", 1);
+    let endpoints = serde_json::json!({"websocket": format!("{ws}/push/ws"), "pre_auth": format!("{base}/apps/notify_push/pre_auth")});
+    let data = serde_json::json!({"version": {"major": 31}, "capabilities": {"notify_push": {"type": ["notifications"], "endpoints": endpoints}}});
+    let caps = serde_json::json!({"ocs": {"meta": {"status": "ok", "statuscode": 200, "message": "OK"}, "data": data}}).to_string();
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for (i, mut sock) in l.incoming().map_while(Result::ok).enumerate() {
+            if i >= answers {
+                held.push(sock);
+                continue;
+            }
+            let (mut asked, mut buf) = (Vec::new(), [0; 4096]);
+            while !asked.windows(4).any(|w| w == b"\r\n\r\n") {
+                match sock.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => asked.extend_from_slice(&buf[..n]),
+                }
+            }
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", caps.len());
+            let _ = sock.write_all(format!("{head}{caps}").as_bytes());
+        }
+    });
+    base
+}
+
+/// Probe (a server that takes the request and never answers): the opening as a whole, the offer
+/// and the token included, ends within its bound, not after each request's own 30 seconds.
+#[test]
+fn push_channel_opening_is_bounded_as_a_whole() {
+    for (answers, end) in [(0, PushEnd::Lost), (1, PushEnd::Refused)] {
+        let n = Nextcloud::on(&stalling(answers)).with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
+        let (tx, news) = mpsc::channel();
+        let start = Instant::now();
+        let _run = spawn_channel(n, limits(), Clock::default().reader(), Box::new(move |n| tx.send(n).is_ok())).unwrap();
+        assert_eq!(news.recv_timeout(WAIT), Ok(PushNews::Ended(end)), "held after {answers} answer(s)");
+        assert!(start.elapsed() < limits().open + Duration::from_secs(1), "{:?}", start.elapsed());
+    }
 }
 
 #[test]

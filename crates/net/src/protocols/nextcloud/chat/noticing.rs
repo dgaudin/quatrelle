@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The worker's reading of Nextcloud's notifications: every [`Timing::notes`] (10 seconds) the
-//! list is asked for with its ETag, each notification is told what it is (a call that rings or was
+//! The worker's reading of Nextcloud's notifications: every [`Timing::notes`] (10 seconds), or
+//! every [`Timing::notes_pushed`] (5 minutes) while Client Push holds and says when to read sooner
+//! ([`Noting::hurry`], `worker/push.rs`), the list is asked for with its ETag, each notification is told what it is (a call that rings or was
 //! missed, a mention, a reply, an invitation) and the whole list goes to the engine as
 //! [`Event::Notices`] (an empty one too: that is how a ring ends).
 //!
@@ -81,6 +82,14 @@ impl Noting {
             sent: Vec::new(),
         }
     }
+
+    /// Read by `at` at the latest, unless the reading waits for the server (busy) or the app is
+    /// missing: those waits stand.
+    pub(super) fn hurry(&mut self, at: Duration) {
+        if self.delay.is_zero() && !self.missing {
+            self.due = self.due.min(at);
+        }
+    }
 }
 
 /// What one turn has read and may still read.
@@ -107,7 +116,7 @@ impl Worker {
             return;
         }
         let Some(n) = self.client() else { return };
-        self.notes.due = now + self.d.timing.notes;
+        self.notes.due = now + self.notes_every();
         match n.talk_notes(self.notes.etag.as_deref()) {
             Ok(NotesAnswer::Same) => {
                 self.notes.delay = Duration::ZERO;

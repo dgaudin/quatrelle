@@ -9,6 +9,8 @@
 //! and only of the account's own server; it travels in a [`Secret`], never logged. A word of the
 //! channel counts only when it is exactly one of the three read here: nothing else in it is used.
 
+use std::time::Duration;
+
 use quatrelle_model::job::Secret;
 use quatrelle_model::{NextcloudError, same_origin};
 use serde_json::Value;
@@ -16,12 +18,9 @@ use serde_json::Value;
 use super::{Nextcloud, WITHIN, refusal, usable_secret};
 use crate::http::{Request, Url};
 
-// The Talk worker holds the channel: until it does, only the tests use it.
-#[cfg_attr(not(test), allow(dead_code))]
 mod channel;
 pub use channel::push_frames_of;
-#[allow(unused_imports)]
-pub(crate) use channel::{PushEnd, PushFlags, PushLimits, PushNews, PushRun, dial, spawn_channel};
+pub(crate) use channel::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
 
 /// The longest answer to the token's request read: the token is a word of a few dozen bytes.
 const MAX_PUSH_TOKEN: usize = 4096;
@@ -137,7 +136,13 @@ impl Nextcloud {
     /// Whether the server offers Client Push, read from its capabilities ([`push_endpoints_of`]).
     /// Addresses refused are logged with the reason and the account's origin, never themselves.
     pub fn push_offer(&self) -> Result<PushOffer, NextcloudError> {
-        let data = self.capabilities_data()?;
+        self.push_offer_in(WITHIN)
+    }
+
+    /// [`push_offer`](Self::push_offer) within `within`: the channel's opening is bounded as a
+    /// whole.
+    pub(crate) fn push_offer_in(&self, within: Duration) -> Result<PushOffer, NextcloudError> {
+        let data = self.capabilities_data_in(within)?;
         let offer = push_endpoints_of(&data["capabilities"], &self.base);
         if let PushOffer::Refused(why) = offer {
             let origin = Url::parse(&self.base).map(|u| u.origin()).unwrap_or_default();
@@ -151,6 +156,11 @@ impl Nextcloud {
     /// no redirect; 401 is [`NextcloudError::SignIn`]. The answer is the token alone, as text:
     /// once trimmed, one word of at most 1024 bytes, or it is refused.
     pub fn push_token(&self, at: &PushEndpoints) -> Result<Secret, NextcloudError> {
+        self.push_token_in(at, WITHIN)
+    }
+
+    /// [`push_token`](Self::push_token) within `within`.
+    pub(crate) fn push_token_in(&self, at: &PushEndpoints, within: Duration) -> Result<Secret, NextcloudError> {
         let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         // Endpoints not read from this account's capabilities never get its sign-in.
         if !same_origin(&at.pre_auth, &self.base) {
@@ -159,7 +169,7 @@ impl Nextcloud {
         let mut req = Request::get(&at.pre_auth, MAX_PUSH_TOKEN).header("OCS-APIRequest", "true").header("Authorization", &authorization);
         req.method = "POST".into();
         // Signed, it follows no redirect.
-        let r = self.send_in(&req, PUSH_TOKEN, WITHIN)?;
+        let r = self.send_in(&req, PUSH_TOKEN, within)?;
         if !r.ok() {
             return Err(refusal(&r));
         }
