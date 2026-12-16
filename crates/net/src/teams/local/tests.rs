@@ -194,6 +194,37 @@ fn it_survives_a_copy_set_aside_and_goes_with_a_copy_deleted() {
     let _ = std::fs::remove_dir_all(t);
 }
 
+/// Probe: the copy's `identity.json` damaged, the sign-out can't tell whose settings were kept
+/// here: every identity's go with the copy, so none outlives it, on disk or in memory.
+#[test]
+fn a_damaged_identity_takes_every_local_file_with_the_copy() {
+    let other = Identity { tenant_id: "tenant-2".into(), object_id: "u-other".into() };
+    let t = temp("damaged-identity");
+    let files = t.join("files");
+    let packed = Store::open_packed(t.join("app"), &files).unwrap();
+    for s in [packed, Store::memory()] {
+        let (copy, _) = Copy::open(s.clone(), &me()).unwrap();
+        copy.put_chat(&ChatRecord::new(chat(CHAT, false))).unwrap();
+        drop(copy);
+        for who in [me(), other.clone()] {
+            Local::open_at(&s, &who, NOW).unwrap().set(CHAT, &ChatSetting::Favorite(true)).unwrap();
+        }
+        s.write_account_files(TEAMS_ACCOUNT, &[("identity.json".into(), b"{".to_vec())]).unwrap();
+        Copy::delete_in(&s).unwrap();
+        for who in [me(), other.clone()] {
+            assert!(Local::open_at(&s, &who, NOW).unwrap().all().is_empty(), "{who:?} kept");
+        }
+        if s.is_memory() {
+            let left: Vec<String> = s.snapshot(|p| p.starts_with("TeamsLocal-")).into_iter().map(|(p, _)| p).collect();
+            assert!(left.is_empty(), "{left:?}");
+        } else {
+            let left: Vec<String> = data_files(&files).into_iter().filter(|n| n.starts_with("TeamsLocal-")).collect();
+            assert!(left.is_empty(), "{left:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(t);
+}
+
 /// Probe (§ 12): 5,000 conversations with settings and 500 reminders at most: one more of either
 /// is refused (and said, by the worker); a change to one kept goes on. A file read back with more
 /// is held to them.

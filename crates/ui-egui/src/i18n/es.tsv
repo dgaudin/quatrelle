@@ -3960,3 +3960,10 @@ tick	Read	Leído
 	Teams hasn't given the permission to leave a conversation	Teams no ha concedido el permiso para salir de una conversación
 	Leaving conversations	Salir de conversaciones
 	Allow leaving conversations	Permitir salir de conversaciones
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	Silenciar o dejar de silenciar
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle guarda su propia configuración para 5.000 conversaciones de Teams como máximo
+	Quatrelle keeps 500 reminders at most	Quatrelle guarda 500 recordatorios como máximo
+	This setting isn't kept on this computer	Esta configuración no se guarda en este equipo
+	The setting couldn't be kept on this computer	No se pudo guardar la configuración en este equipo
+	The settings kept on this computer can't be read now	La configuración guardada en este equipo no se puede leer ahora

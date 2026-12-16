@@ -3959,3 +3959,10 @@ tick	Read	읽음
 	Teams hasn't given the permission to leave a conversation	Teams에서 대화 나가기 권한을 부여하지 않았습니다
 	Leaving conversations	대화 나가기
 	Allow leaving conversations	대화 나가기 허용
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	음소거 또는 음소거 해제
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle은 최대 5,000개의 Teams 대화에 대해 자체 설정을 보관합니다
+	Quatrelle keeps 500 reminders at most	Quatrelle은 미리 알림을 최대 500개까지 보관합니다
+	This setting isn't kept on this computer	이 설정은 이 컴퓨터에 보관되지 않습니다
+	The setting couldn't be kept on this computer	이 컴퓨터에 설정을 보관할 수 없습니다
+	The settings kept on this computer can't be read now	이 컴퓨터에 보관된 설정을 지금은 읽을 수 없습니다

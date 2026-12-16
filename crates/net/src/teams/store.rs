@@ -458,16 +458,25 @@ impl Copy {
     /// The copy in `store` deleted, open or not (signing out before anything was
     /// read): the data file, then every copy of it the store set aside as damaged, whichever
     /// name the file had then, and the settings kept on this computer for whose it was
-    /// (`local.rs`). A copy set aside for the user (`.old`) stays.
+    /// (`local.rs`): every identity's when its `identity.json` is damaged. A copy set aside for
+    /// the user (`.old`) stays.
     pub(crate) fn delete_in(store: &Store) -> Result<()> {
-        let whose = store
-            .account_file_within(TEAMS_ACCOUNT, "identity.json", MAX_IDENTITY)
-            .ok()
-            .flatten()
-            .and_then(|b| serde_json::from_slice::<Identity>(&b).ok());
+        // `None`: no copy said whose it is; `Some(None)`: its `identity.json` is damaged.
+        let whose = match store.account_file_within(TEAMS_ACCOUNT, "identity.json", MAX_IDENTITY) {
+            Ok(None) => None,
+            Ok(Some(b)) => Some(serde_json::from_slice::<Identity>(&b).ok()),
+            Err(_) => Some(None),
+        };
         let beside = store.data_file(TEAMS_ACCOUNT).map(|f| f.with_extension(format!("{DATA_FILE_EXTENSION}.damaged")));
         store.delete_account(TEAMS_ACCOUNT)?;
-        let mut failed = whose.and_then(|who| super::local::Local::delete(store, &who).err());
+        let mut failed = match whose {
+            Some(Some(who)) => super::local::Local::delete(store, &who).err(),
+            Some(None) => {
+                log::warn!("teams: whose copy it was can't be read: every setting kept on this computer goes with it");
+                super::local::Local::delete_all(store).err()
+            }
+            None => None,
+        };
         for d in beside.into_iter().chain(damaged_copies(store, TEAMS_ACCOUNT)) {
             match std::fs::remove_file(&d) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => failed = Some(StoreError::Io { path: d.display().to_string(), source: e }),
@@ -512,7 +521,7 @@ fn set_aside_name(name: &str) -> bool {
 }
 
 /// The most entries looked at in the folder of the data files.
-const MAX_DIR_ENTRIES: usize = 10_000;
+pub(super) const MAX_DIR_ENTRIES: usize = 10_000;
 
 /// The copies of a file of Teams set aside as damaged in the folder of the data files: the file
 /// is `<stem>.quatrelle` (`Teams`, the copy's), or `<stem> (2).quatrelle`… when that name was

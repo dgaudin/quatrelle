@@ -85,12 +85,13 @@ fn opened(chat: &str) -> Session {
     s
 }
 
+/// Teams' own entries (those kept on this computer only are `local.rs`'s).
 fn ids(actions: &[ChatAction]) -> Vec<ChatActionId> {
-    actions.iter().map(|a| a.id).collect()
+    actions.iter().filter(|a| !a.local).map(|a| a.id).collect()
 }
 
 fn possible(actions: &[ChatAction]) -> Vec<ChatActionId> {
-    actions.iter().filter(|a| a.possible).map(|a| a.id).collect()
+    actions.iter().filter(|a| a.possible && !a.local).map(|a| a.id).collect()
 }
 
 fn of_chat(s: &Session, chat: &str) -> Vec<ChatAction> {
@@ -305,8 +306,8 @@ fn the_hidden_view_lists_hidden_chats() {
     assert!(listed(&s).is_empty());
     s.run("teams.filter", &json!({"filter": "all"})).unwrap();
     assert!(listed(&s).iter().any(|c| c == MEETING));
-    // The views Teams has here only.
-    for f in ["archived", "favorites", "", "HIDDEN"] {
+    // No other view.
+    for f in ["", "HIDDEN", "Archived", "starred"] {
         assert!(matches!(s.run("teams.filter", &json!({"filter": f})), Err(CmdError::Params(_))), "{f}");
     }
 }

@@ -3,7 +3,7 @@
 //! What Teams announces of its new messages: the rules and the marking read (the announcer
 //! itself, shared with Talk, is `chats/announce.rs`).
 
-use quatrelle_model::pim::teams::{EVENT_ITEMS, News};
+use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, News, should_announce};
 
 use super::*;
 
@@ -43,6 +43,7 @@ impl Session {
     /// waiting not announced.
     pub fn teams_focus(&mut self, focused: bool) {
         self.teams.background = !focused;
+        self.teams.local_unmuted(self.clock.now);
         if let Some(chat) = self.teams_came_on_screen().filter(|c| self.teams.to_mark_read(c)) {
             self.teams_mark_read(chat);
         }
@@ -68,7 +69,8 @@ impl Session {
 
     /// [`teams::Event::News`]: the open chat looked at is marked read (once for the event, its
     /// coming on screen included) whatever the settings say, and its news aren't announced; the
-    /// others' are, as the settings say, each message once.
+    /// others' are, as the settings say (the account's, then the chat's level and mute kept on
+    /// this computer: [`should_announce`]), each message once.
     pub(super) fn teams_news(&mut self, news: Vec<News>) {
         let now = self.clock.now;
         let t = &self.prefs.teams;
@@ -86,7 +88,10 @@ impl Session {
             }
             // Hidden, or left out of the list (Graph won't serve it, and those aren't shown).
             let hidden = n.hidden || self.teams.row(&n.chat).is_some_and(|r| !TeamsState::is_listed(r, show_unreadable));
-            if !notify || hidden || (only_direct && !n.direct && !n.mentions_me) {
+            // The chat's own level and mute, kept on this computer (`local.rs`).
+            let (level, muted) = self.teams.local_notify(&n.chat, now);
+            let direct = n.direct || n.mentions_me;
+            if hidden || !should_announce(&Announce { notify, level, muted, only_direct, direct, mentioned: n.mentions_me }) {
                 continue;
             }
             if self.teams.announcer.seen.insert(&n.chat, &n.message, n.at) {

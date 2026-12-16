@@ -30,6 +30,7 @@ const QUERY_CHARS: usize = 200;
 const PICTURE_URL_MAX: usize = 2048;
 
 mod chats;
+mod local;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
@@ -106,6 +107,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("teams.previous", "Previous conversation", MODULE, |s, _| step(s, false)).key("Alt+Up").when(in_module),
     ];
     all.extend(chats::commands());
+    all.extend(local::commands());
     all
 }
 

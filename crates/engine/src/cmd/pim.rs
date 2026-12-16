@@ -161,7 +161,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 }))
                 .collect::<Vec<_>>()))
         })
-        .params(r#"(the reminders due now; a conversation's message's has "chat": {"service", "chat", "message", "sender", "guest", "conversation"}, opened by talk.openHit)"#),
+        .params(r#"(the reminders due now; a conversation's message's has "chat": {"service", "chat", "message", "sender", "guest", "conversation"}, opened by talk.openHit for Talk's, by teams.open with its message for Teams')"#),
         CommandSpec::new("reminders.dismiss", "Dismiss", "Reminders", |s, v| {
             let now = s.clock.now;
             let key = p::str(v, "key");
@@ -196,7 +196,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({ "key": key, "until": until }))
         })
-        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts} (a conversation's message's: a new reminder set on its server, due until the server took it)"#),
+        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts} (a conversation's message's: Talk's, a new reminder set on its server, due until the server took it; Teams', its new time kept on this computer at once)"#),
         CommandSpec::new("event.update", "Edit event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let (account, current, calendar) = s

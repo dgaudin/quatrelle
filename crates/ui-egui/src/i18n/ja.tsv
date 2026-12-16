@@ -3957,3 +3957,10 @@ tick	Read	既読
 	Teams hasn't given the permission to leave a conversation	Teams は会話から退出する権限を付与していません
 	Leaving conversations	会話からの退出
 	Allow leaving conversations	会話からの退出を許可
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	ミュートまたはミュート解除
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle が独自の設定を保持する Teams の会話は最大 5,000 件です
+	Quatrelle keeps 500 reminders at most	Quatrelle が保持するリマインダーは最大 500 件です
+	This setting isn't kept on this computer	この設定はこのコンピューターに保持されません
+	The setting couldn't be kept on this computer	この設定をこのコンピューターに保持できませんでした
+	The settings kept on this computer can't be read now	このコンピューターに保持された設定を今は読み取れません

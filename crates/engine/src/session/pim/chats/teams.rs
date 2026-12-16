@@ -6,11 +6,12 @@
 //! deletions, reactions), the files shared asked for and saved (`files.rs`), presence, search
 //! hits and pictures waiting for the window, what is announced of new messages (`announce.rs`),
 //! the Teams pages the window opens in the meetings browser's window ([`TeamsPage`]), a chat's
-//! settings, leaving it and its pins (`settings.rs`), a message forwarded or answered privately
-//! and the links copied (`sharing.rs`), and the Teams meetings made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only
-//! the Teams worker (`net::teams`) talks to Graph and holds the copy and the outbox; the engine
-//! sends it jobs and applies what it reports, in windows that never grow with the copy
-//! (`window.rs`).
+//! settings, leaving it and its pins (`settings.rs`), those Teams doesn't keep, kept on this
+//! computer only (`local.rs`: a favourite, notifications, a mute, archived, reminders), a message
+//! forwarded or answered privately and the links copied (`sharing.rs`), and the Teams meetings
+//! made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only the Teams worker
+//! (`net::teams`) talks to Graph and holds the copy and the outbox; the engine sends it jobs and
+//! applies what it reports, in windows that never grow with the copy (`window.rs`).
 //!
 //! What is hostile here: everything an event carries came from Graph or the copy on disk (the
 //! worker checked it, the engine still bounds it: the rows at [`teams::MAX_CHATS`], the window at
@@ -32,6 +33,7 @@ use super::*;
 mod announce;
 mod changes;
 mod files;
+mod local;
 mod meetings;
 mod members;
 mod outbox;
@@ -43,6 +45,7 @@ mod window;
 pub use super::announce::TeamsAnnouncement;
 pub use changes::{ShownReaction, shown_reactions};
 pub use files::{TEAMS_FILES_KEPT, TEAMS_TOO_MANY_FILES, TeamsFileState, TeamsOpen, TeamsSaved, teams_could_run, teams_open};
+pub use local::TEAMS_LOCAL_REFUSALS;
 pub use meetings::{TEAMS_MEETING_ASKS_MAX, TeamsAuto, TeamsAutoAsk, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState};
 pub use members::ChatMembers;
 pub use outbox::{
@@ -203,6 +206,11 @@ pub struct TeamsState {
     /// offered, and File › Options › Teams says why, until a sign-in gives it
     /// ([`teams::Event::Leaving`]).
     pub leave_missing: bool,
+    /// The settings kept on this computer only, by chat id, as shown: the worker's last word with
+    /// the changes it hasn't answered yet over it (`local.rs`).
+    pub local: HashMap<String, teams::LocalChat>,
+    /// What the worker last said of them, and the changes it hasn't answered yet.
+    local_kept: local::LocalKept,
 }
 
 impl TeamsState {
@@ -565,7 +573,10 @@ impl Session {
             teams::Event::SetAside { path } => self.teams.set_aside = Some(path),
             teams::Event::SignInPage { url } => self.teams_sign_in_page(url),
             _ if !signed_in => {}
-            teams::Event::Chats { rows } => self.teams.upsert_rows(rows),
+            teams::Event::Chats { mut rows } => {
+                self.teams.local_over(&mut rows, self.clock.now);
+                self.teams.upsert_rows(rows);
+            }
             teams::Event::Messages { chat, messages, .. } => self.teams.take_messages(&chat, messages),
             teams::Event::Presence { presences } => self.teams.merge_presence(presences),
             teams::Event::Found { query, hits, indexing, partial } => self.teams.found(query, hits, indexing, partial),
@@ -590,9 +601,8 @@ impl Session {
             teams::Event::SettingDone { chat, setting, outcome } => self.teams_setting_done(&chat, &setting, outcome),
             teams::Event::RemovalDone { chat, what, outcome } => self.teams_removal_done(&chat, what, outcome),
             teams::Event::Pinned { chat, messages } => self.teams_pinned(chat, messages),
-            // For now said in the log only: the conversations' rows take them in a later step.
-            teams::Event::LocalSettings { chats } => log::info!("teams: settings kept on this computer for {} conversations", chats.len()),
-            teams::Event::LocalRefused { .. } => log::info!("teams: a setting kept on this computer was refused"),
+            teams::Event::LocalSettings { chats } => self.teams_local_settings(chats),
+            teams::Event::LocalRefused { chat, why } => self.teams_local_refused(&chat, &why),
         }
     }
 

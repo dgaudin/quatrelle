@@ -3961,3 +3961,10 @@ tick	Read	Прочитано
 	Teams hasn't given the permission to leave a conversation	Teams не дал разрешения выходить из бесед
 	Leaving conversations	Выход из бесед
 	Allow leaving conversations	Разрешить выход из бесед
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	Отключить или включить звук
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle хранит собственные настройки не более чем для 5 000 бесед Teams
+	Quatrelle keeps 500 reminders at most	Quatrelle хранит не более 500 напоминаний
+	This setting isn't kept on this computer	Этот параметр не хранится на этом компьютере
+	The setting couldn't be kept on this computer	Не удалось сохранить параметр на этом компьютере
+	The settings kept on this computer can't be read now	Сохранённые на этом компьютере параметры сейчас не удаётся прочитать

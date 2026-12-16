@@ -19,7 +19,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("teams.actions", "Conversation actions", MODULE, actions)
             .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one, if any), "message"?: string (one of the open conversation's messages: what it offers instead, empty for one that offers nothing)} → [{"id": string, "command": string | null (the command it runs; null: the window's own), "params": object, "group": string, "possible": bool, "local": bool}] (what its menu offers, in order; an entry not possible now keeps its place)"#),
         CommandSpec::new("teams.filter", "Filter", MODULE, filter)
-            .params(r#"{"filter": "all" | "unread" | "hidden"} (which conversations the list shows; the one open stays open)"#)
+            .params(r#"{"filter": "all" (all but the archived and the hidden) | "unread" | "favorites" | "archived" | "hidden"} (which conversations the list shows; the one open stays open)"#)
             .when(ready),
         CommandSpec::new("teams.setRead", "Mark as read or unread", MODULE, set_read)
             .params(r#"{"chat": string (a listed conversation the user is still in), "read": bool (false: unread; the open one then stays unread while on screen, until it is opened again)} (shown at once, sent when Teams can be asked; Teams' refusal puts it back and says so)"#)
@@ -81,8 +81,7 @@ fn actions(s: &mut Session, v: &Value) -> CmdResult {
 
 fn filter(s: &mut Session, v: &Value) -> CmdResult {
     let filter = ChatFilter::from_code(p::req_str(v, "filter")?)
-        .filter(|f| matches!(f, ChatFilter::All | ChatFilter::Unread | ChatFilter::Hidden))
-        .ok_or_else(|| CmdError::Params("`filter` is all, unread or hidden".into()))?;
+        .ok_or_else(|| CmdError::Params("`filter` is one of all, unread, favorites, archived, hidden".into()))?;
     s.teams.filter = filter;
     Ok(json!({"filter": filter.code()}))
 }

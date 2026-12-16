@@ -3957,3 +3957,10 @@ tick	Read	נקרא
 	Teams hasn't given the permission to leave a conversation	Teams לא העניק הרשאה לעזוב שיחה
 	Leaving conversations	עזיבת שיחות
 	Allow leaving conversations	אפשר עזיבת שיחות
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	השתק או בטל השתקה
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle שומר הגדרות משלו ל-5,000 שיחות Teams לכל היותר
+	Quatrelle keeps 500 reminders at most	Quatrelle שומר 500 תזכורות לכל היותר
+	This setting isn't kept on this computer	הגדרה זו אינה נשמרת במחשב הזה
+	The setting couldn't be kept on this computer	לא ניתן היה לשמור את ההגדרה במחשב הזה
+	The settings kept on this computer can't be read now	לא ניתן לקרוא כעת את ההגדרות השמורות במחשב הזה

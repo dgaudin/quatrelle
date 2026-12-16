@@ -265,6 +265,11 @@ impl ChatAction {
     fn new(id: ChatActionId, command: Option<&'static str>, params: Value, group: ActionGroup, possible: bool) -> ChatAction {
         ChatAction { id, command, params, group, possible, local: false }
     }
+
+    /// The same, one that only Quatrelle keeps, on this computer.
+    fn kept_here(self) -> ChatAction {
+        ChatAction { local: true, ..self }
+    }
 }
 
 /// `params` with the conversation's id, when one is aimed at.

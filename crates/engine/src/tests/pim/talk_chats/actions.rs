@@ -214,15 +214,20 @@ fn teams_has_no_describe_nor_clear_history() {
     for never in [A::Describe, A::ClearHistory, A::MailLink, A::JoinCall, A::DeleteConversation, A::Calls] {
         assert!(!listed(&all).contains(&never), "{never:?}");
     }
-    assert_eq!(listed(&all), [A::NewChat, A::MarkUnread, A::Rename, A::CopyLink, A::Call, A::OpenInTeams, A::Hide, A::Leave, A::Filter]);
-    let settings = [A::NewChat, A::MarkUnread, A::Rename, A::Hide, A::Leave, A::Filter];
+    // Favourite, notifications, mute and archive kept on this computer only.
+    let local = [A::Favorite, A::Notifications, A::Mute, A::Archive];
+    assert_eq!(
+        listed(&all),
+        [&[A::NewChat, A::MarkUnread][..], &local, &[A::Rename, A::CopyLink, A::Call, A::OpenInTeams, A::Hide, A::Leave, A::Filter]].concat()
+    );
+    let settings = [&[A::NewChat, A::MarkUnread][..], &local, &[A::Rename, A::Hide, A::Leave, A::Filter]].concat();
     assert_eq!(offered(&s, ChatService::Teams, Some(&chat(1))), settings, "no link known, no member to call");
     // Its link said: copied (by the screen) and opened in Teams.
     let link = "https://teams.microsoft.com/l/chat/19%3Achat1%40thread.v2/0";
     s.apply(teams_tests::teams_event(teams::Event::Members { chat: chat(1), members: vec![], web_url: Some(link.into()), first: true }));
     assert_eq!(
         offered(&s, ChatService::Teams, Some(&chat(1))),
-        [A::NewChat, A::MarkUnread, A::Rename, A::CopyLink, A::OpenInTeams, A::Hide, A::Leave, A::Filter]
+        [&[A::NewChat, A::MarkUnread][..], &local, &[A::Rename, A::CopyLink, A::OpenInTeams, A::Hide, A::Leave, A::Filter]].concat()
     );
     let copy = entry(&s, ChatService::Teams, Some(&chat(1)), A::CopyLink);
     assert_eq!((copy.command, copy.params), (Some("teams.link"), json!({"chat": chat(1), "link": link})));
@@ -255,7 +260,21 @@ fn no_open_chat_still_lists_the_service_entries() {
     let t = teams_tests::signed_in(vec![teams_tests::row(1, 100)]);
     assert_eq!(
         listed(&t.chat_actions(ChatService::Teams, None)),
-        [A::NewChat, A::MarkRead, A::Rename, A::CopyLink, A::Call, A::OpenInTeams, A::Hide, A::Leave, A::Filter]
+        [
+            A::NewChat,
+            A::MarkRead,
+            A::Favorite,
+            A::Notifications,
+            A::Mute,
+            A::Archive,
+            A::Rename,
+            A::CopyLink,
+            A::Call,
+            A::OpenInTeams,
+            A::Hide,
+            A::Leave,
+            A::Filter
+        ]
     );
     assert_eq!(offered(&t, ChatService::Teams, None), [A::NewChat, A::Filter]);
 
@@ -304,15 +323,19 @@ fn favorites_come_first_then_activity() {
     assert_eq!(rows, ids(&["r4", "r2", "r3", "r1"]), "the rows themselves");
     done(s);
 
+    // Teams' favourites are kept on this computer only: Graph's rows never say them.
     let mut t = teams_tests::signed_in(vec![
         teams_tests::row(1, 100),
         ChatRow { favorite: true, ..teams_tests::row(2, 50) },
         teams_tests::row(3, 300),
-        ChatRow { favorite: true, ..teams_tests::row(4, 200) },
+        teams_tests::row(4, 200),
     ]);
+    assert_eq!(teams_ids(&t), [chat(3), chat(4), chat(1), chat(2)]);
+    let favourite = |i: usize| teams::LocalChat { chat: chat(i), favorite: true, ..Default::default() };
+    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2), favourite(4)] }));
     assert_eq!(teams_ids(&t), [chat(4), chat(2), chat(3), chat(1)]);
     // No longer a favourite: back among the others, by activity.
-    t.apply(teams_tests::teams_event(teams::Event::Chats { rows: vec![teams_tests::row(4, 200)] }));
+    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2)] }));
     assert_eq!(teams_ids(&t), [chat(2), chat(3), chat(4), chat(1)]);
 }
 
@@ -353,10 +376,15 @@ fn the_filter_shows_unread_favorites_or_archived() {
     assert_eq!(teams_ids(&t), [chat(2), chat(1)]);
     t.run("teams.filter", &json!({"filter": "unread"})).unwrap();
     assert_eq!(teams_ids(&t), [chat(1)], "a hidden chat stays out");
-    for later in ["favorites", "archived"] {
-        assert!(t.run("teams.filter", &json!({"filter": later})).is_err(), "{later}: not yet");
+    for junk in ["starred", "HIDDEN"] {
+        assert!(t.run("teams.filter", &json!({"filter": junk})).is_err(), "{junk}");
     }
     assert_eq!(t.teams.filter, ChatFilter::Unread);
+    // Favourites and the archived, kept on this computer only: none set here.
+    for kept_here in ["favorites", "archived"] {
+        t.run("teams.filter", &json!({"filter": kept_here})).unwrap();
+        assert!(teams_ids(&t).is_empty(), "{kept_here}");
+    }
     t.run("teams.filter", &json!({"filter": "hidden"})).unwrap();
     assert_eq!(teams_ids(&t), [chat(3)], "the hidden alone");
     t.run("teams.filter", &json!({"filter": "all"})).unwrap();

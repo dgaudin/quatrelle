@@ -3971,3 +3971,10 @@ tick	Read	已讀
 	Teams hasn't given the permission to leave a conversation	Teams 尚未授予離開對話的權限
 	Leaving conversations	離開對話
 	Allow leaving conversations	允許離開對話
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	靜音或取消靜音
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle 最多為 5,000 個 Teams 對話保留自己的設定
+	Quatrelle keeps 500 reminders at most	Quatrelle 最多保留 500 個提醒
+	This setting isn't kept on this computer	此設定不會保留在這台電腦上
+	The setting couldn't be kept on this computer	無法在這台電腦上保留此設定
+	The settings kept on this computer can't be read now	現在無法讀取保留在這台電腦上的設定

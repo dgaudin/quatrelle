@@ -81,7 +81,7 @@ impl TeamsState {
     }
 
     /// The list sorted, cut at [`MAX_CHATS`], and indexed again.
-    fn reorder(&mut self) {
+    pub(super) fn reorder(&mut self) {
         #[cfg(test)]
         SCANS.with(|s| s.set(s.get().saturating_add(1)));
         let Self { rows, index, .. } = self;

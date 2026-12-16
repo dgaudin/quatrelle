@@ -3958,3 +3958,10 @@ tick	Read	Gelezen
 	Teams hasn't given the permission to leave a conversation	Teams heeft de toestemming om een gesprek te verlaten niet gegeven
 	Leaving conversations	Gesprekken verlaten
 	Allow leaving conversations	Toestaan gesprekken te verlaten
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	Dempen of dempen opheffen
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle bewaart eigen instellingen voor hooguit 5.000 Teams-gesprekken
+	Quatrelle keeps 500 reminders at most	Quatrelle bewaart hooguit 500 herinneringen
+	This setting isn't kept on this computer	Deze instelling wordt niet op deze computer bewaard
+	The setting couldn't be kept on this computer	De instelling kon niet op deze computer worden bewaard
+	The settings kept on this computer can't be read now	De instellingen die op deze computer zijn bewaard, kunnen nu niet worden gelezen

@@ -226,6 +226,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());
     out.insert(quatrelle_engine::STILL_DOWNLOADING.to_string());
     out.insert(quatrelle_engine::TASK_MESSAGE_GONE.to_string());
+    // Why a Teams setting kept on this computer only was refused.
+    out.extend(quatrelle_engine::TEAMS_LOCAL_REFUSALS.map(str::to_string));
     // Why a Microsoft To Do task's Private and % Complete are greyed.
     out.insert(quatrelle_engine::TODO_DOESNT_KEEP.to_string());
     out.insert(quatrelle_engine::model::organize::ACROSS_ON_SERVER.to_string());

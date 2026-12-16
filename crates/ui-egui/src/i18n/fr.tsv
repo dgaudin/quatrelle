@@ -3960,3 +3960,10 @@ tick	Read	Lu
 	Teams hasn't given the permission to leave a conversation	Teams n’a pas donné l’autorisation de quitter une conversation
 	Leaving conversations	Quitter des conversations
 	Allow leaving conversations	Autoriser à quitter des conversations
+# Teams settings kept on this computer only: the mute, and why one was refused.
+	Mute or unmute	Mettre en sourdine ou retirer la sourdine
+	Quatrelle keeps its own settings for 5,000 Teams conversations at most	Quatrelle garde ses propres réglages pour 5 000 conversations Teams au plus
+	Quatrelle keeps 500 reminders at most	Quatrelle garde 500 rappels au plus
+	This setting isn't kept on this computer	Ce réglage n’est pas gardé sur cet ordinateur
+	The setting couldn't be kept on this computer	Le réglage n’a pas pu être gardé sur cet ordinateur
+	The settings kept on this computer can't be read now	Les réglages gardés sur cet ordinateur ne peuvent pas être lus pour l’instant

@@ -3,7 +3,8 @@
 //! Teams' entries: what a chat offers by its kind and state, and what a message offers.
 //!
 //! A chat: a new conversation; read or unread, for a chat the user is still in and can read;
-//! renaming, a group's; its link copied and opened in Teams, only one of Teams' own chat links
+//! what only Quatrelle keeps, on this computer, for any chat listed (`local`, in
+//! [`ActionGroup::Local`]: a favourite, its notifications, a mute, archived); renaming, a group's; its link copied and opened in Teams, only one of Teams' own chat links
 //! (the row's, or the open chat's); a call, the open chat's; hiding (or showing again) any;
 //! leaving, a group the user is still in, absent while its permission is missing
 //! ([`TeamsState::leave_missing`]); the filter. A meeting's chat and a conversation of two are
@@ -15,14 +16,15 @@
 //! being deleted; a deleted message offers only its restore, when it is the user's own. Replying
 //! privately to another user of the user's organisation, from a group or a meeting's chat; a
 //! reaction, a pin, unread from another's message, an edit and a deletion of one's own, in a chat
-//! the user is still in and can read; the text copied; its link, only one of Teams' own; forwarded
+//! the user is still in and can read; a reminder kept on this computer, set on any and taken off
+//! the one set (`local`); the text copied; its link, only one of Teams' own; forwarded
 //! as a text without files, to a chat that can be written in.
 //!
 //! The list as filtered: the hidden left out (alone under "Hidden"), and those whose messages
 //! Graph refuses unless the user shows them (File › Options › Teams).
 
 use quatrelle_model::ical::teams_call_link;
-use quatrelle_model::pim::teams::{ChatKind, MessageKind, Sender};
+use quatrelle_model::pim::teams::{ChatKind, MessageKind, NotifyLevel, Sender};
 use serde_json::json;
 
 use super::*;
@@ -50,6 +52,7 @@ impl Session {
         } else {
             ChatAction::new(A::MarkUnread, Some("teams.setRead"), p(json!({"read": false})), G::Read, writable)
         });
+        out.extend(self.teams_local_actions(aimed));
         let name = row.map_or("", |r| r.name.as_str());
         out.push(ChatAction::new(A::Rename, Some("teams.rename"), p(json!({"name": name})), G::Manage, group));
         let copy = match link {
@@ -109,9 +112,39 @@ impl Session {
             } else {
                 entry(A::Pin, Some("teams.pin"), json!({"on": true}), writable)
             },
+            entry(A::Remind, Some("teams.remind"), json!({}), true).kept_here(),
+            entry(A::Unremind, Some("teams.remind"), json!({"at": 0}), t.local_reminded(chat, message)).kept_here(),
             entry(A::UnreadFrom, Some("teams.unreadFrom"), json!({}), writable && !mine),
             entry(A::Edit, Some("teams.edit"), json!({}), writable && t.editable(m, me)),
             entry(A::Delete, Some("teams.delete"), json!({}), writable && t.deletable(m, me)),
+        ]
+    }
+
+    /// The entries of what only Quatrelle keeps of `chat` (listed, or none), on this computer, as
+    /// it is kept now: each the setting's change (Mute's time is the window's to add).
+    fn teams_local_actions(&self, chat: Option<&str>) -> Vec<ChatAction> {
+        let kept = chat.and_then(|c| self.teams.local.get(c));
+        let p = |v: Value| if chat.is_some() { with_chat(chat, v) } else { json!({}) };
+        let entry = |id: ChatActionId, command: &'static str, params: Value| {
+            ChatAction::new(id, Some(command), p(params), G::Local, chat.is_some()).kept_here()
+        };
+        let favorite = kept.is_some_and(|c| c.favorite);
+        let level = kept.map_or(NotifyLevel::Default, |c| c.level);
+        let muted = kept.is_some_and(|c| c.muted_until > self.clock.now);
+        let archived = kept.is_some_and(|c| c.archived);
+        vec![
+            if favorite {
+                entry(A::Unfavorite, "teams.setFavorite", json!({"on": false}))
+            } else {
+                entry(A::Favorite, "teams.setFavorite", json!({"on": true}))
+            },
+            entry(A::Notifications, "teams.setNotify", json!({"level": level.code()})),
+            if muted { entry(A::Unmute, "teams.mute", json!({"until": 0})) } else { entry(A::Mute, "teams.mute", json!({})) },
+            if archived {
+                entry(A::Unarchive, "teams.setArchived", json!({"on": false}))
+            } else {
+                entry(A::Archive, "teams.setArchived", json!({"on": true}))
+            },
         ]
     }
 

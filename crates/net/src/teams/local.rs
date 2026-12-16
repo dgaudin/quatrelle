@@ -14,7 +14,7 @@
 //! a file that doesn't say it's this identity's is set aside (`.damaged`), never fatal. Another
 //! identity's file is never read. The log says counts, never a conversation or a reminder.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use quatrelle_model::pim::teams::{
     ChatSetting, Event, LOCAL_NOT_KEPT, LOCAL_NOT_OPEN, LOCAL_TOO_MANY_CHATS, LOCAL_TOO_MANY_REMINDERS, LOCAL_UNWRITTEN, LocalChat, MAX_AHEAD,
@@ -22,7 +22,7 @@ use quatrelle_model::pim::teams::{
 };
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 
-use super::store::{Identity, chat_hash, damaged_copies, hash32, id_ok};
+use super::store::{Identity, MAX_DIR_ENTRIES, chat_hash, damaged_copies, hash32, id_ok};
 use super::worker::Worker;
 use crate::worker::connect::fenced;
 
@@ -272,18 +272,61 @@ impl Local {
 
     /// `who`'s settings deleted from `store`, with every copy of the file set aside as damaged.
     pub(crate) fn delete(store: &Store, who: &Identity) -> Result<()> {
-        let account = account_of(who);
-        let beside = store.data_file(&account).map(|f| f.with_extension(format!("{DATA_FILE_EXTENSION}.damaged")));
-        store.delete_account(&account)?;
+        delete_account(store, &account_of(who))
+    }
+
+    /// Every identity's settings deleted from `store`, each as [`Local::delete`] does: at a
+    /// sign-out whose copy can't say whose it was (its `identity.json` damaged), none may outlive
+    /// it. The first failure is said once all were tried.
+    pub(crate) fn delete_all(store: &Store) -> Result<()> {
         let mut failed = None;
-        for d in beside.into_iter().chain(damaged_copies(store, &account)) {
-            match std::fs::remove_file(&d) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => failed = Some(StoreError::Io { path: d.display().to_string(), source: e }),
-                _ => {}
+        for account in local_accounts(store) {
+            if let Err(e) = delete_account(store, &account) {
+                failed.get_or_insert(e);
             }
         }
         failed.map_or(Ok(()), Err)
     }
+}
+
+/// The settings' pseudo-account `account` deleted, with every copy of its file set aside as damaged.
+fn delete_account(store: &Store, account: &str) -> Result<()> {
+    let beside = store.data_file(account).map(|f| f.with_extension(format!("{DATA_FILE_EXTENSION}.damaged")));
+    store.delete_account(account)?;
+    let mut failed = None;
+    for d in beside.into_iter().chain(damaged_copies(store, account)) {
+        match std::fs::remove_file(&d) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => failed = Some(StoreError::Io { path: d.display().to_string(), source: e }),
+            _ => {}
+        }
+    }
+    failed.map_or(Ok(()), Err)
+}
+
+/// The pseudo-accounts of settings kept in `store`, whoever's: by the names of the data files and
+/// of the cache's folders, or a memory cache's paths; at most [`MAX_DIR_ENTRIES`] names looked at
+/// in each folder.
+fn local_accounts(store: &Store) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if store.is_memory() {
+        for (path, _) in store.snapshot(|p| p.starts_with(TEAMS_LOCAL_PREFIX)) {
+            out.extend(path.split('/').next().and_then(local_account));
+        }
+    }
+    for dir in [store.data_files_dir(), store.data_dir()].into_iter().flatten() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let names = entries.take(MAX_DIR_ENTRIES).filter_map(|e| e.ok()?.file_name().into_string().ok());
+        out.extend(names.filter_map(|n| local_account(&n)));
+    }
+    out
+}
+
+/// The pseudo-account a name begins with ([`account_of`]): [`TEAMS_LOCAL_PREFIX`] and 8 hex
+/// digits, then anything (a data file's extension, a number given when the name was taken, a
+/// damaged copy's `.damaged`).
+fn local_account(name: &str) -> Option<String> {
+    let hex = name.strip_prefix(TEAMS_LOCAL_PREFIX)?.get(..8)?;
+    hex.bytes().all(|b| b.is_ascii_hexdigit()).then(|| format!("{TEAMS_LOCAL_PREFIX}{}", hex.to_ascii_lowercase()))
 }
 
 /// A record read back held to its bounds at `now`: a mute over or too far lifted; the reminders
