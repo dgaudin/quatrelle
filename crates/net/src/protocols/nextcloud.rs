@@ -36,7 +36,9 @@ pub use chat::{
     predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
-pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_signal_of};
+#[allow(unused_imports)]
+pub(crate) use push::{PushEnd, PushFlags, PushLimits, PushNews, PushRun, dial, spawn_channel};
+pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_frames_of, push_signal_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
 /// The longest status (`status.php`) read.

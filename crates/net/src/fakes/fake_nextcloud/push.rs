@@ -7,8 +7,36 @@
 //! A test can make the announced addresses others (another host, `ws://` on an `https` server,
 //! anything at all), and the token's answer another status (a redirect with its `Location`, a
 //! 401) or another body (too long, blank, two words).
+//!
+//! Its WebSocket side (`GET /push/ws`, upgraded) runs on a thread of its own: it reads the name
+//! and the token, takes a token it handed out only once, answers `authenticated` (or the
+//! refusal), then says what the test's script says, as it comes. It notes what it heard, the
+//! token as `<token>`; the name and the token are read by hand, as tungstenite's trace would
+//! write what it reads.
+
+use std::io::Cursor;
+use std::net::TcpStream;
+use std::time::Duration;
+
+use tungstenite::handshake::derive_accept_key;
+use tungstenite::protocol::Role;
+use tungstenite::{Message, WebSocket};
 
 use super::*;
+
+/// What the fake's WebSocket says, in its turn, once the token is taken.
+#[derive(Clone, Debug)]
+pub enum Said {
+    Text(String),
+    Binary(Vec<u8>),
+    Ping,
+    /// Bytes written as they are: a frame cut in two, one that announces what it never sends.
+    Raw(Vec<u8>),
+    /// A wait before the next.
+    Pause(Duration),
+    /// A close frame.
+    Close,
+}
 
 /// The fake's Client Push.
 #[derive(Clone, Debug, Default)]
@@ -27,10 +55,30 @@ pub struct FakePush {
     pub pre_auth_body: Option<String>,
     /// The tokens handed out, in order. Each is good for one connection.
     pub tokens: Vec<String>,
+    /// The tokens a WebSocket was opened with.
+    pub used: Vec<String>,
+    /// What the WebSocket says once the token is taken, taken from the front as it goes: a test
+    /// adds to it while the channel is open.
+    pub script: VecDeque<Said>,
+    /// What the WebSockets heard, in order: the name, then the token (`<token>` for one handed
+    /// out and not used yet, `<token again>` for one used, anything else as it is).
+    pub heard: Vec<String>,
+    /// The token is refused (`err: Invalid credentials`), whatever it is.
+    pub refuse_auth: bool,
+    /// The first word after the token, in place of `authenticated` or of the refusal.
+    pub answer: Option<String>,
+    /// The WebSocket's request is taken and never answered.
+    pub mute: bool,
+    /// The WebSocket requests taken.
+    pub sockets: usize,
 }
 
 /// The token's path, after the path the server is installed under.
 pub(super) const PRE_AUTH: &str = "/apps/notify_push/pre_auth";
+/// The WebSocket's path, at the host's root as notify_push's.
+const WS_PATH: &str = "/push/ws";
+/// The refusal of a token, as notify_push words it.
+const REFUSED: &str = "err: Invalid credentials";
 
 impl Data {
     /// What the capabilities say of Client Push (`notify_push`), when it is on.
@@ -82,4 +130,140 @@ impl Server {
     pub fn push_tokens(&self) -> Vec<String> {
         self.data.lock().unwrap().push.tokens.clone()
     }
+
+    /// How many WebSocket requests Client Push took.
+    pub fn push_sockets(&self) -> usize {
+        self.data.lock().unwrap().push.sockets
+    }
+
+    /// What Client Push's WebSockets heard ([`FakePush::heard`]).
+    pub fn push_heard(&self) -> Vec<String> {
+        self.data.lock().unwrap().push.heard.clone()
+    }
+}
+
+/// The key of a WebSocket's request (`GET /push/ws` with `Upgrade: websocket`), or `None` for
+/// any other request.
+pub(super) fn upgrade(method: &str, target: &str, headers: &[(String, String)]) -> Option<String> {
+    let get = |name: &str| headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
+    let path = target.split('?').next().unwrap_or_default();
+    let upgraded = get("Upgrade").is_some_and(|u| u.eq_ignore_ascii_case("websocket"));
+    (method == "GET" && path == WS_PATH && upgraded).then(|| get("Sec-WebSocket-Key")).flatten().map(str::to_string)
+}
+
+/// Take a WebSocket's request on a thread of its own: its connection, the bytes read past the
+/// request, its key.
+pub(super) fn websocket(s: TcpStream, read: Vec<u8>, key: String, data: Arc<Mutex<Data>>) {
+    std::thread::spawn(move || hold(s, read, &key, &data));
+}
+
+/// The WebSocket's life: the sign-in, then the script, until the client goes.
+fn hold(mut s: TcpStream, read: Vec<u8>, key: &str, data: &Mutex<Data>) -> Option<()> {
+    let (on, mute) = {
+        let mut d = data.lock().unwrap();
+        d.push.sockets += 1;
+        (d.push.on, d.push.mute)
+    };
+    if !on {
+        return s.write_all(b"HTTP/1.1 404 X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok();
+    }
+    if mute {
+        // Taken, never answered: until the client gives up.
+        let mut sink = [0u8; 512];
+        while s.read(&mut sink).is_ok_and(|n| n > 0) {}
+        return Some(());
+    }
+    let accept = derive_accept_key(key.as_bytes());
+    let head = format!("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n");
+    s.write_all(head.as_bytes()).ok()?;
+    let mut r = Cursor::new(read).chain(s.try_clone().ok()?);
+    let name = client_text(&mut r)?;
+    let token = client_text(&mut r)?;
+    let (left, _) = r.into_inner();
+    let rest = left.get_ref().get(usize::try_from(left.position()).unwrap_or(0)..).unwrap_or_default().to_vec();
+    let (answer, taken) = {
+        let mut d = data.lock().unwrap();
+        let given = d.push.tokens.contains(&token);
+        let fresh = given && !d.push.used.contains(&token);
+        d.push.heard.push(name.clone());
+        d.push.heard.push(match (given, fresh) {
+            (_, true) => "<token>".into(),
+            (true, false) => "<token again>".into(),
+            _ => token.clone(),
+        });
+        if fresh {
+            d.push.used.push(token);
+        }
+        let taken = fresh && name.is_empty() && !d.push.refuse_auth;
+        let word = if taken { "authenticated" } else { REFUSED };
+        (d.push.answer.clone().unwrap_or_else(|| word.into()), taken)
+    };
+    let mut ws = WebSocket::from_partially_read(s, rest, Role::Server, None);
+    ws.send(Message::text(answer.clone())).ok()?;
+    if !taken && answer == REFUSED {
+        let _ = ws.close(None);
+        let _ = ws.flush();
+        return Some(());
+    }
+    ws.get_mut().set_read_timeout(Some(Duration::from_millis(20))).ok()?;
+    loop {
+        let next = data.lock().unwrap().push.script.pop_front();
+        match next {
+            Some(said) => play(&mut ws, said)?,
+            // The client's pongs and close, read as they come.
+            None => match ws.read() {
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                Err(_) => return Some(()),
+            },
+        }
+    }
+}
+
+/// Say one thing of the script.
+fn play(ws: &mut WebSocket<TcpStream>, said: Said) -> Option<()> {
+    match said {
+        Said::Text(t) => ws.send(Message::text(t)).ok(),
+        Said::Binary(b) => ws.send(Message::binary(b)).ok(),
+        Said::Ping => ws.send(Message::Ping(tungstenite::Bytes::new())).ok(),
+        Said::Raw(bytes) => {
+            let s = ws.get_mut();
+            s.write_all(&bytes).ok()?;
+            s.flush().ok()
+        }
+        Said::Pause(d) => {
+            std::thread::sleep(d);
+            Some(())
+        }
+        Said::Close => {
+            ws.close(None).ok()?;
+            ws.flush().ok()
+        }
+    }
+}
+
+/// A client's frame of text, read by hand: whole, masked, shorter than 64 KiB; unmasked.
+fn client_text(r: &mut impl Read) -> Option<String> {
+    let mut head = [0u8; 2];
+    r.read_exact(&mut head).ok()?;
+    if head[0] != 0x81 || head[1] & 0x80 == 0 {
+        return None;
+    }
+    let len = match head[1] & 0x7f {
+        126 => {
+            let mut n = [0u8; 2];
+            r.read_exact(&mut n).ok()?;
+            usize::from(u16::from_be_bytes(n))
+        }
+        127 => return None,
+        n => usize::from(n),
+    };
+    let mut mask = [0u8; 4];
+    r.read_exact(&mut mask).ok()?;
+    let mut payload = vec![0u8; len];
+    r.read_exact(&mut payload).ok()?;
+    for (b, m) in payload.iter_mut().zip(mask.iter().cycle()) {
+        *b ^= m;
+    }
+    String::from_utf8(payload).ok()
 }

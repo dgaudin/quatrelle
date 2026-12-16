@@ -16,6 +16,13 @@ use serde_json::Value;
 use super::{Nextcloud, WITHIN, refusal, usable_secret};
 use crate::http::{Request, Url};
 
+// The Talk worker holds the channel: until it does, only the tests use it.
+#[cfg_attr(not(test), allow(dead_code))]
+mod channel;
+pub use channel::push_frames_of;
+#[allow(unused_imports)]
+pub(crate) use channel::{PushEnd, PushFlags, PushLimits, PushNews, PushRun, dial, spawn_channel};
+
 /// The longest answer to the token's request read: the token is a word of a few dozen bytes.
 const MAX_PUSH_TOKEN: usize = 4096;
 /// The token's request, as the log names it.

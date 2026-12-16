@@ -432,6 +432,8 @@ mod tests {
         assert!(enabled("rustls::client", Level::Warn));
         assert!(!enabled("html5ever::tree_builder", Level::Warn));
         assert!(enabled("html5ever::tree_builder", Level::Error));
+        // Client Push's WebSocket library traces the frames it sends.
+        assert!(!enabled("tungstenite::protocol", Level::Debug));
         assert_eq!(line("2026-10-19 14:03:07", Level::Warn, "x", "a\r\nb\n"), "2026-10-19 14:03:07 WARN  x: a\n    b\n");
         // A server's text can't forge a line, move the terminal's cursor or clear its screen.
         let forged = line("2026-10-19 14:03:07", Level::Warn, "x", "no\r2026-10-19 14:03:08 INFO  y: fine\x1b[2J\u{7}\tend");

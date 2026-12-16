@@ -4,7 +4,7 @@
 //! the browser sign-in (Login Flow v2, done after a set number of polls), app passwords (one
 //! from a typed password, its revocation), who is signed in, and Talk's conversations (made,
 //! renamed, unbound from their event, deleted), the user's files and their public links, and
-//! Client Push's addresses and tokens.
+//! Client Push's addresses, tokens and WebSocket.
 //!
 //! It notes every request it is sent, its `Authorization` masked (`Basic <redacted>`): a test
 //! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted, nor
@@ -31,7 +31,7 @@ mod webdav;
 
 pub use cloud::{LinkRules, Share};
 pub use notes::FakeNote;
-pub use push::FakePush;
+pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
@@ -563,6 +563,14 @@ pub fn serve(mut data: Data) -> Server {
             }
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
+            // Client Push's WebSocket is held on a thread of its own, with what was read past
+            // its request.
+            if let Some(key) = push::upgrade(method, target, &headers) {
+                let read = reader.buffer().to_vec();
+                drop(reader);
+                push::websocket(s, read, key, shared.clone());
+                continue;
+            }
             let (status, out, extra, raw) = {
                 let mut data = shared.lock().unwrap();
                 let (status, out) = data.answer(method, target, &headers, &body);

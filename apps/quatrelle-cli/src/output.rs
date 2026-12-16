@@ -15,10 +15,11 @@ use serde_json::Value;
 pub(crate) struct CliLogger;
 
 /// Whether a line is written, given `RUST_LOG`'s value (`want`). What the Kerberos libraries
-/// say (`sspi`, `picky`) never goes below the warnings, whatever `want` says: at the trace level
-/// they write what they return, keys included.
+/// say (`sspi`, `picky`) and Client Push's WebSocket library (`tungstenite`) never goes below the
+/// warnings, whatever `want` says: at the trace level they write what they return, keys
+/// included, and the frames sent, payload and all.
 fn wanted(want: &str, target: &str, level: log::Level) -> bool {
-    if target.starts_with("sspi") || target.starts_with("picky") {
+    if target.starts_with("sspi") || target.starts_with("picky") || target.starts_with("tungstenite") {
         return level <= log::Level::Warn;
     }
     if want.is_empty() {
@@ -114,6 +115,15 @@ mod tests {
         assert!(!wanted("trace", "picky_krb::crypto", log::Level::Debug));
         assert!(wanted("trace", "sspi::kerberos", Warn) && wanted("trace", "picky_krb", Error));
         assert!(!wanted("", "quatrelle_net", log::Level::Info) && wanted("", "quatrelle_net", Warn));
+    }
+
+    /// `RUST_LOG=trace` does not write what `tungstenite` traces (the frames it sends, payload and all).
+    #[test]
+    fn tungstenite_stays_at_warnings() {
+        use log::Level::{Trace, Warn};
+        assert!(!wanted("trace", "tungstenite::protocol", Trace));
+        assert!(!wanted("tungstenite=trace", "tungstenite::protocol", log::Level::Debug));
+        assert!(wanted("trace", "tungstenite::protocol", Warn));
     }
 
     /// A calendar's discovery stopped at another site says so, as a connection stopped there does.

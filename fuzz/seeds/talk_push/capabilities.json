@@ -1,0 +1,1 @@
+{"core":{"pollinterval":60},"notify_push":{"type":["files","activities","notifications"],"endpoints":{"websocket":"wss://cloud.example/push/ws","pre_auth":"https://cloud.example/apps/notify_push/pre_auth"}}}

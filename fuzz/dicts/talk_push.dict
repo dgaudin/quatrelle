@@ -1,0 +1,14 @@
+# Nextcloud's Client Push: the channel's words, WebSocket frame headers (text with a 16-bit
+# length, binary with a 64-bit one, a ping, a close) and the capabilities' keys.
+"authenticated"
+"notify_notification"
+"notify_file"
+"notify_file_id"
+"\x81\x7e"
+"\x82\x7f"
+"\x89\x00"
+"\x88\x02"
+"\"endpoints\""
+"\"websocket\""
+"\"pre_auth\""
+"wss://"
