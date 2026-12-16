@@ -585,13 +585,23 @@ fn searching_a_big_mailbox_stays_quick() {
     let t = std::time::Instant::now();
     assert_eq!(s.run("search.run", &json!({"query": "needle"})).unwrap()["results"], 1);
     let first = t.elapsed();
+    let built = s.search_index_sizes().unwrap();
+    // The sources leave the disk: a rebuild that parsed the messages again would find no words
+    // in them. Proved by what the index holds, not by a stopwatch (a loaded machine is slow).
+    for uid in 1..=3000u32 {
+        store.remove_body(&quatrelle_model::MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid });
+    }
+    let one = quatrelle_model::MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 7 };
+    assert!(!store.has_body(&one) && store.read_body(&one).is_none(), "the sources are gone from the disk");
     // Mail changes (as a sync does), and the next key is typed: the index is built again.
     s.open_view(View::Folder { account: "a1".into(), folder: "INBOX".into() });
     let t = std::time::Instant::now();
     assert_eq!(s.run("search.run", &json!({"query": "needl"})).unwrap()["results"], 1);
     let again = t.elapsed();
     println!("first {first:?}, again {again:?}");
-    assert!(again < first / 2 || again < std::time::Duration::from_millis(300), "first {first:?}, again {again:?}");
+    let rebuilt = s.search_index_sizes().unwrap();
+    assert_eq!((rebuilt.0, rebuilt.1, rebuilt.2), (built.0, built.1, built.2), "the rebuilt index lost the words it had read");
+    assert!(built.1 > 3000, "the bodies' words were indexed: {built:?}");
     let _ = std::fs::remove_dir_all(store.root());
 }
 
