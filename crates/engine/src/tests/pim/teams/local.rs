@@ -337,3 +337,18 @@ fn every_change_to_a_conversation_asks_an_agent() {
         assert!(e.group == ActionGroup::Local || e.group == ActionGroup::Message, "{:?}", e.id);
     }
 }
+
+/// The note that these settings stay on this computer is read once: the preference is set, it
+/// asks nothing of an agent (it only quiets a note), and it is saved with the others.
+#[test]
+fn the_note_on_local_settings_is_read_once_and_kept() {
+    let mut s = local_session();
+    assert!(!s.prefs.teams_local_noted, "not read at first");
+    let registry = s.registry();
+    let spec = registry.get("teams.localNoted").expect("the command");
+    assert!(spec.asks.is_none(), "it only quiets a note");
+    s.run("teams.localNoted", &json!({"chat": ["junk"]})).unwrap();
+    assert!(s.prefs.teams_local_noted);
+    let back: crate::Prefs = serde_json::from_str(&serde_json::to_string(&s.prefs).unwrap()).unwrap();
+    assert!(back.teams_local_noted, "kept with the preferences");
+}

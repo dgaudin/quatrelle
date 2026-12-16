@@ -298,4 +298,6 @@ fn talk_confirmations_render() {
 
 mod messages;
 
+mod local;
+
 mod teams;

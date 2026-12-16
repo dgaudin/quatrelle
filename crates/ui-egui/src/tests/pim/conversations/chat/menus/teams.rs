@@ -28,7 +28,7 @@ fn teams_jobs(jobs: &Shared<Job>) -> usize {
 
 /// The group chat open with a message of Ana's, a second chat with 2 unread, and the window on
 /// Conversations.
-fn teams_room(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>, egui::Context) {
+pub(super) fn teams_room(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>, egui::Context) {
     let hello = said("m1", user(ANA_ID, "Ana Exemple"), 1_000, para(vec![words("Hello there")]));
     let (mut a, dir, jobs) = chat_app(name, group_row(), TEAMS_LINK, vec![hello]);
     let other = teams::ChatRow { name: "Budget talk".into(), ..row(OTHER, 2) };
@@ -71,15 +71,15 @@ fn a_teams_private_reply_opens_the_new_chat_panel_and_sends_nothing() {
 }
 
 /// The message's menu: another's message has the private reply, the pin, the unread mark and the
-/// forward; the user's own has Edit and Delete and no private reply.
+/// forward and the reminder kept here; the user's own has Edit and Delete and no private reply.
 #[test]
 fn a_teams_message_menu_offers_what_is_possible() {
     let (mut a, dir, _, ctx) = teams_room("teams-menu-message");
     right_click(&ctx, &mut a, "Hello there", "Reply privately");
-    for wanted in ["React", "Copy the text", "Forward…", "Pin", "Mark unread from here"] {
+    for wanted in ["React", "Copy the text", "Forward…", "Pin", "Remind me", "Mark unread from here"] {
         assert!(here(&ctx, &mut a, wanted), "{wanted:?} in the menu of another's message");
     }
-    for absent in ["Edit", "Delete…", "Remind me", "Reply"] {
+    for absent in ["Edit", "Delete…", "Reply"] {
         assert!(!here(&ctx, &mut a, absent), "{absent:?} isn't for another's message in Teams");
     }
     let _ = std::fs::remove_dir_all(dir);

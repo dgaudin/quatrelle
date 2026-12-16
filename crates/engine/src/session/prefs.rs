@@ -333,6 +333,10 @@ pub struct Prefs {
     /// (File › Options › Calendar). Off unless chosen.
     #[serde(default)]
     pub teams_meeting_for_guests: bool,
+    /// The note that a Teams setting kept only on this computer isn't seen by Teams was read
+    /// ("Got it"): it isn't shown again.
+    #[serde(default)]
+    pub teams_local_noted: bool,
     /// Quick Steps: actions done to the selection in one go ([`quick_steps`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub quick_steps: Vec<quick_steps::QuickStep>,
@@ -593,6 +597,7 @@ impl Default for Prefs {
             signature_dashes: false,
             tidy_answered_invites: true,
             teams_meeting_for_guests: false,
+            teams_local_noted: false,
             pane_order: Vec::new(),
         }
     }

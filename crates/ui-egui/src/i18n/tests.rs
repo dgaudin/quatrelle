@@ -335,6 +335,8 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for l in quatrelle_engine::model::pim::teams::NotifyLevel::ALL {
         out.insert(l.label().to_string());
     }
+    // What Quatrelle keeps of a Teams conversation on this computer says so in its own words.
+    out.extend(crate::panes::conversations::local_texts().into_iter().map(str::to_string));
     // A rule's conditions: `tl!(match …)` isn't seen by the literal scan.
     for t in crate::dialogs::RuleTest::ALL {
         out.insert(t.label().to_string());

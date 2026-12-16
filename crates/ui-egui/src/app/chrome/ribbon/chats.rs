@@ -57,19 +57,19 @@ impl Chats {
     /// A large button for the entry of `slot` (nothing when the service never has one).
     fn big(&self, ui: &mut Ui, t: &Tokens, slot: Slot, acts: &mut Vec<Action>) {
         let Some(a) = self.entry(slot) else { return };
-        let r = widgets::big_button(ui, conversations::icon_of(a.id), a.id.label(), t, self.ready(a));
+        let r = widgets::big_button(ui, conversations::icon_of(a.id), conversations::label_of(a), t, self.ready(a));
         self.picked(r, a, acts);
     }
 
     /// A small button, the same.
     fn small(&self, ui: &mut Ui, t: &Tokens, slot: Slot, acts: &mut Vec<Action>) {
         let Some(a) = self.entry(slot) else { return };
-        let r = widgets::small_button(ui, conversations::icon_of(a.id), a.id.label(), t, self.ready(a));
+        let r = widgets::small_button(ui, conversations::icon_of(a.id), conversations::label_of(a), t, self.ready(a));
         self.picked(r, a, acts);
     }
 
     fn picked(&self, r: egui::Response, a: &ChatAction, acts: &mut Vec<Action>) {
-        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { r };
+        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { conversations::mark(r, a) };
         if r.clicked()
             && let Some(chat) = &self.open
         {
@@ -80,9 +80,15 @@ impl Chats {
     /// Notifications ▾: the levels and the calls' switch, as the menu has them.
     fn notifications(&self, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
         let Some(a) = self.entry(NOTIFICATIONS) else { return };
-        let r = widgets::big_button(ui, conversations::icon_of(a.id), a.id.label(), t, self.ready(a));
-        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { r };
+        let r = widgets::big_button(ui, conversations::icon_of(a.id), conversations::label_of(a), t, self.ready(a));
+        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { conversations::mark(r, a) };
         let Some(chat) = self.open.clone().filter(|_| a.possible) else { return };
+        if a.local {
+            // What Quatrelle keeps itself: its levels and the mute, in one list.
+            let mute = self.list.iter().find(|c| matches!(c.id, A::Mute | A::Unmute) && c.possible);
+            egui::Popup::menu(&r).show(|ui| conversations::local_notifications_items(ui, self.service, &chat, a, mute, acts));
+            return;
+        }
         let calls = self.list.iter().find(|c| c.id == A::Calls && c.possible);
         egui::Popup::menu(&r).show(|ui| conversations::notifications_items(ui, self.service, &chat, a, calls, acts));
     }
@@ -97,12 +103,16 @@ impl Chats {
         let now = a.params.get("filter").and_then(Value::as_str).and_then(ChatFilter::from_code);
         let (command, filters): (&'static str, &[ChatFilter]) = match self.service {
             ChatService::Talk => ("talk.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites, ChatFilter::Archived]),
-            // What `teams.filter` takes: all, the unread, and the hidden ones.
-            ChatService::Teams => ("teams.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Hidden]),
+            // What `teams.filter` takes: all, the unread, Quatrelle's favourites and archive, and
+            // the hidden ones.
+            ChatService::Teams => {
+                ("teams.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites, ChatFilter::Archived, ChatFilter::Hidden])
+            }
         };
         egui::Popup::menu(&r).show(|ui| {
             for f in filters {
-                let item = egui::Button::new((widgets::menu_icon(None), tl!(f.label()))).selected(now == Some(*f));
+                let item =
+                    egui::Button::new((widgets::menu_icon(None), tl!(conversations::filter_label(self.service, *f)))).selected(now == Some(*f));
                 if ui.add(item).clicked() {
                     acts.push(Action::Run(command, json!({"filter": f.code()})));
                     ui.close();

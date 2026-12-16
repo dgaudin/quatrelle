@@ -71,6 +71,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     }
     search_box(s, ui, &t, c, acts);
     states(s, ui, &t, acts);
+    super::first_local_note(ui, s, &t, acts);
     filter_line(s, ui, &t, acts);
     let searching = !c.query.trim().is_empty();
     let mut view = ChatView::of_teams(s);
@@ -219,7 +220,7 @@ fn filter_line(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
         return;
     }
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!(filter.label())).color(t.dim).size(12.5));
+        ui.label(egui::RichText::new(tl!(super::filter_label(quatrelle_engine::ChatService::Teams, filter))).color(t.dim).size(12.5));
         if ui.link(tl!("Show all conversations")).clicked() {
             acts.extend(super::view::Service::Teams.act("filter", json!({"filter": ChatFilter::All.code()})));
         }
@@ -431,6 +432,16 @@ fn row(
         x += w + 6.0;
     }
     let mut end = right;
+    if r.favorite {
+        // Kept by Quatrelle on this computer: Teams doesn't have it.
+        let star = Rect::from_min_size(pos2(end - 14.0, line2 + 2.0), vec2(13.0, 13.0));
+        icons::paint(&p, star, Icon::Star, t.warn);
+        if ui.rect_contains_pointer(star) {
+            resp.clone().on_hover_text(tl!(super::STAR));
+        }
+        end -= 20.0;
+        said.push(tl!(super::STAR).to_string());
+    }
     if r.unreadable {
         let g = p.layout_no_wrap(tl!("Can't be read here").to_string(), theme::regular(11.0), dim);
         end -= g.size().x + 10.0;

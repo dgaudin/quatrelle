@@ -570,7 +570,7 @@ fn teams_commands_survive_junk_params_while_on() {
     let mut s = signed_in((0..5).map(|i| row(i, 100 - i as i64)).collect());
     s.module = Module::Conversations;
     let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("teams.")).collect();
-    assert_eq!(ids.len(), 42, "{ids:?}");
+    assert_eq!(ids.len(), 43, "{ids:?}");
     let junk = [
         json!(null),
         json!({}),

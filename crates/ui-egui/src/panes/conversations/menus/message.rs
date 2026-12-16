@@ -63,10 +63,11 @@ pub(crate) fn message_menu(ui: &mut Ui, s: &Session, service: ChatService, chat:
                 ui.menu_button(label, |ui| forward::items(ui, s, service, chat, message, a, acts));
             }
             ChatActionId::Remind => {
-                ui.menu_button(label, |ui| remind_items(ui, s, service, chat, message, a, acts));
+                let r = ui.menu_button(label, |ui| remind_items(ui, s, service, chat, message, a, acts));
+                super::mark(r.response, a);
             }
             _ => {
-                if ui.button(label).clicked() {
+                if super::mark(ui.button(label), a).clicked() {
                     acts.push(pick_of(service, chat, message, a, a.params.clone()));
                     ui.close();
                 }

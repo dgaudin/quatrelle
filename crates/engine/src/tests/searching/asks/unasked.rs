@@ -189,6 +189,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "emoji.used",
             "calendar.show",
             "calendar.keepLocal",
+            "teams.localNoted",
             "calendar.sideBySide",
             "calendar.months",
             "calendar.showOnly",

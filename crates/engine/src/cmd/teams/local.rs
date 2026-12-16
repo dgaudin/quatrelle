@@ -32,7 +32,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (a listed conversation), "message": string (one of its messages), "at": number (when, in seconds since 1970: after now, at most a year ahead; 0: the reminder kept on it taken off)} (it comes due in the Reminders window, after a restart too; as teams.setFavorite)"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("teams.localNoted", "Note on local settings read", MODULE, local_noted)
+            .params(r#"{} (the note that these settings stay on this computer was read: it isn't shown again; kept as a preference)"#),
     ]
+}
+
+fn local_noted(s: &mut Session, _: &Value) -> CmdResult {
+    s.prefs.teams_local_noted = true;
+    Ok(json!({}))
 }
 
 fn flag(v: &Value, k: &str) -> Result<bool, CmdError> {

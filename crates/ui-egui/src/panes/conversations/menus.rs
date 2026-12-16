@@ -24,10 +24,14 @@ use crate::{Action, widgets};
 
 mod asks;
 mod forward;
+mod local;
 mod message;
 
 pub(crate) use asks::{Ask, draw_asks};
 pub(crate) use forward::{PrivateDraft, begin_private_chat, each_frame};
+#[cfg(test)]
+pub(crate) use local::{HEADING, HOVER, NOTE, local_texts};
+pub(crate) use local::{STAR, filter_label, first_local_note, label_of, local_section, mark, notifications_items as local_notifications_items};
 pub(crate) use message::message_menu;
 
 /// What the user picked in a conversation's menu: the service, the conversation (a row's id),
@@ -114,6 +118,8 @@ pub(crate) fn chat_menu(ui: &mut Ui, s: &Session, service: ChatService, chat: &s
         ui.close();
         return;
     }
+    // What only Quatrelle keeps comes last, under its own heading.
+    let (local, list): (Vec<ChatAction>, Vec<ChatAction>) = list.into_iter().partition(|a| a.local);
     let notifications = list.iter().any(|a| a.id == ChatActionId::Notifications);
     let mut last: Option<ActionGroup> = None;
     for a in &list {
@@ -133,6 +139,7 @@ pub(crate) fn chat_menu(ui: &mut Ui, s: &Session, service: ChatService, chat: &s
             ui.close();
         }
     }
+    local_section(ui, service, chat, &local, acts);
 }
 
 /// Notifications ▸ the levels (the one now kept marked), then the calls' switch. The server
@@ -230,7 +237,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             None
         }
         _ => {
-            let mut params = p.params;
+            let mut params = local::resolved(s, p.id, p.params)?;
             if p.id == ChatActionId::MailLink
                 && let Some(o) = params.as_object_mut()
             {
