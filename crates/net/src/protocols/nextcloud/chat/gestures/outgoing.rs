@@ -498,3 +498,21 @@ fn a_deletion_replayed_after_a_lost_answer_that_finds_nothing_is_done() {
     h.settle();
     assert!(matches!(&h.w.outbox[0].state, OutState::NotSent { code: Some(c), .. } if c == "HTTP 404"), "{:?}", h.w.outbox);
 }
+
+/// A deletion made by Talk whose answer was lost: sent again, Talk refuses deleting the message it
+/// keeps as deleted (405, or 400 by version). Read back deleted, it's done: never told as not sent.
+#[test]
+fn a_deletion_whose_answer_was_lost_is_done_when_talk_refuses_it_again() {
+    let mut h = opened(vec![mine()]);
+    h.server().data.lock().unwrap().chat.lose_next_change = true;
+    change(&mut h, "g-1", delete("5"), "");
+    h.w.work();
+    assert!(h.w.outbox.iter().any(|o| o.state == OutState::Sending), "{:?}", h.w.outbox);
+    assert!(h.server().data.lock().unwrap().chat.rooms[0].messages.iter().any(|m| m.id == 5 && m.deleted), "made by the server");
+    h.advance(301);
+    h.settle();
+    let deletes = h.routes_matching("DELETE /ocs/v2.php/apps/spreed/api/v1/chat/abc123/5");
+    assert_eq!(deletes.len(), 2, "{:?}", h.server().routes());
+    assert!(h.w.outbox.is_empty(), "{:?}", h.w.outbox);
+    assert!(copy_of(&h).iter().any(|m| m.id == "5" && m.deleted.is_some()));
+}

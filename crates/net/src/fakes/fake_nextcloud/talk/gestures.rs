@@ -79,14 +79,20 @@ impl Data {
             m.text = text;
             m.edited = m.timestamp + 1;
         }) {
+            Some(_) if std::mem::take(&mut self.chat.lose_next_change) => (0, Value::Null),
             Some(_) if std::mem::take(&mut self.chat.answer_202) => ocs(202, json!([])),
             Some(said) => ocs(200, said),
             None => ocs(404, json!({})),
         }
     }
 
-    /// `DELETE chat/<token>/<id>`: the user's own message, within six hours.
+    /// `DELETE chat/<token>/<id>`: the user's own message, within six hours. One already deleted
+    /// is still there for Talk (`comment_deleted`), which refuses deleting it again: 405.
     pub(super) fn delete_mine(&mut self, at: usize, id: &str) -> (u16, Value) {
+        let deleted_mine = |m: &Message| m.deleted && m.actor_id == LOGIN && id.parse::<i64>() == Ok(m.id);
+        if self.chat.rooms[at].messages.iter().any(deleted_mine) {
+            return ocs(405, json!({}));
+        }
         let Some(m) = self.comment(at, id) else { return ocs(404, json!({})) };
         if m.actor_id != LOGIN {
             return ocs(403, json!({}));
@@ -100,6 +106,7 @@ impl Data {
             m.text.clear();
         });
         match done {
+            Some(_) if std::mem::take(&mut self.chat.lose_next_change) => (0, Value::Null),
             Some(_) if std::mem::take(&mut self.chat.answer_202) => ocs(202, json!([])),
             Some(said) => ocs(200, said),
             None => ocs(404, json!({})),

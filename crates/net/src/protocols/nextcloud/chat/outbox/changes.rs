@@ -67,6 +67,13 @@ fn undoes(what: &OutKind) -> bool {
     matches!(what, OutKind::Delete { .. } | OutKind::React { on: false, .. })
 }
 
+/// Message `id` of room `token` as the server has it, when it reads back deleted. Not read, or
+/// read but not deleted: `None`.
+fn deleted_on(n: &Nextcloud, token: &str, id: i64) -> Option<ChatMessage> {
+    let wanted = id.to_string();
+    n.talk_context(token, id).ok()?.messages.into_iter().find(|m| m.id == wanted && m.deleted.is_some())
+}
+
 impl Worker {
     /// An edit, a deletion or a reaction: kept, then sent in its turn. One that can't be is told as not sent.
     pub(in super::super) fn change_job(&mut self, room: &str, local: String, what: OutKind, text: String) {
@@ -237,7 +244,15 @@ impl Worker {
             }
             Err(NextcloudError::Refused { status, .. }) if (400..500).contains(&status) => {
                 self.succeeded();
-                self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}")));
+                // Talk keeps a message it deleted and refuses deleting it again (405, or 400 by
+                // version): when the request whose answer was lost made it, read back, it's done.
+                match matches!(r.what, OutKind::Delete { .. }).then(|| deleted_on(&n, &r.token, id)).flatten() {
+                    Some(deleted) => {
+                        self.keep_changes(&r.token, &[deleted]);
+                        self.delivered(r.seq, None);
+                    }
+                    None => self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}"))),
+                }
             }
             Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
             Err(e) => {

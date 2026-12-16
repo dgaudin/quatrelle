@@ -204,6 +204,8 @@ pub struct Chat {
     pub now: i64,
     /// The next edit or deletion is made but answered 202, with nothing to say of it.
     pub answer_202: bool,
+    /// The next edit or deletion is made but its answer is lost: the connection closes.
+    pub lose_next_change: bool,
     /// What `…/chat/<token>/mentions` offers, as Talk writes each (`id`, `label`, `source`,
     /// `mentionId`…), those whose label starts with the search first.
     pub mentionable: Vec<Value>,
@@ -226,6 +228,7 @@ impl Default for Chat {
             next_message: 1_000,
             now: 0,
             answer_202: false,
+            lose_next_change: false,
             mentionable: Vec::new(),
         }
     }
