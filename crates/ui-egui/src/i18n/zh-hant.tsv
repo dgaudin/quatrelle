@@ -3950,3 +3950,5 @@ tick	Read	已讀
 	Pin or unpin a message	釘選或取消釘選訊息
 	Set or remove a reminder	設定或移除提醒
 	The server refused the private reply: nothing was sent	伺服器拒絕了私下回覆：未傳送任何內容
+	Reminder: message from {sender} — {conversation}	提醒：來自 {sender} 的訊息 — {conversation}
+	Reminder: message in {conversation}	提醒：{conversation} 中的訊息

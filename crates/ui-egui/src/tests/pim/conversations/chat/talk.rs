@@ -19,6 +19,7 @@ mod mentions;
 mod own;
 mod presence;
 mod previews;
+mod reminders;
 mod ringing;
 mod search;
 mod ticks;

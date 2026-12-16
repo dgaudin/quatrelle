@@ -89,14 +89,12 @@ impl MailApp {
             }
             ctx.request_repaint();
         }
-        // Calendar reminders: the desktop told of each as it comes, whatever the window shows,
-        // with Snooze and Dismiss to answer it from there.
+        // Reminders (a conversation's message's too): the desktop told of each as it comes,
+        // whatever the window shows, with Snooze and Dismiss to answer it from there.
         for r in reminders::refresh(&mut self.ui.reminders, &self.session, false) {
-            let start = quatrelle_engine::model::dates::civil(r.start, &self.session.clock);
-            let when = if r.all_day { String::new() } else { format!("{:02}:{:02}", start.hour, start.minute) };
-            let body = if r.location.is_empty() { when } else { format!("{when} · {}", r.location) };
+            let (title, body) = reminders::told(&r, &self.session);
             let (snooze, dismiss) = (tl!("Snooze 5 minutes").to_string(), tl!("Dismiss").to_string());
-            self.services.notify_reminder(&r.key, &r.summary, &body, &snooze, &dismiss);
+            self.services.notify_reminder(&r.key, &title, &body, &snooze, &dismiss);
         }
         // Answered or past: their notifications go, so none is left with buttons that fail.
         for key in std::mem::take(&mut self.ui.reminders.gone) {

@@ -11,6 +11,10 @@
 //! the one still held gets the notification's word instead ([`Announcer::mark`]). At the start,
 //! past [`SUMMARY_FROM`] new announcements are said as one.
 //!
+//! A reminder that is due is never announced here: the worker's list of reminders says it, and
+//! the Reminders window tells it (`reminders/chats.rs`), which takes from its notification who
+//! wrote the message ([`TalkChats::reminder_note`]).
+//!
 //! What is hostile here: the notices came from a server and are bounded again: [`MAX_NOTES`] taken,
 //! names and extracts put on one line and cut.
 
@@ -28,6 +32,7 @@ impl Session {
     /// announced.
     pub(super) fn talk_notices(&mut self, account: &str, notices: Vec<TalkNotice>, first: bool) {
         let notices: Vec<TalkNotice> = notices.into_iter().take(MAX_NOTES).collect();
+        self.talk_chats.note_reminders(account, &notices);
         self.talk_rings_from(account, &notices);
         let now = self.clock.now;
         if !self.prefs.teams.notify {
@@ -115,6 +120,45 @@ impl Session {
         };
         let now = self.clock.now;
         self.talk_chats.announcer.add(a, now);
+    }
+}
+
+/// What the notification of a reminder due says of it: who wrote its message (a name on one line,
+/// cut) and the room's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ReminderNote {
+    /// The room's row id.
+    pub(crate) row: String,
+    pub(crate) message: String,
+    pub(crate) sender: String,
+    pub(crate) guest: bool,
+    pub(crate) room_name: String,
+}
+
+impl TalkChats {
+    /// The reminders' notifications of account `account`'s list (whole, bounded already), in place
+    /// of those of its list before.
+    fn note_reminders(&mut self, account: &str, notices: &[TalkNotice]) {
+        let notes = notices
+            .iter()
+            .filter_map(|n| match (&n.what, &n.note.kind) {
+                (Noticed::Reminder { .. }, NoteKind::Reminder { message }) if *message > 0 => Some(ReminderNote {
+                    row: talk::row_id(account, &n.note.token),
+                    message: message.to_string(),
+                    sender: n.note.actor.as_ref().map(actor_name).unwrap_or_default(),
+                    guest: n.note.actor.as_ref().is_some_and(|a| a.guest),
+                    room_name: bounded_name(&n.note.room_name),
+                }),
+                _ => None,
+            })
+            .collect();
+        self.reminder_notes.insert(account.to_string(), notes);
+    }
+
+    /// What the notification of the reminder due on message `message` of room `row` said.
+    pub(crate) fn reminder_note(&self, row: &str, message: &str) -> Option<&ReminderNote> {
+        let account = self.account_of(row)?;
+        self.reminder_notes.get(account)?.iter().find(|n| n.row == row && n.message == message)
     }
 }
 

@@ -154,10 +154,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .map(|r| json!({
                     "key": r.key, "uid": r.uid, "account": r.account, "summary": r.summary, "location": r.location,
                     "start": r.start, "end": r.end, "allDay": r.all_day, "occurrence": r.occurrence, "due": r.due,
+                    "chat": r.chat.as_ref().map(|c| json!({
+                        "service": c.service, "chat": c.chat, "message": c.message, "sender": c.sender, "guest": c.guest,
+                        "conversation": c.conversation,
+                    })),
                 }))
                 .collect::<Vec<_>>()))
         })
-        .params("(the reminders due now)"),
+        .params(r#"(the reminders due now; a conversation's message's has "chat": {"service", "chat", "message", "sender", "guest", "conversation"}, opened by talk.openHit)"#),
         CommandSpec::new("reminders.dismiss", "Dismiss", "Reminders", |s, v| {
             let now = s.clock.now;
             let key = p::str(v, "key");
@@ -184,10 +188,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 (None, Some(_)) => return Err(CmdError::Params("that time has passed".into())),
                 _ => return Err(CmdError::Params("`minutes` from 1 to four weeks, or `beforeStart`".into())),
             };
-            s.snooze_reminder(&key, until);
+            // A conversation's: a new reminder on the server, the old one due until it took it.
+            if r.chat.is_some() {
+                s.snooze_chat_reminder(&key, until)?;
+            } else {
+                s.snooze_reminder(&key, until);
+            }
             Ok(json!({ "key": key, "until": until }))
         })
-        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts}"#),
+        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts} (a conversation's message's: a new reminder set on its server, due until the server took it)"#),
         CommandSpec::new("event.update", "Edit event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let (account, current, calendar) = s

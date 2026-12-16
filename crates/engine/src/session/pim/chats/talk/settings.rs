@@ -243,7 +243,15 @@ impl Session {
             }
         }
         match outcome {
-            Outcome::Done | Outcome::Offline => {}
+            // A reminder taken: those due on the message before it are answered (a snooze).
+            Outcome::Done => {
+                if let ChatSetting::Remind { message, at } = s
+                    && *at > 0
+                {
+                    self.talk_reminder_taken(account, token, message, *at);
+                }
+            }
+            Outcome::Offline => {}
             Outcome::Refused { .. } => {
                 if let Some(before) = &before
                     && let Some(r) = t.accounts.get_mut(account).and_then(|a| a.rooms.get_mut(token))

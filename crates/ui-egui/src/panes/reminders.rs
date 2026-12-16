@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The Reminders window: calendar reminders that have come due (Outlook's own window lists them
 //! the same way), each to dismiss, snooze or open; and a desktop notification when one comes.
+//! A conversation's message reminder (Talk's) says whose message it is and where, a guest marked
+//! as one; Open Item goes to the message, its conversation opened if it wasn't.
 //! A window of its own, over every other, when the option says so (the main window minimized
 //! or behind others, it still shows); inside the main window otherwise (and in the browser).
 
@@ -63,7 +65,35 @@ fn signature(s: &Session) -> u64 {
     }
     // A flagged message's reminder comes from the mail, not the calendar.
     mix(s.todo_stamp());
+    // A conversation's message's, from what its server said.
+    mix(s.talk_chats.reminders_due.len() as u64);
+    for r in &s.talk_chats.reminders_due {
+        mix(r.at as u64);
+        mix((r.room.len() + r.message.len()) as u64);
+    }
     h
+}
+
+/// What a reminder is called, in the window and on the desktop: its event's, task's or message's
+/// subject; for a conversation's message, whose it is and in which conversation.
+pub(crate) fn headline(r: &DueReminder) -> String {
+    let Some(c) = &r.chat else { return r.summary.clone() };
+    let conversation = if c.conversation.is_empty() { tl!("Talk").to_string() } else { c.conversation.clone() };
+    match c.sender.as_str() {
+        "" => tf!("Reminder: message in {conversation}", conversation = conversation),
+        name => {
+            let sender = if c.guest { tf!("{name} (guest)", name = name) } else { name.to_string() };
+            tf!("Reminder: message from {sender} — {conversation}", sender = sender, conversation = conversation)
+        }
+    }
+}
+
+/// The desktop's notification of a reminder: its headline, and when and where.
+pub(crate) fn told(r: &DueReminder, s: &Session) -> (String, String) {
+    let start = dates::civil(r.start, &s.clock);
+    let when = if r.all_day { String::new() } else { format!("{:02}:{:02}", start.hour, start.minute) };
+    let body = if r.location.is_empty() { when } else { format!("{when} · {}", r.location) };
+    (headline(r), body)
 }
 
 /// Work out what's due when it's time; the reminders newly come, to tell on the desktop.
@@ -184,7 +214,7 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
     egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
         for r in &st.due {
             let picked = st.selected.as_deref() == Some(r.key.as_str());
-            let text = format!("{}  ·  {}  ·  {}", r.summary, when(r, s), due_in(r, now));
+            let text = format!("{}  ·  {}  ·  {}", headline(r), when(r, s), due_in(r, now));
             let label = RichText::new(text).color(if r.start <= now { t.danger } else { t.text });
             if ui.selectable_label(picked, label).on_hover_text(&r.location).clicked() {
                 st.selected = Some(r.key.clone());
@@ -196,7 +226,11 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
     // An online meeting (Teams, Zoom, Webex…): joined from here, as from its form, on a line of
     // its own above the other buttons (upstream issue #239: beside them, one was drawn over
     // another in German).
-    let join = picked.as_ref().filter(|r| !r.task && r.message.is_none()).and_then(|r| s.find_event(&r.uid)).and_then(|(_, e)| e.event.join_link());
+    let join = picked
+        .as_ref()
+        .filter(|r| !r.task && r.message.is_none() && r.chat.is_none())
+        .and_then(|r| s.find_event(&r.uid))
+        .and_then(|(_, e)| e.event.join_link());
     if let Some(url) = join
         && widgets::accent_button(ui, crate::icons::Icon::Video, "Join meeting", t, true).on_hover_text(&url).clicked()
     {
@@ -209,7 +243,15 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
             acts.push(Action::Run("reminders.dismiss", json!({})));
         }
         if let Some(r) = &picked {
-            if r.message.is_some() {
+            if let Some(c) = &r.chat {
+                // At its message, in Talk; not when the conversation is no longer listed.
+                let listed = s.talk_chats.row(&c.chat).is_some();
+                if ui.add_enabled(listed, egui::Button::new(tl!("Open Item"))).clicked() {
+                    acts.push(Action::Run("view.module", json!({"name": "talk"})));
+                    acts.push(Action::Run("talk.openHit", json!({"chat": c.chat, "message": c.message})));
+                    acts.push(Action::FocusMain);
+                }
+            } else if r.message.is_some() {
                 if ui.button(tl!("Open Item")).clicked() {
                     if let Some(k) = &r.message {
                         acts.push(Action::Open(k.clone()));

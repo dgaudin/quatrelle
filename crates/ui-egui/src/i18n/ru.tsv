@@ -3940,3 +3940,5 @@ tick	Read	Прочитано
 	Pin or unpin a message	Закрепить или открепить сообщение
 	Set or remove a reminder	Установить или снять напоминание
 	The server refused the private reply: nothing was sent	Сервер отклонил личный ответ: ничего не отправлено
+	Reminder: message from {sender} — {conversation}	Напоминание: сообщение от {sender} — {conversation}
+	Reminder: message in {conversation}	Напоминание: сообщение в беседе {conversation}

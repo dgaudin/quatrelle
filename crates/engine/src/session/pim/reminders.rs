@@ -3,8 +3,15 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Reminders: those whose time has come, from the user's own calendars and tasks, as
 //! Outlook's Reminders window lists them; dismissed and snoozed, and the server told (issue #40).
+//! A conversation's message reminder comes beside them (`chats.rs`).
 
 use super::*;
+
+mod chats;
+
+pub use chats::ChatReminder;
+#[cfg(test)]
+pub(crate) use chats::chat_reminder_key;
 
 /// A reminder whose time has come (File › Reminders, as Outlook's Reminders window lists them).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +32,8 @@ pub struct DueReminder {
     pub task: bool,
     /// A flagged message's reminder: the message to open.
     pub message: Option<MessageKey>,
+    /// A conversation's message reminder: the message to open (`None` for any other).
+    pub chat: Option<ChatReminder>,
 }
 
 /// How long after an event has ended its reminder still waits to be answered.
@@ -100,6 +109,7 @@ impl Session {
                         due,
                         task: false,
                         message: None,
+                        chat: None,
                     });
                 }
             }
@@ -135,6 +145,7 @@ impl Session {
                     due,
                     task: true,
                     message: None,
+                    chat: None,
                 });
             }
         }
@@ -179,8 +190,10 @@ impl Session {
                 due,
                 task: false,
                 message: Some(m.key.clone()),
+                chat: None,
             });
         });
+        out.extend(self.chat_reminders_due(now));
         out.sort_by(|a, b| (a.start, &a.summary, &a.key).cmp(&(b.start, &b.summary, &b.key)));
         out.dedup_by(|a, b| a.key == b.key);
         out.truncate(REMINDERS_MAX);
@@ -194,6 +207,10 @@ impl Session {
             None => self.due_reminders(now).into_iter().map(|r| r.key).collect(),
         };
         for k in &keys {
+            // A conversation's: answered here only.
+            if self.dismiss_chat_reminder(k) {
+                continue;
+            }
             // A task's reminder is taken off the task, as Outlook does (and Exchange learns it).
             let uid = k.split('|').nth(1).unwrap_or_default();
             let off = (self.task_ref(uid).is_some() && self.update_task(uid, TaskChange { reminder: Some(None), ..Default::default() }).is_ok())
@@ -348,7 +365,9 @@ impl Session {
             .reminders
             .iter()
             .filter(|(k, until)| {
-                if k.contains("|mail|") {
+                if chats::is_chat_key(k) {
+                    !chats::chat_answer_kept(k, now)
+                } else if k.contains("|mail|") {
                     **until <= now && k.rsplit('|').next().and_then(|t| t.parse::<i64>().ok()).is_some_and(|t| t < cutoff)
                 } else {
                     !self.reminder_may_be_listed(k, now)

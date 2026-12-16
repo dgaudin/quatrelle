@@ -3939,3 +3939,5 @@ tick	Read	Lu
 	Pin or unpin a message	Épingler ou désépingler un message
 	Set or remove a reminder	Poser ou retirer un rappel
 	The server refused the private reply: nothing was sent	Le serveur a refusé la réponse privée : rien n’a été envoyé
+	Reminder: message from {sender} — {conversation}	Rappel : message envoyé par {sender} — {conversation}
+	Reminder: message in {conversation}	Rappel : message dans {conversation}

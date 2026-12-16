@@ -3936,3 +3936,5 @@ tick	Read	既読
 	Pin or unpin a message	メッセージのピン留めまたは解除
 	Set or remove a reminder	リマインダーの設定または解除
 	The server refused the private reply: nothing was sent	サーバーが個別の返信を拒否しました: 何も送信されていません
+	Reminder: message from {sender} — {conversation}	リマインダー: {sender} からのメッセージ — {conversation}
+	Reminder: message in {conversation}	リマインダー: {conversation} のメッセージ

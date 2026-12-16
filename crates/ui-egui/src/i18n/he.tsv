@@ -3936,3 +3936,5 @@ tick	Read	נקרא
 	Pin or unpin a message	הצמד או בטל הצמדה של הודעה
 	Set or remove a reminder	הגדר או הסר תזכורת
 	The server refused the private reply: nothing was sent	השרת דחה את התשובה הפרטית: דבר לא נשלח
+	Reminder: message from {sender} — {conversation}	תזכורת: הודעה מאת {sender} — {conversation}
+	Reminder: message in {conversation}	תזכורת: הודעה ב{conversation}

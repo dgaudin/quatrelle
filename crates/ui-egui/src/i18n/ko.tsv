@@ -3938,3 +3938,5 @@ tick	Read	읽음
 	Pin or unpin a message	메시지 고정 또는 고정 해제
 	Set or remove a reminder	미리 알림 설정 또는 제거
 	The server refused the private reply: nothing was sent	서버가 비공개 회신을 거부했습니다: 아무것도 보내지 않았습니다
+	Reminder: message from {sender} — {conversation}	미리 알림: {sender}님의 메시지 — {conversation}
+	Reminder: message in {conversation}	미리 알림: {conversation}의 메시지

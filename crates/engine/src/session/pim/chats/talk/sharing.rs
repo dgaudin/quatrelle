@@ -96,10 +96,11 @@ fn quoted(m: &ChatMessage, body: &str, max: usize, clock: &Clock) -> Option<Stri
 }
 
 impl TalkChats {
-    /// What waited for account `account`'s worker, forgotten as it stops: its reminders, its
-    /// private replies, a text prepared for one of its rooms.
+    /// What waited for account `account`'s worker, forgotten as it stops: its reminders (and what
+    /// their notifications said), its private replies, a text prepared for one of its rooms.
     pub(super) fn forget_shared(&mut self, account: &str) {
         self.reminders_said.remove(account);
+        self.reminder_notes.remove(account);
         self.reminders_again();
         self.private_sends.retain(|(_, a, _, _)| a != account);
         if self.private_reply.as_ref().is_some_and(|p| p.account == account) {

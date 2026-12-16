@@ -65,6 +65,7 @@ fn a_reminders_buttons_stand_clear_and_say_one_minute() {
         due: NOW,
         task: false,
         message: None,
+        chat: None,
     };
     let said: Vec<String> = [1, 2, 60, 120, 1440, 2880].iter().map(|m| crate::reminders::due_in(&due(*m), NOW)).collect();
     assert_eq!(said, ["In 1 minute", "In 2 minutes", "In 1 hour", "In 2 hours", "In 1 day", "In 2 days"]);

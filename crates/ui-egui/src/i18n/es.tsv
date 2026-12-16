@@ -3939,3 +3939,5 @@ tick	Read	Leído
 	Pin or unpin a message	Anclar o desanclar un mensaje
 	Set or remove a reminder	Poner o quitar un recordatorio
 	The server refused the private reply: nothing was sent	El servidor rechazó la respuesta privada: no se envió nada
+	Reminder: message from {sender} — {conversation}	Recordatorio: mensaje de {sender} — {conversation}
+	Reminder: message in {conversation}	Recordatorio: mensaje en {conversation}

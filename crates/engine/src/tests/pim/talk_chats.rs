@@ -19,6 +19,9 @@ mod messages;
 mod own;
 mod presence;
 mod push;
+/// A message's reminder in the Reminders window: due from its notification, opened at its
+/// message, dismissed here only, snoozed by the server.
+mod reminders;
 mod search;
 /// A room's settings and removals, put back on a refusal; the rule of an announcement.
 mod settings;

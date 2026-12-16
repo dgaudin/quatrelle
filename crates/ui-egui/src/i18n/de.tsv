@@ -3935,3 +3935,5 @@ tick	Read	Gelesen
 	Pin or unpin a message	Nachricht anheften oder lösen
 	Set or remove a reminder	Erinnerung festlegen oder entfernen
 	The server refused the private reply: nothing was sent	Der Server hat die private Antwort abgelehnt: Es wurde nichts gesendet
+	Reminder: message from {sender} — {conversation}	Erinnerung: Nachricht von {sender} — {conversation}
+	Reminder: message in {conversation}	Erinnerung: Nachricht in {conversation}

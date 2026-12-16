@@ -3938,3 +3938,5 @@ tick	Read	Lida
 	Pin or unpin a message	Fixar ou desafixar uma mensagem
 	Set or remove a reminder	Definir ou remover um lembrete
 	The server refused the private reply: nothing was sent	O servidor recusou a resposta particular: nada foi enviado
+	Reminder: message from {sender} — {conversation}	Lembrete: mensagem de {sender} — {conversation}
+	Reminder: message in {conversation}	Lembrete: mensagem em {conversation}

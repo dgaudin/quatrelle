@@ -3938,3 +3938,5 @@ tick	Read	Letto
 	Pin or unpin a message	Aggiungi o togli un messaggio in cima
 	Set or remove a reminder	Imposta o rimuovi un promemoria
 	The server refused the private reply: nothing was sent	Il server ha rifiutato la risposta privata: non è stato inviato nulla
+	Reminder: message from {sender} — {conversation}	Promemoria: messaggio di {sender} — {conversation}
+	Reminder: message in {conversation}	Promemoria: messaggio in {conversation}

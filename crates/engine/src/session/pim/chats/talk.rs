@@ -207,6 +207,8 @@ pub struct TalkChats {
     pub reminders_due: Vec<SetReminder>,
     /// What each account's worker last said of its reminders (set here, due), rooms as row ids.
     reminders_said: HashMap<String, (Vec<SetReminder>, Vec<SetReminder>)>,
+    /// What each account's notifications of the reminders due say of them: who wrote the message.
+    reminder_notes: HashMap<String, Vec<notices::ReminderNote>>,
     /// A private reply prepared for someone no conversation of two is listed with, waiting for
     /// the user's Send (`talk.sendPrivately`); it goes when another room opens.
     pub private_reply: Option<PrivateReply>,

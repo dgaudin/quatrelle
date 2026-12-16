@@ -3937,3 +3937,5 @@ tick	Read	Gelezen
 	Pin or unpin a message	Bericht vastmaken of losmaken
 	Set or remove a reminder	Herinnering instellen of verwijderen
 	The server refused the private reply: nothing was sent	De server heeft het privéantwoord geweigerd: er is niets verzonden
+	Reminder: message from {sender} — {conversation}	Herinnering: bericht van {sender} — {conversation}
+	Reminder: message in {conversation}	Herinnering: bericht in {conversation}

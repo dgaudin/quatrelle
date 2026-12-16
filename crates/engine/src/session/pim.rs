@@ -61,7 +61,9 @@ pub use notes::NoteRef;
 pub(crate) use opened::FromFile;
 pub use opened::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
 pub use people::{BookRefusal, BookServer, FlagChange, KeptGroup, MAX_CONTACT_FLAGS, Person, PersonRef};
-pub use reminders::DueReminder;
+#[cfg(test)]
+pub(crate) use reminders::chat_reminder_key;
+pub use reminders::{ChatReminder, DueReminder};
 pub(crate) use tasks::apply_change;
 pub use tasks::{
     CATEGORY_HEADINGS_MAX, DAILY_TASKS_MAX, FlaggedMail, LinkWork, TASK_FOLDS_MAX, TASK_HEADINGS, TASK_MESSAGE_GONE, TODO_DOESNT_KEEP, TaskAt,
