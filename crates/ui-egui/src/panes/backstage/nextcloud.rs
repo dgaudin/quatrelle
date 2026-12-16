@@ -98,6 +98,7 @@ pub(super) fn nextcloud(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, 
                 PushState::Connected => tl!("Instant notifications: connected"),
                 PushState::NotOffered => tl!("Instant notifications: not offered by the server"),
                 PushState::Reconnecting => tl!("Instant notifications: reconnecting"),
+                PushState::Refused => tl!("Instant notifications: refused by the server"),
             };
             ui.label(RichText::new(said).color(t.dim).size(12.5));
             ui.add_space(4.0);

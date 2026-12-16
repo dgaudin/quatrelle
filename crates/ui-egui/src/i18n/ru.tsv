@@ -3884,3 +3884,4 @@ tick	Read	Прочитано
 	Instant notifications: connected	Мгновенные уведомления: подключены
 	Instant notifications: not offered by the server	Мгновенные уведомления: сервер их не предоставляет
 	Instant notifications: reconnecting	Мгновенные уведомления: повторное подключение
+	Instant notifications: refused by the server	Мгновенные уведомления: отклонены сервером

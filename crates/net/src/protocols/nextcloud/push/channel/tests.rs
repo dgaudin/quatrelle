@@ -284,7 +284,7 @@ fn stalling(answers: usize) -> String {
 /// and the token included, ends within its bound, not after each request's own 30 seconds.
 #[test]
 fn push_channel_opening_is_bounded_as_a_whole() {
-    for (answers, end) in [(0, PushEnd::Lost), (1, PushEnd::Refused)] {
+    for (answers, end) in [(0, PushEnd::Lost), (1, PushEnd::NoToken)] {
         let n = Nextcloud::on(&stalling(answers)).with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
         let (tx, news) = mpsc::channel();
         let start = Instant::now();

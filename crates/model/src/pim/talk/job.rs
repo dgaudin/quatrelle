@@ -91,6 +91,9 @@ pub enum PushState {
     NotOffered,
     /// The channel was lost, or isn't open yet: tried again, the worker asks at intervals meanwhile.
     Reconnecting,
+    /// The server refused it: the token's request (401), or the channel the token. Tried again
+    /// later (after an hour for the token's request), the worker asks at intervals meanwhile.
+    Refused,
 }
 
 /// What the Talk worker reports.

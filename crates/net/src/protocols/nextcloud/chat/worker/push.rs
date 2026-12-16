@@ -13,10 +13,11 @@
 //!   comes sooner told when the second is over.
 //! * A channel lost, by the server or the network, makes the notifications read at once and every
 //!   10 seconds again; the next channel waits 30 seconds, twice as long after each one that didn't
-//!   hold five minutes, up to five minutes. A server that doesn't offer it, or that refuses its
-//!   token (401 to that request alone: the account's own requests say whether its sign-in
-//!   holds), is asked again after an hour or once the account is started again; capabilities
-//!   refused (401) are the account's sign-in to make again.
+//!   hold five minutes, up to five minutes. A channel that refuses its token is said refused by
+//!   the server, and waits as long. A server that doesn't offer it, or that refuses the token's
+//!   request (401 to that request alone: the account's own requests say whether its sign-in
+//!   holds, and it is said refused), is asked again after an hour or once the account is started
+//!   again; capabilities refused (401) are the account's sign-in to make again.
 //! * One channel at a time: a stopped one that may still be opening (a request under way) has
 //!   ended before the next opens.
 //! * Offline, signed out or stopped, the channel is closed and no longer said to be connected;
@@ -179,7 +180,7 @@ impl Worker {
             }
             PushEnd::Denied => {
                 log::info!("{}: talk: client push isn't used for now: its token was refused (401)", self.account);
-                self.push_tell(PushState::NotOffered);
+                self.push_tell(PushState::Refused);
                 self.push.due = now + t.push_offer_again;
             }
             PushEnd::SignIn => {
@@ -187,7 +188,7 @@ impl Worker {
                 // Not asked again before the hour, unless the account is started again.
                 self.push.due = now + t.push_offer_again;
             }
-            PushEnd::Refused | PushEnd::Lost | PushEnd::Silent | PushEnd::Stopped | PushEnd::Panicked => {
+            PushEnd::Refused | PushEnd::NoToken | PushEnd::Lost | PushEnd::Silent | PushEnd::Stopped | PushEnd::Panicked => {
                 if end == PushEnd::Panicked {
                     log::warn!("{}: talk: client push's channel failed unexpectedly", self.account);
                 }
@@ -195,7 +196,8 @@ impl Worker {
                     self.push_read(now, Duration::ZERO, false);
                 }
                 self.push_wait(held, now);
-                self.push_tell(PushState::Reconnecting);
+                // A channel that turned its token down says so: what is wrong is the server's.
+                self.push_tell(if end == PushEnd::Refused { PushState::Refused } else { PushState::Reconnecting });
             }
         }
     }

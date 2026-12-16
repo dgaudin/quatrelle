@@ -201,6 +201,7 @@ fn nextcloud_card_says_the_instant_notifications_state() {
         (PushState::Connected, "Instant notifications: connected"),
         (PushState::NotOffered, "Instant notifications: not offered by the server"),
         (PushState::Reconnecting, "Instant notifications: reconnecting"),
+        (PushState::Refused, "Instant notifications: refused by the server"),
     ];
     for (state, text) in cases {
         a.session.apply(MailEvent::Talk { event: TalkEvent::Push { account: SAMPLE.into(), state } });

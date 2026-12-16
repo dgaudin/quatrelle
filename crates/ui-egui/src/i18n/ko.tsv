@@ -3882,3 +3882,4 @@ tick	Read	읽음
 	Instant notifications: connected	즉시 알림: 연결됨
 	Instant notifications: not offered by the server	즉시 알림: 서버에서 제공하지 않음
 	Instant notifications: reconnecting	즉시 알림: 다시 연결하는 중
+	Instant notifications: refused by the server	즉시 알림: 서버에서 거부됨

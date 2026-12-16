@@ -3880,3 +3880,4 @@ tick	Read	既読
 	Instant notifications: connected	即時通知: 接続済み
 	Instant notifications: not offered by the server	即時通知: サーバーが対応していません
 	Instant notifications: reconnecting	即時通知: 再接続中
+	Instant notifications: refused by the server	即時通知: サーバーに拒否されました

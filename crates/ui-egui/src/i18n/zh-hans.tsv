@@ -3891,3 +3891,4 @@ tick	Read	已读
 	Instant notifications: connected	即时通知：已连接
 	Instant notifications: not offered by the server	即时通知：服务器未提供
 	Instant notifications: reconnecting	即时通知：正在重新连接
+	Instant notifications: refused by the server	即时通知：被服务器拒绝

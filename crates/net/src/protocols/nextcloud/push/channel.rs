@@ -52,7 +52,10 @@ pub(crate) struct PushLimits {
 pub(crate) enum PushEnd {
     /// The server doesn't offer Client Push, or at addresses that aren't used.
     NotOffered(Option<PushRefused>),
-    /// The token wasn't given, or the channel refused it.
+    /// The token wasn't given: its request failed (the network, a status other than 401) or its
+    /// answer can't be used.
+    NoToken,
+    /// The channel refused the token: its first word wasn't `authenticated`.
     Refused,
     /// The token's request alone was turned down (401), as a proxy in front of Client Push may
     /// answer: the account's own requests say whether its sign-in holds.
@@ -234,7 +237,7 @@ impl Channel<'_> {
         let token = match self.n.push_token_in(&at, left()) {
             Ok(token) => token,
             Err(NextcloudError::SignIn) => return Err(PushEnd::Denied),
-            Err(_) => return Err(PushEnd::Refused),
+            Err(_) => return Err(PushEnd::NoToken),
         };
         self.going_on(until)?;
         let s = dial(&at, until).map_err(|e| self.failed("couldn't be reached", &e.to_string()))?;

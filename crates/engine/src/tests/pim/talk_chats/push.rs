@@ -20,6 +20,8 @@ fn talk_push_state_follows_the_worker_per_account() {
     assert_eq!(s.talk_push("sample"), Some(PushState::Connected));
     push(&mut s, "sample", PushState::Reconnecting);
     assert_eq!(s.talk_push("sample"), Some(PushState::Reconnecting));
+    push(&mut s, "sample", PushState::Refused);
+    assert_eq!(s.talk_push("sample"), Some(PushState::Refused));
     assert_eq!(s.talk_push("b"), None);
     // An account the worker isn't run for isn't obeyed.
     push(&mut s, "b", PushState::Connected);

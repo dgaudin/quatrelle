@@ -449,15 +449,17 @@ fn push_back_from_sleep_says_reconnecting_until_signed_in_again() {
 }
 
 /// Probe (a token refused, 401 on its request alone, as a proxy in front of Client Push may
-/// answer): the account isn't signed out, the notifications are read every 10 seconds, and the
-/// token is asked again after the hour, or once the account is started again.
+/// answer): said refused by the server, never "not offered"; the account isn't signed out, the
+/// notifications are read every 10 seconds, and the token is asked again after the hour, or once
+/// the account is started again.
 #[test]
 fn push_token_refused_leaves_the_account_signed_in() {
     let mut h = pushing(FakePush { pre_auth_status: 401, ..FakePush::default() });
     h.settle();
     let events = h.take();
     assert!(!events.iter().any(|e| matches!(e, Event::Status { status: Status::SignInAgain, .. })), "{events:?}");
-    assert!(events.iter().any(|e| told(e, PushState::NotOffered)), "{events:?}");
+    assert_eq!(h.w.push.told, Some(PushState::Refused), "{events:?}");
+    assert!(events.iter().any(|e| told(e, PushState::Refused)), "{events:?}");
     for _ in 0..3 {
         let reads = readings(&h);
         h.advance(10);
@@ -517,4 +519,21 @@ fn push_opens_one_channel_at_a_time() {
     h.w.work();
     assert!(h.w.push.run.is_some(), "the next didn't open");
     wait_for(h.server(), |s| s.push_sockets() == 2);
+}
+
+/// Probe (the channel refuses its token, its first word not `authenticated`): said refused by
+/// the server, and tried again after the growing wait.
+#[test]
+fn push_channel_refusing_its_token_is_said_refused() {
+    let mut h = pushing(FakePush { refuse_auth: true, ..FakePush::default() });
+    h.settle();
+    assert!(h.take().iter().any(|e| told(e, PushState::Refused)));
+    assert_eq!(h.server().push_sockets(), 1);
+    h.advance(29);
+    h.settle();
+    assert_eq!(h.server().push_sockets(), 1, "tried again before 30 s");
+    h.advance(1);
+    h.settle();
+    assert_eq!(h.server().push_sockets(), 2, "not tried again after 30 s");
+    assert_eq!(h.w.push.told, Some(PushState::Refused));
 }
