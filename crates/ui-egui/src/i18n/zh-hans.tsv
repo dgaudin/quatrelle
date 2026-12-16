@@ -3925,3 +3925,18 @@ tick	Read	已读
 	This change was refused by the server: {name}	服务器拒绝了此更改：{name}
 	Offline: nothing was done	脱机：未执行任何操作
 	This conversation is gone	此对话已不存在
+	Leave	退出
+	Leave “{name}”?	退出“{name}”？
+	You will no longer receive its messages. To come back, you will have to be invited again.	你将不再收到它的消息。要回来，需要再次被邀请。
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	你将不再收到它的消息。要回来，需要再次被邀请，或使用它的链接。
+	It will be deleted for all its participants: its messages will be lost for everyone.	将为所有参与者删除：它的消息对所有人都会丢失。
+	Clear the history of “{name}”?	清除“{name}”的历史记录？
+	Its messages will be deleted for all its participants.	它的消息将为所有参与者删除。
+	Rename the conversation	重命名会话
+	Characters: {n} of {max}	字符：{n} / {max}
+	A name is needed	需要一个名称
+	Default	默认
+	All messages	所有消息
+	Mentions only	仅提及
+	Nothing	无
+	Favorite	收藏

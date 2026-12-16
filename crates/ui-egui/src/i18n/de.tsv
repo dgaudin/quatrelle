@@ -3913,3 +3913,18 @@ tick	Read	Gelesen
 	This change was refused by the server: {name}	Diese Änderung wurde vom Server abgelehnt: {name}
 	Offline: nothing was done	Offline: Es wurde nichts ausgeführt
 	This conversation is gone	Diese Unterhaltung gibt es nicht mehr
+	Leave	Verlassen
+	Leave “{name}”?	„{name}“ verlassen?
+	You will no longer receive its messages. To come back, you will have to be invited again.	Sie erhalten keine Nachrichten mehr daraus. Um zurückzukehren, müssen Sie erneut eingeladen werden.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	Sie erhalten keine Nachrichten mehr daraus. Um zurückzukehren, müssen Sie erneut eingeladen werden oder ihren Link verwenden.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Sie wird für alle Teilnehmer gelöscht: Ihre Nachrichten gehen für alle verloren.
+	Clear the history of “{name}”?	Verlauf von „{name}“ löschen?
+	Its messages will be deleted for all its participants.	Ihre Nachrichten werden für alle Teilnehmer gelöscht.
+	Rename the conversation	Unterhaltung umbenennen
+	Characters: {n} of {max}	Zeichen: {n} von {max}
+	A name is needed	Ein Name ist erforderlich
+	Default	Standard
+	All messages	Alle Nachrichten
+	Mentions only	Nur Erwähnungen
+	Nothing	Keine
+	Favorite	Favorit

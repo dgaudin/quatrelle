@@ -3922,3 +3922,18 @@ tick	Read	تمت القراءة
 	This change was refused by the server: {name}	رفض الخادم هذا التغيير: {name}
 	Offline: nothing was done	غير متصل: لم يتم تنفيذ أي شيء
 	This conversation is gone	لم تعد هذه المحادثة موجودة
+	Leave	مغادرة
+	Leave “{name}”?	مغادرة «{name}»؟
+	You will no longer receive its messages. To come back, you will have to be invited again.	لن تتلقى رسائلها بعد الآن. للعودة ستحتاج إلى دعوة جديدة.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	لن تتلقى رسائلها بعد الآن. للعودة ستحتاج إلى دعوة جديدة أو استخدام رابطها.
+	It will be deleted for all its participants: its messages will be lost for everyone.	ستُحذف لدى جميع المشاركين فيها: ستضيع رسائلها للجميع.
+	Clear the history of “{name}”?	مسح سجل «{name}»؟
+	Its messages will be deleted for all its participants.	ستُحذف رسائلها لدى جميع المشاركين فيها.
+	Rename the conversation	إعادة تسمية المحادثة
+	Characters: {n} of {max}	الأحرف: {n} من {max}
+	A name is needed	الاسم مطلوب
+	Default	افتراضي
+	All messages	كل الرسائل
+	Mentions only	الإشارات فقط
+	Nothing	لا شيء
+	Favorite	مفضلة

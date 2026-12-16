@@ -3916,3 +3916,18 @@ tick	Read	Letto
 	This change was refused by the server: {name}	Il server ha rifiutato questa modifica: {name}
 	Offline: nothing was done	Offline: non è stato fatto nulla
 	This conversation is gone	Questa conversazione non esiste più
+	Leave	Esci
+	Leave “{name}”?	Uscire da «{name}»?
+	You will no longer receive its messages. To come back, you will have to be invited again.	Non riceverai più i suoi messaggi. Per tornare, dovrai essere invitato di nuovo.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	Non riceverai più i suoi messaggi. Per tornare, dovrai essere invitato di nuovo o usare il suo link.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Verrà eliminata per tutti i suoi partecipanti: i suoi messaggi andranno persi per tutti.
+	Clear the history of “{name}”?	Cancellare la cronologia di «{name}»?
+	Its messages will be deleted for all its participants.	I suoi messaggi verranno eliminati per tutti i suoi partecipanti.
+	Rename the conversation	Rinomina la conversazione
+	Characters: {n} of {max}	Caratteri: {n} di {max}
+	A name is needed	Serve un nome
+	Default	Predefinito
+	All messages	Tutti i messaggi
+	Mentions only	Solo menzioni
+	Nothing	Nessuna
+	Favorite	Preferito

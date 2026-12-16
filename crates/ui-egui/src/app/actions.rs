@@ -282,6 +282,11 @@ impl MailApp {
                 self.run(id, p);
                 self.teams_pages();
             }
+            Action::ChatPick(p) => {
+                if let Some(next) = conversations::picked(&mut self.ui.conversations, &mut self.session, p) {
+                    self.act(next);
+                }
+            }
             Action::Teams(a) => self.teams_act(a),
             Action::Run(id, p) => {
                 // A Search Folder isn't a search typed in: the box is left empty.

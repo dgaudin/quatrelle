@@ -3915,3 +3915,18 @@ tick	Read	Gelezen
 	This change was refused by the server: {name}	Deze wijziging is door de server geweigerd: {name}
 	Offline: nothing was done	Offline: er is niets gedaan
 	This conversation is gone	Dit gesprek bestaat niet meer
+	Leave	Verlaten
+	Leave “{name}”?	“{name}” verlaten?
+	You will no longer receive its messages. To come back, you will have to be invited again.	U ontvangt de berichten niet meer. Om terug te komen moet u opnieuw worden uitgenodigd.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	U ontvangt de berichten niet meer. Om terug te komen moet u opnieuw worden uitgenodigd of de link gebruiken.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Het gesprek wordt verwijderd voor al zijn deelnemers: de berichten gaan voor iedereen verloren.
+	Clear the history of “{name}”?	De geschiedenis van “{name}” wissen?
+	Its messages will be deleted for all its participants.	De berichten worden verwijderd voor al zijn deelnemers.
+	Rename the conversation	Gesprek hernoemen
+	Characters: {n} of {max}	Tekens: {n} van {max}
+	A name is needed	Een naam is nodig
+	Default	Standaard
+	All messages	Alle berichten
+	Mentions only	Alleen vermeldingen
+	Nothing	Geen
+	Favorite	Favoriet

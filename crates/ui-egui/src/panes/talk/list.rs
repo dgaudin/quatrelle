@@ -8,16 +8,22 @@
 //!
 //! What is hostile here: every name, line and server came from Nextcloud servers or from people
 //! on them: drawn on one line, cut to the pane, the marks drawn first and whole.
+//!
+//! The rows are the engine's filtered list (`Session::talk_listed`: All, Unread, Favorites or
+//! Archived, picked in the box at the head of the list), favourites first. A secondary click on
+//! a row opens its menu (`conversations/menus.rs`) without opening the conversation: nothing is
+//! read; a star marks a favourite and a box an archived one.
 
 use egui::{Color32, Rect, Sense, Ui, pos2, vec2};
-use quatrelle_engine::Session;
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::talk::TalkInvitation;
+use quatrelle_engine::model::pim::teams::ChatFilter;
 use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, Sender, Status, one_line};
+use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
-use crate::panes::conversations::{RowPicture, picture_of, tag};
+use crate::panes::conversations::{self, RowPicture, picture_of, tag};
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 
@@ -27,6 +33,7 @@ const ROW_H: f32 = 60.0;
 /// The list: where the copy stands, the invitations, and the rows.
 pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = ui_state.tokens;
+    let menu_now = std::mem::take(&mut ui_state.conversations.menu_on_open);
     if s.talk_can_chat() && widgets::accent_button(ui, Icon::NewMail, "New conversation with a customer", &t, true).clicked() {
         acts.push(super::new::open());
     }
@@ -40,6 +47,8 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         return;
     }
     let chats = &s.talk_chats;
+    filter_box(s, ui, &t, acts);
+    let listed = s.talk_listed();
     if chats.rows.is_empty() {
         if matches!(chats.status, Status::UpToDate | Status::NoKeychain | Status::Offline) {
             ui.add_space(24.0);
@@ -47,18 +56,39 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         }
         return;
     }
+    if listed.is_empty() {
+        ui.add_space(24.0);
+        ui.vertical_centered(|ui| ui.label(egui::RichText::new(tl!("No conversation found")).color(t.dim)));
+        return;
+    }
     let several = several_accounts(s);
-    let open_at = chats.open.as_deref().and_then(|o| chats.rows.iter().position(|r| r.id == o));
+    let open_at = chats.open.as_deref().and_then(|o| listed.iter().position(|r| r.id == o));
     widgets::solid_scroll_bars(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
-    egui::ScrollArea::vertical().id_salt("talk-list").auto_shrink([false, false]).show_rows(ui, ROW_H, chats.rows.len(), |ui, range| {
+    egui::ScrollArea::vertical().id_salt("talk-list").auto_shrink([false, false]).show_rows(ui, ROW_H, listed.len(), |ui, range| {
         for i in range {
-            let Some(r) = chats.rows.get(i) else { continue };
-            if row(s, ui, &t, r, open_at == Some(i), several).clicked() {
+            let Some(r) = listed.get(i) else { continue };
+            if row(s, ui, &t, r, open_at == Some(i), several, menu_now && open_at == Some(i), acts).clicked() {
                 acts.push(Action::Run("talk.open", json!({"chat": r.id})));
             }
         }
     });
+}
+
+/// The box at the head of the list: which rooms it shows. A pick is `talk.filter`.
+fn filter_box(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
+    let now = s.talk_chats.filter;
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Filter")).color(t.dim).size(12.5));
+        egui::ComboBox::from_id_salt("talk-filter").selected_text(tl!(now.label())).show_ui(ui, |ui| {
+            for f in [ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites, ChatFilter::Archived] {
+                if ui.selectable_label(f == now, tl!(f.label())).clicked() {
+                    acts.push(Action::Run("talk.filter", json!({"filter": f.code()})));
+                }
+            }
+        });
+    });
+    ui.add_space(4.0);
 }
 
 /// Whether the rooms listed are of more than one account (each then says whose it is).
@@ -126,7 +156,8 @@ fn invitation(ui: &mut Ui, t: &Tokens, account: &str, i: &TalkInvitation, acts: 
 }
 
 /// One row.
-fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: bool) -> egui::Response {
+#[allow(clippy::too_many_arguments)]
+fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: bool, menu_now: bool, acts: &mut Vec<Action>) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
     let p = ui.painter_at(rect);
     let fill = if open {
@@ -172,6 +203,15 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
         end -= 8.0;
         said.push(time);
     }
+    // A favourite's star and an archived room's box, before the time.
+    for (on, icon, color, word) in [(r.favorite, Icon::Star, t.warn, tl!("Favorite")), (r.archived, Icon::Archive, t.dim, tl!("Archived"))] {
+        if on {
+            let at = Rect::from_min_size(pos2(end - 13.0, line1 + 2.0), vec2(13.0, 13.0));
+            icons::paint(&p, at, icon, color);
+            end -= 19.0;
+            said.push(word.to_string());
+        }
+    }
     let name = one_line(&r.name);
     let font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
     let g = widgets::one_line(ui, &name, font, t.text, end - left);
@@ -210,5 +250,8 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
         said.push(tf!("Unread: {n}", n = r.unread));
     }
     widgets::named(ui, &resp, &said.join(", "), true, Some(open));
+    let id = r.id.clone();
+    let at = menu_now.then(|| rect.left_top() + vec2(56.0, ROW_H - 8.0));
+    conversations::row_menu(ui, &resp, at, |ui| conversations::chat_menu(ui, s, ChatService::Talk, &id, acts));
     resp
 }

@@ -39,6 +39,7 @@ pub(crate) use list::list;
 /// The open room (the right pane of the module): its bar, its messages and the box to write in;
 /// asking to open a room when none is.
 pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
+    conversations::draw_asks(ui, &mut ui_state.conversations, s, &ui_state.tokens, acts);
     let view = ChatView::of_talk(s);
     let Some(open) = view.open else {
         ui.add_space(48.0);

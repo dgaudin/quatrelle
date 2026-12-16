@@ -3917,3 +3917,18 @@ tick	Read	Lu
 	This change was refused by the server: {name}	Le serveur a refusé ce changement : {name}
 	Offline: nothing was done	Hors connexion : rien n’a été fait
 	This conversation is gone	Cette conversation n’existe plus
+	Leave	Quitter
+	Leave “{name}”?	Quitter « {name} » ?
+	You will no longer receive its messages. To come back, you will have to be invited again.	Vous ne recevrez plus ses messages. Pour revenir, il faudra être invité de nouveau.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	Vous ne recevrez plus ses messages. Pour revenir, il faudra être invité de nouveau, ou passer par son lien.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Elle sera supprimée pour tous ses participants : ses messages seront perdus pour tout le monde.
+	Clear the history of “{name}”?	Effacer l’historique de la conversation « {name} » ?
+	Its messages will be deleted for all its participants.	Ses messages seront supprimés pour tous ses participants.
+	Rename the conversation	Renommer la conversation
+	Characters: {n} of {max}	Caractères : {n} sur {max}
+	A name is needed	Un nom est nécessaire
+	Default	Par défaut
+	All messages	Tous les messages
+	Mentions only	Mentions seulement
+	Nothing	Aucune
+	Favorite	Favori

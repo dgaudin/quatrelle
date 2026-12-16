@@ -330,6 +330,9 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for f in quatrelle_engine::model::pim::teams::ChatFilter::ALL {
         out.insert(f.label().to_string());
     }
+    for l in quatrelle_engine::model::pim::teams::NotifyLevel::ALL {
+        out.insert(l.label().to_string());
+    }
     // A rule's conditions: `tl!(match …)` isn't seen by the literal scan.
     for t in crate::dialogs::RuleTest::ALL {
         out.insert(t.label().to_string());

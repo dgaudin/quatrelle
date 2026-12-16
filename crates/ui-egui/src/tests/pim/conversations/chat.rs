@@ -12,6 +12,7 @@ use quatrelle_engine::model::pim::teams::{Attachment, Block, BlockKind, ChatMess
 use super::*;
 use crate::Action;
 
+mod menus;
 mod talk;
 
 pub(super) const ME: &str = "00000000-0000-0000-0000-00000000000a";

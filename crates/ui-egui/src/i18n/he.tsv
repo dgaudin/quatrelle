@@ -3914,3 +3914,18 @@ tick	Read	נקרא
 	This change was refused by the server: {name}	השרת דחה את השינוי הזה: {name}
 	Offline: nothing was done	לא מחובר: לא בוצע דבר
 	This conversation is gone	השיחה הזו כבר לא קיימת
+	Leave	עזיבה
+	Leave “{name}”?	לעזוב את “{name}”?
+	You will no longer receive its messages. To come back, you will have to be invited again.	לא תקבלו עוד את הודעותיה. כדי לחזור תצטרכו להיות מוזמנים שוב.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	לא תקבלו עוד את הודעותיה. כדי לחזור תצטרכו להיות מוזמנים שוב או להשתמש בקישור שלה.
+	It will be deleted for all its participants: its messages will be lost for everyone.	היא תימחק עבור כל משתתפיה: הודעותיה יאבדו עבור כולם.
+	Clear the history of “{name}”?	לנקות את ההיסטוריה של “{name}”?
+	Its messages will be deleted for all its participants.	הודעותיה יימחקו עבור כל משתתפיה.
+	Rename the conversation	שינוי שם השיחה
+	Characters: {n} of {max}	תווים: {n} מתוך {max}
+	A name is needed	נדרש שם
+	Default	ברירת מחדל
+	All messages	כל ההודעות
+	Mentions only	אזכורים בלבד
+	Nothing	ללא
+	Favorite	מועדף

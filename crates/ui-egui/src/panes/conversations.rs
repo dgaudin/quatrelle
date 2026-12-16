@@ -27,11 +27,14 @@ use crate::theme::Tokens;
 mod chat;
 mod events;
 mod list;
+pub(crate) mod menus;
 mod new_chat;
 mod pictures;
 mod view;
 mod writing;
 
+pub use menus::Pick;
+pub(crate) use menus::{chat_menu, draw_asks, picked, row_menu};
 pub(crate) use view::ChatView;
 
 pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
@@ -137,6 +140,12 @@ pub struct ConversationsUi {
     /// and the one set aside for a chat opened meanwhile, which New conversation brings back.
     pub(crate) new_chat: Option<NewChat>,
     pub(crate) new_chat_aside: Option<NewChat>,
+    /// The question a conversation's menu asks before it acts (`menus/asks.rs`), and the text
+    /// that menu copied, put on the clipboard at the next frame.
+    pub(crate) asking: Option<menus::Ask>,
+    pub(crate) to_copy: Option<String>,
+    /// Shift+F10 was pressed: the open conversation's menu opens at its row.
+    pub menu_on_open: bool,
 }
 
 impl ConversationsUi {
@@ -154,7 +163,7 @@ impl ConversationsUi {
 /// over it closes, the people listed go, else it closes: `app/keys.rs`), or the box's (it closes
 /// the offer, or lets the edit go). The window's own Esc (emptying the search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    c.deleting.is_some() || c.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
+    c.deleting.is_some() || c.asking.is_some() || c.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
 }
 
 /// What a row's picture is: a person's (their photo once it came, else their initials), a

@@ -3928,3 +3928,18 @@ tick	Read	已讀
 	This change was refused by the server: {name}	伺服器拒絕了此變更：{name}
 	Offline: nothing was done	離線：未執行任何動作
 	This conversation is gone	此對話已不存在
+	Leave	退出
+	Leave “{name}”?	退出「{name}」？
+	You will no longer receive its messages. To come back, you will have to be invited again.	你將不再收到它的訊息。要回來，需要再次被邀請。
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	你將不再收到它的訊息。要回來，需要再次被邀請，或使用它的連結。
+	It will be deleted for all its participants: its messages will be lost for everyone.	將為所有參與者刪除：它的訊息對所有人都會遺失。
+	Clear the history of “{name}”?	清除「{name}」的歷史記錄？
+	Its messages will be deleted for all its participants.	它的訊息將為所有參與者刪除。
+	Rename the conversation	重新命名對話
+	Characters: {n} of {max}	字元：{n} / {max}
+	A name is needed	需要一個名稱
+	Default	預設
+	All messages	所有訊息
+	Mentions only	僅提及
+	Nothing	無
+	Favorite	我的最愛

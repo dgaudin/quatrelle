@@ -3916,3 +3916,18 @@ tick	Read	Lida
 	This change was refused by the server: {name}	O servidor recusou esta alteração: {name}
 	Offline: nothing was done	Offline: nada foi feito
 	This conversation is gone	Esta conversa não existe mais
+	Leave	Sair
+	Leave “{name}”?	Sair de “{name}”?
+	You will no longer receive its messages. To come back, you will have to be invited again.	Você não receberá mais as mensagens dela. Para voltar, será preciso ser convidado de novo.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	Você não receberá mais as mensagens dela. Para voltar, será preciso ser convidado de novo ou usar o link dela.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Ela será excluída para todos os participantes: as mensagens serão perdidas para todos.
+	Clear the history of “{name}”?	Limpar o histórico de “{name}”?
+	Its messages will be deleted for all its participants.	As mensagens serão excluídas para todos os participantes.
+	Rename the conversation	Renomear a conversa
+	Characters: {n} of {max}	Caracteres: {n} de {max}
+	A name is needed	É preciso um nome
+	Default	Padrão
+	All messages	Todas as mensagens
+	Mentions only	Somente menções
+	Nothing	Nenhuma
+	Favorite	Favorito

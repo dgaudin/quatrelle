@@ -161,6 +161,11 @@ impl MailApp {
                     continue;
                 }
             }
+            // Shift+F10: the menu of the open conversation, in Talk and in Conversations.
+            if combo == "Shift+F10" && !own && matches!(self.session.module, Module::Talk | Module::Conversations) {
+                self.ui.conversations.menu_on_open = true;
+                continue;
+            }
             // Ctrl+N: the shown module's new item, as Outlook's.
             if combo == "Mod+N" && self.session.module != Module::Mail && !own {
                 self.new_item();

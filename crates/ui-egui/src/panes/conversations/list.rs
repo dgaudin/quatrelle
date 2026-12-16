@@ -82,6 +82,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
             ui.add_space(24.0);
             ui.vertical_centered(|ui| ui.label(egui::RichText::new(tl!("No conversations yet")).color(t.dim)));
         }
+        c.menu_on_open = false;
         no_one_shown(s, c, acts);
         return;
     }
@@ -216,7 +217,7 @@ fn hits<'a>(s: &'a Session, ui: &mut Ui, t: &Tokens) -> Vec<&'a ChatRow> {
     let note = |ui: &mut Ui, text: &str| {
         ui.label(egui::RichText::new(text).color(t.dim).size(12.5));
     };
-    let Some(found) = s.teams.found.as_ref() else { return s.teams.listed(s.prefs.teams.show_unreadable).collect() };
+    let Some(found) = s.teams.found.as_ref() else { return s.teams_listed(s.prefs.teams.show_unreadable) };
     if found.indexing {
         note(ui, tl!("Indexing…"));
     }
@@ -260,13 +261,14 @@ fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &Teams
     }
     ui.spacing_mut().item_spacing.y = 0.0;
     let mut people: Vec<String> = Vec::new();
+    let menu_now = std::mem::take(&mut c.menu_on_open);
     let out = area.show_rows(ui, ROW_H, rows.len(), |ui, range| {
         for i in range {
             let Some(r) = rows.get(i) else { continue };
             if let Some(p) = r.person.as_ref().filter(|_| view.can.presence && r.kind == ChatKind::OneOnOne) {
                 people.push(p.clone());
             }
-            if row(s, pics, ui, t, r, open_at == Some(i)).clicked() {
+            if row(s, pics, ui, t, r, (open_at == Some(i), menu_now && open_at == Some(i)), acts).clicked() {
                 acts.extend(view.service.act("open", open_params(s, &r.id, searching)));
                 // Opened from behind a new conversation: it takes the pane's place.
                 super::new_chat::leave(c);
@@ -312,7 +314,15 @@ pub(crate) fn presence_color(p: Presence, t: &Tokens) -> Option<Color32> {
 }
 
 /// One row.
-fn row(s: &Session, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool) -> egui::Response {
+fn row(
+    s: &Session,
+    pics: &TeamsPictures,
+    ui: &mut Ui,
+    t: &Tokens,
+    r: &ChatRow,
+    (open, menu_now): (bool, bool),
+    acts: &mut Vec<Action>,
+) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
     let p = ui.painter_at(rect);
     let fill = if open {
@@ -423,5 +433,7 @@ fn row(s: &Session, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, r: &ChatRow, 
         said.push(tf!("Unread: {n}", n = r.unread));
     }
     widgets::named(ui, &resp, &said.join(", "), true, Some(open));
+    let (id, at) = (r.id.clone(), menu_now.then(|| rect.left_top() + vec2(56.0, ROW_H - 8.0)));
+    super::row_menu(ui, &resp, at, |ui| super::chat_menu(ui, s, quatrelle_engine::ChatService::Teams, &id, acts));
     if r.left { resp.on_hover_text(tl!("You're no longer in this conversation")) } else { resp }
 }

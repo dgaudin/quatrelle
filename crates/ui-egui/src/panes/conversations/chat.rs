@@ -130,6 +130,7 @@ pub(crate) struct Reader<'a> {
 
 /// The open Teams chat: its header, then its messages (or, Graph refusing them, what's known of it).
 pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
+    super::draw_asks(ui, &mut ui_state.conversations, s, &ui_state.tokens, acts);
     // A new conversation is written in the open chat's place.
     if ui_state.conversations.new_chat.is_some() {
         super::new_chat::pane(s, &mut ui_state.conversations, ui, &ui_state.tokens, acts);

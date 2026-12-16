@@ -23,11 +23,11 @@ mod ringing;
 mod search;
 mod ticks;
 
-const SERVER: &str = "https://cloud.example";
-const SIZE: (usize, usize) = (1280, 800);
+pub(super) const SERVER: &str = "https://cloud.example";
+pub(super) const SIZE: (usize, usize) = (1280, 800);
 
 /// The sample's account (or `id`) signed in to its Nextcloud server as `ana`, whose Talk chats.
-fn signed_in(a: &mut MailApp, id: &str) {
+pub(super) fn signed_in(a: &mut MailApp, id: &str) {
     a.session.run("nextcloud.settings", &json!({"account": id, "server": SERVER})).unwrap();
     let server = a.session.account(id).unwrap().config.nextcloud.clone().unwrap();
     a.session.apply(MailEvent::NextcloudSignedIn { account: id.into(), server, user: Some("ana".into()), error: None });
@@ -35,21 +35,21 @@ fn signed_in(a: &mut MailApp, id: &str) {
     a.session.apply(MailEvent::NextcloudChecked { account: id.into(), caps: Some(caps), error: None, token_user: None });
 }
 
-fn talk_event(e: talk::Event) -> MailEvent {
+pub(super) fn talk_event(e: talk::Event) -> MailEvent {
     MailEvent::Talk { event: e }
 }
 
-fn room(token: &str, name: &str, at: i64) -> TalkRoom {
+pub(super) fn room(token: &str, name: &str, at: i64) -> TalkRoom {
     TalkRoom { token: token.into(), name: name.into(), kind: ChatKind::Group, last_activity: at, ..Default::default() }
 }
 
-fn rooms(a: &mut MailApp, account: &str, rooms: Vec<TalkRoom>, invitations: Vec<TalkInvitation>) {
+pub(super) fn rooms(a: &mut MailApp, account: &str, rooms: Vec<TalkRoom>, invitations: Vec<TalkInvitation>) {
     a.session.apply(talk_event(talk::Event::Rooms { account: account.into(), rooms, invitations, full: true }));
     a.session.apply(talk_event(talk::Event::Status { account: account.into(), status: Status::UpToDate }));
 }
 
 /// The app in Talk with the sample's account signed in, its jobs kept.
-fn talk_app(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>) {
+pub(super) fn talk_app(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>) {
     let (mut a, dir) = app(name);
     let (jobs, events) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
     a.backend = Box::new(Teams { jobs: jobs.clone(), events });
@@ -66,11 +66,11 @@ fn messages(a: &mut MailApp, token: &str, messages: Vec<ChatMessage>) {
     a.session.apply(talk_event(talk::Event::Messages { account: "sample".into(), room: token.into(), messages, older: false, more_before: false }));
 }
 
-fn open(a: &mut MailApp, token: &str) {
+pub(super) fn open(a: &mut MailApp, token: &str) {
     a.session.run("talk.open", &json!({"chat": row_id("sample", token)})).unwrap();
 }
 
-fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
+pub(super) fn texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
     for _ in 0..4 {
         frame(ctx, a, vec![]);
     }

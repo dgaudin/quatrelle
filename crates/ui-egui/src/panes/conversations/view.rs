@@ -48,6 +48,18 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.delete",
     "talk.reactors",
     "talk.openAt",
+    "talk.setRead",
+    "talk.setFavorite",
+    "talk.setNotify",
+    "talk.setCalls",
+    "talk.setArchived",
+    "talk.rename",
+    "talk.describe",
+    "talk.clearHistory",
+    "talk.leave",
+    "talk.deleteConversation",
+    "talk.mailLink",
+    "talk.filter",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
@@ -180,7 +192,7 @@ impl<'a> ChatView<'a> {
         ChatView {
             service: Service::Teams,
             status: &s.teams.status,
-            rows: s.teams.listed(s.prefs.teams.show_unreadable).collect(),
+            rows: s.teams_listed(s.prefs.teams.show_unreadable),
             open: s.teams.open.as_deref(),
             window: &s.teams.window,
             newer_left_out: s.teams.newer_left_out,
@@ -200,7 +212,7 @@ impl<'a> ChatView<'a> {
         ChatView {
             service: Service::Talk,
             status: &t.status,
-            rows: t.rows.iter().collect(),
+            rows: s.talk_listed(),
             open: t.open.as_deref(),
             window: &t.window,
             newer_left_out: t.newer_left_out,

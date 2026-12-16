@@ -11,6 +11,9 @@ pub enum Action {
     Run(&'static str, Value),
     /// Close Quatrelle (File › Exit), asking first as any close does.
     Quit,
+    /// An entry of a conversation's menu, picked (Talk or Teams): it runs its command, or asks
+    /// first (`panes/conversations/menus.rs`).
+    ChatPick(crate::panes::conversations::Pick),
     /// Close Quatrelle though online-only accounts hold unsent mail or changes (issue #4).
     CloseAnyway,
     /// Close, install the downloaded version, and open it.

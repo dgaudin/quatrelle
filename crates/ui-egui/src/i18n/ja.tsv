@@ -3914,3 +3914,18 @@ tick	Read	既読
 	This change was refused by the server: {name}	この変更はサーバーに拒否されました: {name}
 	Offline: nothing was done	オフライン: 何も行われませんでした
 	This conversation is gone	この会話はもう存在しません
+	Leave	退出
+	Leave “{name}”?	「{name}」から退出しますか？
+	You will no longer receive its messages. To come back, you will have to be invited again.	今後このメッセージは届きません。戻るには、もう一度招待される必要があります。
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	今後このメッセージは届きません。戻るには、もう一度招待されるか、そのリンクを使う必要があります。
+	It will be deleted for all its participants: its messages will be lost for everyone.	すべての参加者に対して削除されます。メッセージは全員分失われます。
+	Clear the history of “{name}”?	「{name}」の履歴を消去しますか？
+	Its messages will be deleted for all its participants.	メッセージはすべての参加者に対して削除されます。
+	Rename the conversation	会話の名前を変更
+	Characters: {n} of {max}	文字数: {n} / {max}
+	A name is needed	名前が必要です
+	Default	既定
+	All messages	すべてのメッセージ
+	Mentions only	メンションのみ
+	Nothing	なし
+	Favorite	お気に入り

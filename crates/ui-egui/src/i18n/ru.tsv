@@ -3918,3 +3918,18 @@ tick	Read	Прочитано
 	This change was refused by the server: {name}	Сервер отклонил это изменение: {name}
 	Offline: nothing was done	Нет сети: ничего не сделано
 	This conversation is gone	Этой беседы больше нет
+	Leave	Выйти
+	Leave “{name}”?	Выйти из «{name}»?
+	You will no longer receive its messages. To come back, you will have to be invited again.	Вы больше не будете получать её сообщения. Чтобы вернуться, вас нужно будет пригласить снова.
+	You will no longer receive its messages. To come back, you will have to be invited again, or use its link.	Вы больше не будете получать её сообщения. Чтобы вернуться, вас нужно будет пригласить снова или воспользоваться её ссылкой.
+	It will be deleted for all its participants: its messages will be lost for everyone.	Она будет удалена для всех участников: её сообщения будут потеряны для всех.
+	Clear the history of “{name}”?	Очистить историю «{name}»?
+	Its messages will be deleted for all its participants.	Её сообщения будут удалены для всех участников.
+	Rename the conversation	Переименовать беседу
+	Characters: {n} of {max}	Символов: {n} из {max}
+	A name is needed	Нужно имя
+	Default	По умолчанию
+	All messages	Все сообщения
+	Mentions only	Только упоминания
+	Nothing	Нет
+	Favorite	Избранное
