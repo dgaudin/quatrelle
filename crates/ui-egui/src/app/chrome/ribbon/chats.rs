@@ -97,8 +97,8 @@ impl Chats {
         let now = a.params.get("filter").and_then(Value::as_str).and_then(ChatFilter::from_code);
         let (command, filters): (&'static str, &[ChatFilter]) = match self.service {
             ChatService::Talk => ("talk.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites, ChatFilter::Archived]),
-            // What `teams.filter` takes today.
-            ChatService::Teams => ("teams.filter", &[ChatFilter::All, ChatFilter::Unread]),
+            // What `teams.filter` takes: all, the unread, and the hidden ones.
+            ChatService::Teams => ("teams.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Hidden]),
         };
         egui::Popup::menu(&r).show(|ui| {
             for f in filters {

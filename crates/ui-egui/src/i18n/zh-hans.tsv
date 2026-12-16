@@ -3963,3 +3963,8 @@ tick	Read	已读
 	That time is more than a year away	该时间在一年以后
 	Tomorrow at 9:00	明天 9:00
 	Write the date and time as 2026-12-31 09:00	请按 2026-12-31 09:00 的格式填写日期和时间
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	显示所有对话
+	Teams hasn't given the permission to leave a conversation	Teams 尚未授予退出对话的权限
+	Leaving conversations	退出对话
+	Allow leaving conversations	允许退出对话

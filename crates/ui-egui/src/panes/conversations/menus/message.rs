@@ -139,7 +139,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
         ChatActionId::CopyMessageLink => {
             c.to_copy = match p.service {
                 ChatService::Talk => s.talk_message_link(&p.chat, &message),
-                ChatService::Teams => None,
+                ChatService::Teams => s.teams.message_link(&p.chat, &message).map(str::to_string),
             };
             None
         }

@@ -3960,3 +3960,8 @@ tick	Read	تمت القراءة
 	That time is more than a year away	هذا الوقت بعد أكثر من سنة
 	Tomorrow at 9:00	غدًا الساعة 9:00
 	Write the date and time as 2026-12-31 09:00	اكتب التاريخ والوقت هكذا: 2026-12-31 09:00
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	عرض كل المحادثات
+	Teams hasn't given the permission to leave a conversation	لم يمنح Teams إذن مغادرة محادثة
+	Leaving conversations	مغادرة المحادثات
+	Allow leaving conversations	السماح بمغادرة المحادثات

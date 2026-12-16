@@ -3952,3 +3952,8 @@ tick	Read	既読
 	That time is more than a year away	その時刻は 1 年以上先です
 	Tomorrow at 9:00	明日 9:00
 	Write the date and time as 2026-12-31 09:00	日付と時刻は 2026-12-31 09:00 の形で入力してください
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	すべての会話を表示
+	Teams hasn't given the permission to leave a conversation	Teams は会話から退出する権限を付与していません
+	Leaving conversations	会話からの退出
+	Allow leaving conversations	会話からの退出を許可

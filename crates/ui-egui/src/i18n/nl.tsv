@@ -3953,3 +3953,8 @@ tick	Read	Gelezen
 	That time is more than a year away	Dat tijdstip ligt meer dan een jaar verderop
 	Tomorrow at 9:00	Morgen om 9:00
 	Write the date and time as 2026-12-31 09:00	Schrijf de datum en tijd zo: 2026-12-31 09:00
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	Alle gesprekken tonen
+	Teams hasn't given the permission to leave a conversation	Teams heeft de toestemming om een gesprek te verlaten niet gegeven
+	Leaving conversations	Gesprekken verlaten
+	Allow leaving conversations	Toestaan gesprekken te verlaten

@@ -196,8 +196,8 @@ fn teams_filter_is_offered_at_the_ribbon() {
     let at = crate::tests::settled_text_at(&ctx, &mut a, "Filter", size()).expect("the button is drawn");
     crate::tests::click_at(&ctx, &mut a, at, 1, size());
     let drawn = texts(&ctx, &mut a);
-    assert_has(&drawn, &["All", "Unread"], "the menu");
-    assert!(!has(&drawn, "Archived") && !has(&drawn, "Hidden"), "only what the command takes: {drawn:?}");
+    assert_has(&drawn, &["All", "Unread", "Hidden"], "the menu");
+    assert!(!has(&drawn, "Archived") && !has(&drawn, "Favorites"), "only what the command takes: {drawn:?}");
     let at = crate::tests::settled_text_at(&ctx, &mut a, "Unread", size()).expect("the entry is drawn");
     crate::tests::click_at(&ctx, &mut a, at, 1, size());
     assert_eq!(a.session.teams.filter.code(), "unread");

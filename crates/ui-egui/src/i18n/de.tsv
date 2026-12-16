@@ -3951,3 +3951,8 @@ tick	Read	Gelesen
 	That time is more than a year away	Diese Zeit liegt mehr als ein Jahr entfernt
 	Tomorrow at 9:00	Morgen um 9:00
 	Write the date and time as 2026-12-31 09:00	Datum und Uhrzeit so schreiben: 2026-12-31 09:00
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	Alle Unterhaltungen anzeigen
+	Teams hasn't given the permission to leave a conversation	Teams hat die Berechtigung zum Verlassen einer Unterhaltung nicht erteilt
+	Leaving conversations	Unterhaltungen verlassen
+	Allow leaving conversations	Verlassen von Unterhaltungen erlauben

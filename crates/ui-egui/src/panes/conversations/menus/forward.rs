@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What passes a message on without sending it: the list of rooms a message can be forwarded to
-//! (the same account's, ones that can be written in: the engine's `talk_forward_targets`), and the
+//! (the same account's, ones that can be written in: the engine's `talk_forward_targets` and
+//! `TeamsState::forward_targets`), and the
 //! box that is prepared for it. Forwarding and a private reply open a conversation with the quote
 //! in its box (`Session::take_talk_prepared`, taken every frame by [`each_frame`]), or, for a
 //! private reply to someone no conversation of two is listed with, a draft ([`PrivateDraft`]):
@@ -13,9 +14,9 @@
 //! characters.
 
 use egui::Ui;
-use quatrelle_engine::model::pim::teams::{NAME_SHOWN, short_line};
+use quatrelle_engine::model::pim::teams::{NAME_SHOWN, Person, short_line};
 use quatrelle_engine::{ChatAction, ChatService, Session};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::message::pick_of;
 use crate::Action;
@@ -48,8 +49,7 @@ fn targets(s: &Session, service: ChatService, chat: &str) -> Vec<(String, String
         ChatService::Talk => {
             s.talk_forward_targets(chat).iter().take(TARGETS_SHOWN).map(|r| (r.id.clone(), short_line(&r.name, NAME_SHOWN))).collect()
         }
-        // Teams' messages have no menu yet.
-        ChatService::Teams => Vec::new(),
+        ChatService::Teams => s.teams.forward_targets().take(TARGETS_SHOWN).map(|r| (r.id.clone(), short_line(&r.name, NAME_SHOWN))).collect(),
     }
 }
 
@@ -71,7 +71,7 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     if std::mem::take(&mut c.private_cancel) {
         s.talk_drop_private_reply();
     }
-    if let Some((row, text)) = s.take_talk_prepared() {
+    if let Some((row, text)) = s.take_talk_prepared().or_else(|| s.take_teams_prepared()) {
         writing::prepare(c, &row, &text);
     }
     match s.talk_chats.private_reply.as_ref() {
@@ -92,5 +92,22 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
                 writing::drop_draft(c, PRIVATE, true);
             }
         }
+    }
+}
+
+/// What `teams.replyPrivately` gave when no conversation of two is listed with the author: the
+/// new conversation's pane opens with that person picked and the quote in its box. Nothing is
+/// made until the user sends it (`teams.create`); a result without a person does nothing.
+pub(crate) fn begin_private_chat(s: &Session, c: &mut ConversationsUi, result: &Value) {
+    let Some(who) = result.get("newChat") else { return };
+    let (Some(id), Some(name)) = (who.get("person").and_then(Value::as_str), who.get("name").and_then(Value::as_str)) else { return };
+    super::super::new_chat::open(s, c);
+    let Some(n) = c.new_chat.as_mut() else { return };
+    let known = n.picked.iter().any(|p| p.id.eq_ignore_ascii_case(id));
+    if !known && n.picked.len() < quatrelle_engine::model::pim::teams::NEW_CHAT_PEOPLE {
+        n.picked.push(Person { id: id.to_string(), name: short_line(name, NAME_SHOWN), address: String::new(), guest: false });
+    }
+    if let Some(text) = result.get("text").and_then(Value::as_str) {
+        writing::prepare(c, super::super::new_chat::NEW, text);
     }
 }

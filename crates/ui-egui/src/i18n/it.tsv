@@ -3954,3 +3954,8 @@ tick	Read	Letto
 	That time is more than a year away	Quell’ora è a più di un anno da adesso
 	Tomorrow at 9:00	Domani alle 9:00
 	Write the date and time as 2026-12-31 09:00	Scrivi data e ora così: 2026-12-31 09:00
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	Mostra tutte le conversazioni
+	Teams hasn't given the permission to leave a conversation	Teams non ha concesso l’autorizzazione a lasciare una conversazione
+	Leaving conversations	Lasciare le conversazioni
+	Allow leaving conversations	Consenti di lasciare le conversazioni

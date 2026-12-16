@@ -3952,3 +3952,8 @@ tick	Read	נקרא
 	That time is more than a year away	השעה הזו רחוקה ביותר משנה
 	Tomorrow at 9:00	מחר ב-9:00
 	Write the date and time as 2026-12-31 09:00	כתבו את התאריך והשעה כך: 2026-12-31 09:00
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	הצג את כל השיחות
+	Teams hasn't given the permission to leave a conversation	Teams לא העניק הרשאה לעזוב שיחה
+	Leaving conversations	עזיבת שיחות
+	Allow leaving conversations	אפשר עזיבת שיחות

@@ -283,6 +283,12 @@ impl MailApp {
                 self.run(id, p);
                 self.teams_pages();
             }
+            // A private reply (Teams) to someone no chat of two is listed with: the new
+            // conversation's pane opens with them and the quote. Nothing is made yet.
+            Action::Run("teams.replyPrivately", p) => match self.session.run("teams.replyPrivately", &p) {
+                Ok(v) => conversations::begin_private_chat(&self.session, &mut self.ui.conversations, &v),
+                Err(e) => log::info!("teams.replyPrivately: {e}"),
+            },
             Action::ChatPick(p) => {
                 if let Some(next) = conversations::picked(&mut self.ui.conversations, &mut self.session, p) {
                     self.act(next);

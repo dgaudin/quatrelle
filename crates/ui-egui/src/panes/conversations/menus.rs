@@ -27,7 +27,7 @@ mod forward;
 mod message;
 
 pub(crate) use asks::{Ask, draw_asks};
-pub(crate) use forward::{PrivateDraft, each_frame};
+pub(crate) use forward::{PrivateDraft, begin_private_chat, each_frame};
 pub(crate) use message::message_menu;
 
 /// What the user picked in a conversation's menu: the service, the conversation (a row's id),

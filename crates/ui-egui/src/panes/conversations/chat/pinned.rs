@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The band of pinned messages, a line under the conversation's header: the pin, the latest
 //! pinned message (its author, then its words, on one line, cut to the window) and how many are
-//! pinned. A click goes to the message (`talk.openAt`: the window comes back around it when it
-//! doesn't hold it). None while the worker hasn't said what is pinned, or nothing is.
+//! pinned. A click goes to the message (`talk.openAt`, `teams.open` at it: the window comes back
+//! around it when it doesn't hold it). None while the worker hasn't said what is pinned, or nothing is.
 //!
 //! What is hostile here: the author's name and the words are another person's, from the server:
 //! drawn on one line ([`short_line`]), cut to the band's width; the click asks only for the id
@@ -21,8 +21,7 @@ use crate::{Action, widgets};
 /// The most characters of the line kept before it is cut to the band's width.
 const LINE_CHARS: usize = 200;
 
-/// The messages pinned in the open conversation, the latest first; none for Teams' (their menu
-/// comes with its own tasks).
+/// The messages pinned in the open conversation, the latest first.
 fn pinned(s: &Session, service: ChatService) -> Option<(&str, &[PinnedMessage])> {
     match service {
         ChatService::Talk => {
@@ -30,7 +29,11 @@ fn pinned(s: &Session, service: ChatService) -> Option<(&str, &[PinnedMessage])>
             let (row, list) = t.pinned.as_ref().filter(|(row, list)| t.open.as_deref() == Some(row.as_str()) && !list.is_empty())?;
             Some((row.as_str(), list.as_slice()))
         }
-        ChatService::Teams => None,
+        ChatService::Teams => {
+            let t = &s.teams;
+            let (chat, list) = t.pinned.as_ref().filter(|(chat, list)| t.open.as_deref() == Some(chat.as_str()) && !list.is_empty())?;
+            Some((chat.as_str(), list.as_slice()))
+        }
     }
 }
 
@@ -63,10 +66,11 @@ pub(crate) fn pinned_band(ui: &mut Ui, s: &Session, service: ChatService, t: &To
     }
     ui.painter().hline(rect.x_range(), rect.bottom(), egui::Stroke::new(1.0, t.border));
     if resp.on_hover_text(tl!("Go to the pinned message")).clicked() {
-        let verb = match service {
-            ChatService::Talk => "talk.openAt",
-            ChatService::Teams => return,
+        let (verb, params) = match service {
+            ChatService::Talk => ("talk.openAt", json!({"chat": chat, "message": first.id})),
+            // As a search's hit opens its chat at the message found.
+            ChatService::Teams => ("teams.open", json!({"chat": chat, "message": first.id})),
         };
-        acts.push(Action::Run(verb, json!({"chat": chat, "message": first.id})));
+        acts.push(Action::Run(verb, params));
     }
 }

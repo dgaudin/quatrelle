@@ -3954,3 +3954,8 @@ tick	Read	읽음
 	That time is more than a year away	그 시간은 1년 넘게 남았습니다
 	Tomorrow at 9:00	내일 9:00
 	Write the date and time as 2026-12-31 09:00	날짜와 시간을 2026-12-31 09:00 형식으로 입력하세요
+# Teams menus: the list's filter line, and Options › Teams when leaving a conversation isn't allowed.
+	Show all conversations	모든 대화 표시
+	Teams hasn't given the permission to leave a conversation	Teams에서 대화 나가기 권한을 부여하지 않았습니다
+	Leaving conversations	대화 나가기
+	Allow leaving conversations	대화 나가기 허용

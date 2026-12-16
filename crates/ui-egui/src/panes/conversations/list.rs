@@ -18,7 +18,7 @@
 
 use egui::{Color32, Rect, Sense, Ui, pos2, vec2};
 use quatrelle_engine::model::dates;
-use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, MAX_CHATS, Presence, Status, one_line};
+use quatrelle_engine::model::pim::teams::{ChatFilter, ChatKind, ChatRow, MAX_CHATS, Presence, Status, one_line};
 use quatrelle_engine::{Session, TeamsState};
 use serde_json::json;
 
@@ -71,6 +71,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     }
     search_box(s, ui, &t, c, acts);
     states(s, ui, &t, acts);
+    filter_line(s, ui, &t, acts);
     let searching = !c.query.trim().is_empty();
     let mut view = ChatView::of_teams(s);
     if searching {
@@ -207,6 +208,22 @@ fn states(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     if super::sign_in_again(&s.teams.status) && s.prefs.teams.on && ui.button(tl!("Sign in")).clicked() {
         acts.push(Action::Run("teams.signIn", json!({})));
     }
+    ui.add_space(4.0);
+}
+
+/// While a filter other than All is on (the ribbon's Filter), a line says which view the list is
+/// and brings the whole list back.
+fn filter_line(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
+    let filter = s.teams.filter;
+    if filter == ChatFilter::All {
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!(filter.label())).color(t.dim).size(12.5));
+        if ui.link(tl!("Show all conversations")).clicked() {
+            acts.extend(super::view::Service::Teams.act("filter", json!({"filter": ChatFilter::All.code()})));
+        }
+    });
     ui.add_space(4.0);
 }
 

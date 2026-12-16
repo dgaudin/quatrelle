@@ -102,6 +102,7 @@ pub(super) fn teams(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Actio
             });
             account(s, t, ui, acts);
             meetings(s, t, ui, acts);
+            leaving(s, t, ui, acts);
             setting_row(ui, t, false, name(t, tl!("Announce new messages")), None, |ui| {
                 let mut on = p.notify;
                 if widgets::switch(ui, t, &mut on, tl!("Announce new messages")).changed() {
@@ -202,6 +203,22 @@ fn meetings(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             ui.label(RichText::new(tl!("Teams meetings are allowed")).color(t.dim));
         } else if ui.add_enabled(s.teams.status != Status::SigningIn, egui::Button::new(tl!("Authorize Teams meetings"))).clicked() {
             acts.push(Action::Run("teams.signIn", json!({"meetings": true})));
+        }
+    });
+}
+
+/// Once signed in, when Teams hasn't given the permission to leave a conversation (the worker
+/// said so: `Session::teams.leave_missing`), why Leave isn't in the menus, and the button that
+/// asks for the permission. Nothing while it's given.
+fn leaving(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    let p = &s.prefs.teams;
+    if !(p.on && p.signed_in && s.teams.leave_missing) {
+        return;
+    }
+    let why = note(t, tl!("Teams hasn't given the permission to leave a conversation"));
+    setting_row(ui, t, false, name(t, tl!("Leaving conversations")), Some(why), |ui| {
+        if ui.add_enabled(s.teams.status != Status::SigningIn, egui::Button::new(tl!("Allow leaving conversations"))).clicked() {
+            acts.push(Action::Run("teams.signIn", json!({"leave": true})));
         }
     });
 }

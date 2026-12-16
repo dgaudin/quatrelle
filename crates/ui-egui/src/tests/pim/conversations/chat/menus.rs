@@ -297,3 +297,5 @@ fn talk_confirmations_render() {
 }
 
 mod messages;
+
+mod teams;

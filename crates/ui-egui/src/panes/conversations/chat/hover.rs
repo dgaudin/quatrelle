@@ -126,11 +126,9 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                     c.deleting = Some(m.id.clone());
                 }
                 // ⋯ opens the menu of the secondary click, for the pointer that has none.
-                if p.view.service == Service::Talk {
-                    let more = more_button(ui, &t);
-                    more_popup = Some(egui::Popup::default_response_id(&more));
-                    egui::Popup::menu(&more).show(|ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
-                }
+                let more = more_button(ui, &t);
+                more_popup = Some(egui::Popup::default_response_id(&more));
+                egui::Popup::menu(&more).show(|ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
             });
         });
     });
@@ -138,13 +136,10 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
     c.more_open = more_popup.map(|popup| (m.id.clone(), popup));
 }
 
-/// The secondary click on a message's bubble opens its menu where the pointer is, as the ⋯ of its
+/// The secondary click on a message's bubble (Talk's or Teams') opens its menu where the pointer is, as the ⋯ of its
 /// bar does: not on a system line, a deleted message, nor under a question or a picture shown big
 /// (the menu is the engine's list, and closes at once when it has nothing for the message).
 pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
-    if p.view.service != Service::Talk {
-        return;
-    }
     let resp = ui.interact(row, egui::Id::unique(("message-menu", &m.id)), Sense::hover());
     let free = c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none() && c.asking.is_none();
     let at = (free && ui.rect_contains_pointer(row))
