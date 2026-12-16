@@ -66,8 +66,9 @@ fn set_category(c: &Client, ids: &[(String, String)], name: &str, on: bool) -> R
             };
             changes.push_str(&format!("<t:ItemChange><t:ItemId Id=\"{}\"/><t:Updates>{update}</t:Updates></t:ItemChange>", esc(id)));
         }
+        // A mark: one gone between the reading and the writing counts as done too.
         if !changes.is_empty() {
-            c.call_all(&format!(
+            c.call_all_present(&format!(
                 "<m:UpdateItem MessageDisposition=\"SaveOnly\" ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges>{changes}</m:ItemChanges></m:UpdateItem>"
             ))?;
         }
@@ -237,20 +238,32 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         }
         found
     };
-    let update = |keys: &[MessageKey], change: &str| -> Result<()> {
+    // The same change on each message, a batch at a time. A mark (`mark`: read, a flag, its
+    // follow-up, replied) on a message the server no longer has (`ErrorItemNotFound`, in that
+    // message's own answer) counts as done, as in Outlook's Cached Exchange Mode: the server
+    // wins, its next sync takes the message off the list, and the others in the batch keep
+    // theirs. Any other change to it (its subject, a policy tag) is refused, and said.
+    let changed = |keys: &[MessageKey], change: &str, mark: bool| -> Result<()> {
         for chunk in ids(keys).chunks(BATCH) {
             let changes: String = chunk
                 .iter()
                 .map(|(id, _)| format!("<t:ItemChange><t:ItemId Id=\"{}\"/><t:Updates>{change}</t:Updates></t:ItemChange>", esc(id)))
                 .collect();
-            c.call_all(&format!(
+            let body = format!(
                 "<m:UpdateItem MessageDisposition=\"SaveOnly\" ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges>{changes}</m:ItemChanges></m:UpdateItem>"
-            ))?;
+            );
+            if mark {
+                c.call_all_present(&body)?;
+            } else {
+                c.call_all(&body)?;
+            }
         }
         Ok(())
     };
+    let update = |keys: &[MessageKey], change: &str| changed(keys, change, false);
+    let mark = |keys: &[MessageKey], change: &str| changed(keys, change, true);
     match op {
-        Op::SetFlag { keys, flag: Flag::Seen, on, .. } => update(
+        Op::SetFlag { keys, flag: Flag::Seen, on, .. } => mark(
             keys,
             &format!("<t:SetItemField><t:FieldURI FieldURI=\"message:IsRead\"/><t:Message><t:IsRead>{on}</t:IsRead></t:Message></t:SetItemField>"),
         ),
@@ -260,12 +273,12 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // written: [MS-OXOFLAG] 3.1.4.1.3 sets it only when absent, and writing it would replace
         // an Outlook-given "Review" with "Follow up"; the task's title goes with the flag
         // through `SetFollowUp` instead.
-        Op::SetFlag { keys, flag: Flag::Flagged, on: true, .. } => update(keys, &format!("{}{}", flag_status(2), delete(COMPLETE_TIME))),
+        Op::SetFlag { keys, flag: Flag::Flagged, on: true, .. } => mark(keys, &format!("{}{}", flag_status(2), delete(COMPLETE_TIME))),
         // Cleared, or marked complete (the engine takes the flag off first): none of the
         // flag's own. Its dates and reminder stay — Mark Complete keeps the days it was due by,
         // as the list shows them struck through; taking them off is a SetFollowUp of its own
         // (Clear Flag sends one).
-        Op::SetFlag { keys, flag: Flag::Flagged, on: false, .. } => update(
+        Op::SetFlag { keys, flag: Flag::Flagged, on: false, .. } => mark(
             keys,
             &format!(
                 "{}{}{}{}{}",
@@ -280,7 +293,7 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // fields the change names, the others left as the server has them.
         Op::SetFollowUp { keys, start, due, reminder, title } => {
             let change = follow_up_updates(*start, *due, *reminder, title.clone());
-            if change.is_empty() { Ok(()) } else { update(keys, &change) }
+            if change.is_empty() { Ok(()) } else { mark(keys, &change) }
         }
         // Outlook's Mark Complete: status 1 and the time it was done, the flag's icon gone
         // ([MS-OXOFLAG] 3.1.4.2); taken off (Undo, or flagged again): none of it.
@@ -293,7 +306,7 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
                 );
                 // Done: its reminder goes with the icon (Outlook's Mark Complete); the days it
                 // was due stay, as the list shows them struck through.
-                update(
+                mark(
                     keys,
                     &format!(
                         "{}{time}{}{}{}{}",
@@ -305,14 +318,12 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
                     ),
                 )
             } else {
-                update(keys, &format!("{}{}", delete(FLAG_STATUS), delete(COMPLETE_TIME)))
+                mark(keys, &format!("{}{}", delete(FLAG_STATUS), delete(COMPLETE_TIME)))
             }
         }
         Op::SetKeyword { keys, on, name: Some(name), .. } => set_category(c, &ids(keys), name, *on),
         // Replied to or forwarded here: the original marked as Outlook marks it.
-        Op::SetFlag { keys, flag: flag @ (Flag::Answered | Flag::Forwarded), on: true, all } => {
-            update(keys, &replied(*flag == Flag::Forwarded, *all))
-        }
+        Op::SetFlag { keys, flag: flag @ (Flag::Answered | Flag::Forwarded), on: true, all } => mark(keys, &replied(*flag == Flag::Forwarded, *all)),
         // Exchange keeps the last thing done, which the next one replaces (the engine takes one
         // arrow off before it puts the other on); other keywords (`$Pinned`) are this computer's.
         Op::SetFlag { .. } | Op::SetKeyword { .. } => Ok(()),
