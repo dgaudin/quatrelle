@@ -3935,3 +3935,7 @@ tick	Read	Lu
 	Manage	Gérer
 	Conversation	Conversation
 	Open a conversation first	Ouvrez d’abord une conversation
+	Send the private reply	Envoyer la réponse privée
+	Pin or unpin a message	Épingler ou désépingler un message
+	Set or remove a reminder	Poser ou retirer un rappel
+	The server refused the private reply: nothing was sent	Le serveur a refusé la réponse privée : rien n’a été envoyé

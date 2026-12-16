@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! A room's settings and removals, asked from its menu (`talk.setFavorite`, `talk.leave`…). A
-//! setting (read, favourite, notifications, calls, archive, name, description) is shown at once
-//! and handed to the worker, which keeps the last value wanted per setting and sends it when the
+//! setting (read, favourite, notifications, calls, archive, name, description, a message pinned
+//! or a reminder on it: `pins.rs`) is shown at once and handed to the worker, which keeps the last value wanted per setting and sends it when the
 //! network is there; the server's word stands: a refusal puts back what the room was before the
 //! setting, and it is said once. A removal (leaving, deleting, clearing the history) is never kept
 //! waiting: offline it is refused, and it is said done only once the server answered; a room left
@@ -17,7 +17,9 @@
 //! on one line and cut at [`NAME_SHOWN`]; the settings waiting are bounded.
 
 use quatrelle_model::NextcloudCaps;
-use quatrelle_model::pim::teams::{ChatSetting, MAX_PENDING, NAME_SHOWN, NotifyLevel, Outcome, Removal, check_description, check_name, short_line};
+use quatrelle_model::pim::teams::{
+    ChatSetting, MAX_PENDING, NAME_SHOWN, NotifyLevel, Outcome, Removal, check_ahead, check_description, check_name, short_line,
+};
 
 use super::*;
 
@@ -57,8 +59,9 @@ fn copy_fields(to: &mut TalkRoom, from: &TalkRoom, s: &ChatSetting) {
 }
 
 /// `s` as Talk can take it for `room`, on a server with `caps`: its capability announced, the
-/// user's rights for a name or a description, a name and a description checked as the user's.
-fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>) -> Result<ChatSetting, CmdError> {
+/// user's rights for a name, a description or a pin, a name and a description checked as the
+/// user's, a message's number, a reminder's time after `now` and at most a year ahead.
+fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>, now: i64) -> Result<ChatSetting, CmdError> {
     let has = |f: fn(&NextcloudCaps) -> bool| caps.is_some_and(f);
     let need = |ok: bool| if ok { Ok(()) } else { Err(CmdError::Disabled("this Nextcloud server's Talk can't do that".into())) };
     let manages = || {
@@ -68,13 +71,34 @@ fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>) -> Res
             Err(CmdError::Disabled("only a moderator can change this conversation's name or description".into()))
         }
     };
+    let number = |message: &str| {
+        if message.len() <= MAX_MESSAGE_ID && message.parse::<i64>().is_ok_and(|n| n > 0) {
+            Ok(())
+        } else {
+            Err(CmdError::Params("`message` must be one of the conversation's messages".into()))
+        }
+    };
     match s {
         ChatSetting::Read => Ok(s),
         ChatSetting::Unread => need(has(|c| c.chat_unread)).map(|()| s),
         ChatSetting::ReadUpTo { ref message, .. } => {
             need(has(|c| c.chat_unread))?;
-            let number = message.len() <= MAX_MESSAGE_ID && message.parse::<i64>().is_ok_and(|n| n > 0);
-            if number { Ok(s) } else { Err(CmdError::Params("`message` must be one of the conversation's messages".into())) }
+            number(message).map(|()| s)
+        }
+        ChatSetting::Pin { ref message, .. } => {
+            need(has(|c| c.pinned_messages))?;
+            if !room.moderates() {
+                return Err(CmdError::Disabled("only a moderator can pin or unpin a message".into()));
+            }
+            number(message).map(|()| s)
+        }
+        ChatSetting::Remind { ref message, at } => {
+            need(has(|c| c.remind_me_later))?;
+            number(message)?;
+            if at != 0 {
+                check_ahead(at, now).map_err(|e| CmdError::Params(e.into()))?;
+            }
+            Ok(s)
         }
         ChatSetting::Favorite(_) => need(has(|c| c.favorites)).map(|()| s),
         ChatSetting::Notify(NotifyLevel::Default) => Err(CmdError::Params("`level` is all, mentions or never".into())),
@@ -93,7 +117,6 @@ fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>) -> Res
         // Talk's mute is in no published version (C4); hiding is Teams'.
         ChatSetting::MuteUntil(_) => Err(CmdError::Disabled("Talk can't mute a conversation for a while".into())),
         ChatSetting::Hidden(_) => Err(CmdError::Params("a Talk conversation isn't hidden: archive it".into())),
-        ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => Err(CmdError::Disabled("this can't be done from here yet".into())),
     }
 }
 
@@ -118,7 +141,7 @@ impl TalkChats {
 
 impl Session {
     /// The listed room `chat` (a row id) of an account Talk runs for: (account, token, room).
-    fn talk_aimed(&self, chat: &str) -> Result<(String, String, TalkRoom), CmdError> {
+    pub(super) fn talk_aimed(&self, chat: &str) -> Result<(String, String, TalkRoom), CmdError> {
         let not_listed = || CmdError::Params("that conversation isn't listed".into());
         let (account, token) = talk::split_row_id(chat).ok_or_else(not_listed)?;
         if !self.talk_chats.runs_for(account) || self.talk_chats.row(chat).is_none() {
@@ -128,7 +151,7 @@ impl Session {
         Ok((account.to_string(), token.to_string(), room))
     }
 
-    fn talk_caps(&self, account: &str) -> Option<&NextcloudCaps> {
+    pub(super) fn talk_caps(&self, account: &str) -> Option<&NextcloudCaps> {
         self.nextcloud.accounts.get(account)?.caps.as_ref()
     }
 
@@ -137,7 +160,7 @@ impl Session {
     /// else shown at once and handed to the worker, which sends it when the network is there.
     pub fn talk_set(&mut self, chat: &str, s: ChatSetting) -> Result<(), CmdError> {
         let (account, token, room) = self.talk_aimed(chat)?;
-        let s = checked(s, &room, self.talk_caps(&account))?;
+        let s = checked(s, &room, self.talk_caps(&account), self.clock.now)?;
         let row = talk::row_id(&account, &token);
         let key = s.key();
         let t = &mut self.talk_chats;
@@ -231,6 +254,11 @@ impl Session {
                     t.unread_kept = None;
                 }
                 t.remake_rows();
+                match s {
+                    ChatSetting::Pin { message, on } => self.talk_pin_refused(account, token, message, *on),
+                    ChatSetting::Remind { message, .. } => self.talk_remind_refused(account, token, message),
+                    _ => {}
+                }
                 self.talk_refused(&row);
             }
             Outcome::Gone => self.talk_gone_said(account, token),

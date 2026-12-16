@@ -3934,3 +3934,7 @@ tick	Read	읽음
 	Manage	관리
 	Conversation	대화
 	Open a conversation first	먼저 대화를 여세요
+	Send the private reply	비공개 회신 보내기
+	Pin or unpin a message	메시지 고정 또는 고정 해제
+	Set or remove a reminder	미리 알림 설정 또는 제거
+	The server refused the private reply: nothing was sent	서버가 비공개 회신을 거부했습니다: 아무것도 보내지 않았습니다

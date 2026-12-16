@@ -3940,3 +3940,7 @@ tick	Read	تمت القراءة
 	Manage	إدارة
 	Conversation	المحادثة
 	Open a conversation first	افتح محادثة أولاً
+	Send the private reply	إرسال الرد الخاص
+	Pin or unpin a message	تثبيت رسالة أو إلغاء تثبيتها
+	Set or remove a reminder	تعيين تذكير أو إزالته
+	The server refused the private reply: nothing was sent	رفض الخادم الرد الخاص: لم يُرسَل شيء

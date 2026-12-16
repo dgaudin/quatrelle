@@ -3943,3 +3943,7 @@ tick	Read	已读
 	Manage	管理
 	Conversation	对话
 	Open a conversation first	请先打开一个对话
+	Send the private reply	发送私下回复
+	Pin or unpin a message	置顶或取消置顶消息
+	Set or remove a reminder	设置或移除提醒
+	The server refused the private reply: nothing was sent	服务器拒绝了私下回复：未发送任何内容

@@ -387,8 +387,12 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     ("names one of the browser's own profiles, never a path, for the program the user chose", &["view.meetingProfile"]),
     ("how much mail this computer keeps: the server keeps it all (never a local or POP account's)", &["account.keepMail", "account.onlineOnly"]),
     (
-        "marks a Talk room read up to what the window shows, gives the address of the room open, or stops a call's ring on this computer (nothing is sent)",
-        &["talk.markRead", "talk.link", "talk.mailLink", "talk.ignoreRinging"],
+        "marks a Talk room read up to what the window shows, gives the address of the room open or of one of its messages, or stops a call's ring on this computer (nothing is sent)",
+        &["talk.markRead", "talk.link", "talk.messageLink", "talk.mailLink", "talk.ignoreRinging"],
+    ),
+    (
+        "opens a Talk conversation with a message's text prepared in its box, forwarded or quoted for a private reply: nothing is sent, the user sends it",
+        &["talk.forward", "talk.replyPrivately"],
     ),
     (
         "asks the user's own Nextcloud server whom to suggest for an @ typed (the search is sent, nothing is changed or said to anyone)",

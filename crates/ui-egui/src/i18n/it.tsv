@@ -3934,3 +3934,7 @@ tick	Read	Letto
 	Manage	Gestisci
 	Conversation	Conversazione
 	Open a conversation first	Apri prima una conversazione
+	Send the private reply	Invia la risposta privata
+	Pin or unpin a message	Aggiungi o togli un messaggio in cima
+	Set or remove a reminder	Imposta o rimuovi un promemoria
+	The server refused the private reply: nothing was sent	Il server ha rifiutato la risposta privata: non è stato inviato nulla

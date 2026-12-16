@@ -3936,3 +3936,7 @@ tick	Read	Прочитано
 	Manage	Управление
 	Conversation	Беседа
 	Open a conversation first	Сначала откройте беседу
+	Send the private reply	Отправить личный ответ
+	Pin or unpin a message	Закрепить или открепить сообщение
+	Set or remove a reminder	Установить или снять напоминание
+	The server refused the private reply: nothing was sent	Сервер отклонил личный ответ: ничего не отправлено

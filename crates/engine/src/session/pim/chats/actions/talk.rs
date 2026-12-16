@@ -10,10 +10,16 @@
 //! deleting is offered when the server says the user may, never for a conversation of two nor a
 //! room of another server; the link by mail only for a public room of this server. Talk's mute
 //! (`mute-conversations`) is in no published version: it isn't listed, whatever the server says.
+//!
+//! A message's entries follow the bar over it: nothing on a system line, a message deleted, that
+//! can't be shown or being deleted; replying and reacting in a room that can be written in;
+//! replying privately to another user of this server, from a group of this server; forwarding a
+//! text without files, to a room of the same account; pinning a moderator's; editing and
+//! deleting one's own message, as the server allows; unread from another's message.
 
 use quatrelle_model::NextcloudCaps;
 use quatrelle_model::pim::talk::{call_link, split_row_id};
-use quatrelle_model::pim::teams::ChatKind;
+use quatrelle_model::pim::teams::{ChatKind, MessageKind, OutKind};
 use serde_json::json;
 
 use super::*;
@@ -71,6 +77,56 @@ impl Session {
         out.push(ChatAction::new(A::DeleteConversation, Some("talk.deleteConversation"), p(json!({})), G::Remove, deletes));
         out.push(ChatAction::new(A::Filter, Some("talk.filter"), json!({"filter": self.talk_chats.filter.code()}), G::View, ready));
         out
+    }
+
+    /// Talk's entries for message `message` of the open room `chat` (a row id), in the order of
+    /// its menu, all in [`ActionGroup::Message`]; each names `chat` and `message`.
+    pub(super) fn talk_message_actions(&self, chat: &str, message: &str) -> Vec<ChatAction> {
+        let t = &self.talk_chats;
+        if self.talk_unavailable().is_some() || t.open.as_deref() != Some(chat) {
+            return Vec::new();
+        }
+        let Some(m) = t.window.iter().find(|m| m.id == message) else { return Vec::new() };
+        let deleting = t.outgoing.iter().any(|o| matches!(&o.what, OutKind::Delete { message: d, .. } if d == message));
+        if m.kind != MessageKind::Message || m.deleted.is_some() || m.unshowable || deleting {
+            return Vec::new();
+        }
+        let (Some(room), Some((account, _))) = (t.room(chat), split_row_id(chat)) else { return Vec::new() };
+        let caps: Option<&NextcloudCaps> = self.nextcloud.accounts.get(account).and_then(|n| n.caps.as_ref());
+        let has = |f: fn(&NextcloudCaps) -> bool| caps.is_some_and(f);
+        let me = self.talk_user(account).unwrap_or_default();
+        let now = self.clock.now;
+        let writable = !t.read_only;
+        let entry = |id: ChatActionId, command: Option<&'static str>, extra: Value, possible: bool| {
+            let mut params = json!({"chat": chat, "message": message});
+            if let (Some(o), Value::Object(extra)) = (params.as_object_mut(), extra) {
+                o.extend(extra);
+            }
+            ChatAction::new(id, command, params, G::Message, possible)
+        };
+        let pinned = t.pinned.as_ref().is_some_and(|(row, list)| row == chat && list.iter().any(|p| p.id == message));
+        let reminded = t.reminders_here.iter().any(|r| r.room == chat && r.message == message);
+        let forwards = self.forward_text(ChatService::Talk, chat, message).is_some() && !self.talk_forward_targets(chat).is_empty();
+        let pins = has(|c| c.pinned_messages) && room.moderates();
+        let reminds = has(|c| c.remind_me_later);
+        vec![
+            entry(A::Reply, None, json!({}), writable && m.replyable),
+            entry(A::ReplyPrivately, Some("talk.replyPrivately"), json!({}), self.talk_private_to(chat, m).is_some()),
+            entry(A::React, Some("talk.react"), json!({}), writable && has(|c| c.reactions)),
+            entry(A::CopyText, None, json!({}), true),
+            entry(A::CopyMessageLink, Some("talk.messageLink"), json!({}), self.talk_message_link(chat, message).is_some()),
+            entry(A::Forward, Some("talk.forward"), json!({}), forwards),
+            if pinned {
+                entry(A::Unpin, Some("talk.pin"), json!({"on": false}), pins)
+            } else {
+                entry(A::Pin, Some("talk.pin"), json!({"on": true}), pins)
+            },
+            entry(A::Remind, Some("talk.remind"), json!({}), reminds),
+            entry(A::Unremind, Some("talk.remind"), json!({"at": 0}), reminds && reminded),
+            entry(A::UnreadFrom, Some("talk.unreadFrom"), json!({}), has(|c| c.chat_unread) && !self.talk_mine(chat, m)),
+            entry(A::Edit, Some("talk.edit"), json!({}), writable && t.editable(m, me, now)),
+            entry(A::Delete, Some("talk.delete"), json!({}), writable && t.deletable(m, me, now)),
+        ]
     }
 
     /// The rows the list shows: the filter chosen ([`TalkChats::filter`]), favourites first, then

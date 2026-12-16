@@ -21,7 +21,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use quatrelle_model::pim::talk::{self, MAX_NAME, MAX_ROOMS, MAX_TEXT, Predefined, TalkInvitation, TalkOwn, TalkRoom};
 use quatrelle_model::pim::teams::{
-    Block, BlockKind, ChatFilter, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, Requote, Run, Status, WINDOW_MAX, one_line,
+    Block, BlockKind, ChatFilter, ChatKind, ChatMessage, ChatRow, ChatText, Outgoing, PinnedMessage, Requote, Run, SetReminder, Status, WINDOW_MAX,
+    one_line,
 };
 
 use super::super::*;
@@ -36,10 +37,12 @@ mod mail;
 mod notices;
 mod open_at;
 mod own;
+mod pins;
 mod presence;
 mod previews;
 mod ringing;
 mod settings;
+mod sharing;
 mod suggest;
 
 pub use files::{TalkSaved, TalkSavedHow};
@@ -50,6 +53,7 @@ pub use own::IDLE_AWAY_SECS;
 pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
 pub use settings::Settling;
+pub use sharing::PrivateReply;
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -193,6 +197,24 @@ pub struct TalkChats {
     /// The search each account's worker is asked for, and not answered: the ask and when it was
     /// asked (the clock's seconds).
     search_flights: HashMap<String, (u64, i64)>,
+    /// The open room's pinned messages once its worker said them: its row id and the list, the
+    /// last pinned first, at most `MAX_PINNED`.
+    pub pinned: Option<(String, Vec<PinnedMessage>)>,
+    /// The reminders set from here and not yet due, of every account, the soonest first; their
+    /// `room` is the row id. A change shows at once; the workers' word stands.
+    pub reminders_here: Vec<SetReminder>,
+    /// The reminders whose time has come, of every account, the oldest first; `room`: the row id.
+    pub reminders_due: Vec<SetReminder>,
+    /// What each account's worker last said of its reminders (set here, due), rooms as row ids.
+    reminders_said: HashMap<String, (Vec<SetReminder>, Vec<SetReminder>)>,
+    /// A private reply prepared for someone no conversation of two is listed with, waiting for
+    /// the user's Send (`talk.sendPrivately`); it goes when another room opens.
+    pub private_reply: Option<PrivateReply>,
+    /// The private replies handed to a worker and not answered: local id, account, user, name.
+    private_sends: Vec<(String, String, String, String)>,
+    /// A room opened with a text for its box (forwarded, a private reply's quote): its row id and
+    /// the text, taken once by the screen ([`Session::take_talk_prepared`]).
+    prepared: Option<(String, String)>,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -331,6 +353,8 @@ impl TalkChats {
         self.reactors = None;
         self.reactors_ask = None;
         self.people = None;
+        self.pinned = None;
+        self.private_reply = None;
         self.forget_previews();
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
@@ -417,7 +441,8 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
         unreadable: false,
         external: r.federated,
         members: 0,
-        person: None,
+        // The other person of a conversation of two: where a private reply to them goes.
+        person: r.peer.clone().filter(|_| r.kind == ChatKind::OneOnOne),
         call: r.call,
         federated: r.federated,
         source: Some(account.to_string()),
@@ -505,6 +530,7 @@ impl Session {
             self.talk_chats.status_asks.retain(|_, a| *a != account);
             self.talk_chats.settling.retain(|row, _| talk::split_row_id(row).is_none_or(|(a, _)| a != account));
             self.talk_search_forget(&account);
+            self.talk_chats.forget_shared(&account);
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
                 self.talk_chats.predefined_ask = None;

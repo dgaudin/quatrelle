@@ -3933,3 +3933,7 @@ tick	Read	Gelezen
 	Manage	Beheren
 	Conversation	Gesprek
 	Open a conversation first	Open eerst een gesprek
+	Send the private reply	Privéantwoord verzenden
+	Pin or unpin a message	Bericht vastmaken of losmaken
+	Set or remove a reminder	Herinnering instellen of verwijderen
+	The server refused the private reply: nothing was sent	De server heeft het privéantwoord geweigerd: er is niets verzonden

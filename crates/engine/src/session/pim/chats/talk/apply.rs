@@ -105,8 +105,9 @@ impl Session {
             E::Push { state, .. } => self.talk_chats.accounts.entry(account).or_default().push = Some(state),
             E::SettingDone { room, setting, outcome, .. } => self.talk_setting_done(&account, &room, &setting, outcome),
             E::RemovalDone { room, what, outcome, .. } => self.talk_removal_done(&account, &room, what, outcome),
-            // Not taken in yet: the pinned band, the private reply and the reminders' window.
-            E::Pinned { .. } | E::PrivateDone { .. } | E::Reminders { .. } => {}
+            E::Pinned { room, messages, .. } => self.talk_pinned(&account, &room, messages),
+            E::PrivateDone { local, room, outcome, .. } => self.talk_private_done(&account, &local, room, outcome),
+            E::Reminders { set_here, due, .. } => self.talk_reminders(&account, set_here, due),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

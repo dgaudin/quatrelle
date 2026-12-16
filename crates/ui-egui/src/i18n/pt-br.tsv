@@ -3934,3 +3934,7 @@ tick	Read	Lida
 	Manage	Gerenciar
 	Conversation	Conversa
 	Open a conversation first	Abra uma conversa primeiro
+	Send the private reply	Enviar a resposta particular
+	Pin or unpin a message	Fixar ou desafixar uma mensagem
+	Set or remove a reminder	Definir ou remover um lembrete
+	The server refused the private reply: nothing was sent	O servidor recusou a resposta particular: nada foi enviado

@@ -17,7 +17,7 @@ const MODULE: &str = "Talk";
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.actions", "Conversation actions", MODULE, actions)
-            .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one, if any)} → [{"id": string, "command": string | null (the command it runs; null: the window's own), "params": object, "group": string, "possible": bool, "local": bool}] (what its menu offers, in order; an entry not possible now keeps its place)"#),
+            .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one, if any), "message"?: string (one of the open conversation's messages: what it offers instead, empty for one that offers nothing)} → [{"id": string, "command": string | null (the command it runs; null: the window's own), "params": object, "group": string, "possible": bool, "local": bool}] (what its menu offers, in order; an entry not possible now keeps its place)"#),
         CommandSpec::new("talk.filter", "Filter", MODULE, filter)
             .params(r#"{"filter": "all" (all but the archived) | "unread" | "favorites" | "archived"} (which conversations the list shows; the one open stays open)"#)
             .when(ready),
@@ -83,7 +83,12 @@ fn actions(s: &mut Session, v: &Value) -> CmdResult {
         Some(c) => Some(c.to_string()),
         None => s.talk_chats.open.clone(),
     };
-    serde_json::to_value(s.chat_actions(ChatService::Talk, chat.as_deref())).map_err(|e| CmdError::Failed(e.to_string()))
+    let listed = match p::str(v, "message") {
+        Some(m) if m.is_empty() || m.len() > 255 => return Err(CmdError::Params("`message` must be a message's id".into())),
+        Some(m) => s.message_actions(ChatService::Talk, chat.as_deref().unwrap_or_default(), m),
+        None => s.chat_actions(ChatService::Talk, chat.as_deref()),
+    };
+    serde_json::to_value(listed).map_err(|e| CmdError::Failed(e.to_string()))
 }
 
 fn filter(s: &mut Session, v: &Value) -> CmdResult {

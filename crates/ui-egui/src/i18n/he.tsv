@@ -3932,3 +3932,7 @@ tick	Read	נקרא
 	Manage	ניהול
 	Conversation	שיחה
 	Open a conversation first	פתחו קודם שיחה
+	Send the private reply	שלח את התשובה הפרטית
+	Pin or unpin a message	הצמד או בטל הצמדה של הודעה
+	Set or remove a reminder	הגדר או הסר תזכורת
+	The server refused the private reply: nothing was sent	השרת דחה את התשובה הפרטית: דבר לא נשלח

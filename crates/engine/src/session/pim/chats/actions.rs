@@ -296,4 +296,15 @@ impl Session {
             ChatService::Teams => self.teams_actions(chat),
         }
     }
+
+    /// What message `message` of the open conversation `chat` (a row id) offers in `service`, in
+    /// the order of its menu (the bar over a message, its right-click menu), each `possible` or
+    /// not: none for a conversation not open, a message the window doesn't show, a system line, a
+    /// message deleted, that can't be shown or being deleted. Teams' messages have none here yet.
+    pub fn message_actions(&self, service: ChatService, chat: &str, message: &str) -> Vec<ChatAction> {
+        match service {
+            ChatService::Talk => self.talk_message_actions(chat, message),
+            ChatService::Teams => Vec::new(),
+        }
+    }
 }

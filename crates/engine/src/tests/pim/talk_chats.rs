@@ -14,6 +14,8 @@ use crate::{Module, TeamsAnnouncement};
 
 /// What a conversation offers, the filters, favourites first, a link of a room not open.
 mod actions;
+/// What a message offers: forwarding and private replies that send nothing, pins, reminders.
+mod messages;
 mod own;
 mod presence;
 mod push;

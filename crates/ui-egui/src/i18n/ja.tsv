@@ -3932,3 +3932,7 @@ tick	Read	既読
 	Manage	管理
 	Conversation	会話
 	Open a conversation first	先に会話を開いてください
+	Send the private reply	個別の返信を送信
+	Pin or unpin a message	メッセージのピン留めまたは解除
+	Set or remove a reminder	リマインダーの設定または解除
+	The server refused the private reply: nothing was sent	サーバーが個別の返信を拒否しました: 何も送信されていません

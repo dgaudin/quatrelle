@@ -3946,3 +3946,7 @@ tick	Read	已讀
 	Manage	管理
 	Conversation	對話
 	Open a conversation first	請先開啟一個對話
+	Send the private reply	傳送私下回覆
+	Pin or unpin a message	釘選或取消釘選訊息
+	Set or remove a reminder	設定或移除提醒
+	The server refused the private reply: nothing was sent	伺服器拒絕了私下回覆：未傳送任何內容

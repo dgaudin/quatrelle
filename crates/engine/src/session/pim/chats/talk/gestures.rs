@@ -117,7 +117,7 @@ fn fresh(m: &ChatMessage, now: i64, secs: i64) -> bool {
 
 impl Session {
     /// The open room `chat`'s message `message`, as the window shows it, and its number.
-    fn talk_shown(&self, chat: &str, message: &str) -> Result<(&ChatMessage, i64), CmdError> {
+    pub(super) fn talk_shown(&self, chat: &str, message: &str) -> Result<(&ChatMessage, i64), CmdError> {
         let gone = || CmdError::Disabled("that message isn't in the open conversation".into());
         if self.talk_chats.open.as_deref() != Some(chat) {
             return Err(CmdError::Disabled("that isn't the open conversation".into()));

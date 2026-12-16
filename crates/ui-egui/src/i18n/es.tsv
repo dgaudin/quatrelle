@@ -3935,3 +3935,7 @@ tick	Read	Leído
 	Manage	Administrar
 	Conversation	Conversación
 	Open a conversation first	Abre primero una conversación
+	Send the private reply	Enviar la respuesta privada
+	Pin or unpin a message	Anclar o desanclar un mensaje
+	Set or remove a reminder	Poner o quitar un recordatorio
+	The server refused the private reply: nothing was sent	El servidor rechazó la respuesta privada: no se envió nada

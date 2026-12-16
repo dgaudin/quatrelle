@@ -3931,3 +3931,7 @@ tick	Read	Gelesen
 	Manage	Verwalten
 	Conversation	Unterhaltung
 	Open a conversation first	Zuerst eine Unterhaltung öffnen
+	Send the private reply	Private Antwort senden
+	Pin or unpin a message	Nachricht anheften oder lösen
+	Set or remove a reminder	Erinnerung festlegen oder entfernen
+	The server refused the private reply: nothing was sent	Der Server hat die private Antwort abgelehnt: Es wurde nichts gesendet

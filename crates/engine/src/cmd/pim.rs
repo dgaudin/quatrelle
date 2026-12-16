@@ -13,6 +13,7 @@ mod printing;
 mod sharing;
 mod talk;
 mod talk_chat;
+mod talk_messages;
 mod talk_presence;
 mod talk_rooms;
 
@@ -29,6 +30,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(talk_chat::commands());
     all.extend(talk_presence::commands());
     all.extend(talk_rooms::commands());
+    all.extend(talk_messages::commands());
     all.extend(vec![
         // Accounts
         // Calendar and People
