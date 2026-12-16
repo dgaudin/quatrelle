@@ -3,7 +3,8 @@
 //! An in-memory Nextcloud on localhost, for tests: its status, its capabilities (Talk or not),
 //! the browser sign-in (Login Flow v2, done after a set number of polls), app passwords (one
 //! from a typed password, its revocation), who is signed in, and Talk's conversations (made,
-//! renamed, unbound from their event, deleted), the user's files and their public links.
+//! renamed, unbound from their event, deleted), the user's files and their public links, and
+//! Client Push's addresses and tokens.
 //!
 //! It notes every request it is sent, its `Authorization` masked (`Basic <redacted>`): a test
 //! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted, nor
@@ -22,6 +23,7 @@ use crate::oauth::unpct;
 
 mod cloud;
 mod notes;
+mod push;
 mod search;
 mod status;
 mod talk;
@@ -29,6 +31,7 @@ mod webdav;
 
 pub use cloud::{LinkRules, Share};
 pub use notes::FakeNote;
+pub use push::FakePush;
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
 pub use talk::{Chat, ChatRoom, Invitation, Message};
@@ -159,6 +162,8 @@ pub struct Data {
     pub under: String,
     /// What public links may be.
     pub links: LinkRules,
+    /// Client Push (notify_push).
+    pub push: FakePush,
 }
 
 /// Who a request comes from.
@@ -262,6 +267,10 @@ impl Data {
         }
         match (method, path) {
             ("GET", "/status.php") => return self.status(),
+            ("POST", push::PRE_AUTH) => {
+                let who = self.who(get("Authorization"));
+                return self.pre_auth(who, get("OCS-APIRequest") == Some("true"));
+            }
             ("POST", "/index.php/login/v2") => return self.flow(),
             ("POST", "/login/v2/poll") => return self.poll(body),
             _ => {}
@@ -387,6 +396,9 @@ impl Data {
         }
         if self.statuses.app {
             caps["user_status"] = json!({"enabled": true, "restore": true, "supports_emoji": true});
+        }
+        if let Some(push) = self.push_caps() {
+            caps["notify_push"] = push;
         }
         ocs(200, json!({"version": {"major": 31, "string": "31.0.0"}, "capabilities": caps}))
     }

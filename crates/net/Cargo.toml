@@ -82,6 +82,8 @@ fs4 = { version = "1.1", default-features = false }
 # TCP keepalive on every connection, so one a gateway forgot is found dead in two minutes, not
 # when IDLE ends ten minutes later (MIT / Apache-2.0; already here through lettre and tokio).
 socket2 = { version = "0.6", features = ["all"] }
+# Nextcloud's Client Push (notify_push) is a WebSocket, over Quatrelle's own TLS (MIT OR Apache-2.0).
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 log = { workspace = true }
 thiserror = { workspace = true }
 

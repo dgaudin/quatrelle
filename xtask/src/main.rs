@@ -113,6 +113,7 @@ const RESTRICTED: &[(&str, &[&str])] = &[
     ("lettre", &["quatrelle-net"]),
     ("rustls", &["quatrelle-net"]),
     ("imap-proto", &["quatrelle-net"]),
+    ("tungstenite", &["quatrelle-net"]),
 ];
 
 fn root() -> PathBuf {

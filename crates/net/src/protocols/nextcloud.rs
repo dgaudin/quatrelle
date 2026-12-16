@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! A Nextcloud server of an account: whether it is up and has Talk, the sign-ins that give an
 //! app password (Login Flow v2 through the browser, or a login and password typed), its
-//! revocation, and Talk's conversations ([`talk`]), over Nextcloud's OCS API.
+//! revocation, Talk's conversations ([`talk`]) over Nextcloud's OCS API, and what Client Push
+//! announces ([`push`]).
 //!
 //! Answers are hostile input: capped, read as JSON in bounded fields, the server's words cleaned
 //! before they are shown. The addresses a sign-in hands out (the page to open, where to poll,
@@ -25,6 +26,7 @@ use crate::http::{self, Request, Response, Url, form, pct};
 
 mod chat;
 mod cloud;
+mod push;
 mod talk;
 mod webdav;
 
@@ -34,6 +36,7 @@ pub use chat::{
     predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
+pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_signal_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
 
 /// The longest status (`status.php`) read.
@@ -193,13 +196,7 @@ impl Nextcloud {
     /// (`unbind-conversation`), whether the user status app is on (`user_status`, whatever Talk
     /// says), and what public links may be ([`link_policy_of`]). Never read from a version number.
     pub fn capabilities(&self) -> Result<NextcloudCaps, NextcloudError> {
-        // Asked signed in when it is: Talk tells only its users what it offers.
-        let mut req = self.ocs_as("GET", "cloud/capabilities", None, None);
-        if let Some(authorization) = self.authorization() {
-            req = req.header("Authorization", &authorization);
-        }
-        req.max = MAX_CAPABILITIES;
-        let data = self.answer(&req, "capabilities")?;
+        let data = self.capabilities_data()?;
         let features: Vec<&str> =
             data.pointer("/capabilities/spreed/features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
         let has = |feature: &str| features.contains(&feature);
@@ -229,6 +226,17 @@ impl Nextcloud {
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),
         })
+    }
+
+    /// The capabilities' data (`ocs.data`: `version` and `capabilities`), as hostile JSON.
+    fn capabilities_data(&self) -> Result<Value, NextcloudError> {
+        // Asked signed in when it is: Talk tells only its users what it offers.
+        let mut req = self.ocs_as("GET", "cloud/capabilities", None, None);
+        if let Some(authorization) = self.authorization() {
+            req = req.header("Authorization", &authorization);
+        }
+        req.max = MAX_CAPABILITIES;
+        self.answer(&req, "capabilities")
     }
 
     /// Start a sign-in through the browser (Login Flow v2): the page to open and where to poll,
