@@ -4,7 +4,7 @@
 //! at once over the message, sent in order, offered only where the server can and the time allows,
 //! and refused when their params are junk.
 
-use quatrelle_model::pim::talk::{self, TalkReactors, row_id};
+use quatrelle_model::pim::talk::{self, TalkReactors, TalkRoom, row_id};
 use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Outgoing, Reaction, Sender};
 use quatrelle_model::{NextcloudCaps, TALK_MAX_LENGTH};
 
@@ -351,6 +351,30 @@ fn a_quote_opens_the_conversation_at_the_message_it_quotes() {
     // News of the room don't come in under it.
     s.apply(event(talk::Event::News { account: "sample".into(), room: "r1".into(), messages: vec![said(200, "bob", 0)] }));
     assert_eq!(window(&s).last(), Some(&50));
+    done(s);
+}
+
+/// A conversation read up to its newest, then opened at an old message (a quote, a search's
+/// result): a message said meanwhile, which the window leaves out, never makes the read mark go
+/// back to the end of that window on the server.
+#[test]
+fn a_jump_to_an_old_message_never_moves_the_read_mark_back() {
+    let mut s = started("talk-gestures-mark-back");
+    can(&mut s, true, true, true);
+    s.module = crate::Module::Talk;
+    let listed = |unread: u32| {
+        let r1 = TalkRoom { token: "r1".into(), name: "Agenda".into(), last_activity: 100, unread, last_read: 250, ..Default::default() };
+        event(talk::Event::Rooms { account: "sample".into(), rooms: vec![r1], invitations: vec![], full: false })
+    };
+    s.apply(listed(0));
+    show(&mut s, (200..=250).map(|i| said(i, "bob", 1)).collect());
+    s.run("talk.openAt", &json!({"chat": chat(), "message": "40"})).unwrap();
+    talk_jobs(&mut s);
+    around(&mut s, 30..=50, 40, true);
+    s.apply(event(talk::Event::News { account: "sample".into(), room: "r1".into(), messages: vec![said(251, "bob", 0)] }));
+    s.apply(listed(1));
+    let back: Vec<talk::Job> = talk_jobs(&mut s).into_iter().filter(|j| matches!(j, talk::Job::MarkRead { last, .. } if *last < 250)).collect();
+    assert!(back.is_empty(), "the read mark sent back: {back:?}");
     done(s);
 }
 

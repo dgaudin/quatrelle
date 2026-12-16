@@ -557,12 +557,17 @@ impl Session {
         }
     }
 
-    /// The open room marked read up to its window's last message, when it's on screen and has
-    /// messages unread (once for each last message).
+    /// The open room marked read up to its window's last message, when it's on screen and that
+    /// message is past the room's mark (once for each last message). A window that stops short of
+    /// the newest (opened at a quote or a search's result, or gone far back) marks nothing: its end
+    /// can be under the mark, which Talk would take and so make the newer messages unread again.
     pub(crate) fn talk_mark_window_read(&mut self) {
         let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
+        if self.talk_chats.newer_left_out {
+            return;
+        }
         let Some(last) = self.talk_chats.window.back().and_then(|m| m.id.parse::<i64>().ok()) else { return };
-        let unread = self.talk_chats.room(&room).is_some_and(|r| r.unread > 0 || r.last_read < last);
+        let unread = self.talk_chats.room(&room).is_some_and(|r| r.last_read < last);
         if unread && self.talk_chats.marked != Some((room.clone(), last)) {
             self.talk_chats.marked = Some((room.clone(), last));
             self.talk_send_mark_read(&room, last);

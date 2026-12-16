@@ -103,6 +103,11 @@ impl Worker {
         let pending = std::mem::take(&mut self.pending_read);
         let mut left = pending.into_iter();
         for (token, last) in left.by_ref() {
+            // Never under the room's mark: Talk would take it, and the newer messages would be
+            // unread again here and on the user's other devices.
+            if self.rooms.get(&token).is_some_and(|rec| last < rec.room.last_read) {
+                continue;
+            }
             let Some(n) = (!self.blocked()).then(|| self.client()).flatten() else {
                 self.pending_read.insert(token, last);
                 break;

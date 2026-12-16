@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! How far the others have read a room: said by the list of rooms (`lastCommonReadMessage`) and by
 //! the header of a chat answer (`X-Chat-Last-Common-Read`); the room told again when it moves
-//! forward, never backward, and the value bounded.
+//! forward, never backward, and the value bounded. And the user's own mark: never sent backward.
 
-use quatrelle_model::pim::talk::{Event, TalkRoom};
+use quatrelle_model::pim::talk::{Event, Job, TalkRoom};
 
 use super::super::rooms::{common_read_of, rooms_of};
-use super::super::worker_tests::{harness, room};
+use super::super::worker_tests::{ACCOUNT, harness, room};
 use crate::fake_nextcloud::Message;
 
 fn told(events: &[Event]) -> Vec<i64> {
@@ -64,4 +64,25 @@ fn a_chat_answers_header_moves_the_rooms_mark_forward_only() {
     h.advance(2);
     h.settle();
     assert!(told(&h.take()).iter().all(|n| *n >= 3));
+}
+
+/// A mark under the one the server has for the room (a window opened at an old message, an
+/// agent's `talk.markRead`) isn't sent: Talk would take it and make the newer messages unread
+/// again, here and on the user's other devices. One past it is sent.
+#[test]
+fn the_users_own_mark_is_never_sent_backward() {
+    let mut read = room("abc123", 1..=10);
+    read.last_read = 8;
+    let mut h = harness(vec![read]);
+    h.settle();
+    h.take();
+    let mark = |last| Job::MarkRead { account: ACCOUNT.into(), room: "abc123".into(), last };
+    h.job(mark(3));
+    h.settle();
+    assert!(h.routes_matching("/read").is_empty(), "{:?}", h.server().routes());
+    assert_eq!(h.server().data.lock().unwrap().chat.rooms[0].last_read, 8);
+    h.job(mark(10));
+    h.settle();
+    assert_eq!(h.routes_matching("/read").len(), 1);
+    assert_eq!(h.server().data.lock().unwrap().chat.rooms[0].last_read, 10);
 }
