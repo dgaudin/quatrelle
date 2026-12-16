@@ -9,6 +9,7 @@
 //! A room's description keeps no control but a new line and is cut; its peer is on one line, only on a room of two.
 //! A shared file has a preview only with a plain number, an image's type and a shape within its
 //! bounds (both sides or none); what an image's first bytes say it is is read without a panic.
+//! The pinned are at most fifty, each once, the newest first, of plain ids, on one line and cut.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -16,8 +17,10 @@ use quatrelle_model::pim::talk::{
     CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token,
 };
 use quatrelle_model::pim::talk::{MAX_SIDE, file_number_ok};
-use quatrelle_model::pim::teams::{Attachment, ChatKind, MAX_DESCRIPTION, Sender, SharedPreview, is_invisible};
-use quatrelle_net::nextcloud::{changes_of, invitations_of, messages_of, own_of, people_of, predefined_of, preview_kind, reactors_of, rooms_of};
+use quatrelle_model::pim::teams::{Attachment, ChatKind, MAX_DESCRIPTION, MAX_PINNED, Sender, SharedPreview, is_invisible};
+use quatrelle_net::nextcloud::{
+    changes_of, invitations_of, messages_of, own_of, people_of, pinned_of, predefined_of, preview_kind, reactors_of, rooms_of,
+};
 
 /// The longest id of a participant or a sender kept.
 const MAX_ID: usize = 2_048;
@@ -117,6 +120,18 @@ fuzz_target!(|data: &[u8]| {
                 assert_eq!(m.chat, token);
                 assert!(m.id.parse::<i64>().is_ok_and(|id| id > 0), "{:?}", m.id);
                 assert!(m.reactions.len() <= 50 && m.quoted.as_ref().is_none_or(|q| q.line.chars().count() <= 200 && !q.line.contains('\n')));
+            }
+        }
+    }
+    for token in ["abc123", "../x"] {
+        if let Ok(pinned) = pinned_of(data, token) {
+            assert!(pinned.len() <= MAX_PINNED && (token != "../x" || pinned.is_empty()));
+            assert!(pinned.windows(2).all(|w| w[0].at >= w[1].at && w[0].id != w[1].id));
+            for p in &pinned {
+                assert!(p.id.parse::<i64>().is_ok_and(|id| id > 0), "{:?}", p.id);
+                assert!((0..=253_402_300_799_000).contains(&p.at), "{}", p.at);
+                assert!(p.excerpt.chars().count() <= 200 && plain(&p.excerpt), "{:?}", p.excerpt);
+                assert!(plain(&p.author), "{:?}", p.author);
             }
         }
     }

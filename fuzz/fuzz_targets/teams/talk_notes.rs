@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What a Nextcloud server says in its notifications: never a panic, at most `MAX_NOTES` kept, a
 //! token always plain (it goes into a path), the dates within the calendar, and the names on one
-//! line within their cap. A message read for a notification says a text of one line within its
-//! cap and at most 20 users mentioned. The people suggested for an @ are at most 20, of a known
-//! source, and an id is never empty, never has a quote or a control character.
+//! line within their cap; a reminder's message is a plain number or none. A message read for a
+//! notification says a text of one line within its cap and at most 20 users mentioned. The people
+//! suggested for an @ are at most 20, of a known source, and an id is never empty, never has a
+//! quote or a control character.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -18,8 +19,11 @@ fuzz_target!(|data: &[u8]| {
         for n in &notes {
             assert!(n.id > 0 && valid_token(&n.token), "{:?}", n.token);
             assert!((0..=253_402_300_799).contains(&n.at), "{}", n.at);
-            if let NoteKind::Chat { message } = n.kind {
-                assert!(message > 0);
+            match n.kind {
+                NoteKind::Chat { message } => assert!(message > 0),
+                // A reminder names its message, or none (0) when the room is kept private.
+                NoteKind::Reminder { message } => assert!(message >= 0),
+                NoteKind::Call | NoteKind::Room => {}
             }
             let names = n.actor.iter().flat_map(|a| [Some(a.name.as_str()), a.federated.as_deref()]).flatten().chain([n.room_name.as_str()]);
             for name in names {

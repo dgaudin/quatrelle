@@ -14,6 +14,7 @@
 //!   ahead never makes a ring that doesn't end.
 //! * A message is read at the server (at most [`MAX_READS`] a turn, more is `Unreadable`), its
 //!   answer kept in memory by the notification's id.
+//! * A reminder due is told with the list, and the reminders due with it whole (`rooms/pins.rs`).
 //! * A notification is `fresh` once: ids announced are kept (the newest [`MAX_ANNOUNCED`]) in the
 //!   copy, so that a restart announces nothing twice. Nothing is ever deleted at the server, and
 //!   neither the link nor a name is logged.
@@ -23,6 +24,7 @@ use std::time::Duration;
 
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{Event, NoteKind, Noticed, TalkNote, TalkNotice, TalkRoom};
+use quatrelle_model::pim::teams::SetReminder;
 
 use super::Nextcloud;
 use super::notes::{NoteMessage, NotesAnswer};
@@ -81,6 +83,20 @@ impl Noting {
             last: Vec::new(),
             sent: Vec::new(),
         }
+    }
+
+    /// The reminders due as the list read last says them: room, message (empty when the server
+    /// didn't name it) and the time they were set for, as the server writes it.
+    pub(super) fn reminders_due(&self) -> Vec<SetReminder> {
+        self.last
+            .iter()
+            .filter_map(|n| match n.kind {
+                NoteKind::Reminder { message } => {
+                    Some(SetReminder { room: n.token.clone(), message: if message > 0 { message.to_string() } else { String::new() }, at: n.at })
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// Read by `at` at the latest, unless the reading waits for the server (busy) or the app is
@@ -173,6 +189,7 @@ impl Worker {
                 NoteKind::Call => self.call_note(n, &note, unix, &mut turn),
                 NoteKind::Chat { message } => self.chat_note(n, &note, message, &mut turn),
                 NoteKind::Room => Noticed::Invitation,
+                NoteKind::Reminder { message } => Noticed::Reminder { message: if message > 0 { message.to_string() } else { String::new() } },
             };
             let fresh = !self.notes.announced.contains(&note.id) && unix.saturating_sub(note.at) <= STALE;
             notices.push(TalkNotice { note, what, fresh });
@@ -186,6 +203,8 @@ impl Worker {
         let first = !self.notes.told;
         self.notes.told = true;
         self.emit(Event::Notices { account: self.account.clone(), notices, first });
+        // The reminders due are what this list says, whole (`rooms/pins.rs`).
+        self.tell_reminders();
         if !news.is_empty() {
             self.notes.announced.extend(news);
             let extra = self.notes.announced.len().saturating_sub(MAX_ANNOUNCED);

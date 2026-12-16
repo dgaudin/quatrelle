@@ -21,7 +21,7 @@ mod changes;
 /// The most messages waiting to go out.
 pub(super) const MAX_OUTBOX: usize = 100;
 /// The longest id the engine gives a message.
-const MAX_LOCAL: usize = 256;
+pub(super) const MAX_LOCAL: usize = 256;
 /// The most sends tried in a turn.
 const BURST: usize = 20;
 

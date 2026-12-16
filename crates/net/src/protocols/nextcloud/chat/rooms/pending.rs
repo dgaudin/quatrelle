@@ -168,7 +168,7 @@ impl Pending {
 }
 
 /// An error that says nothing of the setting: the network, a server busy or failing, a sign-in gone.
-fn passing(e: &NextcloudError) -> bool {
+pub(super) fn passing(e: &NextcloudError) -> bool {
     match e {
         NextcloudError::Network(_) | NextcloudError::Busy { .. } | NextcloudError::SignIn => true,
         NextcloudError::Refused { status, .. } => *status >= 500,
@@ -182,6 +182,10 @@ impl Worker {
     /// answered at once, refused here.
     pub(in super::super) fn setting_job(&mut self, token: &str, s: ChatSetting) {
         let Some(t) = token_of(token) else { return self.setting_done(token, s, Outcome::Refused { code: 0 }) };
+        if self.refused_here(&t, &s) {
+            log::info!("{}: talk: a reminder was refused here", self.account);
+            return self.setting_done(&t, s, Outcome::Refused { code: 0 });
+        }
         if !self.pending.put(&t, s.clone()) {
             log::info!("{}: talk: a setting was refused here ({} waiting)", self.account, self.pending.len());
             return self.setting_done(&t, s, Outcome::Refused { code: 0 });
@@ -241,6 +245,14 @@ impl Worker {
             if !self.pending.waits(&token, &s) {
                 continue;
             }
+            // A reminder past a year from now (a record of the copy) is never sent.
+            if self.too_far(&s) {
+                self.pending.done(&token, &s);
+                self.save_pending();
+                log::info!("{}: talk: a reminder past a year was dropped", self.account);
+                self.setting_done(&token, s, Outcome::Refused { code: 0 });
+                continue;
+            }
             let newest = self.rooms.get(&token).map_or(0, |r| r.newest);
             let r = n.talk_setting(&token, &s, newest, &caps);
             if let Some(e) = r.as_ref().err().filter(|e| passing(e)) {
@@ -255,11 +267,12 @@ impl Worker {
                 Outcome::Refused { code } => log::info!("{}: talk: a setting was refused: {code}", self.account),
                 Outcome::Gone | Outcome::Offline => {}
             }
-            self.setting_done(&token, s, outcome);
+            self.setting_done(&token, s.clone(), outcome);
             match outcome {
                 Outcome::Gone => self.gone(&token),
                 Outcome::Refused { .. } => self.read_again(&n, &token),
-                Outcome::Done | Outcome::Offline => {}
+                Outcome::Done => self.setting_went(&token, &s),
+                Outcome::Offline => {}
             }
         }
     }

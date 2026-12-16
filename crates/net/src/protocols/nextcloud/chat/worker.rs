@@ -44,7 +44,7 @@ use quatrelle_store::Store;
 use super::files::Wanted;
 use super::noticing::Noting;
 use super::outbox::OutRecord;
-use super::rooms::{Pending, Watch};
+use super::rooms::{Pending, Reminders, Watch};
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
 use crate::nextcloud::PushNews;
@@ -280,6 +280,10 @@ pub(crate) struct Worker {
     pub(super) push: Pushing,
     /// The last value wanted of each room's settings, until the server has it (`rooms/pending.rs`).
     pub(super) pending: Pending,
+    /// The rooms whose pinned messages are to be read, and the reminders set from here
+    /// (`rooms/pins.rs`).
+    pub(super) pins_asked: BTreeSet<String>,
+    pub(super) reminders: Reminders,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -300,6 +304,7 @@ impl Worker {
             Copy::open(d.store.clone(), &who).map_err(|e| format!("The copy of the conversations couldn't be opened: {}", short(&e)))?;
         let notes = Noting::new(user, copy.announced());
         let pending = Pending::load(&copy);
+        let reminders = Reminders::load(&copy, d.clock.unix());
         let w = Worker {
             d,
             account: account.to_string(),
@@ -337,6 +342,8 @@ impl Worker {
             unsettled: Vec::new(),
             push: Pushing::default(),
             pending,
+            pins_asked: BTreeSet::new(),
+            reminders,
         };
         Ok((w, opened))
     }
@@ -370,6 +377,7 @@ impl Worker {
         }
         self.rooms = records.into_iter().map(|r| (r.room.token.clone(), r)).collect();
         self.load_outbox();
+        self.tell_reminders();
         let now = self.now();
         (self.list_due, self.full_due, self.last_unix) = (now, now, self.d.clock.unix());
     }
@@ -429,6 +437,9 @@ impl Worker {
         }
         if !self.blocked() {
             self.watching();
+        }
+        if !self.blocked() {
+            self.pins();
         }
         if !self.blocked() {
             self.open_room();
@@ -623,6 +634,8 @@ impl Worker {
             Job::Search { ask, term, here, cursor, .. } => self.search_job(ask, &term, here.as_deref(), cursor.as_deref()),
             Job::Setting { room, setting, .. } => self.setting_job(&room, setting),
             Job::Remove { room, what, .. } => self.remove_job(&room, what),
+            Job::Pinned { room, .. } => self.pinned_job(&room),
+            Job::SendPrivately { user, local, text, .. } => self.send_privately_job(&user, local, text),
         }
         true
     }
@@ -637,6 +650,7 @@ impl Worker {
             return;
         }
         self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false, repaired: false });
+        self.pinned_job(&token);
         self.poll = None;
         self.poll_next = self.now();
         // Another room's participants are read at once, and told again.

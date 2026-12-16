@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Nextcloud's notifications (the `notifications` app, API v2) of Talk: calls, messages and
-//! invitations, read as hostile JSON. Only the structured fields are read, never `subject`,
-//! `message` or `link`: what comes out is ids, a date, a room's token and plain names.
+//! Nextcloud's notifications (the `notifications` app, API v2) of Talk: calls, messages,
+//! invitations and reminders due, read as hostile JSON. Only the structured fields are read,
+//! never `subject`, `message` or `link`: what comes out is ids, a date, a room's token and plain
+//! names.
 
 use quatrelle_model::pim::plain_name;
 use quatrelle_model::pim::talk::{
@@ -206,6 +207,12 @@ fn note_of(v: &Value) -> Option<TalkNote> {
             (token, NoteKind::Chat { message })
         }
         "room" => (object, NoteKind::Room),
+        // A reminder due: the server names its message after the token, as for a message, unless
+        // the user keeps the conversation private (the token alone).
+        "reminder" => match object.split_once('/') {
+            Some((token, message)) => (token, NoteKind::Reminder { message: message.parse::<i64>().ok().filter(|m| *m > 0)? }),
+            None => (object, NoteKind::Reminder { message: 0 }),
+        },
         _ => return None,
     };
     if !valid_token(token) {

@@ -53,7 +53,8 @@ impl Session {
                 (Noticed::Unreadable, NoteKind::Chat { message }) => (Announced::Message, String::new(), false, message.to_string()),
                 (Noticed::Unreadable, _) => (Announced::Message, String::new(), false, note_key(n.note.id)),
                 (Noticed::Invitation, _) => (Announced::Invitation, String::new(), false, note_key(n.note.id)),
-                (Noticed::Ringing | Noticed::Plain, _) => continue,
+                // A reminder that is due is told by the worker's list of reminders, not here.
+                (Noticed::Ringing | Noticed::Plain | Noticed::Reminder { .. }, _) => continue,
             };
             // A call that rang here and ended with no answer was said already (same key).
             if self.talk_chats.announcer.mark(&row, &key, n.note.at, kind, mentioned) {

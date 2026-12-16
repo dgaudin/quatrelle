@@ -41,10 +41,15 @@ impl Worker {
         let newest_activity = rooms.iter().map(|r| r.last_activity).max().unwrap_or(0);
         let cut = rooms.len() >= MAX_ROOMS;
         let (mut changed, mut records) = (Vec::new(), Vec::new());
+        let mut repin = None;
         for room in rooms {
             match self.rooms.get_mut(&room.token) {
                 Some(rec) if rec.room == room => {}
                 Some(rec) => {
+                    // The room open was pinned in elsewhere: its pinned are read again.
+                    if rec.room.last_pinned != room.last_pinned && self.open.as_ref().is_some_and(|o| o.token == room.token) {
+                        repin = Some(room.token.clone());
+                    }
                     rec.room = room.clone();
                     records.push(rec.clone());
                     changed.push(room);
@@ -85,6 +90,9 @@ impl Worker {
         }
         for token in gone {
             self.forget_room(&token);
+        }
+        if let Some(token) = repin {
+            self.pinned_job(&token);
         }
         self.set_status(Status::UpToDate);
     }

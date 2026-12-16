@@ -39,6 +39,9 @@ pub enum NoteKind {
     Chat { message: i64 },
     /// An invitation to a room, or a change of the user's place in one.
     Room,
+    /// A reminder the user set on a message is due: the message's id, 0 when the server doesn't
+    /// say it (a conversation the user keeps private shows no message in its notifications).
+    Reminder { message: i64 },
 }
 
 /// Who a notification comes from.
@@ -70,6 +73,8 @@ pub enum Noticed {
     Plain,
     /// An invitation to a room, or a change of the user's place in one.
     Invitation,
+    /// A reminder set on a message is due: the message's id, empty when the server didn't say it.
+    Reminder { message: String },
 }
 
 /// A notification and what it is.

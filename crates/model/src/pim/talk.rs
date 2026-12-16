@@ -151,6 +151,10 @@ pub struct TalkRoom {
     /// In a conversation of two (type 1), the name the server gives the other person.
     #[serde(default)]
     pub peer: Option<String>,
+    /// The id of the message pinned last (Talk's `lastPinnedId`); 0: none is pinned, or the server
+    /// has no pinning.
+    #[serde(default)]
+    pub last_pinned: i64,
 }
 
 impl TalkRoom {

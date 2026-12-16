@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion,
 };
-use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, Removal, Status};
+use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
 
 /// A job for the Talk worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +85,13 @@ pub enum Job {
     /// Take `room` away (leave, delete, clear its history); never kept waiting. Answered by
     /// [`Event::RemovalDone`].
     Remove { account: String, room: String, what: Removal },
+    /// Read the messages pinned in `room`; answered by [`Event::Pinned`]. [`Job::Open`] asks it
+    /// too, for the room opened.
+    Pinned { account: String, room: String },
+    /// Send `text` to the user `user` in the conversation of two with them: made (or found) on
+    /// the server only now, then the text sent there as `local`. Online only: nothing is made
+    /// or kept without the network. Answered by [`Event::PrivateDone`].
+    SendPrivately { account: String, user: String, local: String, text: String },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -273,6 +280,30 @@ pub enum Event {
         room: String,
         what: Removal,
         outcome: Outcome,
+    },
+    /// The messages pinned in `room`, the most recently pinned first, at most
+    /// [`crate::pim::teams::MAX_PINNED`]; empty: none.
+    Pinned {
+        account: String,
+        room: String,
+        messages: Vec<PinnedMessage>,
+    },
+    /// How [`Job::SendPrivately`] `local` went: done, the conversation of two is `room` and the
+    /// text is in its outbox (told by [`Event::Outbox`]); otherwise nothing was made, nor sent.
+    PrivateDone {
+        account: String,
+        local: String,
+        room: Option<String>,
+        outcome: Outcome,
+    },
+    /// The reminders on messages: `set_here`, those set from Quatrelle and kept in its copy (at
+    /// most 500), that can be taken off; `due`, those whose time has come, as the server's
+    /// notifications say them whole at each reading (empty before the first). A reminder set
+    /// again from here, later than the one that came, is no longer due.
+    Reminders {
+        account: String,
+        set_here: Vec<SetReminder>,
+        due: Vec<SetReminder>,
     },
 }
 

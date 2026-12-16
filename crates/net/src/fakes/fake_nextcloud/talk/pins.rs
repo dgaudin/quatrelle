@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
 //! Pinned messages and reminders of Talk's chat, as Talk 25's `ChatController` has them: pinning
 //! needs a moderator, the pinned are listed by the shared-objects route (`objectType=pinned`),
 //! a reminder replaces the one for the same message, is never limited, and when due it is a
@@ -12,13 +14,15 @@ const PINNED_AT: i64 = 1_793_600_000;
 const MOST: usize = 200;
 
 impl Data {
-    /// A reminder of message `message` of room `token` is due: the server forgets it and tells
-    /// the user with a notification (`object_type` and subject `reminder`, the token as object).
+    /// The reminder of message `message` of room `token` is due: the server forgets it and, when
+    /// the message is still there, tells the user with a notification of the kind `reminder`
+    /// dated at the time it was set for (Talk 25's `ReminderService`). No reminder, nothing.
     pub(crate) fn remind_now(&mut self, token: &str, message: i64) {
         let Some(room) = self.chat.rooms.iter_mut().find(|r| r.token == token) else { return };
+        let Some(due) = room.reminders.iter().find(|(id, _)| *id == message).map(|r| r.1) else { return };
         room.reminders.retain(|(id, _)| *id != message);
-        let actor = room.messages.iter().find(|m| m.id == message).map(|m| m.actor_id.clone()).unwrap_or_default();
-        let note = FakeNote { room_name: room.name.clone(), ..FakeNote::reminder(token, message, &actor) };
+        let Some(actor) = room.messages.iter().find(|m| m.id == message).map(|m| m.actor_id.clone()) else { return };
+        let note = FakeNote { room_name: room.name.clone(), ..FakeNote::reminder(token, message, &actor, due) };
         self.notes.add(note);
     }
 
@@ -134,9 +138,14 @@ impl Data {
             }
             ("GET", Some(i)) => ocs(200, json(room.reminders.get(i).map_or(0, |r| r.1))),
             ("GET", None) => error(404, "reminder"),
-            _ => {
+            // A reminder set goes; one already due takes its notification along.
+            (_, Some(_)) => {
                 room.reminders.retain(|(m, _)| *m != id);
-                self.notes.remove_where(|n| n.object_type == "reminder" && n.object_id == token && n.message_id == id);
+                ocs(200, json!([]))
+            }
+            _ => {
+                self.notes
+                    .remove_where(|n| n.object_type == "reminder" && n.object_id.split('/').next() == Some(token.as_str()) && n.message_id == id);
                 ocs(200, json!([]))
             }
         }
@@ -254,9 +263,14 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(
             (list[0]["object_type"].as_str(), list[0]["object_id"].as_str(), list[0]["subject"].as_str()),
-            (Some("reminder"), Some("abc123"), Some("reminder"))
+            (Some("reminder"), Some("abc123/2"), Some("reminder"))
         );
-        assert_eq!(list[0]["subjectRichParameters"]["message"]["id"], "2");
+        // Dated at the time it was set for; the message is said in the object only.
+        assert_eq!(list[0]["datetime"], "2026-11-03T10:00:00+00:00");
+        assert!(list[0]["subjectRichParameters"].get("message").is_none());
+        // Due again: none is set any more, nothing more is said.
+        server.data.lock().unwrap().remind_now("abc123", 2);
+        assert_eq!(notes(&n).len(), 1);
         // Removing it takes the reminder and the notification; removing again is not an error.
         assert_eq!(status(talk(&n, "DELETE", "v1/chat/abc123/2/reminder", &[])), 200);
         assert_eq!(status(talk(&n, "DELETE", "v1/chat/abc123/2/reminder", &[])), 200);

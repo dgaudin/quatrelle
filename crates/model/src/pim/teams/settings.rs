@@ -232,8 +232,12 @@ pub struct SetReminder {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinnedMessage {
     pub id: String,
+    /// The author's name, on one line; empty for a deleted account.
     pub author: String,
+    /// The message's text on one line, cut.
     pub excerpt: String,
+    /// When it was pinned (the message's own time when the service doesn't say), in milliseconds
+    /// since 1970, as a message's times.
     pub at: i64,
 }
 

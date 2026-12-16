@@ -28,7 +28,7 @@ pub struct FakeNote {
     pub should_notify: bool,
     /// The raw subject (`reminder` for a reminder that is due), empty: `A notification`.
     pub subject: String,
-    /// The message a reminder is about, 0 for none.
+    /// The message a reminder is about, 0 for none (kept here: the API says it in `object_id`).
     pub message_id: i64,
 }
 
@@ -49,10 +49,12 @@ impl FakeNote {
         }
     }
 
-    /// A reminder of message `message` of `actor` in the room `token`, which Talk makes
-    /// `object_type` `reminder` with the token as `object_id` (`ReminderService`).
-    pub fn reminder(token: &str, message: i64, actor: &str) -> FakeNote {
-        FakeNote { subject: "reminder".into(), message_id: message, ..FakeNote::of("reminder", token.into(), actor) }
+    /// A reminder of message `message` of `actor` in the room `token`, due at `due` (seconds): Talk
+    /// makes it `object_type` `reminder` dated at that time, and the API names the message after
+    /// the token as for a message (a room the user keeps private would say the token alone).
+    pub fn reminder(token: &str, message: i64, actor: &str, due: i64) -> FakeNote {
+        let at = FakeNote::of("reminder", format!("{token}/{message}"), actor);
+        FakeNote { subject: "reminder".into(), message_id: message, datetime: iso(due), ..at }
     }
 
     /// A call of `actor` in the room `token`.
@@ -76,9 +78,6 @@ impl FakeNote {
             let kind = if self.guest { "guest" } else { "user" };
             params[kind] = json!({"type": kind, "id": self.actor, "name": self.actor});
         }
-        if self.message_id > 0 {
-            params["message"] = json!({"type": "highlight", "id": self.message_id.to_string(), "name": ""});
-        }
         let subject = if self.subject.is_empty() { "A notification" } else { self.subject.as_str() };
         json!({
             "notification_id": self.id, "app": self.app, "user": LOGIN, "datetime": self.datetime,
@@ -87,6 +86,13 @@ impl FakeNote {
             "shouldNotify": self.should_notify,
         })
     }
+}
+
+/// A time in seconds since 1970 as the server writes it.
+fn iso(t: i64) -> String {
+    let (y, m, d) = quatrelle_model::dates::civil_from_days(t.div_euclid(86_400));
+    let s = t.rem_euclid(86_400);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}+00:00", s / 3_600, s % 3_600 / 60, s % 60)
 }
 
 /// What the fake keeps of the notifications.

@@ -33,7 +33,7 @@ mod webdav;
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
     Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, hits_of, invitations_of, messages_of, note_message_of, notes_of, own_of, people_of,
-    predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
+    pinned_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};

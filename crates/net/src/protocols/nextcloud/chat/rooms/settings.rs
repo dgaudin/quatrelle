@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What the user's menu changes in a Talk room, sent to the server: a setting, or what takes the
-//! room away. Every token and id is checked before it goes into a path, a setting the server
-//! lacks (by its capability) sends nothing, and what the server refuses stays a refusal: the
-//! rights a room announced are hints, never a permission.
+//! What the user's menu changes in a Talk room, sent to the server: a setting (a pin or a
+//! reminder of one of its messages too), or what takes the room away. Every token and id is
+//! checked before it goes into a path, a setting the server lacks (by its capability) sends
+//! nothing, and what the server refuses stays a refusal: the rights a room announced are hints,
+//! never a permission.
 
 use quatrelle_model::job::NextcloudCaps;
 use quatrelle_model::pim::teams::{ChatSetting, NotifyLevel, Outcome, Removal, check_description, check_name};
@@ -17,6 +18,9 @@ fn room_path(token: &str) -> Result<String, NextcloudError> {
     }
     Ok(format!("apps/spreed/api/v4/room/{token}"))
 }
+
+/// What a 404 about a message is said as: a refusal, the room not taken for gone.
+const MESSAGE_MISSING: &str = "the message isn't there";
 
 /// A refusal made here, before any request.
 fn lacking(what: &str) -> NextcloudError {
@@ -66,9 +70,21 @@ impl Nextcloud {
                 ("PUT", format!("{room}/description"), vec![("description", text)])
             }
             ChatSetting::Description(_) => return Err(lacking("A description")),
-            ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {
-                return Err(lacking("This setting"));
+            ChatSetting::Pin { message, on } if caps.pinned_messages => {
+                let path = format!("{chat}/{}/pin", message_id(message)?);
+                return self.message_write(if *on { "POST" } else { "DELETE" }, &path, &[]);
             }
+            ChatSetting::Pin { .. } => return Err(lacking("Pinning")),
+            ChatSetting::Remind { message, at } if caps.remind_me_later => {
+                let path = format!("{chat}/{}/reminder", message_id(message)?);
+                return match *at {
+                    0 => self.message_write("DELETE", &path, &[]),
+                    at if (1..=MAX_SECS).contains(&at) => self.message_write("POST", &path, &[("timestamp", &at.to_string())]),
+                    _ => Err(NextcloudError::Failed("not a time to remind at".into())),
+                };
+            }
+            ChatSetting::Remind { .. } => return Err(lacking("Reminders")),
+            ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) => return Err(lacking("This setting")),
         };
         let (method, path, fields) = call;
         let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
@@ -85,6 +101,17 @@ impl Nextcloud {
         self.settle_write("DELETE", &path, &[])
     }
 
+    /// A write about one message (a pin, a reminder) whose answer is only whether it was taken: a
+    /// 404 is a message the server doesn't have (or a room it doesn't show), a refusal that
+    /// stands, never taken for a room that is gone (the listing says that); a 412 is the lobby.
+    fn message_write(&self, method: &str, path: &str, fields: &[(&str, &str)]) -> Result<(), NextcloudError> {
+        match self.ocs(method, path, fields, WITHIN) {
+            Err(NextcloudError::Refused { status: 404, .. }) => Err(NextcloudError::Refused { status: 404, message: MESSAGE_MISSING.into() }),
+            Ok(a) if a.status == 412 => Err(NextcloudError::Refused { status: 412, message: String::new() }),
+            r => r.map(|_| ()),
+        }
+    }
+
     /// A write whose answer is only whether it was taken: a 404 is a room that is gone.
     fn settle_write(&self, method: &str, path: &str, fields: &[(&str, &str)]) -> Result<(), NextcloudError> {
         match self.ocs(method, path, fields, WITHIN) {
@@ -99,6 +126,7 @@ impl Nextcloud {
 pub(crate) fn outcome_of(r: &Result<(), NextcloudError>) -> Outcome {
     match r {
         Ok(()) => Outcome::Done,
+        Err(NextcloudError::Refused { status: 404, message }) if message == MESSAGE_MISSING => Outcome::Refused { code: 404 },
         Err(NextcloudError::Gone | NextcloudError::Refused { status: 404, .. }) => Outcome::Gone,
         Err(NextcloudError::Refused { status, .. }) => Outcome::Refused { code: *status },
         Err(NextcloudError::Network(_) | NextcloudError::Busy { .. }) => Outcome::Offline,

@@ -48,7 +48,10 @@ impl Session {
             | E::Push { account, .. }
             | E::FilesChanged { account }
             | E::SettingDone { account, .. }
-            | E::RemovalDone { account, .. } => account.clone(),
+            | E::RemovalDone { account, .. }
+            | E::Pinned { account, .. }
+            | E::PrivateDone { account, .. }
+            | E::Reminders { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -102,6 +105,8 @@ impl Session {
             E::Push { state, .. } => self.talk_chats.accounts.entry(account).or_default().push = Some(state),
             E::SettingDone { room, setting, outcome, .. } => self.talk_setting_done(&account, &room, &setting, outcome),
             E::RemovalDone { room, what, outcome, .. } => self.talk_removal_done(&account, &room, what, outcome),
+            // Not taken in yet: the pinned band, the private reply and the reminders' window.
+            E::Pinned { .. } | E::PrivateDone { .. } | E::Reminders { .. } => {}
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

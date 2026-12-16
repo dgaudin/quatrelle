@@ -11,7 +11,7 @@
 //! answered where an answer is waited for, and dropped where it isn't.
 
 use quatrelle_model::pim::talk::{self, MAX_SERVERS};
-use quatrelle_model::pim::teams::Status;
+use quatrelle_model::pim::teams::{Outcome, Status};
 use quatrelle_model::valid_nextcloud_base;
 
 use super::*;
@@ -133,7 +133,9 @@ fn account_of(job: &talk::Job) -> &str {
         | Idle { account, .. }
         | Search { account, .. }
         | Setting { account, .. }
-        | Remove { account, .. } => account,
+        | Remove { account, .. }
+        | Pinned { account, .. }
+        | SendPrivately { account, .. } => account,
     }
 }
 
@@ -155,6 +157,10 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         talk::Job::Predefined { account, ask } => Some(talk::Event::Predefined { account: account.clone(), ask: *ask, list: Vec::new() }),
         talk::Job::Search { account, ask, .. } => {
             Some(talk::Event::Found { account: account.clone(), ask: *ask, hits: Vec::new(), cursor: None, error: Some(why()) })
+        }
+        // Nothing was made: the text stays to be sent again.
+        talk::Job::SendPrivately { account, local, .. } => {
+            Some(talk::Event::PrivateDone { account: account.clone(), local: local.clone(), room: None, outcome: Outcome::Offline })
         }
         _ => None,
     }

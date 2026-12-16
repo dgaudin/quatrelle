@@ -16,6 +16,7 @@
 //! * `outbox/<seq>.json`: a message going out, by its number in 20 digits (`outbox.rs`).
 //! * `pending-settings.json`: the last value wanted of each room's settings, until the server has
 //!   it (`rooms/pending.rs`).
+//! * `reminders.json`: the reminders set from here, at most 500 (`rooms/pins.rs`).
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's
 //! key is passed over), is read within a size cap, and a record that can't be read is left out,

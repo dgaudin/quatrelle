@@ -14,6 +14,9 @@ mod own_tests;
 mod pending;
 #[cfg(test)]
 mod pending_tests;
+mod pins;
+#[cfg(test)]
+mod pins_tests;
 mod presence;
 mod settings;
 #[cfg(test)]
@@ -23,6 +26,8 @@ mod tests;
 
 pub use own::{own_of, predefined_of};
 pub(super) use pending::Pending;
+pub(super) use pins::Reminders;
+pub use pins::pinned_of;
 pub(super) use presence::Watch;
 pub use presence::people_of;
 use presence::status_of;
@@ -135,6 +140,7 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         description: clean_description(text(v.get("description"))),
         // A conversation of two is named by the other person's id.
         peer: one_to_one.then(|| word(text(v.get("name")), MAX_WORD)).filter(|p| !p.is_empty()),
+        last_pinned: int(v.get("lastPinnedId")).max(0),
         ..Default::default()
     })
 }
