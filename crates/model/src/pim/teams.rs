@@ -11,12 +11,14 @@ mod files;
 mod job;
 mod meeting;
 mod op;
+mod settings;
 mod text;
 
 pub use files::*;
 pub use job::{Event, Job};
 pub use meeting::*;
 pub use op::*;
+pub use settings::*;
 pub use text::{Block, BlockKind, ChatText, Run};
 
 /// The store's pseudo-account the Teams copy is kept under: its file is `Teams.quatrelle`.
@@ -439,6 +441,15 @@ pub struct ChatRow {
     /// The account it belongs to, shown when there are several.
     #[serde(default)]
     pub source: Option<String>,
+    /// The user marked it a favourite.
+    #[serde(default)]
+    pub favorite: bool,
+    /// It is put away (Talk's archive).
+    #[serde(default)]
+    pub archived: bool,
+    /// Its news is muted.
+    #[serde(default)]
+    pub muted: bool,
 }
 
 /// Whether someone is there.

@@ -44,6 +44,9 @@ pub(super) fn row(i: usize, at: i64) -> ChatRow {
         call: false,
         federated: false,
         source: None,
+        favorite: false,
+        archived: false,
+        muted: false,
     }
 }
 

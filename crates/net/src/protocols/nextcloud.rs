@@ -223,9 +223,11 @@ impl Nextcloud {
             chat_context: talk && has("chat-get-context"),
             chat_read_last: talk && has("chat-read-last"),
             user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
+            // The capabilities of the conversation menus are read by a later task.
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),
+            ..NextcloudCaps::default()
         })
     }
 

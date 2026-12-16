@@ -119,5 +119,7 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         // Only a conversation of two says the other's status: a group has none, a guest none.
         status: if one_to_one { status_of(v) } else { None },
         participants: count(v.get("participantCount")),
+        // The fields the menus use are read by a later task.
+        ..Default::default()
     })
 }

@@ -407,6 +407,9 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
         call: r.call,
         federated: r.federated,
         source: Some(account.to_string()),
+        favorite: r.favorite,
+        archived: r.archived,
+        muted: r.notification_level == 3,
     }
 }
 

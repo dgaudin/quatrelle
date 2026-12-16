@@ -617,6 +617,8 @@ impl Worker {
             Job::Predefined { ask, .. } => self.predefined_job(ask),
             Job::Idle { away, .. } => self.idle_job(away),
             Job::Search { ask, term, here, cursor, .. } => self.search_job(ask, &term, here.as_deref(), cursor.as_deref()),
+            // The settings and removals of the conversation menus are sent by a later task.
+            Job::Setting { .. } | Job::Remove { .. } => {}
         }
         true
     }

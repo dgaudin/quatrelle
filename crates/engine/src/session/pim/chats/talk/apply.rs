@@ -44,7 +44,9 @@ impl Session {
             | E::Found { account, .. }
             | E::Reactors { account, .. }
             | E::Push { account, .. }
-            | E::FilesChanged { account } => account.clone(),
+            | E::FilesChanged { account }
+            | E::SettingDone { account, .. }
+            | E::RemovalDone { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -96,6 +98,8 @@ impl Session {
             E::Found { ask, hits, cursor, error, .. } => self.talk_found(&account, ask, hits, cursor, error),
             E::Reactors { ask, room, message, list, .. } => self.talk_chats.take_reactors(&account, ask, &room, message, list),
             E::Push { state, .. } => self.talk_chats.accounts.entry(account).or_default().push = Some(state),
+            // What the menus changed is taken in by a later task.
+            E::SettingDone { .. } | E::RemovalDone { .. } => {}
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

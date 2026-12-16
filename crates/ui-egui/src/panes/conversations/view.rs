@@ -269,6 +269,9 @@ mod tests {
             call: false,
             federated: false,
             source: None,
+            favorite: false,
+            archived: false,
+            muted: false,
         };
         s.teams.rows.push(row);
         let v = ChatView::of_teams(&s);

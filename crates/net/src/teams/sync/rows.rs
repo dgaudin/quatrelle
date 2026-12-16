@@ -124,6 +124,9 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         call: false,
         federated: false,
         source: None,
+        favorite: false,
+        archived: false,
+        muted: false,
     }
 }
 

@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::teams::{ChatKind, Preview, Sender};
+use super::teams::{ChatKind, ChatSetting, NotifyLevel, Preview, Sender, clean_description};
 
 mod job;
 mod notes;
@@ -125,6 +125,71 @@ pub struct TalkRoom {
     /// How many participants the server counts (`participantCount`), saturated.
     #[serde(default)]
     pub participants: u32,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub archived: bool,
+    /// Calls are told of (`notificationCalls`).
+    #[serde(default)]
+    pub notify_calls: bool,
+    /// What the user is in the room (`participantType`: 1 owner, 2 moderator, 3 user, 4 guest,
+    /// 5 public-link user, 6 guest moderator); 0: unknown.
+    #[serde(default)]
+    pub participant_type: u8,
+    /// The server lets the user leave it.
+    #[serde(default)]
+    pub can_leave: bool,
+    /// The server lets the user delete it.
+    #[serde(default)]
+    pub can_delete: bool,
+    /// The room's description, cleaned and at most [`super::teams::MAX_DESCRIPTION`] characters.
+    #[serde(default)]
+    pub description: String,
+    /// Muted until this time (seconds since 1970); 0: not muted.
+    #[serde(default)]
+    pub muted_until: i64,
+    /// In a conversation of two (type 1), the name the server gives the other person.
+    #[serde(default)]
+    pub peer: Option<String>,
+}
+
+impl TalkRoom {
+    /// Show a setting as made, before the server says so. Hiding, pinning and reminders change
+    /// nothing of a room's own fields.
+    pub fn apply(&mut self, s: &ChatSetting) {
+        match s {
+            ChatSetting::Read => {
+                self.unread = 0;
+                self.mentioned = false;
+            }
+            ChatSetting::Unread => self.unread = self.unread.max(1),
+            ChatSetting::ReadUpTo { message, .. } => {
+                if let Ok(id) = message.parse::<i64>() {
+                    self.last_read = id;
+                }
+                self.unread = self.unread.max(1);
+            }
+            ChatSetting::Favorite(on) => self.favorite = *on,
+            ChatSetting::Notify(l) => self.notification_level = l.talk(),
+            ChatSetting::Calls(on) => self.notify_calls = *on,
+            ChatSetting::MuteUntil(at) => self.muted_until = (*at).max(0),
+            ChatSetting::Archived(on) => self.archived = *on,
+            ChatSetting::Name(n) => self.name = n.clone(),
+            ChatSetting::Description(d) => self.description = clean_description(d),
+            ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {}
+        }
+    }
+
+    /// The user can rename the room, change its description and pin messages: owner, moderator or
+    /// guest moderator.
+    pub fn moderates(&self) -> bool {
+        matches!(self.participant_type, 1 | 2 | 6)
+    }
+
+    /// How the room tells of its news.
+    pub fn level(&self) -> NotifyLevel {
+        NotifyLevel::of_talk(self.notification_level)
+    }
 }
 
 /// An invitation to a room of another server, waiting for an answer.

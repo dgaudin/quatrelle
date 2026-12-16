@@ -172,6 +172,28 @@ pub struct NextcloudCaps {
     /// The server has the user status app (`capabilities.user_status.enabled`): people's presence
     /// can be read, and the user's own set.
     pub user_status: bool,
+    /// Rooms can be marked favourite (`favorites`).
+    pub favorites: bool,
+    /// A room has its own notification level (`notification-levels`).
+    pub notification_levels: bool,
+    /// A room has its own setting for calls (`notification-calls`).
+    pub notification_calls: bool,
+    /// Rooms can be archived (`archived-conversations-v2`).
+    pub archived: bool,
+    /// A room can be marked unread (`chat-unread`).
+    pub chat_unread: bool,
+    /// A room has a description (`room-description`).
+    pub room_description: bool,
+    /// A room's history can be cleared (`clear-history`).
+    pub clear_history: bool,
+    /// A message can be remembered for later (`remind-me-later`).
+    pub remind_me_later: bool,
+    /// Messages can be pinned (`pinned-messages`).
+    pub pinned_messages: bool,
+    /// A room can be muted for a while (`mute-conversations`).
+    pub mute: bool,
+    /// A message can be answered in private (`private-reply`).
+    pub private_reply: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -204,6 +226,17 @@ impl Default for NextcloudCaps {
             chat_context: false,
             chat_read_last: false,
             user_status: false,
+            favorites: false,
+            notification_levels: false,
+            notification_calls: false,
+            archived: false,
+            chat_unread: false,
+            room_description: false,
+            clear_history: false,
+            remind_me_later: false,
+            pinned_messages: false,
+            mute: false,
+            private_reply: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

@@ -319,6 +319,9 @@ fn every_payload_round_trips_through_json() {
         call: false,
         federated: false,
         source: None,
+        favorite: false,
+        archived: false,
+        muted: false,
     };
     let jobs = vec![
         teams::Job::Start { settings: TeamsSettings::default() },
@@ -646,5 +649,133 @@ fn a_reaction_made_only_of_invisible_characters_is_none() {
     // An emoji with its selector or a joiner still is one.
     for e in ["\u{2764}\u{FE0F}", "\u{1F468}\u{200D}\u{1F469}", "\u{1F3F4}\u{E0067}\u{E007F}"] {
         assert!(reactable(e), "{e:?}");
+    }
+}
+
+mod settings {
+    use super::super::*;
+    use crate::pim::talk::TalkRoom;
+
+    fn a(notify: bool, level: NotifyLevel, muted: bool, only_direct: bool, direct: bool, mentioned: bool) -> Announce {
+        Announce { notify, level, muted, only_direct, direct, mentioned }
+    }
+
+    #[test]
+    fn should_announce_follows_the_level_then_only_direct() {
+        use NotifyLevel::*;
+        assert!(!should_announce(&a(false, All, false, false, true, true)), "notifications off");
+        assert!(!should_announce(&a(true, Never, false, false, true, true)), "never");
+        assert!(!should_announce(&a(true, All, true, false, true, true)), "muted beats all");
+        assert!(should_announce(&a(true, Mentions, false, false, false, true)));
+        assert!(!should_announce(&a(true, Mentions, false, false, true, false)));
+        assert!(should_announce(&a(true, All, false, true, false, false)), "all beats only-direct");
+        assert!(!should_announce(&a(true, Default, false, true, false, false)));
+        assert!(should_announce(&a(true, Default, false, true, true, false)));
+        assert!(should_announce(&a(true, Default, false, false, false, false)));
+    }
+
+    #[test]
+    fn a_time_past_a_year_or_gone_is_refused() {
+        let now = 1_800_000_000;
+        assert!(check_ahead(now, now).is_err());
+        assert!(check_ahead(now - 5, now).is_err());
+        assert!(check_ahead(now + MAX_AHEAD + 1, now).is_err());
+        assert!(check_ahead(i64::MAX, now).is_err());
+        assert_eq!(check_ahead(now + MAX_AHEAD, now), Ok(now + MAX_AHEAD));
+        assert_eq!(check_ahead(now + 3600, now), Ok(now + 3600));
+    }
+
+    #[test]
+    fn a_name_is_one_line_within_255_characters() {
+        assert!(check_name(&"\u{1F600}".repeat(255)).is_ok());
+        assert!(check_name(&"\u{1F600}".repeat(256)).is_err());
+        assert!(check_name("a\u{202E}b").is_err());
+        assert!(check_name("a\u{200B}b").is_err());
+        assert!(check_name("a\nb").is_err());
+        assert!(check_name("   ").is_err());
+        assert!(check_name("").is_err());
+        assert_eq!(check_name("  Budget  "), Ok("Budget".to_string()));
+    }
+
+    #[test]
+    fn a_description_read_is_cleaned_and_capped() {
+        let raw = format!("{}\u{200B}\u{202E}\u{7}", "ab\n".repeat(2_500));
+        let clean = clean_description(&raw);
+        assert!(clean.chars().count() <= MAX_DESCRIPTION);
+        assert!(!clean.contains(['\u{200B}', '\u{202E}', '\u{7}']));
+        assert!(clean.contains('\n'));
+        assert!(check_description(&"x".repeat(2_001)).is_err());
+        assert!(check_description("a\u{7}b").is_err());
+        assert!(check_description("a\nb").is_ok());
+    }
+
+    #[test]
+    fn an_old_copy_reads_without_the_new_fields() {
+        let row: ChatRow = serde_json::from_str(
+            r#"{"id":"i","name":"n","kind":{"kind":"group"},"last_line":"","last_external":false,"at":null,"unread":0,"hidden":false,"left":false,"unreadable":false,"external":false,"members":2,"person":null}"#,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((row.favorite, row.archived, row.muted), (false, false, false));
+        let room: TalkRoom = serde_json::from_str(
+            r#"{"token":"k9z","name":"N","kind":{"kind":"group"},"readOnly":false,"call":false,"federated":false,"lobby":false,"notificationLevel":1,"lastRead":0,"unread":0,"mentioned":false,"lastActivity":0,"preview":null}"#,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert!(!room.favorite && !room.archived && !room.notify_calls && !room.can_leave && !room.can_delete);
+        assert_eq!((room.participant_type, room.muted_until, room.description.as_str(), room.peer.clone()), (0, 0, "", None));
+        let caps: crate::NextcloudCaps = serde_json::from_str("{}").unwrap_or_else(|e| panic!("{e}"));
+        assert!(!caps.favorites && !caps.mute && !caps.private_reply);
+    }
+
+    #[test]
+    fn apply_sets_what_the_setting_says() {
+        let mut r = TalkRoom { unread: 4, mentioned: true, ..Default::default() };
+        r.apply(&ChatSetting::Read);
+        assert_eq!((r.unread, r.mentioned), (0, false));
+        r.apply(&ChatSetting::Unread);
+        assert_eq!(r.unread, 1);
+        r.apply(&ChatSetting::ReadUpTo { message: "41".into(), at: 0 });
+        assert_eq!(r.last_read, 41);
+        r.apply(&ChatSetting::Favorite(true));
+        r.apply(&ChatSetting::Notify(NotifyLevel::Mentions));
+        r.apply(&ChatSetting::Calls(true));
+        r.apply(&ChatSetting::MuteUntil(99));
+        r.apply(&ChatSetting::Archived(true));
+        r.apply(&ChatSetting::Name("New".into()));
+        r.apply(&ChatSetting::Description("d\u{202E}".into()));
+        assert!(r.favorite && r.notify_calls && r.archived);
+        assert_eq!((r.notification_level, r.muted_until, r.name.as_str(), r.description.as_str()), (2, 99, "New", "d"));
+        assert!(!r.moderates());
+        for t in [1, 2, 6] {
+            assert!(TalkRoom { participant_type: t, ..Default::default() }.moderates());
+        }
+    }
+
+    #[test]
+    fn setting_keys_share_read_and_name_the_message() {
+        assert_eq!(ChatSetting::Read.key(), ChatSetting::Unread.key());
+        assert_eq!(ChatSetting::Read.key(), ChatSetting::ReadUpTo { message: "3".into(), at: 1 }.key());
+        assert_eq!(ChatSetting::Pin { message: "7".into(), on: true }.key(), "pin:7");
+        assert_eq!(ChatSetting::Remind { message: "7".into(), at: 0 }.key(), "remind:7");
+        assert_ne!(ChatSetting::Pin { message: "7".into(), on: true }.key(), ChatSetting::Pin { message: "8".into(), on: true }.key());
+        assert_ne!(ChatSetting::Favorite(true).key(), ChatSetting::Archived(true).key());
+    }
+
+    #[test]
+    fn levels_and_filters_round_trip() {
+        for l in NotifyLevel::ALL {
+            assert_eq!(NotifyLevel::of_talk(l.talk()), l);
+            assert_eq!(NotifyLevel::from_code(l.code()), Some(l));
+        }
+        assert_eq!(NotifyLevel::of_talk(9), NotifyLevel::Default);
+        for f in ChatFilter::ALL {
+            assert_eq!(ChatFilter::from_code(f.code()), Some(f));
+        }
+        let ev = crate::pim::talk::Event::SettingDone {
+            account: "a".into(),
+            room: "r".into(),
+            setting: ChatSetting::Notify(NotifyLevel::Never),
+            outcome: Outcome::Refused { code: 403 },
+        };
+        assert_eq!(serde_json::from_str::<crate::pim::talk::Event>(&serde_json::to_string(&ev).unwrap_or_default()).ok(), Some(ev));
     }
 }

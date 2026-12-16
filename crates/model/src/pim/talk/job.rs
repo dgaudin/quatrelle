@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion,
 };
-use crate::pim::teams::{ChatMessage, OutKind, Outgoing, Status};
+use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, Removal, Status};
 
 /// A job for the Talk worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +79,12 @@ pub enum Job {
     /// that token only; `cursor`: the page after the one a [`Event::Found`] gave. Answered by
     /// [`Event::Found`] with the same `ask`. Nothing is changed on the server.
     Search { account: String, ask: u64, term: String, here: Option<String>, cursor: Option<String> },
+    /// Change a setting of `room`; the worker keeps the last value wanted per room and setting
+    /// and sends it when the network is there. Answered by [`Event::SettingDone`].
+    Setting { account: String, room: String, setting: ChatSetting },
+    /// Take `room` away (leave, delete, clear its history); never kept waiting. Answered by
+    /// [`Event::RemovalDone`].
+    Remove { account: String, room: String, what: Removal },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -253,6 +259,20 @@ pub enum Event {
     /// them reads again.
     FilesChanged {
         account: String,
+    },
+    /// How the setting of [`Job::Setting`] went.
+    SettingDone {
+        account: String,
+        room: String,
+        setting: ChatSetting,
+        outcome: Outcome,
+    },
+    /// How the removal of [`Job::Remove`] went.
+    RemovalDone {
+        account: String,
+        room: String,
+        what: Removal,
+        outcome: Outcome,
     },
 }
 

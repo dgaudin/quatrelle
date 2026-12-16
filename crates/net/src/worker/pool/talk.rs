@@ -131,7 +131,9 @@ fn account_of(job: &talk::Job) -> &str {
         | SetStatus { account, .. }
         | Predefined { account, .. }
         | Idle { account, .. }
-        | Search { account, .. } => account,
+        | Search { account, .. }
+        | Setting { account, .. }
+        | Remove { account, .. } => account,
     }
 }
 
