@@ -125,18 +125,24 @@ impl Run {
 }
 
 /// Turns, a [`STEP`] apart and a few milliseconds of this computer's clock between them (the
-/// lanes are threads), until `done`: whether it came within 30 s of this computer's clock.
+/// lanes are threads), until `done`: whether it came within [`UNTIL_STEPS`] turns. Counted in
+/// turns, not by this computer's clock, so that a slow machine (a sleep of 5 ms can last several
+/// times that) gets as far as a quick one; the clock only bounds a hang, at 5 minutes.
 fn until(r: &mut Run, done: impl Fn(&Run) -> bool) -> bool {
-    let end = Instant::now() + Duration::from_secs(30);
-    while Instant::now() < end {
-        if done(r) {
-            return true;
+    let end = Instant::now() + Duration::from_secs(300);
+    for _ in 0..UNTIL_STEPS {
+        if done(r) || Instant::now() >= end {
+            break;
         }
         r.turns(STEP);
         std::thread::sleep(Duration::from_millis(5));
     }
     done(r)
 }
+
+/// The turns [`until`] gives: 600 s of the worker's clock, five times what the slowest of these
+/// tests needs (a request failing twice, then answered, about 1,000 turns).
+const UNTIL_STEPS: u32 = 6_000;
 
 /// This computer's clock, the worker not turned, until `done` (what a lane does on its own):
 /// whether it came within 20 s.
