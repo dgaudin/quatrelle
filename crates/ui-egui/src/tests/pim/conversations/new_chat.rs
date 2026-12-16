@@ -18,7 +18,7 @@ use quatrelle_engine::{TeamsCreating, TeamsPeople};
 use serde_json::Value;
 
 use super::super::list::follow_up::{Textures, frame_with_size};
-use super::chat::{TEAMS_LINK, chat_app, group_row, settled_at};
+use super::chat::{TEAMS_LINK, chat_app, group_row, off_ribbon, settled_at};
 use super::writing::{SIZE, asked, enter};
 use super::*;
 use crate::Action;
@@ -622,7 +622,8 @@ fn created_closes_the_pane_and_shows_the_chat() {
     let Some(TeamsCreating::Waiting { local }) = a.session.teams.creating.clone() else { panic!("waiting") };
     a.session.teams_apply(teams::Event::Chats { rows: vec![group_row(), one_to_one(WITH_ANA, "Ana Exemple", ANA, NOW)] });
     a.session.teams_apply(teams::Event::Created { local, chat: WITH_ANA.into() });
-    let texts = settled_at(&w.ctx, &mut a, SIZE);
+    let drawn = settled_at(&w.ctx, &mut a, SIZE);
+    let texts = off_ribbon(&a, drawn);
     assert!(a.ui.conversations.new_chat.is_none(), "closed");
     assert!(!a.ui.conversations.drafts.contains_key(NEW), "its draft gone");
     assert_eq!(a.session.teams.open.as_deref(), Some(WITH_ANA));

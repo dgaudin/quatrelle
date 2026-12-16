@@ -84,6 +84,12 @@ pub(super) fn settled_at(ctx: &egui::Context, a: &mut MailApp, size: (usize, usi
     texts_of(&frame_shapes(ctx, a, vec![], size))
 }
 
+/// The texts drawn outside the ribbon (which now shows some of a menu's entries too, greyed).
+pub(super) fn off_ribbon(a: &MailApp, texts: Vec<(String, egui::Rect)>) -> Vec<(String, egui::Rect)> {
+    let ribbon = a.ui.ribbon_rect.unwrap_or(egui::Rect::NOTHING);
+    texts.into_iter().filter(|(_, r)| !ribbon.contains_rect(*r)).collect()
+}
+
 /// The pane alone, drawn in a frame of `size` with `events`: what it asked for, and what it drew.
 /// (The fonts come from a frame of the whole window first.)
 pub(super) fn pane(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>, size: (usize, usize)) -> (Vec<Action>, Vec<(String, egui::Rect)>) {

@@ -56,11 +56,14 @@ fn click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) -> Vec<String> {
 fn right_click(ctx: &egui::Context, a: &mut MailApp, on: &str, shows: &str) {
     let at = settled_text_at(ctx, a, on, size()).unwrap_or_else(|| panic!("{on:?} drawn"));
     press(ctx, a, at, egui::PointerButton::Secondary);
-    assert!(settled_text_at(ctx, a, shows, size()).is_some(), "the menu shows {shows:?}");
+    assert!(here(ctx, a, shows), "the menu shows {shows:?}");
 }
 
+/// Whether `text` is drawn in the window below the ribbon (where the menu opens: the ribbon
+/// shows the same entries, greyed, and isn't what is looked at).
 fn here(ctx: &egui::Context, a: &mut MailApp, text: &str) -> bool {
-    settled_text_at(ctx, a, text, size()).is_some()
+    let drawn = super::settled_at(ctx, a, (SIZE.0, SIZE.1));
+    super::off_ribbon(a, drawn).iter().any(|(t, _)| t == text)
 }
 
 fn full_caps(a: &mut MailApp) {
