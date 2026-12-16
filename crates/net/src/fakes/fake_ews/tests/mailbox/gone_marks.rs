@@ -3,7 +3,8 @@
 //! A mark (read or unread, a flag, its follow-up, a category, replied) put on a message the
 //! server no longer has counts as done, as in Outlook's Cached Exchange Mode: the server wins,
 //! the message leaves the list at the next sync, and nothing is said. In a batch, the messages
-//! still there keep their mark. A subject change is still said; a move keeps passing over a
+//! still there keep their mark. A delete for good of a message already gone counts as done the
+//! same way, the others going. A subject change is still said; a move keeps passing over a
 //! message already gone, as before (`a_move_of_an_item_already_gone_moves_the_rest_quietly`).
 
 use quatrelle_model::job::FieldChange;
@@ -115,7 +116,32 @@ fn in_a_batch_the_messages_still_there_keep_their_mark() {
     }
 }
 
-/// Only marks: a subject changed on a message deleted on the server meanwhile is still said.
+/// Two messages deleted for good at once (Shift+Delete), one of them deleted on the server
+/// meanwhile: the other goes, the change counts as done, and neither is listed here any more.
+#[test]
+fn a_delete_for_good_of_a_message_gone_counts_as_done_and_the_rest_goes() {
+    for (dialect, grommunio) in [("Exchange", Grommunio::default()), ("grommunio", Grommunio::all())] {
+        let mut d = Data { grommunio, ..Default::default() };
+        let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        let kept = d.deliver(&inbox, &super::mail("Storyboard", "m1"), false, "2026-12-14T09:00:00Z");
+        let gone = d.deliver(&inbox, &super::mail("Sound mix", "m2"), false, "2026-12-14T10:00:00Z");
+        let (server, store, mut pool) = started("ews-gone-expunge", d);
+        eventually("both listed", || store.load_folder("a1", "INBOX").is_ok_and(|st| st.messages.len() == 2));
+        let keys: Vec<_> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+        let data = server.data.clone();
+        data.lock().unwrap().items.retain(|i| i.id != gone);
+        pool.submit(Job::Apply { account: "a1".into(), op: Op::Expunge { keys, tidy: false } });
+        let events = sent(&pool, &store);
+        assert!(failed(&events).is_empty(), "{dialect}: the delete doesn't fail: {:?}", failed(&events));
+        assert!(!data.lock().unwrap().items.iter().any(|i| i.id == kept), "{dialect}: the other one deleted on the server");
+        assert!(store.load_folder("a1", "INBOX").unwrap().messages.is_empty(), "{dialect}: neither listed here");
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// Only marks and deletes: a subject changed on a message deleted on the server meanwhile is
+/// still said.
 #[test]
 fn a_subject_change_on_a_message_gone_is_still_said() {
     for (dialect, grommunio) in [("Exchange", Grommunio::default()), ("grommunio", Grommunio::all())] {
