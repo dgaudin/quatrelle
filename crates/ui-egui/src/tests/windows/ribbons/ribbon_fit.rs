@@ -12,13 +12,14 @@ use super::*;
 use crate::RibbonTab;
 
 /// Each module, by the name `view.module` takes.
-const MODULES: [(Module, &str); 6] = [
+const MODULES: [(Module, &str); 7] = [
     (Module::Mail, "mail"),
     (Module::Calendar, "calendar"),
     (Module::People, "people"),
     (Module::Tasks, "tasks"),
     (Module::Notes, "notes"),
     (Module::Conversations, "conversations"),
+    (Module::Talk, "talk"),
 ];
 
 /// What doesn't fit: each tab of each module, in each language and at each width, the ribbon
@@ -34,7 +35,7 @@ fn every_tab_of_every_module_fits_1320_and_1100_points_in_english_and_in_french(
         for (module, name) in MODULES {
             a.run("view.module", json!({"name": name}));
             // Conversations are Teams' (signed in, in File › Options): shown as its tests show it.
-            if module == Module::Conversations {
+            if matches!(module, Module::Conversations | Module::Talk) {
                 a.session.module = module;
             }
             for &(tab, _) in crate::app::tabs_of(module) {
@@ -57,7 +58,7 @@ fn every_tab_of_every_module_fits_1320_and_1100_points_in_english_and_in_french(
                     if !crate::RibbonGroups::of(&a.ui, module, tab).is_some_and(|g| g.draws_as(&f, f.columns.len())) {
                         unfit.push(format!("{lang}: {module:?} › {tab:?} at {width}: not steady"));
                     }
-                    // A tab with no group (Conversations' Home) has nothing to fit.
+                    // A tab with no group has nothing to fit.
                     if !f.columns.is_empty() && (f.compact_from == 0 || f.folded_from == 0) {
                         unfit.push(format!("{lang}: {module:?} › {tab:?} at {width}: its first group changed ({f:?})"));
                     }

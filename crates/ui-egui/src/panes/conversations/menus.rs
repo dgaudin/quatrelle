@@ -98,7 +98,7 @@ pub(crate) fn entries(s: &Session, service: ChatService, chat: &str) -> Vec<Chat
     list
 }
 
-fn pick_of(service: ChatService, chat: &str, a: &ChatAction, params: Value) -> Action {
+pub(crate) fn pick_of(service: ChatService, chat: &str, a: &ChatAction, params: Value) -> Action {
     Action::ChatPick(Pick { service, chat: chat.to_string(), message: None, id: a.id, params })
 }
 
@@ -134,26 +134,29 @@ pub(crate) fn chat_menu(ui: &mut Ui, s: &Session, service: ChatService, chat: &s
 /// Notifications ▸ the levels (the one now kept marked), then the calls' switch. The server
 /// takes no "default" level, so it isn't offered.
 fn notifications_menu(ui: &mut Ui, service: ChatService, chat: &str, a: &ChatAction, calls: Option<&ChatAction>, acts: &mut Vec<Action>) {
+    ui.menu_button((widgets::menu_icon(Some(icon_of(a.id))), tl!(a.id.label())), |ui| notifications_items(ui, service, chat, a, calls, acts));
+}
+
+/// What the Notifications menu holds (also the ribbon's): the levels, then the calls' switch.
+pub(crate) fn notifications_items(ui: &mut Ui, service: ChatService, chat: &str, a: &ChatAction, calls: Option<&ChatAction>, acts: &mut Vec<Action>) {
     let current = a.params.get("level").and_then(Value::as_str).and_then(NotifyLevel::from_code);
-    ui.menu_button((widgets::menu_icon(Some(icon_of(a.id))), tl!(a.id.label())), |ui| {
-        for level in [NotifyLevel::All, NotifyLevel::Mentions, NotifyLevel::Never] {
-            let item = egui::Button::new((widgets::menu_icon(None), tl!(level.label()))).selected(current == Some(level));
-            if ui.add(item).clicked() {
-                acts.push(pick_of(service, chat, a, json!({"chat": chat, "level": level.code()})));
-                ui.close();
-            }
+    for level in [NotifyLevel::All, NotifyLevel::Mentions, NotifyLevel::Never] {
+        let item = egui::Button::new((widgets::menu_icon(None), tl!(level.label()))).selected(current == Some(level));
+        if ui.add(item).clicked() {
+            acts.push(pick_of(service, chat, a, json!({"chat": chat, "level": level.code()})));
+            ui.close();
         }
-        if let Some(c) = calls {
-            ui.separator();
-            // The entry's `on` is what a click sets: the switch is on when it asks to turn off.
-            let on = c.params.get("on").and_then(Value::as_bool).unwrap_or(true);
-            let item = egui::Button::new((widgets::menu_icon(Some(icon_of(c.id))), tl!(c.id.label()))).selected(!on);
-            if ui.add(item).clicked() {
-                acts.push(pick_of(service, chat, c, c.params.clone()));
-                ui.close();
-            }
+    }
+    if let Some(c) = calls {
+        ui.separator();
+        // The entry's `on` is what a click sets: the switch is on when it asks to turn off.
+        let on = c.params.get("on").and_then(Value::as_bool).unwrap_or(true);
+        let item = egui::Button::new((widgets::menu_icon(Some(icon_of(c.id))), tl!(c.id.label()))).selected(!on);
+        if ui.add(item).clicked() {
+            acts.push(pick_of(service, chat, c, c.params.clone()));
+            ui.close();
         }
-    });
+    }
 }
 
 /// The menu of a row: opened by the secondary click, or at `open_at` now (Shift+F10: the menu of

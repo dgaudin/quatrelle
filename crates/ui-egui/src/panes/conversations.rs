@@ -34,7 +34,9 @@ mod view;
 mod writing;
 
 pub use menus::Pick;
-pub(crate) use menus::{chat_menu, draw_asks, picked, row_menu};
+#[cfg(test)]
+pub(crate) use menus::entries as menu_entries;
+pub(crate) use menus::{chat_menu, draw_asks, icon_of, notifications_items, pick_of, picked, row_menu};
 pub(crate) use view::ChatView;
 
 pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};

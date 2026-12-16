@@ -8,6 +8,7 @@
 use crate::*;
 
 mod calendar;
+mod chats;
 mod mail;
 mod notes;
 mod people;
@@ -147,8 +148,8 @@ impl MailApp {
                     (Module::Tasks, RibbonTab::Folder) => tasks::folder(s, st, ui, groups, acts),
                     // Notes have no Folder tab: Home's buttons (`tabs_of`).
                     (Module::Notes, RibbonTab::Home | RibbonTab::Folder) => notes::home(s, st, ui, groups, acts),
-                    // Nothing to do from Home yet: no new conversation from Quatrelle.
-                    (Module::Conversations | Module::Talk, RibbonTab::Home | RibbonTab::Folder) => {}
+                    // Neither has a Folder tab: Home's buttons (`tabs_of`).
+                    (Module::Conversations | Module::Talk, RibbonTab::Home | RibbonTab::Folder) => chats::home(s, st, ui, groups, acts),
                 }
             });
         });
