@@ -25,6 +25,8 @@ use crate::teams::worker::Worker;
 
 /// A change always cut without an answer: held back, and given up once the network works.
 mod held;
+/// A chat's settings, leaving it, its pins and a message brought back, through Graph.
+mod settings;
 
 /// The user's first message of `chat(CHAT, T0, 4)`: `(T0 + MINUTE).to_string()`.
 const OWN: &str = "1790812860000";

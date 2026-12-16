@@ -87,7 +87,10 @@ fn class(e: &Event) -> Class {
     match teams_event(e) {
         Some(teams::Event::Chats { .. } | teams::Event::Messages { .. }) => Class::SentAgain,
         Some(teams::Event::Status { .. }) => Class::Status,
-        Some(teams::Event::Presence { .. } | teams::Event::Found { .. } | teams::Event::Picture { .. }) | None => Class::Other,
+        // A chat's pins are read again at its next opening.
+        Some(teams::Event::Presence { .. } | teams::Event::Found { .. } | teams::Event::Picture { .. } | teams::Event::Pinned { .. }) | None => {
+            Class::Other
+        }
         Some(teams::Event::News { .. }) => Class::News,
         Some(
             teams::Event::Account { .. }
@@ -107,7 +110,10 @@ fn class(e: &Event) -> Class {
             | teams::Event::MeetingCreated { .. }
             | teams::Event::MeetingUpdated { .. }
             | teams::Event::MeetingDeleted { .. }
-            | teams::Event::Meetings { .. },
+            | teams::Event::Meetings { .. }
+            // A setting's or a leave's answer is said once.
+            | teams::Event::SettingDone { .. }
+            | teams::Event::RemovalDone { .. },
         ) => Class::Kept,
     }
 }

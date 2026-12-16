@@ -338,6 +338,7 @@ fn any_out_kind() -> impl proptest::strategy::Strategy<Value = OutKind> {
         Just(OutKind::Send),
         (message, created.clone()).prop_map(|(message, created)| OutKind::Edit { message, created }),
         (message, created.clone()).prop_map(|(message, created)| OutKind::Delete { message, created }),
+        (message, created.clone()).prop_map(|(message, created)| OutKind::Undelete { message, created }),
         (message, created, proptest::sample::select(vec!["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}"]), any::<bool>())
             .prop_map(|(message, created, emoji, on)| OutKind::React { message, created, emoji: emoji.into(), on }),
     ]
@@ -388,11 +389,12 @@ proptest::proptest! {
     ) {
         let mentions = people.into_iter().enumerate().map(|(i, (user, name))| Mention { id: i as u32, text: name, user_id: Some(user) }).collect();
         let mut runs: Vec<Run> = words.into_iter().map(|(text, bold, italic)| Run { text, bold, italic, ..Run::default() }).collect();
-        // A change within the rules: a deletion or a reaction has no words, an edit has some.
+        // A change within the rules: a deletion, its undoing or a reaction has no words, an edit
+        // has some.
         let (mentions, runs) = match &what {
             OutKind::Send => (mentions, runs),
             OutKind::Edit { .. } => (mentions, { runs.push(Run { text: "x".into(), ..Run::default() }); runs }),
-            OutKind::Delete { .. } | OutKind::React { .. } => (Vec::new(), Vec::new()),
+            OutKind::Delete { .. } | OutKind::React { .. } | OutKind::Undelete { .. } => (Vec::new(), Vec::new()),
         };
         let blocks = if runs.is_empty() && !matches!(what, OutKind::Send | OutKind::Edit { .. }) { Vec::new() } else { vec![Block { kind: BlockKind::Paragraph, runs }] };
         // Parts go with a message sent only.

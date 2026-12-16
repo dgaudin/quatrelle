@@ -293,6 +293,7 @@ mod tests {
             favorite: false,
             archived: false,
             muted: false,
+            link: None,
         };
         s.teams.rows.push(row);
         let v = ChatView::of_teams(&s);

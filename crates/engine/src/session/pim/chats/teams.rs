@@ -557,6 +557,11 @@ impl Session {
             teams::Event::MeetingUpdated { id, meeting, error } => self.teams_meeting_updated(&id, meeting, error),
             teams::Event::MeetingDeleted { error, .. } => self.teams_meeting_deleted(error),
             teams::Event::Meetings { allowed } => self.prefs.teams.meetings = allowed,
+            // A chat's settings, leaving it and its pins: taken by the conversations' menus
+            // (the next task); until then only the log says them, by kind.
+            teams::Event::SettingDone { outcome, .. } => log::info!("teams: a conversation's setting: {outcome:?}"),
+            teams::Event::RemovalDone { outcome, .. } => log::info!("teams: leaving a conversation: {outcome:?}"),
+            teams::Event::Pinned { messages, .. } => log::info!("teams: {} pinned messages read", messages.len()),
         }
     }
 

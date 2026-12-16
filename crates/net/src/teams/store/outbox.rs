@@ -99,7 +99,7 @@ impl OpRecord {
     /// its body at most [`TEAMS_RUNS`] runs (runs that write nothing would cost memory only) and
     /// [`quatrelle_model::pim::teams::SEND_MAX`] bytes once written with its mentions. A change
     /// to a message names one with a usable id and a creation time a date can hold; a reaction's
-    /// emoji is one [`reactable`] takes; a deletion or a reaction has no body and no mentions, an
+    /// emoji is one [`reactable`] takes; a deletion, its undoing or a reaction has no body and no mentions, an
     /// edit has a body. Mentions: at most [`MAX_MENTIONS`], each of an id of its own, a user
     /// with a usable id, a name of one line of 1 to [`NAME_CHARS`] characters, and every run
     /// that names one names one of the list. `after` is a time a date can hold. Its parts keep
@@ -120,13 +120,15 @@ impl OpRecord {
         let ms = |t: i64| (0..=MAX_MS).contains(&t);
         let message = match &self.what {
             OutKind::Send => true,
-            OutKind::Edit { message, created } | OutKind::Delete { message, created } => id_ok(message) && own_segment(message) && ms(*created),
+            OutKind::Edit { message, created } | OutKind::Delete { message, created } | OutKind::Undelete { message, created } => {
+                id_ok(message) && own_segment(message) && ms(*created)
+            }
             OutKind::React { message, created, emoji, .. } => id_ok(message) && own_segment(message) && ms(*created) && reactable(emoji),
         };
         let kept = match &self.what {
             OutKind::Send => true,
             OutKind::Edit { .. } => !self.body.plain().is_empty(),
-            OutKind::Delete { .. } | OutKind::React { .. } => self.body.blocks.is_empty() && self.mentions.is_empty(),
+            OutKind::Delete { .. } | OutKind::React { .. } | OutKind::Undelete { .. } => self.body.blocks.is_empty() && self.mentions.is_empty(),
         };
         let people = self.mentions.len() <= MAX_MENTIONS
             && self.mentions.iter().enumerate().all(|(i, m)| {

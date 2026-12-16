@@ -9,6 +9,12 @@ use super::*;
 /// The longest chat topic Graph takes, in characters (`chat-patch`).
 const TOPIC_LIMIT: usize = 250;
 
+/// A membership's id as the fake gives it: opaque base64 as Graph's are (it may carry `/`, `+`
+/// and `=`), of the chat's and the user's ids.
+pub(crate) fn membership_id(chat: &str, user: &str) -> String {
+    crate::imap::base64(format!("{chat}#{user}").as_bytes())
+}
+
 /// The delegated permissions that let a route through, the least privileged first (Microsoft's
 /// pages for each route).
 fn wanted(name: &str) -> &'static [&'static str] {
@@ -83,7 +89,7 @@ impl FakeTeams {
                     return Some(bad("Members can't be removed from a one-on-one chat."));
                 }
                 let key = p.get(3).copied().unwrap_or_default();
-                let Some(at) = chat.members.iter().position(|u| format!("{}#{}", chat.id, u.id) == key) else { return Some(not_found()) };
+                let Some(at) = chat.members.iter().position(|u| membership_id(&chat.id, &u.id) == key) else { return Some(not_found()) };
                 chat.members.remove(at);
                 chat.updated = Some(now);
                 Reply::empty(204)

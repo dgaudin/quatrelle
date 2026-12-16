@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Graph's answers about Teams (a server's, carrying what senders wrote) read into the model: a
-//! chat, a member, a message and a presence, from the value itself and from each item of its
-//! `value` list. Never a panic (the readers run without their guards too, so one is seen), and
-//! what comes out within its caps: ids, lists, names on one line, bodies. And the answers about
-//! files and people: an upload session's address, a range's answer, a file's item and its eTag, a
-//! share's answer, a person of the directory; every string of the input as a transfer's address.
+//! chat, a member, a message (its link Teams' own or none), a pinned message and a presence, from
+//! the value itself and from each item of its `value` list. Never a panic (the readers run
+//! without their guards too, so one is seen), and what comes out within its caps: ids, lists,
+//! names on one line, bodies. And the answers about files and people: an upload session's
+//! address, a range's answer, a file's item and its eTag, a share's answer, a person of the
+//! directory; every string of the input as a transfer's address.
 //! And a Teams meeting's answer: its id plausible, its links Teams' own, each value plain or empty.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
-    Attachment, Chat, ChatMessage, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_REACTION_USERS, MAX_REACTIONS, Member,
-    NAME_CHARS, REACTION_CHARS, SHARE_PEOPLE, Sender, is_bidi, is_object_id, person_ok, teams_meeting_url, teams_meeting_value,
+    Attachment, Chat, ChatMessage, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_MESSAGE_LINK, MAX_REACTION_USERS, MAX_REACTIONS,
+    Member, NAME_CHARS, REACTION_CHARS, SHARE_PEOPLE, Sender, is_bidi, is_object_id, person_ok, teams_meeting_url, teams_meeting_value,
     valid_teams_meeting_id,
 };
 use quatrelle_net::teams::graph::{
-    MAX_ROLES, RangeAnswer, chat_of, chat_of_unguarded, drive_item_of, etag_guid, in_upload_folder, meeting_id_of, meeting_of, member_of, message_of,
-    message_of_unguarded, next_expected_of, person_of, presence_of, range_answer_of, shared_of, transfer_url, upload_url_of,
+    MAX_ROLES, PINNED_EXCERPT, RangeAnswer, chat_of, chat_of_unguarded, drive_item_of, etag_guid, in_upload_folder, meeting_id_of, meeting_of,
+    member_of, message_of, message_of_unguarded, next_expected_of, person_of, pinned_of, presence_of, range_answer_of, shared_of, transfer_url,
+    upload_url_of,
 };
 use serde_json::Value;
 
@@ -88,6 +91,8 @@ fn check_message(m: &ChatMessage) {
         }
     }
     check_sender(&m.sender);
+    // A message's link is one to Teams, of a bounded length, or none: it is opened as it is.
+    assert!(m.web_url.as_deref().is_none_or(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u)), "{:?}", m.web_url);
     if m.deleted.is_some() || m.unshowable {
         assert!(m.body.blocks.is_empty() && m.attachments.is_empty() && m.mentions.is_empty() && m.reactions.is_empty());
     }
@@ -169,6 +174,12 @@ fn read(v: &Value) {
     check_message(&message_of("19:f@thread.v2", v));
     if let Some((id, _)) = presence_of(v) {
         assert!(id_ok(&id));
+    }
+    // A pin: both ids one segment each, its author and text on one line, the text cut.
+    if let Some((pin, p)) = pinned_of(v) {
+        assert!(segment_ok(&pin) && segment_ok(&p.id), "{pin:?} {:?}", p.id);
+        assert!(line_ok(&p.author) && p.excerpt.chars().count() <= PINNED_EXCERPT, "{p:?}");
+        assert!(!p.excerpt.chars().any(|c| c.is_control() || is_bidi(c)), "{:?}", p.excerpt);
     }
     read_files(v);
     read_meeting(v);

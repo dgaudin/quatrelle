@@ -108,7 +108,8 @@ impl NotMade {
         match what {
             OutKind::Send => self.sends = true,
             OutKind::Edit { .. } => self.edits = true,
-            OutKind::Delete { .. } => self.deletions = true,
+            // A message brought back is the undoing of a deletion: said as one.
+            OutKind::Delete { .. } | OutKind::Undelete { .. } => self.deletions = true,
             OutKind::React { .. } => self.reactions = true,
         }
     }
@@ -352,6 +353,7 @@ impl Session {
             OutKind::Edit { message, created } => Op::Edit { chat, local: l, message, created, body, mentions },
             OutKind::Delete { message, created } => Op::Delete { chat, local: l, message, created },
             OutKind::React { message, created, emoji, on } => Op::React { chat, local: l, message, created, emoji, on },
+            OutKind::Undelete { message, created } => Op::Undelete { chat, local: l, message, created },
         };
         self.push_job(Job::Teams { job: teams::Job::Op { op } });
         Ok(local)

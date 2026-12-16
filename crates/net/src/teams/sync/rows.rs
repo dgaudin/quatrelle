@@ -10,12 +10,18 @@
 //! External if they still don't; the user's own last line never is).
 //! The open chat's members and link go too, for its header, its mentions and "Open in Teams":
 //! when it's opened, and again when they change. The link is Teams' own to the conversation, built
-//! ([`built_chat_link`]); Graph's `webUrl` only for a chat it can't be built for.
+//! ([`built_chat_link`]); Graph's `webUrl` only for a chat it can't be built for. Every row carries
+//! that link too, Graph's only when it is a link to Teams of at most [`MAX_MESSAGE_LINK`] bytes
+//! ([`is_teams_chat_link`]): "Copy link" and "Open in Teams" of a row not open take it. A row
+//! shows the settings waiting to go as wanted ([`overlay`](crate::teams::outbox::overlay)).
 
 use super::links::built_chat_link;
 use super::reads::theirs;
 use super::*;
-use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, Member, is_internal, one_line, row_name, sender_internal};
+use quatrelle_model::ical::is_teams_chat_link;
+use quatrelle_model::pim::teams::{
+    ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, MAX_MESSAGE_LINK, Member, is_internal, one_line, row_name, sender_internal,
+};
 use sha2::{Digest, Sha256};
 
 /// A chat whose row may have changed: sent at the end of the pass, or once [`EVENT_ITEMS`] wait.
@@ -46,7 +52,8 @@ pub(crate) fn flush(w: &mut Worker) {
     let mut rows = Vec::new();
     for chat in chats {
         let Some(r) = w.copy.as_ref().and_then(|c| c.chat(&chat)) else { continue };
-        let row = row_of(&r, &me, &tenant);
+        let mut row = row_of(&r, &me, &tenant);
+        crate::teams::outbox::overlay(w, &mut row);
         let (key, sum) = (w.key_of(&chat), row_hash(&row));
         let shown = &mut w.sync.shown;
         if shown.get(&key) == Some(&sum) {
@@ -127,6 +134,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         favorite: false,
         archived: false,
         muted: false,
+        link: built_chat_link(&c.id, tenant).or_else(|| c.web_url.clone().filter(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u))),
     }
 }
 

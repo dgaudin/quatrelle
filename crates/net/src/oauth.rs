@@ -173,6 +173,12 @@ pub const TEAMS_CHANNELS_SCOPE: &str = "https://graph.microsoft.com/Team.ReadBas
 /// messages (the administrator's to grant). Asked for apart from [`TEAMS_CHANNELS_SCOPE`].
 pub const TEAMS_CHANNELS_WRITE_SCOPE: &str = "https://graph.microsoft.com/ChannelMessage.Send https://graph.microsoft.com/ChannelMessage.ReadWrite";
 
+/// The permission to leave a Teams chat (the user's own membership removed; the administrator's
+/// to grant, maybe). Never part of [`TEAMS_SCOPE`], for the reason [`TEAMS_MEETINGS_SCOPE`]
+/// isn't: asked for apart, when the user first leaves a chat. While it is missing, the worker says
+/// so ([`Status::PermissionMissing`](quatrelle_model::pim::teams::Status)) and leaving isn't asked.
+pub const TEAMS_LEAVE_SCOPE: &str = "https://graph.microsoft.com/ChatMember.ReadWrite";
+
 /// Teams' sign-in with the organisation's own registration, at its tenant; `meetings`: the
 /// permission to make Teams meetings asked for too. `None` when the client id or the tenant
 /// couldn't be one (they are typed or pasted by a person): nothing is sent anywhere for them.

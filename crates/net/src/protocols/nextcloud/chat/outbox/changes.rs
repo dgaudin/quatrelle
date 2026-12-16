@@ -23,14 +23,18 @@ const MAX_TARGET: usize = MAX_LOCAL + LOCAL.len();
 fn target_of(what: &OutKind) -> Option<&str> {
     match what {
         OutKind::Send => None,
-        OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } => Some(message),
+        OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } | OutKind::Undelete { message, .. } => {
+            Some(message)
+        }
     }
 }
 
 fn target_mut(what: &mut OutKind) -> Option<&mut String> {
     match what {
         OutKind::Send => None,
-        OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } => Some(message),
+        OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } | OutKind::Undelete { message, .. } => {
+            Some(message)
+        }
     }
 }
 
@@ -48,6 +52,8 @@ pub(super) fn sound(what: &OutKind) -> bool {
         OutKind::Send => true,
         OutKind::Edit { message, .. } | OutKind::Delete { message, .. } => usable_target(message),
         OutKind::React { message, emoji, .. } => usable_target(message) && reactable(emoji),
+        // Teams' alone: Talk can't bring a message back.
+        OutKind::Undelete { .. } => false,
     }
 }
 
@@ -59,6 +65,7 @@ fn lacks(n: &Nextcloud, what: &OutKind) -> bool {
         OutKind::Edit { .. } => !caps.edit_messages,
         OutKind::Delete { .. } => !caps.delete_messages,
         OutKind::React { .. } => !caps.reactions,
+        OutKind::Undelete { .. } => true,
     }
 }
 
@@ -279,6 +286,8 @@ impl Worker {
                 let list = n.talk_react(&r.token, id, emoji, *on, &self.me())?;
                 self.keep_reactions(&r.token, id, &list);
             }
+            // Never sound for Talk ([`sound`]): refused here should one come.
+            OutKind::Undelete { .. } => return Err(NextcloudError::Failed("Talk can't bring a message back".into())),
         }
         Ok(())
     }

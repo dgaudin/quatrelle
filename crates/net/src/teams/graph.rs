@@ -38,11 +38,13 @@ use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
 mod channels;
+mod chat_settings;
 mod files;
 mod meetings;
 mod people;
 mod read;
 
+pub use chat_settings::*;
 pub use files::*;
 pub use meetings::*;
 pub use people::*;

@@ -15,9 +15,11 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use quatrelle_mime::{teams_html, teams_text};
+use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
-    Attachment, Chat, ChatKind, ChatMessage, ChatText, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_REACTION_USERS,
-    MAX_REACTIONS, Member, Mention, MessageKind, Presence, Preview, QUICK_REACTIONS, REACTION_CHARS, Reaction, Sender, is_bidi, one_line,
+    Attachment, Chat, ChatKind, ChatMessage, ChatText, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_MESSAGE_LINK,
+    MAX_REACTION_USERS, MAX_REACTIONS, Member, Mention, MessageKind, Presence, Preview, QUICK_REACTIONS, REACTION_CHARS, Reaction, Sender, is_bidi,
+    one_line,
 };
 use serde_json::Value;
 
@@ -145,7 +147,7 @@ pub fn message_of_unguarded(chat: &str, v: &Value) -> ChatMessage {
     fill(head, v)
 }
 
-/// What is known of a message before its content: its id, times, sender and kind. A message with
+/// What is known of a message before its content: its id, times, sender, kind and link. A message with
 /// `eventDetail` set is a system message whatever its `messageType` says.
 fn head_of(chat: &str, v: &Value) -> ChatMessage {
     let id = id_at(v, "id");
@@ -162,8 +164,15 @@ fn head_of(chat: &str, v: &Value) -> ChatMessage {
         edited: time_at(v, "lastEditedDateTime"),
         deleted: time_at(v, "deletedDateTime"),
         kind: if system { MessageKind::System } else { MessageKind::Message },
+        web_url: message_link(v),
         ..ChatMessage::default()
     }
+}
+
+/// A message's link (`webUrl`): kept only when it is a link to Teams ([`is_teams_chat_link`]) of
+/// at most [`MAX_MESSAGE_LINK`] bytes; any other is dropped, never opened.
+fn message_link(v: &Value) -> Option<String> {
+    url_at(v, "webUrl").filter(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u))
 }
 
 /// A message's content: its body, mentions, reactions and attachments, each within its cap.

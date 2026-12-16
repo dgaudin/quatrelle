@@ -44,7 +44,7 @@ pub(super) fn ana() -> FakeUser {
 }
 
 /// A group chat of the user, Ana and Bruno, with one message of Ana's at `at`.
-fn group(id: &str, topic: Option<&str>, at: i64) -> FakeChat {
+pub(super) fn group(id: &str, topic: Option<&str>, at: i64) -> FakeChat {
     let mut c = FakeChat::new(id, "group", topic, vec![me(), ana(), FakeUser::new("u-bruno", "Bruno Rossi")]);
     c.messages.push(FakeMessage::new(&at.to_string(), Some("u-ana"), &rfc3339(at), "<p>Agenda</p>"));
     c

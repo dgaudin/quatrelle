@@ -681,6 +681,8 @@ mod teams;
 
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
+#[cfg(test)]
+pub(crate) use teams::membership_id;
 pub(crate) use teams::{FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
 #[cfg(test)]
 mod tests;

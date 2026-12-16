@@ -57,10 +57,12 @@ use crate::worker::connect::fenced;
 mod changes;
 mod held;
 mod parts;
+mod settings;
 
 pub(crate) use changes::gone;
 use held::Held;
 pub(crate) use parts::{offline_changed, uploaded};
+pub(crate) use settings::{overlay, pinned, remove, setting};
 
 /// The most chats waiting to be marked read.
 const MARKS_MAX: usize = 1_000;
@@ -102,6 +104,8 @@ pub(crate) struct Outbox {
     /// ([`parts::opened`]), by number: never a head, never sent again, said without their number,
     /// whatever the copy holds of them. At most the outbox's records ([`OUTBOX_MAX`]).
     refused: HashSet<u64>,
+    /// The chats' settings waiting, the chats to leave and those whose pins to read (`settings.rs`).
+    settings: settings::Settings,
 }
 
 impl Outbox {
@@ -160,6 +164,9 @@ pub(crate) fn queue(w: &mut Worker, op: Op) {
         }
         Op::React { chat, local, message, created, emoji, on } => {
             changes::take(w, chat, local, OutKind::React { message, created, emoji, on }, ChatText::default(), Vec::new())
+        }
+        Op::Undelete { chat, local, message, created } => {
+            changes::take(w, chat, local, OutKind::Undelete { message, created }, ChatText::default(), Vec::new())
         }
         Op::MarkRead { chat } => mark(w, chat),
     }
@@ -284,14 +291,14 @@ pub(crate) fn discard_unnumbered(w: &mut Worker, local: &str) {
     }
 }
 
-/// One step of the outbox at `now`, a request at most: a chat to mark read, else the first
-/// chat's message (by number) that may go; whether a request went. Nothing while offline or
-/// signed out.
+/// One step of the outbox at `now`, a request at most (two to leave a chat): a chat to mark
+/// read, else a chat to leave, a setting or a chat's pins (`settings.rs`), else the first chat's
+/// message (by number) that may go; whether a request went. Nothing while offline or signed out.
 pub(crate) fn step(w: &mut Worker, now: Instant) -> bool {
     if !w.polling() || w.offline() || w.copy.is_none() {
         return false;
     }
-    if mark_step(w, now) {
+    if mark_step(w, now) || settings::step(w, now) {
         return true;
     }
     let mut chosen = None;
@@ -324,7 +331,7 @@ pub(crate) fn due(w: &Worker, now: Instant) -> Option<Instant> {
         let may = at(h.route())?;
         Some(w.outbox.until(h.seq).map_or(may, |until| may.max(until)))
     });
-    marks.chain(heads).min()
+    marks.chain(heads).chain(settings::due(w, now)).min()
 }
 
 /// The chat was left (or deleted): its messages and changes still to go won't, said "Not sent",
@@ -361,6 +368,7 @@ pub(crate) fn left(w: &mut Worker, chat: &str) {
 /// said.
 pub(crate) fn opened(w: &mut Worker) {
     w.outbox = Outbox::default();
+    settings::opened(w);
     let Some(copy) = &w.copy else { return };
     let mut ops = copy.ops();
     let mut cut = 0usize;
@@ -400,6 +408,7 @@ pub(crate) fn signed_out(w: &mut Worker) {
     if let Err(e) = cleared {
         log::error!("teams: the outbox couldn't be emptied: {}", kind(&NetError::Store(e)));
     }
+    settings::signed_out(w);
     w.outbox = Outbox::default();
     w.say(Event::Unsent { count: 0 });
 }

@@ -276,7 +276,7 @@ impl FakeTeams {
                     .map(|u| {
                         let roles = if guests.contains(&u.id) { json!(["guest"]) } else { json!(["owner"]) };
                         json!({
-                            "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": format!("{}#{}", chat.id, u.id), "roles": roles,
+                            "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": membership_id(&chat.id, &u.id), "roles": roles,
                             "displayName": u.display_name, "userId": u.id, "email": u.mail, "tenantId": tenant,
                             "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",
                         })

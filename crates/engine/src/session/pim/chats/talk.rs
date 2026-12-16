@@ -451,6 +451,7 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
         favorite: r.favorite,
         archived: r.archived,
         muted: r.notification_level == 3,
+        link: None,
     }
 }
 

@@ -637,8 +637,10 @@ pub(super) fn again(op: &mut OpRecord) {
 
 /// "Work offline" turned on or off, the transfers stopped when on (`files::stop`): each upload
 /// begun again from its start (what OneDrive made of its files kept), and the chats whose first
-/// message has files said again, waiting while offline, uploading once back.
+/// message has files said again, waiting while offline, uploading once back; the chats still to be
+/// left, not (`settings.rs`).
 pub(crate) fn offline_changed(w: &mut Worker) {
+    super::settings::offline_changed(w);
     for upload in w.outbox.uploads.values_mut() {
         upload.sent = 0;
     }

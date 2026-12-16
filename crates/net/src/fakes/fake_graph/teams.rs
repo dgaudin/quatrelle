@@ -23,6 +23,7 @@ use std::collections::HashMap;
 use super::*;
 
 pub(crate) use channels::{ChannelRules, FakeChannel, FakeMember, FakeTeam, FakeThread};
+pub(crate) use settings::membership_id;
 
 mod channels;
 mod chats;

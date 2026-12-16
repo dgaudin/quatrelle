@@ -242,6 +242,11 @@ fn meeting_jobs_and_events_round_trip_through_json() {
         teams::Job::MeetingCreate { ask: 7, fields: fields("Budget") },
         teams::Job::MeetingUpdate { id: meeting.id.clone(), before: fields("Budget"), after: fields("Budget 2027") },
         teams::Job::MeetingDelete { id: meeting.id.clone() },
+        teams::Job::Setting { chat: "19:a@thread.v2".into(), setting: ChatSetting::ReadUpTo { message: "1".into(), at: 2 } },
+        teams::Job::Setting { chat: "19:a@thread.v2".into(), setting: ChatSetting::Name("Plans".into()) },
+        teams::Job::Remove { chat: "19:a@thread.v2".into(), what: Removal::Leave },
+        teams::Job::Pinned { chat: "19:a@thread.v2".into() },
+        teams::Job::Op { op: Op::Undelete { chat: "19:a@thread.v2".into(), local: "l".into(), message: "1".into(), created: 1 } },
     ] {
         round(job);
     }
@@ -251,6 +256,12 @@ fn meeting_jobs_and_events_round_trip_through_json() {
         teams::Event::MeetingUpdated { id: meeting.id.clone(), meeting: None, error: Some(TeamsMeetingError::Untrusted) },
         teams::Event::MeetingDeleted { id: meeting.id.clone(), error: Some(TeamsMeetingError::Offline) },
         teams::Event::Meetings { allowed: true },
+        teams::Event::SettingDone { chat: "19:a@thread.v2".into(), setting: ChatSetting::Hidden(true), outcome: Outcome::Refused { code: 403 } },
+        teams::Event::RemovalDone { chat: "19:a@thread.v2".into(), what: Removal::Leave, outcome: Outcome::Offline },
+        teams::Event::Pinned {
+            chat: "19:a@thread.v2".into(),
+            messages: vec![PinnedMessage { id: "1".into(), author: "Ana".into(), excerpt: "Hi".into(), at: 1 }],
+        },
     ] {
         round(event);
     }
@@ -301,6 +312,7 @@ fn every_payload_round_trips_through_json() {
         silent: false,
         quoted: None,
         replyable: false,
+        web_url: Some("https://teams.microsoft.com/l/message/19:a@thread.v2/1".into()),
     };
     let row = ChatRow {
         id: "19:a@thread.v2".into(),
@@ -322,6 +334,7 @@ fn every_payload_round_trips_through_json() {
         favorite: false,
         archived: false,
         muted: false,
+        link: Some("https://teams.microsoft.com/l/chat/19:a@thread.v2/0".into()),
     };
     let jobs = vec![
         teams::Job::Start { settings: TeamsSettings::default() },

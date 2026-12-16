@@ -450,6 +450,9 @@ impl Worker {
             Job::MeetingCreate { ask, fields } => meetings::create(self, ask, fields, Instant::now()),
             Job::MeetingUpdate { id, before, after } => meetings::update(self, id, before, after, Instant::now()),
             Job::MeetingDelete { id } => meetings::delete(self, id, Instant::now()),
+            Job::Setting { chat, setting } => outbox::setting(self, chat, setting),
+            Job::Remove { chat, what } => outbox::remove(self, chat, what),
+            Job::Pinned { chat } => outbox::pinned(self, chat),
         }
     }
 

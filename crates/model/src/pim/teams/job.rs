@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ChatMessage, ChatRow, FileOutcome, Member, News, NotCreated, Op, Outgoing, Person, Picture, Presence, Status, TeamsMeeting, TeamsMeetingError,
-    TeamsMeetingFields, TeamsSettings,
+    ChatMessage, ChatRow, ChatSetting, FileOutcome, Member, News, NotCreated, Op, Outcome, Outgoing, Person, Picture, PinnedMessage, Presence,
+    Removal, Status, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, TeamsSettings,
 };
 
 /// A job for the Teams worker.
@@ -71,6 +71,16 @@ pub enum Job {
     MeetingUpdate { id: String, before: TeamsMeetingFields, after: TeamsMeetingFields },
     /// Delete the meeting `id`; answered by [`Event::MeetingDeleted`].
     MeetingDelete { id: String },
+    /// A setting of `chat` for the user that Teams keeps (read, unread, read up to, its name, hidden,
+    /// a message pinned): the last value wanted waits in the copy while Teams can't be asked, and
+    /// goes once; answered by [`Event::SettingDone`]. Those Teams doesn't keep are refused here.
+    Setting { chat: String, setting: ChatSetting },
+    /// Leave `chat` ([`Removal::Leave`]; the others are Talk's): now or not at all, never kept to
+    /// go later; answered by [`Event::RemovalDone`].
+    Remove { chat: String, what: Removal },
+    /// Read the pinned messages of `chat`, [`super::MAX_PINNED`] at most; answered by
+    /// [`Event::Pinned`].
+    Pinned { chat: String },
 }
 
 /// What the Teams worker reports.
@@ -213,5 +223,23 @@ pub enum Event {
     /// Whether Teams meetings are allowed: the permission given, or found missing.
     Meetings {
         allowed: bool,
+    },
+    /// How [`Job::Setting`] ended: done, refused (the screen goes back to Teams' own), `Gone` (the
+    /// chat is no longer there), or `Offline` (never: it waits instead).
+    SettingDone {
+        chat: String,
+        setting: ChatSetting,
+        outcome: Outcome,
+    },
+    /// How [`Job::Remove`] ended: `Offline` when nothing could be asked (nothing was done).
+    RemovalDone {
+        chat: String,
+        what: Removal,
+        outcome: Outcome,
+    },
+    /// The pinned messages of `chat`, newest first, [`super::MAX_PINNED`] at most.
+    Pinned {
+        chat: String,
+        messages: Vec<PinnedMessage>,
     },
 }

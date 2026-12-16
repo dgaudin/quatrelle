@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What Quatrelle does in Teams on the user's behalf (a message sent, edited or deleted, a reaction
-//! set or taken back, a chat marked read), what is going out as the window shows it, and the new
+//! What Quatrelle does in Teams on the user's behalf (a message sent, edited, deleted or brought
+//! back, a reaction set or taken back, a chat marked read), what is going out as the window shows it, and the new
 //! messages the worker reports for the engine to announce, with the caps on each.
 
 use serde::{Deserialize, Serialize};
@@ -74,6 +74,8 @@ pub enum Op {
     Delete { chat: String, local: String, message: String, created: i64 },
     /// Set (`on`) or take back the user's reaction `emoji` on the message `message` of `chat`.
     React { chat: String, local: String, message: String, created: i64, emoji: String, on: bool },
+    /// Bring back the user's own message `message` of `chat`, deleted (Teams' "Undo").
+    Undelete { chat: String, local: String, message: String, created: i64 },
     /// Mark `chat` read up to now.
     MarkRead { chat: String },
 }
@@ -112,6 +114,8 @@ pub enum OutKind {
     Delete { message: String, created: i64 },
     /// A reaction set (`on`) or taken back.
     React { message: String, created: i64, emoji: String, on: bool },
+    /// A message of the user's, deleted, brought back.
+    Undelete { message: String, created: i64 },
 }
 
 impl OutKind {
@@ -119,7 +123,9 @@ impl OutKind {
     pub fn message(&self) -> Option<&str> {
         match self {
             OutKind::Send => None,
-            OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } => Some(message),
+            OutKind::Edit { message, .. } | OutKind::Delete { message, .. } | OutKind::React { message, .. } | OutKind::Undelete { message, .. } => {
+                Some(message)
+            }
         }
     }
 }

@@ -305,6 +305,8 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         silent: flag(v.get("silent")),
         quoted: if system || deleted { None } else { quote_of(v) },
         replyable: !system && flag(v.get("isReplyable")),
+        // Talk's link to a message is built from the room's token, never taken from the server.
+        web_url: None,
     })
 }
 

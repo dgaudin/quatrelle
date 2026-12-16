@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The outbox's changes to messages already there: an edit, a deletion, a reaction set or taken
-//! back. Each is a record of the outbox as a send is: kept in the copy, in its chat's order with
+//! back, a deletion of the user's own message undone (brought back). Each is a record of the outbox as a send is: kept in the copy, in its chat's order with
 //! the sends, on the chat's send route ([`Route::Send`]), counted in the caps.
 //!
 //! * A change is taken when it can go: its chat in the copy and not left, an edit's HTML within
@@ -9,7 +9,8 @@
 //!   emoji ([`reactable`]), and under the caps once merged with what waits of its message: a
 //!   reaction taken back before it went cancels it (neither goes), the same reaction twice is
 //!   kept once, a later edit replaces one waiting, a deletion drops the edits and reactions
-//!   waiting and a second deletion isn't kept. Else it is answered "Not sent" (`seq` 0).
+//!   waiting and a second deletion isn't kept; a deletion and its undoing waiting cancel (neither
+//!   goes), and a second undoing isn't kept. Else it is answered "Not sent" (`seq` 0).
 //! * It is made when its turn comes, written "Sending" first. Graph's 204 is done, and only it:
 //!   the record goes, and the change is written in the copy at Graph's time and said (an edit's
 //!   words replace the old ones in the index, a deletion's leave it); the next read brings Graph's
@@ -24,7 +25,8 @@
 //!   the message deleted lets go of it ([`gone`]).
 //! * A reaction is never kept "Not sent": refused, unconfirmed or of a chat left, it leaves the
 //!   outbox and is said once (a `seq` 0 item), and Teams' own state stands.
-//! * A message a read shows deleted takes the changes to it still to make with it ([`gone`]).
+//! * A message a read shows deleted takes the changes to it still to make with it ([`gone`]),
+//!   bringing it back apart.
 //!
 //! What is hostile here: the engine's changes (their ids checked before anything is kept), Graph's
 //! answers, and the outbox read back. What it protects: the user's changes (made once their turn
@@ -43,6 +45,7 @@ pub(super) fn named(what: &OutKind) -> &'static str {
         OutKind::Edit { .. } => "an edit in",
         OutKind::Delete { .. } => "a deletion in",
         OutKind::React { .. } => "a reaction in",
+        OutKind::Undelete { .. } => "a message brought back in",
     }
 }
 
@@ -50,9 +53,10 @@ pub(super) fn named(what: &OutKind) -> &'static str {
 fn target(what: &OutKind) -> Option<(&str, i64)> {
     match what {
         OutKind::Send => None,
-        OutKind::Edit { message, created } | OutKind::Delete { message, created } | OutKind::React { message, created, .. } => {
-            Some((message, *created))
-        }
+        OutKind::Edit { message, created }
+        | OutKind::Delete { message, created }
+        | OutKind::React { message, created, .. }
+        | OutKind::Undelete { message, created } => Some((message, *created)),
     }
 }
 
@@ -136,8 +140,17 @@ fn merged(ops: &[OpRecord], new: &OpRecord) -> (Vec<u64>, bool) {
             }
         }
         OutKind::Edit { .. } => (seqs(|k| matches!(k, OutKind::Edit { .. })), true),
+        // Deleted, then brought back before either went (or the other way round): neither goes.
+        OutKind::Delete { .. } if !seqs(|k| matches!(k, OutKind::Undelete { .. })).is_empty() => {
+            (seqs(|k| matches!(k, OutKind::Undelete { .. })), false)
+        }
         OutKind::Delete { .. } if !seqs(|k| matches!(k, OutKind::Delete { .. })).is_empty() => (Vec::new(), false),
         OutKind::Delete { .. } => (seqs(|k| matches!(k, OutKind::Edit { .. } | OutKind::React { .. })), true),
+        OutKind::Undelete { .. } if !seqs(|k| matches!(k, OutKind::Delete { .. })).is_empty() => {
+            (seqs(|k| matches!(k, OutKind::Delete { .. })), false)
+        }
+        OutKind::Undelete { .. } if !seqs(|k| matches!(k, OutKind::Undelete { .. })).is_empty() => (Vec::new(), false),
+        OutKind::Undelete { .. } => (Vec::new(), true),
         OutKind::Send => (Vec::new(), true),
     }
 }
@@ -163,6 +176,7 @@ pub(super) fn make(w: &mut Worker, head: &Head, mut op: OpRecord, now: Instant) 
         OutKind::Delete { message, .. } => w.request(route, now, |c| c.soft_delete(&chat, message, Some(me.as_str()))),
         OutKind::React { message, emoji, on: true, .. } => w.request(route, now, |c| c.set_reaction(&chat, message, emoji)),
         OutKind::React { message, emoji, on: false, .. } => w.request(route, now, |c| c.unset_reaction(&chat, message, emoji)),
+        OutKind::Undelete { message, .. } => w.request(route, now, |c| c.undelete(&chat, message, &me)),
         // Sends are posted (`post`), never made here.
         OutKind::Send => return,
     };
@@ -237,7 +251,8 @@ fn done(w: &mut Worker, op: &OpRecord) {
 }
 
 /// `m` as the change `op` leaves it, made at `at` (Graph's time) by the user `me`: an edit's body,
-/// mentions and times; a deletion's time (the copy keeps nothing more of it); the user's reaction
+/// mentions and times; a deletion's time (the copy keeps nothing more of it), gone again when it
+/// is brought back; the user's reaction
 /// added or taken back (a kind no one has left goes).
 fn applied(mut m: ChatMessage, op: &OpRecord, at: i64, me: &str) -> ChatMessage {
     m.modified = at;
@@ -248,6 +263,8 @@ fn applied(mut m: ChatMessage, op: &OpRecord, at: i64, me: &str) -> ChatMessage 
             m.edited = Some(at);
         }
         OutKind::Delete { .. } => m.deleted = Some(at),
+        // Its words come back with the next read.
+        OutKind::Undelete { .. } => m.deleted = None,
         OutKind::React { emoji, on, .. } if !me.is_empty() => {
             let mine = |u: &String| u.eq_ignore_ascii_case(me);
             let kind = m.reactions.iter().position(|r| same_reaction(&r.emoji, emoji));
@@ -322,7 +339,8 @@ pub(super) fn opened(w: &Worker, ops: &mut Vec<OpRecord>) -> Vec<Outgoing> {
 }
 
 /// Messages of `chat` a read shows `deleted`: the changes to them still in the outbox, in any
-/// state but "Sending" (being made), go with them, and the chat's outbox is said when one did.
+/// state but "Sending" (being made), go with them (bringing one back apart: it is for a message
+/// deleted), and the chat's outbox is said when one did.
 pub(crate) fn gone(w: &mut Worker, chat: &str, deleted: &[&str]) {
     let Some(copy) = &w.copy else { return };
     if deleted.is_empty() || copy.op_count() == Some(0) {
@@ -330,7 +348,8 @@ pub(crate) fn gone(w: &mut Worker, chat: &str, deleted: &[&str]) {
     }
     let mut let_go = 0usize;
     for op in copy.ops() {
-        if op.chat != chat || op.state == OpState::Sending || !op.what.message().is_some_and(|m| deleted.contains(&m)) {
+        let undoing = matches!(op.what, OutKind::Undelete { .. });
+        if op.chat != chat || op.state == OpState::Sending || undoing || !op.what.message().is_some_and(|m| deleted.contains(&m)) {
             continue;
         }
         match copy.remove_op(op.seq) {

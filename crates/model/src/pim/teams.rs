@@ -391,7 +391,15 @@ pub struct ChatMessage {
     /// This message can be answered (Talk's `isReplyable`).
     #[serde(default)]
     pub replyable: bool,
+    /// Teams' own link to it (Graph's `webUrl`), kept only when it is a link to Teams
+    /// ([`crate::ical::is_teams_chat_link`]) of at most [`MAX_MESSAGE_LINK`] bytes; copied, never
+    /// opened by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_url: Option<String>,
 }
+
+/// The longest link to a message kept ([`ChatMessage::web_url`]), in bytes.
+pub const MAX_MESSAGE_LINK: usize = 2_048;
 
 impl ChatMessage {
     /// What a one-line summary of the message says: its words, or when it has none the names of
@@ -450,6 +458,10 @@ pub struct ChatRow {
     /// Its news is muted.
     #[serde(default)]
     pub muted: bool,
+    /// Its link (Teams): the one built for the chat, else Graph's when it is a link to Teams; what
+    /// "Copy link" and "Open in Teams" take for a row that isn't open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
 }
 
 /// Whether someone is there.

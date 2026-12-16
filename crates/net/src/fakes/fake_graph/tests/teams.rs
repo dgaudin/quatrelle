@@ -655,7 +655,7 @@ fn the_fake_refuses_without_the_scope() {
     t.missing_scope = Some("ChatMember.ReadWrite");
     let server = serve_teams(t);
     let base = format!("/chats/{}", enc(id));
-    let leave = || send_as_me(&server, "DELETE", &format!("{base}/members/{}", enc(&format!("{id}#{ME}"))), "");
+    let leave = || send_as_me(&server, "DELETE", &format!("{base}/members/{}", enc(&membership_id(id, ME))), "");
     let r = leave();
     assert_eq!((r.status, r.json()["error"]["code"].as_str()), (403, Some("Forbidden")));
     let members = get(&server, &format!("{base}/members")).json();
