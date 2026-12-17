@@ -7,7 +7,7 @@
 //! Kerberos params (it signs in on its organisation's page).
 
 use super::*;
-use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name, valid_realm};
+use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name, realm_of};
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![CommandSpec::new("account.findKdcs", "Find the domain controllers", "File › Accounts", find_kdcs).params(
@@ -81,12 +81,13 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
             let r = r.trim();
             // Empty: not set (the form sends it empty when no realm is given).
             if !r.is_empty() {
-                if !valid_realm(r) {
+                // Typed in any case: kept in capitals.
+                let Some(realm) = realm_of(r) else {
                     return Err(CmdError::Params(format!(
-                        "`kerberosRealm`: `{r}` isn't a realm (capitals, digits, `.` and `-`, no dot at either end)"
+                        "`kerberosRealm`: `{r}` isn't a realm (letters, digits, `.` and `-`, no dot at either end)"
                     )));
-                }
-                k.realm = r.to_string();
+                };
+                k.realm = realm;
             }
         }
         Some(_) => return Err(CmdError::Params("`kerberosRealm`: a string is expected".into())),

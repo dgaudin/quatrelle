@@ -147,3 +147,16 @@ fn find_kdcs_asks_the_user_first() {
         let _ = std::fs::remove_dir_all(r);
     }
 }
+
+/// A realm typed in lower case is the same realm: kept in capitals, as Windows takes it, never
+/// refused for its case.
+#[test]
+fn a_realm_typed_in_lower_case_is_kept_in_capitals() {
+    let store = temp("kerberos-realm-case");
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    let v = json!({"email": "ana@example.org", "ews": "mail.example.org", "username": "example\\ana", "password": "pw",
+        "logonSecurity": "kerberos", "kerberosRealm": " example.org ", "kerberosKdcs": ["kdc1.example.org"]});
+    let id = s.run("account.add", &v).unwrap()["account"].as_str().unwrap().to_string();
+    let k = s.account(&id).unwrap().config.kerberos.clone().expect("the settings are kept");
+    assert_eq!(k.realm, "EXAMPLE.ORG");
+}

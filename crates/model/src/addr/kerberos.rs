@@ -74,6 +74,13 @@ pub fn valid_realm(realm: &str) -> bool {
         && !realm.contains("..")
 }
 
+/// A realm as the user typed it, as it is kept: trimmed and in capitals (a realm is its domain in
+/// capitals, and Windows takes it in any case). `None` when it still isn't one.
+pub fn realm_of(typed: &str) -> Option<String> {
+    let up = typed.trim().to_ascii_uppercase();
+    valid_realm(&up).then_some(up)
+}
+
 /// One confirmed domain controller, as `host` or `host:port` (an IPv6 literal in brackets,
 /// `[2001:db8::1]:88`): the host in lower case and its port, 88 when none is named.
 /// `None` for anything else (`""`, a space, a port out of range…).
@@ -116,14 +123,12 @@ pub fn kdc_target(entry: &str) -> Option<(String, u16)> {
 }
 
 impl KerberosConfig {
-    /// What a file keeps: a realm that doesn't validate becomes empty, controllers that don't
+    /// What a file keeps: the realm in capitals, one that doesn't validate becomes empty, controllers that don't
     /// parse are dropped, the list is cut to [`MAX_KDCS`]; the security choice is kept. An
     /// incomplete setting (empty realm or no controller) makes `Negotiate` sign in as NTLM and
     /// `Kerberos` fail with [`KerberosProblem::Incomplete`].
     pub fn checked(mut self) -> Self {
-        if !valid_realm(&self.realm) {
-            self.realm = String::new();
-        }
+        self.realm = realm_of(&self.realm).unwrap_or_default();
         self.kdcs.retain(|k| kdc_target(k).is_some());
         self.kdcs.truncate(MAX_KDCS);
         self
@@ -250,5 +255,10 @@ mod tests {
         assert!(!valid_realm(".EXAMPLE.ORG"));
         assert!(!valid_realm("EXAMPLE..ORG"));
         assert!(!valid_realm(""));
+        assert_eq!(realm_of(" test.com "), Some("TEST.COM".to_string()));
+        assert_eq!(realm_of("Corp-1.Example.ORG"), Some("CORP-1.EXAMPLE.ORG".to_string()));
+        assert_eq!(realm_of("bad realm!"), None);
+        assert_eq!(realm_of("ex\u{e9}.org"), None);
+        assert_eq!(realm_of("  "), None);
     }
 }

@@ -5,7 +5,7 @@
 //! credential is sent to get them — and the words for each Kerberos problem a check can say.
 
 use super::*;
-use quatrelle_engine::model::addr::kerberos::{KDC_PORT, KerberosProblem, LogonSecurity, kdc_target, valid_realm};
+use quatrelle_engine::model::addr::kerberos::{KDC_PORT, KerberosProblem, LogonSecurity, kdc_target, realm_of};
 
 /// Whether a proposed controller looks off: outside the realm's own domain, or on a port other
 /// than 88. The proposal is shown in warning color when one does (a hostile DNS can name
@@ -59,7 +59,7 @@ impl KerberosForm {
 
     /// Whether the realm as typed is one.
     fn realm_ok(&self) -> bool {
-        self.realm.trim().is_empty() || valid_realm(self.realm.trim())
+        self.realm.trim().is_empty() || realm_of(&self.realm).is_some()
     }
 
     /// The section, in an account form. `email`/`username` are what `account.findKdcs` asks
@@ -87,7 +87,11 @@ impl KerberosForm {
         );
         ui.add_space(4.0);
         ui.label(RichText::new(tl!("Kerberos realm")).color(t.dim).small());
-        ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut self.realm).hint_text("EXAMPLE.ORG").char_limit(253));
+        let typed = ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut self.realm).hint_text("EXAMPLE.ORG").char_limit(253));
+        // A realm is in capitals: what is typed shows so at once (same length, the cursor stays).
+        if typed.changed() {
+            self.realm.make_ascii_uppercase();
+        }
         if !self.realm_ok() {
             ui.label(RichText::new(tl!("A realm is capitals, digits, dots and hyphens, no dot at either end.")).color(t.warn).small());
         }
