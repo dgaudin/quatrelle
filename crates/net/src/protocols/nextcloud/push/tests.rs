@@ -119,6 +119,14 @@ fn push_endpoints_on_another_host_or_port_are_refused() {
     assert_eq!(offer(WS, "https://evil.example/nc/apps/notify_push/pre_auth"), refused);
 }
 
+/// An empty port after the colon is the scheme's own, as in any URL: the account's server still.
+#[test]
+fn push_endpoints_with_an_empty_port_are_on_the_default_one() {
+    let at = offer("wss://cloud.example:/push/ws", "https://cloud.example:/nc/apps/notify_push/pre_auth");
+    assert!(matches!(at, PushOffer::Offered(_)), "{at:?}");
+    assert_eq!(offer("wss://evil.example:/push/ws", PRE_AUTH), PushOffer::Refused(PushRefused::OtherServer));
+}
+
 #[test]
 fn push_endpoints_malformed_are_refused() {
     let unreadable = PushOffer::Refused(PushRefused::Unreadable);

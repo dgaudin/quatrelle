@@ -12,12 +12,13 @@ use quatrelle_net::nextcloud::{PushOffer, PushSignal, push_endpoints_of, push_fr
 /// The account's server.
 const BASE: &str = "https://cloud.example";
 
-/// Whether `url` is of `scheme` on the account's host, its port the default one or said.
+/// Whether `url` is of `scheme` on the account's host, its port the default one: unwritten, said,
+/// or left empty after its colon (an empty port is the scheme's own, as in any URL).
 fn on_the_account_server(url: &str, scheme: &str) -> bool {
     let lower = url.to_ascii_lowercase();
     let Some(rest) = lower.strip_prefix(scheme) else { return false };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    authority == "cloud.example" || authority == "cloud.example:443"
+    matches!(authority, "cloud.example" | "cloud.example:" | "cloud.example:443")
 }
 
 fuzz_target!(|data: &[u8]| {
