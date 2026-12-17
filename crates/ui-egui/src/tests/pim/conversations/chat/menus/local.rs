@@ -170,3 +170,41 @@ fn the_local_section_and_the_note_render() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Found in the final review (M2): a Teams message's reminder, set here, comes due in the
+/// Reminders window: Open Item goes to Conversations and to its message there, by the commands
+/// Teams' list and search use (Talk's never asked); unnamed, its conversation is called Teams.
+#[test]
+fn a_teams_reminder_opens_its_message() {
+    use quatrelle_engine::model::pim::teams::{self as model, LocalChat, SetReminder};
+    let (mut a, dir, jobs, ctx) = teams_room("teams-local-reminder");
+    let now = crate::Services::clock(&*a.services).0;
+    let due = SetReminder { room: OTHER.into(), message: "m9".into(), at: now - 60 };
+    let chats = vec![LocalChat { chat: OTHER.into(), reminders: vec![due], ..LocalChat::default() }];
+    a.session.teams_apply(model::Event::LocalSettings { chats, answered: false });
+    a.session.module = quatrelle_engine::Module::Mail;
+    let drawn = super::super::settled_at(&ctx, &mut a, (SIZE.0, SIZE.1));
+    assert!(drawn.iter().any(|(t, _)| t.starts_with("Reminder: message in Budget talk")), "its line in {drawn:?}");
+    let at = settled_text_at(&ctx, &mut a, "Open Item", size()).expect("Open Item drawn");
+    jobs.borrow_mut().clear();
+    click(&ctx, &mut a, at);
+    assert_eq!(a.session.module, quatrelle_engine::Module::Conversations);
+    assert_eq!(a.session.teams.open.as_deref(), Some(OTHER));
+    let found: Vec<(String, String)> = jobs
+        .borrow()
+        .iter()
+        .filter_map(|j| match j {
+            Job::Teams { job: model::Job::Find { chat, message } } => Some((chat.clone(), message.clone())),
+            Job::Talk { .. } => panic!("Talk asked: {j:?}"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found, [(OTHER.to_string(), "m9".to_string())]);
+    // Unnamed: called Teams, never Talk.
+    let mut r = a.session.due_reminders(now).into_iter().find(|r| r.chat.is_some()).expect("due");
+    if let Some(c) = r.chat.as_mut() {
+        c.conversation.clear();
+    }
+    assert_eq!(crate::panes::reminders::headline(&r), "Reminder: message in Teams");
+    let _ = std::fs::remove_dir_all(dir);
+}

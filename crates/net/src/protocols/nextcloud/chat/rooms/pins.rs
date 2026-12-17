@@ -292,9 +292,10 @@ impl Worker {
     }
 
     /// Whether setting `s` can't be sent any more: a reminder past a year from now (as a record
-    /// of the copy may say).
+    /// of the copy may say), or whose time has passed while it waited to be sent (the server would
+    /// ring it at once). One taken off (at 0) still goes.
     pub(in super::super) fn too_far(&self, s: &ChatSetting) -> bool {
-        matches!(s, ChatSetting::Remind { at, .. } if *at > self.d.clock.unix().saturating_add(MAX_AHEAD))
+        matches!(s, ChatSetting::Remind { at, .. } if *at > 0 && check_ahead(*at, self.d.clock.unix()).is_err())
     }
 
     /// What a setting that went through changes beside: a reminder is kept set here (or taken

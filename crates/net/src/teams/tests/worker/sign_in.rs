@@ -332,7 +332,7 @@ fn a_busy_graph_is_never_sat_out_in_the_loop() {
     assert_eq!(hits(&server, "me"), 1);
     // Nothing said but the outbox's count and the settings kept on this computer (none), from the
     // copy opened.
-    let opened = [model::Event::Unsent { count: 0 }, model::Event::LocalSettings { chats: Vec::new() }];
+    let opened = [model::Event::Unsent { count: 0 }, model::Event::LocalSettings { chats: Vec::new(), answered: false }];
     assert!(teams_of(&seen).iter().all(|e| opened.contains(e)), "{:?}", teams_of(&seen));
     server.data.lock().unwrap().teams.as_mut().unwrap().throttle_every = None;
     w.turn(t0 + Duration::from_secs(11));

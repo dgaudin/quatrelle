@@ -245,11 +245,12 @@ impl Worker {
             if !self.pending.waits(&token, &s) {
                 continue;
             }
-            // A reminder past a year from now (a record of the copy) is never sent.
+            // A reminder past a year from now (a record of the copy), or whose time has passed
+            // while it waited, is never sent.
             if self.too_far(&s) {
                 self.pending.done(&token, &s);
                 self.save_pending();
-                log::info!("{}: talk: a reminder past a year was dropped", self.account);
+                log::info!("{}: talk: a reminder out of its time was dropped", self.account);
                 self.setting_done(&token, s, Outcome::Refused { code: 0 });
                 continue;
             }

@@ -16,12 +16,15 @@
 //!
 //! What is hostile here: the commands' params (an id, a level, a time after now and at most a
 //! year ahead), and what the worker read back of a file on disk: bounded again as it comes in
-//! (ids, [`MAX_LOCAL_CHATS`] chats, [`MAX_LOCAL_REMINDERS`] reminders, each a chat's own), and a
-//! refusal's why said only when it is one of [`TEAMS_LOCAL_REFUSALS`].
+//! (ids, [`MAX_LOCAL_CHATS`] chats, [`MAX_LOCAL_REMINDERS`] reminders, each a chat's own, on a
+//! message whose id can go in its key and not past its time in the Reminders window), and a
+//! refusal's why said only when it is one of [`TEAMS_LOCAL_REFUSALS`]. Only the settings said as
+//! a change's answer take a change off the wait: those said unasked (the file opened,
+//! conversations forgotten) answer none.
 
 use quatrelle_model::pim::teams::{
     ChatSetting, LOCAL_NOT_KEPT, LOCAL_NOT_OPEN, LOCAL_TOO_MANY_CHATS, LOCAL_TOO_MANY_REMINDERS, LOCAL_UNWRITTEN, LocalChat, MAX_LOCAL_CHATS,
-    MAX_LOCAL_REMINDERS, MAX_PENDING, NotifyLevel, SetReminder, check_ahead,
+    MAX_LOCAL_REMINDERS, MAX_PENDING, NotifyLevel, SetReminder, chat_reminder_kept, check_ahead, reminder_message_ok,
 };
 
 use super::settings::sender_shown;
@@ -110,13 +113,17 @@ impl TeamsState {
         }
     }
 
-    /// What is shown made again: the worker's word with the changes waiting over it; the rows'
+    /// What is shown made again: the worker's word with the changes waiting over it, less the
+    /// reminders past their time in the Reminders window (the worker drops them too); the rows'
     /// flags with it, the list in order again when a favourite changed.
     fn local_shown(&mut self, now: i64) {
         let mut shown = self.local_kept.said.clone();
         for (chat, s) in &self.local_kept.waiting {
             let c = shown.entry(chat.clone()).or_insert_with(|| LocalChat { chat: chat.clone(), ..LocalChat::default() });
             apply_to(c, s);
+        }
+        for c in shown.values_mut() {
+            c.reminders.retain(|r| chat_reminder_kept(r.at, now));
         }
         shown.retain(|_, c| !c.is_plain());
         self.local = shown;
@@ -165,11 +172,16 @@ impl Session {
                 if !id_usable(message) {
                     return Err(CmdError::Params(format!("`message` (an id, at most {MAX_ID} bytes) is required")));
                 }
+                // Its key (`teams|<chat>|<message>|<time>`) is taken apart at its `|` from the end.
+                if !reminder_message_ok(message) {
+                    return Err(CmdError::Params("a reminder can't be set on that message".into()));
+                }
                 let known = self.teams.local_reminded(chat, message);
                 if *at == 0 && !known {
                     return Err(CmdError::Disabled("no reminder on that message is known".into()));
                 }
-                let set: usize = self.teams.local.values().map(|c| c.reminders.len()).sum();
+                // Those past their time in the Reminders window take no place.
+                let set: usize = self.teams.local.values().map(|c| c.reminders.iter().filter(|r| chat_reminder_kept(r.at, now)).count()).sum();
                 if *at != 0 && !known && set >= MAX_LOCAL_REMINDERS {
                     return Err(CmdError::Disabled("too many reminders are set: take some off first".into()));
                 }
@@ -219,8 +231,9 @@ impl Session {
 
     /// [`teams::Event::LocalSettings`]: the worker's word, bounded again (an id usable, at most
     /// [`MAX_LOCAL_CHATS`] chats and [`MAX_LOCAL_REMINDERS`] reminders, each a chat's own with a
-    /// time); the oldest change waiting answered.
-    pub(super) fn teams_local_settings(&mut self, chats: Vec<LocalChat>) {
+    /// time not past its time in the Reminders window, on a message whose id can go in its key);
+    /// when `answered`, the oldest change waiting answered (said unasked, none is).
+    pub(super) fn teams_local_settings(&mut self, chats: Vec<LocalChat>, answered: bool) {
         let now = self.clock.now;
         let mut said: HashMap<String, LocalChat> = HashMap::new();
         let mut reminders = 0usize;
@@ -232,7 +245,8 @@ impl Session {
                 continue;
             }
             let chat = c.chat.clone();
-            c.reminders.retain(|r| r.room == chat && id_usable(&r.message) && r.at > 0);
+            c.reminders
+                .retain(|r| r.room == chat && id_usable(&r.message) && reminder_message_ok(&r.message) && r.at > 0 && chat_reminder_kept(r.at, now));
             c.reminders.truncate(MAX_LOCAL_REMINDERS.saturating_sub(reminders));
             reminders = reminders.saturating_add(c.reminders.len());
             c.muted_until = c.muted_until.max(0);
@@ -242,7 +256,9 @@ impl Session {
         }
         let kept = &mut self.teams.local_kept;
         kept.said = said;
-        kept.waiting.pop_front();
+        if answered {
+            kept.waiting.pop_front();
+        }
         self.teams.local_shown(now);
     }
 

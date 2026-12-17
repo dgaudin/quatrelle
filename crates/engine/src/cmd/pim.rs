@@ -196,7 +196,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(json!({ "key": key, "until": until }))
         })
-        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts} (a conversation's message's: Talk's, a new reminder set on its server, due until the server took it; Teams', its new time kept on this computer at once)"#),
+        .params(r#"{"key": string, "minutes"?: 1…40320 | "beforeStart"?: minutes before the event starts} (a conversation's message's: Talk's, a new reminder set on its server, due until the server took it; Teams', its new time kept on this computer at once)"#)
+        // A conversation's sets a new reminder, as `talk.remind` and `teams.remind` do: asked.
+        .asks_when(|_, v| p::str(v, "key").is_some_and(crate::session::pim::is_chat_key)),
         CommandSpec::new("event.update", "Edit event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let (account, current, calendar) = s

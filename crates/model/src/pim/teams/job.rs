@@ -255,9 +255,13 @@ pub enum Event {
         messages: Vec<PinnedMessage>,
     },
     /// Every conversation's settings kept on this computer (the plain ones left out): once the
-    /// copy is open, and after each change.
+    /// copy is open, after each change, and after conversations are forgotten.
     LocalSettings {
         chats: Vec<LocalChat>,
+        /// The answer to a [`Job::Local`] (one for each, in order); `false`: said unasked (the
+        /// file opened, conversations forgotten), answering none.
+        #[serde(default)]
+        answered: bool,
     },
     /// A [`Job::Local`] refused, with why, in English (nothing was changed).
     LocalRefused {

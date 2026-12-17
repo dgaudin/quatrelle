@@ -162,6 +162,17 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         talk::Job::SendPrivately { account, local, .. } => {
             Some(talk::Event::PrivateDone { account: account.clone(), local: local.clone(), room: None, outcome: Outcome::Offline })
         }
+        // The room shown changed waits for its answer (and no other change is let through
+        // meanwhile): refused here, so it's put back and can be changed again once Talk runs.
+        talk::Job::Setting { account, room, setting } => Some(talk::Event::SettingDone {
+            account: account.clone(),
+            room: room.clone(),
+            setting: setting.clone(),
+            outcome: Outcome::Refused { code: 0 },
+        }),
+        talk::Job::Remove { account, room, what } => {
+            Some(talk::Event::RemovalDone { account: account.clone(), room: room.clone(), what: *what, outcome: Outcome::Refused { code: 0 } })
+        }
         _ => None,
     }
 }

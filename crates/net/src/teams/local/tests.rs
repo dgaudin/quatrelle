@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use quatrelle_model::pim::teams::{Chat, ChatKind, Job, NotifyLevel, TEAMS_ACCOUNT};
+use quatrelle_model::pim::teams::{CHAT_REMINDER_KEPT, Chat, ChatKind, Job, NotifyLevel, TEAMS_ACCOUNT};
 
 use super::*;
 use crate::oauth::Tokens;
@@ -328,7 +328,7 @@ fn worker(store: &Store) -> (Worker, Said) {
 
 /// The settings the worker said last.
 fn last_said(said: &Said) -> Option<Vec<LocalChat>> {
-    said.lock().unwrap().iter().rev().find_map(|e| if let Event::LocalSettings { chats } = e { Some(chats.clone()) } else { None })
+    said.lock().unwrap().iter().rev().find_map(|e| if let Event::LocalSettings { chats, .. } = e { Some(chats.clone()) } else { None })
 }
 
 fn refusals(said: &Said) -> Vec<(String, String)> {
@@ -445,4 +445,117 @@ fn a_file_that_cant_be_opened_is_said_empty() {
     assert_eq!(last_said(&said), Some(Vec::new()));
     w.job(Job::Local { chat: CHAT.into(), setting: ChatSetting::Favorite(true) });
     assert_eq!(refusals(&said), [(CHAT.to_string(), LOCAL_NOT_OPEN.to_string())]);
+}
+
+/// What the worker said of the settings, in turn: whether each answered a change.
+fn answers(said: &Said) -> Vec<bool> {
+    said.lock().unwrap().iter().filter_map(|e| if let Event::LocalSettings { answered, .. } = e { Some(*answered) } else { None }).collect()
+}
+
+/// Found in the final review (B1): the settings said unasked (the file opened, conversations
+/// forgotten) are marked so, and each change has one answer, even one that opened the file
+/// first: the engine takes a change off its wait only on its answer.
+#[test]
+fn only_a_change_s_answer_is_marked_answered() {
+    let s = Store::memory();
+    let account = account_of(&me());
+    s.write_account_files(&account, &[identity_of(&me()), record(&favourite(GONE_CHAT))]).unwrap();
+    let (mut w, said) = worker(&s);
+    w.job(Job::Local { chat: CHAT.into(), setting: ChatSetting::Favorite(true) });
+    w.job(Job::Local { chat: CHAT.into(), setting: ChatSetting::Name("x".into()) });
+    forget(&mut w, &[chat_hash(CHAT)].into_iter().collect());
+    assert_eq!(answers(&said), [false, true, false], "opened, the change's answer, a chat forgotten");
+    assert_eq!(refusals(&said).len(), 1, "the refusal is the other change's answer");
+}
+
+fn reminder(chat: &str, message: &str, at: i64) -> SetReminder {
+    SetReminder { room: chat.into(), message: message.into(), at }
+}
+
+/// Found in the final review (B2): a reminder past the time the window lists it (30 days, its
+/// answer a day longer) is kept nowhere: passed over as the file is read, and taking none of the
+/// 500 places when a change is made, which drops those of its chat.
+#[test]
+fn a_reminder_past_its_time_in_the_window_is_dropped() {
+    let s = Store::memory();
+    let old = NOW - CHAT_REMINDER_KEPT - 2 * 86_400;
+    let recent = NOW - CHAT_REMINDER_KEPT + 86_400;
+    let c =
+        LocalChat { chat: CHAT.into(), reminders: vec![reminder(CHAT, "m-old", old), reminder(CHAT, "m-recent", recent)], ..LocalChat::default() };
+    s.write_account_files(&account_of(&me()), &[identity_of(&me()), record(&c)]).unwrap();
+    let read = Local::open_at(&s, &me(), NOW).unwrap().all();
+    assert_eq!(read[0].reminders, [reminder(CHAT, "m-recent", recent)], "the old one passed over");
+
+    let mut local = Local::open_at(&Store::memory(), &me(), NOW).unwrap();
+    for i in 0..MAX_LOCAL_REMINDERS {
+        local.set_at(CHAT, &ChatSetting::Remind { message: format!("m-{i}"), at: NOW + 60 }, NOW).unwrap();
+    }
+    let one_more = |at: i64| ChatSetting::Remind { message: "m-more".into(), at };
+    assert_eq!(local.set_at(OTHER, &one_more(NOW + 120), NOW), Err(LocalLimit::TooManyReminders));
+    // All 500 past by then: they take no place, and go with their chat's next change.
+    let later = NOW + 60 + CHAT_REMINDER_KEPT + 2 * 86_400;
+    assert_eq!(local.set_at(OTHER, &one_more(later + 60), later), Ok(()));
+    assert_eq!(local.set_at(CHAT, &ChatSetting::Favorite(true), later), Ok(()));
+    let chat = local.all().into_iter().find(|c| c.chat == CHAT).unwrap();
+    assert!(chat.favorite && chat.reminders.is_empty(), "{} reminders left", chat.reminders.len());
+}
+
+/// Found in the final review (B3): the copy's chats that can't be listed (a passing read error)
+/// aren't taken for none: the settings of a chat in the copy but no longer listed (one left)
+/// stay, nothing forgotten.
+#[test]
+fn a_copy_that_cant_be_listed_forgets_nothing() {
+    let s = Store::failing();
+    let (mut w, said) = worker(&s);
+    w.job(Job::Local { chat: OTHER.into(), setting: ChatSetting::Favorite(true) });
+    let before = said.lock().unwrap().len();
+    s.fail(Some("Teams/chats"), None);
+    forget(&mut w, &HashSet::new());
+    s.fail(None, None);
+    assert_eq!(ids(&Local::open(&s, &me()).unwrap()), [OTHER], "kept");
+    assert_eq!(said.lock().unwrap().len(), before, "nothing said: nothing forgotten");
+}
+
+/// Found in the final review (B4): a copy that can't be deleted (a file held) doesn't keep the
+/// settings kept here from going with it, as the user asked: the rest is deleted, then the error
+/// said.
+#[test]
+fn a_copy_that_cant_be_deleted_still_takes_the_settings_with_it() {
+    let s = Store::failing();
+    let (copy, _) = Copy::open(s.clone(), &me()).unwrap();
+    copy.put_chat(&ChatRecord::new(chat(CHAT, false))).unwrap();
+    drop(copy);
+    Local::open_at(&s, &me(), NOW).unwrap().set(CHAT, &ChatSetting::Favorite(true)).unwrap();
+    s.fail(None, Some("memory/Teams"));
+    assert!(Copy::delete_in(&s).is_err(), "said");
+    s.fail(None, None);
+    assert!(Local::open_at(&s, &me(), NOW).unwrap().all().is_empty(), "the settings went all the same");
+}
+
+/// Found in the final review (B6): a reminder's key (`teams|<chat>|<message>|<time>`) is taken
+/// apart at its `|` from the end: a message's id holding one is refused here, and passed over
+/// when read back.
+#[test]
+fn a_reminder_on_a_message_id_with_a_bar_is_refused() {
+    let s = Store::memory();
+    let mut local = Local::open_at(&s, &me(), NOW).unwrap();
+    let odd = ChatSetting::Remind { message: "a|b".into(), at: NOW + 60 };
+    assert_eq!(local.set_at(CHAT, &odd, NOW), Err(LocalLimit::NotLocal));
+    let c = LocalChat { reminders: vec![reminder(CHAT, "a|b", NOW + 60), reminder(CHAT, "m-1", NOW + 60)], ..favourite(CHAT) };
+    s.write_account_files(&account_of(&me()), &[identity_of(&me()), record(&c)]).unwrap();
+    let read = Local::open_at(&s, &me(), NOW).unwrap().all();
+    assert_eq!(read[0].reminders, [reminder(CHAT, "m-1", NOW + 60)], "passed over");
+}
+
+/// Found in the final review (V3): the file's names are listed up to a bound, not every one
+/// before it: in a hostile file with more names than [`MAX_DIR_ENTRIES`] sorting before the
+/// records, the listing stops among them and no record is reached.
+#[test]
+fn the_names_are_listed_up_to_a_bound() {
+    let account = account_of(&me());
+    let mut files = vec![identity_of(&me())];
+    files.extend((0..MAX_DIR_ENTRIES).map(|i| (format!("chats/0-{i:05}.txt"), Vec::new())));
+    files.push(record(&favourite(CHAT)));
+    let s = Store::memory_from(files.into_iter().map(|(k, v)| (format!("{account}/{k}"), v)).collect());
+    assert!(Local::open_at(&s, &me(), NOW).unwrap().all().is_empty(), "listed no further than the bound");
 }

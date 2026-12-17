@@ -356,6 +356,32 @@ fn a_reminder_past_a_year_is_never_sent() {
     assert!(h.w.pending.is_empty());
 }
 
+/// Found in the final review (B5): a reminder kept to send (set offline) whose time has passed
+/// by the time it can go is dropped, refused, never sent: the server would ring it at once, or
+/// keep a reminder for a time gone. One taken off (at 0) still goes.
+#[test]
+fn a_reminder_whose_time_passed_while_kept_is_never_sent() {
+    let (store, server) = (Store::memory(), serving(vec![room("abc123", 1..=3)]));
+    let base = server.base.clone();
+    let (copy, _) = Copy::open(store.clone(), &Identity { base: base.clone(), user: "ana".into() }).unwrap();
+    let clock = Moved::new();
+    let now = clock.unix();
+    let past = ChatSetting::Remind { message: "2".into(), at: now - 60 };
+    let off = ChatSetting::Remind { message: "3".into(), at: 0 };
+    let record = |s: &ChatSetting| (format!("abc123/{}", s.key()), json!({"room": "abc123", "setting": serde_json::to_value(s).unwrap()}));
+    let records: serde_json::Map<String, serde_json::Value> = [record(&past), record(&off)].into_iter().collect();
+    copy.write(&[("pending-settings.json".into(), serde_json::to_vec(&records).unwrap())]).unwrap();
+    drop(copy);
+    let connect = connecting(&server);
+    let mut h = harness_with(store, Some(server), connect, clock, &base, "ana");
+    h.settle();
+    let done = settings_done(&h.take());
+    assert!(done.contains(&(past, Outcome::Refused { code: 0 })), "{done:?}");
+    assert_eq!(done.len(), 2, "{done:?}");
+    assert!(h.server().data.lock().unwrap().chat.rooms[0].reminders.iter().all(|(id, _)| *id != 2), "never sent");
+    assert!(h.w.pending.is_empty());
+}
+
 #[test]
 fn a_reminder_notice_is_read_with_or_without_its_message() {
     let note = |object: &str| {

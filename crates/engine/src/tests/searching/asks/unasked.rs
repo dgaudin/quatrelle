@@ -307,7 +307,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "taskList.create",
             "taskList.rename",
             "reminders.dismiss",
-            "reminders.snooze",
         ],
     ),
     (

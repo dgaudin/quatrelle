@@ -137,7 +137,7 @@ fn the_settings_kept_here_follow_the_whole_list() {
     assert!(r.row(OTHER).left);
     let held: Vec<String> = r.w.local.file.as_ref().unwrap().all().into_iter().map(|c| c.chat).collect();
     assert_eq!(held, [CHAT, OTHER]);
-    let said = r.events().into_iter().skip(from).find_map(|e| if let model::Event::LocalSettings { chats } = e { Some(chats) } else { None });
+    let said = r.events().into_iter().skip(from).find_map(|e| if let model::Event::LocalSettings { chats, .. } = e { Some(chats) } else { None });
     let said: Vec<String> = said.expect("said once forgotten").into_iter().map(|c| c.chat).collect();
     assert_eq!(said, [CHAT, OTHER]);
 }

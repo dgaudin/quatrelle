@@ -117,8 +117,14 @@ impl Store {
 
     /// The names of the files directly in a folder of an account (its place, `""` for its own).
     pub fn account_files(&self, account: &str, folder: &str) -> Result<Vec<String>> {
+        self.account_files_at_most(account, folder, usize::MAX)
+    }
+
+    /// [`Store::account_files`], `max` names at most: the listing stops there (a hostile file's
+    /// folder of a million names isn't read whole first). In a data file, the first in order.
+    pub fn account_files_at_most(&self, account: &str, folder: &str, max: usize) -> Result<Vec<String>> {
         let dir = if folder.is_empty() { self.account_dir(account) } else { self.inner(account, folder)? };
-        let listed = self.files.try_list(&dir).map_err(io_err(&dir))?;
+        let listed = self.files.try_list_at_most(&dir, max).map_err(io_err(&dir))?;
         Ok(listed.into_iter().map(|(name, _)| name).collect())
     }
 

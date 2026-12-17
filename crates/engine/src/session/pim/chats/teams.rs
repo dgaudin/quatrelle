@@ -601,7 +601,7 @@ impl Session {
             teams::Event::SettingDone { chat, setting, outcome } => self.teams_setting_done(&chat, &setting, outcome),
             teams::Event::RemovalDone { chat, what, outcome } => self.teams_removal_done(&chat, what, outcome),
             teams::Event::Pinned { chat, messages } => self.teams_pinned(chat, messages),
-            teams::Event::LocalSettings { chats } => self.teams_local_settings(chats),
+            teams::Event::LocalSettings { chats, answered } => self.teams_local_settings(chats, answered),
             teams::Event::LocalRefused { chat, why } => self.teams_local_refused(&chat, &why),
         }
     }

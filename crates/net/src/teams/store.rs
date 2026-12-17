@@ -417,15 +417,16 @@ impl Copy {
     }
 
     /// The hashes ([`chat_hash`]) of the chats the copy keeps, by their records' names alone
-    /// (one damaged among them too), [`quatrelle_model::pim::teams::MAX_CHATS`] at most.
-    pub(crate) fn hashes(&self) -> std::collections::HashSet<String> {
-        let names = self.store.account_files(TEAMS_ACCOUNT, "chats").unwrap_or_default();
-        names
+    /// (one damaged among them too), [`quatrelle_model::pim::teams::MAX_CHATS`] at most. An error
+    /// when they can't be listed: never taken for none.
+    pub(crate) fn hashes(&self) -> Result<std::collections::HashSet<String>> {
+        let names = self.store.account_files(TEAMS_ACCOUNT, "chats")?;
+        Ok(names
             .iter()
             .filter_map(|n| n.strip_suffix(".json").filter(|h| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))))
             .take(quatrelle_model::pim::teams::MAX_CHATS)
             .map(str::to_string)
-            .collect()
+            .collect())
     }
 
     /// The chats in the copy whose hash ([`chat_hash`]) isn't among `listed`: those the server's
@@ -459,7 +460,8 @@ impl Copy {
     /// read): the data file, then every copy of it the store set aside as damaged, whichever
     /// name the file had then, and the settings kept on this computer for whose it was
     /// (`local.rs`): every identity's when its `identity.json` is damaged. A copy set aside for
-    /// the user (`.old`) stays.
+    /// the user (`.old`) stays. Each is tried even when one before failed (the user asked for all
+    /// of it gone); the first failure is said once all were.
     pub(crate) fn delete_in(store: &Store) -> Result<()> {
         // `None`: no copy said whose it is; `Some(None)`: its `identity.json` is damaged.
         let whose = match store.account_file_within(TEAMS_ACCOUNT, "identity.json", MAX_IDENTITY) {
@@ -468,8 +470,8 @@ impl Copy {
             Err(_) => Some(None),
         };
         let beside = store.data_file(TEAMS_ACCOUNT).map(|f| f.with_extension(format!("{DATA_FILE_EXTENSION}.damaged")));
-        store.delete_account(TEAMS_ACCOUNT)?;
-        let mut failed = match whose {
+        let mut failed = store.delete_account(TEAMS_ACCOUNT).err();
+        let local = match whose {
             Some(Some(who)) => super::local::Local::delete(store, &who).err(),
             Some(None) => {
                 log::warn!("teams: whose copy it was can't be read: every setting kept on this computer goes with it");
@@ -477,9 +479,12 @@ impl Copy {
             }
             None => None,
         };
+        failed = failed.or(local);
         for d in beside.into_iter().chain(damaged_copies(store, TEAMS_ACCOUNT)) {
             match std::fs::remove_file(&d) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => failed = Some(StoreError::Io { path: d.display().to_string(), source: e }),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    failed.get_or_insert(StoreError::Io { path: d.display().to_string(), source: e });
+                }
                 _ => {}
             }
         }

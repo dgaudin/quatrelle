@@ -219,6 +219,23 @@ pub fn should_announce(a: &Announce) -> bool {
     }
 }
 
+/// How long a conversation's message reminder stays in the Reminders window after its time,
+/// unanswered.
+pub const CHAT_REMINDER_KEPT: i64 = 30 * 86_400;
+
+/// Whether a conversation's reminder due at `at` may still matter at `now`: listed for
+/// [`CHAT_REMINDER_KEPT`], its answer kept a day longer. One older is kept nowhere (it would take
+/// a place among the reminders kept, never to be seen).
+pub fn chat_reminder_kept(at: i64, now: i64) -> bool {
+    at >= now.saturating_sub(CHAT_REMINDER_KEPT).saturating_sub(86_400)
+}
+
+/// Whether a message's id can go in a reminder's key (`teams|<chat>|<message>|<time>`), taken
+/// apart at its `|` from the end: the message's id can hold none (the chat's, before it, can).
+pub fn reminder_message_ok(id: &str) -> bool {
+    !id.contains('|')
+}
+
 /// A reminder set from here, kept to be taken off.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetReminder {

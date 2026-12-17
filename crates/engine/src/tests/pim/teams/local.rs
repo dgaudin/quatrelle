@@ -52,7 +52,7 @@ fn announced(s: &mut Session, news: Vec<News>) -> Vec<String> {
 
 /// The settings kept on this computer as the worker says them, after a change or at start.
 fn worker_says(s: &mut Session, chats: Vec<LocalChat>) {
-    s.apply(teams_event(teams::Event::LocalSettings { chats }));
+    s.apply(teams_event(teams::Event::LocalSettings { chats, answered: true }));
 }
 
 /// The local settings the jobs taken hand to the worker.
@@ -351,4 +351,73 @@ fn the_note_on_local_settings_is_read_once_and_kept() {
     assert!(s.prefs.teams_local_noted);
     let back: crate::Prefs = serde_json::from_str(&serde_json::to_string(&s.prefs).unwrap()).unwrap();
     assert!(back.teams_local_noted, "kept with the preferences");
+}
+
+/// Found in the final review (M1): snoozing a conversation's reminder sets a new one (on Talk's
+/// server, or kept here for Teams'), as `talk.remind` and `teams.remind` do, which ask: so does
+/// the snooze, for an agent. A calendar's snooze runs as it did.
+#[test]
+fn snoozing_a_conversation_s_reminder_asks_an_agent() {
+    let s = local_session();
+    let registry = s.registry();
+    let spec = registry.get("reminders.snooze").expect("the command");
+    let asks = |key: &str| spec.asks.is_some_and(|f| f(&s, &json!({"key": key, "minutes": 5})));
+    assert!(asks(&chat_reminder_key(ChatService::Teams, CHAT, "m1", T - 60)), "a Teams message's");
+    let row = quatrelle_model::pim::talk::row_id("sample", "r1");
+    assert!(asks(&chat_reminder_key(ChatService::Talk, &row, "17", T - 60)), "a Talk message's");
+    assert!(!asks(&format!("sample|ev-1|{T}")), "a calendar's runs unasked");
+    assert!(!spec.asks.is_some_and(|f| f(&s, &json!({"minutes": 5}))), "no key: refused, nothing to ask");
+}
+
+/// Found in the final review (B1): the worker also says the settings unasked (its file opened,
+/// conversations forgotten): that word answers no change, and the changes still waiting stay
+/// shown until their own answers come, in order.
+#[test]
+fn settings_said_unasked_answer_no_change() {
+    let mut s = local_session();
+    s.run("teams.setFavorite", &json!({"chat": OTHER, "on": true})).unwrap();
+    s.run("teams.setArchived", &json!({"chat": THIRD, "on": true})).unwrap();
+    // Said unasked before either change was made: both still show.
+    s.apply(teams_event(teams::Event::LocalSettings { chats: Vec::new(), answered: false }));
+    assert!(s.teams.row(OTHER).unwrap().favorite, "the favourite still waits");
+    assert!(s.teams.row(THIRD).unwrap().archived, "the archive still waits");
+    // The first one answered: the second still waits, shown.
+    let fav = LocalChat { favorite: true, ..local(OTHER) };
+    s.apply(teams_event(teams::Event::LocalSettings { chats: vec![fav], answered: true }));
+    assert!(s.teams.row(OTHER).unwrap().favorite);
+    assert!(s.teams.row(THIRD).unwrap().archived, "its own answer hasn't come");
+    // The second refused: put back, the first stays.
+    s.apply(teams_event(teams::Event::LocalRefused { chat: THIRD.into(), why: teams::LOCAL_UNWRITTEN.into() }));
+    assert!(!s.teams.row(THIRD).unwrap().archived);
+    assert!(s.teams.row(OTHER).unwrap().favorite);
+}
+
+/// Found in the final review (B2): a reminder past the time the window lists it (30 days, its
+/// answer a day longer) is kept nowhere: the worker's word drops it, and it takes none of the
+/// 500 places.
+#[test]
+fn a_reminder_past_its_time_in_the_window_takes_no_place() {
+    let mut s = local_session();
+    let old = T - teams::CHAT_REMINDER_KEPT - 2 * 86_400;
+    let reminders: Vec<SetReminder> =
+        (0..teams::MAX_LOCAL_REMINDERS).map(|i| SetReminder { room: CHAT.into(), message: format!("m-{i}"), at: old }).collect();
+    worker_says(&mut s, vec![LocalChat { reminders, ..local(CHAT) }]);
+    assert!(s.due_reminders(T).iter().all(|r| r.chat.is_none()), "not listed");
+    s.run("teams.remind", &json!({"chat": OTHER, "message": "m1", "at": T + 600})).unwrap();
+    assert_eq!(local_jobs(&mut s), [(OTHER.to_string(), ChatSetting::Remind { message: "m1".into(), at: T + 600 })]);
+    assert!(s.teams.local.get(CHAT).is_none_or(|c| c.reminders.is_empty()), "dropped as it came in");
+}
+
+/// Found in the final review (B6): a reminder's key is `teams|<chat>|<message>|<time>`, taken
+/// apart from the end: a message's id with a `|` would name another message and another chat.
+/// Such a reminder is refused before any job, and one the worker says is passed over.
+#[test]
+fn a_reminder_on_a_message_id_with_a_bar_is_refused() {
+    let mut s = local_session();
+    let r = s.run("teams.remind", &json!({"chat": CHAT, "message": "a|b", "at": T + 600}));
+    assert!(r.is_err(), "{r:?}");
+    assert!(local_jobs(&mut s).is_empty(), "nothing handed over");
+    let odd = SetReminder { room: CHAT.into(), message: "a|b".into(), at: T - 60 };
+    worker_says(&mut s, vec![LocalChat { reminders: vec![odd], ..local(CHAT) }]);
+    assert!(s.due_reminders(T).iter().all(|r| r.chat.is_none()), "passed over");
 }

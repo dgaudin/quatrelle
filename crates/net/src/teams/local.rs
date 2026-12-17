@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use quatrelle_model::pim::teams::{
     ChatSetting, Event, LOCAL_NOT_KEPT, LOCAL_NOT_OPEN, LOCAL_TOO_MANY_CHATS, LOCAL_TOO_MANY_REMINDERS, LOCAL_UNWRITTEN, LocalChat, MAX_AHEAD,
-    MAX_LOCAL_CHATS, MAX_LOCAL_REMINDERS, SetReminder, TEAMS_LOCAL_PREFIX, check_ahead,
+    MAX_LOCAL_CHATS, MAX_LOCAL_REMINDERS, SetReminder, TEAMS_LOCAL_PREFIX, chat_reminder_kept, check_ahead, reminder_message_ok,
 };
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 
@@ -123,7 +123,7 @@ impl Local {
         };
         let damaged = match &kept {
             Some(bytes) => !serde_json::from_slice::<Identity>(bytes).is_ok_and(|id| id.same(who)),
-            None => !store.account_files(&local.account, "chats")?.is_empty(),
+            None => !store.account_files_at_most(&local.account, "chats", 1)?.is_empty(),
         };
         if damaged {
             set_aside(store, &local.account)?;
@@ -138,10 +138,12 @@ impl Local {
         Ok(local)
     }
 
-    /// Every record, within its bounds: [`MAX_LOCAL_CHATS`] names at most, in order,
-    /// [`MAX_RECORD`] bytes each and [`MAX_READ`] in all, [`MAX_LOCAL_REMINDERS`] reminders over all.
+    /// Every record, within its bounds: [`MAX_DIR_ENTRIES`] names listed at most (the first in
+    /// order: a file's folder of a million names isn't read whole), [`MAX_LOCAL_CHATS`] of them
+    /// read, in order, [`MAX_RECORD`] bytes each and [`MAX_READ`] in all, [`MAX_LOCAL_REMINDERS`]
+    /// reminders over all.
     fn read_all(&mut self, now: i64) -> Result<()> {
-        let mut names: Vec<String> = self.store.account_files(&self.account, "chats")?;
+        let mut names: Vec<String> = self.store.account_files_at_most(&self.account, "chats", MAX_DIR_ENTRIES)?;
         names.retain(|n| n.strip_suffix(".json").is_some_and(|h| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))));
         names.sort();
         names.truncate(MAX_LOCAL_CHATS);
@@ -187,33 +189,48 @@ impl Local {
     }
 
     /// The reminders kept, over every conversation.
+    #[cfg(test)]
     fn reminders(&self) -> usize {
         self.chats.values().map(|c| c.reminders.len()).sum()
     }
 
+    /// The reminders that still matter at `now` ([`chat_reminder_kept`]), over every
+    /// conversation: those past it take no place.
+    fn reminders_kept(&self, now: i64) -> usize {
+        self.chats.values().map(|c| c.reminders.iter().filter(|r| chat_reminder_kept(r.at, now)).count()).sum()
+    }
+
     /// `chat`'s setting `s` kept, when it's one kept here: a favourite, the notifications, a mute
-    /// (0 lifts it), archived, a message's reminder (at 0 or before 1970, taken off). Times are the
-    /// caller's to check. Written before it's held: a write that fails changes nothing.
+    /// (0 lifts it), archived, a message's reminder (at 0 or before 1970, taken off; on a message
+    /// whose id holds no `|`, [`reminder_message_ok`]). Times are the caller's to check. Written
+    /// before it's held: a write that fails changes nothing.
     pub(crate) fn set(&mut self, chat: &str, s: &ChatSetting) -> std::result::Result<(), LocalLimit> {
+        self.set_at(chat, s, crate::oauth::now_unix())
+    }
+
+    /// [`Local::set`] at `now` (seconds since 1970): the chat's reminders past their time in the
+    /// Reminders window ([`chat_reminder_kept`]) go with the change, and none of them counts.
+    pub(crate) fn set_at(&mut self, chat: &str, s: &ChatSetting, now: i64) -> std::result::Result<(), LocalLimit> {
         if !id_ok(chat) {
             return Err(LocalLimit::NotLocal);
         }
         let before = self.chats.get(chat);
         let mut c = before.cloned().unwrap_or_else(|| LocalChat { chat: chat.to_string(), ..LocalChat::default() });
+        c.reminders.retain(|r| chat_reminder_kept(r.at, now));
         match s {
             ChatSetting::Favorite(on) => c.favorite = *on,
             ChatSetting::Archived(on) => c.archived = *on,
             ChatSetting::Notify(level) => c.level = *level,
             ChatSetting::MuteUntil(at) => c.muted_until = (*at).max(0),
             ChatSetting::Remind { message, at } => {
-                if !id_ok(message) {
+                if !id_ok(message) || !reminder_message_ok(message) {
                     return Err(LocalLimit::NotLocal);
                 }
                 match c.reminders.iter_mut().find(|r| r.message == *message) {
                     Some(_) if *at <= 0 => c.reminders.retain(|r| r.message != *message),
                     Some(r) => r.at = *at,
                     None if *at <= 0 => {}
-                    None if self.reminders() >= MAX_LOCAL_REMINDERS => return Err(LocalLimit::TooManyReminders),
+                    None if self.reminders_kept(now) >= MAX_LOCAL_REMINDERS => return Err(LocalLimit::TooManyReminders),
                     None => c.reminders.push(SetReminder { room: chat.to_string(), message: message.clone(), at: *at }),
                 }
             }
@@ -330,8 +347,9 @@ fn local_account(name: &str) -> Option<String> {
 }
 
 /// A record read back held to its bounds at `now`: a mute over or too far lifted; the reminders
-/// of other conversations, of ids that can't be kept, of no time or too far, and of a message
-/// already reminded of, passed over; `room` reminders at most.
+/// of other conversations, of ids that can't be kept or can't go in a reminder's key, of no time,
+/// too far or past their time in the Reminders window, and of a message already reminded of,
+/// passed over; `room` reminders at most.
 fn held(mut c: LocalChat, now: i64, room: usize) -> LocalChat {
     let far = now.saturating_add(MAX_AHEAD);
     if c.muted_until <= now || c.muted_until > far {
@@ -339,7 +357,15 @@ fn held(mut c: LocalChat, now: i64, room: usize) -> LocalChat {
     }
     let mut seen = HashSet::new();
     let chat = c.chat.clone();
-    c.reminders.retain(|r| r.room == chat && id_ok(&r.message) && r.at > 0 && r.at <= far && seen.insert(r.message.clone()));
+    c.reminders.retain(|r| {
+        r.room == chat
+            && id_ok(&r.message)
+            && reminder_message_ok(&r.message)
+            && r.at > 0
+            && r.at <= far
+            && chat_reminder_kept(r.at, now)
+            && seen.insert(r.message.clone())
+    });
     c.reminders.truncate(room);
     c
 }
@@ -365,8 +391,9 @@ pub(crate) struct Held {
 }
 
 /// The file follows the copy: closed with it, opened for the identity signed in once the copy is
-/// (a panic reading it sets the file aside, and a new one is begun), and said; one that can't be
-/// opened is said empty, and not tried again until the identity changes or Teams starts again.
+/// (a panic reading it sets the file aside, and a new one is begun), and said, answering no
+/// change; one that can't be opened is said empty, and not tried again until the identity changes
+/// or Teams starts again.
 pub(crate) fn follow(w: &mut Worker) {
     if w.copy.is_none() {
         w.local = Held::default();
@@ -388,25 +415,28 @@ pub(crate) fn follow(w: &mut Worker) {
     match opened {
         Ok(local) => {
             w.local = Held { file: Some(local), failed: None };
-            say(w);
+            say(w, false);
         }
         Err(e) => {
             // None said: the screen never keeps another identity's.
             log::warn!("Teams local settings: not opened: {}", kind(&e));
             w.local = Held { file: None, failed: Some(account) };
-            w.say(Event::LocalSettings { chats: Vec::new() });
+            w.say(Event::LocalSettings { chats: Vec::new(), answered: false });
         }
     }
 }
 
-fn say(w: &Worker) {
+/// Every conversation's settings said: `answered`, as a change's answer (the engine takes the
+/// change off its wait), else unasked.
+fn say(w: &Worker, answered: bool) {
     if let Some(f) = &w.local.file {
-        w.say(Event::LocalSettings { chats: f.all() });
+        w.say(Event::LocalSettings { chats: f.all(), answered });
     }
 }
 
 /// [`Job::Local`](quatrelle_model::pim::teams::Job::Local): `chat`'s setting kept at once, with no
-/// network, then every conversation's said; refused, with why, when it isn't one kept here, the
+/// network, then every conversation's said as its answer (one answer each: the settings said as
+/// the file opens first answer nothing); refused, with why, when it isn't one kept here, the
 /// conversation isn't in the copy (a left one is), a time is past or more than a year away, a
 /// bound is reached or the file can't be written.
 pub(crate) fn change(w: &mut Worker, chat: String, setting: ChatSetting) {
@@ -436,7 +466,7 @@ pub(crate) fn change(w: &mut Worker, chat: String, setting: ChatSetting) {
         None => Err(LocalLimit::Unwritten),
     };
     match done {
-        Ok(()) => say(w),
+        Ok(()) => say(w, true),
         Err(limit) => refuse(w, chat, limit.why()),
     }
 }
@@ -455,14 +485,21 @@ fn setting_kind(s: &ChatSetting) -> &'static str {
 
 /// After the whole list ([`super::sync`]), by the chats' hashes: the settings of the conversations
 /// in neither it nor the copy (one left stays in the copy, its settings with it) forgotten, and
-/// said when any were.
+/// said (answering no change) when any were. The copy's chats that can't be listed forget
+/// nothing: none would be taken for none left.
 pub(crate) fn forget(w: &mut Worker, listed: &HashSet<String>) {
     follow(w);
     let Some(copy) = &w.copy else { return };
-    let mut keep = copy.hashes();
+    let mut keep = match copy.hashes() {
+        Ok(keep) => keep,
+        Err(e) => {
+            log::warn!("Teams local settings: the copy's chats not listed ({}): none forgotten", kind(&e));
+            return;
+        }
+    };
     keep.extend(listed.iter().cloned());
     if w.local.file.as_mut().is_some_and(|f| f.forget_absent(&keep)) {
-        say(w);
+        say(w, false);
     }
 }
 
@@ -500,7 +537,7 @@ pub fn fuzz_teams_local(data: &[u8]) -> std::result::Result<(), String> {
         ChatSetting::Name("not kept here".into()),
     ];
     for s in &settings {
-        let _ = local.set(&chat, s);
+        let _ = local.set_at(&chat, s, NOW);
     }
     within(&local.all(), NOW, "changed")?;
     let again = Local::open_at(&store, &who, NOW).map_err(|e| format!("a second opening: {e}"))?;
@@ -539,7 +576,15 @@ fn within(chats: &[LocalChat], now: i64, what: &str) -> std::result::Result<(), 
         let ok = id_ok(&c.chat)
             && !c.is_plain()
             && (c.muted_until == 0 || (c.muted_until > now && c.muted_until <= far))
-            && c.reminders.iter().all(|r| r.room == c.chat && id_ok(&r.message) && r.at > 0 && r.at <= far && seen.insert(&r.message));
+            && c.reminders.iter().all(|r| {
+                r.room == c.chat
+                    && id_ok(&r.message)
+                    && reminder_message_ok(&r.message)
+                    && r.at > 0
+                    && r.at <= far
+                    && chat_reminder_kept(r.at, now)
+                    && seen.insert(&r.message)
+            });
         if !ok {
             return Err(format!("{what}: a conversation's settings past their bounds"));
         }

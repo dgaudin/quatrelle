@@ -39,7 +39,7 @@ fn a_folder_is_listed_without_walking_what_is_inside_it() {
     assert_eq!(names, ["6-x.json", "7.json", "70.json", "8.json", "state.json"]);
     let crate::Files::Packed(packs) = &s.files.main else { panic!("packed") };
     let inside = dir.strip_prefix(t.join("app").join("a1")).unwrap().to_str().unwrap().to_string();
-    let (_, looked) = packs.children("a1", &inside).unwrap();
+    let (_, looked) = packs.children("a1", &inside, usize::MAX).unwrap();
     // The five files, the two folders and the key after the last one: not the 2,002 inside.
     assert!(looked <= 8, "looked at {looked} keys");
     let mut cached = s.cached_bodies("a1", "INBOX", 7);
@@ -48,11 +48,41 @@ fn a_folder_is_listed_without_walking_what_is_inside_it() {
     assert_eq!(s.cached_bodies("a1", "INBOX", 70), [1]);
     assert!(s.cached_bodies("a1", "INBOX", 9).is_empty() && s.cached_bodies("a1", "Other", 7).is_empty());
     // The account's own files: its folders aren't walked either.
-    let (top, looked) = packs.children("a1", "").unwrap();
+    let (top, looked) = packs.children("a1", "", usize::MAX).unwrap();
     assert!(top.is_empty() && looked <= 3, "{top:?} {looked}");
     // A folder exists when anything is under it, found from the first key.
     assert!(s.files.exists(&dir.join("70")) && s.files.exists(&dir.join("7").join("deeper")));
     assert!(!s.files.exists(&dir.join("9")) && !s.files.exists(&dir.join("7").join("de")));
     drop(s);
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+/// Found in the final review (V3): a listing asked for `max` names at most stops there, in a
+/// data file (no more keys looked at than that, the first in order), in memory and on disk: a
+/// hostile file's folder of a million names isn't read whole before a bound.
+#[test]
+fn a_listing_stops_at_the_bound_asked() {
+    let t = temp("at-most");
+    let packed = Store::open_packed(t.join("app"), t.join("Files")).unwrap();
+    let disk = Store::open(t.join("disk")).unwrap();
+    let names: Vec<String> = (0..50).map(|i| format!("{i:02}.json")).collect();
+    let files: Vec<(String, Vec<u8>)> = names.iter().map(|n| (format!("chats/{n}"), b"{}".to_vec())).collect();
+    for s in [packed, Store::memory(), disk] {
+        s.write_account_files("a1", &files).unwrap();
+        s.write_account_files("a1", &[("chats/inside/1.json".into(), b"{}".to_vec())]).unwrap();
+        let mut some = s.account_files_at_most("a1", "chats", 10).unwrap();
+        assert_eq!(some.len(), 10, "{some:?}");
+        some.sort();
+        some.dedup();
+        assert!(some.len() == 10 && some.iter().all(|n| names.contains(n)), "{some:?}");
+        assert!(s.account_files_at_most("a1", "chats", 0).unwrap().is_empty());
+        assert_eq!(s.account_files_at_most("a1", "chats", 100).unwrap().len(), 50, "fewer than the bound: all");
+        assert!(s.account_files_at_most("a1", "none", 10).unwrap().is_empty());
+        if let crate::Files::Packed(packs) = &s.files.main {
+            let (first, looked) = packs.children("a1", "chats", 10).unwrap();
+            assert_eq!(first, names[..10], "the first in order");
+            assert!(looked <= 10, "looked at {looked} keys");
+        }
+    }
     let _ = std::fs::remove_dir_all(&t);
 }

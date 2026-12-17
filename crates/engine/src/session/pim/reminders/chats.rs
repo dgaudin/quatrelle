@@ -22,14 +22,10 @@
 //! the names are on one line and cut; a key read back from the settings is taken apart with care.
 
 use quatrelle_model::pim::talk;
-use quatrelle_model::pim::teams::{ChatSetting, MAX_ID, NAME_SHOWN, short_line};
+use quatrelle_model::pim::teams::{CHAT_REMINDER_KEPT, ChatSetting, MAX_ID, NAME_SHOWN, chat_reminder_kept, short_line};
 
 use super::*;
 use crate::session::pim::chats::ChatService;
-
-/// How long a conversation's reminder stays in the window, unanswered, after its time; its answer
-/// is kept a day longer (the server's notification can outlive it).
-const CHAT_REMINDER_KEPT: i64 = 30 * 86_400;
 
 /// The message of a conversation a reminder is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,14 +80,17 @@ fn teams_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID && !id.chars().any(char::is_control)
 }
 
-/// Whether `key` is a conversation's reminder's.
-pub(super) fn is_chat_key(key: &str) -> bool {
+/// Whether `key` is a conversation's reminder's: snoozing it sets a new reminder (on Talk's
+/// server, or kept here for Teams'), which an agent asks for first.
+pub(crate) fn is_chat_key(key: &str) -> bool {
     chat_key_parts(key).is_some()
 }
 
-/// Whether the answer under the conversation's reminder key `key` may still matter at `now`.
+/// Whether the answer under the conversation's reminder key `key` may still matter at `now`: kept
+/// a day longer than the reminder is listed ([`CHAT_REMINDER_KEPT`]; the server's notification
+/// can outlive it).
 pub(super) fn chat_answer_kept(key: &str, now: i64) -> bool {
-    chat_key_parts(key).is_some_and(|(_, _, _, at)| at >= now.saturating_sub(CHAT_REMINDER_KEPT).saturating_sub(86_400))
+    chat_key_parts(key).is_some_and(|(_, _, _, at)| chat_reminder_kept(at, now))
 }
 
 impl Session {

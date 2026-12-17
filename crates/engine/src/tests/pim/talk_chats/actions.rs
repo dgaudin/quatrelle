@@ -332,10 +332,10 @@ fn favorites_come_first_then_activity() {
     ]);
     assert_eq!(teams_ids(&t), [chat(3), chat(4), chat(1), chat(2)]);
     let favourite = |i: usize| teams::LocalChat { chat: chat(i), favorite: true, ..Default::default() };
-    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2), favourite(4)] }));
+    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2), favourite(4)], answered: false }));
     assert_eq!(teams_ids(&t), [chat(4), chat(2), chat(3), chat(1)]);
     // No longer a favourite: back among the others, by activity.
-    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2)] }));
+    t.apply(teams_tests::teams_event(teams::Event::LocalSettings { chats: vec![favourite(2)], answered: false }));
     assert_eq!(teams_ids(&t), [chat(2), chat(3), chat(4), chat(1)]);
 }
 

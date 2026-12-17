@@ -338,8 +338,12 @@ impl Packs {
     /// alone: what they hold isn't read (`cached_bodies` lists a validity folder of messages this
     /// way), and a folder inside is passed over in one step, not walked file by file (no listing
     /// today is of a folder with others inside; this keeps one from costing what they hold).
-    /// Also how many keys it looked at.
-    fn children(&self, account: &str, prefix: &str) -> io::Result<(Vec<String>, usize)> {
+    /// Also how many keys it looked at. `max` names at most, the first in order: no key is looked
+    /// at past them.
+    fn children(&self, account: &str, prefix: &str, max: usize) -> io::Result<(Vec<String>, usize)> {
+        if max == 0 {
+            return Ok((Vec::new(), 0));
+        }
         let Some(db) = self.db(account, false)? else { return Ok((Vec::new(), 0)) };
         let tx = db.begin_read().map_err(other)?;
         let table = match tx.open_table(FILES) {
@@ -356,7 +360,12 @@ impl Packs {
                 looked = looked.saturating_add(1);
                 let Some(name) = k.value().strip_prefix(start.as_str()) else { break 'seek };
                 match name.split_once('/') {
-                    None => out.push(name.to_string()),
+                    None => {
+                        out.push(name.to_string());
+                        if out.len() >= max {
+                            break 'seek;
+                        }
+                    }
                     // A folder: on past everything in it ('0' comes right after '/').
                     Some((inner, _)) => {
                         from = format!("{start}{inner}0");
@@ -587,8 +596,9 @@ impl Packs {
         }
     }
 
-    /// The files directly in a folder, by name; an error when its data file can't be read.
-    pub(crate) fn try_list(&self, dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    /// The files directly in a folder, by name, `max` at most; an error when its data file can't
+    /// be read.
+    pub(crate) fn try_list(&self, dir: &Path, max: usize) -> io::Result<Vec<(String, PathBuf)>> {
         let (a, k) = match self.place(dir) {
             Place::In(a, k) => (a, k),
             Place::Account(a) => (a, String::new()),
@@ -602,10 +612,11 @@ impl Packs {
                     .filter_map(|e| e.ok())
                     .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
                     .filter_map(|e| Some((e.file_name().to_str()?.to_string(), e.path())))
+                    .take(max)
                     .collect());
             }
         };
-        Ok(self.children(&a, &k)?.0.into_iter().map(|name| (name.clone(), dir.join(name))).collect())
+        Ok(self.children(&a, &k, max)?.0.into_iter().map(|name| (name.clone(), dir.join(name))).collect())
     }
 
     /// Every file under a folder (an account's: all of its data file), at any depth. A data file

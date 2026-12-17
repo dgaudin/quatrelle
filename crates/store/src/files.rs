@@ -292,9 +292,14 @@ impl Files {
     /// [`Files::list`], saying when the folder couldn't be listed (a folder that isn't there is
     /// empty).
     pub(super) fn try_list(&self, dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+        self.try_list_at_most(dir, usize::MAX)
+    }
+
+    /// [`Files::try_list`], `max` names at most: the listing stops there.
+    pub(super) fn try_list_at_most(&self, dir: &Path, max: usize) -> io::Result<Vec<(String, PathBuf)>> {
         match self {
             #[cfg(not(target_arch = "wasm32"))]
-            Files::Packed(x) => x.try_list(dir),
+            Files::Packed(x) => x.try_list(dir, max),
             Files::Disk => {
                 let rd = match fs::read_dir(dir) {
                     Ok(rd) => rd,
@@ -305,14 +310,19 @@ impl Files {
                     .filter_map(|e| e.ok())
                     .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
                     .filter_map(|e| Some((e.file_name().to_str()?.to_string(), e.path())))
+                    .take(max)
                     .collect())
             }
             Files::Memory(m, _) => Ok(Files::with(m, |m| {
-                under(m, dir).filter(|k| k.parent() == Some(dir)).filter_map(|k| Some((k.file_name()?.to_str()?.to_string(), k.clone()))).collect()
+                under(m, dir)
+                    .filter(|k| k.parent() == Some(dir))
+                    .filter_map(|k| Some((k.file_name()?.to_str()?.to_string(), k.clone())))
+                    .take(max)
+                    .collect()
             })),
             Files::Failing(f) => {
                 Faults::check(&f.reads, dir)?;
-                f.files.try_list(dir)
+                f.files.try_list_at_most(dir, max)
             }
         }
     }
@@ -492,6 +502,10 @@ impl Routed {
 
     pub(super) fn try_list(&self, dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
         self.at(dir).try_list(dir)
+    }
+
+    pub(super) fn try_list_at_most(&self, dir: &Path, max: usize) -> io::Result<Vec<(String, PathBuf)>> {
+        self.at(dir).try_list_at_most(dir, max)
     }
 
     pub(super) fn size(&self, dir: &Path) -> u64 {

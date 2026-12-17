@@ -12,6 +12,7 @@ mod chats;
 pub use chats::ChatReminder;
 #[cfg(test)]
 pub(crate) use chats::chat_reminder_key;
+pub(crate) use chats::is_chat_key;
 
 /// A reminder whose time has come (File › Reminders, as Outlook's Reminders window lists them).
 #[derive(Clone, Debug, PartialEq, Eq)]
