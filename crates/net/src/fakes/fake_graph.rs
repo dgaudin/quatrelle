@@ -7,7 +7,10 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+
+use super::Stop;
 
 use serde_json::{Value, json};
 
@@ -468,6 +471,8 @@ pub struct Server {
     /// The API address (`…/v1.0`).
     pub base: String,
     pub data: Arc<Mutex<Data>>,
+    /// Ends the listening thread when the server is dropped.
+    pub(crate) _stop: Stop,
 }
 
 /// Prefix that turns a stored id into its non-immutable spelling.
@@ -536,8 +541,13 @@ pub fn serve(data: Data) -> Server {
     let base = format!("http://127.0.0.1:{}/v1.0", l.local_addr().unwrap().port());
     let data = Arc::new(Mutex::new(data));
     let (shared, b) = (data.clone(), base.clone());
+    let stop = Stop::new(&l);
+    let done = stop.flag();
     std::thread::spawn(move || {
         for conn in l.incoming() {
+            if done.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(mut s) = conn else { continue };
             let mut reader = BufReader::new(s.try_clone().unwrap());
             let mut first = String::new();
@@ -655,7 +665,7 @@ pub fn serve(data: Data) -> Server {
             }
         }
     });
-    Server { base, data }
+    Server { base, data, _stop: stop }
 }
 
 impl Data {

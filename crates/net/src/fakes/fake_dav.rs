@@ -10,7 +10,10 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+
+use super::Stop;
 
 pub const USER: &str = "me@studio.example";
 pub const PASSWORD: &str = "pw";
@@ -78,6 +81,8 @@ impl Data {
 pub struct Server {
     pub base: String,
     pub data: Arc<Mutex<Data>>,
+    /// Ends the listening thread when the server is dropped.
+    pub(crate) _stop: Stop,
 }
 
 fn esc(s: &str) -> String {
@@ -114,8 +119,13 @@ pub fn serve() -> Server {
     let data = Arc::new(Mutex::new(Data::default()));
     let shared = data.clone();
     let auth = format!("Basic {}", crate::imap::base64(format!("{USER}:{PASSWORD}").as_bytes()));
+    let stop = Stop::new(&l);
+    let done = stop.flag();
     std::thread::spawn(move || {
         for conn in l.incoming() {
+            if done.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(mut s) = conn else { continue };
             let mut reader = BufReader::new(s.try_clone().unwrap());
             let mut first = String::new();
@@ -298,7 +308,7 @@ pub fn serve() -> Server {
             }
         }
     });
-    Server { base, data }
+    Server { base, data, _stop: stop }
 }
 
 #[cfg(test)]

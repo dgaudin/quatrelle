@@ -9,7 +9,10 @@
 //! feature (a dev-dependency only, never in a build that ships): [`teams_sample`] starts the
 //! first with a Teams account, [`ews_sample`] the second with an on-premises Exchange mailbox.
 
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 #[cfg(test)]
 pub(crate) mod fake;
@@ -41,6 +44,37 @@ mod real_servers;
 #[cfg(test)]
 mod real_vacation;
 
+/// Makes a fake server's listening thread end when the server is dropped, so a test process
+/// doesn't keep a thread (and a socket) for every server it ever started. The loop looks at
+/// [`Stop::flag`] after each `accept` and leaves when it is raised; connections already open
+/// finish on their own threads.
+pub(crate) struct Stop {
+    done: Arc<AtomicBool>,
+    at: SocketAddr,
+}
+
+impl Stop {
+    /// A stop for the loop listening on `l`.
+    pub(crate) fn new(l: &TcpListener) -> Stop {
+        // Without an address nothing is woken: the thread then ends at the next connection.
+        let at = l.local_addr().unwrap_or_else(|_| SocketAddr::from(([127, 0, 0, 1], 0)));
+        Stop { done: Arc::new(AtomicBool::new(false)), at }
+    }
+
+    /// The flag the listening loop reads after each `accept`.
+    pub(crate) fn flag(&self) -> Arc<AtomicBool> {
+        self.done.clone()
+    }
+}
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.done.store(true, Ordering::SeqCst);
+        // One connection wakes `accept`, which then sees the flag.
+        let _ = TcpStream::connect_timeout(&self.at, Duration::from_millis(500));
+    }
+}
+
 use fake_graph::{Data, FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
 
 /// A fake Graph server holding a Teams account, for other crates' tests.
@@ -56,6 +90,7 @@ pub struct TeamsSample {
     /// Its names, addresses, topics, texts and ids: what nothing said about it may carry.
     pub private: Vec<&'static str>,
     data: Arc<Mutex<Data>>,
+    _stop: Stop,
 }
 
 impl TeamsSample {
@@ -98,6 +133,7 @@ pub fn teams_sample() -> TeamsSample {
     let server = fake_graph::serve(data);
     TeamsSample {
         data: server.data,
+        _stop: server._stop,
         base: server.base,
         token: fake_graph::TOKEN,
         chat: CHAT,
@@ -164,6 +200,7 @@ pub struct EwsSample {
     data: Arc<Mutex<fake_ews::Data>>,
     /// The Inbox's id.
     inbox: String,
+    _stop: Stop,
 }
 
 #[cfg_attr(test, allow(dead_code))]
@@ -202,6 +239,40 @@ pub fn ews_sample() -> EwsSample {
         password: fake_ews::PASSWORD,
         email: "riley@contoso.example",
         data: server.data,
+        _stop: server._stop,
         inbox,
+    }
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    /// The address a connection is wanted at, and whether one is accepted.
+    fn listens(at: &str) -> bool {
+        let Ok(addr) = at.parse::<SocketAddr>() else { return false };
+        TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok()
+    }
+
+    /// Dropped, a fake server ends its listening thread and frees its socket.
+    #[test]
+    fn a_dropped_fake_server_stops_listening() {
+        let ews = fake_ews::serve(fake_ews::Data::default());
+        let graph = fake_graph::serve(fake_graph::Data::default());
+        let ews_at = ews.url.trim_start_matches("http://").split('/').next().unwrap_or_default().to_string();
+        let graph_at = graph.base.trim_start_matches("http://").split('/').next().unwrap_or_default().to_string();
+        assert!(listens(&ews_at) && listens(&graph_at), "listening while alive");
+        drop((ews, graph));
+        for at in [ews_at, graph_at] {
+            let mut gone = false;
+            for _ in 0..30 {
+                if !listens(&at) {
+                    gone = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert!(gone, "{at} still accepts after its server was dropped");
+        }
     }
 }

@@ -10,6 +10,7 @@
 //! reads the log, never a credential. The poll's form (it carries the poll token) isn't noted, nor
 //! a link's password.
 
+use super::Stop;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -491,6 +492,8 @@ pub struct Server {
     /// The server's address (`http://127.0.0.1:<port>`).
     pub base: String,
     pub data: Arc<Mutex<Data>>,
+    /// Ends the listening thread when the server is dropped.
+    pub(crate) _stop: Stop,
 }
 
 impl Server {
@@ -534,8 +537,13 @@ pub fn serve(mut data: Data) -> Server {
     data.base.clone_from(&base);
     let data = Arc::new(Mutex::new(data));
     let shared = data.clone();
+    let stop = Stop::new(&l);
+    let done = stop.flag();
     std::thread::spawn(move || {
         for conn in l.incoming() {
+            if done.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(mut s) = conn else { continue };
             let mut reader = BufReader::new(s.try_clone().unwrap());
             let mut first = String::new();
@@ -597,5 +605,5 @@ pub fn serve(mut data: Data) -> Server {
             let _ = s.write_all(&out);
         }
     });
-    Server { base, data }
+    Server { base, data, _stop: stop }
 }

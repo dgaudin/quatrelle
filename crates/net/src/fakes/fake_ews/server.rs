@@ -17,6 +17,8 @@ use super::*;
 pub struct Server {
     pub url: String,
     pub data: Arc<Mutex<Data>>,
+    /// Ends the listening thread when the server is dropped.
+    pub(crate) _stop: Stop,
 }
 
 pub(super) fn respond(s: &mut impl Write, chunked: bool, status: u16, headers: &[(&str, String)], body: &[u8]) {
@@ -81,14 +83,19 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
     data.url = url.clone();
     let data = Arc::new(Mutex::new(data));
     let shared = data.clone();
+    let stop = Stop::new(&l);
+    let done = stop.flag();
     std::thread::spawn(move || {
         for conn in l.incoming() {
+            if done.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(s) = conn else { continue };
             let shared = shared.clone();
             std::thread::spawn(move || serve_connection(s, &shared));
         }
     });
-    Server { url, data }
+    Server { url, data, _stop: stop }
 }
 
 /// Requests on one kept-open connection: NTLM signs it in once.

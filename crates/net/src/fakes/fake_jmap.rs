@@ -10,7 +10,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+
+use super::Stop;
 
 use serde_json::{Map, Value, json};
 
@@ -421,6 +424,8 @@ impl Data {
 pub struct Server {
     pub base: String,
     pub data: Arc<Mutex<Data>>,
+    /// Ends the listening thread when the server is dropped.
+    pub(crate) _stop: Stop,
 }
 
 fn respond(s: &mut impl Write, status: u16, body: &[u8], kind: &str) {
@@ -443,14 +448,19 @@ pub fn serve_at(data: Data, port: u16) -> Server {
     let data = Arc::new(Mutex::new(data));
     let shared = data.clone();
     let auth = format!("Basic {}", crate::imap::base64(format!("{USER}:{PASSWORD}").as_bytes()));
+    let stop = Stop::new(&l);
+    let done = stop.flag();
     std::thread::spawn(move || {
         for conn in l.incoming() {
+            if done.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(s) = conn else { continue };
             let (shared, auth) = (shared.clone(), auth.clone());
             std::thread::spawn(move || handle(s, &shared, &auth));
         }
     });
-    Server { base, data }
+    Server { base, data, _stop: stop }
 }
 
 /// One connection: one request (`Connection: close`), or an event stream held open.

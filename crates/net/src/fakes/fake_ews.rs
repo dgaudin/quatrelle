@@ -6,7 +6,10 @@
 //! delete), creating from MIME (drafts and sending), folder changes and automatic replies, signed
 //! in with NTLM on a kept-open connection (or Basic, when set to).
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+
+use super::Stop;
 
 use crate::ews::{El, esc, parse, unb64};
 
