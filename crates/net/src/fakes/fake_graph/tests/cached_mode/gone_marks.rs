@@ -23,8 +23,17 @@ fn started(name: &str, d: Data) -> (Server, Store, crate::worker::Pool) {
 }
 
 /// Every change made, sent: the worker's events until the queue is empty and the worker quiet.
+/// The change reaches the journal on the pool's edit writer, which a slow disk can hold back
+/// (seen on Windows): an empty queue counts only once the change was in it, something was heard,
+/// or 5 s passed (a change sent between two looks leaves nothing to see).
 fn sent(pool: &crate::worker::Pool, store: &Store) -> Vec<Event> {
     let mut seen = Vec::new();
+    let queued = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < queued && seen.is_empty() && store.first_op("a1").is_ok_and(|o| o.is_none()) {
+        if let Some(e) = pool.wait(Duration::from_millis(20)) {
+            seen.push(e);
+        }
+    }
     let end = Instant::now() + Duration::from_secs(20);
     while Instant::now() < end {
         match pool.wait(Duration::from_millis(300)) {
