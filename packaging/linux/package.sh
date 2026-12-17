@@ -114,6 +114,54 @@ if has deb || has rpm; then
 fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
+# The X11 keyboard libraries the window loads at run time (winit, through xkbcommon-dl), which a
+# desktop may lack: without them the window can't open (the AppImage catalog's test machine has
+# none). They go in usr/lib/quatrelle, where the binary looks first (its RPATH:
+# apps/quatrelle/build.rs), with their copyright notices. libxkbcommon itself and libxcb are on
+# every desktop and stay the system's, so a newer system keeps its own. A Debian or Ubuntu host
+# (the release's) takes them from its apt archive, signed, so the notices come with them; another
+# host takes its own copies.
+bundle_x11_keyboard() {
+  local lib="$1/usr/lib/quatrelle" docs="$1/usr/share/doc/quatrelle/libraries"
+  if [ -n "${CROSS_TARGET:-}" ]; then
+    warn "cross build: the AppImage carries no X11 keyboard libraries"
+    return
+  fi
+  mkdir -p "$lib" "$docs"
+  local pairs=("libxkbcommon-x11.so.0 libxkbcommon-x11-0" "libxcb-xkb.so.1 libxcb-xkb1")
+  local pair soname pkg found
+  if [ -f /etc/debian_version ] && command -v apt-get >/dev/null && command -v dpkg-deb >/dev/null; then
+    local debs="$WORK/debs"
+    mkdir -p "$debs"
+    for pair in "${pairs[@]}"; do
+      read -r soname pkg <<<"$pair"
+      (cd "$debs" && apt-get download "$pkg")
+      dpkg-deb -x "$debs/${pkg}"_*.deb "$debs/$pkg"
+      found="$(find "$debs/$pkg" -name "$soname" -print -quit)"
+      if [ -z "$found" ]; then
+        echo "error: $pkg has no $soname" >&2
+        exit 1
+      fi
+      cp -L "$found" "$lib/$soname"
+      cp "$debs/$pkg/usr/share/doc/$pkg/copyright" "$docs/$pkg.copyright"
+    done
+  else
+    local tag
+    case "$ARCH" in x86_64) tag="x86-64" ;; aarch64) tag="AArch64" ;; *) tag="$ARCH" ;; esac
+    for pair in "${pairs[@]}"; do
+      read -r soname pkg <<<"$pair"
+      found="$(/sbin/ldconfig -p | awk -v n="$soname" -v t="$tag" '$1 == n && index($0, t) && !f { print $NF; f = 1 }')"
+      if [ -z "$found" ]; then
+        echo "error: $soname is not installed (Debian/Ubuntu: $pkg; Fedora: libxkbcommon-x11, libxcb)" >&2
+        exit 1
+      fi
+      cp -L "$found" "$lib/$soname"
+      warn "$soname taken from this host; its copyright notice is not added"
+    done
+  fi
+  chmod 644 "$lib"/*
+}
+
 if has appimage; then
   APPIMAGETOOL_VERSION=1.9.1
   # appimagetool would otherwise embed type2-runtime's `continuous` build, unchecked.
@@ -149,6 +197,7 @@ if has appimage; then
   cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   cp "$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
   ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
+  bundle_x11_keyboard "$APPDIR"
 
   TOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
   if [ -z "$TOOL" ]; then
