@@ -8,8 +8,9 @@
 //!   with the settings chosen, handed over as a file descriptor open for reading. Each answer is
 //!   a `Response` signal on a `Request` object, waited for on a thread of its own: the window
 //!   goes on drawing meanwhile, and looks for the outcome each frame. zbus 6 has no blocking
-//!   calls: that thread runs the whole printing in one `zbus::block_on`, so the connection is
-//!   made, used and dropped there.
+//!   calls: that thread runs the whole printing in one `zbus::block_on`, over the session bus
+//!   connection the desktop's portals share (`appearance/portal.rs`), opened before the
+//!   process is closed.
 //! - **Windows and macOS:** no print window here yet; the window falls back on the PDF opened
 //!   in the viewer.
 //!
@@ -117,16 +118,13 @@ fn unlinked_copy(dir: &std::path::Path, pdf: &[u8]) -> Result<std::fs::File, Str
 #[cfg(all(unix, not(target_os = "macos")))]
 mod portal {
     use std::collections::HashMap;
-    use std::time::Duration;
 
-    use futures_lite::StreamExt as _;
     use quatrelle_ui_egui::PrintOutcome;
-    use zbus::{Fd, OwnedObjectPath, OwnedVariant, Variant};
+    use zbus::{Fd, OwnedVariant, Variant};
 
-    const DESKTOP: &str = "org.freedesktop.portal.Desktop";
-    const PATH: &str = "/org/freedesktop/portal/desktop";
+    use crate::desktop::appearance::portal::{DESKTOP, PATH, bus, request};
+
     const PRINT: &str = "org.freedesktop.portal.Print";
-    const REQUEST: &str = "org.freedesktop.portal.Request";
 
     /// A method's options (`a{sv}`).
     pub(super) type Options<'a> = HashMap<&'static str, Variant<'a>>;
@@ -150,7 +148,11 @@ mod portal {
 
     /// Print `pdf` through the portal: the print window, then the printing.
     pub(super) fn print(title: &str, pdf: &[u8]) -> PrintOutcome {
-        match zbus::block_on(run(title, pdf)) {
+        let printed = match bus() {
+            Some(bus) => zbus::block_on(run(bus, title, pdf)),
+            None => Err("no session bus".to_string()),
+        };
+        match printed {
             Ok(outcome) => outcome,
             Err(e) => {
                 log::warn!("printing through the portal: {e}");
@@ -159,20 +161,15 @@ mod portal {
         }
     }
 
-    async fn run(title: &str, pdf: &[u8]) -> Result<PrintOutcome, String> {
-        // A method call is answered at once (the window's answer is a signal): one that isn't
-        // within the minute has no portal behind it.
-        let bus =
-            zbus::connection::Builder::session().method_timeout(Duration::from_secs(60)).build().await.map_err(|e| format!("no session bus: {e}"))?;
-        let unique = bus.unique_name().map(|n| n.to_string()).ok_or("no name on the session bus")?;
-        // The portal started if it's only started when asked for: its Response is listened for
-        // from its owner, which must be there first.
-        let _ = bus.call_method(Some(DESKTOP), PATH, Some("org.freedesktop.DBus.Peer"), "Ping", &()).await;
+    /// Each method call has the shared connection's limit, 2 s: the portal answers a call at
+    /// once, and the print window's own answer, a `Response` signal, is waited for as long as
+    /// the window is open.
+    async fn run(bus: &zbus::Connection, title: &str, pdf: &[u8]) -> Result<PrintOutcome, String> {
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let prepare = format!("quatrelle_prepare_print_{n}");
         let body: PrepareBody<'_> = ("", title, Options::new(), Options::new(), prepare_options(&prepare));
         let (code, results) =
-            ask(&bus, &unique, "PreparePrint", &prepare, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "PreparePrint", &body)).await?;
+            request(bus, "PreparePrint", &prepare, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "PreparePrint", &body)).await?;
         let token = match prepared(code, &results) {
             Prepared::Print(token) => token,
             Prepared::Cancelled => return Ok(PrintOutcome::Cancelled),
@@ -181,42 +178,8 @@ mod portal {
         let file = super::unlinked_copy(&std::env::temp_dir(), pdf)?;
         let handle = format!("quatrelle_print_{n}");
         let body: PrintBody<'_> = ("", title, Fd::from(&file), print_options(&handle, token));
-        let (code, _) = ask(&bus, &unique, "Print", &handle, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body)).await?;
+        let (code, _) = request(bus, "Print", &handle, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body)).await?;
         Ok(printed(code))
-    }
-
-    /// Call the portal's `method` (`call`, not started until it's awaited), its request named
-    /// `token`, and wait for the request's `Response`: its code and results. The signal is
-    /// listened for before the call, at the request's path worked out ahead, so an answer can't
-    /// come before it's listened for.
-    async fn ask(
-        bus: &zbus::Connection,
-        unique: &str,
-        method: &str,
-        token: &str,
-        call: impl Future<Output = zbus::Result<zbus::Message>>,
-    ) -> Result<(u32, HashMap<String, OwnedVariant>), String> {
-        let listen = async |path: String| -> Result<zbus::proxy::SignalStream<'static>, String> {
-            let proxy = zbus::Proxy::new(bus, DESKTOP, path, REQUEST).await.map_err(|e| e.to_string())?;
-            proxy.receive_signal("Response").await.map_err(|e| e.to_string())
-        };
-        let expected = request_path(unique, token);
-        let mut responses = listen(expected.clone()).await?;
-        let reply = call.await.map_err(|e| format!("{method}: {e}"))?;
-        let handle: OwnedObjectPath = reply.body().deserialize().map_err(|e| format!("{method}: {e}"))?;
-        // An older portal names the request its own way.
-        if handle.as_str() != expected {
-            responses = listen(handle.to_string()).await?;
-        }
-        let response = responses.next().await.ok_or_else(|| format!("{method}: the portal went away"))?;
-        response.body().deserialize::<(u32, HashMap<String, OwnedVariant>)>().map_err(|e| format!("{method}: {e}"))
-    }
-
-    /// The path of the request a call with `handle_token` makes (the portal's documented
-    /// scheme): the caller's unique bus name without its colon, dots made underscores.
-    pub(super) fn request_path(unique: &str, token: &str) -> String {
-        let sender = unique.trim_start_matches(':').replace('.', "_");
-        format!("{PATH}/request/{sender}/{token}")
     }
 
     /// `PreparePrint`'s options: the request's name, and a window that waits for an answer.
@@ -259,11 +222,6 @@ mod portal {
 
         fn owned(v: Variant<'_>) -> OwnedVariant {
             v.try_to_owned().unwrap()
-        }
-
-        #[test]
-        fn the_request_path_follows_the_portals_scheme() {
-            assert_eq!(request_path(":1.42", "quatrelle_print_7"), "/org/freedesktop/portal/desktop/request/1_42/quatrelle_print_7");
         }
 
         #[test]

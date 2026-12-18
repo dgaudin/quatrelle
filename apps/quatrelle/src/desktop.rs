@@ -98,17 +98,13 @@ pub(crate) struct Desktop {
 
 impl Desktop {
     /// A file dialog titled `title`, open at the folder last used when it's still there.
-    fn dialog(&self, title: &str) -> rfd::AsyncFileDialog {
-        let d = self.files.base.clone().set_title(title);
-        match self.last_dir.as_ref().filter(|d| d.is_dir()) {
-            Some(dir) => d.set_directory(dir),
-            None => d,
-        }
+    fn dialog(&self, title: &str, kind: file_dialogs::FileKind) -> file_dialogs::FileRequest {
+        file_dialogs::FileRequest::new(title, kind).at(self.last_dir.clone().filter(|d| d.is_dir()))
     }
 
     /// Where to save a file, the name `suggested` filled in.
-    fn save_dialog(&self, suggested: &str) -> rfd::AsyncFileDialog {
-        let mut d = self.dialog(tl!("Save as")).set_file_name(suggested);
+    fn save_dialog(&self, suggested: &str) -> file_dialogs::FileRequest {
+        let mut d = self.dialog(tl!("Save as"), file_dialogs::FileKind::Save).named(suggested);
         // Save as type: the suggested name's kind first, so the system keeps its extension.
         if let Some((_, ext)) = suggested.rsplit_once('.').filter(|(_, e)| !e.is_empty() && e.len() <= 8) {
             let kind = match ext.to_ascii_lowercase().as_str() {
@@ -124,7 +120,7 @@ impl Desktop {
                 "html" | "htm" => tl!("Web page").to_string(),
                 e => tf!("{ext} file", ext = e.to_ascii_uppercase()),
             };
-            d = d.add_filter(kind, &[ext]).add_filter(tl!("All files"), &["*"]);
+            d = d.filter(kind, &[ext]).filter(tl!("All files"), &["*"]);
         }
         d
     }
@@ -203,59 +199,47 @@ impl Services for Desktop {
     /// The system's dialog, open without holding the window (`desktop/file_dialogs.rs`); one at
     /// a time.
     fn ask_file(&mut self, ask: FileAsk) -> bool {
-        use file_dialogs::{many, one};
+        use file_dialogs::FileKind::{Folder, Open, OpenMany};
         if self.files.is_open() {
             return false;
         }
         // The dialog is made here, on the window's thread: macOS begins its panel at once. Its
         // title and filters are in the interface's language (`tl!`, the window's thread's).
-        let (answer, remember) = match ask {
-            FileAsk::Attach => (many(self.dialog(tl!("Attach files")).pick_files()), Some(false)),
-            FileAsk::Pictures => (
-                many(self.dialog(tl!("Insert pictures")).add_filter(tl!("Pictures"), &["png", "jpg", "jpeg", "gif", "webp", "bmp"]).pick_files()),
-                Some(false),
-            ),
-            FileAsk::Save(suggested) => (one(self.save_dialog(&suggested).save_file()), Some(false)),
-            FileAsk::Folder => (one(self.dialog(tl!("Save attachments to")).pick_folder()), Some(true)),
+        let (req, remember) = match ask {
+            FileAsk::Attach => (self.dialog(tl!("Attach files"), OpenMany), Some(false)),
+            FileAsk::Pictures => {
+                (self.dialog(tl!("Insert pictures"), OpenMany).filter(tl!("Pictures"), &["png", "jpg", "jpeg", "gif", "webp", "bmp"]), Some(false))
+            }
+            FileAsk::Save(suggested) => (self.save_dialog(&suggested), Some(false)),
+            FileAsk::Folder => (self.dialog(tl!("Save attachments to"), Folder), Some(true)),
             FileAsk::Certificate => (
-                one(self
-                    .dialog(tl!("Import certificate"))
-                    .add_filter(tl!("Certificate with its key"), &["p12", "pfx"])
-                    .add_filter(tl!("All files"), &["*"])
-                    .pick_file()),
+                self.dialog(tl!("Import certificate"), Open)
+                    .filter(tl!("Certificate with its key"), &["p12", "pfx"])
+                    .filter(tl!("All files"), &["*"]),
                 Some(false),
             ),
             FileAsk::PgpKey => (
-                one(self
-                    .dialog(tl!("Import OpenPGP key"))
-                    .add_filter(tl!("OpenPGP key"), &["asc", "gpg", "key", "pgp"])
-                    .add_filter(tl!("All files"), &["*"])
-                    .pick_file()),
+                self.dialog(tl!("Import OpenPGP key"), Open)
+                    .filter(tl!("OpenPGP key"), &["asc", "gpg", "key", "pgp"])
+                    .filter(tl!("All files"), &["*"]),
                 Some(false),
             ),
-            FileAsk::Rules => (
-                one(self.dialog(tl!("Import rules")).add_filter(tl!("Quatrelle rules"), &["json"]).add_filter(tl!("All files"), &["*"]).pick_file()),
-                Some(false),
-            ),
+            FileAsk::Rules => {
+                (self.dialog(tl!("Import rules"), Open).filter(tl!("Quatrelle rules"), &["json"]).filter(tl!("All files"), &["*"]), Some(false))
+            }
             FileAsk::DataFile => {
-                let mut d = self.files.base.clone();
                 // Where the data files are (a removed account's stays there), as Outlook opens its own.
-                if let Some(dir) = self.data.as_ref().filter(|d| d.is_dir()) {
-                    d = d.set_directory(dir);
-                }
-                let d = d
-                    .set_title(tl!("Open data file"))
-                    .add_filter(tl!("Data files"), &["pst", "quatrelle"])
-                    .add_filter(tl!("Outlook data files"), &["pst"])
-                    .add_filter(tl!("Quatrelle data files"), &["quatrelle"]);
-                (one(d.pick_file()), None)
+                let d = file_dialogs::FileRequest::new(tl!("Open data file"), Open).at(self.data.clone().filter(|d| d.is_dir()));
+                let d = d.filter(tl!("Data files"), &["pst", "quatrelle"]).filter(tl!("Outlook data files"), &["pst"]);
+                (d.filter(tl!("Quatrelle data files"), &["quatrelle"]), None)
             }
             // Opened, not saved: Save as would ask to replace the file, though the export only
             // adds to it.
             FileAsk::AddToDataFile => {
-                (one(self.dialog(tl!("Add to an Outlook data file")).add_filter(tl!("Outlook data files"), &["pst"]).pick_file()), Some(false))
+                (self.dialog(tl!("Add to an Outlook data file"), Open).filter(tl!("Outlook data files"), &["pst"]), Some(false))
             }
         };
+        let answer = self.files.answer(req);
         self.files.start(answer, remember);
         true
     }
@@ -900,10 +884,10 @@ mod tests {
         assert_eq!(d.last_dir.as_deref(), Some(docs.as_path()), "cancelled: kept");
         d.used(Some(out.clone()), true);
         assert_eq!(d.last_dir.as_deref(), Some(out.as_path()));
-        let _ = d.dialog("Attach files");
+        assert_eq!(d.dialog("Attach files", file_dialogs::FileKind::OpenMany).folder, Some(out));
         std::fs::remove_dir_all(&root).unwrap();
         assert!(d.last_dir.as_ref().is_some_and(|p| !p.is_dir()), "gone: the dialog opens where the system says");
-        let _ = d.dialog("Attach files");
+        assert_eq!(d.dialog("Attach files", file_dialogs::FileKind::OpenMany).folder, None);
     }
 
     /// A file dialog is titled, and its kinds named, in the interface's language: Save as in

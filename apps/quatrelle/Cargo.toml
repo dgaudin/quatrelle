@@ -30,7 +30,8 @@ craft-control = { workspace = true, features = ["agents"] }
 # The system's own zone and offset, now (its zoneinfo, or Windows' own zone mapped by jiff).
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 iana-time-zone = "0.1"
-# Native file dialogs (attach, save as).
+# Native file dialogs (attach, save as) on Windows and macOS; on Linux and the BSDs, only without
+# a session bus or when the file chooser portal fails (`desktop/file_dialogs.rs`).
 rfd = "0.17"
 # Open attachments with the system's default app.
 open = "5"
@@ -106,12 +107,13 @@ raw-window-handle = "0.6"
 # the window manager draws title bars (KDE, X11), it still does. The main window has one only
 # when File › Options asks for the system's title bar (`desktop/window_frame.rs`).
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita", "x11"] }
-# The desktop's light or dark style and accent colour (the XDG settings portal), the print
-# portal (`desktop/printing.rs`), the file manager for network shares and the count on the
-# docks. zbus 6 comes in through notify-rust already, with its own runtime (`default-rt`); this
-# only makes it direct. It has no blocking API: each runs its calls in `zbus::block_on` (the
-# reminder notifications too: notify-rust's handle is async there), and the print portal takes
-# its answer off the signal stream with futures-lite's `next` (the version notify-rust uses).
+# The desktop's light or dark style and accent colour (the XDG settings portal), the print and
+# file chooser portals over the same connection (`desktop/appearance/portal.rs`), the file
+# manager for network shares and the count on the docks. zbus 6 comes in through notify-rust
+# already, with its own runtime (`default-rt`); this only makes it direct. It has no blocking
+# API: each runs its calls in `zbus::block_on` (the reminder notifications too: notify-rust's
+# handle is async there), and the portals' answers are taken off the signal stream with
+# futures-lite's `next` (the version notify-rust uses).
 zbus = { version = "6", default-features = false, features = ["default-rt"] }
 futures-lite = "2.6"
 # The envelope in the notification area while new mail is unread (`desktop/tray.rs`): a
