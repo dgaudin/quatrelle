@@ -27,7 +27,7 @@ pub(super) fn meeting(link: &str) -> WebexMeeting {
         id: "m1".into(),
         web_link: link.into(),
         meeting_number: "2623456701".into(),
-        password: Secret("Xy7qT2".into()),
+        password: Secret::from("Xy7qT2"),
         sip_address: "2623456701@acme.webex.com".into(),
     }
 }
@@ -146,7 +146,7 @@ fn every_webex_job_goes_to_no_account() {
     let jobs = [
         Job::WebexSignIn { client_id: client_id.clone() },
         Job::WebexSignOut,
-        Job::SetWebexSecret { secret: Secret("s".into()) },
+        Job::SetWebexSecret { secret: Secret::from("s") },
         Job::WebexCreate { ask: ASK, client_id: client_id.clone(), site: "acme.webex.com".into(), fields: f.clone(), quiet: false },
         Job::WebexUpdate { client_id: client_id.clone(), id: id.clone(), before: f.clone(), after: f, quiet: false },
         Job::WebexDelete { client_id, id, quiet: false },
@@ -296,9 +296,9 @@ fn settings_keep_the_site_as_a_host() {
     assert_eq!(s.prefs.webex_site, "acme.webex.com", "a refused one changes nothing");
     assert!(webex_jobs(&mut s).is_empty());
     s.run("webex.settings", &json!({"secret": "hunter2"})).unwrap();
-    assert_eq!(webex_jobs(&mut s), [Job::SetWebexSecret { secret: Secret("hunter2".into()) }]);
+    assert_eq!(webex_jobs(&mut s), [Job::SetWebexSecret { secret: Secret::from("hunter2") }]);
     s.run("webex.settings", &json!({"secret": ""})).unwrap();
-    assert_eq!(webex_jobs(&mut s), [Job::SetWebexSecret { secret: Secret(String::new()) }]);
+    assert_eq!(webex_jobs(&mut s), [Job::SetWebexSecret { secret: Secret::default() }]);
     done(s);
 }
 

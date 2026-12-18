@@ -132,7 +132,8 @@ fn the_password_window_sends_once_and_keeps_nothing() {
     }
     click(&ctx, &mut a, "Another way: user name and password…");
     let Some(Dialog::NextcloudPassword(f)) = a.ui.dialog.as_mut() else { panic!("the window opened") };
-    (f.login, f.password.0) = ("ana".into(), TYPED.into());
+    f.login = "ana".into();
+    f.password = quatrelle_engine::model::Secret::from(TYPED);
     let said = format!("{:?}", a.ui.dialog);
     assert!(!said.contains(TYPED), "never in its Debug: {said}");
     settled_text_at(&ctx, &mut a, "Sign in to Nextcloud", SIZE).expect("its title");
@@ -143,7 +144,7 @@ fn the_password_window_sends_once_and_keeps_nothing() {
         .borrow()
         .iter()
         .filter_map(|j| match j {
-            Job::NextcloudSignInPassword { login, password, .. } => Some((login.clone(), password.0.clone())),
+            Job::NextcloudSignInPassword { login, password, .. } => Some((login.clone(), password.0.to_string())),
             _ => None,
         })
         .collect();

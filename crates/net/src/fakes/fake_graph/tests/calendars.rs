@@ -12,7 +12,7 @@ fn start(server: &Server, store: &Store) -> Pool {
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     pool.opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

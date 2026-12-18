@@ -314,7 +314,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             };
             ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(password).password(true).desired_width(f32::INFINITY));
+            let r = ui.add(egui::TextEdit::singleline(&mut *password.0).password(true).desired_width(f32::INFINITY));
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
@@ -334,9 +334,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             let (ok, cancel) = buttons(ui, t, if unlock { "Unlock" } else { "Import" }, true);
             if ok {
                 let params = match data {
-                    Some(d) => json!({"account": account, "data": d, "password": password}),
-                    None if unlock => json!({"account": account, "kept": true, "password": password}),
-                    None => json!({"account": account, "path": path, "password": password}),
+                    Some(d) => json!({"account": account, "data": d, "password": password.0.as_str()}),
+                    None if unlock => json!({"account": account, "kept": true, "password": password.0.as_str()}),
+                    None => json!({"account": account, "path": path, "password": password.0.as_str()}),
                 };
                 acts.push(Action::Run("security.import", params));
                 return false;
@@ -405,7 +405,15 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
 }
 
 /// A certificate on a smart card: the card's module and PIN, the certificates it has, one chosen.
-fn smart_card(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, account: &str, module: &mut String, pin: &mut String) -> bool {
+fn smart_card(
+    ui: &mut Ui,
+    s: &Session,
+    t: &Tokens,
+    acts: &mut Vec<Action>,
+    account: &str,
+    module: &mut String,
+    pin: &mut quatrelle_engine::model::Secret,
+) -> bool {
     ui.set_width(460.0);
     title(ui, t, "Use a smart card");
     ui.add(egui::Label::new(RichText::new(tl!("The module your card came with (OpenSC's reads most cards):")).color(t.dim)).wrap());
@@ -413,7 +421,7 @@ fn smart_card(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, acco
     ui.add(egui::TextEdit::singleline(module).hint_text("opensc-pkcs11").desired_width(f32::INFINITY));
     ui.add_space(8.0);
     ui.label(RichText::new(tl!("The card's PIN")).color(t.dim));
-    let r = ui.add(egui::TextEdit::singleline(pin).password(true).desired_width(f32::INFINITY));
+    let r = ui.add(egui::TextEdit::singleline(&mut *pin.0).password(true).desired_width(f32::INFINITY));
     ui.add_space(8.0);
     let search = s.card_search();
     ui.horizontal(|ui| {
@@ -421,7 +429,7 @@ fn smart_card(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>, acco
         // Enter in the PIN looks for the certificates (taken, so the dialog's Close isn't pressed).
         let enter = r.lost_focus() && ready && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
         if ui.add_enabled(ready, egui::Button::new(tl!("Find certificates"))).clicked() || enter {
-            acts.push(Action::Run("security.findKeys", json!({"module": module.trim(), "pin": pin})));
+            acts.push(Action::Run("security.findKeys", json!({"module": module.trim(), "pin": pin.0.as_str()})));
         }
         if cfg!(target_os = "macos") && ui.add_enabled(!search.searching, egui::Button::new(tl!("Look in the Keychain"))).clicked() {
             acts.push(Action::Run("security.findKeys", json!({"keychain": true})));

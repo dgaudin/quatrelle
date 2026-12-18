@@ -216,7 +216,7 @@ fn remote_accounts_go_through_jobs_and_events() {
     match jobs.as_slice() {
         [Job::Start { account, password: Some(p) }] => {
             assert_eq!(account.imap.host, "mail.example.org");
-            assert_eq!(p.0, "pw");
+            assert_eq!(p.0.as_str(), "pw");
         }
         other => panic!("{other:?}"),
     }
@@ -717,7 +717,7 @@ fn the_outgoing_server_keeps_a_sign_in_of_its_own() {
     let jobs = s.take_jobs();
     assert!(
         matches!(jobs.as_slice(), [Job::Start { account, password: Some(p) }, Job::SmtpPassword { account: a2, password: sp }]
-            if account.smtp_username.as_deref() == Some("relay-user") && p.0 == "imap-pw" && a2.id == id && sp.0 == "smtp-pw"),
+            if account.smtp_username.as_deref() == Some("relay-user") && p.0.as_str() == "imap-pw" && a2.id == id && sp.0.as_str() == "smtp-pw"),
         "{jobs:?}"
     );
     let saved = std::fs::read_to_string(s.store.as_ref().unwrap().root().join("accounts.json")).unwrap();
@@ -725,7 +725,7 @@ fn the_outgoing_server_keeps_a_sign_in_of_its_own() {
     assert!(!saved.contains("smtp-pw") && !saved.contains("imap-pw"), "passwords stay out of Quatrelle's files");
     // Its password changed alone: kept, no reconnecting.
     s.run("account.update", &json!({"account": id, "smtpUsername": "relay-user", "smtpPassword": "new-pw"})).unwrap();
-    assert!(matches!(s.take_jobs().as_slice(), [Job::SmtpPassword { password, .. }] if password.0 == "new-pw"));
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SmtpPassword { password, .. }] if password.0.as_str() == "new-pw"));
     // A new user name with the password kept: it reconnects with it.
     s.run("account.update", &json!({"account": id, "smtpUsername": "relay-2"})).unwrap();
     assert!(matches!(s.take_jobs().as_slice(), [Job::Start { account, .. }] if account.smtp_username.as_deref() == Some("relay-2")));

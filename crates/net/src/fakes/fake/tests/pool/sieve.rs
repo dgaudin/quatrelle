@@ -40,7 +40,7 @@ x"
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Quota { limit: 1_048_576, used, .. } if *used >= 1024)), "GETQUOTAROOT, in bytes");
 
@@ -93,7 +93,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         send_from: vec!["Studio <Hello@studio.example>".into()],
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let away = quatrelle_model::job::Vacation { enabled: true, text: "Back soon".into(), ..Default::default() };
     pool.submit(Job::SetVacation { account: "a1".into(), vacation: away.clone() });
@@ -206,7 +206,7 @@ fn a_foreign_sieve_script_is_listed_as_its_rules() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() });
     let seen = until(&pool, "rules read", |e| matches!(e, Event::ServerRules { others, error: None, .. } if !others.is_empty()));
@@ -269,7 +269,7 @@ fn an_included_script_is_on_when_ours_is_active() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() });
     let seen = until(&pool, "rules read", |e| matches!(e, Event::ServerRules { others, error: None, .. } if others.len() >= 3));
@@ -307,7 +307,7 @@ fn the_foreign_scripts_read_are_capped() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() });
     let seen = until(&pool, "rules read", |e| matches!(e, Event::ServerRules { others, error: None, .. } if others.len() == 100));
@@ -358,7 +358,7 @@ fn an_unread_foreign_scripts_name_is_cleaned() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() });
     let seen = until(&pool, "rules read", |e| matches!(e, Event::ServerRules { error: None, .. }));
@@ -403,7 +403,7 @@ fn foreign_rules_read_with_the_accounts_categories() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: vec![("Work".to_string(), "Work".to_string())] });
     let seen = until(&pool, "rules read", |e| matches!(e, Event::ServerRules { error: None, .. }));
@@ -449,7 +449,7 @@ fn another_programs_reply_is_shown_and_never_doubled() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let rule = Rule {
         name: "Shop".into(),

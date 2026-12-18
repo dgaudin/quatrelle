@@ -316,7 +316,7 @@ fn account(port: u16) -> AccountConfig {
 /// An account's worker on `st`, its Inbox listed: the worker, and `Invoice`'s key.
 fn started(st: &Arc<Mutex<State>>, store: &Store) -> (crate::worker::Pool, MessageKey) {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(serve_tcp(st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(serve_tcp(st)), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Invoice")));
     let key = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice").unwrap().key.clone();
@@ -425,7 +425,7 @@ fn a_change_cut_before_the_delete_is_finished_after_a_restart() {
     // Its subject already the new one here: the change shown at once, kept until made.
     assert!(store.load_folder("a1", "INBOX").unwrap().find(1).is_some_and(|m| m.subject == "Paid"));
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(serve_tcp(&st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(serve_tcp(&st)), password: Some(Secret::from("pw")) });
     until(&pool, "replaced", |e| matches!(e, Event::Replaced { from, .. } if *from == key));
     assert_eq!(subjects(&st), [(2, "Other".to_string()), (3, "Paid".to_string())], "one copy, the one put before");
     eventually("the change done", || store.first_op("a1").is_ok_and(|o| o.is_none()));

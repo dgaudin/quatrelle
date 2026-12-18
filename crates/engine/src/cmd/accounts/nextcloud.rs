@@ -99,6 +99,6 @@ fn sign_in_password(s: &mut Session, v: &Value) -> CmdResult {
     let n = s.nextcloud.accounts.entry(account).or_default();
     n.signing_in = false;
     n.error = None;
-    s.push_job(Job::NextcloudSignInPassword { account: config, login: login.to_string(), password: Secret(password.to_string()) });
+    s.push_job(Job::NextcloudSignInPassword { account: config, login: login.to_string(), password: Secret::from(password) });
     Ok(json!({}))
 }

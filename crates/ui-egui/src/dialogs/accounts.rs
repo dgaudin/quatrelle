@@ -41,14 +41,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             title(ui, t, "Sign in again");
             ui.label(RichText::new(tf!("Enter the password for {email}.", email = email)).color(t.dim));
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(password).password(true).desired_width(f32::INFINITY));
+            let r = ui.add(egui::TextEdit::singleline(&mut *password.0).password(true).desired_width(f32::INFINITY));
             // The one thing to type: ready for it.
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
-            let (ok, cancel) = buttons(ui, t, "Sign in", !password.is_empty());
+            let (ok, cancel) = buttons(ui, t, "Sign in", !password.0.is_empty());
             if ok {
-                acts.push(Action::Run("account.setPassword", json!({"account": account, "password": password})));
+                acts.push(Action::Run("account.setPassword", json!({"account": account, "password": password.0.as_str()})));
                 return false;
             }
             !cancel

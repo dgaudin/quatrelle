@@ -61,7 +61,7 @@ fn message_files_go_into_a_server_folder() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let (dir, paths) = files("imap");
     pool.submit(Job::FileMessages { account: "a1".into(), folder: "Archive".into(), paths });

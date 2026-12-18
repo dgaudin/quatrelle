@@ -252,7 +252,7 @@ impl Session {
             return Err(CmdError::Params("`path`: where to save the backup".into()));
         }
         let work =
-            PgpWork::Backup { fingerprint: fingerprint.clone(), passphrase: quatrelle_model::Secret(passphrase.to_string()), path: path.to_string() };
+            PgpWork::Backup { fingerprint: fingerprint.clone(), passphrase: quatrelle_model::Secret::from(passphrase), path: path.to_string() };
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "saving": fingerprint }))
     }
@@ -289,7 +289,7 @@ impl Session {
         if data.len() > 1 << 20 {
             return Err(CmdError::Params("that file is too big for an OpenPGP key".into()));
         }
-        let work = PgpWork::Import { file: Private(data), passphrase: quatrelle_model::Secret(passphrase.to_string()) };
+        let work = PgpWork::Import { file: Private(data), passphrase: quatrelle_model::Secret::from(passphrase) };
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "importing": account }))
     }

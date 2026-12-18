@@ -15,7 +15,7 @@ fn start(server: &Server, store: &Store) -> crate::worker::Pool {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }
@@ -349,7 +349,7 @@ fn start_looking(server: &Server, store: &Store, id: &str, parallel: usize) -> c
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

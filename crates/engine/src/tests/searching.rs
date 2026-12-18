@@ -259,7 +259,7 @@ fn the_assistant_summarizes_the_message_being_read() {
     assert!(s.run("assistant.summarize", &json!({})).is_err(), "no model set");
     assert!(s.run("assistant.settings", &json!({"url": "ftp://x"})).is_err());
     s.run("assistant.settings", &json!({"url": "http://localhost:11434/v1", "model": "llama3", "key": "k1"})).unwrap();
-    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SetLlmKey { key } if key.0 == "k1")), "the key goes to the keychain");
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SetLlmKey { key } if key.0.as_str() == "k1")), "the key goes to the keychain");
     assert_eq!((s.prefs.llm_url.as_str(), s.prefs.llm_model.as_str()), ("http://localhost:11434/v1", "llama3"));
     assert!(s.run("assistant.summarize", &json!({})).is_err(), "no message open");
     let key = s.list.first().map(|m| m.key.clone()).unwrap();

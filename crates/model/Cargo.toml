@@ -17,6 +17,8 @@ unicode-segmentation = { workspace = true }
 jiff = { workspace = true }
 jiff-tzdb = { workspace = true }
 psl = { workspace = true }
+# Wipes a password from memory when it is dropped (`Secret`).
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
 
 [features]
 # The tests' in-memory OIDC provider serves on the loopback: the net crate's tests turn this on

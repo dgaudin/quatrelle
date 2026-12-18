@@ -40,7 +40,7 @@ fn start(server: &Server, store: &Store, shared: &[&str]) -> Pool {
         shared_mailboxes: shared.iter().map(|s| s.to_string()).collect(),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

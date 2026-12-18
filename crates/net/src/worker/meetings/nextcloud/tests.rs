@@ -141,7 +141,7 @@ fn the_typed_password_is_never_kept() {
     let server = fake_nextcloud::serve(Data::default());
     let (mut pool, creds) = pool("nextcloud-typed");
     let account = AccountConfig { nextcloud_user: None, ..account(&server) };
-    let job = Job::NextcloudSignInPassword { account, login: format!(" {LOGIN} "), password: Secret(PASSWORD.into()) };
+    let job = Job::NextcloudSignInPassword { account, login: format!(" {LOGIN} "), password: Secret::from(PASSWORD) };
     assert!(!format!("{job:?}").contains(PASSWORD));
     pool.submit(job);
     let events = answers(&pool, 1);
@@ -319,7 +319,7 @@ fn a_403_from_a_proxy_keeps_nothing() {
     server.data.lock().unwrap().next.push_back((403, "<html><body>Forbidden</body></html>".into()));
     let (mut pool, creds) = pool("nextcloud-typed-403");
     let account = AccountConfig { nextcloud_user: None, ..account(&server) };
-    pool.submit(Job::NextcloudSignInPassword { account, login: LOGIN.into(), password: Secret(PASSWORD.into()) });
+    pool.submit(Job::NextcloudSignInPassword { account, login: LOGIN.into(), password: Secret::from(PASSWORD) });
     let events = answers(&pool, 1);
     assert!(matches!(&events[..], [Event::NextcloudSignedIn { user: None, error: Some(_), .. }]), "{events:?}");
     shows_no_secret(&events);
@@ -371,7 +371,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
         creds.set_secret(&account, &secret_name(&account), "old-app-pass-3c1d").unwrap();
         let nextcloud = Nextcloud::on(&server.base);
         let answer = if typed {
-            by_password(&account, &creds, &nextcloud, LOGIN, &Secret(PASSWORD.into()))
+            by_password(&account, &creds, &nextcloud, LOGIN, &Secret::from(PASSWORD))
         } else {
             by_browser(&account, &creds, &nextcloud, &mut |_| {}, QUICK, &AtomicBool::new(false)).unwrap()
         };
@@ -385,7 +385,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
         let server = fake_nextcloud::serve(Data::default());
         let nextcloud = Nextcloud::on(&server.base);
         let answer = if typed {
-            by_password(&account(&server), &Refusing, &nextcloud, LOGIN, &Secret(PASSWORD.into()))
+            by_password(&account(&server), &Refusing, &nextcloud, LOGIN, &Secret::from(PASSWORD))
         } else {
             by_browser(&account(&server), &Refusing, &nextcloud, &mut |_| {}, QUICK, &AtomicBool::new(false)).unwrap()
         };
@@ -394,7 +394,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
     }
     // An app password typed as it is, that the keychain can't keep: left alone.
     let server = fake_nextcloud::serve(Data::default());
-    let answer = by_password(&account(&server), &Refusing, &Nextcloud::on(&server.base), LOGIN, &Secret(APP_PASSWORD.into()));
+    let answer = by_password(&account(&server), &Refusing, &Nextcloud::on(&server.base), LOGIN, &Secret::from(APP_PASSWORD));
     assert!(answer.is_err());
     assert!(!server.data.lock().unwrap().revoked);
 }
@@ -410,7 +410,7 @@ fn undoing_a_sign_in_on_another_server_leaves_this_ones_alone() {
     pool.submit(Job::NextcloudSignInPassword {
         account: AccountConfig { nextcloud_user: None, ..on_b.clone() },
         login: LOGIN.into(),
-        password: Secret(PASSWORD.into()),
+        password: Secret::from(PASSWORD),
     });
     let events = answers(&pool, 1);
     assert!(matches!(&events[..], [Event::NextcloudSignedIn { error: None, .. }]), "{events:?}");

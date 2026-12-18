@@ -91,7 +91,7 @@ fn a_refused_token_is_renewed_once_before_asking_to_sign_in() {
         oauth: Some("test-imap-renew".into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("r1".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("r1")) });
     let seen =
         until(&pool, "online or asking", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. } | SyncStatus::NeedsPassword { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. })), "{seen:?}");

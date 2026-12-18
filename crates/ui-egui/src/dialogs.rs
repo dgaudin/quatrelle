@@ -63,7 +63,7 @@ pub enum Dialog {
     Password {
         account: String,
         email: String,
-        password: String,
+        password: quatrelle_engine::model::Secret,
     },
     /// Nextcloud's other way of signing in: a user name and a password, never kept once sent.
     NextcloudPassword(Box<NextcloudSignIn>),
@@ -271,7 +271,7 @@ pub enum Dialog {
         account: String,
         path: String,
         data: Option<Vec<u8>>,
-        password: String,
+        password: quatrelle_engine::model::Secret,
     },
     /// OpenPGP: the passphrase of a secret key file being imported, from `path`.
     PgpKey {
@@ -300,7 +300,7 @@ pub enum Dialog {
     SmartCard {
         account: String,
         module: String,
-        pin: String,
+        pin: quatrelle_engine::model::Secret,
     },
     /// Word count of the message being written (or its selection: the `bool`).
     WordCount(crate::rich_edit::Counts, bool),

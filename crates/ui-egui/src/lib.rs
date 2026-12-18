@@ -627,7 +627,12 @@ impl MailApp {
         // Files chosen in the browser's picker.
         for (purpose, name, data) in self.services.take_picked() {
             if let Some(account) = purpose.strip_prefix("certificate:") {
-                self.ui.dialog = Some(Dialog::Certificate { account: account.to_string(), path: name, data: Some(data), password: String::new() });
+                self.ui.dialog = Some(Dialog::Certificate {
+                    account: account.to_string(),
+                    path: name,
+                    data: Some(data),
+                    password: quatrelle_engine::model::Secret::field(),
+                });
             } else if purpose == "picture" {
                 let size = rich_edit::own_size(&data);
                 self.insert_picture(json!({"name": name, "data": data}), size);

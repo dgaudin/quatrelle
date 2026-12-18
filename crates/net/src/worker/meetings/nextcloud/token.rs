@@ -327,7 +327,7 @@ pub(in crate::worker) fn token_for(account: &AccountConfig, tokens: &OrgTokens) 
     match auth.access_within(account, Some(&tokens.creds), &tokens.sink, MARGIN) {
         Ok(token) => {
             let expires_at = auth.access.as_ref().map(|t| t.expires_at)?;
-            Some((Secret(token), expires_at))
+            Some((Secret::from(token), expires_at))
         }
         Err(NetError::Auth(_)) => {
             log::info!("{}: nextcloud: the organization's sign-in can't be renewed; the app password serves", account.id);

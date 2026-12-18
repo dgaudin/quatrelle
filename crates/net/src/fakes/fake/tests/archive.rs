@@ -73,7 +73,7 @@ fn online(st: &Arc<Mutex<State>>, name: &str, store: Store) -> crate::worker::Po
     store.save_accounts(&[imap_account(port), archives_account()]).unwrap();
     let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
-    pool.submit(Job::Start { account: imap_account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: imap_account(port), password: Some(Secret::from("pw")) });
     until(&pool, &format!("{name} online"), |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

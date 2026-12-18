@@ -34,7 +34,7 @@ pub(super) fn start(sh: &Rcs, account: AccountConfig, password: Option<Secret>) 
         let store = s.store.clone();
         let old = s.accounts.remove(&id);
         let generation = old.as_ref().map_or(1, |a| a.generation.wrapping_add(1));
-        let password = password.map(|p| p.0).or_else(|| old.as_ref().and_then(|a| a.password.clone()));
+        let password = password.map(Secret::into_string).or_else(|| old.as_ref().and_then(|a| a.password.clone()));
         s.accounts.insert(
             id.clone(),
             Account {

@@ -65,7 +65,7 @@ fn pushing(push: FakePush) -> Server {
 
 /// A client of the fake, signed in with the app password.
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// The channel to `server`'s Client Push, its news sent to the test.
@@ -285,7 +285,7 @@ fn stalling(answers: usize) -> String {
 #[test]
 fn push_channel_opening_is_bounded_as_a_whole() {
     for (answers, end) in [(0, PushEnd::Lost), (1, PushEnd::NoToken)] {
-        let n = Nextcloud::on(&stalling(answers)).with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
+        let n = Nextcloud::on(&stalling(answers)).with_app_password(LOGIN, Secret::from(APP_PASSWORD));
         let (tx, news) = mpsc::channel();
         let start = Instant::now();
         let _run = spawn_channel(n, limits(), Clock::default().reader(), Box::new(move |n| tx.send(n).is_ok())).unwrap();

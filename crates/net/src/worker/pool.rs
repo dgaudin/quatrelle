@@ -669,7 +669,7 @@ impl Pool {
         let auth = match held {
             Some(auth) => auth,
             None => {
-                let Some(pw) = password.map(|p| p.0).or_else(|| self.creds.get(&account)) else {
+                let Some(pw) = password.map(Secret::into_string).or_else(|| self.creds.get(&account)) else {
                     self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
                     return;
                 };

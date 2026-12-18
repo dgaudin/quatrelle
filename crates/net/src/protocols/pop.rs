@@ -705,9 +705,9 @@ mod tests {
             }
             panic!("timed out waiting for {what}; saw {seen:?}");
         };
-        pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("wrong".into())) });
+        pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from("wrong")) });
         until(&pool, "sign in again", &|e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
-        pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("pw".into())) });
+        pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from("pw")) });
         let seen = until(&pool, "online", &|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
         let folders = seen.iter().rev().find_map(|e| if let Event::Folders { folders, .. } = e { Some(folders.clone()) } else { None }).unwrap();
         let mut paths: Vec<&str> = folders.iter().map(|f| f.path.as_str()).collect();

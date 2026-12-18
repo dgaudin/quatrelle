@@ -37,7 +37,7 @@ impl MailApp {
                 let said = tf!("The link to {names} is protected by a password. Send it separately.", names = names);
                 ui.label(RichText::new(said).color(t.text));
                 if ui.button(tl!("Copy")).on_hover_text(tl!("Copy the password")).clicked() {
-                    ui.ctx().copy_text(r.password.0.clone());
+                    ui.ctx().copy_text(r.password.0.to_string());
                 }
                 if widgets::tiny_icon_button(ui, Icon::Close, "Forget this reminder", &t).clicked() {
                     acts.push(Action::Run("cloud.dismissReminder", json!({"index": i})));

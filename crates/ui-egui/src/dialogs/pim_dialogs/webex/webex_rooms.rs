@@ -443,7 +443,7 @@ mod tests {
             id: "m1".into(),
             web_link: LINK.into(),
             meeting_number: "2623456701".into(),
-            password: Secret(String::new()),
+            password: Secret::default(),
             sip_address: String::new(),
         };
         let mut f = EventForm { description: "Ordre du jour".into(), ..Default::default() };
@@ -469,7 +469,7 @@ mod tests {
             id: "m1".into(),
             web_link: "https://acme.webex.com/acme/j.php?MTID=m 1".into(),
             meeting_number: String::new(),
-            password: Secret(String::new()),
+            password: Secret::default(),
             sip_address: String::new(),
         };
         let mut f = EventForm::default();

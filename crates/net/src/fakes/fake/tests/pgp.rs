@@ -109,7 +109,7 @@ fn openpgp_mail_goes_and_comes_back_over_imap() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: smtp_port, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let mine = make_key(&mut pool, &account);
     let bo = bo();
@@ -156,7 +156,7 @@ fn openpgp_mail_goes_and_comes_back_over_ews() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(fake_ews::PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(fake_ews::PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let mine = make_key(&mut pool, &account);
     let bo = bo();

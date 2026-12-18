@@ -422,7 +422,7 @@ impl Accounts {
                 }
             }
         }
-        let env = std::env::var("QUATRELLE_PASSWORD").ok().filter(|p| !p.is_empty());
+        let env = crate::env_password();
         let terminal = std::io::stdin().is_terminal();
         // The environment's password is one account's in the whole run: never another's.
         let accounts = starting.len() + self.started.len();
@@ -432,8 +432,8 @@ impl Accounts {
             let pw = match (pw, &env, refusal) {
                 (Some(p), _, _) => Ok(p),
                 (None, _, Some(why)) => Err(why.to_string()),
-                (None, Some(p), None) if accounts == 1 => Ok(Secret(p.clone())),
-                (None, _, None) => crate::ask_password(&c.email).map(Secret),
+                (None, Some(p), None) if accounts == 1 => Ok(p.clone()),
+                (None, _, None) => crate::ask_password(&c.email),
             };
             match pw {
                 Ok(p) => {
@@ -648,7 +648,7 @@ mod tests {
         };
         assert_eq!(work_of(&copy), Work::App("copying a folder"));
         assert_eq!(work_of(&Job::ImportPst { account: "a1".into(), path: "x.pst".into() }), Work::App("imports"));
-        assert_eq!(work_of(&Job::SetLlmKey { key: Secret("k".into()) }), Work::App("secrets for the keychain"));
+        assert_eq!(work_of(&Job::SetLlmKey { key: Secret::from("k") }), Work::App("secrets for the keychain"));
         assert_eq!(work_of(&Job::SignIn { account: Default::default() }), Work::App("signing in"));
         assert_eq!(work_of(&Job::Start { account: Default::default(), password: None }), Work::Start);
         assert_eq!(work_of(&Job::WorkOffline { on: true }), Work::Nothing);

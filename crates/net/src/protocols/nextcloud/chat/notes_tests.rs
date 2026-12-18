@@ -15,7 +15,7 @@ fn serving(rooms: Vec<ChatRoom>) -> Server {
 }
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 fn listed(answer: NotesAnswer) -> (Option<String>, Vec<TalkNote>) {

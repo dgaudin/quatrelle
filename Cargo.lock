@@ -6241,6 +6241,7 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-segmentation",
+ "zeroize",
 ]
 
 [[package]]

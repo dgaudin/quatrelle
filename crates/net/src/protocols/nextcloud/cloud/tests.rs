@@ -13,7 +13,7 @@ use super::*;
 use crate::fake_nextcloud::{self, APP_PASSWORD, Data, Files, LOGIN, LinkRules, Server, Share};
 
 fn signed_in(base: &str) -> Nextcloud {
-    Nextcloud::on(base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// The user's files: `/Documents` with a folder and two files, and a file at the root.
@@ -289,12 +289,12 @@ fn a_password_is_sent_and_never_logged() {
     let tap = crate::fakes::logs::tap(move |l| l.contains(&port));
     let n = signed_in(&server.base);
     let first = "Sesame-2027-kQ";
-    let got = n.link_create(DEVIS, "Quote", &LinkRights::default(), Some(&Secret(first.into()))).unwrap();
+    let got = n.link_create(DEVIS, "Quote", &LinkRights::default(), Some(&Secret::from(first))).unwrap();
     assert!(got.protected);
     assert!(server.data.lock().unwrap().link_password_is(got.at.id, first));
     assert_eq!(field(&last_form(&server), "password"), Some("<redacted>"));
     let second = "Other-Pass-9zX";
-    let set = n.link_set(&got.at, &LinkRights::default(), &PasswordChange::Set(Secret(second.into()))).unwrap();
+    let set = n.link_set(&got.at, &LinkRights::default(), &PasswordChange::Set(Secret::from(second))).unwrap();
     assert!(set.protected);
     assert!(server.data.lock().unwrap().link_password_is(got.at.id, second));
     let removed = n.link_set(&got.at, &LinkRights::default(), &PasswordChange::Remove).unwrap();
@@ -408,7 +408,7 @@ fn links_forbidden_or_unshareable_are_said() {
     let server = sharing(LinkRules { password_enforced: true, ..open_rules() });
     let err = n_of(&server).link_create(DEVIS, "Quote", &LinkRights::default(), None).unwrap_err();
     assert_eq!(err, NextcloudError::Refused { status: 400, message: "Passwords are enforced for link and mail shares".into() });
-    let err = n_of(&server).link_create(DEVIS, "Quote", &LinkRights::default(), Some(&Secret("short".into()))).unwrap_err();
+    let err = n_of(&server).link_create(DEVIS, "Quote", &LinkRights::default(), Some(&Secret::from("short"))).unwrap_err();
     assert!(matches!(&err, NextcloudError::Refused { status: 400, message } if message.contains("8 characters")), "{err:?}");
     // An end past what the server takes.
     let server = sharing(LinkRules { expire_days: Some(30), expire_enforced: true, ..open_rules() });

@@ -61,7 +61,7 @@ fn mail_arriving_after_the_inbox_sync_shows_before_idle() {
     let store = store("late-mail");
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(st.lock().unwrap().deliver_on.is_none(), "delivered during the sync");
     let has_late = || store.load_folder("a1", "INBOX").unwrap().messages.iter().any(|m| m.subject == "Late");
@@ -94,7 +94,7 @@ fn mail_arriving_after_the_inbox_was_read_elsewhere_shows_before_idle() {
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.parallel = 2;
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(st.lock().unwrap().deliver_on.is_none(), "delivered during the sync");
     assert!(st.lock().unwrap().peak >= 3, "the folders were read on connections of their own");
@@ -126,7 +126,7 @@ fn mail_told_of_to_a_change_after_the_inbox_was_read_elsewhere_shows_before_idle
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.parallel = 2;
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     // The Inbox read on a connection of its own, then mail comes.
     let end = Instant::now() + Duration::from_secs(10);
     while store.load_folder("a1", "INBOX").map_or(true, |f| f.messages.is_empty()) {
@@ -175,7 +175,7 @@ fn an_inbox_sync_refused_before_idle_is_not_tried_over_and_over() {
     let store = store("late-mail-refused");
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let end = Instant::now() + Duration::from_secs(10);
     while !st.lock().unwrap().log.iter().any(|c| c == "IDLE") {
@@ -204,7 +204,7 @@ fn a_connection_lost_while_waiting_comes_back_without_an_error() {
     let store = store("lost-idle");
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     let mut seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // Waiting in IDLE: mail comes, which the fake never tells of; only a new connection reads it.
     let end = Instant::now() + Duration::from_secs(10);
@@ -287,7 +287,7 @@ fn mail_filed_into_another_folder_shows_at_once() {
     let store = store("notify-filed");
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("IDLE with NOTIFY on", || {
         let log = st.lock().unwrap().log.clone();
@@ -328,7 +328,7 @@ fn mail_filed_elsewhere_without_notify_shows_at_the_next_look() {
         ..Default::default()
     };
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("IDLE without NOTIFY", || st.lock().unwrap().log.last().is_some_and(|l| l == "IDLE"));
     assert!(!st.lock().unwrap().log.iter().any(|l| l.starts_with("NOTIFY")), "NOTIFY not in the server's caps");
@@ -365,7 +365,7 @@ fn a_look_without_notify_reads_no_folder_that_did_not_change() {
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     // As the app reads them: on connections of their own beside the main one.
     pool.opts.parallel = 2;
-    pool.submit(Job::Start { account: AccountConfig { id: ID.into(), ..account(port) }, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: AccountConfig { id: ID.into(), ..account(port) }, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // A look, then the wait that follows it.
     let looked = |log: &[String]| log.iter().position(|l| l.starts_with("STATUS"));

@@ -91,7 +91,7 @@ fn eventually(pool: &Pool, what: &str, mut f: impl FnMut() -> bool) {
 fn started(store: &quatrelle_store::Store, account: AccountConfig, password: &str, id: &str) -> (Pool, quatrelle_model::MessageKey) {
     let mut pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
     let name = account.id.clone();
-    pool.submit(Job::Start { account, password: Some(Secret(password.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(password)) });
     until(&pool, 120, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::SyncFolder { account: name.clone(), folder: "INBOX".into() });
     eventually(&pool, "the message listed", || listed(store, &name, id).len() == 1);

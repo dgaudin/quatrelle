@@ -60,7 +60,7 @@ fn mail_tips_are_answered_through_the_pool() {
     let store = crate::fake::tests_store("graph-mail-tips");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::GetMailTips { account: "a1".into(), from: "me@contoso.example".into(), recipients: vec!["ana@contoso.example".into()], ask: 9 });
     let seen = until(&pool, "mail tips", |e| matches!(e, Event::MailTips { .. }));

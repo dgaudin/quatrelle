@@ -17,7 +17,7 @@ use crate::fake_nextcloud::{APP_PASSWORD, Call, LOGIN, Server};
 const PATH: &str = "/ocs/v2.php/apps/user_status/api/v1/";
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// What an OCS answer with this `data` looks like on the wire.

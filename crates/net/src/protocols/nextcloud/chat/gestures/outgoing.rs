@@ -181,7 +181,7 @@ fn gestures_wait_in_order_while_offline() {
     let (base, up) = (server.base.clone(), online.clone());
     let connect: Connect = Arc::new(move || {
         let at = if up.load(Ordering::SeqCst) { base.clone() } else { "http://127.0.0.1:1".to_string() };
-        Some(Nextcloud::on(&at).with_app_password(LOGIN, Secret(APP_PASSWORD.into())))
+        Some(Nextcloud::on(&at).with_app_password(LOGIN, Secret::from(APP_PASSWORD)))
     });
     let base = server.base.clone();
     let mut h = harness_with(Store::memory(), Some(server), connect, Moved::new(), &base, "ana");

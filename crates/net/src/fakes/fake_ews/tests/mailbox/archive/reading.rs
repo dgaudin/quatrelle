@@ -60,7 +60,7 @@ fn the_background_sync_never_takes_the_archive() {
     let data = server.data.clone();
     let store = crate::fake::tests_store("ews-archive-background");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server), password: Some(Secret::from(PASSWORD)) });
     let mut seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     seen.extend(full_sync(&mut pool));
     // Mail comes into the archive's Inbox (the server moved it there), and into the account's.
@@ -123,7 +123,7 @@ fn an_archive_folder_opened_reads_its_newest_then_older_pages() {
     let data = server.data.clone();
     let store = crate::fake::tests_store("ews-archive-pages");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert_eq!(data.lock().unwrap().listings_of(&projects), (0, 0), "not before it's opened");
     let window = crate::worker::ONLINE_WINDOW;
@@ -215,7 +215,7 @@ fn nothing_of_the_archive_is_kept() {
     let _ = std::fs::remove_dir_all(&t);
     let store = Store::open_packed(t.join("app"), t.join("Quatrelle Files")).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("the account's own mail, whole", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| store.has_body(&m.key))));
     let window = crate::worker::ONLINE_WINDOW;
@@ -303,7 +303,7 @@ fn an_archive_that_goes_away_stays_as_it_was() {
     let data = server.data.clone();
     let store = crate::fake::tests_store("ews-archive-gone");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::SyncFolder { account: "a1".into(), folder: PROJECTS.into() });
     eventually("its mail", || store.load_folder("a1", PROJECTS).is_ok_and(|f| f.messages.len() == 10));
@@ -346,7 +346,7 @@ fn a_search_in_the_archive_runs_on_the_server() {
     let data = server.data.clone();
     let store = crate::fake::tests_store("ews-archive-search");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let mut found = |folder: Option<&str>| {
         pool.submit(Job::Search { account: "a1".into(), query: "harbour".into(), folder: folder.map(str::to_string) });

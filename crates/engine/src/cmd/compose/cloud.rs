@@ -35,7 +35,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let password = match v.get("password") {
                 None => PasswordChange::Keep,
                 Some(Value::Null) => PasswordChange::Remove,
-                Some(Value::String(pw)) => PasswordChange::Set(Secret(pw.clone())),
+                Some(Value::String(pw)) => PasswordChange::Set(Secret::from(pw.as_str())),
                 Some(_) => return Err(CmdError::Params("`password` is a string or null".into())),
             };
             s.cloud_set_rights(link, rights, password)
@@ -102,7 +102,7 @@ fn attach_cloud(s: &mut Session, v: &Value) -> CmdResult {
     };
     let password = match v.get("password") {
         None | Some(Value::Null) => None,
-        Some(Value::String(pw)) => Some(Secret(pw.clone())),
+        Some(Value::String(pw)) => Some(Secret::from(pw.as_str())),
         Some(_) => return Err(CmdError::Params("`password` is a string".into())),
     };
     s.cloud_attach(account, &paths, as_link, rights, password)

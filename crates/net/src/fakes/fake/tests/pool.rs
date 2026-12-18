@@ -34,7 +34,7 @@ fn folders_are_read_on_connections_of_their_own() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     for folder in ["INBOX", "Sent", "Archive", "Projects/Caf&AOk-"] {
         let f = store.load_folder("a1", folder).unwrap();
@@ -68,11 +68,11 @@ fn worker_pool_end_to_end_over_tcp() {
     };
 
     // Wrong password first: the worker reports it and stops retrying.
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("nope".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("nope")) });
     until(&pool, "password prompt", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
 
     // Right password: folders, the Inbox, then online.
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("pw")) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Folders { folders, .. } if folders.len() == 4)));
     assert!(seen.iter().any(|e| matches!(e, Event::FolderChanged { folder, .. } | Event::FolderSynced { folder, .. } if folder == "INBOX")));
@@ -133,7 +133,7 @@ fn the_outgoing_server_signs_in_with_its_own_user_name_and_password() {
         smtp_username: Some("relay-user".into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let send = |id: u64| Job::Send {
         account: "a1".into(),
@@ -148,7 +148,7 @@ fn the_outgoing_server_signs_in_with_its_own_user_name_and_password() {
         Event::SendFailed { id: 1, error, .. } | Event::Queued { id: 1, error, .. } => error.contains("outgoing server's password"),
         _ => false,
     });
-    pool.submit(Job::SmtpPassword { account: account.clone(), password: Secret("smtp-secret".into()) });
+    pool.submit(Job::SmtpPassword { account: account.clone(), password: Secret::from("smtp-secret") });
     pool.submit(send(2));
     until(&pool, "sent", |e| matches!(e, Event::Sent { id: 2, .. }));
     let log = smtp_log.join().unwrap();
@@ -184,7 +184,7 @@ fn imap_mail_kept_is_downloaded_whole_through_the_worker() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // New mail while the rest downloads: it comes before they're all in (a look at the Inbox
     // between downloads, not the next poll two minutes on).

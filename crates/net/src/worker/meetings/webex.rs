@@ -263,9 +263,9 @@ mod tests {
     fn the_client_secret_is_kept_and_forgotten() {
         let creds = Arc::new(MemoryCredentials::default());
         let mut pool = Pool::new(crate::fake::tests_store("webex-secret"), creds.clone());
-        pool.submit(Job::SetWebexSecret { secret: Secret(" s3cret ".into()) });
+        pool.submit(Job::SetWebexSecret { secret: Secret::from(" s3cret ") });
         assert_eq!(creds.get_secret(&keyring(), SECRET_KEY).as_deref(), Some("s3cret"));
-        pool.submit(Job::SetWebexSecret { secret: Secret("  ".into()) });
+        pool.submit(Job::SetWebexSecret { secret: Secret::from("  ") });
         assert_eq!(creds.get_secret(&keyring(), SECRET_KEY), None);
     }
 

@@ -186,7 +186,7 @@ impl Nextcloud {
         let mut fields = vec![("shareType", "3".to_string()), ("path", place.clone()), ("label", label)];
         fields.extend(rights_fields(rights, false)?);
         if let Some(password) = password {
-            fields.push(("password", password.0.clone()));
+            fields.push(("password", password.0.to_string()));
         }
         // A folder is never shared, not even for a moment: the file is looked at before the link.
         self.dav_check_file(&place)?;
@@ -235,7 +235,7 @@ impl Nextcloud {
                 false
             }
             PasswordChange::Set(secret) => {
-                fields.push(("password", secret.0.clone()));
+                fields.push(("password", secret.0.to_string()));
                 true
             }
         };

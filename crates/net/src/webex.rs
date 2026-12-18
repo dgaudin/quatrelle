@@ -240,7 +240,7 @@ fn meeting(body: &[u8]) -> Result<WebexMeeting, WebexError> {
         id: id.into(),
         web_link: web_link.into(),
         meeting_number: clean(text("meetingNumber")),
-        password: Secret(clean(text("password"))),
+        password: Secret::from(clean(text("password"))),
         sip_address: clean(text("sipAddress")),
     })
 }

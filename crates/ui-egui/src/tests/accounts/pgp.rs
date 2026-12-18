@@ -95,8 +95,8 @@ fn a_backup_asks_its_passphrase_twice() {
         account: "sample".into(),
         fingerprint: "AB".into(),
         path: path.clone(),
-        passphrase: quatrelle_engine::model::Secret(pass.into()),
-        again: quatrelle_engine::model::Secret(again.into()),
+        passphrase: quatrelle_engine::model::Secret::from(pass),
+        again: quatrelle_engine::model::Secret::from(again),
     };
     a.ui.dialog = Some(dialog("correct horse", "correct hose"));
     let t = drawn(&ctx, &mut a, &mut tex, "backup-differ");

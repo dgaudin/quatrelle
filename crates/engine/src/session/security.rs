@@ -288,7 +288,7 @@ impl Session {
         if data.len() > 1 << 20 {
             return Err(CmdError::Params("that file is too big for a certificate".into()));
         }
-        self.jobs.push(Job::ImportIdentity { account: config, data, password: quatrelle_model::Secret(password.to_string()) });
+        self.jobs.push(Job::ImportIdentity { account: config, data, password: quatrelle_model::Secret::from(password) });
         Ok(serde_json::json!({ "importing": account }))
     }
 

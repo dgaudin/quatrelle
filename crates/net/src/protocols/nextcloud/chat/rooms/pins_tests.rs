@@ -94,7 +94,7 @@ fn cuttable(rooms: Vec<ChatRoom>) -> (Harness, Arc<AtomicBool>) {
     let flag = down.clone();
     let connect: Connect = Arc::new(move || {
         let to = if flag.load(Ordering::SeqCst) { "http://127.0.0.1:1" } else { cut.as_str() };
-        Some(Nextcloud::on(to).with_app_password(LOGIN, Secret(APP_PASSWORD.into())))
+        Some(Nextcloud::on(to).with_app_password(LOGIN, Secret::from(APP_PASSWORD)))
     });
     let base = server.base.clone();
     (harness_with(Store::memory(), Some(server), connect, Moved::new(), &base, "ana"), down)

@@ -601,7 +601,7 @@ impl Session {
         self.prefs.llm_url = url.to_string();
         self.prefs.llm_model = model.trim().chars().take(200).collect();
         if let Some(k) = key {
-            self.jobs.push(Job::SetLlmKey { key: quatrelle_model::Secret(k.trim().to_string()) });
+            self.jobs.push(Job::SetLlmKey { key: quatrelle_model::Secret::from(k.trim()) });
         }
         if url.is_empty() {
             self.assistant = None;

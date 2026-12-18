@@ -14,8 +14,8 @@ fn file_name(path: &str) -> String {
 
 /// A passphrase field (`focus`: it takes the keyboard when nothing has it). Enter in it presses
 /// the dialog's default button ([`enter`]).
-fn passphrase_field(ui: &mut Ui, text: &mut String, focus: bool) {
-    let r = ui.add(egui::TextEdit::singleline(text).password(true).desired_width(f32::INFINITY));
+fn passphrase_field(ui: &mut Ui, text: &mut quatrelle_engine::model::Secret, focus: bool) {
+    let r = ui.add(egui::TextEdit::singleline(&mut *text.0).password(true).desired_width(f32::INFINITY));
     if focus && ui.memory(|m| m.focused().is_none()) {
         r.request_focus();
     }
@@ -33,12 +33,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, t: &Tokens, acts: &mut Vec<Actio
             let ask = tf!("The passphrase {file} is locked with (none, if it has none):", file = file_name(path));
             ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
             ui.add_space(8.0);
-            passphrase_field(ui, &mut passphrase.0, true);
+            passphrase_field(ui, passphrase, true);
             ui.add_space(4.0);
             faint(ui, t, tl!("Its secret part is kept in the system's keychain, not in Quatrelle's files; the passphrase isn't kept."));
             let (ok, cancel) = buttons(ui, t, "Import", true);
             if ok {
-                acts.push(Action::Run("pgp.import", json!({"account": account, "path": path, "passphrase": passphrase.0})));
+                acts.push(Action::Run("pgp.import", json!({"account": account, "path": path, "passphrase": passphrase.0.as_str()})));
                 return false;
             }
             !cancel
@@ -49,9 +49,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, t: &Tokens, acts: &mut Vec<Actio
             let ask = tf!("A passphrase to lock {file} with, twice:", file = file_name(path));
             ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
             ui.add_space(8.0);
-            passphrase_field(ui, &mut passphrase.0, true);
+            passphrase_field(ui, passphrase, true);
             ui.add_space(4.0);
-            passphrase_field(ui, &mut again.0, false);
+            passphrase_field(ui, again, false);
             let same = !passphrase.0.is_empty() && passphrase.0 == again.0;
             ui.add_space(4.0);
             if !again.0.is_empty() && !same {
@@ -68,7 +68,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, t: &Tokens, acts: &mut Vec<Actio
             if ok {
                 acts.push(Action::Run(
                     "pgp.backup",
-                    json!({"account": account, "fingerprint": fingerprint, "path": path, "passphrase": passphrase.0}),
+                    json!({"account": account, "fingerprint": fingerprint, "path": path, "passphrase": passphrase.0.as_str()}),
                 ));
                 return false;
             }

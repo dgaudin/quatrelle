@@ -12,7 +12,7 @@ use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Files, LOG
 const TOKEN: &str = "abcd1234";
 
 fn signed_in(base: &str) -> Nextcloud {
-    Nextcloud::on(base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// A server with Talk's chat, a room `abcd1234` and the folder `/Talk`.

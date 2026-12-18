@@ -32,7 +32,7 @@ fn a_long_full_sync_doesnt_hold_new_mail_up() {
     let server = serve(d);
     let store = crate::fake::store(id);
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(id, &server.base), password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: account(id, &server.base), password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     server.data.lock().unwrap().mail_slow = Some(LOOK * 2);
     pool.submit(Job::SyncAll { account: id.into() });

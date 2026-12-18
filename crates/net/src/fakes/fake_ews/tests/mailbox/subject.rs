@@ -24,7 +24,7 @@ fn a_subject_changes_in_place() {
             ews: Some(server.url.clone()),
             ..Default::default()
         };
-        pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+        pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
         until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
         eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|st| !st.messages.is_empty()));
         let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();

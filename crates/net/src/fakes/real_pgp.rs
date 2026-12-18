@@ -68,7 +68,7 @@ fn real_pgp_round_trip() {
     let (pia_acc, ole_acc) = (account("p1", pia), account("o1", ole));
     // Each one's secret key, imported: Pia's with its passphrase, which a wrong one doesn't open.
     let mut import = |acc: &AccountConfig, name: &str, passphrase: &str| -> std::result::Result<Vec<Vec<u8>>, String> {
-        pool.submit(Job::Pgp { account: acc.clone(), work: PgpWork::Import { file: Private(file(name)), passphrase: Secret(passphrase.into()) } });
+        pool.submit(Job::Pgp { account: acc.clone(), work: PgpWork::Import { file: Private(file(name)), passphrase: Secret::from(passphrase) } });
         let seen = until(&pool, 30, "the key", |e| matches!(e, Event::PgpKeys { account, .. } if *account == acc.id));
         match seen.last() {
             Some(Event::PgpKeys { error: None, keys, .. }) => Ok(keys.clone()),

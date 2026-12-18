@@ -416,7 +416,7 @@ impl Worker {
         self.client = Some(client);
         self.copy = Some(copy);
         self.tokens = Some(tokens);
-        self.refresh = Some(Secret(refresh));
+        self.refresh = Some(Secret::from(refresh));
         self.set_aside(opened);
         outbox::opened(self);
         if self.no_keychain {
@@ -562,7 +562,7 @@ impl Worker {
         // The list as the copy has it, at once, online or not.
         crate::teams::backfill::from_copy(self);
         // No sign-in kept (no keychain last time, or its entry gone): the copy is there to read.
-        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(Secret);
+        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(Secret::from);
         let from_memory = in_keychain.is_none();
         let kept = kept.filter(|r| !r.0.is_empty());
         // Credentials that keep nothing past this run hold the sign-in's token, never the newer
@@ -680,13 +680,13 @@ impl Worker {
             }
             Err(e) => return Err(e),
         };
-        if let Some(newer) = tokens.refresh.as_deref().filter(|r| !r.is_empty() && *r != refresh.0) {
+        if let Some(newer) = tokens.refresh.as_deref().filter(|r| !r.is_empty() && *r != refresh.0.as_str()) {
             // Kept where the one before was: in the keychain, unless there is none (a keychain
             // that refuses now still holds that one).
             if !self.no_keychain && self.creds.set_secret(&keyring(), REFRESH_KEY, newer).is_err() {
                 log::warn!("teams: the keychain didn't take the newer sign-in");
             }
-            self.refresh = Some(Secret(newer.to_string()));
+            self.refresh = Some(Secret::from(newer));
         }
         if let Some(client) = &self.client {
             client.set_token(&tokens.access);

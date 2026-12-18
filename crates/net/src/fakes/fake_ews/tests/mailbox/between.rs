@@ -48,7 +48,7 @@ fn online(server: &super::super::server::Server, name: &str) -> (Store, crate::w
         shared_mailboxes: vec![SUPPORT.into()],
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     (store, pool)
 }

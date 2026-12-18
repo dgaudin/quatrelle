@@ -41,7 +41,7 @@ fn the_inbox_count_reported_after_a_read_mark_and_a_draft_never_goes_back_up() {
         imap: ServerConfig { host: "127.0.0.1".into(), port, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     let before = until(&pool, "synced", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert_eq!(inbox_counts(&before).last().copied(), Some(3), "{before:?}");
     // Read here (the cache first, as the engine's command does), then sent.

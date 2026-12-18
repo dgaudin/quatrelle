@@ -21,19 +21,19 @@ fn a_change_is_summed_up_without_a_subject_or_an_address() {
 
 #[test]
 fn secrets_never_print() {
-    let j = Job::Start { account: AccountConfig::default(), password: Some(Secret("hunter2".into())) };
+    let j = Job::Start { account: AccountConfig::default(), password: Some(Secret::from("hunter2")) };
     assert!(!format!("{j:?}").contains("hunter2"));
     let e = Event::Decrypted { key: MessageKey::default(), ask: 0, content: Some(Private(b"the plan".to_vec())), authenticated: true, error: None };
     assert!(!format!("{e:?}").contains("the plan"), "what decrypted mail says never prints");
     let j = Job::Pgp {
         account: AccountConfig::default(),
-        work: PgpWork::Import { file: Private(b"-----BEGIN PGP PRIVATE KEY BLOCK-----".to_vec()), passphrase: Secret("hunter2".into()) },
+        work: PgpWork::Import { file: Private(b"-----BEGIN PGP PRIVATE KEY BLOCK-----".to_vec()), passphrase: Secret::from("hunter2") },
     };
     let shown = format!("{j:?}");
     assert!(!shown.contains("hunter2") && !shown.contains("45, 45"), "neither the passphrase nor the key file: {shown}");
     let j = Job::Pgp {
         account: AccountConfig::default(),
-        work: PgpWork::Backup { fingerprint: "AB".into(), passphrase: Secret("correct horse".into()), path: "/tmp/k.asc".into() },
+        work: PgpWork::Backup { fingerprint: "AB".into(), passphrase: Secret::from("correct horse"), path: "/tmp/k.asc".into() },
     };
     assert!(!format!("{j:?}").contains("correct horse") && !serde_json::to_string(&j).unwrap().contains("correct horse"));
 }
@@ -46,10 +46,10 @@ fn secrets_never_serialize() {
         id: "m1".into(),
         web_link: "https://acme.webex.com/acme/j.php?MTID=m1".into(),
         meeting_number: "2623456701".into(),
-        password: Secret("Xy7qT2".into()),
+        password: Secret::from("Xy7qT2"),
         sip_address: String::new(),
     };
-    let j = serde_json::to_string(&Job::SetWebexSecret { secret: Secret("hunter2".into()) }).unwrap();
+    let j = serde_json::to_string(&Job::SetWebexSecret { secret: Secret::from("hunter2") }).unwrap();
     let e = serde_json::to_string(&Event::WebexCreated { ask: 1, meeting: Some(meeting), error: None }).unwrap();
     for (written, secret) in [(j, "hunter2"), (e, "Xy7qT2")] {
         assert!(!written.contains(secret), "{written}");
@@ -119,7 +119,7 @@ fn moments() {
 
 #[test]
 fn a_typed_nextcloud_password_never_shows_in_debug() {
-    let j = Job::NextcloudSignInPassword { account: AccountConfig::default(), login: "ana".into(), password: Secret("hunter2".into()) };
+    let j = Job::NextcloudSignInPassword { account: AccountConfig::default(), login: "ana".into(), password: Secret::from("hunter2") };
     assert!(!format!("{j:?}").contains("hunter2"));
 }
 
@@ -157,4 +157,23 @@ fn a_nextcloud_address_and_login_read_from_a_file_are_checked() {
         assert_eq!(serde_json::from_value::<AccountConfig>(v).unwrap().nextcloud_user, None, "{bad:?}");
     }
     assert!(!serde_json::to_string(&AccountConfig::default()).unwrap().contains("nextcloud"));
+}
+
+#[test]
+fn secret_refuses_what_isnt_a_string() {
+    assert!(serde_json::from_str::<Secret>("12").is_err());
+    assert!(serde_json::from_str::<Secret>("null").is_err());
+    assert!(serde_json::from_str::<Secret>("[\"a\"]").is_err());
+    assert_eq!(serde_json::from_str::<Secret>("\"pw\"").unwrap().0.as_str(), "pw");
+}
+
+#[test]
+fn secret_field_has_room() {
+    let mut field = Secret::field();
+    let before = field.0.as_ptr();
+    for _ in 0..200 {
+        field.0.push('x');
+    }
+    assert_eq!(field.0.len(), 200);
+    assert_eq!(field.0.as_ptr(), before, "typing never moves the text");
 }

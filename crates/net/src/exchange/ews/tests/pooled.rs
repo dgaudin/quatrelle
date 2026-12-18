@@ -145,7 +145,7 @@ fn a_wrong_password_is_sent_once_through_the_worker() {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account =
         AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), username: user(), ews: Some(proxy.url()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret("not the password".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("not the password")) });
     let mut asked = Vec::new();
     // Long enough for anything that would try again.
     let end = Instant::now() + Duration::from_secs(3);
@@ -340,7 +340,7 @@ fn a_proxy_that_always_splits_the_sign_in_is_said_to() {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account =
         AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), username: user(), ews: Some(proxy.url()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     // Past the first wait of an account tried again by itself (five seconds).
     let mut seen = Vec::new();
     let end = Instant::now() + Duration::from_secs(7);

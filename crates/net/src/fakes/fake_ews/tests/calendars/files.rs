@@ -152,7 +152,7 @@ fn the_worker_fetches_a_file_left_on_the_server() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     pool.submit(Job::FetchEventFile { account: "a1".into(), reference: "AT-2".into(), ask: 7 });
     let seen = until(&pool, "the deck", |e| matches!(e, Event::EventFile { ask: 7, .. }));
     let Some(Event::EventFile { data, error, .. }) = seen.last() else { panic!("{seen:?}") };

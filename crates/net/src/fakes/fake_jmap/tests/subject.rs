@@ -321,7 +321,7 @@ fn replayed_by_the_worker() {
     let dir = scratch("jmap-subject-worker");
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Invoice")));
     let key = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice").unwrap().key.clone();
@@ -345,7 +345,7 @@ fn a_change_cut_before_the_delete_is_finished_after_a_restart() {
     let dir = scratch("jmap-subject-restart");
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Invoice")));
     let key = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice").unwrap().key.clone();
@@ -358,7 +358,7 @@ fn a_change_cut_before_the_delete_is_finished_after_a_restart() {
     assert!(matches!(store.first_op("a1").unwrap(), Some(Op::SetSubject { .. })), "the change waits");
     server.data.lock().unwrap().destroys_cut = 0;
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account(&server.base), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "replaced", |e| matches!(e, Event::Replaced { from, .. } if *from == key));
     assert_eq!(subjects(&server), ["Other", "Paid"], "one copy, the one put before");
     assert!(server.data.lock().unwrap().email(&id).is_none());

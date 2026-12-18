@@ -652,7 +652,7 @@ fn quitting_with_webex_and_teams_windows_deletes_each_once() {
         id: "w1".into(),
         web_link: "https://acme.webex.com/acme/j.php?MTID=m1".into(),
         meeting_number: String::new(),
-        password: quatrelle_engine::model::job::Secret(String::new()),
+        password: quatrelle_engine::model::job::Secret::default(),
         sip_address: String::new(),
     };
     crate::pim_dialogs::webex::take_meeting(form(&mut a), &webex, &[]);

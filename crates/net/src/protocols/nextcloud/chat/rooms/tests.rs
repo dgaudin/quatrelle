@@ -13,7 +13,7 @@ use super::*;
 use crate::fake_nextcloud::{APP_PASSWORD, ChatRoom, LOGIN, Server};
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// What an OCS answer with this `data` looks like on the wire.

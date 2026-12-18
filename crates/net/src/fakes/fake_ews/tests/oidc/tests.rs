@@ -120,7 +120,7 @@ fn the_newest_refresh_token_is_kept() {
     let mut pool = crate::worker::Pool::new(store.clone(), creds.clone());
     let acc = oidc_account(&server.url, &oidc, "a1");
     let first_refresh = s.tokens.refresh.clone().unwrap();
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(first_refresh)) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from(first_refresh)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("the keychain holds the newest refresh token", || creds.get(&acc).as_deref() == Some(oidc.refresh_token().as_str()));
     assert_ne!(creds.get(&acc).as_deref(), Some(s.tokens.refresh.as_deref().unwrap()));
@@ -136,7 +136,7 @@ fn a_refresh_naming_someone_else_asks_to_sign_in_again() {
     let store = crate::fake::tests_store("ews-oidc-else");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let acc = oidc_account(&server.url, &oidc, "a1");
-    pool.submit(Job::Start { account: acc, password: Some(Secret(s.tokens.refresh.unwrap())) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(s.tokens.refresh.unwrap())) });
     let seen = until(
         &pool,
         "sign-in asked again",
@@ -159,7 +159,7 @@ fn a_refused_refresh_asks_to_sign_in_again() {
     let creds = Arc::new(crate::worker::MemoryCredentials::default());
     let mut pool = crate::worker::Pool::new(store.clone(), creds.clone());
     let acc = oidc_account(&server.url, &oidc, "a1");
-    pool.submit(Job::Start { account: acc, password: Some(Secret(s.tokens.refresh.unwrap())) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(s.tokens.refresh.unwrap())) });
     until(&pool, "sign-in asked again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     assert_eq!(data.lock().unwrap().bearer_refusals, 0, "the EWS server was never asked: the refresh was refused first");
     assert!(data.lock().unwrap().bearer_seen.is_empty());
@@ -179,7 +179,7 @@ fn oidc_pool(server: &Server, oidc: &FakeOidc, store: &Store, id: &str) -> (crat
     let creds = Arc::new(crate::worker::MemoryCredentials::default());
     let mut pool = crate::worker::Pool::new(store.clone(), creds);
     let acc = oidc_account(&server.url, oidc, id);
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(s.tokens.refresh.unwrap())) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from(s.tokens.refresh.unwrap())) });
     (pool, acc)
 }
 
@@ -227,7 +227,7 @@ fn the_oidc_mode_refuses_a_password_even_on_an_open_connection() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(
         &pool,
         "the sign-in page asked",
@@ -363,7 +363,7 @@ fn grommunio_rights_refusals_are_said_and_not_tried_again() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // A move of an item: refused, said once, not retried.
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();

@@ -145,12 +145,12 @@ fn links_made_together_share_a_group_and_a_password() {
     assert_eq!(jobs.len(), 2);
     for j in &jobs {
         let cloud::Job::Share { password, label, .. } = j else { panic!("{j:?}") };
-        assert_eq!(password, &Some(Secret("Quiet-River-42".into())));
+        assert_eq!(password, &Some(Secret::from("Quiet-River-42")));
         assert!(label == "a.pdf" || label == "b.pdf", "no subject: the file's name");
     }
     let links = &s.compose.as_ref().unwrap().links;
     assert_eq!(links[0].group, links[1].group);
-    assert!(links.iter().all(|l| l.password == Some(Secret("Quiet-River-42".into()))));
+    assert!(links.iter().all(|l| l.password == Some(Secret::from("Quiet-River-42"))));
     s.run("compose.attachCloud", &json!({"account": "sample", "paths": ["/c.pdf"], "as": "link"})).unwrap();
     let links = &s.compose.as_ref().unwrap().links;
     assert_ne!(links[2].group, links[0].group, "another call, another group");
@@ -534,13 +534,13 @@ fn changing_rights_sends_one_set() {
     .unwrap();
     let jobs = sets(&cloud_jobs(&mut s));
     let [(ask, _, PasswordChange::Set(pw))] = &jobs[..] else { panic!("{jobs:?}") };
-    assert_eq!(pw.0, "Bright-Stone-77");
+    assert_eq!(pw.0.as_str(), "Bright-Stone-77");
     assert_eq!(s.compose.as_ref().unwrap().links[0].password, None, "not before the server took it");
     let mut protected = link_of("/a.pdf", 7);
     protected.protected = true;
     s.apply(ev(cloud::Event::Set { ask: *ask, account: "sample".into(), result: Ok(protected) }));
     let l = s.compose.as_ref().unwrap().links[0].clone();
-    assert_eq!(l.password, Some(Secret("Bright-Stone-77".into())));
+    assert_eq!(l.password, Some(Secret::from("Bright-Stone-77")));
     assert_ne!(l.group, group);
 
     // Refused: the link keeps its rights, and the user is told.
@@ -691,7 +691,7 @@ fn no_password_is_in_the_saved_session_or_prefs() {
     s.apply(ev(cloud::Event::Set { ask, account: "sample".into(), result: Ok(protected) }));
     s.run("cloud.folder", &json!({"account": "sample", "path": "/Plans"})).unwrap();
     s.prefs.cloud_upload_folders.insert("sample".into(), "/Sent attachments".into());
-    s.cloud.reminders.push(PasswordReminder { names: vec!["a.pdf".into()], password: Secret("Bright-Stone-77".into()) });
+    s.cloud.reminders.push(PasswordReminder { names: vec!["a.pdf".into()], password: Secret::from("Bright-Stone-77") });
     let saved = [serde_json::to_string(s.compose.as_ref().unwrap()).unwrap(), serde_json::to_string(&s.prefs).unwrap()];
     for text in &saved {
         assert!(!text.contains("Quiet-River") && !text.contains("Bright-Stone"), "never serialized");

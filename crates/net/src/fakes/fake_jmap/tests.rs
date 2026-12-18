@@ -198,7 +198,7 @@ fn a_change_after_a_rename_outlives_a_failed_listing() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // Both queued before the worker gets to them, the listing after the rename failing.
     data.lock().unwrap().fail_mailbox_get = 1;
@@ -237,7 +237,7 @@ fn a_folder_the_listing_missed_is_found_by_listing_again() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // Renamed on the server behind the listing's back: no push, no change to read.
     data.lock().unwrap().mailboxes.iter_mut().filter(|m| m.name == "Old name").for_each(|m| m.name = "Clients".into());
@@ -279,10 +279,10 @@ fn a_jmap_account_syncs_changes_and_sends() {
     assert!(!account.is_local());
 
     // A wrong password is reported, not retried.
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("nope".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("nope")) });
     until(&pool, "password prompt", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
 
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let folders = seen
         .iter()
@@ -496,7 +496,7 @@ fn an_account_with_no_identity_gets_one_and_sends() {
         jmap: Some(server.base.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: first\r\nMessage-ID: <id1@x>\r\n\r\nhi\r\n".to_vec();
     for id in [1, 2] {
@@ -535,7 +535,7 @@ fn a_draft_copy_moved_out_by_another_client_is_not_expunged() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let subject_of = |data: &Data, id: &str| data.blobs.get(&data.email(id).unwrap().blob).map(|b| String::from_utf8_lossy(b).contains("Draft one"));
     // A draft saved, and listed in the local cache of Drafts.
@@ -575,7 +575,7 @@ fn a_replaced_copy_moved_out_by_another_client_is_not_expunged() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: mail("Draft one", "d1"), folder: "Drafts".into(), replaces: None });
     eventually("the draft filed and listed", || store.load_folder("a1", "Drafts").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Draft one")));

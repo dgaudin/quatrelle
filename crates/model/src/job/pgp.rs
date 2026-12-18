@@ -182,7 +182,7 @@ mod tests {
         assert!(
             matches!(make.unavailable("a1", NOT_IN_BROWSER), Unavailable::Answer(Event::PgpKeys { keys, error: Some(_), .. }) if keys.is_empty())
         );
-        let backup = PgpWork::Backup { fingerprint: "AB".into(), passphrase: Secret("p".into()), path: "k.asc".into() };
+        let backup = PgpWork::Backup { fingerprint: "AB".into(), passphrase: Secret::from("p"), path: "k.asc".into() };
         assert!(matches!(backup.unavailable("a1", NOT_IN_BROWSER), Unavailable::Answer(Event::PgpBackedUp { error: Some(_), .. })));
         let seal = PgpWork::SealDraft { raw: Private(b"draft".to_vec()), folder: "Drafts".into(), replaces: None, keep: false };
         match seal.unavailable("a1", NOT_IN_BROWSER) {

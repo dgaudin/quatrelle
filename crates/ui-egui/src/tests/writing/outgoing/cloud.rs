@@ -190,7 +190,7 @@ fn an_enforced_password_opens_the_rights_before_the_link() {
     let f = form(&a);
     assert!(f.step == CloudStep::Rights, "the rights first");
     assert!(f.rights.protect && f.rights.must_protect, "protected, and it stays so");
-    assert_eq!(f.rights.password.chars().count(), 20, "a password drawn");
+    assert_eq!(f.rights.password.0.chars().count(), 20, "a password drawn");
     assert!(f.rights.expires.len() == 10 && !f.rights.must_expire, "the server's days by default");
     assert!(a.session.compose.as_ref().unwrap().links.is_empty(), "no link yet");
     assert!(text_at(&frame_shapes(&ctx, &mut a, vec![], SIZE), "Copy").is_some(), "the password can be copied");
@@ -358,7 +358,7 @@ fn the_chip_menu_opens_the_rights_and_sends_link_rights() {
     let Some(Dialog::LinkRights(f)) = &a.ui.dialog else { panic!("the link's rights open") };
     assert_eq!(f.link, Some(7));
     assert!(!f.can_edit && !f.edit, "the user can't change the file: no Can edit");
-    assert!(f.protect && f.password.is_empty(), "its password kept unless one is typed");
+    assert!(f.protect && f.password.0.is_empty(), "its password kept unless one is typed");
     assert_eq!(f.expires, "2027-02-01");
     // Refused at once (the link is being changed): said in the window, which stays.
     a.session.compose.as_mut().unwrap().links[0].ask = Some(99);
@@ -525,7 +525,7 @@ fn reminded(name: &str, names: &[&str]) -> (MailApp, std::path::PathBuf, egui::C
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     let names = names.iter().map(|n| n.to_string()).collect();
-    a.session.cloud.reminders.push(PasswordReminder { names, password: Secret(PASSWORD.into()) });
+    a.session.cloud.reminders.push(PasswordReminder { names, password: Secret::from(PASSWORD) });
     for _ in 0..3 {
         frame_sized(&ctx, &mut a, vec![], SIZE);
     }
@@ -560,7 +560,7 @@ fn the_password_bar_copies_and_goes() {
 fn the_bar_never_draws_the_password() {
     let (mut a, dir, ctx) = reminded("cloud-password-hidden", &["a\u{202E}fdp.exe\nb"]);
     for i in 0..5 {
-        a.session.cloud.reminders.push(PasswordReminder { names: vec![format!("f{i}.pdf")], password: Secret(PASSWORD.into()) });
+        a.session.cloud.reminders.push(PasswordReminder { names: vec![format!("f{i}.pdf")], password: Secret::from(PASSWORD) });
     }
     // The bar takes its new height.
     for _ in 0..3 {

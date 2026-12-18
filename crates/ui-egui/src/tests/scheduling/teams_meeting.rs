@@ -33,7 +33,7 @@ pub(super) fn meeting() -> TeamsMeeting {
         id: ID.into(),
         join_url: LINK.into(),
         meeting_id: "1234567890".into(),
-        passcode: Secret("aB3xY9".into()),
+        passcode: Secret::from("aB3xY9"),
         toll_number: "+1 323-555-0166".into(),
         conference_id: "9999999".into(),
         options_url: OPTIONS.into(),
@@ -175,13 +175,13 @@ fn lines_without_a_value_are_left_out() {
     assert_eq!(block_lines(&m).get(2).map(String::as_str), Some("By phone: +1 323-555-0166"), "a number without a conference ID");
     let m = TeamsMeeting { toll_number: String::new(), ..meeting() };
     assert!(!block_lines(&m).iter().any(|l| l.starts_with("By phone")), "a conference ID without a number: nothing to call");
-    let m = TeamsMeeting { passcode: Secret(String::new()), ..meeting() };
+    let m = TeamsMeeting { passcode: Secret::default(), ..meeting() };
     assert_eq!(block_lines(&m).get(1).map(String::as_str), Some("Meeting ID: 1234567890"));
     let m = TeamsMeeting { meeting_id: String::new(), ..meeting() };
     assert_eq!(block_lines(&m).get(1).map(String::as_str), Some("Passcode: aB3xY9"));
     let m = TeamsMeeting { options_url: String::new(), ..meeting() };
     assert_eq!(block_lines(&m).last().map(String::as_str), Some("By phone: +1 323-555-0166, conference ID 9999999"), "no options line");
-    let bare = TeamsMeeting { id: ID.into(), join_url: LINK.into(), meeting_id: String::new(), passcode: Secret(String::new()), ..m };
+    let bare = TeamsMeeting { id: ID.into(), join_url: LINK.into(), meeting_id: String::new(), passcode: Secret::default(), ..m };
     let bare = TeamsMeeting { toll_number: String::new(), conference_id: String::new(), ..bare };
     assert_eq!(block_lines(&bare), [join]);
 }

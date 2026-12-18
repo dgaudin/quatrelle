@@ -238,7 +238,7 @@ mod tests {
             id: "MSpkYzE3Njc0Yy04MWQ5".into(),
             join_url: "https://teams.microsoft.com/meet/1".into(),
             meeting_id: "1234567890".into(),
-            passcode: Secret("aB3xY9".into()),
+            passcode: Secret::from("aB3xY9"),
             toll_number: "+1 323-555-0166".into(),
             conference_id: "123 456 789 0".into(),
             options_url: String::new(),

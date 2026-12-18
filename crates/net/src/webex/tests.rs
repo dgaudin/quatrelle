@@ -107,7 +107,7 @@ fn creating_posts_the_appointment_to_the_site() {
     assert_eq!(m.id, "m1");
     assert_eq!(m.web_link, "https://acme.webex.com/acme/j.php?MTID=m1");
     assert_eq!(m.meeting_number, "2623456701");
-    assert_eq!(m.password, Secret("Xy7qT2".into()));
+    assert_eq!(m.password, Secret::from("Xy7qT2"));
     assert_eq!(m.sip_address, "2623456701@acme.webex.com");
 
     let rule = WebexFields { recurrence: Some("FREQ=WEEKLY;COUNT=4".into()), ..fields() };
@@ -430,7 +430,7 @@ fn hostile_answers_are_refused_or_cleaned() {
         "id": "m1", "webLink": LINK, "password": " ab\ncd\r\n", "meetingNumber": "26\u{7f}23", "sipAddress": "\tz@x.example ",
     }))
     .unwrap();
-    assert_eq!(m.password, Secret("abcd".into()));
+    assert_eq!(m.password, Secret::from("abcd"));
     assert_eq!((m.meeting_number.as_str(), m.sip_address.as_str()), ("2623", "z@x.example"));
 
     // What Webex leaves out is empty, and what it overdoes is cut.

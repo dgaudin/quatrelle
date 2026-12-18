@@ -149,23 +149,32 @@ fn clock() -> Clock {
     Clock::new(now, offset).in_zone(zone.filter(|z| z.offset_at(now) == i64::from(offset)))
 }
 
-fn password(prompt_for: &str) -> Result<String, String> {
-    if let Ok(p) = std::env::var("QUATRELLE_PASSWORD")
-        && !p.is_empty()
-    {
+/// `QUATRELLE_PASSWORD` if it is set, otherwise asked on the terminal.
+fn password(prompt_for: &str) -> Result<Secret, String> {
+    if let Some(p) = env_password() {
         return Ok(p);
     }
     ask_password(prompt_for)
 }
 
-/// A password typed for `prompt_for` (the account's address, so it's known whose is asked).
-fn ask_password(prompt_for: &str) -> Result<String, String> {
+/// `QUATRELLE_PASSWORD`, if set and not empty, put in a wiped-on-drop `Secret` at once: the
+/// string the environment lookup made is moved, never copied. (The process environment itself
+/// keeps its own copy: it is the system's buffer.)
+fn env_password() -> Option<Secret> {
+    std::env::var("QUATRELLE_PASSWORD").ok().filter(|p| !p.is_empty()).map(Secret::from)
+}
+
+/// A password typed for `prompt_for` (the account's address, so it's known whose is asked). It is
+/// read into a buffer made with room for it and cut to size in place, so the text is never copied
+/// to another string. (`stdin`'s own buffer is the library's: it is not wiped.)
+fn ask_password(prompt_for: &str) -> Result<Secret, String> {
     let _ = write!(std::io::stderr(), "{}", printable(&format!("Password for {prompt_for}: ")));
     let _ = std::io::stderr().flush();
-    let mut line = String::new();
-    std::io::stdin().lock().read_line(&mut line).map_err(|e| e.to_string())?;
-    let p = line.trim_end_matches(['\r', '\n']).to_string();
-    if p.is_empty() { Err("no password given".into()) } else { Ok(p) }
+    let mut line = Secret::field();
+    std::io::stdin().lock().read_line(&mut line.0).map_err(|e| e.to_string())?;
+    let kept = line.0.trim_end_matches(['\r', '\n']).len();
+    line.0.truncate(kept);
+    if line.0.is_empty() { Err("no password given".into()) } else { Ok(line) }
 }
 
 fn pick_account(s: &Session, args: &Args) -> Result<String, String> {
@@ -241,7 +250,7 @@ fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> 
     pool.opts.parallel = 2;
     // Session::open queued Start jobs without passwords; replace them with one that has it.
     let _ = s.take_jobs();
-    pool.submit(Job::Start { account: config, password: Some(Secret(pw)) });
+    pool.submit(Job::Start { account: config, password: Some(pw) });
     Ok(pool)
 }
 

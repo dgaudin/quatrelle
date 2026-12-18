@@ -97,7 +97,7 @@ impl Session {
         if config.oauth.is_some() {
             self.jobs.push(Job::SignIn { account: config });
         } else if !local {
-            self.jobs.push(Job::Start { account: config, password: password.map(Secret) });
+            self.jobs.push(Job::Start { account: config, password: password.map(Secret::from) });
         }
         if self.accounts.len() == 1 || self.view == View::Empty {
             self.view = View::Folder { account: id.clone(), folder: "INBOX".into() };
@@ -486,7 +486,7 @@ impl Session {
     /// Keep an account's outgoing server's own password (its `smtp_username`'s), in the keychain.
     pub(crate) fn keep_smtp_password(&mut self, account: &str, password: String) {
         if let Some(a) = self.account(account) {
-            self.jobs.push(Job::SmtpPassword { account: a.config.clone(), password: Secret(password) });
+            self.jobs.push(Job::SmtpPassword { account: a.config.clone(), password: Secret::from(password) });
         }
     }
 
@@ -555,7 +555,7 @@ impl Session {
             self.jobs.push(Job::ForgetSignIn { account: config.clone() });
         }
         if reconnect && !local {
-            self.jobs.push(Job::Start { account: config, password: password.map(Secret) });
+            self.jobs.push(Job::Start { account: config, password: password.map(Secret::from) });
         }
         // Public Favorites kept, or no longer: the sync is told which to follow.
         self.follow_public_favorites();

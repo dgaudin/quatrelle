@@ -24,7 +24,7 @@ fn working_offline_keeps_drafts_and_mail_until_back() {
     };
     // Working offline before it starts: it never connects.
     pool.submit(Job::WorkOffline { on: true });
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "offline", |e| matches!(e, Event::Status { status: SyncStatus::Offline, .. }));
     let draft = b"From: me@studio.example
 Subject: Kept
@@ -112,8 +112,8 @@ fn an_online_only_account_syncs_and_reads_with_nothing_on_disk() {
     // As the engine does when it opens.
     store.set_online_only("a1", true).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: a1, password: Some(Secret("pw".into())) });
-    pool.submit(Job::Start { account: a2, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: a1, password: Some(Secret::from("pw")) });
+    pool.submit(Job::Start { account: a2, password: Some(Secret::from("pw")) });
     let end = Instant::now() + Duration::from_secs(20);
     let synced = |a: &str| store.load_folder(a, "INBOX").is_ok_and(|f| f.messages.len() == 3);
     while !(synced("a1") && synced("a2") && store.load_folder("a2", "INBOX").unwrap().messages.iter().all(|m| store.has_body(&m.key))) {
@@ -187,7 +187,7 @@ fn outbox_holds_mail_until_smtp_is_back() {
     assert_eq!(store.outbox("a1").len(), 1);
 
     // Online, but the SMTP server is down: the next message joins the queue.
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(send(2));
     until(&pool, "queued on failure", |e| matches!(e, Event::Queued { id: 2, .. }));

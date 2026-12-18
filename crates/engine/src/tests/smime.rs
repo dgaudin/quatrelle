@@ -66,7 +66,7 @@ fn with_certificate(name: &str) -> Session {
     s.clock.now = LATER;
     s.run("security.import", &json!({"path": path("riley-aes.p12"), "password": "secret"})).unwrap();
     let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::ImportIdentity { data, password, .. } if !data.is_empty() && password.0 == "secret")));
+    assert!(jobs.iter().any(|j| matches!(j, Job::ImportIdentity { data, password, .. } if !data.is_empty() && password.0.as_str() == "secret")));
     s.apply(Event::Identity { account: "sample".into(), chain: riley().chain, older: Vec::new(), for_reading: false, error: None });
     assert_eq!(s.identity("sample").unwrap().emails, ["riley@studio.example"]);
     assert!(s.smime_settings("sample").sign, "imported to be used: new messages are signed");
@@ -455,7 +455,7 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     s.run("security.findKeys", &json!({"module": "/usr/lib/opensc-pkcs11.so", "pin": "123456"})).unwrap();
     assert!(s.card_search().searching);
     let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::FindHeldKeys { .. })).unwrap();
-    assert!(matches!(&job, Job::FindHeldKeys { module: Some(m), pin: Some(p) } if m == "/usr/lib/opensc-pkcs11.so" && p.0 == "123456"));
+    assert!(matches!(&job, Job::FindHeldKeys { module: Some(m), pin: Some(p) } if m == "/usr/lib/opensc-pkcs11.so" && p.0.as_str() == "123456"));
     // Kept for the key chosen, never written out (in a log, or what's shown of the search).
     assert!(!format!("{:?}", s.card_search()).contains("123456"), "{:?}", s.card_search());
     // Nothing used before anything's found.
@@ -466,7 +466,7 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     assert_eq!(s.card_search().modules, ["/usr/lib/opensc-pkcs11.so"], "kept across searches");
     s.run("security.useKey", &json!({"index": 0})).unwrap();
     let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::UseHeldKey { .. })).unwrap();
-    assert!(matches!(&job, Job::UseHeldKey { at, cert, pin: Some(p), .. } if *at == card.at && *cert == card.cert && p.0 == "123456"));
+    assert!(matches!(&job, Job::UseHeldKey { at, cert, pin: Some(p), .. } if *at == card.at && *cert == card.cert && p.0.as_str() == "123456"));
     // The network layer's answer: the certificate is the account's, as an imported one is.
     s.apply(Event::Identity { account: "sample".into(), chain: vec![card.cert.clone()], older: Vec::new(), for_reading: false, error: None });
     assert_eq!(s.identity("sample").unwrap().emails, ["riley@studio.example"]);
@@ -488,7 +488,9 @@ fn a_certificate_comes_from_its_bytes_or_the_one_kept() {
     assert!(jobs.iter().any(|j| matches!(j, Job::ImportIdentity { data, .. } if *data == p12)));
     // Unlocking the one kept: no file at all.
     s.run("security.import", &json!({"kept": true, "password": "secret"})).unwrap();
-    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::ImportIdentity { data, password, .. } if data.is_empty() && password.0 == "secret")));
+    assert!(
+        s.take_jobs().iter().any(|j| matches!(j, Job::ImportIdentity { data, password, .. } if data.is_empty() && password.0.as_str() == "secret"))
+    );
     assert!(s.run("security.import", &json!({"data": vec![0u8; (1 << 20) + 1]})).is_err(), "too big");
     assert!(s.run("security.import", &json!({"data": "not bytes", "path": ""})).is_err());
     done(s);

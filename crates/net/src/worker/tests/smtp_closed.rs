@@ -78,7 +78,7 @@ fn started(script: fn(&str) -> &'static str) -> (Pool, Store, Heard, Vec<Event>)
     let (smtp, heard) = scripted_heard(script);
     let store = Store::failing();
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(imap, smtp), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(imap, smtp), password: Some(Secret::from("pw")) });
     let mut seen = Vec::new();
     said_until(&pool, &mut seen, "online", &|s| s.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. })));
     (pool, store, heard, seen)
@@ -147,7 +147,7 @@ fn moving_to_graph_takes_the_outbox_along_each_message_sent_once() {
     d.folder("Sent Items", None, Some("sentitems"));
     let graph = fake_graph::serve(d);
     let a2 = AccountConfig { id: "a2".into(), email: "me@studio.example".into(), graph: Some(graph.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account: a2, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: a2, password: Some(Secret::from(TOKEN)) });
     said_until(&pool, &mut seen, "handed over", &|s| s.iter().any(|e| matches!(e, Event::OutboxHandedOver { .. })));
     let handed = seen.iter().find_map(|e| match e {
         Event::OutboxHandedOver { account, from, moved, error } => Some((account.clone(), from.clone(), *moved, error.clone())),

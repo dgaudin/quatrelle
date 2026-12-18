@@ -81,7 +81,7 @@ fn a_change_cutting_the_connection_each_time_doesnt_hold_up_the_next() {
     let store = store("subject-cut-each-time");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
-    pool.submit(Job::Start { account: account(serve_tcp(&st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(serve_tcp(&st)), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 2));
     let key = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice").unwrap().key.clone();

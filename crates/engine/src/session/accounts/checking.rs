@@ -45,7 +45,12 @@ impl Session {
         self.checks = self.checks.wrapping_add(1);
         let check = self.checks;
         self.account_check = Some(AccountCheck { check, ..AccountCheck::default() });
-        self.jobs.push(Job::CheckAccount { check, account: config, password: password.map(Secret), smtp_password: smtp_password.map(Secret) });
+        self.jobs.push(Job::CheckAccount {
+            check,
+            account: config,
+            password: password.map(Secret::from),
+            smtp_password: smtp_password.map(Secret::from),
+        });
         check
     }
 

@@ -257,7 +257,7 @@ fn public_folders_sync_only_when_followed() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let kept = |path: &str| store.load_folder("a1", path).map(|f| f.messages.len()).unwrap_or(0);
     assert_eq!(kept("INBOX"), 1);
@@ -356,7 +356,7 @@ fn a_parallel_sync_keeps_the_numbers_and_takes_marks_at_once() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let inbox_now = || store.load_folder("a1", "INBOX").unwrap().messages;
     let key = inbox_now()[0].key.clone();
@@ -426,7 +426,7 @@ fn mail_is_kept_for_a_time_and_whole() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let kept = || {
         let mut v: Vec<String> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.subject.clone()).collect();
@@ -523,7 +523,7 @@ fn downloading_ahead_tells_of_the_folder() {
     // Cached Exchange Mode, as the window asks for it: every message kept is downloaded whole,
     // the newest 40 with the list, the rest ahead.
     pool.submit(Job::SetSync { days: 0, messages: 0, full: true });
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let all = || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 60 && f.messages.iter().all(|m| store.has_body(&m.key)));
     until(&pool, "the Inbox told of once downloaded ahead", |e| {
@@ -639,7 +639,7 @@ fn a_reflected_token_in_a_sync_refusal_never_reaches_a_log() {
             ews: Some(server.url.clone()),
             ..Default::default()
         },
-        password: Some(Secret(PASSWORD.into())),
+        password: Some(Secret::from(PASSWORD)),
     });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("listening", || server.data.lock().unwrap().calls.iter().filter(|c| *c == "GetStreamingEvents").count() >= 2);

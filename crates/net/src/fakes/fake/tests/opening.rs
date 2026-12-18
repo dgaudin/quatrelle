@@ -38,7 +38,7 @@ fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store) {
     let store = store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
-    pool.submit(Job::Start { account: account("a1", serve_tcp(st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account("a1", serve_tcp(st)), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     (pool, store)
 }
@@ -125,7 +125,7 @@ fn a_message_opened_during_a_sync_doesnt_wait_for_it() {
     let store = store("imap-busy-open");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
-    pool.submit(Job::Start { account: account("a1", serve_tcp(&st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account("a1", serve_tcp(&st)), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
     assert!(!store.has_body(&key));
@@ -182,7 +182,7 @@ fn a_message_brought_by_a_copy_has_its_summary_filled() {
     let store = store("imap-busy-open-filled");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
-    pool.submit(Job::Start { account: account("a1", serve_tcp(&st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account("a1", serve_tcp(&st)), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
     assert!(store.load_folder("a1", "INBOX").unwrap().messages[0].preview.is_empty(), "not filled yet");

@@ -29,7 +29,7 @@ pub(super) fn started(d: Data, name: &str) -> (crate::fakes::fake_ews::server::S
     let server = serve(d);
     let store = crate::fake::tests_store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: super::reading::account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: super::reading::account(&server), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("the Inbox", || store.load_folder("a1", "INBOX").is_ok_and(|f| !f.messages.is_empty()));
     (server, pool, store)
@@ -233,7 +233,7 @@ fn the_tags_are_told_with_the_folder_list() {
     let server = serve(d);
     let store = crate::fake::tests_store("ews-policy-told");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: super::reading::account(&server), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: super::reading::account(&server), password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "the tags", |e| matches!(e, Event::ArchiveTags { .. }));
     let Some(Event::ArchiveTags { tags, .. }) = seen.last() else { panic!("{seen:?}") };
     assert_eq!(tags.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), [TAG_YEAR, TAG_FIVE, TAG_NEVER, TAG_DELETE, TAG_WEEK]);

@@ -92,7 +92,7 @@ fn rooms_are_greyed_with_a_scheduled_meeting() {
         id: "m1".into(),
         web_link: LINK.into(),
         meeting_number: "2623456701".into(),
-        password: Secret(String::new()),
+        password: Secret::default(),
         sip_address: String::new(),
     };
     let rooms = a.session.prefs.webex_rooms.clone();

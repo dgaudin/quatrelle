@@ -31,7 +31,7 @@ fn a_new_account_is_checked_as_it_would_be_added() {
     assert_eq!(check, first);
     assert_eq!((account.email.as_str(), account.imap.host.as_str(), account.smtp.port), ("riley@studio.example", "mail.studio.example", 465));
     assert_eq!(account.smtp_username.as_deref(), Some("sender"));
-    assert_eq!((password.map(|p| p.0), smtp_password.map(|p| p.0)), (Some("pw".to_string()), Some("its-own".to_string())));
+    assert_eq!((password.map(|p| p.into_string()), smtp_password.map(|p| p.into_string())), (Some("pw".to_string()), Some("its-own".to_string())));
     assert!(!jobs.iter().any(|j| matches!(j, Job::Start { .. })), "nothing started: {jobs:?}");
     assert_eq!(s.account_check().map(|c| (c.check, c.done())), Some((first, false)));
     // The job never says the password, in a log or anywhere it's written.
@@ -89,7 +89,7 @@ fn changed_servers_are_checked_before_they_are_saved() {
     assert_ne!(s.account(&id).unwrap().config.imap.host, "imap.other.example", "not saved");
     s.run("account.check", &json!({"account": id, "password": "new"})).unwrap();
     let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::CheckAccount { password: Some(p), .. } if p.0 == "new")), "{jobs:?}");
+    assert!(jobs.iter().any(|j| matches!(j, Job::CheckAccount { password: Some(p), .. } if p.0.as_str() == "new")), "{jobs:?}");
     // The sample mailbox has no servers to check.
     assert!(s.run("account.check", &json!({"account": "nobody"})).is_err());
 }

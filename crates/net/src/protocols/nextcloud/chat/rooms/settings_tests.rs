@@ -22,7 +22,7 @@ fn serving(chat: Chat) -> Server {
 }
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 fn room() -> ChatRoom {
@@ -277,6 +277,6 @@ fn refusals_map_to_outcomes() {
     assert_eq!(outcome_of(&Err(NextcloudError::Busy { retry_after: Some(3) })), Outcome::Offline);
     assert_eq!(outcome_of(&Err(NextcloudError::Failed("x".into()))), Outcome::Refused { code: 0 });
     // A server that answers nothing: nothing was done.
-    let down = Nextcloud::on("http://127.0.0.1:1").with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
+    let down = Nextcloud::on("http://127.0.0.1:1").with_app_password(LOGIN, Secret::from(APP_PASSWORD));
     assert_eq!(outcome_of(&down.talk_setting("abc123", &ChatSetting::Favorite(true), 1, &caps)), Outcome::Offline);
 }

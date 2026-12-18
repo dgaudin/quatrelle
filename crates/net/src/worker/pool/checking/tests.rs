@@ -321,7 +321,7 @@ fn the_pool_answers_each_check_by_its_number() {
         }
         panic!("no answer to check {check}");
     };
-    pool.submit(Job::CheckAccount { check: 7, account: account(imap, closed_port()), password: Some(Secret("pw".into())), smtp_password: None });
+    pool.submit(Job::CheckAccount { check: 7, account: account(imap, closed_port()), password: Some(Secret::from("pw")), smtp_password: None });
     let (incoming, outgoing) = answer(&pool, 7);
     assert_eq!(incoming, Checked::Ok);
     assert_eq!(at(&outgoing), Some(CheckedAt::Port), "{outgoing:?}");
@@ -333,7 +333,7 @@ fn the_pool_answers_each_check_by_its_number() {
     assert_eq!(answer(&pool, 8).0, Checked::Ok);
 
     pool.submit(Job::WorkOffline { on: true });
-    pool.submit(Job::CheckAccount { check: 9, account: account(imap, 1), password: Some(Secret("pw".into())), smtp_password: None });
+    pool.submit(Job::CheckAccount { check: 9, account: account(imap, 1), password: Some(Secret::from("pw")), smtp_password: None });
     let (incoming, _) = answer(&pool, 9);
     assert!(matches!(&incoming, Checked::Failed { at: CheckedAt::Other, error } if error.contains("offline")), "{incoming:?}");
     drop(pool);

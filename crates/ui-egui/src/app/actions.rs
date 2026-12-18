@@ -435,17 +435,22 @@ impl MailApp {
             Action::ImportCertificate(account) if self.services.pick_later(&format!("certificate:{account}")) => {}
             Action::ImportCertificate(account) => {
                 if let Some(path) = self.file_answer_one(FileAsk::Certificate, Action::ImportCertificate(account.clone())) {
-                    self.ui.dialog =
-                        Some(Dialog::Certificate { account, path: path.to_string_lossy().into_owned(), data: None, password: String::new() });
+                    self.ui.dialog = Some(Dialog::Certificate {
+                        account,
+                        path: path.to_string_lossy().into_owned(),
+                        data: None,
+                        password: quatrelle_engine::model::Secret::field(),
+                    });
                 }
             }
             Action::UnlockCertificate(account) => {
-                self.ui.dialog = Some(Dialog::Certificate { account, path: String::new(), data: None, password: String::new() });
+                self.ui.dialog =
+                    Some(Dialog::Certificate { account, path: String::new(), data: None, password: quatrelle_engine::model::Secret::field() });
             }
             Action::Pgp(ask) => self.pgp_ask(ask),
             Action::UseSmartCard(account) => {
                 let module = self.session.card_search().modules.first().cloned().unwrap_or_default();
-                self.ui.dialog = Some(Dialog::SmartCard { account, module, pin: String::new() });
+                self.ui.dialog = Some(Dialog::SmartCard { account, module, pin: quatrelle_engine::model::Secret::field() });
             }
             Action::ImportRules => {
                 if let Some(path) = self.file_answer_one(FileAsk::Rules, Action::ImportRules) {

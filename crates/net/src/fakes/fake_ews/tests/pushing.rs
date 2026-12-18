@@ -46,7 +46,7 @@ fn an_appointment_moved_while_it_went_up_is_made_once() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let sent = |e: &Event| matches!(e, Event::DavSynced { sync, .. } if !sync.pushed_events.is_empty());
     // The first sync makes it. No window here takes the result in.
     until(&pool, "made", sent);
@@ -123,7 +123,7 @@ fn contacts_notes_and_tasks_changed_while_they_went_up_are_made_once() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let sent = |e: &Event| matches!(e, Event::DavSynced { sync, .. } if !sync.pushed_cards.is_empty());
     // The first sync sends them. No window here takes the result in.
     until(&pool, "sent", sent);

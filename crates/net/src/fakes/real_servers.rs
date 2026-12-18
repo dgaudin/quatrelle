@@ -73,7 +73,7 @@ fn real_imap_server() {
         ..Default::default()
     };
     let began = Instant::now();
-    pool.submit(Job::Start { account, password: Some(Secret(pass.clone())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(pass.as_str())) });
     until(&pool, 120, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let kept = || store.load_folder("r1", "INBOX").map(|f| f.messages.len()).unwrap_or(0);
     eprintln!("online in {:?}, {} kept", began.elapsed(), kept());

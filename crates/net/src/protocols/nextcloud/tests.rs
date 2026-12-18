@@ -16,7 +16,7 @@ const ROOM: &str = "/ocs/v2.php/apps/spreed/api/v4/room";
 
 /// A client of the fake, signed in with the app password.
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 fn fields() -> TalkFields {
@@ -204,8 +204,8 @@ fn login_flow_on_another_origin_is_refused() {
 fn a_typed_password_becomes_an_app_password() {
     let server = fake_nextcloud::serve(Data::default());
     let n = Nextcloud::on(&server.base);
-    let got = n.app_password_from(LOGIN, &Secret(PASSWORD.into())).unwrap();
-    assert_eq!(got.0, APP_PASSWORD);
+    let got = n.app_password_from(LOGIN, &Secret::from(PASSWORD)).unwrap();
+    assert_eq!(got.0.as_str(), APP_PASSWORD);
     let call = &server.calls()[0];
     assert_eq!(call.route(), "GET /ocs/v2.php/core/getapppassword");
     assert_eq!(call.header("OCS-APIRequest"), Some("true"));
@@ -219,7 +219,7 @@ fn an_app_password_typed_is_kept_as_it_is() {
     let server = fake_nextcloud::serve(Data::default());
     let n = Nextcloud::on(&server.base);
     // Nextcloud answers 403: it is an app password already.
-    assert_eq!(n.app_password_from(LOGIN, &Secret(APP_PASSWORD.into())).unwrap().0, APP_PASSWORD);
+    assert_eq!(n.app_password_from(LOGIN, &Secret::from(APP_PASSWORD)).unwrap().0.as_str(), APP_PASSWORD);
     // Kept once it is seen to sign in.
     assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword", "GET /ocs/v2.php/cloud/user"]);
     assert_eq!(server.calls()[1].header("OCS-APIRequest"), Some("true"));
@@ -232,12 +232,12 @@ fn a_403_from_elsewhere_keeps_nothing_typed() {
     let server = fake_nextcloud::serve(Data::default());
     let n = Nextcloud::on(&server.base);
     answer_next(&server, 403, "<html><body>Forbidden</body></html>");
-    let said = n.app_password_from(LOGIN, &Secret(PASSWORD.into())).unwrap_err();
+    let said = n.app_password_from(LOGIN, &Secret::from(PASSWORD)).unwrap_err();
     assert!(!said.to_string().contains(PASSWORD), "{said}");
     assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"], "nothing sent with it after a proxy's 403");
     // Nextcloud's own 403, but what was typed opens nothing: not an app password.
     answer_next(&server, 403, json!({"ocs": {"meta": {"statuscode": 403, "message": ""}, "data": []}}).to_string());
-    assert!(n.app_password_from(LOGIN, &Secret(PASSWORD.into())).is_err());
+    assert!(n.app_password_from(LOGIN, &Secret::from(PASSWORD)).is_err());
 }
 
 #[test]
@@ -245,12 +245,12 @@ fn two_factor_refuses_the_typed_password() {
     let server = fake_nextcloud::serve(Data { two_factor: true, ..Default::default() });
     let n = Nextcloud::on(&server.base);
     // Said as the login or password refused, with the way through two-step verification.
-    let refused = n.app_password_from(LOGIN, &Secret(PASSWORD.into()));
+    let refused = n.app_password_from(LOGIN, &Secret::from(PASSWORD));
     assert_eq!(refused, Err(NextcloudError::PasswordRefused));
     assert!(refused.unwrap_err().to_string().contains("two-step verification"));
-    assert_eq!(n.app_password_from(LOGIN, &Secret("wrong".into())), Err(NextcloudError::PasswordRefused));
+    assert_eq!(n.app_password_from(LOGIN, &Secret::from("wrong")), Err(NextcloudError::PasswordRefused));
     // An app password the server doesn't take: sign in again.
-    let wrong = Nextcloud::on(&server.base).with_app_password(LOGIN, Secret("wrong".into()));
+    let wrong = Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from("wrong"));
     assert_eq!(wrong.talk_create(&fields(), true), Err(NextcloudError::SignIn));
     // Not signed in at all: nothing is asked.
     let calls = server.calls().len();
@@ -443,7 +443,7 @@ fn answers_too_big_are_refused() {
 fn authorization_never_shows_in_the_fakes_log() {
     let server = fake_nextcloud::serve(Data { pending_polls: 1, ..Default::default() });
     let n = Nextcloud::on(&server.base);
-    let app = n.app_password_from(LOGIN, &Secret(PASSWORD.into())).unwrap();
+    let app = n.app_password_from(LOGIN, &Secret::from(PASSWORD)).unwrap();
     let n = n.with_app_password(LOGIN, app);
     n.capabilities().unwrap();
     let m = n.talk_create(&fields(), true).unwrap();
@@ -464,7 +464,7 @@ fn authorization_never_shows_in_the_fakes_log() {
 
 /// A client of a fake that takes the bearer token `tok-1`, signed with it for `secs` from now.
 fn token_client(server: &Server, secs: i64, flag: &Arc<AtomicBool>) -> Nextcloud {
-    Nextcloud::on(&server.base).with_token(Secret("tok-1".into()), LOGIN, crate::oauth::now_unix() + secs, flag.clone())
+    Nextcloud::on(&server.base).with_token(Secret::from("tok-1"), LOGIN, crate::oauth::now_unix() + secs, flag.clone())
 }
 
 fn bearer_server() -> Server {
@@ -523,7 +523,7 @@ fn the_log_never_shows_the_token() {
     server.data.lock().unwrap().bearer = None;
     let err = format!("{:?}", n.user_id().unwrap_err());
     assert!(!err.contains("tok-1"), "{err}");
-    assert!(!format!("{:?}", Secret("tok-1".into())).contains("tok-1"));
+    assert!(!format!("{:?}", Secret::from("tok-1")).contains("tok-1"));
 }
 
 #[test]
@@ -589,8 +589,8 @@ fn a_signed_request_never_follows_a_redirect() {
             let _ = s.write_all(moved.as_bytes());
         }
     });
-    assert!(Nextcloud::on(&base).app_password_from(LOGIN, &Secret(PASSWORD.into())).is_err());
-    let signed = Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()));
+    assert!(Nextcloud::on(&base).app_password_from(LOGIN, &Secret::from(PASSWORD)).is_err());
+    let signed = Nextcloud::on(&base).with_app_password(LOGIN, Secret::from(APP_PASSWORD));
     assert!(signed.ocs("GET", "cloud/user", &[], Duration::from_secs(5)).is_err());
     let heads = heads.lock().unwrap();
     assert!(!heads.iter().any(|h| h.to_ascii_lowercase().contains("authorization:")), "{heads:?}");

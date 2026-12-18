@@ -15,7 +15,7 @@ fn started(name: &str, d: Data) -> (Server, Store, crate::worker::Pool) {
     let store = crate::fake::tests_store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     (server, store, pool)
 }

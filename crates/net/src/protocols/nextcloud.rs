@@ -153,7 +153,7 @@ impl Nextcloud {
     fn authorization(&self) -> Option<String> {
         match self.auth.as_ref()? {
             Sign::App { login, password } => Some(basic(login, password)),
-            Sign::Token { token, .. } => Some(format!("Bearer {}", token.0)),
+            Sign::Token { token, .. } => Some(format!("Bearer {}", token.0.as_str())),
         }
     }
 
@@ -308,7 +308,7 @@ impl Nextcloud {
         if !usable_secret(got) {
             return Err(NextcloudError::Failed("Nextcloud's answer has no usable app password".into()));
         }
-        Ok(Secret(got.into()))
+        Ok(Secret::from(got))
     }
 
     /// The password typed, kept as the app password it is: Nextcloud's 403 to the exchange (an
@@ -527,7 +527,7 @@ impl Nextcloud {
 
 /// `Authorization` in Basic for a login and its password.
 fn basic(login: &str, password: &Secret) -> String {
-    format!("Basic {}", crate::imap::base64(format!("{login}:{}", password.0).as_bytes()))
+    format!("Basic {}", crate::imap::base64(format!("{login}:{}", password.0.as_str()).as_bytes()))
 }
 
 /// A call that got no answer: the connection failed or was cut (a sign-in waiting on the browser
@@ -586,7 +586,7 @@ pub fn login_flow_of(body: &[u8], base: &str) -> Result<LoginFlow, NextcloudErro
     if !usable_secret(poll_token) {
         return Err(NextcloudError::Failed("Nextcloud's sign-in answer has no usable token".into()));
     }
-    Ok(LoginFlow { login: login.into(), poll_endpoint: poll_endpoint.into(), poll_token: Secret(poll_token.into()) })
+    Ok(LoginFlow { login: login.into(), poll_endpoint: poll_endpoint.into(), poll_token: Secret::from(poll_token) })
 }
 
 /// A Login Flow's end, read as hostile JSON: the server signed in to must be of `base`'s origin;
@@ -604,7 +604,7 @@ pub fn login_answer_of(body: &[u8], base: &str) -> Result<(String, Secret), Next
     if !usable_secret(password) {
         return Err(NextcloudError::Failed("Nextcloud's sign-in has no usable app password".into()));
     }
-    Ok((login.into(), Secret(password.into())))
+    Ok((login.into(), Secret::from(password)))
 }
 
 /// Why Nextcloud refused a request, read from its status and answer, as hostile JSON. For the

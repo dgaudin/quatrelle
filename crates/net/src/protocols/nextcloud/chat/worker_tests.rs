@@ -70,7 +70,7 @@ pub(super) fn serving(rooms: Vec<ChatRoom>) -> Arc<Server> {
 
 pub(super) fn connecting(server: &Arc<Server>) -> Connect {
     let base = server.base.clone();
-    Arc::new(move || Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))))
+    Arc::new(move || Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))))
 }
 
 pub(super) fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clock: Arc<Moved>, base: &str, user: &str) -> Harness {
@@ -482,7 +482,7 @@ fn busy_and_offline_slow_down_without_spinning() {
     let counter = tried.clone();
     let connect: Connect = Arc::new(move || {
         counter.fetch_add(1, Ordering::SeqCst);
-        Some(Nextcloud::on("http://127.0.0.1:1").with_app_password(LOGIN, Secret(APP_PASSWORD.into())))
+        Some(Nextcloud::on("http://127.0.0.1:1").with_app_password(LOGIN, Secret::from(APP_PASSWORD)))
     });
     let mut h = harness_with(Store::memory(), None, connect, Moved::new(), "https://cloud.example", "ana");
     let mut delays = Vec::new();

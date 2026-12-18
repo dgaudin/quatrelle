@@ -307,7 +307,7 @@ fn links_sent_with_a_password_leave_one_reminder_per_group() {
     }
     assert!(s.cloud.reminders.is_empty(), "not before it goes");
     s.run("compose.send", &json!({"checked": true})).unwrap();
-    let got: Vec<(Vec<String>, String)> = s.cloud.reminders.iter().map(|r| (r.names.clone(), r.password.0.clone())).collect();
+    let got: Vec<(Vec<String>, String)> = s.cloud.reminders.iter().map(|r| (r.names.clone(), r.password.0.to_string())).collect();
     assert_eq!(
         got,
         [(vec!["a.pdf".to_string(), "b.pdf".to_string()], PASSWORD.to_string()), (vec!["c.pdf".to_string()], "Bright-Stone-77".to_string())]

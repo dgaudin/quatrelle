@@ -273,7 +273,7 @@ fn smime_work(creds: &dyn Credentials, sink: &Sink, job: Job) {
         }
         Job::UseHeldKey { account, at, cert, pin } => {
             let done = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
-                let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(|p| p.0) } };
+                let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(Secret::into_string) } };
                 // It's used once here, so a wrong PIN or a card taken out says so now (the PIN
                 // was just typed: the user's to try).
                 let MyKey::Held { at, pin } = &me.key else { return Err("the key can't be found again".to_string()) };

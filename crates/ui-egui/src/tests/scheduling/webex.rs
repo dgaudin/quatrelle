@@ -80,7 +80,7 @@ fn the_secret_is_never_shown_again() {
     frame_sized(&ctx, &mut a, vec![egui::Event::Text("s3cret".into())], size);
     frame_sized(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], size);
     frame_sized(&ctx, &mut a, vec![], size);
-    let sent = jobs.borrow().iter().any(|j| matches!(j, Job::SetWebexSecret { secret } if secret.0 == "s3cret"));
+    let sent = jobs.borrow().iter().any(|j| matches!(j, Job::SetWebexSecret { secret } if secret.0.as_str() == "s3cret"));
     assert!(sent, "webex.settings ran with the secret");
     let kept = ctx.data_mut(|d| d.get_temp::<String>(egui::Id::unique(("options-webex", "secret"))));
     assert_eq!(kept.as_deref(), Some(""), "the typed text is cleared");
@@ -140,7 +140,7 @@ fn meeting() -> WebexMeeting {
         id: "m1".into(),
         web_link: LINK.into(),
         meeting_number: "2623456701".into(),
-        password: Secret("abc123".into()),
+        password: Secret::from("abc123"),
         sip_address: "2623456701@acme.webex.com".into(),
     }
 }
@@ -294,11 +294,11 @@ fn the_answer_goes_into_the_appointment() {
 /// A value Webex didn't give writes no line.
 #[test]
 fn empty_values_write_no_line() {
-    let m = WebexMeeting { password: Secret(String::new()), ..meeting() };
+    let m = WebexMeeting { password: Secret::default(), ..meeting() };
     let mut f = EventForm::default();
     take_meeting(&mut f, &m, &[]);
     assert!(!f.description.contains("Password") && f.description.contains("Meeting number: 2623456701"), "{:?}", f.description);
-    let m = WebexMeeting { meeting_number: String::new(), password: Secret(String::new()), sip_address: String::new(), ..meeting() };
+    let m = WebexMeeting { meeting_number: String::new(), password: Secret::default(), sip_address: String::new(), ..meeting() };
     let mut f = EventForm::default();
     take_meeting(&mut f, &m, &[]);
     assert_eq!(f.description, format!("Join the Webex meeting:\n{LINK}\n"));

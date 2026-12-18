@@ -123,7 +123,7 @@ fn the_worker_answers_on_the_connection_each_folder_belongs_to() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
 
     // A calendar's, read, written then read again.
@@ -199,7 +199,7 @@ fn a_write_takes_off_nobody_given_rights_since_the_read() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let calendar = || PermissionFolder::Calendar { id: crate::ews_pim::CALENDAR.into() };
     let answer = |pool: &crate::worker::Pool, ask: u64| {

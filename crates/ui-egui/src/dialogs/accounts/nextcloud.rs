@@ -67,7 +67,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut NextcloudSignIn, t: &Tokens, acts: &mut 
     }
     ui.add_space(4.0);
     ui.label(RichText::new(tl!("Password")).color(t.text));
-    ui.add(egui::TextEdit::singleline(&mut f.password.0).id(password_id()).password(true).desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::singleline(&mut *f.password.0).id(password_id()).password(true).desired_width(f32::INFINITY));
     forget_typing(ui, false);
     ui.add_space(6.0);
     let warning = tl!(
@@ -77,7 +77,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut NextcloudSignIn, t: &Tokens, acts: &mut 
     let ready = !f.login.trim().is_empty() && !f.password.0.is_empty();
     let (ok, cancel) = buttons(ui, t, "Sign in", ready);
     if ok {
-        acts.push(Action::Run("nextcloud.signInPassword", json!({"account": f.account, "login": f.login.trim(), "password": f.password.0})));
+        acts.push(Action::Run("nextcloud.signInPassword", json!({"account": f.account, "login": f.login.trim(), "password": f.password.0.as_str()})));
     }
     if ok || cancel {
         f.password.0.clear();

@@ -198,7 +198,7 @@ fn start(server: &Server, store: &Store) -> Pool {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }
@@ -579,7 +579,7 @@ fn a_refused_sign_in_is_tried_once_for_a_message() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("wrong".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("wrong")) });
     until(&pool, "sign in again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: VALIDITY, uid: 1 };
     open(&mut pool, &key);

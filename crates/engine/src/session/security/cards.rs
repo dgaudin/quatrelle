@@ -38,7 +38,7 @@ impl Session {
         if module.as_deref() == Some("") {
             return Err(CmdError::Params("which module? (the .dll, .so or .dylib the card came with)".into()));
         }
-        let pin = pin.filter(|p| !p.is_empty()).map(quatrelle_model::Secret);
+        let pin = pin.filter(|p| !p.is_empty()).map(quatrelle_model::Secret::from);
         self.cards = CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, pin: pin.clone(), ..Default::default() };
         self.jobs.push(Job::FindHeldKeys { module, pin });
         Ok(serde_json::json!({ "searching": true }))

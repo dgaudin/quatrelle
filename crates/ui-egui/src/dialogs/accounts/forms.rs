@@ -10,7 +10,7 @@ use super::*;
 pub struct AccountForm {
     pub email: String,
     pub name: String,
-    pub password: String,
+    pub password: quatrelle_engine::model::Secret,
     pub advanced: bool,
     /// Server fields follow the address until the user edits them.
     pub servers_edited: bool,
@@ -75,7 +75,7 @@ pub struct AccountForm {
 pub struct SmtpSignIn {
     pub own: bool,
     pub username: String,
-    pub password: String,
+    pub password: quatrelle_engine::model::Secret,
     /// Its password is kept already (an account being changed): left empty, it stays.
     pub kept: bool,
 }
@@ -85,7 +85,7 @@ impl SmtpSignIn {
         SmtpSignIn {
             own: c.smtp_username.is_some(),
             username: c.smtp_username.clone().unwrap_or_default(),
-            password: String::new(),
+            password: quatrelle_engine::model::Secret::field(),
             kept: c.smtp_username.is_some(),
         }
     }
@@ -94,8 +94,8 @@ impl SmtpSignIn {
     pub(crate) fn params(&self, p: &mut serde_json::Value) {
         if self.own {
             p["smtpUsername"] = json!(self.username.trim());
-            if !self.password.is_empty() {
-                p["smtpPassword"] = json!(self.password);
+            if !self.password.0.is_empty() {
+                p["smtpPassword"] = json!(self.password.0.as_str());
             }
         } else {
             p["smtpUsername"] = serde_json::Value::Null;
@@ -110,7 +110,7 @@ impl SmtpSignIn {
                 ui.add_space(22.0);
                 ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.username).hint_text(tl!("Its user name")));
                 let hint = if self.kept { tl!("Password (unchanged when empty)") } else { tl!("Its password") };
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.password).password(true).hint_text(hint));
+                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut *self.password.0).password(true).hint_text(hint));
             });
         }
     }
@@ -270,7 +270,7 @@ impl AccountForm {
             let mut p = json!({
                 "email": self.email.trim(),
                 "name": self.name.trim(),
-                "password": self.password,
+                "password": self.password.0.as_str(),
                 "username": if self.username.trim().is_empty() { self.email.trim() } else { self.username.trim() },
                 // No server named: Autodiscover finds it.
                 "ews": if self.ews_url.trim().is_empty() { json!(true) } else { json!(self.ews_url.trim()) },
@@ -287,7 +287,7 @@ impl AccountForm {
             return json!({
                 "email": self.email.trim(),
                 "name": self.name.trim(),
-                "password": self.password,
+                "password": self.password.0.as_str(),
                 "username": if self.username.trim().is_empty() { self.email.trim() } else { self.username.trim() },
                 "jmap": self.jmap_url.trim(),
             });
@@ -296,7 +296,7 @@ impl AccountForm {
             let mut p = json!({
                 "email": self.email.trim(),
                 "name": self.name.trim(),
-                "password": self.password,
+                "password": self.password.0.as_str(),
                 "username": if self.username.trim().is_empty() { self.email.trim() } else { self.username.trim() },
                 "pop": true,
                 "popHost": self.pop_host.trim(),
@@ -316,7 +316,7 @@ impl AccountForm {
         let mut p = json!({
             "email": self.email.trim(),
             "name": self.name.trim(),
-            "password": self.password,
+            "password": self.password.0.as_str(),
             "username": if self.username.trim().is_empty() { self.email.trim() } else { self.username.trim() },
             "imapHost": self.imap_host.trim(),
             "imapPort": port(&self.imap_port),
@@ -578,6 +578,6 @@ impl Dialog {
     }
 
     pub fn password(a: &AccountConfig) -> Dialog {
-        Dialog::Password { account: a.id.clone(), email: a.email.clone(), password: String::new() }
+        Dialog::Password { account: a.id.clone(), email: a.email.clone(), password: quatrelle_engine::model::Secret::field() }
     }
 }

@@ -122,7 +122,7 @@ fn an_exchange_account_found_by_autodiscover_before_keeps_working_unasked() {
         ews: Some(crate::ews::AUTODISCOVER.into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::NeedsTrust { .. }, .. })), "{seen:?}");
     assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 1);
@@ -151,14 +151,14 @@ fn a_removed_server_is_not_used_and_is_asked_about_again() {
         withdrawn_domains: vec!["127.0.0.1".into()],
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "the question", |e| matches!(e, Event::Status { status: SyncStatus::NeedsTrust { site }, .. } if site == "127.0.0.1"));
     assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. })), "{seen:?}");
     assert!(store.load_folder("a1", "INBOX").map_or(true, |f| f.messages.is_empty()), "no mail read from the server removed");
 
     // Allowed again (the command takes it off the list): the same address works.
     let again = AccountConfig { trusted_domains: vec!["127.0.0.1".into()], withdrawn_domains: Vec::new(), ..account };
-    pool.submit(Job::Start { account: again, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: again, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
 }
 
@@ -181,7 +181,7 @@ fn a_message_waits_in_the_outbox_for_the_answer() {
         ews: Some(crate::ews::AUTODISCOVER.into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "the question", |e| matches!(e, Event::Status { status: SyncStatus::NeedsTrust { site }, .. } if site == "127.0.0.1"));
     let raw = format!("From: {email}\r\nTo: zoe@contoso.example\r\nSubject: waits\r\nMessage-ID: <w@x>\r\n\r\nhi\r\n").into_bytes();
     pool.submit(Job::Send {
@@ -201,7 +201,7 @@ fn a_message_waits_in_the_outbox_for_the_answer() {
     // Allowed: the account starts again, finds its server and sends what waited.
     pool.submit(Job::Start {
         account: AccountConfig { trusted_domains: vec!["127.0.0.1".into()], ..account },
-        password: Some(Secret(PASSWORD.into())),
+        password: Some(Secret::from(PASSWORD)),
     });
     until(&pool, "sent", |e| matches!(e, Event::Sent { id: 7, .. }));
     assert!(server.data.lock().unwrap().sent.iter().any(|m| String::from_utf8_lossy(m).contains("Subject: waits")));

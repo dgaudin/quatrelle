@@ -18,7 +18,7 @@ const CURRENT: &str = "GET /ocs/v2.php/search/providers/talk-message-current/sea
 const AT: i64 = 1_793_000_000;
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 fn hit(token: &str, message: i64, subline: &str) -> FakeHit {

@@ -203,7 +203,7 @@ fn the_journal_makes_renames_and_deletes_then_reads_the_calendars_again() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let lists = |e: &Event, f: &dyn Fn(&CalendarInfo) -> bool| matches!(e, Event::DavSynced { sync, .. } if sync.calendars.as_ref().is_some_and(|l| l.iter().any(f)));
     pool.submit(Job::Apply { account: "a1".into(), op: Op::CreateCalendar { name: "Garden club".into() } });
@@ -235,7 +235,7 @@ fn after_a_change_only_the_calendars_are_read_again() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let categories = || server.data.lock().unwrap().calls.iter().filter(|c| c.as_str() == "GetUserConfiguration").count();
     // The first sync's whole calendar-and-contacts sync asks for the categories after it tells

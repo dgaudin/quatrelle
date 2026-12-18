@@ -86,7 +86,7 @@ pub struct RightsForm {
     /// `must_protect`.
     pub protect: bool,
     pub must_protect: bool,
-    pub password: String,
+    pub password: quatrelle_engine::model::Secret,
     pub error: Option<String>,
     /// Today, the day the date's month opens on.
     pub today: i64,
@@ -101,7 +101,7 @@ impl std::fmt::Debug for RightsForm {
             .field("download", &self.download)
             .field("expires", &self.expires)
             .field("protect", &self.protect)
-            .field("password", &if self.password.is_empty() { "" } else { "(hidden)" })
+            .field("password", &if self.password.0.is_empty() { "" } else { "(hidden)" })
             .finish_non_exhaustive()
     }
 }
@@ -127,7 +127,11 @@ impl RightsForm {
             note: String::new(),
             protect,
             must_protect: policy.password_enforced,
-            password: if protect { quatrelle_engine::new_link_password().unwrap_or_default() } else { String::new() },
+            password: if protect {
+                quatrelle_engine::new_link_password().map(quatrelle_engine::model::Secret::from).unwrap_or_default()
+            } else {
+                quatrelle_engine::model::Secret::field()
+            },
             error: None,
             today,
         }
@@ -147,7 +151,7 @@ impl RightsForm {
         f.protect = shared.protected || f.must_protect;
         // A password set stays unless one is typed; one drawn is offered for a link without.
         if shared.protected {
-            f.password.clear();
+            f.password.0.clear();
         }
         Some(f)
     }
@@ -166,7 +170,7 @@ impl RightsForm {
             }
         }
         // A link made keeps its password when none is typed.
-        if self.protect && self.password.is_empty() && self.link.is_none() {
+        if self.protect && self.password.0.is_empty() && self.link.is_none() {
             return Some(tl!("Type a password, or let the link go without one").to_string());
         }
         None
@@ -288,8 +292,8 @@ impl CloudForm {
         let mut p = json!({"account": self.account, "paths": self.picked, "as": if as_link { "link" } else { "copy" }});
         if let Some(r) = rights {
             p["rights"] = r.rights();
-            if r.protect && !r.password.is_empty() {
-                p["password"] = Value::String(r.password.clone());
+            if r.protect && !r.password.0.is_empty() {
+                p["password"] = Value::String(r.password.0.to_string());
             }
         }
         acts.push(Action::Submit("compose.attachCloud", p));
@@ -604,9 +608,9 @@ fn rights_fields(ui: &mut Ui, f: &mut RightsForm, t: &Tokens) {
             if f.protect {
                 ui.horizontal(|ui| {
                     let hint = if f.link.is_some() { tl!("Unchanged") } else { "" };
-                    ui.add(egui::TextEdit::singleline(&mut f.password).desired_width(220.0).char_limit(256).hint_text(hint));
-                    if ui.add_enabled(!f.password.is_empty(), egui::Button::new(tl!("Copy"))).clicked() {
-                        ui.ctx().copy_text(f.password.clone());
+                    ui.add(egui::TextEdit::singleline(&mut *f.password.0).desired_width(220.0).char_limit(256).hint_text(hint));
+                    if ui.add_enabled(!f.password.0.is_empty(), egui::Button::new(tl!("Copy"))).clicked() {
+                        ui.ctx().copy_text(f.password.0.to_string());
                     }
                 });
                 ui.label(RichText::new(tl!("Send it to them apart from the message.")).color(t.dim).small());
@@ -643,8 +647,8 @@ pub(super) fn draw_rights(ui: &mut Ui, f: &mut RightsForm, t: &Tokens, acts: &mu
         // Taken off, set anew, or (none typed) kept as it is.
         if !f.protect {
             p["password"] = Value::Null;
-        } else if !f.password.is_empty() {
-            p["password"] = Value::String(f.password.clone());
+        } else if !f.password.0.is_empty() {
+            p["password"] = Value::String(f.password.0.to_string());
         }
         f.error = None;
         acts.push(Action::Submit("compose.linkRights", p));
@@ -738,7 +742,7 @@ mod tests {
         assert_eq!(r.problem(), None);
         r.protect = true;
         assert!(r.problem().is_some(), "a password to type");
-        r.password = "Secret-Pw-42".into();
+        r.password = quatrelle_engine::model::Secret::from("Secret-Pw-42");
         assert_eq!(r.problem(), None);
         assert!(!format!("{r:?}").contains("Secret"), "hidden in Debug");
         assert_eq!(r.rights(), json!({"edit": false, "download": true, "expires": "2027-01-09", "note": ""}));

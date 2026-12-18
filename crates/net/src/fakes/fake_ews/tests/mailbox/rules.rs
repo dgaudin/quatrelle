@@ -15,7 +15,7 @@ fn start_at(url: &str, store: &Store) -> crate::worker::Pool {
         ews: Some(url.to_string()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

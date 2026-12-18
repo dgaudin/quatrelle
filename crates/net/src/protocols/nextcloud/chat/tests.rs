@@ -13,7 +13,7 @@ const CHAT: &str = "/ocs/v2.php/apps/spreed/api/v1/chat";
 const INVITATION: &str = "/ocs/v2.php/apps/spreed/api/v1/federation/invitation";
 
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// A server with Talk's chat and these rooms.

@@ -711,7 +711,7 @@ fn a_new_message_shows_before_its_download() {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // The first sync's own events pass before the test's.
     while pool.wait(Duration::from_millis(300)).is_some() {}

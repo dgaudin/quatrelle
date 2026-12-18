@@ -219,7 +219,7 @@ fn no_cloud_answer_carries_a_password() {
             path: link.path.clone(),
             label: "Budget".into(),
             rights: LinkRights::default(),
-            password: Some(Secret(LINK_PASSWORD.into())),
+            password: Some(Secret::from(LINK_PASSWORD)),
         },
     });
     pool.submit(Job::Cloud { job: cloud::Job::Check { ask: 2, account: account.clone(), link: link.clone() } });
@@ -229,7 +229,7 @@ fn no_cloud_answer_carries_a_password() {
             account: account.clone(),
             link: link.clone(),
             rights: LinkRights::default(),
-            password: PasswordChange::Set(Secret(OTHER_PASSWORD.into())),
+            password: PasswordChange::Set(Secret::from(OTHER_PASSWORD)),
         },
     });
     let events = answers(&pool, 3);

@@ -180,7 +180,7 @@ impl Nextcloud {
         if !usable_secret(token) {
             return Err(unusable());
         }
-        Ok(Secret(token.into()))
+        Ok(Secret::from(token))
     }
 }
 

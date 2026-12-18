@@ -389,7 +389,7 @@ fn a_microsoft_account_without_a_mailbox_says_so_and_stops() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut pool = crate::worker::Pool::new(Store::open(&dir).unwrap(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: "me@gmail.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     let seen = until(&pool, "the error", |e| matches!(e, Event::Status { status: SyncStatus::Error { .. }, .. }));
     let error = seen.iter().find_map(|e| match e {
         Event::Status { status: SyncStatus::Error { error }, .. } => Some(error.clone()),
@@ -462,7 +462,7 @@ fn voting_buttons_come_in_and_a_vote_goes_back_through_graph() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let m = store.load_folder("a1", "INBOX").unwrap().messages.into_iter().find(|m| m.subject == "Team lunch on Friday?").unwrap();
     assert_eq!(m.voting, ["Oui", "Non"]);
@@ -504,7 +504,7 @@ fn a_shared_mailbox_opens_under_the_account_and_keeps_its_mail() {
         shared_mailboxes: vec![support.into(), "boss@contoso.example".into()],
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(TOKEN)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let folders = seen.iter().rev().find_map(|e| match e {
         Event::Folders { folders, .. } => Some(folders.clone()),
@@ -581,7 +581,7 @@ fn a_sent_message_shows_in_sent_items_soon_after() {
     let store = Store::open(&dir).unwrap();
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::Send {
         account: "a1".into(),
@@ -628,10 +628,10 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
     assert!(!account.is_local() && account.is_api());
 
     // A token Microsoft refuses means signing in again.
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("expired".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("expired")) });
     until(&pool, "sign in again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
 
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(TOKEN)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let folders = seen
         .iter()

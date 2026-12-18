@@ -40,7 +40,7 @@ fn started(id: &str, server: &Server, store: &Store) -> crate::worker::Pool {
         oauth: Some(id.into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("r1".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("r1")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool
 }

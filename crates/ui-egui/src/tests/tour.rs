@@ -225,18 +225,27 @@ pub(crate) fn tour() {
                 true,
                 Some(("Our bank: Studio Lantern, IBAN on request.".into(), quatrelle_engine::mime::rich::Styles::default())),
             ))),
-            Dialog::Password { account: "sample".into(), email: "x".into(), password: String::new() },
+            Dialog::Password { account: "sample".into(), email: "x".into(), password: quatrelle_engine::model::Secret::field() },
             Dialog::trust_domain("sample", "fastmailusercontent.com"),
-            Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() },
-            Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: String::new() },
-            Dialog::SmartCard { account: "sample".into(), module: "/usr/lib/opensc-pkcs11.so".into(), pin: "1234".into() },
+            Dialog::Certificate {
+                account: "sample".into(),
+                path: "riley.p12".into(),
+                data: None,
+                password: quatrelle_engine::model::Secret::field(),
+            },
+            Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: quatrelle_engine::model::Secret::field() },
+            Dialog::SmartCard {
+                account: "sample".into(),
+                module: "/usr/lib/opensc-pkcs11.so".into(),
+                pin: quatrelle_engine::model::Secret::from("1234"),
+            },
             Dialog::PgpKey { account: "sample".into(), path: "riley-secret.asc".into(), passphrase: Default::default() },
             Dialog::PgpBackup {
                 account: "sample".into(),
                 fingerprint: "AB".into(),
                 path: "riley-openpgp-backup.asc".into(),
-                passphrase: quatrelle_engine::model::Secret("a".into()),
-                again: quatrelle_engine::model::Secret("b".into()),
+                passphrase: quatrelle_engine::model::Secret::from("a"),
+                again: quatrelle_engine::model::Secret::from("b"),
             },
             Dialog::PgpForget { account: "sample".into(), fingerprint: "AB".into(), who: "riley@studio.example".into(), backed_up: false },
             Dialog::PgpForget { account: "sample".into(), fingerprint: "AB".into(), who: "riley@studio.example".into(), backed_up: true },
@@ -638,7 +647,7 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         a.session
             .cloud
             .reminders
-            .push(PasswordReminder { names: vec![format!("Plan-{n}.pdf"), "Budget.xlsx".into()], password: Secret("Bright-Stone-77".into()) });
+            .push(PasswordReminder { names: vec![format!("Plan-{n}.pdf"), "Budget.xlsx".into()], password: Secret::from("Bright-Stone-77") });
     }
     frame(ctx, a, vec![]);
     let drawn = frame_shapes(ctx, a, vec![], egui::vec2(1280.0, 800.0));

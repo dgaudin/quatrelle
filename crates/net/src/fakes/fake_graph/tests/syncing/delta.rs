@@ -207,7 +207,7 @@ fn reading_sent_items_after_a_send_asks_only_what_changed() {
     let server = serve(d);
     let store = crate::fake::store("graph-delta-sent");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     server.data.lock().unwrap().calls.clear();
     pool.submit(Job::Send {
@@ -346,7 +346,7 @@ fn folders_read_on_connections_of_their_own_keep_their_links() {
     let store = crate::fake::store("graph-delta-parallel");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.parallel = 2;
-    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     server.data.lock().unwrap().calls.clear();
     pool.submit(Job::SyncAll { account: "a1".into() });

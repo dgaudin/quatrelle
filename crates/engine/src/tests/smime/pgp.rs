@@ -84,7 +84,7 @@ fn a_key_made_is_active_and_asks_for_its_backup() {
     let asked = s.take_jobs();
     assert!(
         asked.iter().any(|j| matches!(j, Job::Pgp { work: PgpWork::Backup { fingerprint, passphrase, path }, .. }
-            if *fingerprint == fp && passphrase.0 == "correct horse" && path == "/x/k.asc")),
+            if *fingerprint == fp && passphrase.0.as_str() == "correct horse" && path == "/x/k.asc")),
         "{asked:?}"
     );
     // Not saved: still asked for.

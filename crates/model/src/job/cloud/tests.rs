@@ -74,7 +74,7 @@ fn every_job_has_its_refusal() {
                 path: "/Plans/site.pdf".into(),
                 label: "Plans".into(),
                 rights: LinkRights::default(),
-                password: Some(Secret("hunter22".into())),
+                password: Some(Secret::from("hunter22")),
             },
             Event::Shared { ask: 2, account: "a1".into(), result: err!() },
         ),
@@ -106,7 +106,7 @@ fn old_caps_read_without_links() {
 
 #[test]
 fn a_password_change_never_shows_its_secret() {
-    let j = serde_json::to_string(&PasswordChange::Set(Secret("hunter22".into()))).unwrap();
+    let j = serde_json::to_string(&PasswordChange::Set(Secret::from("hunter22"))).unwrap();
     assert!(!j.contains("hunter22"));
     let share = crate::Job::Cloud {
         job: Job::Share {
@@ -115,7 +115,7 @@ fn a_password_change_never_shows_its_secret() {
             path: "/a".into(),
             label: String::new(),
             rights: LinkRights::default(),
-            password: Some(Secret("hunter22".into())),
+            password: Some(Secret::from("hunter22")),
         },
     };
     assert!(!serde_json::to_string(&share).unwrap().contains("hunter22"));

@@ -93,7 +93,7 @@ fn a_mark_made_as_its_folder_syncs_is_kept() {
         smtp: server(1),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let key = store.load_folder(id, "INBOX").unwrap().messages[0].key.clone();
     let (hold, holding) = crate::fake::Hold::on("SELECT \"INBOX\"");

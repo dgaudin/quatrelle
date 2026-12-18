@@ -36,7 +36,7 @@ fn a_folder_renamed_twice_offline_keeps_its_mail() {
     let port = serve_tcp(&st);
     let store = store("renamed-twice-offline");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(port), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let cached = |path: &str| store.load_folder("a1", path).map(|f| f.messages.len()).unwrap_or(0);
     assert_eq!((cached("Archive"), cached("Other")), (1, 1));

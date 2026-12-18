@@ -148,7 +148,7 @@ fn rooms_and_availability_are_answered_while_the_mailbox_syncs() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "connecting", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { .. } | SyncStatus::Connecting, .. }));
     let began = Instant::now();
     pool.submit(Job::GetRooms { account: "a1".into() });
@@ -337,7 +337,7 @@ fn mail_tips_are_answered_while_the_mailbox_syncs() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     // The main connection is in the sync's first search, and stays there.
     eventually("the sync's search held", || server.data.lock().unwrap().held_searches > 0);
     pool.submit(Job::GetMailTips {

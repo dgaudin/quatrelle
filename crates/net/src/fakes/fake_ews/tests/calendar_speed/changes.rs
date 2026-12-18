@@ -198,7 +198,7 @@ fn new_mail_during_the_calendars_sync_is_seen_soon() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "the full sync's read of the calendar", |e| matches!(e, Event::DavSynced { .. }));
     // Kept as the window keeps it.
     let Some(Event::DavSynced { sync, .. }) = seen.last() else { panic!("the sync's result: {seen:?}") };

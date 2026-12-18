@@ -187,7 +187,7 @@ fn through_the_pool_a_public_branch_that_fails_keeps_its_cache() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let kept = || store.load_folder("a1", path).map(|f| f.messages).unwrap_or_default();
     eventually("Projects kept", || kept().len() == 1 && kept().iter().all(|m| store.has_body(&m.key)));
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));

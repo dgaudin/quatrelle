@@ -46,7 +46,7 @@ fn start(server: &super::super::server::Server, store: &Store) -> Pool {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     until(&pool, "the calendars", |e| matches!(e, Event::DavSynced { .. }));
     pool

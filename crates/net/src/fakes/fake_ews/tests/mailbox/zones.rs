@@ -36,7 +36,7 @@ fn a_refused_pass(name: &str) -> (Store, Vec<quatrelle_model::Summary>, Vec<Even
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let kept = || store.load_folder("a1", SALES_INBOX).map(|f| f.messages).unwrap_or_default();
     eventually("Sales kept", || kept().len() == 1 && kept().iter().all(|m| store.has_body(&m.key)));
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));

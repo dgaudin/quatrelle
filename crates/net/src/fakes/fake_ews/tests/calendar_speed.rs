@@ -73,7 +73,7 @@ fn each_calendar_ticked_shows_as_soon_as_it_is_read() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let left = ["ana", "tom", "lee"].map(|n| shared_calendar_id(&format!("{n}@contoso.example")));
     for id in &left {

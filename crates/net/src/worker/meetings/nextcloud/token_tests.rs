@@ -282,7 +282,7 @@ fn a_token_run_out_during_a_transfer_is_not_a_refusal() {
     let refused = Arc::new(AtomicBool::new(false));
     tokens.set_accepted_for_test(&account, LOGIN, refused.clone());
     // The token the client was given runs out: the server's 401 comes after it.
-    let old = Nextcloud::on(&server.base).with_token(Secret("old".into()), LOGIN, crate::oauth::now_unix() - 1, refused.clone());
+    let old = Nextcloud::on(&server.base).with_token(Secret::from("old"), LOGIN, crate::oauth::now_unix() - 1, refused.clone());
     assert!(matches!(old.user_id(), Err(NextcloudError::SignIn)));
     assert!(!refused.load(Ordering::Relaxed), "a token run out is no refusal");
     // The next client takes a new one (the sign-in held one about to run out).

@@ -63,7 +63,7 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
         s.prefs.webex_client_id = x;
     }
     if let Some(x) = p::str(v, "secret") {
-        s.push_job(Job::SetWebexSecret { secret: Secret(x.to_string()) });
+        s.push_job(Job::SetWebexSecret { secret: Secret::from(x) });
     }
     Ok(json!({"site": s.prefs.webex_site, "clientId": s.prefs.webex_client_id}))
 }

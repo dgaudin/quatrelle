@@ -30,7 +30,7 @@ fn cut_before_the_delete(st: &Arc<Mutex<State>>, store: &Store, caps: &'static s
 /// The account's worker started again on `st`.
 fn restarted(st: &Arc<Mutex<State>>, store: &Store) -> crate::worker::Pool {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account(serve_tcp(st)), password: Some(Secret("pw".into())) });
+    pool.submit(Job::Start { account: account(serve_tcp(st)), password: Some(Secret::from("pw")) });
     pool
 }
 

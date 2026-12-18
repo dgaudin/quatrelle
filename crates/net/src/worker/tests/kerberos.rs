@@ -51,7 +51,7 @@ fn a_worker_of_a_kerberos_account_signs_in_with_kerberos() {
     let store = crate::fake::tests_store("worker-kerberos");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = account("k1", &server.url, &kdc, LogonSecurity::Negotiate);
-    pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(PASSWORD_STR)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // The requests' client and the Autodiscover client both sign in with Kerberos; the second
     // one finds the service ticket the first one kept when they run on one thread (the cache is
@@ -75,7 +75,7 @@ fn a_new_password_lifts_the_refusal() {
     let store = crate::fake::tests_store("worker-kerberos-refused");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = account("k2", &server.url, &kdc, LogonSecurity::Kerberos);
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("a wrong password".into())) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from("a wrong password")) });
     until(&pool, "needs the password", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     let refused = kdc.as_requests();
     assert!(refused >= 1);
@@ -84,7 +84,7 @@ fn a_new_password_lifts_the_refusal() {
     until(&pool, "needs the password again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     assert_eq!(kdc.as_requests(), refused, "the refused password was sent again on its own");
     // The same wrong password typed again: the user's own try, sent once, refused again.
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret("a wrong password".into())) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from("a wrong password")) });
     until(&pool, "needs the password once more", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     let typed = kdc.as_requests();
     assert!(typed > refused, "the password typed again wasn't sent");
@@ -92,7 +92,7 @@ fn a_new_password_lifts_the_refusal() {
     until(&pool, "needs the password after that", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     assert_eq!(kdc.as_requests(), typed, "refused again, it isn't sent again on its own");
     // The right one: it goes, and the account is online.
-    pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(PASSWORD_STR)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!((1..=2).contains(&kdc.tgs_requests()), "the requests' and the Autodiscover client's tickets: {}", kdc.tgs_requests());
     pool.shutdown();
@@ -110,7 +110,7 @@ fn the_same_password_typed_again_is_sent() {
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = AccountConfig { username: "guard-typed".into(), ..account("k5", &server.url, &kdc, LogonSecurity::Negotiate) };
     crate::exchange::kerberos::guard::refuse_ntlm("guard-typed@EXAMPLE.ORG", PASSWORD_STR);
-    pool.submit(Job::Start { account: acc, password: Some(Secret(PASSWORD_STR.into())) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(PASSWORD_STR)) });
     let seen = until(&pool, "online or asked for the password", |e| {
         matches!(e, Event::Status { status: SyncStatus::Online { .. } | SyncStatus::NeedsPassword { .. }, .. })
     });
@@ -179,12 +179,12 @@ fn removing_an_account_giving_a_password_or_stopping_forgets_the_kept_tickets() 
     };
     let store = crate::fake::tests_store("worker-kerberos-forget");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(PASSWORD_STR.into())) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from(PASSWORD_STR)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(asked("first"), "nothing kept on this thread yet");
     assert!(!asked("second"), "the ticket is kept");
     // A password given again: the entry goes.
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(PASSWORD_STR.into())) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from(PASSWORD_STR)) });
     until(&pool, "online again", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(asked("after the password"), "a password given forgets the kept ticket");
     assert!(!asked("kept again"));

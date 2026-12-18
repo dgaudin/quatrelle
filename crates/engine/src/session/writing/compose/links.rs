@@ -378,7 +378,7 @@ impl Session {
             return Ok(None);
         }
         let drawn = super::cloud::new_link_password().ok_or_else(|| CmdError::Failed("no password could be drawn for the link: give one".into()))?;
-        Ok(Some(Secret(drawn)))
+        Ok(Some(Secret::from(drawn)))
     }
 
     /// Try the link `local` again: one not read on the server is read again; a failed one is

@@ -746,7 +746,7 @@ fn the_pool_runs_a_talk_worker_for_each_account_until_it_is_stopped() {
     let server = fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms: vec![room], ..Chat::default() }, ..Data::default() });
     let mut p = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
     let base = server.base.clone();
-    p.nextcloud_jobs.client = Arc::new(move |_, _| Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))));
+    p.nextcloud_jobs.client = Arc::new(move |_, _| Some(Nextcloud::on(&base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))));
     let job = |job| Job::Talk { job };
     let events_until = |p: &Pool, done: &dyn Fn(&talk::Event) -> bool| {
         let until = Instant::now() + Duration::from_secs(10);

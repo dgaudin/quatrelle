@@ -165,7 +165,7 @@ fn a_missing_keychain_makes_nothing() {
     assert!(keys.is_empty() && changed.is_none(), "no public key kept");
     // Importing says the same, never that the key or passphrase is wrong.
     let file = Private(testdata("ana-secret.asc"));
-    p.submit(Job::Pgp { account: a.clone(), work: PgpWork::Import { file, passphrase: Secret("secret".into()) } });
+    p.submit(Job::Pgp { account: a.clone(), work: PgpWork::Import { file, passphrase: Secret::from("secret") } });
     let Event::PgpKeys { error, keys, .. } = answer(&p, |e| matches!(e, Event::PgpKeys { .. })) else { panic!("another answer") };
     assert!(error.unwrap().starts_with(NO_KEYCHAIN) && keys.is_empty());
     // Decrypting with the keychain locked: the keychain, not a wrong key.
@@ -192,7 +192,7 @@ fn encrypted_mail_is_decrypted_in_memory_only() {
     let a = account("ana");
     p.submit(Job::Pgp {
         account: a.clone(),
-        work: PgpWork::Import { file: Private(testdata("ana-secret.asc")), passphrase: Secret("secret".into()) },
+        work: PgpWork::Import { file: Private(testdata("ana-secret.asc")), passphrase: Secret::from("secret") },
     });
     let Event::PgpKeys { keys, changed, error, .. } = answer(&p, |e| matches!(e, Event::PgpKeys { .. })) else { panic!("another answer") };
     let ana = ana();
@@ -312,7 +312,7 @@ fn a_key_is_extended_and_backed_up() {
     assert_eq!(list(creds.as_ref(), &a).len(), 1, "the same key, not another");
     // Backed up: the file opens with the passphrase, and is the extended key.
     let path = store.root().join("riley.asc");
-    let backup = |pass: &str| PgpWork::Backup { fingerprint: fp.clone(), passphrase: Secret(pass.into()), path: path.display().to_string() };
+    let backup = |pass: &str| PgpWork::Backup { fingerprint: fp.clone(), passphrase: Secret::from(pass), path: path.display().to_string() };
     p.submit(Job::Pgp { account: a.clone(), work: backup("correct horse") });
     let done = answer(&p, |e| matches!(e, Event::PgpBackedUp { .. }));
     assert_eq!(done, Event::PgpBackedUp { account: "riley".into(), fingerprint: fp.clone(), error: None });
@@ -328,13 +328,13 @@ fn a_key_is_extended_and_backed_up() {
     assert!(error.is_some() && !path.exists());
     p.submit(Job::Pgp {
         account: a.clone(),
-        work: PgpWork::Backup { fingerprint: "AB".repeat(20), passphrase: Secret("pw".into()), path: path.display().to_string() },
+        work: PgpWork::Backup { fingerprint: "AB".repeat(20), passphrase: Secret::from("pw"), path: path.display().to_string() },
     });
     let Event::PgpBackedUp { error, .. } = answer(&p, |e| matches!(e, Event::PgpBackedUp { .. })) else { panic!("another answer") };
     assert!(error.is_some() && !path.exists());
     // A folder where the file would go.
     let nowhere = store.root().display().to_string();
-    p.submit(Job::Pgp { account: a, work: PgpWork::Backup { fingerprint: fp, passphrase: Secret("pw".into()), path: nowhere } });
+    p.submit(Job::Pgp { account: a, work: PgpWork::Backup { fingerprint: fp, passphrase: Secret::from("pw"), path: nowhere } });
     let Event::PgpBackedUp { error, .. } = answer(&p, |e| matches!(e, Event::PgpBackedUp { .. })) else { panic!("another answer") };
     assert!(error.is_some());
 }
@@ -482,7 +482,7 @@ fn a_panic_on_the_openpgp_thread_is_answered_and_the_next_job_served() {
     p.submit(Job::Pgp { account: broken.clone(), work });
     let Event::Protected { id, raw: sent, error, .. } = answer(&p, |e| matches!(e, Event::Protected { .. })) else { panic!("another answer") };
     assert!(id == 3 && sent.is_none() && error.is_some());
-    let work = PgpWork::Backup { fingerprint: "AB".repeat(20), passphrase: Secret("pw".into()), path: "key.asc".into() };
+    let work = PgpWork::Backup { fingerprint: "AB".repeat(20), passphrase: Secret::from("pw"), path: "key.asc".into() };
     p.submit(Job::Pgp { account: broken.clone(), work });
     let Event::PgpBackedUp { fingerprint, error, .. } = answer(&p, |e| matches!(e, Event::PgpBackedUp { .. })) else { panic!("another answer") };
     assert!(fingerprint == "AB".repeat(20) && error.is_some());

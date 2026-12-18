@@ -22,7 +22,7 @@ fn a_sign_in_refused_as_a_change_goes_leaves_it_waiting() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     // At rest first: a sync's own request refused would ask for the password before the change.
     eventually("the account at rest", || data.lock().unwrap().calls.iter().any(|c| c == "Subscribe"));
@@ -46,7 +46,7 @@ fn a_sign_in_refused_as_a_change_goes_leaves_it_waiting() {
     assert!(!data.lock().unwrap().items.iter().any(|i| i.id == id && i.flagged));
     // The new password given: the change goes.
     data.lock().unwrap().password_changed = false;
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     eventually("flagged on the server", || data.lock().unwrap().items.iter().any(|i| i.id == id && i.flagged));
     eventually("the journal empty", || store.load_ops("a1").is_ok_and(|o| o.is_empty()));
     drop(pool);

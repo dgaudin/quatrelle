@@ -44,7 +44,7 @@ fn pushing(push: FakePush) -> Server {
 
 /// A client of the fake, signed in with the app password.
 fn signed_in(server: &Server) -> Nextcloud {
-    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret(APP_PASSWORD.into()))
+    Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }
 
 /// The fake's own addresses, as it announces them unless told otherwise.
@@ -190,18 +190,18 @@ fn push_token_is_asked_with_the_account_s_sign_in() {
     assert_eq!(calls[0].route(), "POST /apps/notify_push/pre_auth");
     assert!(calls[0].shows(LOGIN, APP_PASSWORD));
     assert_eq!(calls[0].header("OCS-APIRequest"), Some("true"));
-    assert_eq!(server.push_tokens(), vec![token.0.clone()]);
+    assert_eq!(server.push_tokens(), vec![token.0.to_string()]);
     // Asked again, it is a new one: one for each connection.
     let again = n.push_token(&fake_endpoints(&server)).unwrap();
     assert_ne!(again, token);
-    assert_eq!(server.push_tokens(), vec![token.0, again.0]);
+    assert_eq!(server.push_tokens(), vec![token.0.to_string(), again.0.to_string()]);
     // Signed in with the organization's token, it shows that.
     let server = pushing(FakePush::default());
     server.data.lock().unwrap().bearer = Some("oidc-access-1".into());
-    let n = Nextcloud::on(&server.base).with_token(Secret("oidc-access-1".into()), LOGIN, i64::MAX, Arc::new(AtomicBool::new(false)));
+    let n = Nextcloud::on(&server.base).with_token(Secret::from("oidc-access-1"), LOGIN, i64::MAX, Arc::new(AtomicBool::new(false)));
     let token = n.push_token(&fake_endpoints(&server)).unwrap();
     assert!(server.calls()[0].shows_bearer("oidc-access-1"));
-    assert_eq!(server.push_tokens(), vec![token.0]);
+    assert_eq!(server.push_tokens(), vec![token.0.to_string()]);
     // Not signed in, nothing is asked.
     let server = pushing(FakePush::default());
     assert_eq!(Nextcloud::on(&server.base).push_token(&fake_endpoints(&server)), Err(NextcloudError::SignIn));
@@ -251,7 +251,7 @@ fn push_token_refused_leaves_the_organization_token_alone() {
     let server = pushing(FakePush { pre_auth_status: 401, ..FakePush::default() });
     server.data.lock().unwrap().bearer = Some("oidc-access-1".into());
     let refused = Arc::new(AtomicBool::new(false));
-    let n = Nextcloud::on(&server.base).with_token(Secret("oidc-access-1".into()), LOGIN, i64::MAX, Arc::clone(&refused));
+    let n = Nextcloud::on(&server.base).with_token(Secret::from("oidc-access-1"), LOGIN, i64::MAX, Arc::clone(&refused));
     assert_eq!(n.push_token(&fake_endpoints(&server)), Err(NextcloudError::SignIn));
     assert!(!refused.load(Ordering::SeqCst), "the account's token taken for turned down");
 }
@@ -265,7 +265,7 @@ fn push_token_answer_too_long_or_blank_is_refused() {
     }
     // The token on a line of its own is taken without its line's end.
     let server = pushing(FakePush { pre_auth_body: Some(" push-tok-9 \r\n".into()), ..FakePush::default() });
-    assert_eq!(signed_in(&server).push_token(&fake_endpoints(&server)), Ok(Secret("push-tok-9".into())));
+    assert_eq!(signed_in(&server).push_token(&fake_endpoints(&server)), Ok(Secret::from("push-tok-9")));
     // Another status than 2xx: refused, in Nextcloud's words.
     let server = pushing(FakePush { pre_auth_status: 500, ..FakePush::default() });
     assert!(matches!(signed_in(&server).push_token(&fake_endpoints(&server)), Err(NextcloudError::Refused { status: 500, .. })));

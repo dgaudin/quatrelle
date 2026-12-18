@@ -9,6 +9,7 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+pub use zeroize::Zeroizing;
 
 use crate::{
     AccountConfig, Folder, MessageKey,
@@ -17,9 +18,45 @@ use crate::{
 };
 
 /// A password in transit. Its `Debug` form and what it serializes to are redacted, so it never
-/// reaches a log or a file: nothing writes a [`Job`] or an [`Event`] to read it back.
-#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
-pub struct Secret(pub String);
+/// reaches a log or a file: nothing writes a [`Job`] or an [`Event`] to read it back. The text is
+/// wiped from memory when the secret is dropped.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Secret(pub Zeroizing<String>);
+
+impl Secret {
+    /// An empty secret with room for a typed password, so typing never moves the text to a
+    /// bigger buffer (which would leave a copy behind).
+    pub fn field() -> Secret {
+        Secret(Zeroizing::new(String::with_capacity(256)))
+    }
+}
+
+impl Secret {
+    /// Moves the text out as a plain `String`, with no copy, for the one caller that must hand a
+    /// `String` to something else (a type not yet wiped on drop). The text is then that
+    /// caller's to keep short-lived.
+    pub fn into_string(mut self) -> String {
+        std::mem::take(&mut *self.0)
+    }
+}
+
+impl From<String> for Secret {
+    fn from(text: String) -> Secret {
+        Secret(Zeroizing::new(text))
+    }
+}
+
+impl From<&str> for Secret {
+    fn from(text: &str) -> Secret {
+        Secret(Zeroizing::new(text.to_owned()))
+    }
+}
+
+impl<'de> Deserialize<'de> for Secret {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Secret, D::Error> {
+        String::deserialize(from).map(Secret::from)
+    }
+}
 
 impl Serialize for Secret {
     fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {

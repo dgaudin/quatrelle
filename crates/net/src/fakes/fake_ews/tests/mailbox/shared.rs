@@ -166,13 +166,13 @@ fn shared_mailboxes_are_kept_unless_read_online() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let path = store.load_folders("a1").unwrap().into_iter().find(|f| f.mailbox.is_some() && f.path.ends_with("/Inbox")).map(|f| f.path).unwrap();
     let kept = |path: &str| store.load_folder("a1", path).map(|f| f.messages.len()).unwrap_or(0);
     assert_eq!(kept(&path), 40, "kept like the account's own mail");
     // Not kept: let go, then listed when opened (its newest few).
-    pool.submit(Job::Start { account: AccountConfig { shared_online: true, ..account }, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: AccountConfig { shared_online: true, ..account }, password: Some(Secret::from(PASSWORD)) });
     eventually("let go", || kept(&path) == 0);
     pool.submit(Job::SyncFolder { account: "a1".into(), folder: path.clone() });
     eventually("listed when opened", || kept(&path) == crate::worker::ONLINE_WINDOW);
@@ -236,7 +236,7 @@ fn the_worker_says_which_shared_mailboxes_couldnt_be_opened() {
         shared_mailboxes: vec!["boss@contoso.example".into(), "nobody@contoso.example".into()],
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "the refusals said", |e| matches!(e, Event::SharedRefused { .. }));
     let said = seen.last().cloned();
     let want = vec![("boss@contoso.example".to_string(), NoAccess), ("nobody@contoso.example".to_string(), NotFound)];
@@ -337,7 +337,7 @@ fn delete_in_another_mailbox_puts_the_mail_in_its_own_deleted_items() {
             shared_mailboxes: vec![SUPPORT.into()],
             ..Default::default()
         };
-        pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+        pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
         let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
         let listed = seen.iter().rev().find_map(|e| match e {
             Event::Folders { folders, .. } => Some(folders.iter().map(|f| f.path.clone()).collect::<Vec<_>>()),

@@ -23,7 +23,7 @@ fn folder_edits_queued_together_each_find_their_folder() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
     // All submitted at once, before the first reaches the server.
@@ -67,7 +67,7 @@ fn a_move_of_an_item_already_gone_moves_the_rest_quietly() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let keys: Vec<_> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
     assert_eq!(keys.len(), 2);
@@ -119,10 +119,10 @@ fn an_on_premises_exchange_account_works_through_ews() {
     assert!(!account.is_local() && account.is_api());
 
     // A wrong password means signing in again.
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret("wrong".into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("wrong")) });
     until(&pool, "sign in again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
 
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let folders = seen
         .iter()
@@ -341,7 +341,7 @@ fn automatic_replies_and_sending_go_while_the_mailbox_syncs() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "syncing", |e| matches!(e, Event::Folders { .. }));
     let asked = Instant::now();
     pool.submit(Job::GetVacation { account: "a1".into() });
@@ -388,7 +388,7 @@ fn a_flag_set_mid_sync_is_not_lost() {
     };
     let start = |store: &Store| {
         let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-        pool.submit(Job::Start { account: account.clone(), password: Some(Secret(PASSWORD.into())) });
+        pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
         pool
     };
     let mut pool = start(&store);
@@ -450,7 +450,7 @@ fn sending_and_automatic_replies_dont_wait_for_a_long_sync() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     // The folders are listed; their messages take 4 s a folder from here.
     until(&pool, "folders", |e| matches!(e, Event::Folders { .. }));
     let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Quick answer\r\nMessage-ID: <q1@x>\r\n\r\nYes.\r\n".to_vec();
@@ -545,7 +545,7 @@ fn a_stopped_accounts_later_look_at_sent_items_ends_with_it() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let before = reads();
     // Taken before the send: the later looks are counted from it, not from the wait for them.
@@ -690,7 +690,7 @@ fn sending_from_a_shared_mailbox_tells_exchange() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "listed", |e| matches!(e, Event::Folders { .. }));
     let send = |id: u64, from: &str| Job::Send {
         account: "a1".into(),
@@ -733,7 +733,7 @@ fn the_directory_is_searched_by_name() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "listed", |e| matches!(e, Event::Folders { .. }));
     let mut ask = |query: &str| {
         pool.submit(Job::SearchDirectory { account: "a1".into(), query: query.into() });
@@ -797,7 +797,7 @@ fn a_server_that_lets_in_only_known_clients() {
         user_agent: Some(EVOLUTION.into()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "listed", |e| matches!(e, Event::Folders { .. }));
     assert!(server.data.lock().unwrap().agents.iter().all(|a| a == EVOLUTION));
     let _ = std::fs::remove_dir_all(&dir);
@@ -826,7 +826,7 @@ fn the_exchange_inbox_count_reported_after_a_read_mark_and_a_draft_never_goes_ba
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let counts = |events: &[Event]| -> Vec<u32> {
         events
@@ -877,7 +877,7 @@ fn ntlm_answers_in_small_chunks_still_sync() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Error { .. } | SyncStatus::NeedsPassword { .. }, .. })), "{seen:?}");
     eventually("the chunked Inbox", || store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.iter().any(|m| m.subject == "Chunked")));

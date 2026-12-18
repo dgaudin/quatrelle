@@ -40,7 +40,7 @@ fn meeting(link: &str) -> TeamsMeeting {
         id: "m1".into(),
         join_url: link.into(),
         meeting_id: "1234567890".into(),
-        passcode: Secret("aB3xY9".into()),
+        passcode: Secret::from("aB3xY9"),
         toll_number: String::new(),
         conference_id: String::new(),
         options_url: String::new(),

@@ -100,7 +100,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
         if !browser_only {
             ui.label(tl!("Password"));
-            ui.add(egui::TextEdit::singleline(&mut f.password).password(true).min_size(vec2(300.0, 26.0)).desired_width(300.0));
+            ui.add(egui::TextEdit::singleline(&mut *f.password.0).password(true).min_size(vec2(300.0, 26.0)).desired_width(300.0));
             ui.end_row();
         }
     });
@@ -418,7 +418,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && !consumer
         && !f.email.trim().is_empty()
         // A password, or the organisation's sign-in page with both its fields checked.
-        && (!f.password.is_empty() || f.oidc_ready())
+        && (!f.password.0.is_empty() || f.oidc_ready())
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.
