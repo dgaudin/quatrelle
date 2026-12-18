@@ -125,8 +125,9 @@ pub(super) fn asked(s: &mut Session, id: &str) -> (usize, Vec<String>) {
         .iter()
         .filter_map(|j| match j {
             Job::Send { raw, .. } => {
+                // The calendar goes inline with its method quoted (`method="CANCEL"`).
                 let text = String::from_utf8_lossy(raw);
-                ["REQUEST", "CANCEL"].into_iter().find(|m| text.contains(&format!("method={m}"))).map(str::to_string)
+                ["REQUEST", "CANCEL"].into_iter().find(|m| text.contains(&format!("method=\"{m}\""))).map(str::to_string)
             }
             _ => None,
         })

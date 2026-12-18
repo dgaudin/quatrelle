@@ -151,6 +151,7 @@ impl Session {
             }],
             html: None,
             inline: Vec::new(),
+            calendar: None,
             importance: 0,
             read_receipt: false,
             voting: String::new(),

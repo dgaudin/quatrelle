@@ -43,6 +43,7 @@ mod draft_source;
 mod heading_lines;
 mod importance;
 pub(crate) mod index_text;
+mod inline_calendar;
 mod inline_names;
 mod link_pairs;
 mod one_parse;

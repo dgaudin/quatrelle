@@ -14,6 +14,7 @@ mod answered;
 mod charset;
 mod exchange;
 mod in_flight;
+mod inline_calendar;
 mod sequence;
 mod showing;
 
