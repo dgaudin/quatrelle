@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! A meeting invitation in the open message (or an answer to one, or a cancellation): its card,
+//! with what can be done with it, and how it fits the calendar.
+
+use super::*;
+
+/// The day an all-day invitation falls on, as the interface writes it. The weekday and the day
+/// are cut out of the English text before it is translated: a translated day can hold spaces
+/// (Korean writes `2026. 10. 14.`).
+pub(crate) fn all_day_label(clock: &dates::Clock, start: i64) -> String {
+    let english = dates::full_time(clock.utc(start), clock);
+    crate::i18n::date(&english.split(' ').take(2).collect::<Vec<_>>().join(" "))
+}
+
+/// A meeting invitation (or an answer to one, or a cancellation) carried by the message.
+pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &MessageKey, acts: &mut Vec<Action>) {
+    // Only its text is here: the invitation, in the whole message to come, can't be read yet, and
+    // a "none" kept now would outlast its coming, until the calendar next changed.
+    if s.text_first(key) {
+        return;
+    }
+    // Worked out once per message (the reading pane's and each window's) and calendar change.
+    let kept = st.invite.iter().find(|(k, rev, _)| k == key && *rev == s.pim_revision).map(|(_, _, i)| i.clone());
+    let invite = match kept {
+        Some(i) => i,
+        None => {
+            let i = s.invite();
+            st.invite.retain(|(k, _, _)| k != key);
+            if st.invite.len() >= 8 {
+                st.invite.remove(0);
+            }
+            st.invite.push((key.clone(), s.pim_revision, i.clone()));
+            i
+        }
+    };
+    let Some(inv) = invite else { return };
+    let t = st.tokens;
+    let e = &inv.event;
+    egui::Frame::new().fill(t.accent_soft).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+            icons::paint(ui.painter(), r, Icon::Calendar, t.accent);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(&e.summary).font(theme::bold(15.0)).color(t.text));
+                let when = if e.all_day {
+                    all_day_label(&s.clock, e.start)
+                } else {
+                    format!("{} – {}", crate::i18n::date(&dates::full_time(e.start, &s.clock)), crate::calendar::hm(e.end, s))
+                };
+                ui.label(RichText::new(when).color(t.dim));
+                if !e.location.is_empty() {
+                    ui.label(RichText::new(&e.location).color(t.dim));
+                }
+            });
+        });
+        ui.add_space(6.0);
+        // One that can't be taken in says why, and offers nothing to do.
+        if let Some(why) = inv.problem {
+            let text = match why {
+                InviteProblem::NotFromOrganizer => tl!("This update wasn't sent by the meeting's organizer, so it can't change your calendar."),
+                InviteProblem::NotFromGuest => tl!("This answer wasn't sent by the guest it's from, so it can't be recorded."),
+                InviteProblem::OutOfDate => tl!("This invitation is out of date: your calendar has a newer version."),
+            };
+            ui.label(RichText::new(text).color(t.danger));
+            return;
+        }
+        match inv.method.as_str() {
+            "REQUEST" => {
+                ui.horizontal_wrapped(|ui| {
+                    let current = match inv.answer.as_str() {
+                        "ACCEPTED" => Some("You accepted."),
+                        "TENTATIVE" => Some("You said maybe."),
+                        "DECLINED" => Some("You declined."),
+                        _ => None,
+                    };
+                    if let Some(c) = current {
+                        ui.label(RichText::new(tl!(c)).color(t.text));
+                    }
+                    for (label, code, icon) in
+                        [("Accept", "accepted", Icon::Read), ("Tentative", "tentative", Icon::Clock), ("Decline", "declined", Icon::Close)]
+                    {
+                        if widgets::pill_button(ui, icon, label, &t).clicked() {
+                            acts.push(Action::Run("invite.respond", json!({"answer": code})));
+                        }
+                    }
+                    if inv.in_calendar && ui.link(tl!("Show in calendar")).clicked() {
+                        show_day(e.start, s, acts);
+                    }
+                });
+            }
+            "CANCEL" => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(tl!("This event was cancelled.")).color(t.danger));
+                    if inv.in_calendar && widgets::pill_button(ui, Icon::Delete, "Remove from calendar", &t).clicked() {
+                        acts.push(Action::Run("invite.apply", json!({})));
+                    }
+                });
+            }
+            _ => {
+                if let Some(who) = &inv.replier {
+                    let name = if who.name.is_empty() { who.email.clone() } else { who.name.clone() };
+                    let line = match who.partstat.as_str() {
+                        "ACCEPTED" => tf!("{name} accepted.", name = name),
+                        "DECLINED" => tf!("{name} declined.", name = name),
+                        "TENTATIVE" => tf!("{name} said maybe.", name = name),
+                        _ => tf!("{name} answered.", name = name),
+                    };
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(line).color(t.text));
+                        if inv.in_calendar && widgets::pill_button(ui, Icon::Calendar, "Record the answer", &t).clicked() {
+                            acts.push(Action::Run("invite.apply", json!({})));
+                        }
+                    });
+                }
+            }
+        }
+    });
+    ui.add_space(10.0);
+}
+
+/// Show the calendar on the day of a time.
+fn show_day(t: i64, s: &Session, acts: &mut Vec<Action>) {
+    let c = dates::civil(t, &s.clock);
+    acts.push(Action::Run("view.module", json!({"name": "calendar"})));
+    acts.push(Action::Run("calendar.view", json!({"mode": "day"})));
+    acts.push(Action::Run("calendar.goto", json!({"date": format!("{:04}-{:02}-{:02}", c.year, c.month, c.day)})));
+}

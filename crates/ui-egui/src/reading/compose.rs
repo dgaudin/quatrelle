@@ -16,6 +16,7 @@ mod find;
 mod follow_up;
 mod links;
 mod quote;
+pub(super) mod sender;
 mod sending;
 mod subject;
 mod tables;

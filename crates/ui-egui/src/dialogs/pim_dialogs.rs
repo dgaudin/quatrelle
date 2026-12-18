@@ -4,7 +4,9 @@
 //! The event and contact forms: what they share (their rows, fields and headings), the event
 //! form in `event` (with its Room Finder in `rooms`, its Scheduling Assistant in `scheduling`,
 //! its address book in `attendees`, its Webex meeting in `webex`, its Webex rooms in
-//! `webex_rooms` and its Teams meeting in `teams_meeting`), the contact form in `contact`; the
+//! `webex_rooms` and its Teams meeting in `teams_meeting`), the meeting window's boxes in
+//! `meeting` (a meeting's cancellation, asked about first, in `meeting::cancelling`), the
+//! contact form in `contact`; the
 //! files kept with either in `files`; People's address books made, renamed, deleted and
 //! described in `collections::books`; Tasks' lists made, renamed and deleted, and a task
 //! deleted, in `collections::task_lists`.
@@ -20,7 +22,6 @@ use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
 mod attendees;
-mod cancelling;
 mod collections;
 mod contact;
 mod event;
@@ -40,7 +41,6 @@ pub(crate) use event::talk;
 pub(crate) use webex::webex_rooms;
 
 pub use attendees::{AttendeesUi, Line, line_button_id};
-pub use cancelling::{CancelForm, cancel};
 #[cfg(test)]
 pub use collections::BookAsk;
 pub use collections::BookForm;
@@ -56,6 +56,7 @@ pub use event::{EventForm, event};
 pub use files::{FilesOf, ItemFile};
 pub use guests::Guest;
 pub use meeting::meeting;
+pub use meeting::{CancelForm, cancel};
 pub(crate) use meeting::{prepare, show_as_label};
 pub use rooms::RoomFinderUi;
 pub use scheduling::SchedDrag;

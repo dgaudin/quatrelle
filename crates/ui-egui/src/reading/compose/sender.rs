@@ -32,7 +32,7 @@ fn state_id(compose: u64) -> egui::Id {
 
 /// The other address's field in the message `compose` (the engine checks its names as it does
 /// any field's).
-pub(super) fn other_field(compose: u64) -> FieldId {
+pub(crate) fn other_field(compose: u64) -> FieldId {
     FieldId { window: compose, name: "from" }
 }
 
@@ -43,7 +43,7 @@ fn one_address(text: &str) -> Option<EmailAddress> {
 
 /// Make the other address's field ready to draw while its section is open (its text parsed when
 /// it changed, the names the engine settled taken, the suggestions for what's typed).
-pub(super) fn prepare_other(people: &mut PeopleFields, s: &mut Session, ctx: &egui::Context, compose: u64, account: &str) {
+pub(crate) fn prepare_other(people: &mut PeopleFields, s: &mut Session, ctx: &egui::Context, compose: u64, account: &str) {
     let o: Other = ctx.data_mut(|d| d.get_temp(state_id(compose))).unwrap_or_default();
     if o.open {
         let field = other_field(compose);
@@ -53,7 +53,7 @@ pub(super) fn prepare_other(people: &mut PeopleFields, s: &mut Session, ctx: &eg
 
 /// The From button and who the message is from beside it. `choosing`: the choice dialog asks
 /// which person a name in the other address means (the menu stays open under it).
-pub(super) fn from_row(
+pub(crate) fn from_row(
     ui: &mut Ui,
     t: &Tokens,
     c: &mut Compose,
