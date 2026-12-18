@@ -26,6 +26,10 @@ pub(crate) enum Inner {
     /// AES-256-GCM under the process's key: `data` is the ciphertext, as long as the secret, and
     /// wiped when dropped.
     Aes { nonce: [u8; 12], tag: [u8; 16], data: Zeroizing<Vec<u8>> },
+    /// Encrypted by the kernel (Windows, `kernel.rs`): `data` is the secret padded with zeros to
+    /// a whole number of 16-byte blocks, `len` its length.
+    #[cfg(windows)]
+    Kernel { data: Zeroizing<Vec<u8>>, len: usize },
     /// Kept as it is, because no key could be made (said in the log); wiped when dropped.
     Plain(Zeroizing<Vec<u8>>),
 }
@@ -51,7 +55,7 @@ impl Sealed {
         match &self.inner {
             Inner::Empty => f(&[]),
             Inner::Plain(plain) => f(plain),
-            Inner::Aes { .. } => match KEYS.try_open(self) {
+            _ => match KEYS.try_open(self) {
                 Ok(plain) => f(&plain),
                 Err(Closed) => keys::wait_for_the_end(),
             },
@@ -71,6 +75,8 @@ impl Sealed {
             Inner::Empty => 0,
             Inner::Aes { data, .. } => data.len(),
             Inner::Plain(plain) => plain.len(),
+            #[cfg(windows)]
+            Inner::Kernel { len, .. } => *len,
         }
     }
 
@@ -100,6 +106,8 @@ impl Inner {
             Inner::Empty => Inner::Empty,
             Inner::Aes { nonce, tag, data } => Inner::Aes { nonce: *nonce, tag: *tag, data: data.clone() },
             Inner::Plain(plain) => Inner::Plain(plain.clone()),
+            #[cfg(windows)]
+            Inner::Kernel { data, len } => Inner::Kernel { data: data.clone(), len: *len },
         }
     }
 }
@@ -123,20 +131,23 @@ impl Eq for Sealed {}
 
 #[cfg(test)]
 impl Sealed {
-    /// What the seal keeps, as it is in memory: nonce, tag and ciphertext (or the plain bytes).
+    /// What the seal keeps, as it is in memory: nonce, tag and ciphertext (or the plain bytes, or
+    /// what the kernel encrypted).
     pub(crate) fn raw(&self) -> Vec<u8> {
         match &self.inner {
             Inner::Empty => Vec::new(),
             Inner::Aes { nonce, tag, data } => [nonce.as_slice(), tag.as_slice(), data.as_slice()].concat(),
             Inner::Plain(plain) => plain.to_vec(),
+            #[cfg(windows)]
+            Inner::Kernel { data, .. } => data.to_vec(),
         }
     }
 
-    /// The nonce it was sealed under, if it was encrypted.
+    /// The nonce it was sealed under, if AES sealed it.
     pub(crate) fn nonce(&self) -> Option<[u8; 12]> {
         match &self.inner {
             Inner::Aes { nonce, .. } => Some(*nonce),
-            Inner::Empty | Inner::Plain(_) => None,
+            _ => None,
         }
     }
 }
