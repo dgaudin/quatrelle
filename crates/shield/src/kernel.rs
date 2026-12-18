@@ -45,7 +45,7 @@ fn whole_blocks(buf: &[u8]) -> Result<u32, u32> {
 }
 
 /// The calling thread's last Windows error.
-fn last_error() -> u32 {
+pub(crate) fn last_error() -> u32 {
     std::io::Error::last_os_error().raw_os_error().map_or(0, |e| u32::from_ne_bytes(e.to_ne_bytes()))
 }
 

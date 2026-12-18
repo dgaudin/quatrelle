@@ -3,9 +3,11 @@
 //! Quatrelle's secrets kept out of other programs' reach (native only).
 //!
 //! * [`harden`]: the process closed to the other programs of the account, called at the very start
-//!   of `main`: under Linux not dumpable (no `ptrace`, no `/proc/<pid>/mem`, no core dump), under
-//!   FreeBSD not traceable, under macOS no core dump and no debugger. It gives a [`Report`] of its
-//!   measures, none of them fatal, for the log.
+//!   of `main`: under Windows an access list on the process and on each of its threads (renewed
+//!   every 10 seconds for the threads born since) that leaves the account only what sees, waits for
+//!   and stops it, and the old extension points refused; under Linux not dumpable (no `ptrace`, no
+//!   `/proc/<pid>/mem`, no core dump), under FreeBSD not traceable, under macOS no core dump and no
+//!   debugger. It gives a [`Report`] of its measures, none of them fatal, for the log.
 //! * [`Sealed`]: a secret (a password, a token, a key) kept encrypted in memory, in clear only
 //!   while [`Sealed::open`] lends it, in a copy wiped afterwards. Under Windows the kernel seals
 //!   it (`CryptProtectMemory`), under a key it keeps for the process. Elsewhere, and if the kernel

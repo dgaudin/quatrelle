@@ -67,10 +67,24 @@ use unix::measures;
 #[cfg(all(test, target_os = "freebsd"))]
 pub(crate) use unix::trace_status;
 
-/// Windows comes next (its own module): for now, nothing closes the process.
+#[cfg(windows)]
+mod windows;
+
+#[cfg(all(test, windows))]
+pub(crate) use windows::probe;
+
+/// Under Windows: access lists on the process and on each of its threads, the sweep that closes
+/// the threads born since, and the old extension points refused.
 #[cfg(windows)]
 fn measures() -> Vec<Measure> {
-    vec![Measure { name: "harden", outcome: Err("not yet under Windows".to_string()) }]
+    vec![
+        windows::close_process(),
+        windows::close_threads(),
+        windows::start_thread_sweep(),
+        // Kept if the owner's trial of the Narrator, NVDA and an IME passes; otherwise this one
+        // line goes, and the rest stays (spec § 5.1, point 2).
+        windows::refuse_extension_points(),
+    ]
 }
 
 #[cfg(not(any(unix, windows)))]

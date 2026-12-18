@@ -8,7 +8,7 @@ use crate::{KeyPlace, Measure, Report, Sealed};
 
 #[cfg(target_os = "linux")]
 mod copy_probe;
-#[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos", windows))]
 mod process_probe;
 
 /// The secrets the round trips seal: empty, around one AES block, a megabyte, text and any byte.
