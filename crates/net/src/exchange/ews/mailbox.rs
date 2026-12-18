@@ -166,8 +166,10 @@ impl Client {
         // An Autodiscover that didn't answer is asked again, once for this listing.
         self.forget_failed_discovery();
         let mut missed = Missed::default();
-        let roles = SPECIAL;
-        let hidden = ["msgfolderroot", "outbox", "conversationhistory", "syncissues"];
+        // The Outbox too, where a message sent with Delay Delivery waits for its time on the
+        // server, as Outlook lists it (a shared mailbox's stays out: `shared.rs`).
+        let roles: Vec<(&str, FolderRole)> = SPECIAL.iter().copied().chain([("outbox", FolderRole::Outbox)]).collect();
+        let hidden = ["msgfolderroot", "conversationhistory", "syncissues"];
         let ids: String = roles.iter().map(|(n, _)| *n).chain(hidden).map(|n| distinguished(n, None)).collect();
         let doc = self.call(&format!(
             "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
@@ -590,8 +592,23 @@ impl Client {
 
     /// Send a MIME message, keeping a copy in Sent Items.
     pub fn send_mime(&self, raw: &[u8]) -> Result<()> {
-        // Voting buttons asked for: Exchange's verb stream ([MS-OXOMSG] PidLidVerbStream), which
-        // Outlook shows as buttons; the header that carried them here stays here.
+        let (raw, verbs, from) = self.outgoing(raw);
+        self.call_sending(&format!(
+            "<m:CreateItem MessageDisposition=\"SendAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"sentitems\"/></m:SavedItemFolderId>\
+             <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>{verbs}{from}</t:Message></m:Items></m:CreateItem>",
+            b64(&raw)
+        ))
+        .map(drop)
+    }
+
+    /// A message's source as Exchange is to send it, and what goes with it: its voting buttons,
+    /// as Exchange's verb stream ([MS-OXOMSG] PidLidVerbStream, which Outlook shows as buttons;
+    /// the header that carried them here stays here), and the address it's from when it isn't
+    /// the account's (a shared mailbox, Outlook's Other E-mail Address): said to Exchange, which
+    /// sends as it or on its behalf, as the account is allowed to, and files the copy in the
+    /// account's own Sent Items, as Outlook leaves it. The verb stream is an `ExtendedProperty`,
+    /// `From` a field after them, as the schema orders them.
+    pub(super) fn outgoing(&self, raw: &[u8]) -> (Vec<u8>, String, String) {
         let (raw, choices) = mime::take_voting(raw);
         let verbs = if choices.is_empty() {
             String::new()
@@ -604,9 +621,6 @@ impl Client {
                 b64(&voting::stream(&names))
             )
         };
-        // From another address (a shared mailbox, Outlook's Other E-mail Address): said to
-        // Exchange, which sends as it or on its behalf, as the account is allowed to, and files
-        // the copy in the account's own Sent Items, as Outlook leaves it.
         let author = mime::summary_from_header(&raw, Default::default(), Default::default(), 0, 0).from;
         let from = if author.email.is_empty() || author.email.eq_ignore_ascii_case(&self.email) {
             String::new()
@@ -614,18 +628,19 @@ impl Client {
             let name = if author.name.is_empty() { String::new() } else { format!("<t:Name>{}</t:Name>", esc(&author.name)) };
             format!("<t:From><t:Mailbox>{name}<t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:From>", esc(&author.email))
         };
-        // Up once: on a connection opened for it (one kept may have been closed by the server
-        // meanwhile, which fails as an answer lost on the way does), and never again once it went
-        // out whole: with no answer of Exchange's, it may have gone (`Unconfirmed`).
+        (raw, verbs, from)
+    }
+
+    /// A request that sends a message, up once: on a connection opened for it (one kept may have
+    /// been closed by the server meanwhile, which fails as an answer lost on the way does), and
+    /// never again once it went out whole: with no answer of Exchange's, it may have gone
+    /// (`Unconfirmed`).
+    pub(super) fn call_sending(&self, body: &str) -> Result<El> {
         *self.conn.borrow_mut() = None;
         self.once.set(true);
-        let sent = self.call_one(&format!(
-            "<m:CreateItem MessageDisposition=\"SendAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"sentitems\"/></m:SavedItemFolderId>\
-             <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>{verbs}{from}</t:Message></m:Items></m:CreateItem>",
-            b64(&raw)
-        ));
+        let sent = self.call_one(body);
         self.once.set(false);
-        sent.map(drop).map_err(|e| if self.lost.get() { NetError::Unconfirmed(e.to_string()) } else { e })
+        sent.map_err(|e| if self.lost.get() { NetError::Unconfirmed(e.to_string()) } else { e })
     }
 
     /// The automatic replies.

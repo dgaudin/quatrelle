@@ -226,6 +226,9 @@ pub struct Data {
     pub delta_flood: usize,
     /// The `Prefer` header of the request being answered (a delta round's page size).
     cur_prefer: String,
+    /// Messages sent for later (Delay Delivery), held in the Outbox until their time, and what
+    /// a test scripts on them (`deferred.rs`).
+    pub deferred: deferred::Deferred,
     next: u32,
 }
 
@@ -372,6 +375,7 @@ impl Data {
                 }
             }
         }
+        props.extend(self.deferred_property(&m.id));
         if !props.is_empty() {
             v["singleValueExtendedProperties"] = json!(props);
         }
@@ -638,7 +642,8 @@ pub fn serve(data: Data) -> Server {
                     }
                     let (status, out, kind) = d.route(&method, &target, &body, &b);
                     // Sent (or made in a folder), and the connection closed before the answer.
-                    let sent = method == "POST" && target == "/me/sendMail" && status == 202 && d.sends_cut > 0;
+                    let sending = target == "/me/sendMail" || (target.starts_with("/me/messages/") && target.ends_with("/send"));
+                    let sent = method == "POST" && sending && status == 202 && d.sends_cut > 0;
                     let filed =
                         method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200 && d.files_cut > 0;
                     let task_made =
@@ -683,6 +688,7 @@ impl Data {
     }
 }
 
+mod deferred;
 mod delta;
 mod route;
 mod rules;

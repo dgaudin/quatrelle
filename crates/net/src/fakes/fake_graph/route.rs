@@ -14,7 +14,10 @@ impl Data {
             let sent = self.resolve("sentitems").unwrap_or_default();
             self.deliver(&sent, &raw, true, "2030-01-01T00:00:00Z");
         }
+        // Messages sent for later whose time has come go now (Delay Delivery).
+        self.release_due();
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        self.deferred.asked = query.contains("0x3FEF") || query.contains("0x3fef");
         self.asked_verbs = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x1081");
         self.asked_kinds = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x001A");
         if self.refuse_kinds && self.asked_kinds {
@@ -71,6 +74,7 @@ impl Data {
         if let Some(answer) = self.rules_route(method, parts.as_slice(), &input) {
             return answer;
         }
+        self.deferred_patch(method, parts.as_slice(), &input);
         match (method, parts.as_slice()) {
             ("POST", ["$batch"]) => {
                 let mut out = Vec::new();
@@ -372,6 +376,9 @@ impl Data {
                     m.draft = true;
                 }
                 (201, json!({"id": rid, "parentFolderId": drafts}).to_string().into_bytes(), "application/json")
+            }
+            ("POST", ["me", "messages", id, "send"]) if self.deferred_at(id).is_some_and(|at| at > self.server_now()) => {
+                self.deferred_send(id).unwrap_or_else(not_found)
             }
             ("POST", ["me", "messages", id, "send"]) => {
                 let sent = self.resolve("sentitems").unwrap_or_default();

@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Delay Delivery left to the server, as Outlook leaves it to Exchange: a message sent with a
+//! time before which it mustn't go is handed to Exchange (EWS) or Microsoft 365 (Graph) at once,
+//! carrying that time as `PidTagDeferredSendTime` ([MS-OXOMSG], [MS-OXPROPS]: `PtypTime`, tag
+//! `0x3FEF`). The server keeps it in the account's Outbox until then and sends it itself,
+//! Quatrelle open or not; deleted from that Outbox before its time, it never goes. The worker
+//! hands it over on Microsoft 365 only: through EWS, a server may keep the time and still send
+//! it at once ([`ews::send_at`](super::ews::send_at)).
+//!
+//! What can go wrong is told apart as the worker needs it to keep the rules: a message never goes
+//! before its time, nor twice, nor is lost. An answer that never came, or one that can't be read,
+//! after the message went out whole is [`NetError::Unconfirmed`]: the server may hold it, so it is
+//! never handed over again by itself, only looked for ([`Found`]). What the server refused said
+//! so; what couldn't go (offline, busy, the sign-in) went nowhere.
+//!
+//! Hostile: everything the server answers. The time it says it keeps is read back on Graph (where
+//! it is set apart from the message, [`graph::send_at`](super::graph::send_at)) and a mismatch
+//! stops the message before it is asked to go; a message said found is one whose Message-ID the
+//! answer gives, the one looked for.
+
+use crate::NetError;
+
+/// `PidTagDeferredSendTime`'s tag: when the server is to send the message ([MS-OXOMSG]).
+pub(crate) const DEFERRED_SEND_TIME: &str = "0x3FEF";
+
+/// Said when the server didn't keep the time a message was given (read back, it said another, or
+/// none): the message isn't asked to go, and it waits for its time in Quatrelle's Outbox.
+pub(crate) const TIME_NOT_KEPT: &str = "the server didn't keep the time the message is to be sent at, so it wasn't asked to send it";
+
+/// Said when a recipient's address can't be written for the server (a line break, a comma).
+pub(crate) const UNREADABLE_RECIPIENT: &str = "a recipient's address can't be given to the server as it is written";
+
+/// Whether `e` says the server didn't keep the time a message was given ([`TIME_NOT_KEPT`]).
+pub(crate) fn time_not_kept(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m == TIME_NOT_KEPT)
+}
+
+/// Where a message handed to the server was found by its Message-ID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// In the account's Outbox: the server holds it until its time.
+    Waiting,
+    /// In Sent Items: its time came, and the server sent it.
+    Sent,
+}
+
+/// The time as the servers take a `SystemTime` property: `2026-12-18T09:00:00Z`.
+pub(crate) fn utc(at: i64) -> String {
+    quatrelle_jmap::utc_date_string(at)
+}
+
+/// A message's source with anyone only on its envelope (Bcc) named in a `Bcc:` header, which
+/// Exchange reads for the recipients and takes out before delivery. An envelope address that
+/// would end the header line or name two (the Outbox's files are read as hostile) refuses the
+/// message: left out, that recipient would silently not get it.
+pub(crate) fn with_bcc(raw: &[u8], recipients: &[String]) -> Result<Vec<u8>, NetError> {
+    let shown: Vec<String> =
+        quatrelle_mime::parse(raw).map(|p| p.to.iter().chain(&p.cc).map(|a| a.email.to_ascii_lowercase()).collect()).unwrap_or_default();
+    let mut bcc: Vec<&str> = Vec::new();
+    for r in recipients.iter().map(String::as_str).filter(|r| !r.trim().is_empty()) {
+        if r.chars().any(|c| c.is_control() || c == ',') {
+            return Err(NetError::No(UNREADABLE_RECIPIENT.into()));
+        }
+        if !shown.contains(&r.to_ascii_lowercase()) {
+            bcc.push(r);
+        }
+    }
+    if bcc.is_empty() {
+        return Ok(raw.to_vec());
+    }
+    let mut with = format!("Bcc: {}\r\n", bcc.join(", ")).into_bytes();
+    with.extend_from_slice(raw);
+    Ok(with)
+}
+
+/// A message's Message-ID, without its angle brackets (`None`: it has none to be found by).
+pub(crate) fn message_id(raw: &[u8]) -> Option<String> {
+    let id = quatrelle_mime::parse(raw)?.message_id;
+    let id = id.trim().trim_start_matches('<').trim_end_matches('>').trim();
+    (!id.is_empty() && id.len() <= 998).then(|| id.to_string())
+}
+
+/// Whether a Message-ID the server gave is `wanted` (without angle brackets), brackets or not.
+pub(crate) fn same_id(given: &str, wanted: &str) -> bool {
+    let given = given.trim();
+    let given = given.strip_prefix('<').and_then(|g| g.strip_suffix('>')).unwrap_or(given).trim();
+    !wanted.is_empty() && given == wanted
+}
+
+/// An error after the message went out whole that doesn't say the server refused it (an answer
+/// that couldn't be read, a server error with no refusal in it): the server may hold it.
+pub(crate) fn maybe_taken(e: NetError) -> NetError {
+    match e {
+        NetError::Protocol(why) => NetError::Unconfirmed(why),
+        e => e,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bcc_goes_in_a_header_and_others_dont() {
+        let raw = b"From: a@x.example\r\nTo: B <b@x.example>\r\nSubject: s\r\n\r\nhi\r\n";
+        assert_eq!(with_bcc(raw, &["B@x.example".into()]).ok(), Some(raw.to_vec()));
+        let with = with_bcc(raw, &["b@x.example".into(), "c@x.example".into()]).unwrap_or_default();
+        assert!(with.starts_with(b"Bcc: c@x.example\r\nFrom:"), "{}", String::from_utf8_lossy(&with));
+        // An Outbox file's recipient that would end the header, or name two (hostile): the
+        // message refused, never sent without them.
+        for hostile in ["c@x.example\r\nX-Injected: yes", "c@x.example, e@x.example"] {
+            let e = with_bcc(raw, &[hostile.into(), "d@x.example".into()]);
+            assert!(matches!(&e, Err(NetError::No(m)) if m == UNREADABLE_RECIPIENT), "{hostile:?}: {e:?}");
+        }
+    }
+
+    #[test]
+    fn message_ids_are_compared_without_brackets() {
+        let raw = b"From: a@x.example\r\nMessage-ID: <m1@x.example>\r\n\r\nhi\r\n";
+        let id = message_id(raw).unwrap_or_default();
+        assert_eq!(id, "m1@x.example");
+        assert!(same_id("<m1@x.example>", &id) && same_id(" m1@x.example ", &id));
+        assert!(!same_id("<m2@x.example>", &id) && !same_id("", ""));
+        assert_eq!(message_id(b"From: a@x.example\r\n\r\nno id\r\n"), None);
+        assert_eq!(utc(1_797_584_400), "2026-12-18T09:00:00Z");
+    }
+}

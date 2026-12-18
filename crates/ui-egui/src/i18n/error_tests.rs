@@ -142,7 +142,7 @@ fn the_wording_of_an_unconfirmed_send_is_translated() {
 
 /// What the Outbox says when a message can't be taken out of it: deleted
 /// (`engine/src/session/outbox.rs`), taken back to be changed (same), sent
-/// (`net/src/worker/send.rs`).
+/// (`net/src/worker/send/outbox.rs`).
 const NOT_DELETED: &str = "a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}";
 const NOT_TAKEN_BACK: &str = "the message couldn't be taken out of the Outbox to be changed: {error}";
 const SENT_NOT_TAKEN_OUT: &str = "a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}";
@@ -155,7 +155,7 @@ const OUTBOX_WHOLE: [&str; 4] = ["the message is gone", "the message can't be re
 #[test]
 fn what_the_outbox_couldnt_do_is_translated() {
     let engine = include_str!("../../../engine/src/session/outbox.rs");
-    let worker = include_str!("../../../net/src/worker/send.rs");
+    let worker = include_str!("../../../net/src/worker/send/outbox.rs");
     let head = |t: &str| t.trim_end_matches(": {error}").to_string();
     assert!(engine.contains(&format!("const NOT_DELETED: &str = \"{}\";", head(NOT_DELETED))), "not in the engine any more");
     assert!(engine.contains(&format!("const NOT_TAKEN_BACK: &str = \"{}\";", head(NOT_TAKEN_BACK))), "not in the engine any more");

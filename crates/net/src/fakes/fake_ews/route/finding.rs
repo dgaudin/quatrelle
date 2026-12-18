@@ -156,8 +156,15 @@ impl Data {
                     }
                     return x;
                 }
+                // The Message-ID, when asked for (as Exchange keeps it, in angle brackets).
+                let mid = if asked("message:InternetMessageId") {
+                    let p = quatrelle_mime::parse(&i.raw).unwrap_or_default();
+                    format!("<t:InternetMessageId>&lt;{}&gt;</t:InternetMessageId>", esc(&p.message_id))
+                } else {
+                    String::new()
+                };
                 format!(
-                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:IsRead>{}</t:IsRead>{}{}{}</t:Message>",
+                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/>{mid}<t:IsRead>{}</t:IsRead>{}{}{}</t:Message>",
                     i.id,
                     i.read,
                     flag_xml(i.flagged, i.complete, i.complete_time.as_deref(), &i.verb, &i.follow_up),

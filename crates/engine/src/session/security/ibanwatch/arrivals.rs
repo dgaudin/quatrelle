@@ -210,7 +210,7 @@ impl Session {
             return false;
         }
         match a.folders.iter().find(|f| f.path == key.folder) {
-            Some(f) => !matches!(f.role, FolderRole::Sent | FolderRole::Drafts) && f.mailbox.is_none() && !f.archive,
+            Some(f) => !matches!(f.role, FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox) && f.mailbox.is_none() && !f.archive,
             None => true,
         }
     }

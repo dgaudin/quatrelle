@@ -1,0 +1,2 @@
+7@studio.example
+<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Message><t:ItemId Id="AAMkHeld1" ChangeKey="CQAAABYA"/><t:ExtendedProperty><t:ExtendedFieldURI PropertyTag="0x3fef" PropertyType="SystemTime"/><t:Value>2026-12-18T09:00:00Z</t:Value></t:ExtendedProperty><t:IsDraft>true</t:IsDraft></t:Message></m:Items></m:GetItemResponseMessage>

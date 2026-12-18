@@ -6,8 +6,10 @@
 use super::*;
 
 mod between;
+mod delayed;
 
 pub use between::{COPIES_LOOKED_AT, CopySource, copies_listed, copy_source_read};
+pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
 
 /// The longest subject Exchange keeps (issue #392).
 const SUBJECT_MAX: usize = 255;
@@ -605,12 +607,5 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Result<String
 /// Send a message. Exchange reads the recipients from the MIME source, so anyone only on the
 /// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery.
 pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {
-    let shown: Vec<String> = mime::parse(raw).map(|p| p.to.iter().chain(&p.cc).map(|a| a.email.to_ascii_lowercase()).collect()).unwrap_or_default();
-    let bcc: Vec<&str> = recipients.iter().map(String::as_str).filter(|r| !shown.contains(&r.to_ascii_lowercase())).collect();
-    if bcc.is_empty() {
-        return c.send_mime(raw);
-    }
-    let mut with = format!("Bcc: {}\r\n", bcc.join(", ")).into_bytes();
-    with.extend_from_slice(raw);
-    c.send_mime(&with)
+    c.send_mime(&crate::exchange::delayed::with_bcc(raw, recipients)?)
 }

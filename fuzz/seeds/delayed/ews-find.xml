@@ -1,0 +1,2 @@
+7@studio.example
+<m:FindItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder TotalItemsInView="1" IncludesLastItemInRange="true"><t:Items><t:Message><t:ItemId Id="AAMkHeld1" ChangeKey="CQAAABYA"/><t:InternetMessageId>&lt;7@studio.example&gt;</t:InternetMessageId></t:Message></t:Items></m:RootFolder></m:FindItemResponseMessage>

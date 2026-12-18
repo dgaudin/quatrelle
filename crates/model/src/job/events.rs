@@ -99,6 +99,14 @@ pub enum Event {
         #[serde(default)]
         unconfirmed: bool,
     },
+    /// A message sent with Delay Delivery is the server's to send now ([`crate::AccountConfig::server_holds_delayed`]):
+    /// it waits in the account's Outbox on the server until `at` (Unix seconds), and was taken
+    /// out of Quatrelle's own Outbox.
+    ServerHolds {
+        account: String,
+        id: u64,
+        at: i64,
+    },
     /// The message couldn't be sent yet (offline, or the server asked to try later): it waits in
     /// the Outbox and goes out when the account is back online.
     Queued {

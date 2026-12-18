@@ -271,7 +271,11 @@ impl Session {
         let Some(a) = self.account(account) else { return Vec::new() };
         a.folders
             .iter()
-            .filter(|f| f.selectable && f.mailbox.is_none() && !matches!(f.role, FolderRole::Drafts | FolderRole::Sent | FolderRole::Trash))
+            .filter(|f| {
+                f.selectable
+                    && f.mailbox.is_none()
+                    && !matches!(f.role, FolderRole::Drafts | FolderRole::Sent | FolderRole::Trash | FolderRole::Outbox)
+            })
             .filter(|f| f.path != OUTBOX)
             .take(FOLDERS_MAX)
             .map(|f| {

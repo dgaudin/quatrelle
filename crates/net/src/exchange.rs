@@ -3,6 +3,7 @@
 //! Exchange: on-premises through EWS (signed in with NTLM or Basic), Exchange Online through
 //! Microsoft Graph; mail, and calendars and contacts.
 
+pub mod delayed;
 pub mod ews;
 pub(crate) mod ews_pim;
 pub mod ews_sharing;

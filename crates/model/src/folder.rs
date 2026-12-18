@@ -23,6 +23,9 @@ pub enum FolderRole {
     Archive,
     Junk,
     Trash,
+    /// Exchange's and Microsoft 365's Outbox, on the server: where a message sent with Delay
+    /// Delivery waits for its time. Never an IMAP folder's role (their Outbox is Quatrelle's own).
+    Outbox,
     #[default]
     Other,
 }
@@ -88,7 +91,8 @@ impl FolderRole {
             FolderRole::Archive => 3,
             FolderRole::Junk => 4,
             FolderRole::Trash => 5,
-            FolderRole::Other => 6,
+            FolderRole::Outbox => 6,
+            FolderRole::Other => 7,
         }
     }
 
@@ -101,6 +105,7 @@ impl FolderRole {
             FolderRole::Archive => Some("Archive"),
             FolderRole::Junk => Some("Junk Email"),
             FolderRole::Trash => Some("Deleted Items"),
+            FolderRole::Outbox => Some("Outbox"),
             FolderRole::Other => None,
         }
     }
@@ -113,14 +118,24 @@ impl FolderRole {
             FolderRole::Archive => "archive",
             FolderRole::Junk => "junk",
             FolderRole::Trash => "trash",
+            FolderRole::Outbox => "outbox",
             FolderRole::Other => "other",
         }
     }
 
     pub fn from_code(s: &str) -> Option<FolderRole> {
-        [FolderRole::Inbox, FolderRole::Drafts, FolderRole::Sent, FolderRole::Archive, FolderRole::Junk, FolderRole::Trash, FolderRole::Other]
-            .into_iter()
-            .find(|r| r.code().eq_ignore_ascii_case(s.trim()))
+        [
+            FolderRole::Inbox,
+            FolderRole::Drafts,
+            FolderRole::Sent,
+            FolderRole::Archive,
+            FolderRole::Junk,
+            FolderRole::Trash,
+            FolderRole::Outbox,
+            FolderRole::Other,
+        ]
+        .into_iter()
+        .find(|r| r.code().eq_ignore_ascii_case(s.trim()))
     }
 }
 
@@ -341,7 +356,7 @@ pub fn sort_folders(folders: &mut [Folder]) {
             Some(d) => tree.split(d).map(|p| utf7::decode(p).to_lowercase()).collect(),
             None => vec![utf7::decode(&f.path).to_lowercase()],
         };
-        let rank = |role: FolderRole| if role == FolderRole::Other { 6 } else { role.rank() };
+        let rank = |role: FolderRole| role.rank();
         let top_role = |n: usize| {
             let base = f.path.get(..f.path.len().saturating_sub(tree.len())).unwrap_or_default();
             let top = f
@@ -355,7 +370,7 @@ pub fn sort_folders(folders: &mut [Folder]) {
         if f.mailbox.is_some() {
             let mailbox = if parts.is_empty() { String::new() } else { parts.remove(0) };
             let role = if f.mailbox_role == FolderRole::Other { top_role(2) } else { f.mailbox_role };
-            return (7, mailbox, if parts.is_empty() { 0 } else { 1 + rank(role) }, parts);
+            return (FolderRole::Other.rank() + 1, mailbox, if parts.is_empty() { 0 } else { 1 + rank(role) }, parts);
         }
         // Another mailbox opened here whose folders aren't marked as such (Graph's `/users`):
         // its top folder is named after the address, and its special folders come first, in
@@ -366,10 +381,7 @@ pub fn sort_folders(folders: &mut [Folder]) {
         let inner = match (in_other, f.delimiter) {
             (true, Some(d)) => {
                 let second: String = tree.split(d).take(2).collect::<Vec<_>>().join(&d.to_string());
-                match roles.get(&second).copied().unwrap_or(FolderRole::Other) {
-                    FolderRole::Other => 6,
-                    r => r.rank(),
-                }
+                roles.get(&second).copied().unwrap_or(FolderRole::Other).rank()
             }
             _ => 0,
         };

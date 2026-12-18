@@ -237,8 +237,8 @@ impl Client {
         Client { base: self.base.clone(), auth: self.auth.clone(), plain_expand: self.plain_expand.clone(), round_bytes: self.round_bytes }
     }
 
-    /// The mail folders, with roles for the well-known ones; the Outbox and Exchange's own
-    /// bookkeeping folders are left out.
+    /// The mail folders, with roles for the well-known ones (the Outbox among them); Exchange's
+    /// own bookkeeping folders are left out.
     pub fn mailboxes(&self) -> Result<Vec<Mailbox>> {
         self.mailboxes_of(None)
     }
@@ -287,7 +287,7 @@ impl Client {
     /// The mail folders of a mailbox (`owner`: another one opened in the account).
     fn mailboxes_of(&self, owner: Option<&str>) -> Result<Vec<Mailbox>> {
         let me = who(owner);
-        let roles = [
+        let mut roles = vec![
             ("inbox", FolderRole::Inbox),
             ("drafts", FolderRole::Drafts),
             ("sentitems", FolderRole::Sent),
@@ -295,9 +295,16 @@ impl Client {
             ("junkemail", FolderRole::Junk),
             ("archive", FolderRole::Archive),
         ];
-        let hidden = ["outbox", "conversationhistory", "syncissues", "recoverableitemsdeletions"];
+        let mut hidden = vec!["conversationhistory", "syncissues", "recoverableitemsdeletions"];
+        // The account's own Outbox, where a message sent with Delay Delivery waits for its time
+        // on the server, as Outlook lists it; another mailbox's stays out.
+        if owner.is_none() {
+            roles.push(("outbox", FolderRole::Outbox));
+        } else {
+            hidden.push("outbox");
+        }
         let wk: Vec<(&str, String, Option<Value>)> =
-            roles.iter().map(|(n, _)| *n).chain(hidden).map(|n| ("GET", format!("{me}/mailFolders/{n}?$select=id"), None)).collect();
+            roles.iter().map(|(n, _)| *n).chain(hidden.iter().copied()).map(|n| ("GET", format!("{me}/mailFolders/{n}?$select=id"), None)).collect();
         let ids: Vec<Option<String>> = self
             .batch(&wk)?
             .into_iter()
@@ -712,6 +719,7 @@ fn importance_header(m: &Value) -> String {
 }
 
 mod between;
+mod delayed;
 mod filing;
 mod recoverable;
 mod requests;
@@ -721,6 +729,7 @@ mod sync;
 mod text_first;
 
 pub use super::missed::{Listed, Missed, PublicMissed};
+pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
 pub(crate) use requests::backoff_secs;
 use requests::send_through_limits;
 pub use sync::{append, append_received, apply_remote, fetch_body, find_on_server, list_folders, send, sync_folder, vote};

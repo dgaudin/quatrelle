@@ -117,7 +117,7 @@ impl Session {
         if key.folder == OUTBOX {
             return false;
         }
-        let kept = |r: FolderRole| matches!(r, FolderRole::Trash | FolderRole::Sent | FolderRole::Drafts);
+        let kept = |r: FolderRole| matches!(r, FolderRole::Trash | FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox);
         self.folder(&key.account, &key.folder).is_some_and(|f| !kept(f.role) && !kept(f.mailbox_role))
     }
 

@@ -474,6 +474,7 @@ impl Session {
                 self.after_outbox_change();
             }
             Event::OutboxHandedOver { account, from, moved, error } => self.outbox_handed_over(&account, &from, moved, error),
+            Event::ServerHolds { account, id, at } => self.server_holds(&account, id, at),
             Event::Queued { account, id, error } => {
                 self.offer_graph(&account, &error);
                 if let Some(c) = self.compose_by_id(id) {

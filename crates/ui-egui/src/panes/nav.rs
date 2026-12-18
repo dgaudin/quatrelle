@@ -58,11 +58,11 @@ impl Count {
     }
 }
 
-/// Unread counts matter for mail you receive, not for Sent, Trash or the archive; Drafts shows
-/// how many items it holds.
+/// Unread counts matter for mail you receive, not for Sent, Trash or the archive; Drafts and the
+/// server's Outbox show how many items they hold.
 fn folder_count(f: &Folder) -> Count {
     match f.look() {
-        FolderRole::Drafts => Count::Items(f.total),
+        FolderRole::Drafts | FolderRole::Outbox => Count::Items(f.total),
         FolderRole::Sent | FolderRole::Trash | FolderRole::Archive => Count::Unread(0),
         _ => Count::Unread(f.unread),
     }
@@ -76,6 +76,7 @@ fn role_icon(role: FolderRole) -> Icon {
         FolderRole::Archive => Icon::Archive,
         FolderRole::Junk => Icon::Junk,
         FolderRole::Trash => Icon::Delete,
+        FolderRole::Outbox => Icon::Outbox,
         FolderRole::Other => Icon::Folder,
     }
 }

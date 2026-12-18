@@ -14,7 +14,7 @@ fn pinned(role: FolderRole) -> u8 {
         FolderRole::Drafts => 1,
         FolderRole::Sent => 2,
         FolderRole::Trash => 3,
-        FolderRole::Archive | FolderRole::Junk | FolderRole::Other => 4,
+        FolderRole::Archive | FolderRole::Junk | FolderRole::Outbox | FolderRole::Other => 4,
     }
 }
 

@@ -622,6 +622,12 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             let _ = s.shutdown(std::net::Shutdown::Both);
             return;
         }
+        // Sent for later, and answered with a page that isn't EWS (a proxy's, say).
+        if (op.name == "CreateItem" || op.name == "SendItem") && d.garbles(&op) {
+            drop(d);
+            respond(&mut s, chunked, 200, &[], b"<html><body>Service temporarily rerouted</body></html>");
+            continue;
+        }
         let header = d.version_header();
         let grommunio = d.grommunio.clone();
         drop(d);

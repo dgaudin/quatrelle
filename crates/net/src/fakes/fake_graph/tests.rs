@@ -645,11 +645,12 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
     paths.sort_unstable();
     assert_eq!(
         paths,
-        ["Deleted Items", "Drafts", "INBOX", "Projects", "Projects/2024", "Sent Items"],
-        "pages followed, children listed, the Outbox left out"
+        ["Deleted Items", "Drafts", "INBOX", "Outbox", "Projects", "Projects/2024", "Sent Items"],
+        "pages followed, children listed, the Outbox listed (Delay Delivery waits there)"
     );
     let role = |p: &str| folders.iter().find(|f| f.path == p).unwrap().role;
     assert_eq!((role("Sent Items"), role("Deleted Items")), (quatrelle_model::FolderRole::Sent, quatrelle_model::FolderRole::Trash));
+    assert_eq!(role("Outbox"), quatrelle_model::FolderRole::Outbox);
     let inbox_folder = folders.iter().find(|f| f.path == "INBOX").unwrap();
     assert_eq!((inbox_folder.total, inbox_folder.unread), (2, 1));
     let st = store.load_folder("a1", "INBOX").unwrap();

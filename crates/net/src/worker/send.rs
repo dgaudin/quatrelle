@@ -6,6 +6,9 @@
 
 use super::*;
 
+mod delayed;
+mod outbox;
+
 /// Calendars just ticked read at the same time, at most (each over `ews_pim`'s four
 /// connections): the next waits for the first of them.
 const TICKED_AT_ONCE: usize = 2;
@@ -20,9 +23,6 @@ fn next_quick(waiting: &mut VecDeque<Job>) -> Option<Job> {
 
 /// Said when a sent message's copy has nowhere to go.
 const NO_SENT: &str = "sent, but no copy was saved: the server has no Sent Items folder, and one couldn't be made";
-
-/// Said, before what went wrong, when a message sent from the Outbox couldn't be taken out of it.
-const SENT_NOT_TAKEN_OUT: &str = "a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be";
 
 /// What the Outbox couldn't be told of one of its messages ([`Worker::outbox_done`]).
 pub(super) enum Untold {
@@ -452,95 +452,6 @@ impl Worker {
                 None => self.sink.emit(Event::SendFailed { account: self.id(), id, error: "the account was removed".into(), unconfirmed: false }),
             }
         }
-    }
-
-    /// Send what waits in the Outbox, oldest first. Stops at the first failure that may clear
-    /// up later (still offline); a message refused for good stays, marked `refused:` with the
-    /// error, and one that may have gone (`Unconfirmed`) stays marked `unconfirmed:`: neither is
-    /// sent again by itself.
-    ///
-    /// What was taken out of it before and left files is cleared away first
-    /// ([`Store::outbox_sweep`]); a message the Outbox couldn't be told of
-    /// ([`Worker::outbox_done`]) is told again, and doesn't go in this round either way.
-    pub(super) fn flush_outbox(&mut self) {
-        self.store.outbox_sweep(&self.acc.id);
-        let untold: HashSet<u64> = self.outbox_done.keys().copied().collect();
-        self.tell_outbox_again();
-        for mut item in self.store.outbox(&self.acc.id) {
-            // Sent, refused or maybe gone already: the Outbox couldn't be told.
-            if untold.contains(&item.id) {
-                continue;
-            }
-            // Held back (Delay Delivery) until its time; then dated when it goes.
-            if item.not_before > now() {
-                continue;
-            }
-            let Some(raw) = self.store.outbox_raw(&self.acc.id, item.id) else { continue };
-            let raw = if item.not_before > 0 { quatrelle_mime::with_date(&raw, now()) } else { raw };
-            if item.error.as_deref().is_some_and(|e| e.starts_with("refused:") || e.starts_with("unconfirmed:")) {
-                // Refused for good, or maybe sent already: waits for the user's word.
-                continue;
-            }
-            let sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref());
-            match sent {
-                Ok(()) => {
-                    // Left in the Outbox, it would go again.
-                    let kept = self.store.outbox_remove(&self.acc.id, item.id).err();
-                    if kept.is_some() {
-                        self.outbox_done.insert(item.id, Untold::Sent);
-                    }
-                    let folder = item.sent_folder.take();
-                    self.after_sent(item.id, &raw, folder);
-                    if let Some(e) = kept {
-                        log::error!("{}: message {} sent, but the Outbox couldn't be told", self.acc.id, item.id);
-                        self.notice(format!("{SENT_NOT_TAKEN_OUT}: {e}"));
-                    }
-                }
-                Err(e) => {
-                    let retry = e.is_retryable();
-                    item.attempts = item.attempts.saturating_add(1);
-                    item.error = Some(match &e {
-                        _ if retry => e.to_string(),
-                        NetError::Unconfirmed(_) => format!("unconfirmed: {e}"),
-                        _ => format!("refused: {e}"),
-                    });
-                    if self.store.outbox_update(&self.acc.id, &item).is_err() {
-                        log::warn!("{}: message {}: why it wasn't sent couldn't be kept in the Outbox", self.acc.id, item.id);
-                        // Refused for good or maybe gone: never tried again for want of a mark.
-                        if !retry {
-                            self.outbox_done.insert(item.id, Untold::Marked(Box::new(item.clone())));
-                        }
-                    }
-                    if retry {
-                        self.sink.emit(Event::Queued { account: self.id(), id: item.id, error: e.to_string() });
-                        return;
-                    }
-                    let unconfirmed = matches!(e, NetError::Unconfirmed(_));
-                    self.sink.emit(Event::SendFailed { account: self.id(), id: item.id, error: e.to_string(), unconfirmed });
-                }
-            }
-        }
-    }
-
-    /// Tells the Outbox again what it couldn't be told ([`Worker::outbox_done`]): a message that
-    /// went is taken out, a refused one marked so, each forgotten once that's done. A refused one
-    /// no longer there (deleted, or taken back to be changed) is forgotten, nothing written.
-    fn tell_outbox_again(&mut self) {
-        if self.outbox_done.is_empty() {
-            return;
-        }
-        let (store, account) = (&self.store, &self.acc.id);
-        let there: HashSet<u64> = store.outbox(account).iter().map(|i| i.id).collect();
-        self.outbox_done.retain(|id, untold| {
-            let told = match untold {
-                Untold::Sent => store.outbox_remove(account, *id).is_ok(),
-                Untold::Marked(item) => !there.contains(id) || store.outbox_update(account, item).is_ok(),
-            };
-            if told {
-                log::info!("{account}: message {id}: the Outbox is told of it now");
-            }
-            !told
-        });
     }
 
     /// A message went out: tell the engine and file a copy in Sent.

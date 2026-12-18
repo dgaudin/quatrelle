@@ -785,7 +785,10 @@ use autodiscover::{
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as, autodiscover_bearer, autodiscover_kerberos, kerberos_proposal};
 pub(crate) use changes::exchange_subject;
-pub use changes::{COPIES_LOOKED_AT, CopySource, append, apply_remote, copies_listed, copy_folder, copy_source_read, send, vote};
+pub use changes::{
+    COPIES_LOOKED_AT, CopySource, HELD_LOOKED_AT, append, apply_remote, copies_listed, copy_folder, copy_source_read, found_on_server, held_listed,
+    send, send_at, time_kept, vote,
+};
 pub use listening::{Heard, LATE_AFTER_SECS, Listener};
 pub use marks::marks_listed;
 use marks::{Found, flags, kind_of, take_marks};

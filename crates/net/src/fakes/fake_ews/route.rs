@@ -7,6 +7,7 @@ use super::*;
 
 mod availability;
 pub(super) mod between;
+pub(super) mod deferred;
 mod finding;
 pub(super) mod folders;
 mod grommunio;
@@ -34,6 +35,8 @@ impl Data {
             el.map(|e| e.kids.iter().filter_map(|k| k.attr("Id").map(str::to_string)).collect()).unwrap_or_default()
         };
         let mut out = Vec::new();
+        // Messages sent for later whose time has come go now (Delay Delivery).
+        self.release_due();
         // A calendar no longer shared: whatever names its mailbox or its items is refused.
         if !self.withdrawn.is_empty() {
             let named = op.find("EmailAddress").map(|e| e.text.trim().to_ascii_lowercase()).is_some_and(|a| self.withdrawn.contains(&a));
@@ -248,6 +251,7 @@ impl Data {
                         ),
                         Some(i) => {
                             let x = super::fields::with_kind(self.item_xml(i, mime, text), i, op, text);
+                            let x = self.deferred_fields(op, &i.id, x);
                             out.push(ok(format!("<m:Items>{}</m:Items>", self.with_item_policy(op, &i.id, x))))
                         }
                         None => out.push(err("ErrorItemNotFound")),
@@ -405,6 +409,22 @@ impl Data {
                         out.push(err("ErrorSendAsDenied"));
                         continue;
                     }
+                    // Sent for later (Delay Delivery): held in the Outbox until its time; saved with
+                    // its time (a draft to send later): the time kept with it.
+                    let held = match if send { self.deferred_route(&m) } else { Ok(None) } {
+                        Ok(held) => held,
+                        Err(code) => {
+                            out.push(err(code));
+                            continue;
+                        }
+                    };
+                    let given = match if send { Ok(None) } else { self.deferred_given(&m) } {
+                        Ok(given) => given,
+                        Err(code) => {
+                            out.push(err(code));
+                            continue;
+                        }
+                    };
                     let id = self.id("I");
                     if !send && self.between.creates_dropped {
                         out.push(ok(format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>")));
@@ -414,14 +434,14 @@ impl Data {
                         read = !read;
                         self.between.stuck_read.push(id.clone());
                     }
-                    if send {
+                    if send && held.is_none() {
                         self.delivered.push(self.grommunio.delivered(&raw));
                         self.sent.push(raw.clone());
                         self.sent_from.push(author);
                     }
                     let mut filed = It {
                         id: id.clone(),
-                        folder: folder.clone(),
+                        folder: held.as_ref().map_or_else(|| folder.clone(), |(outbox, _)| outbox.clone()),
                         raw,
                         read,
                         flagged: false,
@@ -438,6 +458,12 @@ impl Data {
                     };
                     between::filed_marks(&m, &mut filed);
                     self.items.push(filed);
+                    if let Some((_, at)) = held {
+                        self.deferred.held.push((id.clone(), at));
+                    }
+                    if let Some(given) = given {
+                        self.deferred.given.push((id.clone(), given));
+                    }
                     out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
                 }
             }
@@ -445,6 +471,11 @@ impl Data {
             "SendItem" => {
                 let to = op.child("SavedItemFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
                 for id in ids(op.child("ItemIds")) {
+                    // A draft given a time still ahead (Delay Delivery): held in the Outbox.
+                    if self.deferred_send(&id) {
+                        out.push(ok(String::new()));
+                        continue;
+                    }
                     match self.items.iter_mut().find(|i| i.id == id) {
                         Some(it) => {
                             it.folder = to.clone();

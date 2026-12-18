@@ -67,7 +67,7 @@ const FOLDERS_PER_STEP: usize = 2;
 /// Where mail is never archived by age: the folders the user keeps work or rubbish in.
 fn left_alone(f: &Folder) -> bool {
     let outbox = f.path.rsplit(f.delimiter.unwrap_or('/')).next().is_some_and(|n| n.eq_ignore_ascii_case("outbox"));
-    !f.selectable || f.mailbox.is_some() || outbox || matches!(f.role, FolderRole::Drafts | FolderRole::Trash | FolderRole::Junk)
+    !f.selectable || f.mailbox.is_some() || outbox || matches!(f.role, FolderRole::Drafts | FolderRole::Trash | FolderRole::Junk | FolderRole::Outbox)
 }
 
 impl Session {

@@ -7,6 +7,7 @@ use super::*;
 
 mod copying;
 mod damaged;
+mod delayed;
 mod drafts;
 mod edits;
 mod importing;

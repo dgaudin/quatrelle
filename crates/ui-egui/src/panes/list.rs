@@ -187,7 +187,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
     crate::dialogs::recover_link(s, &t, ui, acts);
     age_bar::show(s, &t, ui, acts);
-    let sent_view = matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts)) || s.view == quatrelle_engine::View::Outbox;
+    let sent_view =
+        matches!(s.view_role(), Some(FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox)) || s.view == quatrelle_engine::View::Outbox;
     // A table where the list is wide (see `Session::list_as_table`): its headings stay put above
     // the rows, sized as the rows are (the scroll bar's width aside).
     let table = s.list_as_table();

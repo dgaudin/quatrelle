@@ -47,7 +47,10 @@ impl Session {
         if is_sent {
             self.note_sent_arrivals(account, folder, &upserts);
         }
-        self.iban_vanished(account, folder, is_sent, &removed);
+        // The server's Outbox empties itself: what it held went at its time (Delay Delivery).
+        if !self.folder(account, folder).is_some_and(|f| f.role == FolderRole::Outbox) {
+            self.iban_vanished(account, folder, is_sent, &removed);
+        }
         let k = (account.to_string(), folder.to_string());
         let held = match self.cache.get_mut(&k) {
             // Not in memory: read with the change when it's wanted.

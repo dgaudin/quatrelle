@@ -223,6 +223,32 @@ after every full sync and on *Send now*, oldest first, stopping at the first fai
 clear up. A permanent refusal (5xx) keeps the message in the Outbox with the error until the user
 edits or deletes it.
 
+**Delay Delivery.** A message given a time (Options › Delay Delivery) is written to the Outbox
+with it (`not_before`) and waits there, re-dated when it goes; Quatrelle has to be running then.
+Microsoft 365 (Graph) keeps it on the server instead, as Outlook leaves it to Exchange
+(`net/src/exchange/delayed.rs`, `net/src/worker/send/delayed.rs`): Send asks the worker to go
+through the Outbox at once (`Job::FlushOutbox`), and a message whose time is ahead goes to the
+server dated then, carrying `PidTagDeferredSendTime` (`0x3FEF`). A draft is made from the source
+(`POST /me/messages`), given that time (`PATCH`), read back (the very time kept, still a draft),
+and only then sent (`/send`), once; the draft is taken out on any failure before, and when the
+server answers busy (HTTP 429, 503). A server that doesn't keep the time leaves the message to
+wait for it in Quatrelle's Outbox (`kept here:`), as on any other account. The server keeps it in
+the account's Outbox (listed with `FolderRole::Outbox`, own mailbox only) until then; deleting it
+there cancels it. Taken, it leaves Quatrelle's Outbox (`Event::ServerHolds`: the original's
+Replied mark set, the server's Outbox read). Offline or busy it stays in Quatrelle's Outbox; at
+the next connection it's handed over, or sent then if its time has passed. Refused, it's marked
+`refused:` and never goes by itself. Before each hand-over, before one whose time passed is sent
+from here, and after an answer lost or unreadable (`unconfirmed:`, never handed again), the
+message is looked for by its Message-ID in the server's Outbox and Sent Items, and taken out of
+Quatrelle's only when found there.
+
+Exchange through EWS lists the server's Outbox the same way (what Outlook left there for later),
+but a message sent for later from Quatrelle waits in Quatrelle's own Outbox: through EWS, a
+server may keep the time it's given and still send the message at once when asked (`SendItem`),
+waiting only for a MAPI submission. The EWS half is written (`ews/changes/delayed.rs`: the draft
+made with its time and read back; its fake in `fake_ews/route/deferred.rs`) for when the
+submission goes through MAPI over HTTP. IMAP, JMAP and POP accounts are unchanged.
+
 **Following up mail sent.** A message flagged while it's written (Message › Tags › Follow up) goes
 with nothing of it in its source. Its Message-ID is kept in `reply-watches.json` (at most 1000,
 read as hostile, 0600). Its copy is found among what a sync brings into the account's own Sent

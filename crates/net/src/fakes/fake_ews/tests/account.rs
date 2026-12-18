@@ -134,7 +134,9 @@ fn an_on_premises_exchange_account_works_through_ews() {
         .unwrap();
     let mut paths: Vec<&str> = folders.iter().map(|f| f.path.as_str()).collect();
     paths.sort_unstable();
-    assert_eq!(paths, ["Deleted Items", "Drafts", "INBOX", "Projects", "Projects/2024", "Sent Items"], "pages followed; no Outbox, no calendar");
+    // The Outbox is listed, where a message sent with Delay Delivery waits for its time.
+    assert_eq!(paths, ["Deleted Items", "Drafts", "INBOX", "Outbox", "Projects", "Projects/2024", "Sent Items"], "pages followed; no calendar");
+    assert_eq!(folders.iter().find(|f| f.path == "Outbox").map(|f| f.role), Some(quatrelle_model::FolderRole::Outbox));
     let inbox_folder = folders.iter().find(|f| f.path == "INBOX").unwrap();
     assert_eq!((inbox_folder.total, inbox_folder.unread), (2, 1));
     let st = store.load_folder("a1", "INBOX").unwrap();

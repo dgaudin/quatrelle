@@ -644,10 +644,16 @@ impl Session {
         let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
         self.watch_for_reply(c, &raw, goes);
         // Delay Delivery: into the Outbox, sent once it's time (the app has to be running then).
+        // Microsoft 365 keeps it on the server instead, as Outlook leaves it to Exchange: it's
+        // handed over with its time at once (and kept here until the server has it, or while the
+        // account is offline).
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local) {
             let item = OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, attempts: 0, error: None, not_before: at };
             let store = self.store.as_ref().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
             store.outbox_add(&c.account, &item, &raw).map_err(|e| CmdError::Failed(format!("the Outbox couldn't keep it: {e}")))?;
+            if self.account(&c.account).is_some_and(|a| a.config.server_holds_delayed()) {
+                self.jobs.push(Job::FlushOutbox { account: c.account.clone() });
+            }
             self.after_outbox_change();
             self.finish_sent(c, false);
             // finish_sent says "sent"; it isn't yet.

@@ -438,6 +438,9 @@ pub struct Data {
     pub takes_into_itself: bool,
     /// Such a copy or move was asked of it.
     pub took_into_itself: bool,
+    /// Messages sent for later (Delay Delivery), held in the Outbox until their time, and what a
+    /// test scripts on them (`route/deferred.rs`).
+    pub deferred: route::deferred::Deferred,
     next: u32,
 }
 
@@ -617,6 +620,7 @@ impl Default for Data {
             grommunio: Default::default(),
             takes_into_itself: false,
             took_into_itself: false,
+            deferred: Default::default(),
             next: 0,
         };
         d.folders.push(Fo {

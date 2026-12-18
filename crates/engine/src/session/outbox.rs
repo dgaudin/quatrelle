@@ -15,6 +15,10 @@ const NOT_TAKEN_BACK: &str = "the message couldn't be taken out of the Outbox to
 /// whether it took it (it may have gone), and when it refused it: neither goes again by itself.
 const MAYBE_GONE: &str = "unconfirmed: ";
 const REFUSED: &str = "refused: ";
+/// The network layer's mark on a message held back that the server wouldn't keep with its time:
+/// it waits here for its time, as on any other account (Delay Delivery on Microsoft 365). Not a
+/// trouble: the user sees it waiting for its time.
+const KEPT_HERE: &str = "kept here: ";
 
 impl Session {
     /// Re-read the Outbox from disk.
@@ -78,14 +82,16 @@ impl Session {
             let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
             let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
             let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
+            // Held until its time, and only waiting for the connection (to be handed to the
+            // server, on Exchange): its time is what it says, as before it was tried.
+            let held = item.not_before > self.clock.now;
+            let refused = item.error.as_deref().is_some_and(|e| e.starts_with(REFUSED));
             m.preview = match Self::outbox_trouble(item) {
                 // The server never said whether it took it: it may have gone, never "Not sent".
                 Some((true, e)) => format!("May have been sent: {e}"),
-                Some((false, e)) => format!("Not sent yet: {e}"),
-                None if item.not_before > self.clock.now => {
-                    format!("Will be sent {}", quatrelle_model::dates::full_time(item.not_before, &self.clock))
-                }
-                None => "Waiting to be sent".to_string(),
+                Some((false, e)) if refused || !held => format!("Not sent yet: {e}"),
+                _ if held => format!("Will be sent {}", quatrelle_model::dates::full_time(item.not_before, &self.clock)),
+                _ => "Waiting to be sent".to_string(),
             };
             out.push(m);
         }
@@ -93,10 +99,11 @@ impl Session {
     }
 
     /// What went wrong the last time an Outbox message was tried, as the user is told it: `None`
-    /// when nothing did (or it was only offline); else whether it may have gone already (the
-    /// server never said whether it took it), and why, without the worker's mark.
+    /// when nothing did (or it was only offline, or it waits here for the time its server didn't
+    /// keep); else whether it may have gone already (the server never said whether it took it),
+    /// and why, without the worker's mark.
     pub fn outbox_trouble(item: &OutboxItem) -> Option<(bool, &str)> {
-        let e = item.error.as_deref().filter(|e| *e != "offline")?;
+        let e = item.error.as_deref().filter(|e| *e != "offline" && !e.starts_with(KEPT_HERE))?;
         Some(match e.strip_prefix(MAYBE_GONE) {
             Some(why) => (true, why),
             None => (false, e.strip_prefix(REFUSED).unwrap_or(e)),
@@ -132,6 +139,20 @@ impl Session {
         }
         self.jobs.push(Job::FlushOutbox { account });
         Ok(serde_json::json!({ "sending": item.id }))
+    }
+
+    /// A message sent with Delay Delivery is the server's now ([`Event::ServerHolds`]): it
+    /// waits in the account's Outbox there until `at`, and left Quatrelle's. As far as the user
+    /// is concerned it's sent (Outlook marks what it answers when Send is clicked): the flag it
+    /// owed its original is set now.
+    pub(crate) fn server_holds(&mut self, account: &str, id: u64, at: i64) {
+        log::info!("{account}: message {id} waits on the server until {at}");
+        self.key_attached_sent(id);
+        if let Some((key, flag, all)) = self.pending_marks.remove(&id) {
+            self.save_pending_marks();
+            self.mark_original(key, flag, all);
+        }
+        self.after_outbox_change();
     }
 
     /// Ask the accounts holding Outbox mail whose time has come to send it. Called with

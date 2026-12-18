@@ -801,7 +801,8 @@ fn sync_order(folders: &[Folder], walked: impl Fn(&Folder) -> bool) -> Vec<Strin
         _ if is_public_folder(&f.path) => 7,
         quatrelle_model::FolderRole::Inbox => 0,
         quatrelle_model::FolderRole::Drafts => 1,
-        quatrelle_model::FolderRole::Sent => 2,
+        // The Outbox beside Sent Items: what it holds goes there at its time.
+        quatrelle_model::FolderRole::Sent | quatrelle_model::FolderRole::Outbox => 2,
         quatrelle_model::FolderRole::Junk => 3,
         quatrelle_model::FolderRole::Trash => 4,
         quatrelle_model::FolderRole::Other => 5,
