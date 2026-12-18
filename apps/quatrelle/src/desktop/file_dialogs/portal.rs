@@ -18,7 +18,7 @@ use std::task::Poll;
 
 use zbus::{OwnedVariant, Variant};
 
-use super::{Answer, FileKind, FileRequest};
+use super::{Answer, FileKind, FileRequest, Parent};
 use crate::desktop::appearance::portal::{DESKTOP, PATH, request};
 
 const FILE_CHOOSER: &str = "org.freedesktop.portal.FileChooser";
@@ -36,14 +36,23 @@ pub(super) type Options<'a> = HashMap<&'static str, Variant<'a>>;
 /// `OpenFile`'s and `SaveFile`'s arguments: the parent window, the title, the options.
 pub(super) type Body<'a> = (&'a str, &'a str, Options<'a>);
 
-/// Ask the portal for `req` on a thread of its own (zbus 6 has no blocking calls: the thread
-/// runs the asking in `zbus::block_on`); `fallback`, rfd's dialog, if the portal fails. The
-/// answer is looked for each frame while the dialog is open; a thread gone without one
-/// answered nothing.
-pub(super) fn start(bus: &'static zbus::Connection, parent: String, req: FileRequest, fallback: Answer) -> Answer {
+/// Ask the portal for `req`, the dialog belonging to `parent`, on a thread of its own (zbus 6
+/// has no blocking calls: the thread runs the asking in `zbus::block_on`); `fallback`, rfd's
+/// dialog, if the portal fails.
+pub(super) fn start(bus: &'static zbus::Connection, parent: Parent, req: FileRequest, fallback: Answer) -> Answer {
+    on_its_thread(parent, fallback, move |name| zbus::block_on(ask(bus, name, &req)))
+}
+
+/// `asking` (the portal, given the parent's name) on a thread of its own; `fallback` if it
+/// fails. The answer is looked for each frame while the dialog is open; a thread gone without
+/// one answered nothing. What keeps the parent named (its Wayland export) stays on the window's
+/// side, where its connection lives, and goes once the answer is in: never while the dialog is
+/// open, which would detach it from Quatrelle's window.
+fn on_its_thread(parent: Parent, fallback: Answer, asking: impl FnOnce(&str) -> Result<Vec<PathBuf>, String> + Send + 'static) -> Answer {
+    let Parent { name, mut kept } = parent;
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new().name("file-dialog".into()).spawn(move || {
-        let paths = match zbus::block_on(ask(bus, &parent, &req)) {
+        let paths = match asking(&name) {
             Ok(paths) => paths,
             Err(e) => {
                 log::warn!("file chooser portal: {e}; rfd's dialog instead");
@@ -56,10 +65,15 @@ pub(super) fn start(bus: &'static zbus::Connection, parent: String, req: FileReq
         log::warn!("file dialog: no thread to ask the portal on: {e}");
         return Box::pin(async { Vec::new() });
     }
-    Box::pin(std::future::poll_fn(move |_| match rx.try_recv() {
-        Ok(paths) => Poll::Ready(paths),
-        Err(mpsc::TryRecvError::Empty) => Poll::Pending,
-        Err(mpsc::TryRecvError::Disconnected) => Poll::Ready(Vec::new()),
+    Box::pin(std::future::poll_fn(move |_| {
+        let paths = match rx.try_recv() {
+            Ok(paths) => paths,
+            Err(mpsc::TryRecvError::Empty) => return Poll::Pending,
+            Err(mpsc::TryRecvError::Disconnected) => Vec::new(),
+        };
+        // The dialog is closed: the window's export, if any, is revoked.
+        drop(kept.take());
+        Poll::Ready(paths)
     }))
 }
 
@@ -234,6 +248,67 @@ mod tests {
         let paths = paths_of(0, &many);
         assert_eq!(paths.len(), 4096);
         assert_eq!(paths.last(), Some(&PathBuf::from("/tmp/4095")));
+    }
+
+    /// Under native Wayland, the portal (a fake one here) is sent `wayland:` and the export's
+    /// handle, and the export is kept, on the window's side, until the answer is in; then it goes.
+    #[test]
+    fn exported_handle_is_kept_while_asking() {
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
+        use std::task::{Context, Waker};
+        use std::time::{Duration, Instant};
+        /// Stands for the window's export: says when it's dropped.
+        struct Export(Arc<AtomicBool>);
+        impl Drop for Export {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+        let revoked = Arc::new(AtomicBool::new(false));
+        let parent = Parent { name: "wayland:4c0ffee0-1f2e".into(), kept: Some(Box::new(Export(revoked.clone()))) };
+        let (sent_tx, sent) = mpsc::channel();
+        let (user, user_rx) = mpsc::channel::<Vec<PathBuf>>();
+        // The fake portal: tells which parent it was given, then waits for the user's answer.
+        let portal = move |name: &str| {
+            sent_tx.send(name.to_string()).map_err(|e| e.to_string())?;
+            user_rx.recv().map_err(|e| e.to_string())
+        };
+        let mut answer = on_its_thread(parent, Box::pin(async { Vec::new() }), portal);
+        let mut cx = Context::from_waker(Waker::noop());
+        let name = sent.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(name.starts_with("wayland:"), "{name}");
+        assert_eq!(name, "wayland:4c0ffee0-1f2e");
+        // The dialog is open: the export is kept.
+        for _ in 0..3 {
+            assert!(answer.as_mut().poll(&mut cx).is_pending());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!revoked.load(Ordering::SeqCst), "revoked while the dialog is open");
+        user.send(vec![PathBuf::from("/home/a/x.pdf")]).unwrap();
+        let until = Instant::now() + Duration::from_secs(5);
+        let paths = loop {
+            if let Poll::Ready(paths) = answer.as_mut().poll(&mut cx) {
+                break paths;
+            }
+            assert!(Instant::now() < until, "no answer");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(paths, vec![PathBuf::from("/home/a/x.pdf")]);
+        assert!(revoked.load(Ordering::SeqCst), "kept after the answer");
+        // Under X11 nothing is kept, and the name goes as it is.
+        let (sent_tx, sent) = mpsc::channel();
+        let x11 = Parent { name: "x11:4a00003".into(), kept: None };
+        let mut answer = on_its_thread(x11, Box::pin(async { Vec::new() }), move |name: &str| {
+            sent_tx.send(name.to_string()).map_err(|e| e.to_string())?;
+            Ok(Vec::new())
+        });
+        assert_eq!(sent.recv_timeout(Duration::from_secs(5)).unwrap(), "x11:4a00003");
+        let until = Instant::now() + Duration::from_secs(5);
+        while answer.as_mut().poll(&mut cx).is_pending() {
+            assert!(Instant::now() < until, "no answer");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     /// Each kind of dialog has its options: a folder is a directory, many files are multiple,

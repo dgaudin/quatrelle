@@ -16,8 +16,12 @@
 //!   its own; on macOS, where AppKit's panels belong to the main thread, it begins the panel
 //!   there as a sheet on the window and answers through the main loop, which goes on running.
 //!
-//! Each dialog belongs to Quatrelle's window (rfd's `set_parent`, the portal's `x11:` parent),
-//! above it and modal to it where the system allows.
+//! Each dialog belongs to Quatrelle's window (rfd's `set_parent`, the portal's parent), above it
+//! and modal to it where the system allows. The portal is told the window as `x11:` and its id
+//! under X11 and XWayland; under native Wayland as `wayland:` and a handle the compositor gives
+//! when the window is exported for that dialog (xdg-foreign, `quatrelle-shield`'s
+//! `wayland_export`), the export revoked once the dialog is answered. Without it (a compositor
+//! without xdg-foreign), the dialog opens on its own, as before, with a line in the log.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -87,6 +91,9 @@ pub(crate) struct FileDialogs {
     /// XWayland); `""` where it can't be named, and the dialog opens on its own.
     #[cfg(all(unix, not(target_os = "macos")))]
     parent: String,
+    /// Under native Wayland, Quatrelle's window, exported again for each dialog (none otherwise).
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    wayland: Option<quatrelle_shield::wayland_export::Exporter>,
     /// The dialog open: its answer to come, and whether its folder is the next one's
     /// (`Some(true)`: the folder picked; `Some(false)`: the folder of the file picked).
     open: Option<(Answer, Option<bool>)>,
@@ -102,6 +109,10 @@ impl FileDialogs {
                 use raw_window_handle::HasWindowHandle;
                 parent_named(window.window_handle().ok().map(|h| h.as_raw()))
             },
+            // Kept with the app's state: eframe drops it before the event loop that holds the
+            // Wayland connection, as the shield asks.
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            wayland: quatrelle_shield::wayland_export::Exporter::of(window, window),
             open: None,
         }
     }
@@ -112,15 +123,29 @@ impl FileDialogs {
 
     /// The answer to `req`, to come. On Linux and the BSDs, the file chooser portal over the
     /// shared session bus when there's one (rfd's dialog if the portal fails); elsewhere, and
-    /// without a bus, rfd's. Called on the window's thread: macOS begins its panel at once.
-    pub(crate) fn answer(&self, req: FileRequest) -> Answer {
+    /// without a bus, rfd's. Called on the window's thread: macOS begins its panel at once, and
+    /// under native Wayland the window is exported here for the portal's dialog.
+    pub(crate) fn answer(&mut self, req: FileRequest) -> Answer {
         #[cfg(all(unix, not(target_os = "macos")))]
         if let Some(bus) = crate::desktop::appearance::portal::bus() {
             // Nothing begun until it's awaited: rfd starts its thread when first polled here.
             let fallback = self.with_rfd(req.clone());
-            return portal::start(bus, self.parent.clone(), req, fallback);
+            return portal::start(bus, self.parent_now(), req, fallback);
         }
         self.with_rfd(req)
+    }
+
+    /// The parent of the dialog about to open: under native Wayland, the window exported for it
+    /// (`wayland:` and its handle, the export kept until the portal answers); otherwise the X11
+    /// id, or `""` when the window can't be named and the dialog opens on its own.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn parent_now(&mut self) -> Parent {
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if let Some(exported) = self.wayland.as_mut().and_then(|w| w.export()) {
+            let name = wayland_parent(exported.handle());
+            return Parent { name, kept: Some(Box::new(exported)) };
+        }
+        Parent { name: self.parent.clone(), kept: None }
     }
 
     /// rfd's dialog for `req`.
@@ -162,8 +187,25 @@ impl FileDialogs {
     }
 }
 
+/// The window a dialog belongs to, as the portal names it, and what keeps that name valid while
+/// the dialog is open.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) struct Parent {
+    /// `x11:` and the window's id, `wayland:` and its exported handle, or `""` (nothing named).
+    pub name: String,
+    /// Under native Wayland, the window's export: the handle in `name` names the window until
+    /// this is dropped, on the window's side once the portal has answered (`portal.rs`).
+    pub kept: Option<Box<dyn Send>>,
+}
+
+/// The portal's name for a window exported under the compositor's `handle`.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+fn wayland_parent(handle: &str) -> String {
+    format!("wayland:{handle}")
+}
+
 /// Quatrelle's window as the portal names a parent: `x11:` and the window's id in hexadecimal
-/// under X11 and XWayland; `""` otherwise.
+/// under X11 and XWayland; `""` otherwise (a native Wayland window is named by its export).
 #[cfg(all(unix, not(target_os = "macos")))]
 fn parent_named(window: Option<raw_window_handle::RawWindowHandle>) -> String {
     use raw_window_handle::RawWindowHandle;
@@ -213,5 +255,35 @@ mod tests {
         let xcb = std::num::NonZeroU32::new(0x1c0_0007).map(|w| RawWindowHandle::Xcb(XcbWindowHandle::new(w)));
         assert_eq!(parent_named(xcb), "x11:1c00007");
         assert_eq!(parent_named(None), "");
+    }
+
+    /// Without a native Wayland window (the CI's case: no compositor), nothing is exported and
+    /// the dialog's parent is `""`; a Wayland window is named only by its export, `wayland:` and
+    /// the compositor's handle.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    #[test]
+    fn wayland_parent_or_nothing() {
+        use quatrelle_shield::wayland_export::{Exporter, export};
+        use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle, WaylandWindowHandle, WindowHandle};
+        struct NoWindow;
+        impl HasWindowHandle for NoWindow {
+            fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+                Err(HandleError::Unavailable)
+            }
+        }
+        impl HasDisplayHandle for NoWindow {
+            fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+                Err(HandleError::Unavailable)
+            }
+        }
+        assert!(export(&NoWindow, &NoWindow).is_none());
+        let mut d = FileDialogs { wayland: Exporter::of(&NoWindow, &NoWindow), parent: parent_named(None), ..FileDialogs::default() };
+        assert!(d.wayland.is_none());
+        let parent = d.parent_now();
+        assert_eq!(parent.name, "");
+        assert!(parent.kept.is_none());
+        let surface = RawWindowHandle::Wayland(WaylandWindowHandle::new(std::ptr::NonNull::dangling()));
+        assert_eq!(parent_named(Some(surface)), "", "a Wayland window isn't named by its raw handle");
+        assert_eq!(wayland_parent("4c0ffee0-1f2e"), "wayland:4c0ffee0-1f2e");
     }
 }

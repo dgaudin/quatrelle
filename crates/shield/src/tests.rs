@@ -10,6 +10,8 @@ use crate::{KeyPlace, Measure, Report, Sealed};
 mod copy_probe;
 #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos", windows))]
 mod process_probe;
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+mod wayland_export;
 
 /// The secrets the round trips seal: empty, around one AES block, a megabyte, text and any byte.
 fn secrets() -> Vec<Vec<u8>> {

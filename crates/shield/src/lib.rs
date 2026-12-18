@@ -18,11 +18,17 @@
 //! * [`wipe_keys_at_exit`]: the key wiped, as the last thing `main` does.
 //! * [`Zeroizing`]: a buffer wiped when dropped, for the copies of a secret that are only passing
 //!   through (what the keychain gives, a request being built).
+//! * `wayland_export` (Linux and FreeBSD): under native Wayland, Quatrelle's window exported by
+//!   xdg-foreign for a portal's dialog to belong to it, the handle revoked once it's answered.
+//!   winit's connection and surface are taken over by their raw handles, which takes `unsafe`.
 //!
 //! The one crate of the workspace allowed `unsafe` code (the owner's decision, 2026-12-15), for
-//! the system calls that close the process and keep the key out of a copy of its memory. Its
-//! public interface is entirely safe, every `unsafe` block says why it's sound in a `// SAFETY:`
-//! comment, and `cargo xtask unsafe` keeps `unsafe` out of every other crate.
+//! the system calls that close the process and keep the key out of a copy of its memory, and for
+//! winit's Wayland window taken over by its raw handles (the owner's decision, 2026-12-18). Its
+//! public interface is entirely safe (but for `wayland_export`'s one rule, which its types can't
+//! hold: the window's connection outlives what's taken from it), every `unsafe` block says why
+//! it's sound in a `// SAFETY:` comment, and `cargo xtask unsafe` keeps `unsafe` out of every
+//! other crate.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod harden;
@@ -30,6 +36,8 @@ mod harden;
 mod kernel;
 mod keys;
 mod sealed;
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub mod wayland_export;
 
 pub use harden::{Measure, Report, harden};
 pub use keys::{KeyPlace, key_place, wipe_keys_at_exit};

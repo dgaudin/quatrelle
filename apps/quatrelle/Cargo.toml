@@ -126,6 +126,12 @@ ksni = { version = "0.3.7", default-features = false, features = ["async-io", "b
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+# Under native Wayland, the window exported (xdg-foreign) for the file chooser portal's dialog
+# to belong to it (`desktop/file_dialogs.rs`): taking winit's window over takes `unsafe`, which
+# only the shield may hold.
+quatrelle-shield = { workspace = true }
+
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 # The drag test plays the user on a virtual X server (Xvfb).
 x11rb = { version = "0.13", features = ["xtest"] }

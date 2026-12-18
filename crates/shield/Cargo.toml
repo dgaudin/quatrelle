@@ -30,6 +30,19 @@ log = { workspace = true }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# The window exported to a portal under native Wayland (`wayland_export.rs`, xdg-foreign): taken
+# over from winit by its raw handles. The versions winit and rfd already bring, so nothing new is
+# built; `client_system` is libwayland's own client, the one winit's raw pointers belong to, and
+# `dlopen` loads it at run time as winit does (nothing to link, no pkg-config at build time).
+# rustix's `poll` waits for the compositor's answer with a limit, as wayland-client's own wait
+# does without one.
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+raw-window-handle = "0.6"
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+rustix = { version = "1", default-features = false, features = ["event", "std"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
