@@ -16,10 +16,14 @@ use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
 use super::*;
 
 mod applying;
+mod card;
 mod exchange;
 mod occurrences;
+mod settling;
 mod tidy;
 mod words;
+
+pub use card::{Invite, InviteProblem};
 
 pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 
@@ -27,44 +31,6 @@ pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 const MAX_EXDATES: usize = 1000;
 /// The most occurrences (without their series) one answer to an invitation goes to.
 const MAX_OCCURRENCES_ANSWERED: usize = 50;
-
-/// An invitation (or an answer to one, or a cancellation) in the open message.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Invite {
-    /// `REQUEST`, `REPLY` or `CANCEL`.
-    pub method: String,
-    pub event: CalEvent,
-    /// The user's answer so far (`NEEDS-ACTION`, `ACCEPTED`…), from their calendar when it's there.
-    pub answer: String,
-    /// The event is in one of the user's calendars.
-    pub in_calendar: bool,
-    /// For a reply: who answered, and how.
-    pub replier: Option<Attendee>,
-    /// Why it can't be taken into the calendar, when it can't.
-    pub problem: Option<InviteProblem>,
-}
-
-/// Why an invitation can't be taken into the calendar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InviteProblem {
-    /// A change or cancellation sent by someone other than the event's organizer.
-    NotFromOrganizer,
-    /// An answer sent by someone other than the guest it speaks for.
-    NotFromGuest,
-    /// Older than the copy in the calendar.
-    OutOfDate,
-}
-
-impl InviteProblem {
-    /// What to tell the user (the interface translates it).
-    pub fn reason(self) -> &'static str {
-        match self {
-            Self::NotFromOrganizer => "This update wasn't sent by the meeting's organizer, so it can't change your calendar.",
-            Self::NotFromGuest => "This answer wasn't sent by the guest it's from, so it can't be recorded.",
-            Self::OutOfDate => "This invitation is out of date: your calendar has a newer version.",
-        }
-    }
-}
 
 /// The answers a guest can give.
 pub fn partstat(answer: &str) -> Option<&'static str> {
@@ -417,111 +383,6 @@ impl Session {
         }
         self.after_pim_change(account, true);
         Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true}))
-    }
-
-    /// After a sync: the invitations the server answered take their answer (a declined one leaves
-    /// the calendar, as the server took it out), and what waited for it goes. (Those whose answer
-    /// the server refused again went before: [`Session::drop_refused_answers`].) Then copies of
-    /// invitations made here before the server answered them (accepted from the invitation,
-    /// never sent: they showed beside the server's meeting, twice) become the user's answer on
-    /// the server's meeting. Whether there's something new to send (a change made around an
-    /// answer given, or an answer to give).
-    pub(super) fn settle_answers(&mut self, account: &str, sync: &quatrelle_model::pim::DavSync) -> bool {
-        if !self.server_answers(account) {
-            return false;
-        }
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
-        let p = self.pim_mut(account);
-        // A change made here around the answer (Show As, Private…): the server gave the answer
-        // alone, so the change goes now, as any change does.
-        let mut changed_too = false;
-        for (uid, stat) in &sync.responded {
-            p.events.retain(|e| !(answer_for(&e.event.uid, uid) && (e.href.is_empty() || stat == "DECLINED")));
-            for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid)) {
-                set_answer(&mut e.event, &mine, &me, stat);
-                e.event.my_answer = stat.clone();
-                e.respond = None;
-                e.dirty = e.changed_too;
-                changed_too |= e.changed_too;
-                e.changed_too = false;
-            }
-        }
-        changed_too |= self.settle_occurrence_answers(account, sync);
-        // Answers still waiting for a meeting the sync brought: on its copy now (issue #364).
-        changed_too |= self.wait_on_servers_copy(account, sync);
-        let p = self.pim_mut(account);
-        // Copies of invitations: an appointment never sent, someone else's meeting, answered by
-        // the user, whose meeting the server has.
-        let mine_answer = |e: &CalEvent| e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase())).map(|a| a.partstat.clone());
-        let copies: Vec<(String, String)> = p
-            .events
-            .iter()
-            .filter(|e| e.href.is_empty() && e.respond.is_none() && e.event.recurrence_id.is_none())
-            .filter(|e| e.event.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase())))
-            .filter_map(|e| {
-                mine_answer(&e.event).filter(|s| matches!(s.as_str(), "ACCEPTED" | "TENTATIVE" | "DECLINED")).map(|s| (e.event.uid.clone(), s))
-            })
-            .filter(|(uid, _)| p.events.iter().any(|x| !x.href.is_empty() && x.event.recurrence_id.is_none() && same_meeting(&x.event.uid, uid)))
-            .collect();
-        for (uid, stat) in &copies {
-            log::info!("{account}: an invitation's copy made here ({uid}) becomes the answer on the server's meeting");
-            p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
-            for e in p.events.iter_mut().filter(|e| !e.href.is_empty() && e.event.recurrence_id.is_none() && same_meeting(&e.event.uid, uid)) {
-                set_answer(&mut e.event, &mine, &me, stat);
-                e.respond = Some(stat.clone());
-                e.dirty = true;
-            }
-        }
-        changed_too || !copies.is_empty()
-    }
-
-    /// Answers the server refused at two syncs running (one refused for good was otherwise
-    /// sent again at every sync, the organizer never told): the meeting is left unanswered
-    /// from here, and what waited for it goes (or it would be made the answer on the server's meeting again). Said
-    /// once, with the server's words, so the user can answer it in Outlook on the web. Refused
-    /// the first time, the answer stays as it is, nothing said, and is sent again at the next
-    /// sync: a busy server refuses for a while (too many connections, an internal error) as it
-    /// refuses for good. That first refusal is forgotten once the server takes the answer, or
-    /// nothing waits to be answered there any more; it's held in memory only. Done when a sync's
-    /// result comes, before the server's copies are weighed, so the meeting comes back as the
-    /// server keeps it.
-    pub(super) fn drop_refused_answers(&mut self, account: &str, sync: &quatrelle_model::pim::DavSync) {
-        if self.refused_once.iter().any(|(a, _)| a == account) {
-            let events = self.pim.get(account).map(|p| p.events.as_slice()).unwrap_or_default();
-            let waits = |uid: &str| events.iter().any(|e| e.event.uid == uid && e.respond.is_some());
-            let given = |uid: &str| sync.responded.iter().any(|(u, _)| same_meeting(u, uid));
-            self.refused_once.retain(|(a, uid)| a != account || (waits(uid) && !given(uid)));
-        }
-        // Refused before this sync: the same answer refused twice in one sync counts once.
-        let before: HashSet<String> = self.refused_once.iter().filter(|(a, _)| a == account).map(|(_, u)| u.clone()).collect();
-        for (uid, why) in &sync.refused_answers {
-            let key = (account.to_string(), uid.clone());
-            // Refused, yet the server's copy read back has it (issue #385): given.
-            if self.given_all_the_same(account, uid, why, sync) {
-                continue;
-            }
-            if !before.contains(uid) {
-                log::info!("{account}: the server refused the answer to {uid} ({why}); sent again at the next sync before it counts");
-                self.refused_once.insert(key);
-                continue;
-            }
-            self.refused_once.remove(&key);
-            let p = self.pim_mut(account);
-            let summary = p.events.iter().find(|e| same_meeting(&e.event.uid, uid)).map(|e| e.event.summary.clone()).unwrap_or_default();
-            p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
-            // What was changed besides still goes, as any change does.
-            for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
-                e.respond = None;
-                e.dirty = e.changed_too;
-                e.changed_too = false;
-            }
-            let summary = if summary.trim().is_empty() { uid.as_str() } else { summary.as_str() };
-            self.notice_with(
-                "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.",
-                &[("summary", summary), ("error", why)],
-                true,
-            );
-        }
     }
 
     /// Answer an invitation already in the calendar (from the event form). Someone else's meeting
