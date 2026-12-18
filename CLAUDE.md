@@ -18,6 +18,10 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 - **No panics in non-test code:** no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`,
   `unimplemented!`; no `unsafe` (`unsafe_code = "forbid"`). Crate roots carry the `#![deny(clippy::…)]`
   line; new crates start with it.
+  The one `unsafe` exception (the owner's decision, 2026-12-15) is `crates/shield`
+  (`quatrelle-shield`), for the system calls that close the process and seal secrets: a safe public
+  interface, `// SAFETY:` before every block, its own strict lints, reviewed by Fable at every
+  change, enforced by `cargo xtask unsafe`.
 - **Errors are `Result`** (`CmdError`, `NetError`, `StoreError`) through `?`.
 - **Everything from the network or disk is hostile:** IMAP responses (line and literal sizes are
   capped in `net/src/protocols/imap.rs`), message sources, attachment pictures (decode limits in
