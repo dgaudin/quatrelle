@@ -738,13 +738,16 @@ fn main() -> ExitCode {
     static LOGGER: CliLogger = CliLogger;
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(log::LevelFilter::Trace);
-    match run() {
+    quatrelle_shield::harden().log();
+    let code = match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             errln!("error: {e}");
             ExitCode::FAILURE
         }
-    }
+    };
+    quatrelle_shield::wipe_keys_at_exit();
+    code
 }
 
 #[cfg(test)]

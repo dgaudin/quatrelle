@@ -13,6 +13,9 @@ use crate::say;
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
 pub(crate) mod again;
 
+/// Closing the process as it starts (`quatrelle-shield`).
+pub(crate) mod protect;
+
 /// Run each `--cmd` of `args`, in order.
 pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
     for c in args.windows(2).filter(|w| w.first().is_some_and(|a| a == "--cmd")).filter_map(|w| w.get(1)) {

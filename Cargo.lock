@@ -6159,6 +6159,7 @@ dependencies = [
  "log",
  "quatrelle-engine",
  "quatrelle-net",
+ "quatrelle-shield",
  "serde_json",
  "winsafe",
 ]

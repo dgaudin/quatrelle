@@ -331,6 +331,8 @@ fn main() -> eframe::Result {
         say_out(args::USAGE);
         return Ok(());
     }
+    // Before the first thread and the keychain: the process is closed to the account's other programs.
+    let protection = desktop::start::protect::close_the_process();
     let cmd_args = args.clone();
     let sample = args.iter().any(|a| a == "--sample");
     // Text pasted from Outlook, Word or a web page keeps its look.
@@ -396,6 +398,7 @@ fn main() -> eframe::Result {
     if let Some(path) = logfile::start(root.as_deref(), echo) {
         log::info!("{} started; log at {}", args::version_line(), path.display());
     }
+    protection.log();
     logfile::log_panics();
     // What Quatrelles that have ended handed to other apps (a crash, a file held at their last
     // close) goes once it's a day old (issue #336), on a thread of its own; this one's lock is
@@ -571,7 +574,7 @@ fn run(
     quatrelle_engine::store::no_waiting();
     // The window draws its own title bar: the system's was left off it (`main`).
     let own_title_bar = options.viewport.decorations == Some(false);
-    eframe::run_native(
+    let r = eframe::run_native(
         "Quatrelle",
         options,
         Box::new(move |cc| {
@@ -706,7 +709,9 @@ fn run(
                 pacing,
             }))
         }),
-    )
+    );
+    quatrelle_shield::wipe_keys_at_exit();
+    r
 }
 
 #[cfg(test)]

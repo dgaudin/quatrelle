@@ -50,7 +50,6 @@ pub(crate) fn bus() -> Option<&'static zbus::Connection> {
 /// Open the session bus and read one setting over it (`color-scheme`), before the process is
 /// closed: the portal learns which application the connection is while it can still look.
 /// True when the portal answered.
-#[expect(dead_code, reason = "called as Quatrelle starts, before its process is closed")]
 pub(crate) fn prime() -> bool {
     bus().is_some_and(|bus| zbus::block_on(setting(bus, NS, "color-scheme")).is_ok_and(|v| v.is_some()))
 }
