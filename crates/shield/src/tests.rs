@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The shield's tests: what a seal keeps, what it shows, and a keyring closed at exit.
+
+use crate::keys::{Closed, Keys};
+use crate::{KeyPlace, Sealed};
+
+#[cfg(target_os = "linux")]
+mod copy_probe;
+
+/// The secrets the round trips seal: empty, around one AES block, a megabyte, text and any byte.
+fn secrets() -> Vec<Vec<u8>> {
+    let mut all: Vec<Vec<u8>> = [0usize, 1, 15, 16, 17, 1 << 20].iter().map(|&n| (0..n).map(|i| (i.wrapping_mul(7) + 3) as u8).collect()).collect();
+    all.push("pässwörd✓".as_bytes().to_vec());
+    all.push((0..=255u8).collect());
+    all
+}
+
+#[test]
+fn round_trips() {
+    for plain in secrets() {
+        let sealed = Sealed::new(&plain);
+        assert_eq!(sealed.len(), plain.len());
+        assert_eq!(sealed.is_empty(), plain.is_empty());
+        assert!(sealed.open(|p| p == plain.as_slice()), "{} bytes didn't come back", plain.len());
+    }
+    let text = Sealed::from_string("pässwörd✓".to_string());
+    assert_eq!(text.open_str(|s| s == "pässwörd✓"), Some(true));
+    assert_eq!(text.len(), "pässwörd✓".len());
+}
+
+#[test]
+fn open_str_refuses_what_isnt_utf8() {
+    assert_eq!(Sealed::new(&[0xff, 0xfe]).open_str(|s| s.len()), None);
+    assert_eq!(Sealed::new(b"").open_str(|s| s.len()), Some(0));
+    assert_eq!(Sealed::default().open_str(|s| s.len()), Some(0));
+}
+
+#[test]
+fn sealed_isnt_plain() {
+    let secret = b"correct horse battery staple";
+    let sealed = Sealed::new(secret);
+    let raw = sealed.raw();
+    assert!(raw.len() >= secret.len(), "the seal keeps the whole secret, encrypted");
+    assert!(!raw.windows(secret.len()).any(|w| w == secret), "the secret is in the seal in clear");
+    // Not even a part of it: no 4 bytes in a row.
+    assert!(!secret.windows(4).any(|part| raw.windows(4).any(|w| w == part)));
+}
+
+#[test]
+fn debug_hides() {
+    assert_eq!(format!("{:?}", Sealed::new(b"hunter2")), "Sealed(7 bytes)");
+    assert_eq!(format!("{:?}", Sealed::default()), "Sealed(0 bytes)");
+    assert_eq!(format!("{:#?}", Sealed::from_string("hunter2".to_string())), "Sealed(7 bytes)");
+}
+
+#[test]
+fn clone_reseals() {
+    let a = Sealed::new(b"hunter2");
+    let b = a.clone();
+    assert!(b.open(|p| p == b"hunter2"));
+    assert!(a.nonce().is_some());
+    assert_ne!(a.nonce(), b.nonce(), "a clone is sealed again, under a new nonce");
+    assert_ne!(a.raw(), b.raw());
+    assert_eq!(Sealed::default().clone(), Sealed::default());
+}
+
+#[test]
+fn equality_opens_both() {
+    let a = Sealed::new(b"hunter2");
+    assert_eq!(a, Sealed::new(b"hunter2"));
+    assert_ne!(a, Sealed::new(b"hunter3"));
+    assert_ne!(a, Sealed::new(b"hunter"));
+    assert_eq!(Sealed::default(), Sealed::new(b""));
+    assert_ne!(Sealed::default(), a);
+}
+
+#[test]
+fn concurrent_opens_read_back_their_own_secret() {
+    let threads: Vec<_> = (0..8u32)
+        .map(|t| {
+            std::thread::spawn(move || {
+                for round in 0..500u32 {
+                    let secret = format!("thread {t}, round {round}: {}", "x".repeat((round % 40) as usize));
+                    let sealed = Sealed::new(secret.as_bytes());
+                    assert!(sealed.open(|p| p == secret.as_bytes()), "thread {t} round {round} read another secret");
+                }
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().expect("a sealing thread panicked");
+    }
+}
+
+#[test]
+fn a_closed_keyring_never_opens_to_an_empty_secret() {
+    let keys = Keys::new();
+    let sealed = keys.seal(b"hunter2").expect("an open keyring seals");
+    assert!(matches!(keys.try_open(&sealed), Ok(p) if p.as_slice() == b"hunter2"));
+    keys.close();
+    assert!(matches!(keys.try_open(&sealed), Err(Closed)), "a closed keyring opened a secret");
+    assert!(matches!(keys.seal(b"hunter2"), Err(Closed)), "a closed keyring sealed a secret");
+    // An empty secret needs no key: it's still empty, never mistaken for a wiped one.
+    assert!(matches!(keys.try_open(&Sealed::default()), Ok(p) if p.is_empty()));
+    assert_eq!(keys.place(), KeyPlace::Heap, "the place the key was in");
+}
+
+#[test]
+fn an_unreadable_seal_opens_to_nothing_and_open_str_says_so() {
+    // Sealed under another key: the process's key can't open it (C7).
+    let other = Keys::new();
+    let sealed = other.seal(b"hunter2").expect("an open keyring seals");
+    assert_eq!(sealed.len(), 7);
+    assert!(sealed.open(<[u8]>::is_empty), "an unreadable seal lends nothing");
+    assert_eq!(sealed.open_str(|s| s.len()), None, "open_str says it couldn't open");
+    assert_ne!(sealed, sealed.clone(), "two unreadable seals aren't equal");
+    assert_eq!(sealed.clone().raw(), sealed.raw(), "a clone keeps what it can't open as it is");
+}
+
+#[test]
+fn without_randomness_secrets_stay_plain_but_work() {
+    let keys = Keys::without_randomness();
+    let sealed = keys.seal(b"hunter2").expect("a keyring without a key still keeps secrets");
+    assert!(sealed.nonce().is_none(), "no key: not encrypted");
+    assert!(matches!(keys.try_open(&sealed), Ok(p) if p.as_slice() == b"hunter2"));
+    assert_eq!(keys.place(), KeyPlace::Unsealed);
+}
+
+#[test]
+fn the_key_is_on_the_heap_for_now() {
+    assert_eq!(crate::key_place(), KeyPlace::Heap);
+}
+
+#[test]
+fn a_seal_goes_from_thread_to_thread() {
+    fn shared<T: Send + Sync>() {}
+    shared::<Sealed>();
+    let sealed = Sealed::new(b"hunter2");
+    let back = std::thread::spawn(move || sealed.open(|p| p == b"hunter2")).join().expect("the thread ran");
+    assert!(back);
+}

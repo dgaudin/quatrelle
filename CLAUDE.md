@@ -106,7 +106,7 @@ What the security reviews find, as rules for new code:
 | Layer | Crate | Job |
 |---|---|---|
 | L0 | `model` | data model, jobs/events, threading, search, dates (pure, wasm) |
-| L1 | `mime`, `store`, `print` | MIME parse/build; the cache (on disk, or in memory for the browser); PDF export |
+| L1 | `mime`, `store`, `print`, `shield` | MIME parse/build; the cache (on disk, or in memory for the browser); PDF export; secrets sealed in memory (`shield`: native only, the one crate allowed `unsafe`) |
 | L2 | `jmap` | the JMAP transport, async over any HTTP client (portable, wasm) |
 | L3 | `net` | IMAP client + sync, SMTP, JMAP push, Microsoft Graph, Webex, CalDAV/CardDAV, ManageSieve, `.pst` import, HTTP/DNS/OAuth, worker pool (native only) |
 | L4 | `engine` | sans-I/O `Session` + command registry |
