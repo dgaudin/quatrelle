@@ -4,10 +4,12 @@
 //! at exit.
 
 use crate::keys::{Closed, KeyStore, Keys, make_key};
-use crate::{KeyPlace, Sealed};
+use crate::{KeyPlace, Measure, Report, Sealed};
 
 #[cfg(target_os = "linux")]
 mod copy_probe;
+#[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos"))]
+mod process_probe;
 
 /// The secrets the round trips seal: empty, around one AES block, a megabyte, text and any byte.
 fn secrets() -> Vec<Vec<u8>> {
@@ -201,4 +203,24 @@ fn a_seal_goes_from_thread_to_thread() {
     let sealed = Sealed::new(b"hunter2");
     let back = std::thread::spawn(move || sealed.open(|p| p == b"hunter2")).join().expect("the thread ran");
     assert!(back);
+}
+
+#[test]
+fn a_report_says_whether_every_measure_was_taken() {
+    let taken = Measure { name: "taken", outcome: Ok(()) };
+    let failed = Measure { name: "failed", outcome: Err("Operation not permitted (os error 1)".to_string()) };
+    assert!(!Report { measures: Vec::new() }.all_taken(), "nothing taken isn't everything taken");
+    assert!(Report { measures: vec![taken.clone()] }.all_taken());
+    assert!(!Report { measures: vec![taken, failed] }.all_taken());
+}
+
+/// Only in a debug build: in a release one, `harden` would close the test process, whose own
+/// memory the copy probe reads.
+#[cfg(debug_assertions)]
+#[test]
+fn a_debug_build_skips_the_measures_and_says_so() {
+    let report = crate::harden();
+    assert_eq!(report.measures, vec![Measure { name: "harden", outcome: Err("skipped: debug build".to_string()) }]);
+    assert!(!report.all_taken());
+    report.log();
 }
