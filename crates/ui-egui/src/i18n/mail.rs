@@ -18,12 +18,16 @@ pub fn mail_words() -> MailWords {
         cancelled_on_body: tl!("{summary} on {when} has been cancelled.").into(),
         when: tl!("When: {when}").into(),
         place: tl!("Where: {place}").into(),
+        forward: tl!("Fwd: {summary}").into(),
+        forwarded_body: tl!("{who} forwarded you this meeting, organized by {organizer}.").into(),
         accepted: tl!("Accepted: {summary}").into(),
         tentative: tl!("Tentative: {summary}").into(),
         declined: tl!("Declined: {summary}").into(),
         accepted_body: tl!("{who} accepted the invitation to {summary}.").into(),
         tentative_body: tl!("{who} tentatively accepted the invitation to {summary}.").into(),
         declined_body: tl!("{who} declined the invitation to {summary}.").into(),
+        proposed: tl!("New time proposed: {summary}").into(),
+        proposed_body: tl!("{who} proposes a new time for {summary}: {when}.").into(),
         date: super::date,
         categories: [tl!("Important"), tl!("Work"), tl!("Personal"), tl!("To do"), tl!("Later")].map(String::from),
         print: quatrelle_engine::PrintWords {
@@ -60,12 +64,16 @@ mod tests {
                 w.cancelled_on_body.clone(),
                 w.when.clone(),
                 w.place.clone(),
+                w.forward.clone(),
+                w.forwarded_body.clone(),
                 w.accepted.clone(),
                 w.tentative.clone(),
                 w.declined.clone(),
                 w.accepted_body.clone(),
                 w.tentative_body.clone(),
                 w.declined_body.clone(),
+                w.proposed.clone(),
+                w.proposed_body.clone(),
             ]
         };
         let names = |s: &str| {

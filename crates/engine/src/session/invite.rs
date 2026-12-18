@@ -18,6 +18,7 @@ use super::*;
 mod applying;
 mod card;
 mod exchange;
+mod finding;
 mod occurrences;
 mod settling;
 mod tidy;
