@@ -34,6 +34,7 @@ fn a_teams_invitations_join_link_survives_as_text() {
     assert!(event.links().contains(&"https://aka.ms/JoinTeamsMeeting".to_string()), "{text}");
 }
 
+use super::outgoing::{MAX_CID, seven_bit};
 use super::*;
 
 mod attachments;
