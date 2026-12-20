@@ -75,7 +75,7 @@ pub(crate) fn is_meeting_window(window: u64) -> bool {
 pub(crate) const DIALOG_WINDOWS: u64 = 1 << 51;
 
 /// The dialogs' fields whose OK can be held for their names ([`PeopleFields::gate_dialog`]).
-pub(crate) const DIALOG_FIELDS: [&str; 2] = ["calendar", "mailbox"];
+pub(crate) const DIALOG_FIELDS: [&str; 3] = ["calendar", "mailbox", "forward"];
 
 /// The field `name` of dialog `n`.
 pub(crate) fn dialog_field(n: u64, name: &'static str) -> FieldId {

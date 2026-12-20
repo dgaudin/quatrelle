@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: forwarding a meeting the user is invited to, from its card and from its menu in the
+//! calendar (`invite.forward`); the user's own meeting takes more guests in its form instead.
+
+use super::*;
+use crate::tests::pim::calendar_menu::{choose, day_view, right_click, shown};
+
+/// The invitation of "Sound mix, version 3" open in the reading pane, its card drawn.
+fn invitation(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir) = app(name);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let k = a.session.list.iter().find(|m| m.subject == "Sound mix, version 3").map(|m| m.key.clone()).unwrap();
+    a.run("list.open", json!({"key": k.to_id()}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    (a, dir, ctx)
+}
+
+fn sent_to(a: &MailApp, subject: &str, to: &str) -> bool {
+    let sent = a.session.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+    sent.messages.iter().any(|m| m.subject == subject && m.to.iter().any(|t| t.email == to))
+}
+
+/// A REQUEST the user is invited to offers Forward on its card, beside the answers; one its
+/// organizer doesn't let be forwarded doesn't.
+#[test]
+fn the_card_offers_forward() {
+    let (mut a, dir, ctx) = invitation("forward-card");
+    let nodes = mail_test_nodes(&ctx, &mut a);
+    // The message's own Forward is in the ribbon: the card's is the one on the answers' line.
+    let at = |label: &str| nodes.iter().filter(|(n, _)| n == label).map(|(_, at)| *at).collect::<Vec<_>>();
+    let accept = at("Accept");
+    assert!(!accept.is_empty(), "no Accept on the card: {nodes:?}");
+    for button in ["Tentative", "Decline", "Forward"] {
+        assert!(at(button).iter().any(|p| (p.y - accept[0].y).abs() < 4.0), "no {button} beside Accept: {:?}", at(button));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Forward asks to whom, in the contacts field: the form sends `invite.forward` with the people
+/// typed, by the account the invitation is in; a refusal is said in the form, which stays.
+#[test]
+fn the_forward_form_sends_invite_forward() {
+    let (mut a, dir, ctx) = invitation("forward-form");
+    click_named(&ctx, &mut a, "Forward");
+    let Some(Dialog::ForwardMeeting(f)) = a.ui.dialog.as_mut() else { panic!("asked to whom: {:?}", a.ui.dialog) };
+    assert_eq!(f.account, "sample", "by the account of the invitation");
+    assert_eq!(f.occurrence, None, "the meeting, not an occurrence");
+    // The organizer is told nothing new by forwarding to them: refused, said, and the form stays.
+    f.to = "Ana Exemple <ana@soundlab.example>".into();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Forward");
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let Some(Dialog::ForwardMeeting(f)) = a.ui.dialog.as_ref() else { panic!("stays open: {:?}", a.ui.dialog) };
+    assert!(f.error.is_some(), "the refusal is said");
+    assert!(!sent_to(&a, "Fwd: Sound mix playback", "ana@soundlab.example"), "nothing sent");
+    // Someone else: it goes, and the form closes.
+    let Some(Dialog::ForwardMeeting(f)) = a.ui.dialog.as_mut() else { panic!("still open: {:?}", a.ui.dialog) };
+    f.to = "Sam Okafor <sam@studio.example>".into();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Forward");
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.ui.dialog.is_none(), "sent: {:?}", a.ui.dialog);
+    assert!(sent_to(&a, "Fwd: Sound mix playback", "sam@studio.example"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Forward meeting… in the menu of someone else's meeting asks to whom, for that account's copy;
+/// on the user's own meeting it opens the meeting's form, to add guests there.
+#[test]
+fn forward_on_ones_own_meeting_opens_its_form() {
+    let (mut a, dir, ctx) = day_view("forward-menu", 1);
+    // Someone else's: the question.
+    let mix = shown(&a, "Sound mix playback");
+    let menu = right_click(&ctx, &mut a, &mix);
+    assert!(menu.iter().any(|t| t == "Forward meeting…"), "offered: {menu:?}");
+    choose(&ctx, &mut a, &["Forward meeting…"]);
+    let Some(Dialog::ForwardMeeting(f)) = a.ui.dialog.as_ref() else { panic!("asked to whom: {:?}", a.ui.dialog) };
+    assert_eq!((f.uid.as_str(), f.account.as_str()), (mix.uid.as_str(), mix.account.as_str()));
+    a.ui.dialog = None;
+    // The user's own: its form.
+    let day = quatrelle_engine::model::dates::day_string(a.session.cal_days().0);
+    a.run(
+        "event.create",
+        json!({"summary": "Budget review", "start": format!("{day}T10:00"), "end": format!("{day}T10:30"), "attendees": "Zoe Park <zoe@studio.example>"}),
+    );
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let own = shown(&a, "Budget review");
+    assert!(own.organized);
+    let menu = right_click(&ctx, &mut a, &own);
+    assert!(menu.iter().any(|t| t == "Forward meeting…"), "offered: {menu:?}");
+    choose(&ctx, &mut a, &["Forward meeting…"]);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(!matches!(a.ui.dialog, Some(Dialog::ForwardMeeting(_))), "no question: {:?}", a.ui.dialog);
+    let form = match &a.ui.dialog {
+        Some(Dialog::Event(f)) => Some(f.summary.clone()),
+        _ => a.ui.event_windows.last().map(|(_, f)| f.summary.clone()),
+    };
+    assert_eq!(form.as_deref(), Some("Budget review"), "the meeting's form opened");
+    let _ = std::fs::remove_dir_all(dir);
+}

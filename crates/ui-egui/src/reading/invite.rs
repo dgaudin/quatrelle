@@ -86,6 +86,11 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                             acts.push(Action::Run("invite.respond", json!({"answer": code})));
                         }
                     }
+                    // Passed on to someone else, where the organizer allows it (issue #234).
+                    if quatrelle_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
+                        let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
+                        acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
+                    }
                     if inv.in_calendar && ui.link(tl!("Show in calendar")).clicked() {
                         show_day(e.start, s, acts);
                     }

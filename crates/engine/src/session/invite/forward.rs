@@ -41,7 +41,7 @@ const MAX_UID: usize = 1000;
 
 /// Whether the organizer lets `e` be forwarded (Outlook's "Allow forwarding", written
 /// `X-MICROSOFT-DONOTFORWARDMEETING:TRUE` when it's off, with parameters or not).
-pub(crate) fn forwarding_allowed(e: &CalEvent) -> bool {
+pub fn forwarding_allowed(e: &CalEvent) -> bool {
     !e.extra.iter().any(|l| {
         l.split_once(':').is_some_and(|(head, v)| {
             let name = head.split(';').next().unwrap_or("").trim();

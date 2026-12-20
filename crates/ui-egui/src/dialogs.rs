@@ -395,6 +395,8 @@ pub enum Dialog {
     Snooze(Box<crate::pim_dialogs::SnoozeForm>),
     /// Delete a meeting the user organizes (issue #235): the guests told, with a message, or not.
     CancelMeeting(Box<crate::pim_dialogs::CancelForm>),
+    /// Forward a meeting the user is invited to (issue #234): to whom.
+    ForwardMeeting(Box<crate::pim_dialogs::ForwardForm>),
     /// File › Print in Calendar, People and Tasks: what to print (`other.rs`).
     Print(Box<PrintForm>),
     /// View › Current view: the view as it is now saved under a name, the views managed, and
@@ -689,6 +691,7 @@ fn body(
         | Dialog::Print(..) => other::draw(ui, d, s, pics, t, acts),
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
+        Dialog::ForwardMeeting(f) => pim_dialogs::forward(ui, f, s, people, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),
         Dialog::Share(f) => folders::draw_share(ui, f, s, t, acts),
         Dialog::CalendarChange(f) => calendars::draw_change(ui, f, s, t, acts),

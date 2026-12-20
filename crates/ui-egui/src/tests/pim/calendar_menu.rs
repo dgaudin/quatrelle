@@ -13,7 +13,7 @@ pub(super) const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample in the Day view, `step` days on from today, its chips settled (the day scrolled to
 /// the working hours).
-pub(super) fn day_view(name: &str, step: i64) -> (MailApp, std::path::PathBuf, egui::Context) {
+pub(in crate::tests) fn day_view(name: &str, step: i64) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -29,7 +29,7 @@ pub(super) fn day_view(name: &str, step: i64) -> (MailApp, std::path::PathBuf, e
 }
 
 /// The appointment called `summary` in the days shown.
-pub(super) fn shown(a: &MailApp, summary: &str) -> AgendaItem {
+pub(in crate::tests) fn shown(a: &MailApp, summary: &str) -> AgendaItem {
     let (d0, d1) = a.session.cal_days();
     let items = a.session.agenda(a.session.local_midnight(d0), a.session.local_midnight(d1));
     items.into_iter().find(|i| i.summary == summary).unwrap_or_else(|| panic!("{summary} isn't in the view"))
@@ -47,7 +47,7 @@ pub(super) fn texts(shapes: &[egui::Shape]) -> Vec<String> {
 
 /// A right click (pressed and let go where it was) on the appointment's chip: the texts the
 /// frame draws then that it didn't before (the menu's entries).
-pub(super) fn right_click(ctx: &egui::Context, a: &mut MailApp, item: &AgendaItem) -> Vec<String> {
+pub(in crate::tests) fn right_click(ctx: &egui::Context, a: &mut MailApp, item: &AgendaItem) -> Vec<String> {
     let at = ctx.read_response(chip_id(item)).map(|r| r.rect.center()).expect("the chip is drawn");
     right_click_at(ctx, a, at, SIZE)
 }
@@ -79,7 +79,7 @@ pub(super) fn right_click_at(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos
 
 /// Through the menu open: each of `path` but the last pointed at (a submenu opens), the last
 /// clicked.
-pub(super) fn choose(ctx: &egui::Context, a: &mut MailApp, path: &[&str]) {
+pub(in crate::tests) fn choose(ctx: &egui::Context, a: &mut MailApp, path: &[&str]) {
     choose_in(ctx, a, path, SIZE);
 }
 

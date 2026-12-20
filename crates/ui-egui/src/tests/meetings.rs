@@ -12,6 +12,8 @@ use std::rc::Rc;
 use crate::BrowserProfile;
 use quatrelle_engine::MEETINGS_PROFILE;
 
+/// Forwarding a meeting from its card and from its menu.
+mod forwarding;
 /// A guest's answer to the user's meeting, on its card.
 mod invites;
 /// The sign-in and "Open in Teams" in the meetings browser's window.

@@ -6,13 +6,13 @@
 //! series they change the series, as its window does.
 
 use egui::{Button, RichText, Ui};
-use quatrelle_engine::model::ical::ShowAs;
-use quatrelle_engine::{AgendaItem, Session};
+use quatrelle_engine::model::ical::{CalEvent, ShowAs};
+use quatrelle_engine::{AgendaItem, Session, forwarding_allowed};
 use serde_json::json;
 
 use super::pick;
 use super::{Pick, open};
-use crate::dialogs::pim_dialogs::{all_categories, show_as_label};
+use crate::dialogs::pim_dialogs::{ForwardForm, all_categories, show_as_label};
 use crate::icons::Icon;
 use crate::{Action, Dialog, theme, widgets};
 
@@ -95,6 +95,7 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
             }
         }
     }
+    forward_entry(ui, s, item, event, acts);
     // Ticked as the event changed is (a series, not an occurrence changed on its own).
     let (show_as, is_private) = event.map_or((item.show_as, item.private), |e| (e.show_as, e.private));
     ui.separator();
@@ -147,5 +148,36 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
     } else if ui.button((widgets::menu_icon(Some(Icon::Delete)), tl!("Delete"))).clicked() {
         acts.push(delete_action(s, item, None));
         ui.close();
+    }
+}
+
+/// Forward meeting…, for a meeting with guests: someone else's, where its organizer allows it, asks
+/// to whom (a series, which part); the user's own opens its form, to add guests there.
+fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, acts: &mut Vec<Action>) {
+    let Some(e) = event.filter(|e| !e.attendees.is_empty()) else { return };
+    let icon = widgets::menu_icon(Some(Icon::Forward));
+    let ask = |occurrence: Option<i64>| Action::Dialog(Dialog::ForwardMeeting(ForwardForm::new(&item.uid, &item.account, &item.summary, occurrence)));
+    ui.separator();
+    if item.organized {
+        if ui.button((icon, tl!("Forward meeting…"))).clicked() {
+            acts.extend(open(s, item));
+            ui.close();
+        }
+    } else if item.answer.is_some() && forwarding_allowed(e) {
+        if item.recurring {
+            ui.menu_button((icon, tl!("Forward meeting…")), |ui| {
+                if ui.button(tl!("Forward this occurrence…")).clicked() {
+                    acts.push(ask(Some(item.occurrence)));
+                    ui.close();
+                }
+                if ui.button(tl!("Forward the series…")).clicked() {
+                    acts.push(ask(None));
+                    ui.close();
+                }
+            });
+        } else if ui.button((icon, tl!("Forward meeting…"))).clicked() {
+            acts.push(ask(None));
+            ui.close();
+        }
     }
 }

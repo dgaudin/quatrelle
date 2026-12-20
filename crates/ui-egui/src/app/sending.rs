@@ -141,6 +141,10 @@ impl MailApp {
                 let account = account.clone();
                 people.gate_dialog(&mut self.session, "mailbox", Some(&account), email, false, now)
             }
+            Some(Dialog::ForwardMeeting(f)) => {
+                let account = f.account.clone();
+                people.gate_dialog(&mut self.session, "forward", Some(&account), &mut f.to, false, now)
+            }
             _ => return,
         };
         if !held {
@@ -175,6 +179,13 @@ impl MailApp {
                     self.act(Action::Submit("account.openMailbox", p));
                 }
                 Err(why) => *error = Some(why),
+            },
+            Some(Dialog::ForwardMeeting(f)) => match done {
+                Ok(_) => {
+                    let p = f.params();
+                    self.act(Action::Submit("invite.forward", p));
+                }
+                Err(why) => f.error = Some(why),
             },
             _ => {}
         }
