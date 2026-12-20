@@ -488,3 +488,27 @@ fn the_provider_is_webexs_own() {
     assert_eq!(provider("C1f2", " "), None);
     assert_eq!((keyring().id.as_str(), keyring().email.as_str()), ("webex", "webex"));
 }
+
+#[test]
+fn webex_tokens_are_sealed() {
+    let (w, _server, _creds) = signed_in(Data::default());
+    let (tokens, from) = w.access.as_ref().expect("signed in");
+    // The refresh token the access token goes with reads back, and neither shows in a `Debug`.
+    assert!(is(from, "r1"));
+    let shown = format!("{:?} {from:?}", tokens);
+    assert!(!shown.contains("r1\"") && !shown.contains(&*tokens.bearer()), "{shown}");
+    assert!(tokens.bearer().starts_with("Bearer "));
+}
+
+#[test]
+fn a_refused_new_refresh_token_waits_sealed() {
+    let server = fake_webex::serve(Data { rotate: true, ..Default::default() });
+    let held = Arc::new(Locked::holding(keychain(Some("r1"))));
+    let mut w = pointed_at(&server, held.clone());
+    held.locked.store(true, Ordering::SeqCst);
+    w.bearer().unwrap();
+    let (newer, replaces) = w.unsaved.as_ref().expect("the keychain refused it");
+    assert!(is(replaces, "r1") && is(newer, "rotated-1"));
+    let shown = format!("{newer:?} {replaces:?}");
+    assert!(!shown.contains("rotated") && !shown.contains("r1\""), "{shown}");
+}

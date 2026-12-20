@@ -30,6 +30,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use quatrelle_model::pim::teams::{MAX_ID, MAX_MEMBERS, Mention, PRESENCE_IDS, SEND_MAX, reactable};
+use quatrelle_shield::{Sealed, Zeroizing};
 use serde_json::{Value, json};
 
 use crate::graph::{BUSY_ROUNDS, backoff_secs, seg, utc};
@@ -121,7 +122,8 @@ pub struct TeamsClient {
     /// The API address, without a trailing `/`.
     base: String,
     /// `Bearer <token>`: held in memory only, never printed; replaced by [`TeamsClient::set_token`].
-    auth: Cell<String>,
+    /// The `Authorization` header's value, sealed.
+    auth: Cell<Sealed>,
     stats: Cell<Stats>,
     /// The server's clock at its last answer that said it (Unix seconds).
     date: Cell<Option<i64>>,
@@ -133,6 +135,11 @@ pub struct TeamsClient {
     deadline: Cell<Duration>,
     /// The bytes of the last answer's body, as it came (a download's: none kept, 0).
     last_bytes: Cell<usize>,
+}
+
+/// `Bearer <token>`, sealed at once (the copy it is made in is wiped).
+fn seal_bearer(token: &str) -> Sealed {
+    Sealed::new(Zeroizing::new(format!("Bearer {token}")).as_bytes())
 }
 
 impl TeamsClient {
@@ -151,7 +158,7 @@ impl TeamsClient {
         }
         let c = TeamsClient {
             base,
-            auth: Cell::new(format!("Bearer {token}")),
+            auth: Cell::new(seal_bearer(token)),
             stats: Cell::new(Stats::default()),
             date: Cell::new(None),
             waiting: Cell::new(waiting),
@@ -170,14 +177,16 @@ impl TeamsClient {
 
     /// Use this access token from now on (the one in use has run out).
     pub fn set_token(&self, token: &str) {
-        self.auth.set(format!("Bearer {token}"));
+        self.auth.set(seal_bearer(token));
     }
 
     /// The `Authorization` header's value.
-    fn bearer(&self) -> String {
+    /// In a copy that wipes itself; one that can't be opened is empty, and the server refuses it.
+    pub(super) fn bearer(&self) -> Zeroizing<String> {
         let auth = self.auth.take();
-        self.auth.set(auth.clone());
-        auth
+        let header = Zeroizing::new(auth.open_str(|s| s.to_string()).unwrap_or_default());
+        self.auth.set(auth);
+        header
     }
 
     /// What this client has sent so far.

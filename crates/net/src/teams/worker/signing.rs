@@ -416,7 +416,7 @@ impl Worker {
         self.client = Some(client);
         self.copy = Some(copy);
         self.tokens = Some(tokens);
-        self.refresh = Some(Secret(refresh));
+        self.refresh = Some(Sealed::new(refresh.as_bytes()));
         self.set_aside(opened);
         outbox::opened(self);
         if self.no_keychain {
@@ -509,7 +509,7 @@ impl Worker {
     /// credentials keep nothing past this run: the refresh token the worker held before a sign-in
     /// that didn't end ([`Resume`]), the only one there is without a keychain, and the newest. One
     /// taken from there lasts until Quatrelle closes, as it did.
-    pub(super) fn start_with(&mut self, settings: TeamsSettings, kept: Option<Secret>) {
+    pub(super) fn start_with(&mut self, settings: TeamsSettings, kept: Option<Sealed>) {
         if !settings.on || !settings.signed_in {
             return log::info!("teams: not started: switched off, or nobody signed in");
         }
@@ -562,9 +562,9 @@ impl Worker {
         // The list as the copy has it, at once, online or not.
         crate::teams::backfill::from_copy(self);
         // No sign-in kept (no keychain last time, or its entry gone): the copy is there to read.
-        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(Secret);
+        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(|r| Sealed::new(r.as_bytes()));
         let from_memory = in_keychain.is_none();
-        let kept = kept.filter(|r| !r.0.is_empty());
+        let kept = kept.filter(|r| !r.is_empty());
         // Credentials that keep nothing past this run hold the sign-in's token, never the newer
         // ones the renewals handed out (`renew`): the one the worker held goes first then.
         let refresh = if self.creds.persists() { in_keychain.or(kept) } else { kept.or(in_keychain) };
@@ -652,16 +652,16 @@ impl Worker {
     /// without them: given then, neither is allowed any more and the chats go on.
     pub(super) fn renew(&mut self, now: Instant) -> Result<()> {
         let refused = || NetError::Auth("the Teams sign-in is no longer good; sign in again".into());
-        let Some(refresh) = self.refresh.clone() else {
+        let Some(refresh) = self.refresh.as_ref().and_then(|r| r.open_str(|s| Zeroizing::new(s.to_string()))) else {
             self.sign_in_again();
             return Err(refused());
         };
         let (client_id, tenant) = (self.settings.client_id.clone(), self.settings.tenant.clone());
         let (meetings, leave) = (self.settings.meetings, self.settings.leave);
-        let mut renewed = self.authority.refresh(&client_id, &tenant, meetings, leave, &refresh.0);
+        let mut renewed = self.authority.refresh(&client_id, &tenant, meetings, leave, &refresh);
         if (meetings || leave) && matches!(renewed, Err(NetError::Auth(_) | NetError::Refused(_))) {
             log::warn!("teams: the renewal with a permission asked for apart was refused; renewing without it");
-            renewed = self.authority.refresh(&client_id, &tenant, false, false, &refresh.0);
+            renewed = self.authority.refresh(&client_id, &tenant, false, false, &refresh);
             if renewed.is_ok() {
                 if meetings {
                     self.meetings_lost();
@@ -680,13 +680,13 @@ impl Worker {
             }
             Err(e) => return Err(e),
         };
-        if let Some(newer) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed).filter(|r| **r != *refresh.0) {
+        if let Some(newer) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed).filter(|r| **r != **refresh) {
             // Kept where the one before was: in the keychain, unless there is none (a keychain
             // that refuses now still holds that one).
             if !self.no_keychain && self.creds.set_secret(&keyring(), REFRESH_KEY, &newer).is_err() {
                 log::warn!("teams: the keychain didn't take the newer sign-in");
             }
-            self.refresh = Some(Secret(newer));
+            self.refresh = Some(Sealed::new(newer.as_bytes()));
         }
         if let Some(client) = &self.client {
             client.set_token(&oauth::unsealed(&tokens.access));

@@ -202,7 +202,7 @@ fn connect_checks_the_session() {
     let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
     let c = block_on(Client::connect(Canned(vec![ok(&session)].into()), "jmap.example.com", "me", "pw", false, &[])).unwrap();
     assert_eq!(c.api, "https://jmap.example.com/api/");
-    assert_eq!(c.authorization(), "Basic bWU6cHc=");
+    assert_eq!(c.authorization().as_str(), "Basic bWU6cHc=");
     assert_eq!(c.events_url(), None);
     let refused = block_on(Client::connect(Canned(vec![Response { status: 401, ..Default::default() }].into()), "h", "me", "x", false, &[]));
     assert!(matches!(refused, Err(Error::Auth(_))));

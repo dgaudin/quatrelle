@@ -7,6 +7,7 @@
 
 use quatrelle_model::{Flags, Folder, MessageKey, Op};
 use quatrelle_store::Store;
+use zeroize::Zeroizing;
 
 pub use quatrelle_jmap::{FOUND_MAX, FolderMark, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
 
@@ -56,10 +57,27 @@ impl From<NetError> for quatrelle_jmap::Error {
 /// This crate's HTTP client, for the portable transport.
 pub struct Blocking;
 
+/// The session's `Authorization` header, kept sealed.
+struct Held(quatrelle_shield::Sealed);
+
+impl quatrelle_jmap::Credential for Held {
+    fn header(&self) -> Zeroizing<String> {
+        // A header that can't be opened goes out empty: the server refuses it.
+        Zeroizing::new(self.0.open_str(|s| s.to_string()).unwrap_or_default())
+    }
+}
+
 impl quatrelle_jmap::Http for Blocking {
+    fn keep(&self, header: Zeroizing<String>) -> Box<dyn quatrelle_jmap::Credential> {
+        Box::new(Held(quatrelle_shield::Sealed::new(header.as_bytes())))
+    }
+
     async fn send(&self, req: quatrelle_jmap::Request) -> quatrelle_jmap::Result<quatrelle_jmap::Response> {
         let once = req.once;
-        let r = http::Request { method: req.method, url: req.url, headers: req.headers, body: req.body, max: req.max, trusted: req.trusted };
+        // The header values move over (the credentials with them, wiped from the portable request).
+        let mut req = req;
+        let headers = req.headers.iter_mut().map(|(k, v)| (std::mem::take(k), std::mem::take(&mut **v))).collect();
+        let r = http::Request { method: req.method, url: req.url, headers, body: req.body, max: req.max, trusted: req.trusted };
         let resp = if once { http::send_once(&r)? } else { http::send(&r)? };
         Ok(quatrelle_jmap::Response { status: resp.status, body: resp.body, url: resp.url })
     }
@@ -83,7 +101,7 @@ impl Client {
     /// server doesn't push.
     pub fn events(&self) -> Result<Option<http::EventStream<crate::stream::Stream>>> {
         let Some(url) = self.0.events_url() else { return Ok(None) };
-        http::open_events(&url, &[("Authorization", self.0.authorization())]).map(Some)
+        http::open_events(&url, &[("Authorization", self.0.authorization().as_str())]).map(Some)
     }
 
     /// Space used and the limit in bytes for the whole account (RFC 9425); `None` without quotas.
@@ -171,4 +189,22 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str
 /// Send a message: stored in the Sent folder, then submitted.
 pub fn send(c: &Client, st: &State, sent: Option<&str>, raw: &[u8], from: &str, recipients: &[String]) -> Result<()> {
     Ok(block_on(quatrelle_jmap::send(&c.0, st, sent, raw, from, recipients))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use quatrelle_jmap::{Credential, Http};
+
+    use super::*;
+
+    #[test]
+    fn jmap_client_keeps_its_authorization_sealed() {
+        let kept = Blocking.keep(Zeroizing::new("Basic bWU6cHc=".to_string()));
+        assert_eq!(kept.header().as_str(), "Basic bWU6cHc=");
+        let held = Held(quatrelle_shield::Sealed::new(b"Bearer tok-1"));
+        assert_eq!(held.header().as_str(), "Bearer tok-1");
+        // Its `Debug` says a length at most.
+        let shown = format!("{:?}", held.0);
+        assert!(!shown.contains("tok-1") && !shown.contains("Bearer"), "{shown}");
+    }
 }

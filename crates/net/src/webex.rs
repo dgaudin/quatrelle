@@ -23,6 +23,8 @@ use serde_json::{Value, json};
 use crate::NetError;
 use crate::ews_pim::utc;
 use crate::http::{self, Request, Response, pct};
+use quatrelle_shield::Sealed;
+
 use crate::oauth::{self, Provider, Tokens};
 use crate::worker::Credentials;
 
@@ -73,9 +75,9 @@ pub struct Webex {
     client_id: String,
     creds: Arc<dyn Credentials>,
     /// The access token, and the keychain's refresh token it goes with.
-    access: Option<(Tokens, String)>,
+    access: Option<(Tokens, Sealed)>,
     /// A new refresh token the keychain refused, and the value there that it replaces.
-    unsaved: Option<(String, String)>,
+    unsaved: Option<(Sealed, Sealed)>,
 }
 
 impl Webex {
@@ -171,40 +173,45 @@ impl Webex {
     /// fresh one.
     fn bearer(&mut self) -> Result<Zeroizing<String>, WebexError> {
         let keyring = keyring();
-        let kept = self.creds.get_secret(&keyring, REFRESH_KEY).map(|k| k.to_string());
+        let kept = self.creds.get_secret(&keyring, REFRESH_KEY);
         // A token the keychain refused stands in for the value it replaces and no other: if
         // that has gone, the person signed out or in again, and that wins.
-        self.unsaved.take_if(|(_, replaces)| kept.as_ref() != Some(&*replaces));
+        self.unsaved.take_if(|(_, replaces)| !kept.as_ref().is_some_and(|k| is(replaces, k)));
         let kept = kept.ok_or(WebexError::SignIn)?;
         let secret = self.creds.get_secret(&keyring, SECRET_KEY).ok_or(WebexError::SignIn)?;
         if let Some((t, from)) = &self.access
-            && *from == kept
+            && is(from, &kept)
             && !t.expired()
         {
             return Ok(t.bearer());
         }
-        let refresh = self.unsaved.as_ref().map_or(&kept, |(new, _)| new).clone();
+        let refresh = self.unsaved.as_ref().map_or_else(|| kept.clone(), |(new, _)| oauth::unsealed(new));
         let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
         p.token_url.clone_from(&self.token_url);
         let t = oauth::refresh(&p, &refresh).map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
         // A refresh may hand out a new refresh token, which replaces the old one for good. If
         // the keychain refuses it, it waits here for the next refresh, which offers it again.
-        let newest = t.refresh.as_ref().map(|r| oauth::unsealed(r).to_string()).filter(|r| !r.is_empty()).unwrap_or(refresh);
+        let newest = t.refresh.as_ref().map(oauth::unsealed).filter(|r| !r.is_empty()).unwrap_or(refresh);
         self.unsaved = None;
         let mut from = kept;
-        if newest != from {
+        if *newest != *from {
             match self.creds.set_secret(&keyring, REFRESH_KEY, &newest) {
                 Ok(()) => from = newest,
                 Err(e) => {
                     log::warn!("the new Webex sign-in couldn't be saved in the keychain: {e}");
-                    self.unsaved = Some((newest, from.clone()));
+                    self.unsaved = Some((Sealed::new(newest.as_bytes()), Sealed::new(from.as_bytes())));
                 }
             }
         }
         let bearer = t.bearer();
-        self.access = Some((t, from));
+        self.access = Some((t, Sealed::new(from.as_bytes())));
         Ok(bearer)
     }
+}
+
+/// Whether a sealed token is this text.
+fn is(sealed: &Sealed, text: &str) -> bool {
+    sealed.open_str(|s| s == text).unwrap_or(false)
 }
 
 fn failed(e: NetError) -> WebexError {

@@ -605,3 +605,25 @@ fn gesture_capabilities_are_read() {
     let caps = signed_in(&server).capabilities().unwrap();
     assert!(!caps.reactions && !caps.edit_messages && !caps.delete_messages && !caps.chat_context);
 }
+
+#[test]
+fn nextcloud_sign_is_sealed() {
+    let app = Nextcloud::on("http://cloud.example.org").with_app_password("me", Secret::from("pw"));
+    assert_eq!(app.authorization().as_deref().map(String::as_str), Some("Basic bWU6cHc="));
+    let token = Nextcloud::on("http://cloud.example.org").with_token(Secret::from("tok-1"), "me", 0, Arc::default());
+    assert_eq!(token.authorization().as_deref().map(String::as_str), Some("Bearer tok-1"));
+    // What was sealed shows nowhere in a `Debug` of the sign-in or of a login flow.
+    let (Some(Sign::App { password, .. }), Some(Sign::Token { token: sealed, .. })) = (app.auth.as_ref(), token.auth.as_ref()) else {
+        panic!("the signs");
+    };
+    for shown in [format!("{password:?}"), format!("{sealed:?}")] {
+        assert!(!shown.contains("pw\"") && !shown.contains("tok-1"), "{shown}");
+    }
+    let flow = login_flow_of(
+        br#"{"login":"http://cloud.example.org/l","poll":{"endpoint":"http://cloud.example.org/p","token":"poll-secret-1"}}"#,
+        "http://cloud.example.org",
+    );
+    let flow = flow.unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(flow.poll_token.open_str(str::to_string).as_deref(), Some("poll-secret-1"));
+    assert!(!format!("{flow:?}").contains("poll-secret-1"));
+}

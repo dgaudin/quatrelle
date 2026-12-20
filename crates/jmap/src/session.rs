@@ -5,6 +5,7 @@
 //! session, RFC 8620 §2, and resolving its URLs).
 
 use quatrelle_model::addr::trust::{site, url_host};
+use zeroize::Zeroizing;
 
 use super::*;
 
@@ -13,7 +14,8 @@ use super::*;
 pub struct Request {
     pub method: String,
     pub url: String,
-    pub headers: Vec<(String, String)>,
+    /// Header values are wiped when the request is dropped (one carries the credentials).
+    pub headers: Vec<(String, Zeroizing<String>)>,
     pub body: Vec<u8>,
     /// Largest body accepted.
     pub max: usize,
@@ -34,7 +36,7 @@ impl Request {
         Request {
             method: "POST".into(),
             url: url.into(),
-            headers: vec![("Content-Type".into(), content_type.into())],
+            headers: vec![("Content-Type".into(), Zeroizing::new(content_type.into()))],
             body,
             max,
             trusted: Vec::new(),
@@ -49,7 +51,7 @@ impl Request {
     }
 
     pub fn header(mut self, name: &str, value: &str) -> Request {
-        self.headers.push((name.into(), value.into()));
+        self.headers.push((name.into(), Zeroizing::new(value.into())));
         self
     }
 }
@@ -69,6 +71,26 @@ pub struct Response {
 #[allow(async_fn_in_trait)]
 pub trait Http {
     async fn send(&self, req: Request) -> Result<Response>;
+
+    /// Keeps the `Authorization` header value for the session. The default holds it as it is, in
+    /// a buffer wiped when dropped (the browser); the desktop keeps it sealed, in clear only
+    /// while a request is built.
+    fn keep(&self, header: Zeroizing<String>) -> Box<dyn Credential> {
+        Box::new(header)
+    }
+}
+
+/// What a session sends as its `Authorization` header: the value in clear, for one request.
+pub trait Credential: Send + Sync {
+    /// The header value, in a copy that wipes itself when dropped. A credential that can't be
+    /// opened gives an empty one, which the server refuses (never a stale or partial one).
+    fn header(&self) -> Zeroizing<String>;
+}
+
+impl Credential for Zeroizing<String> {
+    fn header(&self) -> Zeroizing<String> {
+        Zeroizing::new(String::clone(self))
+    }
 }
 
 /// The session URL for what the user typed: a bare host or origin gets the well-known path
@@ -83,7 +105,7 @@ pub fn session_url(input: &str) -> String {
 /// A signed-in JMAP session.
 pub struct Client<H> {
     pub(super) http: H,
-    pub(super) auth: String,
+    pub(super) auth: Box<dyn Credential>,
     pub(super) api: String,
     pub(super) download: String,
     pub(super) upload: String,
@@ -144,7 +166,12 @@ impl<H: Http> Client<H> {
     /// `eventSourceUrl`) is the server's to give, so each must be on a trusted site too, or the
     /// connection fails with `Untrusted` before anything is sent there.
     pub async fn connect(http: H, url: &str, user: &str, secret: &str, bearer: bool, trusted: &[String]) -> Result<Client<H>> {
-        let auth = if bearer { format!("Bearer {secret}") } else { format!("Basic {}", base64(format!("{user}:{secret}").as_bytes())) };
+        let auth = Zeroizing::new(if bearer {
+            format!("Bearer {secret}")
+        } else {
+            let pair = Zeroizing::new(format!("{user}:{secret}"));
+            format!("Basic {}", Zeroizing::new(base64(pair.as_bytes())).as_str())
+        });
         let session = session_url(url);
         let mut trusted = trusted.to_vec();
         trusted.push(site_of(&Url::parse(&session)?)?);
@@ -193,20 +220,20 @@ impl<H: Http> Client<H> {
             quota: caps.get(QUOTA).is_some(),
             vacation: caps.get(VACATION).is_some(),
             max_get: usize::try_from(max_get).unwrap_or(500).clamp(1, 1000),
-            auth,
+            auth: http.keep(auth),
             trusted,
             http,
         })
     }
 
     /// The `Authorization` header value every request carries.
-    pub fn authorization(&self) -> &str {
-        &self.auth
+    pub fn authorization(&self) -> Zeroizing<String> {
+        self.auth.header()
     }
 
     /// Carry a new OAuth access token from now on (the old one ran out).
     pub fn set_bearer(&mut self, token: &str) {
-        self.auth = format!("Bearer {token}");
+        self.auth = self.http.keep(Zeroizing::new(format!("Bearer {token}")));
     }
 
     /// The push address (RFC 8620 §7.3) for every type of change, when the server pushes.

@@ -26,6 +26,7 @@ mod tests;
 use quatrelle_model::AccountConfig;
 use quatrelle_model::addr::trust::{Trust, site, url_host};
 use quatrelle_model::pim::Pim;
+use quatrelle_shield::{Sealed, Zeroizing};
 
 use crate::http::{self, Request, Response, Url};
 use crate::{NetError, Result};
@@ -71,7 +72,8 @@ impl Kind {
 
 /// A signed-in DAV session.
 pub struct Dav {
-    auth: String,
+    /// The `Authorization` header value, sealed.
+    auth: Sealed,
     /// The sites a request may go to at all.
     trust: Trust,
     /// The sites the password may answer: `trust`'s, less the address's own domain when no
@@ -101,14 +103,21 @@ pub fn password_trust_of(acc: &AccountConfig, pim: &Pim) -> Trust {
 impl Dav {
     /// A session whose password may answer any site of `trust`.
     pub fn new(user: &str, password: &str, trust: Trust) -> Dav {
-        let auth = format!("Basic {}", crate::imap::base64(format!("{user}:{password}").as_bytes()));
-        Dav { auth, password: trust.clone(), trust, signed_in: std::sync::Mutex::default() }
+        let pair = Zeroizing::new(format!("{user}:{password}"));
+        let auth = Zeroizing::new(format!("Basic {}", Zeroizing::new(crate::imap::base64(pair.as_bytes())).as_str()));
+        Dav { auth: Sealed::new(auth.as_bytes()), password: trust.clone(), trust, signed_in: std::sync::Mutex::default() }
     }
 
     /// An account's session: requests go to the sites it trusts ([`trust_of`]), the password
     /// to those of [`password_trust_of`].
     pub fn for_account(user: &str, password: &str, acc: &AccountConfig, pim: &Pim) -> Dav {
         Dav { password: password_trust_of(acc, pim), ..Dav::new(user, password, trust_of(acc, pim)) }
+    }
+
+    /// The `Authorization` header value, in a copy that wipes itself. A secret that can't be
+    /// opened gives an empty value, which the server refuses.
+    fn authorization(&self) -> Zeroizing<String> {
+        Zeroizing::new(self.auth.open_str(|s| s.to_string()).unwrap_or_default())
     }
 
     /// Send a request to `here`, without the password unless this server asked for it before.
@@ -119,7 +128,7 @@ impl Dav {
         let origin = here.origin();
         let known = self.signed_in.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&origin);
         if known {
-            return http::send(&req.header("Authorization", &self.auth));
+            return http::send(&req.header("Authorization", &self.authorization()));
         }
         let resp = http::send(&req)?;
         if resp.status != 401 || !offers_basic(&resp) {
@@ -131,7 +140,7 @@ impl Dav {
         if !self.password.allows(&host) {
             return Err(NetError::Untrusted { site: site(&host) });
         }
-        let resp = http::send(&req.header("Authorization", &self.auth))?;
+        let resp = http::send(&req.header("Authorization", &self.authorization()))?;
         if resp.status != 401 {
             let mut known = self.signed_in.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             // A session talks to a handful of servers; a cap all the same.

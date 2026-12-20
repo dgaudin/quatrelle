@@ -26,8 +26,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use quatrelle_model::Event;
-use quatrelle_model::job::Secret;
 use quatrelle_model::pim::teams::{self, ChatMessage, Job, Status, TeamsMeetingError, TeamsSettings};
+use quatrelle_shield::{Sealed, Zeroizing};
 use quatrelle_store::Store;
 use sha2::{Digest, Sha256};
 
@@ -211,11 +211,11 @@ fn spawn(w: Worker) -> std::io::Result<Handle> {
 /// The sign-in going when "Allow Teams meetings" (or the permission to leave a chat) signs in
 /// anew, kept until that sign-in ends: its
 /// page closed or refused, the chats go on from it as before, without another sign-in. The
-/// refresh token is the one the worker held, the only one without a keychain; a [`Secret`], it
+/// refresh token is the one the worker held, the only one without a keychain; a [`Sealed`], it
 /// never shows in a log or an event.
 pub(super) struct Resume {
     pub(super) settings: TeamsSettings,
-    pub(super) refresh: Option<Secret>,
+    pub(super) refresh: Option<Sealed>,
 }
 
 /// What the worker's thread owns. The synchronisation, the history, the pictures and the search
@@ -241,7 +241,7 @@ pub(crate) struct Worker {
     pub(crate) held: Option<Instant>,
     /// The refresh token, for the renewals: the keychain's, or the session's only when there's
     /// no keychain (`no_keychain`).
-    refresh: Option<Secret>,
+    refresh: Option<Sealed>,
     no_keychain: bool,
     /// When the access token was last renewed.
     renewed: Option<Instant>,

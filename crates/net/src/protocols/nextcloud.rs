@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use quatrelle_model::job::Secret;
 use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH, attachments_folder_or_default, same_origin, valid_nextcloud_base};
+use quatrelle_shield::{Sealed, Zeroizing};
 use serde_json::Value;
 
 use crate::NetError;
@@ -78,10 +79,10 @@ pub struct Nextcloud {
 /// How a client signs in.
 enum Sign {
     /// The login and app password (Basic).
-    App { login: String, password: Secret },
+    App { login: String, password: Sealed },
     /// The account's own access token (Bearer). `expires_at` is when it stops being good (Unix
     /// seconds); `refused` is raised when the server turns it down before that.
-    Token { token: Secret, expires_at: i64, refused: Arc<AtomicBool> },
+    Token { token: Sealed, expires_at: i64, refused: Arc<AtomicBool> },
 }
 
 /// What an OCS call got: a status the caller reads (2xx, 304, 412), the body, the headers.
@@ -106,7 +107,7 @@ pub struct LoginFlow {
     /// The page to open in the browser, of the server's own origin.
     pub login: String,
     poll_endpoint: String,
-    poll_token: Secret,
+    poll_token: Sealed,
 }
 
 impl fmt::Debug for LoginFlow {
@@ -134,14 +135,14 @@ impl Nextcloud {
 
     /// This client, signed in with `login` and an app password.
     pub fn with_app_password(self, login: &str, password: Secret) -> Nextcloud {
-        Nextcloud { auth: Some(Sign::App { login: login.into(), password }), ..self }
+        Nextcloud { auth: Some(Sign::App { login: login.into(), password: Sealed::new(password.0.as_bytes()) }), ..self }
     }
 
     /// This client, signed in with the account's access `token` (Bearer), `user` being the user's
     /// id on the server. A 401 before `expires_at` (Unix seconds) raises `refused`: the token was
     /// turned down. After it, the token had just expired, and nothing is raised.
     pub fn with_token(self, token: Secret, user: &str, expires_at: i64, refused: Arc<AtomicBool>) -> Nextcloud {
-        Nextcloud { auth: Some(Sign::Token { token, expires_at, refused }), user_id: Some(user.into()), ..self }
+        Nextcloud { auth: Some(Sign::Token { token: Sealed::new(token.0.as_bytes()), expires_at, refused }), user_id: Some(user.into()), ..self }
     }
 
     /// Whether this client is signed in (with an app password or a token).
@@ -150,10 +151,12 @@ impl Nextcloud {
     }
 
     /// The `Authorization` of this client's sign-in, if it has one.
-    fn authorization(&self) -> Option<String> {
+    /// In a copy that wipes itself; a secret that can't be opened gives none (the call fails
+    /// signed out, never with an empty password).
+    fn authorization(&self) -> Option<Zeroizing<String>> {
         match self.auth.as_ref()? {
-            Sign::App { login, password } => Some(basic(login, password)),
-            Sign::Token { token, .. } => Some(format!("Bearer {}", token.0.as_str())),
+            Sign::App { login, password } => password.open_str(|p| basic(login, p)),
+            Sign::Token { token, .. } => token.open_str(|t| Zeroizing::new(format!("Bearer {t}"))),
         }
     }
 
@@ -275,7 +278,7 @@ impl Nextcloud {
         if !same_origin(&flow.poll_endpoint, &self.base) {
             return Err(elsewhere());
         }
-        let body = form(&[("token", &flow.poll_token.0)]);
+        let body = flow.poll_token.open_str(|t| form(&[("token", t)])).ok_or(NextcloudError::SignIn)?;
         let req = Request::post(&flow.poll_endpoint, "application/x-www-form-urlencoded", body, MAX_FLOW);
         let r = self.send(&req, POLL)?;
         if r.status == 404 {
@@ -330,7 +333,10 @@ impl Nextcloud {
     /// Revoke the app password this client signs in with.
     pub fn revoke(&self) -> Result<(), NextcloudError> {
         match self.auth.as_ref().ok_or(NextcloudError::SignIn)? {
-            Sign::App { login, password } => self.revoke_app_password(login, password),
+            Sign::App { login, password } => {
+                let password = password.open_str(|p| Secret::from(p)).ok_or(NextcloudError::SignIn)?;
+                self.revoke_app_password(login, &password)
+            }
             // The token is the account's, not an app password of this server's: nothing to revoke.
             Sign::Token { .. } => Ok(()),
         }
@@ -361,7 +367,7 @@ impl Nextcloud {
             req.body = body.to_string().into_bytes();
         }
         match auth {
-            Some((login, password)) => req.header("Authorization", &basic(login, password)),
+            Some((login, password)) => req.header("Authorization", &basic(login, password.0.as_str())),
             None => req,
         }
     }
@@ -526,8 +532,9 @@ impl Nextcloud {
 }
 
 /// `Authorization` in Basic for a login and its password.
-fn basic(login: &str, password: &Secret) -> String {
-    format!("Basic {}", crate::imap::base64(format!("{login}:{}", password.0.as_str()).as_bytes()))
+fn basic(login: &str, password: &str) -> Zeroizing<String> {
+    let pair = Zeroizing::new(format!("{login}:{password}"));
+    Zeroizing::new(format!("Basic {}", Zeroizing::new(crate::imap::base64(pair.as_bytes())).as_str()))
 }
 
 /// A call that got no answer: the connection failed or was cut (a sign-in waiting on the browser
@@ -586,7 +593,7 @@ pub fn login_flow_of(body: &[u8], base: &str) -> Result<LoginFlow, NextcloudErro
     if !usable_secret(poll_token) {
         return Err(NextcloudError::Failed("Nextcloud's sign-in answer has no usable token".into()));
     }
-    Ok(LoginFlow { login: login.into(), poll_endpoint: poll_endpoint.into(), poll_token: Secret::from(poll_token) })
+    Ok(LoginFlow { login: login.into(), poll_endpoint: poll_endpoint.into(), poll_token: Sealed::new(poll_token.as_bytes()) })
 }
 
 /// A Login Flow's end, read as hostile JSON: the server signed in to must be of `base`'s origin;

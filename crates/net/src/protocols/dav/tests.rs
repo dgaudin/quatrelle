@@ -473,3 +473,11 @@ fn past_the_depth_cap_a_response_keeps_its_properties() {
     assert_eq!(items[0].props.get("displayname").map(String::as_str), Some("Kept"));
     assert!(items[0].hrefs.is_empty(), "nothing past the cap is read: {:?}", items[0].hrefs);
 }
+
+#[test]
+fn dav_keeps_its_authorization_sealed() {
+    let dav = Dav::new("me", "pw", trusting(&["h.example"]));
+    assert_eq!(dav.authorization().as_str(), "Basic bWU6cHc=");
+    let shown = format!("{:?}", dav.auth);
+    assert!(!shown.contains("bWU6") && !shown.contains("Basic"), "{shown}");
+}

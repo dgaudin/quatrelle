@@ -689,3 +689,15 @@ fn check_hour_stops_at_once_when_the_token_cant_be_renewed() {
     assert_eq!(hits(&server, "chats"), 3, "the check's list, the refused one, its one retry");
     assert_eq!(teams_of(&server).message_reads.len(), 4, "the check's four reads only");
 }
+
+#[test]
+fn teams_client_token_is_sealed() {
+    let server = serve_teams(teams_with(Vec::new()));
+    let (c, _) = TeamsClient::connect(&server.base, TOKEN).unwrap();
+    assert_eq!(c.bearer().as_str(), format!("Bearer {TOKEN}"));
+    // A renewed token replaces it, sealed as well; neither shows in what the sealed value says of itself.
+    c.set_token("renewed-token");
+    assert_eq!(c.bearer().as_str(), "Bearer renewed-token");
+    let sealed = quatrelle_shield::Sealed::new(c.bearer().as_bytes());
+    assert!(!format!("{sealed:?}").contains("renewed-token"));
+}

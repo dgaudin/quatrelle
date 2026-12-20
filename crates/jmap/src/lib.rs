@@ -46,7 +46,7 @@ mod syncing;
 pub use replace::{NOT_NOTED, Replacement, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, set_subject, subject_try};
 pub use search::*;
 use session::*;
-pub use session::{Client, Http, Request, Response, session_url};
+pub use session::{Client, Credential, Http, Request, Response, session_url};
 use state::*;
 pub use state::*;
 pub use syncing::{download_ahead, fetch_body, find_on_server, still_in, sync_folder};
@@ -128,7 +128,7 @@ impl<H: Http> Client<H> {
         let body = json!({ "using": using, "methodCalls": method_calls });
         let bytes = serde_json::to_vec(&body).map_err(|e| Error::Protocol(e.to_string()))?;
         let mut req = Request::post(&self.api, "application/json", bytes, MAX_JSON)
-            .header("Authorization", &self.auth)
+            .header("Authorization", &self.authorization())
             .header("Accept", "application/json")
             .trusting(self.trusted.clone());
         req.once = once;
@@ -167,7 +167,7 @@ impl<H: Http> Client<H> {
 
     pub async fn download(&self, blob: &str) -> Result<Vec<u8>> {
         let url = expand(&self.download, &[("accountId", &self.account), ("blobId", blob), ("type", "message/rfc822"), ("name", "message.eml")]);
-        let resp = self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.auth).trusting(self.trusted.clone())).await?;
+        let resp = self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.authorization()).trusting(self.trusted.clone())).await?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -176,7 +176,11 @@ impl<H: Http> Client<H> {
         let url = expand(&self.upload, &[("accountId", &self.account)]);
         let resp = self
             .http
-            .send(Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20).header("Authorization", &self.auth).trusting(self.trusted.clone()))
+            .send(
+                Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20)
+                    .header("Authorization", &self.authorization())
+                    .trusting(self.trusted.clone()),
+            )
             .await?;
         check(&resp)?;
         let v = json_body(&resp)?;
