@@ -3,10 +3,10 @@
 //! Nextcloud's other way of signing in, for when the browser's can't be used: a user name and a
 //! password typed in a window of their own, sent once to the engine, then forgotten.
 //!
-//! What is protected here: the password. It is typed in a masked box, its `Debug` says nothing of
-//! it, and it is kept nowhere once it's sent or the window is put away: not in the form, not in the
-//! box's undo history (cleared each frame), only in `nextcloud.signInPassword`'s params, which take
-//! it to the account's own server.
+//! What is protected here: the password. It is typed in a secret's box, its `Debug` says nothing
+//! of it, and it is kept nowhere once it's sent or the window is put away: not in the form, not in
+//! the box's undo history (a secret's box keeps none), only in `nextcloud.signInPassword`'s params,
+//! which take it to the account's own server.
 
 use quatrelle_engine::model::Secret;
 
@@ -39,16 +39,10 @@ fn password_id() -> egui::Id {
     egui::Id::unique("nextcloud-password")
 }
 
-/// Its undo history holds what was typed: emptied after each frame, and the whole state dropped
-/// once the window goes.
-fn forget_typing(ui: &Ui, all: bool) {
-    let id = password_id();
-    if all {
-        ui.data_mut(|d| d.remove::<egui::text_edit::TextEditState>(id));
-    } else if let Some(mut st) = egui::TextEdit::load_state(ui.ctx(), id) {
-        st.clear_undoer();
-        egui::TextEdit::store_state(ui.ctx(), id, st);
-    }
+/// The box's whole state dropped once the window goes (its undo history is kept empty by
+/// [`crate::look::secret_box`] meanwhile).
+fn forget_typing(ui: &Ui) {
+    ui.data_mut(|d| d.remove::<egui::text_edit::TextEditState>(password_id()));
 }
 
 /// The window: its user name and password, Sign in once both are typed. `false` once it's done
@@ -67,8 +61,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut NextcloudSignIn, t: &Tokens, acts: &mut 
     }
     ui.add_space(4.0);
     ui.label(RichText::new(tl!("Password")).color(t.text));
-    ui.add(egui::TextEdit::singleline(&mut *f.password.0).id(password_id()).password(true).desired_width(f32::INFINITY));
-    forget_typing(ui, false);
+    crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *f.password.0).id(password_id()).desired_width(f32::INFINITY), None);
     ui.add_space(6.0);
     let warning = tl!(
         "This skips your organization's sign-in page and its second step: use Sign in when you can, and an app password from Nextcloud's security settings rather than your own."
@@ -82,7 +75,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut NextcloudSignIn, t: &Tokens, acts: &mut 
     if ok || cancel {
         f.password.0.clear();
         f.login.clear();
-        forget_typing(ui, true);
+        forget_typing(ui);
         return false;
     }
     true

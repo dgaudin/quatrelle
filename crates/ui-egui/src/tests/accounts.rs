@@ -488,3 +488,76 @@ fn an_account_added_says_so_and_opens_its_inbox() {
     assert_eq!(&a.session.view, &quatrelle_engine::View::Folder { account: id, folder: "INBOX".into() }, "its Inbox opens");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Every box a password, a passphrase, a PIN or a key is typed in keeps nothing of it in its undo
+/// history once drawn: the account's (Add, Sign in again, its outgoing server's), a certificate's,
+/// a smart card's, OpenPGP's, Nextcloud's, and on the File page the assistant's key and Webex's
+/// client secret.
+#[test]
+fn no_secrets_box_keeps_what_was_typed_in_its_history() {
+    use crate::look::secret_box::tests::{TYPED, held};
+    use quatrelle_engine::model::Secret;
+    let (mut a, dir) = app("secret-boxes");
+    let account = sample::SAMPLE_ACCOUNT.to_string();
+    let typed = || Secret::from(TYPED);
+    let mut add = Dialog::add_account_with("zoe@example.org", true);
+    if let Dialog::AddAccount(f) = &mut add {
+        f.password = typed();
+        f.smtp_sign_in.own = true;
+        f.smtp_sign_in.password = typed();
+    }
+    let config = a.session.account(&account).map(|x| x.config.clone()).expect("the sample account");
+    let mut nextcloud = Dialog::nextcloud_password(&config);
+    if let Dialog::NextcloudPassword(f) = &mut nextcloud {
+        f.password = typed();
+    }
+    // What a frame's boxes keep: how many there are, and whether any history holds the secret.
+    let kept = |ctx: &egui::Context| -> (usize, bool) {
+        let states: Vec<egui::text_edit::TextEditState> = ctx.data(|d| d.iter_temp_by_type().cloned().collect());
+        let holds = states.iter().any(|st| {
+            let (texts, in_flux) = held(st.undoer());
+            in_flux || texts.iter().any(|t| t.contains(TYPED))
+        });
+        (states.len(), holds)
+    };
+    let windows = vec![
+        ("Sign in again", Dialog::Password { account: account.clone(), email: config.email.clone(), password: typed() }),
+        ("Add an account", add),
+        ("Import certificate", Dialog::Certificate { account: account.clone(), path: "/home/me/me.p12".into(), data: None, password: typed() }),
+        ("Use a smart card", Dialog::SmartCard { account: account.clone(), module: "opensc-pkcs11".into(), pin: typed() }),
+        ("Import an OpenPGP key", Dialog::PgpKey { account: account.clone(), path: "/home/me/key.asc".into(), passphrase: typed() }),
+        (
+            "Back up an OpenPGP key",
+            Dialog::PgpBackup {
+                account: account.clone(),
+                fingerprint: "AB12CD34".into(),
+                path: "/home/me/backup.asc".into(),
+                passphrase: typed(),
+                again: typed(),
+            },
+        ),
+        ("Sign in to Nextcloud", nextcloud),
+    ];
+    for (name, d) in windows {
+        let ctx = egui::Context::default();
+        a.ui.dialog = Some(d);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        assert!(a.ui.dialog.is_some(), "{name}: still open");
+        let (boxes, holds) = kept(&ctx);
+        assert!(boxes > 0 && !holds, "{name}: {boxes} boxes, one keeps the secret in its history: {holds}");
+    }
+    a.ui.dialog = None;
+    for (section, field) in [("assistant", egui::Id::unique(("options-llm", "key"))), ("calendar", egui::Id::unique(("options-webex", "secret")))] {
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| d.insert_temp(field, TYPED.to_string()));
+        super::open_at(&mut a, crate::backstage::Page::Options, section);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let (boxes, holds) = kept(&ctx);
+        assert!(boxes > 0 && !holds, "Options › {section}: {boxes} boxes, one keeps the secret in its history: {holds}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

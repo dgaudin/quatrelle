@@ -12,7 +12,8 @@ use super::*;
 fn field(ui: &mut Ui, acts: &mut Vec<Action>, field: &'static str, current: &str, hint: &str, secret: bool) {
     let id = egui::Id::unique(("options-webex", field));
     let mut text: String = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| current.to_string());
-    let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).password(secret).desired_width(320.0));
+    let edit = egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(320.0);
+    let r = if secret { crate::look::secret_box::add(ui, edit, None) } else { ui.add(edit) };
     if r.lost_focus() && text.trim() != current && !(secret && text.trim().is_empty()) {
         acts.push(Action::Run("webex.settings", json!({ field: text.trim() })));
         if secret {

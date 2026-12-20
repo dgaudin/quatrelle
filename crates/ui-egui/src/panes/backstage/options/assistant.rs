@@ -34,7 +34,8 @@ pub(super) fn assistant(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Act
                     let id = egui::Id::unique(("options-llm", field));
                     let current = if field == "url" { s.prefs.llm_url.clone() } else { String::new() };
                     let mut text: String = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| current.clone());
-                    let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).password(field == "key").desired_width(320.0));
+                    let edit = egui::TextEdit::singleline(&mut text).hint_text(hint).desired_width(320.0);
+                    let r = if field == "key" { crate::look::secret_box::add(ui, edit, None) } else { ui.add(edit) };
                     if r.lost_focus() && text.trim() != current {
                         let mut p = json!({"url": s.prefs.llm_url, "model": s.prefs.llm_model});
                         p[field] = json!(text.trim());

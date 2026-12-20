@@ -314,7 +314,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             };
             ui.add(egui::Label::new(RichText::new(ask).color(t.dim)).wrap());
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut *password.0).password(true).desired_width(f32::INFINITY));
+            let r = crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *password.0).desired_width(f32::INFINITY), None);
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
@@ -421,7 +421,7 @@ fn smart_card(
     ui.add(egui::TextEdit::singleline(module).hint_text("opensc-pkcs11").desired_width(f32::INFINITY));
     ui.add_space(8.0);
     ui.label(RichText::new(tl!("The card's PIN")).color(t.dim));
-    let r = ui.add(egui::TextEdit::singleline(&mut *pin.0).password(true).desired_width(f32::INFINITY));
+    let r = crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *pin.0).desired_width(f32::INFINITY), None);
     ui.add_space(8.0);
     let search = s.card_search();
     ui.horizontal(|ui| {

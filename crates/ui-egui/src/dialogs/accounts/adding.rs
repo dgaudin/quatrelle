@@ -100,7 +100,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
         if !browser_only {
             ui.label(tl!("Password"));
-            ui.add(egui::TextEdit::singleline(&mut *f.password.0).password(true).min_size(vec2(300.0, 26.0)).desired_width(300.0));
+            crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *f.password.0).min_size(vec2(300.0, 26.0)).desired_width(300.0), None);
             ui.end_row();
         }
     });

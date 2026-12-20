@@ -110,7 +110,7 @@ impl SmtpSignIn {
                 ui.add_space(22.0);
                 ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut self.username).hint_text(tl!("Its user name")));
                 let hint = if self.kept { tl!("Password (unchanged when empty)") } else { tl!("Its password") };
-                ui.add_sized([half, 26.0], egui::TextEdit::singleline(&mut *self.password.0).password(true).hint_text(hint));
+                crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *self.password.0).hint_text(hint), Some(egui::vec2(half, 26.0)));
             });
         }
     }

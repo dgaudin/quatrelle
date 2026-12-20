@@ -15,7 +15,7 @@ fn file_name(path: &str) -> String {
 /// A passphrase field (`focus`: it takes the keyboard when nothing has it). Enter in it presses
 /// the dialog's default button ([`enter`]).
 fn passphrase_field(ui: &mut Ui, text: &mut quatrelle_engine::model::Secret, focus: bool) {
-    let r = ui.add(egui::TextEdit::singleline(&mut *text.0).password(true).desired_width(f32::INFINITY));
+    let r = crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *text.0).desired_width(f32::INFINITY), None);
     if focus && ui.memory(|m| m.focused().is_none()) {
         r.request_focus();
     }

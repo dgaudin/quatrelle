@@ -41,7 +41,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             title(ui, t, "Sign in again");
             ui.label(RichText::new(tf!("Enter the password for {email}.", email = email)).color(t.dim));
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut *password.0).password(true).desired_width(f32::INFINITY));
+            let r = crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *password.0).desired_width(f32::INFINITY), None);
             // The one thing to type: ready for it.
             if ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
