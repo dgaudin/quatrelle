@@ -232,6 +232,17 @@ impl Session {
 /// The time proposed: `start` to `end`, or for the meeting's length when there's no `end`. A time
 /// out of what a calendar holds, an end before the start, or the meeting's own time, refused.
 fn proposed_time(start: i64, end: Option<i64>, meeting: &CalEvent) -> Result<Proposed, CmdError> {
+    let proposed = time_asked(start, end, meeting)?;
+    if proposed.start == meeting.start && proposed.end == meeting.end {
+        return Err(CmdError::Params("propose a time other than the meeting's".into()));
+    }
+    Ok(proposed)
+}
+
+/// A time asked for `meeting`: `start` to `end`, or for the meeting's length when there's no
+/// `end`. A time out of what a calendar holds, or an end before the start, refused; the meeting's
+/// own time is one (a guest's proposal taken already).
+pub(super) fn time_asked(start: i64, end: Option<i64>, meeting: &CalEvent) -> Result<Proposed, CmdError> {
     let in_range = |t: i64| (-MAX_SECONDS..MAX_SECONDS).contains(&t);
     if !in_range(start) {
         return Err(CmdError::Params(format!("`start`: {start} is no time a calendar has")));
@@ -246,9 +257,6 @@ fn proposed_time(start: i64, end: Option<i64>, meeting: &CalEvent) -> Result<Pro
             start.checked_add(length).filter(|t| in_range(*t)).ok_or_else(|| CmdError::Params("the new time ends past what a calendar has".into()))?
         }
     };
-    if start == meeting.start && end == meeting.end {
-        return Err(CmdError::Params("propose a time other than the meeting's".into()));
-    }
     Ok(Proposed { start, end })
 }
 

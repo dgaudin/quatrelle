@@ -4001,3 +4001,5 @@ tick	Read	Gelesen
 	Forward the series…	Die Serie weiterleiten…
 	They are sent the organizer's invitation, and answer to the organizer.	Sie erhalten die Einladung des Organisators und antworten dem Organisator.
 	Propose new time	Neue Zeit vorschlagen
+	Accept proposal	Vorschlag annehmen
+	Proposal accepted: the meeting is at {when} now.	Vorschlag angenommen: Die Besprechung ist jetzt am {when}.

@@ -4006,3 +4006,5 @@ tick	Read	Прочитано
 	Forward the series…	Переслать всю серию…
 	They are sent the organizer's invitation, and answer to the organizer.	Они получат приглашение организатора и ответят организатору.
 	Propose new time	Предложить другое время
+	Accept proposal	Принять предложение
+	Proposal accepted: the meeting is at {when} now.	Предложение принято: встреча теперь {when}.

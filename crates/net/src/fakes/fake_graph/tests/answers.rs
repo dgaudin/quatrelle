@@ -234,3 +234,64 @@ fn graph_refusing_proposals_is_said_once() {
     let given: Vec<(&str, &Value)> = d.answered.iter().map(|(a, _, b)| (a.as_str(), b)).collect();
     assert_eq!(given, [("tentativelyAccept", &json!({"sendResponse": true}))], "without the time");
 }
+
+/// A guest's proposal of a new time for the user's meeting, as Microsoft 365 gives it: the
+/// message's MIME source carries the `COUNTER`, read as any message is; taken, the meeting moved
+/// here goes to the server as a change of its event, which Microsoft 365 sends the guests itself,
+/// nothing mailed from here (the engine's half: `tests/invites/proposals.rs`).
+#[test]
+fn a_proposal_is_read_from_its_message_and_taken_by_the_api() {
+    use quatrelle_model::EmailAddress;
+    use quatrelle_model::ical::{Attendee, CalEvent};
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    let own = json!({"isOrganizer": true, "responseStatus": {"response": "organizer"},
+        "organizer": {"emailAddress": {"name": "Me", "address": ME}},
+        "attendees": [{"type": "required", "status": {"response": "accepted"}, "emailAddress": {"name": "Zoe", "address": "zoe@contoso.example"}}]});
+    d.events.push(meeting("EV-own", "Review", FIRST, own));
+    let (start, end) = (FIRST + 3600, FIRST + 5400);
+    let counter = CalEvent {
+        uid: "uid-EV-own".into(),
+        summary: "Review".into(),
+        start,
+        end,
+        organizer: Some(Attendee { email: ME.into(), name: "Me".into(), ..Default::default() }),
+        attendees: vec![Attendee { email: "zoe@contoso.example".into(), name: "Zoe".into(), partstat: "TENTATIVE".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    let draft = quatrelle_mime::Draft {
+        to: vec![EmailAddress::new("Me", ME)],
+        subject: "New time proposed: Review".into(),
+        body: "Zoe proposes a new time for Review.".into(),
+        calendar: Some(quatrelle_mime::OutCalendar {
+            method: "COUNTER".into(),
+            data: quatrelle_model::ical::write(&[counter], Some("COUNTER"), FIRST),
+        }),
+        ..Default::default()
+    };
+    let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Zoe", "zoe@contoso.example"), FIRST - 86_400, "<counter-1@x>").unwrap();
+    let id = d.deliver(&inbox, &raw, false, "2026-11-01T09:00:00Z");
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let got = c.download(&id, None).unwrap();
+    let parsed = quatrelle_mime::parse(&got).expect("a message");
+    assert_eq!(parsed.from.email, "zoe@contoso.example");
+    let part = parsed.attachments.iter().find(|a| a.mime.to_ascii_lowercase().starts_with("text/calendar")).expect("its calendar");
+    let read = quatrelle_model::ical::parse(&quatrelle_mime::attachment_text(&got, part.index).unwrap_or_default(), 0);
+    assert_eq!(read.method.as_deref(), Some("COUNTER"));
+    assert_eq!(read.events.iter().map(|e| (e.uid.as_str(), e.start, e.end)).collect::<Vec<_>>(), [("uid-EV-own", start, end)]);
+    // Taken: moved here, the guests to be told.
+    let first = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let mut moved = first.events.iter().find(|e| e.href == "EV-own").expect("the user's meeting").clone();
+    (moved.event.start, moved.event.end) = (start, end);
+    moved.dirty = true;
+    moved.notify = true;
+    let sync = crate::graph_pim::sync(&c, &Pim { events: vec![moved], ..Default::default() }, FIRST - 86_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    let patch = d.event_patches.iter().find(|(e, _)| e == "EV-own").map(|(_, body)| body.clone()).expect("its event changed");
+    let at = quatrelle_model::dates::utc_date_time(start);
+    assert!(patch["start"]["dateTime"].as_str().is_some_and(|t| t.starts_with(&at)), "{patch}");
+    assert!(d.sent.is_empty(), "nothing mailed from here");
+}

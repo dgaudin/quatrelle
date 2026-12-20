@@ -348,6 +348,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"start": unix seconds|string, "end"?: unix seconds|string (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "answer"?: "tentative"|"declined" (default tentative)}"#)
         .asks(),
+        // A guest's proposal of a new time for the user's meeting, taken: the meeting moves and its
+        // guests hear of it. Every refusal comes before anything changes or is sent.
+        CommandSpec::new("invite.acceptProposal", "Accept proposal", "Reading pane › Invitation", |s, _| s.accept_proposal())
+            .params("(a guest's proposal of a new time, in the open message)")
+            .when(has_reading).asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))

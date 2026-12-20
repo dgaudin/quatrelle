@@ -4005,3 +4005,5 @@ tick	Read	Lu
 	Forward the series…	Transférer la série…
 	They are sent the organizer's invitation, and answer to the organizer.	Ils reçoivent l’invitation de l’organisateur et répondent à l’organisateur.
 	Propose new time	Proposer un nouvel horaire
+	Accept proposal	Accepter la proposition
+	Proposal accepted: the meeting is at {when} now.	Proposition acceptée : la réunion a lieu maintenant le {when}.

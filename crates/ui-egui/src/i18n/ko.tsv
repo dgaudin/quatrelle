@@ -4004,3 +4004,5 @@ tick	Read	읽음
 	Forward the series…	반복 모임 전체 전달…
 	They are sent the organizer's invitation, and answer to the organizer.	받는 사람은 주최자의 초대장을 받고, 응답은 주최자에게 갑니다.
 	Propose new time	새 시간 제안
+	Accept proposal	제안 수락
+	Proposal accepted: the meeting is at {when} now.	제안을 수락했습니다: 이제 모임은 {when}입니다.

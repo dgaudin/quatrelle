@@ -25,11 +25,12 @@ mod finding;
 mod forward;
 mod notices;
 mod occurrences;
+mod proposals;
 mod settling;
 mod tidy;
 mod words;
 
-pub use card::{Invite, InviteProblem};
+pub use card::{Invite, InviteProblem, Proposal};
 pub use counter::proposals_allowed;
 pub use forward::MAX_FORWARD;
 pub(crate) use forward::forward_list;
@@ -225,15 +226,14 @@ impl Session {
         let r = self.reading.as_ref().filter(|r| !r.text_first)?;
         let (cal, sender) = self.message_invitation(&r.key)?;
         let method = cal.method.clone().unwrap_or_else(|| "PUBLISH".into());
-        if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL") {
+        if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL" | "COUNTER" | "DECLINECOUNTER") {
             return None;
         }
         let event = answers::answered_part(&cal)?.clone();
         let mine = self.my_addresses();
         // An answer or a cancellation finds an appointment kept by its start too.
         let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(Some(&r.key.account), &event.uid, named_start(&event)) };
-        // The copy in the account the invitation came to: another of the user's may have its own
-        // (the organizer's, issue #469).
+        // The copy in the account the invitation came to: another of the user's may have its own (the organizer's, #469).
         let parts = kept.and_then(|k| self.stored_parts_in(Some(&r.key.account), &k).map(|(_, p)| p)).unwrap_or_default();
         let kept =
             parts.iter().find(|e| e.event.recurrence_id == event.recurrence_id).or_else(|| parts.iter().find(|e| e.event.recurrence_id.is_none()));
@@ -253,7 +253,7 @@ impl Session {
         let problem = self.invite_problem(&cal, &sender, &r.key.account);
         let (in_calendar, recorded) =
             if method == "REPLY" { self.answer_in_calendar(&r.key.account, &parts, &event, replier.as_ref()) } else { (!parts.is_empty(), false) };
-        Some(Invite { method, event, answer, in_calendar, replier, recorded, problem })
+        Some(self.with_proposal(Invite { method, event, answer, in_calendar, replier, recorded, problem, proposal: None }, &r.key.account, &sender))
     }
 
     /// Answer the invitation in the open message: the event goes into the calendar (or out of

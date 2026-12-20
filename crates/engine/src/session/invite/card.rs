@@ -2,28 +2,48 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 
-//! The invitation in the open message (or the answer to one, or its cancellation) as the reading
-//! pane's card shows it, and why one can't be taken into the calendar.
+//! The invitation in the open message (or the answer to one, its cancellation, a guest's proposal
+//! of a new time or the organizer's refusal of one) as the reading pane's card shows it, and why
+//! one can't be taken into the calendar.
 
 use super::*;
 
 /// An invitation (or an answer to one, or a cancellation) in the open message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invite {
-    /// `REQUEST`, `REPLY` or `CANCEL`.
+    /// `REQUEST`, `REPLY`, `CANCEL`, `COUNTER` (a guest proposes a new time) or `DECLINECOUNTER`
+    /// (the organizer turned the user's proposal down: shown, nothing to do).
     pub method: String,
     pub event: CalEvent,
     /// The user's answer so far (`NEEDS-ACTION`, `ACCEPTED`…), from their calendar when it's there.
     pub answer: String,
     /// The event is in one of the user's calendars.
     pub in_calendar: bool,
-    /// For a reply: who answered, and how.
+    /// For a reply or a proposal: who answered, and how (the guest it names whose address is its
+    /// sender's).
     pub replier: Option<Attendee>,
     /// For a reply: the calendar has that answer already (recorded as it arrived, or by Record the
-    /// answer).
+    /// answer). For a proposal: the meeting is at that time already (taken).
     pub recorded: bool,
     /// Why it can't be taken into the calendar, when it can't.
     pub problem: Option<InviteProblem>,
+    /// For a guest's proposal (`COUNTER`): who proposes what. Accept proposal takes it when
+    /// `in_calendar` holds (the user's own meeting), `problem` is `None` and it isn't `recorded`.
+    pub proposal: Option<Proposal>,
+}
+
+/// A guest's proposal of a new time, as its card shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proposal {
+    /// Who proposes: the guest's name, else their address (the sender's, when the guest it names
+    /// isn't who sent it).
+    pub who: String,
+    /// The time proposed, Unix seconds: as the meeting would have it (one that names no end keeps
+    /// the meeting's length; an all-day meeting stays on whole days).
+    pub start: i64,
+    pub end: i64,
+    /// The occurrence it's for (its `RECURRENCE-ID`), when it names one of a series.
+    pub occurrence: Option<i64>,
 }
 
 /// Why an invitation can't be taken into the calendar.

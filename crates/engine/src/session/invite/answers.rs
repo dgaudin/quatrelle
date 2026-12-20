@@ -159,6 +159,12 @@ impl Session {
     /// vouch for them (anyone can write a `From`). No check gathered: no telling, so in doubt.
     fn doubtful_sender(&mut self, parsed: &mime::Parsed) -> bool {
         self.keep_senders();
+        self.sender_in_doubt(parsed)
+    }
+
+    /// [`Session::doubtful_sender`] as the check stands, gathering nothing (the card of the
+    /// message on view, whose opening gathered it; a guest's proposal, `proposals`).
+    pub(super) fn sender_in_doubt(&self, parsed: &mime::Parsed) -> bool {
         self.senders.is_none() || parsed.dmarc_failed || self.warning_now(parsed).is_some()
     }
 

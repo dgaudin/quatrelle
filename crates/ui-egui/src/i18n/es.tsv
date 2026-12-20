@@ -4005,3 +4005,5 @@ tick	Read	Leído
 	Forward the series…	Reenviar la serie…
 	They are sent the organizer's invitation, and answer to the organizer.	Reciben la invitación del organizador y responden al organizador.
 	Propose new time	Proponer una nueva hora
+	Accept proposal	Aceptar propuesta
+	Proposal accepted: the meeting is at {when} now.	Propuesta aceptada: la reunión es ahora el {when}.

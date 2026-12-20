@@ -218,3 +218,73 @@ fn on_ews_the_answer_stays_quiet_and_the_proposal_is_mailed() {
     let ics = quatrelle_mime::attachment_text(&sent, part.index).unwrap_or_default();
     assert!(ics.contains("METHOD:COUNTER") && ics.contains("UID:mtg-1") && ics.contains("PARTSTAT=TENTATIVE"), "{ics}");
 }
+
+/// A guest's proposal of a new time for the user's meeting, as Exchange gives it: the message's
+/// MIME source carries the `COUNTER` (MS-OXCICAL), read as any message is; taken, the meeting
+/// moved here is saved with the server telling the guests (`SendToAllAndSaveCopy`), nothing
+/// mailed from here (the engine's half: `tests/invites/proposals.rs`).
+#[test]
+fn a_proposal_is_read_from_its_message_and_taken_through_the_server() {
+    use quatrelle_model::EmailAddress;
+    use quatrelle_model::ical::Attendee;
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+    d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+    let own = parse(
+        "<t:CalendarItem><t:Subject>Review</t:Subject><t:Start>2026-10-27T09:00:00Z</t:Start><t:End>2026-10-27T10:00:00Z</t:End>\
+         <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>mtg-9</t:UID><t:CalendarItemType>Single</t:CalendarItemType>\
+         <t:Organizer><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+         <t:RequiredAttendees><t:Attendee><t:Mailbox><t:EmailAddress>ana@sfr.example</t:EmailAddress></t:Mailbox><t:ResponseType>Accept</t:ResponseType></t:Attendee></t:RequiredAttendees>\
+         <t:MyResponseType>Organizer</t:MyResponseType></t:CalendarItem>",
+    );
+    d.pim.push(("E9".into(), cal, own.kids[0].clone()));
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    let mut pim = Pim { events: first.events, ..Default::default() };
+    let e = pim.events.iter_mut().find(|e| same_meeting(&e.event.uid, "mtg-9")).expect("the user's meeting");
+    let (start, end) = (e.event.start + 7200, e.event.end + 7200);
+    // Ana's proposal, in the Inbox as Exchange keeps it.
+    let counter = CalEvent {
+        uid: "mtg-9".into(),
+        summary: "Review".into(),
+        start,
+        end,
+        organizer: Some(Attendee { email: "riley@contoso.example".into(), name: "Riley".into(), ..Default::default() }),
+        attendees: vec![Attendee { email: "ana@sfr.example".into(), name: "Ana".into(), partstat: "TENTATIVE".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    let draft = quatrelle_mime::Draft {
+        to: vec![EmailAddress::new("Riley", "riley@contoso.example")],
+        subject: "New time proposed: Review".into(),
+        body: "Ana proposes a new time for Review.".into(),
+        calendar: Some(quatrelle_mime::OutCalendar {
+            method: "COUNTER".into(),
+            data: quatrelle_model::ical::write(&[counter], Some("COUNTER"), 1_792_000_000),
+        }),
+        ..Default::default()
+    };
+    let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Ana", "ana@sfr.example"), 1_792_000_000, "<counter-9@x>").unwrap();
+    let id = server.data.lock().unwrap().deliver(&inbox, &raw, false, "2026-10-26T08:00:00Z");
+    let got = c.download(&id).unwrap();
+    let parsed = quatrelle_mime::parse(&got).expect("a message");
+    assert_eq!(parsed.from.email, "ana@sfr.example");
+    let part = parsed.attachments.iter().find(|a| a.mime.to_ascii_lowercase().starts_with("text/calendar")).expect("its calendar");
+    let read = quatrelle_model::ical::parse(&quatrelle_mime::attachment_text(&got, part.index).unwrap_or_default(), 0);
+    assert_eq!(read.method.as_deref(), Some("COUNTER"));
+    assert_eq!(read.events.iter().map(|e| (e.uid.as_str(), e.start, e.end)).collect::<Vec<_>>(), [("mtg-9", start, end)]);
+    // Taken: moved here, the guests to be told.
+    (e.event.start, e.event.end) = (start, end);
+    e.dirty = true;
+    e.notify = true;
+    let out = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    assert_eq!(out.pushed_events.len(), 1, "saved: {:?}", out.pushed_events);
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.meeting_sends, ["SendToAllAndSaveCopy"], "the server tells the guests");
+    assert!(d.sent.is_empty(), "nothing mailed from here");
+    let item = &d.pim.iter().find(|(id, _, _)| id == "E9").expect("the meeting").2;
+    let at = quatrelle_model::dates::utc_date_time(start);
+    assert!(item.text_of("Start").is_some_and(|t| t.starts_with(&at)), "{:?} {at}", item.text_of("Start"));
+}

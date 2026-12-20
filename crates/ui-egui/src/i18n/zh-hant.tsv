@@ -4016,3 +4016,5 @@ tick	Read	已讀
 	Forward the series…	轉寄整個系列…
 	They are sent the organizer's invitation, and answer to the organizer.	他們會收到召集人的邀請，並向召集人回覆。
 	Propose new time	建議新時間
+	Accept proposal	接受提議
+	Proposal accepted: the meeting is at {when} now.	已接受提議：會議現在改為 {when}。
