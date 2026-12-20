@@ -38,9 +38,13 @@ pub(super) type Body<'a> = (&'a str, &'a str, Options<'a>);
 
 /// Ask the portal for `req`, the dialog belonging to `parent`, on a thread of its own (zbus 6
 /// has no blocking calls: the thread runs the asking in `zbus::block_on`); `fallback`, rfd's
-/// dialog, if the portal fails.
-pub(super) fn start(bus: &'static zbus::Connection, parent: Parent, req: FileRequest, fallback: Answer) -> Answer {
-    on_its_thread(parent, fallback, move |name| zbus::block_on(ask(bus, name, &req)))
+/// dialog, without a session bus or if the portal fails. The bus is asked for there: a portal
+/// that didn't answer as Quatrelle started is read over again first, never on the window's thread.
+pub(super) fn start(parent: Parent, req: FileRequest, fallback: Answer) -> Answer {
+    on_its_thread(parent, fallback, move |name| {
+        let bus = crate::desktop::appearance::portal::bus().ok_or("no session bus")?;
+        zbus::block_on(ask(&bus, name, &req))
+    })
 }
 
 /// `asking` (the portal, given the parent's name) on a thread of its own; `fallback` if it

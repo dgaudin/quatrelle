@@ -122,16 +122,14 @@ impl FileDialogs {
     }
 
     /// The answer to `req`, to come. On Linux and the BSDs, the file chooser portal over the
-    /// shared session bus when there's one (rfd's dialog if the portal fails); elsewhere, and
-    /// without a bus, rfd's. Called on the window's thread: macOS begins its panel at once, and
-    /// under native Wayland the window is exported here for the portal's dialog.
+    /// shared session bus when there's one (rfd's dialog without one, or if the portal fails);
+    /// elsewhere, rfd's. Called on the window's thread: macOS begins its panel at once, and under
+    /// native Wayland the window is exported here for the portal's dialog.
     pub(crate) fn answer(&mut self, req: FileRequest) -> Answer {
+        // Nothing begun until it's awaited: rfd starts its thread when first polled.
         #[cfg(all(unix, not(target_os = "macos")))]
-        if let Some(bus) = crate::desktop::appearance::portal::bus() {
-            // Nothing begun until it's awaited: rfd starts its thread when first polled here.
-            let fallback = self.with_rfd(req.clone());
-            return portal::start(bus, self.parent_now(), req, fallback);
-        }
+        return portal::start(self.parent_now(), req.clone(), self.with_rfd(req));
+        #[cfg(not(all(unix, not(target_os = "macos"))))]
         self.with_rfd(req)
     }
 

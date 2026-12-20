@@ -149,7 +149,7 @@ mod portal {
     /// Print `pdf` through the portal: the print window, then the printing.
     pub(super) fn print(title: &str, pdf: &[u8]) -> PrintOutcome {
         let printed = match bus() {
-            Some(bus) => zbus::block_on(run(bus, title, pdf)),
+            Some(bus) => zbus::block_on(run(&bus, title, pdf)),
             None => Err("no session bus".to_string()),
         };
         match printed {

@@ -6,9 +6,12 @@
 //! One connection, opened before the process is closed to other programs (a process that can't
 //! be debugged has a `/proc/<pid>` only root can read, where the portal looks to tell which
 //! application asks): a first read over it ([`prime`]) has the portal know Quatrelle, and it
-//! keeps that for the connection.
+//! keeps that for the connection. A first read that failed (no bus yet, a portal still starting)
+//! is tried again when a portal is next asked for, once a minute at most ([`bus`]).
 
 use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use futures_lite::StreamExt as _;
 use quatrelle_ui_egui::theme::SystemStyle;
@@ -28,37 +31,100 @@ const GNOME_NS: &str = "org.gnome.desktop.interface";
 /// good. Every method call on the shared connection has it, the file chooser's and the print
 /// portal's too: a portal answers a call at once, the window it shows answering later in a
 /// `Response` signal, which [`request`] waits for without a limit.
-const CALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
+const CALL_LIMIT: Duration = Duration::from_secs(2);
+/// How long the first read ([`prime`]) is waited for in all, each call given [`CALL_LIMIT`]:
+/// the window isn't open yet, and a portal the bus starts as the session opens can take seconds.
+const PRIME_LIMIT: Duration = Duration::from_secs(10);
+/// A first read that failed is tried again at most this often, when a portal is asked for.
+const PRIME_AGAIN: Duration = Duration::from_secs(60);
 
-/// The session bus, opened once (`None` without one: no desktop settings to follow, and the
-/// file dialogs are rfd's).
-static BUS: std::sync::OnceLock<Option<zbus::Connection>> = std::sync::OnceLock::new();
+/// The session bus every portal is asked over.
+static SHARED: Mutex<Shared<zbus::Connection>> = Mutex::new(Shared::new());
+
+/// The shared connection (`None` without a session bus: no desktop settings to follow, and the
+/// file dialogs are rfd's), and whether the portal answered a first read over it.
+struct Shared<C> {
+    bus: Option<C>,
+    primed: bool,
+    /// When the first read was last tried.
+    tried: Option<Instant>,
+}
+
+impl<C: Clone> Shared<C> {
+    const fn new() -> Self {
+        Shared { bus: None, primed: false, tried: None }
+    }
+
+    /// The bus, as of `now`. Until the portal has answered, and no more than once a minute, it
+    /// is first `open`ed (when there's none) and `prime`d (read over once).
+    fn get(&mut self, now: Instant, open: impl FnOnce() -> Option<C>, prime: impl FnOnce(&C) -> bool) -> Option<C> {
+        let due = self.tried.is_none_or(|t| now.saturating_duration_since(t) >= PRIME_AGAIN);
+        if !self.primed && due {
+            self.tried = Some(now);
+            if self.bus.is_none() {
+                self.bus = open();
+            }
+            self.primed = self.bus.as_ref().is_some_and(prime);
+        }
+        self.bus.clone()
+    }
+}
+
+fn shared() -> MutexGuard<'static, Shared<zbus::Connection>> {
+    SHARED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn open_session() -> Option<zbus::Connection> {
+    zbus::block_on(connect(zbus::connection::Builder::session()))
+}
 
 /// zbus 6 has no blocking calls: each read runs in `zbus::block_on`, on the thread that
 /// reads (the window's for the first, then the watcher's). The connection's own work in
 /// between is run by zbus's runtime, on a thread of its own while no read is under way.
 /// The style; `None` without a bus, or when the portal didn't answer in time.
 pub fn read() -> Option<SystemStyle> {
-    zbus::block_on(read_from(bus()?))
+    zbus::block_on(read_from(&bus()?))
 }
 
-/// The session bus every portal is asked over, opened at the first call (`None` without one).
-pub(crate) fn bus() -> Option<&'static zbus::Connection> {
-    BUS.get_or_init(|| zbus::block_on(connect(zbus::connection::Builder::session()))).as_ref()
+/// The session bus every portal is asked over (`None` without one). When the first read failed,
+/// it is tried again first, given [`CALL_LIMIT`], once a minute at most: called off the window's
+/// thread (the file dialogs', the printing's and the watcher's), but at the start.
+pub(crate) fn bus() -> Option<zbus::Connection> {
+    shared().get(Instant::now(), open_session, |bus| zbus::block_on(prime_over(bus, CALL_LIMIT)))
 }
 
 /// Open the session bus and read one setting over it (`color-scheme`), before the process is
 /// closed: the portal learns which application the connection is while it can still look.
-/// True when the portal answered.
+/// Waited for [`PRIME_LIMIT`]. True when the portal answered.
 pub(crate) fn prime() -> bool {
-    bus().is_some_and(|bus| zbus::block_on(setting(bus, NS, "color-scheme")).is_ok_and(|v| v.is_some()))
+    let mut shared = shared();
+    shared.get(Instant::now(), open_session, |bus| zbus::block_on(prime_over(bus, PRIME_LIMIT)));
+    shared.primed
+}
+
+/// Read `color-scheme` over `bus` until the portal answers, asked again each time a call is
+/// given up, for `limit` in all: whether it answered with a value. A portal started by the bus
+/// is still starting; asked again, it answers once it's there.
+async fn prime_over(bus: &zbus::Connection, limit: Duration) -> bool {
+    let began = Instant::now();
+    loop {
+        match setting(bus, NS, "color-scheme").await {
+            Ok(value) => return value.is_some(),
+            Err(_) if began.elapsed().saturating_add(CALL_LIMIT) <= limit => {}
+            Err(e) => {
+                log::debug!("the desktop's portal didn't answer: {e}");
+                return false;
+            }
+        }
+    }
 }
 
 /// Call a portal's `method` (`call`, not started until it's awaited), its request named
 /// `token`, and wait for the request's `Response`: its code and results. The signal is
 /// listened for before the call, at the request's path worked out ahead, so an answer can't
-/// come before it's listened for. The call is given up after [`CALL_LIMIT`]; the answer, the
-/// user's in the window the portal shows, is waited for as long as it takes.
+/// come before it's listened for. The call is given up after [`CALL_LIMIT`], its request then
+/// closed (the portal may still take it, and show its window beside the fallback's); the
+/// answer, the user's in the window the portal shows, is waited for as long as it takes.
 pub(crate) async fn request(
     bus: &zbus::Connection,
     method: &str,
@@ -75,7 +141,15 @@ pub(crate) async fn request(
     };
     let expected = request_path(&unique, token);
     let mut responses = listen(expected.clone()).await?;
-    let reply = call.await.map_err(|e| format!("{method}: {e}"))?;
+    let reply = match call.await {
+        Ok(reply) => reply,
+        Err(e) => {
+            if timed_out(&e) {
+                close(bus, &expected).await;
+            }
+            return Err(format!("{method}: {e}"));
+        }
+    };
     let handle: OwnedObjectPath = reply.body().deserialize().map_err(|e| format!("{method}: {e}"))?;
     // An older portal names the request its own way.
     if handle.as_str() != expected {
@@ -83,6 +157,17 @@ pub(crate) async fn request(
     }
     let response = responses.next().await.ok_or_else(|| format!("{method}: the portal went away"))?;
     response.body().deserialize::<(u32, HashMap<String, OwnedVariant>)>().map_err(|e| format!("{method}: {e}"))
+}
+
+/// Close the request at `path` (`Request.Close`), its answer not waited for.
+async fn close(bus: &zbus::Connection, path: &str) {
+    let closed = match zbus::Proxy::new(bus, DESKTOP, path.to_string(), REQUEST).await {
+        Ok(proxy) => proxy.call_noreply("Close", &()).await,
+        Err(e) => Err(e),
+    };
+    if let Err(e) = closed {
+        log::debug!("closing the portal's request: {e}");
+    }
 }
 
 /// The path of the request a call with `handle_token` makes (the portal's documented
@@ -97,9 +182,9 @@ fn request_path(unique: &str, token: &str) -> String {
 pub fn gnome_text() -> Option<super::GnomeSaid> {
     let bus = bus()?;
     zbus::block_on(async {
-        let font = setting(bus, GNOME_NS, "font-name").await.ok()??;
+        let font = setting(&bus, GNOME_NS, "font-name").await.ok()??;
         let font = String::try_from(font).ok().map(|f| f.trim().to_string()).filter(|f| !f.is_empty())?;
-        let factor = setting(bus, GNOME_NS, "text-scaling-factor").await.ok().flatten().and_then(|v| f64::try_from(&v).ok());
+        let factor = setting(&bus, GNOME_NS, "text-scaling-factor").await.ok().flatten().and_then(|v| f64::try_from(&v).ok());
         Some((Some(font), factor))
     })
 }
@@ -178,104 +263,4 @@ pub(super) fn accent(v: &Option<OwnedVariant>) -> Option<egui::Color32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn owned(v: Variant<'_>) -> Option<OwnedVariant> {
-        v.try_to_owned().ok()
-    }
-
-    #[test]
-    fn the_request_path_follows_the_portals_scheme() {
-        assert_eq!(request_path(":1.42", "quatrelle_print_7"), "/org/freedesktop/portal/desktop/request/1_42/quatrelle_print_7");
-    }
-
-    #[test]
-    fn reads_the_portal_values() {
-        assert_eq!(scheme(&owned(Variant::U32(1))), Some(true));
-        assert_eq!(scheme(&owned(Variant::U32(2))), Some(false));
-        assert_eq!(scheme(&owned(Variant::U32(0))), None);
-        assert_eq!(scheme(&owned(Variant::from("dark"))), None);
-        assert_eq!(scheme(&None), None);
-        let blue = owned(Variant::from((0.208_f64, 0.518_f64, 0.894_f64)));
-        assert_eq!(accent(&blue), Some(egui::Color32::from_rgb(53, 132, 228)));
-        // Out of range: no accent chosen.
-        assert_eq!(accent(&owned(Variant::from((-1.0_f64, 0.5_f64, 0.5_f64)))), None);
-        assert_eq!(accent(&owned(Variant::U32(3))), None);
-        // `Read`'s extra variant comes off.
-        let wrapped = owned(Variant::Variant(Box::new(Variant::Variant(Box::new(Variant::U32(1))))));
-        assert_eq!(scheme(&wrapped.map(unwrap)), Some(true));
-    }
-
-    /// The bus started for a test, ended with it (a panic too: it would outlive the test).
-    struct Daemon(std::process::Child);
-
-    impl Drop for Daemon {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
-    /// A desktop portal that takes the call and never answers (its name owned on the bus,
-    /// nothing served behind it): a read gives up after the limit with nothing said, where
-    /// it held Quatrelle's start for good. On a session bus of its own (`dbus-daemon`; skipped
-    /// without one), so the desktop's own portal is never asked.
-    #[test]
-    fn a_portal_that_never_answers_is_given_up() {
-        use std::io::BufRead;
-        let dir = std::env::temp_dir().join(format!("quatrelle-mute-portal-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        // The socket where its path needs no escaping in a bus address (zbus doesn't undo it).
-        let plain = |p: &std::path::Path| p.to_str().is_some_and(|s| s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_/.".contains(&b)));
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).filter(|p| plain(p) && p.is_dir());
-        // Named apart from the folder: without XDG_RUNTIME_DIR (FreeBSD) both are in /tmp, and
-        // a bus can't listen on a folder's path.
-        let socket = runtime.unwrap_or_else(|| std::path::PathBuf::from("/tmp")).join(format!("quatrelle-mute-bus-{}", std::process::id()));
-        let _ = std::fs::remove_file(&socket);
-        let config = format!(
-            "<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\" \
-             \"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\">\n\
-             <busconfig><type>session</type><listen>unix:path={}</listen><auth>EXTERNAL</auth>\
-             <policy context=\"default\"><allow send_destination=\"*\" eavesdrop=\"true\"/><allow eavesdrop=\"true\"/>\
-             <allow own=\"*\"/></policy></busconfig>\n",
-            socket.display()
-        );
-        std::fs::write(dir.join("bus.conf"), config).unwrap();
-        let started = std::process::Command::new("dbus-daemon")
-            .arg(format!("--config-file={}", dir.join("bus.conf").display()))
-            .args(["--nofork", "--print-address=1"])
-            .stdout(std::process::Stdio::piped())
-            .spawn();
-        let Ok(mut daemon) = started.map(Daemon) else {
-            eprintln!("no dbus-daemon here: skipped");
-            return;
-        };
-        let mut address = String::new();
-        let read = daemon.0.stdout.take().map(|out| std::io::BufReader::new(out).read_line(&mut address));
-        assert!(matches!(read, Some(Ok(n)) if n > 0), "dbus-daemon gave no address");
-        let address = address.trim().to_string();
-        // The mute portal: the name taken, no object server, so a call is never answered.
-        let mute = zbus::block_on(async {
-            let mute = zbus::connection::Builder::address(address.as_str()).build().await.unwrap();
-            mute.request_name("org.freedesktop.portal.Desktop").await.unwrap();
-            mute
-        });
-        let bus = zbus::block_on(connect(zbus::connection::Builder::address(address.as_str()))).expect("the bus");
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let began = std::time::Instant::now();
-            let style = zbus::block_on(read_from(&bus));
-            let _ = tx.send((style, began.elapsed()));
-        });
-        let got = rx.recv_timeout(std::time::Duration::from_secs(15));
-        drop(daemon);
-        drop(mute);
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::remove_file(&socket);
-        let (style, took) = got.expect("the read never came back: Quatrelle's start would wait on it for good");
-        assert_eq!(style, None);
-        assert!(took < std::time::Duration::from_secs(5), "one call waited for, not every one: {took:?}");
-    }
-}
+mod tests;
