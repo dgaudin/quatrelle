@@ -2,12 +2,15 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The mailbox's own work time through a worker on the fake EWS server: read, made, changed in
 //! place; never written over a change made in Outlook meanwhile; a server that won't keep it
-//! (grommunio) said as it is, and an account offline as not reached.
+//! (grommunio) said as it is, and an account offline as not reached. And on the fake Graph
+//! server (Microsoft 365): read, written in the mailbox's zone as it gave it, a day's end at
+//! midnight as its last second, never over a change made meanwhile.
 
 use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours, WorkPeriod, WorkZone};
 
 use super::*;
 use crate::fakes::fake_ews::{self, DOMAIN, Data, PASSWORD, USER};
+use crate::fakes::fake_graph;
 use crate::work_time::{from_xml, new_xml};
 
 const MONDAY_TO_FRIDAY: u8 = 0b001_1111;
@@ -125,4 +128,91 @@ fn an_offline_account_is_not_reached() {
         panic!("no answer")
     };
     assert!(error.starts_with(WORK_TIME_UNREACHED), "{error}");
+}
+
+/// A worker on the fake Graph server (Microsoft 365), connected, and the pool its events go to.
+fn graph_worker(server: &fake_graph::Server, name: &str) -> (Worker, Pool) {
+    let store = crate::fake::store(name);
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let acc = AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
+    let mut w = Worker::new(acc, Auth::shared(fake_graph::TOKEN), store, pool.sink.clone(), SyncOptions::default());
+    w.connect().unwrap();
+    (w, pool)
+}
+
+/// The fake Graph server, its mailbox's work time `working_hours` (Graph's first ones when null).
+fn graph_server(working_hours: serde_json::Value) -> fake_graph::Server {
+    let mut d = fake_graph::Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.working_hours = working_hours;
+    fake_graph::serve(d)
+}
+
+/// The changes of the mailbox's settings the fake Graph server was sent.
+fn graph_writes(server: &fake_graph::Server) -> usize {
+    server.data.lock().unwrap().calls.iter().filter(|c| c.starts_with("PATCH /me/mailboxSettings")).count()
+}
+
+/// A Graph mailbox's work time, Monday to Friday from `start` to `end`, in UTC.
+fn utc(start: u16, end: u16) -> WorkHours {
+    WorkHours { periods: vec![WorkPeriod { days: MONDAY_TO_FRIDAY, start, end }], zone: WorkZone { name: Some("UTC".into()), ..WorkZone::default() } }
+}
+
+/// Graph refuses `24:00:00` (not an `Edm.TimeOfDay`): a day's end at midnight is written as its
+/// last second, and read back as the day's end. Read, Graph always has one: nothing written by a
+/// read.
+#[test]
+fn graph_refuses_24_00_so_midnight_is_written_as_its_last_second() {
+    let server = graph_server(serde_json::Value::Null);
+    let (mut w, pool) = graph_worker(&server, "work-time-graph-midnight");
+    let first = utc(8 * 60, 17 * 60);
+    assert_eq!(ask(&mut w, &pool, 1, None, None), (Some(first.clone()), None, false));
+    assert_eq!(graph_writes(&server), 0, "nothing written by a read");
+    let late = utc(10 * 60, 24 * 60);
+    assert_eq!(ask(&mut w, &pool, 2, Some(late.clone()), Some(first)), (Some(late), None, true));
+    assert_eq!(graph_writes(&server), 1);
+    let kept = server.data.lock().unwrap().own_working_hours();
+    assert_eq!((kept["startTime"].as_str(), kept["endTime"].as_str()), (Some("10:00:00.0000000"), Some("23:59:59.0000000")));
+}
+
+/// A write over a work time changed since it was seen (in Outlook on the web, meanwhile) writes
+/// nothing: the mailbox's comes back, the newer. One that can't be read is said, never written
+/// over.
+#[test]
+fn a_graph_write_over_a_changed_work_time_writes_nothing() {
+    let server = graph_server(serde_json::Value::Null);
+    let (mut w, pool) = graph_worker(&server, "work-time-graph-changed");
+    let seen = utc(8 * 60, 17 * 60);
+    let meanwhile = utc(7 * 60, 15 * 60);
+    server.data.lock().unwrap().working_hours = serde_json::json!({
+        "daysOfWeek": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        "startTime": "07:00:00.0000000", "endTime": "15:00:00.0000000", "timeZone": {"name": "UTC"}
+    });
+    assert_eq!(ask(&mut w, &pool, 1, Some(utc(9 * 60, 17 * 60)), Some(seen)), (Some(meanwhile.clone()), None, false));
+    assert_eq!(graph_writes(&server), 0);
+    // One that can't be read (a zone not known here): said, never written over.
+    server.data.lock().unwrap().working_hours["timeZone"] = serde_json::json!({"name": "Mars Standard Time"});
+    let (work, error, written) = ask(&mut w, &pool, 2, Some(utc(9 * 60, 17 * 60)), Some(meanwhile));
+    assert_eq!((work, written), (None, false));
+    assert!(error.as_deref().is_some_and(|e| e.contains("couldn't be read") && !e.starts_with(WORK_TIME_UNREACHED)), "{error:?}");
+    assert_eq!(graph_writes(&server), 0);
+}
+
+/// Graph's zone is written back as the mailbox gave it, what Quatrelle doesn't read in it kept.
+#[test]
+fn a_graph_zone_is_kept_as_the_mailbox_gave_it() {
+    let zone = serde_json::json!({"@odata.type": "#microsoft.graph.timeZoneBase", "name": "Pacific Standard Time", "extra": [1, "kept"]});
+    let server = graph_server(serde_json::json!({
+        "daysOfWeek": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        "startTime": "08:00:00.0000000", "endTime": "17:00:00.0000000", "timeZone": zone
+    }));
+    let (mut w, pool) = graph_worker(&server, "work-time-graph-zone");
+    let (read, error, _) = ask(&mut w, &pool, 1, None, None);
+    let read = read.unwrap_or_else(|| panic!("{error:?}"));
+    assert_eq!(read.zone, WorkZone { name: Some("Pacific Standard Time".into()), ..WorkZone::default() });
+    let set = WorkHours { periods: vec![WorkPeriod { days: 0b011_1100, start: 9 * 60 + 15, end: 16 * 60 }], zone: read.zone.clone() };
+    assert_eq!(ask(&mut w, &pool, 2, Some(set.clone()), Some(read)), (Some(set), None, true));
+    let kept = server.data.lock().unwrap().own_working_hours();
+    assert_eq!(kept["timeZone"], zone);
+    assert_eq!(kept["daysOfWeek"], serde_json::json!(["wednesday", "thursday", "friday", "saturday"]));
 }

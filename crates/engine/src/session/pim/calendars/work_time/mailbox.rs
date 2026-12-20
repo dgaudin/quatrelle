@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The work time an Exchange mailbox keeps (the one Outlook set, which colleagues see), kept in
-//! step with Quatrelle's.
+//! The work time an Exchange or Microsoft 365 mailbox keeps (the one Outlook set, which
+//! colleagues see), kept in step with Quatrelle's.
 //!
 //! What wins when they differ: the first time a mailbox's is read, Quatrelle's once the work time
 //! was set here (it's written to the mailbox, as it is to one that has none: Outlook never set
@@ -43,7 +43,8 @@ pub(crate) struct WorkSync {
 }
 
 impl Session {
-    /// Whether an account's mailbox keeps a work time Quatrelle keeps in step (Exchange's).
+    /// Whether an account's mailbox keeps a work time Quatrelle keeps in step (Exchange's, through
+    /// EWS; Microsoft 365's, through Graph).
     pub(crate) fn keeps_work_time(&self, account: &str) -> bool {
         self.server_schedules(account)
     }

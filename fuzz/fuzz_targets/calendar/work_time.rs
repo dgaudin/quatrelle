@@ -3,12 +3,20 @@
 //! The work hours document an Exchange mailbox keeps (MS-OXOCFG), as hostile XML: read only
 //! within its caps (one period that can be worked, a zone that can place it), changed in place
 //! only into a document that reads back as written, and one made again for what was read
-//! reading back the same.
+//! reading back the same. And a Microsoft 365 mailbox's (Graph's `workingHours`), as hostile
+//! JSON: read within the same caps, and written back in the zone it gave, reading back the same.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::pim::work_hours::{WorkPeriod, WorkZone};
-use quatrelle_net::work_time::{from_xml, new_xml, with_work};
+use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
+use quatrelle_net::work_time::{from_graph, from_xml, graph_hours, new_xml, with_work};
+
+/// What any reader keeps: one period that can be worked, a zone's name within its cap.
+fn kept(h: &WorkHours) {
+    assert_eq!(h.periods.len(), 1, "{h:?}");
+    assert!(h.periods.iter().all(|q| q.days & 0b111_1111 != 0 && q.start < q.end && q.end <= 24 * 60), "{h:?}");
+    assert!(h.zone.name.as_deref().is_none_or(|n| n.chars().count() <= 100), "{h:?}");
+}
 
 /// A period that can be worked, from four bytes of the input.
 fn period(b: &[u8]) -> WorkPeriod {
@@ -21,9 +29,7 @@ fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
     let p = period(data);
     if let Some(h) = from_xml(&text) {
-        assert_eq!(h.periods.len(), 1, "{h:?}");
-        assert!(h.periods.iter().all(|q| q.days & 0b111_1111 != 0 && q.start < q.end && q.end <= 24 * 60), "{h:?}");
-        assert!(h.zone.name.as_deref().is_none_or(|n| n.chars().count() <= 100), "{h:?}");
+        kept(&h);
         // Made again for what was read: read back the same.
         let again = new_xml(h.periods[0], &h.zone);
         assert_eq!(from_xml(&again).map(|g| g.periods), Some(h.periods.clone()), "{again}");
@@ -40,4 +46,15 @@ fuzz_target!(|data: &[u8]| {
     let zone = WorkZone { bias: i32::from(data.get(3).copied().unwrap_or(0)) * 13 - 1440, ..WorkZone::default() };
     let made = new_xml(p, &zone);
     assert_eq!(from_xml(&made).map(|h| h.periods), Some(vec![p]), "{made}");
+    // Graph's, as JSON: written back for what was read, in the zone it gave, read back the same;
+    // written over with any period, read back as that period.
+    let json = serde_json::from_slice::<serde_json::Value>(data).ok();
+    if let Some((h, v)) = json.as_ref().and_then(|v| Some((from_graph(v)?, v))) {
+        kept(&h);
+        let zone = v.get("timeZone").cloned().unwrap_or_default();
+        let written = graph_hours(h.periods[0], zone.clone());
+        assert_eq!(from_graph(&written).as_ref(), Some(&h), "{written}");
+        let over = graph_hours(p, zone);
+        assert_eq!(from_graph(&over).map(|g| g.periods), Some(vec![p]), "{over}");
+    }
 });

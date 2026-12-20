@@ -138,3 +138,85 @@ fn a_hostile_document_is_refused() {
     // As many names of days as a fortnight has are read.
     assert!(from_xml(&PARIS.replace("Monday Tuesday Wednesday Thursday Friday", &fortnight)).is_some());
 }
+
+/// Graph's `workingHours` as a Microsoft 365 mailbox gives them, `days` from `start` to `end`
+/// in `zone`.
+fn graph(days: serde_json::Value, start: &str, end: &str, zone: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"daysOfWeek": days, "startTime": start, "endTime": end, "timeZone": zone})
+}
+
+#[test]
+fn a_graph_working_hours_is_read() {
+    use serde_json::json;
+    let mut v = graph(json!(["monday", "Tuesday", "friday"]), "09:00:00.0000000", "18:30:00.0000000", json!({"name": "W. Europe Standard Time"}));
+    v["@odata.context"] = json!("https://graph.microsoft.com/v1.0/$metadata#users('1')/mailboxSettings/workingHours");
+    let h = from_graph(&v).unwrap();
+    assert_eq!(h.periods, [WorkPeriod { days: 0b001_0011, start: 9 * 60, end: 18 * 60 + 30 }]);
+    assert_eq!(h.zone, WorkZone { name: Some("W. Europe Standard Time".into()), ..WorkZone::default() });
+    // Placed by its name: 1 July 2026 is summer there (UTC+2), 1 January winter (UTC+1).
+    assert_eq!((h.zone.offset_at(1_782_864_000), h.zone.offset_at(1_767_225_600)), (2 * 3600, 3600));
+    // Written: the days in lower case, the times as Graph writes them, the zone as given.
+    let out = graph_hours(h.periods[0], v["timeZone"].clone());
+    assert_eq!(out, graph(json!(["monday", "tuesday", "friday"]), "09:00:00.0000000", "18:30:00.0000000", v["timeZone"].clone()));
+    assert_eq!(from_graph(&out), Some(h.clone()));
+    // No zone to give: none written (Graph keeps the mailbox's).
+    assert_eq!(graph_hours(h.periods[0], serde_json::Value::Null).get("timeZone"), None);
+    // A day's end at midnight is written as its last second, read back as the day's end;
+    // `24:00:00` is read as an end too, never as a start.
+    let late = WorkPeriod { days: 1 << 6, start: 18 * 60, end: 24 * 60 };
+    let out = graph_hours(late, json!({"name": "UTC"}));
+    assert_eq!((out["daysOfWeek"].clone(), out["endTime"].as_str()), (json!(["sunday"]), Some("23:59:59.0000000")));
+    assert_eq!(from_graph(&out).map(|h| h.periods), Some(vec![late]));
+    let midnight = graph(json!(["sunday"]), "18:00:00", "24:00:00.0000000", json!({"name": "UTC"}));
+    assert_eq!(from_graph(&midnight).map(|h| h.periods), Some(vec![late]));
+    // Days it doesn't know passed over; a zone by its IANA name.
+    let odd = from_graph(&graph(json!(["monday", "caturday", 7, null]), "08:00", "17:00", json!({"name": "Asia/Tokyo"}))).unwrap();
+    assert_eq!((odd.periods[0].days, odd.zone.offset_at(0)), (0b000_0001, 9 * 3600));
+}
+
+/// What Graph gives is hostile: a work time that can't be worked, or a zone that can't place
+/// it, is none that can be read (the work time set here stays), never hours placed wrong.
+#[test]
+fn a_hostile_graph_working_hours_is_refused_or_clamped() {
+    use serde_json::json;
+    let ok = || graph(json!(["monday"]), "08:00:00.0000000", "17:00:00.0000000", json!({"name": "UTC"}));
+    assert!(from_graph(&ok()).is_some());
+    let with = |k: &str, v: serde_json::Value| {
+        let mut x = ok();
+        x[k] = v;
+        x
+    };
+    let zone = |z: serde_json::Value| with("timeZone", z);
+    let custom =
+        |bias: serde_json::Value| zone(json!({"@odata.type": "#microsoft.graph.customTimeZone", "bias": bias, "name": "Customized Time Zone"}));
+    let mut no_zone = ok();
+    no_zone.as_object_mut().unwrap().remove("timeZone");
+    for (why, bad) in [
+        ("days that aren't a list", with("daysOfWeek", json!("monday"))),
+        ("no days", with("daysOfWeek", json!([]))),
+        ("no day the week has", with("daysOfWeek", json!(["funday", 7, null]))),
+        ("more names of days than a fortnight has", with("daysOfWeek", json!(vec!["monday"; PERIODS_MAX + 1]))),
+        ("an hour that isn't one", with("startTime", json!("99:99"))),
+        ("a start at the day's end", with("startTime", json!("24:00:00.0000000"))),
+        ("an end past the day", with("endTime", json!("24:00:01"))),
+        ("a time that isn't text", with("startTime", json!(800))),
+        ("no start", with("startTime", serde_json::Value::Null)),
+        ("an end before the start", with("endTime", json!("07:00:00.0000000"))),
+        ("no zone", no_zone),
+        ("a zone that isn't one", zone(json!("UTC"))),
+        ("a zone not known here", zone(json!({"name": "Mars Standard Time"}))),
+        ("a zone's name of 10 000 characters", zone(json!({"name": "x".repeat(10_000)}))),
+        ("a known zone's name past 100 characters", zone(json!({"name": format!("{}/Europe/Paris", "x".repeat(100))}))),
+        ("a zone's name that isn't text", zone(json!({"name": 5}))),
+        ("a bias past 32 bits", custom(json!(2_147_483_648_i64))),
+        ("a bias past a day", custom(json!(1441))),
+        ("a bias that isn't a whole number", custom(json!(480.5))),
+        ("a bias that isn't a number", custom(json!("480"))),
+        ("not an object", json!([1, 2])),
+        ("nothing", serde_json::Value::Null),
+    ] {
+        assert_eq!(from_graph(&bad), None, "{why}");
+    }
+    // As many names of days as a fortnight has are read.
+    assert!(from_graph(&with("daysOfWeek", json!(vec!["monday"; PERIODS_MAX]))).is_some());
+}

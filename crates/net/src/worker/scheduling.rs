@@ -197,10 +197,10 @@ impl Worker {
     }
 
     /// The mailbox's own work time, first written over with `set` when the mailbox's is still as
-    /// `seen` (an Exchange mailbox's, through EWS), answered with [`Event::WorkTime`]. A server
-    /// that refuses it, or keeps one that can't be read, is said as it is; one not reached, as
-    /// [`WORK_TIME_UNREACHED`] (tried again with the next sync, never said to the user). No
-    /// address nor content of the mailbox in the log.
+    /// `seen` (an Exchange mailbox's, through EWS; a Microsoft 365 one's, through Graph),
+    /// answered with [`Event::WorkTime`]. A server that refuses it, or keeps one that can't be
+    /// read, is said as it is; one not reached, as [`WORK_TIME_UNREACHED`] (tried again with the
+    /// next sync, never said to the user). No address nor content of the mailbox in the log.
     pub(super) fn work_time(&mut self, request: u64, set: Option<WorkHours>, seen: Option<WorkHours>) {
         let r = (|| -> Result<(Option<WorkHours>, bool)> {
             if self.conn.is_none() {
@@ -208,6 +208,7 @@ impl Worker {
             }
             match self.conn.as_ref() {
                 Some(Conn::Ews(c)) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
+                Some(Conn::Graph(c)) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
                 _ => Err(NetError::No("this account's server keeps no work time".into())),
             }
         })();

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Engine tests: the work time an Exchange mailbox keeps, taken or written over as the rules say.
+//! Engine tests: the work time an Exchange mailbox keeps, taken or written over as the rules say;
+//! and a Microsoft 365 one's (Graph), by the same rules.
+
+use std::cell::Cell;
 
 use serde_json::json;
 
@@ -12,17 +15,29 @@ const MONDAY_TO_FRIDAY: u8 = 0b001_1111;
 const TAKEN: &str = "Work time taken from your mailbox";
 const KEEPS_NONE: &str = "The server of zoe@contoso.example keeps no work time we can read: the one set here stays";
 
-/// An Exchange account (EWS), this computer at UTC, its jobs so far taken.
+thread_local! {
+    /// Whether the accounts a test adds are Microsoft 365 ones (Graph) rather than Exchange ones
+    /// (EWS): the rules are tried on both.
+    static GRAPH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// An Exchange account (EWS, or Graph when the rules are tried on Microsoft 365), this computer
+/// at UTC, its jobs so far taken.
 fn exchange(name: &str) -> (Session, String) {
-    let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
+    let name = if GRAPH.get() { format!("{name}-graph") } else { name.to_string() };
+    let mut s = Session::open(Some(temp(&name)), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = another(&mut s, "zoe@contoso.example");
     (s, id)
 }
 
-/// Another Exchange account in `s`, its jobs so far taken.
+/// Another Exchange account in `s` (or Microsoft 365 one), its jobs so far taken.
 fn another(s: &mut Session, email: &str) -> String {
-    let added = s.run("account.add", &json!({"email": email, "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}));
-    let id = added.unwrap()["account"].as_str().unwrap().to_string();
+    let server = if GRAPH.get() {
+        json!({"email": email, "password": "pw", "graph": "https://graph.example.org/v1.0"})
+    } else {
+        json!({"email": email, "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"})
+    };
+    let id = s.run("account.add", &server).unwrap()["account"].as_str().unwrap().to_string();
     s.take_jobs();
     id
 }
@@ -295,7 +310,10 @@ fn nothing_is_written_by_a_plain_read() {
     s.run("calendar.workHours", &json!({"only": true})).unwrap();
     assert_eq!(work_jobs(&mut s), []);
     // An IMAP account's server keeps none: never asked.
-    let mut s = Session::open(Some(temp("mailbox-work-imap")), quatrelle_model::dates::Clock::new(NOW, 0));
+    let mut s = Session::open(
+        Some(temp(if GRAPH.get() { "mailbox-work-imap-graph" } else { "mailbox-work-imap" })),
+        quatrelle_model::dates::Clock::new(NOW, 0),
+    );
     let imap = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     s.take_jobs();
     synced(&mut s, &imap);
@@ -311,4 +329,23 @@ fn an_agent_asks_before_changing_the_work_time() {
     let asks = s.registry().get("calendar.workHours").and_then(|spec| spec.asks);
     assert!(asks.is_some_and(|asks| asks(&s, &json!({"start": "09:00"}))));
     done(s);
+}
+
+/// A Microsoft 365 mailbox keeps its work time too (Graph's `mailboxSettings.workingHours`):
+/// every rule above holds for it as it does for an Exchange one.
+#[test]
+fn graph_account_follows_the_same_rules() {
+    GRAPH.set(true);
+    let (s, id) = exchange("mailbox-work-is-graph");
+    assert!(s.account(&id).is_some_and(|a| a.config.graph.is_some() && a.config.ews.is_none()), "a Graph account");
+    done(s);
+    the_first_mailbox_met_gives_its_work_time_till_set_here();
+    once_set_here_ours_is_written_over_the_mailboxs();
+    changed_in_outlook_alone_is_taken();
+    changed_here_or_in_both_is_written();
+    a_second_account_is_left_as_it_is();
+    an_answer_to_an_older_request_is_let_go();
+    a_server_that_keeps_none_is_said_once();
+    nothing_is_written_by_a_plain_read();
+    an_agent_asks_before_changing_the_work_time();
 }

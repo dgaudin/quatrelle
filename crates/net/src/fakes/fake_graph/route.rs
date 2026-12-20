@@ -431,6 +431,8 @@ impl Data {
                 (202, Vec::new(), "text/plain")
             }
             ("GET", ["me", "mailboxSettings", "automaticRepliesSetting"]) => ok(self.replies.clone()),
+            ("GET", ["me", "mailboxSettings", "workingHours"]) => ok(self.own_working_hours()),
+            ("PATCH", ["me", "mailboxSettings"]) if input.get("workingHours").is_some() => self.patch_working_hours(&input),
             ("PATCH", ["me", "mailboxSettings"]) => {
                 let r = input["automaticRepliesSetting"].clone();
                 if r["internalReplyMessage"].as_str() == Some("refuse") {

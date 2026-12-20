@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The mailbox's own work time, the one Outlook keeps for an Exchange mailbox: an item of the
-//! calendar's (`IPM.Configuration.WorkHours`) whose document MS-OXOCFG sets out, read and written
-//! through EWS's `GetUserConfiguration`, so colleagues see Quatrelle's. It keeps the days worked
-//! and one set of hours for all of them, in a time zone of its own; not the day weeks start on.
+//! The mailbox's own work time, the one Outlook keeps, so colleagues see Quatrelle's: for an
+//! Exchange mailbox an item of the calendar's (`IPM.Configuration.WorkHours`) whose document
+//! MS-OXOCFG sets out, read and written through EWS's `GetUserConfiguration`; for a Microsoft 365
+//! one, Microsoft Graph's `mailboxSettings.workingHours`. Both keep the days worked and one set of
+//! hours for all of them, in a time zone of their own; not the day weeks start on.
 //!
-//! The document is the server's, hostile like any answer: 64 KB at most, well formed or refused,
-//! and what isn't understood in it is kept as it is when it's written back
-//! ([`ews_document`]).
+//! What a server gives is hostile like any answer. The document: 64 KB at most, well formed or
+//! refused, and what isn't understood in it is kept as it is when it's written back
+//! ([`ews_document`]). Graph's: at most as many names of days as a fortnight has, times that are
+//! ones (`24:00` as an end only), and a zone that can place them, by a name of 100 characters at
+//! most known here; Graph's zone is written back as the mailbox gave it.
 
-use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, clock_minute};
+use quatrelle_model::pim::work_hours::{PERIODS_MAX, WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX, clock_minute};
+use serde_json::{Value, json};
 
 use crate::ews::El;
 use crate::{NetError, Result};
@@ -117,6 +121,66 @@ impl crate::ews::Client {
         let data = format!("<t:XmlData>{}</t:XmlData>", crate::imap::base64(doc.as_bytes()));
         self.call_one(&configuration_op(op, &data))?;
         log::info!("ews: the mailbox's work time written ({op})");
+        Ok((self.work_time(None)?.0, true))
+    }
+}
+
+/// The work time in Graph's `workingHours`; `None` when it holds none that can be read: days
+/// that aren't a list or more names of them than a fortnight has, times that aren't ones, no
+/// zone, or one that can't place the hours.
+pub fn from_graph(v: &Value) -> Option<WorkHours> {
+    let names = v.get("daysOfWeek")?.as_array()?;
+    if names.len() > PERIODS_MAX {
+        return None;
+    }
+    let days = days_named(names.iter().filter_map(Value::as_str));
+    let at = |k: &str, end_of_day: bool| minutes(v.get(k)?.as_str()?, end_of_day);
+    let period = sound(WorkPeriod { days, start: at("startTime", false)?, end: at("endTime", true)? })?;
+    WorkHours { periods: vec![period], zone: graph_zone(v.get("timeZone")?)? }.kept()
+}
+
+/// A `workingHours`' zone as Graph gives one, by its name (Windows' or IANA's); `None` when it
+/// names none, or by more than [`ZONE_NAME_MAX`] characters. One this computer doesn't know is
+/// left to [`WorkHours::kept`], which keeps no hours in it.
+pub fn graph_zone(z: &Value) -> Option<WorkZone> {
+    let name = z.get("name")?.as_str()?.trim();
+    if name.is_empty() || name.chars().nth(ZONE_NAME_MAX).is_some() {
+        return None;
+    }
+    Some(WorkZone { name: Some(name.to_string()), ..WorkZone::default() })
+}
+
+/// Graph's `workingHours` for `p`, in `zone` (the mailbox's own, as it gave it; none when null):
+/// the days in lower case, the times as Graph writes them (`08:00:00.0000000`), a day's end at
+/// midnight as its last second (Graph refuses `24:00:00`).
+pub fn graph_hours(p: WorkPeriod, zone: Value) -> Value {
+    let days: Vec<String> = day_names(p.days).iter().map(|d| d.to_ascii_lowercase()).collect();
+    let mut v = json!({
+        "daysOfWeek": days,
+        "startTime": format!("{}.0000000", clock(p.start)),
+        "endTime": format!("{}.0000000", clock(p.end)),
+    });
+    if let Some(o) = v.as_object_mut().filter(|_| !zone.is_null()) {
+        o.insert("timeZone".into(), zone);
+    }
+    v
+}
+
+impl crate::graph::Client {
+    /// The mailbox's work time, first changed to `set` (its hours and days, in the mailbox's own
+    /// zone, which is written back as Graph gave it) when given and the mailbox's is still as
+    /// seen; whether it was written. Graph always has one: one that can't be read is an error,
+    /// and is never written over.
+    pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
+        let now = self.get("/me/mailboxSettings/workingHours")?;
+        let read = from_graph(&now).ok_or_else(unreadable)?;
+        // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
+        let Some((set, _)) = set.filter(|(_, seen)| *seen == Some(&read)) else { return Ok((Some(read), false)) };
+        let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
+        let zone = now.get("timeZone").cloned().unwrap_or(Value::Null);
+        let body = serde_json::to_vec(&json!({ "workingHours": graph_hours(p, zone) })).map_err(|e| NetError::Protocol(e.to_string()))?;
+        self.send_raw("PATCH", "/me/mailboxSettings", "application/json", body)?;
+        log::info!("graph: the mailbox's work time written");
         Ok((self.work_time(None)?.0, true))
     }
 }

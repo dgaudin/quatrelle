@@ -79,6 +79,9 @@ pub struct Data {
     /// Votes sent: (subject, choice).
     pub votes: Vec<(String, String)>,
     pub replies: Value,
+    /// The mailbox's own `workingHours` as Graph keeps them; Graph's first ones while null
+    /// ([`Data::own_working_hours`]).
+    pub working_hours: Value,
     /// Calendars (id, name), events (with a `calendar` field) and contacts, as Graph has them.
     pub calendars: Vec<(String, String)>,
     /// Calendars of `calendars` someone else owns, shared with the account: (id, owner's address).
@@ -696,6 +699,7 @@ mod route;
 mod rules;
 mod series;
 mod teams;
+mod work_hours;
 
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
