@@ -129,27 +129,6 @@ fn push_job(queue: &mut VecDeque<Job>, j: Job) {
     queue.push_back(j);
 }
 
-/// Whether a job goes on the account's second connection: sending (not over JMAP, whose filing
-/// needs the main connection's mailbox ids), automatic replies, and what a meeting being
-/// written waits on (rooms, free/busy), which must not sit behind a long sync; and a colleague's
-/// calendar just ticked (on-premises Exchange), which waited behind the sync of everything as
-/// the app started and the calendar's own read of every calendar (15 s, 29/10).
-fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
-    match j {
-        Job::Send { .. } => acc.pop.is_none() && acc.jmap.is_none(),
-        Job::GetVacation { .. } | Job::SetVacation { .. } => acc.pop.is_none(),
-        // A calendar server's rooms need no mail connection at all.
-        Job::GetRooms { .. } => acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc),
-        Job::GetAvailability { .. } | Job::GetMailTips { .. } => acc.ews.is_some() || acc.graph.is_some(),
-        Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => acc.ews.is_some() || acc.graph.is_some(),
-        // A mail folder's needs the folders' ids, which only the main connection keeps.
-        Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),
-        Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
-        Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),
-        _ => false,
-    }
-}
-
 /// Jobs a full sync serves between two folders rather than at its end: what someone is waiting
 /// on (an opened message) and the edits they just made.
 fn between_folders(j: &Job) -> bool {
@@ -290,6 +269,7 @@ pub(crate) use changes::imap_set_subject;
 use changes::{PENDING_DRAFTS, PendingDraft, keep_draft};
 pub use changes::{apply_remote, apply_remote_with};
 use connect::{SyncDone, connect_sealed, fenced, reader_stops, sync_folders};
+use scheduling::quick_job;
 
 /// Largest picture downloaded for a message.
 const MAX_PICTURE: usize = 8 << 20;

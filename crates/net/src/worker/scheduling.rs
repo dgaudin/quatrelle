@@ -4,7 +4,8 @@
 //! An account's worker: the rooms its server offers and when people and rooms are busy, for a
 //! meeting being written, and its address book: the people it has for a name, and the
 //! certificates it keeps, for a message to be encrypted (on the second connection, so they never
-//! wait behind a sync); and the mailbox's own work time.
+//! wait behind a sync); and the mailbox's own work time. And which jobs ride that second
+//! connection.
 
 use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours};
 
@@ -228,5 +229,26 @@ impl Worker {
             }
         };
         self.sink.emit(Event::WorkTime { account: self.id(), request, work, error, written });
+    }
+}
+
+/// Whether a job goes on the account's second connection: sending (not over JMAP, whose filing
+/// needs the main connection's mailbox ids), automatic replies, and what a meeting being
+/// written waits on (rooms, free/busy), which must not sit behind a long sync; and a colleague's
+/// calendar just ticked (on-premises Exchange), which waited behind the sync of everything as
+/// the app started and the calendar's own read of every calendar (15 s, 29/10).
+pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
+    match j {
+        Job::Send { .. } => acc.pop.is_none() && acc.jmap.is_none(),
+        Job::GetVacation { .. } | Job::SetVacation { .. } => acc.pop.is_none(),
+        // A calendar server's rooms need no mail connection at all.
+        Job::GetRooms { .. } => acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc),
+        Job::GetAvailability { .. } | Job::GetMailTips { .. } => acc.ews.is_some() || acc.graph.is_some(),
+        Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => acc.ews.is_some() || acc.graph.is_some(),
+        // A mail folder's needs the folders' ids, which only the main connection keeps.
+        Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),
+        Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
+        Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),
+        _ => false,
     }
 }
