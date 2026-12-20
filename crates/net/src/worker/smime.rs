@@ -15,7 +15,7 @@ use zeroize::Zeroizing;
 
 use super::*;
 
-mod kept;
+pub(super) mod kept;
 pub(crate) use kept::forget_all;
 use kept::{forget_wrong_pin, kept};
 

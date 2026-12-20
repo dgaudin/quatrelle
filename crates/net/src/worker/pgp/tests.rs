@@ -6,6 +6,9 @@
 
 use super::*;
 
+#[cfg(target_os = "linux")]
+mod secrets;
+
 /// When GnuPG's test keys are valid.
 const NOW: i64 = 1_800_000_000;
 
@@ -134,7 +137,7 @@ fn a_key_made_goes_to_the_keychain_and_its_public_part_to_the_engine() {
     // One entry for the key, named by its fingerprint, and the list of the account's keys.
     assert_eq!(list(creds.as_ref(), &a), std::slice::from_ref(&info.fingerprint));
     let name = format!("pgp.{}", info.fingerprint.to_lowercase());
-    let kept = unhex(&creds.get_secret(&a, &name).unwrap()).unwrap();
+    let kept = super::unhex_secret(&creds.get_secret(&a, &name).unwrap()).unwrap();
     let key = pgp::read_secret_key(&kept, "").unwrap();
     assert_eq!(key.public, keys[0], "the engine's public part is the keychain's key's");
     // The engine is given the public part only; the store's files hold nothing of the secret.
@@ -144,7 +147,7 @@ fn a_key_made_goes_to_the_keychain_and_its_public_part_to_the_engine() {
     assert!(!files.is_empty(), "the probe at least");
     for f in &files {
         assert!(!holds_secret(f, &kept, &key.public), "a secret byte in Quatrelle's files");
-        assert!(!String::from_utf8_lossy(f).contains(&hex(&kept)[..64]));
+        assert!(!String::from_utf8_lossy(f).contains(&super::hex_secret(&kept)[..64]));
     }
     // The secret part is no secret byte smaller for the probe: the check would find it.
     assert!(holds_secret(&kept, &kept, &key.public));
@@ -200,7 +203,7 @@ fn encrypted_mail_is_decrypted_in_memory_only() {
     assert_eq!(changed, Some(PgpChange::Imported { fingerprint: ana.info.fingerprint.clone() }));
     assert_eq!(keys, std::slice::from_ref(&ana.public));
     let kept = creds.get_secret(&a, &entry(&ana.info.fingerprint)).unwrap();
-    assert!(!kept.contains("secret") && unhex(&kept).is_some());
+    assert!(!kept.contains("secret") && super::unhex_secret(&kept).is_some());
     let entity = b"Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
     let sealed = pgp::encrypt(entity, &[&ana.public], Some(&ana.secret), NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     let work = PgpWork::Decrypt {

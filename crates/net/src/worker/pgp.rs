@@ -13,7 +13,9 @@ use quatrelle_model::Private;
 use quatrelle_model::job::{NO_KEYCHAIN, NOT_FOR_YOU, PgpChange, PgpSignature, PgpWork, Weakness};
 use quatrelle_pgp as pgp;
 
+use super::smime::kept::{hex_secret, unhex_secret};
 use super::*;
+use quatrelle_shield::Zeroizing;
 
 /// The list of the account's keys' fingerprints (JSON), the one in use first.
 const LIST: &str = "pgp";
@@ -32,17 +34,6 @@ fn changing() -> std::sync::MutexGuard<'static, ()> {
 
 fn entry(fingerprint: &str) -> String {
     format!("{LIST}.{}", fingerprint.trim().to_lowercase())
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-fn unhex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) {
-        return None;
-    }
-    (0..s.len()).step_by(2).map(|i| s.get(i..i + 2).and_then(|p| u8::from_str_radix(p, 16).ok())).collect()
 }
 
 /// What the keychain said when it wouldn't keep something, in Quatrelle's words first.
@@ -65,10 +56,10 @@ fn set_list(creds: &dyn Credentials, account: &AccountConfig, list: &[String]) -
     creds.set_secret(account, LIST, &serde_json::to_string(list).map_err(|e| e.to_string())?).map_err(no_keychain)
 }
 
-/// Key `fingerprint`'s secret part (binary, unlocked).
-fn secret(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) -> std::result::Result<Vec<u8>, String> {
+/// Key `fingerprint`'s secret part (binary, unlocked), in a buffer wiped when dropped.
+fn secret(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) -> std::result::Result<Zeroizing<Vec<u8>>, String> {
     let gone = || "the key's secret part isn't in the keychain: import the key again (File › Info › Security)".to_string();
-    creds.get_secret(account, &entry(fingerprint)).and_then(|h| unhex(&h)).ok_or_else(gone)
+    creds.get_secret(account, &entry(fingerprint)).and_then(|h| unhex_secret(&h)).ok_or_else(gone)
 }
 
 /// Key `fingerprint`, unlocked.
@@ -78,7 +69,7 @@ fn unlocked(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str)
 }
 
 /// Every key's secret part, the one in use first.
-fn secrets(creds: &dyn Credentials, account: &AccountConfig) -> Vec<Vec<u8>> {
+fn secrets(creds: &dyn Credentials, account: &AccountConfig) -> Vec<Zeroizing<Vec<u8>>> {
     list(creds, account).iter().filter_map(|fp| secret(creds, account, fp).ok()).collect()
 }
 
@@ -98,7 +89,7 @@ fn take(creds: &dyn Credentials, account: &AccountConfig, key: &pgp::Unlocked) -
     if l.len() >= KEYS_MAX {
         return Err(format!("Quatrelle keeps at most {KEYS_MAX} OpenPGP keys for an account: remove one first (File › Info › Security)"));
     }
-    creds.set_secret(account, &entry(&fp), &hex(&key.secret)).map_err(no_keychain)?;
+    creds.set_secret(account, &entry(&fp), &hex_secret(&key.secret)).map_err(no_keychain)?;
     l.insert(0, fp.clone());
     let listed = set_list(creds, account, &l);
     if listed.is_err() && !had {
@@ -122,7 +113,7 @@ fn extend(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str, n
     let _changing = changing();
     let key = unlocked(creds, account, fingerprint)?;
     let longer = pgp::extend(&key, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| e.to_string())?;
-    creds.set_secret(account, &entry(&key.info.fingerprint), &hex(&longer.secret)).map_err(no_keychain)?;
+    creds.set_secret(account, &entry(&key.info.fingerprint), &hex_secret(&longer.secret)).map_err(no_keychain)?;
     Ok(longer.info.fingerprint)
 }
 
@@ -187,7 +178,7 @@ pub(crate) fn decrypt(
     if mine.is_empty() {
         return Err(no_keychain("it gave no OpenPGP key for this account".into()));
     }
-    let secrets: Vec<&[u8]> = mine.iter().map(Vec::as_slice).collect();
+    let secrets: Vec<&[u8]> = mine.iter().map(|s| s.as_slice()).collect();
     let keys: Vec<&[u8]> = verify_with.iter().map(Vec::as_slice).collect();
     let d = pgp::decrypt(data, &secrets, &keys).map_err(|e| match e {
         pgp::Error::Decrypt => {
@@ -239,7 +230,7 @@ pub(crate) fn protect(raw: &[u8], secret: &[u8], sign: bool, encrypt_to: &[Vec<u
 }
 
 /// The secret part of the key in use.
-fn in_use(creds: &dyn Credentials, account: &AccountConfig) -> std::result::Result<Vec<u8>, String> {
+fn in_use(creds: &dyn Credentials, account: &AccountConfig) -> std::result::Result<Zeroizing<Vec<u8>>, String> {
     let none = || no_keychain("it gave no OpenPGP key for this account".into());
     list(creds, account).first().ok_or_else(none).and_then(|fp| secret(creds, account, fp))
 }

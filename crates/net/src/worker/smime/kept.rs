@@ -70,7 +70,7 @@ pub(super) fn hex(b: &[u8]) -> String {
 }
 
 /// [`hex`] in a buffer wiped when dropped, sized for all of it (for a key).
-fn hex_secret(b: &[u8]) -> Zeroizing<String> {
+pub(in crate::worker) fn hex_secret(b: &[u8]) -> Zeroizing<String> {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = Zeroizing::new(String::with_capacity(b.len().saturating_mul(2)));
     for x in b {
@@ -89,7 +89,7 @@ pub(super) fn unhex(s: &str) -> Option<Vec<u8>> {
 }
 
 /// [`unhex`] in a buffer wiped when dropped, sized for all of it (for a key).
-fn unhex_secret(s: &str) -> Option<Zeroizing<Vec<u8>>> {
+pub(in crate::worker) fn unhex_secret(s: &str) -> Option<Zeroizing<Vec<u8>>> {
     if !s.len().is_multiple_of(2) {
         return None;
     }
