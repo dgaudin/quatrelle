@@ -11,6 +11,7 @@ mod cloud;
 mod contact_picture;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
+mod submitting;
 mod teams;
 mod templates;
 
@@ -515,50 +516,26 @@ impl MailApp {
             Action::ForTeamsMeeting(w, p) => self.for_teams_meeting(w, p),
             Action::ForTalk(w, p) => self.for_talk(w, p),
             Action::DialogOk => self.dialog_ok(),
-            Action::SaveWithDomain(domain, settings) => match self.session.run("account.trustDomain", &domain) {
+            Action::SaveWithDomain(domain, mut settings) => match self.session.run("account.trustDomain", &domain) {
                 Ok(_) => {
                     if let Some(Dialog::EditAccount(f)) = self.ui.dialog.as_mut() {
                         f.trust_add.clear();
                     }
                     self.act(Action::Submit("account.update", settings));
                 }
-                Err(e) => self.refused(&e.to_string()),
+                Err(e) => {
+                    crate::wipe_strings(&mut settings);
+                    self.refused(&e.to_string());
+                }
             },
             // A contact changed or deleted elsewhere since its form opened: said, not put back.
             Action::Submit("contact.update", _) if self.contact_dialog_moved_on() => {}
             Action::Submit(id @ ("event.update" | "event.respond" | "event.delete"), p) if self.event_dialog_held(id, &p) => {}
-            Action::Submit(id, p) => match self.session.run(id, &p) {
-                Ok(v) => {
-                    // A ready-made Quick Step set up: it runs on the selection now.
-                    let then = matches!(&self.ui.dialog, Some(Dialog::QuickStep(f)) if f.set_up && id == "quickStep.edit")
-                        .then(|| p.get("newName").or(p.get("name")).cloned())
-                        .flatten();
-                    if id == "contact.create" {
-                        self.ui.person = v.get("uid").and_then(Value::as_str).map(str::to_string);
-                    }
-                    if id == "event.move" {
-                        self.moved_event(&v);
-                    }
-                    // A Search Folder made or changed opens: not a search typed in.
-                    if self.session.open_search_folder_name().is_some() {
-                        self.ui.search_text.clear();
-                    }
-                    // A check of an account's settings leaves its window open for the answer.
-                    if id != "account.check" {
-                        self.ui.dialog = None;
-                    }
-                    // An account added says so, and its Inbox opens (issue #466).
-                    if id == "account.add"
-                        && let Some(account) = v.get("account").and_then(Value::as_str)
-                    {
-                        self.account_added(account);
-                    }
-                    if let Some(name) = then {
-                        self.run("quickStep.run", json!({"name": name}));
-                    }
-                }
-                Err(e) => self.refused(&e.to_string()),
-            },
+            // The params may carry what was typed (the account's password): wiped once read.
+            Action::Submit(id, mut p) => {
+                self.submit(id, &p);
+                crate::wipe_strings(&mut p);
+            }
             Action::SetDark(d) => self.ui.dark = d,
             Action::ShowFormatted(key, on) => self.ui.shown_as.set(&key, on, self.session.prefs.show_html),
             Action::ShowMarkdown(key, on) => self.ui.shown_as.set_markdown(&key, on),

@@ -27,10 +27,11 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
     ui.add_space(10.0);
     // Connect's check answered: the account added as it was checked, once it passed; Server
     // settings opened when what failed is there.
-    if let Some((c, checked)) = f.check.fresh(s) {
+    if let Some((c, mut checked)) = f.check.fresh(s) {
         if c.passed() {
             acts.push(Action::Submit("account.add", checked));
         } else {
+            crate::wipe_strings(&mut checked);
             if !s.jmap_only && f.check.said(s, f.smtp_sign_in.own).in_servers() {
                 f.advanced = true;
             }
@@ -404,8 +405,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 f.error = None;
                 let mut params = f.params();
                 params["oauth"] = json!(p);
-                if let Some(o) = params.as_object_mut() {
-                    o.remove("password");
+                if let Some(mut password) = params.as_object_mut().and_then(|o| o.remove("password")) {
+                    crate::wipe_strings(&mut password);
                 }
                 acts.push(Action::Submit("account.add", params));
             }
@@ -422,7 +423,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.
-    let anyway = (said.anyway && !running && f.check.still(&f.params())).then_some(tl!("Add anyway"));
+    let anyway = (said.anyway && !running && f.check.still(f.params())).then_some(tl!("Add anyway"));
     let (ok, add_anyway, cancel) = checking::buttons(ui, t, "Connect", ready, anyway, running);
     if ok {
         if !f.jmap && !f.ews && f.imap_host.is_empty() {

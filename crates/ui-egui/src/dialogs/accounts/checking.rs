@@ -76,12 +76,21 @@ impl Said {
 impl Check {
     /// Check `params` (`account.check`'s: `account.add`'s, or `account.update`'s).
     pub(crate) fn ask(&mut self, s: &Session, params: serde_json::Value, acts: &mut Vec<Action>) {
+        self.forget();
         self.asked = Some((s.account_check().map_or(0, |c| c.check), params.clone()));
         acts.push(Action::Submit("account.check", params));
     }
 
     /// The command refused the params (said on the form's error line): nothing is being checked.
     pub(crate) fn refused(&mut self) {
+        self.forget();
+    }
+
+    /// The params asked about wiped, then dropped: they carry the password typed.
+    fn forget(&mut self) {
+        if let Some((_, params)) = self.asked.as_mut() {
+            crate::wipe_strings(params);
+        }
         self.asked = None;
     }
 
@@ -109,9 +118,12 @@ impl Check {
     }
 
     /// Whether the form still says what was checked: going on anyway goes on with that, so it's
-    /// offered only until a field is changed (then the button checks again).
-    pub(crate) fn still(&self, params: &serde_json::Value) -> bool {
-        self.asked.as_ref().is_some_and(|(_, p)| p == params)
+    /// offered only until a field is changed (then the button checks again). `params`, the
+    /// form's now (with its password), are wiped once compared.
+    pub(crate) fn still(&self, mut params: serde_json::Value) -> bool {
+        let same = self.asked.as_ref().is_some_and(|(_, p)| *p == params);
+        crate::wipe_strings(&mut params);
+        same
     }
 
     /// What the form's last answer said, by field (`own_smtp`: the outgoing server has its own
@@ -133,6 +145,13 @@ impl Check {
             }
         }
         said
+    }
+}
+
+/// The window closed (or its form replaced): what was asked about is wiped with it.
+impl Drop for Check {
+    fn drop(&mut self) {
+        self.forget();
     }
 }
 
@@ -239,7 +258,8 @@ mod tests {
         assert_eq!(c.said(&s, false).first(), Some(Field::Password));
         // Acted on once; going on anyway only with what was checked.
         assert!(c.fresh(&s).is_some() && c.fresh(&s).is_none());
-        assert!(c.still(&params) && !c.still(&serde_json::json!({"email": "riley@studio.example", "password": "pw2"})));
+        assert!(c.still(params.clone()) && !c.still(serde_json::json!({"email": "riley@studio.example", "password": "pw2"})));
+        assert!(crate::tests::wiped::was("pw2"), "the form's params wiped once compared");
         c.refused();
         assert!(!c.running(&s) && c.said(&s, false) == Said::default());
     }

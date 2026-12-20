@@ -21,10 +21,11 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     ui.add_space(8.0);
     // Save's check answered: saved as it was checked, once it passed; else scrolled to what it
     // said.
-    if let Some((c, checked)) = f.check.fresh(s) {
+    if let Some((c, mut checked)) = f.check.fresh(s) {
         if c.passed() {
             acts.push(save(f, checked));
         } else {
+            crate::wipe_strings(&mut checked);
             checking::scroll_to_said(ui);
         }
     }
@@ -132,7 +133,7 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     }
     let running = f.check.running(s);
     // Only while the form says what was checked: a field changed, Save checks again.
-    let anyway = (said.anyway && !running && f.check.still(&f.params())).then_some(tl!("Save anyway"));
+    let anyway = (said.anyway && !running && f.check.still(f.params())).then_some(tl!("Save anyway"));
     let (ok, save_anyway, cancel) = checking::buttons(ui, t, "Save", !running, anyway, running);
     if ok {
         f.error = None;

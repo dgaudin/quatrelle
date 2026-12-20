@@ -20,6 +20,31 @@ use crate::{Dialog, MailApp, NullBackend, NullServices};
 
 const NOW: i64 = 1_791_979_200;
 
+/// What `wipe_strings` wiped on this thread (each test runs on its own): the params a command
+/// was given are seen wiped once it has read them.
+pub(crate) mod wiped {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static SEEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// A string about to be wiped.
+    pub(crate) fn note(s: &str) {
+        SEEN.with(|seen| seen.borrow_mut().push(s.to_string()));
+    }
+
+    /// Whether `s` was wiped since the last call, then forgotten.
+    pub(crate) fn was(s: &str) -> bool {
+        SEEN.with(|seen| {
+            let mut seen = seen.borrow_mut();
+            let found = seen.iter().any(|x| x == s);
+            seen.clear();
+            found
+        })
+    }
+}
+
 fn app(name: &str) -> (MailApp, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("quatrelle-ui-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

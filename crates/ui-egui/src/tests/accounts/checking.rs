@@ -142,6 +142,65 @@ fn save_checks_changed_servers_before_they_are_saved() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// An account's commands, Add, Check and Save (`account.update`), are given the password typed:
+/// their params are wiped once read, whether the command took them, refused them, or never ran
+/// (the domain typed with Save refused).
+#[test]
+fn an_accounts_params_are_wiped_once_read() {
+    use crate::tests::wiped::was;
+    let (mut a, dir) = app("account-params-wiped");
+    let submit = |a: &mut MailApp, id: &'static str, p: serde_json::Value| a.act(crate::Action::Submit(id, p));
+    submit(&mut a, "account.check", json!({"email": "zoe@example.org", "password": "check-secret"}));
+    assert!(was("check-secret"), "account.check's");
+    submit(&mut a, "account.add", json!({"email": "zoe@example.org", "password": "add-secret"}));
+    assert!(was("add-secret"), "account.add's");
+    let Some(id) = a.session.accounts.iter().find(|x| x.config.email == "zoe@example.org").map(|x| x.config.id.clone()) else { panic!("added") };
+    submit(&mut a, "account.update", json!({"account": id, "email": "zoe@example.org", "password": "update-secret"}));
+    assert!(was("update-secret"), "account.update's");
+    submit(&mut a, "account.add", json!({"email": "", "password": "refused-secret"}));
+    assert!(a.session.notices.iter().any(|n| n.error), "refused");
+    assert!(was("refused-secret"), "a refused command's");
+    a.act(crate::Action::SaveWithDomain(json!({"account": "nobody", "domain": "example.net"}), json!({"account": id, "password": "domain-secret"})));
+    assert!(was("domain-secret"), "Save's, its domain refused");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What a check was asked with (the password typed) is wiped once let go: a failed answer looked
+/// at, asked again, refused, and the window closed.
+#[test]
+fn what_a_check_was_asked_with_is_wiped_once_let_go() {
+    use crate::tests::wiped::was;
+    let (mut a, dir) = app("check-wiped");
+    let ctx = egui::Context::default();
+    let typed = |a: &mut MailApp, password: &str| {
+        if let Some(Dialog::AddAccount(f)) = a.ui.dialog.as_mut() {
+            f.password = password.into();
+        }
+    };
+    add_form(&mut a, "zoe@example.org");
+    typed(&mut a, "asked-first");
+    frame(&ctx, &mut a, vec![]);
+    press(&ctx, &mut a, "Connect");
+    assert!(was("asked-first"), "the command's copy");
+    // Typed again before the answer: what the form says now isn't what was asked.
+    typed(&mut a, "typed-then");
+    answer(&mut a, failed(CheckedAt::Password, "sign-in failed: no"), Checked::Ok);
+    frame(&ctx, &mut a, vec![]);
+    assert!(was("asked-first"), "a failed answer's copy, once looked at");
+    press(&ctx, &mut a, "Connect");
+    assert!(was("asked-first"), "asked again: what was asked before");
+    if let Some(Dialog::AddAccount(f)) = a.ui.dialog.as_mut() {
+        f.check.refused();
+    }
+    assert!(was("typed-then"), "refused");
+    typed(&mut a, "asked-last");
+    press(&ctx, &mut a, "Connect");
+    assert!(was("asked-last") && matches!(a.ui.dialog, Some(Dialog::AddAccount(_))), "asked, the window open");
+    press(&ctx, &mut a, "Cancel");
+    assert!(a.ui.dialog.is_none() && was("asked-last"), "the window closed");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The windows as their settings are checked, for the tour (light and dark, the pseudo-language):
 /// Add an email account while it runs, after a server that didn't answer, a refused password and
 /// a certificate made out to other names; Server settings after the outgoing server failed.

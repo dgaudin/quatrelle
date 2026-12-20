@@ -775,7 +775,11 @@ const CONTACTS_BUDGET: usize = 5_000;
 /// Wipes every string of `value`, as it is dropped: a command's params may carry a typed password.
 pub(crate) fn wipe_strings(value: &mut Value) {
     match value {
-        Value::String(s) => drop(quatrelle_engine::model::job::Zeroizing::new(std::mem::take(s))),
+        Value::String(s) => {
+            #[cfg(test)]
+            tests::wiped::note(s);
+            drop(quatrelle_engine::model::job::Zeroizing::new(std::mem::take(s)));
+        }
         Value::Array(items) => items.iter_mut().for_each(wipe_strings),
         Value::Object(fields) => fields.values_mut().for_each(wipe_strings),
         _ => {}
