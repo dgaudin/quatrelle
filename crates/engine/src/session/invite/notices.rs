@@ -78,7 +78,10 @@ impl Session {
             self.send_invitations(&stored.event, account, method)?;
             return Ok(());
         }
-        self.add_notice(account, Notice { uid: stored.event.uid.clone(), method: method.into(), event: stored.event.clone(), ..Default::default() });
+        self.add_meeting_message(
+            account,
+            Notice { uid: stored.event.uid.clone(), method: method.into(), event: stored.event.clone(), ..Default::default() },
+        );
         Ok(())
     }
 
@@ -106,7 +109,10 @@ impl Session {
             return Ok(());
         }
         let href = if whole { href.to_string() } else { String::new() };
-        self.add_notice(account, Notice { uid: event.uid.clone(), method: "CANCEL".into(), event: event.clone(), href, ..Default::default() });
+        self.add_meeting_message(
+            account,
+            Notice { uid: event.uid.clone(), method: "CANCEL".into(), event: event.clone(), href, ..Default::default() },
+        );
         Ok(())
     }
 
@@ -135,7 +141,7 @@ impl Session {
             return self.send_reply(account, event, stat);
         }
         if first {
-            self.add_notice(account, n);
+            self.add_meeting_message(account, n);
             return Ok(());
         }
         // The server has the copy as it is already: who tells the organizer is known now.
@@ -146,7 +152,7 @@ impl Session {
     /// invitation not sent yet takes a change in: the guests are invited once, to the version
     /// the server stores). Past [`MAX_NOTICES`], the oldest goes, said in the log without who or
     /// what.
-    fn add_notice(&mut self, account: &str, mut n: Notice) {
+    fn add_meeting_message(&mut self, account: &str, mut n: Notice) {
         let p = self.pim_mut(account);
         if n.method != "CANCEL" {
             let (uid, at, method) = (n.uid.clone(), n.event.recurrence_id, n.method.clone());
