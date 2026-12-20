@@ -1519,6 +1519,8 @@ month	May	5月
 	Select Attendees and Resources	選取出席者和資源
 	Move meeting invitations to Deleted Items once answered	回覆會議邀請後將其移到「刪除的郵件」
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	會議從行事曆移除後的取消通知，以及該會議先前的邀請，也一併移動。
+	Put invitations in the calendar and record answers as they arrive	邀請送達時放入行事曆並記錄回覆
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	新邀請會以未回覆狀態放入，在您回覆之前不會傳送任何內容。不適用於 Exchange、Microsoft 365 和 grommunio 帳戶：由其伺服器處理。
 	Required ->	必要 ->
 	Optional ->	選用 ->
 	Resources ->	資源 ->

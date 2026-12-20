@@ -350,6 +350,8 @@ impl Session {
         }
         // Contacts moved here from another account: their originals go once their copies are made.
         self.settle_moves_out(account);
+        // Invitations that arrived before the calendars were found.
+        self.place_waiting_invitations(account);
     }
 }
 

@@ -284,6 +284,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "mail.archivePolicy",
             "folder.archivePolicy",
             "view.tidyAnsweredInvites",
+            "calendar.processMeetings",
             "archive.notNow",
             "calendar.create",
             "calendar.rename",

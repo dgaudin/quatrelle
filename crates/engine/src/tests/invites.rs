@@ -11,6 +11,7 @@ use super::*;
 use crate::InviteProblem;
 
 mod answered;
+mod arrival;
 mod charset;
 mod exchange;
 mod finding;

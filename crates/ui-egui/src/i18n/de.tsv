@@ -1519,6 +1519,8 @@ month	May	Mai
 	Select Attendees and Resources	Teilnehmer und Ressourcen auswählen
 	Move meeting invitations to Deleted Items once answered	Besprechungseinladungen nach der Antwort in „Gelöschte Elemente“ verschieben
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	Auch eine Absage, sobald ihre Besprechung aus dem Kalender entfernt ist, und die früheren Einladungen der Besprechung.
+	Put invitations in the calendar and record answers as they arrive	Einladungen beim Eingang in den Kalender eintragen und Antworten vermerken
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	Eine neue Einladung wird ohne Antwort eingetragen, und nichts wird gesendet, bevor Sie antworten. Nicht für Exchange-, Microsoft 365- und grommunio-Konten: Das übernimmt ihr Server.
 	Required ->	Erforderlich ->
 	Optional ->	Optional ->
 	Resources ->	Ressourcen ->

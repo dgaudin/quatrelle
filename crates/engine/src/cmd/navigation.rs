@@ -252,6 +252,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.tidy_answered_invites}))
         })
         .params(r#"{"on"?: bool}"#),
+        CommandSpec::new("calendar.processMeetings", "Put invitations in the calendar and record answers as they arrive", "File › Options › Calendar", |s, v| {
+            s.process_meetings(p::bool(v, "on").unwrap_or(!s.prefs.process_meetings));
+            Ok(json!({"on": s.prefs.process_meetings}))
+        })
+        .params(r#"{"on"?: bool}"#),
         CommandSpec::new("view.html", "Show HTML formatted", "View › Messages", |s, v| {
             s.prefs.show_html = p::bool(v, "on").unwrap_or(!s.prefs.show_html);
             Ok(json!({"on": s.prefs.show_html}))

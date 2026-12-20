@@ -331,6 +331,11 @@ pub struct Prefs {
     /// settings saved before it came: it was always on.
     #[serde(default = "yes")]
     pub tidy_answered_invites: bool,
+    /// Meeting invitations go into the calendar, unanswered, as they arrive (upstream #20; see
+    /// `invite/arrival.rs`), as Outlook has them: on by default, and on for settings saved
+    /// before it came. Exchange, Microsoft 365 and grommunio do it on their server.
+    #[serde(default = "yes")]
+    pub process_meetings: bool,
     /// An appointment the user organizes gets a Teams meeting with its first guest, in its window
     /// (File › Options › Calendar). Off unless chosen.
     #[serde(default)]
@@ -598,6 +603,7 @@ impl Default for Prefs {
             spell_check: true,
             signature_dashes: false,
             tidy_answered_invites: true,
+            process_meetings: true,
             teams_meeting_for_guests: false,
             teams_local_noted: false,
             pane_order: Vec::new(),

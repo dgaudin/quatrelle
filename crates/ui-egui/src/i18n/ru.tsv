@@ -1519,6 +1519,8 @@ month	May	Май
 	Select Attendees and Resources	Выбор участников и ресурсов
 	Move meeting invitations to Deleted Items once answered	Перемещать приглашения на собрания в «Удалённые» после ответа
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	Также отмену, когда её собрание удалено из календаря, и более ранние приглашения на это собрание.
+	Put invitations in the calendar and record answers as they arrive	Помещать приглашения в календарь и отмечать ответы по мере получения
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	Новое приглашение помещается без ответа, и ничего не отправляется, пока вы не ответите. Не для учётных записей Exchange, Microsoft 365 и grommunio: это делает их сервер.
 	Required ->	Обязательные ->
 	Optional ->	Необязательные ->
 	Resources ->	Ресурсы ->

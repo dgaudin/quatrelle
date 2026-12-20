@@ -1519,6 +1519,8 @@ month	May	mai
 	Select Attendees and Resources	Choisir les participants et les ressources
 	Move meeting invitations to Deleted Items once answered	Mettre les invitations aux Éléments supprimés une fois répondues
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	Aussi une annulation, une fois sa réunion retirée du calendrier, et les invitations précédentes de la réunion.
+	Put invitations in the calendar and record answers as they arrive	Placer les invitations dans le calendrier et noter les réponses à leur arrivée
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	Une nouvelle invitation y est placée sans réponse, et rien n’est envoyé avant que vous répondiez. Sans effet sur les comptes Exchange, Microsoft 365 et grommunio : leur serveur s’en charge.
 	Required ->	Obligatoire ->
 	Optional ->	Facultatif ->
 	Resources ->	Ressources ->

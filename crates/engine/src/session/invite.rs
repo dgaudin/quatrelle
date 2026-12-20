@@ -16,6 +16,7 @@ use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
 use super::*;
 
 mod applying;
+mod arrival;
 mod card;
 mod exchange;
 mod finding;
@@ -196,7 +197,10 @@ impl Session {
                 let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(Some(account), uid, at)? } else { uid.to_string() };
                 let (_, parts) = self.stored_parts_in(Some(account), &kept)?;
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
-                if !master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender)) {
+                // The very invitation put in the calendar as it arrived, unanswered: answered
+                // from its message whoever sent it (`arrival`).
+                let as_arrived = cal.method.as_deref() == Some("REQUEST") && self.as_arrived(account, &msg, &parts);
+                if !as_arrived && !master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender)) {
                     return Some(InviteProblem::NotFromOrganizer);
                 }
                 // An appointment of its own stands for whatever of the meeting the message names.

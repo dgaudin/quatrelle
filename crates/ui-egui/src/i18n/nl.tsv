@@ -1517,6 +1517,8 @@ month	May	mei
 	Select Attendees and Resources	Deelnemers en middelen selecteren
 	Move meeting invitations to Deleted Items once answered	Vergaderuitnodigingen na beantwoording naar Verwijderde items verplaatsen
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	Ook een annulering zodra de vergadering uit de agenda is verwijderd, en de eerdere uitnodigingen van de vergadering.
+	Put invitations in the calendar and record answers as they arrive	Uitnodigingen bij aankomst in de agenda zetten en antwoorden vastleggen
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	Een nieuwe uitnodiging komt erin zonder antwoord, en er wordt niets verzonden tot u antwoordt. Niet voor Exchange-, Microsoft 365- en grommunio-accounts: hun server doet dat.
 	Required ->	Vereist ->
 	Optional ->	Optioneel ->
 	Resources ->	Middelen ->

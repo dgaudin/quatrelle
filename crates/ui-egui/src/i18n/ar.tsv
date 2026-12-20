@@ -1517,6 +1517,8 @@ month	May	مايو
 	Select Attendees and Resources	تحديد الحضور والموارد
 	Move meeting invitations to Deleted Items once answered	نقل دعوات الاجتماعات إلى العناصر المحذوفة بعد الرد عليها
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	وكذلك الإلغاء بعد إزالة اجتماعه من التقويم، والدعوات السابقة للاجتماع.
+	Put invitations in the calendar and record answers as they arrive	وضع الدعوات في التقويم وتسجيل الردود عند وصولها
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	توضع الدعوة الجديدة دون رد، ولا يُرسَل شيء حتى ترد. لا ينطبق على حسابات Exchange وMicrosoft 365 وgrommunio: يتولى خادمها ذلك.
 	Required ->	مطلوب ->
 	Optional ->	اختياري ->
 	Resources ->	الموارد ->

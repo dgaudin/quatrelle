@@ -448,6 +448,7 @@ impl Session {
                 self.scam_body(&key, Some(&raw));
                 self.read_arrived(&key, &raw);
                 self.mentioned_arrived(&key, &raw);
+                self.invitation_body(&key);
             }
             Event::Filled { summary } => self.filled(*summary),
             Event::TextFirst { key, raw } => self.show_text_first(&key, &raw),

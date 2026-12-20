@@ -1517,6 +1517,8 @@ month	May	מאי
 	Select Attendees and Resources	בחירת משתתפים ומשאבים
 	Move meeting invitations to Deleted Items once answered	העבר הזמנות לפגישות אל פריטים שנמחקו לאחר שנענו
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	וכן ביטול, לאחר שהפגישה שלו הוסרה מהלוח, ואת ההזמנות הקודמות של הפגישה.
+	Put invitations in the calendar and record answers as they arrive	להכניס הזמנות ללוח השנה ולרשום תשובות עם הגעתן
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	הזמנה חדשה נכנסת ללא תשובה, ושום דבר לא נשלח עד שתענה. לא חל על חשבונות Exchange, Microsoft 365 ו-grommunio: השרת שלהם עושה זאת.
 	Required ->	נדרש ->
 	Optional ->	אופציונלי ->
 	Resources ->	משאבים ->

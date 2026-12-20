@@ -199,6 +199,8 @@ impl Session {
             print_paper: quatrelle_print::Paper::A4,
             open_urls: Vec::new(),
             event_account: None,
+            arrived_invites: Default::default(),
+            waiting_calendars: Vec::new(),
             vote_sending: None,
             pim: HashMap::new(),
             pim_unread: HashSet::new(),

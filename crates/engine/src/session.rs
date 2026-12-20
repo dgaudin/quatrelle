@@ -559,6 +559,12 @@ pub struct Session {
     /// The account the command running names (its `account`): whose copy of an event it acts on,
     /// when two of the user's accounts each have one (upstream #429; [`Session::find_event`]).
     pub(crate) event_account: Option<String>,
+    /// Meeting mail come into an Inbox, to look at for its invitation, oldest first (bounded:
+    /// `invite/arrival.rs`).
+    pub(crate) arrived_invites: std::collections::VecDeque<MessageKey>,
+    /// Invitations waiting for a sync of their account's calendars (not found yet, or on a server
+    /// that may have put the meeting there itself), put there after it.
+    pub(crate) waiting_calendars: Vec<MessageKey>,
     /// A vote on its way: the message and the choice.
     pub vote_sending: Option<(MessageKey, String)>,
     /// Each account's calendars and address books.
