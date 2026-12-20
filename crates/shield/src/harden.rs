@@ -81,8 +81,10 @@ fn measures() -> Vec<Measure> {
         windows::close_process(),
         windows::close_threads(),
         windows::start_thread_sweep(),
-        // Kept if the owner's trial of the Narrator, NVDA and an IME passes; otherwise this one
-        // line goes, and the rest stays (spec § 5.1, point 2).
+        // Screen readers read the window through UI Automation, from their own process, and
+        // Microsoft's input methods go through the Text Services Framework: neither loads an
+        // extension point. An input method of the old kind (IMM32, from another maker) can't
+        // load: should one be needed, this line alone goes and the rest stays.
         windows::refuse_extension_points(),
     ]
 }
