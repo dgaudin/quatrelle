@@ -35,6 +35,10 @@ fn a_parallel_sync_keeps_no_clear_password_while_the_readers_read() {
         // The readers take long enough for the block to be looked at while they read.
         s.trickle = Duration::from_millis(4);
     }
+    // A reader is stopped in its folder while the block is looked at: this sync can't end, so no
+    // later one seals the password again meanwhile (a slow machine let one begin).
+    let (hold, holding) = crate::fake::Hold::on("SELECT \"Archive\"");
+    st.lock().unwrap().hold_on = Some(hold);
     let imap_port = serve_tcp(&st);
     let store = store("parallel-secret");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
@@ -48,7 +52,8 @@ fn a_parallel_sync_keeps_no_clear_password_while_the_readers_read() {
         ..Default::default()
     };
     pool.submit(Job::Start { account, password: Some(Secret::from(MARKER)) });
-    // The readers are connected: the main connection and two of them.
+    // The readers are connected (the main connection and two of them), one of them reading.
+    holding.came();
     eventually("the readers to connect", || st.lock().unwrap().peak >= 3);
     let blocks: Vec<(usize, usize)> =
         crate::worker::CLEAR_BLOCKS.lock().unwrap().iter().filter(|(id, ..)| id == ID).map(|(_, addr, len)| (*addr, *len)).collect();
@@ -58,6 +63,7 @@ fn a_parallel_sync_keeps_no_clear_password_while_the_readers_read() {
         let text = String::from_utf8_lossy(&block);
         assert!(!text.contains(&MARKER[16..48]), "the password is still in clear in the block the sync took it in");
     }
+    holding.go();
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let _ = std::fs::remove_dir_all(store.root());
 }
