@@ -253,8 +253,8 @@ impl Client {
             Scheme::Bearer => self.with_bearer(req)?,
             Scheme::Basic => req.header("Authorization", &self.basic()?),
             Scheme::Ntlm(name) if sign => {
-                let negotiate =
-                    Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
+                let negotiate = Request { body: Default::default(), ..req.clone() }
+                    .header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
                 let first = conn.send(&negotiate)?;
                 if first.status == 401 {
                     let binding = conn.channel_binding().map(|b| crate::stream::binding::ntlm_hash(&b));

@@ -76,8 +76,9 @@ impl quatrelle_jmap::Http for Blocking {
         let once = req.once;
         // The header values move over (the credentials with them, wiped from the portable request).
         let mut req = req;
-        let headers = req.headers.iter_mut().map(|(k, v)| (std::mem::take(k), std::mem::take(&mut **v))).collect();
-        let r = http::Request { method: req.method, url: req.url, headers, body: req.body, max: req.max, trusted: req.trusted };
+        let headers = req.headers.iter_mut().map(|(k, v)| (std::mem::take(k), Zeroizing::new(std::mem::take(&mut **v)))).collect();
+        let body = Zeroizing::new(std::mem::take(&mut req.body));
+        let r = http::Request { method: req.method, url: req.url, headers, body, max: req.max, trusted: req.trusted };
         let resp = if once { http::send_once(&r)? } else { http::send(&r)? };
         Ok(quatrelle_jmap::Response { status: resp.status, body: resp.body, url: resp.url })
     }

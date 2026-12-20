@@ -201,7 +201,7 @@ mod tests {
             .header("Cookie", "c")
             .header("Accept", "text/plain")
             .without_credentials();
-        assert_eq!(r.headers, vec![("Accept".to_string(), "text/plain".to_string())]);
+        assert_eq!(r.headers, vec![("Accept".to_string(), "text/plain".to_string().into())]);
     }
 
     /// The error for a site the account doesn't allow: said with the site, retryable (an answer

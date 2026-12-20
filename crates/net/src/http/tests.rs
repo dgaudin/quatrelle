@@ -123,7 +123,7 @@ fn urls() {
     assert_eq!(u.join("//other.example/p").unwrap().host, "other.example");
     assert!(!u.join("http://x.example/").unwrap().https);
     assert_eq!(pct("a b&c=é"), "a%20b%26c%3D%C3%A9");
-    assert_eq!(form(&[("a", "1 2"), ("b", "/")]), b"a=1%202&b=%2F".to_vec());
+    assert_eq!(*form(&[("a", "1 2"), ("b", "/")]), b"a=1%202&b=%2F".to_vec());
 }
 
 #[test]
@@ -273,4 +273,18 @@ fn one_byte_chunks_are_read_without_moving_the_buffer_each_time() {
     let r = read_response(&mut std::io::Cursor::new(v), 8 << 20, false).unwrap();
     assert_eq!(r.body.len(), n);
     assert!(began.elapsed() < Duration::from_secs(10), "took {:?}", began.elapsed());
+}
+
+#[test]
+fn request_debug_hides_credentials() {
+    let req = Request::post("http://mail.example.org/token", "application/x-www-form-urlencoded", b"refresh_token=abc".to_vec(), 100)
+        .header("Authorization", "Basic c2VjcmV0")
+        .header("proxy-authorization", "Basic cHJveHk=")
+        .header("Cookie", "session=xyz");
+    let shown = format!("{req:?}");
+    for hidden in ["c2VjcmV0", "cHJveHk=", "session=xyz", "abc", "refresh_token"] {
+        assert!(!shown.contains(hidden), "{hidden} shown in {shown}");
+    }
+    assert!(shown.contains("17 bytes"), "the body's length: {shown}");
+    assert!(shown.contains("Content-Type") && shown.contains("mail.example.org"), "{shown}");
 }

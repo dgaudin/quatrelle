@@ -157,7 +157,8 @@ impl Client {
         gate: &Gate,
         signing: &mut Option<SigningIn>,
     ) -> std::result::Result<(Response, Option<Verdict>), (NetError, bool)> {
-        let negotiate = Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
+        let negotiate =
+            Request { body: Default::default(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));
         let mut first = self.send_on_conn(&negotiate, true)?;
         let open = || self.conn.borrow().as_ref().is_some_and(|k| k.conn.usable());
         if first.status == 401 && !open() {
@@ -221,7 +222,7 @@ impl Client {
 
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
     /// the TLS channel's `binding` of the connection it came on.
-    pub(super) fn ntlm_answer(&self, first: &Response, name: &str, binding: Option<&[u8; 16]>) -> Result<String> {
+    pub(super) fn ntlm_answer(&self, first: &Response, name: &str, binding: Option<&[u8; 16]>) -> Result<Zeroizing<String>> {
         let token = Client::challenges_of(first)
             .iter()
             .find(|c| c.scheme.eq_ignore_ascii_case(name))
@@ -248,8 +249,9 @@ impl Client {
             .map_err(|_| NetError::Protocol("no randomness".into()))?;
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let filetime = (now + 11_644_473_600) * 10_000_000;
-        let answer = self.with_password(|pw| crate::ntlm::authenticate(&challenge, &self.user, pw, filetime, client_challenge, binding))?;
-        Ok(format!("{name} {}", b64(&answer)))
+        let answer =
+            Zeroizing::new(self.with_password(|pw| crate::ntlm::authenticate(&challenge, &self.user, pw, filetime, client_challenge, binding))?);
+        Ok(scheme_header(name, &answer))
     }
 
     /// The `Authorization` of Basic sign-in, the password open only while it's made, in buffers
@@ -751,6 +753,13 @@ pub(super) fn op_name(body: &str) -> &str {
 /// What an HTTP refusal without a SOAP answer says.
 pub(super) fn answered_http(status: u16) -> String {
     format!("Exchange answered HTTP {status}")
+}
+
+/// An `Authorization` value, `scheme` then `message` in base64, in buffers of exactly their size
+/// wiped when dropped (an NTLM answer or a Kerberos token is a proof made from the password).
+pub(super) fn scheme_header(scheme: &str, message: &[u8]) -> Zeroizing<String> {
+    let encoded = Zeroizing::new(b64(message));
+    Zeroizing::new([scheme, " ", &encoded].concat())
 }
 
 #[cfg(test)]

@@ -42,7 +42,7 @@ impl Nextcloud {
             .and_then(|u| decoded(&u.path))
             .ok_or_else(|| NextcloudError::Failed("This server's address can't be used".into()))?;
         let mut req = self.dav_request("PROPFIND", &url, MAX_LISTING)?.header("Depth", "1").header("Content-Type", "application/xml; charset=utf-8");
-        req.body = PROPERTIES.as_bytes().to_vec();
+        req.body = PROPERTIES.as_bytes().to_vec().into();
         let r = self.send(&req, "webdav list")?;
         match r.status {
             200 | 207 => Ok(listing_of(&String::from_utf8_lossy(&r.body), &root_path, &folder)),
@@ -59,7 +59,7 @@ impl Nextcloud {
             .dav_request("PROPFIND", &self.dav_url(path)?, MAX_LISTING)?
             .header("Depth", "0")
             .header("Content-Type", "application/xml; charset=utf-8");
-        req.body = PROPERTIES.as_bytes().to_vec();
+        req.body = PROPERTIES.as_bytes().to_vec().into();
         let r = self.send(&req, "webdav look")?;
         match r.status {
             200 | 207 => {}

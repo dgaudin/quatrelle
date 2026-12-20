@@ -429,7 +429,7 @@ pub(crate) fn put_range_on<S: Read + Write>(
     let end = from.checked_add(len).filter(|end| len > 0 && *end <= total).ok_or_else(|| NetError::Refused("not a range of the file".into()))?;
     let mut req = Request::get(&address(url), MAX_RANGE_ANSWER).header("Content-Range", &format!("bytes {from}-{}/{total}", end - 1));
     req.method = "PUT".into();
-    req.body = bytes.to_vec();
+    req.body = bytes.to_vec().into();
     let resp = http::exchange(s, &req, url)?;
     let done = match (resp.status, end == total) {
         (202, false) => false,

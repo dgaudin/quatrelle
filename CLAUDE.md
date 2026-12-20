@@ -36,6 +36,9 @@ A mail client that crashes loses drafts and trust. **This outranks feature work.
 ## Privacy and security
 - Passwords never touch Quatrelle's files or logs: the `Credentials` trait (system keychain in the
   app, memory in the CLI and tests); `Secret`'s `Debug` is redacted.
+- A secret kept beyond one request (a password, a token, a key) is a `quatrelle_shield::Sealed`,
+  encrypted in memory and opened only while it's used; a copy made to pass it on is a `Zeroizing`
+  buffer, sized for all of it so it never grows, and wiped when dropped.
 - Connect only to the user's own servers; certificate checks are always on (rustls, trusting
   the Mozilla roots plus the system's own store, less what the system distrusts:
   `net/src/stream/trust.rs`).

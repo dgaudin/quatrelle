@@ -469,10 +469,13 @@ impl MailApp {
     }
 
     /// Run a command now, whatever its fields are still resolving.
-    pub(crate) fn run_now(&mut self, id: &str, params: Value) {
+    pub(crate) fn run_now(&mut self, id: &str, mut params: Value) {
         use quatrelle_engine::CmdError;
         self.sync_quote_words();
-        match self.session.run(id, &params) {
+        let result = self.session.run(id, &params);
+        // The params may carry what was typed (a password): wiped once the command has read them.
+        wipe_strings(&mut params);
+        match result {
             // Held to be looked at first: said in the message's window when it has one.
             Ok(v) if id == "compose.send" && v.get("check").is_some() => {
                 let found: Vec<quatrelle_engine::SendCheck> = serde_json::from_value(v["check"].clone()).unwrap_or_default();
@@ -768,6 +771,16 @@ const SEARCH_FRAME_SHARE: web_time::Duration = web_time::Duration::from_millis(6
 /// fraction of a microsecond, reading a folder from disk the slice's real cost, so a slice is
 /// a folder or so (a 550,000-message mailbox is built in a hundred frames, a second or two).
 const CONTACTS_BUDGET: usize = 5_000;
+
+/// Wipes every string of `value`, as it is dropped: a command's params may carry a typed password.
+pub(crate) fn wipe_strings(value: &mut Value) {
+    match value {
+        Value::String(s) => drop(quatrelle_engine::model::job::Zeroizing::new(std::mem::take(s))),
+        Value::Array(items) => items.iter_mut().for_each(wipe_strings),
+        Value::Object(fields) => fields.values_mut().for_each(wipe_strings),
+        _ => {}
+    }
+}
 
 #[cfg(test)]
 mod tests;

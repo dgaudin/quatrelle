@@ -401,3 +401,11 @@ fn an_emoji_is_put_in_at_the_cursor() {
     assert_eq!(a.session.prefs.recent_emoji, vec!["😃".to_string(), "😀".to_string()]);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// What a command's params carry (a typed password) is wiped once the command has read them.
+#[test]
+fn command_params_are_wiped_after_the_run() {
+    let mut params = json!({"account": "a1", "password": "hunter2", "list": ["x", {"deep": "y"}], "n": 3});
+    crate::wipe_strings(&mut params);
+    assert_eq!(params, json!({"account": "", "password": "", "list": ["", {"deep": ""}], "n": 3}));
+}

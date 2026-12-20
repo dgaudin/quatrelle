@@ -10,6 +10,7 @@
 use hmac::{Hmac, KeyInit, Mac};
 use md4::{Digest, Md4};
 use md5::Md5;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::{NetError, Result};
 
@@ -33,8 +34,14 @@ const FLAGS: u32 = NEGOTIATE_UNICODE
 /// The target information kept at most.
 const MAX_TARGET_INFO: usize = 4096;
 
-fn utf16(s: &str) -> Vec<u8> {
-    s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+/// `s` as UTF-16, little endian, in a buffer wiped when dropped (it may be the password). It's
+/// sized for all of it, so it never grows and no earlier copy is left behind.
+fn utf16(s: &str) -> Zeroizing<Vec<u8>> {
+    let mut out = Zeroizing::new(Vec::with_capacity(s.len().saturating_mul(2)));
+    for unit in s.encode_utf16() {
+        out.extend_from_slice(&unit.to_le_bytes());
+    }
+    out
 }
 
 fn hmac_md5(key: &[u8], parts: &[&[u8]]) -> [u8; 16] {
@@ -46,14 +53,18 @@ fn hmac_md5(key: &[u8], parts: &[&[u8]]) -> [u8; 16] {
 }
 
 /// The NT hash of a password: MD4 of its UTF-16.
-fn nt_hash(password: &str) -> [u8; 16] {
-    Md4::digest(utf16(password)).into()
+fn nt_hash(password: &str) -> Zeroizing<[u8; 16]> {
+    let mut digest = Md4::digest(utf16(password).as_slice());
+    let mut out = Zeroizing::new([0u8; 16]);
+    out.copy_from_slice(&digest);
+    digest.as_mut_slice().zeroize();
+    out
 }
 
 /// NTOWFv2: the key the responses are made with.
-fn response_key(user: &str, domain: &str, password: &str) -> [u8; 16] {
+fn response_key(user: &str, domain: &str, password: &str) -> Zeroizing<[u8; 16]> {
     let who = utf16(&format!("{}{domain}", user.to_uppercase()));
-    hmac_md5(&nt_hash(password), &[&who])
+    Zeroizing::new(hmac_md5(nt_hash(password).as_slice(), &[&who]))
 }
 
 /// The negotiate message (type 1).
@@ -184,7 +195,7 @@ pub fn authenticate(c: &Challenge, user: &str, password: &str, now_filetime: u64
     };
     let (lm, nt) = responses(&key, c, client_challenge, time);
     let lm = if lm_empty { vec![0; 24] } else { lm };
-    let fields: [Vec<u8>; 5] = [lm, nt, utf16(&domain), utf16(&name), Vec::new()];
+    let fields: [Vec<u8>; 5] = [lm, nt, utf16(&domain).to_vec(), utf16(&name).to_vec(), Vec::new()];
     let flags = FLAGS & (c.flags | NEGOTIATE_UNICODE | NEGOTIATE_NTLM);
     let header = 64usize;
     let mut m = Vec::with_capacity(header + fields.iter().map(Vec::len).sum::<usize>());
@@ -220,7 +231,7 @@ pub fn verify(c: &Challenge, m: &[u8], user: &str, domain: &str, password: &str)
     }
     let key = response_key(user, domain, password);
     let (proof, blob) = nt.split_at(16);
-    hmac_md5(&key, &[&c.server_challenge, blob]) == proof
+    hmac_md5(key.as_slice(), &[&c.server_challenge, blob]) == proof
 }
 
 /// A challenge message (for the test server).
@@ -257,9 +268,9 @@ mod tests {
 
     #[test]
     fn the_specification_vectors() {
-        assert_eq!(hex(&nt_hash("Password")), "a4f49c406510bdcab6824ee7c30fd852");
+        assert_eq!(hex(nt_hash("Password").as_slice()), "a4f49c406510bdcab6824ee7c30fd852");
         let key = response_key("User", "Domain", "Password");
-        assert_eq!(hex(&key), "0c868a403bfd7a93a3001ef22ef02e3f");
+        assert_eq!(hex(key.as_slice()), "0c868a403bfd7a93a3001ef22ef02e3f");
         let c = Challenge { flags: FLAGS, server_challenge: [0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef], target_info: TARGET.to_vec() };
         let (lm, nt) = responses(&key, &c, [0xaa; 8], [0; 8]);
         assert_eq!(hex(&lm), "86c35097ac9cec102554764a57cccc19aaaaaaaaaaaaaaaa");

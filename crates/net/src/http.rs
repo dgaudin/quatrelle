@@ -9,8 +9,11 @@
 //! `Content-Length` and `chunked` bodies, a handful of redirects. Responses are hostile input:
 //! header and body sizes are capped and every number is checked.
 
+use std::fmt;
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
+
+use zeroize::Zeroizing;
 
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
@@ -178,12 +181,14 @@ impl Response {
 }
 
 /// A request.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Request {
     pub method: String,
     pub url: String,
-    pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
+    /// The values are wiped when dropped: one may be a credential (`Authorization`).
+    pub headers: Vec<(String, Zeroizing<String>)>,
+    /// Wiped when dropped: it may carry a password or a token (a sign-in form).
+    pub body: Zeroizing<Vec<u8>>,
     /// Largest body accepted.
     pub max: usize,
     /// The sites (registrable domains, as `quatrelle_model::addr::trust::site` gives them) a
@@ -193,15 +198,15 @@ pub struct Request {
 
 impl Request {
     pub fn get(url: &str, max: usize) -> Request {
-        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Vec::new(), max, trusted: Vec::new() }
+        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Zeroizing::default(), max, trusted: Vec::new() }
     }
 
-    pub fn post(url: &str, content_type: &str, body: Vec<u8>, max: usize) -> Request {
+    pub fn post(url: &str, content_type: &str, body: impl Into<Zeroizing<Vec<u8>>>, max: usize) -> Request {
         Request {
             method: "POST".into(),
             url: url.into(),
-            headers: vec![("Content-Type".into(), content_type.into())],
-            body,
+            headers: vec![("Content-Type".into(), Zeroizing::new(content_type.into()))],
+            body: body.into(),
             max,
             trusted: Vec::new(),
         }
@@ -215,8 +220,31 @@ impl Request {
     }
 
     pub fn header(mut self, name: &str, value: &str) -> Request {
-        self.headers.push((name.into(), value.into()));
+        self.headers.push((name.into(), Zeroizing::new(value.into())));
         self
+    }
+}
+
+/// The request's `Debug` never shows a credential or a body: a header that carries one says only
+/// its length, and the body its length.
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let headers: Vec<(&str, String)> = self
+            .headers
+            .iter()
+            .map(|(k, v)| {
+                let secret = ["Authorization", "Proxy-Authorization", "Cookie"].iter().any(|n| k.eq_ignore_ascii_case(n));
+                (k.as_str(), if secret { format!("<{} bytes>", v.len()) } else { v.to_string() })
+            })
+            .collect();
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("url", &self.url)
+            .field("headers", &headers)
+            .field("body", &format_args!("<{} bytes>", self.body.len()))
+            .field("max", &self.max)
+            .field("trusted", &self.trusted)
+            .finish()
     }
 }
 
@@ -500,9 +528,17 @@ fn write_request<S: Write>(s: &mut S, req: &Request, url: &Url, keep: bool) -> R
 }
 
 /// The request's head, its blank line included, saying `length` as its body's when given.
-fn request_head(req: &Request, url: &Url, keep: bool, length: Option<u64>) -> Result<String> {
+///
+/// It's built in a buffer wiped when dropped (an `Authorization` header is in it); a string
+/// grown by `push_str` leaves its old copies behind, so it starts with room for the whole head.
+fn request_head(req: &Request, url: &Url, keep: bool, length: Option<u64>) -> Result<Zeroizing<String>> {
     let host = if url.port == default_port(url.https) { url.host.clone() } else { format!("{}:{}", url.host, url.port) };
-    let mut head = format!("{} {} HTTP/1.1\r\nHost: {host}\r\nConnection: {}\r\n", req.method, url.path, if keep { "keep-alive" } else { "close" });
+    let room = req
+        .headers
+        .iter()
+        .fold(512 + req.method.len() + url.path.len() + host.len(), |n, (k, v)| n.saturating_add(k.len()).saturating_add(v.len()).saturating_add(4));
+    let mut head = Zeroizing::new(String::with_capacity(room));
+    head.push_str(&format!("{} {} HTTP/1.1\r\nHost: {host}\r\nConnection: {}\r\n", req.method, url.path, if keep { "keep-alive" } else { "close" }));
     // Quatrelle's own name, unless the request gives another (an account's own User-Agent).
     if !req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("User-Agent")) {
         head.push_str(&format!("User-Agent: Quatrelle/{}\r\n", env!("CARGO_PKG_VERSION")));
@@ -514,7 +550,10 @@ fn request_head(req: &Request, url: &Url, keep: bool, length: Option<u64>) -> Re
         if k.contains(['\r', '\n', ':']) || v.contains(['\r', '\n']) {
             return Err(NetError::Protocol("bad request header".into()));
         }
-        head.push_str(&format!("{k}: {v}\r\n"));
+        head.push_str(k);
+        head.push_str(": ");
+        head.push_str(v);
+        head.push_str("\r\n");
     }
     if let Some(length) = length {
         head.push_str(&format!("Content-Length: {length}\r\n"));
@@ -685,22 +724,41 @@ fn read_response<S: Read>(s: &mut S, max: usize, head_only: bool) -> Result<Resp
     Ok(resp(rest))
 }
 
-/// `application/x-www-form-urlencoded` (for OAuth token requests).
-pub fn form(pairs: &[(&str, &str)]) -> Vec<u8> {
-    pairs.iter().map(|(k, v)| format!("{}={}", pct(k), pct(v))).collect::<Vec<_>>().join("&").into_bytes()
+/// `application/x-www-form-urlencoded` (for OAuth token requests), in a buffer wiped when dropped
+/// (a refresh token or a password may be in it). It's sized for the worst case first, so it never
+/// grows, and no earlier copy of it is left behind.
+pub fn form(pairs: &[(&str, &str)]) -> Zeroizing<Vec<u8>> {
+    let room = pairs.iter().fold(0usize, |n, (k, v)| n.saturating_add(k.len().saturating_add(v.len()).saturating_mul(3)).saturating_add(2));
+    let mut out = Zeroizing::new(Vec::with_capacity(room));
+    for (i, (k, v)) in pairs.iter().enumerate() {
+        if i > 0 {
+            out.push(b'&');
+        }
+        pct_into(&mut out, k);
+        out.push(b'=');
+        pct_into(&mut out, v);
+    }
+    out
 }
 
 /// Percent-encode everything but the unreserved characters (RFC 3986 §2.3).
 pub fn pct(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
+    let mut out = Vec::with_capacity(s.len().saturating_mul(3));
+    pct_into(&mut out, s);
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// [`pct`], appended to `out` byte by byte (no intermediate copy).
+fn pct_into(out: &mut Vec<u8>, s: &str) {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
-            out.push(char::from(b));
+            out.push(b);
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            let digit = |n: u8| HEX.get(usize::from(n)).copied().unwrap_or(b'0');
+            out.extend_from_slice(&[b'%', digit(b >> 4), digit(b & 15)]);
         }
     }
-    out
 }
 
 #[cfg(test)]

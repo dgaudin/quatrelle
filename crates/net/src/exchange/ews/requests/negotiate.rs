@@ -180,7 +180,7 @@ impl Client {
                 return Err((failure_error(f), false));
             }
         };
-        let answer = format!("Negotiate {}", b64(&token));
+        let answer = scheme_header("Negotiate", &token);
         let resp = match self.send_on_conn(&req.clone().header("Authorization", &answer), false) {
             Ok(r) => r,
             Err(e) => {
@@ -236,7 +236,7 @@ impl Client {
         let Some((token, ap)) = self.kept_token(name, realm, host, binding) else {
             return Ok(None);
         };
-        let resp = self.send_on_conn(&req.clone().header("Authorization", &format!("Negotiate {}", b64(&token))), false)?;
+        let resp = self.send_on_conn(&req.clone().header("Authorization", &scheme_header("Negotiate", &token)), false)?;
         if resp.status != 401 {
             if let Some(t) = ap_rep_of_response(&resp)
                 && let Err(f) = kerberos::finish_cached(&ap, &t)

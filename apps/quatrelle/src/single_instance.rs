@@ -32,6 +32,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use quatrelle_shield::{Sealed, Zeroizing};
+
 #[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 #[cfg(windows)]
@@ -79,8 +81,8 @@ struct Asks {
 pub struct Server {
     asks: Arc<Asks>,
     path: PathBuf,
-    /// What every request must carry.
-    key: String,
+    /// What every request must carry, kept sealed in memory.
+    key: Sealed,
 }
 
 impl Server {
@@ -138,26 +140,46 @@ pub fn claim(data: &Path, open: &[String]) -> Claim {
     }
 }
 
-/// The request a launch sends: the key, what it hands over, and a newline.
-fn request(key: &str, open: &[String]) -> String {
+/// The request a launch sends: the key, what it hands over, and a newline. It's written straight
+/// into a buffer wiped when dropped, sized for the worst case (a character escaped takes six
+/// bytes) so it never grows and leaves no copy of the key behind.
+fn request(key: &str, open: &[String]) -> Zeroizing<String> {
+    #[derive(serde::Serialize)]
+    struct Ask<'a> {
+        key: &'a str,
+        open: Vec<&'a String>,
+    }
     let open: Vec<&String> = open.iter().take(MAX_OPEN).collect();
-    let mut line = serde_json::json!({ "key": key, "open": open }).to_string();
-    line.push('\n');
-    line
+    let room = open.iter().fold(key.len().saturating_mul(6).saturating_add(64), |n, o| n.saturating_add(o.len().saturating_mul(6)).saturating_add(8));
+    let mut line = Zeroizing::new(Vec::with_capacity(room));
+    if serde_json::to_writer(&mut *line, &Ask { key, open }).is_err() {
+        return Zeroizing::default();
+    }
+    line.push(b'\n');
+    // The bytes move into the text, no copy.
+    Zeroizing::new(String::from_utf8(std::mem::take(&mut *line)).unwrap_or_default())
 }
 
 /// What a request hands over, or `None` when it isn't one with `key`: anything but one JSON
 /// object with that key and a list of strings (empty ones and those past [`MAX_OPEN`] left out).
 /// A launch hands on links as they are and paths made absolute (`args::handed`): a path that
 /// isn't one would be opened from this Quatrelle's own folder instead, so it's left out too.
-fn parse_request(line: &str, key: &str) -> Option<Vec<String>> {
-    let value: serde_json::Value = serde_json::from_str(line.trim_end()).ok()?;
-    let sent = value.get("key")?.as_str()?;
-    if key.is_empty() || !keys_match(sent.as_bytes(), key.as_bytes()) {
+fn parse_request(line: &str, key: &Sealed) -> Option<Vec<String>> {
+    // The key is read into a buffer wiped when dropped, not into a generic JSON value.
+    #[derive(serde::Deserialize)]
+    struct Ask {
+        #[serde(deserialize_with = "wiped")]
+        key: Zeroizing<String>,
+        open: Vec<String>,
+    }
+    fn wiped<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Zeroizing<String>, D::Error> {
+        serde::Deserialize::deserialize(d).map(Zeroizing::new)
+    }
+    let Ask { key: sent, open } = serde_json::from_str(line.trim_end()).ok()?;
+    // A seal that can't be opened lends nothing: no request matches it.
+    if !key.open(|ours| !ours.is_empty() && keys_match(sent.as_bytes(), ours)) {
         return None;
     }
-    let open = value.get("open")?.as_array()?;
-    let open = open.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<String>>>()?;
     let absolute = |s: &String| quatrelle_engine::model::mailto::is_mailto(s) || Path::new(s).is_absolute();
     Some(open.into_iter().filter(|s| !s.trim().is_empty()).filter(absolute).take(MAX_OPEN).collect())
 }
@@ -196,7 +218,7 @@ fn pending_key(socket: &Path) -> PathBuf {
 /// key that one's later launches are checked against, and each of them opened a window of its
 /// own. (A launch that connects between the bind and the rename, which the election lock keeps
 /// out when it's had, finds no key or the one of before: it asks again, [`hand_over`].)
-fn listen(socket: &Path) -> Result<Option<(UnixListener, String)>, String> {
+fn listen(socket: &Path) -> Result<Option<(UnixListener, Sealed)>, String> {
     let pending = pending_key(socket);
     let key = new_key(&pending).map_err(|e| format!("no key ({e})"))?;
     let listener = match UnixListener::bind(socket) {
@@ -239,11 +261,16 @@ fn owner_only_file(path: &Path) -> std::io::Result<std::fs::File> {
 }
 
 /// The running Quatrelle's key, from beside its socket.
-fn read_key(socket: &Path) -> std::io::Result<String> {
+fn read_key(socket: &Path) -> std::io::Result<Zeroizing<String>> {
     use std::io::Read;
-    let mut key = String::new();
+    // Room for all of it, so it never grows; wiped when dropped.
+    let mut key = Zeroizing::new(String::with_capacity(usize::try_from(MAX_KEY).unwrap_or(256)));
     std::fs::File::open(socket.with_extension("key"))?.take(MAX_KEY).read_to_string(&mut key)?;
-    Ok(key.trim().to_string())
+    let end = key.trim_end().len();
+    key.truncate(end);
+    let start = key.len() - key.trim_start().len();
+    key.drain(..start);
+    Ok(key)
 }
 
 /// The socket for `data` in this user's private scratch folder.
@@ -354,10 +381,10 @@ fn claim_at(path: &Path, open: &[String]) -> Claim {
 }
 
 /// A new key for this run, written to `key_file`.
-fn new_key(key_file: &Path) -> std::io::Result<String> {
-    let key = quatrelle_net::oauth::secret_token().map_err(|e| std::io::Error::other(e.to_string()))?;
+fn new_key(key_file: &Path) -> std::io::Result<Sealed> {
+    let key = Zeroizing::new(quatrelle_net::oauth::secret_token().map_err(|e| std::io::Error::other(e.to_string()))?);
     write_key(key_file, &key)?;
-    Ok(key)
+    Ok(Sealed::new(key.as_bytes()))
 }
 
 /// Ask the Quatrelle at the other end of `stream` to show its window and open `open`, again
@@ -399,7 +426,7 @@ fn hand_over_once(stream: &UnixStream, socket: &Path, open: &[String]) -> std::i
 /// stopped, or isn't Quatrelle) holds up no other. Answered one after the other, the launch
 /// behind a silent one waited as long as its ask may ([`TIMEOUT`]), gave up and opened a window
 /// of its own.
-fn serve(listener: UnixListener, path: &Path, key: String) -> Claim {
+fn serve(listener: UnixListener, path: &Path, key: Sealed) -> Claim {
     let server = Server { asks: Arc::default(), path: path.to_path_buf(), key: key.clone() };
     let answering = Arc::new(Server { asks: Arc::clone(&server.asks), path: path.to_path_buf(), key });
     let busy = Arc::new(AtomicUsize::new(0));
@@ -445,7 +472,9 @@ fn answer(stream: &UnixStream, server: &Server) -> std::io::Result<()> {
     use std::io::{BufRead, Read, Write};
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
-    let mut line = String::new();
+    // The request carries the key: wiped when dropped, with room for a usual one (std's own
+    // buffer in `BufReader` is outside what can be wiped).
+    let mut line = Zeroizing::new(String::with_capacity(4096));
     std::io::BufReader::new(stream.take(MAX_REQUEST)).read_line(&mut line)?;
     let open = parse_request(&line, &server.key).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "not a request with the key"))?;
     server.ask(open);
@@ -454,8 +483,20 @@ fn answer(stream: &UnixStream, server: &Server) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
+impl Server {
+    /// The key in clear, for the tests.
+    fn key_text(&self) -> Zeroizing<String> {
+        Zeroizing::new(self.key.open_str(str::to_string).unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sealed(key: &str) -> Sealed {
+        Sealed::new(key.as_bytes())
+    }
 
     /// Where a test's socket goes, in a folder of its own, its name kept short: a socket's whole
     /// path must fit its address (103 bytes on macOS, whose temporary folder alone takes about 50).
@@ -576,7 +617,7 @@ mod tests {
         for before in [None, Some("the-key-of-the-run-before")] {
             // Listening, its key not yet under its name.
             let listener = UnixListener::bind(&path).unwrap();
-            let Claim::Primary(first) = serve(listener, &path, "this-runs-key".into()) else { panic!("it answers") };
+            let Claim::Primary(first) = serve(listener, &path, sealed("this-runs-key")) else { panic!("it answers") };
             let _ = std::fs::remove_file(path.with_extension("key"));
             if let Some(old) = before {
                 write_key(&path.with_extension("key"), old).unwrap();
@@ -613,7 +654,7 @@ mod tests {
         let path = socket("silent2");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let listener = UnixListener::bind(&path).unwrap();
-        let Claim::Primary(first) = serve(listener, &path, "this-runs-key".into()) else { panic!("it answers") };
+        let Claim::Primary(first) = serve(listener, &path, sealed("this-runs-key")) else { panic!("it answers") };
         write_key(&path.with_extension("key"), "this-runs-key").unwrap();
         let silent = UnixStream::connect(&path).unwrap();
         std::thread::sleep(Duration::from_millis(100));
@@ -691,8 +732,8 @@ mod tests {
         let path = socket("handed");
         let Claim::Primary(first) = claim_at(&path, &[]) else { panic!("the first launch listens") };
         let key = read_key(&path).unwrap();
-        assert_eq!(key, first.key);
-        assert!(key.len() >= 40, "{key}");
+        assert_eq!(key, first.key_text());
+        assert!(key.len() >= 40, "the key is too short");
         let open = vec!["mailto:ana@x.example?subject=Hi".to_string(), abs("/Users/zoe/Downloads/Invite.ics")];
         assert!(matches!(claim_at(&path, &open), Claim::Shown));
         assert!(matches!(claim_at(&path, &[abs("/home/zoe/x.eml")]), Claim::Shown));
@@ -703,7 +744,7 @@ mod tests {
         first.close();
         assert!(std::fs::symlink_metadata(path.with_extension("key")).is_err(), "the key goes with the socket");
         let Claim::Primary(second) = claim_at(&path, &[]) else { panic!("first again") };
-        assert_ne!(second.key, key, "a new key each run");
+        assert_ne!(second.key_text(), key, "a new key each run");
         second.close();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -718,12 +759,12 @@ mod tests {
         let guesses = [
             "show\n".to_string(),
             "{\"open\":[\"mailto:a@x.example\"]}\n".into(),
-            request("", &["mailto:a@x.example".into()]),
-            request("not-the-key", &["mailto:a@x.example".into()]),
-            request(&format!("{}x", first.key), &["mailto:a@x.example".into()]),
-            request(first.key.get(1..).unwrap(), &["mailto:a@x.example".into()]),
-            format!("{{\"key\":\"{}\",\"open\":\"mailto:a@x.example\"}}\n", first.key),
-            format!("{{\"key\":\"{}\",\"open\":[1]}}\n", first.key),
+            request("", &["mailto:a@x.example".into()]).to_string(),
+            request("not-the-key", &["mailto:a@x.example".into()]).to_string(),
+            request(&format!("{}x", *first.key_text()), &["mailto:a@x.example".into()]).to_string(),
+            request(first.key_text().get(1..).unwrap(), &["mailto:a@x.example".into()]).to_string(),
+            format!("{{\"key\":\"{}\",\"open\":\"mailto:a@x.example\"}}\n", *first.key_text()),
+            format!("{{\"key\":\"{}\",\"open\":[1]}}\n", *first.key_text()),
         ];
         for g in &guesses {
             let mut s = UnixStream::connect(&path).unwrap();
@@ -737,7 +778,7 @@ mod tests {
         // The right key: accepted.
         let mut s = UnixStream::connect(&path).unwrap();
         s.set_read_timeout(Some(TIMEOUT * 2)).unwrap();
-        s.write_all(request(&first.key, &["mailto:a@x.example".into()]).as_bytes()).unwrap();
+        s.write_all(request(&first.key_text(), &["mailto:a@x.example".into()]).as_bytes()).unwrap();
         let mut reply = String::new();
         let _ = s.read_to_string(&mut reply);
         assert_eq!(reply, OK);
@@ -752,17 +793,20 @@ mod tests {
         let open: Vec<String> = (0..100).map(|i| abs(&format!("/m/{i}.eml"))).collect();
         let line = request("k3y", &open);
         assert!(line.ends_with('\n') && !line.trim_end().contains('\n'), "one line");
-        assert_eq!(parse_request(&line, "k3y").map(|v| v.len()), Some(MAX_OPEN));
-        assert_eq!(parse_request(&line, "k3Y"), None);
-        assert_eq!(parse_request(&line, ""), None, "no key, no requests");
-        assert_eq!(parse_request(&request("", &[]), ""), None);
-        assert_eq!(parse_request("{\"key\":\"k\",\"open\":[\"\",\" \",\"mailto:a@x.example\"]}", "k"), Some(vec!["mailto:a@x.example".to_string()]));
+        assert_eq!(parse_request(&line, &sealed("k3y")).map(|v| v.len()), Some(MAX_OPEN));
+        assert_eq!(parse_request(&line, &sealed("k3Y")), None);
+        assert_eq!(parse_request(&line, &sealed("")), None, "no key, no requests");
+        assert_eq!(parse_request(&request("", &[]), &sealed("")), None);
+        assert_eq!(
+            parse_request("{\"key\":\"k\",\"open\":[\"\",\" \",\"mailto:a@x.example\"]}", &sealed("k")),
+            Some(vec!["mailto:a@x.example".to_string()])
+        );
         // A path that isn't absolute (a launch makes them so) would be opened from this
         // Quatrelle's folder: left out.
         let relative = request("k", &["x.eml".to_string(), abs("/m/y.eml")]);
-        assert_eq!(parse_request(&relative, "k"), Some(vec![abs("/m/y.eml")]));
+        assert_eq!(parse_request(&relative, &sealed("k")), Some(vec![abs("/m/y.eml")]));
         for junk in ["", "{}", "[]", "null", "{\"key\":\"k\"}", "{\"key\":5,\"open\":[]}", "\u{0}\u{ff}"] {
-            assert_eq!(parse_request(junk, "k"), None, "{junk:?}");
+            assert_eq!(parse_request(junk, &sealed("k")), None, "{junk:?}");
         }
         assert!(keys_match(b"abc", b"abc") && !keys_match(b"abc", b"abd") && !keys_match(b"abc", b"ab"));
     }

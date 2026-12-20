@@ -363,8 +363,8 @@ impl Nextcloud {
             .header("Accept", "application/json");
         req.method = method.into();
         if let Some(body) = body {
-            req.headers.push(("Content-Type".into(), "application/json".into()));
-            req.body = body.to_string().into_bytes();
+            req.headers.push(("Content-Type".into(), "application/json".to_string().into()));
+            req.body = body.to_string().into_bytes().into();
         }
         match auth {
             Some((login, password)) => req.header("Authorization", &basic(login, password.0.as_str())),
@@ -436,7 +436,7 @@ impl Nextcloud {
     ) -> Result<Answer, NextcloudError> {
         let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         let mut url = format!("{}/ocs/v2.php/{path}?format=json", self.base);
-        let mut body = Vec::new();
+        let mut body = Zeroizing::default();
         if method == "GET" {
             for (k, v) in fields {
                 url.push_str(&format!("&{}={}", pct(k), pct(v)));
@@ -447,7 +447,7 @@ impl Nextcloud {
         let mut req = Request::get(&url, max).header("OCS-APIRequest", "true").header("Accept", "application/json");
         req.method = method.into();
         if !body.is_empty() {
-            req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".into()));
+            req.headers.push(("Content-Type".into(), "application/x-www-form-urlencoded".to_string().into()));
             req.body = body;
         }
         let req = headers.iter().fold(req, |req, (k, v)| req.header(k, v));

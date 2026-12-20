@@ -36,17 +36,49 @@ pub(super) fn fingerprint(cert: &[u8]) -> String {
 /// elsewhere, where it is and the card's PIN.
 #[derive(Serialize, Deserialize)]
 struct Kept {
-    #[serde(default)]
-    key: String,
+    /// Wiped when dropped, as is the PIN: they're the secrets of the record.
+    #[serde(default, deserialize_with = "wiped", serialize_with = "seen")]
+    key: Zeroizing<String>,
     chain: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     held: Option<KeyRef>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "wiped_option", serialize_with = "seen_option")]
+    pin: Option<Zeroizing<String>>,
+}
+
+fn seen<S: serde::Serializer>(v: &Zeroizing<String>, s: S) -> std::result::Result<S::Ok, S::Error> {
+    s.serialize_str(v)
+}
+
+fn seen_option<S: serde::Serializer>(v: &Option<Zeroizing<String>>, s: S) -> std::result::Result<S::Ok, S::Error> {
+    match v {
+        Some(v) => s.serialize_str(v),
+        None => s.serialize_none(),
+    }
+}
+
+fn wiped<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Zeroizing<String>, D::Error> {
+    String::deserialize(d).map(Zeroizing::new)
+}
+
+fn wiped_option<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Option<Zeroizing<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(|o| o.map(Zeroizing::new))
 }
 
 pub(super) fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// [`hex`] in a buffer wiped when dropped, sized for all of it (for a key).
+fn hex_secret(b: &[u8]) -> Zeroizing<String> {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = Zeroizing::new(String::with_capacity(b.len().saturating_mul(2)));
+    for x in b {
+        for n in [x >> 4, x & 15] {
+            out.push(char::from(DIGITS.get(usize::from(n)).copied().unwrap_or(b'0')));
+        }
+    }
+    out
 }
 
 pub(super) fn unhex(s: &str) -> Option<Vec<u8>> {
@@ -56,13 +88,26 @@ pub(super) fn unhex(s: &str) -> Option<Vec<u8>> {
     (0..s.len()).step_by(2).map(|i| s.get(i..i + 2).and_then(|p| u8::from_str_radix(p, 16).ok())).collect()
 }
 
+/// [`unhex`] in a buffer wiped when dropped, sized for all of it (for a key).
+fn unhex_secret(s: &str) -> Option<Zeroizing<Vec<u8>>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut out = Zeroizing::new(Vec::with_capacity(s.len() / 2));
+    for i in (0..s.len()).step_by(2) {
+        out.push(s.get(i..i + 2).and_then(|p| u8::from_str_radix(p, 16).ok())?);
+    }
+    Some(out)
+}
+
 fn write(creds: &dyn Credentials, account: &AccountConfig, entry: &str, me: &Me) -> std::result::Result<(), String> {
     let chain = me.chain.iter().map(|c| hex(c)).collect();
     let kept = match &me.key {
-        MyKey::Software(key) => Kept { key: hex(key), chain, held: None, pin: None },
-        MyKey::Held { at, pin } => Kept { key: String::new(), chain, held: Some(at.clone()), pin: pin.clone() },
+        MyKey::Software(key) => Kept { key: hex_secret(key), chain, held: None, pin: None },
+        MyKey::Held { at, pin } => Kept { key: Zeroizing::default(), chain, held: Some(at.clone()), pin: pin.clone() },
     };
-    let json = serde_json::to_string(&kept).map_err(|e| e.to_string())?;
+    // The record holds the key and the PIN: its text is wiped when dropped.
+    let json = Zeroizing::new(serde_json::to_string(&kept).map_err(|e| e.to_string())?);
     creds.set_secret(account, entry, &json)
 }
 
@@ -72,8 +117,8 @@ fn read(creds: &dyn Credentials, account: &AccountConfig, entry: &str) -> std::r
     let k: Kept = serde_json::from_str(&json).map_err(|_| gone())?;
     let chain = k.chain.iter().map(|c| unhex(c)).collect::<Option<Vec<_>>>().ok_or_else(gone)?;
     let key = match k.held {
-        Some(at) => MyKey::Held { at, pin: k.pin },
-        None => MyKey::Software(unhex(&k.key).ok_or_else(gone)?),
+        Some(at) => MyKey::Held { at, pin: k.pin.clone() },
+        None => MyKey::Software(unhex_secret(&k.key).ok_or_else(gone)?),
     };
     Ok(Me { chain, key })
 }

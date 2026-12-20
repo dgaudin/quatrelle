@@ -170,8 +170,8 @@ impl Dav {
         self.reachable(&here)?;
         let mut req = Request { method: method.into(), url: url.into(), max: 1 << 20, ..Default::default() };
         if !body.is_empty() {
-            req.headers.push(("Content-Type".into(), "application/xml; charset=utf-8".into()));
-            req.body = body.as_bytes().to_vec();
+            req = req.header("Content-Type", "application/xml; charset=utf-8");
+            req.body = body.as_bytes().to_vec().into();
         }
         let resp = self.send(req, &here)?;
         if resp.status == 401 {

@@ -625,8 +625,14 @@ pub(crate) fn aadsts_code(text: &str) -> Option<String> {
 }
 
 /// The SASL XOAUTH2 initial response (base64 of `user=…^Aauth=Bearer …^A^A`).
-pub fn xoauth2(user: &str, token: &str) -> String {
-    crate::imap::base64(format!("user={user}\x01auth=Bearer {token}\x01\x01").as_bytes())
+///
+/// Both the clear text and its encoding are in buffers wiped when dropped.
+pub fn xoauth2(user: &str, token: &str) -> Zeroizing<String> {
+    let mut raw = Zeroizing::new(String::with_capacity(user.len().saturating_add(token.len()).saturating_add(24)));
+    for piece in ["user=", user, "\x01auth=Bearer ", token, "\x01\x01"] {
+        raw.push_str(piece);
+    }
+    crate::imap::base64_secret(raw.as_bytes())
 }
 
 use std::io::Read as _;

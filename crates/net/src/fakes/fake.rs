@@ -360,11 +360,11 @@ impl Fake {
     /// XOAUTH2: accept the good token; anything else gets an error challenge, then NO.
     fn sasl_step(&mut self, tag: &str, token: Option<&str>) {
         match token {
-            Some(t) if t.trim() == crate::oauth::xoauth2("me@studio.example", &self.st.lock().map(|s| s.token.clone()).unwrap_or_default()) => {
+            Some(t) if t.trim() == *crate::oauth::xoauth2("me@studio.example", &self.st.lock().map(|s| s.token.clone()).unwrap_or_default()) => {
                 let caps = self.st.lock().map(|s| s.caps).unwrap_or("");
                 self.say(&format!("{tag} OK [CAPABILITY {caps}] signed in"));
             }
-            Some(t) if self.st.lock().map(|s| s.not_connected.iter().any(|u| t.trim() == crate::oauth::xoauth2(u, GOOD_TOKEN))).unwrap_or(false) => {
+            Some(t) if self.st.lock().map(|s| s.not_connected.iter().any(|u| t.trim() == *crate::oauth::xoauth2(u, GOOD_TOKEN))).unwrap_or(false) => {
                 self.refused = true;
                 self.say(&format!("{tag} OK AUTHENTICATE completed."));
             }

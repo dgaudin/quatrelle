@@ -11,6 +11,7 @@ use quatrelle_model::{Private, Revocation};
 use quatrelle_smime as smime;
 use serde::{Deserialize, Serialize};
 use smime::revocation::{self as rev, Status};
+use zeroize::Zeroizing;
 
 use super::*;
 
@@ -29,9 +30,9 @@ pub(crate) struct Me {
 #[derive(Clone, PartialEq, Eq)]
 enum MyKey {
     /// PKCS #8, from a `.p12` file.
-    Software(Vec<u8>),
+    Software(Zeroizing<Vec<u8>>),
     /// On a smart card, or in the system's keychain.
-    Held { at: KeyRef, pin: Option<String> },
+    Held { at: KeyRef, pin: Option<Zeroizing<String>> },
 }
 
 impl std::fmt::Debug for Me {
@@ -42,7 +43,7 @@ impl std::fmt::Debug for Me {
 
 impl From<smime::Identity> for Me {
     fn from(id: smime::Identity) -> Me {
-        Me { chain: id.chain, key: MyKey::Software(id.key) }
+        Me { chain: id.chain, key: MyKey::Software(Zeroizing::new(id.key)) }
     }
 }
 
@@ -57,7 +58,7 @@ impl Me {
             MyKey::Software(key) => {
                 f(&mut smime::key::Software { key, rng: &mut rand_core::UnwrapErr(getrandom::SysRng) }).map_err(|e| e.to_string())
             }
-            MyKey::Held { at, pin } => with_held(at, pin.as_deref(), quatrelle_keys::pkcs11::PinFrom::Kept, f),
+            MyKey::Held { at, pin } => with_held(at, pin.as_ref().map(|p| p.as_str()), quatrelle_keys::pkcs11::PinFrom::Kept, f),
         }
     }
 }
@@ -273,11 +274,13 @@ fn smime_work(creds: &dyn Credentials, sink: &Sink, job: Job) {
         }
         Job::UseHeldKey { account, at, cert, pin } => {
             let done = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
-                let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(Secret::into_string) } };
+                let me = Me { chain: vec![cert], key: MyKey::Held { at, pin: pin.map(|p| p.0) } };
                 // It's used once here, so a wrong PIN or a card taken out says so now (the PIN
                 // was just typed: the user's to try).
                 let MyKey::Held { at, pin } = &me.key else { return Err("the key can't be found again".to_string()) };
-                with_held(at, pin.as_deref(), quatrelle_keys::pkcs11::PinFrom::Typed, |k| smime::sign_with(b"Quatrelle", &me.chain, k, now()))?;
+                with_held(at, pin.as_ref().map(|p| p.as_str()), quatrelle_keys::pkcs11::PinFrom::Typed, |k| {
+                    smime::sign_with(b"Quatrelle", &me.chain, k, now())
+                })?;
                 kept::take(creds, &account, &me, now())
             });
             sink.emit(identity(account.id, done));
@@ -422,7 +425,7 @@ mod tests {
             move |r: &crate::http::Request| -> Option<Vec<u8>> {
                 if r.url.starts_with("http://ocsp.") && ocsp {
                     let lee_req = rev::ocsp_request(&pem("rev-lee.pem"), &pem("ca.pem")).unwrap();
-                    return Some(testdata(if r.body == lee_req { "rev-lee-ocsp.der" } else { "rev-kim-ocsp.der" }));
+                    return Some(testdata(if *r.body == lee_req { "rev-lee-ocsp.der" } else { "rev-kim-ocsp.der" }));
                 }
                 (r.url.starts_with("http://crl.") && crl).then(|| testdata("rev-ca-crl.der"))
             }

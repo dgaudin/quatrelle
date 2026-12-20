@@ -165,8 +165,8 @@ impl Dav {
                 Request {
                     method: method.into(),
                     url: url.clone(),
-                    headers: vec![("Content-Type".into(), "application/xml; charset=utf-8".into())],
-                    body: body.as_bytes().to_vec(),
+                    headers: vec![("Content-Type".into(), "application/xml; charset=utf-8".to_string().into())],
+                    body: body.as_bytes().to_vec().into(),
                     max: MAX_BODY,
                     ..Default::default()
                 }
@@ -219,8 +219,8 @@ impl Dav {
         let mut req = Request {
             method: "PUT".into(),
             url: url.into(),
-            headers: vec![("Content-Type".into(), content_type.into())],
-            body: data.as_bytes().to_vec(),
+            headers: vec![("Content-Type".into(), content_type.to_string().into())],
+            body: data.as_bytes().to_vec().into(),
             max: 1 << 20,
             ..Default::default()
         };

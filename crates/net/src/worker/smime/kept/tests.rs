@@ -29,7 +29,7 @@ fn the_key_is_kept_in_the_keychain_and_comes_back() {
     // A card's key: only where it is, and its PIN.
     let card = Me {
         chain: riley.chain.clone(),
-        key: MyKey::Held { at: KeyRef::Card { module: "m.so".into(), token: "1".into(), id: "01".into() }, pin: Some("1234".into()) },
+        key: MyKey::Held { at: KeyRef::Card { module: "m.so".into(), token: "1".into(), id: "01".into() }, pin: Some("1234".to_string().into()) },
     };
     keep(&creds, &account, &card).unwrap();
     assert!(kept(&creds, &account).unwrap() == card);
@@ -174,12 +174,12 @@ fn imports_at_once_lose_nothing() {
 /// A key on the tests' stand-in card, which refuses every PIN, with `me`'s certificate.
 fn on_refusing_card(me: &Me, pin: Option<&str>) -> Me {
     let at = KeyRef::Card { module: REFUSES_PIN.into(), token: "1".into(), id: "01".into() };
-    Me { chain: me.chain.clone(), key: MyKey::Held { at, pin: pin.map(Into::into) } }
+    Me { chain: me.chain.clone(), key: MyKey::Held { at, pin: pin.map(|p| p.to_string().into()) } }
 }
 
 fn pin_of(me: std::result::Result<Me, String>) -> Option<String> {
     match me.unwrap().key {
-        MyKey::Held { pin, .. } => pin,
+        MyKey::Held { pin, .. } => pin.map(|p| p.to_string()),
         MyKey::Software(_) => None,
     }
 }

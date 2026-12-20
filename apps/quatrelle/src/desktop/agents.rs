@@ -29,6 +29,7 @@ use craft_control::{ControlRequest, Effect};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::dates::Clock;
 use quatrelle_engine::store::Store;
+use quatrelle_shield::{Sealed, Zeroizing};
 use quatrelle_ui_egui::{AgentAnswer, MailApp};
 use serde_json::{Value, json};
 
@@ -148,7 +149,9 @@ struct Listening {
     stop: Stop,
     requests: Receiver<ControlRequest>,
     token_file: PathBuf,
-    token: String,
+    /// Kept sealed in memory; the hub (the `craft-control` library) holds its own copy to check
+    /// the requests, a library's buffer that isn't Quatrelle's to wipe.
+    token: Sealed,
 }
 
 /// The control channel, and the requests waiting for the user or for a picture.
@@ -180,7 +183,7 @@ impl Channel {
             if !d.join(CONNECTION_FILE).exists() {
                 let token_file = d.join(TOKEN_FILE);
                 let small = std::fs::metadata(&token_file).is_ok_and(|m| m.len() <= 4096);
-                if let Some(token) = small.then(|| std::fs::read_to_string(&token_file).ok()).flatten() {
+                if let Some(token) = small.then(|| std::fs::read_to_string(&token_file).ok().map(Zeroizing::new)).flatten() {
                     craft_control::auth::remove_token_file(&token_file, &token);
                 }
             }
@@ -348,7 +351,7 @@ impl Channel {
         if let Some(dir) = &self.dir {
             remove_connection(dir, std::process::id());
         }
-        craft_control::auth::remove_token_file(&l.token_file, &l.token);
+        l.token.open_str(|token| craft_control::auth::remove_token_file(&l.token_file, token));
         l.stop.stop();
     }
 }
@@ -365,7 +368,7 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     {
         return Err(format!("another Quatrelle (process {}) lets AI agents in on this data folder", c.pid));
     }
-    let token = craft_control::server::new_token().ok_or("no token: the system's random source didn't answer")?;
+    let token = Zeroizing::new(craft_control::server::new_token().ok_or("no token: the system's random source didn't answer")?);
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let token_file = dir.join(TOKEN_FILE);
@@ -376,14 +379,14 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     let waits = Waits { long: ASK_WAIT + Duration::from_secs(60), ..Waits::default() };
     let hub = Arc::new(Hub::new(Mail, move || wake.request_repaint(), MAX_LINE).with_waits(waits));
     let (tx, requests) = channel();
-    let stop = hub.listen_stoppable(listener, token.clone(), tx, true).map_err(|e| e.to_string())?;
+    let stop = hub.listen_stoppable(listener, token.to_string(), tx, true).map_err(|e| e.to_string())?;
     let version = format!("Quatrelle {}", env!("CARGO_PKG_VERSION"));
     if let Err(e) = write_connection(dir, &Connection::new(port, token_file.clone(), version)) {
         stop.stop();
         craft_control::auth::remove_token_file(&token_file, &token);
         return Err(e.to_string());
     }
-    Ok(Listening { stop, requests, token_file, token })
+    Ok(Listening { stop, requests, token_file, token: Sealed::new(token.as_bytes()) })
 }
 
 /// The tool an `agents.read` asks for.

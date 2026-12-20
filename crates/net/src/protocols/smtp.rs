@@ -67,6 +67,8 @@ fn submit(server: &ServerConfig, user: &str, password: &str, oauth: bool, envelo
     let mut conn = open(server, failed)?;
     if !user.is_empty() {
         let mechanisms: &[Mechanism] = if oauth { &[Mechanism::Xoauth2] } else { DEFAULT_MECHANISMS };
+        // `lettre` keeps its own copy of the password (its credentials, and the buffers of its AUTH
+        // exchange), outside what Quatrelle can wipe: this one is a library's buffer.
         conn.auth(mechanisms, &Credentials::new(user.to_string(), password.to_string())).map_err(failed)?;
     }
     let sent = hand_over(&mut conn, envelope, raw, recipients);
@@ -131,6 +133,7 @@ pub fn sign_in_only(server: &ServerConfig, user: &str, password: &str) -> Result
         let unsecured = if server.security == Security::None { ": servers often offer one only over SSL/TLS or STARTTLS" } else { "" };
         Err(NetError::Protocol(format!("{host} offers no sign-in Quatrelle knows (PLAIN or LOGIN){unsecured}")))
     } else {
+        // `lettre` keeps its own copy of the password: a library's buffer, outside what Quatrelle wipes.
         conn.auth(DEFAULT_MECHANISMS, &Credentials::new(user.to_string(), password.to_string())).map(|_| ()).map_err(said)
     };
     // QUIT, and the connection closed: the last word sent.

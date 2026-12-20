@@ -5,6 +5,8 @@
 //! short slices) never loses half a response. Server input is hostile: a line, a literal and the
 //! whole of one command's responses are capped, and a command has an overall deadline.
 
+use zeroize::Zeroizing;
+
 use super::*;
 
 /// Longest line accepted outside literals.
@@ -293,7 +295,15 @@ impl<S: Read + Write> Conn<S> {
         let tag = self.next_tag();
         self.begin();
         let mut collected = Vec::new();
-        let mut line: Vec<u8> = format!("{tag} ").into_bytes();
+        // The line may carry a password: it's wiped when dropped, and sized for all of it so it
+        // never grows (a reallocation would leave a copy behind).
+        let room = parts.iter().fold(tag.len().saturating_add(16), |n, p| match p {
+            Part::Text(t) => n.saturating_add(t.len()),
+            Part::Literal(bytes) => n.saturating_add(bytes.len()).saturating_add(24),
+        });
+        let mut line: Zeroizing<Vec<u8>> = Zeroizing::new(Vec::with_capacity(room));
+        line.extend_from_slice(tag.as_bytes());
+        line.push(b' ');
         for p in parts {
             match p {
                 Part::Text(t) => line.extend_from_slice(t.as_bytes()),
