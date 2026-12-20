@@ -288,3 +288,18 @@ fn request_debug_hides_credentials() {
     assert!(shown.contains("17 bytes"), "the body's length: {shown}");
     assert!(shown.contains("Content-Type") && shown.contains("mail.example.org"), "{shown}");
 }
+
+/// A token that rides in an address's query (or its fragment) isn't shown by the request's `Debug`,
+/// nor is a header's credential.
+#[test]
+fn a_requests_debug_shows_no_query_token_or_credential() {
+    let r = Request::get("https://push.studio.example/stream?token=tok-invented-1&x=2#frag-invented", 100)
+        .header("Authorization", "Bearer bearer-invented");
+    let shown = format!("{r:?}");
+    assert!(shown.contains("https://push.studio.example/stream"), "{shown}");
+    assert!(!shown.contains("tok-invented") && !shown.contains("frag-invented") && !shown.contains("bearer-invented"), "{shown}");
+    let plain = format!("{:?}", Request::get("https://studio.example/a/b", 10));
+    assert!(plain.contains("https://studio.example/a/b"), "{plain}");
+    // An address cut where a character is wide stays whole.
+    assert!(format!("{:?}", Request::get("https://é.example/é?q=é", 10)).contains("https://é.example/é"));
+}

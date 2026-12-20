@@ -226,7 +226,8 @@ impl Request {
 }
 
 /// The request's `Debug` never shows a credential or a body: a header that carries one says only
-/// its length, and the body its length.
+/// its length, and the body its length; the address is shown without its query and fragment (a
+/// token or a key may ride there), their length said instead.
 impl fmt::Debug for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let headers: Vec<(&str, String)> = self
@@ -239,12 +240,20 @@ impl fmt::Debug for Request {
             .collect();
         f.debug_struct("Request")
             .field("method", &self.method)
-            .field("url", &self.url)
+            .field("url", &without_query(&self.url))
             .field("headers", &headers)
             .field("body", &format_args!("<{} bytes>", self.body.len()))
             .field("max", &self.max)
             .field("trusted", &self.trusted)
             .finish()
+    }
+}
+
+/// `url` for a log or a `Debug`: what comes before its `?` or `#`, and the length of the rest.
+fn without_query(url: &str) -> String {
+    match url.find(['?', '#']) {
+        Some(at) => format!("{}<{} more bytes>", url.get(..at).unwrap_or_default(), url.len() - at),
+        None => url.to_string(),
     }
 }
 
