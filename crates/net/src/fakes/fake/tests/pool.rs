@@ -8,6 +8,7 @@
 use super::*;
 
 mod offline;
+mod secrets;
 mod sieve;
 
 /// A full sync reads folders on connections of their own, the main one staying free: three

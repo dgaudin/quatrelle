@@ -99,7 +99,7 @@ impl Fake {
             if let Some(why) = &st.refuse_passwords {
                 let why = why.clone();
                 self.say(&format!("{tag} NO {why}"));
-            } else if rest.ends_with("\"pw\"") {
+            } else if rest.ends_with(&format!("\"{}\"", st.password.as_deref().unwrap_or("pw"))) {
                 ok(self, &format!("[CAPABILITY {}] ", st.caps));
             } else {
                 self.say(&format!("{tag} NO [AUTHENTICATIONFAILED] wrong password"));

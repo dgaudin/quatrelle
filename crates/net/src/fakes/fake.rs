@@ -67,6 +67,8 @@ pub struct State {
     /// What every password sign-in is refused with, when set (Outlook.com: "Basic authentication
     /// is disabled").
     pub refuse_passwords: Option<String>,
+    /// The password this server takes, when it isn't `pw` (a test with a marker for a password).
+    pub password: Option<String>,
     /// `NOTIFY SET` is refused (BAD) though `caps` says the server has it.
     pub refuse_notify: bool,
     /// How long a text `SEARCH` takes (a server reading every message rather than an index).
@@ -147,6 +149,7 @@ impl State {
             token: GOOD_TOKEN.to_string(),
             not_connected: Vec::new(),
             refuse_passwords: None,
+            password: None,
             refuse_notify: false,
             search_delay: std::time::Duration::ZERO,
             open: 0,

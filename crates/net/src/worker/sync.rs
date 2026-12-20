@@ -399,7 +399,13 @@ impl Worker {
         if n == 0 || matches!(self.conn, Some(Conn::Pop) | None) {
             return paths;
         }
-        let Ok(secret) = self.secret() else {
+        // Sealed once, and the clear copy let go at the end of the block: the readers each take
+        // a sealed copy, and nothing in clear is kept for as long as they read.
+        let Ok(sealed) = self.secret().map(|secret| {
+            #[cfg(test)]
+            super::CLEAR_BLOCKS.lock().unwrap().push((self.acc.id.clone(), secret.as_ptr() as usize, secret.len()));
+            Sealed::new(secret.as_bytes())
+        }) else {
             return paths;
         };
         // Each folder with how it's read: one asked to keep more keeps them on a reader too
@@ -422,7 +428,7 @@ impl Worker {
             // The numbers it may give, kept apart from this connection's (see `State::reserve`).
             let state = self.jstate.reserve(1_000_000, &numbering);
             let (acc, store) = (self.acc.clone(), self.store.clone());
-            let (secret, q, tx, seen) = (Sealed::new(secret.as_bytes()), queue.clone(), tx.clone(), self.removals);
+            let (secret, q, tx, seen) = (sealed.clone(), queue.clone(), tx.clone(), self.removals);
             if std::thread::Builder::new()
                 .name(format!("{} sync", acc.id))
                 .spawn(move || sync_folders(acc, store, secret, state, q, tx, seen))

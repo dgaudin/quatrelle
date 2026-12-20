@@ -304,6 +304,11 @@ const POLL_EVERY: Duration = Duration::from_secs(120);
 /// look as often, and say so among what they wait for.
 #[cfg(test)]
 pub static POLL_FOR: std::sync::Mutex<Vec<(String, Duration)>> = std::sync::Mutex::new(Vec::new());
+/// Where the clear copy of an account's secret that a parallel sync made was in memory (account,
+/// address, length), so a test can look at that block while the readers read: it must be wiped
+/// by then. Only the address is kept, never the secret.
+#[cfg(test)]
+pub static CLEAR_BLOCKS: std::sync::Mutex<Vec<(String, usize, usize)>> = std::sync::Mutex::new(Vec::new());
 /// An Exchange account's Inbox is looked at more often: a look is one GetFolder now (an
 /// unchanged folder isn't read), so new mail shows within half a minute.
 const EWS_POLL_EVERY: Duration = Duration::from_secs(30);
