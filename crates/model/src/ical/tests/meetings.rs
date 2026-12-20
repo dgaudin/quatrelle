@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The id of a Teams meeting rides on the event in its own file and never in an invitation; its
 //! conference is written with its label.
@@ -92,4 +93,43 @@ fn the_online_mark_is_never_written_in_icalendar() {
     let text = write(&[e], None, 0);
     assert!(!text.to_ascii_lowercase().contains("online"), "{text}");
     assert!(!parse(&text, 0).events.iter().any(|e| e.teams_online));
+}
+
+/// What moves a meeting for its guests: its start, its end, all day, its rule or its added days;
+/// not its title, place or notes.
+#[test]
+fn moved_for_guests_by_time_and_repetition_alone() {
+    let base = CalEvent { uid: "m".into(), start: 1000, end: 4600, rrule: Some("FREQ=WEEKLY".into()), ..Default::default() };
+    let cases: [(&str, CalEvent, bool); 8] = [
+        ("place alone", CalEvent { location: "Room 2".into(), summary: "New".into(), ..base.clone() }, false),
+        ("start", CalEvent { start: 1800, ..base.clone() }, true),
+        ("end alone", CalEvent { end: 5000, ..base.clone() }, true),
+        ("all day", CalEvent { all_day: true, ..base.clone() }, true),
+        ("rule", CalEvent { rrule: Some("FREQ=DAILY".into()), ..base.clone() }, true),
+        ("rule off", CalEvent { rrule: None, ..base.clone() }, true),
+        ("added days", CalEvent { rdates: vec![9000], ..base.clone() }, true),
+        ("same", base.clone(), false),
+    ];
+    for (what, new, moved) in cases {
+        assert_eq!(moved_for_guests(&base, &new), moved, "{what}");
+    }
+}
+
+/// Asking again leaves the user's own place (any case, `mailto:` or not) and a delegating
+/// guest's alone.
+#[test]
+fn ask_guests_again_spares_the_users_place_and_delegators() {
+    let at = |email: &str, partstat: &str| Attendee { email: email.into(), partstat: partstat.into(), ..Default::default() };
+    let mut e = CalEvent {
+        attendees: vec![
+            at("MailTo:Me@X.example", "ACCEPTED"),
+            at("zoe@x.example", "ACCEPTED"),
+            at("sam@x.example", "DELEGATED"),
+            at("MAILTO:bob@x.example", "DECLINED"),
+        ],
+        ..Default::default()
+    };
+    ask_guests_again(&mut e, &["me@x.example".to_string()]);
+    let got: Vec<(&str, bool)> = e.attendees.iter().map(|a| (a.partstat.as_str(), a.rsvp)).collect();
+    assert_eq!(got, [("ACCEPTED", false), ("NEEDS-ACTION", true), ("DELEGATED", false), ("NEEDS-ACTION", true)]);
 }

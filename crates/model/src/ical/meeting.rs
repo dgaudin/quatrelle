@@ -249,3 +249,33 @@ pub(super) fn lines(e: &CalEvent) -> Vec<String> {
     }
     out
 }
+
+/// Whether going from `old` to `new` moves the meeting: its start, its end, all day or not, or how
+/// it repeats (its rule or its added days). Its guests answered for another time, so they're asked
+/// again, as Outlook asks them (RFC 5546 §2.1.4 has the organizer set their answers back for such
+/// a change). Its title, notes or place changed alone keep their answers.
+pub fn moved_for_guests(old: &CalEvent, new: &CalEvent) -> bool {
+    old.start != new.start || old.end != new.end || old.all_day != new.all_day || old.rrule != new.rrule || old.rdates != new.rdates
+}
+
+/// Each guest of `e` asked to answer again (`PARTSTAT=NEEDS-ACTION`, `RSVP=TRUE`), the meeting
+/// having moved ([`moved_for_guests`]): all but those at `own` addresses (the user's own place, in
+/// any case, with or without `mailto:`) and those who handed theirs on, whose delegate is asked
+/// instead.
+pub fn ask_guests_again(e: &mut CalEvent, own: &[String]) {
+    let plain = |a: &str| {
+        let a = a.trim();
+        match a.get(..7) {
+            Some(m) if m.eq_ignore_ascii_case("mailto:") => a.get(7..).unwrap_or_default().trim().to_string(),
+            _ => a.to_string(),
+        }
+    };
+    for a in e.attendees.iter_mut() {
+        let email = plain(&a.email);
+        if own.iter().any(|o| plain(o).eq_ignore_ascii_case(&email)) || a.partstat.eq_ignore_ascii_case("DELEGATED") {
+            continue;
+        }
+        a.partstat = "NEEDS-ACTION".into();
+        a.rsvp = true;
+    }
+}

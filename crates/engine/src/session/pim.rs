@@ -689,6 +689,7 @@ impl Session {
             .and_then(|(a, at)| self.pim.get(a).and_then(|p| p.events.get(at)).map(|e| (a.to_string(), at, e.event.uid.clone())))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         let others = self.pim.get(&account).and_then(|p| p.events.get(at)).is_some_and(|s| self.organized_by_other(&s.event));
+        let mine = self.my_addresses();
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.get_mut(at) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));
@@ -700,6 +701,8 @@ impl Session {
         let mut e = stored.event.clone();
         change(&mut e);
         check_event(&e)?;
+        // Moved, the user's meeting asks its guests to answer again.
+        Self::guests_answer_again(&mine, &stored.event, &mut e);
         if !others {
             e.sequence = e.sequence.saturating_add(1);
         }

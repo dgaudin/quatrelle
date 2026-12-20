@@ -16,6 +16,7 @@ mod exchange;
 mod finding;
 mod in_flight;
 mod inline_calendar;
+mod moving;
 mod scheduling;
 mod sequence;
 mod showing;

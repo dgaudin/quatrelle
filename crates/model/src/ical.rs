@@ -41,7 +41,10 @@ pub use alarms::*;
 pub use availability::{AVAILABILITY_MAX, AVAILABLE_MAX, availability_uid, read_availability, write_availability};
 pub use conference::{CONFERENCE_LABEL_MAX, Conference};
 pub use find::*;
-pub use meeting::{OPTIONAL, PrivateKind, ShowAs, cutype_kept, intended_show_as, is_resource_type, show_as_answered, valid_webex_id};
+pub use meeting::{
+    OPTIONAL, PrivateKind, ShowAs, ask_guests_again, cutype_kept, intended_show_as, is_resource_type, moved_for_guests, show_as_answered,
+    valid_webex_id,
+};
 use notes::*;
 pub use notes::*;
 use recurrence::*;

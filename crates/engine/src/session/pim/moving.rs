@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Moving appointments (the calendar's drag and drop): the whole event, or one occurrence of a
 //! recurring one, which becomes an instance of its own (`RECURRENCE-ID`, RFC 5545 §3.8.4.4);
@@ -24,6 +25,16 @@ impl Session {
     /// else the organizer's next update would be judged older and ignored.
     pub(crate) fn organized_by_other(&self, e: &CalEvent) -> bool {
         e.organizer.as_ref().is_some_and(|o| !o.email.trim().is_empty() && !self.is_my_address(super::super::invite::without_mailto(&o.email)))
+    }
+
+    /// The user's meeting moved from `old` to `e` (its start, end, all day or repetition): its
+    /// guests are asked to answer again, in the copy and so in the update sent; the user's own
+    /// place never changes. A guest's copy of someone else's meeting asks no one.
+    pub(super) fn guests_answer_again(mine: &[String], old: &CalEvent, e: &mut CalEvent) {
+        let organizer = e.organizer.as_ref().map(|o| super::super::invite::without_mailto(&o.email).to_ascii_lowercase());
+        if organizer.is_some_and(|o| mine.contains(&o)) && ical::moved_for_guests(old, e) {
+            ical::ask_guests_again(e, mine);
+        }
     }
 
     /// Whether an event has someone to tell: an attendee with an address that isn't one of
@@ -108,12 +119,16 @@ impl Session {
                 })?;
                 // So do the occurrences changed on their own: each keeps its place in the series.
                 if before.rrule.is_some() && delta != 0 {
+                    let mine = self.my_addresses();
                     let p = self.pim_mut(&account);
                     let mut remote = false;
                     for e in p.events.iter_mut().filter(|e| e.event.uid == real && e.event.recurrence_id.is_some()) {
+                        let old = e.event.clone();
                         e.event.recurrence_id = e.event.recurrence_id.map(|r| r.saturating_add(delta));
                         e.event.start = e.event.start.saturating_add(delta);
                         e.event.end = e.event.end.saturating_add(delta);
+                        // Moved with its series, its guests are asked again for it.
+                        Self::guests_answer_again(&mine, &old, &mut e.event);
                         e.dirty |= e.calendar != LOCAL;
                         remote |= e.calendar != LOCAL;
                     }
@@ -154,6 +169,7 @@ impl Session {
         }
         let real = master.event.uid.clone();
         let others = self.organized_by_other(&master.event);
+        let mine = self.my_addresses();
         let p = self.pim_mut(&account);
         let existing = p.events.iter().position(|e| e.event.uid == real && e.event.recurrence_id == Some(at));
         let mut e = match existing.and_then(|i| p.events.get(i)) {
@@ -171,6 +187,7 @@ impl Session {
                 }
             }
         };
+        let old = e.clone();
         change(&mut e);
         check_event(&e)?;
         e.uid = real.clone();
@@ -179,6 +196,8 @@ impl Session {
         e.exdates.clear();
         e.rdates.clear();
         e.sequence = e.sequence.max(master.event.sequence);
+        // Moved, the occurrence asks its guests to answer again, as the series does.
+        Self::guests_answer_again(&mine, &old, &mut e);
         if !others {
             e.sequence = e.sequence.saturating_add(1);
         }
