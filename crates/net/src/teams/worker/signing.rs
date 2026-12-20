@@ -315,7 +315,7 @@ impl Worker {
                 return self.refuse(&why_not(&e));
             }
         };
-        let Some(refresh) = tokens.refresh.clone().filter(|r| !r.is_empty()) else { return self.refuse(NO_LASTING) };
+        let Some(refresh) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed) else { return self.refuse(NO_LASTING) };
         if let Some(scope) = missing_scope(&tokens.granted) {
             log::warn!("teams: the sign-in lacks a permission");
             return self.status(Status::PermissionMissing { scope });
@@ -331,7 +331,7 @@ impl Worker {
         self.limiter = Limiter::new(now);
         self.limiter.took(Route::Me, now);
         // Never waited out in a request: the limiter is what waits, at the loop's deadlines.
-        let (client, me) = match TeamsClient::connect_waiting(&self.graph, &tokens.access, false) {
+        let (client, me) = match TeamsClient::connect_waiting(&self.graph, &oauth::unsealed(&tokens.access), false) {
             Ok(connected) => connected,
             Err(e) => {
                 log::warn!("teams: Graph didn't say who signed in: {}", kind(&e));
@@ -416,7 +416,7 @@ impl Worker {
         self.client = Some(client);
         self.copy = Some(copy);
         self.tokens = Some(tokens);
-        self.refresh = Some(Secret::from(refresh));
+        self.refresh = Some(Secret(refresh));
         self.set_aside(opened);
         outbox::opened(self);
         if self.no_keychain {
@@ -623,7 +623,7 @@ impl Worker {
         if self.stale(now) {
             self.renew(now)?;
         }
-        let Some(access) = self.tokens.as_ref().map(|t| t.access.clone()) else { return Ok(()) };
+        let Some(access) = self.tokens.as_ref().map(|t| oauth::unsealed(&t.access)) else { return Ok(()) };
         self.limiter.took(Route::Me, now);
         let (client, me) = match TeamsClient::connect_waiting(&self.graph, &access, false) {
             Ok(connected) => connected,
@@ -680,16 +680,16 @@ impl Worker {
             }
             Err(e) => return Err(e),
         };
-        if let Some(newer) = tokens.refresh.as_deref().filter(|r| !r.is_empty() && *r != refresh.0.as_str()) {
+        if let Some(newer) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed).filter(|r| **r != *refresh.0) {
             // Kept where the one before was: in the keychain, unless there is none (a keychain
             // that refuses now still holds that one).
-            if !self.no_keychain && self.creds.set_secret(&keyring(), REFRESH_KEY, newer).is_err() {
+            if !self.no_keychain && self.creds.set_secret(&keyring(), REFRESH_KEY, &newer).is_err() {
                 log::warn!("teams: the keychain didn't take the newer sign-in");
             }
-            self.refresh = Some(Secret::from(newer));
+            self.refresh = Some(Secret(newer));
         }
         if let Some(client) = &self.client {
-            client.set_token(&tokens.access);
+            client.set_token(&oauth::unsealed(&tokens.access));
         }
         self.tokens = Some(tokens);
         self.renewed = Some(now);

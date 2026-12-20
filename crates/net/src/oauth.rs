@@ -22,6 +22,7 @@ use std::io::{ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use quatrelle_shield::{Sealed, Zeroizing};
 use ring::rand::SecureRandom;
 use serde_json::Value;
 
@@ -224,8 +225,9 @@ pub fn pkce() -> Result<(String, String)> {
 /// Tokens from the provider.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Tokens {
-    pub access: String,
-    pub refresh: Option<String>,
+    /// Kept sealed in memory: open it only to make the `Authorization` header ([`Tokens::bearer`]).
+    pub access: Sealed,
+    pub refresh: Option<Sealed>,
     /// When the access token runs out, in Unix seconds: wall-clock time, which goes on while
     /// the computer sleeps (an `Instant` doesn't on Linux and macOS, so a token taken before a
     /// night's sleep still looked fresh in the morning).
@@ -239,7 +241,7 @@ pub struct Tokens {
     pub tenant: Option<String>,
     /// The ID token itself (OpenID Connect), when the answer carried one: checked by the caller
     /// against the account before it is trusted; never logged (`Debug` redacts all of `Tokens`).
-    pub id_token: Option<String>,
+    pub id_token: Option<Sealed>,
 }
 
 /// What the browser sign-in asks for besides the mail permissions: who signed in (an ID token),
@@ -300,11 +302,13 @@ pub(crate) fn token_request_within(p: &Provider, mut fields: Vec<(&str, String)>
         fields.push(("client_secret", s.clone()));
     }
     let pairs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    let r = crate::http::send_within(
+    let mut r = crate::http::send_within(
         &Request::post(&p.token_url, "application/x-www-form-urlencoded", form(&pairs), 1 << 20).header("Accept", "application/json"),
         within,
     )?;
-    tokens_of_answer(r.status, &r.body, &p.name)
+    // The answer holds the tokens in clear: wiped once read.
+    let body = Zeroizing::new(std::mem::take(&mut r.body));
+    tokens_of_answer(r.status, &body, &p.name)
 }
 
 /// The tokens a sign-in service's answer carries, read as hostile JSON, or why it refused. A
@@ -318,7 +322,7 @@ pub fn tokens_of_answer(status: u16, body: &[u8], name: &str) -> Result<Tokens> 
     if status == 429 || (500..600).contains(&status) {
         return Err(busy(status));
     }
-    let v: Value =
+    let mut v: Value =
         serde_json::from_slice(body).map_err(|_| NetError::Protocol(format!("the sign-in service answered HTTP {status} without JSON")))?;
     if matches!(v.get("error").and_then(Value::as_str), Some("temporarily_unavailable" | "server_error")) {
         return Err(busy(status));
@@ -328,19 +332,23 @@ pub fn tokens_of_answer(status: u16, body: &[u8], name: &str) -> Result<Tokens> 
         // A revoked or expired grant means signing in again.
         return Err(NetError::Auth(format!("{name}: {what}")));
     }
-    let access = v
-        .get("access_token")
-        .and_then(Value::as_str)
-        .filter(|t| !t.is_empty())
-        .ok_or_else(|| NetError::Protocol("no access token in the answer".into()))?;
+    // The strings leave the parsed JSON by `take()` and are sealed at once: what stays behind in
+    // `v` is `Null`. Who signed in is read from the ID token before it is sealed.
+    let mut text = |key: &str| match v.get_mut(key).map(Value::take) {
+        Some(Value::String(s)) => Some(Zeroizing::new(s)),
+        _ => None,
+    };
+    let access = text("access_token").filter(|t| !t.is_empty()).ok_or_else(|| NetError::Protocol("no access token in the answer".into()))?;
+    let refresh = text("refresh_token");
+    let id_token = text("id_token");
     let expires = v.get("expires_in").and_then(Value::as_u64).unwrap_or(3600).clamp(60, 86_400);
     Ok(Tokens {
-        access: access.to_string(),
-        refresh: v.get("refresh_token").and_then(Value::as_str).map(str::to_string),
+        access: Sealed::new(access.as_bytes()),
+        refresh: refresh.map(|t| Sealed::new(t.as_bytes())),
         granted: v.get("scope").and_then(Value::as_str).unwrap_or_default().to_string(),
-        user: v.get("id_token").and_then(Value::as_str).and_then(id_token_user),
-        tenant: v.get("id_token").and_then(Value::as_str).and_then(|t| id_token_claim(t, "tid")),
-        id_token: v.get("id_token").and_then(Value::as_str).map(str::to_string),
+        user: id_token.as_deref().and_then(|t| id_token_user(t)),
+        tenant: id_token.as_deref().and_then(|t| id_token_claim(t, "tid")),
+        id_token: id_token.map(|t| Sealed::new(t.as_bytes())),
         // A minute early, so a token never runs out mid-command.
         expires_at: now_unix().saturating_add(i64::try_from(expires - 60).unwrap_or(0)),
     })
@@ -351,7 +359,24 @@ pub fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
+/// A sealed token in clear, in a buffer wiped when dropped: for the callers further down that
+/// still take text (a keychain, a protocol's login). Empty if the seal can't be opened.
+pub fn unsealed(token: &Sealed) -> Zeroizing<String> {
+    let mut out = Zeroizing::new(String::with_capacity(token.len()));
+    token.open_str(|t| out.push_str(t));
+    out
+}
+
 impl Tokens {
+    /// The `Authorization` header's value, `Bearer <access>`, in a buffer of exactly its size and
+    /// wiped when dropped: the access token is open only while it is made.
+    pub fn bearer(&self) -> Zeroizing<String> {
+        let mut out = Zeroizing::new(String::with_capacity(7usize.saturating_add(self.access.len())));
+        out.push_str("Bearer ");
+        self.access.open_str(|t| out.push_str(t));
+        out
+    }
+
     /// Whether the access token has run out (or is about to: see `expires_at`).
     pub fn expired(&self) -> bool {
         now_unix() >= self.expires_at

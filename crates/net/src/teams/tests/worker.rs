@@ -106,7 +106,11 @@ impl Authority for AtDesk {
         }
         let lasts = if self.0.short.load(Ordering::SeqCst) { 0 } else { 3600 };
         let newer = self.0.rotate.lock().unwrap().clone();
-        Ok(Tokens { refresh: Some(newer.unwrap_or_else(|| refresh.to_string())), expires_at: now_unix() + lasts, ..grant(None) })
+        Ok(Tokens {
+            refresh: Some(quatrelle_shield::Sealed::from_string(newer.unwrap_or_else(|| refresh.to_string()))),
+            expires_at: now_unix() + lasts,
+            ..grant(None)
+        })
     }
 }
 
@@ -114,8 +118,8 @@ impl Authority for AtDesk {
 /// permissions not said, and the organisation the ID token names (`tid`).
 pub(super) fn grant(tenant: Option<&str>) -> Tokens {
     Tokens {
-        access: TOKEN.into(),
-        refresh: Some(REFRESH.into()),
+        access: quatrelle_shield::Sealed::from_string(TOKEN.into()),
+        refresh: Some(quatrelle_shield::Sealed::from_string(REFRESH.into())),
         expires_at: now_unix() + 3600,
         granted: String::new(),
         user: None,

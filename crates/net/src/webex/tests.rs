@@ -54,7 +54,7 @@ fn client(server: &Server, refresh: Option<&str>) -> (Webex, Arc<MemoryCredentia
 fn signed_in(data: Data) -> (Webex, Server, Arc<MemoryCredentials>) {
     let server = fake_webex::serve(data);
     let (mut w, creds) = client(&server, Some("r1"));
-    w.token().unwrap();
+    w.bearer().unwrap();
     server.data.lock().unwrap().calls.clear();
     (w, server, creds)
 }

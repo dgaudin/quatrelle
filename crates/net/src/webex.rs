@@ -17,6 +17,7 @@ use std::sync::Arc;
 use quatrelle_model::ical::valid_webex_id;
 use quatrelle_model::job::Secret;
 use quatrelle_model::{AccountConfig, WebexError, WebexFields, WebexMeeting};
+use quatrelle_shield::Zeroizing;
 use serde_json::{Value, json};
 
 use crate::NetError;
@@ -155,8 +156,8 @@ impl Webex {
     /// fresh one; a second 401 means signing in again.
     fn call(&mut self, req: &Request) -> Result<Response, WebexError> {
         for _ in 0..2 {
-            let token = self.token()?;
-            let r = http::send(&req.clone().header("Authorization", &format!("Bearer {token}"))).map_err(failed)?;
+            let bearer = self.bearer()?;
+            let r = http::send(&req.clone().header("Authorization", &bearer)).map_err(failed)?;
             if r.status != 401 {
                 return Ok(r);
             }
@@ -168,7 +169,7 @@ impl Webex {
     /// The access token: the one held, while it hasn't run out and the keychain's refresh token
     /// is still the one it goes with (else the person signed out, or in as someone else), or a
     /// fresh one.
-    fn token(&mut self) -> Result<String, WebexError> {
+    fn bearer(&mut self) -> Result<Zeroizing<String>, WebexError> {
         let keyring = keyring();
         let kept = self.creds.get_secret(&keyring, REFRESH_KEY).map(|k| k.to_string());
         // A token the keychain refused stands in for the value it replaces and no other: if
@@ -180,7 +181,7 @@ impl Webex {
             && *from == kept
             && !t.expired()
         {
-            return Ok(t.access.clone());
+            return Ok(t.bearer());
         }
         let refresh = self.unsaved.as_ref().map_or(&kept, |(new, _)| new).clone();
         let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
@@ -188,7 +189,7 @@ impl Webex {
         let t = oauth::refresh(&p, &refresh).map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
         // A refresh may hand out a new refresh token, which replaces the old one for good. If
         // the keychain refuses it, it waits here for the next refresh, which offers it again.
-        let newest = t.refresh.clone().filter(|r| !r.is_empty()).unwrap_or(refresh);
+        let newest = t.refresh.as_ref().map(|r| oauth::unsealed(r).to_string()).filter(|r| !r.is_empty()).unwrap_or(refresh);
         self.unsaved = None;
         let mut from = kept;
         if newest != from {
@@ -200,9 +201,9 @@ impl Webex {
                 }
             }
         }
-        let access = t.access.clone();
+        let bearer = t.bearer();
         self.access = Some((t, from));
-        Ok(access)
+        Ok(bearer)
     }
 }
 

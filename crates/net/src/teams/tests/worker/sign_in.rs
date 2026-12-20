@@ -431,7 +431,7 @@ fn a_sign_in_refused_says_a_sentence_of_its_own_and_a_code_only() {
     assert_eq!(why(&seen).as_deref(), Some("The sign-in stopped unexpectedly; try again (AADSTS50020)"), "{seen:?}");
 
     // Graph refusing the token at once: the HTTP status, not the error's words.
-    let r = rig(one_chat(), Tokens { access: "not-the-fakes".into(), ..grant(Some(TENANT)) });
+    let r = rig(one_chat(), Tokens { access: quatrelle_shield::Sealed::from_string("not-the-fakes".into()), ..grant(Some(TENANT)) });
     r.sign_in("organizations");
     let seen = r.wait("the refusal", failed);
     assert_eq!(why(&seen).as_deref(), Some("Teams didn't say who signed in (HTTP 401)"), "{seen:?}");

@@ -145,8 +145,10 @@ pub fn oidc_sign_in(
         Err(e) => return Err(e),
     };
     let id_token =
-        tokens.id_token.as_deref().ok_or_else(|| NetError::Auth(format!("{} gave no ID token, so who signed in can't be checked", d.issuer)))?;
-    id_token_checked(id_token, &d.issuer, client_id, Some(&nonce), acc.email.trim(), now_unix())?;
+        tokens.id_token.as_ref().ok_or_else(|| NetError::Auth(format!("{} gave no ID token, so who signed in can't be checked", d.issuer)))?;
+    id_token
+        .open_str(|t| id_token_checked(t, &d.issuer, client_id, Some(&nonce), acc.email.trim(), now_unix()))
+        .ok_or_else(|| NetError::Auth("the ID token isn't a readable JWT".into()))??;
     Ok(OidcSignIn { tokens, lasting })
 }
 

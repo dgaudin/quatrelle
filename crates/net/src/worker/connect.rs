@@ -8,6 +8,7 @@ use super::*;
 use quatrelle_model::EWS_FOUND_DOC;
 use quatrelle_model::addr::trust::withdrawn;
 use quatrelle_model::job::ServerRole;
+use quatrelle_shield::Zeroizing;
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
 /// server took a token gets a fresh one each time; a server that takes every token to sign in
@@ -257,13 +258,13 @@ impl Worker {
 
     /// What to sign in with: the password, or for OAuth accounts a current access token
     /// (refreshed from the stored refresh token when needed).
-    pub(super) fn secret(&mut self) -> Result<String> {
+    pub(super) fn secret(&mut self) -> Result<Zeroizing<String>> {
         self.secret_within(Duration::ZERO)
     }
 
     /// [`secret`], keeping the held access token while it runs out later than `margin` from now
     /// (an EWS connection signs every request with it: 120 s of margin).
-    fn secret_within(&mut self, margin: Duration) -> Result<String> {
+    fn secret_within(&mut self, margin: Duration) -> Result<Zeroizing<String>> {
         // Held while refreshing: the account's other connection waits for the new token rather
         // than refreshing with the same old one.
         let auth = Arc::clone(&self.auth);
@@ -295,7 +296,7 @@ impl Worker {
     }
 
     /// Drop the access token the server refused and fetch a new one with the refresh token.
-    pub(super) fn renew_token(&mut self) -> Result<String> {
+    pub(super) fn renew_token(&mut self) -> Result<Zeroizing<String>> {
         self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).access = None;
         let t = self.secret()?;
         self.use_token(&t);
@@ -659,7 +660,7 @@ pub(super) fn connect_for_sync(acc: &AccountConfig, store: &Store, secret: &str,
 pub(super) fn sync_folders(
     acc: AccountConfig,
     store: Store,
-    secret: String,
+    secret: Zeroizing<String>,
     mut state: jmap::State,
     queue: Arc<Mutex<VecDeque<(String, SyncOptions)>>>,
     tx: Sender<SyncDone>,
@@ -733,12 +734,12 @@ impl Auth {
         creds: Option<&Arc<dyn Credentials>>,
         sink: &Sink,
         margin: Duration,
-    ) -> Result<String> {
-        let Some(id) = acc.oauth.clone() else { return Ok(self.secret.clone()) };
+    ) -> Result<Zeroizing<String>> {
+        let Some(id) = acc.oauth.clone() else { return Ok(Zeroizing::new(self.secret.clone())) };
         if let Some(t) = &self.access
             && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
         {
-            return Ok(t.access.clone());
+            return Ok(crate::oauth::unsealed(&t.access));
         }
         // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
         // isn't asked with an empty one.
@@ -774,11 +775,15 @@ impl Auth {
             && let Some(id_token) = &t.id_token
             && let Some((issuer, client_id)) = acc.oidc()
         {
-            crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, acc.email.trim(), crate::oauth::now_unix())?;
+            id_token
+                .open_str(|id_token| {
+                    crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, acc.email.trim(), crate::oauth::now_unix())
+                })
+                .ok_or_else(|| NetError::Auth("the ID token isn't a readable JWT".into()))??;
         }
         // Some providers hand out a new refresh token each time: keep the newest.
-        if let Some(r) = t.refresh.clone().filter(|r| *r != self.secret) {
-            self.secret = r.clone();
+        if let Some(r) = t.refresh.as_ref().map(crate::oauth::unsealed).filter(|r| **r != self.secret) {
+            self.secret = (*r).clone();
             if let Some(c) = creds
                 && let Err(e) = c.set(acc, &r)
             {
@@ -786,7 +791,7 @@ impl Auth {
                 sink.emit(Event::Notice { account: acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
             }
         }
-        let access = t.access.clone();
+        let access = crate::oauth::unsealed(&t.access);
         self.access = Some(t);
         Ok(access)
     }

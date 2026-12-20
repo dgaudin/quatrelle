@@ -159,7 +159,15 @@ fn a_reader_started_then_its_account_removed_writes_nothing_at_connect() {
     store.remove_account("a1").unwrap();
     let (tx, rx) = mpsc::channel();
     let queue = Arc::new(Mutex::new(VecDeque::new()));
-    crate::worker::connect::sync_folders(acc, store.clone(), PASSWORD.into(), jmap::State::default(), queue, tx, seen);
+    crate::worker::connect::sync_folders(
+        acc,
+        store.clone(),
+        quatrelle_shield::Zeroizing::new(PASSWORD.to_string()),
+        jmap::State::default(),
+        queue,
+        tx,
+        seen,
+    );
     drop(rx);
     assert_eq!(store.load_account_doc::<String>("a1", "ews.json").unwrap_or_default(), "", "the server found kept");
     assert!(!store.root().join("a1").exists(), "the account's files came back");

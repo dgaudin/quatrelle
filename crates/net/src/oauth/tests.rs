@@ -161,7 +161,7 @@ fn browser_sign_in_then_refresh() {
         Ok(())
     };
     let t = authorize(&p, "zoe@x.example", &mut browser, Duration::from_secs(10)).unwrap();
-    assert_eq!((t.access.as_str(), t.refresh.as_deref()), ("good-token", Some("r1")));
+    assert_eq!((&**unsealed(&t.access), t.refresh.as_ref().map(unsealed).as_deref().map(String::as_str)), ("good-token", Some("r1")));
     // The tenant and the address come from the ID token (the refresh below carries none).
     assert_eq!((t.tenant.as_deref(), t.user.as_deref()), (Some("tenant-1"), Some("zoe@x.example")));
     assert!(opened.contains("code_challenge_method=S256") && opened.contains("login_hint=zoe%40x.example"), "{opened}");
@@ -169,7 +169,7 @@ fn browser_sign_in_then_refresh() {
     // Expiry is wall-clock time (it goes on while the computer sleeps), a minute early.
     assert!((now_unix() + 3500..=now_unix() + 3540).contains(&t.expires_at), "{}", t.expires_at);
     assert!(!t.expired() && Tokens { expires_at: now_unix() - 1, ..t.clone() }.expired());
-    assert_eq!((t.access.as_str(), t.refresh, t.tenant), ("fresh", None, None));
+    assert_eq!((&**unsealed(&t.access), t.refresh, t.tenant), ("fresh", None, None));
     assert!(matches!(refresh(&p, "revoked"), Err(NetError::Auth(m)) if m.contains("invalid_grant")));
     let seen = seen.join().unwrap();
     assert!(
@@ -216,7 +216,7 @@ fn a_sign_in_service_busy_or_failing_is_not_a_refusal() {
             other => panic!("{want}: {other:?}"),
         }
     }
-    assert_eq!(refresh(&p, "r1").unwrap().access, "fresh", "then renewed");
+    assert_eq!(*unsealed(&refresh(&p, "r1").unwrap().access), "fresh", "then renewed");
     seen.join().unwrap();
 }
 
@@ -303,7 +303,7 @@ fn webexs_token_request_carries_the_secret_and_no_scope() {
     let (base, seen) = crate::http::tests::serve(vec![answer.into_bytes()]);
     let mut p = crate::webex::provider("C1", "s3").unwrap();
     p.token_url = format!("{base}/token");
-    assert_eq!(refresh(&p, "r1").unwrap().access, "fresh");
+    assert_eq!(*unsealed(&refresh(&p, "r1").unwrap().access), "fresh");
     let seen = seen.join().unwrap();
     assert!(seen[0].contains("client_secret=s3") && seen[0].contains("client_id=C1"), "{}", seen[0]);
     assert!(!seen[0].contains("scope"), "{}", seen[0]);
@@ -439,7 +439,7 @@ fn a_refresh_of_an_oidc_token_asks_for_no_scope() {
     // no scope may go, so the strict fake accepts it.
     let d = oidc::discover(&format!("{}/realms/demo", f.base)).unwrap();
     let p = oidc::oidc_provider(&d, crate::fakes::fake_oidc::CLIENT, true);
-    let t = refresh(&p, &kept).expect("accepted: no scope asked, no invalid_scope");
+    let t = refresh(&p, &unsealed(&kept)).expect("accepted: no scope asked, no invalid_scope");
     assert!(!t.access.is_empty() && t.access != s.tokens.access, "a fresh access token");
 }
 
@@ -451,7 +451,7 @@ fn an_oidc_sign_in_keeps_a_lasting_refresh_token() {
     let mut b = browser();
     let s = oidc::oidc_sign_in(&acc, &mut b, Duration::from_secs(10)).unwrap();
     assert!(s.lasting);
-    assert_eq!(s.tokens.refresh.as_deref(), Some(f.refresh_token().as_str()));
+    assert_eq!(s.tokens.refresh.as_ref().map(|r| unsealed(r).to_string()), Some(f.refresh_token()));
     assert_eq!(s.tokens.user.as_deref(), Some("ana@example.org"));
     assert!(s.tokens.id_token.is_some());
     assert_eq!(authorizations(&f), 1);
@@ -587,7 +587,7 @@ fn a_sign_in_from_before_to_do_still_refreshes() {
         json("400 Bad Request", r#"{"error":"invalid_grant"}"#),
     ]);
     let graph = Provider { scope: GRAPH_SCOPE.into(), ..local(&format!("{base}/token")) };
-    assert_eq!(refresh(&graph, "r1").unwrap().access, "mail-only");
+    assert_eq!(*unsealed(&refresh(&graph, "r1").unwrap().access), "mail-only");
     assert!(matches!(refresh(&graph, "r2"), Err(NetError::Auth(m)) if m.contains("AADSTS65001")));
     assert!(matches!(refresh(&local(&format!("{base}/token")), "r3"), Err(NetError::Auth(_))));
     let seen = seen.join().unwrap();
@@ -633,7 +633,7 @@ fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
         Duration::from_secs(10),
     )
     .unwrap();
-    assert_eq!(t.access, "mail-only");
+    assert_eq!(*unsealed(&t.access), "mail-only");
     assert_eq!(opened.iter().map(|u| u.contains(&tasks)).collect::<Vec<_>>(), [true, false], "{opened:?}");
     assert!(opened[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", opened[1]);
     // Consent refused on both: refused as before, asked twice at most — never in a loop.
@@ -654,4 +654,31 @@ fn a_sign_in_refused_with_to_do_is_asked_again_without_it() {
     );
     assert_eq!(opened.len(), 1);
     assert_eq!(seen.join().unwrap().len(), 1);
+}
+
+/// What a token answer hands over is kept sealed: it reads back as what the service said, and
+/// nothing printed (the tokens, one field, one `Sealed`) shows it.
+#[test]
+fn tokens_seal_what_they_keep() {
+    let payload = b64url(r#"{"email":"zoe@example.org","tid":"tenant-1"}"#.as_bytes());
+    let id_token = format!("hdr.{payload}.sig-1");
+    let body = format!(r#"{{"access_token":"at-1","refresh_token":"rt-1","id_token":"{id_token}","expires_in":3600,"scope":"mail"}}"#);
+    let t = tokens_of_answer(200, body.as_bytes(), "Example").unwrap();
+    assert_eq!(*unsealed(&t.access), "at-1");
+    assert_eq!(t.refresh.as_ref().map(|r| unsealed(r).to_string()).as_deref(), Some("rt-1"));
+    assert_eq!(t.id_token.as_ref().map(|r| unsealed(r).to_string()), Some(id_token.clone()));
+    // Who signed in was read before the ID token was sealed.
+    assert_eq!((t.user.as_deref(), t.tenant.as_deref()), (Some("zoe@example.org"), Some("tenant-1")));
+    assert_eq!(*t.bearer(), "Bearer at-1");
+    assert_eq!(t.bearer().capacity(), "Bearer at-1".len(), "the header is made in a buffer of its exact size");
+    let shown = [format!("{t:?}"), format!("{:?}", t.access), format!("{:?}", t.refresh), format!("{:?}", t.id_token)];
+    for text in shown {
+        for secret in ["at-1", "rt-1", "sig-1", payload.as_str()] {
+            assert!(!text.contains(secret), "{text} shows {secret}");
+        }
+    }
+    // An empty access token is no token; the others stay as the answer had them.
+    assert!(tokens_of_answer(200, br#"{"access_token":""}"#, "Example").is_err());
+    let bare = tokens_of_answer(200, br#"{"access_token":"at-2"}"#, "Example").unwrap();
+    assert!(bare.refresh.is_none() && bare.id_token.is_none() && bare.user.is_none());
 }

@@ -534,7 +534,7 @@ impl Worker {
                 let auth = self.auth.lock().unwrap_or_else(PoisonError::into_inner);
                 let secret = match self.acc.oauth {
                     None => auth.secret.clone(),
-                    Some(_) => auth.access.as_ref().filter(|t| !t.expired()).map(|t| t.access.clone())?,
+                    Some(_) => auth.access.as_ref().filter(|t| !t.expired()).map(|t| crate::oauth::unsealed(&t.access).to_string())?,
                 };
                 Some(Copy::Imap(Box::new(ImapCopy { acc: self.acc.clone(), secret, store: self.store.clone(), seen: self.removals })))
             }

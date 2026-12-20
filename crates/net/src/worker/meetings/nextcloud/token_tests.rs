@@ -32,7 +32,7 @@ fn account(server: &Server, issuer: &str) -> AccountConfig {
 
 fn tokens_expiring_in(access: &str, secs: i64) -> crate::oauth::Tokens {
     crate::oauth::Tokens {
-        access: access.into(),
+        access: quatrelle_shield::Sealed::from_string(access.into()),
         refresh: None,
         expires_at: crate::oauth::now_unix() + secs,
         granted: String::new(),
@@ -268,7 +268,9 @@ fn refresh_token_of(oidc: &FakeOidc, account: &AccountConfig) -> String {
     };
     let acc = AccountConfig { id: "tmp".into(), ..account.clone() };
     let _ = oidc;
-    crate::oauth::oidc::oidc_sign_in(&acc, &mut open, Duration::from_secs(10)).unwrap().tokens.refresh.unwrap()
+    crate::oauth::oidc::oidc_sign_in(&acc, &mut open, Duration::from_secs(10))
+        .map(|s| crate::oauth::unsealed(&s.tokens.refresh.unwrap_or_default()).to_string())
+        .unwrap()
 }
 
 #[test]
