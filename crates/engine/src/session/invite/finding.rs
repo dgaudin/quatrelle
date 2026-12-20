@@ -26,7 +26,6 @@ impl Session {
 
     /// The account whose calendar holds the meeting `uid` (its master copy, an Exchange
     /// `UID#start` kept for the same meeting too), the account of the message on view first.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by forwarding and proposing, next in the plan"))]
     pub(crate) fn event_account(&self, uid: &str) -> Option<String> {
         let reading = self.reading.as_ref().map(|r| r.key.account.clone());
         self.pim_in_order(reading.as_deref()).into_iter().find_map(|(a, p)| {
@@ -53,20 +52,17 @@ impl Session {
         if let Some(e) = own {
             return Some(e.event.clone());
         }
-        let master = self.newest_meeting_in(account, uid)?;
-        // The rule's own bound on how many occurrences it makes (`ical::starts`).
-        let in_series = !master.exdates.contains(&at) && ical::starts(&master, at.saturating_add(1)).contains(&at);
-        in_series.then(|| {
-            let len = master.end.saturating_sub(master.start);
-            CalEvent {
-                recurrence_id: Some(at),
-                start: at,
-                end: at.saturating_add(len),
-                rrule: None,
-                rdates: Vec::new(),
-                exdates: Vec::new(),
-                ..master
-            }
-        })
+        made_occurrence(self.newest_meeting_in(account, uid)?, at)
     }
+}
+
+/// The occurrence of the series `master` at `at`, made from it (start and end moved, no rule);
+/// `None` when the series has none then, or it's taken out of it.
+pub(super) fn made_occurrence(master: CalEvent, at: i64) -> Option<CalEvent> {
+    // The rule's own bound on how many occurrences it makes (`ical::starts`).
+    let in_series = !master.exdates.contains(&at) && ical::starts(&master, at.saturating_add(1)).contains(&at);
+    in_series.then(|| {
+        let len = master.end.saturating_sub(master.start);
+        CalEvent { recurrence_id: Some(at), start: at, end: at.saturating_add(len), rrule: None, rdates: Vec::new(), exdates: Vec::new(), ..master }
+    })
 }

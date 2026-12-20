@@ -188,6 +188,7 @@ fn work_of(j: &Job) -> Work {
         Job::Older { .. } => Account("older mail"),
         Job::SyncDav { .. } | Job::SyncCalendars { .. } => Account("the calendars' and contacts' sync"),
         Job::Send { .. } => Account("sending a message"),
+        Job::ForwardEvent { .. } => Account("forwarding a meeting"),
         Job::SearchServer { .. } | Job::Search { .. } => Account("a search on the server"),
         Job::FetchBody { .. } | Job::FetchTextFirst { .. } | Job::ReadOnline { .. } => Account("a message's download"),
         Job::ReadArchiveTag { .. } => Account("a message's archive tag"),
@@ -277,8 +278,8 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::SyncDav { account } | Job::SyncCalendars { account, .. }, Event::DavSynced { account: a, sync }) if a == account => {
             Some(if sync.errors.is_empty() { Ok(()) } else { Err(sync.errors.join("; ")) })
         }
-        (Job::Send { id, .. }, Event::Sent { id: i, .. }) if i == id => Some(Ok(())),
-        (Job::Send { id, .. }, Event::SendFailed { id: i, error, .. }) if i == id => Some(Err(error.clone())),
+        (Job::Send { id, .. } | Job::ForwardEvent { id, .. }, Event::Sent { id: i, .. }) if i == id => Some(Ok(())),
+        (Job::Send { id, .. } | Job::ForwardEvent { id, .. }, Event::SendFailed { id: i, error, .. }) if i == id => Some(Err(error.clone())),
         (Job::Send { id, .. }, Event::Queued { id: i, error, .. }) if i == id => Some(Err(format!("kept in the Outbox: {error}"))),
         (Job::SearchServer { account, .. }, Event::ServerSearched { account: a, error, done: true, .. }) if a == account => Some(said(error)),
         (Job::Search { account, query, .. }, Event::Found { account: a, query: q, error, .. }) if a == account && q == query => Some(said(error)),

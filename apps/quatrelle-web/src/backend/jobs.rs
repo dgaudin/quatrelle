@@ -237,6 +237,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             },
         ),
         Job::FindHeldKeys { .. } => emit(sh, Event::HeldKeys { keys: Vec::new(), error: Some(BROWSER_SMIME.into()) }),
+        // A meeting forwarded by Microsoft 365: the browser's accounts are JMAP, so the engine
+        // mails the invitation itself, but an answer keeps nothing waiting.
+        Job::ForwardEvent { id: ask, .. } => {
+            emit(sh, Event::SendFailed { account: id.to_string(), id: ask, error: BROWSER_FOLDERS.into(), unconfirmed: false })
+        }
         // Nextcloud's files need the desktop app, as Talk does: an answer keeps nothing waiting.
         Job::Cloud { job } => emit(sh, Event::Cloud { event: job.refused(NextcloudError::Failed(BROWSER_FOLDERS.into())) }),
         Job::UseHeldKey { .. } => emit(

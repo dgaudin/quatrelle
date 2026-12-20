@@ -206,6 +206,9 @@ pub struct Data {
     /// Meetings answered on the server (`accept`, `tentativelyAccept` or `decline`, the event's
     /// or occurrence's id, the request's body).
     pub answered: Vec<(String, String, Value)>,
+    /// Meetings forwarded by the server (`forward`): the event's or occurrence's id, the
+    /// request's body.
+    pub forwards: Vec<(String, Value)>,
     /// Reminders answered (issue #40): (`dismissReminder` or `snoozeReminder`, the event's or
     /// occurrence's id, the request's body).
     pub reminders: Vec<(String, String, Value)>,

@@ -94,6 +94,13 @@ impl Client {
         self.request_as(Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON), true)
     }
 
+    /// A `POST` about one item that mustn't go twice (a meeting forwarded, which mails people):
+    /// one already gone on the server is `NetError::Gone`; once it went out whole, an answer
+    /// that doesn't come is `Unconfirmed` ([`http::send_once`]).
+    pub(crate) fn post_item_once(&self, path: &str, body: Vec<u8>) -> Result<Value> {
+        self.request_by(Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON), true, http::send_once)
+    }
+
     /// An item changed (`PATCH`): one deleted on the server meanwhile is `NetError::Gone`.
     pub(crate) fn patch_item(&self, path: &str, body: Vec<u8>) -> Result<Value> {
         let mut r = Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON);

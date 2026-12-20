@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 pub use zeroize::Zeroizing;
 
 use crate::{
-    AccountConfig, Folder, MessageKey,
+    AccountConfig, EmailAddress, Folder, MessageKey,
     organize::Rule,
     pim::{talk, teams},
 };
@@ -214,6 +214,11 @@ pub enum Job {
     /// Submit a message over SMTP, then file a copy in the Sent folder (when the server doesn't
     /// already, which the worker can't know: so always when a Sent folder exists).
     Send { account: String, id: u64, raw: Vec<u8>, from: String, recipients: Vec<String>, sent_folder: Option<String> },
+    /// Forward a meeting the user is invited to, kept on Microsoft 365 as `item` (Graph's event
+    /// id: a series, one event, or one occurrence's instance), to `to`, by Graph's own request.
+    /// Answered with [`Event::Sent`] or [`Event::SendFailed`] for `id`. Other servers (EWS
+    /// included) are never asked: the engine mails the invitation itself (iMIP).
+    ForwardEvent { account: String, id: u64, item: String, to: Vec<EmailAddress> },
     /// Store a draft (`APPEND` with `\Draft`), replacing an earlier copy.
     SaveDraft { account: String, raw: Vec<u8>, folder: String, replaces: Option<MessageKey> },
     /// A draft kept on this computer at once, filed in Drafts on the server at the next
@@ -604,6 +609,7 @@ impl Job {
             | Job::SearchServer { account, .. }
             | Job::Apply { account, .. }
             | Job::Send { account, .. }
+            | Job::ForwardEvent { account, .. }
             | Job::SaveDraft { account, .. }
             | Job::KeepDraft { account, .. }
             | Job::FlushOutbox { account }
@@ -690,6 +696,10 @@ impl Job {
         }
     }
 }
+
+/// The most people a meeting is forwarded to at once ([`Job::ForwardEvent`], and the
+/// invitation the engine mails itself).
+pub const MAX_FORWARD: usize = 100;
 
 /// A message of more bytes than this is shown by its text first, the whole message following
 /// ([`Job::FetchTextFirst`]).

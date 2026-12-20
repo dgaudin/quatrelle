@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake Graph server's repeating events: a series' occurrences (its instances) in the window
 //! asked for, one deleted from its series, and the occurrences a series has lost, named when its
-//! master is asked for by its id; and a meeting answered, the series' or one occurrence's.
+//! master is asked for by its id; and a meeting answered or forwarded, the series' or one
+//! occurrence's.
 
 use super::*;
 
@@ -68,6 +69,16 @@ impl Data {
             ("POST", ["me", "events", id, action @ ("accept" | "tentativelyAccept" | "decline")]) => {
                 let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
                 Some(self.answer_meeting(action, id, &input))
+            }
+            // Forwarded: kept, as the server takes it (no content); one it doesn't hold, refused.
+            ("POST", ["me", "events", id, "forward"]) => {
+                let held = self.events.iter().any(|e| own(e, id)) || self.instances.iter().any(|(_, l)| l.iter().any(|o| o["id"] == *id));
+                if !held {
+                    return Some(not_found());
+                }
+                let input: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+                self.forwards.push((id.to_string(), input));
+                Some((202, Vec::new(), "text/plain"))
             }
             _ => None,
         }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Meetings answered on a Microsoft 365 account against the fake Graph: each answer given on the
-//! server's copy, as Outlook gives it there.
+//! Meetings answered and forwarded on a Microsoft 365 account against the fake Graph: each
+//! answer given, and each forward asked, on the server's copy, as Outlook does it there.
 
 use quatrelle_model::pim::{Pim, StoredEvent};
 use serde_json::json;
@@ -115,4 +115,67 @@ fn answers_are_given_on_graphs_copies() {
     let again = crate::graph_pim::sync(&c, &Pim { events: sync.events.clone(), ..Default::default() }, FIRST).unwrap();
     assert!(again.errors.is_empty() && again.responded.is_empty() && again.refused_answers.is_empty(), "{again:?}");
     assert_eq!(server.data.lock().unwrap().answered.len(), 4);
+}
+
+/// Forwarded on Microsoft 365, a meeting the user is invited to goes by Graph's own `forward` on
+/// the server's copy (the series', or an occurrence's instance), each person with their name, as
+/// Outlook forwards it there; nothing is mailed from here (`sendMail`). One the server doesn't
+/// hold is said gone; no one, more people than a forward takes, or no copy named never reach the
+/// server.
+#[test]
+fn a_meeting_is_forwarded_by_the_api() {
+    use quatrelle_model::EmailAddress;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(meeting("EV-1", "Grade review", FIRST, json!({})));
+    let at = |t: i64| json!({"dateTime": quatrelle_model::dates::utc_date_time(t), "timeZone": "UTC"});
+    d.instances.push(("EV-1".into(), vec![json!({"id": "EV-1-occ", "start": at(FIRST + WEEK), "responseStatus": {"response": "notResponded"}})]));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sam = [EmailAddress::new("Sam Okafor", "sam@contoso.example")];
+    crate::graph_pim::scheduling::forward(&c, "EV-1", &sam).unwrap();
+    crate::graph_pim::scheduling::forward(&c, "EV-1-occ", &sam).unwrap();
+    {
+        let d = server.data.lock().unwrap();
+        let ids: Vec<&str> = d.forwards.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["EV-1", "EV-1-occ"]);
+        assert_eq!(d.forwards[0].1, json!({"ToRecipients": [{"emailAddress": {"address": "sam@contoso.example", "name": "Sam Okafor"}}]}));
+        assert!(d.sent.is_empty(), "nothing mailed from here");
+    }
+    let gone = crate::graph_pim::scheduling::forward(&c, "EV-unknown", &sam);
+    assert!(matches!(gone, Err(crate::NetError::Gone(_))), "{gone:?}");
+    let many: Vec<EmailAddress> = (0..101).map(|i| EmailAddress::new("", format!("p{i}@contoso.example"))).collect();
+    for (item, to) in [("EV-1", &[][..]), ("EV-1", &many[..]), ("", &sam[..]), ("EV-1", &[EmailAddress::new("", "not an address")][..])] {
+        let r = crate::graph_pim::scheduling::forward(&c, item, to);
+        assert!(matches!(r, Err(crate::NetError::No(_))), "{item} to {}: {r:?}", to.len());
+    }
+    assert_eq!(server.data.lock().unwrap().forwards.len(), 2, "never asked");
+}
+
+/// Through the pool, a forward is answered as a message sent is: [`Event::Sent`] for its id, or
+/// [`Event::SendFailed`] naming why.
+#[test]
+fn a_forward_is_answered_through_the_pool() {
+    use quatrelle_model::EmailAddress;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(meeting("EV-1", "Grade review", FIRST, json!({})));
+    let server = serve(d);
+    let store = crate::fake::tests_store("graph-forward");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig { id: "a1".into(), email: ME.into(), graph: Some(server.base.clone()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let to = vec![EmailAddress::new("Sam Okafor", "sam@contoso.example")];
+    pool.submit(Job::ForwardEvent { account: "a1".into(), id: 5, item: "EV-1".into(), to: to.clone() });
+    until(&pool, "forwarded", |e| matches!(e, Event::Sent { id: 5, .. }));
+    pool.submit(Job::ForwardEvent { account: "a1".into(), id: 6, item: "EV-gone".into(), to });
+    until(&pool, "refused", |e| matches!(e, Event::SendFailed { id: 6, unconfirmed: false, .. }));
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.forwards.len(), 1);
+    assert!(d.sent.is_empty());
+    drop(d);
+    drop(pool);
 }

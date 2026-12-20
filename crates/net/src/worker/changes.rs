@@ -379,6 +379,7 @@ impl Worker {
             Job::GetAvailability { emails, from, to, .. } => self.availability(&emails, from, to),
             Job::GetMailTips { from, recipients, ask, .. } => self.mail_tips(&from, &recipients, ask),
             Job::WorkTime { request, set, seen, .. } => self.work_time(request, set, seen),
+            Job::ForwardEvent { id, item, to, .. } => self.forward_event(id, &item, &to),
             Job::ServerFolderSizes { .. } => self.folder_sizes(),
             Job::ListRecoverable { ask, offset, .. } => self.list_recoverable(ask, offset),
             Job::RestoreRecoverable { ask, ids, purge, .. } => self.restore_recoverable(ask, ids, purge),

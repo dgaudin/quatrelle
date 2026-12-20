@@ -4,8 +4,8 @@
 //! An account's worker: the rooms its server offers and when people and rooms are busy, for a
 //! meeting being written, and its address book: the people it has for a name, and the
 //! certificates it keeps, for a message to be encrypted (on the second connection, so they never
-//! wait behind a sync); and the mailbox's own work time. And which jobs ride that second
-//! connection.
+//! wait behind a sync); the mailbox's own work time; and a meeting forwarded by Microsoft 365.
+//! And which jobs ride that second connection.
 
 use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours};
 
@@ -233,6 +233,36 @@ impl Worker {
             }
         };
         self.sink.emit(Event::WorkTime { account: self.id(), request, work, error, written });
+    }
+
+    /// The meeting `item` forwarded to `to` by Microsoft 365 ([`Job::ForwardEvent`]), answered
+    /// with [`Event::Sent`] or [`Event::SendFailed`] for `id`, as a message sent is. Only Graph
+    /// takes it: on every other server the engine mails the invitation itself.
+    pub(super) fn forward_event(&mut self, id: u64, item: &str, to: &[quatrelle_model::EmailAddress]) {
+        let r = (|| -> Result<()> {
+            if self.conn.is_none() {
+                self.connect()?;
+            }
+            match self.conn.as_ref() {
+                Some(Conn::Graph(c)) => crate::graph_pim::scheduling::forward(c, item, to),
+                _ => Err(NetError::No("only Microsoft 365 forwards a meeting itself".into())),
+            }
+        })();
+        match r {
+            Ok(()) => {
+                log::info!("a meeting forwarded to {} people", to.len());
+                self.sink.emit(Event::Sent { account: self.id(), id });
+            }
+            Err(e) => {
+                let unconfirmed = matches!(e, NetError::Unconfirmed(_));
+                let error = e.to_string();
+                log::warn!("forwarding a meeting: {error}");
+                if e.is_fatal() || e.is_refused_sign_in() {
+                    self.conn = None;
+                }
+                self.sink.emit(Event::SendFailed { account: self.id(), id, error, unconfirmed });
+            }
+        }
     }
 }
 

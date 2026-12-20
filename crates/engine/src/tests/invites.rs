@@ -15,6 +15,7 @@ mod arrival;
 mod charset;
 mod exchange;
 mod finding;
+mod forwarding;
 mod in_flight;
 mod inline_calendar;
 mod moving;

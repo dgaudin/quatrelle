@@ -5,6 +5,8 @@
 //! the user made, with only themselves as attendee, was sent with `SendToAllAndSaveCopy` at each
 //! edit: Exchange refused it ("A message can't be sent because it contains no recipients."), the
 //! appointment stayed changed here and was tried again at every sync, 61 times in an hour.
+//! A meeting forwarded goes as the invitation made here, submitted as MIME, never as the
+//! server's `ForwardItem`.
 
 use quatrelle_model::ical::{Attendee, CalEvent};
 use quatrelle_model::pim::{Pim, StoredEvent};
@@ -179,4 +181,70 @@ fn the_error_names_a_few_refused_guests_and_counts_the_others() {
     let error = &out.errors[0];
     assert!(error.contains("and 39 others") || error.contains("others"), "{error}");
     assert!(error.len() < 400, "{} bytes: {error}", error.len());
+}
+
+/// A meeting forwarded on Exchange goes as Outlook builds it there: the invitation made by
+/// Quatrelle (iMIP, `method="REQUEST"`) submitted as MIME and sent, the server never asked to
+/// forward its item (`ForwardItem`); Microsoft 365's own forward, asked of an EWS account, is
+/// refused without a request.
+#[test]
+fn a_forwarded_meeting_goes_as_imip_through_the_server() {
+    use quatrelle_model::EmailAddress;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.folder("Sent Items", None, Some("sentitems"), "IPF.Note");
+    let server = serve(d);
+    let data = server.data.clone();
+    let store = crate::fake::tests_store("ews-forward-imip");
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: ME.into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let meeting = CalEvent {
+        uid: "fwd@soundlab.example".into(),
+        summary: "Grade review".into(),
+        start: 1_792_000_000,
+        end: 1_792_003_600,
+        organizer: Some(Attendee { email: "ana@soundlab.example".into(), name: "Ana".into(), ..Default::default() }),
+        attendees: vec![Attendee { email: "sam@contoso.example".into(), partstat: "NEEDS-ACTION".into(), rsvp: true, ..Default::default() }],
+        ..Default::default()
+    };
+    let draft = quatrelle_mime::Draft {
+        to: vec![EmailAddress::new("Sam", "sam@contoso.example")],
+        subject: "Fwd: Grade review".into(),
+        body: "Riley forwarded you this meeting.".into(),
+        calendar: Some(quatrelle_mime::OutCalendar {
+            method: "REQUEST".into(),
+            data: quatrelle_model::ical::write(&[meeting], Some("REQUEST"), 1_792_000_000),
+        }),
+        ..Default::default()
+    };
+    let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Riley", ME), 1_792_000_000, "<fwd-1@x>").unwrap();
+    pool.submit(Job::Send {
+        account: "a1".into(),
+        id: 7,
+        raw,
+        from: ME.into(),
+        recipients: vec!["sam@contoso.example".into()],
+        sent_folder: Some("Sent Items".into()),
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { id: 7, .. }));
+    pool.submit(Job::ForwardEvent { account: "a1".into(), id: 8, item: "E1".into(), to: vec![EmailAddress::new("", "sam@contoso.example")] });
+    until(&pool, "refused", |e| matches!(e, Event::SendFailed { id: 8, .. }));
+    let d = data.lock().unwrap();
+    let sent = d.sent.last().expect("submitted").clone();
+    assert!(String::from_utf8_lossy(&sent).contains("method=\"REQUEST\""), "an iTIP request");
+    let parsed = quatrelle_mime::parse(&sent).expect("a message");
+    let part = parsed.attachments.iter().find(|a| a.mime.to_ascii_lowercase().starts_with("text/calendar")).expect("its calendar");
+    let ics = quatrelle_mime::attachment_text(&sent, part.index).unwrap_or_default();
+    assert!(ics.contains("METHOD:REQUEST") && ics.contains("UID:fwd@soundlab.example"), "{ics}");
+    assert!(!d.calls.iter().any(|c| c == "ForwardItem"), "{:?}", d.calls);
+    drop(d);
+    drop(pool);
 }

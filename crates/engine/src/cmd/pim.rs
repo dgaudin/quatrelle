@@ -326,6 +326,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.respond_to_event(&uid, p::req_str(v, "answer")?)
         })
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "answer": "accepted"|"tentative"|"declined"}"#).asks(),
+        // A meeting the user is invited to, forwarded to someone else (issue #234), by the account
+        // whose calendar or open invitation holds it (issue #469). Every refusal comes before
+        // anything is sent; one's own meeting takes more guests in its form.
+        CommandSpec::new("invite.forward", "Forward meeting", "Reading pane › Invitation", |s, v| {
+            let to = crate::session::invite::forward_list(p::req_str(v, "to")?)?;
+            s.forward_meeting(to, p::str(v, "uid"), p::str(v, "account"), p::i64(v, "occurrence"))
+        })
+        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose copy, when two of the user's accounts have one; else the one whose calendar or open invitation holds it), "occurrence"?: unix seconds (that occurrence of a series alone, as calendar.events names it)}"#)
+        .asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))

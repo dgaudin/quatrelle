@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Microsoft 365 scheduling through Graph: the organisation's rooms (`/places`, or the older
-//! `findRoomLists`/`findRooms` where the sign-in hasn't `Place.Read.All`) and when people and
-//! rooms are busy (`getSchedule`, the Scheduling Assistant's free/busy).
+//! `findRoomLists`/`findRooms` where the sign-in hasn't `Place.Read.All`), when people and
+//! rooms are busy (`getSchedule`, the Scheduling Assistant's free/busy), and a meeting the user
+//! is invited to forwarded to someone else (`forward`).
 
+use quatrelle_model::job::MAX_FORWARD;
 use quatrelle_model::scheduling::{
     Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, Room, RoomList, lists_kept, merge_slots, room_kept, rooms_kept,
 };
@@ -129,6 +131,28 @@ pub fn availability(c: &Client, emails: &[String], from: i64, to: i64) -> Result
         out.extend(parse_schedule(&v, chunk, from));
     }
     Ok(out)
+}
+
+/// Forward the meeting `item` (the user's copy on the server: a series, one event, or one
+/// occurrence's instance) to `to`, as Outlook forwards one on Exchange Online: Graph's `forward`
+/// on that copy, the server sending the organizer's invitation with them among its guests, and
+/// telling the organizer. Sent once: an answer that doesn't come is `Unconfirmed`, never sent
+/// again. Only valid addresses go, [`MAX_FORWARD`] at most; none is refused.
+pub fn forward(c: &Client, item: &str, to: &[quatrelle_model::EmailAddress]) -> Result<()> {
+    if item.trim().is_empty() {
+        return Err(NetError::No("the meeting isn't on the server yet".into()));
+    }
+    let people: Vec<Value> = to
+        .iter()
+        .filter(|a| quatrelle_model::addr::is_valid_email(&a.email))
+        .take(MAX_FORWARD)
+        .map(|a| json!({"emailAddress": {"address": a.email.trim(), "name": a.name.trim()}}))
+        .collect();
+    if people.is_empty() || to.len() > MAX_FORWARD {
+        return Err(NetError::No(format!("a meeting is forwarded to 1 to {MAX_FORWARD} valid addresses")));
+    }
+    let body = serde_json::to_vec(&json!({ "ToRecipients": people })).map_err(|e| NetError::Protocol(e.to_string()))?;
+    c.post_item_once(&format!("/me/events/{}/forward", seg(item)), body).map(drop)
 }
 
 #[cfg(test)]

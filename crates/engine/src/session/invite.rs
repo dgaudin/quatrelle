@@ -21,6 +21,7 @@ mod arrival;
 mod card;
 mod exchange;
 mod finding;
+mod forward;
 mod notices;
 mod occurrences;
 mod settling;
@@ -28,6 +29,10 @@ mod tidy;
 mod words;
 
 pub use card::{Invite, InviteProblem};
+pub use forward::MAX_FORWARD;
+pub(crate) use forward::forward_list;
+#[cfg(test)]
+pub(crate) use forward::forwarding_allowed;
 
 pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 
