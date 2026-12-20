@@ -266,6 +266,16 @@ impl Session {
         }
     }
 
+    /// Where row `row`'s owner works over `from`..`to`, to shade the rest: the user's own hours
+    /// on their calendars, a colleague's or a room's as their server gave them with their
+    /// free/busy time, else the user's own.
+    pub fn row_work_spans(&self, row: &ScheduleRow, from: i64, to: i64) -> Vec<(i64, i64)> {
+        if row.own || !askable(&row.email) {
+            return self.work_spans(from, to);
+        }
+        self.person_work_spans(&row.account, &row.email, from, to)
+    }
+
     /// The Schedule view over `days` days from `date` (the day shown at first): its rows and
     /// their time; the free/busy of those whose appointments aren't here asked of their servers
     /// where it isn't known yet (`refresh`: again), one request an account.
@@ -335,6 +345,8 @@ impl Session {
             _ => Vec::new(),
         };
         v["busy"] = serde_json::json!(busy);
+        let work: Vec<Value> = self.row_work_spans(r, from, to).iter().map(|(a, b)| serde_json::json!({"start": a, "end": b})).collect();
+        v["work"] = serde_json::json!(work);
         v
     }
 }

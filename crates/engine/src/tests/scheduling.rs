@@ -188,8 +188,9 @@ fn an_exchange_account_asks_its_server_once() {
                 email: "riley@contoso.example".into(),
                 slots: vec![BusySlot { start: from + 9 * 3600, end: from + 10 * 3600, kind: BusyKind::Busy, subject: "Budget".into() }],
                 error: None,
+                ..Default::default()
             },
-            Availability { email: "ROOM.seine@contoso.example".into(), slots: Vec::new(), error: Some("no access".into()) },
+            Availability { email: "ROOM.seine@contoso.example".into(), slots: Vec::new(), error: Some("no access".into()), ..Default::default() },
         ],
         error: None,
     });
@@ -207,7 +208,12 @@ fn an_exchange_account_asks_its_server_once() {
         account: id.clone(),
         from,
         to: from + 86_400,
-        people: vec![Availability { email: "ana@contoso.example".into(), slots: Vec::new(), error: Some("the account is offline".into()) }],
+        people: vec![Availability {
+            email: "ana@contoso.example".into(),
+            slots: Vec::new(),
+            error: Some("the account is offline".into()),
+            ..Default::default()
+        }],
         error: Some("the account is offline".into()),
     });
     let r = ask(&mut s, &["ana@contoso.example"]);

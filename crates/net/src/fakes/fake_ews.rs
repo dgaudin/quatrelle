@@ -373,6 +373,7 @@ pub struct Data {
     pub taken: Vec<(String, String, String, String, String)>,
     /// The `GetUserAvailability` requests seen: the addresses asked about and the window.
     pub availability_asked: Vec<(Vec<String>, String, String)>,
+    pub work_time: route::work_time::WorkTime,
     /// What the server says about recipients (`GetMailTips`), by address.
     pub mail_tips: Vec<quatrelle_model::scheduling::MailTip>,
     /// The `GetMailTips` requests seen: the sender and the addresses asked about.
@@ -592,6 +593,7 @@ impl Default for Data {
             no_freebusy: Vec::new(),
             taken: Vec::new(),
             availability_asked: Vec::new(),
+            work_time: route::work_time::WorkTime::default(),
             mail_tips: Vec::new(),
             mail_tips_asked: Vec::new(),
             mail_tips_refused: false,

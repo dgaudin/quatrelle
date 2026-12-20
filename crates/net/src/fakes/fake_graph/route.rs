@@ -717,7 +717,11 @@ impl Data {
                     items.extend(self.busy.iter().filter(|(e, ..)| e.eq_ignore_ascii_case(&email)).map(|(_, s, e, status, subject)| {
                         json!({"status": status, "start": {"dateTime": s, "timeZone": "UTC"}, "end": {"dateTime": e, "timeZone": "UTC"}, "subject": subject})
                     }));
-                    out.push(json!({"scheduleId": email, "availabilityView": "", "scheduleItems": items}));
+                    let mut answer = json!({"scheduleId": email, "availabilityView": "", "scheduleItems": items});
+                    if let Some((_, hours)) = self.schedule_hours.iter().find(|(e, _)| e.eq_ignore_ascii_case(&email)) {
+                        answer["workingHours"] = hours.clone();
+                    }
+                    out.push(answer);
                 }
                 ok(json!({ "value": out }))
             }

@@ -541,7 +541,12 @@ impl Pool {
                 let error = "the account is offline".to_string();
                 let people = emails
                     .into_iter()
-                    .map(|email| quatrelle_model::scheduling::Availability { email, slots: Vec::new(), error: Some(error.clone()) })
+                    .map(|email| quatrelle_model::scheduling::Availability {
+                        email,
+                        slots: Vec::new(),
+                        error: Some(error.clone()),
+                        ..Default::default()
+                    })
                     .collect();
                 self.sink.emit(Event::Availability { account, from, to, people, error: Some(error) });
             }

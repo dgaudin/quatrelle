@@ -77,10 +77,14 @@ impl Session {
         week.iter().map(|w| start + (i64::from(*w) - i64::from(first)).rem_euclid(7)).collect()
     }
 
-    /// The local days the day and week views show, in order (the work week's may skip days).
+    /// The local days the day and week views show, in order (the work week's may skip days; a
+    /// work week of no day worked shows Monday to Friday, as `cal_days` has it).
     pub fn cal_day_list(&self) -> Vec<i64> {
         if self.cal_mode == CalMode::WorkWeek {
-            return self.work_week_days();
+            let days = self.work_week_days();
+            if !days.is_empty() {
+                return days;
+            }
         }
         let (d0, d1) = self.cal_days();
         (d0..d1).collect()

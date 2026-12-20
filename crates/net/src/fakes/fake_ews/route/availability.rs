@@ -175,9 +175,10 @@ impl Data {
                     )
                 })
                 .collect();
+            let hours = self.work_time.working_hours_of(email);
             out.push_str(&format!(
                 "<m:FreeBusyResponse><m:ResponseMessage ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode></m:ResponseMessage>\
-                 <m:FreeBusyView><t:FreeBusyViewType>Detailed</t:FreeBusyViewType><t:CalendarEventArray>{items}</t:CalendarEventArray></m:FreeBusyView>\
+                 <m:FreeBusyView><t:FreeBusyViewType>Detailed</t:FreeBusyViewType><t:CalendarEventArray>{items}</t:CalendarEventArray>{hours}</m:FreeBusyView>\
                  </m:FreeBusyResponse>"
             ));
         }

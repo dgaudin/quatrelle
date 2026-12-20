@@ -187,7 +187,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             let error = "availability comes from Exchange and Microsoft 365 accounts, which the browser doesn't reach".to_string();
             let people = emails
                 .into_iter()
-                .map(|email| quatrelle_engine::model::scheduling::Availability { email, slots: Vec::new(), error: Some(error.clone()) })
+                .map(|email| quatrelle_engine::model::scheduling::Availability { email, slots: Vec::new(), error: Some(error.clone()), ..Default::default() })
                 .collect();
             emit(sh, Event::Availability { account, from, to, people, error: Some(error) });
         }

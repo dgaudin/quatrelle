@@ -160,6 +160,8 @@ pub struct Data {
     pub message_rules_made: usize,
     /// The `getSchedule` bodies seen.
     pub schedule_asked: Vec<Value>,
+    /// A colleague's `workingHours`, as `getSchedule` gives it beside their free/busy time, by address.
+    pub schedule_hours: Vec<(String, Value)>,
     /// What Graph says about recipients (`getMailTips`), by address.
     pub mail_tips: Vec<quatrelle_model::scheduling::MailTip>,
     /// The `getMailTips` bodies seen.

@@ -56,11 +56,13 @@ fn the_next_free_time_reads_the_guests_times_asked_once() {
                     slot("2026-10-19T12:00", "2026-10-19T17:00", BusyKind::WorkingElsewhere),
                 ],
                 error: None,
+                ..Default::default()
             },
             Availability {
                 email: "room.seine@studio.example".into(),
                 slots: vec![slot("2026-10-19T11:00", "2026-10-19T12:00", BusyKind::Tentative)],
                 error: None,
+                ..Default::default()
             },
         ],
         error: None,

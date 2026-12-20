@@ -90,6 +90,9 @@ pub struct Availability {
     /// Why nothing could be read for them (no rights to their free/busy, unknown address…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// When they work, when their server said it with their free/busy time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<super::work_hours::WorkHours>,
 }
 
 /// What a server says about a message's recipient before it's sent (Outlook's MailTips), as
@@ -269,6 +272,8 @@ pub fn within_window(mut a: Availability, from: i64, to: i64) -> Availability {
         .collect();
     a.slots = merge_slots(slots);
     a.error = a.error.map(|e| one_line(&e, REFUSAL_MAX));
+    // Hours said with a refusal aren't theirs to trust.
+    a.work = if a.error.is_none() { a.work.and_then(super::work_hours::WorkHours::kept) } else { None };
     a
 }
 
@@ -329,13 +334,20 @@ mod tests {
         let s = |a: i64, b: i64, subject: &str| BusySlot { start: a, end: b, kind: BusyKind::Busy, subject: subject.into() };
         let mut slots = vec![s(-500, 50, "astride\nthe start"), s(5000, 9000, ""), s(300, 200, ""), s(990, 2000, ""), s(-90, -10, "")];
         slots.extend((0..10_000).map(|n| BusySlot { kind: BusyKind::Tentative, ..s(100 + n % 400, 101 + n % 400, &"x".repeat(5000)) }));
-        let a = within_window(Availability { email: "a@x".into(), slots, error: Some("a\nreason ".repeat(100)) }, 0, 1000);
+        let a = within_window(Availability { email: "a@x".into(), slots, error: Some("a\nreason ".repeat(100)), ..Default::default() }, 0, 1000);
         assert!(a.slots.len() <= MAX_SLOTS);
         assert!(a.slots.iter().all(|x| x.start >= 0 && x.end <= 1000 && x.end > x.start), "{:?}", &a.slots[..3]);
         assert_eq!((a.slots[0].start, a.slots[0].end, a.slots[0].subject.as_str()), (0, 50, "astride the start"));
         assert!(a.slots.iter().any(|x| (x.start, x.end) == (990, 1000)), "cut at the window's end");
         assert!(a.slots.iter().all(|x| x.subject.chars().count() <= SLOT_SUBJECT_MAX));
         assert!(a.error.as_deref().is_some_and(|e| e.chars().count() <= REFUSAL_MAX && !e.contains('\n')));
+        // Working hours: kept when they can be placed, never beside a refusal.
+        use crate::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
+        let hours = WorkHours { periods: vec![WorkPeriod::default(); 50], zone: WorkZone { bias: -60, ..Default::default() } };
+        let kept = within_window(Availability { email: "a@x".into(), work: Some(hours.clone()), ..Default::default() }, 0, 1000);
+        assert_eq!(kept.work.map(|w| w.periods.len()), Some(crate::pim::work_hours::PERIODS_MAX));
+        let refused = within_window(Availability { email: "a@x".into(), error: Some("no".into()), work: Some(hours), ..Default::default() }, 0, 1000);
+        assert_eq!(refused.work, None);
     }
 
     #[test]

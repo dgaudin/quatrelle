@@ -10,6 +10,9 @@ use quatrelle_model::scheduling::{
 
 use super::*;
 
+mod work_in;
+pub use work_in::work_in;
+
 /// Schedules one `getSchedule` asks about at most (Graph's limit).
 const SCHEDULES_PER_CALL: usize = 20;
 /// The merged view's step, in minutes.
@@ -79,7 +82,7 @@ pub(crate) fn parse_schedule(v: &Value, emails: &[String], from: i64) -> Vec<Ava
         .enumerate()
         .map(|(i, email)| {
             let email = email.trim().to_ascii_lowercase();
-            let mut a = Availability { email: email.clone(), slots: Vec::new(), error: None };
+            let mut a = Availability { email: email.clone(), slots: Vec::new(), error: None, ..Default::default() };
             let found = answers.iter().find(|x| s(x, "scheduleId").trim().eq_ignore_ascii_case(&email)).or_else(|| answers.get(i)).copied();
             let Some(r) = found else {
                 a.error = Some("the server gave no answer for this mailbox".into());
@@ -110,6 +113,7 @@ pub(crate) fn parse_schedule(v: &Value, emails: &[String], from: i64) -> Vec<Ava
                     }
                 }
             }
+            a.work = work_in(r);
             a.slots = merge_slots(slots);
             a
         })

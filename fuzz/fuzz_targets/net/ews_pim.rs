@@ -6,15 +6,16 @@
 //! contacts and of tasks a listing names, and the navigation shortcuts Outlook keeps for the calendars in
 //! groups of its Calendar pane ([MS-OXOCFG] 2.2.9; their binary address book entry ids are
 //! length-checked before they are read), and the room lists and rooms Exchange or grommunio
-//! names (`GetRoomLists`, `GetRooms`). Guests, categories, deleted occurrences, folders,
-//! shortcuts, room lists and rooms stay within their caps; nothing is read outside the bytes it
-//! says it has.
+//! names (`GetRoomLists`, `GetRooms`), and a colleague's working hours in their free/busy
+//! (`WorkingHours`: its periods and its zone's changes of clocks). Guests, categories, deleted
+//! occurrences, folders, shortcuts, room lists, rooms and working periods stay within their caps;
+//! nothing is read outside the bytes it says it has.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_net::ews;
 use quatrelle_net::{
-    card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, room_lists_read, rooms_read, shortcuts_checked,
+    card_of, contact_folders_listed, event_of, ews_work_in, exception_of, note_of, own_organizer, room_lists_read, rooms_read, shortcuts_checked,
     task_folders_listed, task_of,
 };
 
@@ -78,5 +79,20 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(rooms) = rooms_read(&root, &text) {
         assert!(rooms.len() <= MAX_ROOMS);
         assert!(rooms.iter().all(|r| r.email.contains('@') && r.name.chars().count() <= ROOM_NAME_MAX && r.list.chars().count() <= ROOM_NAME_MAX));
+    }
+    // A colleague's working hours: a few sane periods, their stretches within the window asked,
+    // in order and apart, whatever the zone's bias and changes of clocks say.
+    let mut free_busy = Vec::new();
+    root.all("FreeBusyResponse", &mut free_busy);
+    for r in free_busy.iter().take(16) {
+        if let Some(w) = ews_work_in(r) {
+            use quatrelle_model::pim::work_hours::PERIODS_MAX;
+            assert!(!w.periods.is_empty() && w.periods.len() <= PERIODS_MAX, "{w:?}");
+            assert!(w.periods.iter().all(|p| p.days != 0 && p.start < p.end && p.end <= 1440), "{w:?}");
+            let (from, to) = (1_794_787_200, 1_794_787_200 + 14 * 86_400);
+            let spans = w.spans(from, to);
+            assert!(spans.iter().all(|(a, b)| from <= *a && a < b && *b <= to), "{spans:?}");
+            assert!(spans.windows(2).all(|p| p[0].1 <= p[1].0), "{spans:?}");
+        }
     }
 });

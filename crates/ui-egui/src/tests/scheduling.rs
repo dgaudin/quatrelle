@@ -18,6 +18,7 @@ mod teams_meeting;
 mod teams_option;
 mod webex;
 mod webex_rooms;
+mod work_shading;
 
 /// A new meeting's Scheduling Assistant: a row for the organizer, each guest and each room,
 /// their hours read from the calendars here (the sample's rooms and a colleague's), and a click

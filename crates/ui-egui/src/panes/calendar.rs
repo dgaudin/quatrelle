@@ -24,6 +24,7 @@ mod hours;
 mod menu;
 mod pick;
 mod schedule;
+mod shading;
 mod side;
 #[cfg(test)]
 pub(crate) use days::all_day_id;
@@ -37,6 +38,7 @@ pub use pick::Pick;
 pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, new_event, new_meeting};
 #[cfg(test)]
 pub(crate) use schedule::lane_id as schedule_lane_id;
+pub(crate) use shading::{off_across, off_color};
 pub(crate) use side::{color_menu, group_refusal_text, refusal_text};
 pub use side::{nav, todo_bar};
 
@@ -177,7 +179,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     match s.cal_mode {
         CalMode::Month => month(s, st, ui, &items, d0, acts),
         CalMode::Schedule => schedule::schedule(s, st, ui, &items, d0, acts),
-        CalMode::Day | CalMode::WorkWeek | CalMode::Week | CalMode::SevenDays => days(s, st, ui, &items, d0, d1, acts),
+        CalMode::Day | CalMode::WorkWeek | CalMode::Week | CalMode::SevenDays => days(s, st, ui, &items, &s.cal_day_list(), acts),
     }
     pick::enter(s, st, ui, &items, acts);
     pick::delete(s, st, ui, &items, acts);

@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The Schedule view (Calendar › Home › Arrange, View › Arrangement): each calendar shown, or each
 //! member of the calendar group opened, a row, the day shown across them: a column for each step
-//! of the time scale, the working hours lighter, the whole day or only the working hours as the
-//! Day view draws them. A row whose appointments are here shows them in their colour, with their
+//! of the time scale, the hours its owner works lighter (a colleague's or a room's as their
+//! server gave them, in their zone; the user's own otherwise), the whole day or only the working
+//! hours as the Day view draws them. A row whose appointments are here shows them in their colour, with their
 //! subject where it fits and how they take the time in the strip at their left (a colleague's
 //! private one: only that); a colleague's whose calendar isn't here, the free/busy its server
 //! gives, asked by `calendar.schedule`, or why there's none. A click on free time selects it on
@@ -201,7 +202,7 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
             if lane.max.y < seen.min.y || lane.min.y > seen.max.y {
                 continue;
             }
-            background(ui, s, &t, &across, lane, day, seen);
+            background(ui, s, &t, &across, lane, row, from, to, seen);
             let lane_now = s.schedule_lane(row, from, to);
             // On a colleague's busy time, its own hint (what and when: a plain block says
             // nothing else), not the free time's under it.
@@ -234,14 +235,14 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
     });
 }
 
-/// A row's hours: lighter in the working hours of a working day (Monday to Friday).
-fn background(ui: &Ui, s: &Session, t: &Tokens, across: &Across, lane: Rect, day: i64, seen: Rect) {
+/// A row's hours: lighter where its owner works (the user's own hours; a colleague's or a room's
+/// as their server gave them, in their zone), the hours off shaded.
+#[allow(clippy::too_many_arguments)]
+fn background(ui: &Ui, s: &Session, t: &Tokens, across: &Across, lane: Rect, row: &ScheduleRow, from: i64, to: i64, seen: Rect) {
     let p = ui.painter_at(seen);
     p.rect_filled(lane, 0.0, t.hover_row);
-    if (day + 3).rem_euclid(7) < 5 {
-        let (start, end) = s.prefs.calendar_look.work_hours();
-        let (start, end) = (i64::from(start) * 60, i64::from(end) * 60);
-        let r = Rect::from_min_max(pos2(across.x(start), lane.min.y), pos2(across.x(end), lane.max.y));
+    for (start, end) in s.row_work_spans(row, from, to) {
+        let r = Rect::from_min_max(pos2(across.x(start - from), lane.min.y), pos2(across.x(end - from), lane.max.y));
         p.rect_filled(r.intersect(lane), 0.0, t.surface);
     }
 }

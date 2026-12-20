@@ -6,12 +6,25 @@
 //! the whole day or only the working hours ([`Hours`]), the all-day events in a strip above (a
 //! double click on a day's empty part of it adding an all-day event), the tasks due in one below
 //! ([`super::daily_tasks`]), a click on an empty line selecting it, a drag selecting a stretch of
-//! them and a double click adding an event over it ([`super::pick`]), and appointments dragged to
-//! another time ([`super::drag`]).
+//! them and a double click adding an event over it ([`super::pick`]), appointments dragged to
+//! another time ([`super::drag`]), and the hours off work shaded ([`super::shading`]). The days
+//! are those the view shows, in order: a work week's may skip some (Monday, Wednesday and Friday
+//! worked: three columns).
+
+use quatrelle_engine::model::pim::shared_calendar_owner;
 
 use super::*;
 use drag::Area;
 use pick::StripDrag;
+
+/// The columns of `days` (in order) that the local days `first` to `last` cover: from the first
+/// shown on or after `first` to the last shown on or before `last`; none when no day of theirs is
+/// shown.
+pub(super) fn span_columns(days: &[i64], first: i64, last: i64) -> Option<(i64, i64)> {
+    let a = days.iter().position(|d| *d >= first)?;
+    let b = days.iter().rposition(|d| *d <= last)?;
+    (a <= b).then(|| (i64::try_from(a).unwrap_or(0), i64::try_from(b).unwrap_or(0)))
+}
 
 /// A new event from `start` to `end`, in calendar `cal` (account, calendar id) when it can take
 /// one; `inviting` as a meeting, else an appointment.
@@ -78,9 +91,13 @@ pub(super) fn layout_label(ctx: &egui::Context, text: &str, width: f32, color: C
 const PANE_GAP: f32 = 10.0;
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i64, d1: i64, acts: &mut Vec<Action>) {
+pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], days: &[i64], acts: &mut Vec<Action>) {
     let t = st.tokens;
-    let n = (d1 - d0).max(1);
+    let one = [s.cal_day()];
+    let days = if days.is_empty() { &one[..] } else { days };
+    let n = i64::try_from(days.len()).unwrap_or(1).max(1);
+    // The day of column `i`.
+    let day_in = |i: i64| usize::try_from(i).ok().and_then(|i| days.get(i)).copied();
     let gutter = 52.0;
     let now = today(s);
     let full = ui.available_rect_before_wrap();
@@ -126,8 +143,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     let (head, _) = ui.allocate_exact_size(vec2(full.width(), 44.0), Sense::hover());
     const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     for j in 0..k {
-        for i in 0..n {
-            let d = d0 + i;
+        for (i, &d) in (0..).zip(days) {
             let x = head.min.x + day_x(i, j);
             let (_, _, dd) = civil_from_days(d);
             let wd = WEEKDAYS.get(((d + 3).rem_euclid(7)) as usize).copied().unwrap_or("");
@@ -152,8 +168,10 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     {
         let mut lanes: Vec<Vec<(usize, i64, i64)>> = Vec::new();
         let mut placed: Vec<(usize, &AgendaItem)> = Vec::new();
+        let columns = |it: &AgendaItem| span_columns(days, day_of(it.start, s), day_of(it.end.max(it.start + 1) - 1, s));
         for it in &all_day {
-            let (a, b) = (day_of(it.start, s).max(d0), day_of(it.end.max(it.start + 1) - 1, s).min(d1 - 1));
+            // On no day shown (a day the work week skips): not drawn.
+            let Some((a, b)) = columns(it) else { continue };
             let j = col_of(it);
             let lane = lanes.iter().position(|l| l.iter().all(|(pj, x, y)| *pj != j || b < *x || a > *y)).unwrap_or(lanes.len());
             if lane == lanes.len() {
@@ -178,8 +196,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
         let sel = |st: &UiState, day: i64, j: usize| matches!(&st.cal_pick, Some(Pick::Strip { first, last, pane }) if *pane == j && day >= (*first).min(*last) && day <= (*first).max(*last));
         let day_at = |x: f32, j: usize| (((x - strip.min.x - pane_x(j)) / cw).floor() as i64).clamp(0, n - 1);
         for j in 0..k {
-            for i in 0..n {
-                let day = d0 + i;
+            for (i, &day) in (0..).zip(days) {
                 let r = Rect::from_min_size(pos2(strip.min.x + day_x(i, j), strip.min.y), vec2(cw, strip.height()));
                 let resp = ui.interact(r, all_day_id(day, j), Sense::click_and_drag());
                 if sel(st, day, j) {
@@ -221,31 +238,32 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 st.cal_pick = None;
             } else if !ui.input(|i| i.pointer.primary_down()) {
                 st.cal_strip_drag = None;
-            } else if let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
-                let day = d0 + day_at(p.x, d.pane);
+            } else if let Some(p) = ui.input(|i| i.pointer.latest_pos())
+                && let Some(day) = day_in(day_at(p.x, d.pane))
+            {
                 st.cal_pick = Some(Pick::Strip { first: d.anchor.min(day), last: d.anchor.max(day), pane: d.pane });
             }
         }
         for (lane, it) in placed.into_iter().filter(|(l, _)| *l < 4) {
-            let (a, b) = (day_of(it.start, s).max(d0), day_of(it.end.max(it.start + 1) - 1, s).min(d1 - 1));
+            let Some((a, b)) = columns(it) else { continue };
             let r = Rect::from_min_size(
-                pos2(strip.min.x + day_x(a - d0, col_of(it)) + 2.0, strip.min.y + 3.0 + 20.0 * lane as f32),
+                pos2(strip.min.x + day_x(a, col_of(it)) + 2.0, strip.min.y + 3.0 + 20.0 * lane as f32),
                 vec2(cw * (b - a + 1) as f32 - 4.0, 18.0),
             );
             let resp = chip(ui, s, st, r, it, &title(it), day_of(it.start, s), acts);
             // Dragged along the strip: another day, as long as it was.
-            let area = Area::Strip { rect: strip, x0: strip.min.x + pane_x(col_of(it)), cw, day0: d0, days: n };
+            let area = Area::Strip { rect: strip, x0: strip.min.x + pane_x(col_of(it)), cw, days };
             drag::chip(ui, st, s, &resp, r, it, &area, acts);
         }
         for j in 0..k {
-            drag::paint(ui, st, s, &t, &Area::Strip { rect: strip, x0: strip.min.x + pane_x(j), cw, day0: d0, days: n }, j, &col_of);
+            drag::paint(ui, st, s, &t, &Area::Strip { rect: strip, x0: strip.min.x + pane_x(j), cw, days }, j, &col_of);
         }
     }
     let line = ui.available_rect_before_wrap();
     ui.painter().line_segment([line.left_top(), line.right_top()], egui::Stroke::new(1.0, t.border));
     let hours = Hours::of(s);
     // The tasks due under the days, in a strip of their own below the hours.
-    let tasks = s.prefs.calendar_look.daily_tasks.then(|| daily_tasks::due(s, st, d0, n));
+    let tasks = s.prefs.calendar_look.daily_tasks.then(|| daily_tasks::due(s, st, days));
     let below = tasks.as_ref().map_or(0.0, |by_day| daily_tasks::height(by_day));
     // The hours.
     let mut scroll = egui::ScrollArea::vertical().auto_shrink(false).id_salt(("calendar-hours", s.cal_mode == CalMode::Day));
@@ -265,6 +283,25 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 if let Some(c) = tint(j).filter(|_| k > 1) {
                     let r = Rect::from_min_size(pos2(grid.min.x + pane_x(j), grid.min.y), vec2(pane, grid.height()));
                     ui.painter().rect_filled(r, 0.0, c.gamma_multiply(if t.dark { 0.1 } else { 0.07 }));
+                }
+            }
+            // The hours off work shaded, in each day's column: the user's own, or in a colleague's
+            // pane, theirs as their server gave them (in their zone).
+            let first_day = days.first().copied().unwrap_or_else(|| s.cal_day());
+            let last_day = days.last().copied().unwrap_or(first_day);
+            let (start, end) = (s.local_midnight(first_day), s.local_midnight(last_day.saturating_add(1)));
+            let shade = off_color(&t);
+            for j in 0..k {
+                let owner = pane_cal(j).and_then(|(account, id, _, _)| Some((account, shared_calendar_owner(id)?)));
+                let work = match owner {
+                    Some((account, email)) => s.person_work_spans(account, email, start, end),
+                    None => s.work_spans(start, end),
+                };
+                for (i, &day) in (0..).zip(days) {
+                    let col = Rect::from_min_size(pos2(grid.min.x + day_x(i, j), grid.min.y), vec2(cw, grid.height()));
+                    for r in shading::off_rects(&hours, grid.min.y, col, s.local_midnight(day), &work) {
+                        ui.painter().rect_filled(r, 0.0, shade);
+                    }
                 }
             }
             // A line each hour, its time beside it; a fainter one at each step of the scale between.
@@ -301,8 +338,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 if *d == day && *p == j && half >= (*f).min(*l) && half <= (*f).max(*l))
             };
             for j in 0..k {
-                for i in 0..n {
-                    let day = d0 + i;
+                for (i, &day) in (0..).zip(days) {
                     let col = Rect::from_min_size(pos2(grid.min.x + day_x(i, j), grid.min.y), vec2(cw, grid.height()));
                     let slot = |half: i64| Rect::from_min_size(pos2(col.min.x, hours.line_y(grid.min.y, half)), vec2(cw, LINE)).shrink(1.0);
                     let r = ui.interact(col, ui.scope_id().with(("hours", day, j)), Sense::click_and_drag());
@@ -383,8 +419,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 }
             }
             // Events, side by side when they overlap (each calendar in its own pane, side by side).
-            for (i, j) in (0..n).flat_map(|i| (0..k).map(move |j| (i, j))) {
-                let d = d0 + i;
+            for (i, &d, j) in (0..).zip(days).flat_map(|(i, d)| (0..k).map(move |j| (i, d, j))) {
                 let (day0, day1) = (s.local_midnight(d), s.local_midnight(d + 1));
                 let mut todays: Vec<&AgendaItem> = items
                     .iter()
@@ -427,21 +462,23 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                     let resp = chip(ui, s, st, r, it, &text, d, acts);
                     // Dragged by its body to another hour or day; by its bottom edge, made to end
                     // at another time.
-                    let area = Area::Hours { grid, pane_x: pane_x(j), cw, day0: d0, days: n, hours };
+                    let area = Area::Hours { grid, pane_x: pane_x(j), cw, days, hours };
                     drag::chip(ui, st, s, &resp, r, it, &area, acts);
                 }
             }
             // Where what's dragged would land, over everything else.
             for j in 0..k {
-                drag::paint(ui, st, s, &t, &Area::Hours { grid, pane_x: pane_x(j), cw, day0: d0, days: n, hours }, j, &col_of);
+                drag::paint(ui, st, s, &t, &Area::Hours { grid, pane_x: pane_x(j), cw, days, hours }, j, &col_of);
             }
             // Now, in every pane, when it's among the hours shown.
             let n_day = today(s);
             let since = s.clock.now - s.local_midnight(n_day);
-            if n_day >= d0 && n_day < d1 && hours.shows(since) {
+            if let Some(i) = days.iter().position(|d| *d == n_day).and_then(|i| i64::try_from(i).ok())
+                && hours.shows(since)
+            {
                 let y = hours.y(grid.min.y, since);
                 for j in 0..k {
-                    let x0 = grid.min.x + day_x(n_day - d0, j);
+                    let x0 = grid.min.x + day_x(i, j);
                     ui.painter().line_segment([pos2(x0, y), pos2(x0 + cw, y)], egui::Stroke::new(2.0, t.danger));
                     ui.painter().circle_filled(pos2(x0, y), 4.0, t.danger);
                 }

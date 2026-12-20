@@ -4,11 +4,15 @@
 //! The Scheduling Assistant: a day's hours, a row each for the organizer, the guests and the
 //! rooms, their busy hours as the server (or the calendars kept here) has them, and the
 //! meeting drawn over them — clicked or dragged to another time, the start and end follow.
+//! Each row's hours off work are shaded (a guest's or a room's as their server gave them, in
+//! their zone); above them, a row of everyone: all their busy times, shaded where not
+//! everyone works.
 
 use egui::{Color32, Rect, Stroke, pos2};
 use quatrelle_engine::Fetched;
 use quatrelle_engine::model::addr;
-use quatrelle_engine::model::scheduling::BusyKind;
+use quatrelle_engine::model::pim::work_hours::overlap;
+use quatrelle_engine::model::scheduling::{BusyKind, BusySlot};
 
 use super::*;
 
@@ -252,9 +256,18 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
     let (h0, h1) = hours_shown(start, end, day_from);
     let hours = (h1 - h0) as f32;
     let (shown_from, shown_to) = (day_from + h0 * 3600, day_from + h1 * 3600);
+    // When each row works: the organizer's own hours, a guest's or a room's as their server gave
+    // them (the user's own otherwise); everyone together, where they all do.
+    let work: Vec<Vec<(i64, i64)>> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| if i == 0 { s.work_spans(day_from, day_to) } else { s.person_work_spans(&account, &r.email, day_from, day_to) })
+        .collect();
+    let together = rows.len() > 1;
+    let skip = usize::from(together);
     let width = ui.available_width();
     let timeline_w = (width - NAMES_W).max(120.0);
-    let total_h = HEAD_H + ROW_H * rows.len() as f32;
+    let total_h = HEAD_H + ROW_H * (rows.len() + skip) as f32;
     let (rect, _) = ui.allocate_exact_size(vec2(width, total_h), Sense::hover());
     let p = ui.painter_at(rect);
     let x_of = |at: i64| rect.min.x + NAMES_W + ((at - day_from) as f32 / 3600.0 - h0 as f32) / hours * timeline_w;
@@ -267,8 +280,43 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
             p.text(pos2(x + 3.0, rect.min.y + HEAD_H / 2.0), egui::Align2::LEFT_CENTER, format!("{h:02}"), theme::regular(11.0), t.faint);
         }
     }
+    let lane_of = |row: Rect| Rect::from_min_max(pos2(x_of(shown_from), row.min.y + 4.0), pos2(x_of(shown_to), row.max.y - 4.0));
+    let shade = |lane: Rect, work: &[(i64, i64)]| {
+        for r in crate::calendar::off_across(lane, shown_from, shown_to, work, x_of) {
+            p.rect_filled(r, 0.0, crate::calendar::off_color(t));
+        }
+    };
+    // Everyone, on top: all their busy times, the strongest over the others, shaded where not
+    // all of them work.
+    if together {
+        let row = Rect::from_min_size(pos2(rect.min.x, rect.min.y + HEAD_H), vec2(width, ROW_H));
+        p.line_segment([row.left_bottom(), row.right_bottom()], Stroke::new(1.0, t.border));
+        let label = widgets::one_line(ui, tl!("Everyone"), theme::regular(12.0), t.text, NAMES_W - 14.0);
+        p.galley(pos2(row.min.x + 4.0, row.center().y - label.size().y / 2.0), label, t.text);
+        let lane = lane_of(row);
+        shade(lane, &work.iter().cloned().reduce(|a, b| overlap(&a, &b)).unwrap_or_default());
+        let mut busy: Vec<&BusySlot> = rows
+            .iter()
+            .filter_map(|r| match s.availability_now(&account, &r.email, day_from, day_to) {
+                Some(Fetched::Ready(a)) if a.error.is_none() => Some(a.slots.iter()),
+                _ => None,
+            })
+            .flatten()
+            .filter(|b| weight(b.kind) > 0)
+            .collect();
+        busy.sort_by_key(|b| weight(b.kind));
+        for slot in busy {
+            let (a0, a1) = (slot.start.max(shown_from), slot.end.min(shown_to));
+            if a1 > a0 {
+                let block = Rect::from_min_max(pos2(x_of(a0), lane.min.y), pos2(x_of(a1).max(x_of(a0) + 2.0), lane.max.y));
+                let (fill, edge) = colors(slot.kind, t);
+                p.rect_filled(block, 2.0, fill);
+                p.rect_stroke(block, 2.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+            }
+        }
+    }
     for (i, r) in rows.iter().enumerate() {
-        let y0 = rect.min.y + HEAD_H + ROW_H * i as f32;
+        let y0 = rect.min.y + HEAD_H + ROW_H * (i + skip) as f32;
         let row = Rect::from_min_size(pos2(rect.min.x, y0), vec2(width, ROW_H));
         p.line_segment([row.left_bottom(), row.right_bottom()], Stroke::new(1.0, t.border));
         // Who, and what they are to the meeting on hover.
@@ -276,8 +324,9 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
         let label = widgets::one_line(ui, &r.name, theme::regular(12.0), t.text, NAMES_W - 14.0);
         p.galley(pos2(name_rect.min.x + 4.0, row.center().y - label.size().y / 2.0), label, t.text);
         ui.interact(name_rect, id.with(("sched-who", i)), Sense::hover()).on_hover_text(format!("{} · {}", tl!(r.kind), r.email));
-        // Their hours.
-        let lane = Rect::from_min_max(pos2(x_of(shown_from), row.min.y + 4.0), pos2(x_of(shown_to), row.max.y - 4.0));
+        // Their hours, those off work shaded.
+        let lane = lane_of(row);
+        shade(lane, work.get(i).map_or(&[][..], Vec::as_slice));
         let said = |text: &str, why: Option<&str>| {
             let (fill, _) = colors(BusyKind::NoData, t);
             p.rect_filled(lane, 2.0, fill);
@@ -345,6 +394,18 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
         && let Some(pos) = resp.interact_pointer_pos()
     {
         place(f, time_of(pos.x));
+    }
+}
+
+/// How strongly a kind of time keeps someone from a meeting: the row of everyone draws the
+/// strongest over the others; free time isn't drawn.
+fn weight(kind: BusyKind) -> u8 {
+    match kind {
+        BusyKind::Free | BusyKind::NoData => 0,
+        BusyKind::WorkingElsewhere => 1,
+        BusyKind::Tentative => 2,
+        BusyKind::Busy => 3,
+        BusyKind::OutOfOffice => 4,
     }
 }
 

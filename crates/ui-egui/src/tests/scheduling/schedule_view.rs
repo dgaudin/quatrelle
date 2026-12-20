@@ -165,7 +165,7 @@ fn a_colleagues_row_shows_their_free_busy_or_why_not() {
         account: id.clone(),
         from: day,
         to: day + 86_400,
-        people: vec![Availability { email: "ana@contoso.example".into(), slots: vec![busy], error: None }],
+        people: vec![Availability { email: "ana@contoso.example".into(), slots: vec![busy], error: None, ..Default::default() }],
         error: None,
     });
     let texts = drawn(&ctx, &mut a);
@@ -181,7 +181,7 @@ fn a_colleagues_row_shows_their_free_busy_or_why_not() {
         account: id.clone(),
         from: day + 86_400,
         to: day + 2 * 86_400,
-        people: vec![Availability { email: "ana@contoso.example".into(), slots: Vec::new(), error: Some("no rights".into()) }],
+        people: vec![Availability { email: "ana@contoso.example".into(), slots: Vec::new(), error: Some("no rights".into()), ..Default::default() }],
         error: None,
     });
     let texts = drawn(&ctx, &mut a);
@@ -238,8 +238,8 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
     let day = a.session.local_midnight(a.session.cal_days().0);
     let slot = BusySlot { start: day + 9 * 3600, end: day + 10 * 3600, kind: BusyKind::Tentative, subject: String::new() };
     let people = vec![
-        Availability { email: "ana@contoso.example".into(), slots: vec![slot], error: None },
-        Availability { email: "ben@contoso.example".into(), slots: Vec::new(), error: Some("no rights".into()) },
+        Availability { email: "ana@contoso.example".into(), slots: vec![slot], error: None, ..Default::default() },
+        Availability { email: "ben@contoso.example".into(), slots: Vec::new(), error: Some("no rights".into()), ..Default::default() },
     ];
     a.session.apply(quatrelle_engine::model::job::Event::Availability { account: id.clone(), from: day, to: day + 86_400, people, error: None });
     frame(ctx, a, vec![]);

@@ -146,7 +146,12 @@ impl Worker {
                 }
                 let people = emails
                     .iter()
-                    .map(|email| quatrelle_model::scheduling::Availability { email: email.clone(), slots: Vec::new(), error: Some(said.clone()) })
+                    .map(|email| quatrelle_model::scheduling::Availability {
+                        email: email.clone(),
+                        slots: Vec::new(),
+                        error: Some(said.clone()),
+                        ..Default::default()
+                    })
                     .collect();
                 (people, Some(said))
             }

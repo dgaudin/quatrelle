@@ -74,7 +74,7 @@ fn a_colleagues_times_show_whole_words_or_a_plain_block() {
         account: id.clone(),
         from: day,
         to: day + 86_400,
-        people: vec![Availability { email: "ana@team.example".into(), slots, error: None }],
+        people: vec![Availability { email: "ana@team.example".into(), slots, error: None, ..Default::default() }],
         error: None,
     });
     for _ in 0..3 {

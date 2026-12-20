@@ -5,7 +5,8 @@
 //! a calendar event with its recurrence (written back and read again), a contact, calendars and
 //! `calendarGroups`, and MailTips. Every id, name, list and count stays within its cap; a
 //! recurrence Graph can't say is `None`, never half an event; a To Do list and task, a moment in
-//! its zone, a repeat rule kept by its converted form.
+//! its zone, a repeat rule kept by its converted form; a colleague's `workingHours` in a
+//! `getSchedule` answer, a few sane periods in a zone known by its name.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -88,5 +89,18 @@ fuzz_target!(|data: &[u8]| {
     if let Some(list) = v.get("mailTips") {
         let tips = mail_tips_read(&json!({"value": list}));
         assert!(tips.len() <= quatrelle_model::scheduling::MAX_MAIL_TIPS);
+    }
+    // A colleague's working hours, in the answer or in each person's entry of it.
+    for entry in std::iter::once(&v).chain(v.get("value").and_then(Value::as_array).into_iter().flatten().take(64)) {
+        if let Some(w) = quatrelle_net::graph_pim::scheduling::work_in(entry) {
+            use quatrelle_model::pim::work_hours::{PERIODS_MAX, ZONE_NAME_MAX};
+            assert!(!w.periods.is_empty() && w.periods.len() <= PERIODS_MAX, "{w:?}");
+            assert!(w.periods.iter().all(|p| p.days != 0 && p.start < p.end && p.end <= 1440), "{w:?}");
+            assert!(w.zone.name.as_ref().is_some_and(|n| !n.is_empty() && n.chars().count() <= ZONE_NAME_MAX), "{w:?}");
+            let (from, to) = (1_794_787_200, 1_794_787_200 + 14 * 86_400);
+            let spans = w.spans(from, to);
+            assert!(spans.iter().all(|(a, b)| from <= *a && a < b && *b <= to), "{spans:?}");
+            assert!(spans.windows(2).all(|p| p[0].1 <= p[1].0), "{spans:?}");
+        }
     }
 });

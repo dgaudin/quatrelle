@@ -15,14 +15,15 @@ const HEAD: f32 = 18.0;
 /// The most rows drawn under a day; one more says how many are left.
 const ROWS_SHOWN: usize = 3;
 
-/// The rows due on each of the `days` days from `first`, each day with how many it leaves out:
-/// from the To-Do bar's list, worked out again only when the mail or the tasks change.
-pub(super) fn due(s: &Session, st: &mut UiState, first: i64, days: i64) -> Vec<(Vec<TodoRef>, usize)> {
+/// The rows due on each of the local `days` shown (in order; a work week's may skip some), each
+/// day with how many it leaves out: from the To-Do bar's list, worked out again only when the mail
+/// or the tasks change.
+pub(super) fn due(s: &Session, st: &mut UiState, days: &[i64]) -> Vec<(Vec<TodoRef>, usize)> {
     let today = dates::today(&s.clock);
-    quatrelle_engine::due_by_day(st.todo_memo.bar_list(s, today), first, days, today)
-        .into_iter()
-        .map(|(rows, left)| (rows.into_iter().cloned().collect(), left))
-        .collect()
+    let (Some(&first), Some(&last)) = (days.first(), days.last()) else { return Vec::new() };
+    let all = quatrelle_engine::due_by_day(st.todo_memo.bar_list(s, today), first, last.saturating_sub(first).saturating_add(1), today);
+    let of = |day: i64| day.checked_sub(first).and_then(|i| usize::try_from(i).ok()).and_then(|i| all.get(i));
+    days.iter().map(|d| of(*d).map_or_else(|| (Vec::new(), 0), |(rows, left)| (rows.iter().map(|r| (*r).clone()).collect(), *left))).collect()
 }
 
 /// The strip's height: as many rows as the fullest day has ([`ROWS_SHOWN`] at most, and a line

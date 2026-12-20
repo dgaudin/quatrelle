@@ -35,12 +35,13 @@ pub struct Drag {
 }
 
 /// Where chips are drawn, to work out where the pointer puts one.
-pub(super) enum Area {
+pub(super) enum Area<'a> {
     /// The hours of the Day and Week views: the grid, where the chip's pane starts, a day's
-    /// width, the first day shown and how many, and the hours drawn.
-    Hours { grid: Rect, pane_x: f32, cw: f32, day0: i64, days: i64, hours: Hours },
+    /// width, the days shown (a column each, in order: a work week's may skip some), and the
+    /// hours drawn.
+    Hours { grid: Rect, pane_x: f32, cw: f32, days: &'a [i64], hours: Hours },
     /// The all-day strip above them: by day only.
-    Strip { rect: Rect, x0: f32, cw: f32, day0: i64, days: i64 },
+    Strip { rect: Rect, x0: f32, cw: f32, days: &'a [i64] },
     /// The month's cells: the heading's height, a cell's size, the first day shown.
     Month { area: Rect, head: f32, cw: f32, rh: f32, day0: i64 },
     /// A row of the Schedule view: where its hours start and an hour's width, the hours drawn,
@@ -59,16 +60,27 @@ fn snap(secs: i64, grain: i64) -> i64 {
     (secs as f64 / grain as f64).round() as i64 * grain
 }
 
-impl Area {
+/// The day of column `i` of `days`.
+fn day_in(days: &[i64], i: i64) -> Option<i64> {
+    usize::try_from(i).ok().and_then(|i| days.get(i)).copied()
+}
+
+/// The column of `days` that holds `day`.
+fn column_of(days: &[i64], day: i64) -> Option<i64> {
+    days.iter().position(|d| *d == day).and_then(|i| i64::try_from(i).ok())
+}
+
+impl Area<'_> {
     /// The day under `p` (none outside the days shown).
     fn day_at(&self, p: egui::Pos2) -> Option<i64> {
         let col = |x0: f32, cw: f32, days: i64| {
             let i = ((p.x - x0) / cw).floor();
             (i >= 0.0 && (i as i64) < days).then_some(i as i64)
         };
+        let count = |days: &[i64]| i64::try_from(days.len()).unwrap_or(0);
         match self {
-            Area::Hours { grid, pane_x, cw, day0, days, .. } => Some(day0 + col(grid.min.x + pane_x, *cw, *days)?),
-            Area::Strip { x0, cw, day0, days, .. } => Some(day0 + col(*x0, *cw, *days)?),
+            Area::Hours { grid, pane_x, cw, days, .. } => day_in(days, col(grid.min.x + pane_x, *cw, count(days))?),
+            Area::Strip { x0, cw, days, .. } => day_in(days, col(*x0, *cw, count(days))?),
             Area::Month { area, head, cw, rh, day0 } => {
                 let i = col(area.min.x, *cw, 7)?;
                 let w = ((p.y - area.min.y - head) / rh).floor();
@@ -101,10 +113,11 @@ impl Area {
                     Some((start, start + len))
                 }
             }
-            Area::Strip { x0, cw, day0, days, .. } if d.resize => {
+            Area::Strip { x0, cw, days, .. } if d.resize => {
                 // An edge dragged along the strip: the day it's over (the nearest one past the
                 // ends), whole days, never less than the one day the chip keeps.
-                let at = day0 + (((p.x - x0) / cw).floor() as i64).clamp(0, days - 1);
+                let last_col = i64::try_from(days.len()).unwrap_or(1).saturating_sub(1).max(0);
+                let at = day_in(days, (((p.x - x0) / cw).floor() as i64).clamp(0, last_col))?;
                 let (first, last) = (day_of(it.start, s), day_of(it.end.max(it.start + 1) - 1, s));
                 // Whole days: an all-day event's are midnights, a longer timed one keeps its times.
                 let (new_first, new_last) = if d.top { (at.min(last), last) } else { (first, at.max(first)) };
@@ -143,25 +156,20 @@ impl Area {
         let stroke = egui::Stroke::new(1.5, c);
         let painter = ui.painter();
         match self {
-            Area::Hours { grid, pane_x, cw, day0, days, hours } => {
+            Area::Hours { grid, pane_x, cw, days, hours } => {
                 let day = day_of(start, s);
-                if day < *day0 || day >= day0 + days {
-                    return;
-                }
+                let Some(i) = column_of(days, day) else { return };
                 let midnight = s.local_midnight(day);
                 let y = |time: i64| hours.y(grid.min.y, time - midnight);
-                let x = grid.min.x + pane_x + cw * (day - day0) as f32;
+                let x = grid.min.x + pane_x + cw * i as f32;
                 let r = Rect::from_min_max(pos2(x + 3.0, y(start) + 1.0), pos2(x + cw - 3.0, y(end.min(midnight + 86_400)) - 1.0));
                 painter.rect(r, 4.0, fill, stroke, egui::StrokeKind::Inside);
                 let label = format!("{} – {}", hm(start, s), hm(end, s));
                 painter.with_clip_rect(r).text(r.min + vec2(6.0, 2.0), Align2::LEFT_TOP, label, theme::bold(12.0), t.text);
             }
-            Area::Strip { rect, x0, cw, day0, days } => {
-                let (a, b) = (day_of(start, s).max(*day0), day_of(end.max(start + 1) - 1, s).min(day0 + days - 1));
-                if b < a {
-                    return;
-                }
-                let r = Rect::from_min_size(pos2(x0 + cw * (a - day0) as f32 + 2.0, rect.min.y + 3.0), vec2(cw * (b - a + 1) as f32 - 4.0, 18.0));
+            Area::Strip { rect, x0, cw, days } => {
+                let Some((a, b)) = super::days::span_columns(days, day_of(start, s), day_of(end.max(start + 1) - 1, s)) else { return };
+                let r = Rect::from_min_size(pos2(x0 + cw * a as f32 + 2.0, rect.min.y + 3.0), vec2(cw * (b - a + 1) as f32 - 4.0, 18.0));
                 painter.rect(r, 4.0, fill, stroke, egui::StrokeKind::Inside);
                 painter.with_clip_rect(r).text(r.min + vec2(6.0, 2.0), Align2::LEFT_TOP, title(&d.item), theme::regular(12.0), t.text);
             }
@@ -254,12 +262,12 @@ pub(super) fn chip(
             };
             (end(false, item.end <= midnight + hours.to), end(true, item.start >= midnight + hours.from))
         }
-        Area::Strip { day0, days, .. } => {
+        Area::Strip { days, .. } => {
             let (first, last) = (day_of(item.start, s), day_of(item.end.max(item.start + 1) - 1, s));
             let side = egui::CursorIcon::ResizeHorizontal;
             (
-                (last < day0 + days).then(|| edge(side_rect(rect, false), "resize", side)),
-                (first >= *day0).then(|| edge(side_rect(rect, true), "resize-top", side)),
+                days.last().is_some_and(|d| last <= *d).then(|| edge(side_rect(rect, false), "resize", side)),
+                days.first().is_some_and(|d| first >= *d).then(|| edge(side_rect(rect, true), "resize-top", side)),
             )
         }
         _ => (None, None),
@@ -393,7 +401,8 @@ mod edge_tests {
         let start = midnight + 23 * 3600 + 50 * 60;
         let item = AgendaItem { start, end: start + 1800, movable: true, ..Default::default() };
         let grid = Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 24.0 * HOUR));
-        let area = Area::Hours { grid, pane_x: 0.0, cw: 700.0, day0: day_of(start, &s), days: 1, hours: Hours::DAY };
+        let shown = [day_of(start, &s)];
+        let area = Area::Hours { grid, pane_x: 0.0, cw: 700.0, days: &shown, hours: Hours::DAY };
         let drag = |top: bool| Drag { item: item.clone(), resize: true, top, grab: 0, to: None };
         // The bottom edge anywhere: it still ends a quarter hour after it starts, at least.
         for y in [0.0, 12.0 * HOUR, 24.0 * HOUR - 1.0] {

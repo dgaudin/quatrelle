@@ -139,8 +139,7 @@ fn slot_shown(s: &Session, day: i64, pane: usize) -> bool {
     if matches!(s.cal_mode, CalMode::Month | CalMode::Schedule) {
         return false;
     }
-    let (d0, d1) = s.cal_days();
-    if day < d0 || day >= d1 {
+    if !s.cal_day_list().contains(&day) {
         return false;
     }
     let cals = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };

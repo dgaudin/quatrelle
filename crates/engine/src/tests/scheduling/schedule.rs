@@ -186,12 +186,12 @@ fn a_members_free_busy_is_asked_of_the_server_and_kept_within_the_day() {
     let slot = |a: i64, b: i64| BusySlot { start: DAY + a, end: DAY + b, kind: BusyKind::Busy, subject: "Standup\nroom 4".into() };
     let mut slots = vec![slot(-7200, 3600), slot(9 * 3600, 10 * 3600), slot(50_000, 40_000), slot(90_000, 99_000), slot(80_000, 200_000)];
     slots.extend((0..20_000).map(|n| BusySlot { kind: BusyKind::Tentative, ..slot(12 * 3600 + n, 12 * 3600 + n + 1) }));
-    let stranger = Availability { email: "mallory@contoso.example".into(), slots: vec![slot(0, 60)], error: None };
+    let stranger = Availability { email: "mallory@contoso.example".into(), slots: vec![slot(0, 60)], error: None, ..Default::default() };
     s.apply(Event::Availability {
         account: id.clone(),
         from: DAY,
         to: DAY + 86_400,
-        people: vec![Availability { email: "ANA@contoso.example".into(), slots, error: None }, stranger],
+        people: vec![Availability { email: "ANA@contoso.example".into(), slots, error: None, ..Default::default() }, stranger],
         error: None,
     });
     let r = s.run("calendar.schedule", &json!({"date": "2026-10-14"})).unwrap();
@@ -220,7 +220,12 @@ fn a_members_free_busy_is_asked_of_the_server_and_kept_within_the_day() {
         account: id.clone(),
         from: DAY + 86_400,
         to: DAY + 2 * 86_400,
-        people: vec![Availability { email: "ana@contoso.example".into(), slots: Vec::new(), error: Some("no rights\nto her free/busy".into()) }],
+        people: vec![Availability {
+            email: "ana@contoso.example".into(),
+            slots: Vec::new(),
+            error: Some("no rights\nto her free/busy".into()),
+            ..Default::default()
+        }],
         error: None,
     });
     let r = s.run("calendar.schedule", &json!({})).unwrap();
@@ -282,4 +287,44 @@ fn appointments_take_the_time_as_they_show() {
     ] {
         assert_eq!(crate::busy_kind(&it), kind, "{it:?}");
     }
+}
+
+/// A colleague's row is shaded by the hours their server gave with their free/busy time, in their
+/// zone; a row whose owner's hours aren't known, or that come with a refusal, by the user's own.
+#[test]
+fn a_colleagues_row_has_their_own_work_hours() {
+    use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
+    let mut s = sample_session("schedule-work-hours");
+    let id = exchange_with_a_group(&mut s);
+    let (ben, ana) = (shared_calendar_id("ben@contoso.example"), shared_calendar_id("ana@contoso.example"));
+    s.run("calendar.schedule", &json!({"group": "Team", "account": id, "date": "2026-10-14"})).unwrap();
+    let tokyo = WorkHours { periods: vec![WorkPeriod::default()], zone: WorkZone { name: Some("Tokyo Standard Time".into()), ..Default::default() } };
+    let answer = |error: Option<&str>| Event::Availability {
+        account: id.clone(),
+        from: DAY,
+        to: DAY + 86_400,
+        people: vec![Availability {
+            email: "ana@contoso.example".into(),
+            error: error.map(Into::into),
+            work: Some(tokyo.clone()),
+            ..Default::default()
+        }],
+        error: None,
+    };
+    s.apply(answer(None));
+    let work = |s: &mut Session, calendar: &str| {
+        let r = s.run("calendar.schedule", &json!({"date": "2026-10-14"})).unwrap();
+        let spans =
+            row(&r, calendar)["work"].as_array().unwrap().iter().map(|w| (w["start"].as_i64().unwrap() - DAY, w["end"].as_i64().unwrap() - DAY));
+        spans.collect::<Vec<_>>()
+    };
+    assert_eq!(work(&mut s, &ana), [(0, 8 * 3600), (23 * 3600, 86_400)], "08:00 to 17:00 in Tokyo: 23:00 to 08:00 UTC");
+    assert_eq!(s.work_of(&id, " ANA@contoso.example"), Some(&tokyo));
+    assert_eq!(work(&mut s, &ben), [(8 * 3600, 17 * 3600)], "Ben's not known: the user's own");
+    assert_eq!(s.person_work_spans(&id, "nobody@contoso.example", DAY, DAY + 86_400), [(DAY + 8 * 3600, DAY + 17 * 3600)]);
+    // Hours that come with a refusal aren't taken.
+    s.apply(answer(Some("no rights")));
+    assert_eq!(s.work_of(&id, "ana@contoso.example"), None);
+    assert_eq!(work(&mut s, &ana), [(8 * 3600, 17 * 3600)]);
+    done(s);
 }

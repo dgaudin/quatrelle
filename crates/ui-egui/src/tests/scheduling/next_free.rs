@@ -105,7 +105,7 @@ fn next_free_time_asks_for_a_guest_added_while_it_waits() {
         account: "sample".into(),
         from,
         to,
-        people: vec![Availability { email: who.into(), slots: Vec::new(), error: None }],
+        people: vec![Availability { email: who.into(), slots: Vec::new(), error: None, ..Default::default() }],
         error: None,
     };
     a.session.apply(free("zoe@studio.example"));

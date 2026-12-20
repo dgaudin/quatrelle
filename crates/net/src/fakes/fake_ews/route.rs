@@ -18,6 +18,7 @@ mod schema;
 mod updating;
 mod watch;
 mod wlinks;
+pub(super) mod work_time;
 
 pub(crate) use grommunio::{GromAuth, Grommunio};
 pub(super) use schema::in_schema_order;

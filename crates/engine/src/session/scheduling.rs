@@ -9,6 +9,7 @@
 //! asked is kept, so the form draws from it frame after frame and asks once per window.
 
 use quatrelle_model::ical::{self, CalEvent};
+use quatrelle_model::pim::work_hours::WorkHours;
 use quatrelle_model::pim::{StoredEvent, shared_calendar_id, shared_calendar_owner};
 use quatrelle_model::scheduling::{
     Availability, BusyKind, BusySlot, MAX_PEOPLE, MAX_ROOMS, MAX_SLOTS, MAX_WINDOW, REFUSAL_MAX, Room, RoomList, is_rooms_group, lists_kept,
@@ -227,6 +228,30 @@ impl Session {
         self.free_busy.get(&key(account, email, from, to))
     }
 
+    /// When `email` works, as their server gave it with their free/busy time: from the latest
+    /// window answered that said it.
+    pub fn work_of(&self, account: &str, email: &str) -> Option<&WorkHours> {
+        let email = email.trim().to_ascii_lowercase();
+        self.free_busy
+            .iter()
+            .filter(|(k, _)| k.0 == account && k.1 == email)
+            .filter_map(|(k, v)| match v {
+                Fetched::Ready(a) => a.work.as_ref().map(|w| ((k.2, k.3), w)),
+                _ => None,
+            })
+            .max_by_key(|(window, _)| *window)
+            .map(|(_, w)| w)
+    }
+
+    /// Where someone works between `from` and `to`: a colleague's hours when their server gave
+    /// them, else the user's own.
+    pub fn person_work_spans(&self, account: &str, email: &str, from: i64, to: i64) -> Vec<(i64, i64)> {
+        match self.work_of(account, email) {
+            Some(hours) => hours.spans(from, to),
+            None => self.work_spans(from, to),
+        }
+    }
+
     /// Ask when these people and rooms are busy between `from` and `to`: once per window
     /// (`refresh`: again); what's known already answers at once, as does an account with no
     /// server for it, from the calendars kept here.
@@ -334,7 +359,7 @@ impl Session {
     /// their owner, the calendar opened by their address for anyone else (a room's, a
     /// colleague's), and nothing for someone whose calendar isn't here.
     fn local_availability(&self, account: &str, email: &str, from: i64, to: i64, aside: &[StoredEvent]) -> Availability {
-        let none = |why: &str| Availability { email: email.to_string(), slots: Vec::new(), error: Some(why.to_string()) };
+        let none = |why: &str| Availability { email: email.to_string(), slots: Vec::new(), error: Some(why.to_string()), ..Default::default() };
         let Some(p) = self.pim.get(account) else { return none("no calendar on this computer") };
         let mine = self.account(account).is_some_and(|a| a.config.email.eq_ignore_ascii_case(email) || a.config.username.eq_ignore_ascii_case(email));
         let theirs = shared_calendar_id(email);
@@ -379,6 +404,6 @@ impl Session {
                 break;
             }
         }
-        Availability { email: email.to_string(), slots: merge_slots(slots), error: None }
+        Availability { email: email.to_string(), slots: merge_slots(slots), error: None, ..Default::default() }
     }
 }

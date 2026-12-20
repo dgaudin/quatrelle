@@ -14,6 +14,9 @@ use quatrelle_model::scheduling::{
 
 use super::*;
 
+mod work_in;
+pub use work_in::work_in;
+
 /// The merged view's step, in minutes (a digit per step).
 const MERGED_STEP: i64 = 30;
 
@@ -128,7 +131,7 @@ pub(crate) fn parse_availability(doc: &El, emails: &[String], from: i64) -> Vec<
         .take(MAX_PEOPLE)
         .enumerate()
         .map(|(i, email)| {
-            let mut a = Availability { email: email.trim().to_ascii_lowercase(), slots: Vec::new(), error: None };
+            let mut a = Availability { email: email.trim().to_ascii_lowercase(), slots: Vec::new(), error: None, ..Default::default() };
             let Some(r) = responses.get(i) else {
                 a.error = Some("the server gave no answer for this mailbox".into());
                 return a;
@@ -166,6 +169,8 @@ pub(crate) fn parse_availability(doc: &El, emails: &[String], from: i64) -> Vec<
             } else if view.text_of("FreeBusyViewType").is_some_and(|v| v.trim() == "None") {
                 a.error = Some("no free/busy for this mailbox".into());
             }
+            // Their working hours, with what was read of their time (never beside a refusal).
+            a.work = if a.error.is_none() { work_in(r) } else { None };
             a.slots = merge_slots(slots);
             a
         })
