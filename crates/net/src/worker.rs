@@ -371,6 +371,9 @@ pub(crate) struct Worker {
     dav_waits: bool,
     /// The sites asked about ([`Event::TrustAsked`]), once each.
     dav_asked: BTreeSet<String>,
+    /// The calendar server refused to keep the work time (SOGo's 403): not asked to again while
+    /// the account runs.
+    dav_work_refused: bool,
     closed: bool,
     /// Where a rotated OAuth refresh token is saved.
     creds: Option<Arc<dyn Credentials>>,
@@ -549,6 +552,7 @@ impl Worker {
             renewals: connect::Renewals::default(),
             dav_waits: false,
             dav_asked: BTreeSet::new(),
+            dav_work_refused: false,
             closed: false,
             creds: None,
             sieve_port: crate::sieve::PORT,

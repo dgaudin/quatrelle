@@ -13,10 +13,13 @@
 //! collection whose version (`getctag`) moved: the items' etags, and the data of those that are
 //! new or changed (`multiget`). The engine merges the result ([`DavSync`]).
 //!
+//! And the user's work time, which a server that schedules keeps on their inbox (RFC 7953).
+//!
 //! Server answers are hostile: sizes are capped and XML is read without entities beyond XML's
 //! own.
 
 mod answers;
+mod availability;
 mod discovery;
 mod rooms;
 mod syncing;
@@ -31,6 +34,7 @@ use quatrelle_shield::{Sealed, Zeroizing};
 use crate::http::{self, Request, Response, Url};
 use crate::{NetError, Result};
 pub use answers::{Item, multistatus};
+pub use availability::KEEPS_NONE;
 pub use rooms::{refusal_in, rooms_in};
 pub use syncing::sync;
 

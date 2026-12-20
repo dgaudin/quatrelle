@@ -279,6 +279,26 @@ impl Worker {
         dav_session(&self.auth, &user, &self.acc, &pim)?.rooms(&home)
     }
 
+    /// The work time the account's CalDAV server keeps on the user's inbox (RFC 7953), first set
+    /// to `set` when given and the server's is still as `seen` ([`crate::dav::Dav::keep_work_time`]),
+    /// signed in as a sync is. An inbox or a principal the server names elsewhere has nothing
+    /// sent to it, and is said; a server that refused to keep one isn't asked to again.
+    pub(super) fn dav_work_time(
+        &mut self,
+        set: Option<&quatrelle_model::pim::work_hours::WorkHours>,
+        seen: Option<&quatrelle_model::pim::work_hours::WorkHours>,
+    ) -> Result<(Option<quatrelle_model::pim::work_hours::WorkHours>, bool)> {
+        let pim: Pim = self.store.load_account_doc(&self.acc.id, quatrelle_model::pim::PIM_DOC).unwrap_or_default();
+        let Some(home) = pim.caldav_home.clone().filter(|h| !h.is_empty()) else { return Err(NetError::No(crate::dav::KEEPS_NONE.into())) };
+        let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
+        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
+        let dav = crate::dav::Dav::for_account(&user, &password, &self.acc, &pim);
+        dav.keep_work_time(&home, set, seen, &mut self.dav_work_refused, now()).map_err(|e| match e {
+            NetError::Untrusted { .. } => NetError::No(WORK_TIME_ELSEWHERE.into()),
+            e => e,
+        })
+    }
+
     /// What the server told of in the account's own calendar or contacts (on-premises Exchange):
     /// those two read by their changes alone, a few requests on the connection new mail comes on,
     /// not the whole sync (a real calendar's few hundred appointments, 3 to 6 s, at each change, 06/11). The
@@ -365,6 +385,10 @@ impl Worker {
         self.sink.emit(Event::EventFile { ask, data, error });
     }
 }
+
+/// Said of a calendar server that named another server (or a site the account doesn't trust)
+/// for the work time.
+const WORK_TIME_ELSEWHERE: &str = "the calendar server named another server for the work time: nothing was sent there";
 
 /// Whether an account's calendars are looked for over CalDAV and CardDAV: OAuth tokens are for
 /// mail only, Exchange has its own way, and Google's take no password.

@@ -5,7 +5,10 @@
 //! its homes, one calendar and one address book, PROPFIND, multiget REPORTs, conditional PUT
 //! and DELETE, Basic authentication; and a room and equipment among its principals, found by a
 //! `principal-property-search` (as Stalwart answers one) or by listing their own collection (as
-//! Nextcloud keeps them).
+//! Nextcloud keeps them). When it schedules, its inbox keeps a work time
+//! (`calendar-availability`), as Nextcloud's and Stalwart's do (`fake_dav/availability.rs`).
+
+mod availability;
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -14,6 +17,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use super::Stop;
+pub use availability::INBOX;
 
 pub const USER: &str = "me@studio.example";
 pub const PASSWORD: &str = "pw";
@@ -43,6 +47,16 @@ pub struct Data {
     /// The principal search finds the rooms; otherwise it isn't offered (501) and the rooms are
     /// listed in `/dav/principals/rooms/` alone.
     pub rooms_searchable: bool,
+    /// It schedules (RFC 6638): the principal names its inbox ([`INBOX`]).
+    pub schedules: bool,
+    /// The work time its inbox keeps (`calendar-availability`, RFC 7953), as set.
+    pub availability: Option<String>,
+    /// What setting one answers instead (a status line: SOGo's 403, a 500 that passes).
+    pub refuses_availability: Option<&'static str>,
+    /// Name this (an absolute address, another server's) as the user's inbox.
+    pub inbox_elsewhere: Option<String>,
+    /// The inbox answers with a redirect to this address.
+    pub inbox_moved: Option<String>,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -161,6 +175,10 @@ pub fn serve() -> Server {
             d.log.push(format!("{method} {path}"));
             if !authorized {
                 respond(&mut s, "401 Unauthorized", &[("WWW-Authenticate", "Basic realm=\"dav\"".into())], "");
+                continue;
+            }
+            if let Some((status, headers, reply)) = d.inbox_answer(&method, &path, &body) {
+                respond(&mut s, &status, &headers, &reply);
                 continue;
             }
             match (method.as_str(), path.as_str()) {

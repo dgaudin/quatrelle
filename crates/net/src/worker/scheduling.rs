@@ -198,19 +198,23 @@ impl Worker {
     }
 
     /// The mailbox's own work time, first written over with `set` when the mailbox's is still as
-    /// `seen` (an Exchange mailbox's, through EWS; a Microsoft 365 one's, through Graph),
+    /// `seen` (an Exchange mailbox's, through EWS; a Microsoft 365 one's, through Graph; any
+    /// other account's calendar server's, asked straight away, with no mail connection),
     /// answered with [`Event::WorkTime`]. A server that refuses it, or keeps one that can't be
     /// read, is said as it is; one not reached, as [`WORK_TIME_UNREACHED`] (tried again with the
     /// next sync, never said to the user). No address nor content of the mailbox in the log.
     pub(super) fn work_time(&mut self, request: u64, set: Option<WorkHours>, seen: Option<WorkHours>) {
         let r = (|| -> Result<(Option<WorkHours>, bool)> {
+            if self.acc.ews.is_none() && self.acc.graph.is_none() && super::dav::looks_for_calendars(&self.acc) {
+                return self.dav_work_time(set.as_ref(), seen.as_ref());
+            }
             if self.conn.is_none() {
                 self.connect()?;
             }
             match self.conn.as_ref() {
                 Some(Conn::Ews(c)) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
                 Some(Conn::Graph(c)) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
-                _ => Err(NetError::No("this account's server keeps no work time".into())),
+                _ => Err(NetError::No(crate::dav::KEEPS_NONE.into())),
             }
         })();
         let (work, written, error) = match r {
@@ -233,10 +237,10 @@ impl Worker {
 }
 
 /// Whether a job goes on the account's second connection: sending (not over JMAP, whose filing
-/// needs the main connection's mailbox ids), automatic replies, and what a meeting being
-/// written waits on (rooms, free/busy), which must not sit behind a long sync; and a colleague's
-/// calendar just ticked (on-premises Exchange), which waited behind the sync of everything as
-/// the app started and the calendar's own read of every calendar (15 s, 29/10).
+/// needs the main connection's mailbox ids), automatic replies, what a meeting being written
+/// waits on (rooms, free/busy) and the work time, which must not sit behind a long sync; and a
+/// colleague's calendar just ticked (on-premises Exchange), which waited behind the sync of
+/// everything as the app started and the calendar's own read of every calendar (15 s, 29/10).
 pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
     match j {
         Job::Send { .. } => acc.pop.is_none() && acc.jmap.is_none(),
@@ -244,6 +248,8 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
         // A calendar server's rooms need no mail connection at all.
         Job::GetRooms { .. } => acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc),
         Job::GetAvailability { .. } | Job::GetMailTips { .. } => acc.ews.is_some() || acc.graph.is_some(),
+        // A calendar server's work time needs no mail connection either.
+        Job::WorkTime { .. } => acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc),
         Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => acc.ews.is_some() || acc.graph.is_some(),
         // A mail folder's needs the folders' ids, which only the main connection keeps.
         Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),

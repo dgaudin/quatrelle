@@ -267,3 +267,5 @@ fn graph_is_given_the_zone_by_its_name_or_as_its_own() {
     assert_eq!((kept["timeZone"]["@odata.type"].as_str(), kept["timeZone"]["bias"].as_i64()), (Some("#microsoft.graph.customTimeZone"), Some(-600)));
     assert_eq!(graph_writes(&server), 2);
 }
+
+mod caldav;
