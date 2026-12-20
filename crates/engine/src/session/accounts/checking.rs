@@ -41,16 +41,11 @@ impl Session {
     /// Check `config`'s servers with `password` (`None`: the one kept for `config.id`) and the
     /// outgoing server's own `smtp_password`: the number the answer comes with. An earlier check
     /// still under way is no longer heard.
-    pub fn check_settings(&mut self, config: AccountConfig, password: Option<String>, smtp_password: Option<String>) -> u64 {
+    pub fn check_settings(&mut self, config: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret>) -> u64 {
         self.checks = self.checks.wrapping_add(1);
         let check = self.checks;
         self.account_check = Some(AccountCheck { check, ..AccountCheck::default() });
-        self.jobs.push(Job::CheckAccount {
-            check,
-            account: config,
-            password: password.map(Secret::from),
-            smtp_password: smtp_password.map(Secret::from),
-        });
+        self.jobs.push(Job::CheckAccount { check, account: config, password, smtp_password });
         check
     }
 

@@ -51,7 +51,7 @@ impl Session {
         same(incoming, &found.imap.host) || found.pop.as_ref().is_some_and(|p| same(incoming, &p.host)) || same(smtp, &found.smtp.host)
     }
 
-    pub fn add_account(&mut self, mut config: AccountConfig, password: Option<String>) -> Result<String, CmdError> {
+    pub fn add_account(&mut self, mut config: AccountConfig, password: Option<Secret>) -> Result<String, CmdError> {
         self.accounts_writable()?;
         config.email = config.email.trim().to_string();
         if !addr::is_valid_email(&config.email) {
@@ -97,7 +97,7 @@ impl Session {
         if config.oauth.is_some() {
             self.jobs.push(Job::SignIn { account: config });
         } else if !local {
-            self.jobs.push(Job::Start { account: config, password: password.map(Secret::from) });
+            self.jobs.push(Job::Start { account: config, password });
         }
         if self.accounts.len() == 1 || self.view == View::Empty {
             self.view = View::Folder { account: id.clone(), folder: "INBOX".into() };
@@ -484,13 +484,13 @@ impl Session {
     }
 
     /// Keep an account's outgoing server's own password (its `smtp_username`'s), in the keychain.
-    pub(crate) fn keep_smtp_password(&mut self, account: &str, password: String) {
+    pub(crate) fn keep_smtp_password(&mut self, account: &str, password: Secret) {
         if let Some(a) = self.account(account) {
-            self.jobs.push(Job::SmtpPassword { account: a.config.clone(), password: Secret::from(password) });
+            self.jobs.push(Job::SmtpPassword { account: a.config.clone(), password });
         }
     }
 
-    pub fn update_account(&mut self, config: AccountConfig, password: Option<String>) -> CmdResult {
+    pub fn update_account(&mut self, config: AccountConfig, password: Option<Secret>) -> CmdResult {
         self.accounts_writable()?;
         let id = config.id.clone();
         let Some(a) = self.account_mut(&id) else { return Err(CmdError::Params(format!("no account `{id}`"))) };
@@ -555,7 +555,7 @@ impl Session {
             self.jobs.push(Job::ForgetSignIn { account: config.clone() });
         }
         if reconnect && !local {
-            self.jobs.push(Job::Start { account: config, password: password.map(Secret::from) });
+            self.jobs.push(Job::Start { account: config, password });
         }
         // Public Favorites kept, or no longer: the sync is told which to follow.
         self.follow_public_favorites();

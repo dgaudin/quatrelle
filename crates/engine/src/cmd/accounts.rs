@@ -282,9 +282,9 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
 /// `account.check` checks before it's added.
 pub(super) struct NewAccount {
     pub(super) config: AccountConfig,
-    pub(super) password: Option<String>,
+    pub(super) password: Option<quatrelle_model::Secret>,
     /// The outgoing server's own password.
-    pub(super) smtp_password: Option<String>,
+    pub(super) smtp_password: Option<quatrelle_model::Secret>,
     /// A data file whose mail comes in first.
     pub(super) pst: Option<String>,
 }
@@ -323,14 +323,14 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     };
     let plain = local || jmap.is_some() || graph.is_some() || ews.is_some();
     let user_agent = if ews.is_some() { user_agent_param(v)?.flatten() } else { None };
-    let password = p::str(v, "password").map(str::to_string);
+    let password = p::secret(v, "password");
     // An organisation's own sign-in page (OpenID Connect): `oidcIssuer` and `oidcClientId`, both
     // checked; the account then signs in there in the browser, no password.
     // Graph signs in with Microsoft, unless given a token to use as it is; an issuer makes it
     // sign in on the organisation's own page instead.
     let mut oauth = p::str(v, "oauth")
         .map(str::to_string)
-        .or_else(|| (graph.is_some() && password.as_deref().is_none_or(str::is_empty)).then(|| "microsoft".to_string()));
+        .or_else(|| (graph.is_some() && password.as_ref().is_none_or(|p| p.0.is_empty())).then(|| "microsoft".to_string()));
     let (oidc_issuer, oidc_client_id) = oidc::oidc_pair_on_add(v, ews.is_some(), &mut oauth)?;
     // An organisation's own Microsoft app registration, in place of the built-in one.
     let oauth_client_id = oauth_setting(v, "oauthClientId", quatrelle_model::valid_oauth_client_id)?.flatten();
@@ -422,7 +422,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     }
     // `deferSignIn`: add now, ask for the password when the account first connects.
     let defer = p::bool(v, "deferSignIn").unwrap_or(false);
-    if !local && !defer && config.oauth.is_none() && password.as_deref().is_none_or(str::is_empty) {
+    if !local && !defer && config.oauth.is_none() && password.as_ref().is_none_or(|p| p.0.is_empty()) {
         return Err(CmdError::Params("`password` is required".into()));
     }
     // The outgoing server's own sign-in (IMAP or POP with SMTP).
@@ -480,12 +480,12 @@ fn user_agent_param(v: &Value) -> Result<Option<Option<String>>, CmdError> {
 
 pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
     let id = p::req_str(v, "account")?;
-    let pw = p::req_str(v, "password")?;
-    if pw.is_empty() {
+    let pw = p::secret(v, "password").ok_or_else(|| CmdError::Params("`password` (string) is required".into()))?;
+    if pw.0.is_empty() {
         return Err(CmdError::Params("`password` is empty".into()));
     }
     let config = s.account(id).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
-    s.update_account(config, Some(pw.to_string()))
+    s.update_account(config, Some(pw))
 }
 
 pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
@@ -500,7 +500,7 @@ pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {
 
 /// The account as `account.update`'s params change it, and the outgoing server's own password
 /// given with them: what `account.check` checks before it's saved.
-pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, Option<String>), CmdError> {
+pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, Option<quatrelle_model::Secret>), CmdError> {
     let id = p::req_str(v, "account")?;
     let mut c = s.account(id).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
     if c.is_local() {
@@ -587,8 +587,8 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
 /// name and password aren't the incoming server's): `smtpUsername` (null or empty: signs in as
 /// the incoming server does) and `smtpPassword`, which is returned to be kept. A new one needs
 /// its password; one already kept keeps it when none is given.
-pub(super) fn smtp_sign_in(v: &Value, c: &mut AccountConfig, adding: bool) -> Result<Option<String>, CmdError> {
-    let password = p::str(v, "smtpPassword").filter(|p| !p.is_empty()).map(str::to_string);
+pub(super) fn smtp_sign_in(v: &Value, c: &mut AccountConfig, adding: bool) -> Result<Option<quatrelle_model::Secret>, CmdError> {
+    let password = p::secret(v, "smtpPassword").filter(|p| !p.0.is_empty());
     let user = match v.get("smtpUsername") {
         None => return Ok(password.filter(|_| c.smtp_username.is_some())),
         Some(Value::Null) => None,

@@ -242,17 +242,16 @@ impl Session {
     }
 
     /// Save a backup of one of the account's keys to `path`, behind `passphrase`.
-    pub fn backup_pgp_key(&mut self, account: &str, fingerprint: &str, passphrase: &str, path: &str) -> CmdResult {
+    pub fn backup_pgp_key(&mut self, account: &str, fingerprint: &str, passphrase: Secret, path: &str) -> CmdResult {
         let config = self.pgp_config(account)?;
         let fingerprint = self.own_fingerprint(account, fingerprint)?;
-        if passphrase.is_empty() {
+        if passphrase.0.is_empty() {
             return Err(CmdError::Params("a backup needs a passphrase".into()));
         }
         if path.trim().is_empty() {
             return Err(CmdError::Params("`path`: where to save the backup".into()));
         }
-        let work =
-            PgpWork::Backup { fingerprint: fingerprint.clone(), passphrase: quatrelle_model::Secret::from(passphrase), path: path.to_string() };
+        let work = PgpWork::Backup { fingerprint: fingerprint.clone(), passphrase, path: path.to_string() };
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "saving": fingerprint }))
     }
@@ -278,18 +277,18 @@ impl Session {
     }
 
     /// Keep the secret key in the file at `path` (opened with `passphrase`) for `account`.
-    pub fn import_pgp_key(&mut self, account: &str, path: &str, passphrase: &str) -> CmdResult {
+    pub fn import_pgp_key(&mut self, account: &str, path: &str, passphrase: Secret) -> CmdResult {
         let data = crate::cmd::read_capped(path, 1 << 20)?;
         self.import_pgp_key_data(account, data, passphrase)
     }
 
     /// [`Session::import_pgp_key`] from the file's bytes.
-    pub fn import_pgp_key_data(&mut self, account: &str, data: Vec<u8>, passphrase: &str) -> CmdResult {
+    pub fn import_pgp_key_data(&mut self, account: &str, data: Vec<u8>, passphrase: Secret) -> CmdResult {
         let config = self.pgp_config(account)?;
         if data.len() > 1 << 20 {
             return Err(CmdError::Params("that file is too big for an OpenPGP key".into()));
         }
-        let work = PgpWork::Import { file: Private(data), passphrase: quatrelle_model::Secret::from(passphrase) };
+        let work = PgpWork::Import { file: Private(data), passphrase };
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "importing": account }))
     }

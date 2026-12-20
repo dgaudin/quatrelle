@@ -221,6 +221,11 @@ pub mod p {
     pub fn str<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
         v.get(k).and_then(Value::as_str)
     }
+    /// A secret given as `k` (a password, a passphrase, a PIN), moved into a wiped [`Secret`] at
+    /// once: nothing that follows holds it as a plain `String`.
+    pub fn secret(v: &Value, k: &str) -> Option<quatrelle_model::Secret> {
+        str(v, k).map(quatrelle_model::Secret::from)
+    }
     pub fn req_str<'a>(v: &'a Value, k: &str) -> Result<&'a str, CmdError> {
         str(v, k).ok_or_else(|| CmdError::Params(format!("`{k}` (string) is required")))
     }

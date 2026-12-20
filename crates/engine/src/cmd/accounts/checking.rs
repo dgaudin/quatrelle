@@ -17,7 +17,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
 fn check_account(s: &mut Session, v: &Value) -> CmdResult {
     let (config, password, smtp_password) = if p::str(v, "account").is_some() {
         let (config, smtp_password) = updated_account(s, v)?;
-        let password = p::str(v, "password").filter(|p| !p.is_empty()).map(str::to_string);
+        let password = p::secret(v, "password").filter(|p| !p.0.is_empty());
         (config, password, smtp_password)
     } else {
         let NewAccount { config, password, smtp_password, .. } = new_account(s, v)?;

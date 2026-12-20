@@ -15,6 +15,7 @@ mod kerberos;
 mod nextcloud;
 mod oidc;
 mod read_receipts;
+mod secrets;
 mod trust;
 mod updates;
 
