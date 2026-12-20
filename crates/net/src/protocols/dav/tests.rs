@@ -314,7 +314,9 @@ fn a_site_removed_is_looked_at_again_and_asked_about() {
 
     // Allowed: the home is found on the other site.
     let allowed = AccountConfig { trusted_domains: vec!["localhost".into()], ..acc.clone() };
-    let found = syncing::sync_from(&Dav::new(USER, PASSWORD, trust_of(&allowed, &Pim::default())), &starts, &Pim::default(), 100, Zone::UTC).unwrap();
+    let found =
+        syncing::sync_from(&Dav::new(USER, PASSWORD, trust_of(&allowed, &Pim::default())), &starts, Me::default(), &Pim::default(), 100, Zone::UTC)
+            .unwrap();
     assert_eq!(found.caldav_home, Some(format!("{there}/dav/cal/")));
 
     // Removed.
@@ -322,7 +324,7 @@ fn a_site_removed_is_looked_at_again_and_asked_about() {
     let removed = AccountConfig { withdrawn_domains: vec!["localhost".into()], ..acc };
     let forgotten = Pim { caldav_home: Some(String::new()), carddav_home: Some(String::new()), ..Default::default() };
     let dav = Dav::new(USER, PASSWORD, trust_of(&removed, &forgotten));
-    let again = syncing::sync_from(&dav, &starts, &forgotten, 200, Zone::UTC).unwrap();
+    let again = syncing::sync_from(&dav, &starts, Me::default(), &forgotten, 200, Zone::UTC).unwrap();
     assert_eq!(again.untrusted.as_deref(), Some("localhost"), "the question comes back");
     assert_eq!(again.caldav_home, None);
     assert_eq!(s.data.lock().unwrap().log, [WELL_KNOWN, WELL_KNOWN], "only the start, on the account's own server");
@@ -370,7 +372,7 @@ fn a_contacts_look_stopped_elsewhere_leaves_the_calendars_syncing() {
     let dav = Dav::new(USER, PASSWORD, trusting(&["127.0.0.1"]));
     let pim = Pim { caldav_home: Some(format!("{}/dav/cal/", s.base)), carddav_home: Some(String::new()), ..Default::default() };
 
-    let first = syncing::sync_from(&dav, &starts, &pim, 100, Zone::UTC).unwrap();
+    let first = syncing::sync_from(&dav, &starts, Me::default(), &pim, 100, Zone::UTC).unwrap();
     assert_eq!((first.looked, first.untrusted.as_deref(), first.carddav_home.as_deref()), (true, Some("localhost"), None));
     assert_eq!(first.events.iter().map(|e| e.event.summary.as_str()).collect::<Vec<_>>(), ["Review"], "the calendars synced");
     assert!(first.errors.is_empty(), "{:?}", first.errors);
@@ -378,16 +380,16 @@ fn a_contacts_look_stopped_elsewhere_leaves_the_calendars_syncing() {
     // As the engine merges it.
     let merged = Pim { dav_checked: Some(first.checked), dav_untrusted: first.untrusted.clone(), ..pim.clone() };
     let looks = web.data.lock().unwrap().log.len();
-    let same_day = syncing::sync_from(&dav, &starts, &merged, 160, Zone::UTC).unwrap();
+    let same_day = syncing::sync_from(&dav, &starts, Me::default(), &merged, 160, Zone::UTC).unwrap();
     assert_eq!((same_day.looked, same_day.untrusted.as_deref()), (false, None), "nothing looked for, nothing to ask");
     assert_eq!(web.data.lock().unwrap().log.len(), looks);
     assert_eq!(same_day.calendars.map(|c| c.len()), Some(1));
 
-    let next_day = syncing::sync_from(&dav, &starts, &merged, 100 + 86_401, Zone::UTC).unwrap();
+    let next_day = syncing::sync_from(&dav, &starts, Me::default(), &merged, 100 + 86_401, Zone::UTC).unwrap();
     assert_eq!((next_day.looked, next_day.untrusted.as_deref()), (true, Some("localhost")));
 
     let allowed = Dav::new(USER, PASSWORD, trusting(&["127.0.0.1", "localhost"]));
-    let found = syncing::sync_from(&allowed, &starts, &merged, 160, Zone::UTC).unwrap();
+    let found = syncing::sync_from(&allowed, &starts, Me::default(), &merged, 160, Zone::UTC).unwrap();
     assert_eq!((found.looked, found.untrusted.as_deref()), (true, None));
     assert_eq!(found.carddav_home, Some(format!("{}/dav/card/", by_name(&web.base))));
 }

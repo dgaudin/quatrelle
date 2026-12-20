@@ -473,6 +473,16 @@ pub struct Pim {
     pub notes_state: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tasks_state: String,
+    /// The calendar server sends meeting invitations and answers itself when events are stored
+    /// (it says `calendar-auto-schedule`, RFC 6638): Quatrelle tells it to leave them to Quatrelle.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_schedule: bool,
+    /// Meetings (their uids) whose copy in the user's calendar on such a server Quatrelle put
+    /// there as a guest, from the invitation's mail ([`crate::ical::GUEST_COPY`]): answers to them
+    /// go by mail, as the server never had them. Known here as well as from the mark, which an
+    /// update taken from the organizer's mail doesn't carry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guest_copies: Vec<String>,
 }
 
 /// What [`Pim::version`] is now: 1, Exchange Online's Show As and Private read and written.
@@ -637,6 +647,10 @@ pub struct DavSync {
     /// listed stay as they are.
     #[serde(default)]
     pub partial: bool,
+    /// Whether the calendar server schedules meetings itself (`calendar-auto-schedule`,
+    /// [`Pim::auto_schedule`]); `None`: not known this time, what was known stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_schedule: Option<bool>,
 }
 
 impl Pim {

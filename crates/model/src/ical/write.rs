@@ -37,7 +37,9 @@ pub(super) fn day(t: i64) -> String {
     format!("{y:04}{m:02}{d:02}")
 }
 
-fn mailbox(prop: &str, a: &Attendee) -> String {
+/// A person's line; `client`: it says Quatrelle sends the meeting's messages
+/// (`SCHEDULE-AGENT=CLIENT`, a server's copy only).
+fn mailbox(prop: &str, a: &Attendee, client: bool) -> String {
     let mut s = prop.to_string();
     if !a.name.is_empty() {
         s.push_str(&format!(";CN=\"{}\"", a.name.replace(['"', '\r', '\n'], "")));
@@ -56,6 +58,9 @@ fn mailbox(prop: &str, a: &Attendee) -> String {
     if !cutype.is_empty() {
         s.push_str(&format!(";CUTYPE={cutype}"));
     }
+    if client {
+        s.push_str(";SCHEDULE-AGENT=CLIENT");
+    }
     s.push_str(&format!(":mailto:{}", a.email.replace(['\r', '\n'], "")));
     s
 }
@@ -70,7 +75,9 @@ pub(super) fn trigger(minutes: i64) -> String {
 }
 
 /// One `VEVENT`, folded; `now` is its `DTSTAMP`. `server`: the copy a calendar server keeps,
-/// whose uid is the one a line may hold ([`stored_uid`]).
+/// whose uid is the one a line may hold ([`stored_uid`]), with who sends the meeting's messages
+/// and the mark of a guest's own copy ([`mark_guest_copy`]); anything else (a file, a message) has
+/// neither.
 pub fn write_event(e: &CalEvent, now: i64, server: bool, out: &mut String) {
     // The uid of a file's or a message's event is the one it came with, whatever it holds but
     // line breaks: an organizer finds their meeting by it in an answer. A server's copy has it
@@ -123,18 +130,21 @@ pub fn write_event(e: &CalEvent, now: i64, server: bool, out: &mut String) {
     }
     lines.extend(meeting::lines(e));
     lines.extend(e.conference.as_ref().and_then(conference::line));
+    let client = server && e.client_scheduled;
     if let Some(o) = &e.organizer {
-        lines.push(mailbox("ORGANIZER", o));
+        lines.push(mailbox("ORGANIZER", o, client));
     }
     for a in &e.attendees {
         // Answers asked for, unless the meeting asks for none.
         let a = Attendee { rsvp: a.rsvp && !e.no_responses, ..a.clone() };
-        lines.push(mailbox("ATTENDEE", &a));
+        lines.push(mailbox("ATTENDEE", &a, client));
     }
     lines.extend(alarms::alarm_lines(e));
-    // A kept line with the conference's link isn't written again.
+    // A kept line with the conference's link isn't written again, nor the mark of a guest's own
+    // copy anywhere but on a server.
     let repeated = conference::repeats(e);
-    lines.extend(whole(e.extra.iter().enumerate().filter(|(i, _)| !repeated.contains(i)).map(|(_, x)| x), &[]));
+    let kept = e.extra.iter().enumerate().filter(|(i, x)| !repeated.contains(i) && (server || !scheduling::is_guest_copy_line(x)));
+    lines.extend(whole(kept.map(|(_, x)| x), &[]));
     lines.push("END:VEVENT".into());
     fold("BEGIN:VEVENT", out);
     // A message's uid line is folded without the filter: it echoes what came, as it came.
@@ -156,7 +166,9 @@ pub fn write(events: &[CalEvent], method: Option<&str>, now: i64) -> String {
 }
 
 /// A calendar file with these events as a calendar server takes them: each uid as the server
-/// stores it ([`stored_uid`]), no character a line may not hold.
+/// stores it ([`stored_uid`]), no character a line may not hold, with who sends a meeting's
+/// messages (`SCHEDULE-AGENT=CLIENT` on the organizer and every guest of one Quatrelle sends) and
+/// the mark of a guest's own copy ([`mark_guest_copy`]).
 pub fn write_for_server(events: &[CalEvent], now: i64) -> String {
     write_inner(events, None, now, true)
 }

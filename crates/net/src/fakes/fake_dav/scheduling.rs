@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! A calendar server that schedules meetings itself (RFC 6638), and one that doesn't: Quatrelle
+//! tells the first to leave the user's meetings to Quatrelle, and marks a guest's copy it puts
+//! there, once answered.
+
+use quatrelle_model::ical::{self, Attendee, CalEvent};
+use quatrelle_model::pim::{DavSync, Pim, StoredEvent};
+use quatrelle_model::zone::Zone;
+
+use super::*;
+use crate::NetError;
+use crate::dav::{Dav, sync};
+
+/// An item as a server that schedules reads it to know whom to mail, from its lines as written.
+#[derive(Default)]
+struct Raw {
+    uid: Option<String>,
+    /// The organizer's address, and whether it says Quatrelle sends the meeting's messages.
+    organizer: Option<String>,
+    organizer_client: bool,
+    /// The guests (the user aside) the server would mail itself: those not said to be left to
+    /// Quatrelle.
+    guests_to_server: usize,
+    /// The user's own answer, when they're a guest.
+    my_answer: Option<String>,
+}
+
+fn raw(data: &str) -> Raw {
+    let mut r = Raw::default();
+    for line in data.replace("\r\n ", "").lines() {
+        let Some((head, value)) = line.split_once(':') else { continue };
+        let upper = head.to_ascii_uppercase();
+        let client = upper.contains(";SCHEDULE-AGENT=CLIENT");
+        let who = value.trim().trim_start_matches("mailto:").to_ascii_lowercase();
+        match upper.split(';').next().unwrap_or("") {
+            "UID" if r.uid.is_none() => r.uid = Some(value.trim().to_string()),
+            "ORGANIZER" if r.organizer.is_none() => {
+                r.organizer = Some(who);
+                r.organizer_client = client;
+            }
+            "ATTENDEE" if who == USER => {
+                r.my_answer = upper.split(';').find_map(|p| p.strip_prefix("PARTSTAT=")).map(str::to_string);
+            }
+            "ATTENDEE" if !client => r.guests_to_server += 1,
+            _ => {}
+        }
+    }
+    r
+}
+
+/// What a server that schedules would mail itself as an item is stored over `before` (RFC 6638
+/// §3.2): the user's meeting to each guest not left to Quatrelle (`SCHEDULE-AGENT=CLIENT`); the
+/// user's answer changed in a guest's copy it had, unless the organizer is left to Quatrelle. For
+/// a guest's copy stored new it answers nothing.
+pub(super) fn would_mail(before: Option<&str>, after: &str) -> Vec<String> {
+    let now = raw(after);
+    let Some(uid) = now.uid.clone() else { return Vec::new() };
+    match (now.organizer.as_deref(), before) {
+        (Some(USER), _) if now.guests_to_server > 0 => vec![format!("REQUEST {uid}")],
+        (Some(o), Some(before)) if o != USER && !now.organizer_client && now.my_answer != raw(before).my_answer => vec![format!("REPLY {uid}")],
+        _ => Vec::new(),
+    }
+}
+
+/// What a server that schedules would mail itself as an item is deleted: the user's meeting
+/// called off, to each guest not left to Quatrelle.
+pub(super) fn would_cancel(old: &str) -> Vec<String> {
+    let was = raw(old);
+    match (was.uid, was.organizer.as_deref()) {
+        (Some(uid), Some(USER)) if was.guests_to_server > 0 => vec![format!("CANCEL {uid}")],
+        _ => Vec::new(),
+    }
+}
+
+/// A session for the fake server's account, trusting the server.
+fn session(server: &Server, password: &str) -> Dav {
+    let acc = quatrelle_model::AccountConfig { email: USER.into(), ..Default::default() };
+    Dav::new(USER, password, quatrelle_model::addr::trust::Trust::of(&acc, &[&server.base]))
+}
+
+fn person(email: &str, partstat: &str) -> Attendee {
+    Attendee { email: email.into(), partstat: partstat.into(), ..Default::default() }
+}
+
+/// A meeting `organizer` holds with the user and a guest elsewhere.
+fn meeting(uid: &str, organizer: &str, answer: &str) -> CalEvent {
+    CalEvent {
+        uid: uid.into(),
+        summary: "Planning".into(),
+        start: 1_800_000_000,
+        end: 1_800_003_600,
+        organizer: Some(person(organizer, "ACCEPTED")),
+        attendees: vec![person(USER, answer), person("guest@elsewhere.example", "NEEDS-ACTION")],
+        ..Default::default()
+    }
+}
+
+/// What the engine keeps of an account on the fake server, and its calendar's id.
+fn pim_at(server: &Server) -> (Pim, String) {
+    let mut pim = Pim {
+        caldav_home: Some(format!("{}/dav/cal/", server.base)),
+        carddav_home: Some(format!("{}/dav/card/", server.base)),
+        ..Default::default()
+    };
+    pim.ensure_defaults();
+    (pim, format!("{}{CAL}", server.base))
+}
+
+/// The server's item with this uid: its href and data, unfolded.
+fn stored(d: &Data, uid: &str) -> (String, String) {
+    d.items.iter().find(|(_, (_, v))| v.contains(&format!("UID:{uid}\r\n"))).map(|(h, (_, v))| (h.clone(), v.replace("\r\n ", ""))).expect("stored")
+}
+
+/// A sync of the fake server's account.
+fn sync_at(server: &Server, pim: &Pim) -> DavSync {
+    sync(&session(server, PASSWORD), USER, "imap.example", pim, 100, Zone::UTC).unwrap()
+}
+
+/// The `DAV` header of an `OPTIONS` answer says whether the server schedules (each header may
+/// list several, comma-separated, any case); the word alone, not one like it, nor another header.
+#[test]
+fn whether_it_schedules_is_read_from_the_dav_header() {
+    let h = |v: &str| vec![("Dav".to_string(), v.to_string())];
+    assert!(crate::dav::schedules_in(&h("1, 2, access-control, calendar-access, calendar-schedule, calendar-auto-schedule, calendar-proxy")));
+    assert!(crate::dav::schedules_in(&[("DAV".into(), "1, 2".into()), ("dav".into(), "Calendar-Auto-Schedule".into())]));
+    assert!(!crate::dav::schedules_in(&h("1, 2, 3, calendar-access, addressbook, extended-mkcol")));
+    assert!(!crate::dav::schedules_in(&h("calendar-auto-scheduled")));
+    assert!(!crate::dav::schedules_in(&h("")));
+    assert!(!crate::dav::schedules_in(&[("X-DAV".into(), "calendar-auto-schedule".into())]));
+    assert!(!crate::dav::schedules_in(&[]));
+    // A long header (a server's may list dozens): read to its end.
+    let long = format!("{}calendar-auto-schedule", "1, ".repeat(20_000));
+    assert!(crate::dav::schedules_in(&h(&long)));
+
+    // Asked of the server at each sync.
+    for schedules in [true, false] {
+        let server = serve();
+        server.data.lock().unwrap().schedules = schedules;
+        let (pim, _) = pim_at(&server);
+        let out = sync_at(&server, &pim);
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        assert_eq!(out.auto_schedule, Some(schedules));
+        let d = server.data.lock().unwrap();
+        assert!(d.log.iter().any(|l| l == "OPTIONS /dav/cal/"), "{:?}", d.log);
+    }
+}
+
+/// An `OPTIONS` answer that says nothing leaves what was known: a redirect (never followed, to
+/// the same site or another), a refusal, a server error, a head past the cap. A refused password
+/// stops the sync, as it does for any request.
+#[test]
+fn an_odd_options_answer_leaves_what_was_known() {
+    let server = serve();
+    let elsewhere = format!("{}/elsewhere/", server.base.replace("127.0.0.1", "localhost"));
+    let giant = format!("{}calendar-auto-schedule", "x, ".repeat(30_000));
+    for (status, headers) in [
+        ("301 Moved Permanently", vec![("Location".to_string(), format!("{}/elsewhere/", server.base))]),
+        ("307 Temporary Redirect", vec![("Location".to_string(), elsewhere.clone())]),
+        ("403 Forbidden", vec![("DAV".to_string(), "calendar-auto-schedule".to_string())]),
+        ("500 Internal Server Error", vec![]),
+        ("200 OK", vec![("DAV".to_string(), giant.clone())]),
+    ] {
+        {
+            let mut d = server.data.lock().unwrap();
+            d.schedules = true;
+            d.options = Some((status.to_string(), headers));
+            d.log.clear();
+        }
+        let (mut pim, cal) = pim_at(&server);
+        pim.auto_schedule = true;
+        pim.events.push(StoredEvent { calendar: cal, event: meeting(status, USER, "ACCEPTED"), dirty: true, ..Default::default() });
+        let out = sync_at(&server, &pim);
+        assert_eq!(out.auto_schedule, None, "{status}");
+        assert!(out.errors.is_empty(), "{status}: {:?}", out.errors);
+        let d = server.data.lock().unwrap();
+        assert!(!d.log.iter().any(|l| l.contains("/elsewhere/")), "{status}: {:?}", d.log);
+        // What was known holds: the user's meeting still says Quatrelle sends its messages.
+        let (_, data) = stored(&d, status);
+        assert_eq!(data.lines().filter(|l| l.contains("SCHEDULE-AGENT=CLIENT")).count(), 3, "{status}: {data}");
+    }
+    server.data.lock().unwrap().options = None;
+    let (pim, _) = pim_at(&server);
+    let refused = sync(&session(&server, "nope"), USER, "imap.example", &pim, 100, Zone::UTC);
+    assert!(matches!(refused, Err(NetError::Auth(_))), "{refused:?}");
+}
+
+/// The user's own meeting goes to a server that schedules saying Quatrelle sends its invitations
+/// (on the organizer and on every guest); on one that doesn't, nothing is said, though it was
+/// read so. An event without guests says nothing either.
+#[test]
+fn the_users_meeting_tells_a_scheduling_server_to_leave_it() {
+    for schedules in [true, false] {
+        let server = serve();
+        server.data.lock().unwrap().schedules = schedules;
+        let (mut pim, cal) = pim_at(&server);
+        let new = |e: CalEvent| StoredEvent { calendar: cal.clone(), event: e, dirty: true, ..Default::default() };
+        let mut mine = meeting("mine", USER, "ACCEPTED");
+        // Said already (read from a server that scheduled): not kept on one that doesn't.
+        mine.client_scheduled = true;
+        pim.events.push(new(mine));
+        pim.events.push(new(CalEvent {
+            uid: "dentist".into(),
+            summary: "Dentist".into(),
+            start: 1_800_000_000,
+            end: 1_800_003_600,
+            ..Default::default()
+        }));
+        let out = sync_at(&server, &pim);
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        assert_eq!(out.auto_schedule, Some(schedules));
+        let d = server.data.lock().unwrap();
+        let (_, data) = stored(&d, "mine");
+        let said = data.lines().filter(|l| l.contains("SCHEDULE-AGENT=CLIENT")).count();
+        assert_eq!(said, if schedules { 3 } else { 0 }, "{data}");
+        assert!(!data.contains(ical::GUEST_COPY), "{data}");
+        assert!(!stored(&d, "dentist").1.contains("SCHEDULE-AGENT"));
+        // The server would mail the guests of a meeting that doesn't say so; it says so.
+        assert!(d.would_mail.is_empty(), "{:?}", d.would_mail);
+        // Read back, the event says who schedules it.
+        let back = out.events.iter().find(|e| e.event.uid == "mine").expect("read back");
+        assert_eq!(back.event.client_scheduled, schedules);
+    }
+}
+
+/// An invitation from elsewhere put in the calendar here: the server never had the meeting, so
+/// the copy is marked as the guest's own, and the server leaves its answers to Quatrelle. A
+/// meeting the server put in the calendar itself (a colleague's, read from there) is answered
+/// over its copy, as it is: the server takes the answer on.
+#[test]
+fn a_guests_copy_is_marked_unless_the_server_put_it_there() {
+    let server = serve();
+    let href = format!("{CAL}colleagues-name.ics");
+    let etag = {
+        let mut d = server.data.lock().unwrap();
+        d.schedules = true;
+        d.put(&href, &ical::write(&[meeting("theirs", "ann@studio.example", "NEEDS-ACTION")], None, 0))
+    };
+    let (mut pim, cal) = pim_at(&server);
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        event: meeting("from-mail", "zoe@elsewhere.example", "ACCEPTED"),
+        dirty: true,
+        ..Default::default()
+    });
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        href: format!("{}{href}", server.base),
+        etag,
+        event: meeting("theirs", "ann@studio.example", "ACCEPTED"),
+        dirty: true,
+        ..Default::default()
+    });
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    let (_, data) = stored(&d, "from-mail");
+    assert!(data.contains(&format!("{}:TRUE", ical::GUEST_COPY)), "{data}");
+    assert!(data.contains("ORGANIZER;PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:zoe@elsewhere.example"), "{data}");
+    assert!(data.contains("ATTENDEE;PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example"), "{data}");
+    let (at, data) = stored(&d, "theirs");
+    assert_eq!(at, href, "over the server's copy");
+    assert!(!data.contains("SCHEDULE-AGENT") && !data.contains(ical::GUEST_COPY), "{data}");
+    assert!(data.contains("PARTSTAT=ACCEPTED:mailto:me@studio.example"), "{data}");
+    // The server takes the colleague's meeting's answer on; it would send nothing for the copy.
+    assert_eq!(d.would_mail, ["REPLY theirs"], "{:?}", d.would_mail);
+    let back = out.events.iter().find(|e| e.event.uid == "from-mail").expect("read back");
+    assert!(ical::is_guest_copy(&back.event) && back.event.client_scheduled);
+}
+
+/// A guest's own copy answered again is stored over, still saying Quatrelle answers (known from
+/// the list as well as from the mark: an update from the organizer's mail replaces the copy).
+/// One not answered yet waits for the answer: some servers answer for any answer changed in a
+/// copy they have, whatever it says, and for none stored new with it.
+#[test]
+fn a_guests_copy_waits_for_the_answer_and_keeps_saying_so() {
+    let server = serve();
+    server.data.lock().unwrap().schedules = true;
+    let (mut pim, cal) = pim_at(&server);
+    for (uid, marked) in [("marked", true), ("listed", false)] {
+        let mut e = meeting(uid, "zoe@elsewhere.example", "ACCEPTED");
+        e.client_scheduled = true;
+        ical::mark_guest_copy(&mut e);
+        let href = format!("{CAL}{uid}.ics");
+        let etag = server.data.lock().unwrap().put(&href, &ical::write_for_server(&[e.clone()], 0));
+        let mut now = meeting(uid, "zoe@elsewhere.example", "DECLINED");
+        if marked {
+            ical::mark_guest_copy(&mut now);
+        } else {
+            pim.guest_copies.push(uid.into());
+        }
+        pim.events.push(StoredEvent {
+            calendar: cal.clone(),
+            href: format!("{}{href}", server.base),
+            etag,
+            event: now,
+            dirty: true,
+            ..Default::default()
+        });
+    }
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        event: meeting("unanswered", "zoe@elsewhere.example", "NEEDS-ACTION"),
+        dirty: true,
+        ..Default::default()
+    });
+    server.data.lock().unwrap().log.clear();
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    for uid in ["marked", "listed"] {
+        let (_, data) = stored(&d, uid);
+        assert!(data.contains("PARTSTAT=DECLINED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example") && data.contains(ical::GUEST_COPY), "{data}");
+    }
+    assert!(!d.log.iter().any(|l| l.starts_with("DELETE")), "{:?}", d.log);
+    assert!(d.would_mail.is_empty(), "{:?}", d.would_mail);
+    assert!(!d.items.values().any(|(_, v)| v.contains("UID:unanswered")), "not stored before it's answered");
+    assert!(!out.pushed_events.iter().any(|e| e.event.uid == "unanswered"));
+}

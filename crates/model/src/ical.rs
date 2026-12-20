@@ -31,6 +31,7 @@ mod find;
 mod meeting;
 mod notes;
 mod recurrence;
+mod scheduling;
 mod text;
 mod todo;
 mod whole;
@@ -45,6 +46,7 @@ use notes::*;
 pub use notes::*;
 use recurrence::*;
 pub use recurrence::*;
+pub use scheduling::{GUEST_COPY, is_guest_copy, mark_guest_copy};
 pub use text::*;
 pub use todo::write_task;
 use whole::*;
@@ -200,6 +202,16 @@ pub struct CalEvent {
     /// event and never written in iCalendar.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub teams_online: bool,
+    /// The calendar's server leaves this meeting's invitations and answers to the program that
+    /// stores it (RFC 6638 `SCHEDULE-AGENT=CLIENT` on its organizer): Quatrelle sends them.
+    /// Written on the organizer and every guest in a server's copy ([`write_for_server`]), never
+    /// in an invitation or a file (RFC 6638 §7.1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub client_scheduled: bool,
+    /// The server delivered this version to guests itself, or will (`SCHEDULE-STATUS` 1.x or 2.x
+    /// on a guest, RFC 6638 §3.2.9). Only read, never written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub server_delivered: bool,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -576,8 +588,12 @@ pub fn parse_in(text: &str, local: crate::zone::Zone) -> ICalendar {
                     pending.push(l);
                 }
             }
-            "ORGANIZER" => e.organizer = Some(person(l)),
+            "ORGANIZER" => {
+                e.organizer = Some(person(l));
+                e.client_scheduled = scheduling::schedule_agent_client(l.param("SCHEDULE-AGENT"));
+            }
             "ATTENDEE" => {
+                e.server_delivered |= scheduling::server_delivered(l.param("SCHEDULE-STATUS"));
                 if e.attendees.len() < 500 {
                     e.attendees.push(person(l));
                 }
@@ -595,12 +611,14 @@ pub fn parse_in(text: &str, local: crate::zone::Zone) -> ICalendar {
         }
     }
     // An invitation names no Webex or Teams meeting of the user's: whatever id it carries is a
-    // stranger's.
+    // stranger's. Nor does it say who sends a meeting's messages, or what a server delivered
+    // (never in an iTIP message, RFC 6638 §7.1), and it is no copy of the user's.
     if cal.method.is_some() {
         for e in &mut cal.events {
             e.webex_id = None;
             e.talk_link = None;
             e.teams_meeting_id = None;
+            scheduling::forget(e);
         }
     }
     cal

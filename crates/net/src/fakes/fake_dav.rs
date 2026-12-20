@@ -47,7 +47,9 @@ pub struct Data {
     /// The principal search finds the rooms; otherwise it isn't offered (501) and the rooms are
     /// listed in `/dav/principals/rooms/` alone.
     pub rooms_searchable: bool,
-    /// It schedules (RFC 6638): the principal names its inbox ([`INBOX`]).
+    /// It schedules (RFC 6638): its principal names its inbox ([`INBOX`]), it says so
+    /// (`calendar-auto-schedule`), and it mails guests itself: what it would mail is in
+    /// `would_mail` (`scheduling`).
     pub schedules: bool,
     /// The work time its inbox keeps (`calendar-availability`, RFC 7953), as set.
     pub availability: Option<String>,
@@ -57,6 +59,11 @@ pub struct Data {
     pub inbox_elsewhere: Option<String>,
     /// The inbox answers with a redirect to this address.
     pub inbox_moved: Option<String>,
+    /// What `OPTIONS` answers instead: a status line and headers.
+    pub options: Option<(String, Vec<(String, String)>)>,
+    /// The messages a server that schedules would send itself as items are stored or deleted
+    /// (`REQUEST uid`, `REPLY uid`, `CANCEL uid`).
+    pub would_mail: Vec<String>,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -182,6 +189,17 @@ pub fn serve() -> Server {
                 continue;
             }
             match (method.as_str(), path.as_str()) {
+                ("OPTIONS", _) => match d.options.clone() {
+                    Some((status, headers)) => {
+                        let headers: Vec<(&str, String)> = headers.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+                        respond(&mut s, &status, &headers, "");
+                    }
+                    None => {
+                        let dav =
+                            if d.schedules { "1, 2, access-control, calendar-access, calendar-auto-schedule" } else { "1, 2, 3, calendar-access" };
+                        respond(&mut s, "200 OK", &[("DAV", dav.into())], "");
+                    }
+                },
                 ("PROPFIND", "/.well-known/caldav" | "/.well-known/carddav") => {
                     let to = d.well_known.clone().unwrap_or_else(|| "/dav/".into());
                     respond(&mut s, "301 Moved", &[("Location", to)], "");
@@ -301,6 +319,7 @@ pub fn serve() -> Server {
                 }
                 ("PUT", p) => {
                     let current = d.items.get(p).map(|(e, _)| e.clone());
+                    let before = d.items.get(p).map(|(_, v)| v.clone());
                     let ok = match (&current, &if_match, if_none) {
                         (Some(_), _, true) => false,
                         (Some(c), Some(m), _) => c == m,
@@ -309,13 +328,21 @@ pub fn serve() -> Server {
                     };
                     if ok {
                         let etag = d.put(p, &body);
+                        if d.schedules {
+                            let mail = scheduling::would_mail(before.as_deref(), &body);
+                            d.would_mail.extend(mail);
+                        }
                         respond(&mut s, "201 Created", &[("ETag", etag)], "");
                     } else {
                         respond(&mut s, "412 Precondition Failed", &[], "");
                     }
                 }
                 ("DELETE", p) => {
-                    if d.items.remove(p).is_some() {
+                    if let Some((_, old)) = d.items.remove(p) {
+                        if d.schedules {
+                            let mail = scheduling::would_cancel(&old);
+                            d.would_mail.extend(mail);
+                        }
                         d.ctag += 1;
                         respond(&mut s, "204 No Content", &[], "");
                     } else {
@@ -328,6 +355,8 @@ pub fn serve() -> Server {
     });
     Server { base, data, _stop: stop }
 }
+
+mod scheduling;
 
 #[cfg(test)]
 mod tests {

@@ -11,7 +11,9 @@
 //! A sync first sends what changed here (deletions, then edits and new items, each guarded by
 //! the item's etag so a newer copy on the server is never overwritten), then reads every
 //! collection whose version (`getctag`) moved: the items' etags, and the data of those that are
-//! new or changed (`multiget`). The engine merges the result ([`DavSync`]).
+//! new or changed (`multiget`). The engine merges the result ([`DavSync`]). Each sync also asks
+//! the calendars' home whether the server sends meeting messages itself (RFC 6638), and the
+//! user's meetings it stores then tell it to leave them to Quatrelle (`scheduling`).
 //!
 //! And the user's work time, which a server that schedules keeps on their inbox (RFC 7953).
 //!
@@ -22,6 +24,7 @@ mod answers;
 mod availability;
 mod discovery;
 mod rooms;
+mod scheduling;
 mod syncing;
 #[cfg(test)]
 mod tests;
@@ -36,7 +39,8 @@ use crate::{NetError, Result};
 pub use answers::{Item, multistatus};
 pub use availability::KEEPS_NONE;
 pub use rooms::{refusal_in, rooms_in};
-pub use syncing::sync;
+pub use scheduling::Me;
+pub use syncing::{sync, sync_as};
 
 /// Largest answer read.
 const MAX_BODY: usize = 32 << 20;
@@ -242,6 +246,23 @@ impl Dav {
         }
     }
 
+    /// Whether the server sends meeting invitations and answers itself as events are stored
+    /// (RFC 6638 §2: `calendar-auto-schedule` in the `DAV` header of its `OPTIONS` answer). Asked
+    /// of `url` alone (the account's calendar home): a redirect isn't followed and, as any answer
+    /// but a success, says nothing (an error); a password refused is `Auth`. The answer is
+    /// hostile: its head is capped as every answer's is.
+    pub fn schedules(&self, url: &str) -> Result<bool> {
+        let here = Url::parse(url)?;
+        self.reachable(&here)?;
+        let req = Request { method: "OPTIONS".into(), url: url.into(), max: 1 << 16, ..Default::default() };
+        let resp = self.send(req, &here)?;
+        match resp.status {
+            200..=299 => Ok(schedules_in(&resp.headers)),
+            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            s => Err(NetError::No(format!("OPTIONS answered HTTP {s}"))),
+        }
+    }
+
     pub fn delete(&self, url: &str, etag: &str) -> Result<()> {
         let here = Url::parse(url)?;
         self.reachable(&here)?;
@@ -256,6 +277,14 @@ impl Dav {
             s => Err(NetError::No(format!("the server didn't delete it (HTTP {s})"))),
         }
     }
+}
+
+/// Whether `DAV` headers say `calendar-auto-schedule` (each may list several, comma-separated).
+pub fn schedules_in(headers: &[(String, String)]) -> bool {
+    headers
+        .iter()
+        .filter(|(k, _)| k.eq_ignore_ascii_case("DAV"))
+        .any(|(_, v)| v.split(',').any(|t| t.trim().eq_ignore_ascii_case("calendar-auto-schedule")))
 }
 
 /// Whether a 401 asks for the one sign-in a DAV session has: a `WWW-Authenticate` naming Basic.

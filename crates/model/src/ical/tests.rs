@@ -196,6 +196,7 @@ mod kept;
 mod meetings;
 mod notes;
 mod recurrence;
+mod scheduling;
 mod showing;
 mod talk;
 mod writing;

@@ -11,6 +11,7 @@ use quatrelle_model::pim::{BookChange, BookInfo, CalendarInfo, DavSync, LOCAL, P
 use quatrelle_model::vcard;
 
 use super::discovery::starts;
+use super::scheduling::{Me, Role, answered};
 use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, xml_escape};
 use crate::http::{Request, Url};
 use crate::{NetError, Result};
@@ -201,11 +202,24 @@ fn resource_name(uid: &str, ext: &str) -> String {
 /// Sync an account's calendars and address books with its server. `pim` is what the engine
 /// last saved; nothing is written here: the result is for the engine to merge.
 pub fn sync(dav: &Dav, email: &str, imap_host: &str, pim: &Pim, now: i64, local: quatrelle_model::zone::Zone) -> Result<DavSync> {
-    sync_from(dav, &|kind| starts(kind, email, imap_host), pim, now, local)
+    sync_as(dav, Me { email, username: "" }, imap_host, pim, now, local)
 }
 
-/// [`sync`], a missing home looked for from `starts`' addresses.
-pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &Pim, now: i64, local: quatrelle_model::zone::Zone) -> Result<DavSync> {
+/// [`sync`] for an account whose user name may be an address of the user's too (`me`): their
+/// meetings and their answers are known by either.
+pub fn sync_as(dav: &Dav, me: Me<'_>, imap_host: &str, pim: &Pim, now: i64, local: quatrelle_model::zone::Zone) -> Result<DavSync> {
+    sync_from(dav, &|kind| starts(kind, me.email, imap_host), me, pim, now, local)
+}
+
+/// [`sync_as`], a missing home looked for from `starts`' addresses.
+pub(super) fn sync_from(
+    dav: &Dav,
+    starts: &dyn Fn(Kind) -> Vec<String>,
+    me: Me<'_>,
+    pim: &Pim,
+    now: i64,
+    local: quatrelle_model::zone::Zone,
+) -> Result<DavSync> {
     let mut out = DavSync::default();
     // Where the collections live (looked up once; again a day after finding none, or at once
     // when the site the last look stopped at has been allowed since).
@@ -235,7 +249,6 @@ pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &P
         _ => None,
     };
     out.checked = now;
-
     // 0. Address books made, renamed or deleted here (read again below, as the server has them).
     if let Some(home) = out.carddav_home.clone().filter(|h| !h.is_empty()) {
         book_changes(dav, &home, pim, &mut out)?;
@@ -259,6 +272,21 @@ pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &P
         }
     }
 
+    // Whether the calendar server sends meeting messages itself (asked at every sync: it's one
+    // short request, and a server's settings change; after the deletions, so a sync that stops
+    // there sends nothing more). Not known this time, what was known stays.
+    if let Some(home) = out.caldav_home.as_deref().filter(|h| !h.is_empty()) {
+        out.auto_schedule = match dav.schedules(home) {
+            Ok(b) => Some(b),
+            Err(e @ NetError::Auth(_)) => return Err(e),
+            Err(e) => {
+                log::info!("calendars: whether the server sends meeting messages itself isn't known this time: {e}");
+                None
+            }
+        };
+    }
+    let schedules = out.auto_schedule.unwrap_or(pim.auto_schedule);
+
     // 2. Changes made here, per item (an event with its changed instances).
     let mut uids: Vec<&str> = pim.events.iter().filter(|e| e.dirty && e.calendar != LOCAL).map(|e| e.event.uid.as_str()).collect();
     uids.sort_unstable();
@@ -271,7 +299,16 @@ pub(super) fn sync_from(dav: &Dav, starts: &dyn Fn(Kind) -> Vec<String>, pim: &P
         } else {
             master.href.clone()
         };
-        let events: Vec<CalEvent> = parts.iter().map(|e| e.event.clone()).collect();
+        // Who sends this meeting's invitations or answers (see `scheduling`). A guest's own copy
+        // not answered yet (an invitation from elsewhere, put in the calendar as it came) waits
+        // here for the answer: a server that schedules may answer the organizer itself for any
+        // answer changed in a copy it has, whatever `SCHEDULE-AGENT` says, though for none stored
+        // new with it. Stored new with the answer, the copy needs no change for it.
+        let role = Role::of(me, pim, &parts, schedules);
+        if role == Role::GuestCopy && master.href.is_empty() && !answered(me, &parts) {
+            continue;
+        }
+        let events: Vec<CalEvent> = parts.iter().map(|e| role.prepare(&e.event)).collect();
         let data = ical::write_for_server(&events, now);
         let etag = (!master.href.is_empty()).then_some(master.etag.as_str());
         match dav.put(&url, "text/calendar; charset=utf-8", &data, etag) {

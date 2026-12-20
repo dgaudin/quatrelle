@@ -266,7 +266,8 @@ impl Worker {
             Err(e) => return self.dav_done(Err(e)),
         };
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
-        let done = crate::dav::sync(&dav, &self.acc.email, host, &pim, now(), system_zone());
+        let me = crate::dav::Me { email: &self.acc.email, username: &self.acc.username };
+        let done = crate::dav::sync_as(&dav, me, host, &pim, now(), system_zone());
         self.dav_done(done);
     }
 
