@@ -284,4 +284,40 @@ mod tests {
         assert_eq!(parent_named(Some(surface)), "", "a Wayland window isn't named by its raw handle");
         assert_eq!(wayland_parent("4c0ffee0-1f2e"), "wayland:4c0ffee0-1f2e");
     }
+
+    /// The Wayland export must go before the connection it was made on (the shield's rule,
+    /// `wayland_export`). It does because it is kept in `FileDialogs`, part of the app's state,
+    /// which eframe drops before its event loop as long as its option `run_and_return` stays on.
+    /// Moved out of `FileDialogs`, this doesn't build; that option off, by eframe's default or
+    /// anywhere in Quatrelle, it fails.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    #[test]
+    fn the_wayland_export_goes_before_its_connection() {
+        let kept: fn(&FileDialogs) -> &Option<quatrelle_shield::wayland_export::Exporter> = |d| &d.wayland;
+        assert!(kept(&FileDialogs::default()).is_none());
+        assert!(eframe::NativeOptions::default().run_and_return, "eframe's default changed");
+        let option = ["run", "and", "return"].join("_");
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let (mut folders, mut set, mut read) = (vec![src], Vec::new(), 0);
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("the sources").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    read += 1;
+                    let text = std::fs::read_to_string(&path).expect("a source");
+                    // The option given a value (`option: …` or `.option = …`), not named in a comment.
+                    let given = text.match_indices(&option).any(|(at, _)| {
+                        text.get(at + option.len()..).and_then(|rest| rest.trim_start().chars().next()).is_some_and(|c| c == ':' || c == '=')
+                    });
+                    if given {
+                        set.push(path.display().to_string());
+                    }
+                }
+            }
+        }
+        assert!(read > 50, "the sources weren't found: {read} files read");
+        assert!(set.is_empty(), "eframe's run_and_return set here: {set:?}");
+    }
 }
