@@ -178,3 +178,19 @@ fn a_kept_ticket_the_server_refuses_on_the_stream_opens_it_again_with_the_contro
     assert_eq!(k.seen().refused, 1);
     assert!(!guard::refused(&name("kept9"), PASSWORD_STR));
 }
+
+/// The stream's Kerberos sign-in waits for its answer's head, which a server may keep for
+/// minutes: it doesn't outlast the answer asked for, so one let go leaves nothing of it in the
+/// client (here the kept ticket's key; a full exchange's context is held the same way).
+#[test]
+fn a_stream_let_go_before_its_head_takes_its_kerberos_sign_in_with_it() {
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _k) = server_for(&kdc, true, |_| {});
+    let c = connect(&server, &kdc, "kept10", LogonSecurity::Kerberos).unwrap();
+    server.data.lock().unwrap().stream_head_held = true;
+    let mut ear = c.listen(None, &[]).unwrap();
+    ear.heard(&c, Duration::from_millis(20)).unwrap();
+    assert!(ear.kerberos_waits(), "the sign-in waits for the head");
+    ear.ask_shorter();
+    assert!(!ear.kerberos_waits(), "the answer was let go, and its sign-in with it");
+}

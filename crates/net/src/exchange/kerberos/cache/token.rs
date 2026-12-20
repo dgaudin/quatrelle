@@ -38,7 +38,7 @@ use sspi::kerberos::client::generators::{
 };
 use sspi::kerberos::flags::ApOptions;
 
-use super::CachedTicket;
+use super::{CachedTicket, SessionKey};
 use crate::NetError;
 use crate::exchange::kerberos::KerberosFailure;
 
@@ -54,10 +54,10 @@ const SPNEGO_OID: [u8; 8] = [0x06, 0x06, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x02];
 const NEG_REJECT: [u8; 3] = [0x0a, 0x01, 0x02];
 
 /// What a token made from the kept ticket needs to check the server's AP-REP: the session key
-/// (in a `SecretSlice`, wiped when dropped) and the authenticator's time, which the AP-REP must
-/// repeat. No `Debug` shows a byte.
+/// (kept sealed: open only while the AP-REP is checked, in [`finish_cached`]) and the
+/// authenticator's time, which the AP-REP must repeat. No `Debug` shows a byte.
 pub(crate) struct CachedAp {
-    params: EncryptionParams,
+    key: SessionKey,
     ctime: KerberosTime,
     cusec: u32,
 }
@@ -153,8 +153,8 @@ pub(crate) fn cached_token(t: &CachedTicket, realm: &str, bindings: Option<&[u8]
 }
 
 /// The whole token is made while the session key is open, in one [`SessionKey::open`]: its copy
-/// in clear goes only into `sspi`'s `SecretSlice` (wiped when dropped), which the returned
-/// [`CachedAp`] keeps until the AP-REP is checked. A key that can't be opened makes no token.
+/// in clear goes only into `sspi`'s `SecretSlice` (wiped when dropped), which is let go with the
+/// token. The returned [`CachedAp`] keeps the key sealed. A key that can't be opened makes no token.
 fn build(t: &CachedTicket, realm: &str, bindings: Option<&[u8]>) -> Result<(Vec<u8>, CachedAp), NetError> {
     if !t.realm.eq_ignore_ascii_case(realm) {
         return Err(problem("another realm"));
@@ -219,7 +219,7 @@ fn build_with(t: &CachedTicket, key: &[u8], bindings: Option<&[u8]>) -> Result<(
         }),
     });
     let token = picky_asn1_der::to_vec(&init).map_err(|_| problem("the SPNEGO token"))?;
-    Ok((token, CachedAp { params, ctime, cusec }))
+    Ok((token, CachedAp { key: t.key.clone(), ctime, cusec }))
 }
 
 /// The AP-REP out of the server's `Negotiate` answer: SPNEGO's `NegTokenTarg` (its response
@@ -253,8 +253,17 @@ pub(crate) fn finish_cached(ap: &CachedAp, server_token: &[u8]) -> Result<(), Ke
     let refused = KerberosFailure::Problem(KerberosProblem::TicketRefused);
     let checked = catch_unwind(AssertUnwindSafe(|| -> Result<(), ()> {
         let Some(ap_rep) = ap_rep_in(server_token)? else { return Ok(()) };
-        let key = ap.params.session_key.as_ref().ok_or(())?;
-        let part = decrypt_ap_rep(&ap_rep, key, &ap.params).map_err(|_| ())?;
+        // The key is open only here, for the check: its copy in clear is sspi's `SecretSlice`.
+        let part = ap.key.open(|bytes| {
+            if bytes.is_empty() || bytes.len() != ap.key.len() {
+                return Err(());
+            }
+            let mut params = EncryptionParams::default_for_client();
+            params.encryption_type = Some(ap.key.suite());
+            params.session_key = Some(bytes.to_vec().into());
+            let key = params.session_key.as_ref().ok_or(())?;
+            decrypt_ap_rep(&ap_rep, key, &params).map_err(|_| ())
+        })?;
         // By value: a server that writes the INTEGER with a redundant leading zero is read the same.
         let trimmed = |b: &[u8]| b.iter().skip_while(|x| **x == 0).copied().collect::<Vec<u8>>();
         let same_usec = trimmed(part.0.cusec.0.as_unsigned_bytes_be()) == trimmed(&ap.cusec.to_be_bytes());
@@ -270,11 +279,8 @@ pub(crate) fn finish_cached(ap: &CachedAp, server_token: &[u8]) -> Result<(), Ke
 /// kept ticket (a session key and an authenticator time of its own): what the fuzz target
 /// calls, to see that hostile bytes only ever give `true` or `false`.
 pub fn server_answer_is_accepted(server_token: &[u8]) -> bool {
-    let mut params = EncryptionParams::default_for_client();
-    params.encryption_type = Some(picky_krb::crypto::CipherSuite::Aes256CtsHmacSha196);
-    params.session_key = Some(vec![0x5a; 32].into());
     let Some(ctime) = kerberos_time(1_800_000_000) else { return false };
-    finish_cached(&CachedAp { params, ctime, cusec: 123_456 }, server_token).is_ok()
+    finish_cached(&CachedAp { key: SessionKey::aes256([0x5a; 32]), ctime, cusec: 123_456 }, server_token).is_ok()
 }
 
 #[cfg(test)]

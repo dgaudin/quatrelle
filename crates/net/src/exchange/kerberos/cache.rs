@@ -61,7 +61,7 @@ enum KeySuite {
 /// The session key of the service ticket, sealed ([`Sealed`]): in clear only while
 /// [`SessionKey::open`] lends it, to make a token. Its size is the cipher's, given by a
 /// fixed-size array when it's made. `Debug` shows its suite and length, never a byte.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct SessionKey {
     suite: KeySuite,
     sealed: Sealed,

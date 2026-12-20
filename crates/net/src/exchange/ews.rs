@@ -156,9 +156,6 @@ pub struct Client {
     /// The account's Kerberos settings (realm and confirmed controllers), when it has any:
     /// the « logon security » choice decides whether `Negotiate` tries Kerberos.
     kerberos: Option<quatrelle_model::addr::kerberos::KerberosConfig>,
-    /// The Kerberos context of a streaming connection's own sign-in, waiting for the answer's
-    /// AP-REP to be checked ([`super::requests::negotiate::stream_token`]); never logged.
-    kerberos_pending: RefCell<Option<requests::KerberosPending>>,
     /// The account's own address (automatic replies are asked for by it).
     email: String,
     /// The public folder mailbox requests are routed to (`X-AnchorMailbox` and
@@ -332,7 +329,6 @@ impl Client {
             scheme: RefCell::new(Scheme::Unknown),
             bearer: RefCell::new(None),
             kerberos: None,
-            kerberos_pending: RefCell::new(None),
             email: email.to_string(),
             route: RefCell::new(None),
             pf_mailboxes: RefCell::new(HashMap::new()),
@@ -381,7 +377,6 @@ impl Client {
             scheme: self.scheme.clone(),
             bearer: self.bearer.clone(),
             kerberos: self.kerberos.clone(),
-            kerberos_pending: RefCell::new(None),
             email: self.email.clone(),
             route: self.route.clone(),
             pf_mailboxes: self.pf_mailboxes.clone(),

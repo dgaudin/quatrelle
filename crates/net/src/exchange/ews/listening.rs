@@ -52,6 +52,14 @@ pub const LATE_AFTER_SECS: f64 = 2.0;
 const MAX_LISTENED: usize = 300;
 const MAX_HEARD: usize = 1000;
 
+/// An answer asked for: its status and headers to come, the machine that gave an NTLM challenge
+/// (the sign-in is NTLM's), and the Kerberos sign-in waiting for the AP-REP to be checked.
+struct Opened {
+    opening: http::Opening,
+    challenged_by: Option<Vec<(String, String)>>,
+    kerberos: Option<super::requests::KerberosPending>,
+}
+
 /// A subscription to a mailbox's changes, and the answer carrying them.
 pub struct Listener {
     /// The shared mailbox told of (its address); `None` for the account's own.
@@ -91,6 +99,10 @@ pub struct Listener {
     /// ([`super::requests::Gate::retry`]); held until its status comes (another refused once its
     /// answer is sent is done again too: [`super::requests::Retry::sent`]).
     retrying: Option<super::requests::Retry>,
+    /// The Kerberos context of this answer's own sign-in, waiting for its AP-REP to be checked once
+    /// the head is read ([`super::requests::stream_token`]); never logged. It lives with the answer
+    /// asked for: let go when that is, so it never outlasts the opening it belongs to.
+    kerberos_pending: Option<super::requests::KerberosPending>,
 }
 
 /// What the server told of: the folders whose content changed, and the folders a change of the
@@ -153,6 +165,7 @@ impl Client {
             cookie,
             body: None,
             opening: None,
+            kerberos_pending: None,
             opened: now,
             last: now,
             minutes: STREAM_MINUTES,
@@ -215,7 +228,7 @@ impl Client {
     /// requests signed in already: asked for without a sign-in, which would hold the server's
     /// other requests back until those out are answered ([`super::requests::Gate::sign_in`]),
     /// every minute when the answers are held till their end.
-    fn open_stream(&self, l: &Listener, sign: bool) -> Result<(http::Opening, Option<Vec<(String, String)>>)> {
+    fn open_stream(&self, l: &Listener, sign: bool) -> Result<Opened> {
         let body = envelope(&format!(
             "<m:GetStreamingEvents><m:SubscriptionIds><t:SubscriptionId>{}</t:SubscriptionId></m:SubscriptionIds>\
              <m:ConnectionTimeout>{}</m:ConnectionTimeout></m:GetStreamingEvents>",
@@ -248,6 +261,7 @@ impl Client {
             None
         };
         let mut signed = None;
+        let mut kerberos = None;
         let req = match scheme {
             // The streaming answer carries the same bearer token as every request.
             Scheme::Bearer => self.with_bearer(req)?,
@@ -271,7 +285,7 @@ impl Client {
             // AP-REP is checked when the head is read ([`Listener::heard`]).
             Scheme::Kerberos if sign => match super::requests::stream_token(self, &conn) {
                 Ok((header, pending)) => {
-                    *self.kerberos_pending.borrow_mut() = Some(pending);
+                    kerberos = Some(pending);
                     req.header("Authorization", &header)
                 }
                 Err(e) => return Err(e),
@@ -292,7 +306,7 @@ impl Client {
         {
             again.sent();
         }
-        Ok((opening, signed))
+        Ok(Opened { opening, challenged_by: signed, kerberos })
     }
 }
 
@@ -313,7 +327,7 @@ impl Listener {
         let silent_max = Duration::from_secs(self.minutes.saturating_mul(60).saturating_add(60));
         if (self.body.is_some() || self.opening.is_some()) && self.last.elapsed() > silent_max {
             self.body = None;
-            self.opening = None;
+            self.let_go_opening();
         }
         if self.body.is_none() && self.opening.is_none() {
             self.minutes = if c.learnt.streams_held() { HELD_MINUTES } else { STREAM_MINUTES };
@@ -321,8 +335,9 @@ impl Listener {
             // ([`Client::open_stream`]); a sign-in done again is one.
             let unsigned =
                 matches!(*c.scheme.borrow(), Scheme::Ntlm(_)) && c.gate.pooled() && !std::mem::take(&mut self.sign_next) && self.retrying.is_none();
-            let (opening, challenged_by) = c.open_stream(self, !unsigned)?;
+            let Opened { opening, challenged_by, kerberos } = c.open_stream(self, !unsigned)?;
             self.opening = Some(opening);
+            self.kerberos_pending = kerberos;
             self.signed = challenged_by.is_some();
             self.challenged_by = challenged_by.unwrap_or_default();
             self.unsigned = unsigned;
@@ -365,7 +380,7 @@ impl Listener {
                     // `WWW-Authenticate` is checked now that the head is read; a false one is
                     // a refusal. A kept ticket the server refused (401) is gone, and the stream
                     // is opened again at the next look, with the controller's ticket.
-                    if let Some(pending) = c.kerberos_pending.borrow_mut().take() {
+                    if let Some(pending) = self.kerberos_pending.take() {
                         let status = answer.status;
                         if super::requests::stream_answered(c, pending, status, &answer.headers)? {
                             return Ok(heard);
@@ -414,7 +429,7 @@ impl Listener {
                     wait = wait.saturating_sub(began.elapsed());
                 }
                 Err(e) => {
-                    self.opening = None;
+                    self.let_go_opening();
                     return Err(e);
                 }
             }
@@ -476,13 +491,26 @@ impl Listener {
         std::mem::take(&mut self.held)
     }
 
+    /// Whether a Kerberos sign-in waits for its answer's head, to check its AP-REP (tests).
+    #[cfg(test)]
+    pub(crate) fn kerberos_waits(&self) -> bool {
+        self.kerberos_pending.is_some()
+    }
+
     /// The answer open now, asked for longer than [`HELD_MINUTES`], is let go: the next look asks
     /// for one of a minute (what the server holds back comes with it; its subscription keeps it).
     pub fn ask_shorter(&mut self) {
         if self.minutes > HELD_MINUTES {
             self.body = None;
-            self.opening = None;
+            self.let_go_opening();
         }
+    }
+
+    /// The answer asked for, its head not read, is let go, and its Kerberos sign-in with it: what
+    /// was made to check an AP-REP that will never be read isn't kept.
+    fn let_go_opening(&mut self) {
+        self.opening = None;
+        self.kerberos_pending = None;
     }
 }
 

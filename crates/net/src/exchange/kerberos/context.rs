@@ -104,11 +104,12 @@ impl Held {
 }
 
 /// One Kerberos sign-in towards `HTTP/<host>`: the `sspi` context and the identity it was given.
-/// The password lives here for the sign-in only, wiped with the context, and never in a `Debug`.
+/// The password is kept sealed, in clear only while an exchange's credentials are made
+/// ([`KerberosContext::acquire`]), and never in a `Debug`.
 pub struct KerberosContext {
     sspi: Negotiate,
     name: String,
-    password: zeroize::Zeroizing<String>,
+    password: quatrelle_shield::Sealed,
     /// `HTTP/<host>`, the host in lower case, without a port.
     target: String,
 }
@@ -142,14 +143,16 @@ impl KerberosContext {
         let config = NegotiateConfig::new(Box::new(kerberos), Some("kerberos,!ntlm".to_string()), COMPUTER.to_string());
         let sspi = guarded(|| Negotiate::new_client(config))?;
         let _ = Username::parse(name).map_err(|e| NetError::Protocol(format!("the login name: {e}")))?;
-        Ok(KerberosContext { sspi, name: name.to_string(), password: zeroize::Zeroizing::new(password.to_string()), target })
+        Ok(KerberosContext { sspi, name: name.to_string(), password: quatrelle_shield::Sealed::new(password.as_bytes()), target })
     }
 
     /// The credentials handle of one exchange.
     fn acquire(&mut self) -> Result<AcquireCredentialsHandleResult<<Negotiate as SspiImpl>::CredentialsHandle>, NetError> {
         let username = Username::parse(&self.name).map_err(|e| NetError::Protocol(format!("the login name: {e}")))?;
-        // A copy moved straight into `sspi`'s `SecretString`, wiped when it drops.
-        let credentials: sspi::Credentials = AuthIdentity { username, password: String::clone(&self.password).into() }.into();
+        // A copy moved straight into `sspi`'s `SecretString`, wiped when it drops. A password that
+        // can't be opened makes no exchange: never an empty one to the controller.
+        let password = self.password.open_str(|p| p.to_owned()).ok_or_else(crate::oauth::unreadable)?;
+        let credentials: sspi::Credentials = AuthIdentity { username, password: password.into() }.into();
         guarded(|| {
             self.sspi.acquire_credentials_handle().with_credential_use(CredentialUse::Outbound).with_auth_data(&credentials).execute(&mut self.sspi)
         })
@@ -219,7 +222,11 @@ impl KerberosContext {
     /// — a refusal, no controller — is noted to the guard **before** the lock is let go, so the
     /// next client of the identity sees it.
     pub fn first_token_held(&mut self, held: Held, kdc: &KdcClient, bindings: Option<&[u8]>) -> Result<Vec<u8>, KerberosFailure> {
-        if guard::refused(&self.name, &self.password) {
+        // A password that can't be opened sends nothing and notes nothing, as a busy lock does.
+        let Some(refused) = self.password.open_str(|p| guard::refused(&self.name, p)) else {
+            return Err(KerberosFailure::Busy);
+        };
+        if refused {
             return Err(KerberosFailure::AlreadyRefused);
         }
         if guard::unreachable_lately(&self.name) {
@@ -227,7 +234,9 @@ impl KerberosContext {
         }
         let outcome = self.exchange_first_token(kdc, bindings);
         match outcome {
-            Err(KerberosFailure::PasswordRefused) => guard::refuse(&self.name, &self.password),
+            Err(KerberosFailure::PasswordRefused) => {
+                self.password.open_str(|p| guard::refuse(&self.name, p));
+            }
             Err(KerberosFailure::Unreachable) => guard::unreachable(&self.name),
             _ => {}
         }
@@ -298,6 +307,44 @@ mod tests {
         assert_eq!(ctx.target, "HTTP/2001:db8::1");
         let ctx = KerberosContext::new("ana@EXAMPLE.ORG", PASSWORD_STR, "[2001:db8::1]", &c).unwrap();
         assert_eq!(ctx.target, "HTTP/2001:db8::1", "brackets are stripped too");
+    }
+
+    /// The context keeps the password sealed while it waits (a notification stream's waits for its
+    /// answer for minutes): the password is in no clear copy of memory.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_context_waiting_holds_the_password_sealed() {
+        use quatrelle_shield::Zeroizing;
+        use quatrelle_shield::testing::Probe;
+
+        const PREFIX: &str = "the allocator's bookkeeping here";
+        let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+        let c = client(&kdc);
+        let mut raw = Zeroizing::new(vec![0u8; 32]);
+        ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut raw).unwrap();
+        let mut password = Zeroizing::new(String::with_capacity(PREFIX.len() + 64));
+        password.push_str(PREFIX);
+        for b in raw.iter() {
+            password.push_str(&format!("{b:02x}"));
+        }
+        let probe = Probe::of(&password.as_bytes()[PREFIX.len()..]);
+        assert!(probe.in_memory(), "the probe doesn't see the password it was given");
+        let ctx = KerberosContext::new("ana@EXAMPLE.ORG", &password, HOST, &c).unwrap();
+        drop((password, raw));
+        assert!(!probe.in_memory(), "the context keeps the password in clear");
+        drop(ctx);
+    }
+
+    /// A password that can't be opened makes no exchange: nothing goes to the controller, and the
+    /// guard notes nothing.
+    #[test]
+    fn a_password_that_cant_be_read_sends_nothing() {
+        let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+        let (c, mut ctx) = context_as("n2-unreadable@EXAMPLE.ORG", &kdc, PASSWORD_STR);
+        ctx.password = quatrelle_shield::Sealed::damaged(12);
+        assert!(matches!(signed(&mut ctx, &c), Err(KerberosFailure::Busy)));
+        assert_eq!(kdc.as_requests(), 0, "no request went to the controller");
+        assert!(!guard::refused("n2-unreadable@EXAMPLE.ORG", PASSWORD_STR));
     }
 
     fn client(kdc: &FakeKdc) -> KdcClient {

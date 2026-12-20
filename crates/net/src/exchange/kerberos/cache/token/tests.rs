@@ -10,6 +10,9 @@ use crate::exchange::kerberos::{KdcClient, KerberosContext};
 use crate::fakes::fake_ews::{FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR, accept, ap_options, authenticator_in, binding_md5};
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
+mod secrets;
+
 const NAME: &str = "ana@EXAMPLE.ORG";
 const REALM: &str = "EXAMPLE.ORG";
 const HOST: &str = "mail.example.org";
