@@ -160,7 +160,7 @@ fn memory_credentials() {
     let a = AccountConfig { id: "a1".into(), ..Default::default() };
     assert_eq!(m.get(&a), None);
     m.set(&a, "pw").unwrap();
-    assert_eq!(m.get(&a).as_deref(), Some("pw"));
+    assert_eq!(m.get(&a).as_deref().map(String::as_str), Some("pw"));
     m.delete(&a);
     assert_eq!(m.get(&a), None);
 }
@@ -847,7 +847,7 @@ fn an_oidc_account_signs_in_through_the_pool_and_keeps_its_refresh() {
         }
     }
     assert!(signed_in, "no SignedIn among {notices:?}");
-    assert_eq!(creds.get(&acc).as_deref(), Some(f.refresh_token().as_str()), "the refresh token is in the keychain");
+    assert_eq!(creds.get(&acc).as_deref().map(String::as_str), Some(f.refresh_token().as_str()), "the refresh token is in the keychain");
     assert!(notices.is_empty(), "a lasting sign-in says nothing: {notices:?}");
 }
 
@@ -906,7 +906,7 @@ fn forget_sign_in_deletes_the_kept_token_only() {
         let _ = p.wait(Duration::from_millis(100));
     }
     assert!(creds.get(&acc).is_none(), "the kept sign-in is gone");
-    assert_eq!(creds.get_smtp(&acc).as_deref(), Some("an-smtp-password"), "the outgoing server's own password stays");
+    assert_eq!(creds.get_smtp(&acc).as_deref().map(String::as_str), Some("an-smtp-password"), "the outgoing server's own password stays");
 }
 
 /// `account.check` on an OIDC account signs in through the provider and then probes EWS with

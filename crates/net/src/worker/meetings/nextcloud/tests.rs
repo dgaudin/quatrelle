@@ -75,7 +75,7 @@ fn signing_in_keeps_the_app_password_and_says_who() {
         other => panic!("{other:?}"),
     }
     shows_no_secret(&events);
-    assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref(), Some(APP_PASSWORD));
+    assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref().map(String::as_str), Some(APP_PASSWORD));
     assert_eq!(server.routes(), ["POST /index.php/login/v2", "POST /login/v2/poll", "POST /login/v2/poll", "POST /login/v2/poll"]);
 }
 
@@ -131,7 +131,7 @@ fn a_sign_in_elsewhere_keeps_nothing() {
         "{events:?}"
     );
     shows_no_secret(&events);
-    assert!(creds.0.lock().unwrap().is_empty());
+    assert!(creds.is_empty());
 }
 
 /// The password typed is exchanged for an app password, and only that is kept; it shows in
@@ -147,7 +147,7 @@ fn the_typed_password_is_never_kept() {
     let events = answers(&pool, 1);
     assert!(matches!(&events[..], [Event::NextcloudSignedIn { user: Some(user), error: None, .. }] if user == LOGIN), "{events:?}");
     shows_no_secret(&events);
-    let kept = creds.0.lock().unwrap().clone();
+    let kept = creds.entries();
     assert_eq!(kept, HashMap::from([(format!("a1|nextcloud {}", server.base), APP_PASSWORD.to_string())]));
     assert_eq!(server.routes(), ["GET /ocs/v2.php/core/getapppassword"]);
 }
@@ -295,14 +295,14 @@ fn without_a_thread_every_job_is_answered() {
 struct Refusing;
 
 impl Credentials for Refusing {
-    fn get(&self, _: &AccountConfig) -> Option<String> {
+    fn get(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
         Err("locked".into())
     }
     fn delete(&self, _: &AccountConfig) {}
-    fn get_smtp(&self, _: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set_smtp(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
@@ -323,7 +323,7 @@ fn a_403_from_a_proxy_keeps_nothing() {
     let events = answers(&pool, 1);
     assert!(matches!(&events[..], [Event::NextcloudSignedIn { user: None, error: Some(_), .. }]), "{events:?}");
     shows_no_secret(&events);
-    assert!(creds.0.lock().unwrap().is_empty(), "kept: the typed password");
+    assert!(creds.is_empty(), "kept: the typed password");
 }
 
 /// The connection cut a few times while the browser is open (Wi-Fi, a proxy restarting): the
@@ -355,7 +355,7 @@ fn a_cancel_crossing_the_answer_keeps_nothing() {
     let creds = MemoryCredentials::default();
     let answer = by_browser(&account(&server), &creds, &Nextcloud::on(&server.base), &mut |_| {}, QUICK, &stop);
     assert!(answer.is_none());
-    assert!(creds.0.lock().unwrap().is_empty());
+    assert!(creds.is_empty());
     assert!(server.data.lock().unwrap().revoked, "{:?}", server.routes());
 }
 
@@ -376,7 +376,7 @@ fn an_app_password_replaced_or_not_kept_is_revoked() {
             by_browser(&account, &creds, &nextcloud, &mut |_| {}, QUICK, &AtomicBool::new(false)).unwrap()
         };
         assert_eq!(answer.as_deref(), Ok(LOGIN));
-        assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref(), Some(APP_PASSWORD));
+        assert_eq!(creds.get_secret(&account, &secret_name(&account)).as_deref().map(String::as_str), Some(APP_PASSWORD));
         assert_eq!(server.routes().last().map(String::as_str), Some("DELETE /ocs/v2.php/core/apppassword"), "typed: {typed}");
         assert!(!server.data.lock().unwrap().revoked, "the new one revoked");
     }

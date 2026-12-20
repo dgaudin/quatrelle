@@ -57,14 +57,14 @@ fn holds_secret(hay: &[u8], secret: &[u8], public: &[u8]) -> bool {
 struct NoKeychain;
 
 impl Credentials for NoKeychain {
-    fn get(&self, _: &AccountConfig) -> Option<String> {
+    fn get(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
         Err("locked".into())
     }
     fn delete(&self, _: &AccountConfig) {}
-    fn get_smtp(&self, _: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set_smtp(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
@@ -84,7 +84,7 @@ struct Refusing {
 }
 
 impl Credentials for Refusing {
-    fn get(&self, a: &AccountConfig) -> Option<String> {
+    fn get(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get(a)
     }
     fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -93,7 +93,7 @@ impl Credentials for Refusing {
     fn delete(&self, a: &AccountConfig) {
         self.held.delete(a)
     }
-    fn get_smtp(&self, a: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get_smtp(a)
     }
     fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -102,7 +102,7 @@ impl Credentials for Refusing {
     fn delete_smtp(&self, a: &AccountConfig) {
         self.held.delete_smtp(a)
     }
-    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get_secret(a, what)
     }
     fn set_secret(&self, a: &AccountConfig, what: &str, secret: &str) -> std::result::Result<(), String> {
@@ -431,7 +431,7 @@ pub(crate) struct Panicking {
 }
 
 impl Credentials for Panicking {
-    fn get(&self, a: &AccountConfig) -> Option<String> {
+    fn get(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get(a)
     }
     fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -440,7 +440,7 @@ impl Credentials for Panicking {
     fn delete(&self, a: &AccountConfig) {
         self.held.delete(a)
     }
-    fn get_smtp(&self, a: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get_smtp(a)
     }
     fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -449,7 +449,7 @@ impl Credentials for Panicking {
     fn delete_smtp(&self, a: &AccountConfig) {
         self.held.delete_smtp(a)
     }
-    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<quatrelle_model::job::Zeroizing<String>> {
         assert!(a.id != "broken", "the keychain broke");
         self.held.get_secret(a, what)
     }

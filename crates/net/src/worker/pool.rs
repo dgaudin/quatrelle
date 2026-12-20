@@ -6,6 +6,7 @@
 use super::*;
 
 mod checking;
+pub(super) mod credentials;
 mod data_file;
 mod handing_over;
 mod importing;
@@ -669,7 +670,7 @@ impl Pool {
         let auth = match held {
             Some(auth) => auth,
             None => {
-                let Some(pw) = password.map(Secret::into_string).or_else(|| self.creds.get(&account)) else {
+                let Some(pw) = password.map(Secret::into_string).or_else(|| self.creds.get(&account).map(|p| p.to_string())) else {
                     self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
                     return;
                 };

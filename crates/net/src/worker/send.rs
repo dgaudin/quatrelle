@@ -5,6 +5,7 @@
 //! and the second connection's other work (other people's calendars just ticked, read at once).
 
 use super::*;
+use quatrelle_model::job::Zeroizing;
 
 mod delayed;
 mod outbox;
@@ -376,7 +377,7 @@ impl Worker {
                 })?;
                 (u.to_string(), pw)
             }
-            None => (if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() }, self.secret()?),
+            None => (if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() }, Zeroizing::new(self.secret()?)),
         };
         smtp::send_with(&self.acc.smtp, &user, &secret, self.acc.oauth.is_some(), from, recipients, raw).map_err(|e| match e {
             // Say whether the sign-in covered sending: Microsoft lists what it granted.

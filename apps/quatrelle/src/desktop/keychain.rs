@@ -17,6 +17,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use quatrelle_engine::model::AccountConfig;
+use quatrelle_engine::model::job::Zeroizing;
 use quatrelle_net::worker::{Credentials, MemoryCredentials};
 
 use crate::secrets;
@@ -27,7 +28,7 @@ mod tests;
 
 /// Where secrets are kept: the system's keychain in the app, memory in the tests.
 pub(crate) trait Vault: Send + Sync {
-    fn load(&self, service: &str, user: &str) -> Option<String>;
+    fn load(&self, service: &str, user: &str) -> Option<Zeroizing<String>>;
     fn store(&self, service: &str, user: &str, secret: &str) -> Result<(), String>;
     fn remove(&self, service: &str, user: &str);
 }
@@ -36,7 +37,7 @@ pub(crate) trait Vault: Send + Sync {
 struct System;
 
 impl Vault for System {
-    fn load(&self, service: &str, user: &str) -> Option<String> {
+    fn load(&self, service: &str, user: &str) -> Option<Zeroizing<String>> {
         secrets::load(service, user)
     }
     fn store(&self, service: &str, user: &str, secret: &str) -> Result<(), String> {
@@ -108,7 +109,7 @@ impl Keychain {
 
     /// `entry`'s secret. `from_fork`: in the usual folder, one the fork kept is taken over: read
     /// from its service, put under this app's, and removed there only once it's here.
-    fn read(&self, entry: &str, from_fork: bool) -> Option<String> {
+    fn read(&self, entry: &str, from_fork: bool) -> Option<Zeroizing<String>> {
         if let Some(s) = self.vault.load(SERVICE, &self.name(entry)) {
             return Some(s);
         }
@@ -134,7 +135,7 @@ impl Keychain {
 // Kept whatever their length (`secrets.rs`): a Microsoft 365 sign-in is longer than one Windows
 // Credential Manager entry holds (issue #5).
 impl Credentials for Keychain {
-    fn get(&self, account: &AccountConfig) -> Option<String> {
+    fn get(&self, account: &AccountConfig) -> Option<Zeroizing<String>> {
         self.read(&entry(account), true)
     }
     fn set(&self, account: &AccountConfig, password: &str) -> Result<(), String> {
@@ -143,7 +144,7 @@ impl Credentials for Keychain {
     fn delete(&self, account: &AccountConfig) {
         self.forget(&entry(account));
     }
-    fn get_smtp(&self, account: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, account: &AccountConfig) -> Option<Zeroizing<String>> {
         self.read(&smtp_entry(account), true)
     }
     fn set_smtp(&self, account: &AccountConfig, password: &str) -> Result<(), String> {
@@ -153,7 +154,7 @@ impl Credentials for Keychain {
         self.forget(&smtp_entry(account));
     }
     // Another secret of the account's (`smime`: its S/MIME certificate's private key).
-    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<Zeroizing<String>> {
         self.read(&secret_entry(account, what), false)
     }
     fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> Result<(), String> {
@@ -216,7 +217,7 @@ mod windows_tests {
         let back = k.get(&a);
         k.delete(&a);
         assert_eq!(kept, Ok(()));
-        assert_eq!(back.as_deref(), Some(token.as_str()));
+        assert_eq!(back.as_deref().map(String::as_str), Some(token.as_str()));
         assert_eq!(k.get(&a), None, "removed with the account");
     }
 
@@ -240,17 +241,17 @@ mod windows_tests {
             let _turn = one_at_a_time();
             keyring::Entry::new(SERVICE, &user).unwrap().set_password("old pässword").unwrap()
         };
-        assert_eq!(secrets::load(SERVICE, &user).as_deref(), Some("old pässword"));
+        assert_eq!(secrets::load(SERVICE, &user).as_deref().map(String::as_str), Some("old pässword"));
         let long = "t".repeat(7000);
         secrets::store(SERVICE, &user, &long).unwrap();
-        assert_eq!(secrets::load(SERVICE, &user).as_deref(), Some(long.as_str()));
+        assert_eq!(secrets::load(SERVICE, &user).as_deref().map(String::as_str), Some(long.as_str()));
         assert_eq!(parts_left(), 2, "7000 bytes in three entries");
         secrets::store(SERVICE, &user, "short").unwrap();
-        assert_eq!(secrets::load(SERVICE, &user).as_deref(), Some("short"));
+        assert_eq!(secrets::load(SERVICE, &user).as_deref().map(String::as_str), Some("short"));
         assert_eq!(parts_left(), 0, "the longer one's parts went");
         let huge: String = "密码🔑-".repeat(3000);
         secrets::store(SERVICE, &user, &huge).unwrap();
-        assert_eq!(secrets::load(SERVICE, &user).as_deref(), Some(huge.as_str()));
+        assert_eq!(secrets::load(SERVICE, &user).as_deref().map(String::as_str), Some(huge.as_str()));
         secrets::remove(SERVICE, &user);
         assert_eq!(secrets::load(SERVICE, &user), None);
         assert_eq!(parts_left(), 0, "every part removed");

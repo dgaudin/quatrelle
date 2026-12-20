@@ -12,6 +12,8 @@
 //! it with `|part<n>`. Passwords kept by earlier versions (UTF-16, no header) still read. macOS's
 //! Keychain and the Secret Service take long secrets as they are, and keep them as before.
 
+use quatrelle_engine::model::job::Zeroizing;
+
 /// What starts the first part of a secret kept in parts.
 #[cfg(any(windows, test))]
 const MARK: &str = "MCK1:";
@@ -24,22 +26,27 @@ const PART: usize = 2400;
 #[cfg(any(windows, test))]
 pub const MAX_PARTS: usize = 32;
 
-/// A secret as the parts it's kept in: the first with the header.
+/// A secret as the parts it's kept in: the first with the header. Each part wipes itself.
 #[cfg(any(windows, test))]
-pub fn split(secret: &str) -> Result<Vec<Vec<u8>>, String> {
+pub fn split(secret: &str) -> Result<Vec<Zeroizing<Vec<u8>>>, String> {
     let bytes = secret.as_bytes();
     let n = bytes.len().div_ceil(PART).max(1);
     if n > MAX_PARTS {
         return Err(format!("it's longer than the keychain can keep ({} bytes)", bytes.len()));
     }
-    let mut parts: Vec<Vec<u8>> = bytes.chunks(PART).map(<[u8]>::to_vec).collect();
-    if parts.is_empty() {
-        parts.push(Vec::new());
+    let head = format!("{MARK}{n}:");
+    let mut parts: Vec<Zeroizing<Vec<u8>>> = Vec::with_capacity(n);
+    for (i, chunk) in bytes.chunks(PART).enumerate() {
+        // Each part's room is known: nothing grows, so no half-wiped copy is left behind.
+        let mut part = Zeroizing::new(Vec::with_capacity(chunk.len() + if i == 0 { head.len() } else { 0 }));
+        if i == 0 {
+            part.extend_from_slice(head.as_bytes());
+        }
+        part.extend_from_slice(chunk);
+        parts.push(part);
     }
-    if let Some(first) = parts.first_mut() {
-        let mut head = format!("{MARK}{n}:").into_bytes();
-        head.append(first);
-        *first = head;
+    if parts.is_empty() {
+        parts.push(Zeroizing::new(head.into_bytes()));
     }
     Ok(parts)
 }
@@ -56,27 +63,32 @@ pub fn header(first: &[u8]) -> Option<(usize, &[u8])> {
 
 /// A secret from its parts (the first with its header), when they're all there and whole.
 #[cfg(any(windows, test))]
-pub fn join(first: &[u8], rest: &[Vec<u8>]) -> Option<String> {
+pub fn join(first: &[u8], rest: &[Zeroizing<Vec<u8>>]) -> Option<Zeroizing<String>> {
     let (n, mine) = header(first)?;
     if rest.len() + 1 != n {
         return None;
     }
-    let mut all = mine.to_vec();
+    // The room is worked out first, so the secret is never moved to a bigger buffer.
+    let room = rest.iter().fold(mine.len(), |t, p| t.saturating_add(p.len()));
+    let mut all = Zeroizing::new(Vec::with_capacity(room));
+    all.extend_from_slice(mine);
     for p in rest {
         all.extend_from_slice(p);
     }
-    String::from_utf8(all).ok()
+    std::str::from_utf8(&all).ok()?;
+    // Checked above, so this takes the buffer over as it is.
+    String::from_utf8(std::mem::take(&mut *all)).ok().map(Zeroizing::new)
 }
 
 /// A password kept by an earlier version: UTF-16, as the keyring crate wrote it on Windows.
 #[cfg(any(windows, test))]
-pub fn legacy(bytes: &[u8]) -> Option<String> {
+pub fn legacy(bytes: &[u8]) -> Option<Zeroizing<String>> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if !odd.is_empty() {
         return None;
     }
-    let units: Vec<u16> = pairs.iter().map(|p| u16::from_le_bytes(*p)).collect();
-    String::from_utf16(&units).ok()
+    let units: Zeroizing<Vec<u16>> = Zeroizing::new(pairs.iter().map(|p| u16::from_le_bytes(*p)).collect());
+    String::from_utf16(&units).ok().map(Zeroizing::new)
 }
 
 /// The entry of part `n` (2 and on) of the secret kept under `user`.
@@ -139,25 +151,25 @@ pub fn store(service: &str, user: &str, secret: &str) -> Result<(), String> {
 /// The secret kept under `user`. One the keychain wouldn't give (not one that isn't there) is
 /// logged: a portable copy that remembered a password and asked for it again said nothing of
 /// why (issue #260).
-pub fn load(service: &str, user: &str) -> Option<String> {
+pub fn load(service: &str, user: &str) -> Option<Zeroizing<String>> {
     let _turn = one_at_a_time();
     #[cfg(windows)]
     {
         let first = read(service, user)?;
         let Some((n, _)) = header(&first) else { return legacy(&first) };
-        let rest: Option<Vec<Vec<u8>>> = (2..=n).map(|i| read(service, &part_name(user, i))).collect();
+        let rest: Option<Vec<Zeroizing<Vec<u8>>>> = (2..=n).map(|i| read(service, &part_name(user, i))).collect();
         join(&first, &rest?)
     }
     #[cfg(not(windows))]
     {
-        logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_password()))
+        logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_password())).map(Zeroizing::new)
     }
 }
 
 /// One entry's bytes.
 #[cfg(windows)]
-fn read(service: &str, user: &str) -> Option<Vec<u8>> {
-    logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_secret()))
+fn read(service: &str, user: &str) -> Option<Zeroizing<Vec<u8>>> {
+    logged(service, keyring::Entry::new(service, user).and_then(|e| e.get_secret())).map(Zeroizing::new)
 }
 
 /// What the keychain gave, its refusal logged (by the service alone: the entry names the
@@ -207,18 +219,32 @@ mod tests {
             let parts = split(&s).unwrap();
             assert!(parts.iter().all(|p| p.len() <= 2560), "{len}: a part over Windows' 2560 bytes");
             let (first, rest) = parts.split_first().unwrap();
-            assert_eq!(join(first, rest).as_deref(), Some(s.as_str()), "{len}");
+            assert_eq!(join(first, rest).as_deref().map(String::as_str), Some(s.as_str()), "{len}");
         }
         assert!(split(&"x".repeat(MAX_PARTS * PART + 1)).is_err());
         // Other characters split mid-character still join (bytes, not characters).
         let s = "pässwörd—密码🔑".repeat(400);
         let parts = split(&s).unwrap();
         let (first, rest) = parts.split_first().unwrap();
-        assert_eq!(join(first, rest).as_deref(), Some(s.as_str()));
+        assert_eq!(join(first, rest).as_deref().map(String::as_str), Some(s.as_str()));
         // A part missing, or one too many: not whole, so not used.
         let parts = split(&"y".repeat(3 * PART)).unwrap();
         assert_eq!(join(&parts[0], &parts[1..2]), None);
-        assert_eq!(join(&parts[0], &[parts[1].clone(), parts[2].clone(), vec![b'z']]), None);
+        assert_eq!(join(&parts[0], &[parts[1].clone(), parts[2].clone(), Zeroizing::new(vec![b'z'])]), None);
+    }
+
+    /// A secret of 3 x 2400 characters goes through the parts and comes back whole (the parts and
+    /// the joining, as the keychain's Windows side uses them, with no keychain behind).
+    #[test]
+    fn vault_parts_join_back() {
+        let secret: String = (0..3 * PART).map(|i| char::from(b'a' + (i * 7 % 26) as u8)).collect();
+        let parts = split(&secret).unwrap();
+        assert_eq!(parts.len(), 3);
+        assert!(parts.iter().all(|p| p.capacity() >= p.len()));
+        let (first, rest) = parts.split_first().unwrap();
+        let back = join(first, rest).unwrap();
+        assert_eq!(back.as_str(), secret);
+        assert_eq!(back.capacity(), secret.len(), "no room left over: it was never moved");
     }
 
     /// One kept by an earlier version (UTF-16, no header) still reads; a header can't be taken for
@@ -227,7 +253,7 @@ mod tests {
     fn earlier_passwords_still_read() {
         let old: Vec<u8> = "hunter2 é".encode_utf16().flat_map(u16::to_le_bytes).collect();
         assert_eq!(header(&old), None);
-        assert_eq!(legacy(&old).as_deref(), Some("hunter2 é"));
+        assert_eq!(legacy(&old).as_deref().map(String::as_str), Some("hunter2 é"));
         assert_eq!(legacy(&[0x41]), None, "odd length");
         for bad in [&b"MCK1:"[..], b"MCK1:x:abc", b"MCK1:0:abc", b"MCK1:99:abc", b"MCK1:3"] {
             assert_eq!(header(bad), None, "{bad:?}");

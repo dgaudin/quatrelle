@@ -201,13 +201,17 @@ fn an_expired_token_is_refreshed_once_and_the_request_tried_again() {
     refuse(&server, 401, json!({"message": "The request requires a valid access token."}));
     assert_eq!(w.create(SITE, &fields(), true).unwrap().id, "m1");
     assert_eq!(calls(&server), ["POST /v1/meetings", "POST /v1/access_token", "POST /v1/meetings"]);
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some("r1"), "the same refresh token is kept");
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some("r1"), "the same refresh token is kept");
 
     let (mut w, server, creds) = signed_in(Data { rotate: true, ..Default::default() });
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some("rotated-1"));
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some("rotated-1"));
     refuse(&server, 401, json!({}));
     w.create(SITE, &fields(), true).unwrap();
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some("rotated-2"), "the keychain holds the new refresh token");
+    assert_eq!(
+        creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str),
+        Some("rotated-2"),
+        "the keychain holds the new refresh token"
+    );
 }
 
 /// A keychain that reads, and refuses to keep anything new while `locked`.
@@ -223,21 +227,21 @@ impl Locked {
 }
 
 impl Credentials for Locked {
-    fn get(&self, _: &AccountConfig) -> Option<String> {
+    fn get(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set(&self, _: &AccountConfig, _: &str) -> Result<(), String> {
         Err("locked".into())
     }
     fn delete(&self, _: &AccountConfig) {}
-    fn get_smtp(&self, _: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set_smtp(&self, _: &AccountConfig, _: &str) -> Result<(), String> {
         Err("locked".into())
     }
     fn delete_smtp(&self, _: &AccountConfig) {}
-    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.held.get_secret(account, what)
     }
     fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> Result<(), String> {
@@ -259,7 +263,7 @@ fn a_new_refresh_token_the_keychain_refuses_loses_nothing() {
     w.create(SITE, &fields(), true).unwrap();
     w.create(SITE, &fields(), true).unwrap();
     assert_eq!(refreshes(), 1, "the token in hand goes on working");
-    assert_eq!(held().as_deref(), Some("r1"));
+    assert_eq!(held().as_deref().map(String::as_str), Some("r1"));
 
     run_out(&mut w);
     w.create(SITE, &fields(), true).unwrap();
@@ -268,12 +272,12 @@ fn a_new_refresh_token_the_keychain_refuses_loses_nothing() {
     refuse(&server, 401, json!({}));
     w.create(SITE, &fields(), true).unwrap();
     assert_eq!(refreshes(), 3, "a 401: the same");
-    assert_eq!(held().as_deref(), Some("r1"), "still refused");
+    assert_eq!(held().as_deref().map(String::as_str), Some("r1"), "still refused");
 
     creds.locked.store(false, Ordering::Relaxed);
     run_out(&mut w);
     w.create(SITE, &fields(), true).unwrap();
-    assert_eq!(held().as_deref(), Some("rotated-4"), "the write is tried again at the next refresh");
+    assert_eq!(held().as_deref().map(String::as_str), Some("rotated-4"), "the write is tried again at the next refresh");
     assert_eq!(w.unsaved, None);
 }
 
@@ -290,7 +294,7 @@ fn a_refused_token_is_saved_though_no_newer_one_comes() {
     creds.locked.store(false, Ordering::Relaxed);
     run_out(&mut w);
     w.create(SITE, &fields(), true).unwrap();
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some("rotated-1"));
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some("rotated-1"));
     assert_eq!(w.unsaved, None);
 }
 

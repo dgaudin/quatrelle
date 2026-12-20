@@ -32,7 +32,7 @@ fn sign_in_keeps_the_refresh_token_in_the_keychain_only() {
         })
     );
     assert!(!said(&seen, &Status::NoKeychain));
-    assert_eq!(r.kept().as_deref(), Some(REFRESH), "the keychain holds teams/refresh");
+    assert_eq!(r.kept().as_deref().map(String::as_str), Some(REFRESH), "the keychain holds teams/refresh");
     assert_eq!((r.desk.authorized.load(Ordering::SeqCst), r.desk.renewed.load(Ordering::SeqCst)), (1, 0));
     // The copy is begun, and no file of the store holds a token.
     let files = r.store.snapshot(|_| true);
@@ -201,14 +201,14 @@ fn a_scope_is_granted_under_either_of_its_names() {
 pub(super) struct NoKeychain;
 
 impl Credentials for NoKeychain {
-    fn get(&self, _: &AccountConfig) -> Option<String> {
+    fn get(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
         Err("no keychain".into())
     }
     fn delete(&self, _: &AccountConfig) {}
-    fn get_smtp(&self, _: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, _: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         None
     }
     fn set_smtp(&self, _: &AccountConfig, _: &str) -> std::result::Result<(), String> {
@@ -350,7 +350,7 @@ fn credentials_that_keep_nothing_say_so() {
     assert!(!said(&seen, &Status::SignInAgain) && !failed(&seen), "{seen:?}");
     // Taken for the run all the same: switched off and on, it goes on without a new sign-in, and
     // still says it won't be remembered.
-    assert_eq!(r.kept().as_deref(), Some(REFRESH));
+    assert_eq!(r.kept().as_deref().map(String::as_str), Some(REFRESH));
     r.handle.submit(Job::Stop);
     r.handle.submit(Job::Start { settings: settings(ME) });
     let pages = r.hits("chats");

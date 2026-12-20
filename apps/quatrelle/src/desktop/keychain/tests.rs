@@ -49,9 +49,9 @@ impl Shared {
 }
 
 impl Vault for Shared {
-    fn load(&self, service: &str, user: &str) -> Option<String> {
+    fn load(&self, service: &str, user: &str) -> Option<Zeroizing<String>> {
         self.ask(service, user);
-        self.0.get(service, user)
+        self.0.get(service, user).map(Zeroizing::new)
     }
     fn store(&self, service: &str, user: &str, secret: &str) -> Result<(), String> {
         self.ask(service, user);
@@ -117,10 +117,10 @@ fn the_usual_folder_keeps_the_names_it_always_had() {
     held.put(SERVICE, "a1|smime", "old key");
     held.put(SERVICE, "teams|refresh", "old sign-in");
     let k = open(&folder, true, &held);
-    assert_eq!(k.get(&a).as_deref(), Some("old password"));
-    assert_eq!(k.get_smtp(&a).as_deref(), Some("old smtp"));
-    assert_eq!(k.get_secret(&a, "smime").as_deref(), Some("old key"));
-    assert_eq!(k.get_secret(&teams, "refresh").as_deref(), Some("old sign-in"));
+    assert_eq!(k.get(&a).as_deref().map(String::as_str), Some("old password"));
+    assert_eq!(k.get_smtp(&a).as_deref().map(String::as_str), Some("old smtp"));
+    assert_eq!(k.get_secret(&a, "smime").as_deref().map(String::as_str), Some("old key"));
+    assert_eq!(k.get_secret(&teams, "refresh").as_deref().map(String::as_str), Some("old sign-in"));
     k.set(&a, "new password").unwrap();
     k.set_smtp(&a, "new smtp").unwrap();
     k.set_secret(&teams, "refresh", "renewed sign-in").unwrap();
@@ -129,7 +129,7 @@ fn the_usual_folder_keeps_the_names_it_always_had() {
     assert_eq!(held.get(SERVICE, "teams|refresh").as_deref(), Some("renewed sign-in"), "where an older version reads it");
     // What an older version renews meanwhile is what this one reads next.
     held.put(SERVICE, "teams|refresh", "renewed by the older");
-    assert_eq!(k.get_secret(&teams, "refresh").as_deref(), Some("renewed by the older"));
+    assert_eq!(k.get_secret(&teams, "refresh").as_deref().map(String::as_str), Some("renewed by the older"));
     assert_eq!(held.all().len(), 4, "nothing kept under other names: {:?}", held.all());
     assert!(!folder.path().join(FILE).exists(), "no names file in the usual folder");
     k.delete(&a);
@@ -140,7 +140,7 @@ fn the_usual_folder_keeps_the_names_it_always_had() {
     // A names file found there (`--data` given the usual folder's place) changes nothing.
     open(&folder, false, &held).set_smtp(&a, "under a drawn name").unwrap();
     held.put(SERVICE, "a1|smtp", "usual smtp");
-    assert_eq!(open(&folder, true, &held).get_smtp(&a).as_deref(), Some("usual smtp"));
+    assert_eq!(open(&folder, true, &held).get_smtp(&a).as_deref().map(String::as_str), Some("usual smtp"));
 }
 
 /// The usual folder takes the fork's password and SMTP password over, as before: read from the
@@ -157,11 +157,11 @@ fn the_usual_folder_takes_the_forks_passwords_over() {
     let k = open(&folder, true, &held);
     // Read, but kept where it is while it can't be copied.
     held.refuse.store(true, Ordering::Relaxed);
-    assert_eq!(k.get(&a).as_deref(), Some("fork's password"));
+    assert_eq!(k.get(&a).as_deref().map(String::as_str), Some("fork's password"));
     assert!(held.has(OLD_SERVICE, &password), "not removed before it's copied");
     held.refuse.store(false, Ordering::Relaxed);
-    assert_eq!(k.get(&a).as_deref(), Some("fork's password"));
-    assert_eq!(k.get_smtp(&a).as_deref(), Some("fork's smtp"));
+    assert_eq!(k.get(&a).as_deref().map(String::as_str), Some("fork's password"));
+    assert_eq!(k.get_smtp(&a).as_deref().map(String::as_str), Some("fork's smtp"));
     assert_eq!(held.get(SERVICE, &password).as_deref(), Some("fork's password"), "copied under the old name");
     assert_eq!(held.get(SERVICE, "a1|smtp").as_deref(), Some("fork's smtp"));
     assert!(!held.has(OLD_SERVICE, &password) && !held.has(OLD_SERVICE, "a1|smtp"), "removed once copied");
@@ -197,7 +197,7 @@ fn a_data_folder_never_touches_the_usual_folders_entries() {
     k.set(&a, "data password").unwrap();
     k.set_smtp(&a, "data smtp").unwrap();
     k.set_secret(&a, "smime", "data key").unwrap();
-    assert_eq!(k.get_smtp(&a).as_deref(), Some("data smtp"));
+    assert_eq!(k.get_smtp(&a).as_deref().map(String::as_str), Some("data smtp"));
     k.delete(&a);
     k.delete_smtp(&a);
     k.delete_secret(&a, "smime");
@@ -208,7 +208,7 @@ fn a_data_folder_never_touches_the_usual_folders_entries() {
     let theirs: Vec<&(String, String)> = asked[from..].iter().filter(|(s, u)| s != SERVICE || !u.starts_with(&*own)).collect();
     assert!(theirs.is_empty(), "other names asked: {theirs:?}");
     assert_eq!(held.all(), before, "the usual folder's are all there, unchanged");
-    assert_eq!(mine.get_smtp(&a).as_deref(), Some("usual smtp"), "not replaced by the other folder's");
+    assert_eq!(mine.get_smtp(&a).as_deref().map(String::as_str), Some("usual smtp"), "not replaced by the other folder's");
 }
 
 /// Removing the account `a1` in a `--data` folder (as `Job::Remove` does) leaves the usual
@@ -230,7 +230,8 @@ fn removing_a1_in_one_folder_leaves_the_others() {
         k.delete_smtp(&a);
         k.delete_secret(&a, "smime");
     };
-    let kept = |k: &Keychain| (k.get(&a), k.get_smtp(&a), k.get_secret(&a, "smime"));
+    let kept =
+        |k: &Keychain| (k.get(&a).map(|s| s.to_string()), k.get_smtp(&a).map(|s| s.to_string()), k.get_secret(&a, "smime").map(|s| s.to_string()));
     let some = |who: &str| (Some(format!("{who} password")), Some(format!("{who} smtp")), Some(format!("{who} key")));
     keep(&usual, "usual");
     keep(&data, "data");
@@ -257,9 +258,9 @@ fn a_copied_folder_takes_names_of_its_own() {
     let copied = open(&copy, false, &held);
     assert_eq!(copied.get_smtp(&a), None, "the original's secrets aren't read");
     copied.set_smtp(&a, "copy").unwrap();
-    assert_eq!(open(&copy, false, &held).get_smtp(&a).as_deref(), Some("copy"), "the copy keeps its new names");
+    assert_eq!(open(&copy, false, &held).get_smtp(&a).as_deref().map(String::as_str), Some("copy"), "the copy keeps its new names");
     copied.delete_smtp(&a);
-    assert_eq!(open(&from, false, &held).get_smtp(&a).as_deref(), Some("original"));
+    assert_eq!(open(&from, false, &held).get_smtp(&a).as_deref().map(String::as_str), Some("original"));
 }
 
 /// A damaged names file is set aside, never fatal: the folder takes new names. One written by an

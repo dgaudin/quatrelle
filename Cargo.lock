@@ -6273,6 +6273,7 @@ dependencies = [
  "quatrelle-mime",
  "quatrelle-model",
  "quatrelle-pgp",
+ "quatrelle-shield",
  "quatrelle-smime",
  "quatrelle-store",
  "quick-xml 0.42.0",

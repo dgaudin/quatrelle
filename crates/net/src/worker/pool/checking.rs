@@ -8,7 +8,6 @@
 //! said with where the fix is ([`CheckedAt`]), so the window can say it by the field it's
 //! about, while it's still open.
 
-use quatrelle_model::job::Zeroizing;
 use quatrelle_model::{Checked, CheckedAt};
 
 use super::*;
@@ -79,10 +78,8 @@ impl Pool {
         }
         // Only an account that's kept has passwords in the keychain.
         let kept = !account.id.is_empty();
-        let password =
-            Zeroizing::new(password.map(Secret::into_string).or_else(|| kept.then(|| self.creds.get(&account)).flatten()).unwrap_or_default());
-        let smtp_password =
-            smtp_password.map(Secret::into_string).or_else(|| kept.then(|| self.creds.get_smtp(&account)).flatten()).map(Zeroizing::new);
+        let password = password.map(|p| p.0).or_else(|| kept.then(|| self.creds.get(&account)).flatten()).unwrap_or_default();
+        let smtp_password = smtp_password.map(|p| p.0).or_else(|| kept.then(|| self.creds.get_smtp(&account)).flatten());
         let sink = self.sink.clone();
         let spawned = std::thread::Builder::new().name("account-check".into()).spawn(move || {
             let (incoming, outgoing) = settings(&account, &password, smtp_password.as_ref().map(|p| p.as_str()), CAP);

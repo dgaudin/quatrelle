@@ -122,8 +122,10 @@ fn the_newest_refresh_token_is_kept() {
     let first_refresh = s.tokens.refresh.clone().unwrap();
     pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from(first_refresh)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    eventually("the keychain holds the newest refresh token", || creds.get(&acc).as_deref() == Some(oidc.refresh_token().as_str()));
-    assert_ne!(creds.get(&acc).as_deref(), Some(s.tokens.refresh.as_deref().unwrap()));
+    eventually("the keychain holds the newest refresh token", || {
+        creds.get(&acc).as_deref().map(String::as_str) == Some(oidc.refresh_token().as_str())
+    });
+    assert_ne!(creds.get(&acc).as_deref().map(String::as_str), Some(s.tokens.refresh.as_deref().unwrap()));
     drop(pool);
 }
 

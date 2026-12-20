@@ -170,7 +170,7 @@ impl Webex {
     /// fresh one.
     fn token(&mut self) -> Result<String, WebexError> {
         let keyring = keyring();
-        let kept = self.creds.get_secret(&keyring, REFRESH_KEY);
+        let kept = self.creds.get_secret(&keyring, REFRESH_KEY).map(|k| k.to_string());
         // A token the keychain refused stands in for the value it replaces and no other: if
         // that has gone, the person signed out or in again, and that wins.
         self.unsaved.take_if(|(_, replaces)| kept.as_ref() != Some(&*replaces));

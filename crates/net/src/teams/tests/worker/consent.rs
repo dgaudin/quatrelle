@@ -200,7 +200,7 @@ fn a_wide_renewal_refused_falls_back_and_goes_on() {
     assert!(!said(&said_so, &Status::SignInAgain) && !failed(&said_so), "{said_so:?}");
     assert!(!w.settings.meetings && w.polling());
     assert!(hits(&server, "chats") > lists, "the list is read after");
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some(REFRESH), "the sign-in kept");
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some(REFRESH), "the sign-in kept");
     // From then on, the chats' permissions alone: the wide renewal isn't tried again.
     run_out(&mut w);
     w.turn(later + Duration::from_secs(60));
@@ -244,7 +244,7 @@ fn a_consent_page_refused_goes_on_with_the_sign_in_kept() {
     r.sign_in("organizations");
     r.wait("the first list", |e| said(e, &Status::UpToDate));
     let (kept, lists) = (r.kept(), r.hits("chats"));
-    assert_eq!(kept.as_deref(), Some(REFRESH));
+    assert_eq!(kept.as_deref().map(String::as_str), Some(REFRESH));
     *r.desk.authorize_fails.lock().unwrap() = Some("Microsoft Teams: AADSTS65004: User declined to consent to access the app.".into());
     let before = teams_of(&r.seen).len();
     r.handle.submit(signing_in(true));
@@ -348,7 +348,7 @@ fn a_consent_page_refused_with_credentials_in_memory_goes_on_with_the_newest_tok
     r.sign_in("organizations");
     r.wait("the first list", |e| failed(e) || said(e, &Status::SignInAgain) || listed(e));
     assert_eq!(*r.desk.presented.lock().unwrap(), [REFRESH]);
-    assert_eq!(r.kept().as_deref(), Some(REFRESH), "taken for the run, as the sign-in gave it");
+    assert_eq!(r.kept().as_deref().map(String::as_str), Some(REFRESH), "taken for the run, as the sign-in gave it");
     let lists = r.hits("chats");
     *r.desk.authorize_fails.lock().unwrap() = Some("Microsoft Teams: AADSTS65004: User declined to consent to access the app.".into());
     let before = teams_of(&r.seen).len();

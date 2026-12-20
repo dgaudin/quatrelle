@@ -562,7 +562,7 @@ impl Worker {
         // The list as the copy has it, at once, online or not.
         crate::teams::backfill::from_copy(self);
         // No sign-in kept (no keychain last time, or its entry gone): the copy is there to read.
-        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(Secret::from);
+        let in_keychain = self.creds.get_secret(&keyring(), REFRESH_KEY).filter(|r| !r.is_empty()).map(Secret);
         let from_memory = in_keychain.is_none();
         let kept = kept.filter(|r| !r.0.is_empty());
         // Credentials that keep nothing past this run hold the sign-in's token, never the newer

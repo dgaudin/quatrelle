@@ -138,7 +138,7 @@ struct Watched {
 }
 
 impl Credentials for Watched {
-    fn get(&self, a: &AccountConfig) -> Option<String> {
+    fn get(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.inner.get(a)
     }
     fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -147,7 +147,7 @@ impl Credentials for Watched {
     fn delete(&self, a: &AccountConfig) {
         self.inner.delete(a)
     }
-    fn get_smtp(&self, a: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.inner.get_smtp(a)
     }
     fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -156,7 +156,7 @@ impl Credentials for Watched {
     fn delete_smtp(&self, a: &AccountConfig) {
         self.inner.delete_smtp(a)
     }
-    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.inner.get_secret(a, what)
     }
     fn set_secret(&self, a: &AccountConfig, what: &str, secret: &str) -> std::result::Result<(), String> {
@@ -310,7 +310,7 @@ fn offline_at_start_is_said_and_tried_again_without_haste() {
     }
     assert_eq!(desk.renewed.load(Ordering::SeqCst), 1);
     assert!(listed(&teams_of(&seen)), "{:?}", teams_of(&seen));
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some(REFRESH), "the sign-in is still kept");
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some(REFRESH), "the sign-in is still kept");
 }
 
 #[test]
@@ -498,7 +498,11 @@ fn a_sign_out_stalled_behind_a_request_never_undoes_the_sign_in_after_it() {
     let out = seen.iter().position(|e| *e == status(Status::SignedOut)).unwrap_or_else(|| panic!("never signed out: {seen:?}"));
     let again = seen.iter().rposition(|e| matches!(e, model::Event::Account { .. })).unwrap();
     assert!(out < again, "signed out, then signed in: {seen:?}");
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some(REFRESH), "the sign-in made after the sign-out is kept");
+    assert_eq!(
+        creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str),
+        Some(REFRESH),
+        "the sign-in made after the sign-out is kept"
+    );
     assert!(store.snapshot(|_| true).iter().any(|(path, _)| path.ends_with("identity.json")), "and so is its copy");
     assert_eq!(pool.teams_test.started, 1, "one worker");
 }
@@ -518,7 +522,7 @@ fn a_sign_out_during_an_answer_that_trickles_is_heard_by_its_deadline() {
         assert!(Instant::now() < until, "the list was never asked for: {:?}", teams_of(&r.seen));
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert_eq!(r.kept().as_deref(), Some(REFRESH));
+    assert_eq!(r.kept().as_deref().map(String::as_str), Some(REFRESH));
     let asked = Instant::now();
     r.handle.submit(Job::SignOut { delete_copy: false });
     let seen = r.wait("the sign-out", |e| said(e, &Status::SignedOut));
@@ -649,5 +653,5 @@ fn a_rotated_sign_in_is_kept_in_the_keychain() {
         w.turn(t0 + Duration::from_millis(100 * i));
     }
     assert_eq!(desk.renewed.load(Ordering::SeqCst), 1);
-    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref(), Some("rotated-0002"));
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some("rotated-0002"));
 }

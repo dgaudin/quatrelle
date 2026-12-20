@@ -147,7 +147,7 @@ pub(super) fn desk(tokens: Tokens) -> Arc<Desk> {
 pub(super) struct Kept(MemoryCredentials);
 
 impl Credentials for Kept {
-    fn get(&self, a: &AccountConfig) -> Option<String> {
+    fn get(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.0.get(a)
     }
     fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -156,7 +156,7 @@ impl Credentials for Kept {
     fn delete(&self, a: &AccountConfig) {
         self.0.delete(a)
     }
-    fn get_smtp(&self, a: &AccountConfig) -> Option<String> {
+    fn get_smtp(&self, a: &AccountConfig) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.0.get_smtp(a)
     }
     fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
@@ -165,7 +165,7 @@ impl Credentials for Kept {
     fn delete_smtp(&self, a: &AccountConfig) {
         self.0.delete_smtp(a)
     }
-    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<String> {
+    fn get_secret(&self, a: &AccountConfig, what: &str) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.0.get_secret(a, what)
     }
     fn set_secret(&self, a: &AccountConfig, what: &str, secret: &str) -> std::result::Result<(), String> {
@@ -227,7 +227,7 @@ impl Rig {
     }
 
     /// The refresh token the keychain holds.
-    fn kept(&self) -> Option<String> {
+    fn kept(&self) -> Option<quatrelle_model::job::Zeroizing<String>> {
         self.creds.get_secret(&keyring(), REFRESH_KEY)
     }
 

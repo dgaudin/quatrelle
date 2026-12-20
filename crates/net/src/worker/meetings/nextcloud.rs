@@ -198,7 +198,7 @@ fn secret_name(account: &AccountConfig) -> String {
 fn kept_sign_in(account: &AccountConfig, creds: &dyn Credentials) -> Option<(String, Secret)> {
     let login = account.nextcloud_user.as_deref().filter(|login| !login.is_empty())?;
     let password = creds.get_secret(account, &secret_name(account)).filter(|password| !password.is_empty())?;
-    Some((login.to_string(), Secret::from(password)))
+    Some((login.to_string(), Secret(password)))
 }
 
 fn no_server() -> NextcloudError {

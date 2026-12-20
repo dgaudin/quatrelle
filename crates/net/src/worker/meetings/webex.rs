@@ -236,7 +236,7 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY), None);
-        assert_eq!(creds.get_secret(&keyring(), SECRET_KEY).as_deref(), Some(SECRET), "the integration's secret stays");
+        assert_eq!(creds.get_secret(&keyring(), SECRET_KEY).as_deref().map(String::as_str), Some(SECRET), "the integration's secret stays");
     }
 
     /// A pool left on the production client, with all a sign-in needs, as a test that forgot the
@@ -264,7 +264,7 @@ mod tests {
         let creds = Arc::new(MemoryCredentials::default());
         let mut pool = Pool::new(crate::fake::tests_store("webex-secret"), creds.clone());
         pool.submit(Job::SetWebexSecret { secret: Secret::from(" s3cret ") });
-        assert_eq!(creds.get_secret(&keyring(), SECRET_KEY).as_deref(), Some("s3cret"));
+        assert_eq!(creds.get_secret(&keyring(), SECRET_KEY).as_deref().map(String::as_str), Some("s3cret"));
         pool.submit(Job::SetWebexSecret { secret: Secret::from("  ") });
         assert_eq!(creds.get_secret(&keyring(), SECRET_KEY), None);
     }

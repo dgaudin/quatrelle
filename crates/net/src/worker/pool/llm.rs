@@ -13,7 +13,7 @@ impl Pool {
                 let (sink, creds) = (self.sink.clone(), self.creds.clone());
                 let spawned = std::thread::Builder::new().name("language-model".into()).spawn(move || {
                     let key = creds.get_secret(&crate::llm::keyring(), crate::llm::KEY);
-                    let done = match crate::llm::ask(&url, &model, key.as_deref(), &messages) {
+                    let done = match crate::llm::ask(&url, &model, key.as_ref().map(|k| k.as_str()), &messages) {
                         Ok(text) => Event::LlmAnswered { id, text, error: None },
                         Err(e) => Event::LlmAnswered { id, text: String::new(), error: Some(e.to_string()) },
                     };
@@ -27,7 +27,7 @@ impl Pool {
                 let (sink, creds) = (self.sink.clone(), self.creds.clone());
                 let spawned = std::thread::Builder::new().name("language-models".into()).spawn(move || {
                     let key = creds.get_secret(&crate::llm::keyring(), crate::llm::KEY);
-                    let done = match crate::llm::models(&url, key.as_deref()) {
+                    let done = match crate::llm::models(&url, key.as_ref().map(|k| k.as_str())) {
                         Ok(models) => Event::LlmModels { url, models, error: None },
                         Err(e) => Event::LlmModels { url, models: Vec::new(), error: Some(e.to_string()) },
                     };
