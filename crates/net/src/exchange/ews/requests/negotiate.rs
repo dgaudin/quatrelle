@@ -89,6 +89,13 @@ pub(crate) fn note_and_error(name: &str, password: &str, f: KerberosFailure) -> 
     failure_error(f)
 }
 
+impl Client {
+    /// [`note_and_error`] with this client's password, open only meanwhile.
+    fn noted_error(&self, name: &str, f: KerberosFailure) -> NetError {
+        self.password.open_str(|pw| note_and_error(name, pw, f)).unwrap_or_else(|| failure_error(f))
+    }
+}
+
 /// An NTLM sign-in of an account with Kerberos settings was refused: the password is not sent
 /// to the KDC either then.
 pub(crate) fn note_ntlm_refusal(kerberos: Option<&KerberosConfig>, user: &str, password: &str) {
@@ -136,7 +143,7 @@ impl Client {
         };
         let name = kerberos_name(&self.user, &k.realm).map_err(|p| (NetError::Kerberos(p), false))?;
         let host = host_of(&self.url);
-        if guard::refused(&name, &self.password) {
+        if self.with_password(|pw| guard::refused(&name, pw)).map_err(|e| (e, false))? {
             return Err((NetError::Auth("the domain refused the user name or password".into()), false));
         }
         // The channel the 401 came on: its binding goes into the token.
@@ -150,7 +157,10 @@ impl Client {
         let stamp = kerberos::stamp(&name, &host);
         let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
         let kdc = KdcClient::new(kdcs);
-        let mut ctx = KerberosContext::new(&name, &self.password, &host, &kdc).map_err(|e| (e, false))?;
+        let mut ctx = match self.with_password(|pw| KerberosContext::new(&name, pw, &host, &kdc)) {
+            Ok(Ok(ctx)) => ctx,
+            Ok(Err(e)) | Err(e) => return Err((e, false)),
+        };
         let held = match ctx.sign_in(sign_in_wait()) {
             Ok(h) => h,
             Err(f) => return Err((failure_error(f), false)),
@@ -166,7 +176,7 @@ impl Client {
             Ok(t) => t,
             Err(f) => {
                 kerberos::wipe(&kdc);
-                note_failure(&name, &self.password, f);
+                self.noting(|pw| note_failure(&name, pw, f));
                 return Err((failure_error(f), false));
             }
         };
@@ -185,7 +195,7 @@ impl Client {
                 && let Err(f) = ctx.finish(&t, &kdc)
             {
                 kerberos::wipe(&kdc);
-                note_failure(&name, &self.password, f);
+                self.noting(|pw| note_failure(&name, pw, f));
                 return Err((failure_error(f), false));
             }
             // The connection counts as signed in, and the gate told the server took the
@@ -193,9 +203,9 @@ impl Client {
             if (200..300).contains(&resp.status) {
                 *signing = None;
                 self.set_signed_in();
-                gate.took(&self.user, &self.password);
+                self.noting(|pw| gate.took(&self.user, pw));
                 // The server accepted this exchange: its service ticket is kept.
-                kerberos::keep(&kdc, &name, &k.realm, &host, &self.password, stamp);
+                self.noting(|pw| kerberos::keep(&kdc, &name, &k.realm, &host, pw, stamp));
                 return Ok((resp, Some(Verdict::Took)));
             }
             kerberos::wipe(&kdc);
@@ -232,13 +242,13 @@ impl Client {
                 && let Err(f) = kerberos::finish_cached(&ap, &t)
             {
                 kerberos::forget(name, host);
-                note_failure(name, &self.password, f);
+                self.noting(|pw| note_failure(name, pw, f));
                 return Err((failure_error(f), false));
             }
             if (200..300).contains(&resp.status) {
                 *signing = None;
                 self.set_signed_in();
-                gate.took(&self.user, &self.password);
+                self.noting(|pw| gate.took(&self.user, pw));
                 return Ok(Some((resp, Some(Verdict::Took))));
             }
             return Ok(Some((resp, None)));
@@ -257,7 +267,7 @@ impl Client {
     /// A token from the kept ticket for this account and host, with what checks the AP-REP. A
     /// ticket that makes none is dropped (the controller is asked instead).
     fn kept_token(&self, name: &str, realm: &str, host: &str, binding: Option<&[u8]>) -> Option<(Vec<u8>, CachedAp)> {
-        match kerberos::kept_token(name, realm, host, &self.password, binding)? {
+        match self.password.open_str(|pw| kerberos::kept_token(name, realm, host, pw, binding)).flatten()? {
             Ok(t) => Some(t),
             Err(_) => {
                 kerberos::forget(name, host);
@@ -289,7 +299,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     // The guard covers the notifications too (§4.4): a password the realm refused is not sent
     // to the KDC again on a new stream, and controllers that went unanswered lately are left
     // alone for a while.
-    if let Some(e) = refused_auth(c.kerberos.as_ref(), &c.user, &c.password) {
+    if let Some(e) = c.with_password(|pw| refused_auth(c.kerberos.as_ref(), &c.user, pw))? {
         return Err(e);
     }
     let host = host_of(&c.url);
@@ -305,7 +315,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     let stamp = kerberos::stamp(&name, &host);
     let kdcs = k.kdcs.iter().filter_map(|e| kdc_target(e)).collect::<Vec<_>>();
     let kdc = KdcClient::new(kdcs);
-    let mut ctx = KerberosContext::new(&name, &c.password, &host, &kdc)?;
+    let mut ctx = c.with_password(|pw| KerberosContext::new(&name, pw, &host, &kdc))??;
     let held = ctx.sign_in(sign_in_wait()).map_err(failure_error)?;
     // Another client of the identity had the lock: the ticket it kept serves before any
     // controller is asked.
@@ -316,7 +326,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     }
     let token = ctx.first_token_held(held, &kdc, binding.as_deref()).map_err(|f| {
         kerberos::wipe(&kdc);
-        note_and_error(&name, &c.password, f)
+        c.noted_error(&name, f)
     })?;
     Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Full(Box::new((ctx, kdc, stamp)))))
 }
@@ -342,7 +352,7 @@ pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16,
                 && let Err(f) = kerberos::finish_cached(&ap, &rep)
             {
                 kerberos::forget(&name, &host);
-                return Err(note_and_error(&name, &c.password, f));
+                return Err(c.noted_error(&name, f));
             }
         }
         KerberosPending::Full(full) => {
@@ -354,10 +364,10 @@ pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16,
                 kerberos::wipe(&kdc);
                 // Noted to the guard too: a refused password is not sent again on another
                 // stream (§4.4).
-                return Err(note_and_error(&name, &c.password, f));
+                return Err(c.noted_error(&name, f));
             }
             match c.kerberos.as_ref() {
-                Some(k) if (200..300).contains(&status) => kerberos::keep(&kdc, &name, &k.realm, &host, &c.password, stamp),
+                Some(k) if (200..300).contains(&status) => c.noting(|pw| kerberos::keep(&kdc, &name, &k.realm, &host, pw, stamp)),
                 _ => kerberos::wipe(&kdc),
             }
         }

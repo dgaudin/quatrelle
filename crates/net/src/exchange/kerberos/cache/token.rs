@@ -152,19 +152,27 @@ pub(crate) fn cached_token(t: &CachedTicket, realm: &str, bindings: Option<&[u8]
     catch_unwind(AssertUnwindSafe(|| build(t, realm, bindings))).unwrap_or_else(|_| Err(problem("a panic")))
 }
 
+/// The whole token is made while the session key is open, in one [`SessionKey::open`]: its copy
+/// in clear goes only into `sspi`'s `SecretSlice` (wiped when dropped), which the returned
+/// [`CachedAp`] keeps until the AP-REP is checked. A key that can't be opened makes no token.
 fn build(t: &CachedTicket, realm: &str, bindings: Option<&[u8]>) -> Result<(Vec<u8>, CachedAp), NetError> {
     if !t.realm.eq_ignore_ascii_case(realm) {
         return Err(problem("another realm"));
     }
+    t.key.open(|key| if key.is_empty() || key.len() != t.key.len() { Err(problem("the session key")) } else { build_with(t, key, bindings) })
+}
+
+/// [`build`], the session key open.
+fn build_with(t: &CachedTicket, key: &[u8], bindings: Option<&[u8]>) -> Result<(Vec<u8>, CachedAp), NetError> {
     let suite = t.key.suite();
     let kdc_rep = kdc_rep_of(t)?;
     let mut params = EncryptionParams::default_for_client();
     params.encryption_type = Some(suite.clone());
-    params.session_key = Some(t.key.as_bytes().to_vec().into());
+    params.session_key = Some(key.to_vec().into());
 
     // The authenticator, as `sspi` makes it: a sub-key of the session key's type, a sequence
     // number, the checksum with the flags of `MUTUAL_AUTH`, the channel binding.
-    let sub_key = random(t.key.as_bytes().len())?;
+    let sub_key = random(key.len())?;
     let seq = random(4)?;
     let seq_num = seq.as_slice().try_into().map(u32::from_le_bytes).map_err(|_| problem("the sequence number"))? & 0x7fff_ffff;
     let mut sum = AUTHENTICATOR_DEFAULT_CHECKSUM;

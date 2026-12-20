@@ -141,18 +141,18 @@ impl Timing {
     }
 }
 
-/// An EWS session: the address, who signs in, and the connection (kept open for NTLM).
+/// An EWS session: the address, who signs in (the password sealed), and the connection (kept open for NTLM).
 pub struct Client {
     url: String,
     /// The server's gate ([`requests::Gate`]), held while this session or a sibling lives: what
     /// it remembers (the passwords the server took) isn't let go with the gates no one holds.
     gate: std::sync::Arc<requests::Gate>,
     user: String,
-    password: String,
+    password: quatrelle_shield::Sealed,
     conn: RefCell<Option<Kept>>,
     scheme: RefCell<Scheme>,
-    /// The bearer token (scheme [`Scheme::Bearer`]); never logged.
-    bearer: RefCell<Option<String>>,
+    /// The bearer token (scheme [`Scheme::Bearer`]), sealed; never logged.
+    bearer: RefCell<Option<quatrelle_shield::Sealed>>,
     /// The account's Kerberos settings (realm and confirmed controllers), when it has any:
     /// the « logon security » choice decides whether `Negotiate` tries Kerberos.
     kerberos: Option<quatrelle_model::addr::kerberos::KerberosConfig>,
@@ -327,7 +327,7 @@ impl Client {
             url: url.to_string(),
             gate: requests::Gate::of(url),
             user: user.to_string(),
-            password: password.to_string(),
+            password: quatrelle_shield::Sealed::new(password.as_bytes()),
             conn: RefCell::new(None),
             scheme: RefCell::new(Scheme::Unknown),
             bearer: RefCell::new(None),
@@ -483,10 +483,10 @@ impl Client {
         self
     }
 
-    /// The bearer token this session signs every request with ([`Scheme::Bearer`]); never
-    /// logged, never sent anywhere but this session's URL.
+    /// The bearer token this session signs every request with ([`Scheme::Bearer`]), kept sealed;
+    /// never logged, never sent anywhere but this session's URL.
     pub fn use_token(&self, token: &str) {
-        *self.bearer.borrow_mut() = Some(token.to_string());
+        *self.bearer.borrow_mut() = Some(quatrelle_shield::Sealed::new(token.as_bytes()));
     }
 }
 

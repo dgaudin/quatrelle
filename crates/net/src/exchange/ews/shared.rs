@@ -586,14 +586,15 @@ impl Client {
         let urls = autodiscover_targets(&self.url, &self.email, address, own, *self.scheme.borrow() == Scheme::Bearer);
         let mut last = NetError::No("Autodiscover didn't answer".into());
         for url in urls {
-            let c = match Client::new(&url, &self.user, &self.password, &self.email) {
+            let c = match Client::new(&url, &self.user, "", &self.email) {
                 Ok(c) => {
-                    let mut c = c.with_agent(self.user_agent.as_deref());
-                    // A bearer session's own Autodiscover carries the same token.
+                    // The password goes along sealed, never opened for it.
+                    let mut c = Client { password: self.password.clone(), ..c }.with_agent(self.user_agent.as_deref());
+                    // A bearer session's own Autodiscover carries the same token, sealed too.
                     if *self.scheme.borrow() == Scheme::Bearer
                         && let Some(t) = self.bearer.borrow().clone()
                     {
-                        c.use_token(&t);
+                        *c.bearer.borrow_mut() = Some(t);
                         *c.scheme.borrow_mut() = Scheme::Bearer;
                     }
                     // The account's Kerberos settings go along, with the same rules as the

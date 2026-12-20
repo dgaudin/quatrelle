@@ -273,10 +273,7 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
     let mut url = url;
     let mut bytes = 0usize;
     for _ in 0..DELTA_PAGES {
-        let mut r = Request::get(&url, MAX_JSON);
-        for (name, value) in [("Authorization", c.auth.as_str()), ("Accept", "application/json"), ("Prefer", DELTA_PREFER)] {
-            r = r.header(name, value);
-        }
+        let r = c.authorized(Request::get(&url, MAX_JSON))?.header("Accept", "application/json").header("Prefer", DELTA_PREFER);
         let resp = send_through_limits(&r)?;
         // Past the bytes a round may bring in: given up as one past its count is.
         bytes = bytes.saturating_add(resp.body.len());

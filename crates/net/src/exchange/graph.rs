@@ -143,7 +143,8 @@ pub fn header_block_of(m: &Value) -> Vec<u8> {
 /// A signed-in Graph session.
 pub struct Client {
     base: String,
-    auth: String,
+    /// `Bearer <token>`, sealed: open only while a request is made ([`Client::authorized`]).
+    auth: quatrelle_shield::Sealed,
     /// The server refused the longer `$expand` (what a message is): the shorter one is asked from
     /// then on, for as long as this session lasts, and its copies share it.
     plain_expand: Arc<AtomicBool>,
@@ -212,7 +213,7 @@ impl Client {
         if !url.https && !matches!(url.host.as_str(), "127.0.0.1" | "localhost") {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: format!("Bearer {token}"), plain_expand: Arc::default(), round_bytes: ROUND_BYTES };
+        let c = Client { base, auth: bearer_of(token), plain_expand: Arc::default(), round_bytes: ROUND_BYTES };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
     }
@@ -227,7 +228,7 @@ impl Client {
 
     /// Carry a new access token from now on (the old one ran out).
     pub fn set_token(&mut self, token: &str) {
-        self.auth = format!("Bearer {token}");
+        self.auth = bearer_of(token);
     }
 
     /// A copy of this session, with its address and its current token, to ask the server for
@@ -404,10 +405,9 @@ impl Client {
 
     /// A message's MIME source.
     pub fn download(&self, id: &str, owner: Option<&str>) -> Result<Vec<u8>> {
-        let r = Request::get(&format!("{}{}/messages/{}/$value", self.base, who(owner), seg(id)), MAX_MIME)
-            .header("Authorization", &self.auth)
-            .header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = send_through_limits(&r)?;
+        let r =
+            Request::get(&format!("{}{}/messages/{}/$value", self.base, who(owner), seg(id)), MAX_MIME).header("Prefer", "IdType=\"ImmutableId\"");
+        let resp = send_through_limits(&self.authorized(r)?)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -471,10 +471,9 @@ impl Client {
     /// A picture endpoint's answer: its bytes and type.
     fn photo(&self, path: &str) -> Result<(String, Vec<u8>)> {
         let r = Request::get(&format!("{}{path}", self.base), MAX_JSON)
-            .header("Authorization", &self.auth)
             .header("Accept", "image/jpeg, image/png, image/gif")
             .header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = http::send(&r)?;
+        let resp = http::send(&self.authorized(r)?)?;
         if !resp.ok() {
             return Err(NetError::No("no picture for this person".into()));
         }
@@ -731,7 +730,7 @@ mod text_first;
 pub use super::missed::{Listed, Missed, PublicMissed};
 pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
 pub(crate) use requests::backoff_secs;
-use requests::send_through_limits;
+use requests::{bearer_of, send_through_limits};
 pub use sync::{append, append_received, apply_remote, fetch_body, find_on_server, list_folders, send, sync_folder, vote};
 pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};

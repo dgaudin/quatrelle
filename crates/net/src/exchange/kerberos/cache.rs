@@ -8,9 +8,9 @@
 //!
 //! What is kept is narrow: the ticket of one service, with its session key, for its life at most.
 //! The TGT, its key and the key derived from the password only live in [`extract`], in
-//! `Zeroizing` values. The session key is a fixed-size array wiped when dropped, in a boxed
-//! entry that never moves, so no `Vec` growth leaves a copy of it. Nothing is written to disk or
-//! to a log, no `Debug` shows a byte, an entry is neither `Clone` nor `Copy`. The cache is per
+//! `Zeroizing` values. The session key is sealed ([`SessionKey`]): in clear only while a token
+//! is made, in a copy wiped then. Nothing is written to disk or to a log, no `Debug` shows a
+//! byte, an entry is neither `Clone` nor `Copy`. The cache is per
 //! process: at most [`MAX_ENTRIES`] entries, each keyed by the principal name, the host and a
 //! keyed fingerprint of the password (the guard's: a changed password never finds an old ticket).
 //! An entry goes at the first of: 5 minutes before the ticket's end (the controller's clock),
@@ -27,7 +27,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+use quatrelle_shield::Sealed;
+use zeroize::{Zeroize, Zeroizing};
 
 use super::guard::password_fingerprint;
 use super::kdc::KdcClient;
@@ -50,48 +51,56 @@ pub(crate) const MIN_REMAINING: Duration = Duration::from_secs(5 * 60);
 /// An entry not used for this long goes.
 pub(crate) const IDLE_FOR: Duration = Duration::from_secs(60 * 60);
 
-/// The session key of the service ticket: the size is the cipher's, fixed, so it never lives in
-/// a growable buffer. Wiped when dropped.
-pub(crate) enum SessionKey {
-    Aes128([u8; 16]),
-    Aes256([u8; 32]),
+/// The cipher of a session key: AES128-CTS-HMAC-SHA1-96 or AES256-CTS-HMAC-SHA1-96.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KeySuite {
+    Aes128,
+    Aes256,
+}
+
+/// The session key of the service ticket, sealed ([`Sealed`]): in clear only while
+/// [`SessionKey::open`] lends it, to make a token. Its size is the cipher's, given by a
+/// fixed-size array when it's made. `Debug` shows its suite and length, never a byte.
+#[derive(Debug)]
+pub(crate) struct SessionKey {
+    suite: KeySuite,
+    sealed: Sealed,
 }
 
 impl SessionKey {
-    /// The key's bytes (borrowed: the caller copies them into a `Zeroizing`/`SecretSlice` of
-    /// its own, never into a plain `Vec`).
-    pub(crate) fn as_bytes(&self) -> &[u8] {
-        match self {
-            SessionKey::Aes128(k) => k,
-            SessionKey::Aes256(k) => k,
-        }
+    /// An AES128 key, sealed; `k`, this function's copy of it, is wiped.
+    pub(crate) fn aes128(mut k: [u8; 16]) -> SessionKey {
+        let sealed = Sealed::new(&k);
+        k.zeroize();
+        SessionKey { suite: KeySuite::Aes128, sealed }
+    }
+
+    /// An AES256 key, sealed; `k`, this function's copy of it, is wiped.
+    pub(crate) fn aes256(mut k: [u8; 32]) -> SessionKey {
+        let sealed = Sealed::new(&k);
+        k.zeroize();
+        SessionKey { suite: KeySuite::Aes256, sealed }
     }
 
     /// The cipher suite of the key: AES128-CTS-HMAC-SHA1-96 or AES256.
     pub(crate) fn suite(&self) -> picky_krb::crypto::CipherSuite {
-        match self {
-            SessionKey::Aes128(_) => picky_krb::crypto::CipherSuite::Aes128CtsHmacSha196,
-            SessionKey::Aes256(_) => picky_krb::crypto::CipherSuite::Aes256CtsHmacSha196,
+        match self.suite {
+            KeySuite::Aes128 => picky_krb::crypto::CipherSuite::Aes128CtsHmacSha196,
+            KeySuite::Aes256 => picky_krb::crypto::CipherSuite::Aes256CtsHmacSha196,
         }
     }
-}
 
-impl Zeroize for SessionKey {
-    fn zeroize(&mut self) {
-        match self {
-            SessionKey::Aes128(k) => k.zeroize(),
-            SessionKey::Aes256(k) => k.zeroize(),
-        }
+    /// The key's length in bytes (16 or 32).
+    pub(crate) fn len(&self) -> usize {
+        self.sealed.len()
+    }
+
+    /// Lends the key's bytes to `f`, in a copy wiped once it returns (copy nothing out of it
+    /// into a plain buffer). A seal that can't be opened lends `&[]`: shorter than [`len`](Self::len).
+    pub(crate) fn open<R>(&self, f: impl FnOnce(&[u8]) -> R) -> R {
+        self.sealed.open(f)
     }
 }
-
-impl Drop for SessionKey {
-    fn drop(&mut self) {
-        self.zeroize();
-    }
-}
-
-impl ZeroizeOnDrop for SessionKey {}
 
 /// One service ticket and what makes tokens with it. No `Clone`, no `Copy`; its `Debug` shows
 /// neither the ticket nor the key.

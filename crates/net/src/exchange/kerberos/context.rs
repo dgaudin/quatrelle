@@ -104,11 +104,11 @@ impl Held {
 }
 
 /// One Kerberos sign-in towards `HTTP/<host>`: the `sspi` context and the identity it was given.
-/// The password lives here in memory only, and never in a `Debug`.
+/// The password lives here for the sign-in only, wiped with the context, and never in a `Debug`.
 pub struct KerberosContext {
     sspi: Negotiate,
     name: String,
-    password: String,
+    password: zeroize::Zeroizing<String>,
     /// `HTTP/<host>`, the host in lower case, without a port.
     target: String,
 }
@@ -142,13 +142,14 @@ impl KerberosContext {
         let config = NegotiateConfig::new(Box::new(kerberos), Some("kerberos,!ntlm".to_string()), COMPUTER.to_string());
         let sspi = guarded(|| Negotiate::new_client(config))?;
         let _ = Username::parse(name).map_err(|e| NetError::Protocol(format!("the login name: {e}")))?;
-        Ok(KerberosContext { sspi, name: name.to_string(), password: password.to_string(), target })
+        Ok(KerberosContext { sspi, name: name.to_string(), password: zeroize::Zeroizing::new(password.to_string()), target })
     }
 
     /// The credentials handle of one exchange.
     fn acquire(&mut self) -> Result<AcquireCredentialsHandleResult<<Negotiate as SspiImpl>::CredentialsHandle>, NetError> {
         let username = Username::parse(&self.name).map_err(|e| NetError::Protocol(format!("the login name: {e}")))?;
-        let credentials: sspi::Credentials = AuthIdentity { username, password: self.password.clone().into() }.into();
+        // A copy moved straight into `sspi`'s `SecretString`, wiped when it drops.
+        let credentials: sspi::Credentials = AuthIdentity { username, password: String::clone(&self.password).into() }.into();
         guarded(|| {
             self.sspi.acquire_credentials_handle().with_credential_use(CredentialUse::Outbound).with_auth_data(&credentials).execute(&mut self.sspi)
         })

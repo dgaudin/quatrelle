@@ -4,8 +4,23 @@
 //! Graph: requests with the bearer token — one, a listing's pages, a `$batch`, and the retries its limits ask for.
 
 use super::*;
+use quatrelle_shield::{Sealed, Zeroizing};
+
+/// `Bearer <token>`, sealed, made in a buffer of exactly its size that is wiped once sealed.
+pub(super) fn bearer_of(token: &str) -> Sealed {
+    let mut header = Zeroizing::new(String::with_capacity(7usize.saturating_add(token.len())));
+    header.push_str("Bearer ");
+    header.push_str(token);
+    Sealed::new(header.as_bytes())
+}
 
 impl Client {
+    /// `r` with this session's `Authorization`, the token open only while it's added. A seal that
+    /// can't be opened fails the request: it never goes out with an empty token.
+    pub(super) fn authorized(&self, r: Request) -> Result<Request> {
+        self.auth.open_str(|auth| r.header("Authorization", auth)).ok_or_else(|| NetError::No("the saved token couldn't be read".into()))
+    }
+
     fn request(&self, r: Request) -> Result<Value> {
         self.request_as(r, false)
     }
@@ -25,12 +40,9 @@ impl Client {
     fn request_counted(&self, mut r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<(Value, usize)> {
         // Microsoft To Do rejects the mail preferences (`Prefer`), so they aren't sent there.
         let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
-        let mut headers = vec![("Authorization", self.auth.as_str()), ("Accept", "application/json")];
+        r = self.authorized(r)?.header("Accept", "application/json");
         if !todo {
-            headers.push(("Prefer", PREFER));
-        }
-        for (name, value) in headers {
-            r = r.header(name, value);
+            r = r.header("Prefer", PREFER);
         }
         let resp = through_limits(&r, send)?;
         if item && resp.status == 404 {
@@ -59,8 +71,8 @@ impl Client {
     /// An attachment's bytes (`path`: the attachment, under its item): its `$value`, a file's
     /// content or an attached item's source.
     pub(crate) fn attachment_value(&self, path: &str) -> Result<Vec<u8>> {
-        let r = Request::get(&format!("{}{path}/$value", self.base), MAX_MIME).header("Authorization", &self.auth).header("Prefer", PREFER);
-        let resp = send_through_limits(&r)?;
+        let r = Request::get(&format!("{}{path}/$value", self.base), MAX_MIME).header("Prefer", PREFER);
+        let resp = send_through_limits(&self.authorized(r)?)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -290,5 +302,32 @@ pub(crate) fn gone_on_404(r: Result<Value>) -> Result<Value> {
     match r {
         Err(NetError::No(why)) if why.starts_with("HTTP 404") => Err(NetError::Gone(why)),
         r => r,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fakes::fake_graph::{Data, TOKEN, serve};
+
+    /// The token is kept sealed, as the whole `Authorization` value, by the session and its
+    /// copies: it reads back whole (the fake server takes it), a renewed one replaces it, and no
+    /// `Debug` of it shows it.
+    #[test]
+    fn graph_client_keeps_its_token_sealed() {
+        let mut d = Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        let server = serve(d);
+        let mut c = Client::connect(&server.base, TOKEN).expect("the fake server takes the token");
+        let auth = |c: &Client| c.auth.open_str(str::to_string);
+        assert_eq!(auth(&c).as_deref(), Some("Bearer test-token"));
+        assert!(!format!("{:?}", c.auth).contains(TOKEN));
+        let renewed = "a-fabricated-renewed-token-3309";
+        c.set_token(renewed);
+        for c in [&c, &c.sibling()] {
+            assert_eq!(auth(c), Some(format!("Bearer {renewed}")));
+            let shown = format!("{:?}", c.auth);
+            assert!(!shown.contains(renewed) && shown.starts_with("Sealed("), "{shown}");
+        }
     }
 }

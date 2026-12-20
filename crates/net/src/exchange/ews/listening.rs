@@ -250,11 +250,8 @@ impl Client {
         let mut signed = None;
         let req = match scheme {
             // The streaming answer carries the same bearer token as every request.
-            Scheme::Bearer => match self.bearer.borrow().as_ref() {
-                Some(t) => req.header("Authorization", &format!("Bearer {t}")),
-                None => req,
-            },
-            Scheme::Basic => req.header("Authorization", &self.basic()),
+            Scheme::Bearer => self.with_bearer(req)?,
+            Scheme::Basic => req.header("Authorization", &self.basic()?),
             Scheme::Ntlm(name) if sign => {
                 let negotiate =
                     Request { body: Vec::new(), ..req.clone() }.header("Authorization", &format!("{name} {}", b64(&crate::ntlm::negotiate())));

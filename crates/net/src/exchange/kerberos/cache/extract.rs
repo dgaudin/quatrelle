@@ -103,19 +103,20 @@ fn take_bytes(k: &mut EncryptionKey) -> Zeroizing<Vec<u8>> {
     Zeroizing::new(std::mem::take(&mut k.key_value.0.0))
 }
 
-/// A service ticket's session key as its fixed-size type, from its `bytes` ([`take_bytes`]).
+/// A service ticket's session key, sealed, from its `bytes` ([`take_bytes`]). The fixed-size
+/// copies it goes through on the way are wiped.
 fn session_key(k: &EncryptionKey, bytes: Zeroizing<Vec<u8>>) -> Option<(SessionKey, CipherSuite)> {
     let suite = CipherSuite::try_from(k.key_type.0.0.as_slice()).ok().filter(is_aes)?;
     match (&suite, bytes.len()) {
         (CipherSuite::Aes128CtsHmacSha196, 16) => {
-            let mut a = [0u8; 16];
+            let mut a = Zeroizing::new([0u8; 16]);
             a.copy_from_slice(&bytes);
-            Some((SessionKey::Aes128(a), suite))
+            Some((SessionKey::aes128(*a), suite))
         }
         (CipherSuite::Aes256CtsHmacSha196, 32) => {
-            let mut a = [0u8; 32];
+            let mut a = Zeroizing::new([0u8; 32]);
             a.copy_from_slice(&bytes);
-            Some((SessionKey::Aes256(a), suite))
+            Some((SessionKey::aes256(*a), suite))
         }
         _ => None,
     }

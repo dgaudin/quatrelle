@@ -42,7 +42,7 @@ fn good() -> (Replies, Vec<u8>) {
 fn ticket(lives: i64) -> CachedTicket {
     CachedTicket {
         ticket: Zeroizing::new(vec![1, 2, 3]),
-        key: SessionKey::Aes256([7; 32]),
+        key: SessionKey::aes256([7; 32]),
         end_time: unix_now() + lives,
         clock_offset: 0,
         realm: REALM.to_string(),
@@ -64,7 +64,7 @@ fn the_ticket_and_its_key_come_out_of_a_real_exchange() {
     let t = extract(&replies, NAME, REALM, HOST, PASSWORD_STR).expect("a ticket");
     assert_eq!(t.realm, REALM);
     assert_eq!(t.service, "HTTP/mail.example.org");
-    assert!(matches!(t.key, SessionKey::Aes256(_)));
+    assert_eq!(t.key.suite(), CipherSuite::Aes256CtsHmacSha196);
     assert!(t.end_time > unix_now() + 23 * 3600, "the fake's tickets live a day");
     assert!(t.clock_offset.abs() <= 2, "the fake's clock is the local one: {}", t.clock_offset);
     // The ticket is the TGS-REP's, and its session key the one the service would read in it.
@@ -74,7 +74,7 @@ fn the_ticket_and_its_key_come_out_of_a_real_exchange() {
         .decrypt(&service_key, TICKET_REP, &der.0.enc_part.0.cipher.0.0)
         .expect("the service's key opens it");
     let inner: EncTicketPart = picky_asn1_der::from_bytes(&plain).unwrap();
-    assert_eq!(inner.0.key.0.key_value.0.0, t.key.as_bytes());
+    assert_eq!(inner.0.key.0.key_value.0.0, t.key.open(<[u8]>::to_vec));
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn the_debug_shows_no_key_and_no_ticket() {
     let (replies, _) = good();
     let real = extract(&replies, NAME, REALM, HOST, PASSWORD_STR).unwrap();
     let shown = format!("{real:?} {replies:?}");
-    let key = format!("{:?}", real.key.as_bytes());
+    let key = real.key.open(|k| format!("{k:?}"));
     assert!(!shown.contains(&key[..12]), "no key bytes: {shown}");
     assert!(shown.contains(HOST) && shown.contains(REALM));
 }
@@ -177,7 +177,7 @@ fn put(c: &mut Cache, now: Now, name: &str, fp: u64, t: CachedTicket) {
 }
 
 fn get(c: &mut Cache, now: Now, name: &str, fp: u64) -> Option<usize> {
-    c.with_ticket(now, name, HOST, fp, |t| t.key.as_bytes().len())
+    c.with_ticket(now, name, HOST, fp, |t| t.key.len())
 }
 
 #[test]
@@ -290,5 +290,18 @@ fn a_poisoned_lock_is_taken_back() {
     });
     assert!(poisoned.is_err());
     assert!(store(name, HOST, "pw", stamp(name, HOST), ticket(3600)));
-    assert_eq!(with_ticket(name, HOST, "pw", |t| t.key.as_bytes().len()), Some(32));
+    assert_eq!(with_ticket(name, HOST, "pw", |t| t.key.len()), Some(32));
+}
+
+/// The session key is sealed: it opens to its bytes, of its suite, and no `Debug` shows them,
+/// neither its own nor its ticket's.
+#[test]
+fn session_key_is_sealed() {
+    let k = SessionKey::aes256([7; 32]);
+    assert_eq!((k.len(), k.open(<[u8]>::to_vec)), (32, vec![7; 32]));
+    assert_eq!(k.suite(), CipherSuite::Aes256CtsHmacSha196);
+    let small = SessionKey::aes128([9; 16]);
+    assert_eq!((small.len(), small.open(<[u8]>::to_vec), small.suite()), (16, vec![9; 16], CipherSuite::Aes128CtsHmacSha196));
+    let shown = format!("{k:?} {small:?} {:?}", ticket(3600));
+    assert!(!shown.contains("7, 7") && !shown.contains("9, 9"), "{shown}");
 }

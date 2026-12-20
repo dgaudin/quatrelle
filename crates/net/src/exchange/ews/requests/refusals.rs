@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! EWS: what an answer says when it isn't the one asked for — a busy server, a refusal in a
-//! response message with the fields it names, a SOAP fault — and the response messages it carries.
+//! response message with the fields it names, a SOAP fault — and the response messages it carries;
+//! and this session's own sign-in secrets cut out of every answer before it's read.
 
 use super::*;
 
@@ -318,6 +319,74 @@ pub fn messages(doc: &El) -> Vec<&El> {
     out
 }
 
+impl Client {
+    /// This session's sign-in secrets, cut out in this order: the whole `Basic` header (so it
+    /// reads as one `<redacted>`), its base64 payload alone, then the `Bearer` token. A session
+    /// without a password (signed in by a token) has no `Basic` secret: it would be the base64 of
+    /// the user's name and a colon, which anyone can write, and cutting it would cut a sender's
+    /// words out of the mail. In buffers wiped when dropped.
+    fn secrets(&self) -> Vec<Zeroizing<String>> {
+        let mut secrets = Vec::new();
+        if !self.password.is_empty()
+            && *self.scheme.borrow() != Scheme::Bearer
+            && let Ok(basic) = self.basic()
+        {
+            let payload = Zeroizing::new(basic.strip_prefix("Basic ").unwrap_or_default().to_string());
+            secrets.push(basic);
+            secrets.push(payload);
+        }
+        if let Some(bearer) = self.bearer.borrow().as_ref().and_then(|t| t.open_str(|t| Zeroizing::new(t.to_string()))) {
+            secrets.push(bearer);
+        }
+        secrets.retain(|s| !s.is_empty());
+        secrets
+    }
+
+    /// The server's text with this session's own sign-in secrets cut out wherever they sit
+    /// ([`without_secret`]), before it is parsed: whatever their shape, no heuristic has to
+    /// recognise them. [`Client::scrub`] does the same once parsed. The text is copied only
+    /// where a secret is found in it (an answer may be tens of megabytes).
+    pub(crate) fn redact(&self, text: &str) -> String {
+        let mut out: Option<String> = None;
+        for secret in self.secrets() {
+            let now = out.as_deref().unwrap_or(text);
+            if now.contains(secret.as_str()) {
+                out = Some(without_secret(now, Some(secret.as_str())));
+            }
+        }
+        out.unwrap_or_else(|| text.to_string())
+    }
+
+    /// Cuts this session's sign-in secrets out of an answer's elements, after parsing: a server
+    /// can write a character of a secret as an XML reference (`+` as `&#43;`), so the raw text
+    /// doesn't match, while the parser gives the secret back. The walk is explicit (an answer's
+    /// elements are capped in number and depth, but recursion on a tree from the network is
+    /// avoided all the same).
+    pub(crate) fn scrub(&self, doc: &mut El) {
+        let secrets = self.secrets();
+        if secrets.is_empty() {
+            return;
+        }
+        let mut stack = vec![doc];
+        while let Some(el) = stack.pop() {
+            cut_all(&mut el.text, &secrets);
+            for (_, value) in &mut el.attrs {
+                cut_all(value, &secrets);
+            }
+            stack.extend(el.kids.iter_mut());
+        }
+    }
+}
+
+/// [`without_secret_parsed`] for each of this session's secrets, in order.
+fn cut_all(text: &mut String, secrets: &[Zeroizing<String>]) {
+    for secret in secrets {
+        if text.contains(secret.as_str()) {
+            *text = without_secret_parsed(text, Some(secret.as_str()));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -449,9 +518,9 @@ mod tests {
         assert_eq!(messages(&doc)[0].text_of("MessageText"), Some("denied for <redacted>"), "an entity-encoded secret is cut out once parsed");
         // The Basic credential is a secret too, the header or its base64 value alone.
         let c = crate::ews::Client::new("https://example.org/EWS/Exchange.asmx", "ana@example.org", "pw", "ana@example.org").expect("a client");
-        let basic = c.basic();
+        let basic = c.basic().expect("the password opens");
         let payload = basic.strip_prefix("Basic ").expect("the Basic scheme");
-        assert_eq!(c.redact(&format!("sent {basic}")), "sent &lt;redacted&gt;");
+        assert_eq!(c.redact(&format!("sent {}", basic.as_str())), "sent &lt;redacted&gt;");
         assert_eq!(c.redact(&format!("sent {payload}")), "sent &lt;redacted&gt;");
     }
 
@@ -481,5 +550,26 @@ mod tests {
         // Nor with no user name at all (an account check before the name is known).
         let c = crate::ews::Client::bearer_client("https://example.org/EWS/Exchange.asmx", "", "a-long-token-value-123", "").expect("a client");
         assert_eq!(c.redact("Og== stays"), "Og== stays");
+    }
+
+    /// The password and the bearer token are kept sealed, for the session and its siblings: they
+    /// read back whole, and no `Debug` of what keeps them shows them.
+    #[test]
+    fn ews_client_keeps_its_password_sealed() {
+        let (password, token) = ("a fabricated password 7781", "a-fabricated-token-5512");
+        let url = "https://example.org/EWS/Exchange.asmx";
+        let c = crate::ews::Client::new(url, "ana@example.org", password, "ana@example.org").expect("a client");
+        for c in [&c, &c.sibling()] {
+            assert_eq!(c.password.open_str(str::to_string).as_deref(), Some(password));
+            let shown = format!("{:?}", c.password);
+            assert!(!shown.contains(password) && shown.starts_with("Sealed("), "{shown}");
+        }
+        let c = crate::ews::Client::bearer_client(url, "ana@example.org", token, "ana@example.org").expect("a client");
+        c.use_token(token);
+        for c in [&c, &c.sibling()] {
+            assert_eq!(c.bearer.borrow().as_ref().and_then(|t| t.open_str(str::to_string)).as_deref(), Some(token));
+            let shown = format!("{:?}", c.bearer);
+            assert!(!shown.contains(token) && shown.contains("Sealed("), "{shown}");
+        }
     }
 }

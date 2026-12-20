@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::http::Challenge;
+use quatrelle_shield::Zeroizing;
 
 mod gate;
 mod learnt;
@@ -17,7 +18,7 @@ pub(super) use negotiate::{KerberosPending, stream_answered, stream_token};
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
-pub(crate) use refusals::{masked, plain_words, without_secret, without_secret_parsed};
+pub(crate) use refusals::{masked, plain_words};
 pub(crate) use refusals::{operation, property_refused};
 pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
 
@@ -181,7 +182,7 @@ impl Client {
         })?;
         let verdict = if resp.status != 401 {
             self.set_signed_in();
-            gate.took(&self.user, &self.password);
+            self.noting(|pw| gate.took(&self.user, pw));
             Verdict::Took
         } else {
             // Which of the server's machines gave the challenge and which refused its answer: a
@@ -197,13 +198,25 @@ impl Client {
     /// The server took this client's NTLM sign-in made elsewhere (the notifications' answer's):
     /// [`Gate::took`].
     pub(super) fn took_sign_in(&self) {
-        self.gate.took(&self.user, &self.password);
+        self.noting(|pw| self.gate.took(&self.user, pw));
     }
 
     /// Whether a sign-in of this client's refused elsewhere (the notifications' answer's) is done
     /// once more: [`Gate::retry`].
     pub(super) fn retry_sign_in(&self) -> Option<Retry> {
-        self.gate.retry(&self.user, &self.password)
+        self.password.open_str(|pw| self.gate.retry(&self.user, pw)).flatten()
+    }
+
+    /// The password, lent to `f` in clear and wiped once it returns. A seal that can't be opened
+    /// is an error: a password is never sent empty.
+    pub(super) fn with_password<R>(&self, f: impl FnOnce(&str) -> R) -> Result<R> {
+        self.password.open_str(f).ok_or_else(|| NetError::No("the saved password couldn't be read".into()))
+    }
+
+    /// The password lent to `f` to tell the gate or the guard about it (they keep fingerprints):
+    /// told nothing when the seal can't be opened, as nothing was sent with it then.
+    pub(super) fn noting(&self, f: impl FnOnce(&str)) {
+        let _ = self.password.open_str(f);
     }
 
     /// The `Authorization` answering the NTLM challenge in `first` (the server's 401), carrying
@@ -235,13 +248,26 @@ impl Client {
             .map_err(|_| NetError::Protocol("no randomness".into()))?;
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let filetime = (now + 11_644_473_600) * 10_000_000;
-        let answer = crate::ntlm::authenticate(&challenge, &self.user, &self.password, filetime, client_challenge, binding);
+        let answer = self.with_password(|pw| crate::ntlm::authenticate(&challenge, &self.user, pw, filetime, client_challenge, binding))?;
         Ok(format!("{name} {}", b64(&answer)))
     }
 
-    /// The `Authorization` of Basic sign-in.
-    pub(super) fn basic(&self) -> String {
-        format!("Basic {}", b64(format!("{}:{}", self.user, self.password).as_bytes()))
+    /// The `Authorization` of Basic sign-in, the password open only while it's made, in buffers
+    /// of exactly their size wiped when dropped.
+    pub(super) fn basic(&self) -> Result<Zeroizing<String>> {
+        self.with_password(|pw| {
+            let plain = Zeroizing::new([self.user.as_str(), ":", pw].concat());
+            Zeroizing::new(["Basic ", &Zeroizing::new(b64(plain.as_bytes()))].concat())
+        })
+    }
+
+    /// `req` with this session's `Authorization: Bearer <token>` (none when it has no token),
+    /// the token open only while it's added. A seal that can't be opened fails the request.
+    pub(super) fn with_bearer(&self, req: Request) -> Result<Request> {
+        let bearer = self.bearer.borrow();
+        let Some(t) = bearer.as_ref() else { return Ok(req) };
+        let header = t.open_str(|t| Zeroizing::new(["Bearer ", t].concat()));
+        header.map(|h| req.header("Authorization", &h)).ok_or_else(|| NetError::No("the saved token couldn't be read".into()))
     }
 
     /// Send a request signed in the way the server wants.
@@ -264,10 +290,8 @@ impl Client {
             base = base.header("X-AnchorMailbox", mailbox);
         }
         // A bearer session carries its token on every request, from the first.
-        if *self.scheme.borrow() == Scheme::Bearer
-            && let Some(t) = self.bearer.borrow().as_ref()
-        {
-            base = base.header("Authorization", &format!("Bearer {t}"));
+        if *self.scheme.borrow() == Scheme::Bearer {
+            base = self.with_bearer(base)?;
         }
         // An NTLM sign-in begins with no other request of this program's to the server begun
         // meanwhile, from any of its connections ([`Gate`]), until its answer to the challenge is
@@ -322,7 +346,9 @@ impl Client {
             let mut answered = None;
             let sent = match scheme {
                 Scheme::Bearer => self.send_on_conn(&base, true),
-                Scheme::Basic => self.send_on_conn(&base.clone().header("Authorization", &self.basic()), true),
+                Scheme::Basic => {
+                    self.basic().map_err(|e| (e, false)).and_then(|b| self.send_on_conn(&base.clone().header("Authorization", &b), true))
+                }
                 Scheme::Ntlm(name) if signing_in => self.ntlm(&base, name, &gate, &mut signing).map(|(resp, verdict)| {
                     answered = verdict;
                     resp
@@ -439,11 +465,11 @@ impl Client {
                 return Err(NetError::Refused("the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set".into()));
             }
             let next = if starts("Negotiate") && kerberos_account {
-                negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user, &self.password)?
+                self.with_password(|pw| negotiate::scheme_on_negotiate(self.kerberos.as_ref(), &self.user, pw))??
             } else if starts("NTLM") {
                 // An offer of NTLM alone: a password the realm refused is not sent as NTLM
                 // either (§4.4) — the guard is asked before, as on a Negotiate offer.
-                if let Some(e) = negotiate::refused_auth(self.kerberos.as_ref(), &self.user, &self.password) {
+                if let Some(e) = self.with_password(|pw| negotiate::refused_auth(self.kerberos.as_ref(), &self.user, pw))? {
                     return Err(e);
                 }
                 Scheme::Ntlm("NTLM")
@@ -493,7 +519,7 @@ impl Client {
                 && again.is_none()
                 && next == scheme
                 && !matches!(scheme, Scheme::Kerberos)
-                && let Some(retry) = gate.retry(&self.user, &self.password)
+                && let Some(retry) = self.password.open_str(|pw| gate.retry(&self.user, pw)).flatten()
             {
                 gate.pooling();
                 again = Some(retry);
@@ -514,7 +540,7 @@ impl Client {
                     continue;
                 }
                 if !matches!(scheme, Scheme::Kerberos) {
-                    negotiate::note_ntlm_refusal(self.kerberos.as_ref(), &self.user, &self.password);
+                    self.noting(|pw| negotiate::note_ntlm_refusal(self.kerberos.as_ref(), &self.user, pw));
                 }
                 if matches!(scheme, Scheme::Kerberos) {
                     return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::TicketRefused));
@@ -608,63 +634,6 @@ impl Client {
             bytes: resp.body.len(),
         });
         answer
-    }
-
-    /// This session's sign-in secrets, cut out in this order: the whole `Basic` header (so it
-    /// reads as one `<redacted>`), its base64 payload alone, then the `Bearer` token. A session
-    /// without a password (signed in by a token) has no `Basic` secret: it would be the base64 of
-    /// the user's name and a colon, which anyone can write, and cutting it would cut a sender's
-    /// words out of the mail.
-    fn secrets(&self) -> Vec<String> {
-        let mut secrets = Vec::new();
-        if !self.password.is_empty() && *self.scheme.borrow() != Scheme::Bearer {
-            let basic = self.basic();
-            if let Some(payload) = basic.strip_prefix("Basic ") {
-                let payload = payload.to_string();
-                secrets.push(basic);
-                secrets.push(payload);
-            }
-        }
-        if let Some(bearer) = self.bearer.borrow().clone() {
-            secrets.push(bearer);
-        }
-        secrets.retain(|s| !s.is_empty());
-        secrets
-    }
-
-    /// The server's text with this session's own sign-in secrets cut out wherever they sit
-    /// ([`without_secret`]), before it is parsed: whatever their shape, no heuristic has to
-    /// recognise them. [`Client::scrub`] does the same once parsed. The text is copied only
-    /// where a secret is found in it (an answer may be tens of megabytes).
-    pub(super) fn redact(&self, text: &str) -> String {
-        let mut out: Option<String> = None;
-        for secret in self.secrets() {
-            let now = out.as_deref().unwrap_or(text);
-            if now.contains(secret.as_str()) {
-                out = Some(without_secret(now, Some(&secret)));
-            }
-        }
-        out.unwrap_or_else(|| text.to_string())
-    }
-
-    /// Cuts this session's sign-in secrets out of an answer's elements, after parsing: a server
-    /// can write a character of a secret as an XML reference (`+` as `&#43;`), so the raw text
-    /// doesn't match, while the parser gives the secret back. The walk is explicit (an answer's
-    /// elements are capped in number and depth, but recursion on a tree from the network is
-    /// avoided all the same).
-    pub(super) fn scrub(&self, doc: &mut El) {
-        let secrets = self.secrets();
-        if secrets.is_empty() {
-            return;
-        }
-        let mut stack = vec![doc];
-        while let Some(el) = stack.pop() {
-            cut_all(&mut el.text, &secrets);
-            for (_, value) in &mut el.attrs {
-                cut_all(value, &secrets);
-            }
-            stack.extend(el.kids.iter_mut());
-        }
     }
 
     /// What an answer says: its elements, or why not (a SOAP fault, a busy server, HTTP). The
@@ -782,15 +751,6 @@ pub(super) fn op_name(body: &str) -> &str {
 /// What an HTTP refusal without a SOAP answer says.
 pub(super) fn answered_http(status: u16) -> String {
     format!("Exchange answered HTTP {status}")
-}
-
-/// [`without_secret_parsed`] for each of this session's secrets, in order.
-fn cut_all(text: &mut String, secrets: &[String]) {
-    for secret in secrets {
-        if text.contains(secret.as_str()) {
-            *text = without_secret_parsed(text, Some(secret));
-        }
-    }
 }
 
 #[cfg(test)]
