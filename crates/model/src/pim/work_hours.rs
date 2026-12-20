@@ -281,6 +281,29 @@ impl WorkZone {
         if summer { daylight } else { standard }
     }
 
+    /// The same zone: by its name when that's one known here (a Windows name, an IANA name or an
+    /// offset naming the same zone, whatever year its changes of clocks were worked out for); one
+    /// with no name and no changes of clocks by its offset; else the same bias, changes and name.
+    pub fn same(&self, other: &WorkZone) -> bool {
+        match (self.known(), other.known()) {
+            (Some(a), Some(b)) => a == b,
+            _ => self == other,
+        }
+    }
+
+    /// The zone it surely is: the one its name names, else (no name) the offset of a zone whose
+    /// clocks never change.
+    fn known(&self) -> Option<crate::zone::Zone> {
+        if let Some(name) = &self.name {
+            return crate::zone::Zone::named(name);
+        }
+        let real = |c: Option<ClockChange>| c.is_some_and(|c| c.month != 0);
+        if real(self.standard) || real(self.daylight) {
+            return None;
+        }
+        i32::try_from(self.biased_offset(0)).ok().map(crate::zone::Zone::Fixed)
+    }
+
     /// The zone, when it can place someone's hours (as [`WorkHours::kept`] keeps a server's): a
     /// settings file edited by hand may say anything.
     pub fn kept(self) -> Option<WorkZone> {
@@ -326,6 +349,22 @@ impl WorkHours {
         self.periods.retain(|p| p.days & 0b111_1111 != 0 && p.start < p.end && p.end <= 24 * 60);
         self.periods.truncate(PERIODS_MAX);
         (!self.periods.is_empty() && self.zone.sane()).then_some(self)
+    }
+
+    /// The same work time: each weekday worked at the same hours, however its periods group the
+    /// days, in the same zone ([`WorkZone::same`]). A CalDAV server's work time read on 31
+    /// December and again on 1 January is the same.
+    pub fn same(&self, other: &WorkHours) -> bool {
+        (0..7).all(|d| self.hours_on(d) == other.hours_on(d)) && self.zone.same(&other.zone)
+    }
+
+    /// The hours worked on a weekday (0 Monday … 6 Sunday), in order, each once; of the
+    /// [`PERIODS_MAX`] periods kept, as [`WorkHours::spans`] places them.
+    fn hours_on(&self, weekday: u32) -> Vec<(u16, u16)> {
+        let mut hours: Vec<(u16, u16)> = self.periods.iter().take(PERIODS_MAX).filter(|p| p.works_on(weekday)).map(|p| (p.start, p.end)).collect();
+        hours.sort_unstable();
+        hours.dedup();
+        hours
     }
 }
 
@@ -487,6 +526,33 @@ mod tests {
         assert_eq!(z.clone().kept(), Some(z));
         assert_eq!(WorkZone { bias: 5000, ..Default::default() }.kept(), None);
         assert_eq!(WorkZone { name: Some("Nowhere Standard Time".into()), ..Default::default() }.kept(), None);
+    }
+
+    /// The same work time: each weekday worked at the same hours, however its periods group the
+    /// days, in the same zone, a zone known by any of its names (Windows', IANA's, an offset's)
+    /// the same whatever year its changes of clocks were worked out for.
+    #[test]
+    fn the_same_days_and_hours_in_the_same_zone() {
+        let p = WorkPeriod::default();
+        let utc = |periods: Vec<WorkPeriod>| WorkHours { periods, zone: WorkZone::default() };
+        let week = utc(vec![p]);
+        let split = utc(vec![WorkPeriod { days: 0b000_0011, ..p }, WorkPeriod { days: 0b001_1100, ..p }]);
+        assert!(week.same(&split) && split.same(&week), "Monday to Friday, in one period or two");
+        assert!(week.same(&utc(vec![p, p])), "a period twice");
+        assert!(!week.same(&utc(vec![WorkPeriod { days: 0b000_1111, ..p }])), "Friday off");
+        assert!(!week.same(&utc(vec![WorkPeriod { days: 0b001_1110, ..p }, WorkPeriod { days: 1, end: 16 * 60, ..p }])), "Monday shorter");
+        assert!(!week.same(&utc(vec![p, WorkPeriod { days: 1, start: 18 * 60, end: 19 * 60 }])), "Monday's evening too");
+        let zoned = |zone: WorkZone| WorkHours { periods: vec![p], zone };
+        let named = |name: &str| zoned(WorkZone { name: Some(name.into()), ..WorkZone::default() });
+        let berlin = crate::zone::Zone::named("Europe/Berlin").unwrap();
+        let (y2025, y2026) = (zoned(WorkZone::of_zone(&berlin, 2025)), zoned(WorkZone::of_zone(&berlin, 2026)));
+        assert!(y2025.same(&y2026) && y2026.same(&named("Europe/Berlin")), "its Windows name or its IANA one, any year");
+        assert!(!named("Europe/Berlin").same(&named("Europe/Paris")), "another zone, though its clocks keep the same time");
+        assert!(named("+0100").same(&zoned(WorkZone { bias: -60, ..WorkZone::default() })), "an offset, by name or by its bias");
+        assert!(named("UTC").same(&week) && named("+0000").same(&week));
+        let unnamed = zoned(WorkZone { name: None, ..WorkZone::of_zone(&berlin, 2026) });
+        assert!(unnamed.same(&unnamed.clone()) && !unnamed.same(&y2026), "changes of clocks alone: as they are");
+        assert!(named("Nowhere").same(&named("Nowhere")) && !named("Nowhere").same(&named("Elsewhere")));
     }
 
     #[test]
