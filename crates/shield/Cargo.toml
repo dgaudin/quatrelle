@@ -19,6 +19,13 @@ todo = "warn"
 undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 
+[features]
+default = []
+# The window exported to a portal under native Wayland (`wayland_export.rs`, Linux and FreeBSD
+# only). Only the desktop app turns it on: the network crate and the CLI depend on the shield
+# for its wiped buffers and don't pull Wayland in.
+wayland = ["dep:raw-window-handle", "dep:wayland-backend", "dep:wayland-client", "dep:wayland-protocols", "dep:rustix"]
+
 [dependencies]
 # RustCrypto (MIT OR Apache-2.0). 0.11, not 0.10: its `zeroize` reaches the AES key schedule
 # (`aes` 0.9 is `ZeroizeOnDrop`), so a cipher wipes itself when it's dropped.
@@ -37,11 +44,11 @@ libc = "0.2"
 # rustix's `poll` waits for the compositor's answer with a limit, as wayland-client's own wait
 # does without one.
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
-raw-window-handle = "0.6"
-wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
-wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
-rustix = { version = "1", default-features = false, features = ["event", "std"] }
+raw-window-handle = { version = "0.6", optional = true }
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"], optional = true }
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"], optional = true }
+rustix = { version = "1", default-features = false, features = ["event", "std"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

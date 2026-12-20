@@ -99,6 +99,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 muda = { version = "0.22", default-features = false }
 
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+# The window exported to a portal's dialog under native Wayland: only the app turns it on.
+quatrelle-shield = { workspace = true, features = ["wayland"] }
+
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
 # Dragging attachments out under X11 (XDND), in safe Rust; and the window's id for it. The

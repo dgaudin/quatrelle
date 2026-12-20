@@ -18,8 +18,9 @@
 //! * [`wipe_keys_at_exit`]: the key wiped, as the last thing `main` does.
 //! * [`Zeroizing`]: a buffer wiped when dropped, for the copies of a secret that are only passing
 //!   through (what the keychain gives, a request being built).
-//! * `wayland_export` (Linux and FreeBSD): under native Wayland, Quatrelle's window exported by
-//!   xdg-foreign for a portal's dialog to belong to it, the handle revoked once it's answered.
+//! * `wayland_export` (Linux and FreeBSD, behind the `wayland` feature, which only the desktop
+//!   app turns on): under native Wayland, Quatrelle's window exported by xdg-foreign for a
+//!   portal's dialog to belong to it, the handle revoked once it's answered.
 //!   winit's connection and surface are taken over by their raw handles, which takes `unsafe`.
 //!
 //! The one crate of the workspace allowed `unsafe` code (the owner's decision, 2026-12-15), for
@@ -36,7 +37,7 @@ mod harden;
 mod kernel;
 mod keys;
 mod sealed;
-#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+#[cfg(all(feature = "wayland", any(target_os = "linux", target_os = "freebsd")))]
 pub mod wayland_export;
 
 pub use harden::{Measure, Report, harden};
