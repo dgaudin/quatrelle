@@ -20,7 +20,8 @@ pub(super) fn work_hours(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
             hours_choice(ui, t, "work", s.prefs.calendar_look.work_hours(), None, acts);
         });
     }
-    let about = tl!("A mailbox is given the earliest start and the latest end");
+    // Exchange keeps one set of hours for all its days; a CalDAV server, each day's.
+    let about = tl!("Exchange gets the earliest start and the latest end; a calendar server, each day's hours");
     setting_row(ui, t, false, name(t, tl!("Different hours each day")), Some(note(t, about)), |ui| {
         let mut on = each;
         if widgets::switch(ui, t, &mut on, tl!("Different hours each day")).changed() {
@@ -39,11 +40,11 @@ pub(super) fn work_hours(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
     time_zone(ui, s, t, acts);
 }
 
-/// The time zone the work hours are in, by its offset now; a mailbox's says so, beside a button
+/// The time zone the work hours are in, by its offset now; a server's says so, beside a button
 /// that puts the hours in this computer's, as they read.
 fn time_zone(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let kept = s.prefs.calendar_look.work_zone.is_some();
-    let about = if kept { tl!("Your mailbox's: the hours run past midnight in this computer's") } else { tl!("This computer's") };
+    let about = if kept { tl!("Your server's: the hours run past midnight in this computer's") } else { tl!("This computer's") };
     setting_row(ui, t, false, name(t, tl!("Time zone")), Some(note(t, about)), |ui| {
         ui.horizontal(|ui| {
             let offset = utc_text(s.work_offset_at(s.clock.now));

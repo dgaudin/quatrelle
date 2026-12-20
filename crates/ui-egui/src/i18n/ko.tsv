@@ -2771,7 +2771,7 @@ presence	Offline	오프라인
 	Work days	근무일
 	The work week shows these days alone, from the first one worked after a day off	근무 주에는 이 요일만 표시되며, 휴일 다음의 첫 근무일부터 시작합니다
 	Different hours each day	요일마다 다른 시간
-	A mailbox is given the earliest start and the latest end	사서함에는 가장 이른 시작 시간과 가장 늦은 종료 시간이 전달됩니다
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange에는 가장 이른 시작 시간과 가장 늦은 종료 시간이, 일정 서버에는 요일별 시간이 전달됩니다
 	Write message	메시지 작성
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	고른 날의 약속이 일정 파일로 새 메시지에 담깁니다. 받는 사람을 넣고 보내는 것은 직접 하세요.
 	Your own	내 일정
@@ -3989,8 +3989,9 @@ tick	Read	읽음
 	As the interface language	인터페이스 언어에 따름
 	{day} (as the interface language)	{day} (인터페이스 언어에 따름)
 	Work time taken from your mailbox	사서함에서 근무 시간을 가져왔습니다
+	Work time taken from your calendar server	일정 서버에서 근무 시간을 가져왔습니다
 	The server of {account} keeps no work time we can read: the one set here stays	{account}의 서버에는 읽을 수 있는 근무 시간이 없습니다: 여기서 설정한 근무 시간이 유지됩니다
 	Time zone	표준 시간대
 	This computer's	이 컴퓨터의 시간대
-	Your mailbox's: the hours run past midnight in this computer's	사서함의 시간대: 이 컴퓨터의 시간대에서는 시간이 자정을 넘깁니다
+	Your server's: the hours run past midnight in this computer's	서버의 시간대: 이 컴퓨터의 시간대에서는 시간이 자정을 넘깁니다
 	Use this computer's time zone	이 컴퓨터의 표준 시간대 사용

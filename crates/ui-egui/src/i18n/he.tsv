@@ -2769,7 +2769,7 @@ presence	Offline	לא מחובר
 	Work days	ימי עבודה
 	The work week shows these days alone, from the first one worked after a day off	שבוע העבודה מציג רק את הימים האלה, החל מהראשון שעובדים בו אחרי יום חופש
 	Different hours each day	שעות שונות בכל יום
-	A mailbox is given the earliest start and the latest end	תיבת דואר מקבלת את תחילת העבודה המוקדמת ביותר ואת הסיום המאוחר ביותר
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange מקבל את תחילת העבודה המוקדמת ביותר ואת הסיום המאוחר ביותר; שרת לוח שנה מקבל את השעות של כל יום
 	Write message	כתוב הודעה
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	הפגישות שלך בימים שנבחרו נכנסות לקובץ לוח שנה, בהודעה חדשה שאתה ממען ושולח.
 	Your own	שלך
@@ -3987,8 +3987,9 @@ tick	Read	נקרא
 	As the interface language	לפי שפת הממשק
 	{day} (as the interface language)	{day} (לפי שפת הממשק)
 	Work time taken from your mailbox	שעות העבודה נלקחו מתיבת הדואר שלך
+	Work time taken from your calendar server	שעות העבודה נלקחו משרת לוח השנה שלך
 	The server of {account} keeps no work time we can read: the one set here stays	השרת של {account} אינו שומר שעות עבודה שניתן לקרוא: השעות שהוגדרו כאן נשארות
 	Time zone	אזור זמן
 	This computer's	של המחשב הזה
-	Your mailbox's: the hours run past midnight in this computer's	של תיבת הדואר שלך: באזור של המחשב הזה השעות עוברות את חצות
+	Your server's: the hours run past midnight in this computer's	של השרת שלך: באזור של המחשב הזה השעות עוברות את חצות
 	Use this computer's time zone	שימוש באזור הזמן של המחשב הזה

@@ -48,7 +48,7 @@ impl Session {
     /// it already.
     pub fn work_time_here(&mut self) -> CmdResult {
         if self.prefs.calendar_look.work_zone.take().is_some() {
-            self.work_time_changed();
+            self.work_time_changed(true);
         }
         Ok(self.work_json())
     }

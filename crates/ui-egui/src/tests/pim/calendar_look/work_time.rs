@@ -81,7 +81,7 @@ fn options_time_zone_row_shows_the_offset_and_a_button() {
     a.session.prefs.calendar_look.work_zone = Some(quatrelle_engine::model::pim::work_hours::WorkZone { bias: 600, ..Default::default() });
     settle(&ctx, &mut a, size);
     let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], size));
-    assert!(drawn.iter().any(|t| t == "Your mailbox's: the hours run past midnight in this computer's"), "{drawn:?}");
+    assert!(drawn.iter().any(|t| t == "Your server's: the hours run past midnight in this computer's"), "{drawn:?}");
     let (Some(offset), Some(at)) = (settled_text_at(&ctx, &mut a, "UTC−10:00", size), settled_text_at(&ctx, &mut a, button, size)) else {
         panic!("the offset and the button: {drawn:?}")
     };

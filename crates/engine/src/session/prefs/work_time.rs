@@ -18,15 +18,20 @@ pub struct DayHours {
     pub end: u16,
 }
 
-/// A work time a mailbox and this computer agreed on: each side as it was then, so a change on
-/// either is told as its own, whatever their time zones (a change of clocks in one zone alone
-/// moves one against the other, and is a change of neither).
+/// A work time a mailbox (or a calendar server) and this computer agreed on: each side as it was
+/// then, so a change on either is told as its own, whatever their time zones (a change of clocks
+/// in one zone alone moves one against the other, and is a change of neither).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct AgreedWork {
     /// Quatrelle's days and hours, as a mailbox is given them ([`crate::Session::work_summary`]),
     /// in `zone` (`None`: this computer's).
     pub local: WorkPeriod,
+    /// Quatrelle's as the server keeps them: each day's own hours (a CalDAV server's), or one set
+    /// for all (`local`, Exchange's). Empty in an agreement from before days had their own: it
+    /// reads as `local`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub each_day: Vec<WorkPeriod>,
     pub zone: Option<WorkZone>,
     /// The mailbox's, as it gave it.
     pub mailbox: WorkHours,

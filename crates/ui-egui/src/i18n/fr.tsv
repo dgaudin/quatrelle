@@ -2772,7 +2772,7 @@ presence	Offline	Hors ligne
 	Work days	Jours de travail
 	The work week shows these days alone, from the first one worked after a day off	La semaine de travail montre ces jours seuls, à partir du premier travaillé après un jour de repos
 	Different hours each day	Heures différentes chaque jour
-	A mailbox is given the earliest start and the latest end	Une boîte reçoit le début le plus tôt et la fin la plus tardive
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange reçoit le début le plus tôt et la fin la plus tardive ; un serveur de calendrier, les heures de chaque jour
 	Write message	Écrire le message
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Vos rendez-vous des jours choisis vont dans un fichier de calendrier, sur un nouveau message que vous adressez et envoyez vous-même.
 	Your own	À vous
@@ -3990,8 +3990,9 @@ tick	Read	Lu
 	As the interface language	Selon la langue de l’interface
 	{day} (as the interface language)	{day} (selon la langue de l’interface)
 	Work time taken from your mailbox	Heures de travail reprises de votre boîte aux lettres
+	Work time taken from your calendar server	Heures de travail reprises de votre serveur de calendrier
 	The server of {account} keeps no work time we can read: the one set here stays	Le serveur du compte {account} ne garde pas d’heures de travail lisibles : celles réglées ici restent
 	Time zone	Fuseau horaire
 	This computer's	Celui de cet ordinateur
-	Your mailbox's: the hours run past midnight in this computer's	Celui de votre boîte aux lettres : dans celui de cet ordinateur, les heures dépassent minuit
+	Your server's: the hours run past midnight in this computer's	Celui de votre serveur : dans celui de cet ordinateur, les heures dépassent minuit
 	Use this computer's time zone	Utiliser le fuseau horaire de cet ordinateur

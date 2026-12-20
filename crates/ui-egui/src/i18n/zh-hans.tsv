@@ -2772,7 +2772,7 @@ presence	Offline	离线
 	Work days	工作日
 	The work week shows these days alone, from the first one worked after a day off	工作周只显示这些日子，从休息日后的第一个工作日开始
 	Different hours each day	每天不同的工作时间
-	A mailbox is given the earliest start and the latest end	邮箱会得到最早的开始时间和最晚的结束时间
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange 会得到最早的开始时间和最晚的结束时间；日历服务器会得到每天的时间
 	Write message	撰写邮件
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	所选日期的约会将放入一个日历文件，附在新邮件中，由你填写收件人并发送。
 	Your own	你自己的
@@ -3998,8 +3998,9 @@ tick	Read	已读
 	As the interface language	跟随界面语言
 	{day} (as the interface language)	{day}（跟随界面语言）
 	Work time taken from your mailbox	已从您的邮箱获取工作时间
+	Work time taken from your calendar server	已从您的日历服务器获取工作时间
 	The server of {account} keeps no work time we can read: the one set here stays	{account} 的服务器没有可读取的工作时间：保留此处设置的工作时间
 	Time zone	时区
 	This computer's	这台电脑的时区
-	Your mailbox's: the hours run past midnight in this computer's	你的邮箱的时区：在这台电脑的时区中，这些时间会跨过午夜
+	Your server's: the hours run past midnight in this computer's	你的服务器的时区：在这台电脑的时区中，这些时间会跨过午夜
 	Use this computer's time zone	使用这台电脑的时区

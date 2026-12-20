@@ -2773,7 +2773,7 @@ presence	Offline	Не в сети
 	Work days	Рабочие дни
 	The work week shows these days alone, from the first one worked after a day off	Рабочая неделя показывает только эти дни, начиная с первого рабочего после выходного
 	Different hours each day	Разные часы в каждый день
-	A mailbox is given the earliest start and the latest end	Почтовому ящику передаются самое раннее начало и самое позднее окончание
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange получает самое раннее начало и самое позднее окончание, сервер календаря — часы каждого дня
 	Write message	Написать сообщение
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	Ваши встречи за выбранные дни попадут в файл календаря в новом сообщении, которое вы сами адресуете и отправите.
 	Your own	Ваш собственный
@@ -3991,8 +3991,9 @@ tick	Read	Прочитано
 	As the interface language	По языку интерфейса
 	{day} (as the interface language)	{day} (по языку интерфейса)
 	Work time taken from your mailbox	Рабочие часы взяты из вашего почтового ящика
+	Work time taken from your calendar server	Рабочие часы взяты с вашего сервера календаря
 	The server of {account} keeps no work time we can read: the one set here stays	Сервер {account} не хранит рабочие часы, которые можно прочитать: остаются заданные здесь
 	Time zone	Часовой пояс
 	This computer's	Пояс этого компьютера
-	Your mailbox's: the hours run past midnight in this computer's	Пояс почтового ящика: в поясе этого компьютера часы переходят за полночь
+	Your server's: the hours run past midnight in this computer's	Пояс сервера: в поясе этого компьютера часы переходят за полночь
 	Use this computer's time zone	Использовать часовой пояс этого компьютера

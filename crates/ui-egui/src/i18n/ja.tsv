@@ -2769,7 +2769,7 @@ presence	Offline	オフライン
 	Work days	勤務日
 	The work week shows these days alone, from the first one worked after a day off	勤務週にはこれらの日だけが表示され、休日の後の最初の勤務日から始まります
 	Different hours each day	日ごとに異なる勤務時間
-	A mailbox is given the earliest start and the latest end	メールボックスには、最も早い開始時刻と最も遅い終了時刻が渡されます
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	Exchange には最も早い開始時刻と最も遅い終了時刻が、予定表サーバーには各曜日の時間が渡されます
 	Write message	メッセージを作成
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	選んだ日の予定を予定表ファイルにまとめ、新しいメッセージに添付します。宛先を入れて送信するのはあなたです。
 	Your own	自分のもの
@@ -3987,8 +3987,9 @@ tick	Read	既読
 	As the interface language	表示言語に合わせる
 	{day} (as the interface language)	{day}（表示言語に合わせる）
 	Work time taken from your mailbox	勤務時間をメールボックスから取得しました
+	Work time taken from your calendar server	勤務時間を予定表サーバーから取得しました
 	The server of {account} keeps no work time we can read: the one set here stays	{account} のサーバーには読み取れる勤務時間がありません: ここで設定した勤務時間を使います
 	Time zone	タイム ゾーン
 	This computer's	このコンピューターのタイム ゾーン
-	Your mailbox's: the hours run past midnight in this computer's	メールボックスのもの: このコンピューターのタイム ゾーンでは時間が午前 0 時をまたぎます
+	Your server's: the hours run past midnight in this computer's	サーバーのもの: このコンピューターのタイム ゾーンでは時間が午前 0 時をまたぎます
 	Use this computer's time zone	このコンピューターのタイム ゾーンを使う

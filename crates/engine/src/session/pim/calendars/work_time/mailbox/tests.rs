@@ -359,4 +359,5 @@ fn graph_account_follows_the_same_rules() {
     zones::a_write_answer_is_agreed_as_the_work_time_it_was_given();
 }
 
+mod caldav;
 mod zones;

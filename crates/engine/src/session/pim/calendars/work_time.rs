@@ -5,13 +5,15 @@
 //! between, which the work week shows and the day and week views shade outside of; or, as new
 //! Outlook's may be, hours of each day's own (a shorter Friday). A mailbox keeps one set of hours
 //! for all its days, so it is given the earliest start and the latest end of the days worked
-//! ([`Session::work_summary`]): no hour worked falls outside what colleagues see.
+//! ([`Session::work_summary`]): no hour worked falls outside what colleagues see. A calendar
+//! server keeps each day's own ([`Session::work_periods`]).
 
 use quatrelle_model::pim::work_hours::{WorkPeriod, work_spans};
 
 use super::*;
 use crate::DayHours;
 
+mod days;
 mod mailbox;
 mod zone;
 pub(crate) use mailbox::WorkSync;
@@ -115,12 +117,12 @@ impl Session {
     /// (the days having theirs); without, every day's. Nothing changes when something is refused.
     pub fn set_work_time(&mut self, days: Option<&[u32]>, start: Option<u16>, end: Option<u16>, day: Option<u32>) -> CmdResult {
         let was = self.prefs.calendar_look.clone();
-        let before = self.work_periods();
+        let (before, summary) = (self.work_periods(), self.work_summary());
         let done = self.set_work_time_in(days, start, end, day);
         if done.is_err() {
             self.prefs.calendar_look = was;
         } else if self.work_periods() != before {
-            self.work_time_changed();
+            self.work_time_changed(self.work_summary() != summary);
         }
         done
     }
@@ -179,7 +181,7 @@ impl Session {
         if on == self.hours_each_day() {
             return Ok(self.work_json());
         }
-        let before = self.work_periods();
+        let (before, summary) = (self.work_periods(), self.work_summary());
         if on {
             let (start, end) = self.prefs.calendar_look.work_hours();
             self.prefs.calendar_look.day_hours = (0..7).map(|d| (d, DayHours { start, end })).collect();
@@ -193,7 +195,7 @@ impl Session {
             look.day_hours.clear();
         }
         if self.work_periods() != before {
-            self.work_time_changed();
+            self.work_time_changed(self.work_summary() != summary);
         }
         Ok(self.work_json())
     }

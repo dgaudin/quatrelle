@@ -2769,7 +2769,7 @@ presence	Offline	غير متصل
 	Work days	أيام العمل
 	The work week shows these days alone, from the first one worked after a day off	يعرض أسبوع العمل هذه الأيام فقط، بدءًا من أول يوم عمل بعد يوم إجازة
 	Different hours each day	ساعات مختلفة في كل يوم
-	A mailbox is given the earliest start and the latest end	يتلقى صندوق البريد أبكر وقت بدء وأحدث وقت انتهاء
+	Exchange gets the earliest start and the latest end; a calendar server, each day's hours	يتلقى Exchange أبكر وقت بدء وأحدث وقت انتهاء، ويتلقى خادم التقويم ساعات كل يوم
 	Write message	كتابة الرسالة
 	Your appointments on the days chosen go in a calendar file, on a new message for you to address and send.	تذهب مواعيدك في الأيام المختارة في ملف تقويم، في رسالة جديدة تحدد أنت مستلميها وترسلها.
 	Your own	خاص بك
@@ -3995,8 +3995,9 @@ tick	Read	تمت القراءة
 	As the interface language	حسب لغة الواجهة
 	{day} (as the interface language)	{day} (حسب لغة الواجهة)
 	Work time taken from your mailbox	ساعات العمل مأخوذة من صندوق بريدك
+	Work time taken from your calendar server	ساعات العمل مأخوذة من خادم التقويم
 	The server of {account} keeps no work time we can read: the one set here stays	لا يحفظ خادم {account} ساعات عمل يمكننا قراءتها: تبقى الساعات المضبوطة هنا
 	Time zone	المنطقة الزمنية
 	This computer's	منطقة هذا الكمبيوتر
-	Your mailbox's: the hours run past midnight in this computer's	منطقة صندوق بريدك: تتجاوز الساعات منتصف الليل في منطقة هذا الكمبيوتر
+	Your server's: the hours run past midnight in this computer's	منطقة خادمك: تتجاوز الساعات منتصف الليل في منطقة هذا الكمبيوتر
 	Use this computer's time zone	استخدام المنطقة الزمنية لهذا الكمبيوتر
