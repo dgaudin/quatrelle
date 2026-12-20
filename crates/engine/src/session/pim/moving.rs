@@ -239,8 +239,9 @@ impl Session {
         if !send {
             return Ok("none");
         }
-        // A change is said as an update (issue #235: it went as "Invitation:" again).
-        self.send_invitations(&stored.event, account, if update { "UPDATE" } else { "REQUEST" })?;
+        // A change is said as an update (issue #235: it went as "Invitation:" again); on a
+        // calendar server that schedules, once it has the change (`invite::notices`).
+        self.mail_guests(account, &stored, if update { "UPDATE" } else { "REQUEST" })?;
         Ok("mail")
     }
 }

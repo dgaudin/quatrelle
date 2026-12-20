@@ -44,6 +44,11 @@ impl Session {
         let p = self.pim_mut(account);
         if caldav_kept {
             p.caldav_home = sync.caldav_home.clone().or_else(|| Some(String::new()));
+            // Whether its server sends meeting messages itself; not known this time, what was
+            // known stays (see `invite::notices`).
+            if let Some(schedules) = sync.auto_schedule {
+                p.auto_schedule = schedules;
+            }
         }
         if carddav_kept {
             p.carddav_home = sync.carddav_home.clone().or_else(|| Some(String::new()));
@@ -319,6 +324,9 @@ impl Session {
             log::info!("{account}: invitations' answers, or changes made around them, to send");
             self.ask_pim_sync(account);
         }
+        // Meeting messages waiting for a calendar server that schedules, sent once it has what
+        // they're about (see `invite::notices`).
+        self.after_dav_sync(account);
         // Saved only when something changed (when the server was last asked isn't a change, unless
         // the look stopped at a site to allow: the worker reads the saved time, and would look,
         // and ask, again at each sync rather than a day later), and the address book worked out

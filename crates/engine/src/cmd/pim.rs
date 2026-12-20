@@ -269,18 +269,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
-            let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone()));
+            // Where it was kept, decided before it's gone: a server that schedules hears of it first.
+            let before = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.clone(), e.calendar.clone(), e.href.clone()));
             let occurrence = p::i64(v, "occurrence");
             // The guests told unless asked not to (issue #235: as Outlook, the window asks first),
             // with the user's own words when they wrote some.
             let notify = p::bool(v, "notify") != Some(false);
             let r = s.delete_event(&uid, occurrence, notify)?;
-            if let Some((account, e)) = &before {
+            if let Some((account, e, _, _)) = &before {
                 s.webex_gone(e, occurrence);
                 s.talk_gone(account, e, occurrence);
                 s.teams_meeting_gone(e, occurrence);
             }
-            if let Some((account, mut e)) = before
+            if let Some((account, mut e, calendar, href)) = before
                 && organized_by_me(s, &e)
                 && notify
             {
@@ -309,7 +310,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     e.end = at.saturating_add(len);
                 }
                 e.sequence = e.sequence.saturating_add(1);
-                s.send_invitations(&e, &account, "CANCEL")?;
+                s.tell_guests_off(&account, &e, &calendar, &href)?;
             }
             Ok(r)
         })

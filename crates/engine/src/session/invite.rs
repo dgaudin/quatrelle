@@ -19,6 +19,7 @@ mod applying;
 mod card;
 mod exchange;
 mod finding;
+mod notices;
 mod occurrences;
 mod settling;
 mod tidy;
@@ -339,7 +340,7 @@ impl Session {
         }
         self.after_pim_change(&account, remote);
         if let Some(first) = events.first().cloned() {
-            self.send_reply(&account, &first, stat)?;
+            self.answer_organizer(&account, &existing, &first, stat)?;
         }
         Ok(serde_json::json!({"answer": stat, "uid": uid}))
     }
@@ -429,7 +430,7 @@ impl Session {
         }
         self.after_pim_change(account, remote);
         if let Some(m) = master {
-            self.send_reply(account, &m, stat)?;
+            self.answer_organizer(account, &[], &m, stat)?;
         }
         Ok(serde_json::json!({"answer": stat, "uid": uid}))
     }
