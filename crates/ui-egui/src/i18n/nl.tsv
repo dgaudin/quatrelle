@@ -3987,3 +3987,5 @@ tick	Read	Gelezen
 	The calendar's weeks start on it	De weken van de agenda beginnen op deze dag
 	As the interface language	Volgens de taal van de interface
 	{day} (as the interface language)	{day} (volgens de taal van de interface)
+	Work time taken from your mailbox	Werktijden overgenomen uit uw postvak
+	The server of {account} keeps no work time we can read: the one set here stays	De server van {account} bewaart geen leesbare werktijden: de hier ingestelde blijven

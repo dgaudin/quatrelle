@@ -37,6 +37,7 @@ mod webex;
 pub(super) fn own_calendar(id: &str) -> bool {
     quatrelle_model::pim::shared_calendar_owner(id).is_none() && !id.starts_with("public:") && !quatrelle_model::pim::is_web_calendar(id)
 }
+pub(crate) use calendars::WorkSync;
 pub use calendars::{
     CALENDAR_COPY_MAX, CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, CalendarRefusal, CalendarWay, CopyRefusal, GroupRefusal, MailedDays,
     NextcloudAccount, NextcloudState, PALETTE_COLOR, PALETTE_COLORS, RemovalRefusal, TALK_ASKS_MAX, TalkAsk, TalkState,

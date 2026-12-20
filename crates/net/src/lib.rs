@@ -81,7 +81,7 @@ pub use exchange::kerberos::{
     KdcClient, KdcSeen, KerberosContext, KerberosFailure, KrbErrorSeen, channel_bindings_bytes, krb_error_code, server_answer_is_accepted,
     ticket_is_kept,
 };
-pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm};
+pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm, work_time};
 #[cfg(feature = "fakes")]
 pub use fakes::{EwsSample, TeamsSample, ews_sample, teams_sample};
 #[cfg(test)]

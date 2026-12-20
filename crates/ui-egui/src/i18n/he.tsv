@@ -3986,3 +3986,5 @@ tick	Read	נקרא
 	The calendar's weeks start on it	שבועות לוח השנה מתחילים ביום זה
 	As the interface language	לפי שפת הממשק
 	{day} (as the interface language)	{day} (לפי שפת הממשק)
+	Work time taken from your mailbox	שעות העבודה נלקחו מתיבת הדואר שלך
+	The server of {account} keeps no work time we can read: the one set here stays	השרת של {account} אינו שומר שעות עבודה שניתן לקרוא: השעות שהוגדרו כאן נשארות

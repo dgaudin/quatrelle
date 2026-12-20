@@ -196,6 +196,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             let error = Some("MailTips come from Exchange and Microsoft 365 accounts, which the browser doesn't reach".to_string());
             emit(sh, Event::MailTips { account, ask, tips: Vec::new(), error });
         }
+        // A mailbox's own work time is an Exchange one's: the browser doesn't reach Exchange.
+        Job::WorkTime { account, request, .. } => {
+            let error = Some("the work time comes from Exchange accounts, which the browser doesn't reach".to_string());
+            emit(sh, Event::WorkTime { account, request, work: None, error, written: false });
+        }
         // Nothing to do in the browser: no Outbox (sending needs the server), no CalDAV.
         Job::FlushOutbox { .. } | Job::SyncDav { .. } | Job::SyncCalendars { .. } => {}
         // Mail past what's kept (issue #4).

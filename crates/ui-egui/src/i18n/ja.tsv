@@ -3986,3 +3986,5 @@ tick	Read	既読
 	The calendar's weeks start on it	カレンダーの週はこの曜日から始まります
 	As the interface language	表示言語に合わせる
 	{day} (as the interface language)	{day}（表示言語に合わせる）
+	Work time taken from your mailbox	勤務時間をメールボックスから取得しました
+	The server of {account} keeps no work time we can read: the one set here stays	{account} のサーバーには読み取れる勤務時間がありません: ここで設定した勤務時間を使います

@@ -212,6 +212,7 @@ impl Session {
             free_busy_asked: HashMap::new(),
             mail_tips: HashMap::new(),
             mail_tips_ask: 0,
+            work_sync: pim::WorkSync::default(),
             webex: pim::WebexState::default(),
             nextcloud: pim::NextcloudState::default(),
             talk: pim::TalkState::default(),

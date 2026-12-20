@@ -235,7 +235,11 @@ impl Session {
                     self.refresh_list();
                 }
             }
-            Event::DavSynced { account, sync } => self.apply_dav(&account, &sync),
+            Event::DavSynced { account, sync } => {
+                self.apply_dav(&account, &sync);
+                // With its calendar, the work time its mailbox keeps (once an hour at most).
+                self.read_mailbox_work(&account, false);
+            }
             // A discovery during a sync named another domain: the mail goes on, the user is asked.
             Event::TrustAsked { account, site } => {
                 if self.account(&account).is_some() {
@@ -254,6 +258,7 @@ impl Session {
             Event::Rooms { account, lists, rooms, error } => self.rooms_answered(&account, lists, rooms, error),
             Event::Availability { account, from, to, people, error } => self.availability_answered(&account, from, to, people, error),
             Event::MailTips { account, ask, tips, error } => self.mail_tips_answered(&account, ask, tips, error),
+            Event::WorkTime { account, request, work, error, written } => self.mailbox_work_read(&account, request, work, error, written),
             Event::MessagesFiled { account, folder, added, failed } => {
                 if self.filed.len() < 100 {
                     self.filed.push(Filed { account, folder, added, failed });

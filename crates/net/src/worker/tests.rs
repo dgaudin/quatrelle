@@ -19,6 +19,7 @@ mod sieve_rules;
 mod smtp_closed;
 mod talk_unanswered;
 mod unconfirmed;
+mod work_time;
 mod zones;
 
 /// A full sync walks the Inbox first, then what mail is about, then the rest, the archive and

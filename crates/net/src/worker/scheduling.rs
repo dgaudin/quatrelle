@@ -4,7 +4,9 @@
 //! An account's worker: the rooms its server offers and when people and rooms are busy, for a
 //! meeting being written, and its address book: the people it has for a name, and the
 //! certificates it keeps, for a message to be encrypted (on the second connection, so they never
-//! wait behind a sync).
+//! wait behind a sync); and the mailbox's own work time.
+
+use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours};
 
 use super::*;
 
@@ -192,5 +194,38 @@ impl Worker {
             }
         };
         self.sink.emit(Event::MailTips { account: self.id(), ask, tips, error });
+    }
+
+    /// The mailbox's own work time, first written over with `set` when the mailbox's is still as
+    /// `seen` (an Exchange mailbox's, through EWS), answered with [`Event::WorkTime`]. A server
+    /// that refuses it, or keeps one that can't be read, is said as it is; one not reached, as
+    /// [`WORK_TIME_UNREACHED`] (tried again with the next sync, never said to the user). No
+    /// address nor content of the mailbox in the log.
+    pub(super) fn work_time(&mut self, request: u64, set: Option<WorkHours>, seen: Option<WorkHours>) {
+        let r = (|| -> Result<(Option<WorkHours>, bool)> {
+            if self.conn.is_none() {
+                self.connect()?;
+            }
+            match self.conn.as_ref() {
+                Some(Conn::Ews(c)) => c.work_time(set.as_ref().map(|s| (s, seen.as_ref()))),
+                _ => Err(NetError::No("this account's server keeps no work time".into())),
+            }
+        })();
+        let (work, written, error) = match r {
+            Ok((work, written)) => {
+                log::info!("work time: read{}", if written { " and written" } else { "" });
+                (work, written, None)
+            }
+            Err(e) => {
+                let refused = matches!(e, NetError::No(_) | NetError::Bad(_) | NetError::Refused(_) | NetError::Gone(_) | NetError::Protocol(_));
+                let said = if refused { e.to_string() } else { format!("{WORK_TIME_UNREACHED}: {e}") };
+                log::warn!("work time: {said}");
+                if e.is_fatal() || e.is_refused_sign_in() {
+                    self.conn = None;
+                }
+                (None, false, Some(said))
+            }
+        };
+        self.sink.emit(Event::WorkTime { account: self.id(), request, work, error, written });
     }
 }

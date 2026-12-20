@@ -3997,3 +3997,5 @@ tick	Read	已读
 	The calendar's weeks start on it	日历中的每周从这一天开始
 	As the interface language	跟随界面语言
 	{day} (as the interface language)	{day}（跟随界面语言）
+	Work time taken from your mailbox	已从您的邮箱获取工作时间
+	The server of {account} keeps no work time we can read: the one set here stays	{account} 的服务器没有可读取的工作时间：保留此处设置的工作时间

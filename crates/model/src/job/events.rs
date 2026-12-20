@@ -517,6 +517,17 @@ pub enum Event {
         tips: Vec<crate::scheduling::MailTip>,
         error: Option<String>,
     },
+    /// The work time an account's mailbox keeps ([`Job::WorkTime`]): `None` without an error
+    /// when it has none (Outlook never set one); with one, it couldn't be read or changed (an
+    /// account whose server keeps none says so). `written`: it's the mailbox's after Quatrelle's
+    /// was written, as the server keeps it. `request`: the [`Job::WorkTime`]'s it answers.
+    WorkTime {
+        account: String,
+        request: u64,
+        work: Option<crate::pim::work_hours::WorkHours>,
+        error: Option<String>,
+        written: bool,
+    },
     /// The language model's answer to [`Job::AskLlm`], or why there's none.
     LlmAnswered {
         id: u64,

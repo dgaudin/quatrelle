@@ -457,6 +457,13 @@ pub enum Job {
     /// reaching outside the organisation), answered by [`Event::MailTips`] with `ask` back.
     /// Exchange and Microsoft 365 only.
     GetMailTips { account: String, from: String, recipients: Vec<String>, ask: u64 },
+    /// Read the work time an Exchange mailbox keeps (the one Outlook set, which colleagues see),
+    /// first changed to `set` when given: its days and hours in the mailbox's own zone, or for a
+    /// mailbox that has none, in the zone it gives. Written only while the mailbox's is still
+    /// `seen` (as the engine last read it; `None`: it had none), so a change made in Outlook
+    /// meanwhile isn't written over. Answered by [`Event::WorkTime`] with the same `request`,
+    /// which tells the engine's latest ask from an older one still on its way.
+    WorkTime { account: String, request: u64, set: Option<crate::pim::work_hours::WorkHours>, seen: Option<crate::pim::work_hours::WorkHours> },
     /// Keep the certificate and private key in a `.p12` / `.pfx` file (opened with `password`)
     /// for signing and decrypting the account's mail (S/MIME): the key goes to the system's
     /// keychain only. Answered by [`Event::Identity`].
@@ -635,7 +642,8 @@ impl Job {
             | Job::ExpandList { account, .. }
             | Job::FetchCalendar { account, .. }
             | Job::GetAvailability { account, .. }
-            | Job::GetMailTips { account, .. } => account,
+            | Job::GetMailTips { account, .. }
+            | Job::WorkTime { account, .. } => account,
             Job::FetchUrl { .. }
             | Job::Discover { .. }
             // Not an account's yet (or not as it is): asked on a thread of its own.

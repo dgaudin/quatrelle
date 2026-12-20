@@ -600,6 +600,7 @@ impl Data {
                 }
             }
             "GetUserConfiguration" => out.push(self.user_configuration(op)),
+            "CreateUserConfiguration" | "UpdateUserConfiguration" => out.push(self.put_work_hours(op, op.name.starts_with("Create"))),
             "GetUserAvailabilityRequest" => return ("GetUserAvailabilityResponse".into(), vec![self.availability(op)]),
             "GetMailTips" if self.mail_tips_refused => out.push(err("ErrorInvalidOperation")),
             "GetMailTips" => out.push(self.mail_tips(op)),

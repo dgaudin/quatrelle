@@ -4000,3 +4000,5 @@ tick	Read	已讀
 	The calendar's weeks start on it	日曆中的每週從這一天開始
 	As the interface language	跟隨介面語言
 	{day} (as the interface language)	{day}（跟隨介面語言）
+	Work time taken from your mailbox	已從您的信箱取得工作時間
+	The server of {account} keeps no work time we can read: the one set here stays	{account} 的伺服器沒有可讀取的工作時間：保留此處設定的工作時間

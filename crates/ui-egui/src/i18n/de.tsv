@@ -3985,3 +3985,5 @@ tick	Read	Gelesen
 	The calendar's weeks start on it	Die Wochen des Kalenders beginnen an diesem Tag
 	As the interface language	Wie die Sprache der Oberfläche
 	{day} (as the interface language)	{day} (wie die Sprache der Oberfläche)
+	Work time taken from your mailbox	Arbeitszeit aus Ihrem Postfach übernommen
+	The server of {account} keeps no work time we can read: the one set here stays	Der Server von {account} speichert keine lesbare Arbeitszeit: Die hier eingestellte bleibt

@@ -553,6 +553,10 @@ impl Pool {
             Job::GetMailTips { account, ask, .. } if !self.workers.contains_key(&account) => {
                 self.sink.emit(Event::MailTips { account, ask, tips: Vec::new(), error: Some("the account is offline".into()) });
             }
+            Job::WorkTime { account, request, .. } if !self.workers.contains_key(&account) => {
+                let error = Some(format!("{}: the account is offline", quatrelle_model::pim::work_hours::WORK_TIME_UNREACHED));
+                self.sink.emit(Event::WorkTime { account, request, work: None, error, written: false });
+            }
             // Working offline: what the cache keeps whole is archived, the deletions wait in the journal.
             Job::Archive { account, keys, to_account, to_folder } if !self.workers.contains_key(&account) => {
                 let Some(acc) = self.configs.get(&account).cloned() else {

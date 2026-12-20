@@ -3989,3 +3989,5 @@ tick	Read	Leído
 	The calendar's weeks start on it	Las semanas del calendario empiezan ese día
 	As the interface language	Según el idioma de la interfaz
 	{day} (as the interface language)	{day} (según el idioma de la interfaz)
+	Work time taken from your mailbox	Horario laboral tomado de su buzón
+	The server of {account} keeps no work time we can read: the one set here stays	El servidor de {account} no guarda un horario laboral que podamos leer: se mantiene el configurado aquí

@@ -98,6 +98,9 @@ pub struct Grommunio {
     /// `E-3131` `ErrorAccessDenied`), and says the move into Deleted Items failing by its own
     /// code. Read in gromox's code (its `DeleteItem`, 09/12), not seen.
     pub trash_move_fails: bool,
+    /// The work hours configuration (`Get/Create/UpdateUserConfiguration` named `WorkHours`) is
+    /// refused as an unknown request: the work time is the one set in Quatrelle.
+    pub refuses_work_time: bool,
 }
 
 impl Grommunio {
@@ -126,6 +129,7 @@ impl Grommunio {
             lists_unreadable_folders: true,
             refuses_moves_between_mailboxes: true,
             trash_move_fails: true,
+            refuses_work_time: true,
             ..Default::default()
         }
     }
@@ -244,6 +248,12 @@ impl Grommunio {
     }
 
     /// The answer to an operation the server doesn't know (HTTP 500), as grommunio gives it.
+    /// Whether the operation is one this server refuses as unknown, beside `FindPeople`
+    /// (`unknown_find_people`): the work hours configuration.
+    pub(crate) fn refuses(&self, op: &crate::ews::El) -> bool {
+        self.refuses_work_time && op.name.ends_with("UserConfiguration") && super::work_time::is_work_hours(op)
+    }
+
     pub(crate) fn unknown_request(op: &str) -> (u16, String) {
         (
             500,

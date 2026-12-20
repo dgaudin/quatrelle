@@ -3994,3 +3994,5 @@ tick	Read	تمت القراءة
 	The calendar's weeks start on it	تبدأ أسابيع التقويم به
 	As the interface language	حسب لغة الواجهة
 	{day} (as the interface language)	{day} (حسب لغة الواجهة)
+	Work time taken from your mailbox	ساعات العمل مأخوذة من صندوق بريدك
+	The server of {account} keeps no work time we can read: the one set here stays	لا يحفظ خادم {account} ساعات عمل يمكننا قراءتها: تبقى الساعات المضبوطة هنا

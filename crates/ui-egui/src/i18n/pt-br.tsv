@@ -3988,3 +3988,5 @@ tick	Read	Lida
 	The calendar's weeks start on it	As semanas do calendário começam nesse dia
 	As the interface language	Conforme o idioma da interface
 	{day} (as the interface language)	{day} (conforme o idioma da interface)
+	Work time taken from your mailbox	Horário de trabalho obtido da sua caixa de correio
+	The server of {account} keeps no work time we can read: the one set here stays	O servidor de {account} não guarda um horário de trabalho que possamos ler: o definido aqui permanece

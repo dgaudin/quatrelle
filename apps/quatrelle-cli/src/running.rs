@@ -203,6 +203,7 @@ fn work_of(j: &Job) -> Work {
         Job::GetAvailability { .. } => Account("availability"),
         Job::GetRooms { .. } => Account("the rooms"),
         Job::GetMailTips { .. } => Account("mail tips"),
+        Job::WorkTime { .. } => Account("the mailbox's work time"),
         Job::ServerFolderSizes { .. } => Account("the server's folder sizes"),
         Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => Account("recovering deleted items"),
         Job::FindCertificates { .. } => Account("certificates from the directory"),
@@ -316,6 +317,9 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         }
         (Job::GetRooms { account }, Event::Rooms { account: a, error, .. }) if a == account => Some(said(error)),
         (Job::GetMailTips { account, ask, .. }, Event::MailTips { account: a, ask: k, error, .. }) if a == account && k == ask => Some(said(error)),
+        (Job::WorkTime { account, request, .. }, Event::WorkTime { account: a, request: r, error, .. }) if a == account && r == request => {
+            Some(said(error))
+        }
         (Job::ServerFolderSizes { account }, Event::FolderSizes { account: a, server: true, error, .. }) if a == account => Some(said(error)),
         (Job::LocalFolderSizes { account }, Event::FolderSizes { account: a, server: false, error, .. }) if a == account => Some(said(error)),
         (Job::ListRecoverable { account, ask, .. }, Event::Recoverable { account: a, ask: k, error, .. }) if a == account && k == ask => {

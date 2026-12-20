@@ -3988,3 +3988,5 @@ tick	Read	읽음
 	The calendar's weeks start on it	달력의 주가 이 요일부터 시작됩니다
 	As the interface language	인터페이스 언어에 따름
 	{day} (as the interface language)	{day} (인터페이스 언어에 따름)
+	Work time taken from your mailbox	사서함에서 근무 시간을 가져왔습니다
+	The server of {account} keeps no work time we can read: the one set here stays	{account}의 서버에는 읽을 수 있는 근무 시간이 없습니다: 여기서 설정한 근무 시간이 유지됩니다

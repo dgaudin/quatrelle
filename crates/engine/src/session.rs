@@ -601,6 +601,8 @@ pub struct Session {
     pub mail_tips: HashMap<u64, MailTipsState>,
     /// The number of the last MailTips question, so an answer to an older one is let go.
     pub(crate) mail_tips_ask: u64,
+    /// The mailboxes' work time being kept in step with the one set here.
+    pub(crate) work_sync: pim::WorkSync,
     /// Mail, Calendar or People.
     pub module: pim::Module,
     pub cal_mode: pim::CalMode,

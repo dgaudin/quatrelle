@@ -12,6 +12,9 @@ use quatrelle_model::pim::work_hours::{WorkPeriod, work_spans};
 use super::*;
 use crate::DayHours;
 
+mod mailbox;
+pub(crate) use mailbox::WorkSync;
+
 /// The weekdays worked (0 Monday … 6 Sunday), from the one that starts the working week: the
 /// first worked after one that isn't (Sunday for Sunday to Thursday), the calendar's first day
 /// when all are.
@@ -110,9 +113,12 @@ impl Session {
     /// (the days having theirs); without, every day's. Nothing changes when something is refused.
     pub fn set_work_time(&mut self, days: Option<&[u32]>, start: Option<u16>, end: Option<u16>, day: Option<u32>) -> CmdResult {
         let was = self.prefs.calendar_look.clone();
+        let before = self.work_periods();
         let done = self.set_work_time_in(days, start, end, day);
         if done.is_err() {
             self.prefs.calendar_look = was;
+        } else if self.work_periods() != before {
+            self.work_time_changed();
         }
         done
     }
@@ -171,6 +177,7 @@ impl Session {
         if on == self.hours_each_day() {
             return Ok(self.work_json());
         }
+        let before = self.work_periods();
         if on {
             let (start, end) = self.prefs.calendar_look.work_hours();
             self.prefs.calendar_look.day_hours = (0..7).map(|d| (d, DayHours { start, end })).collect();
@@ -182,6 +189,9 @@ impl Session {
                 (look.work_start, look.work_end) = (p.start, p.end);
             }
             look.day_hours.clear();
+        }
+        if self.work_periods() != before {
+            self.work_time_changed();
         }
         Ok(self.work_json())
     }

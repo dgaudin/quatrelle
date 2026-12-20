@@ -3990,3 +3990,5 @@ tick	Read	Прочитано
 	The calendar's weeks start on it	Недели в календаре начинаются с этого дня
 	As the interface language	По языку интерфейса
 	{day} (as the interface language)	{day} (по языку интерфейса)
+	Work time taken from your mailbox	Рабочие часы взяты из вашего почтового ящика
+	The server of {account} keeps no work time we can read: the one set here stays	Сервер {account} не хранит рабочие часы, которые можно прочитать: остаются заданные здесь

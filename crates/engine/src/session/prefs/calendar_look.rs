@@ -7,7 +7,7 @@
 //! are in `work_time.rs`). The settings file may say anything:
 //! what isn't one of the choices reads as the choice at first.
 
-use quatrelle_model::pim::work_hours::MONDAY_TO_FRIDAY;
+use quatrelle_model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkPeriod};
 
 use super::*;
 
@@ -59,6 +59,14 @@ pub struct CalendarLook {
     pub schedule_account: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub schedule_group: String,
+    /// The work time was set here (File › Options › Calendar, or `calendar.workHours`): it wins
+    /// over a mailbox's met for the first time. Always saved: a file without it was saved before
+    /// it was kept ([`Prefs::from_saved`]).
+    pub work_set: bool,
+    /// The work time each account's mailbox and this computer last agreed on, in this
+    /// computer's time, by account id (`work_time/mailbox.rs`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub mailbox_work: BTreeMap<String, WorkPeriod>,
 }
 
 impl Default for CalendarLook {
@@ -76,6 +84,8 @@ impl Default for CalendarLook {
             mode: String::new(),
             schedule_account: String::new(),
             schedule_group: String::new(),
+            work_set: false,
+            mailbox_work: BTreeMap::new(),
         }
     }
 }
@@ -93,9 +103,11 @@ impl CalendarLook {
     }
 
     /// The working hours, in minutes from local midnight: the ones set, or the ones at first
-    /// when what's kept isn't a working day ([`work_hours_valid`]).
+    /// when what's kept isn't a working day. Hours set here are on the half hour
+    /// ([`work_hours_valid`]); a mailbox's, taken as they are, may not be.
     pub fn work_hours(&self) -> (u16, u16) {
-        if work_hours_valid(self.work_start, self.work_end) { (self.work_start, self.work_end) } else { WORK_HOURS }
+        let (start, end) = (self.work_start, self.work_end);
+        if start < end && end <= DAY_MINUTES { (start, end) } else { WORK_HOURS }
     }
 }
 

@@ -333,6 +333,7 @@ impl Session {
         // An account added later under the same id has its own calendar and contacts to save.
         self.pim_unread.remove(id);
         self.forget_rooms(id);
+        self.forget_work(id);
         self.clear_directory_index();
         self.forget_expansions(id);
         self.forget_name_checks(id);

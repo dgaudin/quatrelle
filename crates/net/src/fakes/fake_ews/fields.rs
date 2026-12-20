@@ -464,8 +464,12 @@ impl Data {
         x
     }
 
-    /// `GetUserConfiguration`'s answer: the master category list when Outlook made one.
+    /// `GetUserConfiguration`'s answer: the master category list when Outlook made one; the work
+    /// hours (`route/work_time.rs`).
     pub(super) fn user_configuration(&self, op: &El) -> String {
+        if super::route::work_time::is_work_hours(op) {
+            return self.work_hours_configuration(op);
+        }
         let name = op.find("UserConfigurationName").and_then(|n| n.attr("Name")).unwrap_or_default();
         match self.category_list.as_ref().filter(|_| name == "CategoryList") {
             Some(xml) => format!(
